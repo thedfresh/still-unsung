@@ -1,5 +1,5 @@
 import { HINT_LISTS, bulk, uniqueKey, type Ctx } from "./context.ts";
-import { CREDIT_TEXTS, PERSON_NOTES, SAME_PERSON, WORK_TITLES, creditFullName } from "./name-fixes.ts";
+import { creditFullName } from "./name-fixes.ts";
 import {
   SUITES,
   dateOf,
@@ -30,9 +30,9 @@ const CREDIT_FIELDS: Array<{ field: string; roles: RoleName[] }> = [
   { field: "song_by", roles: ["words", "music"] },
 ];
 
-/** The credit text of an old song field. Text the user gave for the song (name-fixes.ts) replaces it. */
-function creditText(row: Record<string, unknown>, field: string): string | null {
-  const given = CREDIT_TEXTS.get(Number(row.id));
+/** The credit text of an old song field. Text the user gave for the song (reviewed list) replaces it. */
+function creditText(ctx: Ctx, row: Record<string, unknown>, field: string): string | null {
+  const given = ctx.settings.nameFixes.creditTexts.get(Number(row.id));
   return given ? (given[field as "song_by"] ?? null) : str(row, field);
 }
 
@@ -49,12 +49,12 @@ export async function importWorks(ctx: Ctx): Promise<void> {
   });
   const songKind = ctx.list.workKind.get("song") as number;
   const usedSlugs = new Set<string>();
-  const traditional = traditionalSongs(songs);
+  const traditional = traditionalSongs(ctx, songs);
   const ids = await bulk(ctx, "WORK", songs, async (batch) => {
     await ctx.db.work.createMany({
       data: batch.map(({ item, id }) => {
-        // A title the user changed (name-fixes.ts): the new title and slug; the old names stay.
-        const renamed = WORK_TITLES.get(Number(item.id));
+        // A title the user changed (reviewed list): the new title and slug; the old names stay.
+        const renamed = ctx.settings.nameFixes.workTitles.get(Number(item.id));
         const slug = renamed?.slug ?? str(item, "slug");
         const keep = slug !== null && !usedSlugs.has(slug) ? slug : null;
         if (keep) usedSlugs.add(keep);
@@ -128,8 +128,8 @@ export async function importWorks(ctx: Ctx): Promise<void> {
   }
 
   await importCredits(ctx, songs);
-  // Public notes for people that the user's credit texts make (name-fixes.ts), such as a pseudonym.
-  for (const [name, body] of PERSON_NOTES) {
+  // Public notes for people that the user's credit texts make (reviewed list), such as a pseudonym.
+  for (const [name, body] of ctx.settings.nameFixes.personNotes) {
     const personId = ctx.personByName.get(normalizeName(name));
     if (personId !== undefined) ctx.note(personId, body, true, `name-fixes:${slugify(name)}`);
   }
@@ -142,11 +142,11 @@ function bool01(row: Record<string, unknown>, key: string): boolean {
 }
 
 /** The old songs whose credit text says "Traditional" (item 121). They get the marker. */
-function traditionalSongs(songs: Array<Record<string, unknown>>): Set<number> {
+function traditionalSongs(ctx: Ctx, songs: Array<Record<string, unknown>>): Set<number> {
   const out = new Set<number>();
   for (const row of songs) {
     for (const { field } of CREDIT_FIELDS) {
-      const text = creditText(row, field);
+      const text = creditText(ctx, row, field);
       if (text && parseTraditional(text)) out.add(Number(row.id));
     }
   }
@@ -171,9 +171,9 @@ const HUNTER_FORMS = new Set(["robert hunter", "hunter", "bob hunter", "robert c
 
 /** A person for a name in credit text: an existing one with that name, or a new one. */
 async function personForName(ctx: Ctx, written: string, legacyId: string): Promise<number> {
-  // Another spelling of a person the archive has (name-fixes.ts): use that person's name.
-  const same = SAME_PERSON.get(normalizeName(written));
-  if (same !== undefined) ctx.line("Credit names that are another spelling of a person (name-fixes.ts)", `${legacyId}: "${written}" is "${same}"`);
+  // Another spelling of a person the archive has (reviewed list): use that person's name.
+  const same = ctx.settings.nameFixes.samePerson.get(normalizeName(written));
+  if (same !== undefined) ctx.line("Credit names that are another spelling of a person (reviewed list)", `${legacyId}: "${written}" is "${same}"`);
   const name = same ?? written;
   const normalized = normalizeName(name);
   // Robert Hunter's usual name forms are the seeded person, never a new one.
@@ -213,7 +213,7 @@ async function importCredits(ctx: Ctx, songs: Array<Record<string, unknown>>): P
     const oldId = Number(row.id);
     const workId = ctx.workBySong.get(oldId) as number;
     for (const { field, roles } of CREDIT_FIELDS) {
-      const text = creditText(row, field);
+      const text = creditText(ctx, row, field);
       if (!text) continue;
       const legacyId = `songs:${oldId}:${camel(field)}`;
       // Item 121: odd credits go on the review list, with no credit.
@@ -255,9 +255,9 @@ async function importCredits(ctx: Ctx, songs: Array<Record<string, unknown>>): P
   }
   for (const entry of names.filter((n) => isSurnameOnly(n.name))) {
     const word = normalizeName(entry.name).replace(/[^a-z0-9]/g, "");
-    // A full name the user gave for this song (name-fixes.ts), or a known arranger: the old text
+    // A full name the user gave for this song (reviewed list), or a known arranger: the old text
     // names only the surname.
-    const alias = creditFullName(entry.legacyId, word) ?? (entry.roles.includes("arrangement") ? KNOWN_ARRANGERS.get(word) : undefined);
+    const alias = creditFullName(ctx.settings.nameFixes, entry.legacyId, word) ?? (entry.roles.includes("arrangement") ? KNOWN_ARRANGERS.get(word) : undefined);
     if (alias !== undefined) {
       personFor.set(entry, await personForName(ctx, alias, entry.legacyId));
       ctx.line("Surname-only credit names resolved to a full-name person", `${entry.legacyId}: "${entry.name}" is "${alias}"`);
@@ -267,7 +267,7 @@ async function importCredits(ctx: Ctx, songs: Array<Record<string, unknown>>): P
     if (matches.length === 1) {
       // Exactly one person has the word. With several (McDonald: Country Joe, Kathi, Joe; or Dave
       // and David Freiberg) the import never guesses (HSA-173): the user names the person in
-      // name-fixes.ts, and until then the name stays as written, on the person-merge list.
+      // the reviewed list, and until then the name stays as written, on the person-merge list.
       personFor.set(entry, matches[0]);
       ctx.line("Surname-only credit names resolved to a full-name person", `${entry.legacyId}: "${entry.name}" is person ${matches[0]}`);
     } else {

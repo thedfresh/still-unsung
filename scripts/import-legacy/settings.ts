@@ -4,7 +4,9 @@ import type { Settings } from "./context.ts";
 // Settings and safety checks of the legacy import (HSA-37). The script writes only to a
 // development, test or staging database, and only outside the repository for its output.
 
-export interface RunSettings extends Settings {
+export interface RunSettings extends Omit<Settings, "nameFixes"> {
+  /** The private file with the reviewed list (name-fixes.ts). */
+  nameFixesFile: string;
   targetUrl: string;
   legacyUrl: string;
   legacySchema: string;
@@ -23,6 +25,7 @@ export function readSettings(env: Record<string, string | undefined>): RunSettin
     legacyUrl: required(env, "LEGACY_DATABASE_URL"),
     legacySchema: env.LEGACY_SCHEMA || "public",
     outputDir: required(env, "IMPORT_OUTPUT_DIR"),
+    nameFixesFile: required(env, "IMPORT_NAME_FIXES_FILE"),
     zotero: {
       legacySetlistList: required(env, "ZOTERO_KEY_LEGACY_SETLIST_LIST"),
       gdsets: required(env, "ZOTERO_KEY_GDSETS"),
@@ -54,9 +57,9 @@ export function assertSafeTarget(targetUrl: string, legacyUrl: string): void {
 }
 
 /** Proposal files and the report quote old notes, so they never go inside the repository. */
-export function assertOutsideRepo(outputDir: string, repoRoot: string): void {
+export function assertOutsideRepo(outputDir: string, repoRoot: string, setting = "IMPORT_OUTPUT_DIR"): void {
   const relative = path.relative(path.resolve(repoRoot), path.resolve(outputDir));
   if (relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative))) {
-    throw new Error(`IMPORT_OUTPUT_DIR (${outputDir}) is inside the repository. Choose a folder outside it.`);
+    throw new Error(`${setting} (${outputDir}) is inside the repository. Choose a place outside it.`);
   }
 }

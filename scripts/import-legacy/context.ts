@@ -1,4 +1,5 @@
 import pg, { type Pool } from "pg";
+import type { NameFixes } from "./name-fixes.ts";
 import type { EntityKind } from "@/generated/prisma/enums";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { chunk, type NoteHint, type Row } from "./rules.ts";
@@ -7,6 +8,8 @@ import { chunk, type NoteHint, type Row } from "./rules.ts";
 // from old rows to new records, and the collectors that feed the report and the proposals.
 
 export interface Settings {
+  /** The import's reviewed list (name-fixes.ts), read from a private file. */
+  nameFixes: NameFixes;
   /** Zotero keys of the three sources that must exist first (plan section 2). */
   zotero: { legacySetlistList: string; gdsets: string; whitegum: string };
   /** Sign-in emails of the two accounts (item 89). From the environment, never from the repo. */

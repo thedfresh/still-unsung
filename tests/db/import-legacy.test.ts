@@ -7,6 +7,7 @@ import { createPrismaClient } from "@/lib/db";
 import { listShows } from "@/lib/data/shows/list";
 import { runImport } from "../../scripts/import-legacy/index";
 import { buildLegacyFixture, dropLegacyFixture, LEGACY_SCHEMA } from "../support/legacy-fixture";
+import { TEST_NAME_FIXES } from "../support/name-fixes-fixture";
 
 // Runs the whole legacy import against a small invented copy of the old database (a schema of
 // the test database) and checks each mapping rule on the result. No production data.
@@ -20,6 +21,7 @@ const settings = {
   zotero: { legacySetlistList: "TESTKEY1", gdsets: "TESTKEY2", whitegum: "TESTKEY3" },
   curatorEmail: "curator@example.test",
   agentEmail: "agent@example.test",
+  nameFixes: TEST_NAME_FIXES,
 };
 
 beforeAll(async () => {
@@ -480,10 +482,10 @@ describe("legacy import: works, people and places", () => {
   });
 
   it("never guesses between several people with a surname: keeps it as written and lists the merge (HSA-173); lists a name with no match", async () => {
-    // "Dave Freiberg" is another spelling of David Freiberg (name-fixes.ts): one person.
+    // "Dave Freiberg" is another spelling of David Freiberg (the reviewed list): one person.
     expect((await creditsOf("songs:17")).lines).toEqual(["words:David Freiberg"]);
     expect(await prisma.person.count({ where: { name: "Dave Freiberg" } })).toBe(0);
-    // David and Cass Freiberg both match "Freiberg". The import does not choose; name-fixes.ts does.
+    // David and Cass Freiberg both match "Freiberg". The import does not choose; the reviewed list does.
     expect((await creditsOf("songs:18")).lines).toEqual(["words:Freiberg"]);
     expect(await prisma.person.count({ where: { name: "Freiberg" } })).toBe(1);
     const merges = JSON.parse(await readFile(path.join(outputDir, "proposals", "06-person-merges.json"), "utf8")).rows as Array<{ name: string; reason: string }>;

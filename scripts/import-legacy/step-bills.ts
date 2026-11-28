@@ -1,16 +1,13 @@
 import type { Ctx } from "./context.ts";
 import { bulk, newEntities, uniqueKey } from "./context.ts";
-import { BILLED_AS, BILL_ACTS, BILL_OVERRIDES, FESTIVAL_EDITIONS, type BillAct, type BillRow } from "./name-fixes.ts";
+import { actKey, type BillAct, type BillRow } from "./name-fixes.ts";
 import { normalizeName, num, slugify, str } from "./rules.ts";
 
 // Data-model items 82 and 124: who else was on the bill moves out of the old billing text and
 // notes into bill rows; festivals become one show group per edition, with their lineup as the
 // group's bill. Runs after shows, bands and people exist.
 
-/** An act's key in BILL_ACTS: normalized, without a leading "the", without a trailing period. */
-export function actKey(text: string): string {
-  return normalizeName(text).replace(/^the\s+/, "").replace(/[.\s]+$/, "");
-}
+export { actKey };
 
 /** The comment part of an old private note, where "Comfort opened for…" usually sits. */
 function sentences(text: string): string[] {
@@ -27,8 +24,8 @@ function sentences(text: string): string[] {
  */
 export function readBill(billing: string | null, notes: string | null): BillRow[] | null {
   const texts = [billing, ...sentences(notes ?? "")].filter((t): t is string => !!t);
-  // The most precise wording wins wherever it sits: the 2003 notes say "between Bob Dylan and The
-  // Dead's sets" where the billing field only says "Opened for The Dead".
+  // The most precise wording wins wherever it sits: notes can say "between X and Y's sets" where
+  // the billing field only says "Opened for Y".
   for (const text of texts) {
     const around = /performed between (.+?) and (.+?)['’]s sets/i.exec(text);
     if (around) {
@@ -48,7 +45,7 @@ export function readBill(billing: string | null, notes: string | null): BillRow[
       return [...heads.map((act) => ({ act, role: "HEADLINER" as const })), { act: "show", role: "OPENER" }];
     }
   }
-  // "Peter Rowan opened", "James Montgomery and Peter Rowan opened": the show's act headlines.
+  // "X opened", "X and Y opened": the show's act headlines.
   for (const text of texts) {
     const opener = /([A-Z][\w.'’&]*(?:\s+(?:&|and|[A-Z][\w.'’&]*))*)\s+opened\b(?!\s+for)/.exec(text);
     if (opener) {
@@ -73,7 +70,7 @@ async function actRecord(ctx: Ctx, act: BillAct, made: Map<string, { band?: numb
     else {
       const [id] = await newEntities(ctx.db, "BAND", [true]);
       await ctx.db.band.create({ data: { id, name: act.name, isHunterBand: false, legacyId: "name-fixes:bill" } });
-      ctx.line("Bands made for bills (name-fixes.ts)", `band ${id}: ${act.name}`);
+      ctx.line("Bands made for bills (reviewed list)", `band ${id}: ${act.name}`);
       found = { band: id };
     }
   } else {
@@ -83,7 +80,7 @@ async function actRecord(ctx: Ctx, act: BillAct, made: Map<string, { band?: numb
       const [id] = await newEntities(ctx.db, "PERSON", [true]);
       await ctx.db.person.create({ data: { id, name: act.name, key: uniqueKey(ctx, slugify(act.name)), legacyId: "name-fixes:bill" } });
       ctx.personByName.set(normalizeName(act.name), id);
-      ctx.line("People made for bills (name-fixes.ts)", `person ${id}: ${act.name}`);
+      ctx.line("People made for bills (reviewed list)", `person ${id}: ${act.name}`);
       found = { person: id };
     }
   }
@@ -111,24 +108,24 @@ export async function importBills(ctx: Ctx): Promise<void> {
     const showId = ctx.showByEvent.get(oldId);
     if (showId === undefined) continue;
     const notes = [str(row, "public_notes"), str(row, "private_notes")].filter(Boolean).join("\n");
-    const bill = BILL_OVERRIDES.get(oldId) ?? readBill(str(row, "billing"), notes);
+    const bill = ctx.settings.nameFixes.billOverrides.get(oldId) ?? readBill(str(row, "billing"), notes);
     if (!bill) continue;
-    const unknown = bill.filter((r) => r.act !== "show" && !BILL_ACTS.has(r.act));
+    const unknown = bill.filter((r) => r.act !== "show" && !ctx.settings.nameFixes.billActs.has(r.act));
     if (unknown.length > 0) {
       ctx.line("Bills with an act not on the reviewed list (no bill made)", `events:${oldId}: ${unknown.map((r) => r.act).join(", ")}`);
       continue;
     }
     // The show's own act: its band, or Robert Hunter.
     const ownBand = ctx.bandByBand.get(num(row, "primary_band_id") ?? -1) ?? hunterBand;
-    // A set Hunter sat in on with the headliner itself (1980: the JGB's set, whose notes repeat
-    // "Opened for the Jerry Garcia Band" from his own set that night) gets no bill.
-    const heads = await Promise.all(bill.filter((r) => r.act !== "show").map((r) => actRecord(ctx, BILL_ACTS.get(r.act) as BillAct, made)));
+    // A set Hunter sat in on with the headliner itself (its notes can repeat "Opened for X" from
+    // his own set that night) gets no bill.
+    const heads = await Promise.all(bill.filter((r) => r.act !== "show").map((r) => actRecord(ctx, ctx.settings.nameFixes.billActs.get(r.act) as BillAct, made)));
     if (ownBand !== undefined && heads.some((h) => h.band === ownBand)) {
       ctx.line("Bills not made: the show's own band is on its bill (a sat-in set)", `events:${oldId}`);
       continue;
     }
     for (const [index, entry] of bill.entries()) {
-      const act = entry.act === "show" ? (ownBand !== undefined ? { band: ownBand } : { person: ctx.fixedPerson.hunter }) : await actRecord(ctx, BILL_ACTS.get(entry.act) as BillAct, made);
+      const act = entry.act === "show" ? (ownBand !== undefined ? { band: ownBand } : { person: ctx.fixedPerson.hunter }) : await actRecord(ctx, ctx.settings.nameFixes.billActs.get(entry.act) as BillAct, made);
       rows.push({ showId, ...act, role: entry.role, position: index + 1, certainty: "CONFIRMED" });
     }
     handled.add(showId);
@@ -137,10 +134,10 @@ export async function importBills(ctx: Ctx): Promise<void> {
 
   // Festivals: one show group per edition, its shows as members, its lineup as the group's bill.
   const members: Array<{ groupId: number; showId: number }> = [];
-  for (const [name, edition] of FESTIVAL_EDITIONS) {
+  for (const [name, edition] of ctx.settings.nameFixes.festivalEditions) {
     const [groupId] = await newEntities(ctx.db, "SHOW_GROUP", [true]);
     await ctx.db.showGroup.create({ data: { id: groupId, name, showGroupKindId: ctx.list.showGroupKind.get(edition.kind) as number, slug: slugify(name) } });
-    ctx.line("Festival editions (name-fixes.ts)", `show group ${groupId}: ${name}`);
+    ctx.line("Festival editions (reviewed list)", `show group ${groupId}: ${name}`);
     for (const oldId of edition.events) {
       const showId = ctx.showByEvent.get(oldId);
       if (showId !== undefined) {
@@ -149,7 +146,7 @@ export async function importBills(ctx: Ctx): Promise<void> {
       }
     }
     for (const [index, key] of (edition.bill ?? []).entries()) {
-      const act = await actRecord(ctx, BILL_ACTS.get(key) as BillAct, made);
+      const act = await actRecord(ctx, ctx.settings.nameFixes.billActs.get(key) as BillAct, made);
       rows.push({ showGroupId: groupId, ...act, role: "CO_BILL", position: index + 1, certainty: edition.certainty ?? "CONFIRMED" });
     }
   }
@@ -173,12 +170,12 @@ export async function importBills(ctx: Ctx): Promise<void> {
   });
 
   // Billed-as names that only the notes give (from ads).
-  for (const [oldId, billedAs] of BILLED_AS) {
+  for (const [oldId, billedAs] of ctx.settings.nameFixes.billedAs) {
     const showId = ctx.showByEvent.get(oldId);
     if (showId === undefined) continue;
     await ctx.db.show.update({ where: { id: showId }, data: { billedAs } });
     handled.add(showId);
-    ctx.line("Billed-as names from the notes (name-fixes.ts)", `events:${oldId}: ${billedAs}`);
+    ctx.line("Billed-as names from the notes (reviewed list)", `events:${oldId}: ${billedAs}`);
   }
 
   // The bill list keeps only the shows this step did not settle.
