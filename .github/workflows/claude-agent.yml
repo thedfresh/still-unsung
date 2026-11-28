@@ -188,7 +188,7 @@ jobs:
       - name: Check out the planning repo read-only
         uses: actions/checkout@v7
         with:
-          repository: thedfresh/hunter-setlist-archive
+          repository: thedfresh/still-unsung-private
           ref: main
           token: ${{ secrets.REFERENCE_REPO_TOKEN }}
           path: reference
@@ -231,8 +231,8 @@ jobs:
             Read this repo's CLAUDE.md first (public rules, conventions, where things live).
             Rules (also in /tmp/reference/CLAUDE.md → "Jira workflow"; read it next, and
             /tmp/reference/PLAN.md and /tmp/reference/docs/ for decisions and specs. /tmp/reference is
-            the private planning repo plus the old app, read-only; its freeze rules are about the old
-            app and don't apply to this repository):
+            the private planning repo (still-unsung-private), read-only; its rule on the frozen old
+            prod droplet is about the old app and doesn't apply to this repository):
             - Jira site dfresh.atlassian.net, project HSA. Use the jira MCP tools; you are signed in as
               the Jira user "Claude". If the jira tools are missing or fail, stop and say exactly that
               (tool names and error) in your final message.
@@ -441,7 +441,7 @@ jobs:
       - name: Check out the planning repo read-only
         uses: actions/checkout@v7
         with:
-          repository: thedfresh/hunter-setlist-archive
+          repository: thedfresh/still-unsung-private
           ref: main
           token: ${{ secrets.REFERENCE_REPO_TOKEN }}
           path: reference
