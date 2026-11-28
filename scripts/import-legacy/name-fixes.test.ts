@@ -15,8 +15,10 @@ describe("the reviewed list", () => {
     expect(noNameFixes().billActs.size).toBe(0);
   });
 
-  it("refuses an export it does not read, and one that is not a Map", () => {
-    expect(() => nameFixesFrom({ WHITEGUM_LINKS: new Map() })).toThrow(/WHITEGUM_LINKS/);
+  it("reports an export it does not read, and refuses one that is not a Map", () => {
+    const ignored: string[] = [];
+    nameFixesFrom({ WHITEGUM_LINKS: new Map() }, (names) => ignored.push(...names));
+    expect(ignored).toEqual(["WHITEGUM_LINKS"]);
     expect(() => nameFixesFrom({ BILLED_AS: [[1, "x"]] })).toThrow(/not a Map/);
   });
 

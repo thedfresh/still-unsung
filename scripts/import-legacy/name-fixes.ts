@@ -79,8 +79,11 @@ export function noNameFixes(): NameFixes {
   return Object.fromEntries(Object.keys(EXPORTS).map((key) => [key, new Map()])) as unknown as NameFixes;
 }
 
-/** Builds the fixes from a module's exports. A missing export is an empty list. */
-export function nameFixesFrom(module: Record<string, unknown>): NameFixes {
+/**
+ * Builds the fixes from a module's exports. A missing export is an empty list. Exports this code
+ * does not read are passed to `ignored` (the list can be ahead of the code: a pull request adds both).
+ */
+export function nameFixesFrom(module: Record<string, unknown>, ignored: (names: string[]) => void = () => {}): NameFixes {
   const fixes = noNameFixes() as unknown as Record<string, unknown>;
   for (const [key, name] of Object.entries(EXPORTS)) {
     const value = module[name];
@@ -89,7 +92,7 @@ export function nameFixesFrom(module: Record<string, unknown>): NameFixes {
     fixes[key] = value;
   }
   const unknown = Object.keys(module).filter((name) => name !== "default" && !Object.values(EXPORTS).includes(name));
-  if (unknown.length > 0) throw new Error(`The reviewed list exports names the import does not read: ${unknown.join(", ")}.`);
+  if (unknown.length > 0) ignored(unknown);
   return fixes as unknown as NameFixes;
 }
 
@@ -128,7 +131,9 @@ export function checkNameFixes(fixes: NameFixes): string[] {
 
 /** Reads and checks the private list. Throws when the file is missing or unsound. */
 export async function loadNameFixes(file: string): Promise<NameFixes> {
-  const fixes = nameFixesFrom((await import(pathToFileURL(file).href)) as Record<string, unknown>);
+  const fixes = nameFixesFrom((await import(pathToFileURL(file).href)) as Record<string, unknown>, (names) =>
+    console.warn(`The reviewed list exports names this import does not read yet: ${names.join(", ")}.`),
+  );
   const problems = checkNameFixes(fixes);
   if (problems.length > 0) throw new Error(`The reviewed list (${file}) has mistakes:\n- ${problems.join("\n- ")}`);
   return fixes;
