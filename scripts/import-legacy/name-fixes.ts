@@ -57,6 +57,30 @@ export interface NameFixes {
   festivalEditions: ReadonlyMap<string, FestivalEdition>;
   /** BILLED_AS. Old event ID → how the show was billed, when only the notes say it. */
   billedAs: ReadonlyMap<number, string>;
+  /** SEGMENT_FIXES. Old performance ID → fixes to its segment from the review lists. */
+  segmentFixes: ReadonlyMap<number, SegmentFix>;
+  /** DROPPED_EVENTS. Old event ID → why it is not imported (Hunter did not play; data-model item 85). */
+  droppedEvents: ReadonlyMap<number, string>;
+  /** DROPPED_SETS. Old set ID → why it is not imported. */
+  droppedSets: ReadonlyMap<number, string>;
+  /** SHOWS_WITHOUT_HUNTER. Old event ID → why; the show is kept with Hunter absent (data-model item 125). */
+  showsWithoutHunter: ReadonlyMap<number, string>;
+  /** SET_NOTES. Old set ID → a public note, such as for a placeholder set Hunter did not play. */
+  setNotes: ReadonlyMap<number, string>;
+  /** REVIEWED_ROWS. A review list's name → (legacy ID → why): rows settled with no data change. */
+  reviewedRows: ReadonlyMap<string, ReadonlyMap<string, string>>;
+}
+
+/**
+ * A fix to one segment. `delivery`: how it was delivered. `playedCertainty`: how sure it is that it
+ * was played (data-model item 126). `hunterAbsent`: Hunter did not play on it (item 125).
+ * `refile`: move its review-list row to another list, because the note is about something else.
+ */
+export interface SegmentFix {
+  delivery?: "SUNG_A_CAPPELLA";
+  playedCertainty?: "PROBABLE";
+  hunterAbsent?: true;
+  refile?: "18-quotes-and-teases";
 }
 
 /** The export name in the private file for each field. */
@@ -72,6 +96,12 @@ const EXPORTS: Record<keyof NameFixes, string> = {
   billOverrides: "BILL_OVERRIDES",
   festivalEditions: "FESTIVAL_EDITIONS",
   billedAs: "BILLED_AS",
+  segmentFixes: "SEGMENT_FIXES",
+  droppedEvents: "DROPPED_EVENTS",
+  droppedSets: "DROPPED_SETS",
+  showsWithoutHunter: "SHOWS_WITHOUT_HUNTER",
+  setNotes: "SET_NOTES",
+  reviewedRows: "REVIEWED_ROWS",
 };
 
 /** A list with no fixes: each field empty. */
