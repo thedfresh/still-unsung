@@ -1,32 +1,47 @@
 import { describe, expect, it } from "vitest";
-import { CREDIT_FULL_NAMES, MUSICIAN_FULL_NAMES, SAME_PERSON, creditFullName } from "./name-fixes.ts";
-import { normalizeName } from "./rules.ts";
+import { checkNameFixes, creditFullName, nameFixesFrom, noNameFixes } from "./name-fixes.ts";
 
-describe("name fixes", () => {
-  it("keys each credit fix by one lower-case word, as the import compares it", () => {
-    for (const names of CREDIT_FULL_NAMES.values()) {
-      for (const [word, full] of names) {
-        expect(word).toMatch(/^[a-z0-9]+$/);
-        expect(full).toContain(" ");
-      }
-    }
+// Invented entries only: the real reviewed list is private.
+const fixes = nameFixesFrom({
+  CREDIT_FULL_NAMES: new Map([[1, new Map([["smith", "Alice Smith"]])], [2, new Map([["jones", "Bob Jones"]])]]),
+  BILL_ACTS: new Map([["test band", { kind: "band", name: "Test Band" }]]),
+  BILL_OVERRIDES: new Map([[5, [{ act: "test band", role: "HEADLINER" }, { act: "show", role: "OPENER" }]]]),
+});
+
+describe("the reviewed list", () => {
+  it("reads each export into its field, and a missing export as an empty list", () => {
+    expect(fixes.creditFullNames.size).toBe(2);
+    expect(fixes.whitegumPages.size).toBe(0);
+    expect(noNameFixes().billActs.size).toBe(0);
   });
 
-  it("finds a fix only on its own song", () => {
-    expect(creditFullName("songs:171:musicBy", "welnick")).toBe("Vince Welnick");
-    expect(creditFullName("songs:172:musicBy", "welnick")).toBeUndefined();
-    expect(creditFullName("musicians:91", "welnick")).toBeUndefined();
+  it("reports an export it does not read, and refuses one that is not a Map", () => {
+    const ignored: string[] = [];
+    nameFixesFrom({ WHITEGUM_LINKS: new Map() }, (names) => ignored.push(...names));
+    expect(ignored).toEqual(["WHITEGUM_LINKS"]);
+    expect(() => nameFixesFrom({ BILLED_AS: [[1, "x"]] })).toThrow(/not a Map/);
   });
 
-  it("gives Pigpen and McKernan the same person", () => {
-    expect(creditFullName("songs:16:lyricsBy", "pigpen")).toBe(creditFullName("songs:139:musicBy", "mckernan"));
+  it("finds a credit fix only on its own song", () => {
+    expect(creditFullName(fixes, "songs:1:musicBy", "smith")).toBe("Alice Smith");
+    expect(creditFullName(fixes, "songs:2:musicBy", "smith")).toBeUndefined();
+    expect(creditFullName(fixes, "musicians:1", "smith")).toBeUndefined();
   });
 
-  it("names each one-name musician in full", () => {
-    for (const fix of MUSICIAN_FULL_NAMES.values()) expect(fix.name).toBe(`${fix.firstName} ${fix.lastName}`);
+  it("finds no mistakes in a sound list", () => {
+    expect(checkNameFixes(fixes)).toEqual([]);
   });
 
-  it("keys each other spelling as the import normalizes it", () => {
-    for (const key of SAME_PERSON.keys()) expect(normalizeName(key)).toBe(key);
+  it("reports the mistakes that would make the import skip or misread a fix", () => {
+    const bad = nameFixesFrom({
+      CREDIT_FULL_NAMES: new Map([[1, new Map([["Smith", "Smith"]])]]),
+      SAME_PERSON: new Map([["Dave  Jones", "David Jones"]]),
+      MUSICIAN_FULL_NAMES: new Map([[3, { name: "Al Smith", firstName: "Alan", lastName: "Smith" }]]),
+      BILL_ACTS: new Map([["The Band.", { kind: "band", name: "The Band" }]]),
+      FESTIVAL_EDITIONS: new Map([["Test Fest 1980", { kind: "festival", events: [1], bill: ["nobody"] }]]),
+    });
+    const problems = checkNameFixes(bad);
+    expect(problems).toHaveLength(6);
+    expect(problems.join("\n")).toMatch(/"nobody" is on a bill/);
   });
 });

@@ -1,61 +1,53 @@
 import { describe, expect, it } from "vitest";
-import { BILL_ACTS, BILL_OVERRIDES, FESTIVAL_EDITIONS } from "./name-fixes.ts";
 import { actKey, readBill } from "./step-bills.ts";
 
+// Invented acts and wording in the shapes the old billing field and notes use.
 describe("readBill (data-model item 124)", () => {
   it("reads 'Opened for X' from the billing field: X headlines, the show's act opens", () => {
-    expect(readBill("Opened for the Jerry Garcia Band", null)).toEqual([
-      { act: "jerry garcia band", role: "HEADLINER" },
+    expect(readBill("Opened for the Test Band", null)).toEqual([
+      { act: "test band", role: "HEADLINER" },
       { act: "show", role: "OPENER" },
     ]);
-    expect(readBill("Comfort opened for Robert Palmer", null)?.[0]).toEqual({ act: "robert palmer", role: "HEADLINER" });
-    expect(readBill('Opened for The Other Ones at the "Terrapin Station Reunion"', null)?.[0].act).toBe("other ones");
+    expect(readBill("Test Trio opened for Alice Smith", null)?.[0]).toEqual({ act: "alice smith", role: "HEADLINER" });
+    expect(readBill('Opened for The Test Band at the "Test Reunion"', null)?.[0].act).toBe("test band");
   });
 
   it("reads the notes when the billing field is empty", () => {
-    expect(readBill(null, "Contributor: DeadBase IX. Comments: Opened for the Jerry Garcia Band. *With JGB.")?.[0].act).toBe("jerry garcia band");
+    expect(readBill(null, "Contributor: A. Taper. Comments: Opened for the Test Band. *With Test Band.")?.[0].act).toBe("test band");
   });
 
   it("makes a set break for 'Performed between X sets'", () => {
-    expect(readBill("Performed between The Other Ones sets", null)).toEqual([
-      { act: "other ones", role: "HEADLINER" },
+    expect(readBill("Performed between The Test Band sets", null)).toEqual([
+      { act: "test band", role: "HEADLINER" },
       { act: "show", role: "SET_BREAK" },
     ]);
   });
 
   it("lets 'between X and Y's sets' in the notes win over 'Opened for' in the billing field", () => {
-    expect(readBill("Opened for The Dead", "Notes: (performed between Bob Dylan and The Dead's sets)")).toEqual([
-      { act: "bob dylan", role: "HEADLINER" },
+    expect(readBill("Opened for The Test Band", "Notes: (performed between Alice Smith and The Test Band's sets)")).toEqual([
+      { act: "alice smith", role: "HEADLINER" },
       { act: "show", role: "SET_BREAK" },
-      { act: "dead", role: "HEADLINER" },
+      { act: "test band", role: "HEADLINER" },
     ]);
   });
 
   it("reads 'X opened' from the notes: the show's act headlines, X opens", () => {
-    expect(readBill(null, "Contributor: B.G.. Recordings: Audience. Comments: Tom Constanten opened. *With Tom Constanten.")).toEqual([
+    expect(readBill(null, "Contributor: A. Taper. Recordings: Audience. Comments: Bob Jones opened. *With Bob Jones.")).toEqual([
       { act: "show", role: "HEADLINER" },
-      { act: "tom constanten", role: "OPENER" },
+      { act: "bob jones", role: "OPENER" },
     ]);
-    expect(readBill(null, "James Montgomery and Peter Rowan opened. Tape cut.")?.map((r) => r.act)).toEqual(["show", "james montgomery", "peter rowan"]);
-    expect(readBill(null, "The show opened with Bertha.")).toBeNull();
+    expect(readBill(null, "Alice Smith and Bob Jones opened. Tape cut.")?.map((r) => r.act)).toEqual(["show", "alice smith", "bob jones"]);
+    expect(readBill(null, "The show opened with a test song.")).toBeNull();
   });
 
   it("reads no bill from a billed name or a festival name", () => {
-    expect(readBill('Robert Hunter & Barry Melton "The Fish"', null)).toBeNull();
-    expect(readBill("Furthur Festival", null)).toBeNull();
+    expect(readBill('Alice Smith & Bob Jones "The Duo"', null)).toBeNull();
+    expect(readBill("Test Festival", null)).toBeNull();
   });
 });
 
-describe("the reviewed bill lists", () => {
-  it("names only acts that are on the reviewed list", () => {
-    const keys = [
-      ...[...BILL_OVERRIDES.values()].flat().map((r) => r.act).filter((a) => a !== "show"),
-      ...[...FESTIVAL_EDITIONS.values()].flatMap((e) => e.bill ?? []),
-    ];
-    for (const key of keys) expect(BILL_ACTS.has(key)).toBe(true);
-  });
-
-  it("keys each act as actKey writes it", () => {
-    for (const key of BILL_ACTS.keys()) expect(actKey(key)).toBe(key);
+describe("actKey", () => {
+  it("drops a leading 'the' and a trailing period", () => {
+    expect(actKey("The Test Band.")).toBe("test band");
   });
 });

@@ -1,5 +1,4 @@
 import { bulk, newEntities, uniqueKey, type Ctx } from "./context.ts";
-import { MUSICIAN_FULL_NAMES } from "./name-fixes.ts";
 import { bool, countryOf, dateOf, dateParts, isFestivalName, isUnknownName, isUnknownVenue, normalizeName, num, slugify, str, type Row } from "./rules.ts";
 
 // Steps 2: people, bands and places (plan section 4: Musician and Contributor, Band and
@@ -68,9 +67,9 @@ export async function importPeople(ctx: Ctx): Promise<void> {
       ctx.line("Musicians that are fixed people", `musicians:${id} is the fixed person ${normalized === "audience" ? "Audience" : "Robert Hunter"}`);
       continue;
     }
-    // A one-name musician the user named in full (name-fixes.ts).
-    const full = MUSICIAN_FULL_NAMES.get(id);
-    if (full) ctx.line("One-name musicians given their full name (name-fixes.ts)", `musicians:${id}: "${name}" is "${full.name}"`);
+    // A one-name musician the user named in full (reviewed list).
+    const full = ctx.settings.nameFixes.musicianFullNames.get(id);
+    if (full) ctx.line("One-name musicians given their full name (reviewed list)", `musicians:${id}: "${name}" is "${full.name}"`);
     toMake.push({
       legacyId: `musicians:${id}`,
       name: full?.name ?? name,

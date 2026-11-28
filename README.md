@@ -130,6 +130,10 @@ Before the run:
 2. Copy the settings at the end of `.env.example` into `.env`. Fill in the Zotero keys of the three
    sources (legacy setlist list, GDSets, Whitegum) and the output folder.
 3. Put the output folder outside this repository. The proposal files quote old notes.
+4. Set `IMPORT_NAME_FIXES_FILE` to the reviewed list: the fixes the curator approved in data
+   grooming. It is a private file outside this repository, because its entries name old records
+   and repeat old notes. `scripts/import-legacy/name-fixes.ts` describes its exports and checks it
+   at the start of the run.
 
 Run it:
 
