@@ -183,8 +183,8 @@ jobs:
           fi
           echo "START_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
-      # The planning repo's main holds the current CLAUDE.md, PLAN.md and docs. Its deploy workflow
-      # is turned off (2026-11-12), so planning commits go straight to its main.
+      # The planning repo (still-unsung-private) holds the current CLAUDE.md, PLAN.md and docs on
+      # its main. It has no deploy workflow; planning commits go straight to its main.
       - name: Check out the planning repo read-only
         uses: actions/checkout@v7
         with:
@@ -246,8 +246,9 @@ jobs:
             - Follow README.md and the repo's conventions. Run `npm run build` and `npm test`; run
               `npm run test:e2e` when pages change. Everything must pass before you commit.
             - Commit on ${{ env.BRANCH }} only. Commit messages end with "Refs: ${{ env.TICKET }}".
-            - Never copy private material from /tmp/reference into this repo, never commit secrets, production data or private research
-              material: this repository is public.
+            - This repository is public. Never commit secrets. Never copy bulk data from /tmp/reference
+              (dumps, lists of records, the reviewed list, private notes); an old ID, a name or a short
+              quote is fine when the work needs it.
             - Write an executive summary (rules below) to ${{ env.AGENT_TMP }}/summary.md. Then write the
               pull request description to ${{ env.AGENT_TMP }}/pr-body.md: the same summary first, then
               the sections "What changed and why", "What to check" (exact steps), "Migration or risk",

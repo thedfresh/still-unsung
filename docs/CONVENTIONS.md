@@ -223,8 +223,8 @@ and a test.
   separate script backfills existing rows in batches; (4) a later deploy drops the old column.
   (review)
 - Never edit a migration that is already on `main`. Add a new one. (review)
-- Test data is synthetic. Never put production data in a migration, seed or test: nothing in
-  the repository holds production data. The data import (the one-time copy of the old
+- Test data is invented. Never put bulk production data in a migration, seed or test (an old ID
+  or a name in a comment or test is fine when the work needs it). The data import (the one-time copy of the old
   database) is a script, not a schema migration. It reads production data at run time and
   never stores it in the repository. (review)
 
