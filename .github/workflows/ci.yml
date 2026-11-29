@@ -2,9 +2,10 @@
 # Builds (type check + lint + Next build), runs the unit and database tests against a
 # throwaway Postgres 18, then the Playwright + axe checks at phone, tablet and desktop widths.
 #
-# CI deliberately runs on every change, docs included: it's free on a public repo, and a
-# required check that is skipped would block docs-only PRs once branch protection is on.
-# Skipping work for docs-only changes belongs to the deploy workflow (HSA-21).
+# A change that touches only docs (Markdown files, docs/, LICENSE) skips "Build and test".
+# The skip is a job-level `if`, not a path filter on the workflow: GitHub counts a skipped job
+# as passed for a required check, but a workflow that never starts leaves the check pending
+# and blocks the merge.
 name: CI
 
 on:
@@ -20,8 +21,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Find what changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Is anything other than docs changed?
+        id: diff
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # No usable base (a new branch, or a force push): run everything.
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          files=$(git diff --name-only "$(git merge-base "$BASE" "$HEAD")" "$HEAD")
+          echo "$files"
+          other=$(echo "$files" | grep -v -E '(\.md$|^docs/|^LICENSE$)' | grep -v '^$' || true)
+          if [ -n "$other" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
+
   check:
     name: Build and test
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Playwright's image already has Node 26, Chromium and its system libraries, so a run never
