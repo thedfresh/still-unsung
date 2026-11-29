@@ -59,6 +59,8 @@ export interface NameFixes {
   billedAs: ReadonlyMap<number, string>;
   /** SEGMENT_FIXES. Old performance ID → fixes to its segment from the review lists. */
   segmentFixes: ReadonlyMap<number, SegmentFix>;
+  /** SHOW_CERTAINTY. Old event ID → the show's certainties, replacing what the old flags gave. */
+  showCertainty: ReadonlyMap<number, ShowCertaintyFix>;
   /** DROPPED_EVENTS. Old event ID → why it is not imported (Hunter did not play; data-model item 85). */
   droppedEvents: ReadonlyMap<number, string>;
   /** DROPPED_SETS. Old set ID → why it is not imported. */
@@ -73,14 +75,29 @@ export interface NameFixes {
 
 /**
  * A fix to one segment. `delivery`: how it was delivered. `playedCertainty`: how sure it is that it
- * was played (data-model item 126). `hunterAbsent`: Hunter did not play on it (item 125).
+ * was played (data-model item 126). `workCertainty`: how sure the song is, when the old "uncertain"
+ * flag was about something else (item 129). `hunterAbsent`: Hunter did not play on it (item 125).
  * `refile`: move its review-list row to another list, because the note is about something else.
  */
 export interface SegmentFix {
   delivery?: "SUNG_A_CAPPELLA";
   playedCertainty?: "PROBABLE";
+  workCertainty?: "CONFIRMED";
   hunterAbsent?: true;
   refile?: "18-quotes-and-teases";
+}
+
+type Level = "CONFIRMED" | "PROBABLE" | "POSSIBLE";
+
+/**
+ * A show's certainties from review list 15 (data-model item 129). The old site had one "uncertain"
+ * flag for every kind of doubt; its note says which fact the doubt is about. Each field given
+ * replaces the certainty the import read from the old flags.
+ */
+export interface ShowCertaintyFix {
+  status?: Level;
+  date?: Level;
+  place?: Level;
 }
 
 /** The export name in the private file for each field. */
@@ -97,6 +114,7 @@ const EXPORTS: Record<keyof NameFixes, string> = {
   festivalEditions: "FESTIVAL_EDITIONS",
   billedAs: "BILLED_AS",
   segmentFixes: "SEGMENT_FIXES",
+  showCertainty: "SHOW_CERTAINTY",
   droppedEvents: "DROPPED_EVENTS",
   droppedSets: "DROPPED_SETS",
   showsWithoutHunter: "SHOWS_WITHOUT_HUNTER",

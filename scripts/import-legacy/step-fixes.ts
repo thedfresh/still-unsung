@@ -17,6 +17,10 @@ export async function importSegmentFixes(ctx: Ctx): Promise<void> {
       await ctx.db.segment.update({ where: { id: segmentId }, data: { playedCertainty: fix.playedCertainty } });
       ctx.line("Segment fixes from the review lists (reviewed list)", `${legacyId}: played ${fix.playedCertainty}`);
     }
+    if (fix.workCertainty) {
+      await ctx.db.segment.update({ where: { id: segmentId }, data: { workCertainty: fix.workCertainty } });
+      ctx.line("Segment fixes from the review lists (reviewed list)", `${legacyId}: work ${fix.workCertainty}`);
+    }
     if (fix.delivery) {
       await ctx.db.segment.update({ where: { id: segmentId }, data: { delivery: fix.delivery } });
       ctx.line("Segment fixes from the review lists (reviewed list)", `${legacyId}: delivery ${fix.delivery}`);
@@ -31,6 +35,22 @@ export async function importSegmentFixes(ctx: Ctx): Promise<void> {
       rows.splice(0, rows.length, ...rows.filter((r) => r.legacyId !== legacyId));
       if (target && !alreadyThere) for (const row of here) target.push({ ...row, refiledFrom: name });
     }
+  }
+  // Show certainties from list 15 (item 129): the doubt moves to the fact its note names.
+  for (const [oldEvent, fix] of ctx.settings.nameFixes.showCertainty) {
+    const showId = ctx.showByEvent.get(oldEvent);
+    if (showId === undefined) continue;
+    const data = {
+      ...(fix.status && { statusCertainty: fix.status }),
+      ...(fix.date && { dateCertainty: fix.date }),
+      ...(fix.place && { placeCertainty: fix.place }),
+    };
+    await ctx.db.show.update({ where: { id: showId }, data });
+    const legacyId = `events:${oldEvent}`;
+    const said = Object.entries(fix).map(([fact, level]) => `${fact} ${level}`).join(", ");
+    ctx.line("Show certainties from the review lists (reviewed list)", `${legacyId}: ${said}`);
+    const rows = ctx.proposals.get("15-old-uncertain-flags");
+    if (rows) rows.splice(0, rows.length, ...rows.filter((r) => r.legacyId !== legacyId));
   }
   // Shows Hunter did not perform at: kept, with Hunter absent (item 125). Public or private stays
   // as on the old site until the user decides.

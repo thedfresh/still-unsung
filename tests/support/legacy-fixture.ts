@@ -133,6 +133,7 @@ const DATA: Array<[string, string[], Value[][]]> = [
     [10, 7, 1, 1, F, F, F, F, null, F, null, F, F, F, F, F],
     [11, 3, 10, 2, F, F, F, F, null, F, null, F, F, F, F, F],
     [12, 3, 11, 3, F, F, F, F, null, F, null, F, F, F, F, F],
+    [13, 8, 1, 1, F, F, F, F, "Reported, not on the tape.", T, null, F, F, F, F, F],
   ]],
   ["performance_vocalists", ["id", "performance_id", "musician_id", "vocal_role"], [[1, 1, 3, "Harmony"], [2, 1, 4, "backing"], [3, 2, 4, "scat"]]],
   ["performance_musicians", ["id", "performance_id", "musician_id", "instrument_id", "includes_vocals"], [[1, 1, 2, 1, F], [2, 2, 1, null, F], [3, 7, 2, 1, F], [4, 5, 3, null, F]]],
