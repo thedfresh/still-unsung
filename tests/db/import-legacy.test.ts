@@ -342,9 +342,37 @@ describe("legacy import: segments", () => {
 
   it("makes banter public with Hunter as the speaker (items 111, 114)", async () => {
     const hunter = await prisma.person.findUniqueOrThrow({ where: { key: "robert-hunter" } });
-    const banter = (await prisma.segment.findMany()).filter((s) => s.legacyId?.startsWith("show_banter:"));
-    expect(banter.length).toBeGreaterThan(0);
+    // Rows 1 and 2 have no stage-talk fix; rows 4 to 6 do (next test).
+    const banter = (await prisma.segment.findMany()).filter((s) => s.legacyId === "show_banter:1" || s.legacyId === "show_banter:2");
+    expect(banter).toHaveLength(2);
     for (const segment of banter) expect(segment).toMatchObject({ wordsPublic: true, deliveredById: hunter.id });
+  });
+
+  it("applies the stage-talk fixes from review list 03 (items 64, 111, 128)", async () => {
+    const people = await prisma.person.findMany();
+    const hunter = people.find((p) => p.key === "robert-hunter")!;
+    const audience = people.find((p) => p.key === "audience")!;
+    const guitarist = byLegacy(people, "musicians:2");
+    const set = byLegacy(await prisma.set.findMany(), "sets:2");
+    const segments = await prisma.segment.findMany({ where: { setId: set.id }, orderBy: { sortKey: "asc" } });
+    expect(segments.map((s) => s.legacyId)).toEqual(["show_banter:4:1", "show_banter:4:2", "show_banter:4:3", "show_banter:4:4", "performances:4", "show_banter:5"]);
+    const peggy = byLegacy(await prisma.work.findMany(), "songs:5");
+    expect(segments[0]).toMatchObject({ delivery: "PLAYED", workId: peggy.id, extent: "FRAGMENT", wordsAsHeard: null, deliveredById: null });
+    expect(segments[1]).toMatchObject({ delivery: "SPOKEN", wordsAsHeard: "Play the test!", deliveredById: audience.id, wordsPublic: true });
+    expect(segments[2]).toMatchObject({ wordsAsHeard: "Peggy!", deliveredById: audience.id });
+    expect(segments[3]).toMatchObject({ wordsAsHeard: "Sure, here is the test song.", deliveredById: hunter.id });
+    expect(segments[5]).toMatchObject({ summary: "Hunter tells a test story.", wordsAsHeard: null, wordsPublic: false });
+
+    const remark = byLegacy(await prisma.segment.findMany(), "show_banter:6");
+    expect(remark).toMatchObject({ wordsAsHeard: "A test remark.", deliveredById: guitarist.id, deliveredByCertainty: "POSSIBLE", cutAtStart: true });
+    const notes = await prisma.note.findMany({ where: { attachments: { some: { entityId: remark.id } } } });
+    expect(notes.map((n) => [n.body, n.isPublic])).toEqual([["see the test page", true]]);
+    const references = await prisma.reference.findMany({ where: { fromId: remark.id }, include: { referenceKind: true } });
+    expect(references.map((r) => [r.toId, r.referenceKind.name])).toEqual([[byLegacy(await prisma.work.findMany(), "songs:1").id, "alludes to"]]);
+
+    // Rows with a fix leave list 03; the others stay on it.
+    const list03 = JSON.parse(await readFile(path.join(outputDir, "proposals", "03-banter-summaries.json"), "utf8"));
+    expect(list03.rows.map((r: { legacyId: string }) => r.legacyId).sort()).toEqual(["show_banter:1", "show_banter:2"]);
   });
 
   it("makes no work for an unknown song or instrumental, and keeps the segment (item 121)", async () => {

@@ -59,6 +59,8 @@ export interface NameFixes {
   billedAs: ReadonlyMap<number, string>;
   /** SEGMENT_FIXES. Old performance ID → fixes to its segment from the review lists. */
   segmentFixes: ReadonlyMap<number, SegmentFix>;
+  /** STAGE_TALK. Old banter ID → what its text is and the segments it becomes (review list 03). */
+  stageTalk: ReadonlyMap<number, StageTalkFix>;
   /** SHOW_CERTAINTY. Old event ID → the show's certainties, replacing what the old flags gave. */
   showCertainty: ReadonlyMap<number, ShowCertaintyFix>;
   /** DROPPED_EVENTS. Old event ID → why it is not imported (Hunter did not play; data-model item 85). */
@@ -100,6 +102,34 @@ export interface ShowCertaintyFix {
   place?: Level;
 }
 
+/**
+ * A stage-talk row from review list 03 (data-model items 64, 111, 128). An empty fix confirms the
+ * default: one segment, Hunter speaking, the old text as the words as heard. `summary`: the old
+ * text is an account of the talk, so it goes unchanged into the segment's summary. `pieces`: the
+ * segments the row becomes, in order; each talk piece has one speaker.
+ */
+export interface StageTalkFix {
+  summary?: true;
+  pieces?: readonly StageTalkPiece[];
+}
+
+/**
+ * One segment from a stage-talk row. `words`: the words as heard, an exact passage of the old
+ * text (the import finds the passages in order and stops if one is missing), unless `given`, when
+ * the user supplied words the old text only describes. `speaker`: Hunter when absent. `song`: an
+ * old song ID, for a song played as a fragment (a tease, item 64 a); such a piece has no words.
+ * `publicNote` goes on the segment; `alludesTo` (an old song ID) is a reference from it.
+ */
+export interface StageTalkPiece {
+  words?: string;
+  given?: true;
+  speaker?: "audience" | { musician: number; certainty: Level };
+  song?: number;
+  cutAtStart?: true;
+  publicNote?: string;
+  alludesTo?: number;
+}
+
 /** The export name in the private file for each field. */
 const EXPORTS: Record<keyof NameFixes, string> = {
   creditFullNames: "CREDIT_FULL_NAMES",
@@ -114,6 +144,7 @@ const EXPORTS: Record<keyof NameFixes, string> = {
   festivalEditions: "FESTIVAL_EDITIONS",
   billedAs: "BILLED_AS",
   segmentFixes: "SEGMENT_FIXES",
+  stageTalk: "STAGE_TALK",
   showCertainty: "SHOW_CERTAINTY",
   droppedEvents: "DROPPED_EVENTS",
   droppedSets: "DROPPED_SETS",
@@ -173,6 +204,16 @@ export function checkNameFixes(fixes: NameFixes): string[] {
   ];
   for (const act of new Set(acts)) {
     if (!fixes.billActs.has(act)) problems.push(`"${act}" is on a bill but not in BILL_ACTS`);
+  }
+  for (const [id, fix] of fixes.stageTalk) {
+    if (fix.summary && fix.pieces) problems.push(`STAGE_TALK ${id}: both summary and pieces`);
+    if (fix.pieces?.length === 0) problems.push(`STAGE_TALK ${id}: pieces is empty`);
+    fix.pieces?.forEach((piece, index) => {
+      const at = `STAGE_TALK ${id} piece ${index + 1}`;
+      if ((piece.words === undefined) === (piece.song === undefined)) problems.push(`${at}: needs words or a song, not both`);
+      if (piece.given && piece.words === undefined) problems.push(`${at}: "given" without words`);
+      if (piece.song !== undefined && (piece.speaker || piece.cutAtStart)) problems.push(`${at}: a played song has no speaker or cut start`);
+    });
   }
   return problems;
 }
