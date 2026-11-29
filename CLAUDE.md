@@ -27,8 +27,9 @@ lint fail `npm run build`); review enforces the rest.
 - Commit messages end with `Refs: HSA-<n>` when the work belongs to a ticket.
 - Schema changes go through Prisma Migrate only, following `docs/CONVENTIONS.md` → *Database and
   migrations*.
-- **Public repository: no private material.** Never commit production data, secrets, tokens,
-  personal details, or private research material. Test data is synthetic.
+- **Public repository.** Never commit secrets, tokens or personal details. No bulk data: no
+  database dumps, lists of records or private notes. An old ID, a name or a short quote in code,
+  a test or a PR is fine when the work needs it. Test data is invented.
 - Do not edit `.github/workflows/` from an agent run; the Claude GitHub App cannot push workflow
   changes. Say what to change in the pull request instead.
 

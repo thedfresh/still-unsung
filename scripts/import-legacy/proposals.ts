@@ -5,7 +5,7 @@ import { addContext } from "./proposal-context.ts";
 import { PROPOSAL_INFO } from "./proposal-info.ts";
 import { normalizeName } from "./rules.ts";
 
-// The 17 review lists of plan section 5. The script never applies them: it writes each one to a
+// The 21 review lists of plan section 5. The script never applies them: it writes each one to a
 // file outside the repository. They quote old notes, so they stay private.
 
 /** Lists 6 and 7 come from the new data: names that match once spelling is ignored. */

@@ -102,8 +102,9 @@ The tests run the whole import against a small invented copy of the old tables
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`:
-install, apply migrations to a throwaway Postgres 18, `npm run build`, `npm test`, then the
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`.
+When a change touches only Markdown, `docs/` or the licence, the build-and-test job is skipped
+(it still reports, so merging is not blocked). Otherwise it runs: install, apply migrations to a throwaway Postgres 18, `npm run build`, `npm test`, then the
 Playwright and accessibility tests. A failing step fails the check, and a red check blocks merging.
 On failure the Playwright traces are attached to the run.
 
@@ -134,6 +135,6 @@ component size, performance) are in [docs/CONVENTIONS.md](docs/CONVENTIONS.md). 
 
 - Schema changes go through Prisma Migrate only, never `prisma db push` against staging or prod.
   Keep changes additive so deploys stay zero-downtime.
-- No production data, secrets or private research material in this repo: it is public.
-  Test data is synthetic.
+- This repo is public: no secrets, and no bulk data (dumps, lists of records, private notes).
+  An old ID, a name or a short quote is fine when the work needs it. Test data is invented.
 - Every page must pass WCAG 2.2 AA (axe) and work at phone, tablet and desktop widths.
