@@ -26,6 +26,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => ({
     Passkey,
   ],
   experimental: { enableWebAuthn: true },
+  // Auth.js logs "experimental-webauthn" on every request while passkeys are experimental; it
+  // floods the logs and says nothing new. Every other warning prints as Auth.js would.
+  logger: {
+    warn(code) {
+      if (code === "experimental-webauthn") return;
+      console.warn(`[auth][warn][${code}]`, "Read more: https://warnings.authjs.dev");
+    },
+  },
   pages: { signIn: "/admin/sign-in", error: "/admin/sign-in" },
   callbacks: {
     signIn: ({ account, profile }) => allowSignIn(account, profile),
