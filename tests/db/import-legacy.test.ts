@@ -171,14 +171,26 @@ describe("legacy import: shows", () => {
     }
   });
 
-  it("maps the uncertain flags to certainty, and the 1975 rule to the date", async () => {
+  it("maps the uncertain flags to certainty", async () => {
     const show = byLegacy(await prisma.show.findMany(), "events:3");
-    expect(show).toMatchObject({
-      statusCertainty: "POSSIBLE",
-      placeCertainty: "POSSIBLE",
-      hunterParticipationCertainty: "POSSIBLE",
-      dateCertainty: "POSSIBLE",
-    });
+    expect(show).toMatchObject({ placeCertainty: "POSSIBLE", hunterParticipationCertainty: "POSSIBLE" });
+  });
+
+  it("applies the reviewed show certainties and takes the show off list 15 (item 129)", async () => {
+    // The old flags gave status and date "possible"; the reviewed list moves the doubt to the date.
+    const show = byLegacy(await prisma.show.findMany(), "events:3");
+    expect(show).toMatchObject({ statusCertainty: "CONFIRMED", dateCertainty: "PROBABLE" });
+    const list15 = async (): Promise<string[]> =>
+      (JSON.parse(await readFile(path.join(outputDir, "proposals", "15-old-uncertain-flags.json"), "utf8")).rows as Array<{ legacyId: string }>).map((r) => r.legacyId);
+    expect(await list15()).not.toContain("events:3");
+  });
+
+  it("applies a reviewed work certainty and played certainty to a segment (items 126, 129)", async () => {
+    const segment = byLegacy(await prisma.segment.findMany(), "performances:13");
+    expect(segment).toMatchObject({ workCertainty: "CONFIRMED", playedCertainty: "PROBABLE" });
+    const list15 = async (): Promise<string[]> =>
+      (JSON.parse(await readFile(path.join(outputDir, "proposals", "15-old-uncertain-flags.json"), "utf8")).rows as Array<{ legacyId: string }>).map((r) => r.legacyId);
+    expect(await list15()).not.toContain("performances:13");
   });
 
   it("makes an errata show spurious and gives it no type", async () => {
