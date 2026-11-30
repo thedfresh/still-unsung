@@ -15,6 +15,8 @@ export interface Settings {
   /** Sign-in emails of the two accounts (item 89). From the environment, never from the repo. */
   curatorEmail: string | null;
   agentEmail: string | null;
+  /** HSA-219: the agent import rules, read from the private file IMPORT_RULES_FILE; null for the placeholder. */
+  importRules?: string | null;
 }
 
 // The old schema stores timestamps without a zone, in UTC. Read them as UTC, whatever the zone

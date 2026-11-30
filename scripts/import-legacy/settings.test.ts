@@ -42,6 +42,9 @@ describe("readSettings", () => {
     expect(settings.zotero).toEqual({ legacySetlistList: "A", gdsets: "B", whitegum: "C" });
     expect(settings.curatorEmail).toBeNull();
     expect(settings.nameFixesFile).toBe("/data/name-fixes.ts");
+    // HSA-219: the rules file is optional; without it the import keeps the placeholder.
+    expect(settings.importRulesFile).toBeNull();
+    expect(readSettings({ ...env, IMPORT_RULES_FILE: "/data/import-rules.md" }).importRulesFile).toBe("/data/import-rules.md");
   });
   it("fails at the start when a Zotero key is missing", () => {
     expect(() => readSettings({ ...env, ZOTERO_KEY_WHITEGUM: undefined })).toThrow(/ZOTERO_KEY_WHITEGUM/);
