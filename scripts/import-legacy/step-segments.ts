@@ -1,5 +1,6 @@
 import type { Delivery, Extent } from "@/generated/prisma/enums";
 import { HINT_LISTS, bulk, type Ctx } from "./context.ts";
+import type { AddedSegment } from "./name-fixes.ts";
 import { stageTalkSegments, type StageTalkSegment } from "./stage-talk.ts";
 import { bool, dateOf, footnoteKinds, matchedText, noteHints, num, sortKeys, str, type Row } from "./rules.ts";
 
@@ -11,7 +12,8 @@ const TEST_RULE = "test-show-2099-12-20";
 
 type Item =
   | { kind: "performance"; row: Row; setOld: number; sortKey: string }
-  | { kind: "banter"; row: Row; setOld: number; sortKey: string; part: StageTalkSegment };
+  | { kind: "banter"; row: Row; setOld: number; sortKey: string; part: StageTalkSegment }
+  | { kind: "added"; row: Row; setOld: number; sortKey: string; added: AddedSegment; legacyId: string };
 
 /** An item before its sort key is given (Omit applied to each kind, so the union stays). */
 type Unsorted<T = Item> = T extends Item ? Omit<T, "sortKey"> : never;
@@ -88,9 +90,17 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
     };
     for (const row of ordered) {
       const around = banterByPerformance.get(Number(row.id)) ?? [];
+      // Review list 18: segments the reviewed list adds next to this performance, such as a tease.
+      const added = ctx.settings.nameFixes.addedSegments.get(Number(row.id)) ?? [];
+      const pushAdded = (where: "before" | "after") =>
+        added.forEach((segment, index) => {
+          if (segment.where === where) sequence.push({ kind: "added", row, setOld, added: segment, legacyId: `performances:${row.id}:added:${index + 1}` });
+        });
+      pushAdded("before");
       for (const banter of around.filter((b) => bool(b, "is_before_song"))) pushBanter(banter);
       sequence.push({ kind: "performance", row, setOld });
       for (const banter of around.filter((b) => !bool(b, "is_before_song"))) pushBanter(banter);
+      pushAdded("after");
     }
     const keys = sortKeys(sequence.length);
     sequence.forEach((entry, index) => items.push({ ...entry, sortKey: keys[index] } as Item));
@@ -121,6 +131,10 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
   items.forEach((item, index) => {
     const segmentId = ids[index];
     const oldId = Number(item.row.id);
+    if (item.kind === "added") {
+      ctx.line("Segments added from notes (reviewed list, review list 18)", `${item.legacyId}: ${item.added.song !== undefined ? `songs:${item.added.song}` : `outside-works:${item.added.work}`}, ${item.added.where}`);
+      return;
+    }
     if (item.kind === "banter") {
       const { part } = item;
       if (part.piece?.publicNote) ctx.note(segmentId, part.piece.publicNote, true, `${part.legacyId}:publicNote`);
@@ -193,6 +207,7 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
 function segmentData(ctx: Ctx, item: Item, id: number, songs: Map<number, Row>) {
   const setId = ctx.setBySet.get(item.setOld) as number;
   if (item.kind === "banter") return stageTalkData(ctx, item.part, id, setId, item.sortKey);
+  if (item.kind === "added") return addedData(ctx, item.added, item.legacyId, id, setId, item.sortKey);
   const row = item.row;
   const song = songs.get(Number(row.song_id));
   const unknownTitle = ctx.unknownSongs.get(Number(row.song_id));
@@ -217,6 +232,25 @@ function segmentData(ctx: Ctx, item: Item, id: number, songs: Map<number, Row>) 
     cutAtEnd: bool(row, "is_truncated_end"),
     hasGaps: bool(row, "has_cuts"),
     legacyId: `performances:${row.id}`,
+  };
+}
+
+/** A segment added from a note (review list 18): a fragment of a song or of another's work (item 64 a). */
+function addedData(ctx: Ctx, added: AddedSegment, legacyId: string, id: number, setId: number, sortKey: string) {
+  const workId = added.song !== undefined ? ctx.workBySong.get(added.song) : ctx.workByOutsideKey.get(added.work as string);
+  if (workId === undefined) throw new Error(`ADDED_SEGMENTS ${legacyId}: its work was not migrated`);
+  const by = added.by === undefined ? null : (ctx.personByMusician.get(added.by) ?? null);
+  if (added.by !== undefined && by === null) throw new Error(`ADDED_SEGMENTS ${legacyId}: musician ${added.by} is not a person`);
+  return {
+    id,
+    setId,
+    sortKey,
+    delivery: (added.delivery ?? null) as Delivery | null,
+    workId,
+    extent: "FRAGMENT" as Extent,
+    playedCertainty: added.playedCertainty ?? ("CONFIRMED" as const),
+    deliveredById: by,
+    legacyId,
   };
 }
 

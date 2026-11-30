@@ -74,7 +74,7 @@ export const PROPOSAL_INFO: Record<ProposalName, { what: string; decision: strin
   },
   "18-quotes-and-teases": {
     what: "Notes that mention a quote or a tease of another song (item 64).",
-    decision: "Read the note. Make a segment for a song performed, or a quote reference for words quoted inside a lyric.",
+    decision: "Settled (2026-11-30): a tease before or after a song is a fragment segment added from the reviewed list; one inside a song waits for listening. The notes stay.",
   },
   "19-reported-not-on-tape": {
     what: "Notes that say a song was reportedly played or is not on the tape (item 97).",

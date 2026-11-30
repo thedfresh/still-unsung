@@ -301,6 +301,21 @@ describe("legacy import: shows", () => {
     expect(segment.work?.workKind.name).toBe("interview");
   });
 
+  it("adds a tease before a performance and a quote after it, as fragments (review list 18)", async () => {
+    const segment = await prisma.segment.findFirstOrThrow({ where: { legacyId: "performances:9" } });
+    const siblings = await prisma.segment.findMany({ where: { setId: segment.setId }, orderBy: { sortKey: "asc" }, include: { work: true, deliveredBy: true } });
+    // The tease comes before the song and its stage talk; the quote comes after both.
+    const at = (legacyId: string) => siblings.findIndex((s) => s.legacyId === legacyId);
+    expect(at("performances:9:added:1")).toBeLessThan(at("performances:9"));
+    expect(at("performances:9:added:2")).toBeGreaterThan(at("performances:9"));
+    const [before, after] = [siblings[at("performances:9:added:1")], siblings[at("performances:9:added:2")]];
+    expect(before).toMatchObject({ legacyId: "performances:9:added:1", extent: "FRAGMENT", playedCertainty: "CONFIRMED", deliveredById: null });
+    expect(before.work?.legacyId).toBe("songs:2");
+    expect(after).toMatchObject({ legacyId: "performances:9:added:2", extent: "FRAGMENT", delivery: "SUNG_A_CAPPELLA", playedCertainty: "PROBABLE" });
+    expect(after.work?.title).toBe("Test Air");
+    expect(after.deliveredBy).not.toBeNull();
+  });
+
   it("gives an interview show the type Interview, whatever its old event type (item 96)", async () => {
     const show = await prisma.show.findFirstOrThrow({ where: { legacyId: "events:6" }, include: { showType: true } });
     expect(show.showType?.name).toBe("Interview");
