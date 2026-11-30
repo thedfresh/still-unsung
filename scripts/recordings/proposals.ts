@@ -18,6 +18,10 @@ export interface ArchiveItem {
   foundBy: "old link" | "date search";
   /** False when the archive has no such item (a dead link). */
   exists: boolean;
+  /** The item's track titles, from its files (read only on a date with two shows). */
+  tracks?: string[];
+  /** On a date with two shows: the shows the item's tracks place it at (old event IDs). */
+  placedAt?: number[];
 }
 
 /** A YouTube video named by an old link. `title` is empty when the video is gone. */
@@ -103,6 +107,25 @@ const tidy = (text: string | undefined) => {
   return /^(unknown|n\/?a|none|\?)$/i.test(value) ? "" : value;
 };
 
+const songKey = (title: string) => title.toLowerCase().replace(/^\s*(?:d\d+)?t?\d+[\s.-]*/, "").replace(/[^a-z0-9]/g, "");
+
+/**
+ * On a date with two shows (user, 2026-11-30): the shows an item's tracks place it at. An item
+ * that matches both setlists covers both sets, so both shows get it; one that matches one goes
+ * there. A show's setlist matches when at least half its songs are among the item's tracks.
+ */
+export function placeBySetlist(tracks: string[], setlists: Map<number, string[]>): number[] {
+  const have = new Set(tracks.map(songKey).filter(Boolean));
+  const placed: number[] = [];
+  for (const [eventId, songs] of setlists) {
+    const keys = songs.map(songKey).filter(Boolean);
+    if (keys.length === 0) continue;
+    const found = keys.filter((key) => have.has(key) || [...have].some((track) => track.includes(key))).length;
+    if (found / keys.length >= 0.5) placed.push(eventId);
+  }
+  return placed;
+}
+
 /** "early" or "late" when an item's identifier or title says which show of the night it is. */
 export function timeOfDayOf(item: Pick<ArchiveItem, "identifier" | "title">): "early" | "late" | null {
   const text = `${item.identifier} ${item.title ?? ""}`.toLowerCase();
@@ -116,10 +139,14 @@ export function proposeForShow(show: ShowCandidates): Proposal {
   const reasons: string[] = [];
   // Two shows on one date: an item marked early or late goes only to that show.
   const items = show.items.filter((item) => {
+    if (!show.sharesDate) return true;
+    if (item.placedAt !== undefined && item.placedAt.length > 0) return item.placedAt.includes(show.eventId);
     const marked = timeOfDayOf(item);
-    return !show.sharesDate || !show.timeOfDay || marked === null || marked === show.timeOfDay;
+    return !show.timeOfDay || marked === null || marked === show.timeOfDay;
   });
-  if (show.sharesDate && items.some((item) => timeOfDayOf(item) === null)) reasons.push("another show has the same date, and an item does not say which show it is");
+  if (show.sharesDate && items.some((item) => timeOfDayOf(item) === null && !(item.placedAt?.length))) {
+    reasons.push("another show has the same date, and neither the item's name nor its tracks say which show it is");
+  }
   const live = items.filter((item) => item.exists);
   for (const item of items) if (!item.exists) reasons.push(`archive item ${item.identifier} no longer exists`);
   for (const item of live) {

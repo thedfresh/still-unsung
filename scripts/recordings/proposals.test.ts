@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestCopy, dateAgrees, is24Bit, proposeForShow, sourceTypeOf, type ArchiveItem } from "./proposals.ts";
+import { bestCopy, dateAgrees, is24Bit, placeBySetlist, proposeForShow, sourceTypeOf, type ArchiveItem } from "./proposals.ts";
 
 // Invented items only: no network in tests.
 const item = (identifier: string, more: Partial<ArchiveItem> = {}): ArchiveItem => ({ identifier, exists: true, foundBy: "old link", date: "1990-01-02", ...more });
@@ -30,6 +30,21 @@ describe("dateAgrees", () => {
     expect(dateAgrees("1990-01-03", "1990-01-02")).toBe(false);
     expect(dateAgrees("1990-01-02", "1990-01")).toBe(true);
     expect(dateAgrees(undefined, "1990-01-02")).toBe(false);
+  });
+});
+
+describe("placeBySetlist (a date with two shows)", () => {
+  const setlists = new Map([[1, ["Song One", "Song Two"]], [2, ["Song Three", "Song Four"]]]);
+  it("places an item at each show whose setlist its tracks hold", () => {
+    expect(placeBySetlist(["d1t01 Song One", "Song Two"], setlists)).toEqual([1]);
+    expect(placeBySetlist(["Song One", "Song Two", "Song Three", "Song Four"], setlists)).toEqual([1, 2]);
+    expect(placeBySetlist(["Tuning"], setlists)).toEqual([]);
+  });
+  it("sends a placed item only to its shows, with no question", () => {
+    const placed = proposeForShow({ eventId: 2, date: "1990-01-02", label: "late", oldTypes: [], videos: [], sharesDate: true, timeOfDay: "late", items: [item("tt.sbd.x", { placedAt: [1, 2] })] });
+    expect(placed.group).toBe("clean");
+    const elsewhere = proposeForShow({ eventId: 2, date: "1990-01-02", label: "late", oldTypes: [], videos: [], sharesDate: true, timeOfDay: "late", items: [item("tt.sbd.x", { placedAt: [1] })] });
+    expect(elsewhere.recordings).toEqual([]);
   });
 });
 

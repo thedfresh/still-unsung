@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
-import { proposeForShow, type ArchiveItem, type ShowCandidates, type Video } from "./proposals.ts";
+import { placeBySetlist, proposeForShow, timeOfDayOf, type ArchiveItem, type ShowCandidates, type Video } from "./proposals.ts";
 
 // Usage: npm run recordings:propose
 // HSA-213 (data-model item 118): proposes recordings for the user's review (HSA-214). Reads the
@@ -75,6 +75,21 @@ async function archiveItem(identifier: string, foundBy: ArchiveItem["foundBy"]):
   };
 }
 
+/** An item's track titles, from its files (cached like the metadata). */
+async function trackTitles(identifier: string): Promise<string[]> {
+  const cached = path.join(cacheDir, `${identifier.replace(/[^\w.-]/g, "_")}.files.json`);
+  let files: Array<{ title?: string; format?: string }>;
+  try {
+    files = JSON.parse(await readFile(cached, "utf8")) as typeof files;
+  } catch {
+    await pause(1000);
+    const body = (await (await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}/files`)).json()) as { result?: typeof files };
+    files = body.result ?? [];
+    await writeFile(cached, JSON.stringify(files));
+  }
+  return [...new Set(files.map((file) => file.title).filter((title): title is string => Boolean(title)))];
+}
+
 /** A YouTube video's title through oEmbed; a gone or private video has none. */
 async function video(id: string): Promise<Video> {
   await pause(500);
@@ -109,6 +124,13 @@ const { rows: showRows } = await pool.query<{ event_id: string; y: number | null
          (SELECT n.name FROM place_names n WHERE n."placeId" = s."placeId" ORDER BY n.position DESC LIMIT 1) AS place,
          (SELECT b.name FROM bands b WHERE b.id = s."bandId") AS band
   FROM shows s WHERE s."legacyId" ~ '^events:\\d+$'`);
+// Each show's setlist (work titles in order), to place an item on a date with two shows.
+const { rows: setlistRows } = await pool.query<{ event_id: string; title: string }>(`
+  SELECT substring(sh."legacyId" from 'events:(\\d+)') AS event_id, w.title
+  FROM segments g JOIN sets s ON s.id = g."setId" JOIN shows sh ON sh.id = s."showId" JOIN works w ON w.id = g."workId"
+  WHERE sh."legacyId" ~ '^events:\\d+$'`);
+const setlistOf = new Map<number, string[]>();
+for (const row of setlistRows) setlistOf.set(Number(row.event_id), [...(setlistOf.get(Number(row.event_id)) ?? []), row.title]);
 await pool.end();
 const pad = (n: number) => String(n).padStart(2, "0");
 const shows = new Map(
@@ -151,6 +173,15 @@ for (const [eventId, show] of shows) {
   const videos: Video[] = [];
   for (const id of old?.youtube ?? []) videos.push(await video(id));
   const sharesDate = show.date.length === 10 && (showsOnDate.get(show.date) ?? 0) > 1;
+  if (sharesDate) {
+    // Place each unmarked item by its tracks against the setlists of the shows on this date.
+    const sameDay = new Map([...shows].filter(([, other]) => other.date === show.date).map(([id]) => [id, setlistOf.get(id) ?? []]));
+    for (const item of items) {
+      if (!item.exists || timeOfDayOf(item) !== null) continue;
+      item.tracks = await trackTitles(item.identifier);
+      item.placedAt = placeBySetlist(item.tracks, sameDay);
+    }
+  }
   candidates.push({ eventId, date: show.date, label: show.label, oldTypes: [...(old?.types ?? [])], timeOfDay: show.time, sharesDate, items, videos });
   process.stdout.write(".");
 }
