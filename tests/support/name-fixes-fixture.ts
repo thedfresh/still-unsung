@@ -28,5 +28,6 @@ export const TEST_NAME_FIXES = nameFixesFrom({
   ]),
   // Review list 09: Eagle Mall's parts in order. Song 7 has no suite tag; "test-part" has no old song.
   NEW_WORKS: new Map([["test-part", { title: "Test Part", words: ["Hunter"], music: ["Test Composer"] }]]),
-  SUITE_PARTS: new Map([["Eagle Mall", [7, "test-part", 6]]]),
+  // Amagamalin Street is also an album: song 5 is its track 1 already, the title song is added.
+  SUITE_PARTS: new Map([["Eagle Mall", [7, "test-part", 6]], ["Amagamalin Street", [5, 15]]]),
 });

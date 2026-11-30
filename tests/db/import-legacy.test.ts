@@ -809,11 +809,18 @@ describe("legacy import: albums and suites (item 121)", () => {
     expect(refs.map((r) => r.legacyId).sort()).toEqual(["new-works:test-part:suitePart", "song_tags:4", "songs:7:suitePart"]);
   });
 
-  it("lists the suite parts that have no known order", async () => {
+  it("makes a concept album's tracks from its suite order, keeping a track number it has (review list 09)", async () => {
+    const works = await prisma.work.findMany();
+    const tracks = await prisma.sourceWork.findMany({ where: { source: { title: "Amagamalin Street" } }, orderBy: { position: "asc" } });
+    expect(tracks.map((t) => [t.workId, t.position, t.place])).toEqual([
+      [byLegacy(works, "songs:5").id, 1, "Track 1"],
+      [byLegacy(works, "songs:15").id, 2, null],
+    ]);
+  });
+
+  it("lists no suite once the reviewed list orders every suite", async () => {
     const list = JSON.parse(await readFile(path.join(outputDir, "proposals", "09-suite-parts.json"), "utf8"));
-    expect(list.rows.map((r: { suite: string }) => r.suite).sort()).toEqual(["Amagamalin Street"]);
-    const amagamalin = list.rows.find((r: { suite: string }) => r.suite === "Amagamalin Street");
-    expect(amagamalin.parts).toBe("Peggy Test | Amagamalin Street");
+    expect(list.rows).toEqual([]);
   });
 
   it("rewrites an old internal song link as a wikilink and leaves an unknown slug alone (item 23)", async () => {
