@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { duplicateFixKeys } from "./fix-source.ts";
 import { pathToFileURL } from "node:url";
 import { normalizeName } from "./rules.ts";
 
@@ -382,7 +384,8 @@ export async function loadNameFixes(file: string): Promise<NameFixes> {
   const fixes = nameFixesFrom((await import(pathToFileURL(file).href)) as Record<string, unknown>, (names) =>
     console.warn(`The reviewed list exports names this import does not read yet: ${names.join(", ")}.`),
   );
-  const problems = checkNameFixes(fixes);
+  // A key listed twice in one map is lost when the list loads, so the source text is checked too.
+  const problems = [...checkNameFixes(fixes), ...duplicateFixKeys(await readFile(file, "utf8"), file)];
   if (problems.length > 0) throw new Error(`The reviewed list (${file}) has mistakes:\n- ${problems.join("\n- ")}`);
   return fixes;
 }
