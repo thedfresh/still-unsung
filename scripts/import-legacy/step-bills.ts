@@ -1,7 +1,7 @@
 import type { Ctx } from "./context.ts";
 import { bulk, newEntities, uniqueKey } from "./context.ts";
 import { actKey, type BillAct, type BillRow } from "./name-fixes.ts";
-import { normalizeName, num, slugify, str } from "./rules.ts";
+import { billedGroupName, normalizeName, num, slugify, str } from "./rules.ts";
 
 // Data-model items 82 and 124: who else was on the bill moves out of the old billing text and
 // notes into bill rows; festivals become one show group per edition, with their lineup as the
@@ -136,7 +136,7 @@ export async function importBills(ctx: Ctx): Promise<void> {
   const members: Array<{ groupId: number; showId: number }> = [];
   for (const [name, edition] of ctx.settings.nameFixes.festivalEditions) {
     const [groupId] = await newEntities(ctx.db, "SHOW_GROUP", [true]);
-    await ctx.db.showGroup.create({ data: { id: groupId, name, showGroupKindId: ctx.list.showGroupKind.get(edition.kind) as number, slug: slugify(name) } });
+    await ctx.db.showGroup.create({ data: { id: groupId, name: billedGroupName(name), showGroupKindId: ctx.list.showGroupKind.get(edition.kind) as number, slug: slugify(name) } });
     ctx.line("Festival editions (reviewed list)", `show group ${groupId}: ${name}`);
     for (const oldId of edition.events) {
       const showId = ctx.showByEvent.get(oldId);

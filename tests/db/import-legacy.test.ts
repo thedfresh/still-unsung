@@ -164,11 +164,19 @@ describe("legacy import: shows", () => {
     expect(place.parent?.names[0].name).toBe("Testville");
   });
 
-  it("makes the Songwriters Hall of Fame and Fete des Leus festivals (items 21, 121)", async () => {
+  it("makes groups from venue contexts, with the reviewed list's name and kind (items 21, 121; HSA-191)", async () => {
     const groups = await prisma.showGroup.findMany({ include: { showGroupKind: true } });
-    for (const name of ["Songwriters Hall of Fame", "Fete des Leus", "Summer Test Festival"]) {
-      expect(groups.find((g) => g.name === name)?.showGroupKind.name, name).toBe("festival");
-    }
+    const kindOf = (name: string) => groups.find((g) => g.name === name)?.showGroupKind.name;
+    expect(kindOf("Summer Test Festival")).toBe("festival");
+    expect(kindOf("Songwriters Hall of Fame")).toBe("ceremony");
+    expect(kindOf("Fête des Leus")).toBe("festival");
+    expect(groups.some((g) => g.name === "Fete des Leus")).toBe(false);
+  });
+
+  it("names a festival edition as billed, without its year, and keeps the year in its address (HSA-191)", async () => {
+    const group = await prisma.showGroup.findFirstOrThrow({ where: { slug: "test-rally-1983" }, include: { showGroupKind: true } });
+    expect(group.name).toBe("Test Rally");
+    expect(group.showGroupKind.name).toBe("rally");
   });
 
   it("maps the uncertain flags to certainty", async () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  billedGroupName,
   incompleteReasonFor,
   assignShowTiming,
   countryOf,
@@ -31,6 +32,14 @@ import {
   vocalRoleOf,
   whitegumValue,
 } from "./rules.ts";
+
+describe("billedGroupName (HSA-191)", () => {
+  it("drops a trailing year from an edition's key, and only that", () => {
+    expect(billedGroupName("Test Festival 1997")).toBe("Test Festival");
+    expect(billedGroupName("Test Festival")).toBe("Test Festival");
+    expect(billedGroupName("1999 Test Fair")).toBe("1999 Test Fair");
+  });
+});
 
 describe("incompleteReasonFor (HSA-193)", () => {
   it("gives reported for a review, inferred from the tape for a recording or tape note, else assumed", () => {

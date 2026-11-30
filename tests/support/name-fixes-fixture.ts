@@ -10,6 +10,10 @@ export const TEST_NAME_FIXES = nameFixesFrom({
   ADDED_SEGMENTS: new Map([[9, [{ where: "before", song: 2 }, { where: "after", work: "air", delivery: "SUNG_A_CAPPELLA", by: 2, playedCertainty: "PROBABLE" }]]]),
   // HSA-193: set 1 is incomplete by its show's notes (the rule gives the reason); set 6 with a given reason.
   INCOMPLETE_SETS: new Map<number, true | string>([[1, true], [6, "reported"]]),
+  // HSA-191: a group from a venue context with another kind, one renamed, and an edition whose
+  // name drops its year.
+  VENUE_GROUPS: new Map<string, { name?: string; kind?: "ceremony" }>([["Songwriters Hall of Fame", { kind: "ceremony" }], ["Fete des Leus", { name: "Fête des Leus" }]]),
+  FESTIVAL_EDITIONS: new Map([["Test Rally 1983", { kind: "rally" as const, events: [10] }]]),
   CONTENT_TYPES: new Map([[18, "Concert"]]),
   SHOW_TYPES: new Map([[18, "Studio Session"]]),
   SHOW_CERTAINTY: new Map([[3, { status: "CONFIRMED", date: "PROBABLE" }]]),

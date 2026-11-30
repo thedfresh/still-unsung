@@ -462,6 +462,15 @@ export function externalValue(system: string, url: string): string {
 export type NoteHint = "a-cappella" | "guest" | "bill" | "quote-or-tease" | "reported" | "hunter-absent" | "from-album";
 
 /**
+ * HSA-191 (user, 2026-11-30): a show group is named as billed, with no year; the year comes from its
+ * shows' dates. A festival edition's key in the reviewed list keeps its year, so two editions of
+ * one event have distinct keys and addresses: the name drops the trailing year.
+ */
+export function billedGroupName(key: string): string {
+  return key.replace(/\s+\d{4}$/, "");
+}
+
+/**
  * Item 97, HSA-193 (user, 2026-11-30): why a set's setlist is incomplete, from the show's and the
  * set's notes and whether a recording is listed. A review gives "reported"; a recording or a note
  * about the tape gives "inferred from the tape"; anything else is "assumed".

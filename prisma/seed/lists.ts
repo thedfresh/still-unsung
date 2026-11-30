@@ -26,7 +26,7 @@ export const showTypes = [
   { name: "Interview", includeInStats: false },
 ];
 
-export const showGroupKinds = ["festival", "tour", "run", "residency", "benefit series"];
+export const showGroupKinds = ["festival", "tour", "run", "residency", "benefit series", "ceremony"];
 
 export const creditRoles = ["words", "music", "arrangement", "translation"];
 
