@@ -55,6 +55,8 @@ export interface ProposedRecording {
   link: { system: "Live Music Archive" | "YouTube"; value: string };
   /** The other items that look like copies of the same source, not linked. */
   copies: string[];
+  /** True when the old site already linked this item: kept unless the user says no (2026-11-30). */
+  fromOldLink: boolean;
 }
 
 export interface Proposal {
@@ -137,6 +139,10 @@ export function timeOfDayOf(item: Pick<ArchiveItem, "identifier" | "title">): "e
 /** One proposal for a show: its sources, best links and whether it can be approved in a batch. */
 export function proposeForShow(show: ShowCandidates): Proposal {
   const reasons: string[] = [];
+  // An item whose own notes do not say its source takes the type the old site gave the show, when
+  // it gave one type (user, 2026-11-30: an existing link with a matching date comes in).
+  const oldType = show.oldTypes.length === 1 ? (show.oldTypes[0] as SourceType) : null;
+  const typeOf = (item: ArchiveItem): SourceType | null => sourceTypeOf(item) ?? (item.foundBy === "old link" ? oldType : null);
   // Two shows on one date: an item marked early or late goes only to that show.
   const items = show.items.filter((item) => {
     if (!show.sharesDate) return true;
@@ -159,7 +165,7 @@ export function proposeForShow(show: ShowCandidates): Proposal {
   // Copies of one source share a type and a taper; a different taper is a different source.
   const groups = new Map<string, ArchiveItem[]>();
   for (const item of live.filter((i) => dateAgrees(i.date, show.date))) {
-    const type = sourceTypeOf(item);
+    const type = typeOf(item);
     if (type === null) reasons.push(`archive item ${item.identifier}: its source type is not clear`);
     const key = `${type ?? "?"}|${tidy(item.taper).toLowerCase()}`;
     groups.set(key, [...(groups.get(key) ?? []), item]);
@@ -167,10 +173,11 @@ export function proposeForShow(show: ShowCandidates): Proposal {
   const recordings: ProposedRecording[] = [...groups.values()].map((items) => {
     const best = bestCopy(items);
     return {
-      type: sourceTypeOf(best),
+      type: typeOf(best),
       taper: tidy(best.taper) || null,
       link: { system: "Live Music Archive", value: best.identifier },
       copies: items.filter((item) => item !== best).map((item) => item.identifier),
+      fromOldLink: best.foundBy === "old link",
     };
   });
   for (const video of show.videos) {
@@ -178,8 +185,9 @@ export function proposeForShow(show: ShowCandidates): Proposal {
       reasons.push(`YouTube video ${video.id} no longer exists`);
       continue;
     }
-    reasons.push(`YouTube video ${video.id} ("${video.title}"): a video's date cannot be checked automatically`);
-    recordings.push({ type: "Video", taper: null, link: { system: "YouTube", value: video.id }, copies: [] });
+    // A video's only date check is its title: the show's year in it is enough (user, 2026-11-30).
+    if (!video.title.includes(show.date.slice(0, 4))) reasons.push(`YouTube video ${video.id} ("${video.title}"): its title does not give the show's year`);
+    recordings.push({ type: "Video", taper: null, link: { system: "YouTube", value: video.id }, copies: [], fromOldLink: true });
   }
   if (recordings.length === 0) reasons.push("no live archive item or video is left for this show");
   // Item 118: one recording per distinct source. Two of one type may be copies of one source (a

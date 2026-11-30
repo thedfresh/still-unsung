@@ -145,15 +145,16 @@ const shows = new Map(
 const csv = (await readFile(path.join(outputDir, "candidates-recordings.csv"), "utf8")).split("\n").filter(Boolean);
 const header = parseCsvLine(csv[0]);
 const col = (name: string) => header.indexOf(name);
-const byEvent = new Map<number, { lma: Set<string>; youtube: Set<string>; types: Set<string> }>();
+const byEvent = new Map<number, { lma: Set<string>; youtube: Set<string>; types: Set<string>; other: Set<string> }>();
 for (const line of csv.slice(1)) {
   const cells = parseCsvLine(line);
   const eventId = Number(cells[col("oldEventId")]);
-  const entry = byEvent.get(eventId) ?? { lma: new Set(), youtube: new Set(), types: new Set() };
+  const entry = byEvent.get(eventId) ?? { lma: new Set(), youtube: new Set(), types: new Set(), other: new Set() };
   const system = cells[col("linkSystem")];
   const value = cells[col("value")];
   if (system === "Live Music Archive" && value) entry.lma.add(value);
   if (system === "YouTube" && value) entry.youtube.add(value);
+  if (system && system !== "Live Music Archive" && system !== "YouTube") entry.other.add(system);
   if (cells[col("recordingType")]) entry.types.add(cells[col("recordingType")]);
   byEvent.set(eventId, entry);
 }
@@ -185,7 +186,19 @@ for (const [eventId, show] of shows) {
   candidates.push({ eventId, date: show.date, label: show.label, oldTypes: [...(old?.types ?? [])], timeOfDay: show.time, sharesDate, items, videos });
   process.stdout.write(".");
 }
-const proposals = candidates.map(proposeForShow).sort((a, b) => a.date.localeCompare(b.date));
+// A show with no old link whose found items all belong to the other show that night: nothing to
+// decide. A show whose old links are only etree or Lossless Legs says so.
+const proposals = candidates
+  .map(proposeForShow)
+  .filter((p) => p.recordings.length > 0 || byEvent.has(p.eventId))
+  .map((p) => {
+    const old = byEvent.get(p.eventId);
+    if (p.recordings.length === 0 && old && old.lma.size === 0 && old.youtube.size === 0) {
+      p.reasons.push(`the old site's only links are ${[...old.other].sort().join(" and ")}, which name no archive item`);
+    }
+    return p;
+  })
+  .sort((a, b) => a.date.localeCompare(b.date));
 const clean = proposals.filter((p) => p.group === "clean");
 await writeFile(
   path.join(outputDir, "recordings-proposals.json"),

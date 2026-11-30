@@ -33,6 +33,19 @@ describe("dateAgrees", () => {
   });
 });
 
+describe("existing links (user, 2026-11-30)", () => {
+  const show = { eventId: 1, date: "1990-01-02", label: "1990-01-02", videos: [] };
+  it("brings in an old link with a matching date, taking the old site's type when the archive's notes give none", () => {
+    const proposal = proposeForShow({ ...show, oldTypes: ["Aud"], items: [item("tt1990-01-02.unlabeled")] });
+    expect(proposal.group).toBe("clean");
+    expect(proposal.recordings[0]).toMatchObject({ type: "Aud", fromOldLink: true });
+  });
+  it("brings in an old video whose title has the show's year, and asks about one that does not", () => {
+    expect(proposeForShow({ ...show, oldTypes: [], items: [], videos: [{ id: "v1", title: "Test Band 1990", exists: true }] }).group).toBe("clean");
+    expect(proposeForShow({ ...show, oldTypes: [], items: [], videos: [{ id: "v2", title: "Test Band live", exists: true }] }).group).toBe("needs a look");
+  });
+});
+
 describe("placeBySetlist (a date with two shows)", () => {
   const setlists = new Map([[1, ["Song One", "Song Two"]], [2, ["Song Three", "Song Four"]]]);
   it("places an item at each show whose setlist its tracks hold", () => {
@@ -77,7 +90,7 @@ describe("proposeForShow", () => {
   it("makes one source with its copies a clean proposal, linked to the best copy", () => {
     const proposal = proposeForShow({ ...show, items: [item("tt.sbd.flac24", { addeddate: "2020" }), item("tt.sbd.flac16", { addeddate: "2010" })] });
     expect(proposal.group).toBe("clean");
-    expect(proposal.recordings).toEqual([{ type: "SBD", taper: null, link: { system: "Live Music Archive", value: "tt.sbd.flac16" }, copies: ["tt.sbd.flac24"] }]);
+    expect(proposal.recordings).toEqual([{ type: "SBD", taper: null, link: { system: "Live Music Archive", value: "tt.sbd.flac16" }, copies: ["tt.sbd.flac24"], fromOldLink: true }]);
   });
 
   it("sends a show to 'needs a look' for a dead link, a wrong date, an unnamed item, two sources or a video", () => {
