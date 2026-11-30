@@ -27,12 +27,14 @@ export function stageTalkSegments(id: number, text: string, fix: StageTalkFix | 
   }
   let from = 0;
   return fix.pieces.map((piece, index) => {
-    if (piece.words !== undefined && !piece.given) {
-      const at = text.indexOf(piece.words, from);
-      if (at < 0) throw new Error(`STAGE_TALK ${id} piece ${index + 1}: its words are not in the old text after the piece before`);
-      from = at + piece.words.length;
+    const passage = piece.summary ?? (piece.given ? undefined : piece.words);
+    if (passage !== undefined) {
+      const at = text.indexOf(passage, from);
+      if (at < 0) throw new Error(`STAGE_TALK ${id} piece ${index + 1}: its passage is not in the old text after the piece before`);
+      from = at + passage.length;
     }
+    if ((piece.summary?.length ?? 0) > SUMMARY_LIMIT) throw new Error(`STAGE_TALK ${id} piece ${index + 1}: the summary is over ${SUMMARY_LIMIT} characters`);
     const pieceId = fix.pieces!.length === 1 ? legacyId : `${legacyId}:${index + 1}`;
-    return { legacyId: pieceId, index, summary: null, words: piece.words ?? null, piece };
+    return { legacyId: pieceId, index, summary: piece.summary ?? null, words: piece.words ?? null, piece };
   });
 }

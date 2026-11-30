@@ -128,6 +128,7 @@ export async function importWorks(ctx: Ctx): Promise<void> {
   }
 
   await importCredits(ctx, songs);
+  await importOutsideWorks(ctx);
   // Public notes for people that the user's credit texts make (reviewed list), such as a pseudonym.
   for (const [name, body] of ctx.settings.nameFixes.personNotes) {
     const personId = ctx.personByName.get(normalizeName(name));
@@ -460,4 +461,34 @@ async function importSuites(ctx: Ctx, songs: Array<Record<string, unknown>>): Pr
     else if (!used.has(Number(row.id))) ctx.tally.drop("tags", row.id, "unused-tag-dropped (item 35)");
     else ctx.tally.notMapped("tags", row.id, "used tag with no rule");
   }
+}
+
+/**
+ * Works by others that stage talk performs or quotes (reviewed list, review list 03). The old data
+ * has no song for them. Each gets its words credit as written, or the "traditional" marker (item 121).
+ */
+async function importOutsideWorks(ctx: Ctx): Promise<void> {
+  const entries = [...ctx.settings.nameFixes.outsideWorks];
+  const ids = await bulk(ctx, "WORK", entries, async (batch) => {
+    await ctx.db.work.createMany({
+      data: batch.map(({ item: [key, work], id }) => ({
+        id,
+        title: work.title,
+        workKindId: ctx.list.workKind.get(work.kind) as number,
+        traditional: work.traditional ?? false,
+        legacyId: `outside-works:${key}`,
+      })),
+    });
+  });
+  const credits: Array<{ workId: number; personId: number; legacyId: string }> = [];
+  for (const [index, [key, work]] of entries.entries()) {
+    ctx.workByOutsideKey.set(key, ids[index]);
+    ctx.line("Works by others from the reviewed list", `outside-works:${key} (work ${ids[index]})`);
+    if (work.author) credits.push({ workId: ids[index], personId: await personForName(ctx, work.author, `outside-works:${key}`), legacyId: `outside-works:${key}:words` });
+  }
+  await bulk(ctx, "CREDIT", credits, async (batch) => {
+    await ctx.db.credit.createMany({
+      data: batch.map(({ item, id }) => ({ id, ...item, roleId: ctx.list.creditRole.get("words") as number, kind: "ATTRIBUTED" as const })),
+    });
+  });
 }

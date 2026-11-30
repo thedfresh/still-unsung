@@ -231,6 +231,8 @@ export class Ctx {
   readonly interviewShows: Array<{ oldId: number; displayDate: string | null; showTypeId: number | null }> = [];
   readonly festivalByVenue = new Map<number, string>();
   readonly workBySong = new Map<number, number>();
+  /** Works by others from the reviewed list's OUTSIDE_WORKS, by key (review list 03). */
+  readonly workByOutsideKey = new Map<string, number>();
   readonly showByEvent = new Map<number, number>();
   readonly setBySet = new Map<number, number>();
   readonly segmentByPerformance = new Map<number, number>();

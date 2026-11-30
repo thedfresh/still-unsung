@@ -9,10 +9,21 @@ export const TEST_NAME_FIXES = nameFixesFrom({
   SHOW_CERTAINTY: new Map([[3, { status: "CONFIRMED", date: "PROBABLE" }]]),
   SEGMENT_FIXES: new Map([[13, { playedCertainty: "PROBABLE", workCertainty: "CONFIRMED" }]]),
   // Review list 03: row 4 splits into a tease and three turns, row 5 is a summary, row 6 has
-  // another speaker, a missing start, a note and an allusion.
+  // another speaker, a missing start, a note and an allusion; row 7 is an account split into three.
   STAGE_TALK: new Map([
     [4, { pieces: [{ song: 5 }, { words: "Play the test!", speaker: "audience" }, { words: "Peggy!", given: true, speaker: "audience" }, { words: "Sure, here is the test song." }] }],
     [5, { summary: true }],
     [6, { pieces: [{ words: "A test remark.", speaker: { musician: 2, certainty: "POSSIBLE" }, cutAtStart: true, publicNote: "see the test page", alludesTo: 1 }] }],
+    // Row 7: an account of three pieces: another's poem recited, a song sung, a quote.
+    [7, { pieces: [
+      { summary: "A guest recites a stanza of [Test Ode](https://example.org/ode)", speaker: { musician: 2, certainty: "CONFIRMED" }, work: "ode", extent: "PARTIAL" },
+      { summary: 'and Hunter sings a line of "Test Air."', work: "air", sung: true },
+      { summary: "Hunter then quotes the test proverb.", quotes: "proverb" },
+    ] }],
+  ]),
+  OUTSIDE_WORKS: new Map([
+    ["ode", { title: "Test Ode", kind: "poem", author: "Test Poet" }],
+    ["air", { title: "Test Air", kind: "song", traditional: true }],
+    ["proverb", { title: "Test Proverb", kind: "poem", author: "Test Poet" }],
   ]),
 });

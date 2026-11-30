@@ -61,6 +61,8 @@ export interface NameFixes {
   segmentFixes: ReadonlyMap<number, SegmentFix>;
   /** STAGE_TALK. Old banter ID → what its text is and the segments it becomes (review list 03). */
   stageTalk: ReadonlyMap<number, StageTalkFix>;
+  /** OUTSIDE_WORKS. A short key → a work by someone else that stage talk performs or quotes. */
+  outsideWorks: ReadonlyMap<string, OutsideWork>;
   /** SHOW_CERTAINTY. Old event ID → the show's certainties, replacing what the old flags gave. */
   showCertainty: ReadonlyMap<number, ShowCertaintyFix>;
   /** DROPPED_EVENTS. Old event ID → why it is not imported (Hunter did not play; data-model item 85). */
@@ -116,18 +118,37 @@ export interface StageTalkFix {
 /**
  * One segment from a stage-talk row. `words`: the words as heard, an exact passage of the old
  * text (the import finds the passages in order and stops if one is missing), unless `given`, when
- * the user supplied words the old text only describes. `speaker`: Hunter when absent. `song`: an
- * old song ID, for a song played as a fragment (a tease, item 64 a); such a piece has no words.
- * `publicNote` goes on the segment; `alludesTo` (an old song ID) is a reference from it.
+ * the user supplied words the old text only describes. `summary`: an exact passage of the old text
+ * that describes the segment, kept unchanged as its summary (item 128). `speaker`: Hunter when
+ * absent. `song`: an old song ID, for a song played as a fragment (a tease, item 64 a); such a
+ * piece has no words. `work`: a key in OUTSIDE_WORKS, for a piece of that work recited (or `sung`)
+ * by the speaker, with its `extent` (fragment when absent; item 22). `publicNote` goes on the
+ * segment; `alludesTo` (an old song ID) and `quotes` (a key in OUTSIDE_WORKS) are references from it.
  */
 export interface StageTalkPiece {
   words?: string;
   given?: true;
+  summary?: string;
   speaker?: "audience" | { musician: number; certainty: Level };
   song?: number;
+  work?: string;
+  sung?: true;
+  extent?: "PARTIAL" | "FRAGMENT";
   cutAtStart?: true;
   publicNote?: string;
   alludesTo?: number;
+  quotes?: string;
+}
+
+/**
+ * A work by someone else, made by the import because stage talk performs or quotes it and the old
+ * data has no song for it. `author`: the words credit, as written. `traditional`: no author (item 121).
+ */
+export interface OutsideWork {
+  title: string;
+  kind: "poem" | "song";
+  author?: string;
+  traditional?: true;
 }
 
 /** The export name in the private file for each field. */
@@ -145,6 +166,7 @@ const EXPORTS: Record<keyof NameFixes, string> = {
   billedAs: "BILLED_AS",
   segmentFixes: "SEGMENT_FIXES",
   stageTalk: "STAGE_TALK",
+  outsideWorks: "OUTSIDE_WORKS",
   showCertainty: "SHOW_CERTAINTY",
   droppedEvents: "DROPPED_EVENTS",
   droppedSets: "DROPPED_SETS",
@@ -210,10 +232,18 @@ export function checkNameFixes(fixes: NameFixes): string[] {
     if (fix.pieces?.length === 0) problems.push(`STAGE_TALK ${id}: pieces is empty`);
     fix.pieces?.forEach((piece, index) => {
       const at = `STAGE_TALK ${id} piece ${index + 1}`;
-      if ((piece.words === undefined) === (piece.song === undefined)) problems.push(`${at}: needs words or a song, not both`);
+      const kinds = [piece.words, piece.summary, piece.song].filter((value) => value !== undefined).length;
+      if (kinds !== 1) problems.push(`${at}: needs one of words, summary or a song`);
       if (piece.given && piece.words === undefined) problems.push(`${at}: "given" without words`);
-      if (piece.song !== undefined && (piece.speaker || piece.cutAtStart)) problems.push(`${at}: a played song has no speaker or cut start`);
+      if (piece.song !== undefined && (piece.speaker || piece.cutAtStart || piece.work)) problems.push(`${at}: a played song has no speaker, cut start or work`);
+      if ((piece.sung || piece.extent) && piece.work === undefined) problems.push(`${at}: "sung" or "extent" without a work`);
+      for (const key of [piece.work, piece.quotes]) {
+        if (key !== undefined && !fixes.outsideWorks.has(key)) problems.push(`${at}: "${key}" is not in OUTSIDE_WORKS`);
+      }
     });
+  }
+  for (const [key, work] of fixes.outsideWorks) {
+    if (Boolean(work.author) === Boolean(work.traditional)) problems.push(`OUTSIDE_WORKS ${key}: needs an author or "traditional", not both`);
   }
   return problems;
 }

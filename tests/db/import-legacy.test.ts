@@ -370,6 +370,22 @@ describe("legacy import: segments", () => {
     const references = await prisma.reference.findMany({ where: { fromId: remark.id }, include: { referenceKind: true } });
     expect(references.map((r) => [r.toId, r.referenceKind.name])).toEqual([[byLegacy(await prisma.work.findMany(), "songs:1").id, "alludes to"]]);
 
+    // Row 7: an account split into pieces, each keeping its passage of the old text as its summary.
+    const works = await prisma.work.findMany({ include: { workKind: true, credits: { include: { person: true } } } });
+    const ode = byLegacy(works, "outside-works:ode");
+    const air = byLegacy(works, "outside-works:air");
+    const proverb = byLegacy(works, "outside-works:proverb");
+    expect([ode.workKind.name, ode.credits.map((c) => c.person.name)]).toEqual(["poem", ["Test Poet"]]);
+    expect([air.workKind.name, air.traditional, air.credits]).toEqual(["song", true, []]);
+    expect(proverb.credits[0].personId).toBe(ode.credits[0].personId);
+    const all = await prisma.segment.findMany({ orderBy: { sortKey: "asc" } });
+    const account = ["show_banter:7:1", "show_banter:7:2", "show_banter:7:3"].map((id) => byLegacy(all, id));
+    expect(account[0]).toMatchObject({ delivery: "SPOKEN", workId: ode.id, extent: "PARTIAL", deliveredById: guitarist.id, deliveredByCertainty: "CONFIRMED", summary: "A guest recites a stanza of [Test Ode](https://example.org/ode)", wordsAsHeard: null });
+    expect(account[1]).toMatchObject({ delivery: "SUNG", workId: air.id, extent: "FRAGMENT", deliveredById: hunter.id, summary: 'and Hunter sings a line of "Test Air."' });
+    expect(account[2]).toMatchObject({ delivery: "SPOKEN", workId: null, extent: "COMPLETE", deliveredById: hunter.id, summary: "Hunter then quotes the test proverb." });
+    const quotes = await prisma.reference.findMany({ where: { fromId: account[2].id }, include: { referenceKind: true } });
+    expect(quotes.map((r) => [r.toId, r.referenceKind.name])).toEqual([[proverb.id, "quotes"]]);
+
     // Rows with a fix leave list 03; the others stay on it.
     const list03 = JSON.parse(await readFile(path.join(outputDir, "proposals", "03-banter-summaries.json"), "utf8"));
     expect(list03.rows.map((r: { legacyId: string }) => r.legacyId).sort()).toEqual(["show_banter:1", "show_banter:2"]);

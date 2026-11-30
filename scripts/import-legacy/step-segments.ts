@@ -90,7 +90,7 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
 
   const solo: SoloSegment[] = [];
   const isPublic = (item: Item) => ctx.eventPublic.get(eventOfSet.get(item.setOld) ?? -1) ?? true;
-  const allusions: Array<{ segmentId: number; song: number; legacyId: string; isPublic: boolean }> = [];
+  const references: Array<{ segmentId: number; toId: number | undefined; kind: string; target: string; legacyId: string; isPublic: boolean }> = [];
   const ids = await bulk(
     ctx,
     "SEGMENT",
@@ -110,8 +110,13 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
     if (item.kind === "banter") {
       const { part } = item;
       if (part.piece?.publicNote) ctx.note(segmentId, part.piece.publicNote, true, `${part.legacyId}:publicNote`);
-      if (part.piece?.alludesTo !== undefined) {
-        allusions.push({ segmentId, song: part.piece.alludesTo, legacyId: `${part.legacyId}:alludesTo`, isPublic: isPublic(item) });
+      const song = part.piece?.alludesTo;
+      if (song !== undefined) {
+        references.push({ segmentId, toId: ctx.workBySong.get(song), kind: "alludes to", target: `songs:${song}`, legacyId: `${part.legacyId}:alludesTo`, isPublic: isPublic(item) });
+      }
+      const quoted = part.piece?.quotes;
+      if (quoted !== undefined) {
+        references.push({ segmentId, toId: ctx.workByOutsideKey.get(quoted), kind: "quotes", target: `outside-works:${quoted}`, legacyId: `${part.legacyId}:quotes`, isPublic: isPublic(item) });
       }
       if (part.index > 0) return;
       // The row's own notes and its review-list row go with its first segment.
@@ -141,11 +146,10 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
     if (bool(item.row, "is_solo_hunter")) solo.push({ segmentId, setOld: item.setOld, oldId });
   });
 
-  // References from stage talk to the song it alludes to (review list 03).
-  const alludesTo = ctx.list.referenceKind.get("alludes to") as number;
-  const known = allusions.filter((a) => {
-    if (ctx.workBySong.has(a.song)) return true;
-    ctx.line("Stage-talk references to songs not migrated", `${a.legacyId}: songs:${a.song}`);
+  // References from stage talk to the work it alludes to or quotes (review list 03).
+  const known = references.filter((r) => {
+    if (r.toId !== undefined) return true;
+    ctx.line("Stage-talk references to works not migrated", `${r.legacyId}: ${r.target}`);
     return false;
   });
   await bulk(ctx, "REFERENCE", known, async (batch) => {
@@ -153,12 +157,12 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
       data: batch.map(({ item, id }) => ({
         id,
         fromId: item.segmentId,
-        toId: ctx.workBySong.get(item.song) as number,
-        referenceKindId: alludesTo,
+        toId: item.toId as number,
+        referenceKindId: ctx.list.referenceKind.get(item.kind) as number,
         legacyId: item.legacyId,
       })),
     });
-  }, (a) => a.isPublic);
+  }, (r) => r.isPublic);
 
   // A segment that runs into a next one that does not exist (end of its set).
   const lastOfSet = new Map<number, number>();
@@ -212,11 +216,15 @@ function stageTalkData(ctx: Ctx, part: StageTalkSegment, id: number, setId: numb
   const speaker = piece?.speaker;
   const person = speaker === "audience" ? ctx.fixedPerson.audience : speaker ? ctx.personByMusician.get(speaker.musician) ?? null : ctx.fixedPerson.hunter;
   if (person === null) ctx.line("Stage-talk speakers that are not people", `${part.legacyId}: musicians:${typeof speaker === "object" ? speaker.musician : "?"}`);
+  // A piece of another's work, recited or sung by the speaker (item 73): a segment of that work.
+  const workId = piece?.work === undefined ? null : (ctx.workByOutsideKey.get(piece.work) ?? null);
   return {
     id,
     setId,
     sortKey,
-    delivery: "SPOKEN" as Delivery,
+    delivery: (piece?.sung ? "SUNG" : "SPOKEN") as Delivery,
+    workId,
+    extent: (piece?.work === undefined ? "COMPLETE" : (piece.extent ?? "FRAGMENT")) as Extent,
     // Item 128: the old text, unchanged, in the summary or the words as heard. With no fix the
     // safe default is the words as heard, and review list 03 asks which it is.
     summary: part.summary,

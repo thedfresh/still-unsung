@@ -54,15 +54,21 @@ describe("stage-talk fixes (review list 03)", () => {
         [1, { summary: true, pieces: [{ words: "a" }] }],
         [2, { pieces: [] }],
         [3, { pieces: [{ words: "a", song: 4 }, { given: true }, { song: 4, speaker: "audience" }] }],
+        [4, { pieces: [{ words: "a", summary: "a" }, { summary: "b", sung: true }, { summary: "c", work: "nope", quotes: "poem" }] }],
       ]),
+      OUTSIDE_WORKS: new Map([["poem", { title: "A Poem", kind: "poem" }]]),
     });
     expect(checkNameFixes(bad)).toEqual([
       "STAGE_TALK 1: both summary and pieces",
       "STAGE_TALK 2: pieces is empty",
-      "STAGE_TALK 3 piece 1: needs words or a song, not both",
-      "STAGE_TALK 3 piece 2: needs words or a song, not both",
+      "STAGE_TALK 3 piece 1: needs one of words, summary or a song",
+      "STAGE_TALK 3 piece 2: needs one of words, summary or a song",
       'STAGE_TALK 3 piece 2: "given" without words',
-      "STAGE_TALK 3 piece 3: a played song has no speaker or cut start",
+      "STAGE_TALK 3 piece 3: a played song has no speaker, cut start or work",
+      "STAGE_TALK 4 piece 1: needs one of words, summary or a song",
+      'STAGE_TALK 4 piece 2: "sung" or "extent" without a work',
+      'STAGE_TALK 4 piece 3: "nope" is not in OUTSIDE_WORKS',
+      'OUTSIDE_WORKS poem: needs an author or "traditional", not both',
     ]);
   });
 
@@ -85,5 +91,8 @@ describe("stage-talk fixes (review list 03)", () => {
     // "Again!" appears only before "All right.", so in this order it is not found.
     expect(() => stageTalkSegments(8, text, { pieces: [{ words: "All right." }, { words: "Again!" }] })).toThrow(/STAGE_TALK 8 piece 2/);
     expect(() => stageTalkSegments(8, text, { pieces: [{ words: "Missing" }] })).toThrow(/^STAGE_TALK 8 piece 1: [^M]*$/);
+    // A summary piece is a passage too, found in the same order.
+    expect(stageTalkSegments(8, text, { pieces: [{ summary: "[Shout: Again!]" }, { words: "All right." }] }).map((p) => [p.summary, p.words])).toEqual([["[Shout: Again!]", null], [null, "All right."]]);
+    expect(() => stageTalkSegments(8, text, { pieces: [{ summary: "All right." }, { summary: "Again?" }] })).toThrow(/STAGE_TALK 8 piece 2/);
   });
 });
