@@ -13,7 +13,10 @@ export const TEST_NAME_FIXES = nameFixesFrom({
   // HSA-191: a group from a venue context with another kind, one renamed, and an edition whose
   // name drops its year.
   VENUE_GROUPS: new Map<string, { name?: string; kind?: "ceremony" }>([["Songwriters Hall of Fame", { kind: "ceremony" }], ["Fete des Leus", { name: "Fête des Leus" }]]),
-  FESTIVAL_EDITIONS: new Map([["Test Rally 1983", { kind: "rally" as const, events: [10] }]]),
+  FESTIVAL_EDITIONS: new Map([
+    ["Test Rally 1983", { kind: "rally" as const, events: [10] }],
+    ["Test Reunion 1993", { kind: "festival" as const, name: "Test Reunion: A Family Gathering", events: [11] }],
+  ]),
   CONTENT_TYPES: new Map([[18, "Concert"]]),
   SHOW_TYPES: new Map([[18, "Studio Session"]]),
   SHOW_CERTAINTY: new Map([[3, { status: "CONFIRMED", date: "PROBABLE" }]]),

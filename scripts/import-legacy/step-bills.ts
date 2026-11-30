@@ -136,7 +136,7 @@ export async function importBills(ctx: Ctx): Promise<void> {
   const members: Array<{ groupId: number; showId: number }> = [];
   for (const [name, edition] of ctx.settings.nameFixes.festivalEditions) {
     const [groupId] = await newEntities(ctx.db, "SHOW_GROUP", [true]);
-    await ctx.db.showGroup.create({ data: { id: groupId, name: billedGroupName(name), showGroupKindId: ctx.list.showGroupKind.get(edition.kind) as number, slug: slugify(name) } });
+    await ctx.db.showGroup.create({ data: { id: groupId, name: edition.name ?? billedGroupName(name), showGroupKindId: ctx.list.showGroupKind.get(edition.kind) as number, slug: slugify(name) } });
     ctx.line("Festival editions (reviewed list)", `show group ${groupId}: ${name}`);
     for (const oldId of edition.events) {
       const showId = ctx.showByEvent.get(oldId);
