@@ -233,6 +233,8 @@ export class Ctx {
   readonly workBySong = new Map<number, number>();
   /** Works by others from the reviewed list's OUTSIDE_WORKS, by key (review list 03). */
   readonly workByOutsideKey = new Map<string, number>();
+  /** NEW_WORKS key → work ID (reviewed list). */
+  readonly workByNewKey = new Map<string, number>();
   readonly showByEvent = new Map<number, number>();
   readonly setBySet = new Map<number, number>();
   readonly segmentByPerformance = new Map<number, number>();

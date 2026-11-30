@@ -797,9 +797,21 @@ describe("legacy import: albums and suites (item 121)", () => {
     expect(await prisma.sourceWork.count({ where: { workId: peggy.id, source: { title: "Amagamalin Street" } } })).toBe(1);
   });
 
+  it("orders a fixed suite's parts from the reviewed list, with a part no tag names and a new work (review list 09)", async () => {
+    const works = await prisma.work.findMany();
+    const eagle = await prisma.work.findFirstOrThrow({ where: { title: "Eagle Mall" } });
+    const newPart = await prisma.work.findFirstOrThrow({ where: { legacyId: "new-works:test-part" }, include: { credits: { include: { role: true, person: true } } } });
+    expect(newPart.title).toBe("Test Part");
+    expect(newPart.credits.map((c) => `${c.role.name}:${c.person.name}:${c.certainty}`).sort()).toEqual(["music:Test Composer:CONFIRMED", "words:Robert Hunter:CONFIRMED"]);
+    const positions = await prisma.suitePart.findMany({ where: { suiteWorkId: eagle.id }, orderBy: { position: "asc" } });
+    expect(positions.map((p) => p.partWorkId)).toEqual([byLegacy(works, "songs:7").id, newPart.id, byLegacy(works, "songs:6").id]);
+    const refs = await prisma.reference.findMany({ where: { toId: eagle.id } });
+    expect(refs.map((r) => r.legacyId).sort()).toEqual(["new-works:test-part:suitePart", "song_tags:4", "songs:7:suitePart"]);
+  });
+
   it("lists the suite parts that have no known order", async () => {
     const list = JSON.parse(await readFile(path.join(outputDir, "proposals", "09-suite-parts.json"), "utf8"));
-    expect(list.rows.map((r: { suite: string }) => r.suite).sort()).toEqual(["Amagamalin Street", "Eagle Mall"]);
+    expect(list.rows.map((r: { suite: string }) => r.suite).sort()).toEqual(["Amagamalin Street"]);
     const amagamalin = list.rows.find((r: { suite: string }) => r.suite === "Amagamalin Street");
     expect(amagamalin.parts).toBe("Peggy Test | Amagamalin Street");
   });

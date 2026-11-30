@@ -38,7 +38,7 @@ export const PROPOSAL_INFO: Record<ProposalName, { what: string; decision: strin
   },
   "09-suite-parts": {
     what: "Suites with a fixed structure that need their parts in order.",
-    decision: "Give the parts of the suite in their canonical order.",
+    decision: "Settled (2026-11-30): the reviewed list gives each suite's parts in A Box of Rain's order, checked on Whitegum, so the list stays empty.",
   },
   "10-incomplete-setlists": {
     what: "Sets the old data marks as partial, with a suggested reason.",

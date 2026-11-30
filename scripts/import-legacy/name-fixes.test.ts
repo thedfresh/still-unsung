@@ -47,6 +47,20 @@ describe("the reviewed list", () => {
   });
 });
 
+describe("suite parts (review list 09)", () => {
+  it("reports a part listed twice, a key not in NEW_WORKS and a new work with no words credit", () => {
+    const bad = nameFixesFrom({
+      NEW_WORKS: new Map([["part", { title: "Part", words: [] }]]),
+      SUITE_PARTS: new Map([["Suite", [1, 1, "missing", "part"]]]),
+    });
+    expect(checkNameFixes(bad)).toEqual([
+      "NEW_WORKS part: needs a words credit",
+      "SUITE_PARTS Suite: a part is listed twice",
+      'SUITE_PARTS Suite: "missing" is not in NEW_WORKS',
+    ]);
+  });
+});
+
 describe("stage-talk fixes (review list 03)", () => {
   it("reports a fix the import could not apply", () => {
     const bad = nameFixesFrom({

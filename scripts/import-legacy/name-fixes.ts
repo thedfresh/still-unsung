@@ -63,6 +63,10 @@ export interface NameFixes {
   stageTalk: ReadonlyMap<number, StageTalkFix>;
   /** OUTSIDE_WORKS. A short key → a work by someone else that stage talk performs or quotes. */
   outsideWorks: ReadonlyMap<string, OutsideWork>;
+  /** NEW_WORKS. A short key → a Hunter work the old data has no song for (a suite part not yet found performed). */
+  newWorks: ReadonlyMap<string, NewWork>;
+  /** SUITE_PARTS. A suite's title → its parts in canonical order: old song IDs or keys in NEW_WORKS (review list 09). */
+  suiteParts: ReadonlyMap<string, readonly SuitePartEntry[]>;
   /** SHOW_CERTAINTY. Old event ID → the show's certainties, replacing what the old flags gave. */
   showCertainty: ReadonlyMap<number, ShowCertaintyFix>;
   /** DROPPED_EVENTS. Old event ID → why it is not imported (Hunter did not play; data-model item 85). */
@@ -154,6 +158,19 @@ export interface OutsideWork {
   traditional?: true;
 }
 
+/**
+ * A work the old data has no song for, such as a suite part with no performance found yet. Its
+ * credits are names as written, each confirmed.
+ */
+export interface NewWork {
+  title: string;
+  words: readonly string[];
+  music?: readonly string[];
+}
+
+/** A suite part: an old song ID, or a key in NEW_WORKS. */
+export type SuitePartEntry = number | string;
+
 /** The export name in the private file for each field. */
 const EXPORTS: Record<keyof NameFixes, string> = {
   creditFullNames: "CREDIT_FULL_NAMES",
@@ -170,6 +187,8 @@ const EXPORTS: Record<keyof NameFixes, string> = {
   segmentFixes: "SEGMENT_FIXES",
   stageTalk: "STAGE_TALK",
   outsideWorks: "OUTSIDE_WORKS",
+  newWorks: "NEW_WORKS",
+  suiteParts: "SUITE_PARTS",
   showCertainty: "SHOW_CERTAINTY",
   droppedEvents: "DROPPED_EVENTS",
   droppedSets: "DROPPED_SETS",
@@ -247,6 +266,15 @@ export function checkNameFixes(fixes: NameFixes): string[] {
   }
   for (const [key, work] of fixes.outsideWorks) {
     if (Boolean(work.author) === Boolean(work.traditional)) problems.push(`OUTSIDE_WORKS ${key}: needs an author or "traditional", not both`);
+  }
+  for (const [key, work] of fixes.newWorks) {
+    if (work.words.length === 0) problems.push(`NEW_WORKS ${key}: needs a words credit`);
+  }
+  for (const [suite, parts] of fixes.suiteParts) {
+    if (new Set(parts).size !== parts.length) problems.push(`SUITE_PARTS ${suite}: a part is listed twice`);
+    for (const part of parts) {
+      if (typeof part === "string" && !fixes.newWorks.has(part)) problems.push(`SUITE_PARTS ${suite}: "${part}" is not in NEW_WORKS`);
+    }
   }
   return problems;
 }

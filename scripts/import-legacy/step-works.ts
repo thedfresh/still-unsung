@@ -140,6 +140,7 @@ export async function importWorks(ctx: Ctx): Promise<void> {
 
   await importCredits(ctx, songs);
   await importOutsideWorks(ctx);
+  await importNewWorks(ctx);
   // Public notes for people that the user's credit texts make (reviewed list), such as a pseudonym.
   for (const [name, body] of ctx.settings.nameFixes.personNotes) {
     const personId = ctx.personByName.get(normalizeName(name));
@@ -400,10 +401,15 @@ async function importSuites(ctx: Ctx, songs: Array<Record<string, unknown>>): Pr
     const suite = suiteForTag(tagById.get(Number(row.tag_id)) ?? "");
     if (suite && !needed.has(suite.match)) needed.set(suite.match, Number(row.tag_id));
   }
-  for (const suite of SUITES.filter((s) => needed.has(s.match))) {
+  const listed = ctx.settings.nameFixes.suiteParts;
+  for (const title of listed.keys()) {
+    if (!SUITES.some((suite) => suite.title === title)) throw new Error(`SUITE_PARTS: "${title}" is not a suite the import knows`);
+  }
+  for (const suite of SUITES.filter((s) => needed.has(s.match) || listed.has(s.title))) {
     const [entity] = await ctx.db.entity.createManyAndReturn({ data: [{ kind: "WORK" }], select: { id: true } });
+    const legacyId = needed.has(suite.match) ? `tags:${needed.get(suite.match)}` : `suite-parts:${slugify(suite.title)}`;
     await ctx.db.work.create({
-      data: { id: entity.id, title: suite.title, workKindId: workKind, suiteStructure: suite.structure, legacyId: `tags:${needed.get(suite.match)}` },
+      data: { id: entity.id, title: suite.title, workKindId: workKind, suiteStructure: suite.structure, legacyId },
     });
     suiteWork.set(suite.match, entity.id);
     ctx.line("Suites made by the script", `work ${entity.id} (${suite.structure})`);
@@ -441,11 +447,37 @@ async function importSuites(ctx: Ctx, songs: Array<Record<string, unknown>>): Pr
       ctx.line("Title songs linked as a part of their suite (check)", `songs:${row.id} "${suite.title}" is a part of work ${suiteId}`);
     }
   }
+  // Review list 09: the reviewed list gives a suite's parts in canonical order. A part no tag
+  // names becomes a part too; a tagged part missing from the list is listed for the user.
+  const positions: Array<{ suiteWorkId: number; partWorkId: number; position: number }> = [];
+  for (const suite of SUITES) {
+    const suiteId = suiteWork.get(suite.match);
+    const entries = listed.get(suite.title);
+    if (suiteId === undefined || entries === undefined) continue;
+    const parts = partsOf.get(suite.match) ?? [];
+    const ordered = entries.map((entry) => {
+      const workId = typeof entry === "number" ? ctx.workBySong.get(entry) : ctx.workByNewKey.get(entry);
+      if (workId === undefined) throw new Error(`SUITE_PARTS ${suite.title}: part ${entry} has no work`);
+      return { entry, workId };
+    });
+    for (const { entry, workId } of ordered) {
+      if (parts.some((part) => part.workId === workId)) continue;
+      const legacyId = typeof entry === "number" ? `songs:${entry}:suitePart` : `new-works:${entry}:suitePart`;
+      links.push({ fromWork: workId, toWork: suiteId, legacyId });
+      ctx.line("Suite parts no old tag named (reviewed list, review list 09)", `${legacyId} is a part of work ${suiteId}`);
+    }
+    for (const part of parts) {
+      if (!ordered.some((o) => o.workId === part.workId)) ctx.line("Tagged suite parts missing from the reviewed part list (check)", `work ${part.workId} in ${suite.title}`);
+    }
+    // Item 35: only a fixed suite has a canonical structure. A variable suite's order is its album's track order (item 121).
+    if (suite.structure === "FIXED") ordered.forEach(({ workId }, index) => positions.push({ suiteWorkId: suiteId, partWorkId: workId, position: index + 1 }));
+    ctx.line("Suite parts in order (reviewed list, review list 09)", `${suite.title} (work ${suiteId}): ${ordered.length} part(s)${suite.structure === "FIXED" ? ", positions set" : ", order from its album"}`);
+  }
   // Part positions: no order is known yet. A fixed suite, or a concept album, needs its parts in
   // order, so the user gets the list (item 121).
   for (const suite of SUITES) {
     const workId = suiteWork.get(suite.match);
-    if (workId === undefined || !(suite.structure === "FIXED" || suite.album)) continue;
+    if (workId === undefined || listed.has(suite.title) || !(suite.structure === "FIXED" || suite.album)) continue;
     const parts = partsOf.get(suite.match) ?? [];
     ctx.propose("09-suite-parts", {
       workId,
@@ -455,6 +487,9 @@ async function importSuites(ctx: Ctx, songs: Array<Record<string, unknown>>): Pr
     });
     ctx.line("Suite parts with no known order", `${suite.title} (work ${workId}): ${parts.length} part(s)`);
   }
+  await bulk(ctx, "SUITE_PART", positions, async (batch) => {
+    await ctx.db.suitePart.createMany({ data: batch.map(({ item, id }) => ({ id, ...item })) });
+  });
   await bulk(ctx, "REFERENCE", links, async (batch) => {
     await ctx.db.reference.createMany({
       data: batch.map(({ item, id }) => ({
@@ -476,6 +511,38 @@ async function importSuites(ctx: Ctx, songs: Array<Record<string, unknown>>): Pr
     else if (!used.has(Number(row.id))) ctx.tally.drop("tags", row.id, "unused-tag-dropped (item 35)");
     else ctx.tally.notMapped("tags", row.id, "used tag with no rule");
   }
+}
+
+/**
+ * Hunter works the old data has no song for, such as suite parts with no performance found yet
+ * (reviewed list, review list 09). Each credit is confirmed.
+ */
+async function importNewWorks(ctx: Ctx): Promise<void> {
+  const entries = [...ctx.settings.nameFixes.newWorks];
+  const ids = await bulk(ctx, "WORK", entries, async (batch) => {
+    await ctx.db.work.createMany({
+      data: batch.map(({ item: [key, work], id }) => ({
+        id,
+        title: work.title,
+        workKindId: ctx.list.workKind.get("song") as number,
+        legacyId: `new-works:${key}`,
+      })),
+    });
+  });
+  const credits: Array<{ workId: number; personId: number; roleId: number; position: number; legacyId: string }> = [];
+  for (const [index, [key, work]] of entries.entries()) {
+    ctx.workByNewKey.set(key, ids[index]);
+    ctx.line("Works with no old song, from the reviewed list", `new-works:${key} (work ${ids[index]})`);
+    for (const [role, names] of [["words", work.words], ["music", work.music ?? []]] as const) {
+      for (const [position, name] of names.entries()) {
+        const legacyId = `new-works:${key}:${role}`;
+        credits.push({ workId: ids[index], personId: await personForName(ctx, name, legacyId), roleId: ctx.list.creditRole.get(role) as number, position, legacyId });
+      }
+    }
+  }
+  await bulk(ctx, "CREDIT", credits, async (batch) => {
+    await ctx.db.credit.createMany({ data: batch.map(({ item, id }) => ({ id, ...item, kind: "ATTRIBUTED" as const, certainty: "CONFIRMED" as const })) });
+  });
 }
 
 /**

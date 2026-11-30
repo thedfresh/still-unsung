@@ -26,4 +26,7 @@ export const TEST_NAME_FIXES = nameFixesFrom({
     ["air", { title: "Test Air", kind: "song", traditional: true }],
     ["proverb", { title: "Test Proverb", kind: "poem", author: "Test Poet" }],
   ]),
+  // Review list 09: Eagle Mall's parts in order. Song 7 has no suite tag; "test-part" has no old song.
+  NEW_WORKS: new Map([["test-part", { title: "Test Part", words: ["Hunter"], music: ["Test Composer"] }]]),
+  SUITE_PARTS: new Map([["Eagle Mall", [7, "test-part", 6]]]),
 });
