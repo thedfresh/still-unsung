@@ -61,6 +61,8 @@ export interface NameFixes {
   festivalEditions: ReadonlyMap<string, FestivalEdition>;
   /** VENUE_GROUPS. A show group the import makes from an old venue's context, by that name → its name and kind. */
   venueGroups: ReadonlyMap<string, { name?: string; kind?: FestivalEdition["kind"] }>;
+  /** CONTEXT_PLACES. "context|town" as the old venue row gives them → the full name of the place made from it. */
+  contextPlaces: ReadonlyMap<string, string>;
   /** BILLED_AS. Old event ID → how the show was billed, when only the notes say it. */
   billedAs: ReadonlyMap<number, string>;
   /** SEGMENT_FIXES. Old performance ID → fixes to its segment from the review lists. */
@@ -213,6 +215,7 @@ const EXPORTS: Record<keyof NameFixes, string> = {
   billOverrides: "BILL_OVERRIDES",
   festivalEditions: "FESTIVAL_EDITIONS",
   venueGroups: "VENUE_GROUPS",
+  contextPlaces: "CONTEXT_PLACES",
   billedAs: "BILLED_AS",
   segmentFixes: "SEGMENT_FIXES",
   stageTalk: "STAGE_TALK",

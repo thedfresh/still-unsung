@@ -17,6 +17,8 @@ export const TEST_NAME_FIXES = nameFixesFrom({
     ["Test Rally 1983", { kind: "rally" as const, events: [10] }],
     ["Test Reunion 1993", { kind: "festival" as const, name: "Test Reunion: A Family Gathering", events: [11] }],
   ]),
+  // HSA-63: the context "Test Campus" in Testville gets its full name.
+  CONTEXT_PLACES: new Map([["Test Campus|Testville", "Test Campus University"]]),
   CONTENT_TYPES: new Map([[18, "Concert"]]),
   SHOW_TYPES: new Map([[18, "Studio Session"]]),
   SHOW_CERTAINTY: new Map([[3, { status: "CONFIRMED", date: "PROBABLE" }]]),

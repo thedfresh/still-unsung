@@ -764,7 +764,10 @@ describe("legacy import: works, people and places", () => {
       names.push(place.names[0].name);
       at = place.parentId;
     }
-    expect(names).toEqual(["Other Hall", "Test Campus", "Testville", "TS", "Testland"]);
+    // HSA-63: the reviewed list gives the context its full name, and its name makes it a campus.
+    expect(names).toEqual(["Other Hall", "Test Campus University", "Testville", "TS", "Testland"]);
+    const campus = await prisma.placeName.findFirstOrThrow({ where: { name: "Test Campus University" }, include: { place: { include: { placeKind: true } } } });
+    expect(campus.place.placeKind?.name).toBe("campus");
     const hall = byLegacy(await prisma.show.findMany(), "events:1");
     expect(hall.placeNameId).not.toBeNull();
   });
