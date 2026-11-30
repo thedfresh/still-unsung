@@ -419,7 +419,10 @@ describe("legacy import: segments", () => {
 
   it("maps the performance flags", async () => {
     const all = await prisma.segment.findMany();
-    expect(byLegacy(all, "performances:1")).toMatchObject({ joinsNext: "RUNS_INTO", extent: "PARTIAL" });
+    // Review list 04: the note "Last verse only" is the portion, and no longer a note.
+    expect(byLegacy(all, "performances:1")).toMatchObject({ joinsNext: "RUNS_INTO", extent: "PARTIAL", portionNote: "Last verse only" });
+    const segmentOne = byLegacy(all, "performances:1");
+    expect(await prisma.note.count({ where: { body: "Last verse only", attachments: { some: { entityId: segmentOne.id } } } })).toBe(0);
     expect(byLegacy(all, "performances:2")).toMatchObject({ extent: "FRAGMENT", workCertainty: "POSSIBLE" });
     // Review list 16: a musical fragment is a fragment. Its delivery is the work's usual one, here
     // played, because the song is an instrumental (the flag itself no longer sets it).
