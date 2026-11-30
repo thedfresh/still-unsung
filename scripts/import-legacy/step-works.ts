@@ -15,6 +15,7 @@ import {
   splitMarkedCredit,
   str,
   SETTLED_HINTS,
+  capitalizeTitle,
   suiteForTag,
   vocalRoleOf,
   type TraditionalCredit,
@@ -71,7 +72,7 @@ export async function importWorks(ctx: Ctx): Promise<void> {
         const names = renamed ? renamed.otherNames.filter((n) => n !== renamed.title) : alternate ? [alternate] : [];
         return {
           id,
-          title: renamed?.title ?? str(item, "title") ?? `Song ${item.id}`,
+          title: capitalizeTitle(renamed?.title ?? str(item, "title") ?? `Song ${item.id}`),
           otherNames: names,
           workKindId: songKind,
           titleStatus: workingTitle(ctx, item) ? ("WORKING_TITLE" as const) : ("KNOWN" as const),
@@ -527,7 +528,7 @@ async function importNewWorks(ctx: Ctx): Promise<void> {
     await ctx.db.work.createMany({
       data: batch.map(({ item: [key, work], id }) => ({
         id,
-        title: work.title,
+        title: capitalizeTitle(work.title),
         workKindId: ctx.list.workKind.get("song") as number,
         legacyId: `new-works:${key}`,
       })),
@@ -560,7 +561,7 @@ async function importOutsideWorks(ctx: Ctx): Promise<void> {
     await ctx.db.work.createMany({
       data: batch.map(({ item: [key, work], id }) => ({
         id,
-        title: work.title,
+        title: capitalizeTitle(work.title),
         workKindId: ctx.list.workKind.get(work.kind) as number,
         traditional: work.traditional ?? false,
         legacyId: `outside-works:${key}`,
