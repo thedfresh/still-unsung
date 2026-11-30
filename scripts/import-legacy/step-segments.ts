@@ -37,8 +37,15 @@ function portionOf(ctx: Ctx, row: Row): string | null {
   return kinds.length === 1 && kinds[0] === "portion" ? text : null;
 }
 
+function wasAborted(row: Row): boolean {
+  return /\b(abort|abandon)\w*/i.test(`${str(row, "public_notes") ?? ""} ${str(row, "private_notes") ?? ""}`);
+}
+
 function extentOf(row: Row): Extent {
   if (bool(row, "is_aborted")) return "ABORTED";
+  // HSA-107 (user, 2026-11-30): the old data had no aborted switch, so a partial performance whose
+  // note says it was aborted or abandoned is aborted.
+  if (bool(row, "is_partial") && wasAborted(row)) return "ABORTED";
   if (bool(row, "is_partial")) return "PARTIAL";
   // Review list 16 (user, 2026-11-29): a musical fragment is a fragment too.
   if (bool(row, "is_lyrical_fragment") || bool(row, "is_musical_fragment")) return "FRAGMENT";
@@ -290,6 +297,7 @@ function afterPerformance(ctx: Ctx, row: Row, segmentId: number): void {
   const oldId = Number(row.id);
   const flags = ["is_aborted", "is_partial", "is_lyrical_fragment"].filter((flag) => bool(row, flag));
   if (flags.length > 1) ctx.line("Performances with several extent flags", `performances:${oldId}: ${flags.join(", ")}; the first rule won`);
+  if (bool(row, "is_partial") && !bool(row, "is_aborted") && wasAborted(row)) ctx.line("Partial performances made aborted: the note says so (HSA-107, by rule)", `performances:${oldId}`);
   if (bool(row, "is_medley")) ctx.fieldDrop("performances.is_medley: derived from the joins (plan, Performance)");
   // Review list 16 is settled by rule (user, 2026-11-29): the segment is a fragment, sung and
   // played as the work usually is; only an exception noted in the reviewed list changes that.

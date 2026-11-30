@@ -450,6 +450,12 @@ describe("legacy import: segments", () => {
     expect(await prisma.note.count({ where: { legacyId: { in: ["songs:9:publicNotes", "performances:8:publicNotes"] } } })).toBe(2);
   });
 
+  it("makes a partial performance aborted when its note says so (HSA-107)", async () => {
+    const all = await prisma.segment.findMany();
+    expect(byLegacy(all, "performances:14")).toMatchObject({ extent: "ABORTED" });
+    expect(byLegacy(all, "performances:1").extent).not.toBe("ABORTED");
+  });
+
   it("maps the performance flags", async () => {
     const all = await prisma.segment.findMany();
     // Review list 04: the note "Last verse only" is the portion, and no longer a note.
