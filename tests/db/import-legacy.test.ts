@@ -434,15 +434,15 @@ describe("legacy import: segments", () => {
     expect(await prisma.lineupEntry.count({ where: { legacyId: "performance_musicians:4" } })).toBe(0);
   });
 
-  it("feeds the new note lists: quotes and teases, reported, Hunter does not play, from an album", async () => {
+  it("feeds the new note lists: quotes and teases, reported, Hunter does not play; an album note stays a note", async () => {
     const rowsOf = async (file: string): Promise<string[]> =>
       (JSON.parse(await readFile(path.join(outputDir, "proposals", file), "utf8")).rows as Array<{ legacyId: string }>).map((r) => r.legacyId);
     expect(await rowsOf("18-quotes-and-teases.json")).toContain("performances:6");
     expect(await rowsOf("19-reported-not-on-tape.json")).toContain("performances:6");
     expect(await rowsOf("20-hunter-does-not-play.json")).toContain("performances:8");
-    expect(await rowsOf("21-from-an-album.json")).toContain("performances:8");
-    // The text of a song note feeds the lists too.
-    expect(await rowsOf("21-from-an-album.json")).toContain("songs:9");
+    // Review list 21 is settled by rule: album notes stay notes, on a song or on a segment.
+    expect(await rowsOf("21-from-an-album.json")).toEqual([]);
+    expect(await prisma.note.count({ where: { legacyId: { in: ["songs:9:publicNotes", "performances:8:publicNotes"] } } })).toBe(2);
   });
 
   it("maps the performance flags", async () => {

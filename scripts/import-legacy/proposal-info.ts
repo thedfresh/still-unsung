@@ -86,6 +86,6 @@ export const PROPOSAL_INFO: Record<ProposalName, { what: string; decision: strin
   },
   "21-from-an-album": {
     what: "Notes that say a song is from an album.",
-    decision: "Link the work to the album source, or leave the note.",
+    decision: "Settled by rule (2026-11-30): the note stays a note. The archive makes no album source for another artist's record, so the list stays empty.",
   },
 };

@@ -3,6 +3,7 @@ import type { Certainty, ShowStatus } from "@/generated/prisma/enums";
 import { HINT_LISTS, bulk, newEntities, type Ctx } from "./context.ts";
 import { seededSetType, seededShowType } from "./lists.ts";
 import {
+  SETTLED_HINTS,
   assignShowTiming,
   bool,
   dateOf,
@@ -296,7 +297,7 @@ function afterShow(ctx: Ctx, plan: ShowPlan, showId: number, slot: TimingResult 
   for (const [field, text] of [["publicNotes", remaining], ["privateNotes (in the show archive)", str(row, "private_notes")]] as const) {
     if (!text) continue;
     const base = { showId, legacyId: `events:${oldId}`, proposal: "check this note", source: field, text };
-    for (const hint of noteHints(text)) ctx.propose(HINT_LISTS[hint], { ...base, matchedText: matchedText(text, hint) });
+    for (const hint of noteHints(text).filter((h) => !SETTLED_HINTS.has(h))) ctx.propose(HINT_LISTS[hint], { ...base, matchedText: matchedText(text, hint) });
   }
 }
 

@@ -2,7 +2,7 @@ import type { Delivery, Extent } from "@/generated/prisma/enums";
 import { HINT_LISTS, bulk, type Ctx } from "./context.ts";
 import type { AddedSegment } from "./name-fixes.ts";
 import { stageTalkSegments, type StageTalkSegment } from "./stage-talk.ts";
-import { bool, dateOf, footnoteKinds, matchedText, noteHints, num, sortKeys, str, type Row } from "./rules.ts";
+import { SETTLED_HINTS, bool, dateOf, footnoteKinds, matchedText, noteHints, num, sortKeys, str, type Row } from "./rules.ts";
 
 // Step 4, second half (plan section 4: Performance, ShowBanter): every performance becomes a
 // segment; every banter row becomes a spoken segment next to its performance (item 37).
@@ -328,7 +328,7 @@ function afterPerformance(ctx: Ctx, row: Row, segmentId: number): void {
     }
     for (const hint of noteHints(text)) {
       // The bill list is for shows; a performance note never names the bill.
-      if (hint !== "bill") {
+      if (hint !== "bill" && !SETTLED_HINTS.has(hint)) {
         ctx.propose(HINT_LISTS[hint], { segmentId, legacyId: `performances:${oldId}`, proposal: CHECK_NOTE, source: camel, matchedText: matchedText(text, hint), text });
       }
     }

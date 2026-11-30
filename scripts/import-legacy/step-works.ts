@@ -14,6 +14,7 @@ import {
   slugify,
   splitMarkedCredit,
   str,
+  SETTLED_HINTS,
   suiteForTag,
   vocalRoleOf,
   type TraditionalCredit,
@@ -92,7 +93,8 @@ export async function importWorks(ctx: Ctx): Promise<void> {
     for (const [source, text] of [["publicNotes", str(row, "public_notes")], ["privateNotes", str(row, "private_notes")]] as const) {
       if (!text) continue;
       for (const hint of noteHints(text)) {
-        if (hint === "bill") continue;
+        if (hint === "from-album") ctx.line("Album notes kept as notes (review list 21, by rule)", `songs:${id}`);
+        if (hint === "bill" || SETTLED_HINTS.has(hint)) continue;
         ctx.propose(HINT_LISTS[hint], { workId, legacyId: `songs:${id}`, proposal: "check this note", source, matchedText: matchedText(text, hint), text });
       }
     }

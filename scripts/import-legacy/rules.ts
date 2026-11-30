@@ -461,6 +461,13 @@ export function externalValue(system: string, url: string): string {
 
 export type NoteHint = "a-cappella" | "guest" | "bill" | "quote-or-tease" | "reported" | "hunter-absent" | "from-album";
 
+/**
+ * Hints settled by rule, so no review list gets their rows. Review list 21 (user, 2026-11-30): a
+ * note that a song is from another artist's album stays a note; the archive makes no album
+ * source for a record that is not Hunter's (item 121).
+ */
+export const SETTLED_HINTS: ReadonlySet<NoteHint> = new Set(["from-album"]);
+
 const HINT_PATTERNS: Record<NoteHint, RegExp> = {
   "a-cappella": /a\s*cappella|acapella/i,
   guest: /\b(guests?|joined by|sits? in|sat in|sitting in)\b/i,
