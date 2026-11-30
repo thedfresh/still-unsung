@@ -143,6 +143,7 @@ export async function importBills(ctx: Ctx): Promise<void> {
       if (showId !== undefined) {
         members.push({ groupId, showId });
         handled.add(showId);
+        ctx.useFix("FESTIVAL_EDITIONS", name);
       }
     }
     for (const [index, key] of (edition.bill ?? []).entries()) {
@@ -173,6 +174,7 @@ export async function importBills(ctx: Ctx): Promise<void> {
   for (const [oldId, billedAs] of ctx.settings.nameFixes.billedAs) {
     const showId = ctx.showByEvent.get(oldId);
     if (showId === undefined) continue;
+    ctx.useFix("BILLED_AS", oldId);
     await ctx.db.show.update({ where: { id: showId }, data: { billedAs } });
     handled.add(showId);
     ctx.line("Billed-as names from the notes (reviewed list)", `events:${oldId}: ${billedAs}`);

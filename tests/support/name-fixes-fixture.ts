@@ -20,7 +20,9 @@ export const TEST_NAME_FIXES = nameFixesFrom({
   CONTENT_TYPES: new Map([[18, "Concert"]]),
   SHOW_TYPES: new Map([[18, "Studio Session"]]),
   SHOW_CERTAINTY: new Map([[3, { status: "CONFIRMED", date: "PROBABLE" }]]),
-  SEGMENT_FIXES: new Map([[13, { playedCertainty: "PROBABLE", workCertainty: "CONFIRMED" }], [9, { delivery: "PLAYED" }], [11, { noteIsPortion: true }]]),
+  SEGMENT_FIXES: new Map([[13, { playedCertainty: "PROBABLE", workCertainty: "CONFIRMED" }], [9, { delivery: "PLAYED" }], [11, { noteIsPortion: true }],
+    // HSA-205: a fix for a performance the old data does not have; the report lists it.
+    [999, { delivery: "PLAYED" }]]),
   // Review list 03: row 4 splits into a tease and three turns, row 5 is a summary, row 6 has
   // another speaker, a missing start, a note and an allusion; row 7 is an account split into three.
   STAGE_TALK: new Map([

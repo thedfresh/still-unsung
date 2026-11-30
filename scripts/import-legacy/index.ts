@@ -5,6 +5,7 @@ import type { PrismaClient } from "../../src/generated/prisma/client.ts";
 import { Ctx, Legacy, applyCreatedDates, type Settings } from "./context.ts";
 import { seedFixedPeople, seedLists, seedSources, seedUsers } from "./lists.ts";
 import { collectMergeProposals, writeProposals } from "./proposals.ts";
+import { unmatchedFixes } from "./name-fixes.ts";
 import { writeReport } from "./report.ts";
 import { runStressTests } from "./stress.ts";
 import { importAlbums } from "./step-albums.ts";
@@ -38,7 +39,7 @@ export async function emptyTarget(db: PrismaClient): Promise<void> {
   await db.$executeRawUnsafe(`TRUNCATE ${names} RESTART IDENTITY CASCADE`);
 }
 
-export async function runImport(options: ImportOptions): Promise<{ unaccounted: number; reportPath: string }> {
+export async function runImport(options: ImportOptions): Promise<{ unaccounted: number; unmatchedFixes: number; reportPath: string }> {
   const startedAt = new Date();
   const legacy = await Legacy.open(options.legacyPool, options.legacySchema);
   const ctx = new Ctx(legacy, options.db, options.settings);
@@ -77,6 +78,8 @@ export async function runImport(options: ImportOptions): Promise<{ unaccounted: 
   const stress = await runStressTests(ctx);
   await mkdir(options.outputDir, { recursive: true });
   await writeFile(path.join(options.outputDir, "place-chains.tsv"), `${stress.placeChains.join("\n")}\n`);
-  const { unaccounted } = await writeReport(ctx, options.outputDir, { startedAt, proposalFiles, stress: stress.results });
-  return { unaccounted, reportPath: path.join(options.outputDir, "report.md") };
+  // HSA-205: every reviewed-list entry the import never used.
+  const unmatched = unmatchedFixes(options.settings.nameFixes, ctx.fixUse);
+  const { unaccounted } = await writeReport(ctx, options.outputDir, { startedAt, proposalFiles, stress: stress.results, unmatchedFixes: unmatched });
+  return { unaccounted, unmatchedFixes: unmatched.length, reportPath: path.join(options.outputDir, "report.md") };
 }

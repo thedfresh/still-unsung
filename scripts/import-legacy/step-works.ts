@@ -146,7 +146,9 @@ export async function importWorks(ctx: Ctx): Promise<void> {
   // Public notes for people that the user's credit texts make (reviewed list), such as a pseudonym.
   for (const [name, body] of ctx.settings.nameFixes.personNotes) {
     const personId = ctx.personByName.get(normalizeName(name));
-    if (personId !== undefined) ctx.note(personId, body, true, `name-fixes:${slugify(name)}`);
+    if (personId === undefined) continue;
+    ctx.useFix("PERSON_NOTES", name);
+    ctx.note(personId, body, true, `name-fixes:${slugify(name)}`);
   }
   await importSingers(ctx);
   await importSuites(ctx, songs);
@@ -534,6 +536,7 @@ async function importNewWorks(ctx: Ctx): Promise<void> {
   const credits: Array<{ workId: number; personId: number; roleId: number; position: number; legacyId: string }> = [];
   for (const [index, [key, work]] of entries.entries()) {
     ctx.workByNewKey.set(key, ids[index]);
+    ctx.useFix("NEW_WORKS", key);
     ctx.line("Works with no old song, from the reviewed list", `new-works:${key} (work ${ids[index]})`);
     for (const [role, names] of [["words", work.words], ["music", work.music ?? []]] as const) {
       for (const [position, name] of names.entries()) {
@@ -567,6 +570,7 @@ async function importOutsideWorks(ctx: Ctx): Promise<void> {
   const credits: Array<{ workId: number; personId: number; legacyId: string }> = [];
   for (const [index, [key, work]] of entries.entries()) {
     ctx.workByOutsideKey.set(key, ids[index]);
+    ctx.useFix("OUTSIDE_WORKS", key);
     ctx.line("Works by others from the reviewed list", `outside-works:${key} (work ${ids[index]})`);
     if (work.author) credits.push({ workId: ids[index], personId: await personForName(ctx, work.author, `outside-works:${key}`), legacyId: `outside-works:${key}:words` });
   }

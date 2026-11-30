@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkNameFixes, creditFullName, nameFixesFrom, noNameFixes } from "./name-fixes.ts";
+import { checkNameFixes, creditFullName, markFixUsed, nameFixesFrom, noNameFixes, trackFixUse, unmatchedFixes } from "./name-fixes.ts";
 import { SUMMARY_LIMIT, stageTalkSegments } from "./stage-talk.ts";
 
 // Invented entries only: the real reviewed list is private.
@@ -44,6 +44,21 @@ describe("the reviewed list", () => {
     const problems = checkNameFixes(bad);
     expect(problems).toHaveLength(6);
     expect(problems.join("\n")).toMatch(/"nobody" is on a bill/);
+  });
+});
+
+describe("fixes that matched nothing (HSA-205)", () => {
+  it("counts a lookup that finds an entry, or a use marked by hand, and lists the rest", () => {
+    const raw = nameFixesFrom({
+      BILLED_AS: new Map([[1, "Test Billing"], [2, "Unused Billing"]]),
+      SET_NOTES: new Map([[3, "A set note"]]),
+      REVIEWED_ROWS: new Map([["01-bill", new Map([["events:4", "why"], ["events:5", "why"]])]]),
+    });
+    const { fixes, used } = trackFixUse(raw);
+    expect(fixes.billedAs.get(1)).toBe("Test Billing");
+    expect(fixes.billedAs.get(99)).toBeUndefined();
+    markFixUsed(used, "REVIEWED_ROWS", "01-bill events:4");
+    expect(unmatchedFixes(raw, used)).toEqual(["BILLED_AS 2", "SET_NOTES 3", "REVIEWED_ROWS 01-bill events:5"]);
   });
 });
 

@@ -71,6 +71,8 @@ export interface ReportInput {
   startedAt: Date;
   proposalFiles: ProposalFile[];
   stress: StressResult[];
+  /** HSA-205: "EXPORT key" for each reviewed-list entry that matched nothing. */
+  unmatchedFixes?: string[];
 }
 
 export async function writeReport(ctx: Ctx, outputDir: string, input: ReportInput): Promise<{ markdown: string; unaccounted: number }> {
@@ -127,6 +129,16 @@ export async function writeReport(ctx: Ctx, outputDir: string, input: ReportInpu
     if (test.lines.length > 0) md.push("```", ...test.lines.slice(0, 300), test.lines.length > 300 ? `… ${test.lines.length - 300} more in the JSON report` : "", "```", "");
   }
   md.push("### 7. Nothing lost", "", unaccounted === 0 ? "Passed: see the table at the top." : `Failed: ${unaccounted} rows unaccounted for.`, "");
+
+  const unmatched = input.unmatchedFixes ?? [];
+  md.push(
+    "## Reviewed fixes that matched nothing (HSA-205)",
+    "",
+    unmatched.length === 0 ? "Every entry in the reviewed list matched a record." : `**${unmatched.length} entries matched nothing.** Fix or remove each one:`,
+    ...unmatched.map((entry) => `- ${entry}`),
+    "",
+  );
+  json.unmatchedFixes = unmatched;
 
   md.push("## Proposal files (not applied)", "", "| file | rows | bytes |", "|---|---:|---:|", ...input.proposalFiles.map((f) => `| ${f.name}.json | ${f.rows} | ${f.bytes} |`), "");
 

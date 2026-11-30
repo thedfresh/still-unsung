@@ -16,6 +16,7 @@ const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 let outputDir = "";
 let unaccounted = -1;
+let unmatchedFixes = -1;
 
 const settings = {
   zotero: { legacySetlistList: "TESTKEY1", gdsets: "TESTKEY2", whitegum: "TESTKEY3" },
@@ -30,6 +31,7 @@ beforeAll(async () => {
   outputDir = await mkdtemp(path.join(tmpdir(), "import-legacy-"));
   const result = await runImport({ legacyPool: pool, legacySchema: LEGACY_SCHEMA, db: prisma, settings, outputDir });
   unaccounted = result.unaccounted;
+  unmatchedFixes = result.unmatchedFixes;
 }, 60_000);
 
 afterAll(async () => {
@@ -57,6 +59,16 @@ describe("legacy import: accounting", () => {
     expect(highlight?.description).toBeTruthy();
     expect(kinds[kinds.length - 1]).toBe(highlight);
     expect(new Set(kinds.map((kind) => kind.position)).size).toBe(kinds.length);
+  });
+
+  it("reports a reviewed fix that matched nothing, and not one that applied (HSA-205)", async () => {
+    const json = JSON.parse(await readFile(path.join(outputDir, "report.json"), "utf8")) as { unmatchedFixes: string[] };
+    // Segment fix 9 applies; 999 names a performance the old data does not have.
+    expect(json.unmatchedFixes).toContain("SEGMENT_FIXES 999");
+    expect(json.unmatchedFixes).not.toContain("SEGMENT_FIXES 9");
+    expect(unmatchedFixes).toBe(json.unmatchedFixes.length);
+    const report = await readFile(path.join(outputDir, "report.md"), "utf8");
+    expect(report).toContain("Reviewed fixes that matched nothing");
   });
 
   it("writes a report with no emails, banter text or raw entries", async () => {
