@@ -51,7 +51,7 @@ jobs:
           if [ -n "$other" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
           # Files no page can depend on. Anything else (src/, public/, prisma/, the content
           # model script, package and config files, tests/e2e/ and its support files) runs Playwright.
-          app=$(echo "$other" | grep -v -E '^scripts/import-legacy/|^scripts/(next-ready-ticket|open-pr|write-jira-mcp-config)\.mjs$|^tests/db/|^tests/support/(legacy-fixture|name-fixes-fixture)\.ts$|\.test\.(ts|tsx|mjs)$|^\.github/workflows/claude-agent\.yml$' | grep -v '^$' || true)
+          app=$(echo "$other" | grep -v -E '^scripts/(import-legacy|recordings)/|^scripts/(next-ready-ticket|open-pr|write-jira-mcp-config)\.mjs$|^tests/db/|^tests/support/(legacy-fixture|name-fixes-fixture)\.ts$|\.test\.(ts|tsx|mjs)$|^\.github/workflows/claude-agent\.yml$' | grep -v '^$' || true)
           if [ -n "$app" ]; then echo "app=true" >> "$GITHUB_OUTPUT"; else echo "app=false" >> "$GITHUB_OUTPUT"; fi
 
   check:

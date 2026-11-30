@@ -1,0 +1,167 @@
+// HSA-213 (data-model item 118): from the archive items and videos that may be recordings of a show,
+// propose its recordings: one per distinct source, each linked to its one best item. Pure logic,
+// no network: `propose.ts` fetches the metadata and calls this. The user reviews the proposals
+// (HSA-214); approved ones go into RECORDINGS in the private reviewed list.
+
+/** What archive.org's metadata API returns for an item, the fields used here. Empty when the item is gone. */
+export interface ArchiveItem {
+  identifier: string;
+  date?: string;
+  title?: string;
+  source?: string;
+  lineage?: string;
+  taper?: string;
+  transferer?: string;
+  addeddate?: string;
+  format?: string[];
+  /** Why this item is a candidate: an old link names it, or a search by the show's date found it. */
+  foundBy: "old link" | "date search";
+  /** False when the archive has no such item (a dead link). */
+  exists: boolean;
+}
+
+/** A YouTube video named by an old link. `title` is empty when the video is gone. */
+export interface Video {
+  id: string;
+  title: string;
+  exists: boolean;
+}
+
+export interface ShowCandidates {
+  /** Old event ID: the key of RECORDINGS in the reviewed list. */
+  eventId: number;
+  /** The show's date as YYYY-MM-DD, or a shorter partial date ("1977-03", "1975"). */
+  date: string;
+  label: string;
+  /** The type the old site gave the show's recordings, if any ("SBD", "Aud"). */
+  oldTypes: string[];
+  /** "early" or "late" when another show shares the date; null when the show is alone on it. */
+  timeOfDay?: "early" | "late" | null;
+  /** True when another show has the same date. */
+  sharesDate?: boolean;
+  items: ArchiveItem[];
+  videos: Video[];
+}
+
+export type SourceType = "SBD" | "Aud" | "FM" | "Matrix" | "Video";
+
+export interface ProposedRecording {
+  type: SourceType | null;
+  taper: string | null;
+  link: { system: "Live Music Archive" | "YouTube"; value: string };
+  /** The other items that look like copies of the same source, not linked. */
+  copies: string[];
+}
+
+export interface Proposal {
+  eventId: number;
+  date: string;
+  label: string;
+  group: "clean" | "needs a look";
+  reasons: string[];
+  recordings: ProposedRecording[];
+}
+
+const TYPE_PATTERNS: Array<[SourceType, RegExp]> = [
+  ["Matrix", /matrix|\bmtx\b/i],
+  ["FM", /\bfm\b|broadcast|\bradio\b|pre-?fm/i],
+  ["SBD", /\bsbd\b|soundboard|sound board|\bboard\b|\bdsbd\b/i],
+  ["Aud", /\baud\b|audience|\bmics?\b|schoeps|neumann|akg|sennheiser|nakamichi cm|sony ecm|\bcm-?300\b/i],
+];
+
+/** The kind of source an item is, from its source and lineage fields and its identifier. */
+export function sourceTypeOf(item: Pick<ArchiveItem, "identifier" | "source" | "lineage">): SourceType | null {
+  // The identifier's own tag ("rh1980-09-01.sbd.late") is the most deliberate; then the source field.
+  const tag = item.identifier.toLowerCase().split(/[._-]/);
+  for (const [type, pattern] of TYPE_PATTERNS) if (tag.some((part) => pattern.test(part))) return type;
+  for (const text of [item.source, item.lineage]) {
+    if (!text) continue;
+    for (const [type, pattern] of TYPE_PATTERNS) if (pattern.test(text)) return type;
+  }
+  return null;
+}
+
+/** True when the item is a 24-bit transfer: item 118 prefers the 16-bit copy. */
+export function is24Bit(item: Pick<ArchiveItem, "identifier" | "format" | "lineage">): boolean {
+  const text = [item.identifier, item.lineage ?? "", ...(item.format ?? [])].join(" ");
+  return /flac24|24[- ]?bit|\b24\/(44|48|88|96|192)/i.test(text) && !/flac16|16[- ]?bit/i.test(item.identifier);
+}
+
+/** The best of several copies of one source: 16-bit over 24-bit, then the most recent transfer. */
+export function bestCopy(items: ArchiveItem[]): ArchiveItem {
+  return [...items].sort((a, b) => Number(is24Bit(a)) - Number(is24Bit(b)) || (b.addeddate ?? "").localeCompare(a.addeddate ?? ""))[0];
+}
+
+/** Whether an item's own date fits the show's date (a partial show date fits any day inside it). */
+export function dateAgrees(itemDate: string | undefined, showDate: string): boolean {
+  if (!itemDate) return false;
+  return itemDate.slice(0, 10).startsWith(showDate) || showDate.startsWith(itemDate.slice(0, 10));
+}
+
+const tidy = (text: string | undefined) => {
+  const value = (text ?? "").trim().replace(/\s+/g, " ");
+  return /^(unknown|n\/?a|none|\?)$/i.test(value) ? "" : value;
+};
+
+/** "early" or "late" when an item's identifier or title says which show of the night it is. */
+export function timeOfDayOf(item: Pick<ArchiveItem, "identifier" | "title">): "early" | "late" | null {
+  const text = `${item.identifier} ${item.title ?? ""}`.toLowerCase();
+  if (/\bearly\b|[._-]early[._-]?|\bearly ?show/.test(text)) return "early";
+  if (/\blate\b|[._-]late[._-]?|\blate ?show/.test(text)) return "late";
+  return null;
+}
+
+/** One proposal for a show: its sources, best links and whether it can be approved in a batch. */
+export function proposeForShow(show: ShowCandidates): Proposal {
+  const reasons: string[] = [];
+  // Two shows on one date: an item marked early or late goes only to that show.
+  const items = show.items.filter((item) => {
+    const marked = timeOfDayOf(item);
+    return !show.sharesDate || !show.timeOfDay || marked === null || marked === show.timeOfDay;
+  });
+  if (show.sharesDate && items.some((item) => timeOfDayOf(item) === null)) reasons.push("another show has the same date, and an item does not say which show it is");
+  const live = items.filter((item) => item.exists);
+  for (const item of items) if (!item.exists) reasons.push(`archive item ${item.identifier} no longer exists`);
+  for (const item of live) {
+    if (!dateAgrees(item.date, show.date)) reasons.push(`archive item ${item.identifier} is dated ${item.date ?? "nothing"}, not ${show.date}`);
+  }
+  const found = live.filter((item) => item.foundBy === "date search");
+  if (found.length > 0) reasons.push(`the archive has ${found.length} item(s) for this date that no old link names`);
+  if (show.date.length < 10) reasons.push("the show has a partial date");
+
+  // Copies of one source share a type and a taper; a different taper is a different source.
+  const groups = new Map<string, ArchiveItem[]>();
+  for (const item of live.filter((i) => dateAgrees(i.date, show.date))) {
+    const type = sourceTypeOf(item);
+    if (type === null) reasons.push(`archive item ${item.identifier}: its source type is not clear`);
+    const key = `${type ?? "?"}|${tidy(item.taper).toLowerCase()}`;
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  const recordings: ProposedRecording[] = [...groups.values()].map((items) => {
+    const best = bestCopy(items);
+    return {
+      type: sourceTypeOf(best),
+      taper: tidy(best.taper) || null,
+      link: { system: "Live Music Archive", value: best.identifier },
+      copies: items.filter((item) => item !== best).map((item) => item.identifier),
+    };
+  });
+  for (const video of show.videos) {
+    if (!video.exists) {
+      reasons.push(`YouTube video ${video.id} no longer exists`);
+      continue;
+    }
+    reasons.push(`YouTube video ${video.id} ("${video.title}"): a video's date cannot be checked automatically`);
+    recordings.push({ type: "Video", taper: null, link: { system: "YouTube", value: video.id }, copies: [] });
+  }
+  if (recordings.length === 0) reasons.push("no live archive item or video is left for this show");
+  // Item 118: one recording per distinct source. Two of one type may be copies of one source (a
+  // taper named on one copy and not the other), so a person decides; different types are distinct.
+  const byType = new Map<string, number>();
+  for (const recording of recordings) byType.set(recording.type ?? "?", (byType.get(recording.type ?? "?") ?? 0) + 1);
+  for (const [type, count] of byType) if (count > 1 && type !== "Video") reasons.push(`${count} ${type} sources: they may be copies of one source`);
+  // Newly found items are reported, but they alone do not need a look.
+  const notes = found.length > 0 ? [`the archive has ${found.length} item(s) for this date that no old link names`] : [];
+  const problems = reasons.filter((reason) => !notes.includes(reason));
+  return { eventId: show.eventId, date: show.date, label: show.label, group: problems.length === 0 ? "clean" : "needs a look", reasons, recordings };
+}

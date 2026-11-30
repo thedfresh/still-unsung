@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { bestCopy, dateAgrees, is24Bit, proposeForShow, sourceTypeOf, type ArchiveItem } from "./proposals.ts";
+
+// Invented items only: no network in tests.
+const item = (identifier: string, more: Partial<ArchiveItem> = {}): ArchiveItem => ({ identifier, exists: true, foundBy: "old link", date: "1990-01-02", ...more });
+
+describe("sourceTypeOf", () => {
+  it("reads the identifier's tag first, then the source and lineage", () => {
+    expect(sourceTypeOf(item("tt1990-01-02.sbd.test"))).toBe("SBD");
+    expect(sourceTypeOf(item("tt1990-01-02.test", { source: "Audience: two mics > cassette" }))).toBe("Aud");
+    expect(sourceTypeOf(item("tt1990-01-02.test", { source: "pre-FM reel" }))).toBe("FM");
+    expect(sourceTypeOf(item("tt1990-01-02.matrix.test"))).toBe("Matrix");
+    expect(sourceTypeOf(item("tt1990-01-02.test"))).toBeNull();
+  });
+});
+
+describe("bestCopy", () => {
+  it("prefers the 16-bit copy, then the most recent transfer", () => {
+    const old16 = item("tt.sbd.flac16", { addeddate: "2005-01-01" });
+    const new24 = item("tt.sbd.flac24", { addeddate: "2020-01-01" });
+    const new16 = item("tt.sbd.other", { addeddate: "2015-01-01" });
+    expect(is24Bit(new24)).toBe(true);
+    expect(bestCopy([old16, new24, new16]).identifier).toBe("tt.sbd.other");
+  });
+});
+
+describe("dateAgrees", () => {
+  it("matches the day, and a partial show date matches any day inside it", () => {
+    expect(dateAgrees("1990-01-02", "1990-01-02")).toBe(true);
+    expect(dateAgrees("1990-01-03", "1990-01-02")).toBe(false);
+    expect(dateAgrees("1990-01-02", "1990-01")).toBe(true);
+    expect(dateAgrees(undefined, "1990-01-02")).toBe(false);
+  });
+});
+
+describe("proposeForShow: sources and shows", () => {
+  const show = { eventId: 1, date: "1990-01-02", label: "1990-01-02", oldTypes: [], videos: [] };
+
+  it("keeps different source types clean, and sends two sources of one type to a person", () => {
+    const mixed = proposeForShow({ ...show, items: [item("tt.sbd.a"), item("tt.aud.b", { taper: "Test Taper" }), item("tt.aud.c", { foundBy: "date search", taper: "Test Taper" })] });
+    expect(mixed.group).toBe("clean");
+    expect(mixed.recordings.map((r) => r.type)).toEqual(["SBD", "Aud"]);
+    expect(mixed.reasons.join()).toMatch(/no old link names/);
+    // A taper named on one copy and "unknown" on another may be one source: a person decides.
+    const twoAud = proposeForShow({ ...show, items: [item("tt.aud.a", { taper: "unknown" }), item("tt.aud.b", { taper: "Test Taper" })] });
+    expect(twoAud.group).toBe("needs a look");
+    expect(twoAud.reasons.join()).toMatch(/2 Aud sources: they may be copies/);
+  });
+
+  it("gives an item marked early or late only to that show on a shared date", () => {
+    const early = proposeForShow({ ...show, sharesDate: true, timeOfDay: "early", items: [item("tt.early.sbd.a"), item("tt.late.sbd.b")] });
+    expect(early.recordings.map((r) => r.link.value)).toEqual(["tt.early.sbd.a"]);
+    expect(early.group).toBe("clean");
+    const unmarked = proposeForShow({ ...show, sharesDate: true, timeOfDay: "late", items: [item("tt.sbd.c")] });
+    expect(unmarked.group).toBe("needs a look");
+  });
+});
+
+describe("proposeForShow", () => {
+  const show = { eventId: 1, date: "1990-01-02", label: "1990-01-02 · Test Hall", oldTypes: ["SBD"], videos: [] };
+
+  it("makes one source with its copies a clean proposal, linked to the best copy", () => {
+    const proposal = proposeForShow({ ...show, items: [item("tt.sbd.flac24", { addeddate: "2020" }), item("tt.sbd.flac16", { addeddate: "2010" })] });
+    expect(proposal.group).toBe("clean");
+    expect(proposal.recordings).toEqual([{ type: "SBD", taper: null, link: { system: "Live Music Archive", value: "tt.sbd.flac16" }, copies: ["tt.sbd.flac24"] }]);
+  });
+
+  it("sends a show to 'needs a look' for a dead link, a wrong date, an unnamed item, two sources or a video", () => {
+    const proposal = proposeForShow({
+      ...show,
+      items: [item("tt.sbd.a"), item("tt.aud.b", { taper: "Test Taper" }), item("tt.gone", { exists: false }), item("tt.sbd.c", { date: "1991-05-05" }), item("tt.sbd.d", { foundBy: "date search" })],
+      videos: [{ id: "abc", title: "Test video", exists: true }],
+    });
+    expect(proposal.group).toBe("needs a look");
+    expect(proposal.reasons.join(" | ")).toMatch(/no longer exists.*dated 1991-05-05.*no old link names.*YouTube video abc/);
+    expect(proposal.recordings.map((r) => `${r.type}:${r.link.value}`)).toEqual(["SBD:tt.sbd.a", "Aud:tt.aud.b", "Video:abc"]);
+  });
+});
