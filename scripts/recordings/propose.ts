@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
-import { placeBySetlist, proposeForShow, timeOfDayOf, type ArchiveItem, type ReportedRecording, type ShowCandidates, type SourceType, type Video } from "./proposals.ts";
+import { lengthFromFiles, placeBySetlist, proposeForShow, timeOfDayOf, type ArchiveItem, type ReportedRecording, type ShowCandidates, type SourceType, type Video } from "./proposals.ts";
 
 // Usage: npm run recordings:propose
 // HSA-213 (data-model item 118): proposes recordings for the user's review (HSA-214). Reads the
@@ -75,10 +75,10 @@ async function archiveItem(identifier: string, foundBy: ArchiveItem["foundBy"]):
   };
 }
 
-/** An item's track titles, from its files (cached like the metadata). */
-async function trackTitles(identifier: string): Promise<string[]> {
+/** An item's file list (cached like the metadata). */
+async function filesOf(identifier: string): Promise<Array<{ title?: string; format?: string; length?: string }>> {
   const cached = path.join(cacheDir, `${identifier.replace(/[^\w.-]/g, "_")}.files.json`);
-  let files: Array<{ title?: string; format?: string }>;
+  let files: Array<{ title?: string; format?: string; length?: string }>;
   try {
     files = JSON.parse(await readFile(cached, "utf8")) as typeof files;
   } catch {
@@ -87,6 +87,12 @@ async function trackTitles(identifier: string): Promise<string[]> {
     files = body.result ?? [];
     await writeFile(cached, JSON.stringify(files));
   }
+  return files;
+}
+
+/** An item's track titles, from its files. */
+async function trackTitles(identifier: string): Promise<string[]> {
+  const files = await filesOf(identifier);
   return [...new Set(files.map((file) => file.title).filter((title): title is string => Boolean(title)))];
 }
 
@@ -147,6 +153,8 @@ const header = parseCsvLine(csv[0]);
 const col = (name: string) => header.indexOf(name);
 const byEvent = new Map<number, { lma: Set<string>; youtube: Set<string>; types: Set<string>; other: Set<string> }>();
 const oldDescriptionOf = new Map<string, string>();
+const oldTaperOf = new Map<string, string>();
+const oldLengthOf = new Map<string, number>();
 for (const line of csv.slice(1)) {
   const cells = parseCsvLine(line);
   const eventId = Number(cells[col("oldEventId")]);
@@ -156,6 +164,8 @@ for (const line of csv.slice(1)) {
   if (system === "Live Music Archive" && value) {
     entry.lma.add(value);
     if (cells[col("description")]) oldDescriptionOf.set(value, cells[col("description")]);
+    if (cells[col("taper")]) oldTaperOf.set(value, cells[col("taper")]);
+    if (Number(cells[col("lengthMinutes")]) > 0) oldLengthOf.set(value, Number(cells[col("lengthMinutes")]));
   }
   if (system === "YouTube" && value) entry.youtube.add(value);
   if (system && system !== "Live Music Archive" && system !== "YouTube") entry.other.add(system);
@@ -191,8 +201,12 @@ for (const [eventId, show] of shows) {
   const reported = reportedByEvent.get(eventId) ?? [];
   if (!old && unnamed.length === 0 && reported.length === 0) continue;
   const items: ArchiveItem[] = [];
-  for (const id of old?.lma ?? []) items.push({ ...(await archiveItem(id, "old link")), oldDescription: oldDescriptionOf.get(id) });
+  for (const id of old?.lma ?? []) {
+    items.push({ ...(await archiveItem(id, "old link")), oldDescription: oldDescriptionOf.get(id), oldTaper: oldTaperOf.get(id), oldLengthMinutes: oldLengthOf.get(id) });
+  }
   for (const id of unnamed) items.push(await archiveItem(id, "date search"));
+  // Each live item's running time, from its audio files.
+  for (const item of items) if (item.exists) item.lengthSeconds = lengthFromFiles(await filesOf(item.identifier)) ?? undefined;
   const videos: Video[] = [];
   for (const id of old?.youtube ?? []) videos.push(await video(id));
   const sharesDate = show.date.length === 10 && (showsOnDate.get(show.date) ?? 0) > 1;

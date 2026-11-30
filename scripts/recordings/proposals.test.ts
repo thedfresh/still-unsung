@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestCopy, dateAgrees, is24Bit, placeBySetlist, proposeForShow, sourceTypeOf, splitOldDescription, tidySource, type ArchiveItem } from "./proposals.ts";
+import { bestCopy, dateAgrees, is24Bit, lengthFromFiles, tidyName, placeBySetlist, proposeForShow, sourceTypeOf, splitOldDescription, tidySource, type ArchiveItem } from "./proposals.ts";
 
 // Invented items only: no network in tests.
 const item = (identifier: string, more: Partial<ArchiveItem> = {}): ArchiveItem => ({ identifier, exists: true, foundBy: "old link", date: "1990-01-02", ...more });
@@ -50,6 +50,30 @@ describe("descriptions in one form (user, 2026-11-30)", () => {
   it("prefers the archive's own source line, and keeps the old remark as the note", () => {
     const proposal = proposeForShow({ eventId: 1, date: "1990-01-02", label: "x", oldTypes: [], videos: [], items: [item("tt.sbd.a", { source: "sbd>dat", oldDescription: "very nice, includes soundcheck" })] });
     expect(proposal.recordings[0]).toMatchObject({ description: "SBD > DAT", note: "very nice, includes soundcheck" });
+  });
+});
+
+describe("names, capitals and length (user, 2026-11-30)", () => {
+  it("puts a name written in capitals or lower case into normal case", () => {
+    expect(tidyName("TEST TAPERSON")).toBe("Test Taperson");
+    expect(tidyName("test mctaper")).toBe("Test McTaper");
+    expect(tidyName("Test von Taper")).toBe("Test von Taper");
+    expect(tidyName("unknown")).toBeNull();
+  });
+  it("puts a source line in capitals into lower case, keeping abbreviations and model codes", () => {
+    expect(tidySource("AUDIENCE RECORDING > AKG C480B > DAT")).toBe("audience recording > AKG C480B > DAT");
+    expect(tidySource("Test Mic > DAT")).toBe("Test Mic > DAT");
+  });
+  it("sums one audio format's track lengths", () => {
+    expect(lengthFromFiles([{ format: "Flac", length: "100.5" }, { format: "Flac", length: "200" }, { format: "VBR MP3", length: "05:00" }])).toBe(301);
+    expect(lengthFromFiles([{ format: "VBR MP3", length: "01:30" }])).toBe(90);
+    expect(lengthFromFiles([{ format: "Text" }])).toBeNull();
+  });
+  it("takes the old site's taper and length when the archive has none", () => {
+    const proposal = proposeForShow({ eventId: 1, date: "1990-01-02", label: "x", oldTypes: [], videos: [], items: [item("tt.sbd.a", { oldTaper: "TEST TAPERSON", oldLengthMinutes: 42 })] });
+    expect(proposal.recordings[0]).toMatchObject({ taper: "Test Taperson", lengthMinutes: 42 });
+    const timed = proposeForShow({ eventId: 1, date: "1990-01-02", label: "x", oldTypes: [], videos: [], items: [item("tt.sbd.a", { lengthSeconds: 3000, oldLengthMinutes: 42 })] });
+    expect(timed.recordings[0].lengthMinutes).toBe(50);
   });
 });
 
@@ -118,7 +142,7 @@ describe("proposeForShow", () => {
   it("makes one source with its copies a clean proposal, linked to the best copy", () => {
     const proposal = proposeForShow({ ...show, items: [item("tt.sbd.flac24", { addeddate: "2020" }), item("tt.sbd.flac16", { addeddate: "2010" })] });
     expect(proposal.group).toBe("clean");
-    expect(proposal.recordings).toEqual([{ type: "SBD", taper: null, link: { system: "Live Music Archive", value: "tt.sbd.flac16" }, copies: ["tt.sbd.flac24"], fromOldLink: true, inCirculation: true, description: null, note: null }]);
+    expect(proposal.recordings).toEqual([{ type: "SBD", taper: null, link: { system: "Live Music Archive", value: "tt.sbd.flac16" }, copies: ["tt.sbd.flac24"], fromOldLink: true, inCirculation: true, lengthMinutes: null, description: null, note: null }]);
   });
 
   it("sends a show to 'needs a look' for a dead link, a wrong date, an unnamed item, two sources or a video", () => {

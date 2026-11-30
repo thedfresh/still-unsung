@@ -24,6 +24,11 @@ export interface ArchiveItem {
   placedAt?: number[];
   /** The old site's description of the recording this item was linked to. */
   oldDescription?: string;
+  /** The old site's taper and length for that recording. */
+  oldTaper?: string;
+  oldLengthMinutes?: number;
+  /** The item's running time, from its audio files' lengths. */
+  lengthSeconds?: number;
 }
 
 /** A YouTube video named by an old link. `title` is empty when the video is gone. */
@@ -67,6 +72,7 @@ export interface ProposedRecording {
   /** Null for a recording known only from a report. */
   link: { system: "Live Music Archive" | "YouTube"; value: string } | null;
   inCirculation: boolean;
+  lengthMinutes: number | null;
   /** The other items that look like copies of the same source, not linked. */
   copies: string[];
   /** True when the old site already linked this item: kept unless the user says no (2026-11-30). */
@@ -127,6 +133,39 @@ const tidy = (text: string | undefined) => {
   return /^(unknown|n\/?a|none|\?)$/i.test(value) ? "" : value;
 };
 
+/** Track lengths ("259.85" seconds or "04:19") of one audio format, summed: the item's running time. */
+export function lengthFromFiles(files: Array<{ format?: string; length?: string }>): number | null {
+  const toSeconds = (value: string) => value.split(":").reduce((total, part) => total * 60 + Number(part), 0);
+  for (const format of ["Flac", "24bit Flac", "Shorten", "VBR MP3", "Ogg Vorbis"]) {
+    const lengths = files.filter((file) => file.format === format && file.length).map((file) => toSeconds(file.length as string));
+    if (lengths.length > 0 && lengths.every((n) => Number.isFinite(n))) return Math.round(lengths.reduce((a, b) => a + b, 0));
+  }
+  return null;
+}
+
+/** Abbreviations and codes kept in capitals when a line written in capitals is put into normal case. */
+const KEEP_CAPS = /^(SBD|DAT|FM|AKG|CD|CDR|VHS|DAP|MD|DSM|SHN|FLAC|II|III|IV|NR|DBX|AM|PA|FOB|FOH|AUD)$/;
+
+/** A text written all in capitals ("DAVE TAMARKIN", "AUDIENCE RECORDING") is put into normal case. */
+function shouting(text: string): boolean {
+  const letters = text.replace(/[^A-Za-z]/g, "");
+  return letters.length > 3 && letters === letters.toUpperCase();
+}
+
+/** A name in normal case: "DAVE TAMARKIN" and "dave tamarkin" become "Dave Tamarkin"; others stay. */
+export function tidyName(text: string | undefined): string | null {
+  const value = (text ?? "").trim().replace(/\s+/g, " ");
+  if (!value || /^(unknown|n\/?a|none|\?)$/i.test(value)) return null;
+  if (!shouting(value) && value !== value.toLowerCase()) return value;
+  return value.toLowerCase().replace(/(^|[\s'(-])(mc)?([a-z])/g, (_, before: string, mc: string | undefined, letter: string) => before + (mc ? "Mc" : "") + letter.toUpperCase());
+}
+
+/** A source line written in capitals goes to lower case, keeping abbreviations and model codes. */
+function unshout(line: string): string {
+  if (!shouting(line)) return line;
+  return line.replace(/[A-Za-z][A-Za-z0-9'-]*/g, (word) => (KEEP_CAPS.test(word) || /\d/.test(word) ? word : word.toLowerCase()));
+}
+
 /** A step that only names the type ("sbd", "Audience"): the type field already says that. */
 const TYPE_ONLY = /^(d?sbd|sb|soundboard|sound board|aud|audience|fm\??|pre-?fm|mtx|matrix)$/i;
 
@@ -142,7 +181,7 @@ export function tidySource(text: string): string | null {
     .filter(Boolean)
     .map((step) => step.replace(/\b(sbd|dat|fm)\b/gi, (word) => word.toUpperCase()));
   if (steps.length === 0 || (steps.length === 1 && TYPE_ONLY.test(steps[0]))) return null;
-  return steps.join(" > ").slice(0, 120);
+  return unshout(steps.join(" > ")).replace(/\b(sbd|dat|fm)\b/gi, (word) => word.toUpperCase()).slice(0, 120);
 }
 
 /** Old-site words that are a remark, a judgement or coverage, not a description of the source. */
@@ -222,9 +261,13 @@ export function proposeForShow(show: ShowCandidates): Proposal {
     // One form for every recording (user, 2026-11-30): the archive's own source line, else the old
     // description when it describes the source; the old site's remarks go to the note.
     const old = splitOldDescription(items.map((item) => item.oldDescription).find(Boolean));
+    // The old site's taper first (it is the name the old site showed), then the archive's.
+    const oldOne = items.find((item) => item.foundBy === "old link");
+    const seconds = best.lengthSeconds ?? null;
     return {
       type: typeOf(best),
-      taper: tidy(best.taper) || null,
+      taper: tidyName(oldOne?.oldTaper) ?? tidyName(best.taper),
+      lengthMinutes: seconds !== null ? Math.round(seconds / 60) : (oldOne?.oldLengthMinutes ?? null),
       link: { system: "Live Music Archive", value: best.identifier },
       copies: items.filter((item) => item !== best).map((item) => item.identifier),
       fromOldLink: best.foundBy === "old link",
@@ -240,11 +283,11 @@ export function proposeForShow(show: ShowCandidates): Proposal {
     }
     // A video's only date check is its title: the show's year in it is enough (user, 2026-11-30).
     if (!video.title.includes(show.date.slice(0, 4))) reasons.push(`YouTube video ${video.id} ("${video.title}"): its title does not give the show's year`);
-    recordings.push({ type: "Video", taper: null, link: { system: "YouTube", value: video.id }, copies: [], fromOldLink: true, inCirculation: true, description: null, note: null });
+    recordings.push({ type: "Video", taper: null, link: { system: "YouTube", value: video.id }, copies: [], fromOldLink: true, inCirculation: true, lengthMinutes: null, description: null, note: null });
   }
   // A recording the old site knew only from a report comes in with no link (user, 2026-11-30).
   for (const report of show.reported ?? []) {
-    recordings.push({ type: report.type, taper: null, link: null, inCirculation: report.inCirculation, copies: [], fromOldLink: true, description: null, note: report.text });
+    recordings.push({ type: report.type, taper: null, link: null, inCirculation: report.inCirculation, lengthMinutes: null, copies: [], fromOldLink: true, description: null, note: report.text });
   }
   if (recordings.length === 0) reasons.push("no live archive item or video is left for this show");
   // Item 118: one recording per distinct source. Two of one type may be copies of one source (a
