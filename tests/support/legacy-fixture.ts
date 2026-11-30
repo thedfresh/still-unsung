@@ -152,7 +152,8 @@ const DATA: Array<[string, string[], Value[][]]> = [
     [4, "https://www.youtube.com/watch?v=abcdefghijk", null, T, F, 1, null, 3, null],
     [5, "https://www.youtube.com/watch?v=zyxwvutsrqp", null, F, T, 1, null, 3, null],
     [6, "https://www.whitegum.com/songfile/Beta.htm#verse", null, T, T, null, 2, null, null],
-    [7, "https://archive.org/details/gd99-01-02.test2", "LMA copy", T, T, null, null, 4, 1],
+    // HSA-173: a slash at the end of an address is a typing slip.
+    [7, "https://archive.org/details/gd99-01-02.test2/", "LMA copy", T, T, null, null, 4, 1],
     // A page in a query string, and a page outside /songfile/ (listed, no outside ID).
     [8, "https://www.whitegum.com/introjs.htm?/songfile/STAGGERL.HTM", null, T, T, null, 3, null, null],
     [9, "https://www.whitegum.com/stagroot.htm", null, T, T, null, 3, null, null],

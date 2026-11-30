@@ -66,7 +66,7 @@ function compact(data: Record<string, unknown>): Record<string, unknown> | null 
 }
 
 /** A raw-entry column as parsed JSON when it holds JSON (text or an object), else as the text. */
-function jsonOrText(row: Row, key: string): unknown {
+function jsonOrText(row: Row, key: string, notJson?: (key: string) => void): unknown {
   const value = row[key];
   if (value !== null && typeof value === "object" && !(value instanceof Date)) return value;
   const text = str(row, key);
@@ -74,6 +74,7 @@ function jsonOrText(row: Row, key: string): unknown {
   try {
     return JSON.parse(text) as unknown;
   } catch {
+    notJson?.(key);
     return text;
   }
 }
@@ -160,6 +161,10 @@ export async function importShows(ctx: Ctx): Promise<void> {
       fixedShowType ??
       (isInterview ? "Interview" : eventType && normalizeName(eventType) !== "errata" ? (seededShowType(eventType) ?? eventType) : null);
 
+    // HSA-173: a raw entry that is not valid JSON is kept as text, and listed.
+    const notJson = (key: string) => {
+      if (str(row, key)?.trim()) ctx.line("Raw entries kept as text: not valid JSON (show archive)", `events:${oldId}:${key}`);
+    };
     // Items 119, 120: a "Contributor:" line in the public note is an old-site credit. It leaves
     // the note and goes to the archive of the show, as text. No citation, no contributor record.
     const lineNames: string[] = [];
@@ -182,8 +187,8 @@ export async function importShows(ctx: Ctx): Promise<void> {
       legacyData: compact({
         contributors: credits.get(oldId),
         contributorLinesInPublicNotes: lineNames,
-        rawData: jsonOrText(row, "raw_data"),
-        rawDataGdsets: jsonOrText(row, "raw_data_gdsets"),
+        rawData: jsonOrText(row, "raw_data", notJson),
+        rawDataGdsets: jsonOrText(row, "raw_data_gdsets", notJson),
         privateNotes: str(row, "private_notes"),
         billing: str(row, "billing"),
         etreeShowId: str(row, "etree_show_id"),

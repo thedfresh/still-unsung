@@ -139,6 +139,8 @@ export async function importRecordingCandidates(ctx: Ctx, outputDir: string): Pr
         const value = cleanValue(str(recording, field) ?? "");
         if (!value) continue;
         own += 1;
+        // HSA-173: an SHN ID is an EtreeDB show number; anything else is listed for checking.
+        if (system === "SHN" && !/^\d+$/.test(value)) ctx.line("SHN values that are not an EtreeDB show number (check)", `recordings:${id}: ${value.length > 20 ? `${value.slice(0, 12)}… (${value.length} characters)` : value}`);
         row(recording, { linkSystem: system, value, url: field === "url" ? value : fullUrl(system, value) });
       }
       candidateLinks += own;
@@ -157,7 +159,8 @@ export async function importRecordingCandidates(ctx: Ctx, outputDir: string): Pr
       ctx.recordingLinkIds.add(linkId);
       continue;
     }
-    const url = str(link, "url") ?? "";
+    // HSA-173: a slash at the end of an address is a typing slip (old link 9).
+    const url = (str(link, "url") ?? "").replace(/^(https?:\/\/[^?#]*?)\/+$/i, "$1");
     const route = url ? routeLink(url, linkTypes.get(num(link, "link_type_id") ?? -1) ?? null) : null;
     const system = route?.kind === "external" ? route.system : route?.kind === "whitegum" ? "Whitegum" : "";
     row(recording, {

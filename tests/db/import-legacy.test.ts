@@ -764,7 +764,14 @@ describe("legacy import: recordings and links", () => {
     expect(byValue("shn1")).toContain("Test Taper");
     expect(byValue("gd99-01-02.test")).toContain("https://archive.org/details/gd99-01-02.test");
     expect(byValue("gd99-01-02.test2")).toContain("LMA copy");
+    expect(byValue("gd99-01-02.test2")).not.toContain("test2/");
     const report = await readFile(path.join(outputDir, "report.md"), "utf8");
+    // HSA-173: an SHN value that is not a show number is listed; "Unknown" is dropped, not
+    // mapped; a raw entry that is not JSON is listed.
+    expect(report).toContain("SHN values that are not an EtreeDB show number (check)");
+    expect(report).toContain("recordings:1: shn1");
+    expect(report).toContain("| recording_types | 2 | 1 | 1 |");
+    expect(report).toContain("events:1:raw_data_gdsets");
     expect(report).not.toContain("archive.org");
     expect(report).not.toContain("Test Taper");
   });

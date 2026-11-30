@@ -164,7 +164,9 @@ export async function seedLists(ctx: Ctx): Promise<void> {
     if (!known && normalizeName(name) !== "unknown") extraRecordingTypes.push(name || `recording type ${row.id}`);
     const description = str(row, "description");
     if (description && normalizeName(name) !== "unknown") typeDescription.set(normalizeName(name), description);
-    ctx.tally.mapped("recording_types", row.id);
+    // HSA-173: "Unknown" becomes no type, so its row is dropped, not mapped.
+    if (normalizeName(name) === "unknown") ctx.tally.drop("recording_types", row.id, "unknown-type-becomes-no-type (item 118)");
+    else ctx.tally.mapped("recording_types", row.id);
   }
   await db.recordingType.createMany({
     data: [...RECORDING_TYPE_NAMES, ...extraRecordingTypes].map((name, position) => ({
