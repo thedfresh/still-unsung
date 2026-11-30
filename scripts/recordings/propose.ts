@@ -190,17 +190,15 @@ for (const [eventId, show] of shows) {
   candidates.push({ eventId, date: show.date, label: show.label, oldTypes: [...(old?.types ?? [])], timeOfDay: show.time, sharesDate, items, videos });
   process.stdout.write(".");
 }
-// A show with no old link whose found items all belong to the other show that night: nothing to
-// decide. A show whose old links are only etree or Lossless Legs says so.
+// Nothing to decide, so not listed: a show with no old link whose found items all belong to the
+// other show that night, and a show whose old links are only etree or Lossless Legs (user,
+// 2026-11-30: those are left out; they name no archive item or video).
 const proposals = candidates
   .map(proposeForShow)
-  .filter((p) => p.recordings.length > 0 || byEvent.has(p.eventId))
-  .map((p) => {
+  .filter((p) => {
+    if (p.recordings.length > 0) return true;
     const old = byEvent.get(p.eventId);
-    if (p.recordings.length === 0 && old && old.lma.size === 0 && old.youtube.size === 0) {
-      p.reasons.push(`the old site's only links are ${[...old.other].sort().join(" and ")}, which name no archive item`);
-    }
-    return p;
+    return old !== undefined && (old.lma.size > 0 || old.youtube.size > 0);
   })
   .sort((a, b) => a.date.localeCompare(b.date));
 const clean = proposals.filter((p) => p.group === "clean");
