@@ -39,6 +39,22 @@ describe("the import rules page", () => {
     expect((await getImportRules()).body).toBe("Edited rules.");
   });
 
+  it("takes its body from the rules file, replaces only the placeholder, and keeps edited text (HSA-219)", async () => {
+    await db.guidePage.deleteMany({ where: { slug: IMPORT_RULES_SLUG } });
+    expect(await seedImportRulesPage(db, "Test rules from a file.")).toBe("created");
+    expect((await getImportRules()).body).toBe("Test rules from a file.");
+    // A page that still holds the placeholder takes the file's text; an edited one is kept.
+    await db.guidePage.update({ where: { slug: IMPORT_RULES_SLUG }, data: { body: IMPORT_RULES_PLACEHOLDER } });
+    expect(await seedImportRulesPage(db, "Test rules, second version.")).toBe("replaced the placeholder");
+    expect((await getImportRules()).body).toBe("Test rules, second version.");
+    expect(await seedImportRulesPage(db, "Test rules, third version.")).toBe("kept");
+    expect((await getImportRules()).body).toBe("Test rules, second version.");
+    // With no file, a missing page gets the placeholder.
+    await db.guidePage.deleteMany({ where: { slug: IMPORT_RULES_SLUG } });
+    expect(await seedImportRulesPage(db, null)).toBe("created");
+    expect((await getImportRules()).body).toBe(IMPORT_RULES_PLACEHOLDER);
+  });
+
   it("never comes back from a public read", async () => {
     expect(await getPublicGuidePage(IMPORT_RULES_SLUG)).toBeNull();
     expect(await listPublicGuidePages()).toEqual([]);

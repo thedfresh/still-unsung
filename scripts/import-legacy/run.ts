@@ -3,6 +3,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
 import { PrismaClient } from "../../src/generated/prisma/client.ts";
 import { runImport } from "./index.ts";
+import { readImportRulesFile } from "../../prisma/seed/index.ts";
 import { loadNameFixes } from "./name-fixes.ts";
 import { assertOutsideRepo, assertSafeTarget, readSettings } from "./settings.ts";
 
@@ -15,6 +16,9 @@ assertOutsideRepo(settings.outputDir, path.resolve(import.meta.dirname, "../..")
 // The reviewed list names old records and repeats old notes, so it lives outside this public repository.
 assertOutsideRepo(settings.nameFixesFile, path.resolve(import.meta.dirname, "../.."), "IMPORT_NAME_FIXES_FILE");
 const nameFixes = await loadNameFixes(settings.nameFixesFile);
+// HSA-219: the agent import rules are policy, kept in a private file outside this repository.
+if (settings.importRulesFile) assertOutsideRepo(settings.importRulesFile, path.resolve(import.meta.dirname, "../.."), "IMPORT_RULES_FILE");
+const importRules = await readImportRulesFile(process.env);
 
 const legacyPool = new pg.Pool({
   connectionString: settings.legacyUrl,
@@ -27,7 +31,7 @@ try {
     legacyPool,
     legacySchema: settings.legacySchema,
     db,
-    settings: { ...settings, nameFixes },
+    settings: { ...settings, nameFixes, importRules },
     outputDir: settings.outputDir,
   });
   console.log(`Import done. Report: ${reportPath}`);

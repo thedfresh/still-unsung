@@ -3,6 +3,7 @@ import path from "node:path";
 import type { Pool } from "pg";
 import type { PrismaClient } from "../../src/generated/prisma/client.ts";
 import { Ctx, Legacy, applyCreatedDates, type Settings } from "./context.ts";
+import { seedImportRulesPage } from "../../prisma/seed/index.ts";
 import { seedFixedPeople, seedLists, seedSources, seedUsers } from "./lists.ts";
 import { collectMergeProposals, writeProposals } from "./proposals.ts";
 import { unmatchedFixes } from "./name-fixes.ts";
@@ -48,6 +49,9 @@ export async function runImport(options: ImportOptions): Promise<{ unaccounted: 
 
   // 1. Lists, fixed records, users and the three sources.
   await seedLists(ctx);
+  // HSA-219: the agent import rules page, from the private file when it is set.
+  const rulesPage = await seedImportRulesPage(options.db, options.settings.importRules);
+  ctx.line("Agent import rules page", `${rulesPage}, ${options.settings.importRules ? "from IMPORT_RULES_FILE" : "with the placeholder: IMPORT_RULES_FILE is not set"}`);
   await seedFixedPeople(ctx);
   await seedUsers(ctx);
   await seedSources(ctx);

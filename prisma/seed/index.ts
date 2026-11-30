@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import type { PrismaClient } from "../../src/generated/prisma/client.ts";
 import { IMPORT_RULES_PLACEHOLDER, IMPORT_RULES_SLUG, IMPORT_RULES_TITLE } from "../../src/lib/import-rules.ts";
 import * as lists from "./lists.ts";
@@ -16,15 +17,32 @@ async function createEntity(db: Db, kind: Parameters<Db["entity"]["create"]>[0][
 }
 
 /**
- * Make the private page that holds the agent import rules, if it is missing. It never changes an
- * existing page: the real text is loaded through the MCP tools, not from this repository.
+ * Make the private page that holds the agent import rules, if it is missing. `body` is the real
+ * rules text, read from a private file (IMPORT_RULES_FILE, HSA-219); without it the page gets a
+ * placeholder. An existing page changes only while it still holds the placeholder: text the
+ * curator edited through the MCP tools is never overwritten. Says what it did.
  */
-export async function seedImportRulesPage(db: Db): Promise<void> {
-  if (await db.guidePage.findUnique({ where: { slug: IMPORT_RULES_SLUG } })) return;
+export async function seedImportRulesPage(db: Db, body?: string | null): Promise<"created" | "replaced the placeholder" | "kept"> {
+  const page = await db.guidePage.findUnique({ where: { slug: IMPORT_RULES_SLUG } });
+  if (page) {
+    if (!body || page.body !== IMPORT_RULES_PLACEHOLDER) return "kept";
+    await db.guidePage.update({ where: { slug: IMPORT_RULES_SLUG }, data: { body } });
+    return "replaced the placeholder";
+  }
   const entity = await db.entity.create({ data: { kind: "GUIDE_PAGE", isPublic: false } });
   await db.guidePage.create({
-    data: { id: entity.id, slug: IMPORT_RULES_SLUG, title: IMPORT_RULES_TITLE, body: IMPORT_RULES_PLACEHOLDER },
+    data: { id: entity.id, slug: IMPORT_RULES_SLUG, title: IMPORT_RULES_TITLE, body: body || IMPORT_RULES_PLACEHOLDER },
   });
+  return "created";
+}
+
+/** The rules text in the file IMPORT_RULES_FILE names, or null when the setting is empty. */
+export async function readImportRulesFile(env: Record<string, string | undefined>): Promise<string | null> {
+  const file = env.IMPORT_RULES_FILE;
+  if (!file) return null;
+  const text = (await readFile(file, "utf8")).trim();
+  if (!text) throw new Error(`IMPORT_RULES_FILE (${file}) is empty.`);
+  return text;
 }
 
 /** Fill the editable lists and the two accounts that evidence rows name. Safe to run twice. */

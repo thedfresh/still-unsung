@@ -23,6 +23,7 @@ const settings = {
   curatorEmail: "curator@example.test",
   agentEmail: "agent@example.test",
   nameFixes: TEST_NAME_FIXES,
+  importRules: "Invented import rules for the test.",
 };
 
 beforeAll(async () => {
@@ -69,6 +70,15 @@ describe("legacy import: accounting", () => {
     expect(unmatchedFixes).toBe(json.unmatchedFixes.length);
     const report = await readFile(path.join(outputDir, "report.md"), "utf8");
     expect(report).toContain("Reviewed fixes that matched nothing");
+  });
+
+  it("writes the agent import rules page from the rules file, private (HSA-219)", async () => {
+    const page = await prisma.guidePage.findUniqueOrThrow({ where: { slug: "agent-import-rules" }, include: { entity: true } });
+    expect(page.body).toBe("Invented import rules for the test.");
+    expect(page.entity.isPublic).toBe(false);
+    const report = await readFile(path.join(outputDir, "report.md"), "utf8");
+    expect(report).toContain("created, from IMPORT_RULES_FILE");
+    expect(report).not.toContain("Invented import rules");
   });
 
   it("writes a report with no emails, banter text or raw entries", async () => {
