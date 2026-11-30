@@ -27,6 +27,8 @@ export interface BillRow {
 
 export interface FestivalEdition {
   kind: "festival" | "benefit" | "rally" | "tribute" | "ceremony";
+  /** The name as billed, when it differs from the key without its year (HSA-191). */
+  name?: string;
   /** Old event IDs. */
   events: readonly number[];
   /** The edition's lineup: keys of `billActs`, in the order the source gives them. */

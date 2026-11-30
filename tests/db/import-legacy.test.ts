@@ -177,6 +177,8 @@ describe("legacy import: shows", () => {
     const group = await prisma.showGroup.findFirstOrThrow({ where: { slug: "test-rally-1983" }, include: { showGroupKind: true } });
     expect(group.name).toBe("Test Rally");
     expect(group.showGroupKind.name).toBe("rally");
+    // A billed name given in the reviewed list wins; the address still comes from the key.
+    expect(await prisma.showGroup.findFirstOrThrow({ where: { slug: "test-reunion-1993" } })).toMatchObject({ name: "Test Reunion: A Family Gathering" });
   });
 
   it("maps the uncertain flags to certainty", async () => {
