@@ -784,7 +784,7 @@ describe("legacy import: recordings and links", () => {
 
   it("makes Whitegum links outside IDs on the work, with the page name and anchor (item 121)", async () => {
     const system = await prisma.linkSystem.findUniqueOrThrow({ where: { name: "Whitegum" } });
-    expect(system).toMatchObject({ purpose: "READ", urlTemplate: "https://www.whitegum.com/songfile/{value}" });
+    expect(system).toMatchObject({ purpose: "READ", urlTemplate: "https://www.whitegum.com/~acsa/songfile/{value}" });
     const ids = await prisma.externalId.findMany({ where: { linkSystemId: system.id } });
     // Link 8 keeps its page from the query; link 9 sits outside /songfile/ and is listed.
     expect(ids.map((i) => `${i.legacyId}:${i.value}`).sort()).toEqual(["links:6:Beta.htm#verse", "links:8:STAGGERL.HTM"]);

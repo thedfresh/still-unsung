@@ -410,7 +410,7 @@ export const LINK_SYSTEMS: Array<LinkTarget & { urlTemplate: string | null }> = 
   { system: "Wikidata", purpose: "IDENTIFY", urlTemplate: null },
   { system: "MusicBrainz", purpose: "IDENTIFY", urlTemplate: null },
   // Item 121: reading links on songs, shown as "lyrics and notes on Whitegum". Not citations.
-  { system: "Whitegum", purpose: "READ", urlTemplate: "https://www.whitegum.com/songfile/{value}" },
+  { system: "Whitegum", purpose: "READ", urlTemplate: "https://www.whitegum.com/~acsa/songfile/{value}" },
 ];
 
 export type LinkRoute =
