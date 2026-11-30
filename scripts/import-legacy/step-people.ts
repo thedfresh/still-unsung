@@ -268,6 +268,9 @@ async function makePlace(ctx: Ctx, input: PlaceInput, isPublic = true): Promise<
 
 export async function importPlaces(ctx: Ctx): Promise<void> {
   const venues = await ctx.read("venues");
+  // HSA-63 (user, 2026-11-30): a venue no show uses was corrected later on the old site; it is not
+  // imported, and neither are the towns only it named.
+  const usedVenues = new Set((await ctx.read("events")).map((row) => num(row, "venue_id")));
   const shared = new Map<string, number>();
   const usedSlugs = new Set<string>();
 
@@ -283,6 +286,11 @@ export async function importPlaces(ctx: Ctx): Promise<void> {
 
   for (const row of venues) {
     const id = Number(row.id);
+    if (!usedVenues.has(id) && !isUnknownVenue(str(row, "name") ?? "")) {
+      ctx.tally.drop("venues", id, "venue-with-no-shows (HSA-63)");
+      ctx.line("Venues with no shows, not imported (HSA-63, by rule)", `venues:${id}`);
+      continue;
+    }
     let parent: number | null = null;
     const region = str(row, "state_province");
     // Item 121: the United States sits above the US states, also where the old row has no country.

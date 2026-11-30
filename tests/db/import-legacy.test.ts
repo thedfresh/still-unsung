@@ -131,7 +131,7 @@ describe("legacy import: accounting", () => {
 
 describe("legacy import: shows", () => {
   it("leaves out the 2099 test show and everything under it, and counts every row under it as dropped", async () => {
-    expect(await prisma.show.count()).toBe(17);
+    expect(await prisma.show.count()).toBe(20);
     expect(await prisma.show.findFirst({ where: { dateYear: 2099 } })).toBeNull();
     expect(await prisma.recording.count()).toBe(0);
     const json = JSON.parse(await readFile(path.join(outputDir, "report.json"), "utf8"));
@@ -735,6 +735,14 @@ describe("legacy import: works, people and places", () => {
     const merges = JSON.parse(await readFile(path.join(outputDir, "proposals", "06-person-merges.json"), "utf8"));
     expect(merges.rows.filter((r: { reason?: string }) => r.reason === undefined)).toHaveLength(0);
     expect(new Set(people.map((p) => p.key)).size).toBe(people.length);
+  });
+
+  it("leaves out a venue no show uses, and a town only it named (HSA-63)", async () => {
+    const names = (await prisma.placeName.findMany()).map((row) => row.name);
+    expect(names).not.toContain("Empty Hall");
+    expect(names).not.toContain("Lonelyville");
+    const report = await readFile(path.join(outputDir, "report.md"), "utf8");
+    expect(report).toContain("venues:9");
   });
 
   it("puts the United States above a US state, also when the old venue has no country (item 121)", async () => {

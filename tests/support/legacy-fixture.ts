@@ -64,7 +64,7 @@ const DATA: Array<[string, string[], Value[][]]> = [
   ["band_musicians", ["id", "band_id", "musician_id", "joined_date", "left_date"], [[1, 1, 2, "1990-01-01", null], [2, 1, 4, "1990-01-01", "1995-12-31"]]],
   ["band_musician_instruments", ["id", "band_musician_id", "instrument_id"], [[1, 1, 1], [2, 2, 2]]],
   ["musician_default_instruments", ["id", "musician_id", "instrument_id"], [[1, 4, 2]]],
-  ["venues", ["id", "name", "city", "state_province", "country", "context", "slug"], [[1, "Test Hall", "Testville", "TS", "Testland", null, "test-hall"], [2, "Other Hall", "Testville", "TS", "Testland", "Test Campus", "other-hall"], [3, "Fest Field", "Testville", "TS", "Testland", "Summer Test Festival", "fest-field"], [4, "Test Town", null, null, null, "Songwriters Hall of Fame", "test-town"], [5, "Unknown Venue", "Testville", "TS", "Testland", null, "unknown-venue"], [6, "US Hall", "Springfield", "CA", null, null, "us-hall"], [7, "Leus Park", "Testville", "TS", "Testland", "Fete des Leus", "leus-park"], [8, "Unknown Studio", "Testville", "TS", "Testland", null, "unknown-studio"]]],
+  ["venues", ["id", "name", "city", "state_province", "country", "context", "slug"], [[1, "Test Hall", "Testville", "TS", "Testland", null, "test-hall"], [2, "Other Hall", "Testville", "TS", "Testland", "Test Campus", "other-hall"], [3, "Fest Field", "Testville", "TS", "Testland", "Summer Test Festival", "fest-field"], [4, "Test Town", null, null, null, "Songwriters Hall of Fame", "test-town"], [5, "Unknown Venue", "Testville", "TS", "Testland", null, "unknown-venue"], [6, "US Hall", "Springfield", "CA", null, null, "us-hall"], [7, "Leus Park", "Testville", "TS", "Testland", "Fete des Leus", "leus-park"], [8, "Unknown Studio", "Testville", "TS", "Testland", null, "unknown-studio"], [9, "Empty Hall", "Lonelyville", "TS", "Testland", null, "empty-hall"]]],
   ["songs", ["id", "title", "alternate_title", "lyrics_by", "music_by", "song_by", "arrangement", "original_artist", "parent_song_id", "lead_vocals_id", "is_uncertain", "in_box_of_rain", "is_instrumental", "slug", "public_notes"], [
     [1, "Alpha Song", null, "Test Author / Second Author", "Test Author", null, null, "Test Group", null, 4, F, F, F, "alpha-song", "See https://example.test/page for more."],
     [2, "Beta Song", "Beta Alt", "Traditional", null, null, null, null, 1, null, T, F, F, "beta-song", null],
@@ -112,6 +112,10 @@ const DATA: Array<[string, string[], Value[][]]> = [
     [17, 1981, 4, 4, "1981-04-04", F, 8, F, 3, 1, 1, F, null, null, F, F, null, null, T, null, "e17"],
     // Marked an interview by mistake; the reviewed list corrects it to a concert.
     [18, 1982, 5, 5, "1982-05-05", F, 1, F, 1, 2, 1, F, null, null, F, F, null, null, T, null, "e18"],
+    // A show at each venue the other tests read (HSA-63: a venue with no show is not imported).
+    [19, 1984, 1, 1, "1984-01-01", F, 4, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e19"],
+    [20, 1985, 1, 1, "1985-01-01", F, 6, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e20"],
+    [21, 1986, 1, 1, "1986-01-01", F, 7, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e21"],
   ]],
   ["event_musicians", ["id", "event_id", "musician_id", "instrument_id", "includes_vocals", "private_notes"], [
     [1, 1, 2, 1, F, null],
