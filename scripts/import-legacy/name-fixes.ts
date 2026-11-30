@@ -186,7 +186,7 @@ export interface NewWork {
 
 /**
  * A segment the old data has only in a note, added just before or after a performance: a song
- * teased or quoted in passing (item 64 a). It is always a fragment. `song`: an old song ID, or
+ * teased or quoted in passing (item 64 a), a fragment unless `extent` says otherwise. `song`: an old song ID, or
  * `work`: a key in OUTSIDE_WORKS. `by`: an old musician ID, when someone other than Hunter does
  * it. `playedCertainty`: probable when it is reported but not on the tape (item 126).
  */
@@ -197,6 +197,14 @@ export interface AddedSegment {
   delivery?: "SUNG" | "SUNG_A_CAPPELLA" | "PLAYED";
   by?: number;
   playedCertainty?: "PROBABLE";
+  /** How much was done; a fragment unless said (a medley's second song is complete). */
+  extent?: "COMPLETE" | "PARTIAL" | "FRAGMENT";
+  /**
+   * The two run together with no break (HSA-190: a medley split in two). Before the performance,
+   * the added segment runs into it; after it, the performance runs into the added segment, which
+   * takes the performance's own join to whatever follows.
+   */
+  joined?: true;
 }
 
 /** A suite part: an old song ID, or a key in NEW_WORKS. */

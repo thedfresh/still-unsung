@@ -348,6 +348,14 @@ describe("legacy import: shows", () => {
     expect(after.deliveredBy).not.toBeNull();
   });
 
+  it("splits a medley: the first song runs into an added second song, which is complete (HSA-190)", async () => {
+    const all = await prisma.segment.findMany({ include: { work: true } });
+    expect(byLegacy(all, "performances:13")).toMatchObject({ joinsNext: "RUNS_INTO" });
+    const second = byLegacy(all, "performances:13:added:1");
+    expect(second).toMatchObject({ extent: "COMPLETE", joinsNext: "STOPS" });
+    expect(second.work?.legacyId).toBe("songs:2");
+  });
+
   it("gives an interview show the type Interview, whatever its old event type (item 96)", async () => {
     const show = await prisma.show.findFirstOrThrow({ where: { legacyId: "events:6" }, include: { showType: true } });
     expect(show.showType?.name).toBe("Interview");
