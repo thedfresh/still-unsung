@@ -229,7 +229,9 @@ function showData(
   const billing = str(row, "billing");
   const slot = timing.get(oldId);
   const uncertain = bool(row, "is_uncertain");
-  const dateUncertain = bool(row, "date_uncertain") || (uncertain && year === 1975 && uncertainSetEvents.has(oldId));
+  // HSA-173 (user, 2026-11-30): a season ("Summer 1976") is a possible date, not a confirmed one.
+  const dateUncertain =
+    bool(row, "date_uncertain") || (uncertain && year === 1975 && uncertainSetEvents.has(oldId)) || isSeasonDate(display);
   return {
     id,
     dateYear: year,

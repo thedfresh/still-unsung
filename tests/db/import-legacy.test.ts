@@ -258,7 +258,7 @@ describe("legacy import: shows", () => {
 
   it("clears the month of a season date and moves a time of day to the time label (item 22)", async () => {
     const shows = await prisma.show.findMany();
-    expect(byLegacy(shows, "events:13")).toMatchObject({ dateYear: 1976, dateMonth: null, dateDay: null, dateAsWritten: "Summer 1976" });
+    expect(byLegacy(shows, "events:13")).toMatchObject({ dateYear: 1976, dateMonth: null, dateDay: null, dateAsWritten: "Summer 1976", dateCertainty: "POSSIBLE" });
     expect(byLegacy(shows, "events:14")).toMatchObject({ timeLabel: "Afternoon", dateAsWritten: null, dateMonth: 6, dateDay: 5 });
   });
 
