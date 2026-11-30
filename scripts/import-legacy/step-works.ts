@@ -93,11 +93,12 @@ export async function importWorks(ctx: Ctx): Promise<void> {
       ctx.songTitleBySlug.set(slug, str(row, "title") ?? `Song ${id}`);
     }
 
-    // Item 99: the original artist stays as a public note; the curator decides what it becomes.
+    // Item 99: the original artist stays as a public note. Review list 12 is settled by rule
+    // (user, 2026-11-29): every note stays as it is; links and originals come later, song by song.
     const artist = str(row, "original_artist");
     if (artist) {
       ctx.note(workId, `Best-known version: ${artist}`, true, `songs:${id}:originalArtist`);
-      ctx.propose("12-best-known-versions", { workId, legacyId: `songs:${id}`, bestKnown: artist });
+      ctx.line("Best-known version notes kept (review list 12, by rule)", `songs:${id} (work ${workId})`);
     }
     // Item 121 (12): the old arrangement text is a version label, never a credit or a person.
     const label = str(row, "arrangement");

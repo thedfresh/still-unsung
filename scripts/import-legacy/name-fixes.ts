@@ -84,7 +84,7 @@ export interface NameFixes {
  * `refile`: move its review-list row to another list, because the note is about something else.
  */
 export interface SegmentFix {
-  delivery?: "SUNG_A_CAPPELLA";
+  delivery?: "SUNG_A_CAPPELLA" | "PLAYED";
   playedCertainty?: "PROBABLE";
   workCertainty?: "CONFIRMED";
   hunterAbsent?: true;

@@ -25,7 +25,8 @@ export interface SoloSegment {
 function extentOf(row: Row): Extent {
   if (bool(row, "is_aborted")) return "ABORTED";
   if (bool(row, "is_partial")) return "PARTIAL";
-  if (bool(row, "is_lyrical_fragment")) return "FRAGMENT";
+  // Review list 16 (user, 2026-11-29): a musical fragment is a fragment too.
+  if (bool(row, "is_lyrical_fragment") || bool(row, "is_musical_fragment")) return "FRAGMENT";
   return "COMPLETE";
 }
 
@@ -184,7 +185,6 @@ function segmentData(ctx: Ctx, item: Item, id: number, songs: Map<number, Row>) 
   const unknownTitle = ctx.unknownSongs.get(Number(row.song_id));
   const played =
     bool(row, "is_instrumental") ||
-    bool(row, "is_musical_fragment") ||
     (song ? bool(song, "is_instrumental") : false) ||
     (unknownTitle !== undefined && /instrumental/i.test(unknownTitle));
   // Only the performance's own flag counts (item 105). An uncertain song stays a work (list 02).
@@ -243,11 +243,9 @@ function afterPerformance(ctx: Ctx, row: Row, segmentId: number): void {
   const flags = ["is_aborted", "is_partial", "is_lyrical_fragment"].filter((flag) => bool(row, flag));
   if (flags.length > 1) ctx.line("Performances with several extent flags", `performances:${oldId}: ${flags.join(", ")}; the first rule won`);
   if (bool(row, "is_medley")) ctx.fieldDrop("performances.is_medley: derived from the joins (plan, Performance)");
-  if (bool(row, "is_musical_fragment")) ctx.propose("16-musical-fragments", {
-      segmentId,
-      legacyId: `performances:${oldId}`,
-      proposal: "check this segment: the old data flags it as a musical fragment",
-    });
+  // Review list 16 is settled by rule (user, 2026-11-29): the segment is a fragment, sung and
+  // played as the work usually is; only an exception noted in the reviewed list changes that.
+  if (bool(row, "is_musical_fragment")) ctx.line("Musical fragments made fragments (review list 16, by rule)", `performances:${oldId}`);
   if (bool(row, "is_uncertain")) {
     ctx.propose("15-old-uncertain-flags", { segmentId, legacyId: `performances:${oldId}`, flag: "isUncertain", migratedTo: "workCertainty POSSIBLE" });
   }

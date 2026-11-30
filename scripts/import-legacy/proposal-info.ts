@@ -50,7 +50,7 @@ export const PROPOSAL_INFO: Record<ProposalName, { what: string; decision: strin
   },
   "12-best-known-versions": {
     what: "Songs with an original-artist note.",
-    decision: "Turn the note into a best-known version, or leave the note.",
+    decision: "Settled by rule (2026-11-29): the import keeps every note, so the list stays empty.",
   },
   "13-a-cappella": {
     what: "Notes that mention a cappella.",
@@ -66,7 +66,7 @@ export const PROPOSAL_INFO: Record<ProposalName, { what: string; decision: strin
   },
   "16-musical-fragments": {
     what: "Segments the old data flags as musical fragments.",
-    decision: "Set the extent to fragment, or leave it as it is.",
+    decision: "Settled by rule (2026-11-29): the import makes each one a fragment, sung and played as the work usually is, so the list stays empty.",
   },
   "17-interview-show-types": {
     what: "Interview shows.",
