@@ -421,6 +421,8 @@ describe("legacy import: segments", () => {
     const all = await prisma.segment.findMany();
     // Review list 04: the note "Last verse only" is the portion, and no longer a note.
     expect(byLegacy(all, "performances:1")).toMatchObject({ joinsNext: "RUNS_INTO", extent: "PARTIAL", portionNote: "Last verse only" });
+    // A note the reviewed list marks as the portion.
+    expect(byLegacy(all, "performances:11")).toMatchObject({ extent: "PARTIAL", portionNote: "Instrumental verse and chorus" });
     const segmentOne = byLegacy(all, "performances:1");
     expect(await prisma.note.count({ where: { body: "Last verse only", attachments: { some: { entityId: segmentOne.id } } } })).toBe(0);
     expect(byLegacy(all, "performances:2")).toMatchObject({ extent: "FRAGMENT", workCertainty: "POSSIBLE" });

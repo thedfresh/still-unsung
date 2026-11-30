@@ -132,7 +132,7 @@ const DATA: Array<[string, string[], Value[][]]> = [
     [8, 6, 1, 1, F, F, F, F, "Hunter does not play on this one. From Test Band's album.", F, null, F, F, F, F, F],
     [9, 4, 2, 2, F, F, F, F, null, F, null, F, F, F, F, F],
     [10, 7, 1, 1, F, F, F, F, null, F, null, F, F, F, F, F],
-    [11, 3, 10, 2, F, F, F, F, null, F, null, F, F, F, F, F],
+    [11, 3, 10, 2, F, F, F, F, "Instrumental verse and chorus", F, null, F, F, F, F, F],
     [12, 3, 11, 3, F, F, F, F, null, F, null, F, F, F, F, F],
     [13, 8, 1, 1, F, F, F, F, "Reported, not on the tape.", T, null, F, F, F, F, F],
   ]],

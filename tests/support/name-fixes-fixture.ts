@@ -7,7 +7,7 @@ export const TEST_NAME_FIXES = nameFixesFrom({
   BILL_ACTS: new Map([["jerry garcia band", { kind: "band", name: "Jerry Garcia Band" }]]),
   // Review list 15 (item 129): the old flag on show 3 is about its date; segment 13's is "not on tape".
   SHOW_CERTAINTY: new Map([[3, { status: "CONFIRMED", date: "PROBABLE" }]]),
-  SEGMENT_FIXES: new Map([[13, { playedCertainty: "PROBABLE", workCertainty: "CONFIRMED" }], [9, { delivery: "PLAYED" }]]),
+  SEGMENT_FIXES: new Map([[13, { playedCertainty: "PROBABLE", workCertainty: "CONFIRMED" }], [9, { delivery: "PLAYED" }], [11, { noteIsPortion: true }]]),
   // Review list 03: row 4 splits into a tease and three turns, row 5 is a summary, row 6 has
   // another speaker, a missing start, a note and an allusion; row 7 is an account split into three.
   STAGE_TALK: new Map([

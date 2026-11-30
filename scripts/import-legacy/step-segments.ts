@@ -26,9 +26,11 @@ export interface SoloSegment {
  * Review list 04 (user, 2026-11-29): a public note that only says which part was done ("Last verse
  * only") is the segment's portion, unchanged, and the segment is partial (item 22).
  */
-function portionOf(row: Row): string | null {
+function portionOf(ctx: Ctx, row: Row): string | null {
   const text = str(row, "public_notes");
   if (!text) return null;
+  // A note the reviewed list marks as the portion ("Instrumental verse and chorus").
+  if (ctx.settings.nameFixes.segmentFixes.get(Number(row.id))?.noteIsPortion) return text;
   const kinds = footnoteKinds(text);
   return kinds.length === 1 && kinds[0] === "portion" ? text : null;
 }
@@ -209,8 +211,8 @@ function segmentData(ctx: Ctx, item: Item, id: number, songs: Map<number, Row>) 
     // Item 121: an unknown song or instrumental has no work.
     workId: ctx.workBySong.get(Number(row.song_id)) ?? null,
     workCertainty: uncertain ? ("POSSIBLE" as const) : ("CONFIRMED" as const),
-    extent: portionOf(row) !== null && extentOf(row) === "COMPLETE" ? ("PARTIAL" as const) : extentOf(row),
-    portionNote: portionOf(row),
+    extent: portionOf(ctx, row) !== null && extentOf(row) === "COMPLETE" ? ("PARTIAL" as const) : extentOf(row),
+    portionNote: portionOf(ctx, row),
     cutAtStart: bool(row, "is_truncated_start"),
     cutAtEnd: bool(row, "is_truncated_end"),
     hasGaps: bool(row, "has_cuts"),
@@ -273,7 +275,7 @@ function afterPerformance(ctx: Ctx, row: Row, segmentId: number): void {
   ] as const) {
     const text = str(row, field);
     if (!text) continue;
-    if (field === "public_notes" && portionOf(row) !== null) {
+    if (field === "public_notes" && portionOf(ctx, row) !== null) {
       ctx.line("Portion notes made the segment's portion (review list 04, by rule)", `performances:${oldId}`);
       continue;
     }

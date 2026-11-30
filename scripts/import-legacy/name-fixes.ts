@@ -82,9 +82,12 @@ export interface NameFixes {
  * was played (data-model item 126). `workCertainty`: how sure the song is, when the old "uncertain"
  * flag was about something else (item 129). `hunterAbsent`: Hunter did not play on it (item 125).
  * `refile`: move its review-list row to another list, because the note is about something else.
+ * `noteIsPortion`: the public note says which part was done, so it is the portion and the segment
+ * is partial (review list 04).
  */
 export interface SegmentFix {
   delivery?: "SUNG_A_CAPPELLA" | "PLAYED";
+  noteIsPortion?: true;
   playedCertainty?: "PROBABLE";
   workCertainty?: "CONFIRMED";
   hunterAbsent?: true;
