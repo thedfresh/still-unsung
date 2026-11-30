@@ -35,11 +35,12 @@ describe("dateAgrees", () => {
 
 describe("descriptions in one form (user, 2026-11-30)", () => {
   it("tidies a source line and drops one that only names the type", () => {
-    expect(tidySource("sbd>?>cass")).toBe("Soundboard > ? > cassette");
+    expect(tidySource("sbd>?>cass")).toBe("SBD > ? > cass");
     expect(tidySource("Test Mics -> Test Deck")).toBe("Test Mics > Test Deck");
     expect(tidySource("Audience")).toBeNull();
     expect(tidySource("SBD")).toBeNull();
-    expect(tidySource("sbd second gen")).toBe("Soundboard second gen");
+    expect(tidySource("sbd second gen > dat")).toBe("SBD second gen > DAT");
+    expect(tidySource("pre-fm reel")).toBe("pre-FM reel");
   });
   it("sends the old site's remarks to the note and its source details to the description", () => {
     expect(splitOldDescription("exceptionally nice soundboard (early & late)")).toEqual({ source: null, remark: "exceptionally nice soundboard (early & late)" });
@@ -48,7 +49,7 @@ describe("descriptions in one form (user, 2026-11-30)", () => {
   });
   it("prefers the archive's own source line, and keeps the old remark as the note", () => {
     const proposal = proposeForShow({ eventId: 1, date: "1990-01-02", label: "x", oldTypes: [], videos: [], items: [item("tt.sbd.a", { source: "sbd>dat", oldDescription: "very nice, includes soundcheck" })] });
-    expect(proposal.recordings[0]).toMatchObject({ description: "Soundboard > dat", note: "very nice, includes soundcheck" });
+    expect(proposal.recordings[0]).toMatchObject({ description: "SBD > DAT", note: "very nice, includes soundcheck" });
   });
 });
 

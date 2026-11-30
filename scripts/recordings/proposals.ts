@@ -115,28 +115,22 @@ const tidy = (text: string | undefined) => {
   return /^(unknown|n\/?a|none|\?)$/i.test(value) ? "" : value;
 };
 
-const TYPE_WORDS: Array<[RegExp, string]> = [
-  [/^(sbd|dsbd|dsb|sb|soundboard|sound board)$/i, "Soundboard"],
-  [/^(aud|audience)$/i, "Audience"],
-  [/^(fm|pre-?fm)\??$/i, "FM"],
-  [/^(mtx|matrix)$/i, "Matrix"],
-];
+/** A step that only names the type ("sbd", "Audience"): the type field already says that. */
+const TYPE_ONLY = /^(d?sbd|sb|soundboard|sound board|aud|audience|fm\??|pre-?fm|mtx|matrix)$/i;
 
-/** A source line in one form: abbreviations spelled out, " > " between steps, at most 120 characters. */
+/**
+ * A source line in one form (user, 2026-11-30): " > " between steps, SBD, DAT and FM always in
+ * capitals, other words as written, at most 120 characters. Null when it only names the type.
+ */
 export function tidySource(text: string): string | null {
   const steps = text
     .replace(/\s*-+>\s*|\s*>\s*/g, " > ")
     .split(" > ")
     .map((step) => step.trim().replace(/\s+/g, " ").replace(/[,;]+$/, ""))
     .filter(Boolean)
-    .map((step) => TYPE_WORDS.find(([pattern]) => pattern.test(step))?.[1] ?? step.replace(/^cass$/i, "cassette"))
-    // Abbreviations inside a step too ("Unknown AUD", "sbd second gen").
-    .map((step) => step.replace(/\b(d?sbd)\b/gi, "soundboard").replace(/\baud\b/gi, "audience").replace(/\bmtx\b/gi, "matrix"));
-  const joined = steps.join(" > ");
-  const line = (joined.charAt(0).toUpperCase() + joined.slice(1)).slice(0, 120);
-  // Only the type ("Soundboard", "Audience"): the type field already says that.
-  if (steps.length === 1 && TYPE_WORDS.some(([, word]) => word === steps[0])) return null;
-  return line || null;
+    .map((step) => step.replace(/\b(sbd|dat|fm)\b/gi, (word) => word.toUpperCase()));
+  if (steps.length === 0 || (steps.length === 1 && TYPE_ONLY.test(steps[0]))) return null;
+  return steps.join(" > ").slice(0, 120);
 }
 
 /** Old-site words that are a remark, a judgement or coverage, not a description of the source. */
