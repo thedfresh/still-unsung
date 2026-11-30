@@ -205,6 +205,7 @@ export async function seedLists(ctx: Ctx): Promise<void> {
   });
   await ensureNames(ctx, EVIDENCE_KINDS, (data) => db.evidenceKind.createMany({ data }));
   await ensureNames(ctx, INCOMPLETE_REASONS, (data) => db.incompleteReason.createMany({ data }));
+  for (const row of await db.incompleteReason.findMany()) list.incompleteReason.set(row.name, row.id);
 }
 
 async function createPerson(ctx: Ctx, key: string, name: string): Promise<number> {

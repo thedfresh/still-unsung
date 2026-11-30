@@ -8,6 +8,8 @@ export const TEST_NAME_FIXES = nameFixesFrom({
   // Review list 15 (item 129): the old flag on show 3 is about its date; segment 13's is "not on tape".
   // Review list 18: a tease before performance 9, and a quote sung after it by musician 2.
   ADDED_SEGMENTS: new Map([[9, [{ where: "before", song: 2 }, { where: "after", work: "air", delivery: "SUNG_A_CAPPELLA", by: 2, playedCertainty: "PROBABLE" }]]]),
+  // HSA-193: set 1 is incomplete by its show's notes (the rule gives the reason); set 6 with a given reason.
+  INCOMPLETE_SETS: new Map<number, true | string>([[1, true], [6, "reported"]]),
   CONTENT_TYPES: new Map([[18, "Concert"]]),
   SHOW_TYPES: new Map([[18, "Studio Session"]]),
   SHOW_CERTAINTY: new Map([[3, { status: "CONFIRMED", date: "PROBABLE" }]]),

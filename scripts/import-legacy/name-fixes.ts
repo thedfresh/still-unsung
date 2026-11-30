@@ -69,6 +69,8 @@ export interface NameFixes {
   suiteParts: ReadonlyMap<string, readonly SuitePartEntry[]>;
   /** ADDED_SEGMENTS. Old performance ID → segments to add next to it, such as a tease (review list 18). */
   addedSegments: ReadonlyMap<number, readonly AddedSegment[]>;
+  /** INCOMPLETE_SETS. Old set ID → incomplete, by the rule's reason (true) or a given one (HSA-193). */
+  incompleteSets: ReadonlyMap<number, true | "assumed" | "inferred from the tape" | "reported">;
   /** SHOW_CERTAINTY. Old event ID → the show's certainties, replacing what the old flags gave. */
   showCertainty: ReadonlyMap<number, ShowCertaintyFix>;
   /** CONTENT_TYPES. Old event ID → its content type ("Music", "Interview", "Poetry Reading"), replacing the old field. */
@@ -211,6 +213,7 @@ const EXPORTS: Record<keyof NameFixes, string> = {
   newWorks: "NEW_WORKS",
   suiteParts: "SUITE_PARTS",
   addedSegments: "ADDED_SEGMENTS",
+  incompleteSets: "INCOMPLETE_SETS",
   showCertainty: "SHOW_CERTAINTY",
   contentTypes: "CONTENT_TYPES",
   showTypes: "SHOW_TYPES",
