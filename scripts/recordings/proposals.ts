@@ -33,6 +33,15 @@ export interface Video {
   exists: boolean;
 }
 
+/** An old recording with no link that the old site knew only from a report (user, 2026-11-30). */
+export interface ReportedRecording {
+  type: SourceType | null;
+  /** The old site's text: it becomes the note. */
+  text: string;
+  /** False unless the text says it circulates. */
+  inCirculation: boolean;
+}
+
 export interface ShowCandidates {
   /** Old event ID: the key of RECORDINGS in the reviewed list. */
   eventId: number;
@@ -47,6 +56,7 @@ export interface ShowCandidates {
   sharesDate?: boolean;
   items: ArchiveItem[];
   videos: Video[];
+  reported?: ReportedRecording[];
 }
 
 export type SourceType = "SBD" | "Aud" | "FM" | "Matrix" | "Video";
@@ -54,7 +64,9 @@ export type SourceType = "SBD" | "Aud" | "FM" | "Matrix" | "Video";
 export interface ProposedRecording {
   type: SourceType | null;
   taper: string | null;
-  link: { system: "Live Music Archive" | "YouTube"; value: string };
+  /** Null for a recording known only from a report. */
+  link: { system: "Live Music Archive" | "YouTube"; value: string } | null;
+  inCirculation: boolean;
   /** The other items that look like copies of the same source, not linked. */
   copies: string[];
   /** True when the old site already linked this item: kept unless the user says no (2026-11-30). */
@@ -216,6 +228,7 @@ export function proposeForShow(show: ShowCandidates): Proposal {
       link: { system: "Live Music Archive", value: best.identifier },
       copies: items.filter((item) => item !== best).map((item) => item.identifier),
       fromOldLink: best.foundBy === "old link",
+      inCirculation: true,
       description: (best.source ? tidySource(best.source) : null) ?? old.source,
       note: old.remark,
     };
@@ -227,7 +240,11 @@ export function proposeForShow(show: ShowCandidates): Proposal {
     }
     // A video's only date check is its title: the show's year in it is enough (user, 2026-11-30).
     if (!video.title.includes(show.date.slice(0, 4))) reasons.push(`YouTube video ${video.id} ("${video.title}"): its title does not give the show's year`);
-    recordings.push({ type: "Video", taper: null, link: { system: "YouTube", value: video.id }, copies: [], fromOldLink: true, description: null, note: null });
+    recordings.push({ type: "Video", taper: null, link: { system: "YouTube", value: video.id }, copies: [], fromOldLink: true, inCirculation: true, description: null, note: null });
+  }
+  // A recording the old site knew only from a report comes in with no link (user, 2026-11-30).
+  for (const report of show.reported ?? []) {
+    recordings.push({ type: report.type, taper: null, link: null, inCirculation: report.inCirculation, copies: [], fromOldLink: true, description: null, note: report.text });
   }
   if (recordings.length === 0) reasons.push("no live archive item or video is left for this show");
   // Item 118: one recording per distinct source. Two of one type may be copies of one source (a

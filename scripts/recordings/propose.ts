@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
-import { placeBySetlist, proposeForShow, timeOfDayOf, type ArchiveItem, type ShowCandidates, type Video } from "./proposals.ts";
+import { placeBySetlist, proposeForShow, timeOfDayOf, type ArchiveItem, type ReportedRecording, type ShowCandidates, type SourceType, type Video } from "./proposals.ts";
 
 // Usage: npm run recordings:propose
 // HSA-213 (data-model item 118): proposes recordings for the user's review (HSA-214). Reads the
@@ -163,6 +163,23 @@ for (const line of csv.slice(1)) {
   byEvent.set(eventId, entry);
 }
 
+// Old recordings with no link at all that the old site knew only from a report (LEGACY_DATABASE_URL).
+const reportedByEvent = new Map<number, ReportedRecording[]>();
+if (process.env.LEGACY_DATABASE_URL) {
+  const legacy = new pg.Pool({ connectionString: process.env.LEGACY_DATABASE_URL, options: "-c default_transaction_read_only=on" });
+  const { rows } = await legacy.query<{ event_id: number; type: string | null; description: string }>(`
+    SELECT r.event_id, t.name AS type, r.description FROM recordings r LEFT JOIN recording_types t ON t.id = r.recording_type_id
+    WHERE coalesce(r.shn_id, '') || coalesce(r.lma_identifier, '') || coalesce(r.lossless_legs_id, '') || coalesce(r.youtube_video_id, '') || coalesce(r.url, '') = ''
+      AND NOT EXISTS (SELECT 1 FROM links l WHERE l.recording_id = r.id)
+      AND r.description ~* 'circulat|reported|exists'`);
+  await legacy.end();
+  for (const row of rows) {
+    const type = (["SBD", "Aud", "FM", "Matrix", "Video"] as const).find((t) => t.toLowerCase() === (row.type ?? "").toLowerCase()) ?? null;
+    const inCirculation = /reportedly circulates|\bcirculates\b/i.test(row.description) && !/not circulat|does not circ|not in circulation/i.test(row.description);
+    reportedByEvent.set(row.event_id, [...(reportedByEvent.get(row.event_id) ?? []), { type: type as SourceType | null, text: row.description, inCirculation }]);
+  }
+}
+
 const dated = await archiveByDate();
 const showsOnDate = new Map<string, number>();
 for (const show of shows.values()) showsOnDate.set(show.date, (showsOnDate.get(show.date) ?? 0) + 1);
@@ -171,7 +188,8 @@ for (const [eventId, show] of shows) {
   const old = byEvent.get(eventId);
   const searched = show.date.length === 10 ? (dated.get(show.date) ?? []) : [];
   const unnamed = searched.filter((id) => !old?.lma.has(id));
-  if (!old && unnamed.length === 0) continue;
+  const reported = reportedByEvent.get(eventId) ?? [];
+  if (!old && unnamed.length === 0 && reported.length === 0) continue;
   const items: ArchiveItem[] = [];
   for (const id of old?.lma ?? []) items.push({ ...(await archiveItem(id, "old link")), oldDescription: oldDescriptionOf.get(id) });
   for (const id of unnamed) items.push(await archiveItem(id, "date search"));
@@ -187,7 +205,7 @@ for (const [eventId, show] of shows) {
       item.placedAt = placeBySetlist(item.tracks, sameDay);
     }
   }
-  candidates.push({ eventId, date: show.date, label: show.label, oldTypes: [...(old?.types ?? [])], timeOfDay: show.time, sharesDate, items, videos });
+  candidates.push({ eventId, date: show.date, label: show.label, oldTypes: [...(old?.types ?? [])], timeOfDay: show.time, sharesDate, items, videos, reported });
   process.stdout.write(".");
 }
 // Nothing to decide, so not listed: a show with no old link whose found items all belong to the

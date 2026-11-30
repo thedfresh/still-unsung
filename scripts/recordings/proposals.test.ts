@@ -53,6 +53,14 @@ describe("descriptions in one form (user, 2026-11-30)", () => {
   });
 });
 
+describe("reported recordings (user, 2026-11-30)", () => {
+  it("brings in a recording known only from a report, with no link and its text as the note", () => {
+    const proposal = proposeForShow({ eventId: 1, date: "1990-01-02", label: "x", oldTypes: [], items: [], videos: [], reported: [{ type: "SBD", text: "test soundboard reported but does not circulate", inCirculation: false }] });
+    expect(proposal.group).toBe("clean");
+    expect(proposal.recordings[0]).toMatchObject({ type: "SBD", link: null, inCirculation: false, note: "test soundboard reported but does not circulate" });
+  });
+});
+
 describe("existing links (user, 2026-11-30)", () => {
   const show = { eventId: 1, date: "1990-01-02", label: "1990-01-02", videos: [] };
   it("brings in an old link with a matching date, taking the old site's type when the archive's notes give none", () => {
@@ -97,7 +105,7 @@ describe("proposeForShow: sources and shows", () => {
 
   it("gives an item marked early or late only to that show on a shared date", () => {
     const early = proposeForShow({ ...show, sharesDate: true, timeOfDay: "early", items: [item("tt.early.sbd.a"), item("tt.late.sbd.b")] });
-    expect(early.recordings.map((r) => r.link.value)).toEqual(["tt.early.sbd.a"]);
+    expect(early.recordings.map((r) => r.link?.value)).toEqual(["tt.early.sbd.a"]);
     expect(early.group).toBe("clean");
     const unmarked = proposeForShow({ ...show, sharesDate: true, timeOfDay: "late", items: [item("tt.sbd.c")] });
     expect(unmarked.group).toBe("needs a look");
@@ -110,7 +118,7 @@ describe("proposeForShow", () => {
   it("makes one source with its copies a clean proposal, linked to the best copy", () => {
     const proposal = proposeForShow({ ...show, items: [item("tt.sbd.flac24", { addeddate: "2020" }), item("tt.sbd.flac16", { addeddate: "2010" })] });
     expect(proposal.group).toBe("clean");
-    expect(proposal.recordings).toEqual([{ type: "SBD", taper: null, link: { system: "Live Music Archive", value: "tt.sbd.flac16" }, copies: ["tt.sbd.flac24"], fromOldLink: true, description: null, note: null }]);
+    expect(proposal.recordings).toEqual([{ type: "SBD", taper: null, link: { system: "Live Music Archive", value: "tt.sbd.flac16" }, copies: ["tt.sbd.flac24"], fromOldLink: true, inCirculation: true, description: null, note: null }]);
   });
 
   it("sends a show to 'needs a look' for a dead link, a wrong date, an unnamed item, two sources or a video", () => {
@@ -121,6 +129,6 @@ describe("proposeForShow", () => {
     });
     expect(proposal.group).toBe("needs a look");
     expect(proposal.reasons.join(" | ")).toMatch(/no longer exists.*dated 1991-05-05.*no old link names.*YouTube video abc/);
-    expect(proposal.recordings.map((r) => `${r.type}:${r.link.value}`)).toEqual(["SBD:tt.sbd.a", "Aud:tt.aud.b", "Video:abc"]);
+    expect(proposal.recordings.map((r) => `${r.type}:${r.link?.value}`)).toEqual(["SBD:tt.sbd.a", "Aud:tt.aud.b", "Video:abc"]);
   });
 });
