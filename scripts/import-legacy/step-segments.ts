@@ -214,7 +214,7 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
 function segmentData(ctx: Ctx, item: Item, id: number, songs: Map<number, Row>) {
   const setId = ctx.setBySet.get(item.setOld) as number;
   if (item.kind === "banter") return stageTalkData(ctx, item.part, id, setId, item.sortKey);
-  if (item.kind === "added") return addedData(ctx, item.added, item.legacyId, id, setId, item.sortKey);
+  if (item.kind === "added") return addedData(ctx, item.added, item.legacyId, id, setId, item.sortKey, bool(item.row, "segues_into"));
   const row = item.row;
   const song = songs.get(Number(row.song_id));
   const unknownTitle = ctx.unknownSongs.get(Number(row.song_id));
@@ -228,7 +228,11 @@ function segmentData(ctx: Ctx, item: Item, id: number, songs: Map<number, Row>) 
     id,
     setId,
     sortKey: item.sortKey,
-    joinsNext: bool(row, "segues_into") ? ("RUNS_INTO" as const) : ("STOPS" as const),
+    // A segment added after this one with `joined` takes this one's join; this one runs into it.
+    joinsNext:
+      bool(row, "segues_into") || (ctx.settings.nameFixes.addedSegments.get(Number(row.id)) ?? []).some((a) => a.where === "after" && a.joined)
+        ? ("RUNS_INTO" as const)
+        : ("STOPS" as const),
     delivery: played ? ("PLAYED" as Delivery) : null,
     // Item 121: an unknown song or instrumental has no work.
     workId: ctx.workBySong.get(Number(row.song_id)) ?? null,
@@ -243,7 +247,7 @@ function segmentData(ctx: Ctx, item: Item, id: number, songs: Map<number, Row>) 
 }
 
 /** A segment added from a note (review list 18): a fragment of a song or of another's work (item 64 a). */
-function addedData(ctx: Ctx, added: AddedSegment, legacyId: string, id: number, setId: number, sortKey: string) {
+function addedData(ctx: Ctx, added: AddedSegment, legacyId: string, id: number, setId: number, sortKey: string, anchorRunsOn: boolean) {
   const workId = added.song !== undefined ? ctx.workBySong.get(added.song) : ctx.workByOutsideKey.get(added.work as string);
   if (workId === undefined) throw new Error(`ADDED_SEGMENTS ${legacyId}: its work was not migrated`);
   const by = added.by === undefined ? null : (ctx.personByMusician.get(added.by) ?? null);
@@ -254,7 +258,8 @@ function addedData(ctx: Ctx, added: AddedSegment, legacyId: string, id: number, 
     sortKey,
     delivery: (added.delivery ?? null) as Delivery | null,
     workId,
-    extent: "FRAGMENT" as Extent,
+    extent: (added.extent ?? "FRAGMENT") as Extent,
+    joinsNext: (added.joined && (added.where === "before" || anchorRunsOn) ? "RUNS_INTO" : "STOPS") as "RUNS_INTO" | "STOPS",
     playedCertainty: added.playedCertainty ?? ("CONFIRMED" as const),
     deliveredById: by,
     legacyId,
