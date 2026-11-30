@@ -30,6 +30,14 @@ const CREDIT_FIELDS: Array<{ field: string; roles: RoleName[] }> = [
   { field: "song_by", roles: ["words", "music"] },
 ];
 
+/**
+ * Review list 02 (user, 2026-11-29; item 90): a song the old data flags as uncertain is confirmed
+ * when the user gave it a credit, and otherwise its title is a working title.
+ */
+function workingTitle(ctx: Ctx, row: Record<string, unknown>): boolean {
+  return bool01(row, "is_uncertain") && CREDIT_FIELDS.every(({ field }) => !creditText(ctx, row, field));
+}
+
 /** The credit text of an old song field. Text the user gave for the song (reviewed list) replaces it. */
 function creditText(ctx: Ctx, row: Record<string, unknown>, field: string): string | null {
   const given = ctx.settings.nameFixes.creditTexts.get(Number(row.id));
@@ -65,6 +73,7 @@ export async function importWorks(ctx: Ctx): Promise<void> {
           title: renamed?.title ?? str(item, "title") ?? `Song ${item.id}`,
           otherNames: names,
           workKindId: songKind,
+          titleStatus: workingTitle(ctx, item) ? ("WORKING_TITLE" as const) : ("KNOWN" as const),
           traditional: traditional.has(Number(item.id)),
           slug: keep,
           legacyId: `songs:${item.id}`,
@@ -107,7 +116,8 @@ export async function importWorks(ctx: Ctx): Promise<void> {
       ctx.fieldDrop("songs.arrangement: listed as a version label, no credit made (item 121)");
     }
     if (bool01(row, "is_uncertain")) {
-      ctx.propose("02-uncertain-songs", { workId, legacyId: `songs:${id}`, title: str(row, "title") });
+      const status = workingTitle(ctx, row) ? "working title" : "credited, so confirmed";
+      ctx.line("Uncertain songs (review list 02, by rule)", `songs:${id} (work ${workId}): ${status}`);
     }
     if (num(row, "parent_song_id") !== null) {
       const parent = ctx.workBySong.get(Number(row.parent_song_id));
