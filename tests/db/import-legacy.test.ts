@@ -434,8 +434,12 @@ describe("legacy import: segments", () => {
     // Song 2 is flagged uncertain; performance 9 of it carries no flag of its own.
     expect(byLegacy(all, "performances:9")).toMatchObject({ workCertainty: "CONFIRMED" });
     expect(byLegacy(all, "performances:9").workId).not.toBeNull();
+    // Review list 02: a credited uncertain song is confirmed; one with no credit has a working title.
+    const works = await prisma.work.findMany();
+    expect(byLegacy(works, "songs:2").titleStatus).toBe("KNOWN");
+    expect(byLegacy(works, "songs:21").titleStatus).toBe("WORKING_TITLE");
     const list02 = JSON.parse(await readFile(path.join(outputDir, "proposals", "02-uncertain-songs.json"), "utf8"));
-    expect(list02.rows).toHaveLength(1);
+    expect(list02.rows).toEqual([]);
     const list15 = JSON.parse(await readFile(path.join(outputDir, "proposals", "15-old-uncertain-flags.json"), "utf8"));
     expect(list15.rows.some((r: { legacyId: string }) => r.legacyId === "performances:9")).toBe(false);
     expect(list15.rows.some((r: { legacyId: string }) => r.legacyId === "performances:2")).toBe(true);

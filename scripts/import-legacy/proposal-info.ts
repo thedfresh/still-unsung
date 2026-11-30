@@ -10,7 +10,7 @@ export const PROPOSAL_INFO: Record<ProposalName, { what: string; decision: strin
   },
   "02-uncertain-songs": {
     what: "Songs the old data flags as uncertain.",
-    decision: "Choose one: no work, a working title, or a guess at a named work.",
+    decision: "Settled by rule (2026-11-29): a credited song is confirmed, any other gets a working title, so the list stays empty.",
   },
   "03-banter-summaries": {
     what: "Spoken segments from the old banter rows, with their text.",
