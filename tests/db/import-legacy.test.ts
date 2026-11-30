@@ -421,7 +421,11 @@ describe("legacy import: segments", () => {
     const all = await prisma.segment.findMany();
     expect(byLegacy(all, "performances:1")).toMatchObject({ joinsNext: "RUNS_INTO", extent: "PARTIAL" });
     expect(byLegacy(all, "performances:2")).toMatchObject({ extent: "FRAGMENT", workCertainty: "POSSIBLE" });
-    expect(byLegacy(all, "performances:3")).toMatchObject({ delivery: "PLAYED", cutAtStart: true, hasGaps: true });
+    // Review list 16: a musical fragment is a fragment. Its delivery is the work's usual one, here
+    // played, because the song is an instrumental (the flag itself no longer sets it).
+    expect(byLegacy(all, "performances:3")).toMatchObject({ delivery: "PLAYED", extent: "FRAGMENT", cutAtStart: true, hasGaps: true });
+    // An exception from the reviewed list: played only.
+    expect(byLegacy(all, "performances:9")).toMatchObject({ delivery: "PLAYED" });
     expect(byLegacy(all, "performances:4").extent).toBe("ABORTED");
   });
 
@@ -594,10 +598,12 @@ describe("legacy import: works, people and places", () => {
     expect(merges.rows.some((r: { reason?: string }) => r.reason === "near-match of Robert Hunter")).toBe(true);
   });
 
-  it("keeps the original artist as a public note and proposes a best-known version", async () => {
+  it("keeps the original artist as a public note, and review list 12 stays empty (item 99)", async () => {
     const work = byLegacy(await prisma.work.findMany(), "songs:1");
     const notes = await prisma.note.findMany({ where: { attachments: { some: { entityId: work.id } } } });
     expect(notes.find((n) => n.body === "Best-known version: Test Group")?.isPublic).toBe(true);
+    const list12 = JSON.parse(await readFile(path.join(outputDir, "proposals", "12-best-known-versions.json"), "utf8"));
+    expect(list12.rows).toEqual([]);
     const backlinks = await prisma.backlink.findMany({ where: { url: "https://example.test/page" } });
     expect(backlinks).toHaveLength(1);
   });
