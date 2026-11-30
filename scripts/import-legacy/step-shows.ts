@@ -8,6 +8,7 @@ import {
   bool,
   dateOf,
   displayDateMatches,
+  incompleteReasonFor,
   isBilledName,
   isSeasonDate,
   matchedText,
@@ -202,7 +203,7 @@ export async function importShows(ctx: Ctx): Promise<void> {
   );
   plans.forEach((plan, index) => afterShow(ctx, plan, ids[index], timing.get(Number(plan.row.id))));
   await writeScheduledTimes(ctx, kept, ids, timing);
-  await importSets(ctx, sets);
+  await importSets(ctx, sets, kept);
   for (const plan of plans.filter((p) => p.isInterview)) {
     ctx.interviewShows.push({ oldId: Number(plan.row.id), displayDate: str(plan.row, "display_date"), showTypeId: plan.showTypeId });
   }
@@ -314,9 +315,20 @@ async function writeScheduledTimes(
   }
 }
 
-async function importSets(ctx: Ctx, sets: Row[]): Promise<void> {
+async function importSets(ctx: Ctx, sets: Row[], events: Row[]): Promise<void> {
   const oldTypes = new Map((await ctx.read("set_types")).map((row) => [Number(row.id), str(row, "name") ?? ""]));
   const recordings = new Set((await ctx.read("recordings")).map((row) => num(row, "event_id")));
+  const eventNotes = new Map(events.map((row) => [Number(row.id), [str(row, "public_notes"), str(row, "private_notes")].filter(Boolean).join("\n")]));
+  // Item 97, HSA-193: a set typed "Partial Set", or one the reviewed list names, is incomplete.
+  const incompleteReason = (row: Row): string | null => {
+    const id = Number(row.id);
+    const given = ctx.settings.nameFixes.incompleteSets.get(id);
+    const partial = normalizeName(oldTypes.get(num(row, "set_type_id") ?? -1) ?? "") === "partial set";
+    if (given === undefined && !partial) return null;
+    if (typeof given === "string") return given;
+    const notes = [eventNotes.get(Number(row.event_id)), str(row, "public_notes"), str(row, "private_notes")].filter(Boolean).join("\n");
+    return incompleteReasonFor(notes, recordings.has(Number(row.event_id)));
+  };
   const kept = sets.filter((row) => {
     const id = Number(row.id);
     if (ctx.testEvents.has(Number(row.event_id))) {
@@ -353,6 +365,10 @@ async function importSets(ctx: Ctx, sets: Row[]): Promise<void> {
             position: num(item, "position") ?? 1,
             setTypeId: (ctx.list.setType.get(typeName) ?? ctx.list.setType.get("Set")) as number,
             bandId: ctx.bandByBand.get(num(item, "band_id") ?? -1) ?? null,
+            incompleteReasonId: (() => {
+              const reason = incompleteReason(item);
+              return reason === null ? null : (ctx.list.incompleteReason.get(reason) as number);
+            })(),
             legacyId: `sets:${item.id}`,
           };
         }),
@@ -368,14 +384,8 @@ async function importSets(ctx: Ctx, sets: Row[]): Promise<void> {
     ctx.note(ids[index], str(row, "public_notes"), true, `sets:${oldId}:publicNotes`);
     ctx.note(ids[index], str(row, "private_notes"), false, `sets:${oldId}:privateNotes`);
     if (bool(row, "is_uncertain")) ctx.line("Sets with an old uncertain flag (not stored)", `sets:${oldId}`);
-    const oldName = oldTypes.get(num(row, "set_type_id") ?? -1);
-    if (oldName && normalizeName(oldName) === "partial set") {
-      ctx.propose("10-incomplete-setlists", {
-        setId: ids[index],
-        legacyId: `sets:${oldId}`,
-        suggestedReason: recordings.has(Number(row.event_id)) ? "inferred from the tape" : "assumed",
-      });
-    }
+    const reason = incompleteReason(row);
+    if (reason !== null) ctx.line("Incomplete setlists, with their reason (HSA-193, by rule)", `sets:${oldId}: ${reason}`);
   });
 }
 

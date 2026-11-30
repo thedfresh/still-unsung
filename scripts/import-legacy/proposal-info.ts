@@ -42,7 +42,7 @@ export const PROPOSAL_INFO: Record<ProposalName, { what: string; decision: strin
   },
   "10-incomplete-setlists": {
     what: "Sets the old data marks as partial, with a suggested reason.",
-    decision: "Set the reason the setlist is incomplete: assumed, inferred from the tape or reported.",
+    decision: "Settled by rule (HSA-193, 2026-11-30): a review gives reported, a recording or tape note gives inferred from the tape, anything else assumed; the reviewed list names the sets that only notes call incomplete. The list stays empty.",
   },
   "11-instrumental-works": {
     what: "Songs the old data marks as instrumental.",

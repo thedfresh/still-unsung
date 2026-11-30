@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  incompleteReasonFor,
   assignShowTiming,
   countryOf,
   csvLine,
@@ -30,6 +31,16 @@ import {
   vocalRoleOf,
   whitegumValue,
 } from "./rules.ts";
+
+describe("incompleteReasonFor (HSA-193)", () => {
+  it("gives reported for a review, inferred from the tape for a recording or tape note, else assumed", () => {
+    expect(incompleteReasonFor("Partial setlist from a review in the Test Gazette", true)).toBe("reported");
+    expect(incompleteReasonFor("", true)).toBe("inferred from the tape");
+    expect(incompleteReasonFor("Recordings: Circulates, source unknown.", false)).toBe("inferred from the tape");
+    expect(incompleteReasonFor("Frequent cuts between songs.", false)).toBe("inferred from the tape");
+    expect(incompleteReasonFor("List incomplete.", false)).toBe("assumed");
+  });
+});
 
 describe("slugify", () => {
   it("makes a key from a name", () => {

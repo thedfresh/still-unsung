@@ -340,16 +340,21 @@ describe("legacy import: shows", () => {
     expect(work.isPublic).toBe(false);
   });
 
-  it("maps set types, with a partial set proposed for review", async () => {
-    const sets = await prisma.set.findMany({ include: { setType: true } });
+  it("maps set types, and gives incomplete sets their reason (HSA-193)", async () => {
+    const sets = await prisma.set.findMany({ include: { setType: true, incompleteReason: true } });
     expect(byLegacy(sets, "sets:1").setType.name).toBe("Set");
     expect(byLegacy(sets, "sets:2").setType.name).toBe("Encore");
     expect(byLegacy(sets, "sets:3").setType.name).toBe("Set");
-    expect(byLegacy(sets, "sets:3").incompleteReasonId).toBeNull();
+    // A "Partial Set" with no recording and no tape or review note: assumed.
+    expect(byLegacy(sets, "sets:3").incompleteReason?.name).toBe("assumed");
+    // A set the reviewed list names, at a show with a recording: inferred from the tape.
+    expect(byLegacy(sets, "sets:1").incompleteReason?.name).toBe("inferred from the tape");
+    expect(byLegacy(sets, "sets:6").incompleteReason?.name).toBe("reported");
+    expect(byLegacy(sets, "sets:2").incompleteReasonId).toBeNull();
     expect(byLegacy(sets, "sets:6").setType.name).toBe("Weird Type");
     expect(byLegacy(sets, "sets:6").setType.includeInStats).toBe(false);
     const proposal = JSON.parse(await readFile(path.join(outputDir, "proposals", "10-incomplete-setlists.json"), "utf8"));
-    expect(proposal.rows).toHaveLength(1);
+    expect(proposal.rows).toEqual([]);
   });
 });
 

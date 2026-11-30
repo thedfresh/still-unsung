@@ -260,6 +260,7 @@ export class Ctx {
     showGroupKind: new Map<string, number>(),
     sourceKind: new Map<string, number>(),
     source: new Map<string, number>(),
+    incompleteReason: new Map<string, number>(),
   };
   readonly fixedPerson = { hunter: 0, audience: 0, curator: 0, claude: 0 };
   /** Every person key in use, so a duplicate gets a suffix (item 42). */
