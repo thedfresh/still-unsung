@@ -3,6 +3,8 @@
 # throwaway Postgres 18, then the Playwright + axe checks at phone, tablet and desktop widths.
 #
 # A change that touches only docs (Markdown files, docs/, LICENSE) skips "Build and test".
+# A change that touches nothing a page can depend on (the legacy import, its tests and
+# fixtures, unit tests, the agent's tooling) skips the Playwright step only.
 # The skip is a job-level `if`, not a path filter on the workflow: GitHub counts a skipped job
 # as passed for a required check, but a workflow that never starts leaves the check pending
 # and blocks the merge.
@@ -27,6 +29,7 @@ jobs:
     timeout-minutes: 2
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      app: ${{ steps.diff.outputs.app }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,12 +43,16 @@ jobs:
         run: |
           # No usable base (a new branch, or a force push): run everything.
           if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
+            echo "code=true" >> "$GITHUB_OUTPUT"; echo "app=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           files=$(git diff --name-only "$(git merge-base "$BASE" "$HEAD")" "$HEAD")
           echo "$files"
           other=$(echo "$files" | grep -v -E '(\.md$|^docs/|^LICENSE$)' | grep -v '^$' || true)
           if [ -n "$other" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
+          # Files no page can depend on. Anything else (src/, public/, prisma/, the content
+          # model script, package and config files, tests/e2e/ and its support files) runs Playwright.
+          app=$(echo "$other" | grep -v -E '^scripts/import-legacy/|^scripts/(next-ready-ticket|open-pr|write-jira-mcp-config)\.mjs$|^tests/db/|^tests/support/(legacy-fixture|name-fixes-fixture)\.ts$|\.test\.(ts|tsx|mjs)$|^\.github/workflows/claude-agent\.yml$' | grep -v '^$' || true)
+          if [ -n "$app" ]; then echo "app=true" >> "$GITHUB_OUTPUT"; else echo "app=false" >> "$GITHUB_OUTPUT"; fi
 
   check:
     name: Build and test
@@ -99,6 +106,7 @@ jobs:
         timeout-minutes: 5
 
       - name: Playwright and accessibility tests
+        if: needs.changes.outputs.app == 'true'
         run: npm run test:e2e
         timeout-minutes: 6
 
