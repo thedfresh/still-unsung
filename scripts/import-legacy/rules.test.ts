@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  capitalizeTitle,
   billedGroupName,
   incompleteReasonFor,
   assignShowTiming,
@@ -32,6 +33,16 @@ import {
   vocalRoleOf,
   whitegumValue,
 } from "./rules.ts";
+
+describe("capitalizeTitle (HSA-190)", () => {
+  it("capitalizes the first letter of every word and changes nothing else", () => {
+    expect(capitalizeTitle("Days of '49")).toBe("Days Of '49");
+    expect(capitalizeTitle("Way Down the Old Test Road")).toBe("Way Down The Old Test Road");
+    expect(capitalizeTitle("(thing called) love")).toBe("(Thing Called) Love");
+    expect(capitalizeTitle("McTest and the H-Bomb")).toBe("McTest And The H-Bomb");
+    expect(capitalizeTitle("Test One/test two")).toBe("Test One/Test Two");
+  });
+});
 
 describe("billedGroupName (HSA-191)", () => {
   it("drops a trailing year from an edition's key, and only that", () => {

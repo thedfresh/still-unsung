@@ -462,6 +462,15 @@ export function externalValue(system: string, url: string): string {
 export type NoteHint = "a-cappella" | "guest" | "bill" | "quote-or-tease" | "reported" | "hunter-absent" | "from-album";
 
 /**
+ * HSA-190 (user, 2026-11-30): every word of a work's title starts with a capital, as the old site
+ * and Whitegum write them ("Lady With A Fan"). Only a word's first letter changes, so "McDonald",
+ * "'49" and "H-Bomb" stay as they are.
+ */
+export function capitalizeTitle(title: string): string {
+  return title.replace(/(^|[\s(\[/"“])([a-z])/g, (_, before: string, letter: string) => before + letter.toUpperCase());
+}
+
+/**
  * HSA-191 (user, 2026-11-30): a show group is named as billed, with no year; the year comes from its
  * shows' dates. A festival edition's key in the reviewed list keeps its year, so two editions of
  * one event have distinct keys and addresses: the name drops the trailing year.
