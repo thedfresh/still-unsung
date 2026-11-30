@@ -429,17 +429,20 @@ export async function importInterviews(ctx: Ctx): Promise<void> {
 
 /** A festival context becomes a show group of kind festival, with each show at that venue as a member. */
 async function importFestivals(ctx: Ctx): Promise<void> {
-  const kind = ctx.list.showGroupKind.get("festival") as number;
   const groupByName = new Map<string, number>();
   const members: Array<{ groupId: number; showId: number; legacyId: string }> = [];
-  for (const [venueOld, name] of ctx.festivalByVenue) {
+  for (const [venueOld, oldName] of ctx.festivalByVenue) {
+    // HSA-191: the reviewed list can rename the group or give it another kind (a ceremony).
+    const fix = ctx.settings.nameFixes.venueGroups.get(oldName);
+    const name = fix?.name ?? oldName;
+    const kindName = fix?.kind ?? "festival";
     let groupId = groupByName.get(normalizeName(name));
     if (groupId === undefined) {
       const [id] = await newEntities(ctx.db, "SHOW_GROUP", [true]);
-      await ctx.db.showGroup.create({ data: { id, name, showGroupKindId: kind } });
+      await ctx.db.showGroup.create({ data: { id, name, showGroupKindId: ctx.list.showGroupKind.get(kindName) as number } });
       groupByName.set(normalizeName(name), id);
       groupId = id;
-      ctx.line("Show groups made from venue contexts", `show group ${id} (festival) from venues:${venueOld}:context`);
+      ctx.line("Show groups made from venue contexts", `show group ${id} (${kindName}) from venues:${venueOld}:context`);
     }
     for (const [eventOld, row] of ctx.eventRow) {
       const showId = ctx.showByEvent.get(eventOld);

@@ -26,7 +26,7 @@ export interface BillRow {
 }
 
 export interface FestivalEdition {
-  kind: "festival" | "benefit" | "rally" | "tribute";
+  kind: "festival" | "benefit" | "rally" | "tribute" | "ceremony";
   /** Old event IDs. */
   events: readonly number[];
   /** The edition's lineup: keys of `billActs`, in the order the source gives them. */
@@ -55,6 +55,8 @@ export interface NameFixes {
   billOverrides: ReadonlyMap<number, readonly BillRow[]>;
   /** FESTIVAL_EDITIONS. A show group's name → the edition (one show group per edition). */
   festivalEditions: ReadonlyMap<string, FestivalEdition>;
+  /** VENUE_GROUPS. A show group the import makes from an old venue's context, by that name → its name and kind. */
+  venueGroups: ReadonlyMap<string, { name?: string; kind?: FestivalEdition["kind"] }>;
   /** BILLED_AS. Old event ID → how the show was billed, when only the notes say it. */
   billedAs: ReadonlyMap<number, string>;
   /** SEGMENT_FIXES. Old performance ID → fixes to its segment from the review lists. */
@@ -206,6 +208,7 @@ const EXPORTS: Record<keyof NameFixes, string> = {
   billActs: "BILL_ACTS",
   billOverrides: "BILL_OVERRIDES",
   festivalEditions: "FESTIVAL_EDITIONS",
+  venueGroups: "VENUE_GROUPS",
   billedAs: "BILLED_AS",
   segmentFixes: "SEGMENT_FIXES",
   stageTalk: "STAGE_TALK",
