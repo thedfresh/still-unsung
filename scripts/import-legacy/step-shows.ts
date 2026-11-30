@@ -396,18 +396,16 @@ async function importSets(ctx: Ctx, sets: Row[], events: Row[]): Promise<void> {
   });
 }
 
-/** Item 96: an interview show gets one interview work and one spoken segment. */
+/**
+ * Item 96, amended by decision 138 (user, 2026-11-30): an interview show gets one spoken segment.
+ * It has no work: an interview segment is talk, as stage talk is; only a song played or performed
+ * has a work. An interview work is kept for an interview with no show (print).
+ */
 export async function importInterviews(ctx: Ctx): Promise<void> {
   for (const plan of ctx.interviewShows) {
     const oldId = plan.oldId;
     const showId = ctx.showByEvent.get(oldId) as number;
-    const label = plan.displayDate ?? `events:${oldId}`;
     const isPublic = ctx.eventPublic.get(oldId) ?? true;
-    // The work takes the show's own public or private setting.
-    const [workId] = await newEntities(ctx.db, "WORK", [isPublic]);
-    await ctx.db.work.create({
-      data: { id: workId, title: `Interview (${label})`, workKindId: ctx.list.workKind.get("interview") as number, legacyId: `events:${oldId}:interview` },
-    });
     // Item 96: use the show's existing set. Make one only when the show has none.
     let set = await ctx.db.set.findFirst({ where: { showId }, orderBy: { position: "asc" }, select: { id: true } });
     if (!set) {
@@ -421,9 +419,9 @@ export async function importInterviews(ctx: Ctx): Promise<void> {
     const last = await ctx.db.segment.findFirst({ where: { setId: set.id }, orderBy: { sortKey: "desc" }, select: { sortKey: true } });
     const [segmentId] = await newEntities(ctx.db, "SEGMENT", [isPublic]);
     await ctx.db.segment.create({
-      data: { id: segmentId, setId: set.id, sortKey: last ? `${last.sortKey}V` : "a0", delivery: "SPOKEN", workId, legacyId: `events:${oldId}:interview` },
+      data: { id: segmentId, setId: set.id, sortKey: last ? `${last.sortKey}V` : "a0", delivery: "SPOKEN", legacyId: `events:${oldId}:interview` },
     });
-    ctx.line("Interview shows", `events:${oldId}: made work ${workId} and spoken segment ${segmentId}`);
+    ctx.line("Interview shows", `events:${oldId}: made spoken segment ${segmentId}`);
   }
 }
 
