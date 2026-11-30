@@ -232,6 +232,10 @@ describe("audit decisions (items 118 to 121)", () => {
     expect(whitegumValue("https://www.whitegum.com/introjs.htm?/songfile/STAGGERL.HTM")).toBe("STAGGERL.HTM");
     // A page outside /songfile/ has no address in the template: the caller lists it.
     expect(whitegumValue("https://www.whitegum.com/stagroot.htm")).toBeNull();
+    // HSA-173: the ~acsa and no-www forms, and an introjs page outside /songfile/.
+    expect(whitegumValue("https://www.whitegum.com/~acsa/introjs.htm?/~acsa/songfile/TESTSONG.HTM")).toBe("TESTSONG.HTM");
+    expect(whitegumValue("http://whitegum.com/introjs.htm?/songfile/TESTSONG.HTM")).toBe("TESTSONG.HTM");
+    expect(whitegumValue("https://www.whitegum.com/introjs.htm?/huntfin3.htm")).toBeNull();
     expect(whitegumValue("https://whitegum.example/alpha")).toBeNull();
   });
 
