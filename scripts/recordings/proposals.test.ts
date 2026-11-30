@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestCopy, dateAgrees, is24Bit, placeBySetlist, proposeForShow, sourceTypeOf, type ArchiveItem } from "./proposals.ts";
+import { bestCopy, dateAgrees, is24Bit, placeBySetlist, proposeForShow, sourceTypeOf, splitOldDescription, tidySource, type ArchiveItem } from "./proposals.ts";
 
 // Invented items only: no network in tests.
 const item = (identifier: string, more: Partial<ArchiveItem> = {}): ArchiveItem => ({ identifier, exists: true, foundBy: "old link", date: "1990-01-02", ...more });
@@ -30,6 +30,25 @@ describe("dateAgrees", () => {
     expect(dateAgrees("1990-01-03", "1990-01-02")).toBe(false);
     expect(dateAgrees("1990-01-02", "1990-01")).toBe(true);
     expect(dateAgrees(undefined, "1990-01-02")).toBe(false);
+  });
+});
+
+describe("descriptions in one form (user, 2026-11-30)", () => {
+  it("tidies a source line and drops one that only names the type", () => {
+    expect(tidySource("sbd>?>cass")).toBe("Soundboard > ? > cassette");
+    expect(tidySource("Test Mics -> Test Deck")).toBe("Test Mics > Test Deck");
+    expect(tidySource("Audience")).toBeNull();
+    expect(tidySource("SBD")).toBeNull();
+    expect(tidySource("sbd second gen")).toBe("Soundboard second gen");
+  });
+  it("sends the old site's remarks to the note and its source details to the description", () => {
+    expect(splitOldDescription("exceptionally nice soundboard (early & late)")).toEqual({ source: null, remark: "exceptionally nice soundboard (early & late)" });
+    expect(splitOldDescription("Test Field Kit")).toEqual({ source: "Test Field Kit", remark: null });
+    expect(splitOldDescription("AUD")).toEqual({ source: null, remark: null });
+  });
+  it("prefers the archive's own source line, and keeps the old remark as the note", () => {
+    const proposal = proposeForShow({ eventId: 1, date: "1990-01-02", label: "x", oldTypes: [], videos: [], items: [item("tt.sbd.a", { source: "sbd>dat", oldDescription: "very nice, includes soundcheck" })] });
+    expect(proposal.recordings[0]).toMatchObject({ description: "Soundboard > dat", note: "very nice, includes soundcheck" });
   });
 });
 
@@ -90,7 +109,7 @@ describe("proposeForShow", () => {
   it("makes one source with its copies a clean proposal, linked to the best copy", () => {
     const proposal = proposeForShow({ ...show, items: [item("tt.sbd.flac24", { addeddate: "2020" }), item("tt.sbd.flac16", { addeddate: "2010" })] });
     expect(proposal.group).toBe("clean");
-    expect(proposal.recordings).toEqual([{ type: "SBD", taper: null, link: { system: "Live Music Archive", value: "tt.sbd.flac16" }, copies: ["tt.sbd.flac24"], fromOldLink: true }]);
+    expect(proposal.recordings).toEqual([{ type: "SBD", taper: null, link: { system: "Live Music Archive", value: "tt.sbd.flac16" }, copies: ["tt.sbd.flac24"], fromOldLink: true, description: null, note: null }]);
   });
 
   it("sends a show to 'needs a look' for a dead link, a wrong date, an unnamed item, two sources or a video", () => {

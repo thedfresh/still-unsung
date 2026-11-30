@@ -146,13 +146,17 @@ const csv = (await readFile(path.join(outputDir, "candidates-recordings.csv"), "
 const header = parseCsvLine(csv[0]);
 const col = (name: string) => header.indexOf(name);
 const byEvent = new Map<number, { lma: Set<string>; youtube: Set<string>; types: Set<string>; other: Set<string> }>();
+const oldDescriptionOf = new Map<string, string>();
 for (const line of csv.slice(1)) {
   const cells = parseCsvLine(line);
   const eventId = Number(cells[col("oldEventId")]);
   const entry = byEvent.get(eventId) ?? { lma: new Set(), youtube: new Set(), types: new Set(), other: new Set() };
   const system = cells[col("linkSystem")];
   const value = cells[col("value")];
-  if (system === "Live Music Archive" && value) entry.lma.add(value);
+  if (system === "Live Music Archive" && value) {
+    entry.lma.add(value);
+    if (cells[col("description")]) oldDescriptionOf.set(value, cells[col("description")]);
+  }
   if (system === "YouTube" && value) entry.youtube.add(value);
   if (system && system !== "Live Music Archive" && system !== "YouTube") entry.other.add(system);
   if (cells[col("recordingType")]) entry.types.add(cells[col("recordingType")]);
@@ -169,7 +173,7 @@ for (const [eventId, show] of shows) {
   const unnamed = searched.filter((id) => !old?.lma.has(id));
   if (!old && unnamed.length === 0) continue;
   const items: ArchiveItem[] = [];
-  for (const id of old?.lma ?? []) items.push(await archiveItem(id, "old link"));
+  for (const id of old?.lma ?? []) items.push({ ...(await archiveItem(id, "old link")), oldDescription: oldDescriptionOf.get(id) });
   for (const id of unnamed) items.push(await archiveItem(id, "date search"));
   const videos: Video[] = [];
   for (const id of old?.youtube ?? []) videos.push(await video(id));

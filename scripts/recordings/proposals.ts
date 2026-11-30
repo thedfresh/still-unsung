@@ -22,6 +22,8 @@ export interface ArchiveItem {
   tracks?: string[];
   /** On a date with two shows: the shows the item's tracks place it at (old event IDs). */
   placedAt?: number[];
+  /** The old site's description of the recording this item was linked to. */
+  oldDescription?: string;
 }
 
 /** A YouTube video named by an old link. `title` is empty when the video is gone. */
@@ -57,6 +59,10 @@ export interface ProposedRecording {
   copies: string[];
   /** True when the old site already linked this item: kept unless the user says no (2026-11-30). */
   fromOldLink: boolean;
+  /** The source in a short line ("Soundboard > cassette"); null when only the type is known. */
+  description: string | null;
+  /** Remarks, judgements and coverage from the old site's description ("early & late shows"). */
+  note: string | null;
 }
 
 export interface Proposal {
@@ -108,6 +114,41 @@ const tidy = (text: string | undefined) => {
   const value = (text ?? "").trim().replace(/\s+/g, " ");
   return /^(unknown|n\/?a|none|\?)$/i.test(value) ? "" : value;
 };
+
+const TYPE_WORDS: Array<[RegExp, string]> = [
+  [/^(sbd|dsbd|dsb|sb|soundboard|sound board)$/i, "Soundboard"],
+  [/^(aud|audience)$/i, "Audience"],
+  [/^(fm|pre-?fm)\??$/i, "FM"],
+  [/^(mtx|matrix)$/i, "Matrix"],
+];
+
+/** A source line in one form: abbreviations spelled out, " > " between steps, at most 120 characters. */
+export function tidySource(text: string): string | null {
+  const steps = text
+    .replace(/\s*-+>\s*|\s*>\s*/g, " > ")
+    .split(" > ")
+    .map((step) => step.trim().replace(/\s+/g, " ").replace(/[,;]+$/, ""))
+    .filter(Boolean)
+    .map((step) => TYPE_WORDS.find(([pattern]) => pattern.test(step))?.[1] ?? step.replace(/^cass$/i, "cassette"))
+    // Abbreviations inside a step too ("Unknown AUD", "sbd second gen").
+    .map((step) => step.replace(/\b(d?sbd)\b/gi, "soundboard").replace(/\baud\b/gi, "audience").replace(/\bmtx\b/gi, "matrix"));
+  const joined = steps.join(" > ");
+  const line = (joined.charAt(0).toUpperCase() + joined.slice(1)).slice(0, 120);
+  // Only the type ("Soundboard", "Audience"): the type field already says that.
+  if (steps.length === 1 && TYPE_WORDS.some(([, word]) => word === steps[0])) return null;
+  return line || null;
+}
+
+/** Old-site words that are a remark, a judgement or coverage, not a description of the source. */
+const REMARK = /nice|good|great|excellent|poor|serviceable|fine|reported|circulat|early|late|both|includ|partial|complete|version|available|upgrade|opening|set\b|patch|video of|missing|cut/i;
+
+/** Splits an old description into a source line and a remark (one or the other, or neither). */
+export function splitOldDescription(text: string | undefined): { source: string | null; remark: string | null } {
+  const value = (text ?? "").trim();
+  if (!value) return { source: null, remark: null };
+  if (REMARK.test(value)) return { source: null, remark: value };
+  return { source: tidySource(value), remark: null };
+}
 
 const songKey = (title: string) => title.toLowerCase().replace(/^\s*(?:d\d+)?t?\d+[\s.-]*/, "").replace(/[^a-z0-9]/g, "");
 
@@ -172,12 +213,17 @@ export function proposeForShow(show: ShowCandidates): Proposal {
   }
   const recordings: ProposedRecording[] = [...groups.values()].map((items) => {
     const best = bestCopy(items);
+    // One form for every recording (user, 2026-11-30): the archive's own source line, else the old
+    // description when it describes the source; the old site's remarks go to the note.
+    const old = splitOldDescription(items.map((item) => item.oldDescription).find(Boolean));
     return {
       type: typeOf(best),
       taper: tidy(best.taper) || null,
       link: { system: "Live Music Archive", value: best.identifier },
       copies: items.filter((item) => item !== best).map((item) => item.identifier),
       fromOldLink: best.foundBy === "old link",
+      description: (best.source ? tidySource(best.source) : null) ?? old.source,
+      note: old.remark,
     };
   });
   for (const video of show.videos) {
@@ -187,7 +233,7 @@ export function proposeForShow(show: ShowCandidates): Proposal {
     }
     // A video's only date check is its title: the show's year in it is enough (user, 2026-11-30).
     if (!video.title.includes(show.date.slice(0, 4))) reasons.push(`YouTube video ${video.id} ("${video.title}"): its title does not give the show's year`);
-    recordings.push({ type: "Video", taper: null, link: { system: "YouTube", value: video.id }, copies: [], fromOldLink: true });
+    recordings.push({ type: "Video", taper: null, link: { system: "YouTube", value: video.id }, copies: [], fromOldLink: true, description: null, note: null });
   }
   if (recordings.length === 0) reasons.push("no live archive item or video is left for this show");
   // Item 118: one recording per distinct source. Two of one type may be copies of one source (a
