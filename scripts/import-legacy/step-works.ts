@@ -12,7 +12,7 @@ import {
   num,
   parseTraditional,
   slugify,
-  splitCredit,
+  splitMarkedCredit,
   str,
   suiteForTag,
   vocalRoleOf,
@@ -212,6 +212,8 @@ interface CreditName {
   roles: RoleName[];
   legacyId: string;
   position: number;
+  /** A "?" in the old text marks the name as uncertain (review list 08). */
+  possible: boolean;
 }
 
 const isSurnameOnly = (name: string): boolean => {
@@ -235,12 +237,12 @@ async function importCredits(ctx: Ctx, songs: Array<Record<string, unknown>>): P
         continue;
       }
       const trad: TraditionalCredit | null = parseTraditional(text);
-      const parts: Array<{ name: string; roles: RoleName[] }> | null = trad
+      const parts: Array<{ name: string; roles: RoleName[]; possible?: boolean }> | null = trad
         ? [
             ...trad.authors.map((name) => ({ name, roles })),
             ...trad.arrangers.map((name) => ({ name, roles: ["arrangement"] as RoleName[] })),
           ]
-        : (splitCredit(text) ?? []).map((name) => ({ name, roles }));
+        : (splitMarkedCredit(text) ?? []).map(({ name, possible }) => ({ name, roles, possible }));
       if (!trad && parts.length === 0) {
         // Safe default: keep the text as a public note and list it for review (item 98).
         ctx.note(workId, `Credit (${field.replace("_", " ")}): ${text}`, true, legacyId);
@@ -248,7 +250,8 @@ async function importCredits(ctx: Ctx, songs: Array<Record<string, unknown>>): P
         continue;
       }
       if (trad && parts.length > 0) ctx.line("Traditional songs with a credit besides the marker", `songs:${oldId} ${field}: "${text}"`);
-      parts.forEach((part, position) => names.push({ workId, name: part.name, roles: part.roles, legacyId, position }));
+      parts.forEach((part, position) => names.push({ workId, name: part.name, roles: part.roles, legacyId, position, possible: part.possible ?? false }));
+      if (parts.some((part) => part.possible)) ctx.line("Credits marked uncertain with \"?\" (possible; review list 08)", `songs:${oldId} ${field}`);
     }
   }
 
@@ -298,7 +301,7 @@ async function importCredits(ctx: Ctx, songs: Array<Record<string, unknown>>): P
     }
   }
 
-  const pending: Array<{ workId: number; personId: number; roleId: number; legacyId: string; position: number }> = [];
+  const pending: Array<{ workId: number; personId: number; roleId: number; legacyId: string; position: number; possible: boolean }> = [];
   for (const entry of names) {
     for (const role of entry.roles) {
       pending.push({
@@ -307,6 +310,7 @@ async function importCredits(ctx: Ctx, songs: Array<Record<string, unknown>>): P
         roleId: ctx.list.creditRole.get(role) as number,
         legacyId: entry.legacyId,
         position: entry.position,
+        possible: entry.possible,
       });
     }
   }
@@ -318,7 +322,7 @@ async function importCredits(ctx: Ctx, songs: Array<Record<string, unknown>>): P
         personId: item.personId,
         roleId: item.roleId,
         kind: "ATTRIBUTED" as const,
-        certainty: "CONFIRMED" as const,
+        certainty: item.possible ? ("POSSIBLE" as const) : ("CONFIRMED" as const),
         position: item.position,
         legacyId: item.legacyId,
       })),

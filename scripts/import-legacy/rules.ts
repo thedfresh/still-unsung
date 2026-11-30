@@ -80,6 +80,25 @@ export function splitCredit(text: string): string[] | null {
   return parts;
 }
 
+/** A name in credit text, and whether a "?" marks it as uncertain. */
+export interface CreditPart {
+  name: string;
+  possible: boolean;
+}
+
+const DOUBT_MARK = /\s*(?:\(\?\)|\?)$/;
+
+/**
+ * Review list 08 (user, 2026-11-29): a "?" after a name means the credit is uncertain, so the name
+ * is credited as possible. The mark is taken off before the usual split; null as for splitCredit.
+ */
+export function splitMarkedCredit(text: string): CreditPart[] | null {
+  const raw = text.split(/\s*(?:\/|;|&|\+|,|\band\b)\s*/i).map((part) => part.trim()).filter(Boolean);
+  const parts = raw.map((part) => ({ name: part.replace(DOUBT_MARK, ""), possible: DOUBT_MARK.test(part) }));
+  const names = splitCredit(parts.map((part) => part.name).join(" / "));
+  return names && names.length === parts.length ? parts : null;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Contributor lines (item 102)
 
@@ -527,7 +546,7 @@ export function parseTraditional(text: string): TraditionalCredit | null {
 }
 
 /** Credit texts that go on the review list and get no credit (item 121). Compared in normal form. */
-const REVIEW_CREDITS = new Set(["grateful dead", "elias mcdaniel (bo diddley)", "jeffrey dambrau(?)"]);
+const REVIEW_CREDITS = new Set(["grateful dead", "elias mcdaniel (bo diddley)"]);
 
 export function isReviewCredit(text: string): boolean {
   return REVIEW_CREDITS.has(normalizeName(text));

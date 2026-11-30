@@ -607,6 +607,12 @@ describe("legacy import: works, people and places", () => {
     expect(merges.rows.some((r: { reason?: string }) => r.reason === "near-match of Robert Hunter")).toBe(true);
   });
 
+  it("credits a name marked with ? as possible (review list 08)", async () => {
+    const work = byLegacy(await prisma.work.findMany(), "songs:22");
+    const credits = await prisma.credit.findMany({ where: { workId: work.id }, include: { person: true }, orderBy: { position: "asc" } });
+    expect(credits.map((c) => [c.person.name, c.certainty])).toEqual([["Test Writer", "POSSIBLE"], ["Test Author", "CONFIRMED"]]);
+  });
+
   it("keeps the original artist as a public note, and review list 12 stays empty (item 99)", async () => {
     const work = byLegacy(await prisma.work.findMany(), "songs:1");
     const notes = await prisma.note.findMany({ where: { attachments: { some: { entityId: work.id } } } });
