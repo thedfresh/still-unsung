@@ -198,6 +198,7 @@ export async function importLinks(ctx: Ctx): Promise<void> {
   for (const [songId, page] of ctx.settings.nameFixes.whitegumPages) {
     const workId = ctx.workBySong.get(songId);
     if (workId === undefined || linked.has(workId)) continue;
+    ctx.useFix("WHITEGUM_PAGES", songId);
     ctx.externalIds.push({ entityId: workId, system: "Whitegum", value: page, legacyId: `name-fixes:whitegum:${songId}`, isActive: true, checkedAt: null });
     ctx.line("Whitegum links added from the reviewed list (reviewed list)", `songs:${songId}: ${page}`);
   }

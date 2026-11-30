@@ -6,6 +6,7 @@ export async function importSegmentFixes(ctx: Ctx): Promise<void> {
   for (const [performanceId, fix] of ctx.settings.nameFixes.segmentFixes) {
     const segmentId = ctx.segmentByPerformance.get(performanceId);
     if (segmentId === undefined) continue;
+    ctx.useFix("SEGMENT_FIXES", performanceId);
     const legacyId = `performances:${performanceId}`;
     if (fix.hunterAbsent) {
       // An absent lineup entry for Hunter on the segment (item 84; item 125 for why it stays).
@@ -40,6 +41,7 @@ export async function importSegmentFixes(ctx: Ctx): Promise<void> {
   for (const [oldEvent, fix] of ctx.settings.nameFixes.showCertainty) {
     const showId = ctx.showByEvent.get(oldEvent);
     if (showId === undefined) continue;
+    ctx.useFix("SHOW_CERTAINTY", oldEvent);
     const data = {
       ...(fix.status && { statusCertainty: fix.status }),
       ...(fix.date && { dateCertainty: fix.date }),
@@ -57,6 +59,7 @@ export async function importSegmentFixes(ctx: Ctx): Promise<void> {
   for (const [oldEvent, why] of ctx.settings.nameFixes.showsWithoutHunter) {
     const showId = ctx.showByEvent.get(oldEvent);
     if (showId === undefined) continue;
+    ctx.useFix("SHOWS_WITHOUT_HUNTER", oldEvent);
     const [id] = await newEntities(ctx.db, "LINEUP_ENTRY", [true]);
     await ctx.db.lineupEntry.create({ data: { id, showId, personId: ctx.fixedPerson.hunter, absent: true, legacyId: `events:${oldEvent}:hunterAbsent` } });
     ctx.line("Shows without Hunter, listed (reviewed list)", `events:${oldEvent}: ${why}`);
@@ -65,6 +68,7 @@ export async function importSegmentFixes(ctx: Ctx): Promise<void> {
   for (const [oldSet, body] of ctx.settings.nameFixes.setNotes) {
     const setId = ctx.setBySet.get(oldSet);
     if (setId === undefined) continue;
+    ctx.useFix("SET_NOTES", oldSet);
     ctx.note(setId, body, true, `name-fixes:set:${oldSet}`);
     ctx.line("Set notes (reviewed list)", `sets:${oldSet}: ${body}`);
   }
@@ -73,7 +77,9 @@ export async function importSegmentFixes(ctx: Ctx): Promise<void> {
     const rows = ctx.proposals.get(name as Parameters<typeof ctx.proposals.get>[0]);
     if (!rows) continue;
     for (const [legacyId, why] of settled) {
-      if (rows.some((r) => r.legacyId === legacyId)) ctx.line("Review-list rows settled with no data change (reviewed list)", `${name} ${legacyId}: ${why}`);
+      if (!rows.some((r) => r.legacyId === legacyId)) continue;
+      ctx.useFix("REVIEWED_ROWS", `${name} ${legacyId}`);
+      ctx.line("Review-list rows settled with no data change (reviewed list)", `${name} ${legacyId}: ${why}`);
     }
     rows.splice(0, rows.length, ...rows.filter((r) => !settled.has(String(r.legacyId))));
   }

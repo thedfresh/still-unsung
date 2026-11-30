@@ -23,7 +23,7 @@ const legacyPool = new pg.Pool({
 });
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: settings.targetUrl }) });
 try {
-  const { unaccounted, reportPath } = await runImport({
+  const { unaccounted, unmatchedFixes, reportPath } = await runImport({
     legacyPool,
     legacySchema: settings.legacySchema,
     db,
@@ -33,6 +33,11 @@ try {
   console.log(`Import done. Report: ${reportPath}`);
   if (unaccounted > 0) {
     console.error(`${unaccounted} old rows are not accounted for. Read the report.`);
+    process.exitCode = 1;
+  }
+  // HSA-205: a reviewed fix that matched nothing fails the run, like an unaccounted row.
+  if (unmatchedFixes > 0) {
+    console.error(`${unmatchedFixes} reviewed fixes matched nothing. Read the report.`);
     process.exitCode = 1;
   }
 } finally {

@@ -229,6 +229,66 @@ const EXPORTS: Record<keyof NameFixes, string> = {
   reviewedRows: "REVIEWED_ROWS",
 };
 
+/**
+ * HSA-205: which entries of the reviewed list the import used, by export name. A lookup that finds
+ * an entry counts as a use (the old record it names exists); an export the import walks through
+ * (festival editions, show certainties) marks each entry itself when its record is found.
+ */
+export type FixUse = Map<string, Set<string>>;
+
+class TrackedMap<K, V> extends Map<K, V> {
+  readonly mark: (key: K) => void;
+  constructor(entries: Iterable<readonly [K, V]>, mark: (key: K) => void) {
+    super(entries);
+    this.mark = mark;
+  }
+  override get(key: K): V | undefined {
+    const value = super.get(key);
+    if (value !== undefined) this.mark(key);
+    return value;
+  }
+  override has(key: K): boolean {
+    const found = super.has(key);
+    if (found) this.mark(key);
+    return found;
+  }
+}
+
+/** The fixes with every export wrapped so that a lookup records a use in `used`. */
+export function trackFixUse(fixes: NameFixes): { fixes: NameFixes; used: FixUse } {
+  const used: FixUse = new Map();
+  const tracked = { ...fixes } as unknown as Record<string, unknown>;
+  for (const [key, name] of Object.entries(EXPORTS)) {
+    const map = (fixes as unknown as Record<string, ReadonlyMap<unknown, unknown>>)[key];
+    const set = new Set<string>();
+    used.set(name, set);
+    tracked[key] = new TrackedMap(map, (entry) => set.add(String(entry)));
+  }
+  return { fixes: tracked as unknown as NameFixes, used };
+}
+
+/** Record a use by hand, for an export the import walks through rather than looks up. */
+export function markFixUsed(used: FixUse, exportName: string, key: string | number): void {
+  used.get(exportName)?.add(String(key));
+}
+
+/** "EXPORT key" for every entry the import never used. REVIEWED_ROWS entries are "list legacyId". */
+export function unmatchedFixes(fixes: NameFixes, used: FixUse): string[] {
+  const out: string[] = [];
+  for (const [key, name] of Object.entries(EXPORTS)) {
+    const map = (fixes as unknown as Record<string, ReadonlyMap<unknown, unknown>>)[key];
+    const set = used.get(name) ?? new Set<string>();
+    if (key === "reviewedRows") {
+      for (const [list, rows] of map as ReadonlyMap<string, ReadonlyMap<string, string>>) {
+        for (const legacyId of rows.keys()) if (!set.has(`${list} ${legacyId}`)) out.push(`${name} ${list} ${legacyId}`);
+      }
+      continue;
+    }
+    for (const entry of map.keys()) if (!set.has(String(entry))) out.push(`${name} ${String(entry)}`);
+  }
+  return out;
+}
+
 /** A list with no fixes: each field empty. */
 export function noNameFixes(): NameFixes {
   return Object.fromEntries(Object.keys(EXPORTS).map((key) => [key, new Map()])) as unknown as NameFixes;

@@ -1,5 +1,5 @@
 import pg, { type Pool } from "pg";
-import type { NameFixes } from "./name-fixes.ts";
+import { markFixUsed, trackFixUse, type FixUse, type NameFixes } from "./name-fixes.ts";
 import type { EntityKind } from "@/generated/prisma/enums";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { chunk, type NoteHint, type Row } from "./rules.ts";
@@ -270,10 +270,20 @@ export class Ctx {
   readonly db: PrismaClient;
   readonly settings: Settings;
 
+  /** HSA-205: which reviewed-list entries the import used. */
+  readonly fixUse: FixUse;
+
   constructor(legacy: Legacy, db: PrismaClient, settings: Settings) {
     this.legacy = legacy;
     this.db = db;
-    this.settings = settings;
+    const { fixes, used } = trackFixUse(settings.nameFixes);
+    this.settings = { ...settings, nameFixes: fixes };
+    this.fixUse = used;
+  }
+
+  /** Record that a reviewed-list entry was applied, for an export the import walks through. */
+  useFix(exportName: string, key: string | number): void {
+    markFixUsed(this.fixUse, exportName, key);
   }
 
   /** Remember the old `created_at` of a new record and its entity row. */
