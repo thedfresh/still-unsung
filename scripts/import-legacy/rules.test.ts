@@ -22,6 +22,7 @@ import {
   slugify,
   sortKeys,
   splitCredit,
+  splitMarkedCredit,
   splitTimeOfDay,
   suiteForTag,
   surnameOf,
@@ -34,6 +35,15 @@ describe("slugify", () => {
   it("makes a key from a name", () => {
     expect(slugify("Bill Gallagher")).toBe("bill-gallagher");
     expect(slugify("  José  Núñez, Jr. ")).toBe("jose-nunez-jr");
+  });
+});
+
+describe("splitMarkedCredit (review list 08)", () => {
+  it("credits a name marked with ? as possible", () => {
+    expect(splitMarkedCredit("Test Author?, Other Writer")).toEqual([{ name: "Test Author", possible: true }, { name: "Other Writer", possible: false }]);
+    expect(splitMarkedCredit("Test Author(?)")).toEqual([{ name: "Test Author", possible: true }]);
+    expect(splitMarkedCredit("Test Author")).toEqual([{ name: "Test Author", possible: false }]);
+    expect(splitMarkedCredit("Traditional?")).toBeNull();
   });
 });
 
@@ -231,7 +241,7 @@ describe("audit decisions (items 118 to 121)", () => {
   });
 
   it("lists the odd credit texts for review", () => {
-    for (const text of ["Grateful Dead", "Elias McDaniel (Bo Diddley)", "Jeffrey Dambrau(?)"]) expect(isReviewCredit(text)).toBe(true);
+    for (const text of ["Grateful Dead", "Elias McDaniel (Bo Diddley)"]) expect(isReviewCredit(text)).toBe(true);
     expect(isReviewCredit("Test Author")).toBe(false);
     expect(surnameOf("Jerry Garcia")).toBe("garcia");
     expect(surnameOf("Garcia")).toBeNull();

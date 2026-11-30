@@ -63,8 +63,18 @@ export interface NameFixes {
   stageTalk: ReadonlyMap<number, StageTalkFix>;
   /** OUTSIDE_WORKS. A short key → a work by someone else that stage talk performs or quotes. */
   outsideWorks: ReadonlyMap<string, OutsideWork>;
+  /** NEW_WORKS. A short key → a Hunter work the old data has no song for (a suite part not yet found performed). */
+  newWorks: ReadonlyMap<string, NewWork>;
+  /** SUITE_PARTS. A suite's title → its parts in canonical order: old song IDs or keys in NEW_WORKS (review list 09). */
+  suiteParts: ReadonlyMap<string, readonly SuitePartEntry[]>;
+  /** ADDED_SEGMENTS. Old performance ID → segments to add next to it, such as a tease (review list 18). */
+  addedSegments: ReadonlyMap<number, readonly AddedSegment[]>;
   /** SHOW_CERTAINTY. Old event ID → the show's certainties, replacing what the old flags gave. */
   showCertainty: ReadonlyMap<number, ShowCertaintyFix>;
+  /** CONTENT_TYPES. Old event ID → its content type ("Music", "Interview", "Poetry Reading"), replacing the old field. */
+  contentTypes: ReadonlyMap<number, string>;
+  /** SHOW_TYPES. Old event ID → its show type ("Studio Session"), replacing the old event type. */
+  showTypes: ReadonlyMap<number, string>;
   /** DROPPED_EVENTS. Old event ID → why it is not imported (Hunter did not play; data-model item 85). */
   droppedEvents: ReadonlyMap<number, string>;
   /** DROPPED_SETS. Old set ID → why it is not imported. */
@@ -82,9 +92,12 @@ export interface NameFixes {
  * was played (data-model item 126). `workCertainty`: how sure the song is, when the old "uncertain"
  * flag was about something else (item 129). `hunterAbsent`: Hunter did not play on it (item 125).
  * `refile`: move its review-list row to another list, because the note is about something else.
+ * `noteIsPortion`: the public note says which part was done, so it is the portion and the segment
+ * is partial (review list 04).
  */
 export interface SegmentFix {
   delivery?: "SUNG_A_CAPPELLA" | "PLAYED";
+  noteIsPortion?: true;
   playedCertainty?: "PROBABLE";
   workCertainty?: "CONFIRMED";
   hunterAbsent?: true;
@@ -151,6 +164,34 @@ export interface OutsideWork {
   traditional?: true;
 }
 
+/**
+ * A work the old data has no song for, such as a suite part with no performance found yet. Its
+ * credits are names as written, each confirmed.
+ */
+export interface NewWork {
+  title: string;
+  words: readonly string[];
+  music?: readonly string[];
+}
+
+/**
+ * A segment the old data has only in a note, added just before or after a performance: a song
+ * teased or quoted in passing (item 64 a). It is always a fragment. `song`: an old song ID, or
+ * `work`: a key in OUTSIDE_WORKS. `by`: an old musician ID, when someone other than Hunter does
+ * it. `playedCertainty`: probable when it is reported but not on the tape (item 126).
+ */
+export interface AddedSegment {
+  where: "before" | "after";
+  song?: number;
+  work?: string;
+  delivery?: "SUNG" | "SUNG_A_CAPPELLA" | "PLAYED";
+  by?: number;
+  playedCertainty?: "PROBABLE";
+}
+
+/** A suite part: an old song ID, or a key in NEW_WORKS. */
+export type SuitePartEntry = number | string;
+
 /** The export name in the private file for each field. */
 const EXPORTS: Record<keyof NameFixes, string> = {
   creditFullNames: "CREDIT_FULL_NAMES",
@@ -167,7 +208,12 @@ const EXPORTS: Record<keyof NameFixes, string> = {
   segmentFixes: "SEGMENT_FIXES",
   stageTalk: "STAGE_TALK",
   outsideWorks: "OUTSIDE_WORKS",
+  newWorks: "NEW_WORKS",
+  suiteParts: "SUITE_PARTS",
+  addedSegments: "ADDED_SEGMENTS",
   showCertainty: "SHOW_CERTAINTY",
+  contentTypes: "CONTENT_TYPES",
+  showTypes: "SHOW_TYPES",
   droppedEvents: "DROPPED_EVENTS",
   droppedSets: "DROPPED_SETS",
   showsWithoutHunter: "SHOWS_WITHOUT_HUNTER",
@@ -244,6 +290,21 @@ export function checkNameFixes(fixes: NameFixes): string[] {
   }
   for (const [key, work] of fixes.outsideWorks) {
     if (Boolean(work.author) === Boolean(work.traditional)) problems.push(`OUTSIDE_WORKS ${key}: needs an author or "traditional", not both`);
+  }
+  for (const [id, added] of fixes.addedSegments) {
+    added.forEach((segment, index) => {
+      if ((segment.song === undefined) === (segment.work === undefined)) problems.push(`ADDED_SEGMENTS ${id} segment ${index + 1}: needs a song or a work, not both`);
+      if (segment.work !== undefined && !fixes.outsideWorks.has(segment.work)) problems.push(`ADDED_SEGMENTS ${id} segment ${index + 1}: "${segment.work}" is not in OUTSIDE_WORKS`);
+    });
+  }
+  for (const [key, work] of fixes.newWorks) {
+    if (work.words.length === 0) problems.push(`NEW_WORKS ${key}: needs a words credit`);
+  }
+  for (const [suite, parts] of fixes.suiteParts) {
+    if (new Set(parts).size !== parts.length) problems.push(`SUITE_PARTS ${suite}: a part is listed twice`);
+    for (const part of parts) {
+      if (typeof part === "string" && !fixes.newWorks.has(part)) problems.push(`SUITE_PARTS ${suite}: "${part}" is not in NEW_WORKS`);
+    }
   }
   return problems;
 }

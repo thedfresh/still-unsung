@@ -80,6 +80,25 @@ export function splitCredit(text: string): string[] | null {
   return parts;
 }
 
+/** A name in credit text, and whether a "?" marks it as uncertain. */
+export interface CreditPart {
+  name: string;
+  possible: boolean;
+}
+
+const DOUBT_MARK = /\s*(?:\(\?\)|\?)$/;
+
+/**
+ * Review list 08 (user, 2026-11-29): a "?" after a name means the credit is uncertain, so the name
+ * is credited as possible. The mark is taken off before the usual split; null as for splitCredit.
+ */
+export function splitMarkedCredit(text: string): CreditPart[] | null {
+  const raw = text.split(/\s*(?:\/|;|&|\+|,|\band\b)\s*/i).map((part) => part.trim()).filter(Boolean);
+  const parts = raw.map((part) => ({ name: part.replace(DOUBT_MARK, ""), possible: DOUBT_MARK.test(part) }));
+  const names = splitCredit(parts.map((part) => part.name).join(" / "));
+  return names && names.length === parts.length ? parts : null;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Contributor lines (item 102)
 
@@ -442,6 +461,13 @@ export function externalValue(system: string, url: string): string {
 
 export type NoteHint = "a-cappella" | "guest" | "bill" | "quote-or-tease" | "reported" | "hunter-absent" | "from-album";
 
+/**
+ * Hints settled by rule, so no review list gets their rows. Review list 21 (user, 2026-11-30): a
+ * note that a song is from another artist's album stays a note; the archive makes no album
+ * source for a record that is not Hunter's (item 121).
+ */
+export const SETTLED_HINTS: ReadonlySet<NoteHint> = new Set(["from-album"]);
+
 const HINT_PATTERNS: Record<NoteHint, RegExp> = {
   "a-cappella": /a\s*cappella|acapella/i,
   guest: /\b(guests?|joined by|sits? in|sat in|sitting in)\b/i,
@@ -527,7 +553,7 @@ export function parseTraditional(text: string): TraditionalCredit | null {
 }
 
 /** Credit texts that go on the review list and get no credit (item 121). Compared in normal form. */
-const REVIEW_CREDITS = new Set(["grateful dead", "elias mcdaniel (bo diddley)", "jeffrey dambrau(?)"]);
+const REVIEW_CREDITS = new Set(["grateful dead", "elias mcdaniel (bo diddley)"]);
 
 export function isReviewCredit(text: string): boolean {
   return REVIEW_CREDITS.has(normalizeName(text));

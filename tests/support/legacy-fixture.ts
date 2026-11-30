@@ -87,6 +87,7 @@ const DATA: Array<[string, string[], Value[][]]> = [
     [19, "Pigpen Test", null, "Pigpen", null, null, null, null, null, null, F, F, F, "pigpen-test", null],
     [20, "Freiberg Four", null, "Cass Freiberg", null, null, null, null, null, null, F, F, F, "freiberg-four", null],
     [21, "Made-Up Title", null, null, null, null, null, null, null, null, T, F, F, "made-up-title", null],
+    [22, "Doubt Test", null, null, "Test Writer?, Test Author", null, null, null, null, null, F, F, F, "doubt-test", null],
   ]],
   ["song_vocalists", ["id", "song_id", "musician_id", "vocal_role"], [[1, 2, 3, "lead"], [2, 1, 2, "harmony"], [3, 3, 4, "mystery"]]],
   ["tags", ["id", "name"], [[1, "Terrapin"], [2, "dylan"], [3, "unused"], [4, "amagamalin-suite"], [5, "eagle-mall-suite"]]],
@@ -109,6 +110,8 @@ const DATA: Array<[string, string[], Value[][]]> = [
     [15, 1978, 2, 2, "1978-02-02", F, 5, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e15"],
     [16, 1979, 3, 3, "1979-03-03", F, 1, F, 1, 3, 1, F, null, null, F, F, null, null, T, null, "e16"],
     [17, 1981, 4, 4, "1981-04-04", F, 8, F, 3, 1, 1, F, null, null, F, F, null, null, T, null, "e17"],
+    // Marked an interview by mistake; the reviewed list corrects it to a concert.
+    [18, 1982, 5, 5, "1982-05-05", F, 1, F, 1, 2, 1, F, null, null, F, F, null, null, T, null, "e18"],
   ]],
   ["event_musicians", ["id", "event_id", "musician_id", "instrument_id", "includes_vocals", "private_notes"], [
     [1, 1, 2, 1, F, null],
@@ -132,7 +135,7 @@ const DATA: Array<[string, string[], Value[][]]> = [
     [8, 6, 1, 1, F, F, F, F, "Hunter does not play on this one. From Test Band's album.", F, null, F, F, F, F, F],
     [9, 4, 2, 2, F, F, F, F, null, F, null, F, F, F, F, F],
     [10, 7, 1, 1, F, F, F, F, null, F, null, F, F, F, F, F],
-    [11, 3, 10, 2, F, F, F, F, null, F, null, F, F, F, F, F],
+    [11, 3, 10, 2, F, F, F, F, "Instrumental verse and chorus", F, null, F, F, F, F, F],
     [12, 3, 11, 3, F, F, F, F, null, F, null, F, F, F, F, F],
     [13, 8, 1, 1, F, F, F, F, "Reported, not on the tape.", T, null, F, F, F, F, F],
   ]],

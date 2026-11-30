@@ -47,6 +47,32 @@ describe("the reviewed list", () => {
   });
 });
 
+describe("added segments (review list 18)", () => {
+  it("reports a segment with no work, with both, and with a work not in OUTSIDE_WORKS", () => {
+    const bad = nameFixesFrom({ ADDED_SEGMENTS: new Map([[1, [{ where: "after" }, { where: "before", song: 2, work: "x" }, { where: "after", work: "nope" }]]]) });
+    expect(checkNameFixes(bad)).toEqual([
+      "ADDED_SEGMENTS 1 segment 1: needs a song or a work, not both",
+      "ADDED_SEGMENTS 1 segment 2: needs a song or a work, not both",
+      'ADDED_SEGMENTS 1 segment 2: "x" is not in OUTSIDE_WORKS',
+      'ADDED_SEGMENTS 1 segment 3: "nope" is not in OUTSIDE_WORKS',
+    ]);
+  });
+});
+
+describe("suite parts (review list 09)", () => {
+  it("reports a part listed twice, a key not in NEW_WORKS and a new work with no words credit", () => {
+    const bad = nameFixesFrom({
+      NEW_WORKS: new Map([["part", { title: "Part", words: [] }]]),
+      SUITE_PARTS: new Map([["Suite", [1, 1, "missing", "part"]]]),
+    });
+    expect(checkNameFixes(bad)).toEqual([
+      "NEW_WORKS part: needs a words credit",
+      "SUITE_PARTS Suite: a part is listed twice",
+      'SUITE_PARTS Suite: "missing" is not in NEW_WORKS',
+    ]);
+  });
+});
+
 describe("stage-talk fixes (review list 03)", () => {
   it("reports a fix the import could not apply", () => {
     const bad = nameFixesFrom({

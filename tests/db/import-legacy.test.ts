@@ -109,7 +109,7 @@ describe("legacy import: accounting", () => {
 
 describe("legacy import: shows", () => {
   it("leaves out the 2099 test show and everything under it, and counts every row under it as dropped", async () => {
-    expect(await prisma.show.count()).toBe(16);
+    expect(await prisma.show.count()).toBe(17);
     expect(await prisma.show.findFirst({ where: { dateYear: 2099 } })).toBeNull();
     expect(await prisma.recording.count()).toBe(0);
     const json = JSON.parse(await readFile(path.join(outputDir, "report.json"), "utf8"));
@@ -301,6 +301,34 @@ describe("legacy import: shows", () => {
     expect(segment.work?.workKind.name).toBe("interview");
   });
 
+  it("adds a tease before a performance and a quote after it, as fragments (review list 18)", async () => {
+    const segment = await prisma.segment.findFirstOrThrow({ where: { legacyId: "performances:9" } });
+    const siblings = await prisma.segment.findMany({ where: { setId: segment.setId }, orderBy: { sortKey: "asc" }, include: { work: true, deliveredBy: true } });
+    // The tease comes before the song and its stage talk; the quote comes after both.
+    const at = (legacyId: string) => siblings.findIndex((s) => s.legacyId === legacyId);
+    expect(at("performances:9:added:1")).toBeLessThan(at("performances:9"));
+    expect(at("performances:9:added:2")).toBeGreaterThan(at("performances:9"));
+    const [before, after] = [siblings[at("performances:9:added:1")], siblings[at("performances:9:added:2")]];
+    expect(before).toMatchObject({ legacyId: "performances:9:added:1", extent: "FRAGMENT", playedCertainty: "CONFIRMED", deliveredById: null });
+    expect(before.work?.legacyId).toBe("songs:2");
+    expect(after).toMatchObject({ legacyId: "performances:9:added:2", extent: "FRAGMENT", delivery: "SUNG_A_CAPPELLA", playedCertainty: "PROBABLE" });
+    expect(after.work?.title).toBe("Test Air");
+    expect(after.deliveredBy).not.toBeNull();
+  });
+
+  it("gives an interview show the type Interview, whatever its old event type (item 96)", async () => {
+    const show = await prisma.show.findFirstOrThrow({ where: { legacyId: "events:6" }, include: { showType: true } });
+    expect(show.showType?.name).toBe("Interview");
+    expect(await prisma.showType.count({ where: { name: "Broadcast" } })).toBe(0);
+  });
+
+  it("makes no interview of a show whose content type the reviewed list corrects, and takes its show type from the list", async () => {
+    const show = await prisma.show.findFirstOrThrow({ where: { legacyId: "events:18" }, include: { showType: true } });
+    expect(show.showType?.name).toBe("Studio Session");
+    expect(await prisma.segment.count({ where: { set: { showId: show.id } } })).toBe(0);
+    expect(await prisma.work.count({ where: { legacyId: "events:18:interview" } })).toBe(0);
+  });
+
   it("puts an interview in the show's existing set, and gives its work the show's private setting", async () => {
     const show = byLegacy(await prisma.show.findMany(), "events:6");
     expect(await prisma.set.count({ where: { showId: show.id } })).toBe(1);
@@ -406,21 +434,23 @@ describe("legacy import: segments", () => {
     expect(await prisma.lineupEntry.count({ where: { legacyId: "performance_musicians:4" } })).toBe(0);
   });
 
-  it("feeds the new note lists: quotes and teases, reported, Hunter does not play, from an album", async () => {
+  it("feeds the new note lists: quotes and teases, reported, Hunter does not play; an album note stays a note", async () => {
     const rowsOf = async (file: string): Promise<string[]> =>
       (JSON.parse(await readFile(path.join(outputDir, "proposals", file), "utf8")).rows as Array<{ legacyId: string }>).map((r) => r.legacyId);
     expect(await rowsOf("18-quotes-and-teases.json")).toContain("performances:6");
     expect(await rowsOf("19-reported-not-on-tape.json")).toContain("performances:6");
     expect(await rowsOf("20-hunter-does-not-play.json")).toContain("performances:8");
-    expect(await rowsOf("21-from-an-album.json")).toContain("performances:8");
-    // The text of a song note feeds the lists too.
-    expect(await rowsOf("21-from-an-album.json")).toContain("songs:9");
+    // Review list 21 is settled by rule: album notes stay notes, on a song or on a segment.
+    expect(await rowsOf("21-from-an-album.json")).toEqual([]);
+    expect(await prisma.note.count({ where: { legacyId: { in: ["songs:9:publicNotes", "performances:8:publicNotes"] } } })).toBe(2);
   });
 
   it("maps the performance flags", async () => {
     const all = await prisma.segment.findMany();
     // Review list 04: the note "Last verse only" is the portion, and no longer a note.
     expect(byLegacy(all, "performances:1")).toMatchObject({ joinsNext: "RUNS_INTO", extent: "PARTIAL", portionNote: "Last verse only" });
+    // A note the reviewed list marks as the portion.
+    expect(byLegacy(all, "performances:11")).toMatchObject({ extent: "PARTIAL", portionNote: "Instrumental verse and chorus" });
     const segmentOne = byLegacy(all, "performances:1");
     expect(await prisma.note.count({ where: { body: "Last verse only", attachments: { some: { entityId: segmentOne.id } } } })).toBe(0);
     expect(byLegacy(all, "performances:2")).toMatchObject({ extent: "FRAGMENT", workCertainty: "POSSIBLE" });
@@ -603,6 +633,12 @@ describe("legacy import: works, people and places", () => {
     expect(near.legacyId).toBe("songs:3:musicBy");
     const merges = JSON.parse(await readFile(path.join(outputDir, "proposals", "06-person-merges.json"), "utf8"));
     expect(merges.rows.some((r: { reason?: string }) => r.reason === "near-match of Robert Hunter")).toBe(true);
+  });
+
+  it("credits a name marked with ? as possible (review list 08)", async () => {
+    const work = byLegacy(await prisma.work.findMany(), "songs:22");
+    const credits = await prisma.credit.findMany({ where: { workId: work.id }, include: { person: true }, orderBy: { position: "asc" } });
+    expect(credits.map((c) => [c.person.name, c.certainty])).toEqual([["Test Writer", "POSSIBLE"], ["Test Author", "CONFIRMED"]]);
   });
 
   it("keeps the original artist as a public note, and review list 12 stays empty (item 99)", async () => {
@@ -789,11 +825,30 @@ describe("legacy import: albums and suites (item 121)", () => {
     expect(await prisma.sourceWork.count({ where: { workId: peggy.id, source: { title: "Amagamalin Street" } } })).toBe(1);
   });
 
-  it("lists the suite parts that have no known order", async () => {
+  it("orders a fixed suite's parts from the reviewed list, with a part no tag names and a new work (review list 09)", async () => {
+    const works = await prisma.work.findMany();
+    const eagle = await prisma.work.findFirstOrThrow({ where: { title: "Eagle Mall" } });
+    const newPart = await prisma.work.findFirstOrThrow({ where: { legacyId: "new-works:test-part" }, include: { credits: { include: { role: true, person: true } } } });
+    expect(newPart.title).toBe("Test Part");
+    expect(newPart.credits.map((c) => `${c.role.name}:${c.person.name}:${c.certainty}`).sort()).toEqual(["music:Test Composer:CONFIRMED", "words:Robert Hunter:CONFIRMED"]);
+    const positions = await prisma.suitePart.findMany({ where: { suiteWorkId: eagle.id }, orderBy: { position: "asc" } });
+    expect(positions.map((p) => p.partWorkId)).toEqual([byLegacy(works, "songs:7").id, newPart.id, byLegacy(works, "songs:6").id]);
+    const refs = await prisma.reference.findMany({ where: { toId: eagle.id } });
+    expect(refs.map((r) => r.legacyId).sort()).toEqual(["new-works:test-part:suitePart", "song_tags:4", "songs:7:suitePart"]);
+  });
+
+  it("makes a concept album's tracks from its suite order, keeping a track number it has (review list 09)", async () => {
+    const works = await prisma.work.findMany();
+    const tracks = await prisma.sourceWork.findMany({ where: { source: { title: "Amagamalin Street" } }, orderBy: { position: "asc" } });
+    expect(tracks.map((t) => [t.workId, t.position, t.place])).toEqual([
+      [byLegacy(works, "songs:5").id, 1, "Track 1"],
+      [byLegacy(works, "songs:15").id, 2, null],
+    ]);
+  });
+
+  it("lists no suite once the reviewed list orders every suite", async () => {
     const list = JSON.parse(await readFile(path.join(outputDir, "proposals", "09-suite-parts.json"), "utf8"));
-    expect(list.rows.map((r: { suite: string }) => r.suite).sort()).toEqual(["Amagamalin Street", "Eagle Mall"]);
-    const amagamalin = list.rows.find((r: { suite: string }) => r.suite === "Amagamalin Street");
-    expect(amagamalin.parts).toBe("Peggy Test | Amagamalin Street");
+    expect(list.rows).toEqual([]);
   });
 
   it("rewrites an old internal song link as a wikilink and leaves an unknown slug alone (item 23)", async () => {

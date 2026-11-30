@@ -3,6 +3,7 @@ import type { Certainty, ShowStatus } from "@/generated/prisma/enums";
 import { HINT_LISTS, bulk, newEntities, type Ctx } from "./context.ts";
 import { seededSetType, seededShowType } from "./lists.ts";
 import {
+  SETTLED_HINTS,
   assignShowTiming,
   bool,
   dateOf,
@@ -143,11 +144,20 @@ export async function importShows(ctx: Ctx): Promise<void> {
   const plans: ShowPlan[] = kept.map((row) => {
     const oldId = Number(row.id);
     const eventType = eventTypes.get(num(row, "event_type_id") ?? -1) ?? "";
-    const contentType = contentTypes.get(num(row, "content_type_id") ?? -1) ?? "";
+    // The reviewed list can correct the old content type (an interview that was a concert).
+    const fixedType = ctx.settings.nameFixes.contentTypes.get(oldId);
+    if (fixedType !== undefined) ctx.line("Content types corrected (reviewed list)", `events:${oldId}: ${fixedType}`);
+    const contentType = fixedType ?? contentTypes.get(num(row, "content_type_id") ?? -1) ?? "";
     ctx.eventContentType.set(oldId, contentType);
     const errata = [eventType, contentType].some((name) => normalizeName(name) === "errata");
     const isInterview = [eventType, contentType].some((name) => normalizeName(name) === "interview");
-    const typeName = eventType && normalizeName(eventType) !== "errata" ? (seededShowType(eventType) ?? eventType) : null;
+    // Item 96 (2026-11-30): an interview show's type is Interview; being aired is not a type. The
+    // reviewed list can set a show's type outright.
+    const fixedShowType = ctx.settings.nameFixes.showTypes.get(oldId);
+    if (fixedShowType !== undefined) ctx.line("Show types set by the reviewed list", `events:${oldId}: ${fixedShowType}`);
+    const typeName =
+      fixedShowType ??
+      (isInterview ? "Interview" : eventType && normalizeName(eventType) !== "errata" ? (seededShowType(eventType) ?? eventType) : null);
 
     // Items 119, 120: a "Contributor:" line in the public note is an old-site credit. It leaves
     // the note and goes to the archive of the show, as text. No citation, no contributor record.
@@ -287,7 +297,7 @@ function afterShow(ctx: Ctx, plan: ShowPlan, showId: number, slot: TimingResult 
   for (const [field, text] of [["publicNotes", remaining], ["privateNotes (in the show archive)", str(row, "private_notes")]] as const) {
     if (!text) continue;
     const base = { showId, legacyId: `events:${oldId}`, proposal: "check this note", source: field, text };
-    for (const hint of noteHints(text)) ctx.propose(HINT_LISTS[hint], { ...base, matchedText: matchedText(text, hint) });
+    for (const hint of noteHints(text).filter((h) => !SETTLED_HINTS.has(h))) ctx.propose(HINT_LISTS[hint], { ...base, matchedText: matchedText(text, hint) });
   }
 }
 
@@ -396,7 +406,6 @@ export async function importInterviews(ctx: Ctx): Promise<void> {
     await ctx.db.segment.create({
       data: { id: segmentId, setId: set.id, sortKey: last ? `${last.sortKey}V` : "a0", delivery: "SPOKEN", workId, legacyId: `events:${oldId}:interview` },
     });
-    ctx.propose("17-interview-show-types", { showId, legacyId: `events:${oldId}`, currentShowTypeId: plan.showTypeId });
     ctx.line("Interview shows", `events:${oldId}: made work ${workId} and spoken segment ${segmentId}`);
   }
 }

@@ -23,7 +23,7 @@ export const setTypes = [
 export const showTypes = [
   { name: "Public performance", includeInStats: true },
   { name: "Studio session", includeInStats: false },
-  { name: "Broadcast", includeInStats: true },
+  { name: "Interview", includeInStats: false },
 ];
 
 export const showGroupKinds = ["festival", "tour", "run", "residency", "benefit series"];

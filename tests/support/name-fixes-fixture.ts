@@ -6,8 +6,12 @@ export const TEST_NAME_FIXES = nameFixesFrom({
   SAME_PERSON: new Map([["dave freiberg", "David Freiberg"]]),
   BILL_ACTS: new Map([["jerry garcia band", { kind: "band", name: "Jerry Garcia Band" }]]),
   // Review list 15 (item 129): the old flag on show 3 is about its date; segment 13's is "not on tape".
+  // Review list 18: a tease before performance 9, and a quote sung after it by musician 2.
+  ADDED_SEGMENTS: new Map([[9, [{ where: "before", song: 2 }, { where: "after", work: "air", delivery: "SUNG_A_CAPPELLA", by: 2, playedCertainty: "PROBABLE" }]]]),
+  CONTENT_TYPES: new Map([[18, "Concert"]]),
+  SHOW_TYPES: new Map([[18, "Studio Session"]]),
   SHOW_CERTAINTY: new Map([[3, { status: "CONFIRMED", date: "PROBABLE" }]]),
-  SEGMENT_FIXES: new Map([[13, { playedCertainty: "PROBABLE", workCertainty: "CONFIRMED" }], [9, { delivery: "PLAYED" }]]),
+  SEGMENT_FIXES: new Map([[13, { playedCertainty: "PROBABLE", workCertainty: "CONFIRMED" }], [9, { delivery: "PLAYED" }], [11, { noteIsPortion: true }]]),
   // Review list 03: row 4 splits into a tease and three turns, row 5 is a summary, row 6 has
   // another speaker, a missing start, a note and an allusion; row 7 is an account split into three.
   STAGE_TALK: new Map([
@@ -26,4 +30,8 @@ export const TEST_NAME_FIXES = nameFixesFrom({
     ["air", { title: "Test Air", kind: "song", traditional: true }],
     ["proverb", { title: "Test Proverb", kind: "poem", author: "Test Poet" }],
   ]),
+  // Review list 09: Eagle Mall's parts in order. Song 7 has no suite tag; "test-part" has no old song.
+  NEW_WORKS: new Map([["test-part", { title: "Test Part", words: ["Hunter"], music: ["Test Composer"] }]]),
+  // Amagamalin Street is also an album: song 5 is its track 1 already, the title song is added.
+  SUITE_PARTS: new Map([["Eagle Mall", [7, "test-part", 6]], ["Amagamalin Street", [5, 15]]]),
 });

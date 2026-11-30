@@ -38,7 +38,7 @@ export const PROPOSAL_INFO: Record<ProposalName, { what: string; decision: strin
   },
   "09-suite-parts": {
     what: "Suites with a fixed structure that need their parts in order.",
-    decision: "Give the parts of the suite in their canonical order.",
+    decision: "Settled (2026-11-30): the reviewed list gives each suite's parts in A Box of Rain's order, checked on Whitegum, so the list stays empty.",
   },
   "10-incomplete-setlists": {
     what: "Sets the old data marks as partial, with a suggested reason.",
@@ -70,11 +70,11 @@ export const PROPOSAL_INFO: Record<ProposalName, { what: string; decision: strin
   },
   "17-interview-show-types": {
     what: "Interview shows.",
-    decision: "Set the show type to Interview or to Broadcast.",
+    decision: "Settled by rule (2026-11-30): an interview show's type is Interview. Being aired is not a show type, so there is no Broadcast type and the list stays empty.",
   },
   "18-quotes-and-teases": {
     what: "Notes that mention a quote or a tease of another song (item 64).",
-    decision: "Read the note. Make a segment for a song performed, or a quote reference for words quoted inside a lyric.",
+    decision: "Settled (2026-11-30): a tease before or after a song is a fragment segment added from the reviewed list; one inside a song waits for listening. The notes stay.",
   },
   "19-reported-not-on-tape": {
     what: "Notes that say a song was reportedly played or is not on the tape (item 97).",
@@ -86,6 +86,6 @@ export const PROPOSAL_INFO: Record<ProposalName, { what: string; decision: strin
   },
   "21-from-an-album": {
     what: "Notes that say a song is from an album.",
-    decision: "Link the work to the album source, or leave the note.",
+    decision: "Settled by rule (2026-11-30): the note stays a note. The archive makes no album source for another artist's record, so the list stays empty.",
   },
 };
