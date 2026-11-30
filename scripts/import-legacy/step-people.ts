@@ -266,6 +266,13 @@ async function makePlace(ctx: Ctx, input: PlaceInput, isPublic = true): Promise<
   return { placeId, nameId };
 }
 
+/** HSA-63: the kind of a place made from a venue's context, from its name; null when unclear. */
+export function contextKind(name: string): "campus" | "park" | null {
+  if (/\bpark\b/i.test(name)) return "park";
+  if (/\b(university|college|campus|suny|uc|umass|state)\b/i.test(name)) return "campus";
+  return null;
+}
+
 export async function importPlaces(ctx: Ctx): Promise<void> {
   const venues = await ctx.read("venues");
   const shared = new Map<string, number>();
@@ -308,8 +315,8 @@ export async function importPlaces(ctx: Ctx): Promise<void> {
 
     // A context that names a festival becomes a show group of kind festival (made with the
     // shows; items 21, 121). The old row may have the name and context reversed: then the context
-    // is the venue. Any other context (a campus, a park, a hotel) becomes a parent place with no
-    // kind: the curator sets the kind (plan section 4, Venue).
+    // is the venue. Any other context (a campus, a park, a hotel) becomes a parent place: campus
+    // or park by its name (HSA-63), otherwise no kind, which the curator sets (plan section 4, Venue).
     let festival: string | null = null;
     if (context !== null && isFestivalName(context)) festival = context;
     else if (context !== null && isFestivalName(venueName)) {
@@ -319,7 +326,13 @@ export async function importPlaces(ctx: Ctx): Promise<void> {
       ctx.line("Venues with the name and context reversed (swapped by the script)", `venues:${id}`);
     }
     if (festival) ctx.festivalByVenue.set(id, festival);
-    else if (context) parent = await ensure(null, context, parent, `venues:${id}:context`);
+    else if (context) {
+      // HSA-63 (user, 2026-11-30): a place made from a context stands alone, so the reviewed list
+      // can give it its full name ("SUNY" at Oswego is "SUNY Oswego"); two contexts given one name
+      // in one town become one place. Its kind follows its name: a campus or a park.
+      const name = ctx.settings.nameFixes.contextPlaces.get(`${context}|${city ?? ""}`) ?? context;
+      parent = await ensure(contextKind(name), name, parent, `venues:${id}:context`);
+    }
     const isFestival = festival !== null;
     const slug = str(row, "slug");
     const venueSlug = slug !== null && !usedSlugs.has(slug) ? slug : null;
@@ -337,7 +350,7 @@ export async function importPlaces(ctx: Ctx): Promise<void> {
     ctx.note(made.placeId, str(row, "public_notes"), true, `venues:${id}:publicNotes`);
     ctx.note(made.placeId, str(row, "private_notes"), false, `venues:${id}:privateNotes`);
     if (slug) ctx.addresses.push({ path: `/venue/${slug}`, entityId: made.placeId, slug });
-    if (context && !isFestival) ctx.line("Venue contexts", `venues:${id} has a context: made a parent place with no kind`);
+    if (context && !isFestival) ctx.line("Venue contexts", `venues:${id} has a context: made a parent place`);
     if (isFestival) ctx.line("Festival venue contexts", `venues:${id}: its context becomes a show group of kind festival`);
   }
 }
