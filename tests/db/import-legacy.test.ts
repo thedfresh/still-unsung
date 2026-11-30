@@ -326,11 +326,11 @@ describe("legacy import: shows", () => {
     expect(segment.entity.isPublic).toBe(false);
   });
 
-  it("maps interview shows to an interview work and a spoken segment", async () => {
+  it("maps an interview show to a spoken segment with no work (decision 138)", async () => {
     const show = byLegacy(await prisma.show.findMany(), "events:6");
-    const segment = await prisma.segment.findFirstOrThrow({ where: { set: { showId: show.id }, legacyId: "events:6:interview" }, include: { work: { include: { workKind: true } } } });
-    expect(segment.delivery).toBe("SPOKEN");
-    expect(segment.work?.workKind.name).toBe("interview");
+    const segment = await prisma.segment.findFirstOrThrow({ where: { set: { showId: show.id }, legacyId: "events:6:interview" } });
+    expect(segment).toMatchObject({ delivery: "SPOKEN", workId: null });
+    expect(await prisma.work.count({ where: { workKind: { name: "interview" } } })).toBe(0);
   });
 
   it("adds a tease before a performance and a quote after it, as fragments (review list 18)", async () => {
@@ -361,15 +361,15 @@ describe("legacy import: shows", () => {
     expect(await prisma.work.count({ where: { legacyId: "events:18:interview" } })).toBe(0);
   });
 
-  it("puts an interview in the show's existing set, and gives its work the show's private setting", async () => {
+  it("puts an interview in the show's existing set, and gives its segment the show's private setting", async () => {
     const show = byLegacy(await prisma.show.findMany(), "events:6");
     expect(await prisma.set.count({ where: { showId: show.id } })).toBe(1);
     const segments = await prisma.segment.findMany({ where: { set: { showId: show.id } }, orderBy: { sortKey: "asc" } });
     expect(segments.map((s) => s.legacyId)).toEqual(["performances:10", "events:6:interview"]);
     const privateShow = byLegacy(await prisma.show.findMany(), "events:9");
     const privateSegment = await prisma.segment.findFirstOrThrow({ where: { set: { showId: privateShow.id } } });
-    const work = await prisma.entity.findUniqueOrThrow({ where: { id: privateSegment.workId as number } });
-    expect(work.isPublic).toBe(false);
+    const entity = await prisma.entity.findUniqueOrThrow({ where: { id: privateSegment.id } });
+    expect(entity.isPublic).toBe(false);
   });
 
   it("maps set types, and gives incomplete sets their reason (HSA-193)", async () => {
