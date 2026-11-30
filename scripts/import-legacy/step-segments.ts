@@ -1,5 +1,6 @@
 import type { Delivery, Extent } from "@/generated/prisma/enums";
 import { HINT_LISTS, bulk, type Ctx } from "./context.ts";
+import { stageTalkSegments, type StageTalkSegment } from "./stage-talk.ts";
 import { bool, dateOf, footnoteKinds, matchedText, noteHints, num, sortKeys, str, type Row } from "./rules.ts";
 
 // Step 4, second half (plan section 4: Performance, ShowBanter): every performance becomes a
@@ -10,7 +11,10 @@ const TEST_RULE = "test-show-2099-12-20";
 
 type Item =
   | { kind: "performance"; row: Row; setOld: number; sortKey: string }
-  | { kind: "banter"; row: Row; setOld: number; sortKey: string };
+  | { kind: "banter"; row: Row; setOld: number; sortKey: string; part: StageTalkSegment };
+
+/** An item before its sort key is given (Omit applied to each kind, so the union stays). */
+type Unsorted<T = Item> = T extends Item ? Omit<T, "sortKey"> : never;
 
 export interface SoloSegment {
   segmentId: number;
@@ -55,15 +59,24 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
     banterByPerformance.set(performanceId, [...(banterByPerformance.get(performanceId) ?? []), row]);
   }
 
+  // Review list 03: a stage-talk row can become several segments (item 111), so it is expanded
+  // here, before the sort keys are given.
+  const stageTalk = ctx.settings.nameFixes.stageTalk;
   const items: Item[] = [];
   for (const [setOld, rows] of bySet) {
     const ordered = [...rows].sort((a, b) => (num(a, "performance_order") ?? 0) - (num(b, "performance_order") ?? 0) || Number(a.id) - Number(b.id));
-    const sequence: Array<Omit<Item, "sortKey">> = [];
+    const sequence: Unsorted[] = [];
+    const pushBanter = (banter: Row) => {
+      const id = Number(banter.id);
+      for (const part of stageTalkSegments(id, str(banter, "banter_text") ?? "", stageTalk.get(id))) {
+        sequence.push({ kind: "banter", row: banter, setOld, part });
+      }
+    };
     for (const row of ordered) {
       const around = banterByPerformance.get(Number(row.id)) ?? [];
-      for (const banter of around.filter((b) => bool(b, "is_before_song"))) sequence.push({ kind: "banter", row: banter, setOld });
+      for (const banter of around.filter((b) => bool(b, "is_before_song"))) pushBanter(banter);
       sequence.push({ kind: "performance", row, setOld });
-      for (const banter of around.filter((b) => !bool(b, "is_before_song"))) sequence.push({ kind: "banter", row: banter, setOld });
+      for (const banter of around.filter((b) => !bool(b, "is_before_song"))) pushBanter(banter);
     }
     const keys = sortKeys(sequence.length);
     sequence.forEach((entry, index) => items.push({ ...entry, sortKey: keys[index] } as Item));
@@ -76,6 +89,8 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
   }
 
   const solo: SoloSegment[] = [];
+  const isPublic = (item: Item) => ctx.eventPublic.get(eventOfSet.get(item.setOld) ?? -1) ?? true;
+  const references: Array<{ segmentId: number; toId: number | undefined; kind: string; target: string; legacyId: string; isPublic: boolean }> = [];
   const ids = await bulk(
     ctx,
     "SEGMENT",
@@ -85,7 +100,7 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
         data: batch.map(({ item, id }) => segmentData(ctx, item, id, songs)),
       });
     },
-    (item) => ctx.eventPublic.get(eventOfSet.get(item.setOld) ?? -1) ?? true,
+    isPublic,
     (item) => dateOf(item.row, "created_at"),
   );
 
@@ -93,10 +108,28 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
     const segmentId = ids[index];
     const oldId = Number(item.row.id);
     if (item.kind === "banter") {
+      const { part } = item;
+      if (part.piece?.publicNote) ctx.note(segmentId, part.piece.publicNote, true, `${part.legacyId}:publicNote`);
+      const song = part.piece?.alludesTo;
+      if (song !== undefined) {
+        references.push({ segmentId, toId: ctx.workBySong.get(song), kind: "alludes to", target: `songs:${song}`, legacyId: `${part.legacyId}:alludesTo`, isPublic: isPublic(item) });
+      }
+      const quoted = part.piece?.quotes;
+      if (quoted !== undefined) {
+        references.push({ segmentId, toId: ctx.workByOutsideKey.get(quoted), kind: "quotes", target: `outside-works:${quoted}`, legacyId: `${part.legacyId}:quotes`, isPublic: isPublic(item) });
+      }
+      if (part.index > 0) return;
+      // The row's own notes and its review-list row go with its first segment.
       ctx.segmentByBanter.set(oldId, segmentId);
       ctx.tally.mapped("show_banter", oldId);
       ctx.note(segmentId, str(item.row, "public_notes"), true, `show_banter:${oldId}:publicNotes`);
       ctx.note(segmentId, str(item.row, "private_notes"), false, `show_banter:${oldId}:privateNotes`);
+      const fix = stageTalk.get(oldId);
+      if (fix) {
+        const said = fix.summary ? "summary" : fix.pieces ? `${fix.pieces.length} segments` : "words as heard";
+        ctx.line("Stage talk from review list 03 (reviewed list)", `show_banter:${oldId}: ${said}`);
+        return;
+      }
       ctx.propose("03-banter-summaries", {
         segmentId,
         legacyId: `show_banter:${oldId}`,
@@ -113,6 +146,24 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
     if (bool(item.row, "is_solo_hunter")) solo.push({ segmentId, setOld: item.setOld, oldId });
   });
 
+  // References from stage talk to the work it alludes to or quotes (review list 03).
+  const known = references.filter((r) => {
+    if (r.toId !== undefined) return true;
+    ctx.line("Stage-talk references to works not migrated", `${r.legacyId}: ${r.target}`);
+    return false;
+  });
+  await bulk(ctx, "REFERENCE", known, async (batch) => {
+    await ctx.db.reference.createMany({
+      data: batch.map(({ item, id }) => ({
+        id,
+        fromId: item.segmentId,
+        toId: item.toId as number,
+        referenceKindId: ctx.list.referenceKind.get(item.kind) as number,
+        legacyId: item.legacyId,
+      })),
+    });
+  }, (r) => r.isPublic);
+
   // A segment that runs into a next one that does not exist (end of its set).
   const lastOfSet = new Map<number, number>();
   items.forEach((item, index) => lastOfSet.set(item.setOld, index));
@@ -127,20 +178,7 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
 
 function segmentData(ctx: Ctx, item: Item, id: number, songs: Map<number, Row>) {
   const setId = ctx.setBySet.get(item.setOld) as number;
-  if (item.kind === "banter") {
-    return {
-      id,
-      setId,
-      sortKey: item.sortKey,
-      delivery: "SPOKEN" as Delivery,
-      // Safe default: the text is the words as heard. Whether it is a summary is a proposal.
-      wordsAsHeard: str(item.row, "banter_text"),
-      // Items 111, 114: stage talk is public by default, and Hunter is the speaker by default.
-      wordsPublic: true,
-      deliveredById: ctx.fixedPerson.hunter,
-      legacyId: `show_banter:${item.row.id}`,
-    };
-  }
+  if (item.kind === "banter") return stageTalkData(ctx, item.part, id, setId, item.sortKey);
   const row = item.row;
   const song = songs.get(Number(row.song_id));
   const unknownTitle = ctx.unknownSongs.get(Number(row.song_id));
@@ -165,6 +203,38 @@ function segmentData(ctx: Ctx, item: Item, id: number, songs: Map<number, Row>) 
     cutAtEnd: bool(row, "is_truncated_end"),
     hasGaps: bool(row, "has_cuts"),
     legacyId: `performances:${row.id}`,
+  };
+}
+
+function stageTalkData(ctx: Ctx, part: StageTalkSegment, id: number, setId: number, sortKey: string) {
+  const piece = part.piece;
+  if (piece?.song !== undefined) {
+    // A song played as a fragment, such as a tease (item 64 a): a segment of that work.
+    if (!ctx.workBySong.has(piece.song)) ctx.line("Stage-talk fragments of songs not migrated", `${part.legacyId}: songs:${piece.song}`);
+    return { id, setId, sortKey, delivery: "PLAYED" as Delivery, workId: ctx.workBySong.get(piece.song) ?? null, extent: "FRAGMENT" as Extent, legacyId: part.legacyId };
+  }
+  const speaker = piece?.speaker;
+  const person = speaker === "audience" ? ctx.fixedPerson.audience : speaker ? ctx.personByMusician.get(speaker.musician) ?? null : ctx.fixedPerson.hunter;
+  if (person === null) ctx.line("Stage-talk speakers that are not people", `${part.legacyId}: musicians:${typeof speaker === "object" ? speaker.musician : "?"}`);
+  // A piece of another's work, recited or sung by the speaker (item 73): a segment of that work.
+  const workId = piece?.work === undefined ? null : (ctx.workByOutsideKey.get(piece.work) ?? null);
+  return {
+    id,
+    setId,
+    sortKey,
+    delivery: (piece?.sung ? "SUNG" : "SPOKEN") as Delivery,
+    workId,
+    extent: (piece?.work === undefined ? "COMPLETE" : (piece.extent ?? "FRAGMENT")) as Extent,
+    // Item 128: the old text, unchanged, in the summary or the words as heard. With no fix the
+    // safe default is the words as heard, and review list 03 asks which it is.
+    summary: part.summary,
+    wordsAsHeard: part.words,
+    // Items 111, 114: stage talk is public by default, and Hunter is the speaker by default.
+    wordsPublic: part.words !== null,
+    deliveredById: person,
+    deliveredByCertainty: typeof speaker === "object" ? speaker.certainty : ("CONFIRMED" as const),
+    cutAtStart: piece?.cutAtStart ?? false,
+    legacyId: part.legacyId,
   };
 }
 

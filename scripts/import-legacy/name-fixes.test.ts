@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkNameFixes, creditFullName, nameFixesFrom, noNameFixes } from "./name-fixes.ts";
+import { SUMMARY_LIMIT, stageTalkSegments } from "./stage-talk.ts";
 
 // Invented entries only: the real reviewed list is private.
 const fixes = nameFixesFrom({
@@ -43,5 +44,55 @@ describe("the reviewed list", () => {
     const problems = checkNameFixes(bad);
     expect(problems).toHaveLength(6);
     expect(problems.join("\n")).toMatch(/"nobody" is on a bill/);
+  });
+});
+
+describe("stage-talk fixes (review list 03)", () => {
+  it("reports a fix the import could not apply", () => {
+    const bad = nameFixesFrom({
+      STAGE_TALK: new Map([
+        [1, { summary: true, pieces: [{ words: "a" }] }],
+        [2, { pieces: [] }],
+        [3, { pieces: [{ words: "a", song: 4 }, { given: true }, { song: 4, speaker: "audience" }] }],
+        [4, { pieces: [{ words: "a", summary: "a" }, { summary: "b", sung: true }, { summary: "c", work: "nope", quotes: "poem" }] }],
+      ]),
+      OUTSIDE_WORKS: new Map([["poem", { title: "A Poem", kind: "poem" }]]),
+    });
+    expect(checkNameFixes(bad)).toEqual([
+      "STAGE_TALK 1: both summary and pieces",
+      "STAGE_TALK 2: pieces is empty",
+      "STAGE_TALK 3 piece 1: needs one of words, summary or a song",
+      "STAGE_TALK 3 piece 2: needs one of words, summary or a song",
+      'STAGE_TALK 3 piece 2: "given" without words',
+      "STAGE_TALK 3 piece 3: a played song has no speaker, cut start or work",
+      "STAGE_TALK 4 piece 1: needs one of words, summary or a song",
+      'STAGE_TALK 4 piece 2: "sung" or "extent" without a work',
+      'STAGE_TALK 4 piece 3: "nope" is not in OUTSIDE_WORKS',
+      'OUTSIDE_WORKS poem: needs an author or "traditional", not both',
+    ]);
+  });
+
+  it("keeps the old text as the words as heard, or as the summary", () => {
+    expect(stageTalkSegments(7, "Some words.", undefined)).toEqual([{ legacyId: "show_banter:7", index: 0, summary: null, words: "Some words.", piece: null }]);
+    expect(stageTalkSegments(7, "Some words.", {})[0].words).toBe("Some words.");
+    expect(stageTalkSegments(7, "He tells a story.", { summary: true })[0]).toMatchObject({ summary: "He tells a story.", words: null });
+    expect(() => stageTalkSegments(7, "x".repeat(SUMMARY_LIMIT + 1), { summary: true })).toThrow(/STAGE_TALK 7: the summary is over 300/);
+  });
+
+  it("splits a row into pieces found in order, and stops on a passage that is missing", () => {
+    const text = "[Shout: Again!] Again? All right.";
+    const parts = stageTalkSegments(8, text, { pieces: [{ words: "Again!", speaker: "audience" }, { words: "Encore!", given: true, speaker: "audience" }, { words: "Again? All right." }] });
+    expect(parts.map((p) => [p.legacyId, p.index, p.words])).toEqual([
+      ["show_banter:8:1", 0, "Again!"],
+      ["show_banter:8:2", 1, "Encore!"],
+      ["show_banter:8:3", 2, "Again? All right."],
+    ]);
+    expect(stageTalkSegments(8, text, { pieces: [{ words: "All right." }] })[0].legacyId).toBe("show_banter:8");
+    // "Again!" appears only before "All right.", so in this order it is not found.
+    expect(() => stageTalkSegments(8, text, { pieces: [{ words: "All right." }, { words: "Again!" }] })).toThrow(/STAGE_TALK 8 piece 2/);
+    expect(() => stageTalkSegments(8, text, { pieces: [{ words: "Missing" }] })).toThrow(/^STAGE_TALK 8 piece 1: [^M]*$/);
+    // A summary piece is a passage too, found in the same order.
+    expect(stageTalkSegments(8, text, { pieces: [{ summary: "[Shout: Again!]" }, { words: "All right." }] }).map((p) => [p.summary, p.words])).toEqual([["[Shout: Again!]", null], [null, "All right."]]);
+    expect(() => stageTalkSegments(8, text, { pieces: [{ summary: "All right." }, { summary: "Again?" }] })).toThrow(/STAGE_TALK 8 piece 2/);
   });
 });
