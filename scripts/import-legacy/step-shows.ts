@@ -143,7 +143,10 @@ export async function importShows(ctx: Ctx): Promise<void> {
   const plans: ShowPlan[] = kept.map((row) => {
     const oldId = Number(row.id);
     const eventType = eventTypes.get(num(row, "event_type_id") ?? -1) ?? "";
-    const contentType = contentTypes.get(num(row, "content_type_id") ?? -1) ?? "";
+    // The reviewed list can correct the old content type (an interview that was a concert).
+    const fixedType = ctx.settings.nameFixes.contentTypes.get(oldId);
+    if (fixedType !== undefined) ctx.line("Content types corrected (reviewed list)", `events:${oldId}: ${fixedType}`);
+    const contentType = fixedType ?? contentTypes.get(num(row, "content_type_id") ?? -1) ?? "";
     ctx.eventContentType.set(oldId, contentType);
     const errata = [eventType, contentType].some((name) => normalizeName(name) === "errata");
     const isInterview = [eventType, contentType].some((name) => normalizeName(name) === "interview");

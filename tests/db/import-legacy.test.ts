@@ -109,7 +109,7 @@ describe("legacy import: accounting", () => {
 
 describe("legacy import: shows", () => {
   it("leaves out the 2099 test show and everything under it, and counts every row under it as dropped", async () => {
-    expect(await prisma.show.count()).toBe(16);
+    expect(await prisma.show.count()).toBe(17);
     expect(await prisma.show.findFirst({ where: { dateYear: 2099 } })).toBeNull();
     expect(await prisma.recording.count()).toBe(0);
     const json = JSON.parse(await readFile(path.join(outputDir, "report.json"), "utf8"));
@@ -299,6 +299,12 @@ describe("legacy import: shows", () => {
     const segment = await prisma.segment.findFirstOrThrow({ where: { set: { showId: show.id }, legacyId: "events:6:interview" }, include: { work: { include: { workKind: true } } } });
     expect(segment.delivery).toBe("SPOKEN");
     expect(segment.work?.workKind.name).toBe("interview");
+  });
+
+  it("makes no interview of a show whose content type the reviewed list corrects", async () => {
+    const show = byLegacy(await prisma.show.findMany(), "events:18");
+    expect(await prisma.segment.count({ where: { set: { showId: show.id } } })).toBe(0);
+    expect(await prisma.work.count({ where: { legacyId: "events:18:interview" } })).toBe(0);
   });
 
   it("puts an interview in the show's existing set, and gives its work the show's private setting", async () => {

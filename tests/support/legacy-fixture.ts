@@ -110,6 +110,8 @@ const DATA: Array<[string, string[], Value[][]]> = [
     [15, 1978, 2, 2, "1978-02-02", F, 5, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e15"],
     [16, 1979, 3, 3, "1979-03-03", F, 1, F, 1, 3, 1, F, null, null, F, F, null, null, T, null, "e16"],
     [17, 1981, 4, 4, "1981-04-04", F, 8, F, 3, 1, 1, F, null, null, F, F, null, null, T, null, "e17"],
+    // Marked an interview by mistake; the reviewed list corrects it to a concert.
+    [18, 1982, 5, 5, "1982-05-05", F, 1, F, 1, 2, 1, F, null, null, F, F, null, null, T, null, "e18"],
   ]],
   ["event_musicians", ["id", "event_id", "musician_id", "instrument_id", "includes_vocals", "private_notes"], [
     [1, 1, 2, 1, F, null],
