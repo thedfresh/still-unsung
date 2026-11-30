@@ -70,7 +70,7 @@ export const PROPOSAL_INFO: Record<ProposalName, { what: string; decision: strin
   },
   "17-interview-show-types": {
     what: "Interview shows.",
-    decision: "Set the show type to Interview or to Broadcast.",
+    decision: "Settled by rule (2026-11-30): an interview show's type is Interview. Being aired is not a show type, so there is no Broadcast type and the list stays empty.",
   },
   "18-quotes-and-teases": {
     what: "Notes that mention a quote or a tease of another song (item 64).",

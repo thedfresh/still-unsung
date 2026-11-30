@@ -150,7 +150,13 @@ export async function importShows(ctx: Ctx): Promise<void> {
     ctx.eventContentType.set(oldId, contentType);
     const errata = [eventType, contentType].some((name) => normalizeName(name) === "errata");
     const isInterview = [eventType, contentType].some((name) => normalizeName(name) === "interview");
-    const typeName = eventType && normalizeName(eventType) !== "errata" ? (seededShowType(eventType) ?? eventType) : null;
+    // Item 96 (2026-11-30): an interview show's type is Interview; being aired is not a type. The
+    // reviewed list can set a show's type outright.
+    const fixedShowType = ctx.settings.nameFixes.showTypes.get(oldId);
+    if (fixedShowType !== undefined) ctx.line("Show types set by the reviewed list", `events:${oldId}: ${fixedShowType}`);
+    const typeName =
+      fixedShowType ??
+      (isInterview ? "Interview" : eventType && normalizeName(eventType) !== "errata" ? (seededShowType(eventType) ?? eventType) : null);
 
     // Items 119, 120: a "Contributor:" line in the public note is an old-site credit. It leaves
     // the note and goes to the archive of the show, as text. No citation, no contributor record.
@@ -399,7 +405,6 @@ export async function importInterviews(ctx: Ctx): Promise<void> {
     await ctx.db.segment.create({
       data: { id: segmentId, setId: set.id, sortKey: last ? `${last.sortKey}V` : "a0", delivery: "SPOKEN", workId, legacyId: `events:${oldId}:interview` },
     });
-    ctx.propose("17-interview-show-types", { showId, legacyId: `events:${oldId}`, currentShowTypeId: plan.showTypeId });
     ctx.line("Interview shows", `events:${oldId}: made work ${workId} and spoken segment ${segmentId}`);
   }
 }

@@ -301,8 +301,15 @@ describe("legacy import: shows", () => {
     expect(segment.work?.workKind.name).toBe("interview");
   });
 
-  it("makes no interview of a show whose content type the reviewed list corrects", async () => {
-    const show = byLegacy(await prisma.show.findMany(), "events:18");
+  it("gives an interview show the type Interview, whatever its old event type (item 96)", async () => {
+    const show = await prisma.show.findFirstOrThrow({ where: { legacyId: "events:6" }, include: { showType: true } });
+    expect(show.showType?.name).toBe("Interview");
+    expect(await prisma.showType.count({ where: { name: "Broadcast" } })).toBe(0);
+  });
+
+  it("makes no interview of a show whose content type the reviewed list corrects, and takes its show type from the list", async () => {
+    const show = await prisma.show.findFirstOrThrow({ where: { legacyId: "events:18" }, include: { showType: true } });
+    expect(show.showType?.name).toBe("Studio Session");
     expect(await prisma.segment.count({ where: { set: { showId: show.id } } })).toBe(0);
     expect(await prisma.work.count({ where: { legacyId: "events:18:interview" } })).toBe(0);
   });

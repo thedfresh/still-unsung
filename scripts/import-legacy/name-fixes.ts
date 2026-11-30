@@ -71,6 +71,8 @@ export interface NameFixes {
   showCertainty: ReadonlyMap<number, ShowCertaintyFix>;
   /** CONTENT_TYPES. Old event ID → its content type ("Music", "Interview", "Poetry Reading"), replacing the old field. */
   contentTypes: ReadonlyMap<number, string>;
+  /** SHOW_TYPES. Old event ID → its show type ("Studio Session"), replacing the old event type. */
+  showTypes: ReadonlyMap<number, string>;
   /** DROPPED_EVENTS. Old event ID → why it is not imported (Hunter did not play; data-model item 85). */
   droppedEvents: ReadonlyMap<number, string>;
   /** DROPPED_SETS. Old set ID → why it is not imported. */
@@ -193,6 +195,7 @@ const EXPORTS: Record<keyof NameFixes, string> = {
   suiteParts: "SUITE_PARTS",
   showCertainty: "SHOW_CERTAINTY",
   contentTypes: "CONTENT_TYPES",
+  showTypes: "SHOW_TYPES",
   droppedEvents: "DROPPED_EVENTS",
   droppedSets: "DROPPED_SETS",
   showsWithoutHunter: "SHOWS_WITHOUT_HUNTER",

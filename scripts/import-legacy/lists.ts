@@ -10,7 +10,7 @@ const SET_TYPE_NAMES = [
   "Set", "Set 1", "Set 2", "Set 3", "Encore", "Encore 2", "Soundcheck",
   "Guest Appearance", "Studio Session", "Reading",
 ];
-const SHOW_TYPE_NAMES = ["Public Performance", "Studio Session", "Broadcast", "Interview"];
+const SHOW_TYPE_NAMES = ["Public Performance", "Studio Session", "Interview"];
 const WORK_KINDS: Array<{ name: string; tickedByDefault: boolean }> = [
   { name: "song", tickedByDefault: true },
   { name: "instrumental", tickedByDefault: true },
