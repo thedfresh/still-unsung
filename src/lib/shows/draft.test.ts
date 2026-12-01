@@ -54,10 +54,11 @@ const show: ShowEditData = {
     { id: 11, rev: 2, position: 2, role: "OPENER", certainty: "PROBABLE", actName: "Band B", actHref: null },
   ],
   sets: [
-    { id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "First set", segments: [segment(30, "a"), segment(31, "b"), segment(32, "c")] },
+    { id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "First set", band: null, incompleteReasonId: null, segments: [segment(30, "a"), segment(31, "b"), segment(32, "c")] },
   ],
   notes: [{ noteId: 40, noteRev: 1, attachmentId: 41, body: "A remark.", isPublic: false, alsoAttachedTo: 0 }],
   setTypes,
+  incompleteReasons: [],
   publicHref: null,
 };
 

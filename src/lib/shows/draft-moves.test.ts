@@ -4,9 +4,15 @@ import { buildChanges } from "./draft-changes";
 import {
   breakBefore,
   canBreakBefore,
+  canJoinAbove,
   canStep,
   headsOf,
+  joinWithAbove,
+  liveSets,
   moveToNewSet,
+  removeSet,
+  restoreSet,
+  summarizeSet,
   relocate,
   removeRows,
   restoreRow,
@@ -64,11 +70,12 @@ const makeShow = (attached: EditAttached[] = []): ShowEditData => ({
   status: "TOOK_PLACE",
   bill: [],
   sets: [
-    { id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "First set", segments: [segment(30, "a"), segment(31, "b", { attached }), segment(32, "c")] },
-    { id: 21, rev: 1, position: 2, setTypeId: 2, setTypeName: "Second set", segments: [segment(33, "a"), segment(34, "b")] },
+    { id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "First set", band: null, incompleteReasonId: null, segments: [segment(30, "a"), segment(31, "b", { attached }), segment(32, "c")] },
+    { id: 21, rev: 1, position: 2, setTypeId: 2, setTypeName: "Second set", band: null, incompleteReasonId: null, segments: [segment(33, "a"), segment(34, "b")] },
   ],
   notes: [],
   setTypes,
+  incompleteReasons: [],
   publicHref: null,
 });
 
@@ -116,7 +123,7 @@ describe("moving rows", () => {
 
   it("splits a set at a setbreak, and sends ticked rows to a new set", () => {
     expect(canBreakBefore(doc(), "seg-30")).toBe(false);
-    const split = breakBefore(doc(), "seg-31", 2);
+    const split = breakBefore(doc(), "seg-31", setTypes);
     expect(split.sets.map((s) => keysOf(split, split.sets.indexOf(s)))).toEqual([["seg-30"], ["seg-31", "seg-32"], ["seg-33", "seg-34"]]);
     expect(split.sets[1].id).toBeNull();
     const fresh = moveToNewSet(doc(), ["seg-30", "seg-34"], 2);
@@ -136,7 +143,7 @@ describe("the changes of moved rows", () => {
 
   it("a setbreak makes a new set and moves the rows into it in the same changeset", () => {
     const base = doc();
-    const changes = buildChanges(base, breakBefore(base, "seg-31", 2), setTypes);
+    const changes = buildChanges(base, breakBefore(base, "seg-31", setTypes), setTypes);
     const newSet = changes.find((c) => c.kind === "new");
     expect(newSet?.edits[0]).toMatchObject({ op: "create", type: "Set" });
     const move = changes.find((c) => c.key === "seg-31");
@@ -146,7 +153,7 @@ describe("the changes of moved rows", () => {
 
   it("a set that goes between stored sets gets its place by order", () => {
     const base = doc();
-    const changes = buildChanges(base, breakBefore(base, "seg-31", 2), setTypes);
+    const changes = buildChanges(base, breakBefore(base, "seg-31", setTypes), setTypes);
     const positions = changes.flatMap((c) => c.edits).filter((e) => e.type === "Set").map((e) => e.fields?.position);
     expect(positions).toContain(2);
     expect(changes.find((c) => c.key === "set-21")?.edits[0].fields?.position).toBe(3);
@@ -220,5 +227,98 @@ describe("deleting rows", () => {
     expect(next?.work.sets[0].segments.map((s) => s.key)).toEqual(["seg-30", "seg-32"]);
     expect(next?.work.sets[0].segments[0].removed).toBe(true);
     expect(next?.base.sets[0].segments.map((s) => s.key)).toEqual(["seg-30", "seg-32"]);
+  });
+});
+
+describe("set types after a setbreak", () => {
+  const types = [
+    { id: 1, label: "Set" },
+    { id: 2, label: "Set 1" },
+    { id: 3, label: "Set 2" },
+    { id: 4, label: "Set 3" },
+    { id: 5, label: "Encore" },
+  ];
+  const show = (typeIds: number[]) => {
+    const data = makeShow();
+    data.sets = typeIds.map((id, i) => ({ ...data.sets[0], id: 20 + i, position: i + 1, setTypeId: id, segments: i === 0 ? data.sets[0].segments : [segment(40 + i, "a")] }));
+    data.setTypes = types;
+    return draftOfData(data);
+  };
+  const typesOf = (d: DraftDoc) => d.sets.map((s) => s.setTypeId);
+
+  it("gives the new set the next number and counts the numbered sets after it up", () => {
+    // Set 1, Set 2, Set 2 (a duplicate), Encore: a break in set 1 makes a Set 2, and the old Set 2 sets become Set 3.
+    expect(typesOf(breakBefore(show([2, 3, 3, 5]), "seg-31", types))).toEqual([2, 3, 4, 4, 5]);
+  });
+
+  it("leaves a numbered set alone when no type has the next number", () => {
+    expect(typesOf(breakBefore(show([3, 4, 5]), "seg-31", types))).toEqual([3, 4, 4, 5]);
+  });
+
+  it("turns the plain type Set into Set 1 and starts Set 2", () => {
+    expect(typesOf(breakBefore(show([1]), "seg-31", types))).toEqual([2, 3]);
+  });
+
+  it("uses the next type in the list after a type with no number", () => {
+    expect(typesOf(breakBefore(show([5]), "seg-31", types))).toEqual([5, 5]);
+  });
+
+  it("knows the words First set, Second set and Third set too", () => {
+    const words = [
+      { id: 1, label: "First set" },
+      { id: 2, label: "Second set" },
+      { id: 3, label: "Third set" },
+    ];
+    const data = makeShow();
+    data.sets = [{ ...data.sets[0], setTypeId: 1 }, { ...data.sets[1], setTypeId: 2 }];
+    data.setTypes = words;
+    expect(typesOf(breakBefore(draftOfData(data), "seg-31", words))).toEqual([1, 2, 3]);
+  });
+});
+
+describe("joining and deleting sets", () => {
+  it("joins a set with the set above: its rows go to the end of that set and the set is deleted", () => {
+    const joined = joinWithAbove(doc(), "set-21");
+    expect(keysOf(joined, 0)).toEqual(["seg-30", "seg-31", "seg-32", "seg-33", "seg-34"]);
+    expect(joined.sets[1].removed).toBe(true);
+    expect(liveSets(joined)).toHaveLength(1);
+    expect(canJoinAbove(doc(), "set-20")).toBe(false);
+    expect(joinWithAbove(doc(), "set-20")).toEqual(doc());
+    const changes = buildChanges(doc(), joined, setTypes);
+    expect(changes.filter((c) => c.edits[0]?.type === "Segment").map((c) => c.edits[0].fields?.setId)).toEqual([20, 20]);
+    const removal = changes.find((c) => c.key === "set-21");
+    expect(removal).toMatchObject({ kind: "removed", edits: [{ op: "delete", type: "Set", id: 21, rev: 1 }], needs: ["seg-33", "seg-34"] });
+    expect(changes.at(-1)?.key).toBe("set-21");
+  });
+
+  it("joining a new set back leaves nothing of it", () => {
+    const split = breakBefore(doc(), "seg-31", setTypes);
+    const back = joinWithAbove(split, split.sets[1].key);
+    expect(back.sets.map((s) => s.key)).toEqual(["set-20", "set-21"]);
+  });
+
+  it("deletes a set with its rows and what hangs from them in one list of edits, and restores it", () => {
+    const attached: EditAttached[] = [{ type: "Citation", id: 91, rev: 1 }];
+    const base = doc(attached);
+    expect(summarizeSet(base, "set-20")).toEqual({ rows: 3, attached: ["1 citation"] });
+    const work = removeSet(base, "set-20");
+    const changes = buildChanges(base, work, setTypes);
+    const all = editsOf(changes, new Set(changes.map((c) => c.key)));
+    expect(all.map((e) => e.type)).toEqual(["Segment", "Citation", "Segment", "Segment", "Set"]);
+    expect(changes.find((c) => c.key === "set-20")?.lines.map((l) => l.field)).toEqual(["Set", "Also deleted"]);
+    expect(buildChanges(base, restoreSet(work, "set-20"), setTypes)).toEqual([]);
+  });
+
+  it("counts no rows in an emptied set", () => {
+    const emptied = removeRows(doc(), ["seg-33", "seg-34"]);
+    expect(summarizeSet(emptied, "set-21").rows).toBe(0);
+  });
+
+  it("changes the band and the reason of a set as one update", () => {
+    const base = doc();
+    const work = { ...base, sets: base.sets.map((s, i) => (i === 0 ? { ...s, band: { id: 5, label: "Invented Band" }, incompleteReasonId: 3 } : s)) };
+    const [change] = buildChanges(base, work, setTypes, null, [{ id: 3, label: "assumed" }]);
+    expect(change.edits[0]).toMatchObject({ op: "update", type: "Set", id: 20, fields: { bandId: 5, incompleteReasonId: 3 } });
+    expect(change.lines.map((l) => [l.field, l.after])).toEqual([["Band", "Invented Band"], ["Why incomplete", "assumed"]]);
   });
 });

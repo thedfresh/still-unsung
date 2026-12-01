@@ -3,7 +3,7 @@ import { numberSegments, type Change, type DraftDoc, type DraftSegment, type Dra
 import { diffLines, word, yesNo } from "./draft-words";
 import { segmentValues, SUMMARY_LIMIT, textOrNull, type Edit, type SegmentDraft } from "./edit-edits";
 import type { EditChoice } from "./edit-types";
-import { describeAttached } from "./draft-moves";
+import { describeAttached, summarizeSet } from "./draft-moves";
 import { positionsOf } from "./draft-positions";
 import { rowState, type RowState } from "./setlist-row";
 
@@ -201,41 +201,69 @@ function segmentChanges(ctx: Context, oldSet: DraftSet | null, set: DraftSet, se
   return out;
 }
 
-/** The changes of the sets: new sets, a new type or order, and every segment change. */
-export function setChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoice[], workKindId: number | null): Change[] {
+/** The changes of the sets: new sets, a new type, band, reason or order, deleted sets, and every segment change. */
+export function setChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoice[], workKindId: number | null, reasons: EditChoice[] = []): Change[] {
   const baseSets = new Map(base.sets.map((s) => [s.key, s]));
-  const positions = positionsOf(work.sets);
+  const shown = work.sets.filter((s) => !s.removed);
+  const positions = positionsOf(shown);
   const typeName = (id: number) => setTypes.find((t) => t.id === id)?.label ?? null;
+  const reasonName = (id: number | null) => (id === null ? null : (reasons.find((r) => r.id === id)?.label ?? null));
   const ctx: Context = {
     owner: new Map(base.sets.flatMap((set) => {
       const numbers = numberSegments(set.segments);
       return set.segments.map((segment): [string, Owner] => [segment.key, { set, segment, numbers }]);
     })),
-    setNumber: new Map(work.sets.map((s, i) => [s.key, i + 1])),
+    setNumber: new Map(shown.map((s, i) => [s.key, i + 1])),
     baseSetNumber: new Map(base.sets.map((s, i) => [s.key, i + 1])),
   };
   const sets: Change[] = [];
   const segments: Change[] = [];
-  work.sets.forEach((set, at) => {
+  const deleted: Change[] = [];
+  work.sets.forEach((set) => {
     const old = baseSets.get(set.key);
+    const at = shown.indexOf(set);
     const title = `Set ${at + 1}`;
+    if (set.removed) {
+      // The rows go first, then the set, in the same save. The set needs every row it held.
+      const rowChanges = segmentChanges(ctx, old ?? null, set, set.id ?? { ref: set.key }, [], workKindId);
+      segments.push(...rowChanges);
+      if (!old || set.id === null) return;
+      const baseTitle = `Set ${base.sets.findIndex((s) => s.key === set.key) + 1}`;
+      const gone = summarizeSet(base, set.key);
+      const also = [`${gone.rows} ${gone.rows === 1 ? "row" : "rows"}`, ...gone.attached];
+      const lines = [{ field: "Set", before: `${baseTitle}: ${typeName(old.setTypeId) ?? ""}`, after: null }, ...(gone.rows > 0 ? [{ field: "Also deleted", before: also.join(", "), after: null }] : [])];
+      deleted.push({ key: set.key, kind: "removed", title: baseTitle, lines, edits: [{ op: "delete", type: "Set", id: set.id, rev: old.rev }], needs: old.segments.map((s) => s.key) });
+      return;
+    }
     if (set.id === null) {
+      const fields: Record<string, unknown> = { showId: work.showId, position: positions.get(set.key), setTypeId: set.setTypeId };
+      if (set.band) fields.bandId = set.band.id;
+      if (set.incompleteReasonId !== null) fields.incompleteReasonId = set.incompleteReasonId;
       sets.push({
         key: set.key,
         kind: "new",
         title,
-        lines: [{ field: "Set type", before: null, after: typeName(set.setTypeId) }],
-        edits: [{ op: "create", type: "Set", ref: set.key, fields: { showId: work.showId, position: positions.get(set.key), setTypeId: set.setTypeId } }],
+        lines: [
+          { field: "Set type", before: null, after: typeName(set.setTypeId) },
+          ...(set.band ? [{ field: "Band", before: null, after: set.band.label }] : []),
+          ...(set.incompleteReasonId === null ? [] : [{ field: "Why incomplete", before: null, after: reasonName(set.incompleteReasonId) }]),
+        ],
+        edits: [{ op: "create", type: "Set", ref: set.key, fields }],
         needs: [],
       });
     } else if (old) {
       const fields: Record<string, unknown> = {};
       if (set.setTypeId !== old.setTypeId) fields.setTypeId = set.setTypeId;
+      if ((set.band?.id ?? null) !== (old.band?.id ?? null)) fields.bandId = set.band?.id ?? null;
+      // A draft kept by an older page has no band or reason: read it as none.
+      if ((set.incompleteReasonId ?? null) !== (old.incompleteReasonId ?? null)) fields.incompleteReasonId = set.incompleteReasonId ?? null;
       const position = positions.get(set.key)!;
       if (position !== old.position) fields.position = position;
       if (Object.keys(fields).length > 0) {
         const lines = diffLines([
           ["Set type", typeName(old.setTypeId), typeName(set.setTypeId)],
+          ["Band", old.band?.label ?? null, set.band?.label ?? null],
+          ["Why incomplete", reasonName(old.incompleteReasonId), reasonName(set.incompleteReasonId)],
           ["Place in the show", `Set ${base.sets.findIndex((s) => s.key === set.key) + 1}`, title],
         ]);
         sets.push({ key: set.key, kind: "changed", title, lines, edits: [{ op: "update", type: "Set", id: set.id, rev: old.rev, fields }], needs: [] });
@@ -243,5 +271,7 @@ export function setChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoice[
     }
     segments.push(...segmentChanges(ctx, old ?? null, set, set.id === null ? { ref: set.key } : set.id, set.id === null ? [set.key] : [], workKindId));
   });
-  return [...sets, ...segments];
+  // A deleted set needs only the rows that have a change of their own (a row that did not change cannot be in it).
+  const known = new Set(segments.map((c) => c.key));
+  return [...sets, ...segments, ...deleted.map((c) => ({ ...c, needs: c.needs.filter((key) => known.has(key)) }))];
 }

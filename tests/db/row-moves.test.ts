@@ -8,7 +8,7 @@ import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
 import { draftOfData, editsOf } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
-import { breakBefore, relocate, removeRows, stepRow, summarizeRemoval } from "@/lib/shows/draft-moves";
+import { breakBefore, joinWithAbove, relocate, removeRows, removeSet, stepRow, summarizeRemoval, summarizeSet } from "@/lib/shows/draft-moves";
 import { resetDatabase } from "../support/reset-database";
 
 const db = getPrisma();
@@ -22,7 +22,7 @@ const asAdmin = async (roles: readonly Role[]) => {
   return admin;
 };
 
-async function entity(kind: "SET" | "SEGMENT" | "PERSON" | "LINEUP_ENTRY" | "SHOW" | "REFERENCE"): Promise<number> {
+async function entity(kind: "BAND" | "SET" | "SEGMENT" | "PERSON" | "LINEUP_ENTRY" | "SHOW" | "REFERENCE"): Promise<number> {
   return (await db.entity.create({ data: { kind } })).id;
 }
 
@@ -81,12 +81,43 @@ describe("moving rows across sets", () => {
   });
 
   it("saves a setbreak: a new set between the sets takes the rows after the break", async () => {
-    await saveDraft((d) => breakBefore(d, `seg-${rows[1]}`, d.sets[1].setTypeId));
+    const types = (await load()).setTypes;
+    await saveDraft((d) => breakBefore(d, `seg-${rows[1]}`, types));
     const after = await load();
     expect(after.sets).toHaveLength(3);
     expect(after.sets.map((s) => s.segments.map((x) => x.id))).toEqual([[rows[0]], [rows[1], rows[2]], []]);
     expect(after.sets.map((s) => s.id)).toContain(sets[1]);
     expect(after.sets[2].id).toBe(sets[1]);
+  });
+
+  it("saves a set's band and reason, and joins a set with the set above in one changeset", async () => {
+    const band = await db.band.create({ data: { id: await entity("BAND"), name: "Invented Band" } });
+    const reason = await db.incompleteReason.findFirstOrThrow({ orderBy: { id: "asc" } });
+    await saveDraft((d) => ({ ...d, sets: d.sets.map((s, i) => (i === 1 ? { ...s, band: { id: band.id, label: band.name }, incompleteReasonId: reason.id } : s)) }));
+    const stored = (await load()).sets[1];
+    expect(stored.band?.id).toBe(band.id);
+    expect(stored.incompleteReasonId).toBe(reason.id);
+    await saveDraft((d) => stepRow(d, `seg-${rows[2]}`, 1));
+    const before = await db.changeset.count();
+    await saveDraft((d) => joinWithAbove(d, `set-${sets[1]}`));
+    expect(await db.changeset.count()).toBe(before + 1);
+    const after = await load();
+    expect(after.sets.map((s) => s.id)).toEqual([sets[0]]);
+    expect(after.sets[0].segments.map((s) => s.id)).toEqual([rows[0], rows[1], rows[2]]);
+  });
+
+  it("deletes a set with its rows and what hangs from them in one changeset", async () => {
+    const note = await db.note.create({ data: { body: "A remark about row one." } });
+    await db.noteAttachment.create({ data: { noteId: note.id, entityId: rows[0] } });
+    const stored = await load();
+    expect(summarizeSet(draftOfData(stored), `set-${sets[0]}`)).toEqual({ rows: 3, attached: ["1 note"] });
+    const before = await db.changeset.count();
+    await saveDraft((d) => removeSet(d, `set-${sets[0]}`));
+    expect(await db.changeset.count()).toBe(before + 1);
+    expect((await load()).sets.map((s) => s.id)).toEqual([sets[1]]);
+    expect(await db.segment.count({ where: { setId: sets[0] } })).toBe(0);
+    expect(await db.note.count({ where: { id: note.id } })).toBe(0);
+    expect(await db.entity.count({ where: { id: sets[0] } })).toBe(0);
   });
 });
 

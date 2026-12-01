@@ -75,6 +75,11 @@ export interface DraftSet {
   rev: number;
   position: number;
   setTypeId: number;
+  /** The set's own band, when it differs from the show's. */
+  band: EditChoice | null;
+  incompleteReasonId: number | null;
+  /** A stored set the user deleted, with its rows. It stays in the list until the draft saves. */
+  removed?: boolean;
   /** In reading order: a container comes before its children. */
   segments: DraftSegment[];
 }
@@ -129,6 +134,8 @@ export function draftOfData(data: ShowEditData): DraftDoc {
       rev: set.rev,
       position: set.position,
       setTypeId: set.setTypeId,
+      band: set.band,
+      incompleteReasonId: set.incompleteReasonId,
       segments: set.segments.map((segment) => ({
         key: `seg-${segment.id}`,
         id: segment.id,

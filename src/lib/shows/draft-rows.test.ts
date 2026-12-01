@@ -21,9 +21,10 @@ const show: ShowEditData = {
   band: null,
   status: "TOOK_PLACE",
   bill: [],
-  sets: [{ id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "First set", segments: [] }],
+  sets: [{ id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "First set", band: null, incompleteReasonId: null, segments: [] }],
   notes: [],
   setTypes: [{ id: 1, label: "First set" }],
+  incompleteReasons: [],
   publicHref: null,
 };
 const SET = "set-20";

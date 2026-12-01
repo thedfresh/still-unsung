@@ -170,6 +170,77 @@ test.describe("setlist row actions", () => {
     expect(stored.filter((s) => s.setId === sets[1]).map((s) => s.id)).toEqual([rows.Delta]);
   });
 
+  test("sets: a setbreak, a drop onto an empty set, join, the set header, and a set delete saved in one changeset", async ({ page }) => {
+    const tag = randomBytes(3).toString("hex");
+    const { showId, sets, rows } = await seedShow(tag);
+    const reasonId = (await query<{ id: number }>(`INSERT INTO incomplete_reasons (name) VALUES ($1) RETURNING id`, [`assumed ${tag}`]))[0].id;
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto(`/admin/shows/${showId}/edit`);
+    await expect(row(page, tag, "Alpha")).toBeVisible();
+    const more = (name: string) => page.getByRole("button", { name: new RegExp(`^More for segment [\\d.]+ ${name} ${tag}$`) });
+    const sections = page.locator("section[aria-labelledby^='set-']");
+
+    // A setbreak before Bravo: the new set follows set 1, takes Bravo and Charlie, and has the next set type.
+    await more("Bravo").click();
+    await page.getByRole("menuitem", { name: "Setbreak before this row" }).click();
+    await expect.poll(() => layout(page, tag)).toEqual([["Alpha"], ["Bravo", "Charlie"], ["Delta"]]);
+    await expect(page.getByRole("heading", { name: "Set 2: Second set" })).toBeVisible();
+    await expect(sections.nth(1)).toContainText("2 rows");
+
+    // Add a set at the end, then drop Delta onto it while it is empty.
+    await page.getByRole("button", { name: "Add the set" }).click();
+    await expect.poll(() => layout(page, tag)).toEqual([["Alpha"], ["Bravo", "Charlie"], ["Delta"], []]);
+    // The two sets are taller than the screen, so the drag is sent as events instead of mouse moves.
+    const transfer = await page.evaluateHandle(() => new DataTransfer());
+    await row(page, tag, "Delta").getByTestId("drag-handle").dispatchEvent("dragstart", { dataTransfer: transfer });
+    await sections.nth(3).dispatchEvent("dragover", { dataTransfer: transfer });
+    await sections.nth(3).dispatchEvent("drop", { dataTransfer: transfer });
+    await expect.poll(() => layout(page, tag)).toEqual([["Alpha"], ["Bravo", "Charlie"], [], ["Delta"]]);
+
+    // An empty set goes at once. Set 3 is empty now.
+    await page.getByRole("button", { name: "Delete set 3", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Deleted set 3." })).toBeVisible();
+    await expect.poll(() => layout(page, tag)).toEqual([["Alpha"], ["Bravo", "Charlie"], ["Delta"]]);
+
+    // Join set 3 with the set above: the setbreak goes. The first set has no join button.
+    await expect(page.getByRole("button", { name: "Join set 1 with the set above" })).toBeDisabled();
+    await page.getByRole("button", { name: "Join set 3 with the set above" }).click();
+    await expect.poll(() => layout(page, tag)).toEqual([["Alpha"], ["Bravo", "Charlie", "Delta"]]);
+
+    // The header: the set band and why the set is incomplete are one step away.
+    await page.getByText("Band and why incomplete (set 1)").click();
+    await page.getByLabel("Why set 1 is incomplete").selectOption({ label: `assumed ${tag}` });
+    expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
+    await noSideways(page);
+
+    // A set with rows asks first, lists what goes, and the delete can be undone.
+    await page.getByRole("button", { name: "Delete set 2", exact: true }).click();
+    const ask = page.getByRole("alertdialog", { name: "Confirm the delete" });
+    await expect(ask).toContainText("Delete this set with its 3 rows?");
+    await ask.getByRole("button", { name: "Keep" }).click();
+    await expect(sections).toHaveCount(2);
+    await page.getByRole("button", { name: "Delete set 2", exact: true }).click();
+    await page.getByRole("button", { name: "Delete the set" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Deleted set 2 with 3 rows." })).toBeVisible();
+    await expect(sections).toHaveCount(1);
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(sections).toHaveCount(2);
+    await page.getByRole("button", { name: "Delete set 2", exact: true }).click();
+    await page.getByRole("button", { name: "Delete the set" }).click();
+    await expect(sections).toHaveCount(1);
+
+    // One changeset saves the reason, the moves and the deletes.
+    const draft = page.getByRole("region", { name: "Unsaved changes" });
+    await draft.getByRole("button", { name: "Review and save" }).click();
+    await page.getByRole("region", { name: "Review the changes" }).getByRole("button", { name: /^Save \d+ changes?$/ }).click();
+    await expect(draft).toContainText("No unsaved changes");
+    expect((await query<{ id: number; incompleteReasonId: number | null }>(`SELECT id, "incompleteReasonId" FROM sets WHERE "showId" = $1`, [showId]))).toEqual([{ id: sets[0], incompleteReasonId: reasonId }]);
+    expect((await query<{ id: number }>(`SELECT id FROM segments WHERE "setId" = $1`, [sets[0]])).map((r) => r.id)).toEqual([rows.Alpha]);
+    expect(await query(`SELECT 1 FROM segments WHERE id = ANY($1)`, [[rows.Bravo, rows.Charlie, rows.Delta]])).toHaveLength(0);
+    expect(await changesetsOf("segments", [rows.Bravo, rows.Charlie, rows.Delta])).toHaveLength(1);
+    expect(await changesetsOf("sets", [sets[1]])).toEqual(await changesetsOf("segments", [rows.Bravo]));
+  });
+
   test("a delete that takes records with it asks first, lists them, and saves them in one changeset", async ({ page }) => {
     const tag = randomBytes(3).toString("hex");
     const { showId, rows } = await seedShow(tag);

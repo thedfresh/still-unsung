@@ -57,6 +57,10 @@ export interface EditSet {
   position: number;
   setTypeId: number;
   setTypeName: string;
+  /** The set's own band, when it differs from the show's. */
+  band: EditChoice | null;
+  /** Why the setlist is incomplete, or null when nothing is claimed. */
+  incompleteReasonId: number | null;
   /** In reading order: a container comes before its children. */
   segments: EditSegment[];
 }
@@ -108,6 +112,7 @@ export interface ShowEditData {
   sets: EditSet[];
   notes: EditNote[];
   setTypes: EditChoice[];
+  incompleteReasons: EditChoice[];
   /** The kind a new work starts with: "Song" when the list has it, else the first kind. */
   defaultWorkKindId: number | null;
   /** The public page of the show, when it has one. */

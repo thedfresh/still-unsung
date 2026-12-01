@@ -18,6 +18,9 @@ export interface Destination {
   at: Extract<Placement, { kind: "end" | "before" | "after" }>;
 }
 
+/** The sets the user sees: a deleted set is out. */
+export const liveSets = (doc: DraftDoc): DraftSet[] => doc.sets.filter((set) => !set.removed);
+
 /** The keys of the live rows of the show, in reading order, for a Shift-click range. */
 export const rowKeys = (doc: DraftDoc): string[] => doc.sets.flatMap((set) => set.segments.filter(live).map((s) => s.key));
 
@@ -76,7 +79,13 @@ export function canStep(doc: DraftDoc, key: string, direction: -1 | 1): boolean 
   if (!set || !segment || segment.removed) return false;
   const spots = segmentSpots(set.segments, key);
   if (direction === -1 ? !spots.first : !spots.last) return true;
-  return segment.parentKey === null && doc.sets[doc.sets.indexOf(set) + direction] !== undefined;
+  return segment.parentKey === null && neighbourSet(doc, set, direction) !== undefined;
+}
+
+/** The set next to a set, up or down, skipping deleted sets. */
+function neighbourSet(doc: DraftDoc, set: DraftSet, direction: -1 | 1): DraftSet | undefined {
+  const sets = liveSets(doc);
+  return sets[sets.indexOf(set) + direction];
 }
 
 /** Move a row one place. Past the first or last row of a set it crosses into the next or the previous set. */
@@ -85,7 +94,7 @@ export function stepRow(doc: DraftDoc, key: string, direction: -1 | 1): DraftDoc
   if (!set || !canStep(doc, key, direction)) return doc;
   const spots = segmentSpots(set.segments, key);
   if (direction === -1 ? !spots.first : !spots.last) return moveSegment(doc, set.key, key, direction);
-  const other = doc.sets[doc.sets.indexOf(set) + direction];
+  const other = neighbourSet(doc, set, direction)!;
   if (direction === -1) return relocate(doc, [key], { setKey: other.key, at: { kind: "end" } });
   const first = other.segments.find((s) => s.parentKey === null && live(s));
   return relocate(doc, [key], { setKey: other.key, at: first ? { kind: "before", key: first.key } : { kind: "end" } });
@@ -122,7 +131,7 @@ export function nextSetTypeId(setTypes: EditChoice[], current: number | undefine
 
 const newSet = (doc: DraftDoc, setTypeId: number): { set: DraftSet; seq: number } => {
   const { key, seq } = newKey(doc, "set");
-  return { set: { key, id: null, rev: 0, position: 0, setTypeId, segments: [] }, seq };
+  return { set: { key, id: null, rev: 0, position: 0, setTypeId, band: null, incompleteReasonId: null, segments: [] }, seq };
 };
 
 /** Move rows to a new set at the end of the show. */
@@ -139,16 +148,103 @@ export function canBreakBefore(doc: DraftDoc, key: string): boolean {
   return !!set && !!segment && segment.parentKey === null && !segment.removed && !segmentSpots(set.segments, key).first;
 }
 
-/** A setbreak before a row: a new set follows its set, and this row and the rows after it go into it. */
-export function breakBefore(doc: DraftDoc, key: string, setTypeId: number): DraftDoc {
+const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+
+/**
+ * The number in a set type's label: "First set" and "Set 1" are 1. The plain type "Set" (the one
+ * main set) is also 1, and `plain` says so. Other types (Encore, Soundcheck) have none.
+ */
+function setNumberOf(label: string): { n: number; plain: boolean } | null {
+  const text = label.trim().toLowerCase();
+  if (text === "set") return { n: 1, plain: true };
+  const word = /^([a-z]+) set$/.exec(text);
+  if (word && ORDINALS.includes(word[1])) return { n: ORDINALS.indexOf(word[1]) + 1, plain: false };
+  const digit = /^set (\d+)$/.exec(text);
+  return digit ? { n: Number(digit[1]), plain: false } : null;
+}
+
+/** The type that has number `n`, in the style of `like` ("Set 2" or "Second set"). */
+function typeNumbered(setTypes: EditChoice[], n: number, like: string): EditChoice | undefined {
+  const digits = /\d/.test(like);
+  const found = setTypes.filter((t) => {
+    const number = setNumberOf(t.label);
+    return number !== null && !number.plain && number.n === n;
+  });
+  return found.find((t) => /\d/.test(t.label) === digits) ?? found[0];
+}
+
+const labelOf = (setTypes: EditChoice[], id: number) => setTypes.find((t) => t.id === id)?.label ?? "";
+
+/**
+ * A setbreak before a row: a new set follows its set, and this row and the rows after it go into
+ * it. The new set has the next numbered type ("Second set" after "First set"). A set with the
+ * plain type "Set" becomes "First set". The numbered sets after the new one count up by one, so
+ * the numbers stay in order. Encore and the other types stay as they are.
+ */
+export function breakBefore(doc: DraftDoc, key: string, setTypes: EditChoice[]): DraftDoc {
   const set = setOfRow(doc, key);
   if (!set || !canBreakBefore(doc, key)) return doc;
-  const { set: created, seq } = newSet(doc, setTypeId);
+  const here = setNumberOf(labelOf(setTypes, set.setTypeId));
+  const next = here ? typeNumbered(setTypes, here.n + 1, labelOf(setTypes, set.setTypeId)) : undefined;
+  const { set: created, seq } = newSet(doc, next?.id ?? nextSetTypeId(setTypes, set.setTypeId));
   const after = set.segments.filter((s) => s.parentKey === null && live(s));
   const from = after.findIndex((s) => s.key === key);
   const at = doc.sets.indexOf(set) + 1;
-  const sets = [...doc.sets.slice(0, at), created, ...doc.sets.slice(at)];
-  return relocate({ ...doc, seq, sets }, after.slice(from).map((s) => s.key), { setKey: created.key, at: { kind: "end" } });
+  const first = here?.plain && next ? typeNumbered(setTypes, 1, labelOf(setTypes, set.setTypeId)) : undefined;
+  const sets = doc.sets.map((s, i) => {
+    if (s === set && first) return { ...s, setTypeId: first.id };
+    if (i < at || s.removed || !next) return s;
+    const label = labelOf(setTypes, s.setTypeId);
+    const number = setNumberOf(label);
+    if (!number || number.plain || number.n < here!.n + 1) return s;
+    const shifted = typeNumbered(setTypes, number.n + 1, label);
+    return shifted ? { ...s, setTypeId: shifted.id } : s;
+  });
+  return relocate({ ...doc, seq, sets: [...sets.slice(0, at), created, ...sets.slice(at)] }, after.slice(from).map((s) => s.key), { setKey: created.key, at: { kind: "end" } });
+}
+
+// --- Sets: join, delete, restore ---
+
+/** The keys of the live rows of a set, children included. */
+export const setRowKeys = (doc: DraftDoc, setKey: string): string[] => (doc.sets.find((s) => s.key === setKey)?.segments ?? []).filter(live).map((s) => s.key);
+
+/** Whether a set can join the set above it: another set is above it. */
+export const canJoinAbove = (doc: DraftDoc, setKey: string): boolean => {
+  const set = doc.sets.find((s) => s.key === setKey);
+  return !!set && !set.removed && liveSets(doc).indexOf(set) > 0;
+};
+
+/** What a set takes with it when it is deleted: its rows, children included, and what hangs from them. */
+export const summarizeSet = (doc: DraftDoc, setKey: string): RemovalSummary => summarizeRemoval(doc, setRowKeys(doc, setKey));
+
+/** Mark a set deleted. A stored set stays in the list, with its rows marked, until the draft saves. */
+export function removeSet(doc: DraftDoc, setKey: string): DraftDoc {
+  if (!doc.sets.some((s) => s.key === setKey && !s.removed)) return doc;
+  const emptied = removeRows(doc, setRowKeys(doc, setKey));
+  // A new set with nothing left in it just goes.
+  const sets = emptied.sets.flatMap((s) => (s.key !== setKey ? [s] : s.id === null && s.segments.length === 0 ? [] : [{ ...s, removed: true }]));
+  return { ...emptied, sets };
+}
+
+/** Bring back a deleted set with its stored rows. */
+export function restoreSet(doc: DraftDoc, setKey: string): DraftDoc {
+  const set = doc.sets.find((s) => s.key === setKey);
+  if (!set?.removed) return doc;
+  const back = set.segments.filter((s) => s.removed).map((s) => s.key);
+  const restored = back.reduce((now, key) => restoreRow(now, key), doc);
+  return { ...restored, sets: restored.sets.map((s) => (s.key === setKey ? { ...s, removed: false } : s)) };
+}
+
+/**
+ * Join a set with the set above it: this setbreak goes. The rows move to the end of the set
+ * above, in order, and the set is deleted.
+ */
+export function joinWithAbove(doc: DraftDoc, setKey: string): DraftDoc {
+  const set = doc.sets.find((s) => s.key === setKey);
+  if (!set || !canJoinAbove(doc, setKey)) return doc;
+  const above = liveSets(doc)[liveSets(doc).indexOf(set) - 1];
+  const moved = relocate(doc, setRowKeys(doc, setKey), { setKey: above.key, at: { kind: "end" } });
+  return removeSet(moved, setKey);
 }
 
 // --- Delete and restore ---
