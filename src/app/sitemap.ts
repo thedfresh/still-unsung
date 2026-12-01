@@ -5,14 +5,17 @@ import { listPublicBandAddresses } from "@/lib/data/public/band";
 import { listPublicPersonAddresses } from "@/lib/data/public/person";
 import { listPublicPlaceAddresses } from "@/lib/data/public/place";
 import { listPublicShowAddresses } from "@/lib/data/public/show";
+import { listPublicShowYears } from "@/lib/data/public/show-list";
 import { listPublicWorkAddresses } from "@/lib/data/public/work";
 import { publicHref } from "@/lib/record-links";
+import { periodPath, yearPeriod } from "@/lib/shows/period";
 import { showViewHref } from "@/lib/shows/show-views";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 
 /**
  * The sitemap: the home page, the song list, the page of every public song (HSA-252), the place list
- * and the page of every public place at each level of the tree (HSA-253), and the plain
+ * and the page of every public place at each level of the tree (HSA-253), the show list and the
+ * page of every year with a counted show (HSA-251), and the plain
  * address of every public show, never a `?view=`
  * address (user, 2026-12-01). It reads at request time: the build has no database
  * (docs/CONVENTIONS.md, section 5).
@@ -20,15 +23,18 @@ import { siteOriginFromHeaders } from "@/lib/site-url";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
   const origin = siteOriginFromHeaders(await headers());
-  const [shows, works, places, bands, people] = await Promise.all([
+  const [shows, works, places, bands, people, years] = await Promise.all([
     listPublicShowAddresses(),
     listPublicWorkAddresses(),
     listPublicPlaceAddresses(),
     listPublicBandAddresses(),
     listPublicPersonAddresses(),
+    listPublicShowYears(),
   ]);
   return [
     { url: `${origin}/` },
+    { url: `${origin}/shows` },
+    ...years.map((year) => ({ url: `${origin}${periodPath(yearPeriod(year))}` })),
     { url: `${origin}/songs` },
     { url: `${origin}/places` },
     { url: `${origin}/bands` },
