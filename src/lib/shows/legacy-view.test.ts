@@ -25,8 +25,15 @@ describe("legacyParts", () => {
     expect(parts?.[1].text).toBe("Alpha > Beta > Alpha");
   });
 
-  it("shows a raw entry that holds JSON as formatted text", () => {
-    expect(legacyParts({ rawData: { setlist: ["A"] } })?.[0].text).toContain('"setlist"');
+  it("shows an object raw entry as one key: value line per key, in stored order", () => {
+    const text = legacyParts({
+      rawData: { verified: "Alpha, Beta > Gamma", Band: "Test Band", empty: "", none: null, extra: { a: [1] }, count: 2 },
+    })?.[0].text;
+    expect(text).toBe('verified: Alpha, Beta > Gamma\nBand: Test Band\nextra: {"a":[1]}\ncount: 2');
+  });
+
+  it("gives null for an object raw entry with only empty values", () => {
+    expect(legacyParts({ rawData: { a: "", b: null } })).toBeNull();
   });
 
   it("gives null when there is nothing to show", () => {

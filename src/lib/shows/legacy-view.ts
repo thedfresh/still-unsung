@@ -17,6 +17,20 @@ const asText = (value: unknown): string | null => {
   return text.trim() === "" ? null : text;
 };
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** A raw entry. An object gives one "key: value" line per key, in stored order; a nested value is compact JSON. */
+function rawText(value: unknown): string | null {
+  if (!isObject(value)) return asText(value);
+  const lines = Object.entries(value).flatMap(([key, item]) => {
+    if (item === null || item === undefined) return [];
+    const shown = typeof item === "string" || typeof item === "number" || typeof item === "boolean" ? String(item) : JSON.stringify(item);
+    return shown.trim() === "" ? [] : [`${key}: ${shown}`];
+  });
+  return lines.length > 0 ? lines.join("\n") : null;
+}
+
 function contributorLine(item: unknown): string | null {
   if (typeof item === "string") return asText(item);
   if (typeof item !== "object" || item === null) return null;
@@ -35,12 +49,12 @@ export function legacyParts(data: unknown): LegacyPart[] | null {
   const parts: LegacyPart[] = [];
   const credits = linesOf(json.contributors, contributorLine);
   if (credits.length > 0) parts.push({ label: "Contributor credits", lines: credits });
-  const text = (label: string, value: unknown) => {
-    const found = asText(value);
+  const text = (label: string, value: unknown, read = asText) => {
+    const found = read(value);
     if (found !== null) parts.push({ label, text: found });
   };
-  text("Raw entry", json.rawData);
-  text("Raw entry from GDSets", json.rawDataGdsets);
+  text("Raw entry", json.rawData, rawText);
+  text("Raw entry from GDSets", json.rawDataGdsets, rawText);
   text("Old private notes", json.privateNotes);
   text("Original billing text", json.billing);
   const lines = linesOf(json.contributorLinesInPublicNotes, asText);
