@@ -1,9 +1,33 @@
 import { MarkdownBody } from "@/components/ui/markdown-body";
-import type { PublicNote, PublicRecording } from "@/lib/data/public/show-types";
-import type { Footnote, StageTalkEntry } from "@/lib/shows/setlist";
+import type { PublicLineupLine, PublicNote, PublicRecording } from "@/lib/data/public/show-types";
+import { lineupText, type Footnote, type StageTalkEntry } from "@/lib/shows/setlist";
 
-const HEADING = "mb-2 text-lead font-semibold text-band-ink";
+export const HEADING = "mb-2 text-lead font-semibold text-band-ink";
 
+/** The notes behind the setlist's markers. */
+export function Footnotes({ footnotes }: { footnotes: Footnote[] }) {
+  if (footnotes.length === 0) return null;
+  return (
+    <section aria-labelledby="setlist-notes">
+      <h2 id="setlist-notes" className={HEADING}>
+        Notes on the setlist
+      </h2>
+      <ol role="list" className="flex flex-col gap-1 text-small">
+        {footnotes.map((note) => (
+          <li key={note.number} id={`footnote-${note.number}`} className="flex gap-2">
+            <span className="min-w-6 font-semibold">{note.number}.</span>
+            <div>{note.markdown ? <MarkdownBody source={note.text} /> : note.text}</div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/**
+ * Stage talk and interview segments, by their public summary only: never the words as heard
+ * (until HSA-199 is decided). A talk with no summary yet says so.
+ */
 export function StageTalk({ entries }: { entries: StageTalkEntry[] }) {
   if (entries.length === 0) return null;
   return (
@@ -13,8 +37,13 @@ export function StageTalk({ entries }: { entries: StageTalkEntry[] }) {
       </h2>
       <ol role="list" className="flex flex-col gap-2">
         {entries.map((entry) => (
-          <li key={entry.id}>
-            {entry.summary} <span className="text-small text-muted">({entry.setLabel})</span>
+          <li key={entry.id} id={`talk-${entry.number}`} className="border-l-4 border-band-border pl-3">
+            <span className="text-small font-semibold text-body">
+              Talk {entry.number}
+              {entry.title ? `, from the interview ${entry.title}` : ""}
+              {entry.setLabel ? ` (${entry.setLabel})` : ""}:
+            </span>{" "}
+            {entry.summary ?? <span className="italic text-body">No summary yet.</span>}
           </li>
         ))}
       </ol>
@@ -38,36 +67,34 @@ export function ShowNotes({ notes }: { notes: PublicNote[] }) {
   );
 }
 
-/** The numbered footnotes of the complete view. */
-export function Footnotes({ footnotes }: { footnotes: Footnote[] }) {
-  if (footnotes.length === 0) return null;
+/** Who played, with instruments. "From the band's lineup" when the show has no lineup entry of its own. */
+export function Lineup({ lineup, fromBand }: { lineup: PublicLineupLine[]; fromBand: boolean }) {
+  if (lineup.length === 0) return null;
   return (
-    <section aria-labelledby="footnotes">
-      <h2 id="footnotes" className={HEADING}>
-        Footnotes
+    <section aria-labelledby="lineup">
+      <h2 id="lineup" className={HEADING}>
+        Who played
       </h2>
-      <ol role="list" className="flex flex-col gap-2">
-        {footnotes.map((note) => (
-          <li key={note.number} id={`footnote-${note.number}`} className="flex gap-2">
-            <span className="font-semibold">[{note.number}]</span>
-            <div>{note.markdown ? <MarkdownBody source={note.text} /> : note.text}</div>
-          </li>
+      <ul role="list" className="flex flex-col gap-1">
+        {lineup.map((line) => (
+          <li key={line.id}>{lineupText(line)}</li>
         ))}
-      </ol>
+      </ul>
+      {fromBand && <p className="mt-1 text-small text-body">From the band&apos;s lineup on this date.</p>}
     </section>
   );
 }
 
 function RecordingLine({ recording }: { recording: PublicRecording }) {
   const facts = [
-    recording.type,
-    recording.taper ? `recorded by ${recording.taper}` : null,
+    // The taper belongs to the Sources view (the view-level grid).
+    recording.type ?? "Recording",
     recording.lengthMinutes !== null ? `${recording.lengthMinutes} minutes` : null,
-    recording.inCirculation ? null : "not in circulation",
+    recording.inCirculation ? "in circulation" : "not in circulation",
   ].filter(Boolean);
   return (
     <li>
-      {facts.length > 0 ? facts.join("; ") : "Recording"}
+      {facts.join("; ")}
       {recording.links.map((link) => (
         <span key={link.url}>
           {" "}
@@ -81,7 +108,7 @@ function RecordingLine({ recording }: { recording: PublicRecording }) {
   );
 }
 
-/** A plain list of recordings, with links. The full recording card is a later ticket. */
+/** The recordings: type, length, in circulation, with links. */
 export function Recordings({ recordings }: { recordings: PublicRecording[] }) {
   if (recordings.length === 0) return null;
   return (

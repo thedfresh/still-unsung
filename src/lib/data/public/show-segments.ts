@@ -1,0 +1,79 @@
+import { dropWithJoins } from "@/lib/shows/join-chain";
+import type { PublicNoteRow, PublicSegmentRow, SegmentStructureRow } from "./show-queries";
+import type { PublicLineupLine, PublicNote, PublicSegment, PublicVocal } from "./show-types";
+import { publicName } from "./visibility";
+
+export function groupNotes(rows: PublicNoteRow[]): Map<number, PublicNote[]> {
+  const out = new Map<number, PublicNote[]>();
+  for (const row of rows) out.set(row.entityId, [...(out.get(row.entityId) ?? []), row.note]);
+  return out;
+}
+
+/** What a set's segments are built from. */
+export interface SegmentParts {
+  childrenOf: Map<number | null, SegmentStructureRow[]>;
+  details: Map<number, PublicSegmentRow>;
+  notes: Map<number, PublicNote[]>;
+  lineup: Map<number, PublicLineupLine[]>;
+}
+
+/** One segment with its children. A node is a structure row plus, for a public one, its details. */
+interface Node {
+  structure: SegmentStructureRow;
+  detail: PublicSegmentRow | null;
+  joinsNext: boolean;
+}
+
+function vocalsOf(row: PublicSegmentRow): PublicVocal[] {
+  return row.vocals.map((vocal) => ({
+    id: vocal.id,
+    name: publicName(vocal.person),
+    role: vocal.role,
+    scoped: vocal.passageId !== null || Boolean(vocal.scopeNote),
+  }));
+}
+
+function segmentOf(row: PublicSegmentRow, joinsNext: boolean, parts: SegmentParts): PublicSegment {
+  const work = row.work && row.work.entity.isPublic ? row.work : null;
+  const tune = row.tuneFromWork;
+  return {
+    id: row.id,
+    workId: work?.id ?? null,
+    workTitle: work?.title ?? null,
+    workIsHidden: row.work !== null && !row.work.entity.isPublic,
+    workCertainty: row.workCertainty,
+    // A segment with no work (an unknown song, talk) is not held back by a work kind.
+    workCounts: row.work ? row.work.workKind.tickedByDefault : true,
+    delivery: row.delivery,
+    extent: row.extent,
+    portionNote: row.portionNote,
+    playedCertainty: row.playedCertainty,
+    cutAtStart: row.cutAtStart,
+    cutAtEnd: row.cutAtEnd,
+    hasGaps: row.hasGaps,
+    tuneFrom: tune ? { title: tune.entity.isPublic ? tune.title : null, certainty: row.tuneFromCertainty } : null,
+    joinsNext,
+    summary: row.summary,
+    deliveredBy: publicName(row.deliveredBy),
+    deliveredByCertainty: row.deliveredByCertainty,
+    vocals: vocalsOf(row),
+    lineup: parts.lineup.get(row.id) ?? [],
+    notes: parts.notes.get(row.id) ?? [],
+    children: buildLevel(row.id, parts),
+  };
+}
+
+/**
+ * The public segments of one level, in order. Private segments drop out and the segue chain
+ * carries across them. Children of a private segment are never reached, so they drop out too.
+ */
+export function buildLevel(parentId: number | null, parts: SegmentParts): PublicSegment[] {
+  const nodes: Node[] = (parts.childrenOf.get(parentId) ?? []).map((structure) => ({
+    structure,
+    detail: parts.details.get(structure.id) ?? null,
+    joinsNext: structure.joinsNext === "RUNS_INTO",
+  }));
+  return dropWithJoins(nodes, (node) => node.detail !== null && node.structure.entity.isPublic).map((node) =>
+    segmentOf(node.detail as PublicSegmentRow, node.joinsNext, parts),
+  );
+}

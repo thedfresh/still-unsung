@@ -592,15 +592,21 @@ its `Entity.isPublic` is true (`visibility.ts`).
 
 - **Explicit selects only.** A public read lists its fields with `select`, never `include`. It
   never selects a private field: `Show.legacyData`, `Segment.wordsAsHeard`, a private note, a
-  citation, or the wording of a rendition. (review; test: `tests/db/public-show.test.ts` and
-  `tests/e2e/public-show.spec.ts` seed a private value of each kind and search the result and the HTML)
+  citation's excerpt, note, place or contributor name, or the wording of a rendition. A citation
+  gives its kinds only (source kind, recording type, "a contributor"), for the sources line.
+  (review; test: `tests/db/public-show.test.ts` and `tests/e2e/public-show.spec.ts` seed a private
+  value of each kind and search the result and the HTML)
 - **A name of a related record** (band, place, work, person) shows only when that record is public
   (`publicName`). A private work gives the row "Title not public".
 - **Hidden segments keep the structure.** The layer reads a private segment's order and join mark
   only, so a segue chain stays true across it (`dropWithJoins`). Its children are hidden too.
 - **The show page** is `/shows/<slug>`. `src/proxy.ts` gives an unknown or private slug a real 404.
-  The setlist views are `?view=standard` (default) and `?view=complete`, plain links.
-  The rules for both views live in `src/lib/shows/setlist.ts`.
+  The plain address is the Show view, the only indexed one; `?view=details` and `?view=sources`
+  are the other views (plain links), and each carries a canonical link to the plain address. The
+  old `?view=complete` gets a 301 to the plain address in the proxy. The sitemap
+  (`src/app/sitemap.ts`) lists only plain addresses. Addresses: `src/lib/shows/show-views.ts`.
+  The Show view's setlist rules live in `src/lib/shows/setlist.ts`; numbering and counting in
+  `src/lib/shows/numbering.ts`; the sources line in `src/lib/shows/sources-line.ts`.
 - **Not cached yet.** The page reads fresh on each request, because nothing refreshes a cache after
   an agent edit (section 5). The first cached public page adds the tags and the stale-data test.
 

@@ -1,11 +1,13 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@/generated/prisma/client";
-import { getAdjacentPublicShows, getPublicShow, publicShowExists } from "@/lib/data/public/show";
+import { getAdjacentPublicShows, getPublicShow, listPublicShowAddresses, publicShowExists } from "@/lib/data/public/show";
 import { getPrisma } from "@/lib/db";
 import { jsonLdText, showJsonLd } from "@/lib/json-ld";
+import { countSongs, numberSongs } from "@/lib/shows/numbering";
 import { showSummary } from "@/lib/shows/public-words";
-import { buildSetlist, stageTalk } from "@/lib/shows/setlist";
+import { buildShowSetlist } from "@/lib/shows/setlist";
+import { sourcesLine } from "@/lib/shows/sources-line";
 import { resetDatabase } from "../support/reset-database";
 import { seedPublicShow, type PublicShowFixture } from "../support/public-show-seed";
 
@@ -31,23 +33,29 @@ afterAll(async () => {
   await counting.$disconnect();
 });
 
+async function load() {
+  const show = await getPublicShow(fixture.slug, db);
+  expect(show).not.toBeNull();
+  return show!;
+}
+
 describe("getPublicShow", () => {
   it("returns the fixture show with its sets, notes, bill and recording", async () => {
-    const show = await getPublicShow(fixture.slug, db);
-    expect(show).not.toBeNull();
-    expect(show?.date).toMatchObject({ dateYear: 1980, dateMonth: 11, dateDay: 14 });
-    expect(show?.sets.map((set) => set.label)).toHaveLength(2);
-    expect(show?.bill.map((entry) => entry.role)).toEqual(["opener"]);
-    expect(show?.notes).toHaveLength(1);
-    expect(show?.recordings).toHaveLength(1);
-    expect(show?.recordings[0].links[0].url).toBe(`https://example.test/details/test-${fixture.slug.split("-").pop()}`);
+    const show = await load();
+    expect(show.date).toMatchObject({ dateYear: 1980, dateMonth: 11, dateDay: 14 });
+    expect(show.sets.map((set) => set.label)).toHaveLength(2);
+    expect(show.bill.map((entry) => entry.role)).toEqual(["opener"]);
+    expect(show.notes).toHaveLength(1);
+    expect(show.recordings).toHaveLength(1);
+    expect(show.recordings[0].links[0].url).toBe(`https://example.test/details/test-${fixture.slug.split("-").pop()}`);
   });
 
   it("leaves nothing private in the result, anywhere", async () => {
-    const show = await getPublicShow(fixture.slug, db);
+    const show = await load();
     const text = JSON.stringify(show);
     for (const secret of fixture.secret) expect(text, secret).not.toContain(secret);
-    const page = `${jsonLdText(showJsonLd(show!))} ${showSummary(show!)}`;
+    const setlist = buildShowSetlist(show.sets);
+    const page = `${jsonLdText(showJsonLd(show))} ${showSummary(show)} ${JSON.stringify(setlist)} ${sourcesLine(show.citations).join(" ")}`;
     for (const secret of fixture.secret) expect(page, secret).not.toContain(secret);
   });
 
@@ -59,53 +67,86 @@ describe("getPublicShow", () => {
   });
 
   it("shows no title for a work that is not public, and keeps the private segment out", async () => {
-    const show = await getPublicShow(fixture.slug, db);
-    const rows = buildSetlist(show!.sets, "complete").sets[0].rows;
-    expect(rows.map((row) => row.title)).toContain("Title not public");
-    // Alpha, Tease, Gamma, Delta, the hidden-title row, the suite: the private segment is not a row.
-    expect(rows).toHaveLength(6);
+    const items = buildShowSetlist((await load()).sets).sets[0].items;
+    expect(items.map((item) => item.title)).toContain("Title not public");
+    // Alpha, Tease, Gamma, Delta, a talk, the hidden-title row, the suite: the private segments are not items.
+    expect(items).toHaveLength(7);
   });
 
-  it("keeps the segue chain across a private segment", async () => {
-    const show = await getPublicShow(fixture.slug, db);
-    const complete = buildSetlist(show!.sets, "complete").sets[0].rows;
+  it("keeps the segue chain across a private segment, and shows the fragment inline", async () => {
+    const items = buildShowSetlist((await load()).sets).sets[0].items;
     // Alpha runs into a private segment, which runs into the tease: Alpha still runs into it.
-    expect(complete[0].joinsNext).toBe(true);
-    expect(complete[1].title).toContain("Tease");
-    // In the standard view the tease is left out. It does not run into Gamma, so Alpha ends the chain.
-    const standard = buildSetlist(show!.sets, "standard").sets[0].rows;
-    expect(standard.map((row) => row.title)).not.toContainEqual(expect.stringContaining("Tease"));
-    expect(standard[0].joinsNext).toBe(false);
+    expect(items[0].joinsNext).toBe(true);
+    expect(items[1].title).toContain("Tease");
+    expect(items[1].footnotes).not.toEqual([]);
   });
 
-  it("builds the complete view with fragment, portion and footnotes, and the standard view without them", async () => {
-    const show = await getPublicShow(fixture.slug, db);
-    const complete = buildSetlist(show!.sets, "complete");
-    expect(complete.footnotes.map((note) => note.text)).toEqual(
-      expect.arrayContaining([expect.stringContaining("last verse only"), expect.stringContaining("Public segment note")]),
+  it("gives the songs their footnotes: partial with its portion, a cut, a public note, a singer, a guest", async () => {
+    const setlist = buildShowSetlist((await load()).sets);
+    const texts = setlist.footnotes.map((note) => note.text);
+    expect(texts).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^Partial: last verse only/),
+        "The recording starts after the song began.",
+        expect.stringContaining("Public segment note"),
+        expect.stringMatching(/^Sung by Guest Singer/),
+        expect.stringMatching(/^With Song Guest .* \(zither .*\), guest\.$/),
+      ]),
     );
-    expect(complete.sets[0].rows.find((row) => row.title.startsWith("Tease"))?.marks).toContain("fragment");
-    expect(complete.sets[0].rows.find((row) => row.title.startsWith("Gamma"))?.marks).toContain("partial");
-    const standard = buildSetlist(show!.sets, "standard");
-    expect(standard.footnotes).toEqual([]);
-    expect(standard.sets[0].rows.find((row) => row.title.startsWith("Gamma"))?.marks).toEqual(["partial"]);
+    expect(setlist.sets[0].items[0].aside).toMatch(/^to the tune of Gamma/);
   });
 
   it("lists the public summary of each talk segment and no private one", async () => {
-    const show = await getPublicShow(fixture.slug, db);
-    expect(stageTalk(show!.sets).map((entry) => entry.summary)).toEqual([expect.stringContaining("A talk about the weather")]);
+    expect(buildShowSetlist((await load()).sets).talk.map((entry) => entry.summary)).toEqual([expect.stringContaining("A talk about the weather")]);
   });
 
-  it("puts the children of a suite under it and drops a private child", async () => {
-    const show = await getPublicShow(fixture.slug, db);
-    const suite = buildSetlist(show!.sets, "complete").sets[0].rows.find((row) => row.title.startsWith("Beta"));
+  it("puts the children of a suite inside it and drops a private child", async () => {
+    const suite = buildShowSetlist((await load()).sets).sets[0].items.find((item) => item.title.startsWith("Beta"));
     expect(suite?.children.map((child) => child.title)).toEqual([expect.stringContaining("Delta")]);
+  });
+
+  it("numbers and counts by the counting rules", async () => {
+    const show = await load();
+    // Alpha, Gamma (partial), Delta, the private-title song, Delta again in the suite (continued),
+    // Beta in the encore: the suite itself takes no number, and the tease is a fragment.
+    const count = countSongs(show.sets);
+    expect(count.songs).toBe(5);
+    expect(count.fragments).toEqual([{ title: expect.stringContaining("Tease"), aborted: false }]);
+    const numbers = [...numberSongs(show.sets).values()].filter((n) => n.continued);
+    expect(numbers).toHaveLength(1);
+    expect(showSummary(show)).toMatch(/: 5 songs and a fragment of Tease /);
+  });
+
+  it("builds the lineup from the band's members on the date, with the show's guests", async () => {
+    const show = await load();
+    expect(show.lineup.map((line) => [line.name.split(" ").slice(0, 2).join(" "), line.role, line.instruments.length])).toEqual([
+      ["Band Member", "member", 1],
+      ["Show Guest", "guest", 0],
+    ]);
+    expect(show.lineupFromBand).toBe(false);
+  });
+
+  it("gives the show group, the kinds of evidence, what was written about it and what mentions it", async () => {
+    const show = await load();
+    expect(show.groups.map((group) => group.name)).toEqual([expect.stringMatching(/^Spring Tour/)]);
+    // The setlist's source has no kind; the recording was listened to; the poster is a public source.
+    expect(sourcesLine(show.citations)).toEqual(["source", expect.stringMatching(/recording, listened$/), expect.stringMatching(/^poster /)]);
+    expect(show.writtenAbout.map((item) => item.title)).toEqual([expect.stringMatching(/^Book About The Show/)]);
+    expect(show.mentionedIn).toEqual([expect.objectContaining({ label: "March 2, 1981", showSlug: expect.stringMatching(/^1981-03-02-/) })]);
   });
 
   it("runs a fixed number of queries, whatever the show holds", async () => {
     queries = 0;
     await getPublicShow(fixture.slug, counting);
-    expect(queries).toBeLessThanOrEqual(7);
+    expect(queries).toBeLessThanOrEqual(10);
+  });
+});
+
+describe("listPublicShowAddresses", () => {
+  it("lists the public shows with a slug, and no private one", async () => {
+    const slugs = (await listPublicShowAddresses(db)).map((row) => row.slug);
+    expect(slugs).toContain(fixture.slug);
+    for (const secret of fixture.secret) expect(slugs).not.toContain(secret);
   });
 });
 
@@ -117,10 +158,10 @@ describe("getAdjacentPublicShows", () => {
   }
 
   it("finds the neighbours in date order, skips private shows, and puts a year-only date first", async () => {
-    await addShow("a-1979", 1979, null, null);
     await addShow("b-1980-year", 1980, null, null);
     await addShow("c-private", 1980, 11, 15, false);
     await addShow("d-1980-12", 1980, 12, 1);
+    await addShow("a-1979", 1979, null, null);
     const { prev, next } = await getAdjacentPublicShows(fixture.showId, db);
     expect(prev?.slug).toBe("b-1980-year");
     expect(next?.slug).toBe("d-1980-12");

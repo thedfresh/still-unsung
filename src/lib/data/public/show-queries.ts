@@ -40,7 +40,12 @@ export function loadPublicShow(db: PrismaClient, slug: string) {
           names: { where: PUBLIC_ENTITY, orderBy: { position: "desc" }, take: 1, select: { name: true } },
         },
       },
-      band: { select: { name: true, slug: true, isHunterBand: true, ...ENTITY_FLAG } },
+      band: { select: { id: true, name: true, slug: true, isHunterBand: true, ...ENTITY_FLAG } },
+      groups: {
+        where: { ...PUBLIC_ENTITY, showGroup: PUBLIC_ENTITY },
+        orderBy: { id: "asc" },
+        select: { showGroup: { select: { id: true, name: true, showGroupKind: { select: { name: true } } } } },
+      },
       bill: {
         where: PUBLIC_ENTITY,
         orderBy: { position: "asc" },
@@ -68,7 +73,7 @@ export function loadPublicSets(db: PrismaClient, showId: number) {
     orderBy: { position: "asc" },
     select: {
       id: true,
-      setType: { select: { name: true, displayName: true } },
+      setType: { select: { name: true, displayName: true, includeInStats: true } },
       band: { select: { name: true, ...ENTITY_FLAG } },
     },
   });
@@ -98,9 +103,21 @@ export function loadPublicSegments(db: PrismaClient, ids: number[]) {
       extent: true,
       portionNote: true,
       summary: true,
+      playedCertainty: true,
+      cutAtStart: true,
+      cutAtEnd: true,
+      hasGaps: true,
       workCertainty: true,
-      work: { select: { title: true, ...ENTITY_FLAG } },
+      work: { select: { id: true, title: true, workKind: { select: { tickedByDefault: true } }, ...ENTITY_FLAG } },
+      tuneFromCertainty: true,
+      tuneFromWork: { select: { title: true, ...ENTITY_FLAG } },
       deliveredBy: NAMED,
+      deliveredByCertainty: true,
+      vocals: {
+        where: PUBLIC_ENTITY,
+        orderBy: { id: "asc" },
+        select: { id: true, role: true, passageId: true, scopeNote: true, person: NAMED },
+      },
     },
   });
 }

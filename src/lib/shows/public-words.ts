@@ -1,7 +1,7 @@
 /** Plain words for the public show page. Pure functions: no database, no React. */
 import type { PublicCertainty, PublicDateParts, PublicShow } from "@/lib/data/public/show-types";
 import { certaintyNote } from "@/lib/shows/review-words";
-import { isTalk } from "@/lib/shows/setlist";
+import { countSongs, type SongCount } from "@/lib/shows/numbering";
 
 const MONTHS = [
   "January",
@@ -80,22 +80,31 @@ export function showSummary(show: PublicShow): string {
   const performer = show.band?.name ?? "Robert Hunter";
   const when = publicDate(show.date);
   const where = show.placeName ? ` at ${show.placeName}` : "";
-  const first = `The archive records a show by ${performer}${where}${show.date.dateYear === null ? "" : ` on ${when.text}`}.`;
-  const songs = show.sets.reduce((n, set) => n + countSongs(set.segments), 0);
-  const parts: string[] = [];
-  if (show.sets.length > 0) {
-    parts.push(`${show.sets.length} ${show.sets.length === 1 ? "set" : "sets"}`);
-    parts.push(`${songs} ${songs === 1 ? "song segment" : "song segments"}`);
-  }
-  if (show.recordings.length > 0) {
-    parts.push(`${show.recordings.length} ${show.recordings.length === 1 ? "recording" : "recordings"}`);
-  }
-  return parts.length > 0 ? `${first} In this archive it has ${parts.join(", ")}.` : `${first} The archive holds no setlist for it yet.`;
+  const first = `The archive records a show by ${performer}${where}${show.date.dateYear === null ? "" : ` on ${when.text}`}`;
+  const count = countWords(countSongs(show.sets));
+  const setlist = show.sets.length === 0 ? `${first}. The archive holds no setlist for it yet.` : count ? `${first}: ${count}.` : `${first}.`;
+  const n = show.recordings.length;
+  return n > 0 ? `${setlist} The archive lists ${n} ${n === 1 ? "recording" : "recordings"} of it.` : setlist;
 }
 
-function countSongs(segments: PublicShow["sets"][number]["segments"]): number {
-  return segments.reduce(
-    (n, segment) => n + (isTalk(segment) ? 0 : 1) + countSongs(segment.children),
-    0,
-  );
+/** "a, b and c". */
+function joinWords(parts: string[]): string {
+  return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
+/**
+ * The count in words, by the counting rules: "23 songs and a fragment of Heart Of Glass". More
+ * than three fragments are given as a number. Empty when the setlist has no song and no fragment.
+ */
+export function countWords(count: SongCount): string {
+  const parts: string[] = [];
+  if (count.songs > 0) parts.push(`${count.songs} ${count.songs === 1 ? "song" : "songs"}`);
+  if (count.fragments.length > 3) {
+    parts.push(`${count.fragments.length} fragments`);
+  } else {
+    for (const fragment of count.fragments) {
+      parts.push(fragment.aborted ? `an aborted ${fragment.title ?? "song"}` : `a fragment of ${fragment.title ?? "a song"}`);
+    }
+  }
+  return joinWords(parts);
 }

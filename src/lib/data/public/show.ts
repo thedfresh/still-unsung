@@ -1,7 +1,8 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { dropWithJoins } from "@/lib/shows/join-chain";
 import { showStatusWords } from "@/lib/shows/review-words";
+import { buildCitationKinds, buildLineup, buildMentions, buildWrittenAbout } from "./show-more";
+import { loadCitationKinds, loadLineup, loadMentions, loadPublicShowAddresses, loadWrittenAbout } from "./show-more-queries";
 import {
   loadPublicNotes,
   loadPublicSegments,
@@ -9,68 +10,13 @@ import {
   loadPublicShow,
   loadRecordingLinks,
   loadSegmentStructure,
-  type PublicNoteRow,
-  type PublicSegmentRow,
   type PublicShowRow,
   type RecordingLinkRow,
   type SegmentStructureRow,
 } from "./show-queries";
-import type {
-  PublicNote,
-  PublicRecording,
-  PublicSegment,
-  PublicSet,
-  PublicShow,
-  PublicShowLink,
-} from "./show-types";
+import { buildLevel, groupNotes } from "./show-segments";
+import type { PublicDateParts, PublicRecording, PublicSet, PublicShow, PublicShowLink } from "./show-types";
 import { publicName } from "./visibility";
-
-function groupNotes(rows: PublicNoteRow[]): Map<number, PublicNote[]> {
-  const out = new Map<number, PublicNote[]>();
-  for (const row of rows) out.set(row.entityId, [...(out.get(row.entityId) ?? []), row.note]);
-  return out;
-}
-
-/** One segment with its children. A node is a structure row plus, for a public one, its details. */
-interface Node {
-  structure: SegmentStructureRow;
-  detail: PublicSegmentRow | null;
-  joinsNext: boolean;
-}
-
-/**
- * The public segments of one level, in order. Private segments drop out and the segue chain
- * carries across them. Children of a private segment are never reached, so they drop out too.
- */
-function buildLevel(
-  parentId: number | null,
-  childrenOf: Map<number | null, SegmentStructureRow[]>,
-  details: Map<number, PublicSegmentRow>,
-  notes: Map<number, PublicNote[]>,
-): PublicSegment[] {
-  const nodes: Node[] = (childrenOf.get(parentId) ?? []).map((structure) => ({
-    structure,
-    detail: details.get(structure.id) ?? null,
-    joinsNext: structure.joinsNext === "RUNS_INTO",
-  }));
-  return dropWithJoins(nodes, (node) => node.detail !== null && node.structure.entity.isPublic).map((node): PublicSegment => {
-    const row = node.detail as PublicSegmentRow;
-    return {
-      id: row.id,
-      workTitle: row.work && row.work.entity.isPublic ? row.work.title : null,
-      workIsHidden: row.work !== null && !row.work.entity.isPublic,
-      workCertainty: row.workCertainty,
-      delivery: row.delivery,
-      extent: row.extent,
-      portionNote: row.portionNote,
-      joinsNext: node.joinsNext,
-      summary: row.summary,
-      deliveredBy: publicName(row.deliveredBy),
-      notes: notes.get(row.id) ?? [],
-      children: buildLevel(row.id, childrenOf, details, notes),
-    };
-  });
-}
 
 function buildRecordings(show: PublicShowRow, links: RecordingLinkRow[]): PublicRecording[] {
   return show.recordings.map((rec): PublicRecording => ({
@@ -101,58 +47,82 @@ function placeNameOf(show: PublicShowRow): string | null {
   return show.place && show.place.entity.isPublic ? (show.place.names[0]?.name ?? null) : null;
 }
 
+function dateOf(show: PublicShowRow): PublicDateParts {
+  return {
+    dateYear: show.dateYear,
+    dateMonth: show.dateMonth,
+    dateDay: show.dateDay,
+    dateEndYear: show.dateEndYear,
+    dateEndMonth: show.dateEndMonth,
+    dateEndDay: show.dateEndDay,
+    dateAsWritten: show.dateAsWritten,
+    dateCertainty: show.dateCertainty,
+  };
+}
+
+function statusWordsOf(show: PublicShowRow): string | null {
+  if (show.status === "TOOK_PLACE" && show.statusCertainty === "CONFIRMED") return null;
+  return `${showStatusWords(show.status)}${show.statusCertainty === "CONFIRMED" ? "" : ` (${show.statusCertainty.toLowerCase()})`}`;
+}
+
 /**
  * Everything the public show page needs, by slug. Null when no public show has the slug. It
- * runs a fixed number of queries (seven at most), whatever the number of sets and segments.
+ * runs a fixed number of queries (ten at most), whatever the number of sets and segments.
  * Private records never leave this function: it selects public fields of public records only.
  */
 export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()): Promise<PublicShow | null> {
   const show = await loadPublicShow(db, slug);
   if (!show || show.slug === null) return null;
   const sets = await loadPublicSets(db, show.id);
-  const structure = await loadSegmentStructure(
-    db,
-    sets.map((set) => set.id),
-  );
+  const setIds = sets.map((set) => set.id);
+  const structure = await loadSegmentStructure(db, setIds);
   const publicIds = structure.filter((row) => row.entity.isPublic).map((row) => row.id);
-  const [details, noteRows, linkRows] = await Promise.all([
+  const bandId = show.band && show.band.entity.isPublic ? show.band.id : null;
+  const recordingIds = show.recordings.map((rec) => rec.id);
+  const [details, noteRows, linkRows, lineupRows, aboutRows, mentionRows] = await Promise.all([
     loadPublicSegments(db, publicIds),
-    loadPublicNotes(db, [show.id, ...sets.map((set) => set.id), ...publicIds]),
-    loadRecordingLinks(
-      db,
-      show.recordings.map((rec) => rec.id),
-    ),
+    loadPublicNotes(db, [show.id, ...setIds, ...publicIds]),
+    loadRecordingLinks(db, recordingIds),
+    loadLineup(db, { bandId, showId: show.id, setIds, segmentIds: publicIds }),
+    loadWrittenAbout(db, show.id),
+    loadMentions(db, show.id),
   ]);
+  // The evidence behind the show and its public parts. A band member's entry is the band's, not the show's.
+  const citedIds = [
+    show.id,
+    ...setIds,
+    ...publicIds,
+    ...recordingIds,
+    ...show.bill.map((entry) => entry.id),
+    ...lineupRows.filter((row) => row.bandId === null).map((row) => row.id),
+  ];
+  const citationRows = await loadCitationKinds(db, citedIds);
   const notes = groupNotes(noteRows);
+  const date = dateOf(show);
+  const lineup = buildLineup(lineupRows, date);
   const detailById = new Map(details.map((row) => [row.id, row]));
 
   const publicSets = sets.map((set): PublicSet => {
-    const own = structure.filter((row) => row.setId === set.id);
     const childrenOf = new Map<number | null, SegmentStructureRow[]>();
-    for (const row of own) childrenOf.set(row.parentId, [...(childrenOf.get(row.parentId) ?? []), row]);
+    for (const row of structure.filter((one) => one.setId === set.id)) {
+      childrenOf.set(row.parentId, [...(childrenOf.get(row.parentId) ?? []), row]);
+    }
     const bandName = publicName(set.band);
     return {
       id: set.id,
       label: set.setType.displayName || set.setType.name,
       band: bandName && bandName !== show.band?.name ? bandName : null,
+      counts: set.setType.includeInStats,
+      lineup: lineup.bySet.get(set.id) ?? [],
       notes: notes.get(set.id) ?? [],
-      segments: buildLevel(null, childrenOf, detailById, notes),
+      segments: buildLevel(null, { childrenOf, details: detailById, notes, lineup: lineup.bySegment }),
     };
   });
 
   return {
     id: show.id,
     slug: show.slug,
-    date: {
-      dateYear: show.dateYear,
-      dateMonth: show.dateMonth,
-      dateDay: show.dateDay,
-      dateEndYear: show.dateEndYear,
-      dateEndMonth: show.dateEndMonth,
-      dateEndDay: show.dateEndDay,
-      dateAsWritten: show.dateAsWritten,
-      dateCertainty: show.dateCertainty,
-    },
+    date,
     timeLabel: show.timeLabel,
     placeName: placeNameOf(show),
     placeCertainty: show.placeCertainty,
@@ -161,14 +131,17 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
       show.band && show.band.entity.isPublic
         ? { name: show.band.name, slug: show.band.slug, isHunterBand: show.band.isHunterBand }
         : null,
-    statusWords:
-      show.status === "TOOK_PLACE" && show.statusCertainty === "CONFIRMED"
-        ? null
-        : `${showStatusWords(show.status)}${show.statusCertainty === "CONFIRMED" ? "" : ` (${show.statusCertainty.toLowerCase()})`}`,
+    statusWords: statusWordsOf(show),
     bill: buildBill(show),
+    groups: show.groups.map(({ showGroup }) => ({ id: showGroup.id, name: showGroup.name, kind: showGroup.showGroupKind.name })),
+    lineup: lineup.show,
+    lineupFromBand: lineup.fromBand,
     notes: notes.get(show.id) ?? [],
     sets: publicSets,
     recordings: buildRecordings(show, linkRows),
+    citations: buildCitationKinds(citationRows),
+    writtenAbout: buildWrittenAbout(aboutRows),
+    mentionedIn: buildMentions(mentionRows),
     updatedAt: show.updatedAt,
   };
 }
@@ -176,6 +149,12 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
 /** True when a public show has this slug: one small query, for the proxy's 404. */
 export async function publicShowExists(slug: string, db: PrismaClient = getPrisma()): Promise<boolean> {
   return (await db.show.count({ where: { slug, entity: { isPublic: true } } })) > 0;
+}
+
+/** The plain address of every public show with its last change, for the sitemap. */
+export async function listPublicShowAddresses(db: PrismaClient = getPrisma()): Promise<{ slug: string; updatedAt: Date }[]> {
+  const rows = await loadPublicShowAddresses(db);
+  return rows.flatMap((row) => (row.slug ? [{ slug: row.slug, updatedAt: row.updatedAt }] : []));
 }
 
 /**

@@ -1,28 +1,34 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { CiteBlock, SourcesLine, WrittenAbout } from "@/components/ui/show/show-foot";
 import { ShowHeader } from "@/components/ui/show/show-header";
-import { ViewSwitch, SetlistView } from "@/components/ui/show/setlist-view";
-import { Footnotes, Recordings, ShowNotes, StageTalk } from "@/components/ui/show/show-sections";
+import { SetlistView, ViewSwitch } from "@/components/ui/show/setlist-view";
+import { Footnotes, Lineup, Recordings, ShowNotes, StageTalk } from "@/components/ui/show/show-sections";
 import { getAdjacentPublicShows, getPublicShow } from "@/lib/data/public/show";
 import { jsonLdText, showJsonLd } from "@/lib/json-ld";
 import { bandThemeClass } from "@/lib/band-theme";
 import { showHeading, showSummary } from "@/lib/shows/public-words";
-import { buildSetlist, stageTalk, type SetlistView as View } from "@/lib/shows/setlist";
+import { buildShowSetlist } from "@/lib/shows/setlist";
+import { showViewHref, showViewOf } from "@/lib/shows/show-views";
+import { sourcesLine } from "@/lib/shows/sources-line";
 import { SITE_NAME } from "@/lib/site-config";
+import { siteOriginFromHeaders } from "@/lib/site-url";
 
-/** `?view=complete` shows the complete setlist. Any other value is the standard view. */
-function viewOf(value: string | string[] | undefined): View {
-  return value === "complete" ? "complete" : "standard";
-}
-
+/**
+ * Every view of the page carries a canonical link to the plain address, the Show view: only it is
+ * indexed (user, 2026-12-01). `?view=complete` never reaches the page: `src/proxy.ts` redirects it.
+ */
 export async function generateMetadata({ params }: PageProps<"/shows/[slug]">): Promise<Metadata> {
   const show = await getPublicShow((await params).slug);
   if (!show) return { title: "Show not found" };
   const performer = show.band?.name ?? "Robert Hunter";
+  const canonical = `${siteOriginFromHeaders(await headers())}${showViewHref(show.slug, "show")}`;
   return {
     title: `${performer}, ${showHeading(show)} – shows – ${SITE_NAME}`,
     description: showSummary(show),
+    alternates: { canonical },
   };
 }
 
@@ -31,15 +37,17 @@ export async function generateMetadata({ params }: PageProps<"/shows/[slug]">): 
  * Components the page streams after its prerendered shell. The HTTP 404 for an unknown slug comes
  * from `src/proxy.ts`, which runs before the page renders. The data is not cached yet: nothing
  * refreshes a cache after an agent edit (docs/CONVENTIONS.md, section 5), so the page reads fresh.
+ *
+ * The Details and Sources views are not built yet (HSA-259, HSA-260): they show the Show view.
  */
 async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]">, "params" | "searchParams">) {
   const show = await getPublicShow((await params).slug);
   if (!show) notFound();
-  const view = viewOf((await searchParams).view);
-  const { prev, next } = await getAdjacentPublicShows(show.id);
-  const setlist = buildSetlist(show.sets, view);
-  const talk = stageTalk(show.sets);
-  const hasSecondColumn = talk.length > 0;
+  const view = showViewOf((await searchParams).view);
+  const [{ prev, next }, requestHeaders] = await Promise.all([getAdjacentPublicShows(show.id), headers()]);
+  const setlist = buildShowSetlist(show.sets);
+  const performer = show.band?.name ?? "Robert Hunter";
+  const url = `${siteOriginFromHeaders(requestHeaders)}${showViewHref(show.slug, "show")}`;
 
   return (
     <article className={`${bandThemeClass(show.band)} mx-auto w-full max-w-site px-0 py-4 sm:px-6 sm:py-6`}>
@@ -48,24 +56,30 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
         <ShowHeader show={show} prev={prev} next={next} />
         <div className="flex flex-col gap-4 px-4 py-4 sm:px-5">
           <p className="text-body">{showSummary(show)}</p>
+          <ViewSwitch slug={show.slug} view={view} />
           <section aria-labelledby="setlist" className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="setlist" className="text-lead font-semibold text-band-ink">
-                Setlist
-              </h2>
-              {setlist.hasMoreInComplete || view === "complete" ? <ViewSwitch slug={show.slug} view={view} /> : null}
-            </div>
+            <h2 id="setlist" className="text-lead font-semibold text-band-ink">
+              Setlist
+            </h2>
             <SetlistView setlist={setlist} />
           </section>
+          <Footnotes footnotes={setlist.footnotes} />
         </div>
       </div>
-      <div className={`mt-6 grid grid-cols-1 gap-6 px-4 sm:px-0 ${hasSecondColumn ? "md:grid-cols-2" : ""}`}>
+      <div className="mt-6 grid grid-cols-1 gap-6 px-4 sm:px-0 md:grid-cols-2">
         <div className="flex flex-col gap-6">
+          <StageTalk entries={setlist.talk} />
           <ShowNotes notes={show.notes} />
-          <Footnotes footnotes={setlist.footnotes} />
-          <Recordings recordings={show.recordings} />
         </div>
-        <StageTalk entries={talk} />
+        <div className="flex flex-col gap-6">
+          <Lineup lineup={show.lineup} fromBand={show.lineupFromBand} />
+          <Recordings recordings={show.recordings} />
+          <WrittenAbout writtenAbout={show.writtenAbout} mentionedIn={show.mentionedIn} />
+        </div>
+      </div>
+      <div className="mt-6 flex flex-col gap-4 px-4 sm:px-0">
+        <SourcesLine labels={sourcesLine(show.citations)} href={showViewHref(show.slug, "sources")} />
+        <CiteBlock facts={{ url, title: `${performer}, ${showHeading(show)}`, updatedAt: show.updatedAt, accessed: new Date() }} />
       </div>
     </article>
   );

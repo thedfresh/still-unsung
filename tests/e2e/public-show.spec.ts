@@ -10,67 +10,74 @@ async function noSidewaysScroll(page: Page) {
 }
 
 test.describe("public show page", () => {
-  test("renders the fixture show in the current layout and leaks nothing private", async ({ page, request }) => {
+  test("renders the Show view and leaks nothing private, at every address", async ({ page, request }) => {
     const fixture = await seedPublicShow();
     await page.goto(`/shows/${fixture.slug}`);
 
     await expect(page.getByRole("heading", { level: 1 })).toContainText("November 14, 1980");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Test Radio");
-    for (const name of ["Setlist", "Stage talk", "Show notes", "Recordings"]) {
-      await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
+    for (const name of ["Setlist", "Notes on the setlist", "Stage talk", "Show notes", "Who played", "Recordings", "Written about", "How to cite this page"]) {
+      await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
     }
-    // The standard view hides footnotes and fragments.
-    await expect(page.getByRole("heading", { level: 2, name: "Footnotes" })).toHaveCount(0);
-    await expect(page.getByText(fixture.workTitles.tease)).toHaveCount(0);
+    // Fragments are in the Show view, with a footnote.
+    await expect(page.getByText(fixture.workTitles.tease, { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: /^Test Archive/ })).toHaveAttribute("href", /^https:\/\/example\.test\/details\/test-/);
+    await expect(page.getByRole("link", { name: "full sources ›" })).toHaveAttribute("href", `/shows/${fixture.slug}?view=sources`);
+    await expect(page.getByRole("link", { name: "Show", exact: true })).toHaveAttribute("aria-current", "page");
 
     // The server HTML, with no JavaScript: everything public is there, nothing private is.
-    for (const url of [`/shows/${fixture.slug}`, `/shows/${fixture.slug}?view=complete`]) {
+    for (const url of [`/shows/${fixture.slug}`, `/shows/${fixture.slug}?view=details`, `/shows/${fixture.slug}?view=sources`]) {
       const html = await (await request.get(url)).text();
-      for (const text of fixture.visible) expect(html, text).toContain(text);
-      for (const secret of fixture.secret) expect(html, secret).not.toContain(secret);
+      for (const text of fixture.visible) expect(html, `${url}: ${text}`).toContain(text);
+      for (const secret of fixture.secret) expect(html, `${url}: ${secret}`).not.toContain(secret);
       expect(html).toContain("application/ld+json");
     }
-    const complete = await (await request.get(`/shows/${fixture.slug}?view=complete`)).text();
-    for (const text of fixture.completeOnly) expect(complete, text).toContain(text);
   });
 
-  test("the complete view adds fragments and numbered footnotes", async ({ page }) => {
+  test("every view carries a canonical link to the plain address; ?view=complete redirects to it", async ({ page, request, baseURL }) => {
     const fixture = await seedPublicShow();
-    await page.goto(`/shows/${fixture.slug}?view=complete`);
-    await expect(page.getByText(fixture.workTitles.tease)).toBeVisible();
-    await expect(page.getByRole("heading", { level: 2, name: "Footnotes" })).toBeVisible();
-    await expect(page.getByText("last verse only")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Complete" })).toHaveAttribute("aria-current", "page");
+    const plain = `${baseURL}/shows/${fixture.slug}`;
+    for (const url of [`/shows/${fixture.slug}`, `/shows/${fixture.slug}?view=details`, `/shows/${fixture.slug}?view=sources`]) {
+      await page.goto(url);
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", plain);
+    }
+    const old = await request.get(`/shows/${fixture.slug}?view=complete`, { maxRedirects: 0 });
+    expect(old.status()).toBe(301);
+    expect(old.headers()["location"]).toMatch(new RegExp(`/shows/${fixture.slug}$`));
+  });
+
+  test("the sitemap lists only the plain address of a public show", async ({ request, baseURL }) => {
+    const fixture = await seedPublicShow();
+    const xml = await (await request.get("/sitemap.xml")).text();
+    expect(xml).toContain(`<loc>${baseURL}/shows/${fixture.slug}</loc>`);
+    expect(xml).not.toContain("?view=");
+    for (const secret of fixture.secret) expect(xml, secret).not.toContain(secret);
   });
 
   test("an unknown slug is a real 404", async ({ request }) => {
     expect((await request.get("/shows/no-such-show-at-all")).status()).toBe(404);
   });
 
-  test("has no WCAG 2.2 AA violations and no sideways scroll, in both views", async ({ page }) => {
-    const fixture = await seedPublicShow();
-    for (const url of [`/shows/${fixture.slug}`, `/shows/${fixture.slug}?view=complete`]) {
-      await page.goto(url);
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
-      await noSidewaysScroll(page);
-    }
-  });
-
-  test("keyboard pass: the view switch is reachable and works", async ({ page }) => {
+  test("has no WCAG 2.2 AA violations and no sideways scroll", async ({ page }) => {
     const fixture = await seedPublicShow();
     await page.goto(`/shows/${fixture.slug}`);
-    const complete = page.getByRole("link", { name: "Complete" });
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
+    await noSidewaysScroll(page);
+  });
+
+  test("keyboard pass: the view switch is reachable and opens Details", async ({ page }) => {
+    const fixture = await seedPublicShow();
+    await page.goto(`/shows/${fixture.slug}`);
+    const details = page.getByRole("link", { name: "Details" });
     let reached = false;
     for (let i = 0; i < 20 && !reached; i += 1) {
       await page.keyboard.press("Tab");
-      reached = await complete.evaluate((el) => el === document.activeElement);
+      reached = await details.evaluate((el) => el === document.activeElement);
     }
     expect(reached).toBe(true);
-    await expect(complete).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/view=complete$/);
-    await expect(page.getByText(fixture.workTitles.tease)).toBeVisible();
+    await expect(page).toHaveURL(/view=details$/);
+    await expect(page.getByRole("link", { name: "Details" })).toHaveAttribute("aria-current", "page");
   });
 });

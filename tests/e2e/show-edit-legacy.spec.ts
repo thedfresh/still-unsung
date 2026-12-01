@@ -43,7 +43,7 @@ test("the show editor shows the old-site data read-only, and no public page show
   if (sets && box) expect(box.x).toBeGreaterThan(sets.x);
 
   // No public page and no raw response shows it.
-  for (const url of [`/shows/${fixture.slug}`, `/shows/${fixture.slug}?view=complete`]) {
+  for (const url of [`/shows/${fixture.slug}`, `/shows/${fixture.slug}?view=details`, `/shows/${fixture.slug}?view=sources`]) {
     const html = await (await request.get(url)).text();
     for (const text of [raw, "Legacy Contributor", "Legacy private remark", "Legacy Billing Text"]) expect(html, text).not.toContain(text);
   }
