@@ -47,6 +47,15 @@ requires at a higher layer.
 - The test setup reads `.env.test` (not `.env`). A value already in the environment wins, which
   is how CI sets its throwaway database.
 - Test files run one after the other, because they share one database.
+- **Deletes test every dependent record (user, 2026-12-01).** A change that deletes a record
+  gets a database test where the record has every kind of record that can point at it, and
+  those records have theirs, all the way down: for a segment, lineup entries with their
+  instruments, notes, citations, references, vocal entries and lyrics. The test deletes through
+  the save path and checks that everything is gone in one changeset, and that undo brings it
+  back once undo exists. Build the list from the model (what points at a record), not by hand,
+  so a new model is covered. Why: HSA-226 deleted lineup entries but not their instruments; the
+  tests used guests with no instruments, and 167 real segments would have failed at save.
+  (test; review)
 
 ### End-to-end tests
 
