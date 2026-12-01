@@ -10,6 +10,8 @@ export interface ChangesetRow {
   id: number;
   path: string;
   status: string;
+  /** The changeset this one undid, or null. */
+  undoesId: number | null;
   isPublic: boolean;
   summary: string;
   createdAt: Date;
@@ -63,8 +65,8 @@ export async function listChangesets(
   requestedPage = 1,
   pageSize = CHANGES_PAGE_SIZE,
 ): Promise<{ changes: ChangesetRow[]; total: number; page: number }> {
-  // Applied changes only: unapplied previews must not push the log off the page.
-  const where = { status: "APPLIED" as const };
+  // Applied and undone changes: unapplied previews must not push the log off the page.
+  const where = { status: { in: ["APPLIED", "UNDONE"] as Array<"APPLIED" | "UNDONE"> } };
   const total = await getPrisma().changeset.count({ where });
   const page = Math.min(Math.max(requestedPage, 1), Math.max(1, Math.ceil(total / pageSize)));
   const rows = await getPrisma().changeset.findMany({
@@ -127,6 +129,7 @@ export async function listChangesets(
       id: row.id,
       path: row.path,
       status: row.status,
+      undoesId: row.undoesId,
       isPublic: row.isPublic,
       summary: row.summary,
       createdAt: row.createdAt,
