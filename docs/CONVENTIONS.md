@@ -555,6 +555,12 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   changeset. A note that no other record uses goes too. A row's lyrics move and delete with the
   row. (test: `src/lib/shows/draft-moves.test.ts`, `tests/db/row-moves.test.ts`,
   `tests/e2e/row-actions.spec.ts`)
+- **Old-site data in the editor** (HSA-261). `getShowEditData` reads `Show.legacyData` and
+  `legacyParts` (`src/lib/shows/legacy-view.ts`) turns it into labelled parts: contributor
+  credits, the raw entries, old private notes, the original billing text and the etree show ID.
+  `LegacyPanel` shows them read-only beside the setlist. A show with none draws no box. Only the
+  admin editor reads this; no public read selects it. (test: `src/lib/shows/legacy-view.test.ts`,
+  `tests/e2e/show-edit-legacy.spec.ts`)
 - **Not built yet:** undo from the admin (the changeset keeps `before`), deletes from most admin
   screens (the show editor deletes only a bill entry and a note's link), editors for works,
   people, bands and places, lineups, vocals, recordings and citations in the show editor, and

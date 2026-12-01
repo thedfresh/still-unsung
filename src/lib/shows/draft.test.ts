@@ -60,6 +60,7 @@ const show: ShowEditData = {
   setTypes,
   incompleteReasons: [],
   publicHref: null,
+  legacy: null,
 };
 
 const base = draftOfData(show);

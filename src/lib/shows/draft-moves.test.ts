@@ -77,6 +77,7 @@ const makeShow = (attached: EditAttached[] = []): ShowEditData => ({
   setTypes,
   incompleteReasons: [],
   publicHref: null,
+  legacy: null,
 });
 
 const doc = (attached: EditAttached[] = []) => draftOfData(makeShow(attached));

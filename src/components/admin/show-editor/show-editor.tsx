@@ -9,6 +9,7 @@ import type { ShowEditData } from "@/lib/shows/edit-types";
 import { BillSection } from "./bill-section";
 import { DraftBar } from "./draft-bar";
 import { EditorProvider } from "./editor-context";
+import { LegacyPanel } from "./legacy-panel";
 import { NotesSection } from "./notes-section";
 import { ReviewPanel } from "./review-panel";
 import { SetsSection } from "./sets-section";
@@ -45,7 +46,10 @@ function DraftEditor({ show, recent }: { show: ShowEditData; recent: RecentEvide
         ) : null}
         <ShowFieldsForm />
         <BillSection />
-        <SetsSection />
+        <div className={show.legacy ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start" : undefined}>
+          <SetsSection />
+          {show.legacy ? <LegacyPanel parts={show.legacy} /> : null}
+        </div>
         <NotesSection />
         <div className="sticky bottom-0 z-10 flex flex-col gap-2 bg-paper text-ink">
           <SaveProblems messages={draft.problems} conflicts={draft.conflicts} />
