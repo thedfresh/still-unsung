@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestCopy, dateAgrees, is24Bit, lengthFromFiles, tidyName, placeBySetlist, proposeForShow, sourceTypeOf, splitOldDescription, tidySource, type ArchiveItem } from "./proposals.ts";
+import { bestCopy, dateAgrees, is24Bit, lengthFromFiles, tidyName, placeBySetlist, proposeForShow, remarkOf, sourceTypeOf, type ArchiveItem } from "./proposals.ts";
 
 // Invented items only: no network in tests.
 const item = (identifier: string, more: Partial<ArchiveItem> = {}): ArchiveItem => ({ identifier, exists: true, foundBy: "old link", date: "1990-01-02", ...more });
@@ -33,36 +33,25 @@ describe("dateAgrees", () => {
   });
 });
 
-describe("descriptions in one form (user, 2026-11-30)", () => {
-  it("tidies a source line and drops one that only names the type", () => {
-    expect(tidySource("sbd>?>cass")).toBe("SBD > ? > cass");
-    expect(tidySource("Test Mics -> Test Deck")).toBe("Test Mics > Test Deck");
-    expect(tidySource("Audience")).toBeNull();
-    expect(tidySource("SBD")).toBeNull();
-    expect(tidySource("sbd second gen > dat")).toBe("SBD second gen > DAT");
-    expect(tidySource("pre-fm reel")).toBe("pre-FM reel");
+describe("no source line (item 139)", () => {
+  it("keeps the old site's remark as the note and drops a source line", () => {
+    expect(remarkOf("exceptionally nice soundboard (early & late)")).toBe("exceptionally nice soundboard (early & late)");
+    expect(remarkOf("Test Field Kit > DAT")).toBeNull();
+    expect(remarkOf(undefined)).toBeNull();
   });
-  it("sends the old site's remarks to the note and its source details to the description", () => {
-    expect(splitOldDescription("exceptionally nice soundboard (early & late)")).toEqual({ source: null, remark: "exceptionally nice soundboard (early & late)" });
-    expect(splitOldDescription("Test Field Kit")).toEqual({ source: "Test Field Kit", remark: null });
-    expect(splitOldDescription("AUD")).toEqual({ source: null, remark: null });
-  });
-  it("prefers the archive's own source line, and keeps the old remark as the note", () => {
+  it("proposes no description, only the remark as the note", () => {
     const proposal = proposeForShow({ eventId: 1, date: "1990-01-02", label: "x", oldTypes: [], videos: [], items: [item("tt.sbd.a", { source: "sbd>dat", oldDescription: "very nice, includes soundcheck" })] });
-    expect(proposal.recordings[0]).toMatchObject({ description: "SBD > DAT", note: "very nice, includes soundcheck" });
+    expect(proposal.recordings[0]).not.toHaveProperty("description");
+    expect(proposal.recordings[0].note).toBe("very nice, includes soundcheck");
   });
 });
 
-describe("names, capitals and length (user, 2026-11-30)", () => {
+describe("names and length (user, 2026-11-30)", () => {
   it("puts a name written in capitals or lower case into normal case", () => {
     expect(tidyName("TEST TAPERSON")).toBe("Test Taperson");
     expect(tidyName("test mctaper")).toBe("Test McTaper");
     expect(tidyName("Test von Taper")).toBe("Test von Taper");
     expect(tidyName("unknown")).toBeNull();
-  });
-  it("puts a source line in capitals into lower case, keeping abbreviations and model codes", () => {
-    expect(tidySource("AUDIENCE RECORDING > AKG C480B > DAT")).toBe("audience recording > AKG C480B > DAT");
-    expect(tidySource("Test Mic > DAT")).toBe("Test Mic > DAT");
   });
   it("sums one audio format's track lengths", () => {
     expect(lengthFromFiles([{ format: "Flac", length: "100.5" }, { format: "Flac", length: "200" }, { format: "VBR MP3", length: "05:00" }])).toBe(301);
@@ -142,7 +131,7 @@ describe("proposeForShow", () => {
   it("makes one source with its copies a clean proposal, linked to the best copy", () => {
     const proposal = proposeForShow({ ...show, items: [item("tt.sbd.flac24", { addeddate: "2020" }), item("tt.sbd.flac16", { addeddate: "2010" })] });
     expect(proposal.group).toBe("clean");
-    expect(proposal.recordings).toEqual([{ type: "SBD", taper: null, link: { system: "Live Music Archive", value: "tt.sbd.flac16" }, copies: ["tt.sbd.flac24"], fromOldLink: true, inCirculation: true, lengthMinutes: null, description: null, note: null }]);
+    expect(proposal.recordings).toEqual([{ type: "SBD", taper: null, link: { system: "Live Music Archive", value: "tt.sbd.flac16" }, copies: ["tt.sbd.flac24"], fromOldLink: true, inCirculation: true, lengthMinutes: null, note: null }]);
   });
 
   it("sends a show to 'needs a look' for a dead link, a wrong date, an unnamed item, two sources or a video", () => {
