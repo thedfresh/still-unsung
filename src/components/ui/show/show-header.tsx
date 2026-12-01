@@ -36,10 +36,20 @@ export function ShowHeader({ show, prev, next }: { show: PublicShow; prev: Publi
   const place = placeText(show.placeName, show.placeCertainty);
   // The place name links to the place page when the place is public (CONVENTIONS section 14).
   const placeHref = publicHref("Place", show.placeSlug);
+  // The band name links to the band page when the band has one (HSA-254).
+  const bandHref = publicHref("Band", show.band?.slug);
   return (
     <header className="flex flex-col gap-2 border-b border-band-border bg-band-bg px-4 py-4 sm:px-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-semibold text-band-ink">{show.band?.name ?? "Robert Hunter"}</p>
+        <p className="font-semibold text-band-ink">
+          {bandHref && show.band ? (
+            <Link href={bandHref} className="underline">
+              {show.band.name}
+            </Link>
+          ) : (
+            (show.band?.name ?? "Robert Hunter")
+          )}
+        </p>
         <Neighbours prev={prev} next={next} />
       </div>
       <h1 className="flex flex-col text-section font-semibold text-ink sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-3">

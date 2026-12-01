@@ -30,7 +30,7 @@ import { publicName } from "./visibility";
 export const PLACE_SHOWS_PER_PAGE = 200;
 
 /** The show as a label. A show with no name of its own uses the latest name of its place (item 81). */
-function labelOf(row: PlaceShowLabelRow): PublicShowLabel {
+export function labelOf(row: PlaceShowLabelRow): PublicShowLabel {
   const used = row.placeNameId !== null ? publicName(row.placeName) : row.place?.entity.isPublic ? (row.place.names[0]?.name ?? null) : null;
   return {
     id: row.id,

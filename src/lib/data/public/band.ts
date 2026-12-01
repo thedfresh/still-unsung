@@ -1,0 +1,124 @@
+import type { PrismaClient } from "@/generated/prisma/client";
+import { getPrisma } from "@/lib/db";
+import { compareNames } from "@/lib/sort-name";
+import {
+  loadAllBands,
+  loadBandCounts,
+  loadBandMemberCounts,
+  loadBandMembers,
+  loadBandShowLabels,
+  loadBandShowOrder,
+  loadPublicBandAddresses,
+  loadPublicBandRow,
+  loadWorksWrittenFor,
+  publicBandExists as bandExists,
+  type BandLineRow,
+} from "./band-queries";
+import type { PublicBandList, PublicBandPage, PublicBandRow } from "./band-types";
+import { labelOf } from "./place";
+import { buildMentions, buildWrittenAbout } from "./show-more";
+import { loadMentions, loadWrittenAbout } from "./show-more-queries";
+import { loadPublicNotes } from "./show-queries";
+import { buildLinks, dateOf } from "./work";
+import { loadWorkLinks } from "./work-queries";
+
+/** A list longer than 200 rows is split into pages (CONVENTIONS section 8). */
+export const BAND_SHOWS_PER_PAGE = 200;
+
+/**
+ * The band list (A5.1): every public band with its members and its counted shows, in two groups.
+ * Hunter's own bands come first, the bands he sat in with second. Three queries, whatever the
+ * number of bands. A band with no counted show and no member still shows: it has a page.
+ */
+export async function listPublicBands(db: PrismaClient = getPrisma()): Promise<PublicBandList> {
+  const [bands, shows, members] = await Promise.all([loadAllBands(db), loadBandCounts(db), loadBandMemberCounts(db)]);
+  const showCount = new Map(shows.map((row) => [row.bandId, row.total]));
+  const memberCount = new Map(members.map((row) => [row.bandId, row.total]));
+  const rows = bands.flatMap((band: BandLineRow): PublicBandRow[] =>
+    band.entity.isPublic
+      ? [
+          {
+            id: band.id,
+            slug: band.slug,
+            name: band.name,
+            isHunterBand: band.isHunterBand,
+            shows: showCount.get(band.id) ?? 0,
+            members: memberCount.get(band.id) ?? 0,
+          },
+        ]
+      : [],
+  );
+  const sorted = (own: boolean) => rows.filter((row) => row.isHunterBand === own).sort((a, b) => b.shows - a.shows || compareNames(a.name, b.name));
+  return { own: sorted(true), sitIn: sorted(false) };
+}
+
+/**
+ * Everything a band page needs, by slug. Null when no public band has the slug. One page of shows
+ * in date order. A fixed number of queries (nine at most), whatever the number of shows or members.
+ */
+export async function getPublicBandPage(slug: string, page = 1, db: PrismaClient = getPrisma()): Promise<PublicBandPage | null> {
+  const band = await loadPublicBandRow(db, slug);
+  if (!band || band.slug === null) return null;
+  const [order, memberRows, works, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
+    loadBandShowOrder(db, band.id),
+    loadBandMembers(db, band.id),
+    loadWorksWrittenFor(db, band.id),
+    loadPublicNotes(db, [band.id]),
+    loadWrittenAbout(db, band.id),
+    loadMentions(db, band.id),
+    loadWorkLinks(db, band.id),
+  ]);
+  const pages = Math.max(1, Math.ceil(order.length / BAND_SHOWS_PER_PAGE));
+  const current = Math.min(Math.max(1, page), pages);
+  const shown = order.slice((current - 1) * BAND_SHOWS_PER_PAGE, current * BAND_SHOWS_PER_PAGE);
+  const wanted = new Set<number>(shown.map((row) => row.showId));
+  for (const row of [order[0], order.at(-1)]) if (row) wanted.add(row.showId);
+  const labelRows = await loadBandShowLabels(db, [...wanted]);
+  const byShow = new Map(labelRows.map((row) => [row.id, row]));
+  const labelOf1 = (id: number | undefined) => {
+    const row = byShow.get(id ?? -1);
+    return row ? labelOf(row) : null;
+  };
+  return {
+    id: band.id,
+    slug: band.slug,
+    name: band.name,
+    isHunterBand: band.isHunterBand,
+    members: memberRows.map((row) => ({
+      id: row.id,
+      person: { id: row.person.id, slug: row.person.slug, name: row.person.name },
+      instruments: row.instruments.map((item) => item.instrument.displayName),
+      sings: row.sings,
+      date: dateOf(row),
+      certainty: "CONFIRMED" as const,
+    })),
+    totalShows: order.length,
+    first: labelOf1(order[0]?.showId),
+    last: labelOf1(order.at(-1)?.showId),
+    shows: {
+      rows: shown.flatMap((item) => {
+        const row = byShow.get(item.showId);
+        return row ? [{ show: labelOf(row), billedAs: row.billedAs }] : [];
+      }),
+      page: current,
+      pages,
+    },
+    worksWrittenFor: works.map((work) => ({ id: work.id, title: work.title, slug: work.slug, certainty: work.writtenForCertainty })),
+    notes: noteRows.map((row) => row.note),
+    writtenAbout: buildWrittenAbout(aboutRows),
+    mentionedIn: buildMentions(mentionRows),
+    links: buildLinks(linkRows),
+    updatedAt: band.updatedAt,
+  };
+}
+
+/** True when a public band has this slug, for the proxy's 404. */
+export function publicBandExists(slug: string, db: PrismaClient = getPrisma()): Promise<boolean> {
+  return bandExists(slug, db);
+}
+
+/** The address and last change of every public band with a slug, for the sitemap. */
+export async function listPublicBandAddresses(db: PrismaClient = getPrisma()): Promise<{ slug: string; updatedAt: Date }[]> {
+  const rows = await loadPublicBandAddresses(db);
+  return rows.flatMap((row) => (row.slug ? [{ slug: row.slug, updatedAt: row.updatedAt }] : []));
+}

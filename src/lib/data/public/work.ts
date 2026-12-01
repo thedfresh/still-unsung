@@ -45,7 +45,7 @@ export async function getPublicWork(id: number, db: PrismaClient = getPrisma()):
 
 type DateRow = PublicDateParts;
 
-function dateOf(row: DateRow): PublicDateParts {
+export function dateOf(row: DateRow): PublicDateParts {
   const { dateYear, dateMonth, dateDay, dateEndYear, dateEndMonth, dateEndDay, dateAsWritten, dateCertainty } = row;
   return { dateYear, dateMonth, dateDay, dateEndYear, dateEndMonth, dateEndDay, dateAsWritten, dateCertainty };
 }

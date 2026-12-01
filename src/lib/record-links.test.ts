@@ -26,11 +26,16 @@ describe("publicHref", () => {
     expect(publicHref("Place", "olympia-theatre")).toBe("/places/olympia-theatre");
     expect(publicHref("Place", null)).toBeNull();
   });
+  it("gives the band page and the person page of a record with a slug", () => {
+    expect(publicHref("Band", "roadhog")).toBe("/bands/roadhog");
+    expect(publicHref("Person", "jane-roe")).toBe("/people/jane-roe");
+    expect(publicHref("Person", null)).toBeNull();
+  });
   it("gives null with no slug or no public page", () => {
     expect(publicHref("Show", null)).toBeNull();
     expect(publicHref("Show", "")).toBeNull();
     expect(publicHref("Work", null)).toBeNull();
-    expect(publicHref("Person", "jane-doe")).toBeNull();
+    expect(publicHref("Source", "a-book")).toBeNull();
   });
 });
 

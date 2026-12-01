@@ -1,0 +1,145 @@
+/**
+ * The shape of the public band list and band page, and of the people list and person page, as the
+ * public read layer returns them (HSA-254). Every value is safe to show: no email, no private
+ * name, no private note.
+ */
+import type { PublicCertainty, PublicDateParts, PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
+import type { PublicOuterLink, PublicShowLabel } from "./work-types";
+
+/** A band named in a line, with its counted shows. */
+export interface PublicBandLink {
+  id: number;
+  /** Null when the band has no page yet: the name shows as plain text. */
+  slug: string | null;
+  name: string;
+  isHunterBand: boolean;
+}
+
+export interface PublicBandRow extends PublicBandLink {
+  /** Counted shows of the band, on the show or on one of its sets. */
+  shows: number;
+  /** People who were ever a member, public people only. */
+  members: number;
+}
+
+/** The band list in two groups (A5.1): Hunter's own bands, and the bands he sat in with. */
+export interface PublicBandList {
+  own: PublicBandRow[];
+  sitIn: PublicBandRow[];
+}
+
+/** A person named in a line, linked when the person has a page. */
+export interface PublicPersonLink {
+  id: number;
+  slug: string | null;
+  name: string;
+}
+
+/** One member of a band, with the dates of the membership. */
+export interface PublicBandMember {
+  id: number;
+  person: PublicPersonLink;
+  instruments: string[];
+  /** The member sings (the lineup flag). Who sings which song is on the song page. */
+  sings: boolean;
+  date: PublicDateParts;
+  certainty: PublicCertainty;
+}
+
+export interface PublicBandWork {
+  id: number;
+  title: string;
+  slug: string | null;
+  certainty: PublicCertainty;
+}
+
+export interface PublicBandPage {
+  id: number;
+  slug: string;
+  name: string;
+  isHunterBand: boolean;
+  members: PublicBandMember[];
+  totalShows: number;
+  first: PublicShowLabel | null;
+  last: PublicShowLabel | null;
+  shows: { rows: { show: PublicShowLabel; billedAs: string | null }[]; page: number; pages: number };
+  worksWrittenFor: PublicBandWork[];
+  notes: PublicNote[];
+  writtenAbout: PublicWrittenAbout[];
+  mentionedIn: PublicMention[];
+  links: PublicOuterLink[];
+  updatedAt: Date;
+}
+
+/** One row of the people list: a person with instruments, bands and the count of shows. */
+export interface PublicPersonRow extends PublicPersonLink {
+  instruments: string[];
+  bands: PublicBandLink[];
+  /** Counted shows the person played at, as a member or a guest. */
+  shows: number;
+}
+
+export interface PublicPersonList {
+  rows: PublicPersonRow[];
+  total: number;
+  page: number;
+  pages: number;
+}
+
+/** A band the person was in, with the dates. */
+export interface PublicPersonBand {
+  id: number;
+  band: PublicBandLink;
+  instruments: string[];
+  sings: boolean;
+  date: PublicDateParts;
+}
+
+/** One show the person played at. */
+export interface PublicPersonShow {
+  show: PublicShowLabel;
+  role: "member" | "guest";
+  band: PublicBandLink | null;
+  instruments: string[];
+  sings: boolean;
+  certainty: PublicCertainty;
+}
+
+/** A work the person sang, with the number of shows and the parts sung. */
+export interface PublicSungWork {
+  workId: number;
+  title: string;
+  slug: string | null;
+  shows: number;
+  /** "lead", "harmony" or "backing", with no repeats. */
+  roles: string[];
+}
+
+export interface PublicPersonCredit {
+  id: number;
+  work: { title: string; slug: string | null };
+  role: string;
+  kind: "AS_CREDITED" | "ATTRIBUTED";
+  certainty: PublicCertainty;
+}
+
+export interface PublicPersonPage {
+  id: number;
+  slug: string;
+  name: string;
+  instruments: string[];
+  bands: PublicPersonBand[];
+  totalShows: number;
+  asMember: number;
+  asGuest: number;
+  first: PublicShowLabel | null;
+  last: PublicShowLabel | null;
+  shows: { rows: PublicPersonShow[]; page: number; pages: number };
+  sang: PublicSungWork[];
+  credits: PublicPersonCredit[];
+  notes: PublicNote[];
+  writtenAbout: PublicWrittenAbout[];
+  mentionedIn: PublicMention[];
+  links: PublicOuterLink[];
+  updatedAt: Date;
+}

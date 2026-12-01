@@ -670,6 +670,29 @@ its `Entity.isPublic` is true (`visibility.ts`).
   applied. (test: `tests/db/public-places.test.ts`, `tests/e2e/public-places.spec.ts`,
   `src/lib/places/*.test.ts`)
 
+- **Band and people pages** (HSA-254). `/bands` lists the public bands in two groups, Hunter's own
+  and the bands he sat in with, each with its members and its count of shows. `/bands/<slug>` shows
+  the members with dates, instruments and the sings flag, the works written for the band, the notes,
+  its shows, "written about in" and the outside links, on the band's theme. `/people` lists the
+  public people with a page (the musicians by default; `who=all` adds the rest), with instruments,
+  bands and a count of shows. `/people/<slug>` shows the bands with dates, every show with the
+  part played (member or guest) and the instruments, the songs sung, the credits, the notes and the
+  same foot sections. Lists and pages follow the place pages: the search, sort and page live in the
+  address, only a list with no search is indexed, and `src/proxy.ts` gives an unknown or private
+  slug a real 404. **One counting rule for the shows of a band** (`band-queries.ts`, plain SQL): a
+  public show that is not spurious or canceled and not of a show type that stays out of the stats,
+  once per show, where the show or one of its sets names the band. **One rule for the shows of a
+  person** (`src/lib/people/appearances.ts`, pure; the same rules as the show page's lineup, item
+  84): a member of a band on the dates of the member's entry, a guest from an entry on the show, a
+  set or a segment, a hand override, and no appearance at a show the person was absent from. The
+  page and the list both call `appearancesOf`, so the numbers agree. The lineup is read in one SQL
+  query that keeps public entries of public people, public bands and public segments only. A person
+  read selects no `email`, `key` or `otherNames`. The show page links its band and each lineup name
+  to these pages (`PublicLineupLine.personSlug`). The counts are provisional: the rules still open in
+  HSA-29 are not applied. The page text (item 144) waits for its field (HSA-246). The shows of a
+  band do not use a set's band to make a person a member. (test: `tests/db/public-bands.test.ts`,
+  `tests/e2e/public-bands.spec.ts`, `src/lib/people/*.test.ts`)
+
 - **Work names** (item 142). A work has three kinds of name. `otherNames` lists all other names,
   shown or not. `shownOtherNames` is the "show on the page" switch: the names in it, which must
   also be in `otherNames`, are listed as "also known as". `matchSpellings` is private: typos,
@@ -711,8 +734,9 @@ names a record or shows a count of records, it links to it.
   record of a card, a field that names a record, and the heading of a group. A record that only a
   preview makes has no page, so it has no link until the changeset is applied. The plain-text
   preview of an agent never has links. (test: `src/lib/changes/readout-links.test.ts`)
-- **Public pages today.** Shows, songs (works) and places have a public page. The show page links its
-  neighbouring shows, its place and each song with a page (Show and Details views); each setlist row has the
+- **Public pages today.** Shows, songs (works), places, bands and people have a public page. The show
+  page links its neighbouring shows, its place, its band, each lineup name and each song with a page
+  (Show and Details views); each setlist row has the
   anchor `#segment-<id>`, so a song page links the show at that song. A place page links its
   shows, its places inside and the places above it, and a count of shows links to the shows list
-  on that page (`#shows-section`). Bands and people stay plain text until they get a page.
+  on that page (`#shows-section`). A band or person page links its shows the same way.

@@ -17,6 +17,8 @@ export interface PublicNote {
 export interface PublicLineupLine {
   id: number;
   name: string;
+  /** The address of the person's page, when the person is public and has a slug. */
+  personSlug?: string | null;
   instruments: string[];
   role: "member" | "guest" | "absent";
   certainty: PublicCertainty;
