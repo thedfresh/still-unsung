@@ -159,6 +159,8 @@ export interface PublicShow {
   timeLabel: string | null;
   /** The name of the place that this show used. Null when the place is not known or not public. */
   placeName: string | null;
+  /** The slug of the show's place when that place is public and has a page: the name links to it (HSA-253). */
+  placeSlug: string | null;
   placeCertainty: PublicCertainty;
   billedAs: string | null;
   band: { name: string; slug: string | null; isHunterBand: boolean } | null;

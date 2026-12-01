@@ -100,6 +100,7 @@ export function show(over: Partial<PublicShow> = {}): PublicShow {
     },
     timeLabel: null,
     placeName: "Test Hall",
+    placeSlug: null,
     placeCertainty: "CONFIRMED",
     billedAs: null,
     band: null,

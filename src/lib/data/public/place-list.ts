@@ -1,0 +1,47 @@
+import { getPrisma } from "@/lib/db";
+import type { PrismaClient } from "@/generated/prisma/client";
+import { foldName } from "@/lib/fold-name";
+import { pagePlaceRows } from "@/lib/places/place-list";
+import { isVenueKind } from "@/lib/places/place-words";
+import type { PlaceListQuery } from "@/lib/validation/place-list";
+import { compareNames } from "@/lib/sort-name";
+import { ancestorsOf, lineOf, townAndRegion } from "./place-lines";
+import { loadAllPlaces, loadPlaceCounts } from "./place-queries";
+import type { PublicPlaceLink, PublicPlaceList, PublicPlaceRow } from "./place-types";
+
+/**
+ * The place list (A4.1): every public venue with its town, its region and its count of shows. Two
+ * queries, whatever the number of places: the places, and the counts. The search matches every
+ * public name of the venue and the names of its town and region, folded (no case, accents or
+ * punctuation). The sort and the page run in code: the list is a few thousand places at most, and
+ * the name sort strips a leading article, which no column holds (CONVENTIONS section 12).
+ */
+export async function listPublicPlaces(query: PlaceListQuery, db: PrismaClient = getPrisma()): Promise<PublicPlaceList> {
+  const [places, counts] = await Promise.all([loadAllPlaces(db), loadPlaceCounts(db)]);
+  const byId = new Map(places.map((place) => [place.id, place]));
+  const totals = new Map(counts.map((row) => [row.placeId, row.total]));
+  const needle = foldName(query.q);
+  const rows: PublicPlaceRow[] = places.flatMap((place) => {
+    const line = lineOf(place, totals);
+    if (!line || !isVenueKind(line.kind)) return [];
+    const { town, region } = townAndRegion(place, byId);
+    const searched = [...place.names.map((name) => name.name), town?.name ?? "", region?.name ?? ""];
+    if (needle && !searched.some((name) => foldName(name).includes(needle))) return [];
+    return [{ ...line, town, region }];
+  });
+  return pagePlaceRows(rows, query);
+}
+
+/**
+ * The top of the place tree: the public places with no public place above them (the countries),
+ * each with its count of shows. The tree's lower levels are the places' own pages.
+ */
+export async function listPublicPlaceRoots(db: PrismaClient = getPrisma()): Promise<PublicPlaceLink[]> {
+  const [places, counts] = await Promise.all([loadAllPlaces(db), loadPlaceCounts(db)]);
+  const byId = new Map(places.map((place) => [place.id, place]));
+  const totals = new Map(counts.map((row) => [row.placeId, row.total]));
+  return places
+    .filter((place) => ancestorsOf(place, byId).length === 0)
+    .flatMap((place) => lineOf(place, totals) ?? [])
+    .sort((a, b) => b.shows - a.shows || compareNames(a.name, b.name));
+}

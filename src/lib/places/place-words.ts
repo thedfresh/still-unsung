@@ -1,0 +1,74 @@
+/**
+ * Plain rules and words for the public place pages (HSA-253). Pure: no database, no React.
+ *
+ * The place tree is country › region › city › venue. A venue is any place where shows happen, so
+ * every kind that is not an area is a venue; a place with no kind is a venue too (data-model
+ * item 36).
+ */
+
+/** The kinds of place that are areas, not venues: the levels above a venue. */
+const AREA_KINDS = new Set(["country", "region", "city", "village"]);
+const TOWN_KINDS = new Set(["city", "village"]);
+
+export function isVenueKind(kind: string | null): boolean {
+  return kind === null || !AREA_KINDS.has(kind);
+}
+
+export function isTownKind(kind: string | null): boolean {
+  return kind !== null && TOWN_KINDS.has(kind);
+}
+
+/** "12 shows", "1 show", "No shows". */
+export function showsText(count: number): string {
+  if (count === 0) return "No shows";
+  return `${count} ${count === 1 ? "show" : "shows"}`;
+}
+
+/** The kind of a place in a heading, in sentence case: "Hall", "City". "Place" when it has no kind. */
+export function kindText(kind: string | null): string {
+  return kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : "Place";
+}
+
+interface UseFacts {
+  name: string;
+  latest: boolean;
+  shows: number;
+  /** The dates, already in words. */
+  first: string | null;
+  last: string | null;
+}
+
+/**
+ * When a name was in use, from the shows (item 81): "The Cellar Door, at 3 shows, from … to …".
+ * It never invents a date: a name with no show says so.
+ */
+export function nameUseText(use: UseFacts): string {
+  if (use.shows === 0 || !use.first || !use.last) {
+    return use.latest ? "No show uses it yet. It is the latest name, so a new show gets it by default." : "No show uses it yet.";
+  }
+  const when = use.shows === 1 || use.first === use.last ? `on ${use.first}` : `from ${use.first} to ${use.last}`;
+  return `Used at ${use.shows === 1 ? "one show" : `${use.shows} shows`}, ${when}.`;
+}
+
+interface SummaryFacts {
+  name: string;
+  kind: string | null;
+  isVenue: boolean;
+  parent: string | null;
+  totalShows: number;
+  /** The first and last show date in words. */
+  first: string | null;
+  last: string | null;
+}
+
+/** The summary paragraph at the top of a place page, built from the data (SEO rules, section 7). */
+export function placeSummary(facts: SummaryFacts): string {
+  const kind = facts.kind ?? "place";
+  const article = /^[aeiou]/i.test(kind) ? "an" : "a";
+  const inside = facts.parent ? ` in ${facts.parent}` : "";
+  const what = `${facts.name} is ${article} ${kind}${inside}.`;
+  const here = facts.isVenue ? "at it" : "there";
+  if (facts.totalShows === 0 || !facts.first || !facts.last) return `${what} The archive records no show ${here} yet.`;
+  if (facts.totalShows === 1) return `${what} The archive records one show ${here}, on ${facts.first}.`;
+  return `${what} The archive records ${facts.totalShows} shows ${here}, from ${facts.first} to ${facts.last}.`;
+}

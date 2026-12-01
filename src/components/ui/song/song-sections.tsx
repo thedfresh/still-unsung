@@ -220,7 +220,7 @@ export function SuiteParts({ suite, partOf }: { suite: PublicSuite | null; partO
 }
 
 /** Pages about the work elsewhere: verified outside IDs with a web address. */
-export function OutsideLinks({ links }: { links: PublicOuterLink[] }) {
+export function OutsideLinks({ links, about = "the song" }: { links: PublicOuterLink[]; about?: string }) {
   if (links.length === 0) return null;
   return (
     <section aria-labelledby="outside-links">
@@ -232,7 +232,7 @@ export function OutsideLinks({ links }: { links: PublicOuterLink[] }) {
           <li key={link.url}>
             <a href={link.url} rel="noopener noreferrer" className={LINK}>
               {link.label}
-              <span className="sr-only"> (opens a page about the song on another site)</span>
+              <span className="sr-only"> (opens a page about {about} on another site)</span>
             </a>
           </li>
         ))}

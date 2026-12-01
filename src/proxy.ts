@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClosedAdapter } from "@/lib/data/auth-adapter";
 import { changesetExists } from "@/lib/data/changes/pending";
+import { publicPlaceExists } from "@/lib/data/public/place";
 import { publicShowExists } from "@/lib/data/public/show";
 import { publicWorkExists } from "@/lib/data/public/work";
 import { entityExists } from "@/lib/data/entity-lists";
@@ -51,6 +52,12 @@ export async function proxy(request: NextRequest) {
     if (slug && (await publicWorkExists(slug))) return NextResponse.next();
     return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
   }
+  // The public place page: an unknown or private slug is a real 404 for everyone (HSA-253).
+  if (request.nextUrl.pathname.startsWith("/places/")) {
+    const slug = slugOf(request);
+    if (slug && (await publicPlaceExists(slug))) return NextResponse.next();
+    return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
+  }
   // The public show page: an unknown or private slug is a real 404 for everyone.
   if (request.nextUrl.pathname.startsWith("/shows/")) {
     const slug = slugOf(request);
@@ -92,4 +99,5 @@ export const config = { matcher: [
     "/admin/lists/:list",
     "/shows/:slug",
     "/songs/:slug",
+    "/places/:slug",
   ] };

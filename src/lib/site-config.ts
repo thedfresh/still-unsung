@@ -13,4 +13,5 @@ export const LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/";
 export const MAIN_NAV: readonly { href: string; label: string }[] = [
   { href: "/", label: "Home" },
   { href: "/songs", label: "Songs" },
+  { href: "/places", label: "Places" },
 ];
