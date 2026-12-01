@@ -605,6 +605,11 @@ its `Entity.isPublic` is true (`visibility.ts`).
   `show-details-queries.ts`. (test: the same two test files)
   (review; test: `tests/db/public-show.test.ts` and `tests/e2e/public-show.spec.ts` seed a private
   value of each kind and search the result and the HTML)
+- **Words as heard in the Show view** (HSA-262). The Stage talk section shows a talk's words as
+  heard when its `wordsPublic` is true, with the summary above them. With no public words it shows
+  the summary alone; with neither it shows only the label. One query reads them for the talk
+  segments only (`getPublicTalkWords`, flag in the `where`). The words of a song stay in the
+  Details view. (test: `tests/db/talk-words.test.ts`, `tests/e2e/show-talk-words.spec.ts`)
 - **A name of a related record** (band, place, work, person) shows only when that record is public
   (`publicName`). A private work gives the row "Title not public".
 - **Hidden segments keep the structure.** The layer reads a private segment's order and join mark

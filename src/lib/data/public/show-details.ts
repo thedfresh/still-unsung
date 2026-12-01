@@ -6,12 +6,14 @@ import {
   loadSegmentDetails,
   loadSegmentReferences,
   loadShownWording,
+  loadTalkWords,
   type PublicWordsRow,
   type SegmentDetailRow,
   type SegmentReferenceRow,
   type ShownWordingRow,
 } from "./show-details-queries";
 import type { PublicPassage, PublicReference, PublicSegment, PublicSegmentDetails, PublicSet } from "./show-types";
+import { isTalk } from "@/lib/shows/numbering";
 import { publicName } from "./visibility";
 
 type PassageRow = { id: number; label: string; role: PublicPassage["role"]; entity: { isPublic: boolean } };
@@ -170,4 +172,30 @@ export async function getPublicSegmentDetails(
   ];
   const wording = versionIds.length > 0 && passageIds.length > 0 ? await loadShownWording(db, versionIds, passageIds) : [];
   return buildSegmentDetails({ rows, words, wording, references });
+}
+
+/** The IDs of the public talk and interview segments of the sets, children included. */
+export function talkIdsOf(sets: PublicSet[]): number[] {
+  const out: number[] = [];
+  const walk = (segments: PublicSegment[]) => {
+    for (const segment of segments) {
+      if (isTalk(segment)) out.push(segment.id);
+      walk(segment.children);
+    }
+  };
+  for (const set of sets) walk(set.segments);
+  return out;
+}
+
+/**
+ * The words as heard of the talk in a show, by segment ID: one query. A talk whose words are not
+ * public is not read at all (the flag is in the `where`).
+ */
+export async function getPublicTalkWords(sets: PublicSet[], db: PrismaClient = getPrisma()): Promise<Map<number, string>> {
+  const ids = talkIdsOf(sets);
+  if (ids.length === 0) return new Map();
+  const rows = await loadTalkWords(db, ids);
+  const out = new Map<number, string>();
+  for (const row of rows) if (row.wordsAsHeard?.trim()) out.set(row.id, row.wordsAsHeard);
+  return out;
 }

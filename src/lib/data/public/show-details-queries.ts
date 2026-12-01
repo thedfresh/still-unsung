@@ -72,6 +72,15 @@ export function loadPublicWords(db: PrismaClient, ids: number[]) {
   });
 }
 
+/** The words as heard of the given segments, only where the segment's words are public. The Show view reads talk this way. */
+export function loadTalkWords(db: PrismaClient, ids: number[]) {
+  return db.segment.findMany({
+    where: { id: { in: ids }, wordsPublic: true, ...PUBLIC_ENTITY },
+    orderBy: { id: "asc" },
+    select: { id: true, wordsAsHeard: true },
+  });
+}
+
 /** The wording of passages in versions whose wording is marked shown (item 88). Others are never read. */
 export function loadShownWording(db: PrismaClient, versionIds: number[], passageIds: number[]) {
   return db.versionPassage.findMany({

@@ -27,8 +27,9 @@ export function Footnotes({ footnotes }: { footnotes: Footnote[] }) {
 }
 
 /**
- * Stage talk and interview segments, by their public summary only: never the words as heard
- * (until HSA-199 is decided). A talk with no summary yet says so.
+ * Stage talk and interview segments. A talk shows its words as heard when they are public, with
+ * the summary above them when there is one. With no public words it shows the summary alone, and
+ * with neither it shows only its label.
  */
 export function StageTalk({ entries }: { entries: StageTalkEntry[] }) {
   if (entries.length === 0) return null;
@@ -45,7 +46,8 @@ export function StageTalk({ entries }: { entries: StageTalkEntry[] }) {
               {entry.title ? `, from the interview ${entry.title}` : ""}
               {entry.setLabel ? ` (${entry.setLabel})` : ""}:
             </span>{" "}
-            {entry.summary ?? <span className="italic text-body">No summary yet.</span>}
+            {entry.summary}
+            {entry.words && <p className="mt-1 whitespace-pre-line break-words font-serif italic">{`“${entry.words}”`}</p>}
           </li>
         ))}
       </ol>

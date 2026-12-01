@@ -9,7 +9,7 @@
  * - Certainty other than "confirmed" shows in words after the title, never only in a footnote.
  * - "To the tune of" shows after the title.
  * - Talk and interview segments are not songs: the line marks where each fell, and the Stage
- *   talk section shows its summary (never the words as heard).
+ *   talk section shows the words as heard when they are public, with the summary above them.
  * - A container shows with what it holds, in brackets after its name.
  */
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
@@ -51,6 +51,8 @@ export interface StageTalkEntry {
   /** The interview's title, for an interview segment. */
   title: string | null;
   summary: string | null;
+  /** The words as heard, only when the segment's words are public. */
+  words: string | null;
   setLabel: string;
 }
 
@@ -160,6 +162,7 @@ class FootnoteList {
 interface Builder {
   footnotes: FootnoteList;
   talk: StageTalkEntry[];
+  talkWords: Map<number, string>;
   setLabel: string;
 }
 
@@ -167,7 +170,7 @@ function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
   return segments.map((segment): SetlistItem => {
     if (isTalk(segment)) {
       const number = b.talk.length + 1;
-      b.talk.push({ number, id: segment.id, title: segment.workTitle, summary: segment.summary, setLabel: b.setLabel });
+      b.talk.push({ number, id: segment.id, title: segment.workTitle, summary: segment.summary, words: b.talkWords.get(segment.id) ?? null, setLabel: b.setLabel });
       return { id: segment.id, kind: "talk", title: `Talk ${number}`, aside: null, footnotes: [], talkNumber: number, joinsNext: segment.joinsNext, children: [] };
     }
     const footnotes = [
@@ -188,7 +191,7 @@ function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
 }
 
 /** The setlist of the Show view, its footnotes and its stage talk, in show order. */
-export function buildShowSetlist(sets: PublicSet[]): ShowSetlist {
+export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, string> = new Map()): ShowSetlist {
   const footnotes = new FootnoteList();
   const talk: StageTalkEntry[] = [];
   const out = sets.map(
@@ -198,7 +201,7 @@ export function buildShowSetlist(sets: PublicSet[]): ShowSetlist {
       band: set.band,
       notes: set.notes,
       lineup: set.lineup,
-      items: buildItems(set.segments, { footnotes, talk, setLabel: set.label }),
+      items: buildItems(set.segments, { footnotes, talk, talkWords, setLabel: set.label }),
     }),
   );
   return { sets: out, footnotes: footnotes.list, talk };
