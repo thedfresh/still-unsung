@@ -141,9 +141,11 @@ async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
   const entityFlag = usesEntityPublicFlag(edit.type);
   const { isPublic, ...others } = values;
   const data: Record<string, unknown> = entityFlag ? { ...others } : { ...values };
+  if (edit.id !== undefined) data.id = edit.id;
   if (info.entityKind) {
+    // An undo brings a deleted record back with its old ID (item 130); a plain create takes a new one.
     const entity = await tx.entity.create({
-      data: { kind: info.entityKind as "SHOW", isPublic: typeof isPublic === "boolean" ? isPublic : true },
+      data: { ...(edit.id === undefined ? {} : { id: edit.id }), kind: info.entityKind as "SHOW", isPublic: typeof isPublic === "boolean" ? isPublic : true },
     });
     data.id = entity.id;
   }

@@ -322,7 +322,7 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   renders the markdown in a server component. It never parses raw HTML, and links and images
   show as text. The page is read-only. (test: `tests/db/import-rules-admin.test.ts`,
   `src/components/admin/import-rules-view.test.tsx`, `tests/e2e/agent-mcp.spec.ts`)
-- **Five tools.** `preview_changes` and `apply_changes` write. `get_record`, `search_records`
+- **Six tools.** `preview_changes`, `undo` and `apply_changes` write (`undo` only previews; `apply_changes` applies it). `get_record`, `search_records`
   and `get_import_rules` read. `search_records` finds a record before the agent cites or edits it
   (item 42). It matches names, titles, other names, match spellings and external IDs by part of the text. It matches `key`, Zotero key and `legacyId` by the whole text, ignoring case.
   Each hit has `matchedBy`. The result has `found`: `one`, `several` or `none`. For `several` and
@@ -404,6 +404,17 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   edit screens reuse `writeEdits` and the changeset code with path `ADMIN`. The page
   `/admin/changes` is a log, newest first, 50 to a page: one line for each change (the counts
   sentence, who made it, its evidence and the time). Opening a line shows the readout.
+- **Undo** (item 130, HSA-215). `undoItems` (`src/lib/data/changes/undo-items.ts`) is the one
+  function that reverses a changeset, whole, from the `before` and `after` of its items. It
+  builds the inverse edits and runs them through `writeEdits`, so every write rule applies. It
+  refuses when a later change that still counts touched a record, and names that change. A later
+  change that was undone, with the undo that reversed it, does not count. It refuses when a
+  created record now has attachments (item 45). A deleted record comes back with the same ID.
+  The undo is a changeset with `undoesId`; the undone one gets `UNDONE` and `undoneAt`. Undoing
+  an undo sets the first changeset back to `APPLIED`. Two entry points call it: the Changes page
+  (an Undo link, then `/admin/changes/[id]/undo` lists what will change, and a Confirm button
+  applies it) and the MCP `undo` tool (a preview with a token; `apply_changes` applies it).
+  (test: `tests/db/undo.test.ts`, `tests/e2e/admin-undo.spec.ts`, `tests/e2e/agent-mcp.spec.ts`)
 - **Pending preview page.** `/admin/changes/pending/[id]` shows an open preview as cards, with
   the shared `ReadoutView` (`src/components/admin/readout-view.tsx`). `/admin/changes/pending`
   lists the open previews, newest first, each with its stored counts. The changeset keeps only

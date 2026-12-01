@@ -5,6 +5,7 @@ import { pendingPreviewUrl } from "@/lib/changes/preview-link";
 import { isList, LIST_TABLES, readableTypes, writableTypes } from "@/lib/content-access";
 import { applyChanges } from "@/lib/data/changes/apply";
 import { previewChanges } from "@/lib/data/changes/preview";
+import { previewUndo } from "@/lib/data/changes/undo";
 import { getImportRules } from "@/lib/data/guide-pages";
 import { getRecord, reportSearch, searchRecords } from "@/lib/data/records";
 import { MCP_INSTRUCTIONS } from "@/lib/import-rules";
@@ -70,6 +71,20 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
       },
     },
     ({ token, isPublic }) => run(async () => formatApplyResult(await applyChanges(user.id, token, isPublic))),
+  );
+
+  server.registerTool(
+    "undo",
+    {
+      description:
+        "Preview the undo of one applied change (a changeset). Nothing is saved. Show the preview to the user; apply it with apply_changes only after the user approves. An undo reverses the whole change: edited records get their old values, created records are deleted and deleted records come back with the same ID. It is itself a change, so it can be undone. It is refused, with the later change named, when a later change touched any of the same records: undo the later change first. It is refused when a created record now has attachments or links.",
+      inputSchema: { changesetId: z.number().int().positive().describe("The ID of the applied change to undo, as listed on the Changes page.") },
+    },
+    ({ changesetId }) =>
+      run(async () => {
+        const preview = await previewUndo(user.id, changesetId);
+        return formatPreview(preview, pendingPreviewUrl(preview.changesetId));
+      }),
   );
 
   server.registerTool(

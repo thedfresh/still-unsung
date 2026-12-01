@@ -1686,9 +1686,13 @@ model Changeset {
   createdAt DateTime  @default(now())
   appliedAt DateTime?
   undoneAt  DateTime?
+  /// Item 130: the changeset this one undoes (a plain value, no foreign key, like item IDs).
+  /// Null for every other changeset. Undoing the undo reads it to restore the first changeset.
+  undoesId  Int?
 
   items ChangesetItem[]
 
+  @@index([undoesId])
   @@index([status, appliedAt])
   @@index([isPublic, appliedAt])
   @@map("changesets")

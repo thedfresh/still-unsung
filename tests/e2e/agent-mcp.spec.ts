@@ -144,6 +144,7 @@ test.describe("the MCP endpoint", () => {
       "get_record",
       "preview_changes",
       "search_records",
+      "undo",
     ]);
 
     const year = 1900 + Math.floor(Math.random() * 90);

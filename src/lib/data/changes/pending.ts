@@ -6,6 +6,7 @@ import { modelInfo } from "@/lib/content-access";
 import { parseEdits } from "@/lib/validation/content";
 import { describeItems } from "@/lib/data/changes/describe";
 import { countsOfSummary, trialRun } from "@/lib/data/changes/preview";
+import { undoItems, undoTargetOf, UndoRefused } from "@/lib/data/changes/undo-items";
 import { findShowLinks, type ShowLink } from "@/lib/data/changes/show-links";
 import { CHANGES_PAGE_SIZE, describeChangeEvidence, EVIDENCE_INCLUDE } from "@/lib/data/changes/list";
 import { ConflictAbort, writeEdits, type VersionConflict } from "@/lib/data/changes/write-edits";
@@ -51,15 +52,18 @@ export async function changesetExists(id: number): Promise<boolean> {
 
 /** The stored edits, run again as the preview ran them, in a transaction that always rolls back. */
 async function rebuildItems(plan: unknown, path: "MCP" | "ADMIN"): Promise<{ items: PreviewItem[] | null; warnings: string[] }> {
-  const edits = parseEdits(plan, path);
+  const undoOf = undoTargetOf(plan);
+  const edits = undoOf === null ? parseEdits(plan, path) : [];
   try {
     return await getPrisma().$transaction(async (tx) => {
+      if (undoOf !== null) throw new Rollback(await describeItems(tx, await undoItems(tx, undoOf)));
       const { warnings } = await trialRun(tx, edits);
       if (warnings.length > 0) return { items: null, warnings };
       throw new Rollback(await describeItems(tx, await writeEdits(tx, edits)));
     }, { timeout: 30_000 });
   } catch (err) {
     if (err instanceof Rollback) return { items: err.items, warnings: [] };
+    if (err instanceof UndoRefused) return { items: null, warnings: err.messages };
     // The records changed since the preview: the plan no longer fits. Say so on the page.
     if (err instanceof AppError) return { items: null, warnings: [err.message] };
     if (err instanceof ConflictAbort) return { items: null, warnings: err.conflicts.map(conflictMessage) };
@@ -93,7 +97,7 @@ async function pageOfApplied(row: { id: number; appliedAt: Date | null }): Promi
   if (!row.appliedAt) return 1;
   const newer = await getPrisma().changeset.count({
     where: {
-      status: "APPLIED",
+      status: { in: ["APPLIED", "UNDONE"] },
       OR: [{ appliedAt: { gt: row.appliedAt } }, { appliedAt: row.appliedAt, id: { gt: row.id } }],
     },
   });

@@ -7,6 +7,7 @@ import { parseEdits } from "@/lib/validation/content";
 import { withType, type Row } from "@/lib/changes/labels";
 import { describeItems, itemDetail } from "@/lib/data/changes/describe";
 import { findRulesPageRefusals, touchesRulesPage } from "@/lib/data/changes/rules-page";
+import { markUndone, undoItems, undoTargetOf, UndoRefused } from "@/lib/data/changes/undo-items";
 import {
   ConflictAbort,
   findConflicts,
@@ -60,7 +61,9 @@ async function report(conflicts: VersionConflict[]): Promise<ConflictReport[]> {
  */
 export async function applyChanges(userId: string, token: string, isPublic?: boolean): Promise<ApplyResult> {
   const changeset = await claim(userId, token, isPublic);
-  const edits = parseEdits(changeset.plan, changeset.path === "ADMIN" ? "ADMIN" : "MCP");
+  // The plan of an undo names the changeset to undo; any other plan is a list of edits.
+  const undoOf = undoTargetOf(changeset.plan);
+  const edits = undoOf === null ? parseEdits(changeset.plan, changeset.path === "ADMIN" ? "ADMIN" : "MCP") : [];
   // A change to the import rules page is never public, even when the apply call says so.
   if (await touchesRulesPage(getPrisma(), edits)) {
     await getPrisma().changeset.update({ where: { id: changeset.id }, data: { isPublic: false } });
@@ -69,11 +72,16 @@ export async function applyChanges(userId: string, token: string, isPublic?: boo
   await getPrisma().changeset.update({ where: { id: changeset.id }, data: { plan: Prisma.DbNull, previewExpiresAt: null } });
   try {
     return await getPrisma().$transaction(async (tx) => {
-      const messages = [...(await findRulesPageRefusals(tx, edits)), ...(await findMissingListValues(tx, edits))];
-      if (messages.length > 0) return { ok: false as const, reason: "blocked" as const, messages };
-      const conflicts = await findConflicts(tx, edits);
-      if (conflicts.length > 0) throw new ConflictAbort(conflicts);
-      const items = await writeEdits(tx, edits);
+      let items;
+      if (undoOf !== null) {
+        items = await undoItems(tx, undoOf);
+      } else {
+        const messages = [...(await findRulesPageRefusals(tx, edits)), ...(await findMissingListValues(tx, edits))];
+        if (messages.length > 0) return { ok: false as const, reason: "blocked" as const, messages };
+        const conflicts = await findConflicts(tx, edits);
+        if (conflicts.length > 0) throw new ConflictAbort(conflicts);
+        items = await writeEdits(tx, edits);
+      }
       // The same description as the preview: names, links and grouping, saved for the Changes page.
       const described = await describeItems(tx, items, { final: true });
       const labels = described.map((item) => withType(item.type, item.label));
@@ -95,12 +103,14 @@ export async function applyChanges(userId: string, token: string, isPublic?: boo
         where: { id: changeset.id },
         data: { status: "APPLIED", appliedAt: new Date(), plan: Prisma.DbNull, previewExpiresAt: null },
       });
+      if (undoOf !== null) await markUndone(tx, changeset.id, undoOf);
       const applied = [];
       for (const [position, item] of items.entries()) applied.push({ op: item.op, record: labels[position] });
       return { ok: true as const, changesetId: changeset.id, applied };
     }, { timeout: 30_000 }); // describing the items runs many small queries: allow 30 seconds, not 5
   } catch (err) {
     if (err instanceof ConflictAbort) return { ok: false, reason: "conflict", conflicts: await report(err.conflicts) };
+    if (err instanceof UndoRefused) return { ok: false, reason: "blocked", messages: err.messages };
     throw err;
   }
 }

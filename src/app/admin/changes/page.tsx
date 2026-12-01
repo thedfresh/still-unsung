@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
 import { CARD, ReadoutView } from "@/components/admin/readout-view";
-import { TextLink } from "@/components/admin/ui/components";
+import { ButtonLink, TextLink } from "@/components/admin/ui/components";
 import { CHANGES_PAGE_SIZE, listChangesets, type ChangesetRow } from "@/lib/data/changes/list";
 
 export const metadata = { title: "Changes" };
@@ -13,6 +13,7 @@ function Change({ change }: { change: ChangesetRow }) {
     <li id={`change-${change.id}`} className={CARD}>
       <details>
         <summary className="min-h-11 cursor-pointer py-2">
+          {change.status === "UNDONE" ? "Undone. " : ""}
           {change.counts} By {change.userEmail ?? "unknown"} ({change.userRole}). Evidence: {change.evidence}. {when} UTC.
         </summary>
         {change.shows.length > 0 ? (
@@ -29,6 +30,15 @@ function Change({ change }: { change: ChangesetRow }) {
           </p>
         ) : null}
         <ReadoutView readout={change.readoutData} />
+        {change.undoesId !== null ? <p className="mt-3">This change undid change {change.undoesId}.</p> : null}
+        {change.status === "UNDONE" ? <p className="mt-3">This change was undone.</p> : null}
+        {change.status === "APPLIED" ? (
+          <p className="mt-3">
+            <ButtonLink href={`/admin/changes/${change.id}/undo`} variant="danger">
+              Undo<span className="sr-only"> change {change.id}</span>
+            </ButtonLink>
+          </p>
+        ) : null}
       </details>
     </li>
   );
@@ -54,7 +64,7 @@ async function Changes({ pageParam }: { pageParam: Promise<number> }) {
   const pages = Math.max(1, Math.ceil(total / CHANGES_PAGE_SIZE));
   return (
     <AdminShell title="Changes">
-      <p>One line for each applied change, newest first. Open a line to read what it added and changed.</p>
+      <p>One line for each applied change, newest first. An undo is a change too. Open a line to read what it added and changed.</p>
       <p>
         <TextLink href="/admin/changes/pending">Open previews: changes an agent proposed and nobody applied yet</TextLink>
       </p>
