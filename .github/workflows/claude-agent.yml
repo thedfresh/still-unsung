@@ -4,7 +4,7 @@
 # Automation rule sends repository_dispatch; the planning repo's docs/agent-workflow.md), or by hand from Actions. Each run:
 #   1. checks out main, plus the private planning repo's `main` branch read-only into
 #      /tmp/reference (outside the project, so it's never built, linted or committed)
-#   2. lets Claude claim the ticket (In Progress), do the work on branch hsa-<n> with tests,
+#   2. claims the ticket (Ready to In Progress) in a plain step, then lets Claude do the work on branch hsa-<n> with tests,
 #      commit, write the PR description, push the branch and open the PR (scripts/open-pr.mjs),
 #      all with the Claude GitHub App's token, so CI runs and the PR comes from the app
 #   3. lets Claude move the ticket to In Review with the PR link
@@ -135,6 +135,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Claim the ticket at once, so a ticket being worked never still shows Ready (HSA-166).
+      # It moves the ticket from Ready to In Progress, and stops the run for any other status or
+      # assignee. The container and Postgres start before any step, so this is about 45 s in.
+      - name: Claim the ticket (Ready to In Progress)
+        env:
+          JIRA_EMAIL: ${{ secrets.JIRA_CLAUDE_EMAIL }}
+          JIRA_TOKEN: ${{ secrets.JIRA_MCP_CLAUDE_TOKEN }}
+        run: node scripts/claim-ticket.mjs
+
       # The container runs as root but the checkout belongs to another user, so git refuses the
       # repo ("dubious ownership") until it is marked safe. The setup action does this too, but the
       # branch steps below run before it. Without this, the earlier-work check also fails quietly
@@ -236,11 +245,9 @@ jobs:
             - Jira site dfresh.atlassian.net, project HSA. Use the jira MCP tools; you are signed in as
               the Jira user "Claude". If the jira tools are missing or fail, stop and say exactly that
               (tool names and error) in your final message.
-            - Only work the ticket if its status is Ready and it is assigned to you (check your account
-              with atlassianUserInfo; the Jira user is shown as "Claude Code"). Otherwise add a
-              comment saying why, make no changes, and stop.
-            - First move the ticket to In Progress (transition "In Progress"). Never move it to Done,
-              never change its assignee.
+            - The ticket is already In Progress: an earlier step of this run checked that it was Ready
+              and assigned to you (the Jira user "Claude Code"), and moved it. Don't move it to
+              In Progress again. Never move it to Done, never change its assignee.
             - Do exactly what the ticket asks, in one pass. If it can't be done without a decision from
               the user, comment one clear question on the ticket and stop without committing.
             - Follow README.md and the repo's conventions. Run `npm run build` and `npm test`; run
