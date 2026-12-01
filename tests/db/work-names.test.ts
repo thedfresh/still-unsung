@@ -110,6 +110,33 @@ describe("work names (item 142)", () => {
     const record = await getRecord("Work", { id });
     expect(record).toMatchObject({ otherNames: ["Golf Alt"], shownOtherNames: ["Golf Alt"], matchSpellings: ["Golf Sonq"] });
   });
+
+  async function tryPreview(edits: unknown[]) {
+    return previewChanges(agentId, { evidence: { sourceId, place: "page 1" }, edits });
+  }
+
+  it("rejects an update that renames a shown other name and leaves shownOtherNames stale", async () => {
+    const id = await makeWork("Hotel Song", { otherNames: ["Hotel Alt"], shownOtherNames: ["Hotel Alt"] });
+    const work = await db.work.findUniqueOrThrow({ where: { id } });
+    await expect(tryPreview([{ op: "update", type: "Work", id, rev: work.rev, fields: { otherNames: ["Hotel Renamed"] } }])).rejects.toThrow(
+      "Shown other names must also be other names: Hotel Alt.",
+    );
+    expect((await db.work.findUniqueOrThrow({ where: { id } })).otherNames).toEqual(["Hotel Alt"]);
+  });
+
+  it("accepts an update that changes both lists together", async () => {
+    const id = await makeWork("India Song", { otherNames: ["India Alt"], shownOtherNames: ["India Alt"] });
+    const work = await db.work.findUniqueOrThrow({ where: { id } });
+    const preview = await tryPreview([{ op: "update", type: "Work", id, rev: work.rev, fields: { otherNames: ["India New"], shownOtherNames: ["India New"] } }]);
+    await applyChanges(agentId, preview.token as string);
+    expect(await getRecord("Work", { id })).toMatchObject({ otherNames: ["India New"], shownOtherNames: ["India New"] });
+  });
+
+  it("rejects a create with a shown name that is not an other name", async () => {
+    await expect(
+      tryPreview([{ op: "create", type: "Work", fields: { title: "Juliet Song", workKindId, otherNames: ["Juliet Alt"], shownOtherNames: ["Juliet Missing"] } }]),
+    ).rejects.toThrow("Shown other names must also be other names: Juliet Missing.");
+  });
 });
 
 function workKindName(kind: { name: string }): string {

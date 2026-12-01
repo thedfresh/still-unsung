@@ -582,7 +582,8 @@ its `Entity.isPublic` is true (`visibility.ts`).
   title and the shown names only, never `matchSpellings`. The editor's suggestions, the picker,
   the admin works list and the agent's `search_records` also match other names and match
   spellings. A result shows the title, never a match spelling. The agent tools read and write
-  both lists. (test: `tests/db/work-names.test.ts`)
+  both lists. A write is rejected when a shown name is not in `otherNames`, checked on the
+  merged row. (test: `tests/db/work-names.test.ts`)
 
 ## 14. Internal links
 
