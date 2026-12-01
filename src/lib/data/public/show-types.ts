@@ -178,6 +178,83 @@ export interface PublicShow {
   updatedAt: Date;
 }
 
+/**
+ * A passage as the Details view names it. Only its label and role leave the data layer; the
+ * opening words are worked out from them in `src/lib/shows/passage-words.ts`.
+ */
+export interface PublicPassage {
+  id: number;
+  /** The label: the opening words, or a plain label such as "verse 2". Null when the passage is not public. */
+  label: string | null;
+  role: "VERSE" | "CHORUS" | "REFRAIN" | "BRIDGE" | "OTHER" | null;
+  /** The opening line of the version's wording, only when the version's wording is marked shown (item 88). */
+  shownWording: string | null;
+}
+
+export type PublicPassageChange = "CHANGED" | "ADDED" | "LEFT_OUT";
+
+/** One passage of a segment's portion, in the order sung. */
+export interface PublicPortionEntry {
+  id: number;
+  passage: PublicPassage;
+}
+
+/** A change in this segment only (a rendition). */
+export interface PublicRendition {
+  id: number;
+  passage: PublicPassage | null;
+  portionEntryId: number | null;
+  change: PublicPassageChange | null;
+  description: string | null;
+  /** The words as sung, only when the segment's words are public. */
+  words: string | null;
+}
+
+/** A thing a segment names: a person, place, work, band, subject, source or show (a reference). */
+export interface PublicReference {
+  id: number;
+  /** The reference kind in words: "quotes", "alludes to", "mentions". */
+  kind: string;
+  /** The rule key of the kind ("quotes"), when a rule reads it. */
+  ruleKey: string | null;
+  name: string;
+  /** What the name is, in words: "person", "place", "work". */
+  what: string;
+  /** The public show page it points at, for a reference to a show. */
+  showSlug: string | null;
+  certainty: PublicCertainty;
+  /** Which line, why. */
+  note: string | null;
+}
+
+/** A singer of a segment, with the scope of the entry when it covers part of the song only. */
+export interface PublicVocalScope {
+  id: number;
+  name: string | null;
+  role: "LEAD" | "HARMONY" | "BACKING";
+  /** The passage the entry covers, or its scope note. Null for the whole segment. */
+  passage: PublicPassage | null;
+  scopeNote: string | null;
+}
+
+/** What the Details view adds to one public segment. Every value is public. */
+export interface PublicSegmentDetails {
+  segmentId: number;
+  /** The words as heard, only when the segment's `wordsPublic` is true. */
+  wordsAsHeard: string | null;
+  /** The words version, only when it is public and is not the work's usual (display) version. */
+  wordsVersion: string | null;
+  /** The tune version, only when it is public and is not the work's usual (display) version. */
+  tuneVersion: string | null;
+  variants: { id: number; name: string; description: string | null }[];
+  portion: PublicPortionEntry[];
+  renditions: PublicRendition[];
+  /** Motifs heard (appearances), by name. */
+  motifs: { id: number; name: string }[];
+  references: PublicReference[];
+  vocals: PublicVocalScope[];
+}
+
 /** The link to a neighbour in date order. */
 export interface PublicShowLink {
   slug: string;

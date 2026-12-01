@@ -1,0 +1,51 @@
+/**
+ * How the public show page names a passage (HSA-259): always by its opening words, never by a
+ * code such as "V3", which no reader can decode (user, 2026-12-01). Pure: no database, no React.
+ *
+ * A passage's label is its opening words, or a plain label ("verse 2", "chorus") when no text is
+ * known (data-model proposal, "Passages"). An old label can still be a code. For a code, the page
+ * uses the opening line of the version's wording when that wording is marked shown (item 88), and
+ * else the passage's role in words with its number ("verse 3").
+ */
+import type { PublicPassage } from "@/lib/data/public/show-types";
+
+/** A short code: one to three letters with an optional number ("V3", "C", "CH2", "B1a"), or a bare number. */
+const CODE = /^(?:[A-Za-z]{1,3}\s?\d{1,3}[a-z]?|[A-Za-z]{1,2}|\d{1,3})$/;
+
+/** True when a label is a code rather than words. */
+export function isPassageCode(label: string): boolean {
+  return CODE.test(label.trim());
+}
+
+const ROLE: Record<NonNullable<PublicPassage["role"]>, string> = {
+  VERSE: "verse",
+  CHORUS: "chorus",
+  REFRAIN: "refrain",
+  BRIDGE: "bridge",
+  OTHER: "passage",
+};
+
+/** The passage in words for a reader: its opening words, or its role and number. Never a code. */
+export function passageWords(passage: PublicPassage): string {
+  if (passage.label === null) return "a passage that is not public";
+  const label = passage.label.trim();
+  if (!isPassageCode(label)) return label;
+  if (passage.shownWording) return passage.shownWording;
+  const number = label.match(/\d+/)?.[0];
+  const role = passage.role ? ROLE[passage.role] : "passage";
+  return number && passage.role !== "CHORUS" && passage.role !== "REFRAIN" ? `${role} ${number}` : role;
+}
+
+const PLAIN_LABEL = /^(?:verse|chorus|refrain|bridge|passage|intro|outro)\b/i;
+
+/** True when `passageWords` gives the passage's opening words, not a plain label such as "verse 3". */
+export function isOpeningWords(passage: PublicPassage): boolean {
+  if (passage.label === null) return false;
+  if (isPassageCode(passage.label)) return passage.shownWording !== null;
+  return !PLAIN_LABEL.test(passage.label.trim());
+}
+
+/** True when the passage is a chorus or a refrain: repeating it is the song's shape, not a change. */
+export function isRefrain(passage: PublicPassage): boolean {
+  return passage.role === "CHORUS" || passage.role === "REFRAIN";
+}

@@ -4,12 +4,15 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CiteBlock, SourcesLine, WrittenAbout } from "@/components/ui/show/show-foot";
 import { ShowHeader } from "@/components/ui/show/show-header";
+import { DetailsView } from "@/components/ui/show/details-view";
 import { SetlistView, ViewSwitch } from "@/components/ui/show/setlist-view";
 import { Footnotes, Lineup, Recordings, ShowNotes, StageTalk } from "@/components/ui/show/show-sections";
 import { getAdjacentPublicShows, getPublicShow } from "@/lib/data/public/show";
+import { getPublicSegmentDetails } from "@/lib/data/public/show-details";
 import { jsonLdText, showJsonLd } from "@/lib/json-ld";
 import { bandThemeClass } from "@/lib/band-theme";
 import { showHeading, showSummary } from "@/lib/shows/public-words";
+import { buildDetailsRows } from "@/lib/shows/details";
 import { buildShowSetlist } from "@/lib/shows/setlist";
 import { showViewHref, showViewOf } from "@/lib/shows/show-views";
 import { sourcesLine } from "@/lib/shows/sources-line";
@@ -38,13 +41,19 @@ export async function generateMetadata({ params }: PageProps<"/shows/[slug]">): 
  * from `src/proxy.ts`, which runs before the page renders. The data is not cached yet: nothing
  * refreshes a cache after an agent edit (docs/CONVENTIONS.md, section 5), so the page reads fresh.
  *
- * The Details and Sources views are not built yet (HSA-259, HSA-260): they show the Show view.
+ * The Details view shows every segment in order, with what the Show view leaves out (HSA-259).
+ * The Sources view is not built yet (HSA-260): it shows the Show view.
  */
 async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]">, "params" | "searchParams">) {
   const show = await getPublicShow((await params).slug);
   if (!show) notFound();
   const view = showViewOf((await searchParams).view);
-  const [{ prev, next }, requestHeaders] = await Promise.all([getAdjacentPublicShows(show.id), headers()]);
+  const [{ prev, next }, requestHeaders, details] = await Promise.all([
+    getAdjacentPublicShows(show.id),
+    headers(),
+    // Only the Details view reads the passages, changes and references.
+    view === "details" ? getPublicSegmentDetails(show.sets) : null,
+  ]);
   const setlist = buildShowSetlist(show.sets);
   const performer = show.band?.name ?? "Robert Hunter";
   const url = `${siteOriginFromHeaders(requestHeaders)}${showViewHref(show.slug, "show")}`;
@@ -57,18 +66,30 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
         <div className="flex flex-col gap-4 px-4 py-4 sm:px-5">
           <p className="text-body">{showSummary(show)}</p>
           <ViewSwitch slug={show.slug} view={view} />
-          <section aria-labelledby="setlist" className="flex flex-col gap-3">
-            <h2 id="setlist" className="text-lead font-semibold text-band-ink">
-              Setlist
-            </h2>
-            <SetlistView setlist={setlist} />
-          </section>
-          <Footnotes footnotes={setlist.footnotes} />
+          {details ? (
+            <section aria-labelledby="setlist" className="flex flex-col gap-3">
+              <h2 id="setlist" className="text-lead font-semibold text-band-ink">
+                Every segment in order
+              </h2>
+              <DetailsView sets={buildDetailsRows(show.sets, details)} />
+            </section>
+          ) : (
+            <>
+              <section aria-labelledby="setlist" className="flex flex-col gap-3">
+                <h2 id="setlist" className="text-lead font-semibold text-band-ink">
+                  Setlist
+                </h2>
+                <SetlistView setlist={setlist} />
+              </section>
+              <Footnotes footnotes={setlist.footnotes} />
+            </>
+          )}
         </div>
       </div>
       <div className="mt-6 grid grid-cols-1 gap-6 px-4 sm:px-0 md:grid-cols-2">
         <div className="flex flex-col gap-6">
-          <StageTalk entries={setlist.talk} />
+          {/* In Details the talk sits in its place in the order, so it is not repeated here. */}
+          {!details && <StageTalk entries={setlist.talk} />}
           <ShowNotes notes={show.notes} />
         </div>
         <div className="flex flex-col gap-6">
