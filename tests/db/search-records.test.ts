@@ -62,6 +62,14 @@ describe("search_records finds a record before the agent cites or edits it (item
     expect(await search("events:584")).toMatchObject({ found: "one", hits: [{ id, legacyId: "events:584", matchedBy: ["old ID"] }] });
   });
 
+  it("matches an old ID exactly, so events:12 does not find events:120", async () => {
+    const id = await makeWork("Kappa Tune", { legacyId: "events:12" });
+    await makeWork("Kappa Waltz", { legacyId: "events:120" });
+    await makeWork("Kappa Reel", { legacyId: "events:121" });
+    expect(await search("events:12")).toMatchObject({ found: "one", hits: [{ id, legacyId: "events:12", matchedBy: ["old ID"] }] });
+    expect(await search("EVENTS:12")).toMatchObject({ found: "one", hits: [{ id }] });
+  });
+
   it("finds a person by an other name and a source by an other name or Zotero key", async () => {
     const person = await db.entity.create({ data: { kind: "PERSON" } });
     await db.person.create({ data: { id: person.id, name: "Pat Sample", key: "pat-sample", otherNames: ["Patty S."] } });

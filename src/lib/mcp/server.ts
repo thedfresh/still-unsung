@@ -98,7 +98,7 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
   server.registerTool(
     "search_records",
     {
-      description: "Find records of one type before you cite, edit or create one. The query matches names, titles, other names, external IDs (Live Music Archive, YouTube, Zotero) and old IDs such as events:584. For shows, also give a date (1978, 1978-05 or 1978-05-23) and a place name. Each hit says how it matched (matchedBy). The result says found: one, several or none. When it says several or none, STOP and ask the user which record they mean, or whether to create one. Never pick a hit yourself. Use get_record for detail.",
+      description: "Find records of one type before you cite, edit or create one. The query matches names, titles, other names, external IDs (Live Music Archive, YouTube, Zotero) and old IDs such as events:584 (an old ID or key must match whole). For shows, also give a date (1978, 1978-05 or 1978-05-23) and a place name. Each hit says how it matched (matchedBy). The result says found: one, several or none. When it says several or none, STOP and ask the user which record they mean, or whether to create one. Never pick a hit yourself. Use get_record for detail.",
       inputSchema: {
         type: z.string(),
         query: z.string().max(200).optional(),

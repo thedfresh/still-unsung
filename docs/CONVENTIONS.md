@@ -324,7 +324,7 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   `src/components/admin/import-rules-view.test.tsx`, `tests/e2e/agent-mcp.spec.ts`)
 - **Five tools.** `preview_changes` and `apply_changes` write. `get_record`, `search_records`
   and `get_import_rules` read. `search_records` finds a record before the agent cites or edits it
-  (item 42). It matches names, titles, other names, match spellings, external IDs and `legacyId`.
+  (item 42). It matches names, titles, other names, match spellings and external IDs by part of the text. It matches `key`, Zotero key and `legacyId` by the whole text, ignoring case.
   Each hit has `matchedBy`. The result has `found`: `one`, `several` or `none`. For `several` and
   `none`, the result and the tool description tell the agent to stop and ask the user.
   (test: `tests/db/search-records.test.ts`) One general edit tool covers every content table; add a task-specific tool only when a

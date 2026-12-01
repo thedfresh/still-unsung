@@ -8,7 +8,13 @@ import { delegateOf, labelRow, toJson } from "@/lib/data/changes/rows";
 const NAME_FIELDS = ["name", "title", "displayName", "label", "slug", "value", "body", "key", "zoteroKey", "legacyId"];
 /** The text-list columns that hold other names. A work also has private match spellings. */
 const LIST_NAME_FIELDS = ["otherNames", "matchSpellings"];
+/** IDs and keys match the whole text, ignoring case: `events:12` must not find `events:120`. */
+const EXACT_FIELDS = ["key", "zoteroKey", "legacyId"];
 const MAX_RESULTS = 25;
+
+function fieldMatches(name: string, value: string, needle: string): boolean {
+  return EXACT_FIELDS.includes(name) ? value === needle : value.includes(needle);
+}
 
 function assertReadable(type: string): void {
   if (!isReadable(type)) throw new AppError("invalid_input", undefined, { type: [`${type} is not a record type you can read.`] });
@@ -172,7 +178,7 @@ async function buildWhere(input: SearchInput): Promise<Record<string, unknown>> 
     const text = input.query;
     const or: Record<string, unknown>[] = Object.keys(info.fields)
       .filter((name) => NAME_FIELDS.includes(name) && info.fields[name].type === "String")
-      .map((name) => ({ [name]: { contains: text, mode: "insensitive" } }));
+      .map((name) => ({ [name]: EXACT_FIELDS.includes(name) ? { equals: text, mode: "insensitive" } : { contains: text, mode: "insensitive" } }));
     if (input.type === "Place") or.push({ id: { in: await placeIds(text) } });
     // A record is also found by its other names and, for a work, its match spellings (item 142).
     const byListName = await idsByListName(input.type, text);
@@ -204,7 +210,7 @@ function matchReasons(type: string, row: Record<string, unknown>, text: string, 
   if (needle) {
     for (const name of Object.keys(modelInfo(type).fields)) {
       const value = row[name];
-      if (NAME_FIELDS.includes(name) && typeof value === "string" && value.toLowerCase().includes(needle)) {
+      if (NAME_FIELDS.includes(name) && typeof value === "string" && fieldMatches(name, value.toLowerCase(), needle)) {
         reasons.push(FIELD_LABELS[name] ?? name);
       }
       if (LIST_NAME_FIELDS.includes(name) && Array.isArray(value)) {
