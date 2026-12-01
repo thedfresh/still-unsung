@@ -3,6 +3,8 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@/generated/prisma/client";
 import { getAdjacentPublicShows, getPublicShow, listPublicShowAddresses, publicShowExists } from "@/lib/data/public/show";
 import { getPublicSegmentDetails } from "@/lib/data/public/show-details";
+import { getPublicShowSources } from "@/lib/data/public/show-sources";
+import { buildShowSources, withSourceMarks } from "@/lib/shows/sources";
 import { getPrisma } from "@/lib/db";
 import { buildDetailsRows } from "@/lib/shows/details";
 import { jsonLdText, showJsonLd } from "@/lib/json-ld";
@@ -110,14 +112,15 @@ describe("getPublicShow", () => {
   it("numbers and counts by the counting rules", async () => {
     const show = await load();
     // Alpha, Gamma (partial), Delta, the private-title song, Delta again in the suite (continued),
-    // Beta in the encore, the improvised piece's first stretch: the suite and the piece take no
-    // number, the piece's second stretch and the woven Beta are continued, the tease is a fragment.
+    // Beta in the encore, the improvised piece's first stretch, the fixed suite with no parts
+    // listed: the suite with parts and the piece take no number, the piece's second stretch and
+    // the woven Beta are continued, the tease is a fragment.
     const count = countSongs(show.sets);
-    expect(count.songs).toBe(6);
+    expect(count.songs).toBe(7);
     expect(count.fragments).toEqual([{ title: expect.stringContaining("Tease"), aborted: false }]);
     const numbers = [...numberSongs(show.sets).values()].filter((n) => n.continued);
     expect(numbers).toHaveLength(3);
-    expect(showSummary(show)).toMatch(/: 6 songs and a fragment of Tease /);
+    expect(showSummary(show)).toMatch(/: 7 songs and a fragment of Tease /);
   });
 
   it("builds the lineup from the band's members on the date, with the show's guests", async () => {
@@ -132,8 +135,14 @@ describe("getPublicShow", () => {
   it("gives the show group, the kinds of evidence, what was written about it and what mentions it", async () => {
     const show = await load();
     expect(show.groups.map((group) => group.name)).toEqual([expect.stringMatching(/^Spring Tour/)]);
-    // The setlist's source has no kind; the recording was listened to; the poster is a public source.
-    expect(sourcesLine(show.citations)).toEqual(["source", expect.stringMatching(/recording, listened$/), expect.stringMatching(/^poster /)]);
+    // The setlist's source has no kind; the recording was listened to; the poster and the flyer
+    // are public sources. The private poster and the citation with only a private source say nothing.
+    expect(sourcesLine(show.citations)).toEqual([
+      "source",
+      expect.stringMatching(/recording, listened$/),
+      expect.stringMatching(/^poster /),
+      expect.stringMatching(/^flyer /),
+    ]);
     expect(show.writtenAbout.map((item) => item.title)).toEqual([expect.stringMatching(/^Book About The Show/)]);
     expect(show.mentionedIn).toEqual([expect.objectContaining({ label: "March 2, 1981", showSlug: expect.stringMatching(/^1981-03-02-/) })]);
   });
@@ -193,6 +202,52 @@ describe("getPublicSegmentDetails (the Details view)", () => {
     queries = 0;
     await getPublicSegmentDetails(show.sets, counting);
     expect(queries).toBeLessThanOrEqual(4);
+  });
+});
+
+describe("getPublicShowSources (the Sources view)", () => {
+  async function sourcesView() {
+    const show = await load();
+    const [evidence, details] = await Promise.all([getPublicShowSources(show, db), getPublicSegmentDetails(show.sets, db)]);
+    const view = buildShowSources(show, evidence);
+    const rows = withSourceMarks(buildDetailsRows(show.sets, details), view.segments);
+    const text = JSON.stringify({
+      citations: evidence.citations,
+      segments: [...evidence.segments.values()],
+      view: { ...view, segments: [...view.segments.values()], lineup: [...view.lineup.values()] },
+      rows,
+      recordings: show.recordings,
+    });
+    return { show, evidence, view, rows, text };
+  }
+
+  it("leaves no private text: no excerpt, private contributor, private source or its place", async () => {
+    const { text } = await sourcesView();
+    for (const secret of fixture.secret) expect(text, secret).not.toContain(secret);
+    for (const visible of fixture.sourcesVisible) expect(text, visible).toContain(visible);
+  });
+
+  it("drops a citation whose only evidence is private, and keeps a private contributor unnamed", async () => {
+    const { evidence } = await sourcesView();
+    expect(evidence.citations.some((c) => c.aspect === "SHOW_PLACE")).toBe(false);
+    const date = evidence.citations.find((c) => c.aspect === "SHOW_DATE");
+    expect(date).toMatchObject({ hasContributor: true, contributor: null, source: { title: expect.stringMatching(/^Test Flyer /) } });
+  });
+
+  it("gives every cited claim a footnote, and each recording the claims it supports", async () => {
+    const { show, view } = await sourcesView();
+    expect(view.claims.find((c) => c.label === "Bill")?.notes).toHaveLength(1);
+    expect(view.claims.find((c) => c.label === "Date")?.notes).toHaveLength(1);
+    expect(view.segments.get(show.sets[0].segments[0].id)?.notes).toHaveLength(1);
+    expect(view.recordings[0].supports.map((s) => s.claim)).toEqual(["Setlist: as below"]);
+    expect(view.notes.map((n) => n.number)).toEqual(view.notes.map((_, i) => i + 1));
+  });
+
+  it("runs two queries at most, whatever the show holds", async () => {
+    const show = await load();
+    queries = 0;
+    await getPublicShowSources(show, counting);
+    expect(queries).toBeLessThanOrEqual(2);
   });
 });
 

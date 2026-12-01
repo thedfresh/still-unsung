@@ -591,9 +591,13 @@ Every public page reads through `src/lib/data/public/` (HSA-177). One rule: a re
 its `Entity.isPublic` is true (`visibility.ts`).
 
 - **Explicit selects only.** A public read lists its fields with `select`, never `include`. It
-  never selects a private field: `Show.legacyData`, a private note, or a citation's excerpt, note,
-  place or contributor name. A citation gives its kinds only (source kind, recording type, "a
-  contributor"), for the sources line.
+  never selects a private field: `Show.legacyData`, a private note, or a citation's excerpt. For
+  the Show view's sources line, a citation gives its kinds only (source kind, recording type, "a
+  contributor"). The Sources view (`show-sources-queries.ts`) also reads a citation's aspect,
+  place, date and note, and its source, recording and contributor with their public flag.
+  `buildCitation` drops a citation whose only evidence is private, drops the place when the
+  source and recording are not public, and names a contributor only when the person is public.
+  (test: `tests/db/public-show.test.ts`)
 - **Text behind a flag.** Three text fields are private unless a flag allows them. A read selects
   them only with the flag in its `where`, so a row without the flag is never read:
   `Segment.wordsAsHeard` and `Rendition.wording` need the segment's `wordsPublic`;
@@ -614,7 +618,11 @@ its `Entity.isPublic` is true (`visibility.ts`).
   `src/lib/shows/numbering.ts`; the sources line in `src/lib/shows/sources-line.ts`. The Details
   view's rows and the reading view of an improvised piece live in `src/lib/shows/details.ts`; its
   extra reads run only for that view (`show-details.ts`). A passage always shows by its opening
-  words, never by a code such as "V3" (`src/lib/shows/passage-words.ts`).
+  words, never by a code such as "V3" (`src/lib/shows/passage-words.ts`). The Sources view is the
+  Details view plus a footnote for every claim with a citation, the reason for each claim that is
+  not confirmed, the taper and the claims each recording supports, and the full source list in
+  place of the sources line. Its rules live in `src/lib/shows/sources.ts`; its two extra reads
+  run only for that view (`show-sources.ts`). It is read-only and never says "verified" (item 29).
 - **Not cached yet.** The page reads fresh on each request, because nothing refreshes a cache after
   an agent edit (section 5). The first cached public page adds the tags and the stale-data test.
 

@@ -1,5 +1,6 @@
 import { MarkdownBody } from "@/components/ui/markdown-body";
 import type { DetailLine, DetailsRow, DetailsSet, ReadingPiece } from "@/lib/shows/details";
+import { SourceMarks } from "./source-marks";
 
 /**
  * The Details view of a show (`?view=details`): every segment in order, one row each, with what
@@ -58,7 +59,10 @@ function Talk({ row }: { row: DetailsRow }) {
     <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2 py-1">
       <span />
       <div className="border-l-4 border-band-border bg-surface px-3 py-2">
-        <span className="block text-label font-semibold uppercase tracking-wide text-body">{row.title}</span>
+        <span className="block text-label font-semibold uppercase tracking-wide text-body">
+          {row.title}
+          <SourceMarks notes={row.sourceNotes} />
+        </span>
         {row.text ? (
           <p className={row.isWords ? "whitespace-pre-line italic" : ""}>{row.isWords ? `“${row.text}”` : row.text}</p>
         ) : (
@@ -79,6 +83,7 @@ function Song({ row }: { row: DetailsRow }) {
         <span className="font-medium text-ink">{row.title}</span>
         {row.continued && <span className="text-small text-body"> (continued)</span>}
         {row.aside && <span className="text-small text-body"> ({row.aside})</span>}
+        <SourceMarks notes={row.sourceNotes} />
         <Segue row={row} />
         <Facts row={row} />
         <Lines lines={row.lines} />
@@ -131,7 +136,10 @@ function Reading({ id, piece }: { id: number; piece: ReadingPiece }) {
           block.kind === "stretch" ? (
             <li key={block.id} className="grid grid-cols-1 gap-1 sm:grid-cols-[minmax(0,1fr)_9rem] sm:gap-4">
               <div className="min-w-0">
-                <span className="block text-label font-semibold uppercase tracking-wide text-body">{block.delivery}</span>
+                <span className="block text-label font-semibold uppercase tracking-wide text-body">
+                  {block.delivery}
+                  <SourceMarks notes={block.sourceNotes} />
+                </span>
                 {block.text ? (
                   <p className={`whitespace-pre-line font-serif ${block.delivery === "Spoken" ? "italic" : ""}`}>
                     {block.text}
@@ -150,7 +158,8 @@ function Reading({ id, piece }: { id: number; piece: ReadingPiece }) {
           ) : (
             <li key={block.id} className="grid grid-cols-1 gap-1 sm:grid-cols-[minmax(0,1fr)_9rem] sm:gap-4">
               <div className="min-w-0 rounded-control border-l-4 border-green bg-surface px-3 py-2 text-small">
-                <span className="font-semibold text-ink">{block.title}</span> · <span className="italic">{block.sung}</span>
+                <span className="font-semibold text-ink">{block.title}</span>
+                <SourceMarks notes={block.sourceNotes} /> · <span className="italic">{block.sung}</span>
                 <NoteMarks pieceId={id} notes={block.notes} />
                 {block.extra.map((text) => (
                   <span key={text} className="block text-body">
@@ -186,6 +195,7 @@ function Piece({ row }: { row: DetailsRow }) {
       <RowNumber row={row} />
       <div className="min-w-0">
         <span className="font-medium text-ink">{row.title}</span>
+        <SourceMarks notes={row.sourceNotes} />
         <Segue row={row} />
         <Facts row={row} />
         <Lines lines={row.lines} />

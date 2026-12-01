@@ -132,6 +132,7 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
         ? { name: show.band.name, slug: show.band.slug, isHunterBand: show.band.isHunterBand }
         : null,
     statusWords: statusWordsOf(show),
+    statusCertainty: show.statusCertainty,
     bill: buildBill(show),
     groups: show.groups.map(({ showGroup }) => ({ id: showGroup.id, name: showGroup.name, kind: showGroup.showGroupKind.name })),
     lineup: lineup.show,

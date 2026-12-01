@@ -162,6 +162,8 @@ export interface PublicShow {
   band: { name: string; slug: string | null; isHunterBand: boolean } | null;
   /** Null for a show that took place with no doubt about it. */
   statusWords: string | null;
+  /** How sure the status is; the Sources view explains it when it is not confirmed. */
+  statusCertainty: PublicCertainty;
   bill: PublicBillLine[];
   groups: PublicShowGroup[];
   /** Who played: the band's members on the date, with the show's own guests and absences. */
@@ -253,6 +255,58 @@ export interface PublicSegmentDetails {
   motifs: { id: number; name: string }[];
   references: PublicReference[];
   vocals: PublicVocalScope[];
+}
+
+/**
+ * One citation as the Sources view shows it (HSA-260). Never its excerpt: that field is private
+ * and no public read selects it. A source, a recording or a contributor shows only when public.
+ */
+export interface PublicCitation {
+  id: number;
+  /** The record the citation is on: the show, a set, a segment, a bill or lineup entry, a recording. */
+  entityId: number;
+  /** The claim it supports (`CitationAspect`), or null for the whole record. */
+  aspect: string | null;
+  source: { id: number; title: string; kind: string | null } | null;
+  recording: { id: number; type: string | null } | null;
+  /** The contributor's name, only when the person is public. */
+  contributor: string | null;
+  /** The citation names a contributor, public or not ("I listened"). */
+  hasContributor: boolean;
+  /** The page, track or time on the tape. Only when the source or the recording is public. */
+  place: string | null;
+  /** The date of the citation, as YYYY-MM-DD (for "I listened", the date of listening). */
+  citedOn: string | null;
+  /** How weak or strong the source is, or how it hedges (item 129). */
+  note: string | null;
+}
+
+/** Where a variant or a rendition was first known from, and who it came from (item 77). */
+export interface PublicFirstKnown {
+  /** The record it describes: a variant or a rendition. Its citations are on this ID. */
+  id: number;
+  /** "Long ending" for a variant, or the rendition's description or passage. */
+  label: string;
+  /** The person or band, only when public. */
+  from: string | null;
+  origin: string | null;
+  originCertainty: PublicCertainty;
+}
+
+/** What the Sources view adds to one public segment. Every value is public. */
+export interface PublicSegmentSources {
+  segmentId: number;
+  /** Who transcribed the words as heard, only when the person is public. */
+  transcribedBy: string | null;
+  /** The parts of a fixed suite, from the suite, when the segment lists none (item 35). Null otherwise. */
+  inheritedParts: string[] | null;
+  firstKnown: PublicFirstKnown[];
+}
+
+/** The evidence behind a show, for the Sources view. */
+export interface PublicShowSources {
+  citations: PublicCitation[];
+  segments: Map<number, PublicSegmentSources>;
 }
 
 /** The link to a neighbour in date order. */
