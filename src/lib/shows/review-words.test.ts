@@ -43,7 +43,7 @@ describe("words for values", () => {
 describe("describeOrigin", () => {
   const base = { path: "MCP", role: "AGENT", when: new Date("2026-11-25T12:00:00Z"), ownKnowledge: false, sourceTitle: null, recordingName: null, contributorName: null, place: null };
   it("says who, when and from what", () => {
-    expect(describeOrigin({ ...base, recordingName: "FM recording" })).toBe('Added by the agent on 2026-11-25 from the recording "FM recording"');
+    expect(describeOrigin({ ...base, recordingName: "FM recording of the show on 1990-01-02" })).toBe("Added by the agent on 2026-11-25 from the FM recording of the show on 1990-01-02");
     expect(describeOrigin({ ...base, path: "IMPORT", ownKnowledge: true })).toBe("Added by the import on 2026-11-25 from own knowledge");
     expect(describeOrigin({ ...base, path: "ADMIN", role: "ADMIN" })).toBe("Added by an admin on 2026-11-25");
   });

@@ -29,7 +29,7 @@ export function loadShow(db: PrismaClient, id: number) {
       showType: NAME,
       bill: { orderBy: { position: "asc" }, include: { actBand: NAME, actPerson: NAME } },
       lineup: { orderBy: { id: "asc" }, include: PERSON_WITH_INSTRUMENTS },
-      recordings: { orderBy: { id: "asc" }, include: { recordingType: NAME } },
+      recordings: { orderBy: { id: "asc" }, include: { recordingType: NAME, taper: NAME } },
     },
   });
 }
@@ -83,7 +83,7 @@ const TARGET_SELECT = {
   variant: NAME,
   passage: { select: { label: true } },
   source: TITLE,
-  recording: { select: { description: true, showId: true, show: { select: DATE_SELECT } } },
+  recording: { select: { recordingType: NAME, showId: true, show: { select: DATE_SELECT } } },
   subject: NAME,
   guidePage: TITLE,
   version: NAME,
@@ -106,7 +106,7 @@ export function loadCitations(db: PrismaClient, entityIds: number[]) {
     include: {
       source: TITLE,
       contributor: NAME,
-      recording: { select: { description: true, showId: true, show: { select: DATE_SELECT } } },
+      recording: { select: { recordingType: NAME, showId: true, show: { select: DATE_SELECT } } },
     },
   });
 }

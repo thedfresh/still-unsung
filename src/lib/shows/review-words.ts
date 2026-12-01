@@ -125,20 +125,30 @@ export interface OriginInput {
   contributorName: string | null;
   place: string | null;
   /** Set when the recording is of the show that the page is about: no show date is repeated. */
-  ownShowRecording?: { description: string | null } | null;
+  ownShowRecording?: { type: string | null } | null;
+}
+
+/** A recording named by its type, as it has no description (item 139): "SBD recording of …". */
+export function recordingName(type: string | null, of: string): string {
+  return `${type ? `${type} ` : ""}recording ${of}`;
+}
+
+/** The first letter in capitals. */
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /**
  * One short line that says where a record came from, for example
- * `Added by the agent on 2026-11-25 from the recording "FM broadcast"`.
+ * `Added by the agent on 2026-11-25 from the FM recording of the show on 1990-01-02`.
  */
 export function describeOrigin(input: OriginInput): string {
   const who = input.path === "IMPORT" ? "the import" : input.role === "AGENT" ? "the agent" : "an admin";
   const evidence: string[] = [];
   if (input.sourceTitle) evidence.push(`the source "${input.sourceTitle}"`);
   if (input.ownShowRecording) {
-    evidence.push(input.ownShowRecording.description ? `this show's recording "${input.ownShowRecording.description}"` : "this show's recording");
-  } else if (input.recordingName) evidence.push(`the recording "${input.recordingName}"`);
+    evidence.push(`this show's ${input.ownShowRecording.type ? `${input.ownShowRecording.type} ` : ""}recording`);
+  } else if (input.recordingName) evidence.push(`the ${input.recordingName}`);
   if (input.contributorName) evidence.push(`${input.contributorName}`);
   if (input.ownKnowledge) evidence.push("own knowledge");
   let line = `Added by ${who} on ${input.when.toISOString().slice(0, 10)}`;

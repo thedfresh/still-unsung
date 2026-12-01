@@ -2,6 +2,7 @@ import { describeRecord, segmentLabel, setLabel } from "@/lib/changes/labels";
 import { typeOfKind } from "@/lib/data/changes/describe";
 import { adminHref } from "@/lib/record-links";
 import {
+  capitalize,
   certaintyNote,
   certaintyWords,
   cutWords,
@@ -9,6 +10,7 @@ import {
   enumWords,
   extentWords,
   joinMark,
+  recordingName,
   shortDate,
 } from "@/lib/shows/review-words";
 import type { OriginLookup } from "./review-origin";
@@ -59,8 +61,7 @@ export function describeTarget(to: ReferenceRow["to"], pageShowId?: number): { n
     to.placeName?.name ??
     to.source?.title ??
     (to.recording
-      ? (to.recording.description ??
-        (to.recording.showId === pageShowId ? "Recording of this show" : `Recording of the show on ${shortDate(to.recording.show)}`))
+      ? capitalize(recordingName(to.recording.recordingType?.name ?? null, to.recording.showId === pageShowId ? "of this show" : `of the show on ${shortDate(to.recording.show)}`))
       : null) ??
     to.subject?.name ??
     to.guidePage?.title ??
@@ -113,11 +114,11 @@ function mapCitation(row: CitationRow, maps: Maps): ReviewCitation {
   let by: string;
   let place = row.place;
   if (own) {
-    const named = maps.ownRecordings > 1 && own.description ? ` "${own.description}"` : "";
-    by = `This show's recording${named}${place ? `, ${place}` : ""}`;
+    const type = maps.ownRecordings > 1 ? own.recordingType?.name : undefined;
+    by = `This show's ${type ? `${type} ` : ""}recording${place ? `, ${place}` : ""}`;
     place = null;
   } else if (row.source) by = `Source "${row.source.title}"`;
-  else if (row.recording) by = `Recording "${row.recording.description ?? `of the show on ${shortDate(row.recording.show)}`}"`;
+  else if (row.recording) by = capitalize(recordingName(row.recording.recordingType?.name ?? null, `of the show on ${shortDate(row.recording.show)}`));
   else if (row.contributor) by = `Contributor ${row.contributor.name}`;
   else by = "Unnamed evidence";
   return {

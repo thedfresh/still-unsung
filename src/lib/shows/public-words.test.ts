@@ -79,7 +79,7 @@ describe("showSummary", () => {
     const text = showSummary(
       show({
         sets: [{ id: 1, label: "Set", band: null, notes: [], segments: [segment({}), segment({ workTitle: null, delivery: "SPOKEN" })] }],
-        recordings: [{ id: 1, type: null, description: null, taper: null, lengthMinutes: null, inCirculation: true, links: [] }],
+        recordings: [{ id: 1, type: null, taper: null, lengthMinutes: null, inCirculation: true, links: [] }],
       }),
     );
     expect(text).toContain("1 set, 1 song segment, 1 recording");

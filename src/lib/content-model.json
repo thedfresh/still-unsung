@@ -1270,12 +1270,6 @@
      "hasDefault": false,
      "fk": "RecordingType"
     },
-    "description": {
-     "type": "String",
-     "required": false,
-     "list": false,
-     "hasDefault": false
-    },
     "taperId": {
      "type": "Int",
      "required": false,

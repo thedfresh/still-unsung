@@ -61,7 +61,6 @@ export function Footnotes({ footnotes }: { footnotes: Footnote[] }) {
 function RecordingLine({ recording }: { recording: PublicRecording }) {
   const facts = [
     recording.type,
-    recording.description,
     recording.taper ? `recorded by ${recording.taper}` : null,
     recording.lengthMinutes !== null ? `${recording.lengthMinutes} minutes` : null,
     recording.inCirculation ? null : "not in circulation",

@@ -20,7 +20,8 @@ function showLines(show: ShowRow, origin: Maps["origin"]): Pick<ReviewShow, "bil
       };
     }),
     recordings: show.recordings.map((rec): ReviewLine => {
-      const parts = [rec.recordingType?.name ?? "Recording", rec.description ?? "no description"];
+      const parts = [rec.recordingType?.name ?? "Recording"];
+      if (rec.taper) parts.push(`recorded by ${rec.taper.name}`);
       if (rec.lengthMinutes !== null) parts.push(`${rec.lengthMinutes} minutes`);
       if (!rec.inCirculation) parts.push("not in circulation");
       return { key: `recording-${rec.id}`, text: parts.join("; "), origin: origin("Recording", rec.id) };

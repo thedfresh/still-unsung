@@ -76,7 +76,6 @@ function buildRecordings(show: PublicShowRow, links: RecordingLinkRow[]): Public
   return show.recordings.map((rec): PublicRecording => ({
     id: rec.id,
     type: rec.recordingType?.name ?? null,
-    description: rec.description,
     taper: publicName(rec.taper),
     lengthMinutes: rec.lengthMinutes,
     inCirculation: rec.inCirculation,
