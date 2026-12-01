@@ -4,11 +4,14 @@ import { useState } from "react";
 import { RecordLink } from "@/components/admin/ui/components";
 import { BADGE_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import type { DraftDoc, DraftSegment } from "@/lib/shows/draft";
-import { moveSegment, nestSegment, patchSegment, unnestSegment } from "@/lib/shows/draft-ops";
+import { patchSegment } from "@/lib/shows/draft-ops";
 import { chooseNewWork, chooseTalk, chooseUnknownSong, toggleSegue } from "@/lib/shows/draft-rows";
 import { adminHref } from "@/lib/record-links";
 import { chipsOf, lyricsLine, rowState } from "@/lib/shows/setlist-row";
 import { BUTTON, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
+import { RowLead, RowTail } from "./row-controls";
+import { DeleteConfirm } from "./row-bars";
+import { useRowTools } from "./row-tools";
 import { SegmentFields } from "./segment-fields";
 import { newWorkButtonId, TitleField } from "./title-field";
 
@@ -20,8 +23,6 @@ interface Props {
   segment: DraftSegment;
   number: string;
   depth: number;
-  firstSibling: boolean;
-  lastSibling: boolean;
   /** The row runs into the next one, or the one before runs into it: the bar on its left shows. */
   inSegue: boolean;
 }
@@ -83,12 +84,15 @@ function OpenedRow({ setKey, segment, name, onDone }: { setKey: string; segment:
 
 /**
  * One segment of a set, as one row: its number, the title field, the chips for what differs from
- * the default, the segue button and, under it, the lyrics line. The move buttons and the opened
- * row (an inline form) are below. Children are indented.
+ * the default, the segue button and, under it, the lyrics line. A tick box and a handle start the
+ * row. Up, down, delete and one menu end it. The opened row (an inline form) is below. Children
+ * are indented. A row is also a place to drop a dragged row: on its top half or its bottom half.
  */
-export function SegmentRow({ setKey, segment, number, depth, firstSibling, lastSibling, inSegue }: Props) {
+export function SegmentRow({ setKey, segment, number, depth, inSegue }: Props) {
   const { update, marks, pending } = useEditor();
+  const tools = useRowTools();
   const [editing, setEditing] = useState(false);
+  const [hover, setHover] = useState<"before" | "after" | null>(null);
   const mark = marks.get(segment.key);
   const name = segmentName(number, segment.workLabel);
   const values = segment.values;
@@ -98,10 +102,33 @@ export function SegmentRow({ setKey, segment, number, depth, firstSibling, lastS
   const summary = values.summary.trim();
   return (
     <li id={`segment-${segment.key}`} style={{ marginInlineStart: `${depth * 1.25}rem` }} className="list-none">
-      <article className={`${SECTION_CARD} ${markClass(mark)} flex gap-2`} aria-label={name}>
+      <article
+        className={`${SECTION_CARD} ${markClass(mark)} flex gap-2 ${hover === "before" ? "border-t-4 border-t-gold-darker" : hover === "after" ? "border-b-4 border-b-gold-darker" : ""}`}
+        aria-label={name}
+        onDragOver={(event) => {
+          if (!tools.dragging()) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const box = event.currentTarget.getBoundingClientRect();
+          setHover(event.clientY < box.top + box.height / 2 ? "before" : "after");
+        }}
+        onDragEnter={(event) => {
+          if (tools.dragging()) event.preventDefault();
+        }}
+        onDragLeave={() => setHover(null)}
+        onDrop={(event) => {
+          if (!tools.dragging()) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const box = event.currentTarget.getBoundingClientRect();
+          setHover(null);
+          tools.dropTo({ setKey, at: { kind: event.clientY < box.top + box.height / 2 ? "before" : "after", key: segment.key } });
+        }}
+      >
         <span aria-hidden="true" data-testid="segue-bar" className={`w-1.5 shrink-0 self-stretch rounded-pill ${inSegue ? "bg-gold-darker" : "bg-transparent"}`} />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
+            <RowLead segment={segment} name={name} />
             <span className="min-w-8 text-lg font-semibold">{number}.</span>
             <TitleField setKey={setKey} segment={segment} name={name} />
             <button
@@ -114,7 +141,9 @@ export function SegmentRow({ setKey, segment, number, depth, firstSibling, lastS
             >
               {values.joinsNext ? "Segue ›" : "Segue"}
             </button>
+            <RowTail segment={segment} setKey={setKey} name={name} onDetails={() => setEditing(true)} />
           </div>
+          <DeleteConfirm anchor={segment.key} />
           <MarkWord kind={mark} />
           {state === "unresolved" ? <NotInCatalogue setKey={setKey} segment={segment} name={name} /> : null}
           {chips.length > 0 ? (
@@ -134,27 +163,7 @@ export function SegmentRow({ setKey, segment, number, depth, firstSibling, lastS
           {summary ? <p className="whitespace-pre-wrap">{summary}</p> : null}
           {/* The "Lyrics ›" link comes with the lyrics screen. Until then the line stands alone. */}
           {lyrics ? <p className={HINT_CLASS}>{lyrics}</p> : null}
-          {editing ? (
-            <OpenedRow setKey={setKey} segment={segment} name={name} onDone={() => setEditing(false)} />
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className={BUTTON} onClick={() => setEditing(true)} aria-label={`Edit ${name}`}>
-                Edit
-              </button>
-              <button type="button" className={BUTTON} disabled={pending || firstSibling} aria-label={`Move up ${name}`} onClick={() => update((d) => moveSegment(d, setKey, segment.key, -1))}>
-                Up
-              </button>
-              <button type="button" className={BUTTON} disabled={pending || lastSibling} aria-label={`Move down ${name}`} onClick={() => update((d) => moveSegment(d, setKey, segment.key, 1))}>
-                Down
-              </button>
-              <button type="button" className={BUTTON} disabled={pending || firstSibling} aria-label={`Nest ${name} inside the segment before it`} onClick={() => update((d) => nestSegment(d, setKey, segment.key))}>
-                Nest
-              </button>
-              <button type="button" className={BUTTON} disabled={pending || segment.parentKey === null} aria-label={`Unnest ${name}, out of its container`} onClick={() => update((d) => unnestSegment(d, setKey, segment.key))}>
-                Unnest
-              </button>
-            </div>
-          )}
+          {editing ? <OpenedRow setKey={setKey} segment={segment} name={name} onDone={() => setEditing(false)} /> : null}
         </div>
       </article>
     </li>

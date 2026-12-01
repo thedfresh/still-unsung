@@ -61,7 +61,7 @@ export function rebaseAfterSave(
         return s ? { ...e, key: s.key, id: s.id, rev: s.rev, position: s.position, act: null } : e;
       }),
     sets: work.sets.map((set) => {
-      const segments = set.segments.map((g) => {
+      const segments = set.segments.filter((g) => !gone.has(g.key)).map((g) => {
         const s = ticked.has(g.key) ? storedSegments.get(remap(g.key)!) : undefined;
         // A new work saved with its segment: the segment now points at the stored work.
         const made = s && g.newWork ? { newWork: false, workLabel: s.workLabel, values: { ...g.values, workId: s.values.workId } } : {};

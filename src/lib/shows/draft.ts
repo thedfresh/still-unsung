@@ -1,5 +1,5 @@
 import { draftOfSegment, draftOfShow, type Edit, type SegmentDraft, type ShowDraft } from "./edit-edits";
-import type { EditChoice, SegmentLyrics, ShowEditData } from "./edit-types";
+import type { EditAttached, EditChoice, SegmentLyrics, ShowEditData } from "./edit-types";
 
 /**
  * The draft of the show editor. The page holds one working copy of the show. The editor never
@@ -53,6 +53,10 @@ export interface DraftSegment {
   workDefaultDelivery?: string | null;
   /** Read-only facts of a stored segment, for the row's chips and the lyrics line. */
   facts?: SegmentFacts;
+  /** What hangs from a stored segment: a delete of the row deletes these too. */
+  attached?: EditAttached[];
+  /** A stored row the user deleted. It stays in the list until the draft saves, and can be restored. */
+  removed?: boolean;
 }
 
 /** What a row shows about a stored segment but does not edit. */
@@ -142,6 +146,7 @@ export function draftOfData(data: ShowEditData): DraftDoc {
           leadSinger: segment.leadSinger,
           lyrics: segment.lyrics,
         },
+        attached: segment.attached,
       })),
     })),
     notes: data.notes.map((note) => ({
@@ -214,7 +219,8 @@ export function numberSegments(segments: DraftSegment[]): Map<string, { depth: n
   const out = new Map<string, { depth: number; number: string }>();
   const counts = new Map<string | null, number>();
   const byKey = new Map(segments.map((s) => [s.key, s]));
-  for (const segment of segments) {
+  // A deleted row has no number, and the rows after it close the gap.
+  for (const segment of segments.filter((s) => !s.removed)) {
     const parent = segment.parentKey !== null && byKey.has(segment.parentKey) ? segment.parentKey : null;
     const count = (counts.get(parent) ?? 0) + 1;
     counts.set(parent, count);
@@ -249,7 +255,18 @@ export interface Change {
 }
 
 /** The edits of the chosen changes, in order. */
-export const editsOf = (changes: Change[], keys: ReadonlySet<string>): Edit[] => changes.filter((c) => keys.has(c.key)).flatMap((c) => c.edits);
+export function editsOf(changes: Change[], keys: ReadonlySet<string>): Edit[] {
+  // A reference between two deleted rows hangs from both, so it comes twice. It goes once.
+  const deleted = new Set<string>();
+  return changes
+    .filter((c) => keys.has(c.key))
+    .flatMap((c) => c.edits)
+    .filter((e) => {
+      if (e.op !== "delete") return true;
+      const key = `${e.type}:${e.id}`;
+      return !deleted.has(key) && !!deleted.add(key);
+    });
+}
 
 /** Tick or untick one change. A change brings what it needs; an untick drops what needs it. */
 export function toggleChange(changes: Change[], ticked: ReadonlySet<string>, key: string, on: boolean): Set<string> {

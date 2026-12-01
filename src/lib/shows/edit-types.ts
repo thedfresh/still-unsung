@@ -31,6 +31,17 @@ export interface EditSegment {
   /** The lead singer set on this segment: a name, "unknown", or null when none is recorded. */
   leadSinger: string | null;
   lyrics: SegmentLyrics;
+  /** Every record that hangs from the segment. A delete of the segment deletes them too. */
+  attached: EditAttached[];
+}
+
+/** One record that hangs from a segment: a delete of the segment deletes it in the same save. */
+export interface EditAttached {
+  /** The record type, as the shared save names it. */
+  type: string;
+  id: number;
+  /** The version, for a type that has one (every type here but NoteAttachment). */
+  rev?: number;
 }
 
 /** The lyrics of a segment, as labels: passages sung, motifs heard and new words. Read-only. */

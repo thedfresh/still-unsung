@@ -223,7 +223,7 @@ describe("the changes of the rows", () => {
       sets: [
         {
           ...show.sets[0],
-          segments: [{ id: 90, rev: 1, parentId: null, sortKey: "a", depth: 0, number: "1", workId: 91, workTitle: "Fresh Tune", delivery: null, extent: "COMPLETE", joinsNext: false, portionNote: null, summary: null, workDefaultDelivery: null, cutAtStart: false, cutAtEnd: false, hasGaps: false, guests: [], leadSinger: null, lyrics: { passages: [], motifs: [], newWords: [] } }],
+          segments: [{ id: 90, rev: 1, parentId: null, sortKey: "a", depth: 0, number: "1", workId: 91, workTitle: "Fresh Tune", delivery: null, extent: "COMPLETE", joinsNext: false, portionNote: null, summary: null, workDefaultDelivery: null, cutAtStart: false, cutAtEnd: false, hasGaps: false, guests: [], leadSinger: null, lyrics: { passages: [], motifs: [], newWords: [] }, attached: [] }],
         },
       ],
     };

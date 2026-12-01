@@ -523,6 +523,32 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   line (`lyricsLine`) lists passages, motifs and new words, read-only; the "Lyrics ›" link comes
   with the lyrics screen. (test: `src/lib/shows/draft-rows.test.ts`, `src/lib/fold-name.test.ts`,
   `tests/db/setlist-rows.test.ts`, `tests/e2e/setlist-rows.spec.ts`)
+- **Row actions** (HSA-226). A row keeps only the frequent controls: a tick box, a drag handle,
+  the segue button, ↑, ↓ and × (delete, `row-controls.tsx`). One "⋯" menu holds the rest
+  (`row-menu.tsx`, a real menu button: Enter, Space and ↓ open it, ↑ ↓ Home End move, Escape
+  returns to the button): Details, Setbreak before this row (not on the first row), Move to each
+  other set, Move to a new set, Insert a row below, Mark as talk, and Nest and Unnest. A faint "+"
+  in the margin between two rows, and after the last row, inserts a blank row exactly there. What
+  the actions do to the draft is pure code in `src/lib/shows/draft-moves.ts`: `relocate` moves
+  rows (each with its children) to a place in any set; `stepRow` and `stepRows` move one place
+  and cross into the next or the previous set past the first or last row; `breakBefore` makes a
+  new set and moves the rows after the break into it; `removeRows` and `restoreRow` delete and
+  bring back. Alt+↑ and Alt+↓ in the title field step the row. Drag uses the native browser drag
+  on the handle: a drop on the top half of a row goes before it, on the bottom half after it, on
+  a set's blank area at its end. A ticked row drags with every ticked row. Ticking is state in
+  `RowToolsProvider` (`row-tools.tsx`); Shift-click ticks the range in reading order. The bar for
+  ticked rows (`row-bars.tsx`) offers Up, Down, Move to, Delete and Clear. A row that moves to
+  another set changes its `setId` (and its place) in its change; the sort keys of the new set
+  come from the same code as for any move. **Delete:** a new row goes at once. A stored row is
+  marked `removed` and shows as one line with Restore until the draft saves; its children go with
+  it. A delete of rows with nothing attached takes effect at once, with an Undo line that restores
+  the whole draft as it was (valid until the next change). A delete of rows with records attached
+  asks first and lists them. `getShowEditData` reads what hangs from each segment (lyrics entries
+  and variants, vocal entries, lineup entries, citations, notes). The change for a deleted row
+  deletes those records first and the row last, so the shared save writes all of it in one
+  changeset. A note that no other record uses goes too. A row's lyrics move and delete with the
+  row. (test: `src/lib/shows/draft-moves.test.ts`, `tests/db/row-moves.test.ts`,
+  `tests/e2e/row-actions.spec.ts`)
 - **Not built yet:** undo from the admin (the changeset keeps `before`), deletes from most admin
   screens (the show editor deletes only a bill entry and a note's link), editors for works,
   people, bands and places, lineups, vocals, recordings and citations in the show editor, and
