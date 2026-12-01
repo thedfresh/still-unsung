@@ -6,7 +6,7 @@ import { isList, LIST_TABLES, readableTypes, writableTypes } from "@/lib/content
 import { applyChanges } from "@/lib/data/changes/apply";
 import { previewChanges } from "@/lib/data/changes/preview";
 import { getImportRules } from "@/lib/data/guide-pages";
-import { getRecord, searchRecords } from "@/lib/data/records";
+import { getRecord, reportSearch, searchRecords } from "@/lib/data/records";
 import { MCP_INSTRUCTIONS } from "@/lib/import-rules";
 import { toErrorBody } from "@/lib/errors";
 import { formatApplyResult } from "@/lib/mcp/format";
@@ -98,7 +98,7 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
   server.registerTool(
     "search_records",
     {
-      description: "Find records of one type by name or title (query), and for shows by date (1978, 1978-05 or 1978-05-23) and place name. Returns IDs and names; use get_record for detail.",
+      description: "Find records of one type before you cite, edit or create one. The query matches names, titles, other names, external IDs (Live Music Archive, YouTube, Zotero) and old IDs such as events:584 (an old ID or key must match whole). For shows, also give a date (1978, 1978-05 or 1978-05-23) and a place name. Each hit says how it matched (matchedBy). The result says found: one, several or none. When it says several or none, STOP and ask the user which record they mean, or whether to create one. Never pick a hit yourself. Use get_record for detail.",
       inputSchema: {
         type: z.string(),
         query: z.string().max(200).optional(),
@@ -107,7 +107,7 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
         limit: z.number().int().min(1).max(25).optional(),
       },
     },
-    (input) => run(async () => JSON.stringify(await searchRecords(input), null, 1)),
+    (input) => run(async () => JSON.stringify(reportSearch(await searchRecords(input)), null, 1)),
   );
 
   return server;
