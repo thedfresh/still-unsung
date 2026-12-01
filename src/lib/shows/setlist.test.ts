@@ -33,9 +33,21 @@ describe("buildShowSetlist", () => {
       ["talk", "Talk 3"],
     ]);
     expect(setlist.talk).toEqual([
-      expect.objectContaining({ number: 1, summary: "About the weather", title: null, setLabel: "First set" }),
+      expect.objectContaining({ number: 1, summary: "About the weather", words: null, title: null, setLabel: "First set" }),
       expect.objectContaining({ number: 2, summary: null }),
       expect.objectContaining({ number: 3, summary: "Writing songs", title: "Interview" }),
+    ]);
+  });
+
+  it("gives each talk its public words next to its summary, and nothing for a talk with neither", () => {
+    const [a, b, c, d] = [talk("Summary A", { id: 901 }), talk(null, { id: 902 }), talk("Summary C", { id: 903 }), talk(null, { id: 904 })];
+    const words = new Map([[901, "Words A"], [902, "Words B"]]);
+    const entries = buildShowSetlist([set([a, b, c, d])], words).talk;
+    expect(entries.map((entry) => [entry.summary, entry.words])).toEqual([
+      ["Summary A", "Words A"],
+      [null, "Words B"],
+      ["Summary C", null],
+      [null, null],
     ]);
   });
 

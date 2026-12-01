@@ -56,7 +56,7 @@ function Item({ item, last }: { item: SetlistItem; last: boolean }) {
       <li className="inline">
         <a href={`#talk-${item.talkNumber}`} className="rounded-pill bg-surface px-2 py-0.5 text-small text-body underline">
           {item.title}
-          <span className="sr-only">: stage talk, read its summary</span>
+          <span className="sr-only">: stage talk, read what was said</span>
         </a>
         <Separator joins={item.joinsNext} last={last} />
       </li>

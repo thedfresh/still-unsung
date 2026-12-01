@@ -8,7 +8,7 @@ import { DetailsView } from "@/components/ui/show/details-view";
 import { SetlistView, ViewSwitch } from "@/components/ui/show/setlist-view";
 import { Footnotes, Lineup, Recordings, ShowNotes, StageTalk } from "@/components/ui/show/show-sections";
 import { getAdjacentPublicShows, getPublicShow } from "@/lib/data/public/show";
-import { getPublicSegmentDetails } from "@/lib/data/public/show-details";
+import { getPublicSegmentDetails, getPublicTalkWords } from "@/lib/data/public/show-details";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
 import { Claims, Evidence, SourceList } from "@/components/ui/show/sources-view";
 import { buildShowSources, withSourceMarks } from "@/lib/shows/sources";
@@ -52,15 +52,17 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
   const show = await getPublicShow((await params).slug);
   if (!show) notFound();
   const view = showViewOf((await searchParams).view);
-  const [{ prev, next }, requestHeaders, details, evidence] = await Promise.all([
+  const [{ prev, next }, requestHeaders, details, evidence, talkWords] = await Promise.all([
     getAdjacentPublicShows(show.id),
     headers(),
     // Only the Details and Sources views read the passages, changes and references.
     view === "show" ? null : getPublicSegmentDetails(show.sets),
     // Only the Sources view reads the citations themselves.
     view === "sources" ? getPublicShowSources(show) : null,
+    // Only the Show view has a Stage talk section; it shows the public words of each talk.
+    view === "show" ? getPublicTalkWords(show.sets) : undefined,
   ]);
-  const setlist = buildShowSetlist(show.sets);
+  const setlist = buildShowSetlist(show.sets, talkWords);
   const sources = evidence ? buildShowSources(show, evidence) : null;
   const rows = details ? buildDetailsRows(show.sets, details) : null;
   const performer = show.band?.name ?? "Robert Hunter";
