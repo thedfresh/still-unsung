@@ -282,8 +282,10 @@ same pull request (an `@claude` comment or a rework run).
 - **Sign in before any data read.** An admin page calls `requireAdminPage()` before it reads
   data, and before it awaits anything that reads data. `AdminShell` checks the role too, but it
   renders after the page has loaded its data, so it is too late to protect the read. The
-  page's inner component starts with `await requireAdminPage();`. (review; e2e test for a
-  signed-out request)
+  page's inner component starts with `await requireAdminPage();`. (test:
+  `src/app/admin/admin-pages.test.ts` renders every `page.tsx` under `src/app/admin/`, found from
+  the files, signed out. It expects a redirect to sign in and no call to the Prisma client. The
+  one public page, `sign-in`, is named in the test; e2e tests also cover signed-out requests)
 - **Sign-up is closed.** Only an email that has a `users` row signs in. Add users in the admin
   or with `npm run db:create-admin`. Auth.js never writes a user (`createClosedAdapter`). (test)
 - **Agent tokens.** Only the SHA-256 hash is stored. Only a user with the `AGENT` role has a
