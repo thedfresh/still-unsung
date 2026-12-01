@@ -641,6 +641,12 @@ describe("legacy import: works, people and places", () => {
     expect(merges.some((r) => r.name === "Pigpen" && r.reason.includes("no full-name person"))).toBe(true);
   });
 
+  it("never matches a one-word credit to a first name (HSA-173: Barry is Jeff Barry, not Barry Melton)", async () => {
+    // Arthur Smith exists (song 7); "Arthur" alone is not him.
+    expect((await creditsOf("songs:23")).lines).toEqual(["music:Arthur", "words:Arthur"]);
+    expect(await prisma.person.count({ where: { name: "Arthur Smith" } })).toBe(1);
+  });
+
   it("makes no credit for a name on the review list, and lists it (item 121)", async () => {
     const { work, lines } = await creditsOf("songs:8");
     expect(work.traditional).toBe(false);

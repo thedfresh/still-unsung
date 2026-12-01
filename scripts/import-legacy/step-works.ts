@@ -264,13 +264,14 @@ async function importCredits(ctx: Ctx, songs: Array<Record<string, unknown>>): P
   // Item 20: first the full names, so a surname-only name finds its person whatever the song order.
   const personFor = new Map<CreditName, number>();
   for (const entry of names.filter((n) => !isSurnameOnly(n.name))) personFor.set(entry, await personForName(ctx, entry.name, entry.legacyId));
-  // A one-word name matches a person whose full name has that word (a surname, or a nickname such
-  // as "Pigpen" inside a quoted name). Only people with a full name count.
+  // A one-word name matches a person whose full name has that word after the first (a surname, or
+  // a nickname such as "Pigpen" inside a quoted name). Never the first name: "Barry" in "Spector,
+  // Barry, Greenwich" is Jeff Barry, not Barry Melton (HSA-173). Only people with a full name count.
   const byWord = new Map<string, Set<number>>();
   for (const [name, personId] of ctx.personByName) {
     const words = name.split(" ");
     if (words.length < 2) continue;
-    for (const word of new Set(words.map((w) => w.replace(/[^a-z0-9]/g, "")).filter(Boolean))) {
+    for (const word of new Set(words.slice(1).map((w) => w.replace(/[^a-z0-9]/g, "")).filter(Boolean))) {
       byWord.set(word, (byWord.get(word) ?? new Set<number>()).add(personId));
     }
   }
