@@ -109,8 +109,13 @@ function removedChange(found: Owner, set: DraftSet): Change {
   const number = found.numbers.get(old.key)?.number ?? "";
   const title = `Segment ${number}${old.workLabel ? ` ${old.workLabel}` : ""}`;
   const attached = old.attached ?? [];
+  // The list holds each record before the records that hang from it, so the children go first.
   const order = (type: string) => (type === "NoteAttachment" ? 0 : type === "Note" ? 2 : 1);
-  const edits: Edit[] = [...attached].sort((a, b) => order(a.type) - order(b.type)).map((a) => ({ op: "delete", type: a.type, id: a.id, ...(a.rev === undefined ? {} : { rev: a.rev }) }));
+  const edits: Edit[] = attached
+    .map((a, index) => ({ a, index }))
+    .sort((x, y) => order(x.a.type) - order(y.a.type) || y.index - x.index)
+    .map(({ a }) => a)
+    .map((a) => ({ op: "delete", type: a.type, id: a.id, ...(a.rev === undefined ? {} : { rev: a.rev }) }));
   edits.push({ op: "delete", type: "Segment", id: old.id!, rev: old.rev });
   const inside = new Set([old.key]);
   const needs = set.segments.filter((s) => s.removed && s.parentKey !== null && inside.has(s.parentKey) && inside.add(s.key)).map((s) => s.key);

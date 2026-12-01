@@ -167,13 +167,19 @@ const PHRASES: Array<[EditAttached["type"][], string, string]> = [
   [["LineupEntry"], "lineup entry", "lineup entries"],
   [["Citation"], "citation", "citations"],
   [["NoteAttachment"], "note", "notes"],
+  [["LineupInstrument"], "instrument", "instruments"],
 ];
 
 /** Words for what hangs from rows, for example "2 lyrics entries", in a fixed order. */
 export function describeAttached(attached: EditAttached[]): string[] {
-  return PHRASES.map(([types, one, many]) => [attached.filter((a) => types.includes(a.type)).length, one, many] as const)
+  const words = PHRASES.map(([types, one, many]) => [attached.filter((a) => types.includes(a.type)).length, one, many] as const)
     .filter(([count]) => count > 0)
     .map(([count, one, many]) => `${count} ${count === 1 ? one : many}`);
+  // The instruments belong to the lineup entries: "3 lineup entries with 4 instruments".
+  const entries = words.findIndex((w) => /lineup entr(y|ies)$/.test(w));
+  const instruments = words.findIndex((w) => /instruments?$/.test(w));
+  if (entries === -1 || instruments === -1) return words;
+  return words.flatMap((w, i) => (i === instruments ? [] : i === entries ? [`${w} with ${words[instruments]}`] : [w]));
 }
 
 /** The rows a delete of these rows removes, with the records that hang from them. */

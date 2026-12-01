@@ -163,7 +163,7 @@ async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
 }
 
 /** The fields that point at a record of this type, by model: what can stay attached to it. */
-function referrersOf(type: string): Map<string, string[]> {
+export function referrersOf(type: string): Map<string, string[]> {
   const kind = modelInfo(type).entityKind;
   const out = new Map<string, string[]>();
   for (const [model, info] of Object.entries(MODEL.models)) {

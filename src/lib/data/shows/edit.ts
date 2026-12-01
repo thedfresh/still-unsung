@@ -4,6 +4,9 @@ import type { EditAttached, EditSegment, EditSet, ShowEditData } from "@/lib/sho
 import { adminHref, publicHref } from "@/lib/record-links";
 import { shortDate } from "@/lib/shows/review-words";
 import { JOIN } from "./review-queries";
+import { isUpdatable } from "@/lib/content-access";
+import { referrersOf } from "@/lib/data/changes/write-edits";
+import { delegateOf, type Tx } from "@/lib/data/changes/rows";
 
 type SegmentRow = {
   id: number;
@@ -135,6 +138,59 @@ async function readSegmentExtras(db: PrismaClient, ids: number[]): Promise<Map<n
   return out;
 }
 
+/** Records that need no search below them: a note goes with its attachment. */
+const NO_EXPANSION = new Set(["Note", "NoteAttachment"]);
+
+/**
+ * What hangs from the records that hang from a segment, all the way down: for example the
+ * instruments of a lineup entry. It follows the model's own list of what points at a record, so
+ * no case is missed. Each level costs one query per referring model, whatever the number of
+ * segments. Each record comes after the record it hangs from. It adds to `extras`.
+ */
+async function readDescendants(db: PrismaClient, roots: Array<{ owner: number; item: EditAttached }>, extras: Map<number, EditAttached[]>): Promise<void> {
+  const tx = db as unknown as Tx;
+  const seen = new Set(roots.map((r) => `${r.item.type}:${r.item.id}`));
+  let level = roots.filter((r) => !NO_EXPANSION.has(r.item.type));
+  while (level.length > 0) {
+    const next: typeof level = [];
+    const byType = new Map<string, typeof level>();
+    for (const r of level) byType.set(r.item.type, [...(byType.get(r.item.type) ?? []), r]);
+    for (const [type, records] of byType) {
+      const ownerOf = new Map(records.map((r) => [r.item.id, r.owner]));
+      for (const [model, fields] of referrersOf(type)) {
+        if (model === "Changeset" || model === "Segment") continue;
+        const rows = await delegateOf(tx, model).findMany({
+          where: { OR: fields.map((field) => ({ [field]: { in: [...ownerOf.keys()] } })) },
+          orderBy: { id: "asc" },
+        });
+        for (const row of rows) {
+          const key = `${model}:${row.id as number}`;
+          const field = fields.find((f) => typeof row[f] === "number" && ownerOf.has(row[f] as number));
+          if (seen.has(key) || !field) continue;
+          seen.add(key);
+          const owner = ownerOf.get(row[field] as number) as number;
+          const item: EditAttached = { type: model, id: row.id as number, ...(isUpdatable(model) ? { rev: row.rev as number } : {}) };
+          extras.set(owner, [...(extras.get(owner) ?? []), item]);
+          next.push({ owner, item });
+        }
+      }
+    }
+    level = next.filter((r) => !NO_EXPANSION.has(r.item.type));
+  }
+  // A note that only a deleted attachment uses goes too, so no orphan note stays.
+  const attachments = [...extras.entries()].flatMap(([owner, list]) => list.filter((a) => a.type === "NoteAttachment" && !roots.some((r) => r.item.id === a.id && r.item.type === a.type)).map((a) => ({ owner, id: a.id })));
+  if (attachments.length === 0) return;
+  const found = await db.noteAttachment.findMany({
+    where: { id: { in: attachments.map((a) => a.id) } },
+    select: { id: true, note: { select: { id: true, rev: true, _count: { select: { attachments: true } } } } },
+  });
+  for (const f of found) {
+    if (f.note._count.attachments !== 1) continue;
+    const owner = attachments.find((a) => a.id === f.id)!.owner;
+    extras.set(owner, [...(extras.get(owner) ?? []), { type: "Note", id: f.note.id, rev: f.note.rev }]);
+  }
+}
+
 /**
  * Everything the show editor shows, for one show: fields, bill, sets with their segments and
  * the show's notes (public and private). A fixed number of queries, whatever the number of
@@ -209,6 +265,8 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     },
   });
   const extras = await readSegmentExtras(db, segments.map((row) => row.id));
+  const roots = segments.flatMap((row) => attachedOf({ ...row, extra: extras.get(row.id) ?? [] }).map((item) => ({ owner: row.id, item })));
+  await readDescendants(db, roots, extras);
   const withExtras = segments.map((row): SegmentRow & { setId: number } => ({ ...row, extra: extras.get(row.id) ?? [] }));
   const workKinds = await db.workKind.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } });
   const placeLabel = (names: string[]) => names[0] ?? "Unnamed place";

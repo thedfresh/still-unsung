@@ -175,10 +175,20 @@ test.describe("setlist row actions", () => {
     const { showId, rows } = await seedShow(tag);
     const noteId = (await query<{ id: number }>(`INSERT INTO notes (body, "updatedAt") VALUES ($1, now()) RETURNING id`, [`A remark ${tag}`]))[0].id;
     await query(`INSERT INTO note_attachments ("noteId", "entityId") VALUES ($1, $2)`, [noteId, rows.Bravo]);
+    // An invented guest with two instruments: the instruments hang from the lineup entry.
+    const personId = await entity("PERSON");
+    await query(`INSERT INTO people (id, name, key, "updatedAt") VALUES ($1, $2, $3, now())`, [personId, `Guest ${tag}`, `guest-${tag}`]);
+    const lineupId = await entity("LINEUP_ENTRY");
+    await query(`INSERT INTO lineup_entries (id, "segmentId", "personId", "updatedAt") VALUES ($1, $2, $3, now())`, [lineupId, rows.Bravo, personId]);
+    for (const name of ["Fiddle", "Banjo"]) {
+      const id = (await query<{ id: number }>(`INSERT INTO instruments (name, "displayName") VALUES ($1, $2) RETURNING id`, [`${name} ${tag}`, name]))[0].id;
+      await query(`INSERT INTO lineup_instruments ("lineupEntryId", "instrumentId") VALUES ($1, $2)`, [lineupId, id]);
+    }
     await page.goto(`/admin/shows/${showId}/edit`);
 
     await page.getByRole("button", { name: new RegExp(`^Delete segment 2 Bravo ${tag}$`) }).click();
     const ask = page.getByRole("alertdialog", { name: "Confirm the delete" });
+    await expect(ask).toContainText("1 lineup entry with 2 instruments");
     await expect(ask).toContainText("1 note");
     expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
     await ask.getByRole("button", { name: "Keep" }).click();
@@ -186,15 +196,15 @@ test.describe("setlist row actions", () => {
     await expect(page.getByRole("region", { name: "Unsaved changes" })).toContainText("No unsaved changes");
 
     await page.getByRole("button", { name: new RegExp(`^Delete segment 2 Bravo ${tag}$`) }).click();
-    await page.getByRole("alertdialog", { name: "Confirm the delete" }).getByRole("button", { name: /^Delete with it$/ }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Deleted 1 row and 1 note." })).toBeVisible();
+    await page.getByRole("alertdialog", { name: "Confirm the delete" }).getByRole("button", { name: /^Delete with them$/ }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Deleted 1 row and 1 lineup entry with 2 instruments, 1 note." })).toBeVisible();
     await expect(row(page, tag, "Bravo")).toHaveCount(0);
     // Undo brings the row back. Delete it again, then restore it from its own line.
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(row(page, tag, "Bravo")).toBeVisible();
     await expect(page.getByRole("region", { name: "Unsaved changes" })).toContainText("No unsaved changes");
     await page.getByRole("button", { name: new RegExp(`^Delete segment 2 Bravo ${tag}$`) }).click();
-    await page.getByRole("button", { name: /^Delete with it$/ }).click();
+    await page.getByRole("button", { name: /^Delete with them$/ }).click();
     await expect(page.getByRole("button", { name: `Restore Bravo ${tag}` })).toBeVisible();
 
     const draft = page.getByRole("region", { name: "Unsaved changes" });
@@ -206,6 +216,9 @@ test.describe("setlist row actions", () => {
     expect(await changesetsOf("notes", [noteId])).toEqual(changeset);
     expect(await query(`SELECT 1 FROM segments WHERE id = $1`, [rows.Bravo])).toHaveLength(0);
     expect(await query(`SELECT 1 FROM notes WHERE id = $1`, [noteId])).toHaveLength(0);
+    expect(await query(`SELECT 1 FROM lineup_entries WHERE id = $1`, [lineupId])).toHaveLength(0);
+    expect(await query(`SELECT 1 FROM lineup_instruments WHERE "lineupEntryId" = $1`, [lineupId])).toHaveLength(0);
+    expect(await changesetsOf("lineup_entries", [lineupId])).toEqual(changeset);
     await noSideways(page);
   });
 });

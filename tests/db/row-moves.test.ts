@@ -125,6 +125,35 @@ describe("deleting rows", () => {
     expect(await db.noteAttachment.count({ where: { noteId: shared.id } })).toBe(1);
   });
 
+  it("deletes a row whose lineup entries have instruments, a note and a citation, in one changeset", async () => {
+    const person = await entity("PERSON");
+    await db.person.create({ data: { id: person, name: "Invented Guest", key: "invented-guest" } });
+    const instruments = await db.instrument.findMany({ orderBy: { id: "asc" }, take: 2 });
+    const entries: number[] = [];
+    for (let i = 0; i < 2; i += 1) {
+      const lineup = await entity("LINEUP_ENTRY");
+      await db.lineupEntry.create({ data: { id: lineup, segmentId: rows[1], personId: person } });
+      for (const instrument of instruments) await db.lineupInstrument.create({ data: { lineupEntryId: lineup, instrumentId: instrument.id } });
+      entries.push(lineup);
+    }
+    const note = await db.note.create({ data: { body: "A remark about the guest." } });
+    await db.noteAttachment.create({ data: { noteId: note.id, entityId: entries[0] } });
+    await db.citation.create({ data: { entityId: entries[1], contributorId: person, place: "page 3" } });
+
+    const base = draftOfData(await load());
+    expect(summarizeRemoval(base, [`seg-${rows[1]}`]).attached).toEqual(["2 lineup entries with 4 instruments", "1 citation", "1 note"]);
+
+    const changeSets = await db.changeset.count();
+    await saveDraft((d) => removeRows(d, [`seg-${rows[1]}`]));
+    expect(await db.changeset.count()).toBe(changeSets + 1);
+    expect(await db.segment.count({ where: { id: rows[1] } })).toBe(0);
+    expect(await db.lineupEntry.count()).toBe(0);
+    expect(await db.lineupInstrument.count()).toBe(0);
+    expect(await db.citation.count()).toBe(0);
+    expect(await db.noteAttachment.count()).toBe(0);
+    expect(await db.note.findUnique({ where: { id: note.id } })).toBeNull();
+  });
+
   it("deletes a container with its children and what hangs from the children", async () => {
     await db.segment.update({ where: { id: rows[2] }, data: { parentId: rows[1] } });
     const note = await db.note.create({ data: { body: "A remark on the child." } });

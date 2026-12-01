@@ -187,10 +187,27 @@ describe("deleting rows", () => {
     expect(changes).toHaveLength(1);
     expect(changes[0].kind).toBe("removed");
     const edits = editsOf(changes, new Set(["seg-31"]));
-    expect(edits.map((e) => e.type)).toEqual(["NoteAttachment", "PortionEntry", "Appearance", "LineupEntry", "Citation", "Note", "Segment"]);
+    // Attachments first, then the rest from the last listed to the first (what hangs lower goes first), notes, the row.
+    expect(edits.map((e) => e.type)).toEqual(["NoteAttachment", "Citation", "LineupEntry", "Appearance", "PortionEntry", "Note", "Segment"]);
     expect(edits.at(-1)).toEqual({ op: "delete", type: "Segment", id: 31, rev: 1 });
     expect(edits[0]).toEqual({ op: "delete", type: "NoteAttachment", id: 505 });
     expect(changes[0].lines.some((l) => l.field === "Also deleted")).toBe(true);
+  });
+
+  it("deletes the records under a lineup entry before the entry, and words them as one phrase", () => {
+    const attached = [
+      { type: "LineupEntry", id: 1, rev: 1 },
+      { type: "LineupEntry", id: 2, rev: 1 },
+      { type: "LineupInstrument", id: 11 },
+      { type: "LineupInstrument", id: 12 },
+      { type: "LineupInstrument", id: 21 },
+    ];
+    const base = doc(attached);
+    expect(summarizeRemoval(base, ["seg-31"]).attached).toEqual(["2 lineup entries with 3 instruments"]);
+    const edits = editsOf(buildChanges(base, removeRows(base, ["seg-31"]), setTypes), new Set(["seg-31"]));
+    const types = edits.map((e) => e.type);
+    expect(types.slice(0, 3)).toEqual(["LineupInstrument", "LineupInstrument", "LineupInstrument"]);
+    expect(types.slice(3)).toEqual(["LineupEntry", "LineupEntry", "Segment"]);
   });
 
   it("drops a deleted row from the draft after a partial save", () => {

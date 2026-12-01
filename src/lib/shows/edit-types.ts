@@ -38,7 +38,7 @@ export interface EditSegment {
 /** One record that hangs from a segment: a delete of the segment deletes it in the same save. */
 export interface EditAttached {
   /** The record type, as the shared save names it. */
-  type: "PortionEntry" | "Appearance" | "Rendition" | "SegmentVariant" | "VocalEntry" | "LineupEntry" | "Citation" | "NoteAttachment" | "Note";
+  type: string;
   id: number;
   /** The version, for a type that has one (every type here but NoteAttachment). */
   rev?: number;
