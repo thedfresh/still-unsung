@@ -2,7 +2,7 @@ import { AppError } from "@/lib/errors";
 import { withType, type Row } from "@/lib/changes/labels";
 import { countList } from "@/lib/changes/readout";
 import { isList, MODEL, modelInfo, usesEntityPublicFlag } from "@/lib/content-access";
-import type { FieldValue, ParsedEdit } from "@/lib/validation/content";
+import { shownNamesProblem, type FieldValue, type ParsedEdit } from "@/lib/validation/content";
 import { placeSegment } from "@/lib/data/changes/placement";
 import { delegateOf, labelRow, readRow, type Tx } from "@/lib/data/changes/rows";
 
@@ -123,6 +123,12 @@ async function checkPassageMove(tx: Tx, index: number, passageId: number): Promi
   }
 }
 
+/** Work names: the resulting row must keep the shown names inside the other names. */
+function checkWorkNames(index: number, row: Row): void {
+  const problem = shownNamesProblem(row);
+  if (problem) throw new AppError("invalid_input", `Edit ${index}: ${problem}`);
+}
+
 async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Record<string, unknown>): Promise<AppliedItem> {
   const info = modelInfo(edit.type);
   const entityFlag = usesEntityPublicFlag(edit.type);
@@ -138,6 +144,7 @@ async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
   const id = created.id as number;
   const after = (await readRow(tx, edit.type, id)) ?? JSON.parse(JSON.stringify(created));
   if (edit.type === "Credit") await checkCreditPassage(tx, index, after);
+  if (edit.type === "Work") checkWorkNames(index, after);
   return { index, op: "create", type: edit.type, id, expectedRev: null, before: null, after };
 }
 
@@ -158,6 +165,7 @@ async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
   if (entityFlag && typeof isPublic === "boolean") await tx.entity.update({ where: { id }, data: { isPublic } });
   const after = (await readRow(tx, edit.type, id)) as Row;
   if (edit.type === "Credit") await checkCreditPassage(tx, index, after);
+  if (edit.type === "Work") checkWorkNames(index, after);
   if (edit.type === "Passage" && after.workId !== before.workId) await checkPassageMove(tx, index, id);
   return { index, op: "update", type: edit.type, id, expectedRev: edit.rev ?? null, before, after };
 }

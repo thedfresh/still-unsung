@@ -575,6 +575,16 @@ its `Entity.isPublic` is true (`visibility.ts`).
 - **Not cached yet.** The page reads fresh on each request, because nothing refreshes a cache after
   an agent edit (section 5). The first cached public page adds the tags and the stale-data test.
 
+- **Work names** (item 142). A work has three kinds of name. `otherNames` lists all other names,
+  shown or not. `shownOtherNames` is the "show on the page" switch: the names in it, which must
+  also be in `otherNames`, are listed as "also known as". `matchSpellings` is private: typos,
+  abbreviations and old spellings. `getPublicWork` (`src/lib/data/public/work.ts`) selects the
+  title and the shown names only, never `matchSpellings`. The editor's suggestions, the picker,
+  the admin works list and the agent's `search_records` also match other names and match
+  spellings. A result shows the title, never a match spelling. The agent tools read and write
+  both lists. A write is rejected when a shown name is not in `otherNames`, checked on the
+  merged row. (test: `tests/db/work-names.test.ts`)
+
 ## 14. Internal links
 
 The site links to everything it names, on the public pages and in the admin (HSA-186). If a page

@@ -3,6 +3,7 @@ import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { withType, type Row } from "@/lib/changes/labels";
 import { describeChangeEvidence, EVIDENCE_INCLUDE } from "@/lib/data/changes/list";
+import { idsByOtherName } from "@/lib/data/picker";
 import { delegateOf, labelRow, toJson } from "@/lib/data/changes/rows";
 
 const NAME_FIELDS = ["name", "title", "displayName", "label", "slug", "value", "body"];
@@ -123,6 +124,8 @@ async function buildWhere(input: SearchInput): Promise<Record<string, unknown>> 
       .filter((name) => NAME_FIELDS.includes(name) && info.fields[name].type === "String")
       .map((name) => ({ [name]: { contains: text, mode: "insensitive" } }));
     if (input.type === "Place") or.push({ id: { in: await placeIds(text) } });
+    // A work is also found by its other names and match spellings (item 142).
+    if (input.type === "Work") or.push({ id: { in: await idsByOtherName(getPrisma(), "works", text) } });
     if (or.length === 0) throw new AppError("invalid_input", undefined, { query: [`${input.type} has no name or title to search.`] });
     and.push({ OR: or });
   }

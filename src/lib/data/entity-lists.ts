@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { countShowsInPlace } from "@/lib/data/places";
+import { idsByOtherName } from "@/lib/data/picker";
 import { showsWithWork } from "@/lib/data/shows/list";
 import { DEFAULT_PLACE_TYPE, ENTITIES_PER_PAGE, type EntityKind, type EntitySort } from "@/lib/entity-lists";
 import { adminHref, showsListHref } from "@/lib/record-links";
@@ -28,7 +29,8 @@ const match = (q: string) => ({ contains: q, mode: "insensitive" }) as const;
 const LOADERS: Record<EntityKind, Loader> = {
   works: async (db, q) => {
     const rows = await db.work.findMany({
-      where: q ? { OR: [{ title: match(q) }, { otherNames: { has: q } }] } : {},
+      // Other names (shown or not) and match spellings find a work. The row shows the title only.
+      where: q ? { OR: [{ title: match(q) }, { id: { in: await idsByOtherName(db, "works", q) } }] } : {},
       select: { id: true, title: true, titleStatus: true, workKind: { select: { name: true } }, updatedAt: true },
     });
     return rows.map((row) => ({
@@ -161,7 +163,9 @@ export async function getEntityDetail(kind: EntityKind, id: number, db: PrismaCl
       title: row.title,
       facts: [
         ["Title", row.title],
-        ["Other names", row.otherNames.join("; ") || null],
+        ["Other names, shown on the page", row.otherNames.filter((n) => row.shownOtherNames.includes(n)).join("; ") || null],
+        ["Other names, not shown", row.otherNames.filter((n) => !row.shownOtherNames.includes(n)).join("; ") || null],
+        ["Match spellings (private)", row.matchSpellings.join("; ") || null],
         ["Kind", row.workKind.name],
         ["Title status", row.titleStatus === "WORKING_TITLE" ? "Working title" : "Known"],
         ["Default delivery", row.defaultDelivery?.toLowerCase().replaceAll("_", " ") ?? null],

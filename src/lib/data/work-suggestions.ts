@@ -21,7 +21,7 @@ const VARIANT_LIMIT = 4;
 /**
  * The works for the title field of a setlist row. The text and the names fold the same way
  * (`foldName`: no case, accents, "&" or punctuation). A work matches by its title, an other name
- * or the name of one of its variants. Order: exact, then starts-with, then contains; at most six.
+ * a match spelling or the name of one of its variants. Order: exact, then starts-with, then contains; at most six.
  * The caller has already checked the sign-in.
  */
 export async function searchWorkSuggestions(q: string, db: PrismaClient = getPrisma()): Promise<WorkSuggestion[]> {
@@ -29,22 +29,23 @@ export async function searchWorkSuggestions(q: string, db: PrismaClient = getPri
   if (text === "") return [];
   const starts = `${text}%`;
   const inside = `%${text}%`;
-  const rows = await db.$queryRaw<{ id: number; name: string; rank: number }[]>`
-    SELECT d.id, d.name, d.rank
+  const rows = await db.$queryRaw<{ id: number; name: string; rank: number; spelling: boolean }[]>`
+    SELECT d.id, d.name, d.rank, d.spelling
     FROM (
-      SELECT DISTINCT ON (m.id) m.id, m.name, m.rank
+      SELECT DISTINCT ON (m.id) m.id, m.name, m.rank, m.spelling
       FROM (
-        SELECT n.id, n.name,
+        SELECT n.id, n.name, n.spelling,
           CASE WHEN x.f = ${text} THEN 0 WHEN x.f LIKE ${starts} THEN 1 ELSE 2 END AS rank
         FROM (
-          SELECT w.id, w.title AS name FROM works w
-          UNION ALL SELECT w.id, o AS name FROM works w CROSS JOIN LATERAL unnest(w."otherNames") AS o
-          UNION ALL SELECT v."workId" AS id, va.name FROM variants va JOIN versions v ON v.id = va."versionId"
+          SELECT w.id, w.title AS name, false AS spelling FROM works w
+          UNION ALL SELECT w.id, o AS name, false AS spelling FROM works w CROSS JOIN LATERAL unnest(w."otherNames") AS o
+          UNION ALL SELECT w.id, o AS name, true AS spelling FROM works w CROSS JOIN LATERAL unnest(w."matchSpellings") AS o
+          UNION ALL SELECT v."workId" AS id, va.name, false AS spelling FROM variants va JOIN versions v ON v.id = va."versionId"
         ) n
         CROSS JOIN LATERAL (SELECT regexp_replace(translate(lower(n.name), ${FOLD_FROM}, ${FOLD_TO}), '[^a-z0-9]', '', 'g') AS f) x
         WHERE x.f LIKE ${inside}
       ) m
-      ORDER BY m.id, m.rank
+      ORDER BY m.id, m.rank, m.spelling
     ) d
     JOIN works w ON w.id = d.id
     ORDER BY d.rank, w.title, d.id
@@ -59,7 +60,8 @@ export async function searchWorkSuggestions(q: string, db: PrismaClient = getPri
     if (!work) return [];
     const variants = [...new Set(work.versions.flatMap((version) => version.variants.map((variant) => variant.name)))];
     const shown = `${variants.slice(0, VARIANT_LIMIT).join(", ")}${variants.length > VARIANT_LIMIT ? ", …" : ""}`;
-    const hint = row.name !== work.title ? `Also called: ${row.name}` : variants.length > 0 ? `Variants: ${shown}` : null;
+    // A match spelling is private: the suggestion shows the title, never the spelling (item 142).
+    const hint = row.spelling ? (variants.length > 0 ? `Variants: ${shown}` : null) : row.name !== work.title ? `Also called: ${row.name}` : variants.length > 0 ? `Variants: ${shown}` : null;
     return [{ id: work.id, label: work.title, hint, exact: row.rank === 0, defaultDelivery: work.defaultDelivery }];
   });
 }
