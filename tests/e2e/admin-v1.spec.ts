@@ -277,6 +277,21 @@ test.describe("admin", () => {
     await expect(flyer).toHaveValue("");
   });
 
+  test("a kept draft names what changed in the show since it began", async ({ page }) => {
+    const seeded = await seedShowForReview();
+    const url = `/admin/shows/${seeded.showId}/edit`;
+    const flyer = page.getByLabel("Billed as (what a flyer printed, if it differs)");
+    await page.goto(url);
+    await flyer.fill("A kept flyer");
+    await expect(page.getByRole("region", { name: "Unsaved changes" })).toContainText("1 unsaved change");
+    await page.goto("/admin/shows");
+    await query(`UPDATE shows SET rev = rev + 1 WHERE id = $1`, [seeded.showId]);
+    await page.goto(url);
+    await expect(flyer).toHaveValue("A kept flyer");
+    await expect(page.getByText("A draft from an earlier visit is open.")).toBeVisible();
+    await expect(page.getByText("the show changed since this draft began")).toBeVisible();
+  });
+
   test("a keyboard reaches and works the show form and a segment button", async ({ page }) => {
     const seeded = await seedShowForReview();
     await page.goto(`/admin/shows/${seeded.showId}/edit`);

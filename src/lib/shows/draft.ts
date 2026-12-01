@@ -128,6 +128,51 @@ export function draftOfData(data: ShowEditData): DraftDoc {
   };
 }
 
+/** What changed in the stored show since a draft began. */
+export interface Staleness {
+  show: boolean;
+  bill: number;
+  sets: number;
+  segments: number;
+  notes: number;
+}
+
+function differing<T>(was: T[], now: T[], keyOf: (x: T) => string, revOf: (x: T) => number): number {
+  const before = new Map(was.map((x) => [keyOf(x), revOf(x)]));
+  const after = new Map(now.map((x) => [keyOf(x), revOf(x)]));
+  let n = 0;
+  for (const [key, rev] of before) if (after.get(key) !== rev) n++;
+  for (const key of after.keys()) if (!before.has(key)) n++;
+  return n;
+}
+
+/** Compare the base a kept draft began from with the show as stored now. Null when they match. */
+export function staleSince(base: DraftDoc, current: DraftDoc): Staleness | null {
+  const segments = (doc: DraftDoc) => doc.sets.flatMap((s) => s.segments);
+  const found: Staleness = {
+    show: base.showRev !== current.showRev,
+    bill: differing(base.bill, current.bill, (e) => e.key, (e) => e.rev),
+    sets: differing(base.sets, current.sets, (s) => s.key, (s) => s.rev),
+    segments: differing(segments(base), segments(current), (s) => s.key, (s) => s.rev),
+    notes: differing(base.notes, current.notes, (n) => n.key, (n) => n.noteRev),
+  };
+  return found.show || found.bill || found.sets || found.segments || found.notes ? found : null;
+}
+
+/** The words for a staleness: "2 segments and the show changed since this draft began". */
+export function describeStaleness(s: Staleness): string {
+  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const parts = [
+    ...(s.segments ? [count(s.segments, "segment", "segments")] : []),
+    ...(s.sets ? [count(s.sets, "set", "sets")] : []),
+    ...(s.bill ? [count(s.bill, "bill entry", "bill entries")] : []),
+    ...(s.notes ? [count(s.notes, "note", "notes")] : []),
+    ...(s.show ? ["the show"] : []),
+  ];
+  const text = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+  return `${text} changed since this draft began`;
+}
+
 /** A key for the next new record of a kind ("bill", "set", "seg" or "note"). */
 export function newKey(doc: DraftDoc, kind: string): { key: string; seq: number } {
   const seq = doc.seq + 1;

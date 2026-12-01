@@ -26,6 +26,7 @@ function DraftEditor({ show, recent }: { show: ShowEditData; recent: RecentEvide
             <p>
               A draft from an earlier visit is open. It has {count} unsaved {count === 1 ? "change" : "changes"}. Nothing is saved until you save it.
             </p>
+            {draft.staleNote ? <p>The stored show is newer: {draft.staleNote}. A save of a changed record will show a conflict.</p> : null}
             <button type="button" disabled={draft.busy} className={`${BUTTON_CLASS.secondary} self-start`} onClick={draft.discard}>
               Discard the draft
             </button>

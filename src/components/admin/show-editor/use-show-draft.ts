@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { saveAdminChangesAction } from "@/app/admin/save-action";
 import { useAdminSave } from "@/components/admin/use-admin-save";
 import { evidenceOf, OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
-import { draftOfData, editsOf, marksOf, toggleChange, type Change, type DraftDoc } from "@/lib/shows/draft";
+import { describeStaleness, draftOfData, editsOf, marksOf, staleSince, toggleChange, type Change, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
 import { rebaseAfterSave } from "@/lib/shows/draft-rebase";
 import type { ShowEditData } from "@/lib/shows/edit-types";
@@ -38,6 +38,11 @@ export function useShowDraft(show: ShowEditData) {
     return { base: stored, work: stored };
   });
   const [choice, setChoice] = useState<EvidenceChoice>(kept?.choice ?? OWN_KNOWLEDGE);
+  // What changed in the stored show since the kept draft began. The draft stays as it is.
+  const [staleNote] = useState(() => {
+    const stale = kept ? staleSince(kept.base, draftOfData(show)) : null;
+    return stale ? describeStaleness(stale) : null;
+  });
   const [restored, setRestored] = useState(kept !== null);
   const [reviewing, setReviewing] = useState(false);
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
@@ -112,6 +117,7 @@ export function useShowDraft(show: ShowEditData) {
     choice,
     setChoice,
     restored,
+    staleNote,
     reviewing,
     openReview: () => {
       form.clear();

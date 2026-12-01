@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftOfData, editsOf, marksOf, numberSegments, toggleChange, type DraftDoc } from "./draft";
+import { describeStaleness, draftOfData, editsOf, marksOf, numberSegments, staleSince, toggleChange, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { addBill, addNote, addSegment, addSet, moveBill, moveSegment, nestSegment, patchBill, patchNote, patchSegment, removeBill, removeNote, unnestSegment } from "./draft-ops";
 import { rebaseAfterSave } from "./draft-rebase";
@@ -54,6 +54,27 @@ const show: ShowEditData = {
 
 const base = draftOfData(show);
 const changesOf = (work: DraftDoc) => buildChanges(base, work, setTypes);
+
+describe("a kept draft that is out of date", () => {
+  const seg = (rev: number, id: number) => ({ ...segment(id, "x"), rev });
+  const later = (change: Partial<ShowEditData>) => draftOfData({ ...show, ...change });
+
+  it("finds nothing when the stored show is the same", () => {
+    expect(staleSince(base, later({}))).toBeNull();
+  });
+
+  it("counts each record that changed, was added or was removed", () => {
+    const sets = [{ ...show.sets[0], segments: [seg(2, 30), segment(31, "b"), segment(33, "d")] }];
+    const stale = staleSince(base, later({ rev: 4, sets }));
+    expect(stale).toEqual({ show: true, bill: 0, sets: 0, segments: 3, notes: 0 });
+    expect(describeStaleness(stale!)).toBe("3 segments and the show changed since this draft began");
+  });
+
+  it("names a bill entry and a note", () => {
+    const stale = staleSince(base, later({ bill: [show.bill[0]], notes: [{ ...show.notes[0], noteRev: 2 }] }));
+    expect(describeStaleness(stale!)).toBe("1 bill entry and 1 note changed since this draft began");
+  });
+});
 
 describe("a draft with no edit", () => {
   it("has no change and no edit", () => {
