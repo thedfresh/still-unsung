@@ -266,6 +266,11 @@ npm run test:e2e   # when pages change
 `npm run test:unit`, `npm run test:component` and `npm run test:db` run each part alone. Which tests a change needs:
 [TESTING.md](TESTING.md).
 
+**Agent runs** (the Claude agent workflow, user 2026-12-01) run the build, `npm test` and only
+the browser specs their change adds or touches (`npx playwright test <files>`), in the
+foreground. CI runs the full browser suite on every pull request; a failure there is fixed on the
+same pull request (an `@claude` comment or a rework run).
+
 ## 10. Sign-in, roles and security headers
 
 - **One way to read the user.** `getCurrentUser()` (`src/lib/current-user.ts`) returns the
