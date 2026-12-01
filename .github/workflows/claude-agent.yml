@@ -480,6 +480,11 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           path_to_bun_executable: ${{ env.BUN_PATH }}
+          # The action never trusts a bot as a PR's author, so on the Claude app's own PRs it denies
+          # npm, node and shells, and Claude can't build or test a fix. Lift that only for PRs the
+          # Claude app opened (user, 2026-12-01; HSA-166): their code is the agent's, on a branch only
+          # the user and the app can push to. Every other PR keeps the restriction.
+          restrict_untrusted_prs: ${{ (github.event.pull_request.user.login || github.event.issue.user.login) == 'claude[bot]' && 'false' || 'true' }}
           # Keep the Jira ticket in step: after the fix, a short note on the ticket named in the PR's
           # "Refs:" line. No tag and no status change; the ticket's hand-back stays the summary.
           # The Jira config goes inline: in this job the action adds its own inline MCP config and
