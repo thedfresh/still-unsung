@@ -1069,6 +1069,19 @@
      ],
      "default": "CONFIRMED"
     },
+    "certainty": {
+     "type": "Certainty",
+     "required": true,
+     "list": false,
+     "hasDefault": true,
+     "enum": [
+      "CONFIRMED",
+      "PROBABLE",
+      "POSSIBLE",
+      "UNKNOWN"
+     ],
+     "default": "CONFIRMED"
+    },
     "absent": {
      "type": "Boolean",
      "required": true,

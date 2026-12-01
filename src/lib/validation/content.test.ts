@@ -57,6 +57,11 @@ describe("parseEdits", () => {
     expect(problems([{ op: "update", type: "Show", id: 1, rev: 1, fields: {} }])).toHaveProperty(["edits.0.fields"]);
   });
 
+  it("lets a lineup entry be marked probable, as a reported guest is (item 129)", () => {
+    expect(parseEdits([{ op: "update", type: "LineupEntry", id: 1, rev: 1, fields: { certainty: "PROBABLE" } }])[0].fields.certainty).toBe("PROBABLE");
+    expect(problems([{ op: "update", type: "LineupEntry", id: 1, rev: 1, fields: { certainty: "MAYBE" } }])).toHaveProperty(["edits.0.fields.certainty"]);
+  });
+
   it("lets an optional field be cleared but not a required one", () => {
     expect(parseEdits([{ op: "update", type: "Show", id: 1, rev: 1, fields: { timeLabel: null } }])[0].fields.timeLabel).toBeNull();
     expect(problems([{ op: "update", type: "Set", id: 1, rev: 1, fields: { position: null } }])).toHaveProperty(["edits.0.fields.position"]);
