@@ -633,6 +633,9 @@ model LineupEntry {
   dateAsWritten String?
   dateCertainty Certainty @default(CONFIRMED)
 
+  /// Item 129: how sure we are this person played here (a guest only a taper or a review
+  /// reports is PROBABLE or POSSIBLE). Doubt lives on the fact; SHOW_LINEUP cites it.
+  certainty      Certainty       @default(CONFIRMED)
   absent         Boolean         @default(false)
   memberOverride MemberOverride?
   /// Today's includesVocals: sings in this lineup (the default lead is resolved by item 33).

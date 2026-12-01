@@ -156,7 +156,7 @@ export function lineupLines(rows: LineupRow[], origin: OriginLookup): ReviewLine
     ].filter(Boolean);
     return {
       key: `lineup-${row.id}`,
-      text: `${row.person.name}${notes.length ? `: ${notes.join("; ")}` : ""}`,
+      text: `${row.person.name}${certaintyNote(row.certainty)}${notes.length ? `: ${notes.join("; ")}` : ""}`,
       origin: origin("LineupEntry", row.id),
       link: { text: row.person.name, href: adminHref("Person", row.personId) ?? "" },
     };
