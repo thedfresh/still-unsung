@@ -10,4 +10,7 @@ export const LICENSE_TEXT = "CC BY 4.0, except where noted";
 export const LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/";
 
 /** The main navigation. Each page adds its link here when it exists. */
-export const MAIN_NAV: readonly { href: string; label: string }[] = [{ href: "/", label: "Home" }];
+export const MAIN_NAV: readonly { href: string; label: string }[] = [
+  { href: "/", label: "Home" },
+  { href: "/songs", label: "Songs" },
+];

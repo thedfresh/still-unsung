@@ -19,6 +19,7 @@ export function segment(over: Partial<PublicSegment> = {}): PublicSegment {
     id,
     workId: over.workTitle === null ? null : id,
     workTitle: "Song",
+    workSlug: null,
     workIsHidden: false,
     workCertainty: "CONFIRMED",
     workCounts: true,

@@ -630,6 +630,21 @@ its `Entity.isPublic` is true (`visibility.ts`).
   run only for that view (`show-sources.ts`). It is read-only and never says "verified" (item 29).
 - **Not cached yet.** The page reads fresh on each request, because nothing refreshes a cache after
   an agent edit (section 5). The first cached public page adds the tags and the stale-data test.
+- **Song pages** (HSA-252). `/songs` lists the public works whose kind counts by default (song,
+  instrumental), with the times played, the first and the last show (`work-list.ts`). Search,
+  sort, filter and page are in the address (`songListParamsSchema`, `src/lib/works/song-list.ts`);
+  the title sort ignores a leading article; a never-played song says "Never played" and has a
+  filter. Only the plain list is indexed. `/songs/<slug>` reads through `getPublicWorkPage`
+  (`work.ts`, `work-queries.ts`): the other names from `getPublicWork`, credits, usual singer,
+  notes, versions and variants by name (no wording is selected), the sources that carry the work,
+  "written about in", outside links and a suite's parts (item 143). `src/proxy.ts` gives an unknown
+  or private slug a real 404. **One counting rule for plays** (`work-plays.ts`, plain SQL): a public
+  segment in a public set of a public show, complete or partial, not a recording played on air, not
+  in a set type that never counts, once per show; the same rule as `numbering.ts`. The gap is the
+  number of counted shows in between. Rules still open in HSA-29 (show status, show type, partial
+  dates) are not applied, and the pages say "the counts are provisional". Page text (item 144)
+  waits for its field (HSA-246). (test: `tests/db/public-songs.test.ts`,
+  `tests/e2e/public-songs.spec.ts`, `src/lib/works/*.test.ts`)
 
 - **Work names** (item 142). A work has three kinds of name. `otherNames` lists all other names,
   shown or not. `shownOtherNames` is the "show on the page" switch: the names in it, which must
@@ -672,5 +687,7 @@ names a record or shows a count of records, it links to it.
   record of a card, a field that names a record, and the heading of a group. A record that only a
   preview makes has no page, so it has no link until the changeset is applied. The plain-text
   preview of an agent never has links. (test: `src/lib/changes/readout-links.test.ts`)
-- **Public pages today.** Only shows have a public page, so the public show page links to its
-  neighbouring shows. Bands, places, people and works stay plain text there until they get a page.
+- **Public pages today.** Shows and songs (works) have a public page. The show page links its
+  neighbouring shows and each song with a page (Show and Details views); each setlist row has the
+  anchor `#segment-<id>`, so a song page links the show at that song. Bands, places and people stay
+  plain text until they get a page.

@@ -19,10 +19,14 @@ describe("publicHref", () => {
   it("gives the public page of a show with a slug", () => {
     expect(publicHref("Show", "1978-05-23-olympia")).toBe("/shows/1978-05-23-olympia");
   });
+  it("gives the song page of a work with a slug", () => {
+    expect(publicHref("Work", "ripple")).toBe("/songs/ripple");
+  });
   it("gives null with no slug or no public page", () => {
     expect(publicHref("Show", null)).toBeNull();
     expect(publicHref("Show", "")).toBeNull();
-    expect(publicHref("Work", "ripple")).toBeNull();
+    expect(publicHref("Work", null)).toBeNull();
+    expect(publicHref("Person", "jane-doe")).toBeNull();
   });
 });
 

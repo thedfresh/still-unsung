@@ -3,6 +3,7 @@ import { MarkdownBody } from "@/components/ui/markdown-body";
 import { lineupText, type SetlistItem, type ShowSetlist } from "@/lib/shows/setlist";
 import type { ShowView } from "@/lib/shows/show-views";
 import { SHOW_VIEWS, showViewHref } from "@/lib/shows/show-views";
+import { SongTitle } from "./song-title";
 
 /** The switch between the show page's views. Plain links: it works with no JavaScript, and each view is a real page. */
 export function ViewSwitch({ slug, view }: { slug: string; view: ShowView }) {
@@ -62,9 +63,10 @@ function Item({ item, last }: { item: SetlistItem; last: boolean }) {
       </li>
     );
   }
+  // The id lets a song page link to the show at that song (HSA-252).
   return (
-    <li className="inline">
-      <span className="font-medium text-ink">{item.title}</span>
+    <li id={`segment-${item.id}`} className="inline">
+      <SongTitle title={item.title} href={item.href} />
       {item.aside && <span className="text-small text-body"> ({item.aside})</span>}
       <Markers item={item} />
       {item.children.length > 0 && (

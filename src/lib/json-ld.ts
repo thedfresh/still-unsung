@@ -1,4 +1,6 @@
 import type { PublicShow } from "@/lib/data/public/show-types";
+import type { PublicWorkPage } from "@/lib/data/public/work-types";
+import { creditedNames } from "@/lib/works/song-words";
 import { LICENSE_URL } from "@/lib/site-config";
 import { publicDate, showHeading } from "@/lib/shows/public-words";
 
@@ -27,5 +29,35 @@ export function showJsonLd(show: PublicShow): Record<string, unknown> {
     performer: { "@type": !show.band || show.band.slug === "robert-hunter" ? "Person" : "MusicGroup", name: performer },
     license: LICENSE_URL,
     dateModified: show.updatedAt.toISOString().slice(0, 10),
+  };
+}
+
+/**
+ * The `MusicComposition` of a song page (SEO rules: "Song page"). It carries only what the page
+ * shows: the title, the shown other names, the people credited and the outside pages that say
+ * what the work is (`sameAs`, verified IDs only). No lyrics.
+ */
+export function workJsonLd(work: PublicWorkPage, url: string): Record<string, unknown> {
+  const names = creditedNames(work.credits);
+  const sameAs = work.links.filter((link) => link.identifies).map((link) => link.url);
+  return {
+    "@context": "https://schema.org",
+    "@type": "MusicComposition",
+    name: work.title,
+    url,
+    ...(work.alsoKnownAs.length > 0 ? { alternateName: work.alsoKnownAs } : {}),
+    ...(names.length > 0 ? { creator: names.map((name) => ({ "@type": "Person", name })) } : {}),
+    ...(sameAs.length > 0 ? { sameAs } : {}),
+    license: LICENSE_URL,
+    dateModified: work.updatedAt.toISOString().slice(0, 10),
+  };
+}
+
+/** A `BreadcrumbList`: each step a name and an absolute address. */
+export function breadcrumbJsonLd(steps: { name: string; url: string }[]): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: steps.map((step, i) => ({ "@type": "ListItem", position: i + 1, name: step.name, item: step.url })),
   };
 }

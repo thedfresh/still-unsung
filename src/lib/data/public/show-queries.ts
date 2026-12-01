@@ -108,7 +108,7 @@ export function loadPublicSegments(db: PrismaClient, ids: number[]) {
       cutAtEnd: true,
       hasGaps: true,
       workCertainty: true,
-      work: { select: { id: true, title: true, workKind: { select: { tickedByDefault: true } }, ...ENTITY_FLAG } },
+      work: { select: { id: true, title: true, slug: true, workKind: { select: { tickedByDefault: true } }, ...ENTITY_FLAG } },
       tuneFromCertainty: true,
       tuneFromWork: { select: { title: true, ...ENTITY_FLAG } },
       deliveredBy: NAMED,
