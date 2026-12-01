@@ -2,6 +2,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import type { EditAttached, EditSegment, EditSet, ShowEditData } from "@/lib/shows/edit-types";
 import { adminHref, publicHref } from "@/lib/record-links";
+import { legacyParts } from "@/lib/shows/legacy-view";
 import { shortDate } from "@/lib/shows/review-words";
 import { JOIN } from "./review-queries";
 import { isUpdatable } from "@/lib/content-access";
@@ -230,10 +231,8 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
       dateDay: true,
       dateAsWritten: true,
       placeNameId: true,
-      billedAs: true,
-      status: true,
-      slug: true,
-      entity: { select: { isPublic: true } },
+      billedAs: true, legacyData: true, status: true,
+      slug: true, entity: { select: { isPublic: true } },
       place: { select: { id: true, names: { orderBy: { position: "asc" }, select: { id: true, name: true } } } },
       placeName: { select: { name: true } },
       band: { select: { id: true, name: true } },
@@ -330,5 +329,6 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     incompleteReasons: reasons.map((reason) => ({ id: reason.id, label: reason.name })),
     defaultWorkKindId: (workKinds.find((kind) => kind.name.toLowerCase() === "song") ?? workKinds[0])?.id ?? null,
     publicHref: show.entity.isPublic ? publicHref("Show", show.slug) : null,
+    legacy: legacyParts(show.legacyData),
   };
 }

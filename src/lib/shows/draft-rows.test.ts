@@ -26,6 +26,7 @@ const show: ShowEditData = {
   setTypes: [{ id: 1, label: "First set" }],
   incompleteReasons: [],
   publicHref: null,
+  legacy: null,
 };
 const SET = "set-20";
 

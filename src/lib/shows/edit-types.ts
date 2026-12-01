@@ -1,4 +1,5 @@
 /** What the show editor page reads, as plain values for the editor. Types only. */
+import type { LegacyPart } from "./legacy-view";
 
 export interface EditChoice {
   id: number;
@@ -117,4 +118,6 @@ export interface ShowEditData {
   defaultWorkKindId: number | null;
   /** The public page of the show, when it has one. */
   publicHref: string | null;
+  /** The old site's data for the show, read-only; null when it has none. */
+  legacy: LegacyPart[] | null;
 }
