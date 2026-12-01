@@ -1,13 +1,13 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Ctx } from "./context.ts";
+import { backlinkTargets } from "../../src/lib/data/backlinks.ts";
 import {
   LINK_SYSTEMS,
   bool,
   csvLine,
   dateOf,
   externalValue,
-  findUrls,
   num,
   rewriteSongLinks,
   routeLink,
@@ -308,7 +308,11 @@ export async function flushNotes(ctx: Ctx): Promise<void> {
     });
     const ids = made.map((row) => row.id).sort((a, b) => a - b);
     await ctx.db.noteAttachment.createMany({ data: part.map((n, index) => ({ noteId: ids[index], entityId: n.entityId })) });
-    const backlinks = part.flatMap((n, index) => findUrls(n.body).map((url) => ({ fromNoteId: ids[index], url })));
+    // The same reader and resolver as the save (item 52): wikilinks to records, and URLs.
+    const backlinks = [];
+    for (const [index, n] of part.entries()) {
+      for (const target of await backlinkTargets(ctx.db, n.body)) backlinks.push({ fromNoteId: ids[index], ...target });
+    }
     if (backlinks.length > 0) await ctx.db.backlink.createMany({ data: backlinks });
   }
   const seen = new Set<string>();

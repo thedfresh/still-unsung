@@ -375,9 +375,8 @@ export function isDroppedTag(tagName: string): boolean {
   return /dylan|beatles/i.test(tagName);
 }
 
-export function findUrls(text: string): string[] {
-  return [...text.matchAll(/https?:\/\/[^\s<>)\]"']+/gi)].map((m) => m[0].replace(/[.,;]+$/, ""));
-}
+// The import and the save read links with one reader (item 52).
+export { findUrls } from "../../src/lib/wikilinks.ts";
 
 export function sameSet<T>(a: Iterable<T>, b: Iterable<T>): boolean {
   const left = new Set(a);
