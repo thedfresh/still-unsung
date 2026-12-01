@@ -2,15 +2,21 @@
 
 import { createContext, useContext } from "react";
 import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
-import type { Built } from "@/lib/shows/edit-edits";
+import type { ChangeKind, DraftDoc } from "@/lib/shows/draft";
+import type { EditChoice } from "@/lib/shows/edit-types";
 
-/** What every part of the show editor uses to save. The root component provides it. */
+/** What every part of the show editor uses. The root component provides it. Nothing here saves. */
 export interface EditorApi {
-  /** True while a save runs: disable every control that saves. */
+  /** The working copy of the show: what the page shows. */
+  doc: DraftDoc;
+  /** Change the working copy. The page keeps the result as the draft. */
+  update: (change: (doc: DraftDoc) => DraftDoc) => void;
+  /** The kind of change of each record that differs from the stored one, by key. */
+  marks: ReadonlyMap<string, ChangeKind>;
+  setTypes: EditChoice[];
+  /** True while a save runs: disable every control that changes the draft. */
   pending: boolean;
-  /** Save the edits with the page's evidence. `done` runs after a successful save. */
-  send: (built: Built, done?: () => void) => void;
-  /** Show a message in the alert region, for a mistake found before the save. */
+  /** Show a message in the alert region, for a mistake found before the draft changes. */
   fail: (message: string) => void;
 }
 
@@ -32,3 +38,21 @@ export const SAVE = BUTTON_CLASS.save;
 export const FIELD = FIELD_CLASS;
 export const CHOICE = CHOICE_CLASS;
 export const CHOICE_INPUT = CHOICE_INPUT_CLASS;
+
+// Full class names, so Tailwind finds them. A coloured edge, and a word for readers who do not see colour.
+const EDGE: Record<ChangeKind, string> = {
+  new: "border-l-4 border-l-green-dark",
+  changed: "border-l-4 border-l-gold-darker",
+  removed: "border-l-4 border-l-danger",
+};
+const MARK_WORD: Record<ChangeKind, string> = { new: "New", changed: "Changed", removed: "Removed" };
+
+/** The class of a row with a mark: a coloured edge. A removed row is struck through. */
+export const markClass = (kind: ChangeKind | undefined) => (kind ? `${EDGE[kind]}${kind === "removed" ? " line-through" : ""}` : "");
+
+/** The word that names a mark, so colour is not the only sign. */
+export function MarkWord({ kind }: { kind: ChangeKind | undefined }) {
+  if (!kind) return null;
+  const tone = kind === "new" ? "text-green-dark border-green-dark" : kind === "changed" ? "text-gold-darker border-gold-darker" : "text-danger border-danger";
+  return <span className={`inline-flex w-fit items-center rounded-pill border px-2 py-0.5 text-label font-semibold ${tone}`}>{MARK_WORD[kind]}</span>;
+}

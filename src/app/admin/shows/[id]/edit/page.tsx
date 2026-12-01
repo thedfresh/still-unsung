@@ -28,7 +28,7 @@ async function EditShow({ params }: { params: PageProps<"/admin/shows/[id]/edit"
           </ButtonLink>
         ) : null}
       </p>
-      <p>Every save is one change. It shows on the Changes page with its evidence.</p>
+      <p>Your edits wait in a draft. Nothing saves until you save the draft. One save is one change on the Changes page, with its evidence.</p>
       <ShowEditor show={show} recent={recent} />
     </AdminShell>
   );

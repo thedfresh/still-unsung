@@ -125,15 +125,14 @@ test.describe("admin", () => {
     await expect(page.getByRole("heading", { level: 1, name: new RegExp(`^Edit Show 1980-11-14, ${seeded.placeName}`) })).toBeVisible();
     await checkPage(page);
 
-    // The date: clear the day. The date stays a partial date, never day 1.
+    // The date: clear the day. The date stays a partial date, never day 1. Nothing saves yet.
     await page.getByLabel("Day", { exact: true }).fill("");
-    await page.getByRole("button", { name: "Save the show" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: new RegExp(`^Edit Show 1980-11, ${seeded.placeName}`) })).toBeVisible();
-    await expect
-      .poll(async () => (await query(`SELECT 1 FROM shows WHERE id = $1 AND "dateDay" IS NULL AND "dateMonth" = 11`, [seeded.showId])).length)
-      .toBe(1);
+    const bar = page.getByRole("region", { name: "Unsaved changes" });
+    await expect(bar).toContainText("1 unsaved change");
+    await expect(page.getByRole("region", { name: "Unsaved changes" }).getByRole("button", { name: "Save 1 change" })).toBeVisible();
+    expect(await query(`SELECT 1 FROM shows WHERE id = $1 AND "dateDay" IS NULL`, [seeded.showId])).toHaveLength(0);
 
-    // One segment: its summary and its extent (the aborted mark).
+    // One segment: its summary and its extent (the aborted mark). The row shows a mark.
     await page.getByRole("button", { name: "Edit segment 1", exact: true }).click();
     const form = page.getByRole("form", { name: "Edit segment 1" });
     const edited = `Edited in the editor ${seeded.placeName}.`;
@@ -142,8 +141,24 @@ test.describe("admin", () => {
     await expect(form.getByLabel("Extent")).toHaveCount(0);
     await form.getByLabel("Delivery").selectOption("SUNG");
     await form.getByLabel("Extent").selectOption("ABORTED");
-    await form.getByRole("button", { name: "Save segment 1" }).click();
+    await form.getByRole("button", { name: "Done with segment 1" }).click();
     await expect(page.getByText(edited, { exact: true })).toBeVisible();
+    await expect(page.getByRole("article", { name: "segment 1" }).getByText("Changed", { exact: true })).toBeVisible();
+    await expect(bar).toContainText("2 unsaved changes");
+    expect(await query(`SELECT 1 FROM segments WHERE summary = $1`, [edited])).toHaveLength(0);
+
+    // Review lists both changes with before and after. Save sends them as one changeset.
+    await bar.getByRole("button", { name: "Review and save" }).click();
+    const review = page.getByRole("region", { name: "Review the changes" });
+    await expect(review).toContainText("The show");
+    await expect(review).toContainText("Before: 1980-11-14");
+    await expect(review).toContainText("After: 1980-11");
+    await review.getByRole("button", { name: "Save 2 changes" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: new RegExp(`^Edit Show 1980-11, ${seeded.placeName}`) })).toBeVisible();
+    await expect(bar).toContainText("No unsaved changes");
+    await expect
+      .poll(async () => (await query(`SELECT 1 FROM shows WHERE id = $1 AND "dateDay" IS NULL AND "dateMonth" = 11`, [seeded.showId])).length)
+      .toBe(1);
     await expect
       .poll(async () => (await query(`SELECT 1 FROM segments WHERE summary = $1 AND extent = 'ABORTED'`, [edited])).length)
       .toBe(1);
@@ -163,23 +178,48 @@ test.describe("admin", () => {
     await page.goto(url);
     const stale = await context.newPage();
     await stale.goto(url);
+    // Both tabs read the draft kept in the browser when they start: wait until each one has started.
+    for (const tab of [page, stale]) await expect(tab.getByRole("region", { name: "Unsaved changes" })).toBeVisible();
 
     await page.getByRole("button", { name: "Add the set" }).click();
     await expect(page.getByRole("heading", { level: 3, name: /^Set 2:/ })).toBeVisible();
     const add = page.getByRole("form", { name: "Add a segment to set 2" });
     await add.getByLabel("Delivery").selectOption("SPOKEN");
-    await add.getByLabel("Summary").fill("A new spoken segment.");
+    const text = `A new spoken segment ${seeded.placeName}.`;
+    const stored = async () => (await query(`SELECT 1 FROM segments WHERE summary = $1`, [text])).length;
+    await add.getByLabel("Summary").fill(text);
     await add.getByRole("button", { name: "Add segment to set 2" }).click();
-    await expect(page.getByText("A new spoken segment.", { exact: true })).toBeVisible();
+    await expect(page.getByText(text, { exact: true })).toBeVisible();
+    // The new rows carry a mark, and nothing is saved yet.
+    await expect(page.getByRole("article", { name: "segment 1" }).filter({ hasText: text }).getByText("New", { exact: true })).toBeVisible();
+    expect(await stored()).toBe(0);
     await checkPage(page);
 
-    // The stale tab holds the old show version: a save from it writes nothing.
+    // Review: untick the segment. Only the set saves, and the segment stays in the draft.
+    const bar = page.getByRole("region", { name: "Unsaved changes" });
+    await expect(bar).toContainText("2 unsaved changes");
+    await bar.getByRole("button", { name: "Review and save" }).click();
+    const review = page.getByRole("region", { name: "Review the changes" });
+    await review.getByRole("checkbox", { name: /Segment 1/ }).uncheck();
+    await review.getByRole("button", { name: "Save 1 change" }).click();
+    await expect(bar).toContainText("1 unsaved change");
+    await expect(page.getByText(text, { exact: true })).toBeVisible();
+    await expect.poll(async () => (await query(`SELECT 1 FROM sets WHERE "showId" = $1`, [seeded.showId])).length).toBe(2);
+    expect(await stored()).toBe(0);
+    // The set now exists, so the draft's segment saves straight from the bar.
+    await bar.getByRole("button", { name: "Save 1 change" }).click();
+    await expect(bar).toContainText("No unsaved changes");
+    await expect.poll(stored).toBe(1);
+
+    // The stale tab holds the old show version: a save from it writes nothing, and its draft stays.
     await stale.getByLabel("Billed as (what a flyer printed, if it differs)").fill("Stale flyer");
     await page.getByLabel("Billed as (what a flyer printed, if it differs)").fill("Fresh flyer");
-    await page.getByRole("button", { name: "Save the show" }).click();
-    await expect(page.getByRole("button", { name: "Save the show" })).toBeEnabled();
-    await stale.getByRole("button", { name: "Save the show" }).click();
+    await bar.getByRole("button", { name: "Save 1 change" }).click();
+    await expect(bar).toContainText("No unsaved changes");
+    const staleBar = stale.getByRole("region", { name: "Unsaved changes" });
+    await staleBar.getByRole("button", { name: "Save 1 change" }).click();
     await expect(stale.getByRole("alert").filter({ hasText: "changed since you opened it" })).toBeVisible();
+    await expect(staleBar).toContainText("1 unsaved change");
     expect(await query(`SELECT 1 FROM shows WHERE id = $1 AND "billedAs" = 'Fresh flyer'`, [seeded.showId])).toHaveLength(1);
   });
 
@@ -197,8 +237,59 @@ test.describe("admin", () => {
     await bill.getByRole("button", { name: /^Use Test Band/ }).first().click();
     await bill.getByRole("button", { name: "Add to the bill" }).click();
     await expect(page.getByRole("heading", { level: 3, name: "Add an act" })).toBeVisible();
-    await expect.poll(async () => (await query(`SELECT 1 FROM bill_entries WHERE "showId" = $1`, [seeded.showId])).length).toBe(1);
+    // Both sit in the draft: nothing is saved yet.
+    const bar = page.getByRole("region", { name: "Unsaved changes" });
+    await expect(bar).toContainText("2 unsaved changes");
+    expect(await query(`SELECT 1 FROM bill_entries WHERE "showId" = $1`, [seeded.showId])).toHaveLength(0);
     await checkPage(page);
+    await bar.getByRole("button", { name: "Review and save" }).click();
+    await page.getByRole("region", { name: "Review the changes" }).getByRole("button", { name: "Save 2 changes" }).click();
+    await expect(bar).toContainText("No unsaved changes");
+    await expect.poll(async () => (await query(`SELECT 1 FROM bill_entries WHERE "showId" = $1`, [seeded.showId])).length).toBe(1);
+    await expect(page.getByLabel("Text of note 1")).toHaveValue("A curator remark.");
+  });
+
+  test("keeps the draft when the page is left, and Discard clears it", async ({ page }) => {
+    const seeded = await seedShowForReview();
+    const url = `/admin/shows/${seeded.showId}/edit`;
+    const flyer = page.getByLabel("Billed as (what a flyer printed, if it differs)");
+    await page.goto(url);
+    await flyer.fill("A kept flyer");
+    await expect(page.getByRole("region", { name: "Unsaved changes" })).toContainText("1 unsaved change");
+    await page.goto("/admin/shows");
+    await page.goto(url);
+    await expect(flyer).toHaveValue("A kept flyer");
+    await expect(page.getByText("A draft from an earlier visit is open.")).toBeVisible();
+    expect(await query(`SELECT 1 FROM shows WHERE id = $1 AND "billedAs" IS NOT NULL`, [seeded.showId])).toHaveLength(0);
+    await checkPage(page);
+
+    await page.getByRole("button", { name: "Discard the draft" }).click();
+    await expect(flyer).toHaveValue("");
+    await expect(page.getByText("A draft from an earlier visit is open.")).toHaveCount(0);
+    await page.goto(url);
+    await expect(flyer).toHaveValue("");
+    await expect(page.getByRole("region", { name: "Unsaved changes" })).toContainText("No unsaved changes");
+
+    // The bar's Discard asks first.
+    await flyer.fill("Another flyer");
+    await page.getByRole("region", { name: "Unsaved changes" }).getByRole("button", { name: "Discard" }).click();
+    await page.getByRole("button", { name: "Yes, discard 1 change" }).click();
+    await expect(flyer).toHaveValue("");
+  });
+
+  test("a kept draft names what changed in the show since it began", async ({ page }) => {
+    const seeded = await seedShowForReview();
+    const url = `/admin/shows/${seeded.showId}/edit`;
+    const flyer = page.getByLabel("Billed as (what a flyer printed, if it differs)");
+    await page.goto(url);
+    await flyer.fill("A kept flyer");
+    await expect(page.getByRole("region", { name: "Unsaved changes" })).toContainText("1 unsaved change");
+    await page.goto("/admin/shows");
+    await query(`UPDATE shows SET rev = rev + 1 WHERE id = $1`, [seeded.showId]);
+    await page.goto(url);
+    await expect(flyer).toHaveValue("A kept flyer");
+    await expect(page.getByText("A draft from an earlier visit is open.")).toBeVisible();
+    await expect(page.getByText("the show changed since this draft began")).toBeVisible();
   });
 
   test("a keyboard reaches and works the show form and a segment button", async ({ page }) => {
@@ -218,16 +309,14 @@ test.describe("admin", () => {
       }
       throw new Error(`Tab never reached ${name}`);
     };
-    // Focus moves on through every field to the save button, which Enter presses.
-    await reached("^Save the show$");
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("alert").filter({ hasText: "Nothing changed." })).toBeVisible();
-    // On to a segment's Edit button: Enter opens its form and the first field takes the keyboard.
+    // Focus moves on through every field to a segment's Edit button: Enter opens its form.
     await reached("^Edit segment 1$", 80);
     await page.keyboard.press("Enter");
     await expect(page.getByRole("form", { name: "Edit segment 1" })).toBeVisible();
-    await reached("^Save segment 1$", 40);
+    // The form closes with its Done button, and no change was made.
+    await reached("^Done with segment 1$", 40);
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("alert").filter({ hasText: "Nothing changed." })).toBeVisible();
+    await expect(page.getByRole("form", { name: "Edit segment 1" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Unsaved changes" })).toContainText("No unsaved changes");
   });
 });

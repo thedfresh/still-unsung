@@ -471,18 +471,30 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   `src/proxy.ts` gives an unknown record ID a real 404.
 - **The show editor** (`/admin/shows/[id]/edit`). The page reads the show once through
   `getShowEditData` (`src/lib/data/shows/edit.ts`: a fixed number of queries) and passes plain
-  values to `ShowEditor` (`src/components/admin/show-editor/`). The page holds one evidence choice
-  and one save state. Every part saves through `send`, which calls the shared save, so one click
-  or one form is one changeset with the `rev` of each record. The parts are the show fields (a
-  partial date from `src/lib/partial-date.ts`, place and place name, band, billed as, status), the
-  bill, the sets (add, set type, reorder), the segments (add at the end, after or inside another
-  segment; edit work, delivery, extent including aborted, segue, portion note and summary;
-  move, nest and unnest) and the show's notes. `src/lib/shows/edit-edits.ts` builds every edit
-  as a pure function. A move changes only the moved segment's `sortKey` (and `parentId` for a
+  values to `ShowEditor` (`src/components/admin/show-editor/`). **The editor saves as a draft,
+  then a review.** The page holds one draft, a working copy of the show (`src/lib/shows/draft.ts`),
+  and the base it started from. No part saves on its own: each part writes into the draft through
+  `useEditor().update`. The browser keeps the draft in `localStorage` (`draft-storage.ts`), so it
+  comes back on return, with a line and a Discard button. `buildChanges`
+  (`src/lib/shows/draft-changes.ts`) compares the working copy with the base. It returns one
+  change for each new, changed or removed record, with the edits in the shape of the MCP tools
+  (`{op, type, id?, rev?, ref?, fields}`; a new record that hangs from a new record uses `ref`),
+  the `rev` from the base, and before and after lines. Rows with a change show a coloured edge and
+  a word (New, Changed, Removed). The bar at the bottom shows the change count, the evidence
+  (named once for the draft), Discard, and "Save 1 change" for one change or "Review and save".
+  The review lists every change with a tick. Save sends the ticked changes as one changeset
+  through the shared save; unticked changes stay in the draft (`draft-rebase.ts` brings the
+  draft up to date after a partial save). A version conflict shows per change through
+  `SaveProblems` and the draft stays. The parts are the show fields (a partial date from
+  `src/lib/partial-date.ts`, place and place name, band, billed as, status), the bill, the sets
+  (add, set type, reorder), the segments (add at the end, after or inside another segment; edit
+  work, delivery, extent including aborted, segue, portion note and summary; move, nest and
+  unnest) and the show's notes. `src/lib/shows/draft-ops.ts` holds what the editor does to the
+  draft, as pure functions. A moved segment changes only its own `sortKey` (and `parentId` for a
   nest). A spoken segment hides extent and portion. A work picker shows each work's variants.
   `RecordPicker` searches by name through `searchPickerAction`, which is read-only and ADMIN only.
-  (test: `tests/db/show-editor.test.ts`, `src/lib/shows/edit-edits.test.ts`,
-  `tests/e2e/admin-v1.spec.ts`)
+  (test: `tests/db/show-editor.test.ts` including the MCP preview of a draft's edits,
+  `src/lib/shows/draft.test.ts`, `tests/e2e/admin-v1.spec.ts`)
 - **Not built yet:** undo from the admin (the changeset keeps `before`), deletes from most admin
   screens (the show editor deletes only a bill entry and a note's link), editors for works,
   people, bands and places, lineups, vocals, recordings and citations in the show editor, and

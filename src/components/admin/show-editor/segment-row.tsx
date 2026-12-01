@@ -2,17 +2,10 @@
 
 import { useState } from "react";
 import { RecordLink } from "@/components/admin/ui/components";
+import type { DraftSegment } from "@/lib/shows/draft";
+import { moveSegment, nestSegment, patchSegment, unnestSegment } from "@/lib/shows/draft-ops";
 import { adminHref } from "@/lib/record-links";
-import {
-  draftOfSegment,
-  moveSegmentEdit,
-  nestSegmentEdit,
-  unnestSegmentEdit,
-  updateSegmentEdit,
-  type SegmentDraft,
-} from "@/lib/shows/edit-edits";
-import type { EditSegment } from "@/lib/shows/edit-types";
-import { BUTTON, SAVE, SECTION_CARD, useEditor } from "./editor-context";
+import { BUTTON, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
 import { SegmentFields } from "./segment-fields";
 
 const DELIVERY_WORDS: Record<string, string> = {
@@ -24,72 +17,76 @@ const DELIVERY_WORDS: Record<string, string> = {
 };
 
 /** The one-line name of a segment, for button names. */
-export const segmentName = (segment: EditSegment) => `segment ${segment.number}${segment.workTitle ? ` ${segment.workTitle}` : ""}`;
+export const segmentName = (number: string, workLabel: string | null) => `segment ${number}${workLabel ? ` ${workLabel}` : ""}`;
 
-function EditForm({ segment, onClose }: { segment: EditSegment; onClose: () => void }) {
-  const { send, pending } = useEditor();
-  const [draft, setDraft] = useState<SegmentDraft>(() => draftOfSegment(segment));
-  const [workLabel, setWorkLabel] = useState(segment.workTitle);
-  return (
-    <form
-      aria-label={`Edit ${segmentName(segment)}`}
-      className="flex flex-col gap-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        send(updateSegmentEdit(segment, draft), onClose);
-      }}
-    >
-      <SegmentFields draft={draft} onChange={setDraft} workLabel={workLabel} onWorkLabel={setWorkLabel} />
-      <div className="flex flex-wrap gap-3">
-        <button type="submit" disabled={pending} className={SAVE}>
-          {pending ? "Saving…" : `Save ${segmentName(segment)}`}
-        </button>
-        <button type="button" onClick={onClose} disabled={pending} className={BUTTON}>
-          Cancel
-        </button>
-      </div>
-    </form>
-  );
+interface Props {
+  setKey: string;
+  segment: DraftSegment;
+  number: string;
+  depth: number;
+  firstSibling: boolean;
+  lastSibling: boolean;
 }
 
 /** One segment of a set: its facts, the move buttons and an inline edit form. Children are indented. */
-export function SegmentRow({ segment, all, firstSibling, lastSibling }: { segment: EditSegment; all: EditSegment[]; firstSibling: boolean; lastSibling: boolean }) {
-  const { send, pending } = useEditor();
-  // The form closes when the page reads the new version: its key changes with `rev`.
+export function SegmentRow({ setKey, segment, number, depth, firstSibling, lastSibling }: Props) {
+  const { update, marks, pending } = useEditor();
   const [editing, setEditing] = useState(false);
-  const name = segmentName(segment);
+  const mark = marks.get(segment.key);
+  const name = segmentName(number, segment.workLabel);
+  const values = segment.values;
   const facts = [
-    segment.delivery ? DELIVERY_WORDS[segment.delivery] : null,
-    segment.extent !== "COMPLETE" ? segment.extent.toLowerCase() : null,
-    segment.portionNote,
-    segment.joinsNext ? "runs into the next" : null,
+    values.delivery ? DELIVERY_WORDS[values.delivery] : null,
+    values.extent !== "COMPLETE" && values.delivery !== "SPOKEN" ? values.extent.toLowerCase() : null,
+    values.delivery !== "SPOKEN" && values.portionNote.trim() ? values.portionNote.trim() : null,
+    values.joinsNext ? "runs into the next" : null,
   ].filter(Boolean);
   return (
-    <li id={`segment-${segment.id}`} style={{ marginInlineStart: `${segment.depth * 1.25}rem` }} className="list-none">
-      <article className={`${SECTION_CARD} flex flex-col gap-2`} aria-label={name}>
+    <li id={`segment-${segment.key}`} style={{ marginInlineStart: `${depth * 1.25}rem` }} className="list-none">
+      <article className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-2`} aria-label={name}>
         <h4 className="text-lg font-semibold">
-          {segment.number}.{" "}
-          {segment.workTitle ? <RecordLink href={segment.workId === null ? null : adminHref("Work", segment.workId)}>{segment.workTitle}</RecordLink> : "No work"}
+          {number}.{" "}
+          {segment.workLabel ? <RecordLink href={values.workId === null ? null : adminHref("Work", values.workId)}>{segment.workLabel}</RecordLink> : "No work"}
         </h4>
+        <MarkWord kind={mark} />
         {facts.length > 0 ? <p>{facts.join("; ")}</p> : null}
-        {segment.summary ? <p className="whitespace-pre-wrap">{segment.summary}</p> : null}
+        {values.summary.trim() ? <p className="whitespace-pre-wrap">{values.summary.trim()}</p> : null}
         {editing ? (
-          <EditForm key={segment.rev} segment={segment} onClose={() => setEditing(false)} />
+          <form
+            aria-label={`Edit ${name}`}
+            className="flex flex-col gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setEditing(false);
+            }}
+          >
+            <SegmentFields
+              draft={values}
+              onChange={(next) => update((d) => patchSegment(d, setKey, segment.key, { values: next }))}
+              workLabel={segment.workLabel}
+              onWorkLabel={(label) => update((d) => patchSegment(d, setKey, segment.key, { workLabel: label }))}
+            />
+            <div className="flex flex-wrap gap-3">
+              <button type="submit" className={BUTTON}>
+                Done with {name}
+              </button>
+            </div>
+          </form>
         ) : (
           <div className="flex flex-wrap gap-2">
             <button type="button" className={BUTTON} onClick={() => setEditing(true)} aria-label={`Edit ${name}`}>
               Edit
             </button>
-            <button type="button" className={BUTTON} disabled={pending || firstSibling} aria-label={`Move up ${name}`} onClick={() => send(moveSegmentEdit(all, segment.id, -1))}>
+            <button type="button" className={BUTTON} disabled={pending || firstSibling} aria-label={`Move up ${name}`} onClick={() => update((d) => moveSegment(d, setKey, segment.key, -1))}>
               Up
             </button>
-            <button type="button" className={BUTTON} disabled={pending || lastSibling} aria-label={`Move down ${name}`} onClick={() => send(moveSegmentEdit(all, segment.id, 1))}>
+            <button type="button" className={BUTTON} disabled={pending || lastSibling} aria-label={`Move down ${name}`} onClick={() => update((d) => moveSegment(d, setKey, segment.key, 1))}>
               Down
             </button>
-            <button type="button" className={BUTTON} disabled={pending || firstSibling} aria-label={`Nest ${name} inside the segment before it`} onClick={() => send(nestSegmentEdit(all, segment.id))}>
+            <button type="button" className={BUTTON} disabled={pending || firstSibling} aria-label={`Nest ${name} inside the segment before it`} onClick={() => update((d) => nestSegment(d, setKey, segment.key))}>
               Nest
             </button>
-            <button type="button" className={BUTTON} disabled={pending || segment.parentId === null} aria-label={`Unnest ${name}, out of its container`} onClick={() => send(unnestSegmentEdit(all, segment.id))}>
+            <button type="button" className={BUTTON} disabled={pending || segment.parentKey === null} aria-label={`Unnest ${name}, out of its container`} onClick={() => update((d) => unnestSegment(d, setKey, segment.key))}>
               Unnest
             </button>
           </div>

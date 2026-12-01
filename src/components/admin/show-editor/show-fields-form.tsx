@@ -1,10 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
-import { draftOfShow, showFieldsEdit, type ShowDraft } from "@/lib/shows/edit-edits";
-import type { ShowEditData } from "@/lib/shows/edit-types";
-import { FIELD, INPUT, SAVE, SECTION_CARD, useEditor } from "./editor-context";
+import type { ShowDraft } from "@/lib/shows/edit-edits";
+import { FIELD, INPUT, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
 
 const STATUS = [
   ["TOOK_PLACE", "Took place"],
@@ -13,28 +11,19 @@ const STATUS = [
   ["UNKNOWN", "Not known"],
 ] as const;
 
-/** The show's own fields: date, place and its name, band, billed as, status. One save for the form. */
-export function ShowFieldsForm({ show }: { show: ShowEditData }) {
-  const { send, pending } = useEditor();
-  const [draft, setDraft] = useState<ShowDraft>(() => draftOfShow(show));
-  // The names of the place now picked. A new place starts with its latest name (item 81).
-  const [names, setNames] = useState(show.place?.names ?? []);
-  const [placeLabel, setPlaceLabel] = useState(show.place?.label ?? null);
-  const [bandLabel, setBandLabel] = useState(show.band?.label ?? null);
-  const set = (patch: Partial<ShowDraft>) => setDraft((d) => ({ ...d, ...patch }));
+/** The show's own fields: date, place and its name, band, billed as, status. They write into the draft. */
+export function ShowFieldsForm() {
+  const { doc, update, marks } = useEditor();
+  const { fields: draft, placeNames: names, placeLabel, bandLabel } = doc.show;
+  const mark = marks.get("show");
+  const set = (patch: Partial<ShowDraft>) => update((d) => ({ ...d, show: { ...d.show, fields: { ...d.show.fields, ...patch } } }));
 
   return (
-    <form
-      aria-labelledby="show-fields"
-      className={`${SECTION_CARD} flex flex-col gap-3`}
-      onSubmit={(event) => {
-        event.preventDefault();
-        send(showFieldsEdit(show, draft));
-      }}
-    >
+    <section aria-labelledby="show-fields" className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-3`}>
       <h2 id="show-fields" className="text-xl font-semibold">
         The show
       </h2>
+      <MarkWord kind={mark} />
       <fieldset className="flex flex-col gap-2">
         <legend className="font-semibold">Date (leave out what is not known)</legend>
         <div className="flex flex-wrap gap-3">
@@ -63,14 +52,15 @@ export function ShowFieldsForm({ show }: { show: ShowEditData }) {
         emptyText="No place"
         onChange={(choice) => {
           if (!choice) {
-            setNames([]);
-            setPlaceLabel(null);
-            return set({ placeId: null, placeNameId: null });
+            update((d) => ({ ...d, show: { ...d.show, placeNames: [], placeLabel: null, fields: { ...d.show.fields, placeId: null, placeNameId: null } } }));
+            return;
           }
+          // A new place starts with its latest name (item 81).
           const list = choice.names ?? [];
-          setNames(list);
-          setPlaceLabel(choice.label);
-          set({ placeId: choice.id, placeNameId: list.at(-1)?.id ?? null });
+          update((d) => ({
+            ...d,
+            show: { ...d.show, placeNames: list, placeLabel: choice.label, fields: { ...d.show.fields, placeId: choice.id, placeNameId: list.at(-1)?.id ?? null } },
+          }));
         }}
       />
       {draft.placeId !== null ? (
@@ -98,10 +88,7 @@ export function ShowFieldsForm({ show }: { show: ShowEditData }) {
         label="Band"
         value={draft.bandId === null ? null : { id: draft.bandId, label: bandLabel ?? "" }}
         emptyText="No band"
-        onChange={(choice) => {
-          setBandLabel(choice?.label ?? null);
-          set({ bandId: choice?.id ?? null });
-        }}
+        onChange={(choice) => update((d) => ({ ...d, show: { ...d.show, bandLabel: choice?.label ?? null, fields: { ...d.show.fields, bandId: choice?.id ?? null } } }))}
       />
       <label className={FIELD}>
         Status
@@ -113,9 +100,6 @@ export function ShowFieldsForm({ show }: { show: ShowEditData }) {
           ))}
         </select>
       </label>
-      <button type="submit" disabled={pending} className={`${SAVE} self-start`}>
-        {pending ? "Saving…" : "Save the show"}
-      </button>
-    </form>
+    </section>
   );
 }
