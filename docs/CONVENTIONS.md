@@ -591,9 +591,14 @@ Every public page reads through `src/lib/data/public/` (HSA-177). One rule: a re
 its `Entity.isPublic` is true (`visibility.ts`).
 
 - **Explicit selects only.** A public read lists its fields with `select`, never `include`. It
-  never selects a private field: `Show.legacyData`, `Segment.wordsAsHeard`, a private note, a
-  citation's excerpt, note, place or contributor name, or the wording of a rendition. A citation
-  gives its kinds only (source kind, recording type, "a contributor"), for the sources line.
+  never selects a private field: `Show.legacyData`, a private note, or a citation's excerpt, note,
+  place or contributor name. A citation gives its kinds only (source kind, recording type, "a
+  contributor"), for the sources line.
+- **Text behind a flag.** Three text fields are private unless a flag allows them. A read selects
+  them only with the flag in its `where`, so a row without the flag is never read:
+  `Segment.wordsAsHeard` and `Rendition.wording` need the segment's `wordsPublic`;
+  `VersionPassage.wording` needs the version's `wordingPublic` (item 88). The reads are in
+  `show-details-queries.ts`. (test: the same two test files)
   (review; test: `tests/db/public-show.test.ts` and `tests/e2e/public-show.spec.ts` seed a private
   value of each kind and search the result and the HTML)
 - **A name of a related record** (band, place, work, person) shows only when that record is public
@@ -606,7 +611,10 @@ its `Entity.isPublic` is true (`visibility.ts`).
   old `?view=complete` gets a 301 to the plain address in the proxy. The sitemap
   (`src/app/sitemap.ts`) lists only plain addresses. Addresses: `src/lib/shows/show-views.ts`.
   The Show view's setlist rules live in `src/lib/shows/setlist.ts`; numbering and counting in
-  `src/lib/shows/numbering.ts`; the sources line in `src/lib/shows/sources-line.ts`.
+  `src/lib/shows/numbering.ts`; the sources line in `src/lib/shows/sources-line.ts`. The Details
+  view's rows and the reading view of an improvised piece live in `src/lib/shows/details.ts`; its
+  extra reads run only for that view (`show-details.ts`). A passage always shows by its opening
+  words, never by a code such as "V3" (`src/lib/shows/passage-words.ts`).
 - **Not cached yet.** The page reads fresh on each request, because nothing refreshes a cache after
   an agent edit (section 5). The first cached public page adds the tags and the stale-data test.
 

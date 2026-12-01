@@ -66,6 +66,42 @@ test.describe("public show page", () => {
     await noSidewaysScroll(page);
   });
 
+  test("the Details view shows every segment in order, passages by words, and the reading view", async ({ page, request }) => {
+    const fixture = await seedPublicShow();
+    const details = `/shows/${fixture.slug}?view=details`;
+
+    // The server HTML, with no JavaScript: the Details records are there; nothing private is.
+    const html = await (await request.get(details)).text();
+    for (const text of fixture.detailsVisible) expect(html, text).toContain(text);
+    for (const secret of fixture.secret) expect(html, secret).not.toContain(secret);
+    // The Show view never prints the words as heard, even when they are public.
+    const plain = await (await request.get(`/shows/${fixture.slug}`)).text();
+    expect(plain).not.toContain("Public stretch words");
+
+    await page.goto(details);
+    await expect(page.getByRole("link", { name: "Details" })).toHaveAttribute("aria-current", "page");
+    const order = page.getByRole("region", { name: "Every segment in order" });
+    await expect(order).toBeVisible();
+    // No passage code, anywhere in the setlist.
+    const text = await order.innerText();
+    for (const code of fixture.passageCodes) expect(text).not.toMatch(new RegExp(`\\b${code}\\b`));
+    // Stage talk sits in its place, with what it names; it is not repeated in its own section.
+    await expect(order.getByText(/^Named Person /)).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Stage talk" })).toHaveCount(0);
+    // The reading view of the improvised piece, with its note.
+    const reading = page.getByRole("region", { name: /: the reading view$/ });
+    await expect(reading).toContainText("Spoken");
+    await expect(reading.getByRole("link", { name: "Note 1" })).toHaveAttribute("href", /#piece-\d+-note-1$/);
+  });
+
+  test("the Details view has no WCAG 2.2 AA violations and no sideways scroll", async ({ page }) => {
+    const fixture = await seedPublicShow();
+    await page.goto(`/shows/${fixture.slug}?view=details`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
+    await noSidewaysScroll(page);
+  });
+
   test("keyboard pass: the view switch is reachable and opens Details", async ({ page }) => {
     const fixture = await seedPublicShow();
     await page.goto(`/shows/${fixture.slug}`);

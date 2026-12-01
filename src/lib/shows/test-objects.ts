@@ -1,4 +1,11 @@
-import type { PublicSegment, PublicSet, PublicShow } from "@/lib/data/public/show-types";
+import type {
+  PublicPassage,
+  PublicReference,
+  PublicSegment,
+  PublicSegmentDetails,
+  PublicSet,
+  PublicShow,
+} from "@/lib/data/public/show-types";
 
 /**
  * Invented public-layer objects for the unit tests of the show page's rules (`*.test.ts` next to
@@ -43,6 +50,33 @@ export function song(workId: number, title: string, over: Partial<PublicSegment>
 /** Spoken talk with no work. */
 export function talk(summary: string | null, over: Partial<PublicSegment> = {}): PublicSegment {
   return segment({ workId: null, workTitle: null, delivery: "SPOKEN", summary, ...over });
+}
+
+/** A passage of a work: a label and an optional role. */
+export function passage(label: string, over: Partial<PublicPassage> = {}): PublicPassage {
+  return { id: (nextId += 1), label, role: null, shownWording: null, ...over };
+}
+
+/** What the Details view adds to one segment; empty unless given. */
+export function details(segmentId: number, over: Partial<PublicSegmentDetails> = {}): PublicSegmentDetails {
+  return {
+    segmentId,
+    wordsAsHeard: null,
+    wordsVersion: null,
+    tuneVersion: null,
+    variants: [],
+    portion: [],
+    renditions: [],
+    motifs: [],
+    references: [],
+    vocals: [],
+    ...over,
+  };
+}
+
+/** A reference from a segment: "mentions" a person unless given. */
+export function reference(name: string, over: Partial<PublicReference> = {}): PublicReference {
+  return { id: (nextId += 1), kind: "mentions", ruleKey: null, name, what: "person", showSlug: null, certainty: "CONFIRMED", note: null, ...over };
 }
 
 export function set(segments: PublicSegment[], over: Partial<PublicSet> = {}): PublicSet {

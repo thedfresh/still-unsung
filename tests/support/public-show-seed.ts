@@ -14,6 +14,10 @@ export interface PublicShowFixture {
   visible: string[];
   /** Text that must never appear in any HTML of the page. */
   secret: string[];
+  /** Text that the Details view adds: it must appear at `?view=details`. */
+  detailsVisible: string[];
+  /** The passage codes in the data: no view may print them. */
+  passageCodes: string[];
   workTitles: { alpha: string; beta: string; gamma: string; delta: string; tease: string };
 }
 
@@ -173,7 +177,7 @@ export async function seedPublicShow(): Promise<PublicShowFixture> {
   await segment({ setId: setOne, key: "c", workId: tease, extent: "FRAGMENT", joins: "STOPS" });
   await segment({ setId: setOne, key: "d", workId: gamma, extent: "PARTIAL", portionNote: portion, joins: "RUNS_INTO" });
   await segment({ setId: setOne, key: "e", workId: delta, delivery: "SUNG_A_CAPPELLA" });
-  await segment({ setId: setOne, key: "f", delivery: "SPOKEN", summary: talkSummary });
+  const talkId = await segment({ setId: setOne, key: "f", delivery: "SPOKEN", summary: talkSummary });
   await segment({ setId: setOne, key: "g", delivery: "SPOKEN", summary: secret.talk, isPublic: false });
   // A segment with a private work: the page shows no title for it.
   await segment({ setId: setOne, key: "h", workId: hidden });
@@ -195,8 +199,11 @@ export async function seedPublicShow(): Promise<PublicShowFixture> {
     [showId, recording, await person(`Listener ${tag}`)],
   );
   const more = await seedAroundTheSetlist({ tag, secret, showId, bandId, alphaId, gamma });
+  const forDetails = await seedDetails({ tag, workKindId, alpha, beta, delta, alphaId, talkId, encore });
 
   return {
+    detailsVisible: forDetails.visible,
+    passageCodes: forDetails.codes,
     showId,
     slug,
     visible: [
@@ -216,8 +223,154 @@ export async function seedPublicShow(): Promise<PublicShowFixture> {
       `${recordingText} recording, listened`,
       ...more.visible,
     ],
-    secret: Object.values(secret),
+    secret: [...Object.values(secret), ...forDetails.secret],
     workTitles: titles,
+  };
+}
+
+interface DetailsInput {
+  tag: string;
+  workKindId: number;
+  alpha: number;
+  beta: number;
+  delta: number;
+  alphaId: number;
+  talkId: number;
+  encore: number;
+}
+
+/**
+ * The records only the Details view shows: passages (two with code labels), a version that is not
+ * the usual one, a variant, a lyric change, a motif, a scoped harmony, references from a song and
+ * from the talk, and an improvised piece with a woven song. Each kind of private text has a twin
+ * that must stay hidden: the usual version's wording, a rendition's words and words as heard.
+ */
+async function seedDetails(input: DetailsInput): Promise<{ visible: string[]; secret: string[]; codes: string[] }> {
+  const { tag, alpha, alphaId } = input;
+  const secret = {
+    usualWording: `USUAL-VERSION-WORDING-${tag}`,
+    renditionWords: `RENDITION-WORDS-${tag}`,
+    stretchWords: `STRETCH-WORDS-AS-HEARD-${tag}`,
+    refTarget: `PRIVATE-REFERENCE-TARGET-${tag}`,
+    variant: `PRIVATE-VARIANT-${tag}`,
+  };
+  const passage = async (workId: number, label: string, role: string | null, kind = "FIXED") => {
+    const id = await entity("PASSAGE");
+    await query(
+      `INSERT INTO passages (id, "workId", label, role, kind, "motifKey", "updatedAt") VALUES ($1, $2, $3, $4::"PassageRole", $5::"PassageKind", $6, now())`,
+      [id, workId, label, role, kind, kind === "MOTIF" ? label : null],
+    );
+    return id;
+  };
+  const version = async (name: string, wordingPublic: boolean) => {
+    const id = await entity("VERSION");
+    await row("versions", ["id", "workId", "name", "wordingPublic", "updatedAt"], [id, alpha, name, wordingPublic, new Date()]);
+    return id;
+  };
+  const versionPassage = async (versionId: number, position: number, passageId: number, wording: string) => {
+    const id = await entity("VERSION_PASSAGE");
+    await row("version_passages", ["id", "versionId", "position", "passageId", "wording", "updatedAt"], [id, versionId, position, passageId, wording, new Date()]);
+  };
+  const portion = async (segmentId: number, position: number, passageId: number) => {
+    const id = await entity("PORTION_ENTRY");
+    await row("portion_entries", ["id", "segmentId", "position", "passageId", "updatedAt"], [id, segmentId, position, passageId, new Date()]);
+    return id;
+  };
+  const appearance = async (segmentId: number, passageId: number) => {
+    const id = await entity("APPEARANCE");
+    await row("appearances", ["id", "segmentId", "passageId"], [id, segmentId, passageId]);
+  };
+  const quotesKind = await row("reference_kinds", ["name"], [`quotes ${tag}`]);
+  const mentionsKind = await row("reference_kinds", ["name"], [`mentions ${tag}`]);
+  const refer = async (fromId: number, toId: number, kindId: number) => {
+    const id = await entity("REFERENCE");
+    await row(`"references"`, ["id", "fromId", "toId", "referenceKindId", "updatedAt"], [id, fromId, toId, kindId, new Date()]);
+  };
+
+  // Alpha: verse "V3" (named by the shown version's wording), chorus "CH", a verse with words.
+  const v3 = await passage(alpha, "V3", "VERSE");
+  const chorus = await passage(alpha, "CH", "CHORUS");
+  const openingWords = `Down by the test river ${tag}`;
+  const second = await passage(alpha, openingWords, "VERSE");
+  const motif = `lantern ${tag}`;
+  const lantern = await passage(alpha, motif, null, "MOTIF");
+  const usual = await version(`Usual version ${tag}`, false);
+  await versionPassage(usual, 1, v3, secret.usualWording);
+  await query(`UPDATE works SET "displayVersionId" = $2 WHERE id = $1`, [alpha, usual]);
+  const liveName = `Live version ${tag}`;
+  const live = await version(liveName, true);
+  const shownLine = `Shown first line ${tag}`;
+  await versionPassage(live, 1, v3, `${shownLine}\nsecond line`);
+  await query(`UPDATE segments SET "wordsVersionId" = $2 WHERE id = $1`, [alphaId, live]);
+
+  await portion(alphaId, 1, v3);
+  await portion(alphaId, 2, chorus);
+  const changed = await portion(alphaId, 3, second);
+  await portion(alphaId, 4, chorus);
+  const description = `sings a new last line ${tag}`;
+  const renditionId = await entity("RENDITION");
+  await query(
+    `INSERT INTO renditions (id, "segmentId", "passageId", "portionEntryId", change, description, wording, "updatedAt") VALUES ($1, $2, $3, $4, 'CHANGED'::"PassageChange", $5, $6, now())`,
+    [renditionId, alphaId, second, changed, description, secret.renditionWords],
+  );
+  const variantName = `Long ending ${tag}`;
+  const variant = async (name: string, isPublic: boolean) => {
+    const id = await entity("VARIANT", isPublic);
+    await row("variants", ["id", "versionId", "name", "updatedAt"], [id, live, name, new Date()]);
+    const link = await entity("SEGMENT_VARIANT");
+    await row("segment_variants", ["id", "segmentId", "variantId"], [link, alphaId, id]);
+  };
+  await variant(variantName, true);
+  await variant(secret.variant, false);
+  await appearance(alphaId, lantern);
+  const harmony = `Harmony Singer ${tag}`;
+  const vocalId = await entity("VOCAL_ENTRY");
+  await row("vocal_entries", ["id", "segmentId", "personId", "role", "passageId", "updatedAt"], [vocalId, alphaId, await person(harmony), "HARMONY", chorus, new Date()]);
+  await refer(alphaId, input.delta, quotesKind);
+  await refer(alphaId, await person(secret.refTarget, false), mentionsKind);
+
+  // The talk names a person.
+  const named = `Named Person ${tag}`;
+  await refer(input.talkId, await person(named), mentionsKind);
+
+  // An improvised piece in the encore: a sung stretch, Beta woven through, a spoken stretch.
+  const pieceTitle = `Freedom Piece ${tag}`;
+  const pieceWork = await entity("WORK");
+  await row("works", ["id", "title", "workKindId", "updatedAt"], [pieceWork, pieceTitle, input.workKindId, new Date()]);
+  const container = await segment({ setId: input.encore, key: "b", workId: pieceWork });
+  const stretchSummary = `He sings of leaving town ${tag}.`;
+  const sung = await segment({ setId: input.encore, key: "a", parentId: container, workId: pieceWork, delivery: "SUNG", summary: stretchSummary, wordsAsHeard: secret.stretchWords });
+  const blackbird = `blackbird ${tag}`;
+  await appearance(sung, await passage(pieceWork, blackbird, null, "MOTIF"));
+  const woven = await segment({ setId: input.encore, key: "b", parentId: container, workId: input.beta, extent: "PARTIAL" });
+  const betaOpening = `When the test tide comes ${tag}`;
+  await portion(woven, 1, await passage(input.beta, betaOpening, "VERSE"));
+  const spoken = await segment({ setId: input.encore, key: "c", parentId: container, workId: pieceWork, delivery: "SPOKEN" });
+  const publicWords = `Public stretch words ${tag}`;
+  await query(`UPDATE segments SET "wordsAsHeard" = $2, "wordsPublic" = true WHERE id = $1`, [spoken, publicWords]);
+  const stretchName = `Stretch Person ${tag}`;
+  await refer(spoken, await person(stretchName), mentionsKind);
+
+  return {
+    visible: [
+      `words: ${liveName}`,
+      shownLine,
+      openingWords,
+      description,
+      variantName,
+      motif,
+      `${harmony}, harmony (chorus)`,
+      `quotes ${tag} Delta ${tag}`,
+      named,
+      `Improvised, with Beta ${tag} woven through.`,
+      stretchSummary,
+      blackbird,
+      betaOpening,
+      publicWords,
+      stretchName,
+    ],
+    secret: Object.values(secret),
+    codes: ["V3", "CH"],
   };
 }
 

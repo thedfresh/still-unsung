@@ -2,7 +2,9 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@/generated/prisma/client";
 import { getAdjacentPublicShows, getPublicShow, listPublicShowAddresses, publicShowExists } from "@/lib/data/public/show";
+import { getPublicSegmentDetails } from "@/lib/data/public/show-details";
 import { getPrisma } from "@/lib/db";
+import { buildDetailsRows } from "@/lib/shows/details";
 import { jsonLdText, showJsonLd } from "@/lib/json-ld";
 import { countSongs, numberSongs } from "@/lib/shows/numbering";
 import { showSummary } from "@/lib/shows/public-words";
@@ -108,13 +110,14 @@ describe("getPublicShow", () => {
   it("numbers and counts by the counting rules", async () => {
     const show = await load();
     // Alpha, Gamma (partial), Delta, the private-title song, Delta again in the suite (continued),
-    // Beta in the encore: the suite itself takes no number, and the tease is a fragment.
+    // Beta in the encore, the improvised piece's first stretch: the suite and the piece take no
+    // number, the piece's second stretch and the woven Beta are continued, the tease is a fragment.
     const count = countSongs(show.sets);
-    expect(count.songs).toBe(5);
+    expect(count.songs).toBe(6);
     expect(count.fragments).toEqual([{ title: expect.stringContaining("Tease"), aborted: false }]);
     const numbers = [...numberSongs(show.sets).values()].filter((n) => n.continued);
-    expect(numbers).toHaveLength(1);
-    expect(showSummary(show)).toMatch(/: 5 songs and a fragment of Tease /);
+    expect(numbers).toHaveLength(3);
+    expect(showSummary(show)).toMatch(/: 6 songs and a fragment of Tease /);
   });
 
   it("builds the lineup from the band's members on the date, with the show's guests", async () => {
@@ -139,6 +142,57 @@ describe("getPublicShow", () => {
     queries = 0;
     await getPublicShow(fixture.slug, counting);
     expect(queries).toBeLessThanOrEqual(10);
+  });
+});
+
+describe("getPublicSegmentDetails (the Details view)", () => {
+  async function detailsRows() {
+    const show = await load();
+    const details = await getPublicSegmentDetails(show.sets, db);
+    return { show, details, sets: buildDetailsRows(show.sets, details) };
+  }
+
+  it("leaves no private text in the result: not the usual wording, a rendition's words, words as heard or a private target", async () => {
+    const { details, sets } = await detailsRows();
+    const text = `${JSON.stringify([...details.values()])} ${JSON.stringify(sets)}`;
+    for (const secret of fixture.secret) expect(text, secret).not.toContain(secret);
+    for (const visible of fixture.detailsVisible) expect(text, visible).toContain(visible);
+  });
+
+  it("names every passage by words, never by its code", async () => {
+    const { sets } = await detailsRows();
+    const alpha = sets[0].rows[0];
+    const sung = alpha.lines.find((line) => line.label === "Sung")?.items ?? [];
+    expect(sung).toEqual([expect.stringMatching(/^Shown first line /), "chorus", expect.stringMatching(/^Down by the test river .* \(changed\)$/), "chorus"]);
+    const text = JSON.stringify(sets);
+    for (const code of fixture.passageCodes) expect(text).not.toMatch(new RegExp(`"${code}"|\\b${code}\\b`));
+  });
+
+  it("shows the version only when it is not the usual one", async () => {
+    const { show, details } = await detailsRows();
+    const alphaId = show.sets[0].segments[0].id;
+    expect(details.get(alphaId)?.wordsVersion).toMatch(/^Live version /);
+    const live = await db.segment.findUniqueOrThrow({ where: { id: alphaId }, select: { wordsVersionId: true, workId: true } });
+    await db.work.update({ where: { id: live.workId! }, data: { displayVersionId: live.wordsVersionId } });
+    expect((await getPublicSegmentDetails(show.sets, db)).get(alphaId)?.wordsVersion).toBeNull();
+  });
+
+  it("prints words as heard only for a segment whose words are public", async () => {
+    const { sets } = await detailsRows();
+    const piece = sets[1].rows.find((row) => row.kind === "piece")?.piece;
+    expect(piece?.blocks.map((block) => (block.kind === "stretch" ? [block.isWords, block.text] : ["woven", block.sung]))).toEqual([
+      [false, expect.stringMatching(/^He sings of leaving town /)],
+      ["woven", expect.stringMatching(/^“When the test tide comes .*…”$/)],
+      [true, expect.stringMatching(/^Public stretch words /)],
+    ]);
+    expect(piece?.notes.map((note) => note.text)).toEqual([expect.stringMatching(/^Stretch Person .* \(person\)\. Mentions /)]);
+  });
+
+  it("runs four queries at most, whatever the show holds", async () => {
+    const show = await load();
+    queries = 0;
+    await getPublicSegmentDetails(show.sets, counting);
+    expect(queries).toBeLessThanOrEqual(4);
   });
 });
 
