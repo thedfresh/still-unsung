@@ -1,0 +1,97 @@
+import { draftOfData, type Change, type DraftDoc } from "./draft";
+import type { ShowEditData } from "./edit-types";
+
+const allSegments = (doc: DraftDoc) => doc.sets.flatMap((s) => s.segments);
+const kindOf = (key: string) => key.split("-")[0];
+
+/** The stored records the draft does not know yet, oldest first: what a save created. */
+function createdSince<T extends { id: number | null }>(stored: T[], before: T[]): T[] {
+  return stored.filter((x) => !before.some((y) => y.id === x.id)).sort((a, b) => a.id! - b.id!);
+}
+
+/**
+ * Bring the draft up to date after the ticked changes saved. `fresh` is the show as the page
+ * read it after the save. A new record that saved takes the stored record's key, ID and
+ * version. The saved edits create records in the order of the draft, so the n-th new record of
+ * a kind is the n-th new stored record of that kind. A stored record that did not save keeps its
+ * old base, so a later save still sees a version conflict. Returns null when the stored records
+ * do not match what saved: the caller then drops the draft and keeps the stored data.
+ */
+export function rebaseAfterSave(
+  oldBase: DraftDoc,
+  work: DraftDoc,
+  changes: Change[],
+  ticked: ReadonlySet<string>,
+  fresh: ShowEditData,
+): { base: DraftDoc; work: DraftDoc } | null {
+  const stored = draftOfData(fresh);
+  if (changes.every((c) => ticked.has(c.key))) return { base: stored, work: stored };
+
+  const savedNew = (kind: string) => changes.filter((c) => c.kind === "new" && ticked.has(c.key) && kindOf(c.key) === kind).map((c) => c.key);
+  const map = new Map<string, string>();
+  const pair = (keys: string[], found: Array<{ key: string }>) => {
+    if (keys.length !== found.length) return false;
+    keys.forEach((key, i) => map.set(key, found[i].key));
+    return true;
+  };
+  const newNotes = stored.notes.filter((n) => !oldBase.notes.some((o) => o.attachmentId === n.attachmentId)).sort((a, b) => a.attachmentId! - b.attachmentId!);
+  const matches =
+    pair(savedNew("bill"), createdSince(stored.bill, oldBase.bill)) &&
+    pair(savedNew("set"), createdSince(stored.sets, oldBase.sets)) &&
+    pair(savedNew("seg"), createdSince(allSegments(stored), allSegments(oldBase))) &&
+    pair(savedNew("note"), newNotes);
+  if (!matches) return null;
+
+  const remap = (key: string | null) => (key === null ? null : (map.get(key) ?? key));
+  const gone = new Set(changes.filter((c) => c.kind === "removed" && ticked.has(c.key)).map((c) => c.key));
+  const storedBill = new Map(stored.bill.map((e) => [e.key, e]));
+  const storedSets = new Map(stored.sets.map((s) => [s.key, s]));
+  const storedSegments = new Map(allSegments(stored).map((s) => [s.key, s]));
+  const storedNotes = new Map(stored.notes.map((n) => [n.key, n]));
+  const showTicked = ticked.has("show");
+
+  // A record that saved takes the stored key, ID, version and position. The rest stays as typed.
+  const nextWork: DraftDoc = {
+    ...work,
+    showRev: showTicked ? stored.showRev : work.showRev,
+    bill: work.bill
+      .filter((e) => !gone.has(e.key))
+      .map((e) => {
+        const s = ticked.has(e.key) ? storedBill.get(remap(e.key)!) : undefined;
+        return s ? { ...e, key: s.key, id: s.id, rev: s.rev, position: s.position, act: null } : e;
+      }),
+    sets: work.sets.map((set) => {
+      const segments = set.segments.map((g) => {
+        const s = ticked.has(g.key) ? storedSegments.get(remap(g.key)!) : undefined;
+        return { ...(s ? { ...g, key: s.key, id: s.id, rev: s.rev } : g), parentKey: remap(g.parentKey) };
+      });
+      const s = ticked.has(set.key) ? storedSets.get(remap(set.key)!) : undefined;
+      return s ? { ...set, key: s.key, id: s.id, rev: s.rev, position: s.position, segments } : { ...set, segments };
+    }),
+    notes: work.notes
+      .filter((n) => !gone.has(n.key))
+      .map((n) => {
+        const s = ticked.has(n.key) ? storedNotes.get(remap(n.key)!) : undefined;
+        return s ? { ...n, key: s.key, noteId: s.noteId, noteRev: s.noteRev, attachmentId: s.attachmentId } : n;
+      }),
+  };
+
+  // The base: the stored data for what saved, the old base for what did not.
+  const oldBill = new Map(oldBase.bill.map((e) => [e.key, e]));
+  const oldSets = new Map(oldBase.sets.map((s) => [s.key, s]));
+  const oldSegments = new Map(allSegments(oldBase).map((s) => [s.key, s]));
+  const oldNotes = new Map(oldBase.notes.map((n) => [n.key, n]));
+  const unsaved = (key: string) => changes.some((c) => c.key === key && !ticked.has(c.key));
+  const nextBase: DraftDoc = {
+    ...stored,
+    showRev: showTicked ? stored.showRev : oldBase.showRev,
+    show: showTicked ? stored.show : oldBase.show,
+    bill: stored.bill.map((e) => (unsaved(e.key) ? oldBill.get(e.key)! : e)),
+    sets: stored.sets.map((set) => ({
+      ...(unsaved(set.key) ? oldSets.get(set.key)! : set),
+      segments: set.segments.map((s) => (unsaved(s.key) ? oldSegments.get(s.key)! : s)),
+    })),
+    notes: stored.notes.map((n) => (unsaved(n.key) ? oldNotes.get(n.key)! : n)),
+  };
+  return { base: nextBase, work: nextWork };
+}

@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { RecordLink } from "@/components/admin/ui/components";
-import { addBillEdit, moveBillEdits, removeBillEdit, updateBillEdit, type BillDraft } from "@/lib/shows/edit-edits";
-import type { EditBillEntry, ShowEditData } from "@/lib/shows/edit-types";
-import { BUTTON, FIELD, INPUT, PRIMARY, SECTION_CARD, useEditor } from "./editor-context";
+import type { DraftBillEntry } from "@/lib/shows/draft";
+import { addBill, canMove, moveBill, patchBill, removeBill } from "@/lib/shows/draft-ops";
+import { BUTTON, FIELD, INPUT, markClass, MarkWord, PRIMARY, SECTION_CARD, useEditor } from "./editor-context";
 
 const ROLES = [
   ["HEADLINER", "Headliner"],
@@ -34,41 +34,56 @@ function Choices({ options, value, onChange, label }: { options: ReadonlyArray<r
   );
 }
 
-function BillRow({ entry, bill, first, last }: { entry: EditBillEntry; bill: EditBillEntry[]; first: boolean; last: boolean }) {
-  const { send, pending } = useEditor();
-  const [role, setRole] = useState(entry.role);
-  const [certainty, setCertainty] = useState(entry.certainty);
+function BillRow({ entry }: { entry: DraftBillEntry }) {
+  const { doc, update, marks, pending } = useEditor();
+  const mark = marks.get(entry.key);
+  const name = entry.actName;
   return (
-    <li className={`${SECTION_CARD} flex flex-col gap-2`}>
+    <li className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-2`}>
       <p className="font-semibold">
-        <RecordLink href={entry.actHref}>{entry.actName}</RecordLink>
+        <RecordLink href={entry.actHref}>{name}</RecordLink>
       </p>
-      <div className="flex flex-wrap gap-3">
-        <Choices label={`Role of ${entry.actName}`} options={ROLES} value={role} onChange={setRole} />
-        <Choices label={`Certainty of ${entry.actName}`} options={CERTAINTY} value={certainty} onChange={setCertainty} />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={pending} className={BUTTON} onClick={() => send(updateBillEdit(entry, role, certainty))}>
-          Save {entry.actName}
-        </button>
-        <button type="button" disabled={pending || first} className={BUTTON} onClick={() => send(moveBillEdits(bill, entry.id, -1))}>
-          Move up {entry.actName}
-        </button>
-        <button type="button" disabled={pending || last} className={BUTTON} onClick={() => send(moveBillEdits(bill, entry.id, 1))}>
-          Move down {entry.actName}
-        </button>
-        <button type="button" disabled={pending} className={BUTTON} onClick={() => send(removeBillEdit(entry))}>
-          Remove {entry.actName}
-        </button>
-      </div>
+      <MarkWord kind={mark} />
+      {entry.removed ? (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={pending} className={BUTTON} onClick={() => update((d) => removeBill(d, entry.key, false))}>
+            Keep {name} on the bill
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-3">
+            <Choices label={`Role of ${name}`} options={ROLES} value={entry.role} onChange={(role) => update((d) => patchBill(d, entry.key, { role }))} />
+            <Choices label={`Certainty of ${name}`} options={CERTAINTY} value={entry.certainty} onChange={(certainty) => update((d) => patchBill(d, entry.key, { certainty }))} />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={pending || !canMove(doc.bill, entry.key, -1, (e) => e.removed)} className={BUTTON} onClick={() => update((d) => moveBill(d, entry.key, -1))}>
+              Move up {name}
+            </button>
+            <button type="button" disabled={pending || !canMove(doc.bill, entry.key, 1, (e) => e.removed)} className={BUTTON} onClick={() => update((d) => moveBill(d, entry.key, 1))}>
+              Move down {name}
+            </button>
+            <button type="button" disabled={pending} className={BUTTON} onClick={() => update((d) => removeBill(d, entry.key))}>
+              Remove {name}
+            </button>
+          </div>
+        </>
+      )}
     </li>
   );
 }
 
+interface NewAct {
+  act: { kind: "band" | "person"; id: number } | null;
+  role: string;
+  certainty: string;
+}
+const BLANK_ACT: NewAct = { act: null, role: "HEADLINER", certainty: "CONFIRMED" };
+
 /** The bill of the show: one ordered list of acts, with role and certainty (item 82). */
-export function BillSection({ show }: { show: ShowEditData }) {
-  const { send, pending } = useEditor();
-  const [draft, setDraft] = useState<BillDraft>({ act: null, role: "HEADLINER", certainty: "CONFIRMED" });
+export function BillSection() {
+  const { doc, update, pending, fail } = useEditor();
+  const [draft, setDraft] = useState<NewAct>(BLANK_ACT);
   const [actKind, setActKind] = useState<"band" | "person">("band");
   const [actLabel, setActLabel] = useState("");
   return (
@@ -76,12 +91,12 @@ export function BillSection({ show }: { show: ShowEditData }) {
       <h2 id="bill" className="text-xl font-semibold">
         The bill
       </h2>
-      {show.bill.length === 0 ? (
+      {doc.bill.length === 0 ? (
         <p>No acts on the bill.</p>
       ) : (
         <ol className="flex flex-col gap-3">
-          {show.bill.map((entry, index) => (
-            <BillRow key={`${entry.id}-${entry.rev}`} entry={entry} bill={show.bill} first={index === 0} last={index === show.bill.length - 1} />
+          {doc.bill.map((entry) => (
+            <BillRow key={entry.key} entry={entry} />
           ))}
         </ol>
       )}
@@ -90,10 +105,11 @@ export function BillSection({ show }: { show: ShowEditData }) {
         className={`${SECTION_CARD} flex flex-col gap-3`}
         onSubmit={(event) => {
           event.preventDefault();
-          send(addBillEdit(show.id, show.bill, draft), () => {
-            setDraft({ act: null, role: "HEADLINER", certainty: "CONFIRMED" });
-            setActLabel("");
-          });
+          if (!draft.act) return fail("Pick the act: a band or a person.");
+          const act = draft.act;
+          update((d) => addBill(d, act, actLabel, draft.role, draft.certainty));
+          setDraft(BLANK_ACT);
+          setActLabel("");
         }}
       >
         <h3 id="add-act" className="font-semibold">
@@ -126,7 +142,7 @@ export function BillSection({ show }: { show: ShowEditData }) {
         <Choices label="Role" options={ROLES} value={draft.role} onChange={(role) => setDraft({ ...draft, role })} />
         <Choices label="Certainty" options={CERTAINTY} value={draft.certainty} onChange={(certainty) => setDraft({ ...draft, certainty })} />
         <button type="submit" disabled={pending} className={`${PRIMARY} self-start`}>
-          {pending ? "Saving…" : "Add to the bill"}
+          Add to the bill
         </button>
       </form>
     </section>
