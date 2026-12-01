@@ -47,6 +47,11 @@ function placeNameOf(show: PublicShowRow): string | null {
   return show.place && show.place.entity.isPublic ? (show.place.names[0]?.name ?? null) : null;
 }
 
+/** The page of the show's place, when the place is public and has a slug. */
+function placeSlugOf(show: PublicShowRow): string | null {
+  return show.place && show.place.entity.isPublic ? show.place.slug : null;
+}
+
 function dateOf(show: PublicShowRow): PublicDateParts {
   return {
     dateYear: show.dateYear,
@@ -125,6 +130,7 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
     date,
     timeLabel: show.timeLabel,
     placeName: placeNameOf(show),
+    placeSlug: placeSlugOf(show),
     placeCertainty: show.placeCertainty,
     billedAs: show.billedAs,
     band:

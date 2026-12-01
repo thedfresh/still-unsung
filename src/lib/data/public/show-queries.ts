@@ -35,6 +35,7 @@ export function loadPublicShow(db: PrismaClient, slug: string) {
       placeName: NAMED,
       place: {
         select: {
+          slug: true,
           ...ENTITY_FLAG,
           // The highest position is the latest name (schema, `PlaceName`).
           names: { where: PUBLIC_ENTITY, orderBy: { position: "desc" }, take: 1, select: { name: true } },

@@ -646,6 +646,30 @@ its `Entity.isPublic` is true (`visibility.ts`).
   waits for its field (HSA-246). (test: `tests/db/public-songs.test.ts`,
   `tests/e2e/public-songs.spec.ts`, `src/lib/works/*.test.ts`)
 
+- **Place pages** (HSA-253). `/places` is the flat list of venues: a venue is a place whose kind is
+  not country, region, city or village (`isVenueKind`, `src/lib/places/place-words.ts`). Each row
+  has its town, its region and its count of shows. Search (every name of the venue, and its town
+  and region), sort (name with a leading article ignored, or most shows) and page are in the
+  address (`placeListParamsSchema`); only the list with no search is indexed. Above the list sits
+  the top of the tree, the places with no public place above them. **The place tree is the place
+  pages themselves:** `/places/<slug>` is one level (country, region, city or venue), with its
+  kind, the chain above it, the places directly inside it each with a count, its names, its notes
+  and its shows. Each level is a page of its own and is in the sitemap. `getPublicPlacePage`
+  (`place.ts`, `place-queries.ts`) reads it in a fixed number of queries; `src/proxy.ts` gives an
+  unknown or private slug a real 404. A private place never shows in a chain, a list or a count
+  line. **One counting rule for the shows of a place** (`place-queries.ts`, plain SQL; item 80): a
+  public show with a place, not spurious or canceled, and not of a show type that stays out of the
+  stats (a studio date). A count at a place includes every place inside it (HSA-185), so the number
+  and the list of shows on a page always agree. **Names in order and their use (item 81):** each
+  name shows with the count, the first and the last show that used it, worked out from the shows at
+  the place itself. A show with no name of its own counts for the latest name. No date is typed. A
+  public note on a name shows under it. "Written about in", the outside links (verified IDs only)
+  and the sitemap follow the song page. The page text (item 144) waits for its field (HSA-246).
+  The show page links its place name to the place page when the place is public and has a slug
+  (`PublicShow.placeSlug`). The counts are provisional: the rules still open in HSA-29 are not
+  applied. (test: `tests/db/public-places.test.ts`, `tests/e2e/public-places.spec.ts`,
+  `src/lib/places/*.test.ts`)
+
 - **Work names** (item 142). A work has three kinds of name. `otherNames` lists all other names,
   shown or not. `shownOtherNames` is the "show on the page" switch: the names in it, which must
   also be in `otherNames`, are listed as "also known as". `matchSpellings` is private: typos,
@@ -687,7 +711,8 @@ names a record or shows a count of records, it links to it.
   record of a card, a field that names a record, and the heading of a group. A record that only a
   preview makes has no page, so it has no link until the changeset is applied. The plain-text
   preview of an agent never has links. (test: `src/lib/changes/readout-links.test.ts`)
-- **Public pages today.** Shows and songs (works) have a public page. The show page links its
-  neighbouring shows and each song with a page (Show and Details views); each setlist row has the
-  anchor `#segment-<id>`, so a song page links the show at that song. Bands, places and people stay
-  plain text until they get a page.
+- **Public pages today.** Shows, songs (works) and places have a public page. The show page links its
+  neighbouring shows, its place and each song with a page (Show and Details views); each setlist row has the
+  anchor `#segment-<id>`, so a song page links the show at that song. A place page links its
+  shows, its places inside and the places above it, and a count of shows links to the shows list
+  on that page (`#shows-section`). Bands and people stay plain text until they get a page.

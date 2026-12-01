@@ -34,6 +34,8 @@ function Neighbours({ prev, next }: { prev: PublicShowLink | null; next: PublicS
 export function ShowHeader({ show, prev, next }: { show: PublicShow; prev: PublicShowLink | null; next: PublicShowLink | null }) {
   const date = publicDate(show.date);
   const place = placeText(show.placeName, show.placeCertainty);
+  // The place name links to the place page when the place is public (CONVENTIONS section 14).
+  const placeHref = publicHref("Place", show.placeSlug);
   return (
     <header className="flex flex-col gap-2 border-b border-band-border bg-band-bg px-4 py-4 sm:px-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -43,7 +45,17 @@ export function ShowHeader({ show, prev, next }: { show: PublicShow; prev: Publi
       <h1 className="flex flex-col text-section font-semibold text-ink sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-3">
         {date.iso ? <time dateTime={date.iso}>{date.text}</time> : <span>{date.text}</span>}
         {show.timeLabel && <span className="text-lead font-normal text-body">{show.timeLabel} show</span>}
-        {place && <span className="text-lead font-normal text-body">{place}</span>}
+        {place && (
+          <span className="text-lead font-normal text-body">
+            {placeHref ? (
+              <Link href={placeHref} className="text-gold-darker underline">
+                {place}
+              </Link>
+            ) : (
+              place
+            )}
+          </span>
+        )}
       </h1>
       {date.iso && <p className="text-small text-body">Date: {date.iso}</p>}
       {show.billedAs && <p className="text-small italic text-body">Billed as: {show.billedAs}</p>}

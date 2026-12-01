@@ -1,0 +1,81 @@
+/**
+ * The shape of a public place page, the place list and the place tree, as the public read layer
+ * returns them (HSA-253). Every value is safe to show: no private name, no private note.
+ */
+import type { PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
+import type { PublicOuterLink, PublicShowLabel } from "./work-types";
+
+/** A place named in a line, with the shows counted at it and inside it. */
+export interface PublicPlaceLink {
+  id: number;
+  /** Null when the place has no page yet: the name shows as plain text. */
+  slug: string | null;
+  name: string;
+  kind: string | null;
+  /** Counted shows at this place and at every place inside it (item 80, HSA-185). */
+  shows: number;
+}
+
+/** One row of the flat place list: a venue, with its town and region. */
+export interface PublicPlaceRow extends PublicPlaceLink {
+  town: { name: string; slug: string | null } | null;
+  region: { name: string; slug: string | null } | null;
+}
+
+export interface PublicPlaceList {
+  rows: PublicPlaceRow[];
+  /** Rows that match the search, on every page. */
+  total: number;
+  page: number;
+  pages: number;
+}
+
+/** One show on a place page: the show, and the place it is attached to when that is not this page's place. */
+export interface PublicPlaceShow {
+  show: PublicShowLabel;
+  /** Set when the show is at a place inside this one, such as a venue on a city page. */
+  inside: { name: string; slug: string | null } | null;
+}
+
+/**
+ * One name of a place with when it was in use, worked out from the shows (item 81). A show with no
+ * name of its own uses the latest name.
+ */
+export interface PublicPlaceName {
+  id: number;
+  name: string;
+  /** The latest name: the one a show uses by default. */
+  latest: boolean;
+  /** Counted shows at the place itself that used this name. */
+  shows: number;
+  first: PublicShowLabel | null;
+  last: PublicShowLabel | null;
+  /** Public notes on this name, such as the reason for a change. */
+  notes: PublicNote[];
+}
+
+export interface PublicPlacePage {
+  id: number;
+  slug: string;
+  name: string;
+  kind: string | null;
+  /** True for a place where shows happen (a hall, a stage, a campus, a park, a farm). */
+  isVenue: boolean;
+  /** The places this one is inside, from the outermost (the country) to the nearest. Public places only. */
+  chain: PublicPlaceLink[];
+  names: PublicPlaceName[];
+  /** Counted shows at the place itself. */
+  directShows: number;
+  /** Counted shows at the place and at every place inside it. */
+  totalShows: number;
+  first: PublicShowLabel | null;
+  last: PublicShowLabel | null;
+  /** The places directly inside this one, each with its own count. */
+  children: PublicPlaceLink[];
+  shows: { rows: PublicPlaceShow[]; page: number; pages: number };
+  notes: PublicNote[];
+  writtenAbout: PublicWrittenAbout[];
+  mentionedIn: PublicMention[];
+  links: PublicOuterLink[];
+  updatedAt: Date;
+}

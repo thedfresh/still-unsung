@@ -22,6 +22,10 @@ describe("publicHref", () => {
   it("gives the song page of a work with a slug", () => {
     expect(publicHref("Work", "ripple")).toBe("/songs/ripple");
   });
+  it("gives the place page of a place with a slug", () => {
+    expect(publicHref("Place", "olympia-theatre")).toBe("/places/olympia-theatre");
+    expect(publicHref("Place", null)).toBeNull();
+  });
   it("gives null with no slug or no public page", () => {
     expect(publicHref("Show", null)).toBeNull();
     expect(publicHref("Show", "")).toBeNull();

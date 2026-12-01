@@ -1,3 +1,4 @@
+import type { PublicPlacePage } from "@/lib/data/public/place-types";
 import type { PublicShow } from "@/lib/data/public/show-types";
 import type { PublicWorkPage } from "@/lib/data/public/work-types";
 import { creditedNames } from "@/lib/works/song-words";
@@ -50,6 +51,28 @@ export function workJsonLd(work: PublicWorkPage, url: string): Record<string, un
     ...(sameAs.length > 0 ? { sameAs } : {}),
     license: LICENSE_URL,
     dateModified: work.updatedAt.toISOString().slice(0, 10),
+  };
+}
+
+/**
+ * The `MusicVenue` of a venue page, or the `Place` of an area (SEO rules: "Musician and venue
+ * pages"). It carries only what the page shows: the name, the other names, the place it is inside
+ * and the outside pages that say what the place is (`sameAs`, verified IDs only).
+ */
+export function placeJsonLd(place: PublicPlacePage, url: string): Record<string, unknown> {
+  const parent = place.chain.at(-1);
+  const sameAs = place.links.filter((link) => link.identifies).map((link) => link.url);
+  const others = place.names.map((name) => name.name).filter((name) => name !== place.name);
+  return {
+    "@context": "https://schema.org",
+    "@type": place.isVenue ? "MusicVenue" : "Place",
+    name: place.name,
+    url,
+    ...(others.length > 0 ? { alternateName: others } : {}),
+    ...(parent ? { containedInPlace: { "@type": "Place", name: parent.name } } : {}),
+    ...(sameAs.length > 0 ? { sameAs } : {}),
+    license: LICENSE_URL,
+    dateModified: place.updatedAt.toISOString().slice(0, 10),
   };
 }
 

@@ -82,7 +82,8 @@ function buildSources(rows: SourceContentRow[]): PublicSourceContent[] {
   });
 }
 
-function buildLinks(rows: WorkLinkRow[]): PublicOuterLink[] {
+/** Outside links from verified IDs. A place page uses it too (HSA-253). */
+export function buildLinks(rows: WorkLinkRow[]): PublicOuterLink[] {
   return rows.flatMap((row) => {
     const url = (row.linkSystem.urlTemplate ?? "").replace("{value}", encodeURIComponent(row.value));
     // Only a secure web address becomes a link.
