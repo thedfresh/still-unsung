@@ -58,7 +58,6 @@ export interface PublicRecordingLink {
 export interface PublicRecording {
   id: number;
   type: string | null;
-  description: string | null;
   taper: string | null;
   lengthMinutes: number | null;
   inCirculation: boolean;

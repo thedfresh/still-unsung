@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { MODEL } from "@/lib/content-access";
-import { describeOrigin, shortDate } from "@/lib/shows/review-words";
+import { describeOrigin, recordingName, shortDate } from "@/lib/shows/review-words";
 import { DATE_SELECT, JOIN } from "./review-queries";
 
 /** The record types the page shows, by the name the content model uses. */
@@ -47,7 +47,7 @@ export async function loadOrigins(db: PrismaClient, wanted: Map<OriginType, numb
             user: { select: { role: true } },
             source: { select: { title: true } },
             contributor: { select: { name: true } },
-            recording: { select: { description: true, showId: true, show: { select: DATE_SELECT } } },
+            recording: { select: { recordingType: { select: { name: true } }, showId: true, show: { select: DATE_SELECT } } },
           },
         },
       },
@@ -60,10 +60,10 @@ export async function loadOrigins(db: PrismaClient, wanted: Map<OriginType, numb
         when: changeset.appliedAt ?? changeset.createdAt,
         ownKnowledge: changeset.ownKnowledge,
         sourceTitle: changeset.source?.title ?? null,
-        recordingName: recording ? (recording.description ?? `recording of the show on ${shortDate(recording.show)}`) : null,
+        recordingName: recording ? recordingName(recording.recordingType?.name ?? null, `of the show on ${shortDate(recording.show)}`) : null,
         contributorName: changeset.contributor?.name ?? null,
         place: changeset.place,
-        ownShowRecording: recording && recording.showId === showId ? { description: recording.description } : null,
+        ownShowRecording: recording && recording.showId === showId ? { type: recording.recordingType?.name ?? null } : null,
       });
       lines.set(`${tableName}:${recordId}`, line);
     }

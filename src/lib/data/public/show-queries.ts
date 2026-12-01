@@ -51,7 +51,6 @@ export function loadPublicShow(db: PrismaClient, slug: string) {
         orderBy: { id: "asc" },
         select: {
           id: true,
-          description: true,
           lengthMinutes: true,
           inCirculation: true,
           recordingType: { select: { name: true } },

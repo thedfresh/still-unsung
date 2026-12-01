@@ -699,7 +699,8 @@ model BillEntry {
 }
 
 /// A recording of one show (item 69); two lineages are two recordings. Outside IDs (SHN,
-/// LMA, Lossless Legs, YouTube, etree) are ExternalId rows (item 50).
+/// LMA, Lossless Legs, YouTube, etree) are ExternalId rows (item 50). No source description
+/// (item 139): the type and the link carry it, and a note holds anything worth showing.
 model Recording {
   id     Int    @id
   entity Entity @relation(fields: [id], references: [id], onDelete: Cascade)
@@ -708,7 +709,6 @@ model Recording {
   show            Show           @relation(fields: [showId], references: [id], onDelete: Restrict)
   recordingTypeId Int?
   recordingType   RecordingType? @relation(fields: [recordingTypeId], references: [id], onDelete: Restrict)
-  description     String?
   taperId         Int?
   taper           Person?        @relation(fields: [taperId], references: [id], onDelete: Restrict)
   lengthMinutes   Int?

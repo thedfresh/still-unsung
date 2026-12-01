@@ -102,7 +102,6 @@ export async function seedPublicShow(): Promise<PublicShowFixture> {
   const portion = `last verse only ${tag}`;
   const opener = `Test Opener ${tag}`;
   const billedAs = `Billed as Test Show ${tag}`;
-  const recordingText = `Test master tape ${tag}`;
 
   const workKindId = await row("work_kinds", ["name"], [`kind ${tag}`]);
   const setTypeId = await row("set_types", ["name", "displayName"], [`first ${tag}`, `First set ${tag}`]);
@@ -111,7 +110,8 @@ export async function seedPublicShow(): Promise<PublicShowFixture> {
     `INSERT INTO link_systems (name, purpose, "urlTemplate") VALUES ($1, 'LISTEN'::"LinkPurpose", 'https://example.test/details/{value}') RETURNING id`,
     [`Test Archive ${tag}`],
   ).then((rows) => rows[0].id);
-  const recordingTypeId = await row("recording_types", ["name"], [`SBD ${tag}`]);
+  const recordingText = `SBD ${tag}`;
+  const recordingTypeId = await row("recording_types", ["name"], [recordingText]);
 
   const work = async (title: string, isPublic = true) => {
     const id = await entity("WORK", isPublic);
@@ -181,10 +181,11 @@ export async function seedPublicShow(): Promise<PublicShowFixture> {
   await segment({ setId: encore, key: "a", workId: beta });
 
   const recording = await entity("RECORDING");
-  await row("recordings", ["id", "showId", "recordingTypeId", "description", "lengthMinutes", "updatedAt"], [recording, showId, recordingTypeId, recordingText, 92, new Date()]);
+  await row("recordings", ["id", "showId", "recordingTypeId", "lengthMinutes", "updatedAt"], [recording, showId, recordingTypeId, 92, new Date()]);
   await query(`INSERT INTO external_ids ("entityId", "linkSystemId", value, "updatedAt") VALUES ($1, $2, $3, now())`, [recording, linkSystemId, `test-${tag}`]);
   const hiddenRecording = await entity("RECORDING", false);
-  await row("recordings", ["id", "showId", "description", "updatedAt"], [hiddenRecording, showId, secret.recording, new Date()]);
+  const hiddenTypeId = await row("recording_types", ["name"], [secret.recording]);
+  await row("recordings", ["id", "showId", "recordingTypeId", "updatedAt"], [hiddenRecording, showId, hiddenTypeId, new Date()]);
 
   return {
     showId,
