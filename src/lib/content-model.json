@@ -1874,6 +1874,20 @@
      "hasDefault": true,
      "default": []
     },
+    "shownOtherNames": {
+     "type": "String",
+     "required": false,
+     "list": true,
+     "hasDefault": true,
+     "default": []
+    },
+    "matchSpellings": {
+     "type": "String",
+     "required": false,
+     "list": true,
+     "hasDefault": true,
+     "default": []
+    },
     "titleStatus": {
      "type": "TitleStatus",
      "required": true,

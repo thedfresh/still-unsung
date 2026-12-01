@@ -101,6 +101,7 @@ export function isPrivateText(type: string, field: string, row: Row | null): boo
     case "Person.email":
     case "Source.extractedText":
     case "Show.legacyData":
+    case "Work.matchSpellings":
       return true;
     case "VersionPassage.wording":
       return row?.wordingPublic !== true;

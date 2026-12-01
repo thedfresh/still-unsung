@@ -20,14 +20,14 @@ const match = (q: string) => ({ contains: q, mode: "insensitive" }) as const;
 
 /**
  * The IDs of the works or people with an other name that holds the text, ignoring case. Prisma
- * has no part-match on a text list, so this is one parameterised query. The characters `%`, `_`
- * and backslash in the text match themselves.
+ * has no part-match on a text list. For works, the match spellings count too (private, item
+ * 142). This is one parameterised query. The characters `%`, `_` and backslash in the text match themselves.
  */
-async function idsByOtherName(db: PrismaClient, table: "works" | "people", text: string): Promise<number[]> {
+export async function idsByOtherName(db: PrismaClient, table: "works" | "people", text: string): Promise<number[]> {
   const pattern = `%${text.replace(/[\\%_]/g, "\\$&")}%`;
   const rows =
     table === "works"
-      ? await db.$queryRaw<{ id: number }[]>`SELECT w.id FROM works w WHERE EXISTS (SELECT 1 FROM unnest(w."otherNames") AS o WHERE o ILIKE ${pattern}) LIMIT 200`
+      ? await db.$queryRaw<{ id: number }[]>`SELECT w.id FROM works w WHERE EXISTS (SELECT 1 FROM unnest(w."otherNames" || w."matchSpellings") AS o WHERE o ILIKE ${pattern}) LIMIT 200`
       : await db.$queryRaw<{ id: number }[]>`SELECT p.id FROM people p WHERE EXISTS (SELECT 1 FROM unnest(p."otherNames") AS o WHERE o ILIKE ${pattern}) LIMIT 200`;
   return rows.map((row) => row.id);
 }

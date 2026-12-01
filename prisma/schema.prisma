@@ -948,7 +948,14 @@ model Work {
   entity Entity @relation(fields: [id], references: [id], onDelete: Cascade)
 
   title       String
+  /// Item 142: other names, found by search and the editor. All of them, shown or not.
   otherNames  String[]    @default([])
+  /// Item 142: the "show on the page" switch. The other names listed on the work's page ("also
+  /// known as"). Each must also be in `otherNames`; a name not here stays off the page.
+  shownOtherNames String[] @default([])
+  /// Item 142: PRIVATE. Typos, abbreviations and the old site's spellings. Matched by the editor,
+  /// paste, agent imports and site search; never shown or returned by a public read.
+  matchSpellings  String[] @default([])
   /// Item 90.
   titleStatus TitleStatus @default(KNOWN)
   workKindId  Int
