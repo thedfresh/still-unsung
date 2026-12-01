@@ -28,6 +28,7 @@ function line(row: LineupRow, role: PublicLineupLine["role"], instruments?: stri
   return {
     id: row.id,
     name: publicName(row.person) ?? "",
+    personSlug: row.person.entity.isPublic ? row.person.slug : null,
     instruments: instruments ?? row.instruments.map((item) => item.instrument.displayName),
     role,
     certainty: row.certainty,

@@ -234,6 +234,8 @@ test.describe("admin", () => {
 
     const bill = page.getByRole("form", { name: "Add an act" });
     await bill.getByRole("button", { name: "Find act" }).click();
+    // Search by name: an empty search lists the first bands by name, and other tests add bands too.
+    await bill.getByRole("textbox", { name: /^Search .* by name$/ }).fill("Test Band");
     await bill.getByRole("button", { name: "Search", exact: true }).click();
     await bill.getByRole("button", { name: /^Use Test Band/ }).first().click();
     await bill.getByRole("button", { name: "Add to the bill" }).click();

@@ -108,7 +108,8 @@ jobs:
       - name: Playwright and accessibility tests
         if: needs.changes.outputs.app == 'true'
         run: npm run test:e2e
-        timeout-minutes: 6
+        # The browser suite grows with each public page; 6 minutes was reached at 5.9 (2026-12-01).
+        timeout-minutes: 10
 
       - name: Upload Playwright report on failure
         if: failure()

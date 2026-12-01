@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { MarkdownBody } from "@/components/ui/markdown-body";
 import type { PublicLineupLine, PublicNote, PublicRecording } from "@/lib/data/public/show-types";
+import { publicHref } from "@/lib/record-links";
 import { lineupText, type Footnote, type StageTalkEntry } from "@/lib/shows/setlist";
 import type { RecordingSources } from "@/lib/shows/sources";
 import { SourceMarks } from "./source-marks";
@@ -71,6 +73,21 @@ export function ShowNotes({ notes }: { notes: PublicNote[] }) {
   );
 }
 
+/** A lineup line in words, with the name linked to the person's page when the person has one (HSA-254). */
+function LineupName({ line }: { line: PublicLineupLine }) {
+  const href = publicHref("Person", line.personSlug);
+  const text = lineupText(line);
+  if (!href || !text.startsWith(line.name)) return <>{text}</>;
+  return (
+    <>
+      <Link href={href} className="text-gold-darker underline">
+        {line.name}
+      </Link>
+      {text.slice(line.name.length)}
+    </>
+  );
+}
+
 /**
  * Who played, with instruments. "From the band's lineup" when the show has no lineup entry of its
  * own. The Sources view passes each line's footnotes.
@@ -85,7 +102,7 @@ export function Lineup({ lineup, fromBand, notes }: { lineup: PublicLineupLine[]
       <ul role="list" className="flex flex-col gap-1">
         {lineup.map((line) => (
           <li key={line.id}>
-            {lineupText(line)}
+            <LineupName line={line} />
             <SourceMarks notes={notes?.get(line.id) ?? []} />
           </li>
         ))}

@@ -9,6 +9,7 @@ import { ENTITY_FLAG, PUBLIC_ENTITY } from "./visibility";
 const JOIN = { relationLoadStrategy: "join" } as const;
 
 const NAMED = { select: { name: true, ...ENTITY_FLAG } } as const;
+const PERSON_LINE = { select: { name: true, slug: true, ...ENTITY_FLAG } } as const;
 
 /** Where the lineup entries of a show can sit: the band (its members), the show, its sets and segments. */
 export interface LineupScope {
@@ -49,7 +50,7 @@ export function loadLineup(db: PrismaClient, scope: LineupScope) {
       certainty: true,
       absent: true,
       memberOverride: true,
-      person: NAMED,
+      person: PERSON_LINE,
       instruments: { orderBy: { id: "asc" }, select: { instrument: { select: { displayName: true } } } },
     },
   });

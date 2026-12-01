@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
 import { connection } from "next/server";
+import { listPublicBandAddresses } from "@/lib/data/public/band";
+import { listPublicPersonAddresses } from "@/lib/data/public/person";
 import { listPublicPlaceAddresses } from "@/lib/data/public/place";
 import { listPublicShowAddresses } from "@/lib/data/public/show";
 import { listPublicWorkAddresses } from "@/lib/data/public/work";
@@ -18,11 +20,21 @@ import { siteOriginFromHeaders } from "@/lib/site-url";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
   const origin = siteOriginFromHeaders(await headers());
-  const [shows, works, places] = await Promise.all([listPublicShowAddresses(), listPublicWorkAddresses(), listPublicPlaceAddresses()]);
+  const [shows, works, places, bands, people] = await Promise.all([
+    listPublicShowAddresses(),
+    listPublicWorkAddresses(),
+    listPublicPlaceAddresses(),
+    listPublicBandAddresses(),
+    listPublicPersonAddresses(),
+  ]);
   return [
     { url: `${origin}/` },
     { url: `${origin}/songs` },
     { url: `${origin}/places` },
+    { url: `${origin}/bands` },
+    { url: `${origin}/people` },
+    ...bands.map((band) => ({ url: `${origin}${publicHref("Band", band.slug)}`, lastModified: band.updatedAt })),
+    ...people.map((person) => ({ url: `${origin}${publicHref("Person", person.slug)}`, lastModified: person.updatedAt })),
     ...places.map((place) => ({ url: `${origin}${publicHref("Place", place.slug)}`, lastModified: place.updatedAt })),
     ...works.map((work) => ({ url: `${origin}${publicHref("Work", work.slug)}`, lastModified: work.updatedAt })),
     ...shows.map((show) => ({ url: `${origin}${showViewHref(show.slug, "show")}`, lastModified: show.updatedAt })),

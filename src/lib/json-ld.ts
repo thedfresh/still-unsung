@@ -1,3 +1,4 @@
+import type { PublicBandPage, PublicPersonPage } from "@/lib/data/public/band-types";
 import type { PublicPlacePage } from "@/lib/data/public/place-types";
 import type { PublicShow } from "@/lib/data/public/show-types";
 import type { PublicWorkPage } from "@/lib/data/public/work-types";
@@ -73,6 +74,35 @@ export function placeJsonLd(place: PublicPlacePage, url: string): Record<string,
     ...(sameAs.length > 0 ? { sameAs } : {}),
     license: LICENSE_URL,
     dateModified: place.updatedAt.toISOString().slice(0, 10),
+  };
+}
+
+/** The `MusicGroup` of a band page. It carries what the page shows: the name, the members and the outside pages. */
+export function bandJsonLd(band: PublicBandPage, url: string): Record<string, unknown> {
+  const sameAs = band.links.filter((link) => link.identifies).map((link) => link.url);
+  return {
+    "@context": "https://schema.org",
+    "@type": "MusicGroup",
+    name: band.name,
+    url,
+    ...(band.members.length > 0 ? { member: band.members.map((member) => ({ "@type": "Person", name: member.person.name })) } : {}),
+    ...(sameAs.length > 0 ? { sameAs } : {}),
+    license: LICENSE_URL,
+    dateModified: band.updatedAt.toISOString().slice(0, 10),
+  };
+}
+
+/** The `Person` of a person page: the name and the outside pages that say who the person is. Never an email. */
+export function personJsonLd(person: PublicPersonPage, url: string): Record<string, unknown> {
+  const sameAs = person.links.filter((link) => link.identifies).map((link) => link.url);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: person.name,
+    url,
+    ...(sameAs.length > 0 ? { sameAs } : {}),
+    license: LICENSE_URL,
+    dateModified: person.updatedAt.toISOString().slice(0, 10),
   };
 }
 

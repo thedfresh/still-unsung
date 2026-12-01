@@ -14,4 +14,6 @@ export const MAIN_NAV: readonly { href: string; label: string }[] = [
   { href: "/", label: "Home" },
   { href: "/songs", label: "Songs" },
   { href: "/places", label: "Places" },
+  { href: "/bands", label: "Bands" },
+  { href: "/people", label: "People" },
 ];
