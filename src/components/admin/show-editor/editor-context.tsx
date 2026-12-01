@@ -14,6 +14,7 @@ export interface EditorApi {
   /** The kind of change of each record that differs from the stored one, by key. */
   marks: ReadonlyMap<string, ChangeKind>;
   setTypes: EditChoice[];
+  incompleteReasons: EditChoice[];
   /** True while a save runs: disable every control that changes the draft. */
   pending: boolean;
   /** Show a message in the alert region, for a mistake found before the draft changes. */

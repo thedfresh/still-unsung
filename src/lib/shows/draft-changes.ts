@@ -141,7 +141,7 @@ function noteChanges(base: DraftDoc, work: DraftDoc): Change[] {
  * Every change the draft makes, in the order the edits must run: the show, the bill, the sets
  * with their segments, the notes. An empty list means the working copy equals the base.
  */
-export function buildChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoice[], workKindId: number | null = null): Change[] {
+export function buildChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoice[], workKindId: number | null = null, reasons: EditChoice[] = []): Change[] {
   const show = showChange(base, work);
-  return [...(show ? [show] : []), ...billChanges(base, work), ...setChanges(base, work, setTypes, workKindId), ...noteChanges(base, work)];
+  return [...(show ? [show] : []), ...billChanges(base, work), ...setChanges(base, work, setTypes, workKindId, reasons), ...noteChanges(base, work)];
 }

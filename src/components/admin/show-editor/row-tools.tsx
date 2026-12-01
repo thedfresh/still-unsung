@@ -2,15 +2,17 @@
 
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DraftDoc } from "@/lib/shows/draft";
-import { relocate, removeRows, rowKeys, setOfRow, summarizeRemoval, type Destination, type RemovalSummary } from "@/lib/shows/draft-moves";
+import { liveSets, relocate, removeRows, removeSet, rowKeys, setOfRow, summarizeRemoval, summarizeSet, type Destination, type RemovalSummary } from "@/lib/shows/draft-moves";
 import { rowBefore } from "@/lib/shows/draft-rows";
 import { useEditor } from "./editor-context";
 
 /** A delete that waits for the user's yes, because records hang from the rows. */
 export interface Asking extends RemovalSummary {
   keys: string[];
-  /** The row (or "bar") that shows the question. */
+  /** The row (or "bar", or a set key) that shows the question. */
   anchor: string;
+  /** The set to delete, when the question is about a whole set. */
+  setKey: string | null;
 }
 
 /** The delete just made, until the next change of the draft. */
@@ -27,6 +29,8 @@ export interface RowTools {
   clear: () => void;
   /** Delete rows at once, or ask first when records hang from them. */
   remove: (keys: string[], anchor: string) => void;
+  /** Delete a set with its rows: at once when it is empty, else after the question. */
+  removeSetAsk: (setKey: string) => void;
   asking: Asking | null;
   confirm: () => void;
   cancel: () => void;
@@ -75,8 +79,25 @@ export function RowToolsProvider({ children }: { children: ReactNode }) {
     update(() => after);
   }
 
+  function performSet(setKey: string) {
+    const summary = summarizeSet(doc, setKey);
+    const number = liveSets(doc).findIndex((s) => s.key === setKey) + 1;
+    const after = removeSet(doc, setKey);
+    if (after === doc) return;
+    const detail = summary.rows > 0 ? ` with ${plural(summary.rows, "row", "rows")}${summary.attached.length > 0 ? ` and ${summary.attached.join(", ")}` : ""}` : "";
+    setUndone({ before: doc, after, text: `Deleted set ${number}${detail}.` });
+    setAsking(null);
+    setTicked(new Set());
+    update(() => after);
+  }
+
   const tools: RowTools = {
     selected,
+    removeSetAsk: (setKey) => {
+      const summary = summarizeSet(doc, setKey);
+      if (summary.rows === 0) performSet(setKey);
+      else setAsking({ ...summary, keys: [], anchor: setKey, setKey });
+    },
     toggle: (key, range) => {
       const order = rowKeys(doc);
       const from = last.current === null ? -1 : order.indexOf(last.current);
@@ -94,11 +115,11 @@ export function RowToolsProvider({ children }: { children: ReactNode }) {
     remove: (keys, anchor) => {
       const summary = summarizeRemoval(doc, keys);
       if (summary.rows === 0) return;
-      if (summary.attached.length > 0) setAsking({ ...summary, keys, anchor });
+      if (summary.attached.length > 0) setAsking({ ...summary, keys, anchor, setKey: null });
       else perform(keys);
     },
     asking,
-    confirm: () => asking && perform(asking.keys),
+    confirm: () => asking && (asking.setKey === null ? perform(asking.keys) : performSet(asking.setKey)),
     cancel: () => setAsking(null),
     undo: undone && undone.after === doc ? { text: undone.text, run: () => update(() => undone.before) } : null,
     dragging: () => drag.current !== null,

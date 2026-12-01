@@ -102,7 +102,15 @@ export function orderSegments(rows: SegmentRow[]): EditSegment[] {
 
 /** The sets in position order, each with its segments in reading order. */
 function buildSets(
-  sets: Array<{ id: number; rev: number; position: number; setTypeId: number; setType: { name: string; displayName: string } }>,
+  sets: Array<{
+    id: number;
+    rev: number;
+    position: number;
+    setTypeId: number;
+    incompleteReasonId: number | null;
+    band: { id: number; name: string } | null;
+    setType: { name: string; displayName: string };
+  }>,
   segments: Array<SegmentRow & { setId: number }>,
 ): EditSet[] {
   return sets.map((set) => ({
@@ -111,6 +119,8 @@ function buildSets(
     position: set.position,
     setTypeId: set.setTypeId,
     setTypeName: set.setType.displayName || set.setType.name,
+    band: set.band ? { id: set.band.id, label: set.band.name } : null,
+    incompleteReasonId: set.incompleteReasonId,
     segments: orderSegments(segments.filter((s) => s.setId === set.id)),
   }));
 }
@@ -234,14 +244,15 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     },
   });
   if (!show) return null;
-  const [sets, setTypes, attachments] = await Promise.all([
+  const [sets, setTypes, reasons, attachments] = await Promise.all([
     db.set.findMany({
       ...JOIN,
       where: { showId: id },
       orderBy: [{ position: "asc" }, { id: "asc" }],
-      select: { id: true, rev: true, position: true, setTypeId: true, setType: { select: { name: true, displayName: true } } },
+      select: { id: true, rev: true, position: true, setTypeId: true, incompleteReasonId: true, band: { select: { id: true, name: true } }, setType: { select: { name: true, displayName: true } } },
     }),
     db.setType.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true, displayName: true } }),
+    db.incompleteReason.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
     db.noteAttachment.findMany({
       ...JOIN,
       where: { entityId: id },
@@ -316,6 +327,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
       alsoAttachedTo: row.note._count.attachments - 1,
     })),
     setTypes: setTypes.map((type) => ({ id: type.id, label: type.displayName || type.name })),
+    incompleteReasons: reasons.map((reason) => ({ id: reason.id, label: reason.name })),
     defaultWorkKindId: (workKinds.find((kind) => kind.name.toLowerCase() === "song") ?? workKinds[0])?.id ?? null,
     publicHref: show.entity.isPublic ? publicHref("Show", show.slug) : null,
   };

@@ -52,7 +52,7 @@ export function useShowDraft(show: ShowEditData) {
   const saved = useRef<Saved | null>(null);
   const form = useAdminSave(saveAdminChangesAction);
 
-  const changes = useMemo(() => buildChanges(docs.base, docs.work, show.setTypes, show.defaultWorkKindId), [docs, show.setTypes, show.defaultWorkKindId]);
+  const changes = useMemo(() => buildChanges(docs.base, docs.work, show.setTypes, show.defaultWorkKindId, show.incompleteReasons), [docs, show.setTypes, show.defaultWorkKindId, show.incompleteReasons]);
   const marks = useMemo(() => marksOf(changes), [changes]);
   const ticked = useMemo(() => new Set(changes.filter((c) => !unticked.has(c.key)).map((c) => c.key)), [changes, unticked]);
 

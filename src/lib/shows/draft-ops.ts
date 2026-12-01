@@ -47,13 +47,13 @@ export const moveBill = (doc: DraftDoc, key: string, direction: -1 | 1): DraftDo
 
 export function addSet(doc: DraftDoc, setTypeId: number): DraftDoc {
   const { key, seq } = newKey(doc, "set");
-  const set: DraftSet = { key, id: null, rev: 0, position: 0, setTypeId, segments: [] };
+  const set: DraftSet = { key, id: null, rev: 0, position: 0, setTypeId, band: null, incompleteReasonId: null, segments: [] };
   return { ...doc, seq, sets: [...doc.sets, set] };
 }
 
 export const patchSet = (doc: DraftDoc, key: string, patch: Partial<DraftSet>): DraftDoc => ({ ...doc, sets: replace(doc.sets, key, patch) });
 
-export const moveSet = (doc: DraftDoc, key: string, direction: -1 | 1): DraftDoc => ({ ...doc, sets: moveItem(doc.sets, key, direction) });
+export const moveSet = (doc: DraftDoc, key: string, direction: -1 | 1): DraftDoc => ({ ...doc, sets: moveItem(doc.sets, key, direction, (set) => !!set.removed) });
 
 // --- Segments ---
 

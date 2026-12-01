@@ -2,7 +2,7 @@
 
 import type { DraftSegment } from "@/lib/shows/draft";
 import { newKey } from "@/lib/shows/draft";
-import { breakBefore, canBreakBefore, canStep, moveToNewSet, nextSetTypeId, relocate, setOfRow, stepRow } from "@/lib/shows/draft-moves";
+import { breakBefore, canBreakBefore, canStep, liveSets, moveToNewSet, nextSetTypeId, relocate, setOfRow, stepRow } from "@/lib/shows/draft-moves";
 import { nestSegment, segmentSpots, unnestSegment } from "@/lib/shows/draft-ops";
 import { addBlankRow, chooseTalk } from "@/lib/shows/draft-rows";
 import { BUTTON, useEditor } from "./editor-context";
@@ -52,14 +52,14 @@ function useMenuItems(segment: DraftSegment, setKey: string, onDetails: () => vo
   const spots = set ? segmentSpots(set.segments, segment.key) : { first: true, last: true, nested: false };
   const items: MenuItem[] = [{ label: "Details", onSelect: onDetails }];
   if (canBreakBefore(doc, segment.key)) {
-    items.push({ label: "Setbreak before this row", onSelect: () => update((d) => breakBefore(d, segment.key, nextSetTypeId(setTypes, setOfRow(d, segment.key)?.setTypeId))) });
+    items.push({ label: "Setbreak before this row", onSelect: () => update((d) => breakBefore(d, segment.key, setTypes)) });
   }
-  doc.sets.forEach((other, index) => {
+  liveSets(doc).forEach((other, index) => {
     if (other.key === setKey) return;
     const type = setTypes.find((t) => t.id === other.setTypeId)?.label ?? "";
     items.push({ label: `Move to set ${index + 1}: ${type}`, onSelect: () => update((d) => relocate(d, [segment.key], { setKey: other.key, at: { kind: "end" } })) });
   });
-  items.push({ label: "Move to a new set", onSelect: () => update((d) => moveToNewSet(d, [segment.key], nextSetTypeId(setTypes, d.sets.at(-1)?.setTypeId))) });
+  items.push({ label: "Move to a new set", onSelect: () => update((d) => moveToNewSet(d, [segment.key], nextSetTypeId(setTypes, liveSets(d).at(-1)?.setTypeId))) });
   items.push({
     label: "Insert a row below",
     onSelect: () => {
