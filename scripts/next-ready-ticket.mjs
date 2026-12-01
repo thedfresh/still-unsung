@@ -13,8 +13,11 @@
 //     the list.
 //
 // Needs: JIRA_EMAIL, JIRA_TOKEN, GH_TOKEN, GITHUB_REPOSITORY, TICKET.
-// Optional: TRIED (comma-separated keys), GITHUB_RUN_ID, GITHUB_API_URL, JIRA_URL, REF, DRY_RUN=true
-// (print the dispatch instead of sending it).
+// Optional: TRIED (comma-separated keys), GITHUB_RUN_ID, GITHUB_API_URL, JIRA_SITE, MCP_URL, REF,
+// DRY_RUN=true (print the dispatch instead of sending it).
+// The workflow runs main's copy from /tmp, with scripts/jira-mcp.mjs copied beside it.
+import { connectJira, payload } from "./jira-mcp.mjs";
+
 const {
   JIRA_EMAIL,
   JIRA_TOKEN,
@@ -24,7 +27,7 @@ const {
   TRIED = "",
   GITHUB_RUN_ID = "",
   GITHUB_API_URL = "https://api.github.com",
-  JIRA_URL = "https://dfresh.atlassian.net",
+  JIRA_SITE = "dfresh.atlassian.net",
   REF = "main",
   DRY_RUN = "",
 } = process.env;
@@ -40,8 +43,6 @@ const WORKFLOW_FILE = "claude-agent.yml";
 const TICKET_EVENTS = new Set(["workflow_dispatch", "repository_dispatch"]);
 const KEY = /^HSA-\d+$/;
 
-const clean = (value) => value.trim().replace(/^["']|["']$/g, "").replace(/[\r\n ]/g, "");
-const jiraAuth = `Basic ${Buffer.from(`${clean(JIRA_EMAIL)}:${clean(JIRA_TOKEN)}`).toString("base64")}`;
 const githubHeaders = {
   Accept: "application/vnd.github+json",
   Authorization: `Bearer ${GH_TOKEN}`,
@@ -57,8 +58,6 @@ async function request(url, init, what) {
   return response.status === 204 ? null : response.json();
 }
 
-const keyNumber = (key) => Number(key.slice(key.indexOf("-") + 1));
-
 // 1. Another ticket run that is not finished continues the queue itself.
 const runs = await request(
   `${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/workflows/${WORKFLOW_FILE}/runs?per_page=50`,
@@ -73,29 +72,26 @@ if (others.length > 0) {
   process.exit(0);
 }
 
-// 2. The Ready tickets assigned to Claude (the Jira login is Claude's, so currentUser() is Claude).
-const search = await request(
-  `${JIRA_URL}/rest/api/3/search/jql`,
-  {
-    method: "POST",
-    headers: { Authorization: jiraAuth, Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify({
-      jql: "project = HSA AND status = Ready AND assignee = currentUser()",
-      fields: ["labels", "statuscategorychangedate"],
-      maxResults: 100,
-    }),
-  },
-  "searching Jira",
-);
+// 2. The Ready tickets assigned to Claude (the Jira login is Claude's, so currentUser() is Claude),
+// oldest move to Ready first. Through the MCP server: Jira's REST API treats the Claude token as
+// anonymous and answers with no issues (HSA-166; scripts/jira-mcp.mjs).
+let found;
+try {
+  const tool = await connectJira({ email: JIRA_EMAIL, token: JIRA_TOKEN, url: process.env.MCP_URL });
+  found = await tool("searchJiraIssuesUsingJql", {
+    cloudId: JIRA_SITE,
+    jql: "project = HSA AND status = Ready AND assignee = currentUser() ORDER BY statusCategoryChangedDate ASC, key ASC",
+    fields: ["labels"],
+    maxResults: 100,
+  });
+} catch (error) {
+  console.error(`next-ready-ticket: searching Jira failed: ${error.message}`);
+  process.exit(1);
+}
 
 const tried = TRIED.split(",").map((key) => key.trim()).filter((key) => KEY.test(key));
 const skip = new Set([...tried, TICKET]);
-const candidates = (search.issues ?? [])
-  .filter((issue) => !skip.has(issue.key))
-  .sort((a, b) => {
-    const byTime = Date.parse(a.fields.statuscategorychangedate) - Date.parse(b.fields.statuscategorychangedate);
-    return byTime || keyNumber(a.key) - keyNumber(b.key);
-  });
+const candidates = (payload(found)?.issues ?? []).filter((issue) => !skip.has(issue.key));
 
 if (candidates.length === 0) {
   console.log("No other Ready ticket assigned to Claude. The queue is empty.");

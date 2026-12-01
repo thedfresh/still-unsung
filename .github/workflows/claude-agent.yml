@@ -4,7 +4,7 @@
 # Automation rule sends repository_dispatch; the planning repo's docs/agent-workflow.md), or by hand from Actions. Each run:
 #   1. checks out main, plus the private planning repo's `main` branch read-only into
 #      /tmp/reference (outside the project, so it's never built, linted or committed)
-#   2. lets Claude claim the ticket (In Progress), do the work on branch hsa-<n> with tests,
+#   2. claims the ticket (Ready to In Progress) in a plain step, then lets Claude do the work on branch hsa-<n> with tests,
 #      commit, write the PR description, push the branch and open the PR (scripts/open-pr.mjs),
 #      all with the Claude GitHub App's token, so CI runs and the PR comes from the app
 #   3. lets Claude move the ticket to In Review with the PR link
@@ -135,6 +135,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Claim the ticket at once, so a ticket being worked never still shows Ready (HSA-166).
+      # It moves the ticket from Ready to In Progress, and stops the run for any other status or
+      # assignee. The container and Postgres start before any step, so this is about 45 s in.
+      - name: Claim the ticket (Ready to In Progress)
+        env:
+          JIRA_EMAIL: ${{ secrets.JIRA_CLAUDE_EMAIL }}
+          JIRA_TOKEN: ${{ secrets.JIRA_MCP_CLAUDE_TOKEN }}
+        run: node scripts/claim-ticket.mjs
+
       # The container runs as root but the checkout belongs to another user, so git refuses the
       # repo ("dubious ownership") until it is marked safe. The setup action does this too, but the
       # branch steps below run before it. Without this, the earlier-work check also fails quietly
@@ -165,7 +174,8 @@ jobs:
             echo "REWORK AFTER REVIEW. These instructions replace the push and PR steps below."
             echo "This ticket failed the user's review. Branch $BRANCH and its pull request ($pr) already"
             echo "exist, and the branch is checked out. Read the ticket's comments since your last hand-back"
-            echo "(listJiraIssueComments): they hold the review. Fix what the review asks, on this branch."
+            echo "(listJiraIssueComments) and the pull request's comments and reviews"
+            echo "(gh pr view $pr --comments): together they hold the review. Fix what it asks, on this branch."
             echo "Run the checks, commit, then run git push origin $BRANCH. Do NOT run scripts/open-pr.mjs:"
             echo "the pull request exists. In the executive summary, say what the review asked and what"
             echo "you changed in response."
@@ -236,11 +246,9 @@ jobs:
             - Jira site dfresh.atlassian.net, project HSA. Use the jira MCP tools; you are signed in as
               the Jira user "Claude". If the jira tools are missing or fail, stop and say exactly that
               (tool names and error) in your final message.
-            - Only work the ticket if its status is Ready and it is assigned to you (check your account
-              with atlassianUserInfo; the Jira user is shown as "Claude Code"). Otherwise add a
-              comment saying why, make no changes, and stop.
-            - First move the ticket to In Progress (transition "In Progress"). Never move it to Done,
-              never change its assignee.
+            - The ticket is already In Progress: an earlier step of this run checked that it was Ready
+              and assigned to you (the Jira user "Claude Code"), and moved it. Don't move it to
+              In Progress again. Never move it to Done, never change its assignee.
             - Do exactly what the ticket asks, in one pass. If it can't be done without a decision from
               the user, comment one clear question on the ticket and stop without committing.
             - Follow README.md and the repo's conventions. Run `npm run build` and `npm test`; run
@@ -303,7 +311,7 @@ jobs:
             --add-dir /tmp/reference
             --model ${{ env.MODEL }}
             --max-turns 300
-            --allowedTools "Read,Edit,Write,Glob,Grep,WebSearch,WebFetch,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(git add:*),Bash(git commit:*),Bash(git mv:*),Bash(git rm:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git push origin ${{ env.BRANCH }}),Bash(ls:*),Bash(cat:*),mcp__jira__atlassianUserInfo,mcp__jira__getJiraIssue,mcp__jira__listJiraIssueComments,mcp__jira__searchJiraIssuesUsingJql,mcp__jira__transitionJiraIssue,mcp__jira__addOrEditJiraIssueComment,mcp__jira__createJiraIssue"
+            --allowedTools "Read,Edit,Write,Glob,Grep,WebSearch,WebFetch,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(git add:*),Bash(git commit:*),Bash(git mv:*),Bash(git rm:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git push origin ${{ env.BRANCH }}),Bash(gh pr view:*),Bash(ls:*),Bash(cat:*),mcp__jira__atlassianUserInfo,mcp__jira__getJiraIssue,mcp__jira__listJiraIssueComments,mcp__jira__searchJiraIssuesUsingJql,mcp__jira__transitionJiraIssue,mcp__jira__addOrEditJiraIssueComment,mcp__jira__createJiraIssue"
 
       # The action hides Claude's messages (full output would expose private /tmp/reference content in
       # this public repo's logs). Print only what's needed to see why a run ended.
@@ -393,6 +401,7 @@ jobs:
           JIRA_TOKEN: ${{ secrets.JIRA_MCP_CLAUDE_TOKEN }}
         run: |
           git show "${{ github.sha }}:scripts/next-ready-ticket.mjs" > /tmp/next-ready-ticket.mjs
+          git show "${{ github.sha }}:scripts/jira-mcp.mjs" > /tmp/jira-mcp.mjs
           node /tmp/next-ready-ticket.mjs
 
   respond:
@@ -471,6 +480,11 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           path_to_bun_executable: ${{ env.BUN_PATH }}
+          # The action never trusts a bot as a PR's author, so on the Claude app's own PRs it denies
+          # npm, node and shells, and Claude can't build or test a fix. Lift that only for PRs the
+          # Claude app opened (user, 2026-12-01; HSA-166): their code is the agent's, on a branch only
+          # the user and the app can push to. Every other PR keeps the restriction.
+          restrict_untrusted_prs: ${{ (github.event.pull_request.user.login || github.event.issue.user.login) == 'claude[bot]' && 'false' || 'true' }}
           # Keep the Jira ticket in step: after the fix, a short note on the ticket named in the PR's
           # "Refs:" line. No tag and no status change; the ticket's hand-back stays the summary.
           # The Jira config goes inline: in this job the action adds its own inline MCP config and
