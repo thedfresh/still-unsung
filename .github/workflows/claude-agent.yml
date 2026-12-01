@@ -251,8 +251,14 @@ jobs:
               In Progress again. Never move it to Done, never change its assignee.
             - Do exactly what the ticket asks, in one pass. If it can't be done without a decision from
               the user, comment one clear question on the ticket and stop without committing.
-            - Follow README.md and the repo's conventions. Run `npm run build` and `npm test`; run
-              `npm run test:e2e` when pages change. Everything must pass before you commit.
+            - Follow README.md and the repo's conventions. Before you commit, run `npm run build` and
+              `npm test`, and the browser tests your change adds or touches, by file:
+              `npx playwright test <those spec files>`. Don't run the full browser suite
+              (`npm run test:e2e`): CI runs it on the pull request (user, 2026-12-01).
+              Everything you run must pass before you commit.
+            - Run every check in the foreground and wait for it to finish. Never start a command in
+              the background, and never end your work while a command is still running: a run that
+              ends while its tests run leaves no commit and no pull request.
             - Commit on ${{ env.BRANCH }} only. Commit messages end with "Refs: ${{ env.TICKET }}".
             - This repository is public. Never commit secrets. Never copy bulk data from /tmp/reference
               (dumps, lists of records, the reviewed list, private notes); an old ID, a name or a short
