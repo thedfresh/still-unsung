@@ -641,6 +641,25 @@ describe("legacy import: works, people and places", () => {
     expect(merges.some((r) => r.name === "Pigpen" && r.reason.includes("no full-name person"))).toBe(true);
   });
 
+  it("adds a reported guest as a show lineup entry with its certainty (item 129)", async () => {
+    const show = byLegacy(await prisma.show.findMany(), "events:4");
+    const guests = await prisma.lineupEntry.findMany({ where: { showId: show.id, legacyId: { contains: ":guest:" } }, include: { person: true }, orderBy: { legacyId: "asc" } });
+    expect(guests.map((g) => `${g.person.name}:${g.certainty}`)).toEqual(["Test Guest Player:POSSIBLE", "Test Author:PROBABLE"]);
+    // An existing person is reused, not made twice.
+    expect(await prisma.person.count({ where: { name: "Test Author" } })).toBe(1);
+  });
+
+  it("labels a show's only main set \"Set\", even when the old type was \"Set 1\" (item 97a)", async () => {
+    const set = byLegacy(await prisma.set.findMany({ include: { setType: true } }), "sets:7");
+    expect(set.setType.name).toBe("Set");
+  });
+
+  it("gives an album source its release year as its date, not a note (item 141)", async () => {
+    const albums = await prisma.source.findMany({ where: { sourceKind: { name: "album" } } });
+    expect(albums.some((a) => a.dateYear !== null)).toBe(true);
+    expect(await prisma.note.count({ where: { body: { startsWith: "Released:" } } })).toBe(0);
+  });
+
   it("never matches a one-word credit to a first name (HSA-173: Barry is Jeff Barry, not Barry Melton)", async () => {
     // Arthur Smith exists (song 7); "Arthur" alone is not him.
     expect((await creditsOf("songs:23")).lines).toEqual(["music:Arthur", "words:Arthur"]);

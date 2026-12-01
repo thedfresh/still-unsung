@@ -44,6 +44,8 @@ export async function importAlbums(ctx: Ctx): Promise<void> {
           sourceKindId: kind,
           // Archive-owned: no Zotero key, no Zotero cache (item 121).
           slug: str(item.row, "slug"),
+          // The release year is the source's date (item 141), not a note.
+          dateYear: num(item.row, "release_year"),
         })),
       });
     },
@@ -57,9 +59,7 @@ export async function importAlbums(ctx: Ctx): Promise<void> {
     sourceByAlbum.set(oldId, sourceId);
     ctx.tally.mapped("albums", oldId);
     const artist = str(item.row, "artist");
-    const year = num(item.row, "release_year");
     if (artist) ctx.note(sourceId, `Artist: ${artist}`, true, `albums:${oldId}:artist`);
-    if (year !== null) ctx.note(sourceId, `Released: ${year}`, true, `albums:${oldId}:releaseYear`);
     if (item.row.is_official !== undefined && !bool(item.row, "is_official")) ctx.note(sourceId, "Not an official release.", true, `albums:${oldId}:isOfficial`);
     ctx.note(sourceId, str(item.row, "public_notes"), true, `albums:${oldId}:publicNotes`);
     ctx.note(sourceId, str(item.row, "private_notes"), false, `albums:${oldId}:privateNotes`);

@@ -20,6 +20,7 @@ import {
   takeContributorLines,
   type Row,
   type TimingResult,
+  slugify,
 } from "./rules.ts";
 
 // Step 4, first half (plan section 4: Event, Set): shows and sets. Segments are in
@@ -355,6 +356,13 @@ async function importSets(ctx: Ctx, sets: Row[], events: Row[]): Promise<void> {
     }
     return true;
   });
+  // Item 97(a): a show's only main set is "Set", never "Set 1" (which implies a second set).
+  const isMainSet = (row: (typeof kept)[number]) => {
+    const oldName = oldTypes.get(num(row, "set_type_id") ?? -1);
+    return /^set( \d+)?$/.test(normalizeName(oldName ? (seededSetType(oldName) ?? oldName) : "Set"));
+  };
+  const mainSets = new Map<number, number>();
+  for (const row of kept) if (isMainSet(row)) mainSets.set(Number(row.event_id), (mainSets.get(Number(row.event_id)) ?? 0) + 1);
   const ids = await bulk(
     ctx,
     "SET",
@@ -365,7 +373,8 @@ async function importSets(ctx: Ctx, sets: Row[], events: Row[]): Promise<void> {
           const oldName = oldTypes.get(num(item, "set_type_id") ?? -1);
           // Item 16: the sets of a Poetry Reading show are readings.
           const reading = normalizeName(ctx.eventContentType.get(Number(item.event_id)) ?? "") === "poetry reading";
-          const typeName = reading ? "Reading" : oldName ? (seededSetType(oldName) ?? oldName) : "Set";
+          const lone = mainSets.get(Number(item.event_id)) === 1 && isMainSet(item);
+          const typeName = reading ? "Reading" : lone ? "Set" : oldName ? (seededSetType(oldName) ?? oldName) : "Set";
           return {
             id,
             showId: ctx.showByEvent.get(Number(item.event_id)) as number,
@@ -434,20 +443,23 @@ async function importFestivals(ctx: Ctx): Promise<void> {
     const fix = ctx.settings.nameFixes.venueGroups.get(oldName);
     const name = fix?.name ?? oldName;
     const kindName = fix?.kind ?? "festival";
+    const shows: Array<{ showId: number; eventOld: number; year: number | null }> = [];
+    for (const [eventOld, row] of ctx.eventRow) {
+      const showId = ctx.showByEvent.get(eventOld);
+      if (showId !== undefined && num(row, "venue_id") === venueOld) shows.push({ showId, eventOld, year: num(row, "year") });
+    }
     let groupId = groupByName.get(normalizeName(name));
     if (groupId === undefined) {
+      // Item 135: an edition keeps an address with its year ("glastonbury-festival-1981").
+      const years = shows.map((s) => s.year).filter((y): y is number => y !== null);
+      const slug = slugify(years.length > 0 ? `${name} ${Math.min(...years)}` : name);
       const [id] = await newEntities(ctx.db, "SHOW_GROUP", [true]);
-      await ctx.db.showGroup.create({ data: { id, name, showGroupKindId: ctx.list.showGroupKind.get(kindName) as number } });
+      await ctx.db.showGroup.create({ data: { id, name, slug, showGroupKindId: ctx.list.showGroupKind.get(kindName) as number } });
       groupByName.set(normalizeName(name), id);
       groupId = id;
       ctx.line("Show groups made from venue contexts", `show group ${id} (${kindName}) from venues:${venueOld}:context`);
     }
-    for (const [eventOld, row] of ctx.eventRow) {
-      const showId = ctx.showByEvent.get(eventOld);
-      if (showId !== undefined && num(row, "venue_id") === venueOld) {
-        members.push({ groupId, showId, legacyId: `events:${eventOld}:venueContext` });
-      }
-    }
+    for (const { showId, eventOld } of shows) members.push({ groupId, showId, legacyId: `events:${eventOld}:venueContext` });
   }
   await bulk(ctx, "SHOW_GROUP_MEMBER", members, async (batch) => {
     await ctx.db.showGroupMember.createMany({

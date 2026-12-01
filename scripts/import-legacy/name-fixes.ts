@@ -91,6 +91,11 @@ export interface NameFixes {
   droppedSets: ReadonlyMap<number, string>;
   /** SHOWS_WITHOUT_HUNTER. Old event ID → why; the show is kept with Hunter absent (data-model item 125). */
   showsWithoutHunter: ReadonlyMap<number, string>;
+  /**
+   * SHOW_GUESTS. Old event ID → guests a source reports but the setlist does not confirm (item 129,
+   * HSA-211): each becomes a show-level lineup entry with its certainty.
+   */
+  showGuests: ReadonlyMap<number, ReadonlyArray<{ name: string; certainty: "PROBABLE" | "POSSIBLE" }>>;
   /** SET_NOTES. Old set ID → a public note, such as for a placeholder set Hunter did not play. */
   setNotes: ReadonlyMap<number, string>;
   /** REVIEWED_ROWS. A review list's name → (legacy ID → why): rows settled with no data change. */
@@ -238,6 +243,7 @@ const EXPORTS: Record<keyof NameFixes, string> = {
   droppedEvents: "DROPPED_EVENTS",
   droppedSets: "DROPPED_SETS",
   showsWithoutHunter: "SHOWS_WITHOUT_HUNTER",
+  showGuests: "SHOW_GUESTS",
   setNotes: "SET_NOTES",
   reviewedRows: "REVIEWED_ROWS",
 };

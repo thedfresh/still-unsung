@@ -1,5 +1,6 @@
 import type { Ctx } from "./context.ts";
 import { newEntities } from "./context.ts";
+import { personForName } from "./step-works.ts";
 
 // Segment fixes the user made from the review lists (reviewed list). Runs after segments exist.
 export async function importSegmentFixes(ctx: Ctx): Promise<void> {
@@ -63,6 +64,20 @@ export async function importSegmentFixes(ctx: Ctx): Promise<void> {
     const [id] = await newEntities(ctx.db, "LINEUP_ENTRY", [true]);
     await ctx.db.lineupEntry.create({ data: { id, showId, personId: ctx.fixedPerson.hunter, absent: true, legacyId: `events:${oldEvent}:hunterAbsent` } });
     ctx.line("Shows without Hunter, listed (reviewed list)", `events:${oldEvent}: ${why}`);
+  }
+  // Guests a source reports but the setlist does not confirm: a show-level lineup entry with its
+  // certainty (item 129, HSA-211).
+  for (const [oldEvent, guests] of ctx.settings.nameFixes.showGuests) {
+    const showId = ctx.showByEvent.get(oldEvent);
+    if (showId === undefined) continue;
+    ctx.useFix("SHOW_GUESTS", oldEvent);
+    const ids = await newEntities(ctx.db, "LINEUP_ENTRY", guests.map(() => true));
+    for (const [index, guest] of guests.entries()) {
+      const legacyId = `events:${oldEvent}:guest:${index + 1}`;
+      const personId = await personForName(ctx, guest.name, legacyId);
+      await ctx.db.lineupEntry.create({ data: { id: ids[index], showId, personId, certainty: guest.certainty, legacyId } });
+    }
+    ctx.line("Reported guests (reviewed list)", `events:${oldEvent}: ${guests.map((g) => `${g.name} (${g.certainty.toLowerCase()})`).join(", ")}`);
   }
   // Public notes on sets, such as a placeholder set Hunter did not play.
   for (const [oldSet, body] of ctx.settings.nameFixes.setNotes) {
