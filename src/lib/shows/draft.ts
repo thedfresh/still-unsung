@@ -255,7 +255,18 @@ export interface Change {
 }
 
 /** The edits of the chosen changes, in order. */
-export const editsOf = (changes: Change[], keys: ReadonlySet<string>): Edit[] => changes.filter((c) => keys.has(c.key)).flatMap((c) => c.edits);
+export function editsOf(changes: Change[], keys: ReadonlySet<string>): Edit[] {
+  // A reference between two deleted rows hangs from both, so it comes twice. It goes once.
+  const deleted = new Set<string>();
+  return changes
+    .filter((c) => keys.has(c.key))
+    .flatMap((c) => c.edits)
+    .filter((e) => {
+      if (e.op !== "delete") return true;
+      const key = `${e.type}:${e.id}`;
+      return !deleted.has(key) && !!deleted.add(key);
+    });
+}
 
 /** Tick or untick one change. A change brings what it needs; an untick drops what needs it. */
 export function toggleChange(changes: Change[], ticked: ReadonlySet<string>, key: string, on: boolean): Set<string> {

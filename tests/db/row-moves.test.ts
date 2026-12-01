@@ -22,7 +22,7 @@ const asAdmin = async (roles: readonly Role[]) => {
   return admin;
 };
 
-async function entity(kind: "SET" | "SEGMENT" | "PERSON" | "LINEUP_ENTRY" | "SHOW"): Promise<number> {
+async function entity(kind: "SET" | "SEGMENT" | "PERSON" | "LINEUP_ENTRY" | "SHOW" | "REFERENCE"): Promise<number> {
   return (await db.entity.create({ data: { kind } })).id;
 }
 
@@ -139,9 +139,18 @@ describe("deleting rows", () => {
     const note = await db.note.create({ data: { body: "A remark about the guest." } });
     await db.noteAttachment.create({ data: { noteId: note.id, entityId: entries[0] } });
     await db.citation.create({ data: { entityId: entries[1], contributorId: person, place: "page 3" } });
+    // A reference from the row, a reference to it, and a citation on the row itself.
+    const kind = await db.referenceKind.findFirstOrThrow({ orderBy: { id: "asc" } });
+    const refFrom = await entity("REFERENCE");
+    await db.reference.create({ data: { id: refFrom, fromId: rows[1], toId: rows[0], referenceKindId: kind.id } });
+    const refTo = await entity("REFERENCE");
+    await db.reference.create({ data: { id: refTo, fromId: rows[0], toId: rows[1], referenceKindId: kind.id } });
+    const refKept = await entity("REFERENCE");
+    await db.reference.create({ data: { id: refKept, fromId: rows[0], toId: sets[0], referenceKindId: kind.id } });
+    await db.citation.create({ data: { entityId: rows[1], contributorId: person, place: "page 1" } });
 
     const base = draftOfData(await load());
-    expect(summarizeRemoval(base, [`seg-${rows[1]}`]).attached).toEqual(["2 lineup entries with 4 instruments", "1 citation", "1 note"]);
+    expect(summarizeRemoval(base, [`seg-${rows[1]}`]).attached).toEqual(["2 lineup entries with 4 instruments", "2 citations", "2 references", "1 note"]);
 
     const changeSets = await db.changeset.count();
     await saveDraft((d) => removeRows(d, [`seg-${rows[1]}`]));
@@ -152,6 +161,7 @@ describe("deleting rows", () => {
     expect(await db.citation.count()).toBe(0);
     expect(await db.noteAttachment.count()).toBe(0);
     expect(await db.note.findUnique({ where: { id: note.id } })).toBeNull();
+    expect((await db.reference.findMany({ select: { id: true } })).map((r) => r.id)).toEqual([refKept]);
   });
 
   it("deletes a container with its children and what hangs from the children", async () => {

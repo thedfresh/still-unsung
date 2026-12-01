@@ -119,7 +119,7 @@ function buildSets(
 async function readSegmentExtras(db: PrismaClient, ids: number[]): Promise<Map<number, EditAttached[]>> {
   const out = new Map<number, EditAttached[]>();
   if (ids.length === 0) return out;
-  const [citations, notes] = await Promise.all([
+  const [citations, notes, references, externalIds] = await Promise.all([
     db.citation.findMany({ ...JOIN, where: { entityId: { in: ids } }, orderBy: { id: "asc" }, select: { id: true, rev: true, entityId: true } }),
     db.noteAttachment.findMany({
       ...JOIN,
@@ -127,8 +127,17 @@ async function readSegmentExtras(db: PrismaClient, ids: number[]): Promise<Map<n
       orderBy: { id: "asc" },
       select: { id: true, entityId: true, note: { select: { id: true, rev: true, _count: { select: { attachments: true } } } } },
     }),
+    // A reference points at a record through its entity, from it or to it.
+    db.reference.findMany({ ...JOIN, where: { OR: [{ fromId: { in: ids } }, { toId: { in: ids } }] }, orderBy: { id: "asc" }, select: { id: true, rev: true, fromId: true, toId: true } }),
+    db.externalId.findMany({ ...JOIN, where: { entityId: { in: ids } }, orderBy: { id: "asc" }, select: { id: true, rev: true, entityId: true } }),
   ]);
   const add = (id: number, item: EditAttached) => out.set(id, [...(out.get(id) ?? []), item]);
+  const wanted = new Set(ids);
+  for (const r of references) {
+    // The reference hangs from each row at its ends. The save removes it once.
+    for (const end of new Set([r.fromId, r.toId])) if (wanted.has(end)) add(end, { type: "Reference", id: r.id, rev: r.rev });
+  }
+  for (const x of externalIds) add(x.entityId, { type: "ExternalId", id: x.id, rev: x.rev });
   for (const c of citations) add(c.entityId, { type: "Citation", id: c.id, rev: c.rev });
   for (const n of notes) {
     add(n.entityId, { type: "NoteAttachment", id: n.id });
@@ -156,7 +165,9 @@ async function readDescendants(db: PrismaClient, roots: Array<{ owner: number; i
     const byType = new Map<string, typeof level>();
     for (const r of level) byType.set(r.item.type, [...(byType.get(r.item.type) ?? []), r]);
     for (const [type, records] of byType) {
-      const ownerOf = new Map(records.map((r) => [r.item.id, r.owner]));
+      // A record can hang from several rows (a reference between two rows), so it has a list of owners.
+      const ownerOf = new Map<number, number[]>();
+      for (const r of records) ownerOf.set(r.item.id, [...(ownerOf.get(r.item.id) ?? []), r.owner]);
       for (const [model, fields] of referrersOf(type)) {
         if (model === "Changeset" || model === "Segment") continue;
         const rows = await delegateOf(tx, model).findMany({
@@ -168,10 +179,11 @@ async function readDescendants(db: PrismaClient, roots: Array<{ owner: number; i
           const field = fields.find((f) => typeof row[f] === "number" && ownerOf.has(row[f] as number));
           if (seen.has(key) || !field) continue;
           seen.add(key);
-          const owner = ownerOf.get(row[field] as number) as number;
           const item: EditAttached = { type: model, id: row.id as number, ...(isUpdatable(model) ? { rev: row.rev as number } : {}) };
-          extras.set(owner, [...(extras.get(owner) ?? []), item]);
-          next.push({ owner, item });
+          for (const owner of ownerOf.get(row[field] as number) as number[]) {
+            extras.set(owner, [...(extras.get(owner) ?? []), item]);
+            next.push({ owner, item });
+          }
         }
       }
     }

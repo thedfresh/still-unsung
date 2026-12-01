@@ -166,6 +166,8 @@ const PHRASES: Array<[EditAttached["type"][], string, string]> = [
   [["VocalEntry"], "vocal entry", "vocal entries"],
   [["LineupEntry"], "lineup entry", "lineup entries"],
   [["Citation"], "citation", "citations"],
+  [["Reference"], "reference", "references"],
+  [["ExternalId"], "external ID", "external IDs"],
   [["NoteAttachment"], "note", "notes"],
   [["LineupInstrument"], "instrument", "instruments"],
 ];
