@@ -1,0 +1,96 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import Link from "next/link";
+import { Suspense } from "react";
+import { bandThemeClass } from "@/lib/band-theme";
+import { LICENSE_TEXT, LICENSE_URL, SITE_NAME } from "@/lib/site-config";
+import { siteOriginFromHeaders } from "@/lib/site-url";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: `Credits and rights – ${SITE_NAME}`,
+    description: `Who made ${SITE_NAME}, how you may reuse it, how to cite it and how to ask for removal.`,
+    alternates: { canonical: `${siteOriginFromHeaders(await headers())}/credits` },
+  };
+}
+
+const LINK = "underline hover:text-gold-darker";
+const H2 = "text-lead font-semibold text-ink";
+
+/**
+ * Credits and rights (A6.3, D4). The license rules are in the planning repository's licensing
+ * document. PLACEHOLDER: the old credits list is not in this repository; the curator adds it.
+ */
+async function CitationExample() {
+  const origin = siteOriginFromHeaders(await headers());
+  return (
+    <p className="rounded-card border border-line bg-surface p-3 text-body">
+      {SITE_NAME}, &quot;Page title&quot;, {SITE_NAME}, {origin}/shows, accessed 1 December 2026.
+    </p>
+  );
+}
+
+export default function CreditsPage() {
+  return (
+    <article className={`${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 sm:px-6`}>
+      <h1 className="text-section font-semibold text-ink">Credits and rights</h1>
+
+      <h2 className={H2}>Credits</h2>
+      <p className="text-body">
+        {SITE_NAME} is made and kept by its curator, with help from the people who share tapes, dates and memories. The full list of
+        thanks is still to come.
+      </p>
+
+      <h2 className={H2}>License</h2>
+      <p className="text-body">
+        The archive&apos;s own data and text are under{" "}
+        <a href={LICENSE_URL} className={LINK}>
+          CC BY 4.0
+        </a>
+        . You may reuse them if you credit the archive. The statement is: {LICENSE_TEXT}.
+      </p>
+      <p className="text-body">
+        The CC BY 4.0 license does not cover the logo or the name {SITE_NAME}. A copy of this site may not present itself as the archive.
+      </p>
+      <p className="text-body">
+        Material by others keeps its own license, and each item shows its own credit. Quoted passages and song lyrics belong to their
+        owners.
+      </p>
+
+      <h2 id="photo-credit" className={`${H2} scroll-mt-4`}>
+        Photo credit
+      </h2>
+      <p className="text-body">
+        The photo of Robert Hunter on the home page is by David Saddler (
+        <a href="https://www.flickr.com/photos/80502454@N00/2118101391/" className={LINK}>
+          Flickr
+        </a>
+        ), under{" "}
+        <a href="https://creativecommons.org/licenses/by/2.0/" className={LINK}>
+          CC BY 2.0
+        </a>
+        .
+      </p>
+
+      <h2 id="citing" className={`${H2} scroll-mt-4`}>
+        Citing the archive
+      </h2>
+      <p className="text-body">
+        Every page has an address that stays the same. If a page moves, the old address redirects to the new one. We do not use a DOI or
+        any other identifier.
+      </p>
+      <p className="text-body">To cite a page, give the site name, the page title, the address and the date you read it. For example:</p>
+      <Suspense fallback={null}>
+        <CitationExample />
+      </Suspense>
+
+      <h2 id="removal" className={`${H2} scroll-mt-4`}>
+        Ask for removal
+      </h2>
+      <p className="text-body">
+        Do you own material on this site and want it removed? <Link href="/contact" className={LINK}>Write to us</Link>. Tell us the page,
+        the item and how you can show that you own it. We hide the material while we check, and we reply as soon as we can.
+      </p>
+    </article>
+  );
+}

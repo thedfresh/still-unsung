@@ -6,7 +6,8 @@ import { SMALL_LINK } from "@/components/ui/song/song-sections";
 import { bandThemeClass } from "@/lib/band-theme";
 import { listPublicShows } from "@/lib/data/public/show-list";
 import { PLAIN_SHOW_LIST, TODAY_TIME_ZONE_WORDS, monthDayText, monthDayWords, showListHref, todayMonthDay } from "@/lib/shows/show-list";
-import { SITE_NAME } from "@/lib/site-config";
+import { NewsletterForm } from "@/components/ui/newsletter-form";
+import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
 
 /** At most this many shows on today's date show on the home page; the rest are one link away. */
 const TODAY_LIMIT = 10;
@@ -48,21 +49,47 @@ async function TodayShows() {
   );
 }
 
+const BROWSE = [
+  { href: "/shows", label: "Shows", text: "Every show, by date." },
+  { href: "/songs", label: "Songs", text: "Every song, and where it was played." },
+  { href: "/places", label: "Places", text: "Venues, cities and countries." },
+  { href: "/bands", label: "Bands", text: "The bands he led or joined." },
+  { href: "/people", label: "People", text: "The musicians who played with him." },
+];
+
 export default function Home() {
   return (
     <div className={`${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-10 sm:px-8`}>
       <div className="flex flex-col gap-4">
         <h1 className="text-title font-semibold">{SITE_NAME}</h1>
         <p className="text-lg">
-          The Robert Hunter Performance Archive is being rebuilt. This is the new app&apos;s skeleton; the archive itself is still at its
-          current home.
+          {SITE_NAME} is {SITE_DESCRIPTION.replace(/^The /, "the ")}: a record of the shows Robert Hunter played, the songs he sang and the
+          people who played with him.
         </p>
-        <p>
-          <Link href="/shows" className={SMALL_LINK}>
-            Browse every show
+        {/* PLACEHOLDER: the photo is not in this repository yet. The curator adds it here; its credit is on the credits page. */}
+        <p className="text-small text-muted">
+          Photo: David Saddler, CC BY 2.0.{" "}
+          <Link href="/credits#photo-credit" className={SMALL_LINK}>
+            Credits and rights
           </Link>
         </p>
       </div>
+      <NewsletterForm idPrefix="home-newsletter" prominent />
+      <nav aria-labelledby="browse-heading" className="flex flex-col gap-2">
+        <h2 id="browse-heading" className="text-section font-semibold text-band-ink">
+          Browse the archive
+        </h2>
+        <ul className="flex flex-col gap-1">
+          {BROWSE.map((item) => (
+            <li key={item.href}>
+              <Link href={item.href} className={SMALL_LINK}>
+                {item.label}
+              </Link>
+              <span className="text-body"> – {item.text}</span>
+            </li>
+          ))}
+        </ul>
+      </nav>
       <section aria-labelledby="on-this-day" className="flex flex-col gap-2">
         <Suspense fallback={<p>Loading the shows on this day…</p>}>
           <TodayShows />
