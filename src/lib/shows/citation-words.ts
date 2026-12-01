@@ -1,0 +1,84 @@
+/**
+ * Citations in words, for the Sources view of a show (HSA-260). Pure: no database, no React. A
+ * citation's excerpt is private and is never in the input. Nothing is called "verified" (item 29).
+ */
+import type { PublicCertainty, PublicCitation } from "@/lib/data/public/show-types";
+import { capitalize, certaintyWords } from "@/lib/shows/review-words";
+
+/** The claim a citation's aspect supports, in words. */
+const ASPECT: Record<string, string> = {
+  SHOW_DATE: "the date",
+  SHOW_TIME: "the time",
+  SHOW_PLACE: "the place",
+  SHOW_STATUS: "that it took place",
+  SHOW_SETLIST: "the setlist",
+  SHOW_LINEUP: "the lineup",
+  SHOW_BILLING: "the billing",
+  SEGMENT_IDENTIFICATION: "which song it is",
+  SEGMENT_PLAYED: "that it was played",
+  SEGMENT_WORDS: "the words",
+  SEGMENT_EXTENT: "how much was played",
+  SEGMENT_CUT_MARKS: "the cuts in the recording",
+  SEGMENT_VERSION: "the version",
+  WORK_CREDIT: "the credit",
+  WORK_DATE: "the date of the work",
+  VERSION_WORDING: "the wording",
+  VERSION_FIRST_KNOWN_FROM: "first known from",
+  VERSION_CHANGED_BY: "who changed it",
+  VARIANT_FIRST_KNOWN_FROM: "first known from",
+  VARIANT_ORIGIN: "its origin",
+  RENDITION_FIRST_KNOWN_FROM: "first known from",
+  RENDITION_ORIGIN: "its origin",
+};
+
+export function aspectWords(aspect: string | null): string | null {
+  return aspect ? (ASPECT[aspect] ?? aspect.toLowerCase().replaceAll("_", " ")) : null;
+}
+
+function sentence(text: string): string {
+  return /[.!?…]$/.test(text) ? text : `${text}.`;
+}
+
+export function recordingName(type: string | null): string {
+  return type ? `${capitalize(type)} recording` : "Recording";
+}
+
+/** One citation in words: the source or the recording, its place, the contributor, the date and the note. */
+export function citationText(c: PublicCitation): string {
+  const parts: string[] = [];
+  if (c.source) parts.push(`${c.source.title}${c.source.kind ? ` (${c.source.kind})` : ""}`);
+  if (c.recording) parts.push(recordingName(c.recording.type));
+  let text = parts.length > 0 ? parts.join(", ") : `Report by ${c.contributor ?? "a contributor"}`;
+  if (c.place) text += `, at ${c.place}`;
+  if (parts.length > 0 && c.hasContributor) {
+    text += `${c.recording ? ": listened by" : "; reported by"} ${c.contributor ?? "a contributor"}`;
+  }
+  if (c.citedOn) text += `, on ${c.citedOn}`;
+  text = sentence(text);
+  return c.note ? `${text} ${sentence(c.note.trim())}` : text;
+}
+
+/** A citation line with its claim in front, when the footnote holds more than one claim. */
+export function citedLine(c: PublicCitation, prefix: string | null): string {
+  const text = citationText(c);
+  return prefix ? `${capitalize(prefix)}: ${text}` : text;
+}
+
+/** "Which song it is: probable, judged from the sources in this note." Null for a confirmed claim. */
+export function certaintyLine(what: string, certainty: PublicCertainty, cited: boolean): string | null {
+  const words = certaintyWords(certainty);
+  if (!words) return null;
+  const who = cited ? "judged from the sources in this note" : "the curator's judgment; no source is recorded";
+  return `${capitalize(what)}: ${words}, ${who}.`;
+}
+
+/** The entries a citation adds to the full source list: its source, its recording, or its contributor. */
+export function sourceKeys(c: PublicCitation): { key: string; label: string }[] {
+  const out: { key: string; label: string }[] = [];
+  if (c.source) out.push({ key: `source-${c.source.id}`, label: `${c.source.title}${c.source.kind ? ` (${c.source.kind})` : ""}` });
+  if (c.recording) out.push({ key: `recording-${c.recording.id}`, label: recordingName(c.recording.type) });
+  if (!c.source && !c.recording) {
+    out.push({ key: `contributor-${c.contributor ?? ""}`, label: c.contributor ? `Report by ${c.contributor}` : "Report by a contributor who is not named" });
+  }
+  return out;
+}

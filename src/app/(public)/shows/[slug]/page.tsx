@@ -9,6 +9,9 @@ import { SetlistView, ViewSwitch } from "@/components/ui/show/setlist-view";
 import { Footnotes, Lineup, Recordings, ShowNotes, StageTalk } from "@/components/ui/show/show-sections";
 import { getAdjacentPublicShows, getPublicShow } from "@/lib/data/public/show";
 import { getPublicSegmentDetails } from "@/lib/data/public/show-details";
+import { getPublicShowSources } from "@/lib/data/public/show-sources";
+import { Claims, Evidence, SourceList } from "@/components/ui/show/sources-view";
+import { buildShowSources, withSourceMarks } from "@/lib/shows/sources";
 import { jsonLdText, showJsonLd } from "@/lib/json-ld";
 import { bandThemeClass } from "@/lib/band-theme";
 import { showHeading, showSummary } from "@/lib/shows/public-words";
@@ -42,19 +45,24 @@ export async function generateMetadata({ params }: PageProps<"/shows/[slug]">): 
  * refreshes a cache after an agent edit (docs/CONVENTIONS.md, section 5), so the page reads fresh.
  *
  * The Details view shows every segment in order, with what the Show view leaves out (HSA-259).
- * The Sources view is not built yet (HSA-260): it shows the Show view.
+ * The Sources view is the Details view plus a footnote for every claim with a citation, and the
+ * full source list in place of the one-line sources summary (HSA-260).
  */
 async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]">, "params" | "searchParams">) {
   const show = await getPublicShow((await params).slug);
   if (!show) notFound();
   const view = showViewOf((await searchParams).view);
-  const [{ prev, next }, requestHeaders, details] = await Promise.all([
+  const [{ prev, next }, requestHeaders, details, evidence] = await Promise.all([
     getAdjacentPublicShows(show.id),
     headers(),
-    // Only the Details view reads the passages, changes and references.
-    view === "details" ? getPublicSegmentDetails(show.sets) : null,
+    // Only the Details and Sources views read the passages, changes and references.
+    view === "show" ? null : getPublicSegmentDetails(show.sets),
+    // Only the Sources view reads the citations themselves.
+    view === "sources" ? getPublicShowSources(show) : null,
   ]);
   const setlist = buildShowSetlist(show.sets);
+  const sources = evidence ? buildShowSources(show, evidence) : null;
+  const rows = details ? buildDetailsRows(show.sets, details) : null;
   const performer = show.band?.name ?? "Robert Hunter";
   const url = `${siteOriginFromHeaders(requestHeaders)}${showViewHref(show.slug, "show")}`;
 
@@ -66,12 +74,18 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
         <div className="flex flex-col gap-4 px-4 py-4 sm:px-5">
           <p className="text-body">{showSummary(show)}</p>
           <ViewSwitch slug={show.slug} view={view} />
-          {details ? (
+          {sources && (
+            <>
+              <Evidence labels={sources.evidence} />
+              <Claims claims={sources.claims} />
+            </>
+          )}
+          {rows ? (
             <section aria-labelledby="setlist" className="flex flex-col gap-3">
               <h2 id="setlist" className="text-lead font-semibold text-band-ink">
                 Every segment in order
               </h2>
-              <DetailsView sets={buildDetailsRows(show.sets, details)} />
+              <DetailsView sets={sources ? withSourceMarks(rows, sources.segments) : rows} />
             </section>
           ) : (
             <>
@@ -89,17 +103,22 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
       <div className="mt-6 grid grid-cols-1 gap-6 px-4 sm:px-0 md:grid-cols-2">
         <div className="flex flex-col gap-6">
           {/* In Details the talk sits in its place in the order, so it is not repeated here. */}
-          {!details && <StageTalk entries={setlist.talk} />}
+          {!rows && <StageTalk entries={setlist.talk} />}
           <ShowNotes notes={show.notes} />
         </div>
         <div className="flex flex-col gap-6">
-          <Lineup lineup={show.lineup} fromBand={show.lineupFromBand} />
-          <Recordings recordings={show.recordings} />
+          <Lineup lineup={show.lineup} fromBand={show.lineupFromBand} notes={sources?.lineup} />
+          <Recordings recordings={show.recordings} sources={sources?.recordings} />
           <WrittenAbout writtenAbout={show.writtenAbout} mentionedIn={show.mentionedIn} />
         </div>
       </div>
       <div className="mt-6 flex flex-col gap-4 px-4 sm:px-0">
-        <SourcesLine labels={sourcesLine(show.citations)} href={showViewHref(show.slug, "sources")} />
+        {/* The Sources view gives the full list in place of the one-line summary. */}
+        {sources ? (
+          <SourceList view={sources} />
+        ) : (
+          <SourcesLine labels={sourcesLine(show.citations)} href={showViewHref(show.slug, "sources")} />
+        )}
         <CiteBlock facts={{ url, title: `${performer}, ${showHeading(show)}`, updatedAt: show.updatedAt, accessed: new Date() }} />
       </div>
     </article>

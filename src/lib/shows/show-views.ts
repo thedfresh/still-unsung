@@ -1,8 +1,8 @@
 /**
  * The views of the show page and their addresses (user, 2026-12-01). The plain address is the
  * Show view, the only one search engines index. `?view=details` and `?view=sources` are the
- * other two; until the Sources view is built it shows the Show view. The old `?view=complete` redirects to
- * the plain address (`src/proxy.ts`). Pure: no database, no React.
+ * other two. The old `?view=complete` redirects to the plain address (`src/proxy.ts`). Pure: no
+ * database, no React.
  */
 import { publicHref } from "@/lib/record-links";
 

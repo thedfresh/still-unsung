@@ -16,6 +16,8 @@ export interface PublicShowFixture {
   secret: string[];
   /** Text that the Details view adds: it must appear at `?view=details`. */
   detailsVisible: string[];
+  /** Text that the Sources view adds: it must appear at `?view=sources`. */
+  sourcesVisible: string[];
   /** The passage codes in the data: no view may print them. */
   passageCodes: string[];
   workTitles: { alpha: string; beta: string; gamma: string; delta: string; tease: string };
@@ -200,9 +202,11 @@ export async function seedPublicShow(): Promise<PublicShowFixture> {
   );
   const more = await seedAroundTheSetlist({ tag, secret, showId, bandId, alphaId, gamma });
   const forDetails = await seedDetails({ tag, workKindId, alpha, beta, delta, alphaId, talkId, encore });
+  const forSources = await seedSources({ tag, showId, billId, alphaId, talkId, recording, encore, workKindId, parts: [gamma, delta, hidden] });
 
   return {
     detailsVisible: forDetails.visible,
+    sourcesVisible: forSources.visible,
     passageCodes: forDetails.codes,
     showId,
     slug,
@@ -223,7 +227,7 @@ export async function seedPublicShow(): Promise<PublicShowFixture> {
       `${recordingText} recording, listened`,
       ...more.visible,
     ],
-    secret: [...Object.values(secret), ...forDetails.secret],
+    secret: [...Object.values(secret), ...forDetails.secret, ...forSources.secret],
     workTitles: titles,
   };
 }
@@ -371,6 +375,93 @@ async function seedDetails(input: DetailsInput): Promise<{ visible: string[]; se
     ],
     secret: Object.values(secret),
     codes: ["V3", "CH"],
+  };
+}
+
+interface SourcesInput {
+  tag: string;
+  showId: number;
+  billId: number;
+  alphaId: number;
+  talkId: number;
+  recording: number;
+  encore: number;
+  workKindId: number;
+  /** The suite's parts: two public works and a private one. */
+  parts: number[];
+}
+
+/**
+ * The records only the Sources view shows: a citation's place and note, a taper, a bill row that
+ * is probable with its flyer, who transcribed the talk, where a variant was first known from, and
+ * a fixed suite that lists no parts. Private twins: a private contributor, and a citation whose
+ * only source is private, with a place.
+ */
+async function seedSources(input: SourcesInput): Promise<{ visible: string[]; secret: string[] }> {
+  const { tag, showId } = input;
+  const secret = {
+    contributor: `PRIVATE-CONTRIBUTOR-${tag}`,
+    citedSource: `PRIVATE-CITED-SOURCE-${tag}`,
+    citationPlace: `PRIVATE-CITATION-PLACE-${tag}`,
+  };
+  const cite = (c: { entityId: number; aspect: string; sourceId: number; contributorId?: number; place?: string }) =>
+    query(
+      `INSERT INTO citations ("entityId", aspect, "sourceId", "contributorId", place, "updatedAt") VALUES ($1, $2::"CitationAspect", $3, $4, $5, now())`,
+      [c.entityId, c.aspect, c.sourceId, c.contributorId ?? null, c.place ?? null],
+    );
+  const source = async (title: string, isPublic: boolean, kind: string | null) => {
+    const kindId = kind ? await row("source_kinds", ["name"], [kind]) : null;
+    const id = await entity("SOURCE", isPublic);
+    await row("sources", ["id", "key", "title", "sourceKindId", "updatedAt"], [id, `key-${id}`, title, kindId, new Date()]);
+    return id;
+  };
+
+  // The notebook citation on Alpha gets a place and a note.
+  const place = `page 12 ${tag}`;
+  const why = `Read from a faded page ${tag}`;
+  await query(`UPDATE citations SET place = $2, note = $3 WHERE "entityId" = $1`, [input.alphaId, place, why]);
+  const taper = `Test Taper ${tag}`;
+  await query(`UPDATE recordings SET "taperId" = $2 WHERE id = $1`, [input.recording, await person(taper)]);
+
+  // A probable bill row, cited to a flyer; the date reported by a private contributor.
+  const flyerTitle = `Test Flyer ${tag}`;
+  const flyer = await source(flyerTitle, true, `flyer ${tag}`);
+  await query(`UPDATE bill_entries SET certainty = 'PROBABLE'::"Certainty" WHERE id = $1`, [input.billId]);
+  await cite({ entityId: input.billId, aspect: "SHOW_BILLING", sourceId: flyer });
+  await cite({ entityId: showId, aspect: "SHOW_DATE", sourceId: flyer, contributorId: await person(secret.contributor, false) });
+  // Only private evidence: the citation says nothing, not even its place.
+  await cite({ entityId: showId, aspect: "SHOW_PLACE", sourceId: await source(secret.citedSource, false, null), place: secret.citationPlace });
+
+  const transcriber = `Transcriber ${tag}`;
+  await query(`UPDATE segments SET "transcribedById" = $2 WHERE id = $1`, [input.talkId, await person(transcriber)]);
+
+  const variantFrom = `Variant Source ${tag}`;
+  const variant = (await query<{ id: number }>(`UPDATE variants SET "firstKnownFromId" = $2 WHERE name = $1 RETURNING id`, [`Long ending ${tag}`, await person(variantFrom)]))[0].id;
+  await cite({ entityId: variant, aspect: "VARIANT_FIRST_KNOWN_FROM", sourceId: flyer });
+
+  // A fixed suite with no parts listed: the page shows the suite's public parts, not checked.
+  const suiteWork = await entity("WORK");
+  await row("works", ["id", "title", "workKindId", "suiteStructure", "updatedAt"], [suiteWork, `Moon Suite ${tag}`, input.workKindId, "FIXED", new Date()]);
+  for (const [i, partWork] of input.parts.entries()) {
+    const id = await entity("SUITE_PART");
+    await row("suite_parts", ["id", "suiteWorkId", "partWorkId", "position", "updatedAt"], [id, suiteWork, partWork, i + 1, new Date()]);
+  }
+  await segment({ setId: input.encore, key: "c", workId: suiteWork });
+
+  return {
+    visible: [
+      place,
+      why,
+      taper,
+      flyerTitle,
+      "This bill entry: probable, judged from the sources in this note.",
+      "reported by a contributor",
+      `Words transcribed by ${transcriber}.`,
+      `first known from ${variantFrom}`,
+      "Parts (inherited from the suite, not checked)",
+      `listened by Listener ${tag}`,
+    ],
+    secret: Object.values(secret),
   };
 }
 

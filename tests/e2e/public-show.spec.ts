@@ -102,6 +102,39 @@ test.describe("public show page", () => {
     await noSidewaysScroll(page);
   });
 
+  test("the Sources view gives each claim its footnote and the full source list, and no private excerpt", async ({ page, request }) => {
+    const fixture = await seedPublicShow();
+    const sources = `/shows/${fixture.slug}?view=sources`;
+
+    // The server HTML, with no JavaScript: everything Details shows, plus the sources; nothing private.
+    const html = await (await request.get(sources)).text();
+    for (const text of [...fixture.detailsVisible, ...fixture.sourcesVisible]) expect(html, text).toContain(text);
+    for (const secret of fixture.secret) expect(html, secret).not.toContain(secret);
+    // The other views do not show the sources.
+    const plain = await (await request.get(`/shows/${fixture.slug}`)).text();
+    expect(plain).not.toContain("Transcriber ");
+
+    await page.goto(sources);
+    await expect(page.getByRole("link", { name: "Sources" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { level: 2, name: "The claims and where they come from" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Sources", exact: true })).toBeVisible();
+    // The full list replaces the one-line summary.
+    await expect(page.getByRole("link", { name: "full sources ›" })).toHaveCount(0);
+    await expect(page.getByText(/taped by Test Taper /)).toBeVisible();
+    // Every footnote marker leads to its note.
+    const marker = page.getByRole("link", { name: "Source note 1", exact: true }).first();
+    await expect(marker).toHaveAttribute("href", "#source-1");
+    await expect(page.locator("#source-1")).toBeVisible();
+  });
+
+  test("the Sources view has no WCAG 2.2 AA violations and no sideways scroll", async ({ page }) => {
+    const fixture = await seedPublicShow();
+    await page.goto(`/shows/${fixture.slug}?view=sources`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
+    await noSidewaysScroll(page);
+  });
+
   test("keyboard pass: the view switch is reachable and opens Details", async ({ page }) => {
     const fixture = await seedPublicShow();
     await page.goto(`/shows/${fixture.slug}`);

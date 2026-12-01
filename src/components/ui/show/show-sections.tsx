@@ -1,6 +1,8 @@
 import { MarkdownBody } from "@/components/ui/markdown-body";
 import type { PublicLineupLine, PublicNote, PublicRecording } from "@/lib/data/public/show-types";
 import { lineupText, type Footnote, type StageTalkEntry } from "@/lib/shows/setlist";
+import type { RecordingSources } from "@/lib/shows/sources";
+import { SourceMarks } from "./source-marks";
 
 export const HEADING = "mb-2 text-lead font-semibold text-band-ink";
 
@@ -67,8 +69,11 @@ export function ShowNotes({ notes }: { notes: PublicNote[] }) {
   );
 }
 
-/** Who played, with instruments. "From the band's lineup" when the show has no lineup entry of its own. */
-export function Lineup({ lineup, fromBand }: { lineup: PublicLineupLine[]; fromBand: boolean }) {
+/**
+ * Who played, with instruments. "From the band's lineup" when the show has no lineup entry of its
+ * own. The Sources view passes each line's footnotes.
+ */
+export function Lineup({ lineup, fromBand, notes }: { lineup: PublicLineupLine[]; fromBand: boolean; notes?: Map<number, number[]> }) {
   if (lineup.length === 0) return null;
   return (
     <section aria-labelledby="lineup">
@@ -77,7 +82,10 @@ export function Lineup({ lineup, fromBand }: { lineup: PublicLineupLine[]; fromB
       </h2>
       <ul role="list" className="flex flex-col gap-1">
         {lineup.map((line) => (
-          <li key={line.id}>{lineupText(line)}</li>
+          <li key={line.id}>
+            {lineupText(line)}
+            <SourceMarks notes={notes?.get(line.id) ?? []} />
+          </li>
         ))}
       </ul>
       {fromBand && <p className="mt-1 text-small text-body">From the band&apos;s lineup on this date.</p>}
@@ -85,16 +93,18 @@ export function Lineup({ lineup, fromBand }: { lineup: PublicLineupLine[]; fromB
   );
 }
 
-function RecordingLine({ recording }: { recording: PublicRecording }) {
+function RecordingLine({ recording, sources }: { recording: PublicRecording; sources: RecordingSources | undefined }) {
   const facts = [
-    // The taper belongs to the Sources view (the view-level grid).
     recording.type ?? "Recording",
     recording.lengthMinutes !== null ? `${recording.lengthMinutes} minutes` : null,
     recording.inCirculation ? "in circulation" : "not in circulation",
+    // The taper belongs to the Sources view (the view-level grid).
+    sources && recording.taper ? `taped by ${recording.taper}` : null,
   ].filter(Boolean);
   return (
     <li>
       {facts.join("; ")}
+      {sources && <SourceMarks notes={sources.notes} />}
       {recording.links.map((link) => (
         <span key={link.url}>
           {" "}
@@ -104,12 +114,27 @@ function RecordingLine({ recording }: { recording: PublicRecording }) {
           </a>
         </span>
       ))}
+      {sources && sources.supports.length > 0 && (
+        <span className="block text-small text-body">
+          Supports:{" "}
+          {sources.supports.map((item, i) => (
+            <span key={item.note}>
+              {i > 0 && "; "}
+              {item.claim}
+              <SourceMarks notes={[item.note]} />
+            </span>
+          ))}
+        </span>
+      )}
     </li>
   );
 }
 
-/** The recordings: type, length, in circulation, with links. */
-export function Recordings({ recordings }: { recordings: PublicRecording[] }) {
+/**
+ * The recordings: type, length, in circulation, with links. The Sources view passes `sources`:
+ * then each recording also names its taper and the claims it supports.
+ */
+export function Recordings({ recordings, sources }: { recordings: PublicRecording[]; sources?: RecordingSources[] }) {
   if (recordings.length === 0) return null;
   return (
     <section aria-labelledby="recordings">
@@ -118,7 +143,7 @@ export function Recordings({ recordings }: { recordings: PublicRecording[] }) {
       </h2>
       <ul role="list" className="flex flex-col gap-2">
         {recordings.map((recording) => (
-          <RecordingLine key={recording.id} recording={recording} />
+          <RecordingLine key={recording.id} recording={recording} sources={sources?.find((one) => one.id === recording.id)} />
         ))}
       </ul>
     </section>

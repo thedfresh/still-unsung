@@ -54,6 +54,8 @@ export interface DetailsRow {
   children: DetailsRow[];
   /** The reading view, for an improvised piece. */
   piece: ReadingPiece | null;
+  /** The Sources view's footnote numbers for this row (`src/lib/shows/sources.ts`); empty in Details. */
+  sourceNotes: number[];
 }
 
 export interface DetailsSet {
@@ -76,6 +78,8 @@ export interface ReadingStretch {
   motifs: string[];
   notes: number[];
   facts: string[];
+  /** The Sources view's footnote numbers; empty in Details. */
+  sourceNotes: number[];
 }
 
 /** A woven song: one line with the opening words of what was sung. */
@@ -89,6 +93,8 @@ export interface ReadingWoven {
   extra: string[];
   motifs: string[];
   notes: number[];
+  /** The Sources view's footnote numbers; empty in Details. */
+  sourceNotes: number[];
 }
 
 export interface ReadingNote {
@@ -119,7 +125,7 @@ const EMPTY: PublicSegmentDetails = {
 
 const CHANGE_WORDS = { ADDED: "added", CHANGED: "changed", LEFT_OUT: "left out" } as const;
 
-function titleOf(segment: PublicSegment): string {
+export function titleOf(segment: PublicSegment): string {
   if (segment.workIsHidden) return "Title not public";
   if (segment.workTitle !== null) return `${segment.workTitle}${certaintyNote(segment.workCertainty)}`;
   if (segment.delivery === "RECORDING_PLAYED") return "Recording played";
@@ -262,6 +268,7 @@ export function buildReadingPiece(container: PublicSegment, details: Map<number,
         motifs,
         notes: noteFor(d.references),
         facts: songNotes(child).filter((fact) => !fact.startsWith("Spoken")),
+        sourceNotes: [],
       };
     }
     const title = titleOf(child);
@@ -274,6 +281,7 @@ export function buildReadingPiece(container: PublicSegment, details: Map<number,
       extra: [...lyricVariations(d.renditions).map((text) => `This night: ${text}`), ...songNotes(child)],
       motifs,
       notes: noteFor(d.references),
+      sourceNotes: [],
     };
   });
   const names = [...woven];
@@ -305,6 +313,7 @@ function buildRow(segment: PublicSegment, b: Builder): DetailsRow {
     isWords: false,
     children: [] as DetailsRow[],
     piece: null,
+    sourceNotes: [],
   };
   if (isTalk(segment)) {
     const names = d.references.map(namedInTalk);
