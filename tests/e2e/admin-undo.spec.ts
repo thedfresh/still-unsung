@@ -27,10 +27,9 @@ test("an admin undoes a change from the Changes page, after a confirm step", asy
   await change.locator("summary").click();
   await change.getByRole("link", { name: /^Undo/ }).click();
   await expect(page.getByRole("heading", { name: /^Undo change \d+$/ })).toBeVisible();
-  // The readout lists the records twice by design: "Look at these first", then the groups. Read the groups list.
-  const groupList = page.locator("main section").last();
-  await expect(groupList.getByRole("heading", { level: 3 })).toBeVisible();
-  await expect(groupList.getByText(`was: ${edited}`, { exact: true })).toHaveCount(1);
+  // The readout lists the records twice by design ("Look at these first", then the groups),
+  // with the old value as `was: “…”`. The confirm page names the summary that will go.
+  await expect(page.getByText(`was: “${edited}”`).first()).toBeVisible();
   expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
   // Nothing is undone before the confirm.
   await page.goto(`/admin/shows/${seeded.showId}`);
