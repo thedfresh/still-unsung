@@ -45,7 +45,7 @@ export function draftOfShow(show: ShowEditData): ShowDraft {
 export const textOrNull = (text: string) => (text.trim() === "" ? null : text.trim());
 
 /** Where a new segment goes: the end of the set, after a segment, or inside a segment (at its end). */
-export type Placement = { kind: "end" } | { kind: "after"; key: string } | { kind: "inside"; key: string };
+export type Placement = { kind: "end" } | { kind: "before"; key: string } | { kind: "after"; key: string } | { kind: "inside"; key: string };
 
 export function parsePlacement(value: string): Placement {
   const at = value.indexOf(":");

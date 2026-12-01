@@ -75,13 +75,13 @@ function blockEnd(segments: DraftSegment[], index: number): number {
 
 const siblingsOf = (segments: DraftSegment[], parentKey: string | null) => segments.filter((s) => s.parentKey === parentKey);
 
-export function addSegment(doc: DraftDoc, setKey: string, where: Placement, values: SegmentDraft, workLabel: string | null): DraftDoc {
+export function addSegment(doc: DraftDoc, setKey: string, where: Placement, values: SegmentDraft, workLabel: string | null, extra: Partial<DraftSegment> = {}): DraftDoc {
   const { key, seq } = newKey(doc, "seg");
   const next = withSegments({ ...doc, seq }, setKey, (segments) => {
     const target = where.kind === "end" ? undefined : segments.findIndex((s) => s.key === where.key);
     const parentKey = where.kind === "end" || target === undefined || target < 0 ? null : where.kind === "inside" ? segments[target].key : segments[target].parentKey;
-    const at = target === undefined || target < 0 ? segments.length : blockEnd(segments, target);
-    const segment: DraftSegment = { key, id: null, rev: 0, parentKey, sortKey: "", values, workLabel };
+    const at = target === undefined || target < 0 ? segments.length : where.kind === "before" ? target : blockEnd(segments, target);
+    const segment: DraftSegment = { key, id: null, rev: 0, parentKey, sortKey: "", values, workLabel, ...extra };
     return [...segments.slice(0, at), segment, ...segments.slice(at)];
   });
   return next;

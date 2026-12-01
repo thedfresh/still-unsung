@@ -1,5 +1,5 @@
 import { draftOfSegment, draftOfShow, type Edit, type SegmentDraft, type ShowDraft } from "./edit-edits";
-import type { EditChoice, ShowEditData } from "./edit-types";
+import type { EditChoice, SegmentLyrics, ShowEditData } from "./edit-types";
 
 /**
  * The draft of the show editor. The page holds one working copy of the show. The editor never
@@ -42,6 +42,27 @@ export interface DraftSegment {
   workLabel: string | null;
   /** The user moved it. It gives up its sort key before the segments around it do. */
   moved?: boolean;
+  /**
+   * The text in the title field while no work, talk or unknown song is chosen (setlist-row.ts).
+   * Absent once one is chosen.
+   */
+  typed?: string;
+  /** True when the save makes a work named by `workLabel`, in the same changeset. */
+  newWork?: boolean;
+  /** The picked work's default delivery, for the row's chips. */
+  workDefaultDelivery?: string | null;
+  /** Read-only facts of a stored segment, for the row's chips and the lyrics line. */
+  facts?: SegmentFacts;
+}
+
+/** What a row shows about a stored segment but does not edit. */
+export interface SegmentFacts {
+  cutAtStart: boolean;
+  cutAtEnd: boolean;
+  hasGaps: boolean;
+  guests: string[];
+  leadSinger: string | null;
+  lyrics: SegmentLyrics;
 }
 
 export interface DraftSet {
@@ -112,6 +133,15 @@ export function draftOfData(data: ShowEditData): DraftDoc {
         sortKey: segment.sortKey,
         values: draftOfSegment(segment),
         workLabel: segment.workTitle,
+        workDefaultDelivery: segment.workDefaultDelivery,
+        facts: {
+          cutAtStart: segment.cutAtStart,
+          cutAtEnd: segment.cutAtEnd,
+          hasGaps: segment.hasGaps,
+          guests: segment.guests,
+          leadSinger: segment.leadSinger,
+          lyrics: segment.lyrics,
+        },
       })),
     })),
     notes: data.notes.map((note) => ({

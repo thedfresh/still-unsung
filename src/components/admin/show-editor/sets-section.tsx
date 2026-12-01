@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { numberSegments, type DraftSet } from "@/lib/shows/draft";
+import { newKey, numberSegments, type DraftSet } from "@/lib/shows/draft";
+import { addBlankRow } from "@/lib/shows/draft-rows";
 import { addSegment, addSet, canMove, moveSet, patchSet, segmentSpots } from "@/lib/shows/draft-ops";
 import { BLANK_SEGMENT, parsePlacement, SUMMARY_LIMIT, type SegmentDraft } from "@/lib/shows/edit-edits";
 import { BUTTON, FIELD, INPUT, markClass, MarkWord, PRIMARY, SECTION_CARD, useEditor } from "./editor-context";
@@ -49,6 +50,24 @@ function AddSegmentForm({ set, position }: { set: DraftSet; position: number }) 
         Add segment to {label}
       </button>
     </form>
+  );
+}
+
+/** Start typing rows at the end of a set: a new blank row takes the focus. */
+function AddRowButton({ set, position }: { set: DraftSet; position: number }) {
+  const { doc, update, pending, focus } = useEditor();
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      className={`${PRIMARY} self-start`}
+      onClick={() => {
+        focus.request(newKey(doc, "seg").key);
+        update((d) => addBlankRow(d, set.key, { kind: "end" }));
+      }}
+    >
+      Add a row to set {position}
+    </button>
   );
 }
 
@@ -103,7 +122,7 @@ export function SetsSection() {
               <p>No segments in this set.</p>
             ) : (
               <ol className="flex flex-col gap-3">
-                {set.segments.map((segment) => {
+                {set.segments.map((segment, at) => {
                   const spots = segmentSpots(set.segments, segment.key);
                   const info = numbers.get(segment.key);
                   return (
@@ -115,11 +134,13 @@ export function SetsSection() {
                       depth={info?.depth ?? 0}
                       firstSibling={spots.first}
                       lastSibling={spots.last}
+                      inSegue={segment.values.joinsNext || (at > 0 && set.segments[at - 1].values.joinsNext)}
                     />
                   );
                 })}
               </ol>
             )}
+            <AddRowButton set={set} position={index + 1} />
             <AddSegmentForm key={`add-${set.key}-${set.segments.length}`} set={set} position={index + 1} />
           </section>
         );

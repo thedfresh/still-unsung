@@ -16,8 +16,22 @@ type SegmentRow = {
   portionNote: string | null;
   summary: string | null;
   workId: number | null;
-  work: { title: string } | null;
+  work: { title: string; defaultDelivery: string | null } | null;
+  cutAtStart: boolean;
+  cutAtEnd: boolean;
+  hasGaps: boolean;
+  portion: Array<{ passage: { label: string } }>;
+  appearances: Array<{ passage: { label: string } }>;
+  renditions: Array<{ description: string | null; passage: { label: string } | null }>;
+  vocals: Array<{ role: string; passageId: number | null; person: { name: string } | null }>;
+  lineup: Array<{ absent: boolean; memberOverride: string | null; person: { name: string } }>;
 };
+
+/** The lead singer set on the whole segment: a name, "unknown", or null when none is recorded. */
+function leadSingerOf(vocals: SegmentRow["vocals"]): string | null {
+  const lead = vocals.find((v) => v.role === "LEAD" && v.passageId === null);
+  return lead ? (lead.person?.name ?? "unknown") : null;
+}
 
 /**
  * The segments of one set in reading order: a container, then its children, each level by sort
@@ -50,6 +64,17 @@ export function orderSegments(rows: SegmentRow[]): EditSegment[] {
         joinsNext: row.joinsNext === "RUNS_INTO",
         portionNote: row.portionNote,
         summary: row.summary,
+        workDefaultDelivery: row.work?.defaultDelivery ?? null,
+        cutAtStart: row.cutAtStart,
+        cutAtEnd: row.cutAtEnd,
+        hasGaps: row.hasGaps,
+        guests: row.lineup.filter((l) => !l.absent && l.memberOverride !== "MEMBER").map((l) => l.person.name),
+        leadSinger: leadSingerOf(row.vocals),
+        lyrics: {
+          passages: row.portion.map((p) => p.passage.label),
+          motifs: row.appearances.map((a) => a.passage.label),
+          newWords: row.renditions.map((r) => r.passage?.label ?? r.description ?? "new words"),
+        },
       });
       walk(row.id, depth + 1, `${number}.`);
     });
@@ -134,9 +159,18 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
       portionNote: true,
       summary: true,
       workId: true,
-      work: { select: { title: true } },
+      work: { select: { title: true, defaultDelivery: true } },
+      cutAtStart: true,
+      cutAtEnd: true,
+      hasGaps: true,
+      portion: { orderBy: { position: "asc" }, select: { passage: { select: { label: true } } } },
+      appearances: { orderBy: { id: "asc" }, select: { passage: { select: { label: true } } } },
+      renditions: { orderBy: { id: "asc" }, select: { description: true, passage: { select: { label: true } } } },
+      vocals: { orderBy: { id: "asc" }, select: { role: true, passageId: true, person: { select: { name: true } } } },
+      lineup: { orderBy: { id: "asc" }, select: { absent: true, memberOverride: true, person: { select: { name: true } } } },
     },
   });
+  const workKinds = await db.workKind.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } });
   const placeLabel = (names: string[]) => names[0] ?? "Unnamed place";
   return {
     id: show.id,
@@ -172,6 +206,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
       alsoAttachedTo: row.note._count.attachments - 1,
     })),
     setTypes: setTypes.map((type) => ({ id: type.id, label: type.displayName || type.name })),
+    defaultWorkKindId: (workKinds.find((kind) => kind.name.toLowerCase() === "song") ?? workKinds[0])?.id ?? null,
     publicHref: show.entity.isPublic ? publicHref("Show", show.slug) : null,
   };
 }
