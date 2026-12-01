@@ -3109,6 +3109,61 @@
      "list": false,
      "hasDefault": false
     },
+    "dateYear": {
+     "type": "Int",
+     "required": false,
+     "list": false,
+     "hasDefault": false
+    },
+    "dateMonth": {
+     "type": "Int",
+     "required": false,
+     "list": false,
+     "hasDefault": false
+    },
+    "dateDay": {
+     "type": "Int",
+     "required": false,
+     "list": false,
+     "hasDefault": false
+    },
+    "dateEndYear": {
+     "type": "Int",
+     "required": false,
+     "list": false,
+     "hasDefault": false
+    },
+    "dateEndMonth": {
+     "type": "Int",
+     "required": false,
+     "list": false,
+     "hasDefault": false
+    },
+    "dateEndDay": {
+     "type": "Int",
+     "required": false,
+     "list": false,
+     "hasDefault": false
+    },
+    "dateAsWritten": {
+     "type": "String",
+     "required": false,
+     "list": false,
+     "hasDefault": false
+    },
+    "dateCertainty": {
+     "type": "Certainty",
+     "required": true,
+     "list": false,
+     "hasDefault": true,
+     "enum": [
+      "CONFIRMED",
+      "PROBABLE",
+      "POSSIBLE",
+      "UNKNOWN"
+     ],
+     "default": "CONFIRMED"
+    },
     "licenseCode": {
      "type": "String",
      "required": false,

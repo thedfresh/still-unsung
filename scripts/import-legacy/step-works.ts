@@ -188,7 +188,7 @@ const KNOWN_ARRANGERS = new Map([
 const HUNTER_FORMS = new Set(["robert hunter", "hunter", "bob hunter", "robert c hunter", "robert c. hunter"]);
 
 /** A person for a name in credit text: an existing one with that name, or a new one. */
-async function personForName(ctx: Ctx, written: string, legacyId: string): Promise<number> {
+export async function personForName(ctx: Ctx, written: string, legacyId: string): Promise<number> {
   // Another spelling of a person the archive has (reviewed list): use that person's name.
   const same = ctx.settings.nameFixes.samePerson.get(normalizeName(written));
   if (same !== undefined) ctx.line("Credit names that are another spelling of a person (reviewed list)", `${legacyId}: "${written}" is "${same}"`);

@@ -55,7 +55,7 @@ const DATA: Array<[string, string[], Value[][]]> = [
   ["instruments", ["id", "name", "display_name"], [[1, "guitar", "guitar"], [2, "bass", "bass"], [3, "vocals", "vocals"]]],
   ["event_types", ["id", "name", "include_in_stats"], [[1, "Public Performance", T], [2, "Errata", F], [3, "Studio Session", F]]],
   ["content_types", ["id", "name"], [[1, "Concert"], [2, "Interview"], [3, "Poetry Reading"]]],
-  ["set_types", ["id", "name", "display_name", "include_in_stats"], [[1, "Complete Set", "Set", T], [2, "Partial Set", "Partial", T], [3, "Encore 1", "Encore", T], [4, "Soundcheck", "Soundcheck", F], [5, "Weird Type", "Weird", F]]],
+  ["set_types", ["id", "name", "display_name", "include_in_stats"], [[1, "Complete Set", "Set", T], [2, "Partial Set", "Partial", T], [3, "Encore 1", "Encore", T], [4, "Soundcheck", "Soundcheck", F], [5, "Weird Type", "Weird", F], [6, "Set 1", "Set 1", T]]],
   ["recording_types", ["id", "name", "description"], [[1, "SBD", "Soundboard recording"], [2, "Unknown", null]]],
   ["link_types", ["id", "name"], [[1, "Wikipedia"], [2, "Blog"], [3, "YouTube"], [4, "Live Music Archive"]]],
   ["bands", ["id", "name", "display_name", "is_hunter_band", "slug", "private_notes"], [[1, "Test Band", "The Test Band", T, "test-band", "Private band remark"]]],
@@ -128,7 +128,7 @@ const DATA: Array<[string, string[], Value[][]]> = [
   ["event_musician_instruments", ["id", "event_musician_id", "instrument_id"], [[1, 5, 2]]],
   ["set_musicians", ["id", "set_id", "musician_id", "instrument_id", "includes_vocals"], [[1, 5, 2, 1, F], [2, 1, 4, 2, F]]],
   ["event_contributors", ["id", "event_id", "contributor_id", "description", "private_notes"], [[1, 1, 1, null, "Contributor row remark"], [2, 2, 1, "Provided the tape", null]]],
-  ["sets", ["id", "event_id", "set_type_id", "position", "is_uncertain", "band_id"], [[1, 1, 1, 1, F, null], [2, 1, 3, 2, F, null], [3, 2, 2, 1, F, null], [4, 3, 1, 1, T, null], [5, 5, 1, 1, F, null], [6, 7, 5, 1, F, null], [7, 6, 1, 1, F, null], [8, 16, 1, 1, F, null]]],
+  ["sets", ["id", "event_id", "set_type_id", "position", "is_uncertain", "band_id"], [[1, 1, 1, 1, F, null], [2, 1, 3, 2, F, null], [3, 2, 2, 1, F, null], [4, 3, 1, 1, T, null], [5, 5, 1, 1, F, null], [6, 7, 5, 1, F, null], [7, 6, 6, 1, F, null], [8, 16, 1, 1, F, null]]],
   ["performances", ["id", "set_id", "song_id", "performance_order", "segues_into", "is_truncated_start", "has_cuts", "is_partial", "public_notes", "is_uncertain", "lead_vocals_id", "is_lyrical_fragment", "is_medley", "is_musical_fragment", "is_solo_hunter", "is_aborted"], [
     [1, 1, 1, 1, T, F, F, T, "Last verse only", F, 2, F, F, F, F, F],
     [2, 1, 2, 2, F, F, F, F, "Sung a cappella.", T, null, T, T, F, F, F],

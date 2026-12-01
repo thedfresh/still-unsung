@@ -1374,6 +1374,18 @@ model Source {
   /// PRIVATE. Extracted text (OCR or a description for visual items). Never edited (section 6).
   extractedText String?
 
+  /// Release or publication date, shared shape (items 57, 141): a year, a month and year, or a
+  /// full date. Archive-owned for a source with no Zotero link (Hunter's albums, item 121); the
+  /// Zotero sync fills it for a linked one.
+  dateYear      Int?
+  dateMonth     Int?
+  dateDay       Int?
+  dateEndYear   Int?
+  dateEndMonth  Int?
+  dateEndDay    Int?
+  dateAsWritten String?
+  dateCertainty Certainty @default(CONFIRMED)
+
   /// Item 53: archive-owned license fields; an unknown license keeps the content private.
   licenseCode  String?
   licenseUrl   String?
@@ -2005,4 +2017,5 @@ model EvidenceKind {
 //   - a record is deleted by deleting its Entity row (item 45), never directly, so no Entity
 //     row is left behind;
 //   - an Appearance points at a passage of kind MOTIF.
-// Sources have no date shape of their own: Zotero owns the date (item 23), in zoteroData.
+// Sources have the shared date shape (item 141): archive-owned without a Zotero link, filled by the
+// Zotero sync for a linked one (item 23).

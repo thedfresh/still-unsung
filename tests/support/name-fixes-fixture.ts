@@ -23,6 +23,7 @@ export const TEST_NAME_FIXES = nameFixesFrom({
   CONTENT_TYPES: new Map([[18, "Concert"]]),
   SHOW_TYPES: new Map([[18, "Studio Session"]]),
   SHOW_CERTAINTY: new Map([[3, { status: "CONFIRMED", date: "PROBABLE" }]]),
+  SHOW_GUESTS: new Map([[4, [{ name: "Test Guest Player", certainty: "POSSIBLE" as const }, { name: "Test Author", certainty: "PROBABLE" as const }]]]),
   SEGMENT_FIXES: new Map([[13, { playedCertainty: "PROBABLE", workCertainty: "CONFIRMED" }], [9, { delivery: "PLAYED" }], [11, { noteIsPortion: true }],
     // HSA-205: a fix for a performance the old data does not have; the report lists it.
     [999, { delivery: "PLAYED" }]]),
