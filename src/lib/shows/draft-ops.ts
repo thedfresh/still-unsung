@@ -63,7 +63,7 @@ const withSegments = (doc: DraftDoc, setKey: string, change: (segments: DraftSeg
 });
 
 /** The index after the last descendant of the segment at `index`. */
-function blockEnd(segments: DraftSegment[], index: number): number {
+export function blockEnd(segments: DraftSegment[], index: number): number {
   const inside = new Set([segments[index].key]);
   let end = index + 1;
   while (end < segments.length && segments[end].parentKey !== null && inside.has(segments[end].parentKey!)) {
@@ -73,7 +73,7 @@ function blockEnd(segments: DraftSegment[], index: number): number {
   return end;
 }
 
-const siblingsOf = (segments: DraftSegment[], parentKey: string | null) => segments.filter((s) => s.parentKey === parentKey);
+const siblingsOf = (segments: DraftSegment[], parentKey: string | null) => segments.filter((s) => s.parentKey === parentKey && !s.removed);
 
 export function addSegment(doc: DraftDoc, setKey: string, where: Placement, values: SegmentDraft, workLabel: string | null, extra: Partial<DraftSegment> = {}): DraftDoc {
   const { key, seq } = newKey(doc, "seg");

@@ -27,6 +27,7 @@ const segment = (id: number, sortKey: string, parentId: number | null = null, su
   guests: [],
   leadSinger: null,
   lyrics: { passages: [], motifs: [], newWords: [] },
+  attached: [],
 });
 
 const setTypes = [

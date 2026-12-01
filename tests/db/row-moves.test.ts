@@ -1,0 +1,136 @@
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { seedLists } from "../../prisma/seed/index.ts";
+import { saveAdminChanges } from "@/lib/data/changes/admin-save";
+import { getShowEditData } from "@/lib/data/shows/edit";
+import { addUser } from "@/lib/data/users";
+import { getPrisma } from "@/lib/db";
+import { AppError } from "@/lib/errors";
+import type { CurrentUser, Role } from "@/lib/roles";
+import { draftOfData, editsOf } from "@/lib/shows/draft";
+import { buildChanges } from "@/lib/shows/draft-changes";
+import { breakBefore, relocate, removeRows, stepRow, summarizeRemoval } from "@/lib/shows/draft-moves";
+import { resetDatabase } from "../support/reset-database";
+
+const db = getPrisma();
+let admin: CurrentUser;
+let showId: number;
+let sets: number[];
+let rows: number[];
+
+const asAdmin = async (roles: readonly Role[]) => {
+  if (!roles.includes(admin.role)) throw new AppError("forbidden");
+  return admin;
+};
+
+async function entity(kind: "SET" | "SEGMENT" | "PERSON" | "LINEUP_ENTRY" | "SHOW"): Promise<number> {
+  return (await db.entity.create({ data: { kind } })).id;
+}
+
+beforeEach(async () => {
+  await resetDatabase(db);
+  await seedLists(db);
+  const row = await addUser({ email: "admin@example.test", role: "ADMIN" });
+  admin = { id: row.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
+  showId = await entity("SHOW");
+  await db.show.create({ data: { id: showId, dateYear: 1980, dateMonth: 2, dateDay: 4 } });
+  const types = await db.setType.findMany({ orderBy: { id: "asc" }, take: 2 });
+  sets = [];
+  for (const [i, type] of types.entries()) {
+    const id = await entity("SET");
+    await db.set.create({ data: { id, showId, position: i + 1, setTypeId: type.id } });
+    sets.push(id);
+  }
+  rows = [];
+  for (const [i, key] of ["a", "b", "c"].entries()) {
+    const id = await entity("SEGMENT");
+    await db.segment.create({ data: { id, setId: sets[0], sortKey: key, summary: `Invented row ${i + 1}` } });
+    rows.push(id);
+  }
+});
+afterAll(async () => {
+  await db.$disconnect();
+});
+
+const load = async () => (await getShowEditData(showId))!;
+
+async function saveDraft(change: (doc: ReturnType<typeof draftOfData>) => ReturnType<typeof draftOfData>) {
+  const stored = await load();
+  const base = draftOfData(stored);
+  const changes = buildChanges(base, change(base), stored.setTypes, stored.defaultWorkKindId);
+  expect(changes.find((c) => c.error)).toBeUndefined();
+  const before = await db.changeset.count();
+  const result = await saveAdminChanges({ edits: editsOf(changes, new Set(changes.map((c) => c.key))), evidence: { ownKnowledge: true } }, asAdmin);
+  expect(result.status, JSON.stringify(result)).toBe("saved");
+  expect(await db.changeset.count()).toBe(before + 1);
+}
+
+describe("moving rows across sets", () => {
+  it("saves a row moved to the next set, and the page reads it back there", async () => {
+    await saveDraft((d) => stepRow(d, `seg-${rows[2]}`, 1));
+    const after = await load();
+    expect(after.sets[0].segments.map((s) => s.id)).toEqual([rows[0], rows[1]]);
+    expect(after.sets[1].segments.map((s) => s.id)).toEqual([rows[2]]);
+  });
+
+  it("saves ticked rows moved before a row of another set, in order", async () => {
+    await saveDraft((d) => stepRow(d, `seg-${rows[2]}`, 1));
+    await saveDraft((d) => relocate(d, [`seg-${rows[1]}`, `seg-${rows[0]}`], { setKey: `set-${sets[1]}`, at: { kind: "before", key: `seg-${rows[2]}` } }));
+    const after = await load();
+    expect(after.sets[0].segments).toHaveLength(0);
+    expect(after.sets[1].segments.map((s) => s.id)).toEqual([rows[0], rows[1], rows[2]]);
+  });
+
+  it("saves a setbreak: a new set between the sets takes the rows after the break", async () => {
+    await saveDraft((d) => breakBefore(d, `seg-${rows[1]}`, d.sets[1].setTypeId));
+    const after = await load();
+    expect(after.sets).toHaveLength(3);
+    expect(after.sets.map((s) => s.segments.map((x) => x.id))).toEqual([[rows[0]], [rows[1], rows[2]], []]);
+    expect(after.sets.map((s) => s.id)).toContain(sets[1]);
+    expect(after.sets[2].id).toBe(sets[1]);
+  });
+});
+
+describe("deleting rows", () => {
+  it("deletes a row with nothing attached", async () => {
+    await saveDraft((d) => removeRows(d, [`seg-${rows[1]}`]));
+    expect((await load()).sets[0].segments.map((s) => s.id)).toEqual([rows[0], rows[2]]);
+    expect(await db.entity.count({ where: { id: rows[1] } })).toBe(0);
+  });
+
+  it("deletes a row with a note, a citation and a lineup entry in one changeset, and lists them first", async () => {
+    const note = await db.note.create({ data: { body: "A remark about row two." } });
+    await db.noteAttachment.create({ data: { noteId: note.id, entityId: rows[1] } });
+    const shared = await db.note.create({ data: { body: "A remark kept on another row." } });
+    await db.noteAttachment.create({ data: { noteId: shared.id, entityId: rows[1] } });
+    await db.noteAttachment.create({ data: { noteId: shared.id, entityId: rows[0] } });
+    const person = await entity("PERSON");
+    await db.person.create({ data: { id: person, name: "Invented Guest", key: "invented-guest" } });
+    const lineup = await entity("LINEUP_ENTRY");
+    await db.lineupEntry.create({ data: { id: lineup, segmentId: rows[1], personId: person } });
+    await db.citation.create({ data: { entityId: rows[1], contributorId: person, place: "page 2" } });
+
+    const stored = await load();
+    const base = draftOfData(stored);
+    expect(summarizeRemoval(base, [`seg-${rows[1]}`]).attached).toEqual(["1 lineup entry", "1 citation", "2 notes"]);
+
+    const changeSets = await db.changeset.count();
+    await saveDraft((d) => removeRows(d, [`seg-${rows[1]}`]));
+    expect(await db.changeset.count()).toBe(changeSets + 1);
+    expect(await db.segment.count({ where: { id: rows[1] } })).toBe(0);
+    expect(await db.lineupEntry.count()).toBe(0);
+    expect(await db.citation.count()).toBe(0);
+    expect(await db.note.findUnique({ where: { id: note.id } })).toBeNull();
+    // A note that another row also uses stays, with its other attachment.
+    expect(await db.note.findUnique({ where: { id: shared.id } })).not.toBeNull();
+    expect(await db.noteAttachment.count({ where: { noteId: shared.id } })).toBe(1);
+  });
+
+  it("deletes a container with its children and what hangs from the children", async () => {
+    await db.segment.update({ where: { id: rows[2] }, data: { parentId: rows[1] } });
+    const note = await db.note.create({ data: { body: "A remark on the child." } });
+    await db.noteAttachment.create({ data: { noteId: note.id, entityId: rows[2] } });
+    await saveDraft((d) => removeRows(d, [`seg-${rows[1]}`]));
+    expect((await load()).sets[0].segments.map((s) => s.id)).toEqual([rows[0]]);
+    expect(await db.note.count()).toBe(0);
+  });
+});

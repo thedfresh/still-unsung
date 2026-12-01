@@ -6,6 +6,9 @@
  */
 export function positionsOf(entries: Array<{ key: string; id: number | null; position: number }>): Map<string, number> {
   const stored = entries.filter((e) => e.id !== null);
+  // A new entry between stored ones (a setbreak in the middle of a show): number all in order.
+  const lastStored = entries.findLastIndex((e) => e.id !== null);
+  if (entries.slice(0, lastStored).some((e) => e.id === null)) return new Map(entries.map((e, i) => [e.key, i + 1]));
   const sorted = stored.map((e) => e.position).sort((a, b) => a - b);
   const out = new Map<string, number>();
   if (new Set(sorted).size === sorted.length) {

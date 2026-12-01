@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import type { EditSegment, EditSet, ShowEditData } from "@/lib/shows/edit-types";
+import type { EditAttached, EditSegment, EditSet, ShowEditData } from "@/lib/shows/edit-types";
 import { adminHref, publicHref } from "@/lib/record-links";
 import { shortDate } from "@/lib/shows/review-words";
 import { JOIN } from "./review-queries";
@@ -20,11 +20,14 @@ type SegmentRow = {
   cutAtStart: boolean;
   cutAtEnd: boolean;
   hasGaps: boolean;
-  portion: Array<{ passage: { label: string } }>;
-  appearances: Array<{ passage: { label: string } }>;
-  renditions: Array<{ description: string | null; passage: { label: string } | null }>;
-  vocals: Array<{ role: string; passageId: number | null; person: { name: string } | null }>;
-  lineup: Array<{ absent: boolean; memberOverride: string | null; person: { name: string } }>;
+  portion: Array<{ id: number; rev: number; passage: { label: string } }>;
+  appearances: Array<{ id: number; rev: number; passage: { label: string } }>;
+  renditions: Array<{ id: number; rev: number; description: string | null; passage: { label: string } | null }>;
+  vocals: Array<{ id: number; rev: number; role: string; passageId: number | null; person: { name: string } | null }>;
+  lineup: Array<{ id: number; rev: number; absent: boolean; memberOverride: string | null; person: { name: string } }>;
+  variants: Array<{ id: number; rev: number }>;
+  /** Citations and notes of the segment: they point at its entity, so a second query reads them. */
+  extra?: EditAttached[];
 };
 
 /** The lead singer set on the whole segment: a name, "unknown", or null when none is recorded. */
@@ -38,6 +41,16 @@ function leadSingerOf(vocals: SegmentRow["vocals"]): string | null {
  * key. Sort keys compare as bytes, as the database does. A segment whose parent is missing from
  * the set is shown at the top level, so nothing is lost.
  */
+const attachedOf = (row: SegmentRow): EditAttached[] => [
+  ...row.portion.map((r): EditAttached => ({ type: "PortionEntry", id: r.id, rev: r.rev })),
+  ...row.appearances.map((r): EditAttached => ({ type: "Appearance", id: r.id, rev: r.rev })),
+  ...row.renditions.map((r): EditAttached => ({ type: "Rendition", id: r.id, rev: r.rev })),
+  ...row.variants.map((r): EditAttached => ({ type: "SegmentVariant", id: r.id, rev: r.rev })),
+  ...row.vocals.map((r): EditAttached => ({ type: "VocalEntry", id: r.id, rev: r.rev })),
+  ...row.lineup.map((r): EditAttached => ({ type: "LineupEntry", id: r.id, rev: r.rev })),
+  ...(row.extra ?? []),
+];
+
 export function orderSegments(rows: SegmentRow[]): EditSegment[] {
   const ids = new Set(rows.map((row) => row.id));
   const children = new Map<number | null, SegmentRow[]>();
@@ -75,6 +88,7 @@ export function orderSegments(rows: SegmentRow[]): EditSegment[] {
           motifs: row.appearances.map((a) => a.passage.label),
           newWords: row.renditions.map((r) => r.passage?.label ?? r.description ?? "new words"),
         },
+        attached: attachedOf(row),
       });
       walk(row.id, depth + 1, `${number}.`);
     });
@@ -96,6 +110,29 @@ function buildSets(
     setTypeName: set.setType.displayName || set.setType.name,
     segments: orderSegments(segments.filter((s) => s.setId === set.id)),
   }));
+}
+
+/** The citations and notes of segments, by segment ID. Two queries, whatever the number of segments. */
+async function readSegmentExtras(db: PrismaClient, ids: number[]): Promise<Map<number, EditAttached[]>> {
+  const out = new Map<number, EditAttached[]>();
+  if (ids.length === 0) return out;
+  const [citations, notes] = await Promise.all([
+    db.citation.findMany({ ...JOIN, where: { entityId: { in: ids } }, orderBy: { id: "asc" }, select: { id: true, rev: true, entityId: true } }),
+    db.noteAttachment.findMany({
+      ...JOIN,
+      where: { entityId: { in: ids } },
+      orderBy: { id: "asc" },
+      select: { id: true, entityId: true, note: { select: { id: true, rev: true, _count: { select: { attachments: true } } } } },
+    }),
+  ]);
+  const add = (id: number, item: EditAttached) => out.set(id, [...(out.get(id) ?? []), item]);
+  for (const c of citations) add(c.entityId, { type: "Citation", id: c.id, rev: c.rev });
+  for (const n of notes) {
+    add(n.entityId, { type: "NoteAttachment", id: n.id });
+    // A note that only this segment uses goes too, so no orphan note stays.
+    if (n.note._count.attachments === 1) add(n.entityId, { type: "Note", id: n.note.id, rev: n.note.rev });
+  }
+  return out;
 }
 
 /**
@@ -163,13 +200,16 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
       cutAtStart: true,
       cutAtEnd: true,
       hasGaps: true,
-      portion: { orderBy: { position: "asc" }, select: { passage: { select: { label: true } } } },
-      appearances: { orderBy: { id: "asc" }, select: { passage: { select: { label: true } } } },
-      renditions: { orderBy: { id: "asc" }, select: { description: true, passage: { select: { label: true } } } },
-      vocals: { orderBy: { id: "asc" }, select: { role: true, passageId: true, person: { select: { name: true } } } },
-      lineup: { orderBy: { id: "asc" }, select: { absent: true, memberOverride: true, person: { select: { name: true } } } },
+      portion: { orderBy: { position: "asc" }, select: { id: true, rev: true, passage: { select: { label: true } } } },
+      appearances: { orderBy: { id: "asc" }, select: { id: true, rev: true, passage: { select: { label: true } } } },
+      renditions: { orderBy: { id: "asc" }, select: { id: true, rev: true, description: true, passage: { select: { label: true } } } },
+      vocals: { orderBy: { id: "asc" }, select: { id: true, rev: true, role: true, passageId: true, person: { select: { name: true } } } },
+      lineup: { orderBy: { id: "asc" }, select: { id: true, rev: true, absent: true, memberOverride: true, person: { select: { name: true } } } },
+      variants: { orderBy: { id: "asc" }, select: { id: true, rev: true } },
     },
   });
+  const extras = await readSegmentExtras(db, segments.map((row) => row.id));
+  const withExtras = segments.map((row): SegmentRow & { setId: number } => ({ ...row, extra: extras.get(row.id) ?? [] }));
   const workKinds = await db.workKind.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } });
   const placeLabel = (names: string[]) => names[0] ?? "Unnamed place";
   return {
@@ -196,7 +236,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
       actName: entry.actBand?.name ?? entry.actPerson?.name ?? "Unnamed act",
       actHref: entry.actBandId !== null ? adminHref("Band", entry.actBandId) : entry.actPersonId !== null ? adminHref("Person", entry.actPersonId) : null,
     })),
-    sets: buildSets(sets, segments),
+    sets: buildSets(sets, withExtras),
     notes: attachments.map((row) => ({
       noteId: row.note.id,
       noteRev: row.note.rev,

@@ -3,11 +3,14 @@
 import { useState } from "react";
 import { newKey, numberSegments, type DraftSet } from "@/lib/shows/draft";
 import { addBlankRow } from "@/lib/shows/draft-rows";
-import { addSegment, addSet, canMove, moveSet, patchSet, segmentSpots } from "@/lib/shows/draft-ops";
+import { addSegment, addSet, canMove, moveSet, patchSet } from "@/lib/shows/draft-ops";
 import { BLANK_SEGMENT, parsePlacement, SUMMARY_LIMIT, type SegmentDraft } from "@/lib/shows/edit-edits";
 import { BUTTON, FIELD, INPUT, markClass, MarkWord, PRIMARY, SECTION_CARD, useEditor } from "./editor-context";
+import { SelectionBar, UndoLine } from "./row-bars";
+import { RowToolsProvider, useRowTools } from "./row-tools";
 import { SegmentFields } from "./segment-fields";
-import { SegmentRow, segmentName } from "./segment-row";
+import { segmentName } from "./segment-row";
+import { SetRows } from "./set-rows";
 
 function AddSegmentForm({ set, position }: { set: DraftSet; position: number }) {
   const { update, pending, fail } = useEditor();
@@ -105,7 +108,16 @@ function SetHeader({ set, index }: { set: DraftSet; index: number }) {
 
 /** The sets of the show, each with its segments in order, and a form to add a set. */
 export function SetsSection() {
+  return (
+    <RowToolsProvider>
+      <SetsBody />
+    </RowToolsProvider>
+  );
+}
+
+function SetsBody() {
   const { doc, update, pending, setTypes } = useEditor();
+  const tools = useRowTools();
   const [newType, setNewType] = useState(setTypes[0]?.id ?? 0);
   return (
     <section aria-labelledby="sets" className="flex flex-col gap-4">
@@ -113,38 +125,28 @@ export function SetsSection() {
         Sets and segments
       </h2>
       {doc.sets.length === 0 ? <p>This show has no sets.</p> : null}
-      {doc.sets.map((set, index) => {
-        const numbers = numberSegments(set.segments);
-        return (
-          <section key={set.key} aria-labelledby={`set-${set.key}-title`} className="flex flex-col gap-3">
-            <SetHeader set={set} index={index} />
-            {set.segments.length === 0 ? (
-              <p>No segments in this set.</p>
-            ) : (
-              <ol className="flex flex-col gap-3">
-                {set.segments.map((segment, at) => {
-                  const spots = segmentSpots(set.segments, segment.key);
-                  const info = numbers.get(segment.key);
-                  return (
-                    <SegmentRow
-                      key={segment.key}
-                      setKey={set.key}
-                      segment={segment}
-                      number={info?.number ?? ""}
-                      depth={info?.depth ?? 0}
-                      firstSibling={spots.first}
-                      lastSibling={spots.last}
-                      inSegue={segment.values.joinsNext || (at > 0 && set.segments[at - 1].values.joinsNext)}
-                    />
-                  );
-                })}
-              </ol>
-            )}
-            <AddRowButton set={set} position={index + 1} />
-            <AddSegmentForm key={`add-${set.key}-${set.segments.length}`} set={set} position={index + 1} />
-          </section>
-        );
-      })}
+      <UndoLine />
+      <SelectionBar />
+      {doc.sets.map((set, index) => (
+        <section
+          key={set.key}
+          aria-labelledby={`set-${set.key}-title`}
+          className="flex flex-col gap-3"
+          onDragOver={(event) => {
+            if (tools.dragging()) event.preventDefault();
+          }}
+          onDrop={(event) => {
+            if (!tools.dragging()) return;
+            event.preventDefault();
+            tools.dropTo({ setKey: set.key, at: { kind: "end" } });
+          }}
+        >
+          <SetHeader set={set} index={index} />
+          {set.segments.length === 0 ? <p>No segments in this set.</p> : <SetRows set={set} />}
+          <AddRowButton set={set} position={index + 1} />
+          <AddSegmentForm key={`add-${set.key}-${set.segments.length}`} set={set} position={index + 1} />
+        </section>
+      ))}
       <form
         aria-labelledby="add-set"
         className={`${SECTION_CARD} flex flex-col gap-3`}

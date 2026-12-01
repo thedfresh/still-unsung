@@ -3,6 +3,7 @@ import { numberSegments, type Change, type DraftDoc, type DraftSegment, type Dra
 import { diffLines, word, yesNo } from "./draft-words";
 import { segmentValues, SUMMARY_LIMIT, textOrNull, type Edit, type SegmentDraft } from "./edit-edits";
 import type { EditChoice } from "./edit-types";
+import { describeAttached } from "./draft-moves";
 import { positionsOf } from "./draft-positions";
 import { rowState, type RowState } from "./setlist-row";
 
@@ -87,14 +88,45 @@ function rowError(segment: DraftSegment, state: RowState, workKindId: number | n
   return null;
 }
 
+/** A stored row as the draft began: its set, the row and the numbers of its set. */
+interface Owner {
+  set: DraftSet;
+  segment: DraftSegment;
+  numbers: ReturnType<typeof numberSegments>;
+}
+
+/** What the changes of the segments read from the base and the working copy. */
+interface Context {
+  owner: Map<string, Owner>;
+  /** "Set n" numbers of the working copy and of the base, by set key. */
+  setNumber: Map<string, number>;
+  baseSetNumber: Map<string, number>;
+}
+
+/** A deleted stored row: the records that hang from it go first, then the row, all in one save. */
+function removedChange(found: Owner, set: DraftSet): Change {
+  const old = found.segment;
+  const number = found.numbers.get(old.key)?.number ?? "";
+  const title = `Segment ${number}${old.workLabel ? ` ${old.workLabel}` : ""}`;
+  const attached = old.attached ?? [];
+  const order = (type: string) => (type === "NoteAttachment" ? 0 : type === "Note" ? 2 : 1);
+  const edits: Edit[] = [...attached].sort((a, b) => order(a.type) - order(b.type)).map((a) => ({ op: "delete", type: a.type, id: a.id, ...(a.rev === undefined ? {} : { rev: a.rev }) }));
+  edits.push({ op: "delete", type: "Segment", id: old.id!, rev: old.rev });
+  const inside = new Set([old.key]);
+  const needs = set.segments.filter((s) => s.removed && s.parentKey !== null && inside.has(s.parentKey) && inside.add(s.key)).map((s) => s.key);
+  const also = describeAttached(attached);
+  const lines = [{ field: "Segment", before: title, after: null }, ...(also.length > 0 ? [{ field: "Also deleted", before: also.join(", "), after: null }] : [])];
+  return { key: old.key, kind: "removed", title, lines, edits, needs };
+}
+
 /** The changes of one set's segments. A stored segment that moved gets a new sort key and parent. */
-function segmentChanges(oldSet: DraftSet | null, set: DraftSet, setRef: number | { ref: string }, setNeeds: string[], workKindId: number | null): Change[] {
+function segmentChanges(ctx: Context, oldSet: DraftSet | null, set: DraftSet, setRef: number | { ref: string }, setNeeds: string[], workKindId: number | null): Change[] {
+  // The sort keys of a group come from the same set only: a row that crossed a setbreak gets a new key.
   const baseOf = new Map((oldSet?.segments ?? []).map((s) => [s.key, s]));
   const numbers = numberSegments(set.segments);
-  const oldNumbers = numberSegments(oldSet?.segments ?? []);
   const newKeys = new Set(set.segments.filter((s) => s.id === null).map((s) => s.key));
   const groups = new Map<string | null, DraftSegment[]>();
-  for (const segment of set.segments) groups.set(segment.parentKey, [...(groups.get(segment.parentKey) ?? []), segment]);
+  for (const segment of set.segments.filter((s) => !s.removed)) groups.set(segment.parentKey, [...(groups.get(segment.parentKey) ?? []), segment]);
   const sortKeys = new Map<string, string>();
   let orderError: string | undefined;
   for (const group of groups.values()) {
@@ -106,7 +138,12 @@ function segmentChanges(oldSet: DraftSet | null, set: DraftSet, setRef: number |
   }
   const out: Change[] = [];
   for (const segment of set.segments) {
-    const old = baseOf.get(segment.key);
+    const found = ctx.owner.get(segment.key);
+    const old = found?.segment;
+    if (segment.removed) {
+      if (found) out.push(removedChange(found, set));
+      continue;
+    }
     const state = rowState(segment);
     if (state === "blank") continue;
     const number = numbers.get(segment.key)?.number ?? "";
@@ -139,15 +176,21 @@ function segmentChanges(oldSet: DraftSet | null, set: DraftSet, setRef: number |
     const wanted = segmentValues(segment.values);
     const before = segmentValues(old.values);
     const fields = Object.fromEntries(Object.entries(wanted).filter(([name, value]) => value !== before[name]));
-    const moved = segment.parentKey !== old.parentKey || sortKey !== old.sortKey;
+    const changedSet = found!.set.key !== set.key;
+    const moved = segment.parentKey !== old.parentKey || sortKey !== old.sortKey || changedSet;
     if (sortKey !== old.sortKey) fields.sortKey = sortKey;
     if (segment.parentKey !== old.parentKey) fields.parentId = parentRef;
+    if (changedSet) fields.setId = setRef;
     if (workEdits.length > 0) fields.workId = { ref: `work-${segment.key}` };
     if (Object.keys(fields).length === 0) continue;
     const was = segmentRows(old.values, workShown(old));
     const now = segmentRows(segment.values, workShown(segment));
-    const oldNumber = oldNumbers.get(old.key)?.number ?? null;
-    const lines = diffLines([...was.map(([field, value], i): [string, string | null, string | null] => [field, value, now[i][1]]), ["Place in the set", oldNumber, moved ? number : oldNumber]]);
+    const oldNumber = found!.numbers.get(old.key)?.number ?? null;
+    const lines = diffLines([
+      ...was.map(([field, value], i): [string, string | null, string | null] => [field, value, now[i][1]]),
+      ["Set", changedSet ? `Set ${ctx.baseSetNumber.get(found!.set.key)}` : null, changedSet ? `Set ${ctx.setNumber.get(set.key)}` : null],
+      ["Place in the set", oldNumber, moved ? number : oldNumber],
+    ]);
     out.push({ key: segment.key, kind: "changed", title, lines, edits: [...workEdits, { op: "update", type: "Segment", id: segment.id!, rev: old.rev, fields }], needs, ...(error ? { error } : {}) });
   }
   return out;
@@ -158,6 +201,14 @@ export function setChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoice[
   const baseSets = new Map(base.sets.map((s) => [s.key, s]));
   const positions = positionsOf(work.sets);
   const typeName = (id: number) => setTypes.find((t) => t.id === id)?.label ?? null;
+  const ctx: Context = {
+    owner: new Map(base.sets.flatMap((set) => {
+      const numbers = numberSegments(set.segments);
+      return set.segments.map((segment): [string, Owner] => [segment.key, { set, segment, numbers }]);
+    })),
+    setNumber: new Map(work.sets.map((s, i) => [s.key, i + 1])),
+    baseSetNumber: new Map(base.sets.map((s, i) => [s.key, i + 1])),
+  };
   const sets: Change[] = [];
   const segments: Change[] = [];
   work.sets.forEach((set, at) => {
@@ -185,7 +236,7 @@ export function setChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoice[
         sets.push({ key: set.key, kind: "changed", title, lines, edits: [{ op: "update", type: "Set", id: set.id, rev: old.rev, fields }], needs: [] });
       }
     }
-    segments.push(...segmentChanges(old ?? null, set, set.id === null ? { ref: set.key } : set.id, set.id === null ? [set.key] : [], workKindId));
+    segments.push(...segmentChanges(ctx, old ?? null, set, set.id === null ? { ref: set.key } : set.id, set.id === null ? [set.key] : [], workKindId));
   });
   return [...sets, ...segments];
 }

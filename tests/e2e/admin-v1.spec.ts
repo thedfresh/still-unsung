@@ -133,7 +133,8 @@ test.describe("admin", () => {
     expect(await query(`SELECT 1 FROM shows WHERE id = $1 AND "dateDay" IS NULL`, [seeded.showId])).toHaveLength(0);
 
     // One segment: its summary and its extent (the aborted mark). The row shows a mark.
-    await page.getByRole("button", { name: "Edit segment 1", exact: true }).click();
+    await page.getByRole("button", { name: "More for segment 1", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Details" }).click();
     const form = page.getByRole("form", { name: "Edit segment 1" });
     const edited = `Edited in the editor ${seeded.placeName}.`;
     await form.getByLabel("Summary").fill(edited);
@@ -309,8 +310,11 @@ test.describe("admin", () => {
       }
       throw new Error(`Tab never reached ${name}`);
     };
-    // Focus moves on through every field to a segment's Edit button: Enter opens its form.
-    await reached("^Edit segment 1$", 80);
+    // Focus moves on through every field to a segment's menu button: Enter opens the menu, and
+    // Enter on its first item (Details) opens the form.
+    await reached("^More for segment 1$", 80);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: "Details" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("form", { name: "Edit segment 1" })).toBeVisible();
     // The form closes with its Done button, and no change was made.

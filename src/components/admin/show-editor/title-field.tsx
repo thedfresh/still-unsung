@@ -5,6 +5,7 @@ import { searchWorkSuggestionsAction } from "@/app/admin/picker-action";
 import { HINT_CLASS, INPUT_CLASS } from "@/components/admin/ui/styles";
 import type { WorkSuggestion } from "@/lib/data/work-suggestions";
 import type { DraftDoc, DraftSegment } from "@/lib/shows/draft";
+import { stepRow } from "@/lib/shows/draft-moves";
 import { advance, insertAbove, pickIfTyped, removeBlankRow, rowBefore, setSegue, typeTitle } from "@/lib/shows/draft-rows";
 import { rowState, titleText } from "@/lib/shows/setlist-row";
 import { useEditor } from "./editor-context";
@@ -64,7 +65,7 @@ interface Props {
 /**
  * The title field of a setlist row, with up to six suggestions from the catalogue. Keys: ↑ ↓ move
  * through the suggestions; Enter picks and goes to the next row; ">" does the same and marks a
- * segue; Shift+Enter adds a row above; Backspace in an empty new row removes it; Escape closes
+ * segue; Alt+↑ and Alt+↓ move the row; Shift+Enter adds a row above; Backspace in an empty new row removes it; Escape closes
  * the suggestions. Leaving a title that is exactly a name of a work picks that work.
  */
 export function TitleField({ setKey, segment, name }: Props) {
@@ -119,7 +120,11 @@ export function TitleField({ setKey, segment, name }: Props) {
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing || pending) return;
     const { key } = event;
-    if (key === "Enter" && event.shiftKey) {
+    if (event.altKey && (key === "ArrowUp" || key === "ArrowDown")) {
+      // Move the row one place, across a setbreak at the end of a set. The field keeps the focus.
+      event.preventDefault();
+      go((d) => ({ doc: stepRow(d, segment.key, key === "ArrowUp" ? -1 : 1), focusKey: segment.key }));
+    } else if (key === "Enter" && event.shiftKey) {
       event.preventDefault();
       go((d) => insertAbove(d, setKey, segment.key));
     } else if (key === "Enter" || key === ">") {
@@ -173,26 +178,39 @@ export function TitleField({ setKey, segment, name }: Props) {
         }}
         onKeyDown={onKeyDown}
       />
-      {open ? (
-        <ul id={listId} role="listbox" aria-label={`Works for ${name}`} className="absolute inset-x-0 z-20 mt-1 flex flex-col rounded-control border-2 border-ink bg-paper shadow-card">
-          {list.map((work, index) => (
-            <li
-              key={work.id}
-              id={`${listId}-${index}`}
-              role="option"
-              aria-selected={index === active}
-              className={`min-h-11 cursor-pointer px-3 py-2 ${index === active ? "bg-surface font-semibold" : ""}`}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                update((d) => pickIfTyped(d, setKey, segment.key, segment.typed ?? "", work));
-              }}
-            >
-              <span>{work.label}</span>
-              {work.hint ? <span className={`block ${HINT_CLASS}`}>{work.hint}</span> : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {open ? <SuggestionList id={listId} name={name} list={list} active={active} onPick={(work) => update((d) => pickIfTyped(d, setKey, segment.key, segment.typed ?? "", work))} /> : null}
     </div>
+  );
+}
+
+interface ListProps {
+  id: string;
+  name: string;
+  list: WorkSuggestion[];
+  active: number;
+  onPick: (work: WorkSuggestion) => void;
+}
+
+/** The suggestions under a title field. A click picks one without taking the focus from the field. */
+function SuggestionList({ id, name, list, active, onPick }: ListProps) {
+  return (
+    <ul id={id} role="listbox" aria-label={`Works for ${name}`} className="absolute inset-x-0 z-20 mt-1 flex flex-col rounded-control border-2 border-ink bg-paper shadow-card">
+      {list.map((work, index) => (
+        <li
+          key={work.id}
+          id={`${id}-${index}`}
+          role="option"
+          aria-selected={index === active}
+          className={`min-h-11 cursor-pointer px-3 py-2 ${index === active ? "bg-surface font-semibold" : ""}`}
+          onMouseDown={(event) => {
+            event.preventDefault();
+            onPick(work);
+          }}
+        >
+          <span>{work.label}</span>
+          {work.hint ? <span className={`block ${HINT_CLASS}`}>{work.hint}</span> : null}
+        </li>
+      ))}
+    </ul>
   );
 }
