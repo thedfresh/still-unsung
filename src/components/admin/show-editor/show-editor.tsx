@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
@@ -17,9 +17,20 @@ import { useShowDraft } from "./use-show-draft";
 
 function DraftEditor({ show, recent }: { show: ShowEditData; recent: RecentEvidence[] }) {
   const draft = useShowDraft(show);
+  const wanted = useRef<string | null>(null);
+  const [focus] = useState(() => ({
+    request: (key: string | null) => {
+      wanted.current = key;
+    },
+    take: (key: string) => {
+      const mine = wanted.current === key;
+      if (mine) wanted.current = null;
+      return mine;
+    },
+  }));
   const count = draft.changes.length;
   return (
-    <EditorProvider value={{ doc: draft.doc, update: draft.update, marks: draft.marks, setTypes: show.setTypes, pending: draft.busy, fail: draft.fail }}>
+    <EditorProvider value={{ doc: draft.doc, update: draft.update, marks: draft.marks, setTypes: show.setTypes, pending: draft.busy, fail: draft.fail, focus }}>
       <div className="flex flex-col gap-6">
         {draft.restored && count > 0 ? (
           <Message tone="info">

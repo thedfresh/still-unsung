@@ -18,6 +18,12 @@ export interface EditorApi {
   pending: boolean;
   /** Show a message in the alert region, for a mistake found before the draft changes. */
   fail: (message: string) => void;
+  /**
+   * Which row's title field takes the focus after the next render. A key press that makes or
+   * moves to another row calls `request`. The row then calls `take` once, and gets true if the
+   * focus is for it.
+   */
+  focus: { request: (segmentKey: string | null) => void; take: (segmentKey: string) => boolean };
 }
 
 const EditorContext = createContext<EditorApi | null>(null);

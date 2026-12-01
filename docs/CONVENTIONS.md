@@ -487,7 +487,7 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   draft up to date after a partial save). A version conflict shows per change through
   `SaveProblems` and the draft stays. The parts are the show fields (a partial date from
   `src/lib/partial-date.ts`, place and place name, band, billed as, status), the bill, the sets
-  (add, set type, reorder), the segments (add at the end, after or inside another segment; edit
+  (add, set type, reorder), the segments (**one row each, typed from the keyboard**, see below; add at the end, after or inside another segment; edit
   work, delivery, extent including aborted, segue, portion note and summary; move, nest and
   unnest) and the show's notes. `src/lib/shows/draft-ops.ts` holds what the editor does to the
   draft, as pure functions. A moved segment changes only its own `sortKey` (and `parentId` for a
@@ -495,6 +495,29 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   `RecordPicker` searches by name through `searchPickerAction`, which is read-only and ADMIN only.
   (test: `tests/db/show-editor.test.ts` including the MCP preview of a draft's edits,
   `src/lib/shows/draft.test.ts`, `tests/e2e/admin-v1.spec.ts`)
+- **Setlist rows** (HSA-225). A segment is one row: its number, a title field, chips, the segue
+  button and, when the segment has lyrics, one grey line. The state of a row comes from
+  `rowState` (`src/lib/shows/setlist-row.ts`): blank, unresolved (a typed title that no work
+  takes), work, new work, talk or unknown song. `src/lib/shows/draft-rows.ts` holds what a row
+  does to the draft, as pure functions. The title field (`title-field.tsx`) asks
+  `searchWorkSuggestionsAction` for up to six works. `searchWorkSuggestions`
+  (`src/lib/data/work-suggestions.ts`) matches the title, the other names and the variant names,
+  folded with `foldName` (`src/lib/fold-name.ts`: no case, accents, "&" or punctuation), in the
+  order exact, starts-with, contains. Keys: ↑ ↓ move, Enter picks and goes to the next row (a new
+  blank row when the next row is filled or the set ends), ">" does the same and marks a segue,
+  Shift+Enter adds a row above, Backspace in an empty new row removes it, Escape closes the
+  suggestions. Leaving a title that is exactly a work name picks it. A title with no match shows
+  New work, Talk and Unknown song. New work puts a `Work` create with a `ref` before the segment
+  in the same change, so one save makes both (the draft needs a work kind: `defaultWorkKindId`,
+  "Song" when the list has it). Talk is a spoken segment with no work. Unknown song is a segment
+  with no work and no delivery, never a fake work. The text typed for talk or an unknown song
+  goes into the summary when the summary is empty. A blank new row saves nothing; a typed title
+  with no choice blocks its change in the review. Chips (`chipsOf`) show only what differs from
+  the default: a delivery other than the work's default (a work with none is sung), an extent
+  other than complete, a cut at the start or end, gaps, a guest and a lead singer. The lyrics
+  line (`lyricsLine`) lists passages, motifs and new words, read-only; the "Lyrics ›" link comes
+  with the lyrics screen. (test: `src/lib/shows/draft-rows.test.ts`, `src/lib/fold-name.test.ts`,
+  `tests/db/setlist-rows.test.ts`, `tests/e2e/setlist-rows.spec.ts`)
 - **Not built yet:** undo from the admin (the changeset keeps `before`), deletes from most admin
   screens (the show editor deletes only a bill entry and a note's link), editors for works,
   people, bands and places, lineups, vocals, recordings and citations in the show editor, and

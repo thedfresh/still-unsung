@@ -21,6 +21,23 @@ export interface EditSegment {
   joinsNext: boolean;
   portionNote: string | null;
   summary: string | null;
+  /** The work's default delivery, to tell what differs from it. */
+  workDefaultDelivery: string | null;
+  cutAtStart: boolean;
+  cutAtEnd: boolean;
+  hasGaps: boolean;
+  /** Read-only facts for the row's chips. They are edited elsewhere. */
+  guests: string[];
+  /** The lead singer set on this segment: a name, "unknown", or null when none is recorded. */
+  leadSinger: string | null;
+  lyrics: SegmentLyrics;
+}
+
+/** The lyrics of a segment, as labels: passages sung, motifs heard and new words. Read-only. */
+export interface SegmentLyrics {
+  passages: string[];
+  motifs: string[];
+  newWords: string[];
 }
 
 export interface EditSet {
@@ -80,6 +97,8 @@ export interface ShowEditData {
   sets: EditSet[];
   notes: EditNote[];
   setTypes: EditChoice[];
+  /** The kind a new work starts with: "Song" when the list has it, else the first kind. */
+  defaultWorkKindId: number | null;
   /** The public page of the show, when it has one. */
   publicHref: string | null;
 }

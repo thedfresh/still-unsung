@@ -20,6 +20,13 @@ const segment = (id: number, sortKey: string, parentId: number | null = null, su
   joinsNext: false,
   portionNote: null,
   summary,
+  workDefaultDelivery: null,
+  cutAtStart: false,
+  cutAtEnd: false,
+  hasGaps: false,
+  guests: [],
+  leadSinger: null,
+  lyrics: { passages: [], motifs: [], newWords: [] },
 });
 
 const setTypes = [
@@ -31,6 +38,7 @@ const show: ShowEditData = {
   id: 1,
   rev: 3,
   title: "Test show",
+  defaultWorkKindId: 7,
   year: 1980,
   month: 11,
   day: 14,
