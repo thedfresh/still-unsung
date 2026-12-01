@@ -12,7 +12,10 @@ import { findCurrentUser } from "@/lib/data/users";
 import { parseId } from "@/lib/ids";
 import { entityKindOf } from "@/lib/entity-lists";
 import { listConfigBySlug } from "@/lib/lists/config";
+import { parsePeriod, periodText } from "@/lib/shows/period";
+import { periodRedirect } from "@/lib/shows/show-list";
 import { isRetiredView, showViewHref } from "@/lib/shows/show-views";
+import { parseShowListQuery } from "@/lib/validation/show-list";
 
 /** The Auth.js session cookie: the secure name is used over HTTPS. */
 const SESSION_COOKIES = ["__Secure-authjs.session-token", "authjs.session-token"];
@@ -39,6 +42,32 @@ function slugOf(request: NextRequest): string {
 }
 
 /**
+ * The period addresses (D1, HSA-251). `/1978`, `/1978-05`, `/1978-05-13` and `/1978--1980` show the
+ * page at `/years/<period>`; that address itself answers with a permanent redirect to the short
+ * one. A path that starts with four digits but is not a real period is a 404. A typed date on the
+ * show list with no other filter goes to its page (A2.3). Null for any other path.
+ */
+function periodResponse(request: NextRequest): NextResponse | null {
+  const path = request.nextUrl.pathname;
+  if (path === "/shows") {
+    const params: Record<string, string[]> = {};
+    for (const key of new Set(request.nextUrl.searchParams.keys())) params[key] = request.nextUrl.searchParams.getAll(key);
+    const target = periodRedirect(parseShowListQuery(params));
+    return target ? NextResponse.redirect(new URL(target, request.url), 307) : NextResponse.next();
+  }
+  const short = /^\/(\d{4}[-0-9]*)$/.exec(path);
+  const long = /^\/years\/([^/]+)$/.exec(path);
+  if (!short && !long) return null;
+  const period = parsePeriod((short ?? long)?.[1] ?? "");
+  if (!period) return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
+  const text = periodText(period);
+  const search = request.nextUrl.search;
+  // One address per period: "/1978--1978" and "/years/1978" both answer with "/1978".
+  if (long || short?.[1] !== text) return NextResponse.redirect(new URL(`/${text}${search}`, request.url), 308);
+  return NextResponse.rewrite(new URL(`/years/${text}${search}`, request.url));
+}
+
+/**
  * A real HTTP 404 for a bad or unknown show ID on the admin show page. With Cache Components a
  * page streams after its prerendered shell, so `notFound()` inside the page can only show the
  * not-found page with status 200. The proxy runs before the page renders, so it can set the status.
@@ -48,6 +77,8 @@ function slugOf(request: NextRequest): string {
  * only decides the status: the page still checks the sign-in itself.
  */
 export async function proxy(request: NextRequest) {
+  const period = periodResponse(request);
+  if (period) return period;
   // The public song page: an unknown or private slug is a real 404 for everyone (HSA-252).
   if (request.nextUrl.pathname.startsWith("/songs/")) {
     const slug = slugOf(request);
@@ -111,4 +142,7 @@ export const config = { matcher: [
     "/places/:slug",
     "/bands/:slug",
     "/people/:slug",
+    "/shows",
+    "/years/:period",
+    "/:period(\\d\\d\\d\\d[-0-9]*)",
   ] };

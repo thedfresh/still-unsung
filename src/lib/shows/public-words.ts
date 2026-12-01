@@ -26,6 +26,11 @@ function iso(year: number | null, month: number | null, day: number | null): str
   return day === null ? `${year}-${two(month)}` : `${year}-${two(month)}-${two(day)}`;
 }
 
+/** A partial date in words: "1980", "February 1980" or "February 4, 1980". Null with no year. */
+export function dateWords(year: number | null, month: number | null, day: number | null): string | null {
+  return words(year, month, day);
+}
+
 function words(year: number | null, month: number | null, day: number | null): string | null {
   if (year === null) return null;
   if (month === null) return String(year);

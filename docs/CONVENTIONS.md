@@ -693,6 +693,34 @@ its `Entity.isPublic` is true (`visibility.ts`).
   band do not use a set's band to make a person a member. (test: `tests/db/public-bands.test.ts`,
   `tests/e2e/public-bands.spec.ts`, `src/lib/people/*.test.ts`)
 
+- **The show list and the period pages** (HSA-251). `/shows` lists the public shows with a page, in
+  date order, 100 to a page, under a heading per year. Each show is a **show card**
+  (`src/components/ui/show/show-card.tsx`): the date, the place, the band, the status and the
+  **compact setlist** (`src/lib/shows/compact-setlist.ts`): songs only, one line per set, a song once
+  per show by the counting rules of `numbering.ts`, "›" for a segue, and the fragments named after
+  the line. The same card is used on the period pages and on the home page. The filters are all in
+  the address (`parseShowListQuery`, `src/lib/validation/show-list.ts`): `band` (several; a slug of
+  one of Hunter's bands, or `sat-in` for every band he sat in with), `date` (a year, month, date or
+  range, as in the period addresses), `on` (a month and day of any year), `place` (any public name;
+  the shows of every place inside it), `who` (a band, by show or set, or a person, by
+  `appearancesOf`), `song` (a title, an other name or a match spelling, folded like `foldName`; a
+  counted play only) and `all=1`. By default the list holds the shows that count, the rule of the
+  place and band pages; `all=1` adds canceled, spurious and studio shows. Filters combine with
+  "and". Each band chip counts what it lists under the other filters. A text filter names the
+  records it found, each linked, and never shows a match spelling. `listPublicShows`
+  (`show-list.ts`, `show-list-queries.ts`) runs a fixed number of queries. Only the list with no
+  filter is indexed. **Period addresses (D1):** `/1978`, `/1978-05`, `/1978-05-13` and `/1978--1980`
+  (`src/lib/shows/period.ts`). `src/proxy.ts` rewrites them to `/years/<period>`, sends
+  `/years/<period>` and a range of one bound to the short address, gives a path that starts with
+  four digits but is no real period a 404, and sends `/shows?date=<period>` with no other filter
+  to the period page. A show is in a period when its whole known date lies inside it: a show dated
+  "1978" is in `/1978`, not in `/1978-05`. No top-level path, old or new, may start with four
+  digits (test: `period.test.ts` reads `src/app`). **Today's shows** (A2.7) are on the home page:
+  the date in New York time (`TODAY_TIME_ZONE`), at most ten cards and a link to `/shows?on=`. The
+  sitemap lists `/shows` and each year page. (test: `tests/db/public-show-list.test.ts`,
+  `tests/e2e/public-show-list.spec.ts`, `src/lib/shows/period.test.ts`,
+  `src/lib/shows/show-list.test.ts`, `src/lib/shows/compact-setlist.test.ts`)
+
 - **Work names** (item 142). A work has three kinds of name. `otherNames` lists all other names,
   shown or not. `shownOtherNames` is the "show on the page" switch: the names in it, which must
   also be in `otherNames`, are listed as "also known as". `matchSpellings` is private: typos,
@@ -739,4 +767,6 @@ names a record or shows a count of records, it links to it.
   (Show and Details views); each setlist row has the
   anchor `#segment-<id>`, so a song page links the show at that song. A place page links its
   shows, its places inside and the places above it, and a count of shows links to the shows list
-  on that page (`#shows-section`). A band or person page links its shows the same way.
+  on that page (`#shows-section`). A band or person page links its shows the same way. The show
+  list (`/shows`) and the period pages link every show, place, band and song on a card, and each
+  year or month heading links to its period page. `showsListHref` still points at the admin list.

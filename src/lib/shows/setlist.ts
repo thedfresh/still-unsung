@@ -66,7 +66,7 @@ export interface ShowSetlist {
 }
 
 /** The title of a song item. A work that is not public never shows its title. */
-function titleOf(segment: PublicSegment): string {
+export function titleOf(segment: PublicSegment): string {
   if (segment.workIsHidden) return "Title not public";
   if (segment.workTitle !== null) return `${segment.workTitle}${certaintyNote(segment.workCertainty)}`;
   if (segment.delivery === "RECORDING_PLAYED") return "Recording played";
