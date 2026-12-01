@@ -42,7 +42,18 @@ function typeOfTable(table: string): string {
   return Object.keys(MODEL.models).find((type) => MODEL.models[type].table === table) ?? table;
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/**
+ * JSON text with the keys of every object in sorted order. Postgres `jsonb` stores object keys in
+ * its own order, so a stored `after` and a fresh row list the same fields in different orders.
+ */
+function canonical(value: unknown): string {
+  return JSON.stringify(value ?? null, (_key, v: unknown) => {
+    if (v === null || typeof v !== "object" || Array.isArray(v)) return v;
+    return Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  });
+}
+
+const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
 
 /** A stored column value as an edit field. A JSON column set back to nothing needs the database null. */
 function fieldValue(type: string, name: string, value: unknown): FieldValue {

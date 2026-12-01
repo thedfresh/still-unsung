@@ -53,6 +53,8 @@ export async function previewUndo(userId: string, changesetId: number, path: "MC
   if (live >= MAX_LIVE_PREVIEWS) throw new AppError("rate_limited", "Too many open previews. Apply one or wait for them to expire.");
   const { items, messages } = await trial(changesetId);
   if (messages.length > 0) return { ...base, warnings: messages };
+  // The undo carries the evidence of the change it undoes: the changesets table needs some evidence.
+  const original = await db.changeset.findUniqueOrThrow({ where: { id: changesetId }, select: { sourceId: true, recordingId: true, contributorId: true, ownKnowledge: true } });
   const token = `suprev_${randomBytes(24).toString("base64url")}`;
   const expiresAt = new Date(Date.now() + PREVIEW_MINUTES * 60_000);
   const names = items.map((i) => withType(i.type, i.label)).slice(0, 3).join("; ");
@@ -62,6 +64,10 @@ export async function previewUndo(userId: string, changesetId: number, path: "MC
       path,
       status: "PREVIEWED",
       isPublic: false,
+      sourceId: original.sourceId,
+      recordingId: original.recordingId,
+      contributorId: original.contributorId,
+      ownKnowledge: original.ownKnowledge,
       summary: `${countsSentence(items)} Undoes change ${changesetId}: ${names}`.slice(0, 500),
       previewToken: hashToken(token),
       plan: { undo: changesetId } as Prisma.InputJsonValue,

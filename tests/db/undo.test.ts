@@ -179,6 +179,32 @@ describe("undo of a changeset", () => {
     await expect(applyChanges(agentId, preview.token as string)).rejects.toMatchObject({ code: "not_found" });
   });
 
+  it("undoes an update of a show after the items went through the database (jsonb reorders keys)", async () => {
+    const show = await db.show.findFirstOrThrow();
+    const changeId = await save([{ op: "update", type: "Show", id: show.id, rev: show.rev, fields: { billedAs: "Billed name" } }]);
+    // Read the stored item back: jsonb keeps its own key order, not the order the code wrote.
+    const item = await db.changesetItem.findFirstOrThrow({ where: { changesetId: changeId } });
+    expect((item.after as { billedAs: string }).billedAs).toBe("Billed name");
+    await undo(changeId);
+    expect((await db.show.findUniqueOrThrow({ where: { id: show.id } })).billedAs).toBeNull();
+    expect((await db.changeset.findUniqueOrThrow({ where: { id: changeId } })).status).toBe("UNDONE");
+  });
+
+  it("saves the preview with the evidence of the change it undoes", async () => {
+    const changeId = await setSummary("New text.");
+    const preview = await previewUndo(agentId, changeId);
+    expect(preview.changesetId).not.toBeNull();
+    const saved = await db.changeset.findUniqueOrThrow({ where: { id: preview.changesetId as number } });
+    const original = await db.changeset.findUniqueOrThrow({ where: { id: changeId } });
+    expect(saved.status).toBe("PREVIEWED");
+    expect({ s: saved.sourceId, r: saved.recordingId, c: saved.contributorId, o: saved.ownKnowledge }).toEqual({
+      s: original.sourceId,
+      r: original.recordingId,
+      c: original.contributorId,
+      o: original.ownKnowledge,
+    });
+  });
+
   it("gives warnings and no token when the preview is refused", async () => {
     const first = await setSummary("First.");
     await setSummary("Second.");
