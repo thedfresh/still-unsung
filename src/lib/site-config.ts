@@ -17,4 +17,25 @@ export const MAIN_NAV: readonly { href: string; label: string }[] = [
   { href: "/places", label: "Places" },
   { href: "/bands", label: "Bands" },
   { href: "/people", label: "People" },
+  { href: "/about", label: "About" },
 ];
+
+/** The footer's own links: pages that exist but do not belong in the main menu. */
+export const FOOTER_NAV: readonly { href: string; label: string }[] = [
+  { href: "/credits", label: "Credits and rights" },
+  { href: "/credits#citing", label: "Citing the archive" },
+  { href: "/contact", label: "Contact" },
+];
+
+/**
+ * The Buttondown list (A6.4). The form posts to Buttondown's embed address for this list name.
+ * PLACEHOLDER: the user confirms the list name.
+ */
+export const NEWSLETTER_LIST = "stillunsung";
+export const NEWSLETTER_ACTION = `https://buttondown.com/api/emails/embed-subscribe/${NEWSLETTER_LIST}`;
+
+/** The contact address comes from the setting `CONTACT_EMAIL`, never from code. It is null when unset or invalid. */
+export function contactEmail(env: Record<string, string | undefined> = process.env): string | null {
+  const value = env.CONTACT_EMAIL?.trim();
+  return value && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? value : null;
+}
