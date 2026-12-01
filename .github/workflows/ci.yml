@@ -1,6 +1,9 @@
 # CI: runs on every pull request and every push to main.
 # Builds (type check + lint + Next build), runs the unit and database tests against a
-# throwaway Postgres 18, then the Playwright + axe checks at phone, tablet and desktop widths.
+# throwaway Postgres 18, then the Playwright + axe checks. A pull request runs them at desktop
+# width only, to keep PRs quick while the public pages are built; a push to main runs all three
+# widths (phone, tablet, desktop), so the full suite runs before anything goes to staging
+# (user, 2026-12-01). For final builds, drop the `--project=desktop` below to run all widths on PRs.
 #
 # A change that touches only docs (Markdown files, docs/, LICENSE) skips "Build and test".
 # A change that touches nothing a page can depend on (the legacy import, its tests and
@@ -107,9 +110,10 @@ jobs:
 
       - name: Playwright and accessibility tests
         if: needs.changes.outputs.app == 'true'
-        run: npm run test:e2e
-        # The browser suite grows with each public page; 6 minutes was reached at 5.9 (2026-12-01).
-        timeout-minutes: 10
+        # Pull requests: desktop only. Pushes to main: every width.
+        run: npm run test:e2e -- ${{ github.event_name == 'pull_request' && '--project=desktop' || '' }}
+        # The full suite took 10 minutes at three widths (2026-12-01); main gets the extra room.
+        timeout-minutes: 15
 
       - name: Upload Playwright report on failure
         if: failure()
