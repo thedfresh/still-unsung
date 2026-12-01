@@ -8,6 +8,7 @@ import { findCurrentUser } from "@/lib/data/users";
 import { parseId } from "@/lib/ids";
 import { entityKindOf } from "@/lib/entity-lists";
 import { listConfigBySlug } from "@/lib/lists/config";
+import { isRetiredView, showViewHref } from "@/lib/shows/show-views";
 
 /** The Auth.js session cookie: the secure name is used over HTTPS. */
 const SESSION_COOKIES = ["__Secure-authjs.session-token", "authjs.session-token"];
@@ -41,7 +42,13 @@ export async function proxy(request: NextRequest) {
     } catch {
       // A malformed escape is not a slug: it falls through to the 404.
     }
-    if (slug && (await publicShowExists(slug))) return NextResponse.next();
+    if (slug && (await publicShowExists(slug))) {
+      // The retired view answers with a permanent redirect to the plain address, the Show view.
+      if (isRetiredView(request.nextUrl.searchParams.get("view"))) {
+        return NextResponse.redirect(new URL(showViewHref(slug, "show"), request.url), 301);
+      }
+      return NextResponse.next();
+    }
     return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
   }
   const userId = await sessionUserId(request);

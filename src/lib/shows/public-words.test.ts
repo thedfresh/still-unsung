@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicDateParts, PublicShow } from "@/lib/data/public/show-types";
 import { jsonLdText, showJsonLd } from "@/lib/json-ld";
+import { set, show as baseShow, song, talk } from "@/lib/shows/test-objects";
 import { publicDate, showSummary } from "./public-words";
 
 const date = (over: Partial<PublicDateParts> = {}): PublicDateParts => ({
@@ -15,23 +16,7 @@ const date = (over: Partial<PublicDateParts> = {}): PublicDateParts => ({
   ...over,
 });
 
-const show = (over: Partial<PublicShow> = {}): PublicShow => ({
-  id: 1,
-  slug: "s",
-  date: date(),
-  timeLabel: null,
-  placeName: "Test Hall",
-  placeCertainty: "CONFIRMED",
-  billedAs: null,
-  band: null,
-  statusWords: null,
-  bill: [],
-  notes: [],
-  sets: [],
-  recordings: [],
-  updatedAt: new Date("2026-11-27T10:00:00Z"),
-  ...over,
-});
+const show = (over: Partial<PublicShow> = {}): PublicShow => baseShow({ date: date(), ...over });
 
 describe("publicDate", () => {
   it("writes a full date in words with an ISO value", () => {
@@ -60,29 +45,16 @@ describe("showSummary", () => {
     );
   });
 
-  it("counts sets, song segments and recordings, and leaves talk out of the count", () => {
-    const segment = (over: object) => ({
-      id: 1,
-      workTitle: "Song",
-      workIsHidden: false,
-      workCertainty: "CONFIRMED" as const,
-      delivery: null,
-      extent: "COMPLETE" as const,
-      portionNote: null,
-      joinsNext: false,
-      summary: null,
-      deliveredBy: null,
-      notes: [],
-      children: [],
-      ...over,
-    });
+  it("counts songs by the counting rules, names the fragments and counts recordings; talk is not a song", () => {
     const text = showSummary(
       show({
-        sets: [{ id: 1, label: "Set", band: null, notes: [], segments: [segment({}), segment({ workTitle: null, delivery: "SPOKEN" })] }],
+        sets: [set([song(1, "Song", { joinsNext: true }), song(2, "Other"), song(1, "Song"), talk("Hello"), song(3, "Heart Of Glass", { extent: "FRAGMENT" })])],
         recordings: [{ id: 1, type: null, taper: null, lengthMinutes: null, inCirculation: true, links: [] }],
       }),
     );
-    expect(text).toContain("1 set, 1 song segment, 1 recording");
+    expect(text).toBe(
+      "The archive records a show by Robert Hunter at Test Hall on November 14, 1980: 2 songs and a fragment of Heart Of Glass. The archive lists 1 recording of it.",
+    );
   });
 });
 

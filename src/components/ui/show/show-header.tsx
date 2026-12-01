@@ -48,6 +48,10 @@ export function ShowHeader({ show, prev, next }: { show: PublicShow; prev: Publi
       {date.iso && <p className="text-small text-body">Date: {date.iso}</p>}
       {show.billedAs && <p className="text-small italic text-body">Billed as: {show.billedAs}</p>}
       {show.statusWords && <p className="text-small font-medium text-ink">Status: {show.statusWords}</p>}
+      {show.groups.length > 0 && (
+        // A show group has no public page yet, so its name is plain text (CONVENTIONS section 14).
+        <p className="text-small text-body">Part of: {show.groups.map((group) => `${group.name} (${group.kind})`).join("; ")}</p>
+      )}
       {show.bill.length > 0 && (
         <section aria-label="Bill">
           <h2 className="sr-only">Bill</h2>

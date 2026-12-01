@@ -1,20 +1,17 @@
 import Link from "next/link";
 import { MarkdownBody } from "@/components/ui/markdown-body";
-import type { Setlist, SetlistRow, SetlistView } from "@/lib/shows/setlist";
+import { lineupText, type SetlistItem, type ShowSetlist } from "@/lib/shows/setlist";
+import type { ShowView } from "@/lib/shows/show-views";
+import { SHOW_VIEWS, showViewHref } from "@/lib/shows/show-views";
 
-const VIEWS: { view: SetlistView; label: string }[] = [
-  { view: "standard", label: "Standard" },
-  { view: "complete", label: "Complete" },
-];
-
-/** The switch between the two views. Plain links: it works with no JavaScript, and both views are real pages. */
-export function ViewSwitch({ slug, view }: { slug: string; view: SetlistView }) {
+/** The switch between the show page's views. Plain links: it works with no JavaScript, and each view is a real page. */
+export function ViewSwitch({ slug, view }: { slug: string; view: ShowView }) {
   return (
-    <nav aria-label="Setlist view" className="inline-flex rounded-control bg-surface p-0.5 text-small">
-      {VIEWS.map((item) => (
+    <nav aria-label="Show page views" className="inline-flex rounded-control bg-surface p-0.5 text-small">
+      {SHOW_VIEWS.map((item) => (
         <Link
           key={item.view}
-          href={item.view === "standard" ? `/shows/${slug}` : `/shows/${slug}?view=${item.view}`}
+          href={showViewHref(slug, item.view)}
           aria-current={item.view === view ? "page" : undefined}
           scroll={false}
           className={`inline-flex min-h-6 items-center rounded-control px-3 py-1 font-medium ${
@@ -28,7 +25,7 @@ export function ViewSwitch({ slug, view }: { slug: string; view: SetlistView }) 
   );
 }
 
-/** What follows a row: a segue mark, or a comma, or nothing after the last row. */
+/** What follows an item: a segue mark, or a comma, or nothing after the last item. */
 function Separator({ joins, last }: { joins: boolean; last: boolean }) {
   if (last) return null;
   return joins ? (
@@ -42,54 +39,76 @@ function Separator({ joins, last }: { joins: boolean; last: boolean }) {
   );
 }
 
-function Row({ row, last }: { row: SetlistRow; last: boolean }) {
+function Markers({ item }: { item: SetlistItem }) {
+  return item.footnotes.map((n) => (
+    <sup key={n} className="text-label">
+      <a href={`#footnote-${n}`} className="inline-block min-w-6 px-0.5 text-center text-gold-darker underline">
+        <span className="sr-only">Note </span>
+        {n}
+      </a>
+    </sup>
+  ));
+}
+
+function Item({ item, last }: { item: SetlistItem; last: boolean }) {
+  if (item.kind === "talk") {
+    return (
+      <li className="inline">
+        <a href={`#talk-${item.talkNumber}`} className="rounded-pill bg-surface px-2 py-0.5 text-small text-body underline">
+          {item.title}
+          <span className="sr-only">: stage talk, read its summary</span>
+        </a>
+        <Separator joins={item.joinsNext} last={last} />
+      </li>
+    );
+  }
   return (
-    <li className={row.children.length > 0 ? "block" : "inline"}>
-      <span className="font-medium text-ink">{row.title}</span>
-      {row.marks.length > 0 && <span className="text-small text-muted"> ({row.marks.join(", ")})</span>}
-      {row.footnotes.map((n) => (
-        <sup key={n} className="text-label">
-          <a id={`fnref-${n}-${row.id}`} href={`#footnote-${n}`} className="px-0.5 text-gold-darker underline">
-            <span className="sr-only">Footnote </span>[{n}]
-          </a>
-        </sup>
-      ))}
-      {row.children.length > 0 && (
-        <ol role="list" className="mt-1 ml-3 border-l-2 border-band-border pl-3 leading-8">
-          {row.children.map((child, i) => (
-            <Row key={child.id} row={child} last={i === row.children.length - 1} />
-          ))}
-        </ol>
+    <li className="inline">
+      <span className="font-medium text-ink">{item.title}</span>
+      {item.aside && <span className="text-small text-body"> ({item.aside})</span>}
+      <Markers item={item} />
+      {item.children.length > 0 && (
+        <>
+          {" "}
+          <span className="text-body">[</span>
+          <ol role="list" className="inline">
+            {item.children.map((child, i) => (
+              <Item key={child.id} item={child} last={i === item.children.length - 1} />
+            ))}
+          </ol>
+          <span className="text-body">]</span>
+        </>
       )}
-      <Separator joins={row.joinsNext} last={last} />
+      <Separator joins={item.joinsNext} last={last} />
     </li>
   );
 }
 
-/** The sets of a show, each with its rows. Plain server HTML. */
-export function SetlistView({ setlist }: { setlist: Setlist }) {
-  if (setlist.sets.length === 0) return <p className="text-muted italic">No setlist is known.</p>;
+/** The sets of a show, each as one running line of songs. Plain server HTML. */
+export function SetlistView({ setlist }: { setlist: ShowSetlist }) {
+  if (setlist.sets.length === 0) return <p className="text-body italic">No setlist is known.</p>;
   return (
     <div className="flex flex-col gap-4">
       {setlist.sets.map((set) => (
         <section key={set.id} aria-labelledby={`set-${set.id}`}>
           <h3 id={`set-${set.id}`} className="mb-1 font-semibold text-ink">
-            {set.label}
-            {set.band && <span className="ml-2 text-small font-normal text-muted">({set.band})</span>}
+            {set.label || "Set"}
+            {set.band && <span className="ml-2 text-small font-normal text-body">({set.band})</span>}
           </h3>
+          {set.lineup.length > 0 && <p className="mb-1 text-small text-body">Lineup for this set: {set.lineup.map(lineupText).join("; ")}</p>}
           {set.notes.map((note) => (
             <div key={note.id} className="mb-2 text-small italic text-body">
               <MarkdownBody source={note.body} />
             </div>
           ))}
-          {set.rows.length > 0 ? (
+          {set.items.length > 0 ? (
             <ol role="list" className="leading-8">
-              {set.rows.map((row, i) => (
-                <Row key={row.id} row={row} last={i === set.rows.length - 1} />
+              {set.items.map((item, i) => (
+                <Item key={item.id} item={item} last={i === set.items.length - 1} />
               ))}
             </ol>
           ) : (
-            <p className="text-muted italic">No songs are known for this set.</p>
+            <p className="text-body italic">No songs are known for this set.</p>
           )}
         </section>
       ))}

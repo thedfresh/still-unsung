@@ -1,29 +1,32 @@
 /**
- * Setlist rows for the public show page, derived from the public segments. Pure functions: no
- * database, no React. One place holds the rules for the two views:
+ * The setlist of the Show view, derived from the public segments. Pure functions: no database,
+ * no React. The rules (the view-level grid, column "Show"):
  *
- * - **standard:** the songs in order, with a segue mark between segments that run together.
- *   Fragments (teases) are left out. A partial or aborted song says so in words.
- * - **complete:** every song segment, fragments included, with its delivery and extent in words
- *   and numbered footnotes (the portion description and the public notes of the segment).
- *
- * Talk segments are never in the setlist: the stage talk list shows them.
+ * - Each set reads as one running line of songs: ">" for a segue, a comma otherwise.
+ * - Every song is there, fragments included. A footnote marker carries what the title cannot:
+ *   partial, fragment, cut, gap on the recording, who sang when not Hunter, a guest, a public
+ *   note. One text has one footnote, however many songs share it.
+ * - Certainty other than "confirmed" shows in words after the title, never only in a footnote.
+ * - "To the tune of" shows after the title.
+ * - Talk and interview segments are not songs: the line marks where each fell, and the Stage
+ *   talk section shows its summary (never the words as heard).
+ * - A container shows with what it holds, in brackets after its name.
  */
-import type { PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
-import { dropWithJoins } from "@/lib/shows/join-chain";
+import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
+import { isTalk } from "@/lib/shows/numbering";
 import { certaintyNote, deliveryWords } from "@/lib/shows/review-words";
 
-export type SetlistView = "standard" | "complete";
-
-export interface SetlistRow {
+export interface SetlistItem {
   id: number;
+  kind: "song" | "talk";
   title: string;
-  /** Words after the title, such as "fragment" or "sung a cappella". Never a symbol alone. */
-  marks: string[];
+  /** Short words after the title, such as "to the tune of …". */
+  aside: string | null;
   footnotes: number[];
-  /** The row runs into the next row of its level. */
+  /** The number of the Stage talk entry, for a talk item. */
+  talkNumber: number | null;
   joinsNext: boolean;
-  children: SetlistRow[];
+  children: SetlistItem[];
 }
 
 export interface SetlistSet {
@@ -31,129 +34,172 @@ export interface SetlistSet {
   label: string;
   band: string | null;
   notes: PublicNote[];
-  rows: SetlistRow[];
+  lineup: PublicLineupLine[];
+  items: SetlistItem[];
 }
 
 export interface Footnote {
   number: number;
-  /** Plain text for a portion description, Markdown for a public note. */
+  /** Plain text, or Markdown for a public note. */
   text: string;
   markdown: boolean;
 }
 
-export interface Setlist {
+export interface StageTalkEntry {
+  number: number;
+  id: number;
+  /** The interview's title, for an interview segment. */
+  title: string | null;
+  summary: string | null;
+  setLabel: string;
+}
+
+export interface ShowSetlist {
   sets: SetlistSet[];
   footnotes: Footnote[];
-  /** True when the complete view shows rows or marks that the standard view leaves out. */
-  hasMoreInComplete: boolean;
+  talk: StageTalkEntry[];
 }
 
-/** A talk segment: spoken, with no work. */
-export function isTalk(segment: PublicSegment): boolean {
-  return segment.delivery === "SPOKEN" && segment.workTitle === null && !segment.workIsHidden;
-}
-
-/** The title of a row. A work that is not public never shows its title. */
+/** The title of a song item. A work that is not public never shows its title. */
 function titleOf(segment: PublicSegment): string {
   if (segment.workIsHidden) return "Title not public";
   if (segment.workTitle !== null) return `${segment.workTitle}${certaintyNote(segment.workCertainty)}`;
-  return segment.delivery === "RECORDING_PLAYED" ? "Recording played" : "Unknown song";
+  if (segment.delivery === "RECORDING_PLAYED") return "Recording played";
+  return segment.children.length > 0 ? "Medley" : "Unknown song";
 }
 
-function marksOf(segment: PublicSegment, view: SetlistView): string[] {
-  const marks: string[] = [];
-  if (segment.extent === "PARTIAL") marks.push("partial");
-  if (segment.extent === "ABORTED") marks.push("aborted");
-  if (view === "complete") {
-    if (segment.extent === "FRAGMENT") marks.push("fragment");
-    const delivery = segment.delivery === "SUNG" ? null : deliveryWords(segment.delivery);
-    if (delivery) marks.push(delivery);
+function asideOf(segment: PublicSegment): string | null {
+  if (!segment.tuneFrom) return null;
+  return `to the tune of ${segment.tuneFrom.title ?? "a song whose title is not public"}${certaintyNote(segment.tuneFrom.certainty)}`;
+}
+
+/** A lineup line in words: "Jane Doe (bass), guest" or "John Roe, absent (probable)". */
+export function lineupText(line: PublicLineupLine): string {
+  const instruments = line.instruments.length > 0 ? ` (${line.instruments.join(", ")})` : "";
+  const role = line.role === "member" ? "" : `, ${line.role}`;
+  return `${line.name}${instruments}${role}${certaintyNote(line.certainty)}`;
+}
+
+const PLAYED: Record<string, string> = {
+  PROBABLE: "Probably played: reported, but not on the known recording.",
+  POSSIBLE: "Possibly played: reported, but not on the known recording.",
+  UNKNOWN: "Not known if it was played.",
+};
+
+function extentNotes(segment: PublicSegment): string[] {
+  const portion = segment.portionNote ? `: ${segment.portionNote}` : "";
+  switch (segment.extent) {
+    case "PARTIAL":
+      return [`Partial${portion || ": only part of the song"}.`];
+    case "FRAGMENT":
+      return [`A fragment or tease${portion}. It is not counted as a song.`];
+    case "ABORTED":
+      return [`Aborted: started, then stopped${portion}. It is not counted as a song.`];
+    default:
+      return segment.portionNote ? [`Portion: ${segment.portionNote}.`] : [];
   }
-  return marks;
+}
+
+function deliveryNotes(segment: PublicSegment): string[] {
+  switch (segment.delivery) {
+    case "SUNG_A_CAPPELLA":
+      return ["Sung a cappella."];
+    case "PLAYED":
+      return ["Played with no words."];
+    case "SPOKEN":
+      return ["Spoken, not sung."];
+    case "RECORDING_PLAYED":
+      return ["A recording played on air, not a live performance. It is not counted as a song."];
+    default:
+      return [];
+  }
+}
+
+function peopleNotes(segment: PublicSegment): string[] {
+  const out: string[] = [];
+  for (const vocal of segment.vocals) {
+    if (vocal.role !== "LEAD" || vocal.scoped) continue;
+    out.push(vocal.name ? `Sung by ${vocal.name}.` : "Sung by another singer, who is not named.");
+  }
+  if (segment.deliveredBy) {
+    const verb = (deliveryWords(segment.delivery) ?? "performed") === "sung" ? "Sung" : "Performed";
+    out.push(`${verb} by ${segment.deliveredBy}${certaintyNote(segment.deliveredByCertainty)}.`);
+  }
+  for (const line of segment.lineup) {
+    out.push(line.role === "absent" ? `Without ${lineupText({ ...line, role: "member" })}.` : `With ${lineupText(line)}.`);
+  }
+  return out;
+}
+
+/** The plain-text footnotes of one song, in a fixed order. */
+export function songNotes(segment: PublicSegment): string[] {
+  const out = [...extentNotes(segment), ...deliveryNotes(segment)];
+  const played = segment.playedCertainty === "CONFIRMED" ? null : PLAYED[segment.playedCertainty];
+  if (played) out.push(played);
+  if (segment.cutAtStart) out.push("The recording starts after the song began.");
+  if (segment.cutAtEnd) out.push("The recording stops before the song ended.");
+  if (segment.hasGaps) out.push("The recording has a gap in this song.");
+  return [...out, ...peopleNotes(segment)];
 }
 
 class FootnoteList {
   readonly list: Footnote[] = [];
   private readonly byText = new Map<string, number>();
 
-  /** One footnote for one text, however many rows share it. */
   number(text: string, markdown: boolean): number {
-    const known = this.byText.get(`${markdown}:${text}`);
+    const key = `${markdown}:${text}`;
+    const known = this.byText.get(key);
     if (known !== undefined) return known;
     const number = this.list.length + 1;
     this.list.push({ number, text, markdown });
-    this.byText.set(`${markdown}:${text}`, number);
+    this.byText.set(key, number);
     return number;
   }
 }
 
-function keepInView(segment: PublicSegment, view: SetlistView): boolean {
-  return !isTalk(segment) && (view === "complete" || segment.extent !== "FRAGMENT");
+interface Builder {
+  footnotes: FootnoteList;
+  talk: StageTalkEntry[];
+  setLabel: string;
 }
 
-function buildRows(segments: PublicSegment[], view: SetlistView, notes: FootnoteList): SetlistRow[] {
-  return dropWithJoins(segments, (segment) => keepInView(segment, view)).map((segment): SetlistRow => {
-    const footnotes: number[] = [];
-    if (view === "complete") {
-      if (segment.portionNote) footnotes.push(notes.number(segment.portionNote, false));
-      for (const note of segment.notes) footnotes.push(notes.number(note.body, true));
+function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
+  return segments.map((segment): SetlistItem => {
+    if (isTalk(segment)) {
+      const number = b.talk.length + 1;
+      b.talk.push({ number, id: segment.id, title: segment.workTitle, summary: segment.summary, setLabel: b.setLabel });
+      return { id: segment.id, kind: "talk", title: `Talk ${number}`, aside: null, footnotes: [], talkNumber: number, joinsNext: segment.joinsNext, children: [] };
     }
+    const footnotes = [
+      ...songNotes(segment).map((text) => b.footnotes.number(text, false)),
+      ...segment.notes.map((note) => b.footnotes.number(note.body, true)),
+    ];
     return {
       id: segment.id,
+      kind: "song",
       title: titleOf(segment),
-      marks: marksOf(segment, view),
+      aside: asideOf(segment),
       footnotes,
+      talkNumber: null,
       joinsNext: segment.joinsNext,
-      children: buildRows(segment.children, view, notes),
+      children: buildItems(segment.children, b),
     };
   });
 }
 
-function anyIn(segments: PublicSegment[], test: (segment: PublicSegment) => boolean): boolean {
-  return segments.some((segment) => test(segment) || anyIn(segment.children, test));
-}
-
-/** The setlist of a show in one view. */
-export function buildSetlist(sets: PublicSet[], view: SetlistView): Setlist {
-  const notes = new FootnoteList();
+/** The setlist of the Show view, its footnotes and its stage talk, in show order. */
+export function buildShowSetlist(sets: PublicSet[]): ShowSetlist {
+  const footnotes = new FootnoteList();
+  const talk: StageTalkEntry[] = [];
   const out = sets.map(
     (set): SetlistSet => ({
       id: set.id,
       label: set.label,
       band: set.band,
       notes: set.notes,
-      rows: buildRows(set.segments, view, notes),
+      lineup: set.lineup,
+      items: buildItems(set.segments, { footnotes, talk, setLabel: set.label }),
     }),
   );
-  const hasMoreInComplete = sets.some((set) =>
-    anyIn(
-      set.segments,
-      (segment) =>
-        !isTalk(segment) &&
-        (segment.extent === "FRAGMENT" ||
-          (segment.delivery !== null && segment.delivery !== "SUNG") ||
-          Boolean(segment.portionNote) ||
-          segment.notes.length > 0),
-    ),
-  );
-  return { sets: out, footnotes: notes.list, hasMoreInComplete };
-}
-
-export interface StageTalkEntry {
-  id: number;
-  summary: string;
-  setLabel: string;
-}
-
-/** The public summary of each talk segment, in order across the sets. A talk with no summary has no entry. */
-export function stageTalk(sets: PublicSet[]): StageTalkEntry[] {
-  const out: StageTalkEntry[] = [];
-  const walk = (segments: PublicSegment[], setLabel: string) => {
-    for (const segment of segments) {
-      if (isTalk(segment) && segment.summary) out.push({ id: segment.id, summary: segment.summary, setLabel });
-      walk(segment.children, setLabel);
-    }
-  };
-  for (const set of sets) walk(set.segments, set.label);
-  return out;
+  return { sets: out, footnotes: footnotes.list, talk };
 }
