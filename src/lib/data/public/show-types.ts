@@ -38,6 +38,8 @@ export interface PublicSegment {
   workId: number | null;
   /** The work's title. Null when the segment has no work, or when the work is not public. */
   workTitle: string | null;
+  /** The work's slug, for the link to its song page. Null when the work is not public or has none. */
+  workSlug: string | null;
   workIsHidden: boolean;
   workCertainty: PublicCertainty;
   /** False when the work's kind is not counted by default (an interview, a poem). */

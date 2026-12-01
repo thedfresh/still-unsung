@@ -64,6 +64,12 @@ describe("buildShowSetlist", () => {
   it("never shows a private work's title", () => {
     const item = buildShowSetlist([set([segment({ workId: null, workTitle: null, workIsHidden: true })])]).sets[0].items[0];
     expect(item.title).toBe("Title not public");
+    expect(item.href).toBeNull();
+  });
+
+  it("links a song to its song page when the work has a slug, and talk never", () => {
+    const sets = buildShowSetlist([set([song(1, "Sugaree", { workSlug: "sugaree" }), song(2, "No Page"), talk("Hello.")])]).sets;
+    expect(sets[0].items.map((item) => item.href)).toEqual(["/songs/sugaree", null, null]);
   });
 });
 

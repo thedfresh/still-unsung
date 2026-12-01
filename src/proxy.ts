@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClosedAdapter } from "@/lib/data/auth-adapter";
 import { changesetExists } from "@/lib/data/changes/pending";
 import { publicShowExists } from "@/lib/data/public/show";
+import { publicWorkExists } from "@/lib/data/public/work";
 import { entityExists } from "@/lib/data/entity-lists";
 import { showExists } from "@/lib/data/shows/review";
 import { findCurrentUser } from "@/lib/data/users";
@@ -24,6 +25,16 @@ async function sessionUserId(request: NextRequest): Promise<string | null> {
   return null;
 }
 
+/** The slug in a public path such as `/songs/<slug>`, or "" when the escape is malformed. */
+function slugOf(request: NextRequest): string {
+  try {
+    return decodeURIComponent(request.nextUrl.pathname.split("/")[2] ?? "");
+  } catch {
+    // A malformed escape is not a slug: it falls through to the 404.
+    return "";
+  }
+}
+
 /**
  * A real HTTP 404 for a bad or unknown show ID on the admin show page. With Cache Components a
  * page streams after its prerendered shell, so `notFound()` inside the page can only show the
@@ -34,14 +45,15 @@ async function sessionUserId(request: NextRequest): Promise<string | null> {
  * only decides the status: the page still checks the sign-in itself.
  */
 export async function proxy(request: NextRequest) {
+  // The public song page: an unknown or private slug is a real 404 for everyone (HSA-252).
+  if (request.nextUrl.pathname.startsWith("/songs/")) {
+    const slug = slugOf(request);
+    if (slug && (await publicWorkExists(slug))) return NextResponse.next();
+    return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
+  }
   // The public show page: an unknown or private slug is a real 404 for everyone.
   if (request.nextUrl.pathname.startsWith("/shows/")) {
-    let slug = "";
-    try {
-      slug = decodeURIComponent(request.nextUrl.pathname.split("/")[2] ?? "");
-    } catch {
-      // A malformed escape is not a slug: it falls through to the 404.
-    }
+    const slug = slugOf(request);
     if (slug && (await publicShowExists(slug))) {
       // The retired view answers with a permanent redirect to the plain address, the Show view.
       if (isRetiredView(request.nextUrl.searchParams.get("view"))) {
@@ -79,4 +91,5 @@ export const config = { matcher: [
     "/admin/changes/pending/:id",
     "/admin/lists/:list",
     "/shows/:slug",
+    "/songs/:slug",
   ] };

@@ -13,6 +13,7 @@
  * - A container shows with what it holds, in brackets after its name.
  */
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
+import { publicHref } from "@/lib/record-links";
 import { isTalk } from "@/lib/shows/numbering";
 import { certaintyNote, deliveryWords } from "@/lib/shows/review-words";
 
@@ -20,6 +21,8 @@ export interface SetlistItem {
   id: number;
   kind: "song" | "talk";
   title: string;
+  /** The song page of the work, when the work is public and has a slug (HSA-252). */
+  href: string | null;
   /** Short words after the title, such as "to the tune of …". */
   aside: string | null;
   footnotes: number[];
@@ -171,7 +174,7 @@ function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
     if (isTalk(segment)) {
       const number = b.talk.length + 1;
       b.talk.push({ number, id: segment.id, title: segment.workTitle, summary: segment.summary, words: b.talkWords.get(segment.id) ?? null, setLabel: b.setLabel });
-      return { id: segment.id, kind: "talk", title: `Talk ${number}`, aside: null, footnotes: [], talkNumber: number, joinsNext: segment.joinsNext, children: [] };
+      return { id: segment.id, kind: "talk", title: `Talk ${number}`, href: null, aside: null, footnotes: [], talkNumber: number, joinsNext: segment.joinsNext, children: [] };
     }
     const footnotes = [
       ...songNotes(segment).map((text) => b.footnotes.number(text, false)),
@@ -181,6 +184,7 @@ function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
       id: segment.id,
       kind: "song",
       title: titleOf(segment),
+      href: publicHref("Work", segment.workSlug),
       aside: asideOf(segment),
       footnotes,
       talkNumber: null,

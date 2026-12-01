@@ -40,6 +40,7 @@ function segmentOf(row: PublicSegmentRow, joinsNext: boolean, parts: SegmentPart
     id: row.id,
     workId: work?.id ?? null,
     workTitle: work?.title ?? null,
+    workSlug: work?.slug ?? null,
     workIsHidden: row.work !== null && !row.work.entity.isPublic,
     workCertainty: row.workCertainty,
     // A segment with no work (an unknown song, talk) is not held back by a work kind.

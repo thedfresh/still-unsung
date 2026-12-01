@@ -1,5 +1,6 @@
 import { MarkdownBody } from "@/components/ui/markdown-body";
 import type { DetailLine, DetailsRow, DetailsSet, ReadingPiece } from "@/lib/shows/details";
+import { SongTitle } from "./song-title";
 import { SourceMarks } from "./source-marks";
 
 /**
@@ -77,10 +78,10 @@ function Talk({ row }: { row: DetailsRow }) {
 
 function Song({ row }: { row: DetailsRow }) {
   return (
-    <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2 py-1">
+    <li id={`segment-${row.id}`} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2 py-1">
       <RowNumber row={row} />
       <div className="min-w-0">
-        <span className="font-medium text-ink">{row.title}</span>
+        <SongTitle title={row.title} href={row.href} />
         {row.continued && <span className="text-small text-body"> (continued)</span>}
         {row.aside && <span className="text-small text-body"> ({row.aside})</span>}
         <SourceMarks notes={row.sourceNotes} />
@@ -191,10 +192,10 @@ function Reading({ id, piece }: { id: number; piece: ReadingPiece }) {
 
 function Piece({ row }: { row: DetailsRow }) {
   return (
-    <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2 py-1">
+    <li id={`segment-${row.id}`} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2 py-1">
       <RowNumber row={row} />
       <div className="min-w-0">
-        <span className="font-medium text-ink">{row.title}</span>
+        <SongTitle title={row.title} href={row.href} />
         <SourceMarks notes={row.sourceNotes} />
         <Segue row={row} />
         <Facts row={row} />

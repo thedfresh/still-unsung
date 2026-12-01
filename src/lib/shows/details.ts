@@ -25,6 +25,7 @@ import type {
 } from "@/lib/data/public/show-types";
 import { isTalk, numberSongs, type SongNumber } from "@/lib/shows/numbering";
 import { isOpeningWords, isRefrain, passageWords } from "@/lib/shows/passage-words";
+import { publicHref } from "@/lib/record-links";
 import { certaintyNote } from "@/lib/shows/review-words";
 import { lineupText, songNotes } from "@/lib/shows/setlist";
 
@@ -41,6 +42,8 @@ export interface DetailsRow {
   number: number | null;
   continued: boolean;
   title: string;
+  /** The song page of the work, when the work is public and has a slug (HSA-252). */
+  href: string | null;
   /** Short words after the title, such as "to the tune of …". */
   aside: string | null;
   /** What the Show view puts in footnotes: partial, cut, who sang, a guest. */
@@ -306,6 +309,7 @@ function buildRow(segment: PublicSegment, b: Builder): DetailsRow {
     number: n && !n.continued ? n.number : null,
     continued: n?.continued ?? false,
     title: titleOf(segment),
+    href: publicHref("Work", segment.workSlug),
     aside: asideOf(segment),
     notes: segment.notes,
     joinsNext: segment.joinsNext,
@@ -321,6 +325,7 @@ function buildRow(segment: PublicSegment, b: Builder): DetailsRow {
       ...base,
       kind: "talk",
       title: segment.workTitle ? `From the interview ${segment.workTitle}` : "Stage talk",
+      href: null,
       facts: songNotes(segment).filter((fact) => !fact.startsWith("Spoken")),
       lines: names.length > 0 ? [{ label: "Names", items: names }] : [],
       text: d.wordsAsHeard ?? segment.summary,

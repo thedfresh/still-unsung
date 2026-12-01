@@ -14,8 +14,8 @@ const ADMIN_PATH: Record<string, string> = {
   Place: "places",
 };
 
-/** The record types that have a public page. Only shows so far; the page is found by slug. */
-const PUBLIC_PATH: Record<string, string> = { Show: "shows" };
+/** The record types that have a public page, found by slug: shows, and works at `/songs` (HSA-252). */
+const PUBLIC_PATH: Record<string, string> = { Show: "shows", Work: "songs" };
 
 /** The admin page of a record, or null when its type has none yet. */
 export function adminHref(type: string, id: number): string | null {
