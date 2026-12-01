@@ -3,6 +3,7 @@ import { withType, type Row } from "@/lib/changes/labels";
 import { countList } from "@/lib/changes/readout";
 import { isList, MODEL, modelInfo, usesEntityPublicFlag } from "@/lib/content-access";
 import { shownNamesProblem, type FieldValue, type ParsedEdit } from "@/lib/validation/content";
+import { rewriteBacklinks } from "@/lib/data/backlinks";
 import { placeSegment } from "@/lib/data/changes/placement";
 import { delegateOf, labelRow, readRow, type Tx } from "@/lib/data/changes/rows";
 
@@ -123,6 +124,12 @@ async function checkPassageMove(tx: Tx, index: number, passageId: number): Promi
   }
 }
 
+/** Item 52: a note or guide page keeps its backlinks in step with its text, in the same transaction. */
+async function syncBacklinks(tx: Tx, type: string, row: Row): Promise<void> {
+  if (type === "Note") await rewriteBacklinks(tx, { fromNoteId: row.id as number }, String(row.body ?? ""));
+  if (type === "GuidePage") await rewriteBacklinks(tx, { fromGuidePageId: row.id as number }, String(row.body ?? ""));
+}
+
 /** Work names: the resulting row must keep the shown names inside the other names. */
 function checkWorkNames(index: number, row: Row): void {
   const problem = shownNamesProblem(row);
@@ -145,6 +152,7 @@ async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
   const after = (await readRow(tx, edit.type, id)) ?? JSON.parse(JSON.stringify(created));
   if (edit.type === "Credit") await checkCreditPassage(tx, index, after);
   if (edit.type === "Work") checkWorkNames(index, after);
+  await syncBacklinks(tx, edit.type, after);
   return { index, op: "create", type: edit.type, id, expectedRev: null, before: null, after };
 }
 
@@ -167,6 +175,7 @@ async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
   if (edit.type === "Credit") await checkCreditPassage(tx, index, after);
   if (edit.type === "Work") checkWorkNames(index, after);
   if (edit.type === "Passage" && after.workId !== before.workId) await checkPassageMove(tx, index, id);
+  await syncBacklinks(tx, edit.type, after);
   return { index, op: "update", type: edit.type, id, expectedRev: edit.rev ?? null, before, after };
 }
 

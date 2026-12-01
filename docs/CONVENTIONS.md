@@ -416,6 +416,14 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   changed, gone or taken), the page shows the message as a warning, not an error. An applied
   change links to the page of the Changes log that lists it. The page does not apply or discard.
   (test: `tests/db/pending-preview.test.ts`, `tests/e2e/agent-mcp.spec.ts`)
+- **Backlinks** (item 52, HSA-220). `writeEdits` rewrites a note's or guide page's `Backlink` rows
+  on every create and update, in the same transaction, so the admin save, the MCP apply and any
+  later undo all write them. A delete needs no step: the rows cascade. `readLinks`
+  (`src/lib/wikilinks.ts`) reads the text; the legacy import uses the same reader and
+  `backlinkTargets` (`src/lib/data/backlinks.ts`). A date, `song:`, `band:`, `musician:`,
+  `venue:`, `guide:` and `segment:` link gives a row when one record matches. Other links give no
+  row. An external URL gives a row with `url`. (test: `tests/db/backlinks.test.ts`,
+  `src/lib/wikilinks.test.ts`)
 - **Not built yet:** the call to the cache-refresh route after an apply (no cached page reads
   content yet; section 5), undo, and merge.
 
