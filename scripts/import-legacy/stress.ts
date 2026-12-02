@@ -1,4 +1,4 @@
-import { countsAsPerformance } from "../../src/lib/counting.ts";
+import { countsAsPerformance } from "../../src/lib/counting/delivery.ts";
 import type { Ctx } from "./context.ts";
 import { bool, dateOf, normalizeName, num, str, type Row } from "./rules.ts";
 

@@ -379,6 +379,83 @@ view ShowOrder {
   @@map("show_order")
 }
 
+/// HSA-265: the facts of each segment for counting, a database view (migration
+/// `20261202150000_counting_facts`). Read them only through `src/lib/data/counting/`.
+/// `counted`: a song-like segment (not talk, not a container, not a recording played, a work kind
+/// that counts), complete or partial, in a set that counts. `fragment`: the same, but a fragment
+/// or aborted. `songNumber`: the show page's number, one per work per show, for counted public
+/// segments; `takesNumber` marks the first segment of the work, the others continue it.
+view SegmentFact {
+  id                Int      @unique
+  showId            Int
+  setId             Int
+  setPosition       Int
+  /// The sort keys from the top of the set: the segment's place in tree order (internal).
+  path              String
+  parentId          Int?
+  workId            Int?
+  extent            Extent
+  /// The delivery in force: the segment's, else the work's default, else sung (item 101).
+  delivery          Delivery
+  setCounts         Boolean
+  isTalk            Boolean
+  isContainer       Boolean
+  isRecordingPlayed Boolean
+  workKindCounts    Boolean
+  songLike          Boolean
+  counted           Boolean
+  fragment          Boolean
+  /// Public by the visibility rule (`segment_visibility`), through its set, show and parents.
+  visible           Boolean
+  songNumber        Int?
+  takesNumber       Boolean
+
+  @@map("segment_facts")
+}
+
+/// HSA-265: the facts of each show for counting, a database view (migration
+/// `20261202150000_counting_facts`). `counts`: not canceled or spurious, of a show type that
+/// counts. `inGaps`: public, counts and has a counted public segment; `gapIndex` numbers those
+/// shows in the show order. `visible`: public by the visibility rule.
+view ShowCountFact {
+  id       Int     @unique
+  ordinal  Int
+  visible  Boolean
+  counts   Boolean
+  hasPlay  Boolean
+  inGaps   Boolean
+  gapIndex Int?
+
+  @@map("show_count_facts")
+}
+
+/// HSA-265: one row per work per show, a database view (migration
+/// `20261202150000_counting_facts`). `countedPlay`: a counted public segment at a public show
+/// that counts. `countedHeard`: the same, or a fragment, tease or quote. `gap` (counted plays
+/// only, not the debut): the shows in gaps since the previous counted play. `rawSegments`: every
+/// segment of the work in the show, public or not (the admin's raw count).
+view WorkShowFact {
+  workId       Int
+  showId       Int
+  ordinal      Int
+  segmentId    Int?
+  played       Boolean
+  heard        Boolean
+  fragmentOnly Boolean
+  showVisible  Boolean
+  showCounts   Boolean
+  countedPlay  Boolean
+  countedHeard Boolean
+  gap          Int?
+  debut        Boolean
+  lastPlay     Boolean
+  firstHeard   Boolean
+  rawSegments  Int
+
+  @@unique([workId, showId])
+  @@map("work_show_facts")
+}
+
 // =============================================================================
 // SHOWS (proposal section 2, "Shows")
 // =============================================================================

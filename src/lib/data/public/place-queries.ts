@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { COUNTED_SHOWS_SQL } from "@/lib/data/counting";
 import { joinShowOrder } from "@/lib/data/order";
 import { ENTITY_FLAG, isPublicSql, PUBLIC_ENTITY } from "@/lib/data/visibility";
 import { JOIN, publicRead, SHOW_LINE } from "./selects";
@@ -7,48 +8,13 @@ import { JOIN, publicRead, SHOW_LINE } from "./selects";
  * The queries behind the public place pages (HSA-253). Each function is one query. Every select is
  * explicit and lists public fields only.
  *
- * One counting rule for the shows of a place (data-model item 80, HSA-185): a public show at a
- * public place, not spurious or canceled, and not of a show type that stays out of the stats (a
- * studio session; the old count included studio dates). A count at a place includes every place
- * inside it, at any depth, but a show at a private place counts nowhere (HSA-269). The rules still
- * open in HSA-29 (partial dates, unknown status) are not applied, and the pages say the counts are
- * provisional.
+ * The shows of a place are counted once, in the counting module (`src/lib/data/counting/`): a
+ * counted show at a public place, rolled up the place tree (HSA-185). A show at a private place
+ * counts nowhere (HSA-269).
  */
-const COUNTED_SHOWS = Prisma.sql`
-  FROM shows sh
-  LEFT JOIN show_types sht ON sht.id = sh."showTypeId"
-  WHERE ${isPublicSql("sh.id")} AND ${isPublicSql('sh."placeId"')}
-    AND sh.status NOT IN ('SPURIOUS', 'CANCELED')
-    AND (sht.id IS NULL OR sht."includeInStats")`;
+const COUNTED_SHOWS = Prisma.sql`${COUNTED_SHOWS_SQL} AND ${isPublicSql('sh."placeId"')}`;
 
-export interface PlaceCountRow {
-  placeId: number;
-  /** Counted shows at the place and at every place inside it. */
-  total: number;
-  /** Counted shows at the place itself. */
-  direct: number;
-}
-
-/**
- * The count of every place, at each level of the tree, in one query. `UNION` (not `UNION ALL`)
- * stops a loop if a place were ever made its own ancestor.
- */
-export function loadPlaceCounts(db: PrismaClient): Promise<PlaceCountRow[]> {
-  return db.$queryRaw<PlaceCountRow[]>(Prisma.sql`
-    WITH RECURSIVE counted AS (
-      SELECT sh."placeId" AS pid, count(*)::int AS n ${COUNTED_SHOWS} GROUP BY sh."placeId"
-    ),
-    inside(root, id) AS (
-      SELECT p.id, p.id FROM places p
-      UNION
-      SELECT i.root, c.id FROM inside i JOIN places c ON c."parentId" = i.id
-    )
-    SELECT i.root AS "placeId",
-      COALESCE(sum(c.n), 0)::int AS total,
-      COALESCE(sum(c.n) FILTER (WHERE i.id = i.root), 0)::int AS direct
-    FROM inside i LEFT JOIN counted c ON c.pid = i.id
-    GROUP BY i.root`);
-}
+export { showsAtPlaces as loadPlaceCounts, type PlaceCountRow } from "@/lib/data/counting";
 
 export interface PlaceShowOrderRow {
   showId: number;

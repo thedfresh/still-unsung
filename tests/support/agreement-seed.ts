@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { addSegment, addSet, addShow, entity, row, songWorkKind, type ShowSpec, type SongSpec } from "./show-builder";
+import { addSegment, addSet, addShow, entity, listValue, row, songWorkKind, type ShowSpec, type SongSpec } from "./show-builder";
 
 /**
  * The agreement fixture (docs/CONVENTIONS.md, "Guardrails"): one invented archive with the hard
@@ -19,13 +19,18 @@ import { addSegment, addSet, addShow, entity, row, songWorkKind, type ShowSpec, 
  * - `privateSet`: 1979-05-20; the other song in a public set, the song in a private second set.
  * - `canceled`: 1979-06-06; a canceled show with the song complete in its setlist.
  * - `canceledEmpty`: 1979-07-07; a canceled show with no setlist at all (the common real case).
+ * - `afterGap`: 1979-08-08; the song complete after three counted shows without it, and the debut
+ *   of the later song.
+ *
+ * The later song is first heard before its debut: as a fragment in `fragment`, then quoted (a
+ * public "quotes" reference) by the other song in `privateSet`; it debuts in `afterGap`.
  */
-export type AgreementCase = "yearOnly" | "early" | "late" | "fragment" | "privateSegment" | "privateSet" | "canceled" | "canceledEmpty";
+export type AgreementCase = "yearOnly" | "early" | "late" | "fragment" | "privateSegment" | "privateSet" | "canceled" | "canceledEmpty" | "afterGap";
 
 export interface AgreementFixture {
   tag: string;
-  works: { song: number; other: number; medley: number };
-  workSlugs: { song: string; other: string; medley: string };
+  works: { song: number; other: number; medley: number; later: number };
+  workSlugs: { song: string; other: string; medley: string; later: string };
   shows: Record<AgreementCase, number>;
   showSlugs: Record<AgreementCase, string>;
   /**
@@ -42,6 +47,8 @@ export interface AgreementFixture {
     private: number;
     inPrivateContainer: number;
     inPrivateSet: number;
+    laterFragment: number;
+    quoting: number;
   };
   /** The private set. */
   privateSet: number;
@@ -52,7 +59,7 @@ export async function seedAgreement(): Promise<AgreementFixture> {
   const workKindId = await songWorkKind();
   const setTypeId = await row("set_types", ["name", "displayName"], [`set ${tag}`, ""], false);
 
-  const workSlugs = { song: `agreement-song-${tag}`, other: `agreement-other-${tag}`, medley: `agreement-medley-${tag}` };
+  const workSlugs = { song: `agreement-song-${tag}`, other: `agreement-other-${tag}`, medley: `agreement-medley-${tag}`, later: `agreement-later-${tag}` };
   const work = async (title: string, slug: string) => {
     const id = await entity("WORK");
     await row("works", ["id", "title", "slug", "workKindId"], [id, title, slug, workKindId]);
@@ -62,6 +69,7 @@ export async function seedAgreement(): Promise<AgreementFixture> {
     song: await work(`Agreement Song ${tag}`, workSlugs.song),
     other: await work(`Other Song ${tag}`, workSlugs.other),
     medley: await work(`Agreement Medley ${tag}`, workSlugs.medley),
+    later: await work(`Agreement Later ${tag}`, workSlugs.later),
   };
 
   // A show, with a setlist only when `withSet` is true. Segments take sort keys in call order.
@@ -93,6 +101,7 @@ export async function seedAgreement(): Promise<AgreementFixture> {
   const fragmentShow = await show("fragment", { date: [1979, 4, 2] });
   await fragmentShow.segment({ workId: works.other });
   const fragment = await fragmentShow.segment({ workId: works.song, extent: "FRAGMENT" });
+  const laterFragment = await fragmentShow.segment({ workId: works.later, extent: "FRAGMENT" });
 
   const privateShow = await show("privateSegment", { date: [1979, 5, 5] });
   const privateSegment = await privateShow.segment({ workId: works.song, isPublic: false });
@@ -101,7 +110,10 @@ export async function seedAgreement(): Promise<AgreementFixture> {
   const inPrivateContainer = await privateShow.segment({ workId: works.song, parentId: privateContainer });
 
   const privateSetShow = await show("privateSet", { date: [1979, 5, 20] });
-  await privateSetShow.segment({ workId: works.other });
+  const quoting = await privateSetShow.segment({ workId: works.other });
+  const quotes = await listValue("reference_kinds", "name", "quotes", { ruleKey: "quotes" });
+  const reference = await entity("REFERENCE");
+  await row("references", ["id", "fromId", "toId", "referenceKindId"], [reference, quoting, works.later, quotes]);
   const privateSet = await addSet(privateSetShow.id, setTypeId, 2, false);
   const inPrivateSet = await addSegment(privateSet, "0001", { workId: works.song });
 
@@ -110,10 +122,14 @@ export async function seedAgreement(): Promise<AgreementFixture> {
 
   const canceledEmpty = await show("canceledEmpty", { date: [1979, 7, 7], status: "CANCELED", withSet: false });
 
+  const afterGap = await show("afterGap", { date: [1979, 8, 8] });
+  await afterGap.segment({ workId: works.song });
+  await afterGap.segment({ workId: works.later });
+
   const yearOnly = await show("yearOnly", { date: [1979] });
   await yearOnly.segment({ workId: works.song });
 
-  const all = { yearOnly, early, late, fragment: fragmentShow, privateSegment: privateShow, privateSet: privateSetShow, canceled, canceledEmpty };
+  const all = { yearOnly, early, late, fragment: fragmentShow, privateSegment: privateShow, privateSet: privateSetShow, canceled, canceledEmpty, afterGap };
   const pick = <T>(f: (s: (typeof all)[AgreementCase]) => T) =>
     Object.fromEntries(Object.entries(all).map(([k, v]) => [k, f(v)])) as Record<AgreementCase, T>;
 
@@ -123,7 +139,7 @@ export async function seedAgreement(): Promise<AgreementFixture> {
     workSlugs,
     shows: pick((s) => s.id),
     showSlugs: pick((s) => s.slug),
-    segments: { earlyFirst, earlyReprise, container, inContainer, fragment, private: privateSegment, inPrivateContainer, inPrivateSet },
+    segments: { earlyFirst, earlyReprise, container, inContainer, fragment, private: privateSegment, inPrivateContainer, inPrivateSet, laterFragment, quoting },
     privateSet,
   };
 }

@@ -1,0 +1,174 @@
+import { randomBytes } from "node:crypto";
+import { beforeAll, describe, expect, it } from "vitest";
+import {
+  personAppearances,
+  rawWorkCounts,
+  sangAt,
+  showsAtPlaces,
+  showsByBand,
+  songNumbers,
+  songPerformances,
+  songsInShow,
+  timesPlayed,
+} from "@/lib/data/counting";
+import { getPrisma } from "@/lib/db";
+import { query } from "../support/auth-fixtures";
+import { resetDatabase } from "../support/reset-database";
+import { addSegment, addSet, addShow, entity, listValue, row, songWorkKind } from "../support/show-builder";
+
+// The counting views and module (HSA-265) on the hard cases that the agreement fixture does not
+// hold: talk, an interview, a recording played on air, a soundcheck set, a container, an unknown
+// song, a studio session, a spurious show, a private show, a place tree with a private venue, a
+// guest set of another band, and a person who sang. Invented data only.
+
+const db = getPrisma();
+const tag = randomBytes(4).toString("hex");
+
+const ids = {
+  songA: 0, songB: 0, interview: 0, medley: 0,
+  city: 0, venue: 0, hiddenVenue: 0, bandX: 0, bandY: 0, singer: 0,
+  main: 0, studio: 0, spurious: 0, atHiddenVenue: 0, privateShow: 0,
+  talk: 0, first: 0, interviewSeg: 0, recording: 0, container: 0, inMedleyB: 0, inMedleyA: 0, unknown: 0, soundcheck: 0, guestSetB: 0,
+};
+
+async function work(title: string, kindId: number): Promise<number> {
+  const id = await entity("WORK");
+  await row("works", ["id", "title", "slug", "workKindId"], [id, `${title} ${tag}`, `${title.toLowerCase()}-${tag}`, kindId]);
+  return id;
+}
+
+async function place(kindId: number, parentId: number | null, isPublic = true): Promise<number> {
+  const id = await entity("PLACE", isPublic);
+  await row("places", ["id", "placeKindId", "parentId"], [id, kindId, parentId]);
+  return id;
+}
+
+async function band(name: string): Promise<number> {
+  const id = await entity("BAND");
+  await row("bands", ["id", "name", "isHunterBand"], [id, `${name} ${tag}`, false]);
+  return id;
+}
+
+/** A show in 1985 with one main set holding one segment of the work. */
+async function oneSongShow(month: number, workId: number, over: { placeId?: number; bandId?: number; status?: string; isPublic?: boolean }, setType: number) {
+  const id = await addShow({ slug: `1985-${month}-${tag}`, year: 1985, month, day: 1, ...over });
+  await addSegment(await addSet(id, setType), "a", { workId });
+  return id;
+}
+
+beforeAll(async () => {
+  await resetDatabase(db);
+  const song = await songWorkKind();
+  const interviewKind = await listValue("work_kinds", "name", `interview ${tag}`, { tickedByDefault: false });
+  const mainSet = await listValue("set_types", "name", `set ${tag}`, { displayName: "" });
+  const soundcheckSet = await listValue("set_types", "name", `soundcheck ${tag}`, { displayName: "Soundcheck", includeInStats: false });
+  const studioType = await listValue("show_types", "name", `studio ${tag}`, { includeInStats: false });
+  const city = await listValue("place_kinds", "name", "city");
+  const hall = await listValue("place_kinds", "name", "hall");
+
+  ids.songA = await work("Song A", song);
+  ids.songB = await work("Song B", song);
+  ids.interview = await work("Interview", interviewKind);
+  ids.medley = await work("Medley", song);
+  ids.city = await place(city, null);
+  ids.venue = await place(hall, ids.city);
+  ids.hiddenVenue = await place(hall, ids.city, false);
+  ids.bandX = await band("Band X");
+  ids.bandY = await band("Band Y");
+
+  // The main show: every kind of segment, in two main sets around a soundcheck.
+  ids.main = await addShow({ slug: `1985-01-01-${tag}`, year: 1985, month: 1, day: 1, placeId: ids.venue, bandId: ids.bandX });
+  const first = await addSet(ids.main, mainSet, 1);
+  ids.talk = await addSegment(first, "a", { workId: null, delivery: "SPOKEN" });
+  ids.first = await addSegment(first, "b", { workId: ids.songA });
+  ids.interviewSeg = await addSegment(first, "c", { workId: ids.interview, delivery: "SPOKEN" });
+  ids.recording = await addSegment(first, "d", { workId: ids.songB, delivery: "RECORDING_PLAYED" });
+  ids.container = await addSegment(first, "e", { workId: ids.medley });
+  ids.inMedleyB = await addSegment(first, "a", { workId: ids.songB, parentId: ids.container });
+  ids.inMedleyA = await addSegment(first, "b", { workId: ids.songA, parentId: ids.container, extent: "PARTIAL" });
+  ids.unknown = await addSegment(first, "f", { workId: null });
+  ids.soundcheck = await addSegment(await addSet(ids.main, soundcheckSet, 2), "a", { workId: ids.songA });
+  const guestSet = await addSet(ids.main, mainSet, 3);
+  await query(`UPDATE sets SET "bandId" = $1 WHERE id = $2`, [ids.bandY, guestSet]);
+  ids.guestSetB = await addSegment(guestSet, "a", { workId: ids.songB });
+
+  ids.studio = await oneSongShow(2, ids.songA, { placeId: ids.venue, bandId: ids.bandX }, mainSet);
+  await query(`UPDATE shows SET "showTypeId" = $1 WHERE id = $2`, [studioType, ids.studio]);
+  ids.spurious = await oneSongShow(3, ids.songA, { placeId: ids.venue, status: "SPURIOUS" }, mainSet);
+  ids.atHiddenVenue = await oneSongShow(4, ids.songB, { placeId: ids.hiddenVenue, bandId: ids.bandX }, mainSet);
+  ids.privateShow = await oneSongShow(5, ids.songA, { placeId: ids.venue, isPublic: false }, mainSet);
+
+  // A singer: a guest on the main show, singing lead on the first song.
+  const singer = await entity("PERSON");
+  await row("people", ["id", "name", "key"], [singer, `Singer ${tag}`, `singer-${tag}`]);
+  ids.singer = singer;
+  await row("lineup_entries", ["id", "personId", "showId"], [await entity("LINEUP_ENTRY"), singer, ids.main]);
+  await query(`INSERT INTO vocal_entries (id, "segmentId", "personId", role, "updatedAt") VALUES ($1, $2, $3, 'LEAD', now())`, [await entity("VOCAL_ENTRY"), ids.first, singer]);
+});
+
+describe("segment facts", () => {
+  it("says what each segment is", async () => {
+    const rows = await db.segmentFact.findMany({ where: { showId: ids.main } });
+    const fact = new Map(rows.map((one) => [one.id, one]));
+    expect(fact.get(ids.talk)).toMatchObject({ isTalk: true, songLike: false, counted: false });
+    expect(fact.get(ids.interviewSeg)).toMatchObject({ isTalk: true, workKindCounts: false, counted: false });
+    expect(fact.get(ids.recording)).toMatchObject({ isRecordingPlayed: true, counted: false });
+    expect(fact.get(ids.container)).toMatchObject({ isContainer: true, counted: false });
+    expect(fact.get(ids.soundcheck)).toMatchObject({ setCounts: false, counted: false, fragment: false });
+    expect(fact.get(ids.first)).toMatchObject({ counted: true, visible: true, delivery: "SUNG" });
+    expect(fact.get(ids.inMedleyA)).toMatchObject({ counted: true, extent: "PARTIAL" });
+    expect(fact.get(ids.unknown)).toMatchObject({ songLike: true, counted: true, workId: null });
+  });
+
+  it("numbers the songs in set and tree order: a part inside a container continues its song; an unknown song has its own number", async () => {
+    const numbers = await songNumbers(db, ids.main);
+    expect(numbers.get(ids.first)).toEqual({ number: 1, continued: false });
+    expect(numbers.get(ids.inMedleyB)).toEqual({ number: 2, continued: false });
+    expect(numbers.get(ids.inMedleyA)).toEqual({ number: 1, continued: true });
+    expect(numbers.get(ids.unknown)).toEqual({ number: 3, continued: false });
+    expect(numbers.get(ids.guestSetB)).toEqual({ number: 2, continued: true });
+    for (const id of [ids.talk, ids.interviewSeg, ids.recording, ids.container, ids.soundcheck]) expect(numbers.has(id)).toBe(false);
+    expect(await songsInShow(db, ids.main)).toEqual({ songs: 3, fragments: 0 });
+  });
+});
+
+describe("show and work counts", () => {
+  it("a studio session, a spurious show and a private show count nowhere; a show at a private venue counts for the band", async () => {
+    const played = await timesPlayed(db, [ids.songA, ids.songB, ids.interview, ids.medley]);
+    expect(played.get(ids.songA)?.plays).toBe(1);
+    expect(played.get(ids.songB)).toMatchObject({ plays: 2, firstShowId: ids.main, lastShowId: ids.atHiddenVenue });
+    expect(played.has(ids.interview)).toBe(false);
+    expect(played.has(ids.medley)).toBe(false);
+
+    const facts = new Map((await db.showCountFact.findMany({ where: { id: { in: [ids.main, ids.studio, ids.spurious, ids.atHiddenVenue, ids.privateShow] } } })).map((one) => [one.id, one]));
+    expect([ids.main, ids.studio, ids.spurious, ids.atHiddenVenue, ids.privateShow].map((id) => facts.get(id)?.inGaps)).toEqual([true, false, false, true, false]);
+  });
+
+  it("a gap skips the shows that do not count", async () => {
+    const plays = await songPerformances(db, ids.songB);
+    expect(plays.map((one) => [one.showId, one.gap])).toEqual([[ids.main, null], [ids.atHiddenVenue, 0]]);
+  });
+
+  it("shows at a place roll up the tree; a private venue gives its shows to no place", async () => {
+    const counts = new Map((await showsAtPlaces(db)).map((one) => [one.placeId, one]));
+    expect(counts.get(ids.venue)).toEqual({ placeId: ids.venue, total: 1, direct: 1 });
+    expect(counts.get(ids.city)).toEqual({ placeId: ids.city, total: 1, direct: 0 });
+    expect(counts.get(ids.hiddenVenue)?.total).toBe(0);
+  });
+
+  it("shows by a band: as billed and in sets", async () => {
+    const counts = new Map((await showsByBand(db)).map((one) => [one.bandId, one.total]));
+    expect(counts.get(ids.bandX)).toBe(2);
+    expect(counts.get(ids.bandY)).toBe(1);
+  });
+
+  it("a person's appearances and what the person sang", async () => {
+    expect((await personAppearances(db, ids.singer)).map((one) => [one.showId, one.role])).toEqual([[ids.main, "guest"]]);
+    expect(await sangAt(db, ids.singer)).toEqual([{ workId: ids.songA, shows: 1, roles: ["lead"] }]);
+  });
+
+  it("the admin's raw counts take every show and segment", async () => {
+    // The main show (two counted segments and the soundcheck), the studio, spurious and private shows.
+    expect(await rawWorkCounts(db, ids.songA)).toEqual({ rawShows: 4, rawSegments: 6 });
+  });
+});
