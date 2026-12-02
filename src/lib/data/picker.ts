@@ -49,16 +49,25 @@ export function variantNames(versions: { variants: { name: string }[] }[]): stri
 }
 
 /**
+ * The one "matches an other name" rule for each record type, as SQL on the table alias `t`.
+ * Works also match on the match spellings (private, item 142). To add an other-name column,
+ * change it here: `idsByOtherName` and `searchPicker` both use this. The pattern is a bound
+ * parameter; the table name is a fixed value from the type.
+ */
+function otherNameMatchSql(table: "works" | "people", pattern: string): Prisma.Sql {
+  const names = table === "works" ? Prisma.sql`t."otherNames" || t."matchSpellings"` : Prisma.sql`t."otherNames"`;
+  return Prisma.sql`EXISTS (SELECT 1 FROM unnest(${names}) AS o WHERE o ILIKE ${pattern})`;
+}
+
+/**
  * The IDs of the works or people with an other name that holds the text, ignoring case. Prisma
  * has no part-match on a text list. For works, the match spellings count too (private, item
  * 142). This is one parameterised query. The characters `%`, `_` and backslash in the text match themselves.
  */
 export async function idsByOtherName(db: PrismaClient, table: "works" | "people", text: string): Promise<number[]> {
-  const pattern = likePattern(text);
-  const rows =
-    table === "works"
-      ? await db.$queryRaw<{ id: number }[]>`SELECT w.id FROM works w WHERE EXISTS (SELECT 1 FROM unnest(w."otherNames" || w."matchSpellings") AS o WHERE o ILIKE ${pattern}) LIMIT 200`
-      : await db.$queryRaw<{ id: number }[]>`SELECT p.id FROM people p WHERE EXISTS (SELECT 1 FROM unnest(p."otherNames") AS o WHERE o ILIKE ${pattern}) LIMIT 200`;
+  const rows = await db.$queryRaw<{ id: number }[]>(
+    Prisma.sql`SELECT t.id FROM ${Prisma.raw(table)} t WHERE ${otherNameMatchSql(table, likePattern(text))} LIMIT 200`,
+  );
   return rows.map((row) => row.id);
 }
 
@@ -75,7 +84,7 @@ export async function searchPicker(kind: PickerKind, q: string, db: PrismaClient
   const pattern = likePattern(text);
   if (kind === "work") {
     // The other-name match sits in this query, not in `idsByOtherName` (which caps its IDs).
-    const where = text ? Prisma.sql`(t.title ILIKE ${pattern} OR EXISTS (SELECT 1 FROM unnest(t."otherNames" || t."matchSpellings") AS o WHERE o ILIKE ${pattern}))` : null;
+    const where = text ? Prisma.sql`(t.title ILIKE ${pattern} OR ${otherNameMatchSql("works", pattern)})` : null;
     const ids = await firstIdsByName(db, "works", Prisma.sql`t.title`, where);
     const rows = await db.work.findMany({
       where: { id: { in: ids } },
@@ -111,7 +120,7 @@ export async function searchPicker(kind: PickerKind, q: string, db: PrismaClient
     const rows = await db.band.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
     return inIdOrder(ids, rows).map((row) => ({ id: row.id, label: row.name, hint: null }));
   }
-  const where = text ? Prisma.sql`(t.name ILIKE ${pattern} OR EXISTS (SELECT 1 FROM unnest(t."otherNames") AS o WHERE o ILIKE ${pattern}))` : null;
+  const where = text ? Prisma.sql`(t.name ILIKE ${pattern} OR ${otherNameMatchSql("people", pattern)})` : null;
   const ids = await firstIdsByName(db, "people", Prisma.sql`t.name`, where);
   const rows = await db.person.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
   return inIdOrder(ids, rows).map((row) => ({ id: row.id, label: row.name, hint: null }));
