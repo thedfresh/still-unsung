@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { joinShowOrder } from "@/lib/data/order";
 import { ENTITY_FLAG, isPublicSql, PUBLIC_ENTITY } from "@/lib/data/visibility";
 import { JOIN, publicRead, SHOW_LINE } from "./selects";
 
@@ -55,18 +56,20 @@ export interface PlaceShowOrderRow {
   placeNameId: number | null;
 }
 
-/** The counted shows at a place and inside it, in date order (a missing part sorts first, as in the show order). */
+/** The counted shows at a place and inside it, in the show order. */
 export function loadPlaceShowOrder(db: PrismaClient, placeId: number): Promise<PlaceShowOrderRow[]> {
   return db.$queryRaw<PlaceShowOrderRow[]>(Prisma.sql`
     WITH RECURSIVE tree(id) AS (
       SELECT ${placeId}::int
       UNION
       SELECT p.id FROM places p JOIN tree ON p."parentId" = tree.id
+    ),
+    counted AS (
+      SELECT sh.id AS "showId", sh."placeId" AS "placeId", sh."placeNameId" AS "placeNameId"
+      ${COUNTED_SHOWS} AND sh."placeId" IN (SELECT id FROM tree)
     )
-    SELECT sh.id AS "showId", sh."placeId" AS "placeId", sh."placeNameId" AS "placeNameId"
-    ${COUNTED_SHOWS} AND sh."placeId" IN (SELECT id FROM tree)
-    ORDER BY COALESCE(sh."dateYear", 0), COALESCE(sh."dateMonth", 0), COALESCE(sh."dateDay", 0),
-      COALESCE(sh."orderOnDate", 0), sh.id`);
+    SELECT c."showId", c."placeId", c."placeNameId" FROM counted c ${joinShowOrder('c."showId"')}
+    ORDER BY so.ordinal`);
 }
 
 /** The IDs of a place and of every place it is inside, with each one's parent: the chain, in any order. */

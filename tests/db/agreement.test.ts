@@ -1,10 +1,13 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { getPublicShow } from "@/lib/data/public/show";
+import { getAdjacentPublicShows, getPublicShow } from "@/lib/data/public/show";
 import { listPublicShows } from "@/lib/data/public/show-list";
 import type { PublicSegment } from "@/lib/data/public/show-types";
+import { listPublicSongs } from "@/lib/data/public/work-list";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
+import { listShows } from "@/lib/data/shows/list";
 import { getPrisma } from "@/lib/db";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
+import { parseQuery, songListParamsSchema } from "@/lib/validation/song-list";
 import { seedAgreement, type AgreementFixture } from "../support/agreement-seed";
 import { resetDatabase } from "../support/reset-database";
 
@@ -25,7 +28,7 @@ describe("the agreement fixture", () => {
   it("holds every hard case", async () => {
     const shows = await db.show.findMany({
       where: { id: { in: Object.values(fixture.shows) } },
-      select: { id: true, dateYear: true, dateMonth: true, dateDay: true, orderOnDate: true, status: true },
+      select: { id: true, dateYear: true, dateMonth: true, dateDay: true, orderOnDate: true, timeLabel: true, status: true },
     });
     const byId = new Map(shows.map((s) => [s.id, s]));
     const yearOnly = byId.get(fixture.shows.yearOnly)!;
@@ -34,7 +37,10 @@ describe("the agreement fixture", () => {
     const early = byId.get(fixture.shows.early)!;
     const late = byId.get(fixture.shows.late)!;
     expect([early.dateYear, early.dateMonth, early.dateDay]).toEqual([late.dateYear, late.dateMonth, late.dateDay]);
-    expect([early.orderOnDate, late.orderOnDate]).toEqual([1, 2]);
+    // Only the labels order them: no order on the date, and the late show has the lower ID.
+    expect([early.orderOnDate, late.orderOnDate, early.timeLabel, late.timeLabel]).toEqual([null, null, "Early", "Late"]);
+    expect(late.id).toBeLessThan(early.id);
+    expect(yearOnly.id).toBeGreaterThan(Math.max(...shows.filter((s) => s.id !== yearOnly.id).map((s) => s.id)));
     expect(byId.get(fixture.shows.canceled)!.status).toBe("CANCELED");
     expect(byId.get(fixture.shows.canceledEmpty)!.status).toBe("CANCELED");
     expect(await db.set.count({ where: { showId: fixture.shows.canceledEmpty } })).toBe(0);
@@ -111,5 +117,39 @@ describe("every surface agrees", () => {
   it.todo("the song's first and last show, and the gaps: song page and show list order");
   it.todo("a reprise counts once per show; a medley's part counts; a fragment does not");
   it.todo("a canceled show counts nowhere");
-  it.todo("the early show sorts before the late show, and the year-only show first in 1979");
+});
+
+describe("order: one show order (HSA-270)", () => {
+  /** The fixture's shows in the show order: the year-only show first in 1979, early before late. */
+  const ORDER = ["yearOnly", "early", "late", "fragment", "privateSegment", "privateSet", "canceled", "canceledEmpty"] as const;
+  const ids = () => ORDER.map((key) => fixture.shows[key]);
+
+  it("the early show sorts before the late show, and the year-only show first in 1979: every surface", async () => {
+    // The view itself.
+    const view = await db.showOrder.findMany({ where: { id: { in: ids() } }, orderBy: { ordinal: "asc" }, select: { id: true } });
+    expect(view.map((row) => row.id)).toEqual(ids());
+
+    // The public show list and the year page (every show, so counting rules hide none).
+    const list = await listPublicShows({ ...PLAIN_SHOW_LIST, date: "1979", all: true }, db);
+    expect(list.cards.map((card) => card.id)).toEqual(ids());
+
+    // The show page's previous and next show.
+    const around = await getAdjacentPublicShows(fixture.shows.early, db);
+    expect([around.prev?.slug, around.next?.slug]).toEqual([fixture.showSlugs.yearOnly, fixture.showSlugs.late]);
+
+    // The admin's shows list, oldest first and newest first.
+    const oldest = await listShows("", 1, db, "oldest");
+    expect(oldest.rows.map((row) => row.id)).toEqual(ids());
+    const newest = await listShows("", 1, db, "newest");
+    expect(newest.rows.map((row) => row.id)).toEqual([...ids()].reverse());
+
+    // The song page's list of plays (only counted plays: the fragment and later shows may drop out).
+    const plays = await getPublicWorkPerformances(fixture.works.song, 1, db);
+    expect(plays.rows.map((row) => row.show.id).slice(0, 3)).toEqual(ids().slice(0, 3));
+    expect(plays.first?.id).toBe(fixture.shows.yearOnly);
+
+    // The song list's first show.
+    const songs = await listPublicSongs(parseQuery(songListParamsSchema, { q: `Agreement Song ${fixture.tag}` }), db);
+    expect(songs.rows.find((row) => row.id === fixture.works.song)?.first?.id).toBe(fixture.shows.yearOnly);
+  });
 });

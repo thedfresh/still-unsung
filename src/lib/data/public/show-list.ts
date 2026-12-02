@@ -4,7 +4,8 @@ import { foldName } from "@/lib/fold-name";
 import { appearancesOf, showsByBand } from "@/lib/people/appearances";
 import { publicHref } from "@/lib/record-links";
 import { compactSetlist } from "@/lib/shows/compact-setlist";
-import { highKey, lowKey, parsePeriod } from "@/lib/shows/period";
+import { endKey, startKey } from "@/lib/order/date-range";
+import { parsePeriod } from "@/lib/shows/period";
 import { showStatusWords } from "@/lib/shows/review-words";
 import { parseMonthDay } from "@/lib/shows/show-list";
 import { SAT_IN_CHIP, type ShowListQuery } from "@/lib/validation/show-list";
@@ -86,8 +87,8 @@ async function resolve(query: ShowListQuery, db: PrismaClient): Promise<Resolved
     filter: {
       all: query.all,
       // A date the list cannot read matches no show, rather than every show.
-      fromKey: period ? lowKey(period.from) : query.date ? UNREADABLE_DATE_KEY : null,
-      toKey: period ? highKey(period.to) : null,
+      fromKey: period ? startKey(period.from) : query.date ? UNREADABLE_DATE_KEY : null,
+      toKey: period ? endKey(period.to) : null,
       onMonth: on?.month ?? null,
       onDay: on?.day ?? null,
       placeIds: places ? places.map((row) => row.id) : null,

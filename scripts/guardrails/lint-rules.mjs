@@ -85,6 +85,8 @@ const folderBoundaries = {
 
 const COMPARISON = new Set(["<", ">", "<=", ">=", "==", "===", "!=", "!==", "-"]);
 const RANGE_KEYS = new Set(["lt", "lte", "gt", "gte", "asc", "desc", "sort"]);
+const SORT_VALUES = new Set(["asc", "desc"]);
+const SORT_KEYS = new Set(["sort"]);
 
 function propertyName(node) {
   if (!node) return null;
@@ -96,6 +98,8 @@ function propertyName(node) {
 function memberName(node) {
   if (node?.type === "ChainExpression") return memberName(node.expression);
   if (node?.type === "TSNonNullExpression") return memberName(node.expression);
+  // `(a.dateYear ?? 0) - (b.dateYear ?? 0)` compares the date part too.
+  if (node?.type === "LogicalExpression" && node.operator === "??") return memberName(node.left);
   if (node?.type === "MemberExpression") return node.computed ? propertyName(node.property) : node.property.name;
   if (node?.type === "Identifier") return node.name;
   return null;
@@ -104,7 +108,9 @@ function memberName(node) {
 /**
  * Finds every use of a rule's names in a file. Each kind gives the visitor for one group of
  * names: `identifiers` (any name or property key), `literals` (string values and `Enum.VALUE`),
- * `dateComparisons` (a comparison or a Prisma range or sort on the named fields).
+ * `dateFields` (a comparison or a Prisma range or sort on the named fields; a check against null
+ * is allowed), `sortFields` (a Prisma sort on the named fields). One group uses `dateFields` or
+ * `sortFields`, not both.
  */
 function visitorsFor(group, report) {
   const visitors = {};
@@ -131,20 +137,38 @@ function visitorsFor(group, report) {
     const fields = new Set(group.dateFields);
     visitors.BinaryExpression = (node) => {
       if (!COMPARISON.has(node.operator)) return;
+      // "Is the part known?" (`dateYear === null`) is no order: wording asks it.
+      if (isNullish(node.left) || isNullish(node.right)) return;
       const name = [memberName(node.left), memberName(node.right)].find((n) => fields.has(n));
       if (name) report(node, `${name} ${node.operator}`);
     };
-    visitors.Property = (node) => {
-      const key = propertyName(node.key);
-      if (!fields.has(key)) return;
-      const value = node.value;
-      const isSort = value.type === "Literal" && RANGE_KEYS.has(value.value);
-      const isRange =
-        value.type === "ObjectExpression" && value.properties.some((p) => RANGE_KEYS.has(propertyName(p.key)));
-      if (isSort || isRange) report(node, `${key} range or sort`);
-    };
+    visitors.Property = keyedProperty(fields, RANGE_KEYS, RANGE_KEYS, (node, key) => report(node, `${key} range or sort`));
+  }
+  if (group.sortFields) {
+    // A Prisma sort on a name (`orderBy: { name: "asc" }`): the name sort is in code.
+    const fields = new Set(group.sortFields);
+    visitors.Property = keyedProperty(fields, SORT_VALUES, SORT_KEYS, (node, key) => report(node, `a sort on ${key}`));
   }
   return visitors;
+}
+
+/**
+ * A visitor for `{ <field>: <value> }` where the field is one of `fields` and the value is one of
+ * `values` ("asc") or an object with one of `keys` (`{ sort: "asc" }`, `{ gte: 1978 }`).
+ */
+function keyedProperty(fields, values, keys, found) {
+  return (node) => {
+    const key = propertyName(node.key);
+    if (!fields.has(key)) return;
+    const value = node.value;
+    const isValue = value.type === "Literal" && values.has(value.value);
+    const hasKey = value.type === "ObjectExpression" && value.properties.some((p) => keys.has(propertyName(p.key)));
+    if (isValue || hasKey) found(node, key);
+  };
+}
+
+function isNullish(node) {
+  return (node?.type === "Literal" && node.value === null) || (node?.type === "Identifier" && node.name === "undefined");
 }
 
 const ruleIdentifiers = {

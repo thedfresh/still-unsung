@@ -1,28 +1,8 @@
+import { covers } from "@/lib/people/appearances";
 import { publicDate } from "@/lib/shows/public-words";
 import type { CitationKindRow, LineupRow, MentionRow, WrittenAboutRow } from "./show-more-queries";
 import type { PublicCitationKind, PublicDateParts, PublicLineupLine, PublicMention, PublicWrittenAbout } from "./show-types";
 import { isPublicNote, isShown, publicName } from "@/lib/data/visibility";
-
-type DateKeyParts = { year: number | null; month: number | null; day: number | null };
-
-/** A date as one number. A missing month or day takes `fill`: 0 for the start of a range, 99 for its end. */
-function dateKey(parts: DateKeyParts, fill: number): number | null {
-  if (parts.year === null) return null;
-  return parts.year * 10000 + (parts.month ?? fill) * 100 + (parts.day ?? fill);
-}
-
-/**
- * True when a band member's dates cover the show's date. A partial date covers its whole month
- * or year, an open end runs on, and a show with no known year matches every member.
- */
-export function memberCovers(member: LineupRow, show: PublicDateParts): boolean {
-  const showFrom = dateKey({ year: show.dateYear, month: show.dateMonth, day: show.dateDay }, 0);
-  const showTo = dateKey({ year: show.dateYear, month: show.dateMonth, day: show.dateDay }, 99);
-  if (showFrom === null || showTo === null) return true;
-  const from = dateKey({ year: member.dateYear, month: member.dateMonth, day: member.dateDay }, 0) ?? -Infinity;
-  const to = dateKey({ year: member.dateEndYear, month: member.dateEndMonth, day: member.dateEndDay }, 99) ?? Infinity;
-  return showFrom <= to && showTo >= from;
-}
 
 function line(row: LineupRow, role: PublicLineupLine["role"], instruments?: string[]): PublicLineupLine {
   return {
@@ -55,7 +35,7 @@ export interface ShowLineup {
  * and segment entries are exceptions, listed where they apply.
  */
 export function buildLineup(rows: LineupRow[], date: PublicDateParts): ShowLineup {
-  const members = rows.filter((row) => row.bandId !== null && !row.absent && memberCovers(row, date));
+  const members = rows.filter((row) => row.bandId !== null && !row.absent && covers(row, date));
   const memberIds = new Set(members.map((row) => row.personId));
   const own = rows.filter((row) => row.showId !== null);
   const ownByPerson = new Map(own.map((row) => [row.personId, row]));

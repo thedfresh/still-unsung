@@ -50,14 +50,7 @@ export const EXCEPTIONS = {
     "src/lib/shows/setlist.ts",
     "src/lib/shows/test-objects.ts",
   ],
-  dateParts: [
-    "src/components/ui/band/band-sections.tsx",
-    "src/components/ui/song/song-sections.tsx",
-    "src/lib/data/public/band-queries.ts",
-    "src/lib/data/shows/list.ts",
-    "src/lib/shows/public-words.ts",
-    "src/lib/shows/review-words.ts",
-  ],
+  dateParts: [],
   rawSql: [
     "src/lib/data/health.ts",
     "src/lib/data/picker.ts",

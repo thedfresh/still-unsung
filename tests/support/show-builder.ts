@@ -32,11 +32,14 @@ export async function addNote(body: string, isPublic: boolean, entityId: number)
  */
 export interface ShowSpec {
   slug: string;
-  year: number;
+  /** Null for a show with no known year. */
+  year: number | null;
   month?: number | null;
   day?: number | null;
   orderOnDate?: number | null;
   timeLabel?: string | null;
+  /** A start time, "20:00". */
+  scheduledTime?: string | null;
   bandId?: number | null;
   placeId?: number | null;
   status?: string;
@@ -56,10 +59,10 @@ export interface SongSpec {
 export async function addShow(spec: ShowSpec): Promise<number> {
   const id = await entity("SHOW", spec.isPublic ?? true);
   await query(
-    `INSERT INTO shows (id, slug, "dateYear", "dateMonth", "dateDay", "orderOnDate", "timeLabel", "bandId", "placeId", status, "legacyData", "updatedAt")
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::"ShowStatus", $11, now())`,
+    `INSERT INTO shows (id, slug, "dateYear", "dateMonth", "dateDay", "orderOnDate", "timeLabel", "scheduledTime", "bandId", "placeId", status, "legacyData", "updatedAt")
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::time, $9, $10, $11::"ShowStatus", $12, now())`,
     [
-      id, spec.slug, spec.year, spec.month ?? null, spec.day ?? null, spec.orderOnDate ?? null, spec.timeLabel ?? null,
+      id, spec.slug, spec.year, spec.month ?? null, spec.day ?? null, spec.orderOnDate ?? null, spec.timeLabel ?? null, spec.scheduledTime ?? null,
       spec.bandId ?? null, spec.placeId ?? null, spec.status ?? "TOOK_PLACE", spec.legacy ? JSON.stringify({ note: spec.legacy }) : null,
     ],
   );

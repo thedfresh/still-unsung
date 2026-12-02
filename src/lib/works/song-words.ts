@@ -6,14 +6,6 @@ import type { PublicCredit, PublicPerformances, PublicShowLabel, PublicWorkPage 
 import { certaintyNote } from "@/lib/shows/review-words";
 import { placeText, publicDate } from "@/lib/shows/public-words";
 
-/** Compare two shows by date: a missing month or day sorts first, as on the show pages; then by ID. */
-export function compareShowLabels(a: PublicShowLabel, b: PublicShowLabel): number {
-  const key = (show: PublicShowLabel) => [show.date.dateYear ?? 0, show.date.dateMonth ?? 0, show.date.dateDay ?? 0];
-  const [ka, kb] = [key(a), key(b)];
-  for (let i = 0; i < ka.length; i += 1) if (ka[i] !== kb[i]) return ka[i] - kb[i];
-  return a.id - b.id;
-}
-
 /** A show in a line: "November 14, 1980, Test Radio (probable)". */
 export function showLabelText(show: PublicShowLabel): string {
   const place = placeText(show.placeName, show.placeCertainty);

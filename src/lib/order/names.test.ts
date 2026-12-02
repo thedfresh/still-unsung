@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareNames, sortName } from "./sort-name";
+import { compareNames, sortByName, sortName } from "./names";
 
 describe("sortName", () => {
   it("drops a leading The, A or An", () => {
@@ -34,5 +34,13 @@ describe("sortName and punctuation", () => {
 describe("compareNames", () => {
   it("sorts The Band between Aces and Cats", () => {
     expect(["Cats", "The Band", "Aces", "A Boat"].sort(compareNames)).toEqual(["Aces", "The Band", "A Boat", "Cats"]);
+  });
+});
+
+describe("sortByName", () => {
+  it("sorts records by the name it reads, without changing the input", () => {
+    const rows = [{ title: "The Wheel" }, { title: "Alabama Getaway" }, { title: "Ripple" }];
+    expect(sortByName(rows, (row) => row.title).map((row) => row.title)).toEqual(["Alabama Getaway", "Ripple", "The Wheel"]);
+    expect(rows[0].title).toBe("The Wheel");
   });
 });

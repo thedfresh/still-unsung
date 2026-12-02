@@ -1,5 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
+import { compareNames } from "@/lib/order/names";
+import { compareShowOrder } from "@/lib/order/show-order";
 import { appearancesOf, showsByBand, type Appearance } from "@/lib/people/appearances";
 import { loadBandShowLabels, loadBandsByIds, type BandLineRow } from "./band-queries";
 import type {
@@ -57,7 +59,7 @@ function buildSang(rows: SungSegmentRow[], counted: Set<number>): PublicSungWork
   }
   return [...byWork.entries()]
     .map(([workId, entry]) => ({ workId, title: entry.work.title, slug: entry.work.slug, shows: entry.shows.size, roles: [...entry.roles] }))
-    .sort((a, b) => b.shows - a.shows || a.title.localeCompare(b.title));
+    .sort((a, b) => b.shows - a.shows || compareNames(a.title, b.title));
 }
 
 function buildCredits(rows: PersonCreditRow[]): PublicPersonCredit[] {
@@ -69,10 +71,6 @@ function buildCredits(rows: PersonCreditRow[]): PublicPersonCredit[] {
     certainty: row.certainty,
   }));
 }
-
-/** Date order of two counted shows, as in the show order. */
-const byDate = (a: { dateYear: number | null; dateMonth: number | null; dateDay: number | null; id: number }, b: typeof a) =>
-  (a.dateYear ?? 0) - (b.dateYear ?? 0) || (a.dateMonth ?? 0) - (b.dateMonth ?? 0) || (a.dateDay ?? 0) - (b.dateDay ?? 0) || a.id - b.id;
 
 /**
  * Everything a person page needs, by slug. Null when no public person has the slug. The shows come
@@ -95,7 +93,7 @@ export async function getPublicPersonPage(slug: string, page = 1, db: PrismaClie
   ]);
   const showById = new Map(shows.map((show) => [show.id, show]));
   const counted = new Set(showById.keys());
-  const appearances = appearancesOf(entries, showsByBand(shows), counted).sort((a, b) => byDate(showById.get(a.showId)!, showById.get(b.showId)!));
+  const appearances = appearancesOf(entries, showsByBand(shows), counted).sort((a, b) => compareShowOrder(showById.get(a.showId)!, showById.get(b.showId)!));
   const bandIds = [...new Set([...entries.flatMap((entry) => (entry.bandId === null ? [] : [entry.bandId])), ...appearances.flatMap((a) => (a.bandId === null ? [] : [a.bandId]))])];
   const bands = new Map((await loadBandsByIds(db, bandIds)).map((band) => [band.id, band]));
 

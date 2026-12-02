@@ -1,7 +1,7 @@
 import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { isVenueKind } from "@/lib/places/place-words";
-import { compareNames } from "@/lib/sort-name";
+import { compareNames } from "@/lib/order/names";
 import { ancestorsOf, currentName, lineOf } from "./place-lines";
 import {
   loadChildPlaces,

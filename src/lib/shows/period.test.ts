@@ -3,8 +3,6 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   KNOWN_TOP_LEVEL_PATHS,
-  highKey,
-  lowKey,
   parseBound,
   parsePeriod,
   periodPath,
@@ -41,12 +39,6 @@ describe("parsePeriod", () => {
 
   it("a range may start and end in the same year", () => {
     expect(parsePeriod("1978-05--1978")).not.toBeNull();
-  });
-
-  it("keys cover the whole bound", () => {
-    const year = parseBound("1978");
-    expect(year && lowKey(year)).toBe(19780000);
-    expect(year && highKey(year)).toBe(19789999);
   });
 });
 

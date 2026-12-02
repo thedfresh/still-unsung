@@ -3,7 +3,7 @@
  * no React. The search, the sort and the page live in the address, so every view is a plain link.
  */
 import type { PublicPlaceList, PublicPlaceRow } from "@/lib/data/public/place-types";
-import { compareNames } from "@/lib/sort-name";
+import { compareNames } from "@/lib/order/names";
 import type { PlaceListQuery } from "@/lib/validation/place-list";
 
 /** A list longer than 200 rows is split into pages (CONVENTIONS section 8). */

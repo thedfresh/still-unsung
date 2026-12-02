@@ -4,7 +4,7 @@ import { foldName } from "@/lib/fold-name";
 import { pagePlaceRows } from "@/lib/places/place-list";
 import { isVenueKind } from "@/lib/places/place-words";
 import type { PlaceListQuery } from "@/lib/validation/place-list";
-import { compareNames } from "@/lib/sort-name";
+import { compareNames } from "@/lib/order/names";
 import { ancestorsOf, lineOf, townAndRegion } from "./place-lines";
 import { loadAllPlaces, loadPlaceCounts } from "./place-queries";
 import type { PublicPlaceLink, PublicPlaceList, PublicPlaceRow } from "./place-types";
