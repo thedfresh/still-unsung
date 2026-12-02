@@ -139,8 +139,8 @@ describe("getPublicShow", () => {
   it("runs a fixed number of queries, whatever the show holds", async () => {
     queries = 0;
     await getPublicShow(fixture.slug, counting);
-    // Eleven: the segment counts come from the counting module in one query of their own.
-    expect(queries).toBeLessThanOrEqual(11);
+    // Twelve: the segment counts and the summary's count each come from the counting module in one query.
+    expect(queries).toBeLessThanOrEqual(12);
   });
 });
 

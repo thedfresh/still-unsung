@@ -6,6 +6,7 @@ import { rawWorkCounts, showsAtPlaces, showsByBand, timesPlayed } from "@/lib/da
 import { DEFAULT_PLACE_TYPE, ENTITIES_PER_PAGE, type EntityKind, type EntitySort } from "@/lib/entity-lists";
 import { adminHref, publicHref, showsListHref } from "@/lib/record-links";
 import { compareNames } from "@/lib/order/names";
+import { ENTITY_FLAG, isShown } from "@/lib/data/visibility";
 
 export interface EntityRow {
   id: number;
@@ -164,7 +165,7 @@ export async function getEntityDetail(kind: EntityKind, id: number, db: PrismaCl
   if (kind === "works") {
     const row = await db.work.findUnique({
       where: { id },
-      include: { workKind: { select: { name: true } } },
+      include: { workKind: { select: { name: true } }, ...ENTITY_FLAG },
     });
     if (!row) return null;
     const [played, raw] = await Promise.all([timesPlayed(db, [id]), rawWorkCounts(db, id)]);
@@ -180,7 +181,8 @@ export async function getEntityDetail(kind: EntityKind, id: number, db: PrismaCl
         ["Default delivery", row.defaultDelivery?.toLowerCase().replaceAll("_", " ") ?? null],
         // The counted figure is the public pages' (the counting module). The raw counts follow no
         // rule and say so; the raw show count links to the shows list with the same filter (HSA-186).
-        ["Played in (counted)", counted(played.get(id)?.plays ?? 0, "Work", row.slug, "the public list of times played")],
+        // A private work is in no public count: say so, not "0".
+        ["Played in (counted)", isShown(row) ? counted(played.get(id)?.plays ?? 0, "Work", row.slug, "the public list of times played") : "Private: not counted"],
         ["Shows with the work (raw)", { text: countOf(raw.rawShows, "show"), href: showsListHref({ work: id }), opens: "the list of shows with this work" }],
         ["Segments of the work (raw)", countOf(raw.rawSegments, "segment")],
       ],

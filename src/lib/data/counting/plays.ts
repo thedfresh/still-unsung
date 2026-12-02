@@ -10,7 +10,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
  * - A **gap**: the shows in gaps (public, counting, with a counted play) since the previous counted
  *   play. A fragment never has a gap and never moves the next one.
  *
- * Every public count here (`timesPlayed`, `timesHeard`, `songPerformances`) reads only the rows of a
+ * Every public count here (`timesPlayed`, `songPerformances`) reads only the rows of a
  * public work (`workVisible`), as `sangAt` does: a caller never gets a private work. The admin's raw
  * counts (`rawWorkCounts`) follow none of these rules and say so.
  */
@@ -52,18 +52,15 @@ export async function timesPlayed(db: PrismaClient, workIds?: number[]): Promise
   return out;
 }
 
-/** Times heard, including fragments, quotes and teases: the shows, once each, by work. */
-export async function timesHeard(db: PrismaClient, workIds?: number[]): Promise<Map<number, number>> {
-  const counts = await db.workShowFact.groupBy({ by: ["workId"], where: { countedHeard: true, ...works(workIds) }, _count: { _all: true } });
-  return new Map(counts.map((count) => [count.workId, count._count._all]));
-}
-
 export interface SongPerformance {
   showId: number;
   /** The first counted segment in the show, or for a fragment row the first public appearance. */
   segmentId: number | null;
-  /** "played" for a counted play; "fragment" for a fragment, tease or quote only. */
-  kind: "played" | "fragment";
+  /**
+   * "played" for a counted play. Else heard only: a "fragment" (a fragment or tease of the work
+   * itself) or a "quote" (the work is quoted inside a segment of another work).
+   */
+  kind: "played" | "fragment" | "quote";
   /** The shows since the previous counted play. Null for the debut and for a fragment row. */
   gap: number | null;
   debut: boolean;
@@ -73,7 +70,7 @@ export interface SongPerformance {
 /**
  * The song page's list (user, 2026-12-01): every counted play of the work, one row per show in the
  * show order, with its gap. `includeFragments` adds the shows with only a fragment, tease or quote,
- * in their place, with no gap. One query.
+ * in their place, with no gap. One query, or two with fragments.
  */
 export async function songPerformances(db: PrismaClient, workId: number, includeFragments = false): Promise<SongPerformance[]> {
   const rows = await db.workShowFact.findMany({
@@ -81,10 +78,14 @@ export async function songPerformances(db: PrismaClient, workId: number, include
     orderBy: { ordinal: "asc" },
     select: { showId: true, segmentId: true, countedPlay: true, gap: true, debut: true, firstHeard: true },
   });
+  // A heard row that is not a play is a quote when its segment is of another work.
+  const heardOnly = rows.flatMap((row) => (row.countedPlay || row.segmentId === null ? [] : [row.segmentId]));
+  const segments = heardOnly.length === 0 ? [] : await db.segmentFact.findMany({ where: { id: { in: heardOnly } }, select: { id: true, workId: true } });
+  const ownWork = new Map(segments.map((row) => [row.id, row.workId === workId]));
   return rows.map((row) => ({
     showId: row.showId,
     segmentId: row.segmentId,
-    kind: row.countedPlay ? "played" : "fragment",
+    kind: row.countedPlay ? "played" : row.segmentId !== null && ownWork.get(row.segmentId) === false ? "quote" : "fragment",
     gap: row.gap,
     debut: row.debut,
     firstHeard: row.firstHeard,

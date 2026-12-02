@@ -31,14 +31,14 @@ export function publicShowsSql(all: boolean): Prisma.Sql {
 }
 
 /**
- * A condition on the show `sh`: it has a counted public segment of one of the works, once per show
- * (`played` in `work_show_facts`). At a counted show this is a counted play. A fragment, a tease or
- * a quote is not a play.
+ * A condition on the show `sh`: it has a counted public segment of one of the (public) works, once
+ * per show (`countedPublic` in `segment_facts`). A fragment, a tease or a quote is not a play.
  */
 export function playedAtShowSql(workIds: number[]): Prisma.Sql {
   return Prisma.sql`EXISTS (
-    SELECT 1 FROM work_show_facts wf
-    WHERE wf."showId" = sh.id AND wf."workId" = ANY(${workIds}::int[]) AND wf.played AND wf."workVisible")`;
+    SELECT 1 FROM segment_facts f
+    WHERE f."showId" = sh.id AND f."workId" = ANY(${workIds}::int[]) AND f."countedPublic"
+      AND ${isPublicSql('f."workId"')})`;
 }
 
 /**
@@ -130,40 +130,4 @@ export async function bandShowIds(db: PrismaClient, bandId: number): Promise<num
     SELECT p."showId" FROM pairs p ${joinShowOrder('p."showId"')}
     WHERE p."bandId" = ${bandId}::int ORDER BY so.ordinal`);
   return rows.map((row) => row.showId);
-}
-
-export interface SongNumber {
-  /** The song's number in the show. A continued part has the number of the song it continues. */
-  number: number;
-  /** A later segment of a song that already has its number (a reprise, a medley split). */
-  continued: boolean;
-}
-
-/**
- * The show page's song numbering: one number per work per show, for the counted public segments,
- * in set and tree order. A segment with no number (talk, a fragment, a container, a private
- * segment) is not in the map.
- */
-export async function songNumbers(db: PrismaClient, showId: number): Promise<Map<number, SongNumber>> {
-  const rows = await db.segmentFact.findMany({
-    where: { showId, songNumber: { not: null } },
-    select: { id: true, songNumber: true, takesNumber: true },
-  });
-  return new Map(rows.map((row) => [row.id, { number: row.songNumber as number, continued: !row.takesNumber }]));
-}
-
-export interface SongsInShow {
-  /** The counted songs: one per work, however it is split. */
-  songs: number;
-  /** The public fragments and aborted segments, counted apart. */
-  fragments: number;
-}
-
-/** Songs in a show: the numbered songs, and the fragments apart. */
-export async function songsInShow(db: PrismaClient, showId: number): Promise<SongsInShow> {
-  const [songs, fragments] = await Promise.all([
-    db.segmentFact.count({ where: { showId, takesNumber: true } }),
-    db.segmentFact.count({ where: { showId, fragment: true, visible: true } }),
-  ]);
-  return { songs, fragments };
 }

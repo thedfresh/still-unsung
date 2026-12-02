@@ -45,19 +45,3 @@ export interface SongCount {
   songs: number;
   fragments: FragmentEntry[];
 }
-
-/** The show's count: the counted songs, and each fragment or aborted segment in show order. */
-export function countSongs(sets: PublicSet[]): SongCount {
-  let songs = 0;
-  const fragments: FragmentEntry[] = [];
-  const walk = (segments: PublicSegment[]) => {
-    for (const segment of segments) {
-      const n = segment.count;
-      if (n.number !== null && !n.continued) songs += 1;
-      if (n.fragment) fragments.push({ title: segment.workTitle, aborted: n.aborted });
-      walk(segment.children);
-    }
-  };
-  for (const set of sets) walk(set.segments);
-  return { songs, fragments };
-}

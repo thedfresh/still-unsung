@@ -170,11 +170,7 @@ export function findPeople(db: PrismaClient, text: string): Promise<NameMatchRow
     ORDER BY ${nameSortSql(Prisma.sql`pp.name`)}, pp.name, pp.id`);
 }
 
-/**
- * The shows of the list's base with their band, date and order: what the appearance rules need.
- * The counted shows, or every public show with `all` (the counting module).
- */
-export { countedShowFacts as loadListShowFacts, countedShowYears as loadShowYears } from "@/lib/data/counting";
+export { countedShowYears as loadShowYears } from "@/lib/data/counting";
 
 /** What a show card needs from a show. Public fields only; never `legacyData`. */
 export function loadCardShows(db: PrismaClient, ids: number[]) {

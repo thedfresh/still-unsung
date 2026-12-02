@@ -3,9 +3,10 @@
  * the layer never selects a private field, so none of them can be in these types.
  */
 import type { SegmentCount } from "@/lib/data/counting";
+import type { SongCount } from "@/lib/shows/numbering";
 
 export type PublicCertainty = "CONFIRMED" | "PROBABLE" | "POSSIBLE" | "UNKNOWN";
-export type PublicDelivery = "SUNG" | "SUNG_A_CAPPELLA" | "PLAYED" | "SPOKEN" | "RECORDING_PLAYED";
+export type PublicDelivery = SegmentCount["delivery"];
 export type PublicExtent = "COMPLETE" | "PARTIAL" | "FRAGMENT" | "ABORTED";
 
 /** A public note: Markdown text. */
@@ -180,6 +181,8 @@ export interface PublicShow {
   lineupFromBand: boolean;
   notes: PublicNote[];
   sets: PublicSet[];
+  /** The counted songs and fragments, from the counting module (`songsInShow`): the summary reads it. */
+  songCount: SongCount;
   recordings: PublicRecording[];
   citations: PublicCitationKind[];
   writtenAbout: PublicWrittenAbout[];

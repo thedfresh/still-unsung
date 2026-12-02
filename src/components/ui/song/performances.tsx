@@ -121,6 +121,9 @@ export function Performances({ plays, pageHref, action }: { plays: PublicPerform
             open.
           </p>
           <FragmentsChoice action={action} checked={plays.withFragments} />
+          {plays.rows.length === 0 && (
+            <p className="italic text-body">No counted plays; tick the box to see fragments, quotes and teases.</p>
+          )}
           <ol role="list">
             {plays.rows.map((row) => (
               <Row key={row.show.id} row={row} />

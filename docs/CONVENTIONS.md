@@ -734,15 +734,18 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
     that counts. **Heard** adds public fragments, teases and quotes (a "quotes" reference from a
     segment). The **gap** counts the shows in gaps since the previous counted play; the debut and
     a fragment have none. `workVisible` marks a public work: every public count (`timesPlayed`,
-    `timesHeard`, `songPerformances`, `sangAt`) leaves out a private work; only `rawWorkCounts`
+    `songPerformances`, `sangAt`) leaves out a private work; only `rawWorkCounts`
     includes it. **Debut** is the first counted play; **first heard** may be an earlier
     fragment or quote. `rawSegments` is the admin's raw count.
-  - The counts: `timesPlayed`, `timesHeard` (including fragments, quotes and teases),
-    `songPerformances` (the song page's list, fragments on request with no gap), `songNumbers`
-    and `songsInShow` (the show page), `showsAtPlaces` (rolled up the place tree), `showsByBand`
-    and `bandShowIds` (as billed and in sets), `personAppearances` and `appearancesByPerson`,
+  - A song is keyed by its work in the numbering only when the work is public; a private work's
+    segments are each their own song, so a reader cannot tell two hidden rows are one work.
+  - The counts: `timesPlayed`, `songPerformances` (the song page's list: each row says played,
+    fragment or quote; fragments on request with no gap), `songsInShow` (the show summary's count),
+    `showsAtPlaces` (rolled up the place tree), `showsByBand`
+    and `bandShowIds` (as billed and in sets), `appearancesByPerson` (one person or everyone, with
+    `all` for every public show),
     `sangAt`, `countedShowYears` (the sitemap's year pages), `rawWorkCounts` (admin, labelled
-    raw). Per segment: `segmentCounts` (the song number, continued, fragment, aborted and talk of
+    raw). Per segment: `segmentCounts` (the song number, continued, fragment, aborted, talk and delivery in force of
     each segment, which the show page and the show cards carry as `PublicSegment.count`) and
     `songsInOrder` (the counted segments of shows in reading order: the song page's songs before
     and after). In raw SQL the counted show is `COUNTED_SHOWS_SQL` (at a public place:

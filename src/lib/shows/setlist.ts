@@ -69,11 +69,11 @@ export interface ShowSetlist {
 export function titleOf(segment: PublicSegment): string {
   if (segment.workIsHidden) return "Title not public";
   if (segment.workTitle !== null) return `${segment.workTitle}${certaintyNote(segment.workCertainty)}`;
-  if (segment.delivery === "RECORDING_PLAYED") return "Recording played";
+  if (segment.count.delivery === "RECORDING_PLAYED") return "Recording played";
   return segment.children.length > 0 ? "Medley" : "Unknown song";
 }
 
-function asideOf(segment: PublicSegment): string | null {
+export function asideOf(segment: PublicSegment): string | null {
   if (!segment.tuneFrom) return null;
   return `to the tune of ${segment.tuneFrom.title ?? "a song whose title is not public"}${certaintyNote(segment.tuneFrom.certainty)}`;
 }
@@ -106,7 +106,7 @@ function extentNotes(segment: PublicSegment): string[] {
 }
 
 function deliveryNotes(segment: PublicSegment): string[] {
-  switch (segment.delivery) {
+  switch (segment.count.delivery) {
     case "SUNG_A_CAPPELLA":
       return ["Sung a cappella."];
     case "PLAYED":

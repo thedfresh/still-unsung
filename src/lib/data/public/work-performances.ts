@@ -25,7 +25,7 @@ export function showLabelOf(row: ShowLabelRow): PublicShowLabel {
  * The song page's list (A3.3; user, 2026-12-01), from the counting module's `songPerformances`:
  * by default every counted play, one row per show in the show order, with its gap.
  * `withFragments` adds the shows with only a fragment, tease or quote, in their place, with no
- * gap. The summary's count, debut and "first heard" are the same whatever the list shows. Five
+ * gap. The summary's count, debut and "first heard" are the same whatever the list shows. Six
  * queries, whatever the number of shows. The songs on each side are read for the asked page only.
  */
 export async function getPublicWorkPerformances(
@@ -38,7 +38,7 @@ export async function getPublicWorkPerformances(
   const heard = await songPerformances(db, workId, true);
   const plays = heard.filter((row) => row.kind === "played");
   const listed = withFragments ? heard : plays;
-  const firstHeard = heard.find((row) => row.firstHeard && row.kind === "fragment") ?? null;
+  const firstHeard = heard.find((row) => row.firstHeard && row.kind !== "played") ?? null;
   const debut = plays.find((row) => row.debut) ?? null;
   const last = plays.at(-1) ?? null;
 
@@ -55,7 +55,6 @@ export async function getPublicWorkPerformances(
   const works = new Map((await loadNeighbourWorks(db, [...new Set(order.flatMap((row) => (row.workId === null ? [] : [row.workId])))])).map((w) => [w.id, w]));
   const labels = new Map(labelRows.map((row) => [row.id, showLabelOf(row)]));
   const sides = neighboursOf(order, works, shown.flatMap((row) => (row.segmentId === null ? [] : [{ showId: row.showId, segmentId: row.segmentId, workId }])));
-  const workOfSegment = new Map(order.map((row) => [row.id, row.workId]));
   const labelOf = (row: SongPerformance | null) => (row ? (labels.get(row.showId) ?? null) : null);
 
   return {
@@ -68,12 +67,10 @@ export async function getPublicWorkPerformances(
       const show = labels.get(row.showId);
       if (!show) return [];
       const side = row.segmentId === null ? undefined : sides.get(row.segmentId);
-      // A row that is not a play is a quote when its segment is of another work.
-      const quoted = row.segmentId !== null && workOfSegment.get(row.segmentId) !== workId;
       return [
         {
           show,
-          kind: row.kind === "played" ? "played" : quoted ? "quote" : "fragment",
+          kind: row.kind,
           segmentId: row.segmentId,
           before: side?.before ?? null,
           after: side?.after ?? null,

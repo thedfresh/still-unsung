@@ -27,7 +27,7 @@ import { isTalk, numberSongs, type SongNumber } from "@/lib/shows/numbering";
 import { isOpeningWords, isRefrain, passageWords } from "@/lib/shows/passage-words";
 import { publicHref } from "@/lib/record-links";
 import { certaintyNote } from "@/lib/shows/review-words";
-import { lineupText, songNotes } from "@/lib/shows/setlist";
+import { asideOf, lineupText, songNotes, titleOf } from "@/lib/shows/setlist";
 
 /** One labelled line under a row: "Sung: verse 1, chorus". */
 export interface DetailLine {
@@ -128,18 +128,6 @@ const EMPTY: PublicSegmentDetails = {
 
 const CHANGE_WORDS = { ADDED: "added", CHANGED: "changed", LEFT_OUT: "left out" } as const;
 
-export function titleOf(segment: PublicSegment): string {
-  if (segment.workIsHidden) return "Title not public";
-  if (segment.workTitle !== null) return `${segment.workTitle}${certaintyNote(segment.workCertainty)}`;
-  if (segment.delivery === "RECORDING_PLAYED") return "Recording played";
-  return segment.children.length > 0 ? "Medley" : "Unknown song";
-}
-
-function asideOf(segment: PublicSegment): string | null {
-  if (!segment.tuneFrom) return null;
-  return `to the tune of ${segment.tuneFrom.title ?? "a song whose title is not public"}${certaintyNote(segment.tuneFrom.certainty)}`;
-}
-
 /**
  * The passages sung, in order, each by its opening words. A passage a rendition adds or changes
  * is marked; a verse sung again is marked "repeated" (a chorus or refrain repeats by design); a
@@ -213,7 +201,7 @@ function songLines(d: PublicSegmentDetails): DetailLine[] {
 }
 
 function deliveryLabel(segment: PublicSegment): string {
-  switch (segment.delivery) {
+  switch (segment.count.delivery) {
     case "SPOKEN":
       return "Spoken";
     case "PLAYED":

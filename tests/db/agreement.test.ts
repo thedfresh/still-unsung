@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { rawWorkCounts, songNumbers, songPerformances, songsInShow, timesHeard, timesPlayed } from "@/lib/data/counting";
+import { rawWorkCounts, songPerformances, songsInShow, timesPlayed } from "@/lib/data/counting";
 import { getAdjacentPublicShows, getPublicShow } from "@/lib/data/public/show";
 import { listPublicShows } from "@/lib/data/public/show-list";
 import type { PublicSegment } from "@/lib/data/public/show-types";
@@ -8,7 +8,8 @@ import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
 import { listShows } from "@/lib/data/shows/list";
 import { getEntityDetail } from "@/lib/data/entity-lists";
 import { getPrisma } from "@/lib/db";
-import { countSongs, numberSongs } from "@/lib/shows/numbering";
+import { numberSongs } from "@/lib/shows/numbering";
+import { numbersOf } from "../support/counting-helpers";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
 import { parseQuery, songListParamsSchema } from "@/lib/validation/song-list";
 import { seedAgreement, type AgreementCase, type AgreementFixture } from "../support/agreement-seed";
@@ -131,9 +132,8 @@ describe("counting: one answer per count (HSA-265)", () => {
   });
 
   it("including fragments, quotes and teases: the fragment show and the quote count, the canceled show does not", async () => {
-    const heard = await timesHeard(db, Object.values(fixture.works));
-    expect(heard.get(fixture.works.song)).toBe(5);
-    expect(heard.get(fixture.works.later)).toBe(3);
+    expect(await songPerformances(db, fixture.works.song, true)).toHaveLength(5);
+    expect(await songPerformances(db, fixture.works.later, true)).toHaveLength(3);
   });
 
   it("the song page's list: one row per show with its gap; fragments only on request, with no gap", async () => {
@@ -155,7 +155,7 @@ describe("counting: one answer per count (HSA-265)", () => {
     expect(all.map((row) => row.showId)).toEqual(showIds(["fragment", "privateSet", "afterGap"]));
     expect(all.map((row) => [row.kind, row.firstHeard, row.debut, row.gap])).toEqual([
       ["fragment", true, false, null],
-      ["fragment", false, false, null],
+      ["quote", false, false, null],
       ["played", false, true, null],
     ]);
     expect(all[0].segmentId).toBe(fixture.segments.laterFragment);
@@ -163,21 +163,22 @@ describe("counting: one answer per count (HSA-265)", () => {
   });
 
   it("the show page's numbers: a reprise continues its song, a container takes no number, a fragment is counted apart", async () => {
-    const early = await songNumbers(db, fixture.shows.early);
+    const early = await numbersOf(db, fixture.shows.early);
     expect(early.get(fixture.segments.earlyFirst)).toEqual({ number: 1, continued: false });
     expect(early.get(fixture.segments.earlyReprise)).toEqual({ number: 1, continued: true });
-    expect(await songsInShow(db, fixture.shows.early)).toEqual({ songs: 2, fragments: 0 });
+    expect(await songsInShow(db, fixture.shows.early)).toEqual({ songs: 2, fragments: [] });
 
-    const late = await songNumbers(db, fixture.shows.late);
+    const late = await numbersOf(db, fixture.shows.late);
     expect(late.has(fixture.segments.container)).toBe(false);
     expect(late.get(fixture.segments.inContainer)).toEqual({ number: 1, continued: false });
-    expect(await songsInShow(db, fixture.shows.late)).toEqual({ songs: 2, fragments: 0 });
+    expect(await songsInShow(db, fixture.shows.late)).toEqual({ songs: 2, fragments: [] });
 
-    expect(await songsInShow(db, fixture.shows.fragment)).toEqual({ songs: 1, fragments: 2 });
+    const fragmentShow = await songsInShow(db, fixture.shows.fragment);
+    expect([fragmentShow.songs, fragmentShow.fragments.length]).toEqual([1, 2]);
     // A private segment and a segment in a private container or set take no number.
-    const hidden = await songNumbers(db, fixture.shows.privateSegment);
+    const hidden = await numbersOf(db, fixture.shows.privateSegment);
     for (const id of [fixture.segments.private, fixture.segments.inPrivateContainer]) expect(hidden.has(id)).toBe(false);
-    expect((await songNumbers(db, fixture.shows.privateSet)).has(fixture.segments.inPrivateSet)).toBe(false);
+    expect((await numbersOf(db, fixture.shows.privateSet)).has(fixture.segments.inPrivateSet)).toBe(false);
   });
 
   it("the admin's raw counts follow no rule: every show and segment of the work, the canceled and the private ones too", async () => {
@@ -209,9 +210,9 @@ describe("counting: one answer per count (HSA-265)", () => {
     // The show pages: the summary's count and the numbers are the module's.
     for (const key of ["early", "late", "fragment"] as const) {
       const show = (await getPublicShow(fixture.showSlugs[key], db))!;
-      const count = countSongs(show.sets);
-      expect([count.songs, count.fragments.length], key).toEqual(Object.values(await songsInShow(db, fixture.shows[key])));
-      const numbers = await songNumbers(db, fixture.shows[key]);
+      const counted = await songsInShow(db, fixture.shows[key]);
+      expect([show.songCount.songs, show.songCount.fragments.length], key).toEqual([counted.songs, counted.fragments.length]);
+      const numbers = await numbersOf(db, fixture.shows[key]);
       for (const [id, n] of numberSongs(show.sets)) {
         expect(n.number === null ? undefined : { number: n.number, continued: n.continued }, `${key} ${id}`).toEqual(numbers.get(id));
       }

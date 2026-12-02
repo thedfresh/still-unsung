@@ -25,7 +25,8 @@ import type {
   PublicShow,
   PublicShowSources,
 } from "@/lib/data/public/show-types";
-import { titleOf, type DetailLine, type DetailsRow, type DetailsSet } from "@/lib/shows/details";
+import { type DetailLine, type DetailsRow, type DetailsSet } from "@/lib/shows/details";
+import { titleOf } from "@/lib/shows/setlist";
 import { isTalk } from "@/lib/shows/numbering";
 import { publicDate } from "@/lib/shows/public-words";
 import { aspectWords, certaintyLine, citationText, citedLine, recordingName, sourceKeys } from "@/lib/shows/citation-words";

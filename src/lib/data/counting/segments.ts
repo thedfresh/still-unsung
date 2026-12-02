@@ -17,30 +17,53 @@ export interface SegmentCount {
   aborted: boolean;
   /** Talk: a spoken segment with no work, or of a work whose kind does not count (an interview). */
   talk: boolean;
+  /** The delivery in force: the segment's own, else the work's default, else sung (item 101). */
+  delivery: "SUNG" | "SUNG_A_CAPPELLA" | "PLAYED" | "SPOKEN" | "RECORDING_PLAYED";
 }
 
 /** A segment the view does not know (never the case for a real segment): no number, not talk. */
-export const NOT_COUNTED: SegmentCount = { number: null, continued: false, fragment: false, aborted: false, talk: false };
+export const NOT_COUNTED: SegmentCount = { number: null, continued: false, fragment: false, aborted: false, talk: false, delivery: "SUNG" };
+
+const FACT_SELECT = { id: true, songNumber: true, takesNumber: true, fragment: true, visible: true, extent: true, isTalk: true, delivery: true } as const;
+
+/** The one place that reads a segment's facts: "continued" and "public fragment" are stated here only. */
+function countOf(row: { songNumber: number | null; takesNumber: boolean; fragment: boolean; visible: boolean; extent: string; isTalk: boolean; delivery: SegmentCount["delivery"] }): SegmentCount {
+  return {
+    number: row.songNumber,
+    continued: row.songNumber !== null && !row.takesNumber,
+    fragment: row.fragment && row.visible,
+    aborted: row.extent === "ABORTED",
+    talk: row.isTalk,
+    delivery: row.delivery,
+  };
+}
 
 /** The counting facts of these segments, by segment ID. One query. */
 export async function segmentCounts(db: PrismaClient, segmentIds: number[]): Promise<Map<number, SegmentCount>> {
   if (segmentIds.length === 0) return new Map();
+  const rows = await db.segmentFact.findMany({ where: { id: { in: segmentIds } }, select: FACT_SELECT });
+  return new Map(rows.map((row) => [row.id, countOf(row)]));
+}
+
+export interface SongsInShow {
+  /** The counted songs: one per song, however it is split. */
+  songs: number;
+  /** The public fragments and aborted segments, in show order. */
+  fragments: { segmentId: number; aborted: boolean }[];
+}
+
+/** The show's count, for the summary: the numbered songs, and the fragments apart. One query. */
+export async function songsInShow(db: PrismaClient, showId: number): Promise<SongsInShow> {
   const rows = await db.segmentFact.findMany({
-    where: { id: { in: segmentIds } },
-    select: { id: true, songNumber: true, takesNumber: true, fragment: true, visible: true, extent: true, isTalk: true },
+    where: { showId, OR: [{ songNumber: { not: null } }, { fragment: true }] },
+    orderBy: [{ setPosition: "asc" }, { setId: "asc" }, { path: "asc" }, { id: "asc" }],
+    select: FACT_SELECT,
   });
-  return new Map(
-    rows.map((row) => [
-      row.id,
-      {
-        number: row.songNumber,
-        continued: row.songNumber !== null && !row.takesNumber,
-        fragment: row.fragment && row.visible,
-        aborted: row.extent === "ABORTED",
-        talk: row.isTalk,
-      },
-    ]),
-  );
+  const counts = rows.map((row) => ({ id: row.id, count: countOf(row) }));
+  return {
+    songs: counts.filter(({ count }) => count.number !== null && !count.continued).length,
+    fragments: counts.filter(({ count }) => count.fragment).map(({ id, count }) => ({ segmentId: id, aborted: count.aborted })),
+  };
 }
 
 export interface SongInOrder {

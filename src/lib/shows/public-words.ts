@@ -1,7 +1,7 @@
 /** Plain words for the public show page. Pure functions: no database, no React. */
 import type { PublicCertainty, PublicDateParts, PublicShow } from "@/lib/data/public/show-types";
 import { certaintyNote } from "@/lib/shows/review-words";
-import { countSongs, type SongCount } from "@/lib/shows/numbering";
+import type { SongCount } from "@/lib/shows/numbering";
 
 const MONTHS = [
   "January",
@@ -94,7 +94,7 @@ export function showSummary(show: PublicShow): string {
   const when = publicDate(show.date);
   const where = show.placeName ? ` at ${show.placeName}` : "";
   const first = `The archive records a show by ${performer}${where}${show.date.dateYear === null ? "" : ` on ${when.text}`}`;
-  const count = countWords(countSongs(show.sets));
+  const count = countWords(show.songCount);
   const setlist = show.sets.length === 0 ? `${first}. The archive holds no setlist for it yet.` : count ? `${first}: ${count}.` : `${first}.`;
   const n = show.recordings.length;
   return n > 0 ? `${setlist} The archive lists ${n} ${n === 1 ? "recording" : "recordings"} of it.` : setlist;

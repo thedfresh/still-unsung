@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { segmentCounts } from "@/lib/data/counting";
+import { segmentCounts, songsInShow, type SongsInShow } from "@/lib/data/counting";
+import type { SongCount } from "@/lib/shows/numbering";
 import { showStatusWords } from "@/lib/shows/review-words";
 import { buildCitationKinds, buildLineup, buildMentions, buildWrittenAbout } from "./show-more";
 import { loadCitationKinds, loadLineup, loadMentions, loadPublicShowAddresses, loadWrittenAbout } from "./show-more-queries";
@@ -16,7 +17,7 @@ import {
   type SegmentStructureRow,
 } from "./show-queries";
 import { buildLevel, groupNotes } from "./show-segments";
-import type { PublicDateParts, PublicRecording, PublicSet, PublicShow, PublicShowLink } from "./show-types";
+import type { PublicDateParts, PublicRecording, PublicSegment, PublicSet, PublicShow, PublicShowLink } from "./show-types";
 import { joinShowOrder, ordinalOfShowSql } from "@/lib/data/order";
 import { isPublicSql, isShown, PUBLIC_ENTITY, publicName } from "@/lib/data/visibility";
 
@@ -72,9 +73,25 @@ function statusWordsOf(show: PublicShowRow): string | null {
   return `${showStatusWords(show.status)}${show.statusCertainty === "CONFIRMED" ? "" : ` (${show.statusCertainty.toLowerCase()})`}`;
 }
 
+/** The module's count of the show, with the title of each fragment's work for the summary. */
+function songCountOf(counted: SongsInShow, sets: PublicSet[]): SongCount {
+  const titles = new Map<number, string | null>();
+  const walk = (segments: PublicSegment[]) => {
+    for (const segment of segments) {
+      titles.set(segment.id, segment.workTitle);
+      walk(segment.children);
+    }
+  };
+  for (const set of sets) walk(set.segments);
+  return {
+    songs: counted.songs,
+    fragments: counted.fragments.map((one) => ({ title: titles.get(one.segmentId) ?? null, aborted: one.aborted })),
+  };
+}
+
 /**
  * Everything the public show page needs, by slug. Null when no public show has the slug. It
- * runs a fixed number of queries (eleven at most), whatever the number of sets and segments.
+ * runs a fixed number of queries (twelve at most), whatever the number of sets and segments.
  * Private records never leave this function: it selects public fields of public records only.
  */
 export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()): Promise<PublicShow | null> {
@@ -86,9 +103,10 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
   const publicIds = structure.filter((row) => isShown(row)).map((row) => row.id);
   const bandId = isShown(show.band) ? show.band.id : null;
   const recordingIds = show.recordings.map((rec) => rec.id);
-  const [details, counts, noteRows, linkRows, lineupRows, aboutRows, mentionRows] = await Promise.all([
+  const [details, counts, counted, noteRows, linkRows, lineupRows, aboutRows, mentionRows] = await Promise.all([
     loadPublicSegments(db, publicIds),
     segmentCounts(db, publicIds),
+    songsInShow(db, show.id),
     loadPublicNotes(db, [show.id, ...setIds, ...publicIds]),
     loadRecordingLinks(db, recordingIds),
     loadLineup(db, { bandId, showId: show.id, setIds, segmentIds: publicIds }),
@@ -144,6 +162,7 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
     lineupFromBand: lineup.fromBand,
     notes: notes.get(show.id) ?? [],
     sets: publicSets,
+    songCount: songCountOf(counted, publicSets),
     recordings: buildRecordings(show, linkRows),
     citations: buildCitationKinds(citationRows),
     writtenAbout: buildWrittenAbout(aboutRows),

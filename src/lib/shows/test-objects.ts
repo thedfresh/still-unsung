@@ -18,7 +18,7 @@ let nextId = 1000;
  * The counting facts a segment carries. The counting views decide them (`tests/db/counting.test.ts`
  * tests the rules); a unit test gives them by hand. None unless given.
  */
-export const NO_COUNT: SegmentCount = { number: null, continued: false, fragment: false, aborted: false, talk: false };
+export const NO_COUNT: SegmentCount = { number: null, continued: false, fragment: false, aborted: false, talk: false, delivery: "SUNG" };
 
 /** A counted song with its number; a later part of it says `continued`. */
 export function numbered(number: number, continued = false): SegmentCount {
@@ -31,7 +31,7 @@ export function fragmentCount(aborted = false): SegmentCount {
 }
 
 /** Talk: no number. */
-export const TALK: SegmentCount = { ...NO_COUNT, talk: true };
+export const TALK: SegmentCount = { ...NO_COUNT, talk: true, delivery: "SPOKEN" };
 
 export function segment(over: Partial<PublicSegment> = {}): PublicSegment {
   const id = over.id ?? (nextId += 1);
@@ -42,7 +42,7 @@ export function segment(over: Partial<PublicSegment> = {}): PublicSegment {
     workSlug: null,
     workIsHidden: false,
     workCertainty: "CONFIRMED",
-    count: NO_COUNT,
+    count: over.delivery ? { ...NO_COUNT, delivery: over.delivery } : NO_COUNT,
     delivery: null,
     extent: "COMPLETE",
     portionNote: null,
@@ -132,6 +132,7 @@ export function show(over: Partial<PublicShow> = {}): PublicShow {
     lineupFromBand: false,
     notes: [],
     sets: [],
+    songCount: { songs: 0, fragments: [] },
     recordings: [],
     citations: [],
     writtenAbout: [],

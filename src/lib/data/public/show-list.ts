@@ -1,8 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { loadLineupFacts, segmentCounts } from "@/lib/data/counting";
+import { appearancesByPerson, segmentCounts } from "@/lib/data/counting";
 import { foldName } from "@/lib/fold-name";
-import { appearancesOf, showsByBand } from "@/lib/people/appearances";
 import { publicHref } from "@/lib/record-links";
 import { compactSetlist } from "@/lib/shows/compact-setlist";
 import { endKey, startKey } from "@/lib/order/date-range";
@@ -20,7 +19,6 @@ import {
   loadCardShows,
   loadChipBands,
   loadChipCounts,
-  loadListShowFacts,
   loadShowListOrder,
   loadShowYears,
   type CardSetRow,
@@ -43,19 +41,11 @@ const match = (kind: ShowListMatch["kind"], type: string) => (row: NameMatchRow)
   href: publicHref(type, row.slug),
 });
 
-/** The shows of the matched people, by the lineup rules of their pages (`appearancesOf`). */
+/** The shows of the matched people: their appearances by the lineup rules of their pages. */
 async function showsOfPeople(db: PrismaClient, personIds: number[], all: boolean): Promise<number[]> {
   if (personIds.length === 0) return [];
-  const [entries, facts] = await Promise.all([loadLineupFacts(db, null), loadListShowFacts(db, all)]);
-  const wanted = new Set(personIds);
-  const byBand = showsByBand(facts);
-  const ids = new Set(facts.map((fact) => fact.id));
-  const out = new Set<number>();
-  for (const personId of wanted) {
-    const own = entries.filter((entry) => entry.personId === personId);
-    for (const appearance of appearancesOf(own, byBand, ids)) out.add(appearance.showId);
-  }
-  return [...out];
+  const byPerson = await appearancesByPerson(db, null, all);
+  return [...new Set(personIds.flatMap((id) => (byPerson.get(id)?.appearances ?? []).map((one) => one.showId)))];
 }
 
 /** A date key above every real one (the last year is 2999), so a date the list cannot read matches no show. */

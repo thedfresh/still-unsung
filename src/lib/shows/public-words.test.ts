@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicDateParts, PublicShow } from "@/lib/data/public/show-types";
 import { jsonLdText, showJsonLd } from "@/lib/json-ld";
-import { fragmentCount, numbered, set, show as baseShow, song, talk } from "@/lib/shows/test-objects";
+import { set, show as baseShow, song } from "@/lib/shows/test-objects";
 import { publicDate, showSummary } from "./public-words";
 
 const date = (over: Partial<PublicDateParts> = {}): PublicDateParts => ({
@@ -45,18 +45,11 @@ describe("showSummary", () => {
     );
   });
 
-  it("counts songs by the counting rules, names the fragments and counts recordings; talk is not a song", () => {
+  it("says the module's count (songs, fragments) and counts recordings", () => {
     const text = showSummary(
       show({
-        sets: [
-          set([
-            song(1, "Song", { joinsNext: true, count: numbered(1) }),
-            song(2, "Other", { count: numbered(2) }),
-            song(1, "Song", { count: numbered(1, true) }),
-            talk("Hello"),
-            song(3, "Heart Of Glass", { extent: "FRAGMENT", count: fragmentCount() }),
-          ]),
-        ],
+        sets: [set([song(1, "Song")])],
+        songCount: { songs: 2, fragments: [{ title: "Heart Of Glass", aborted: false }] },
         recordings: [{ id: 1, type: null, taper: null, lengthMinutes: null, inCirculation: true, links: [] }],
       }),
     );

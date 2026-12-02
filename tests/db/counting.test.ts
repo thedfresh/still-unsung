@@ -1,19 +1,18 @@
 import { randomBytes } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
-  personAppearances,
+  appearancesByPerson,
   rawWorkCounts,
   sangAt,
   showsAtPlaces,
   showsByBand,
-  songNumbers,
   songPerformances,
   songsInShow,
-  timesHeard,
   timesPlayed,
 } from "@/lib/data/counting";
 import { getPrisma } from "@/lib/db";
 import { query } from "../support/auth-fixtures";
+import { numbersOf } from "../support/counting-helpers";
 import { resetDatabase } from "../support/reset-database";
 import { addSegment, addSet, addShow, entity, listValue, row, songWorkKind } from "../support/show-builder";
 
@@ -122,14 +121,14 @@ describe("segment facts", () => {
   });
 
   it("numbers the songs in set and tree order: a part inside a container continues its song; an unknown song has its own number", async () => {
-    const numbers = await songNumbers(db, ids.main);
+    const numbers = await numbersOf(db, ids.main);
     expect(numbers.get(ids.first)).toEqual({ number: 1, continued: false });
     expect(numbers.get(ids.inMedleyB)).toEqual({ number: 2, continued: false });
     expect(numbers.get(ids.inMedleyA)).toEqual({ number: 1, continued: true });
     expect(numbers.get(ids.unknown)).toEqual({ number: 3, continued: false });
     expect(numbers.get(ids.guestSetB)).toEqual({ number: 2, continued: true });
     for (const id of [ids.talk, ids.interviewSeg, ids.recording, ids.container, ids.soundcheck]) expect(numbers.has(id)).toBe(false);
-    expect(await songsInShow(db, ids.main)).toEqual({ songs: 3, fragments: 0 });
+    expect(await songsInShow(db, ids.main)).toEqual({ songs: 3, fragments: [] });
   });
 });
 
@@ -164,7 +163,7 @@ describe("show and work counts", () => {
   });
 
   it("a person's appearances and what the person sang", async () => {
-    expect((await personAppearances(db, ids.singer)).map((one) => [one.showId, one.role])).toEqual([[ids.main, "guest"]]);
+    expect(((await appearancesByPerson(db, ids.singer)).get(ids.singer)?.appearances ?? []).map((one) => [one.showId, one.role])).toEqual([[ids.main, "guest"]]);
     expect(await sangAt(db, ids.singer)).toEqual([{ workId: ids.songA, shows: 1, roles: ["lead"] }]);
   });
 
@@ -269,15 +268,15 @@ describe("the hard cases of the review round", () => {
   });
 
   it("a public quote in a counting set is heard; a private quote and a quote in a soundcheck set are not", async () => {
-    const heard = await timesHeard(db, [more.quoted, more.quotedPrivately, more.quotedInSoundcheck]);
-    expect(heard.get(more.quoted)).toBe(1);
-    expect(heard.has(more.quotedPrivately)).toBe(false);
-    expect(heard.has(more.quotedInSoundcheck)).toBe(false);
+    expect(await songPerformances(db, more.quoted, true)).toHaveLength(1);
+    expect((await songPerformances(db, more.quoted, true))[0].kind).toBe("quote");
+    expect(await songPerformances(db, more.quotedPrivately, true)).toEqual([]);
+    expect(await songPerformances(db, more.quotedInSoundcheck, true)).toEqual([]);
     expect((await timesPlayed(db, [more.quoted])).has(more.quoted)).toBe(false);
   });
 
   it("song numbers follow the sort keys and the tree, not the IDs", async () => {
-    const numbers = await songNumbers(db, more.orderShow);
+    const numbers = await numbersOf(db, more.orderShow);
     expect(numbers.get(more.earlySeg)).toEqual({ number: 1, continued: false });
     expect(numbers.get(more.lateSeg)).toEqual({ number: 2, continued: false });
     expect(numbers.get(more.partOne)).toEqual({ number: 3, continued: false });
@@ -290,13 +289,26 @@ describe("the hard cases of the review round", () => {
     expect(facts.get(more.shownParts)).toMatchObject({ isContainer: true, counted: false });
   });
 
+  it("two segments of one private work are two songs on a public show: neither is continued, so a reader cannot tell they are one work", async () => {
+    const privateWork = await entity("WORK", false);
+    await row("works", ["id", "title", "slug", "workKindId"], [privateWork, `Hidden Twice ${tag}`, `hidden-twice-${tag}`, await songWorkKind()]);
+    const id = await show(12, 4);
+    const setId = await addSet(id, await listValue("set_types", "name", `set ${tag}`, { displayName: "" }));
+    const one = await addSegment(setId, "a", { workId: privateWork });
+    const two = await addSegment(setId, "b", { workId: privateWork });
+    const numbers = await numbersOf(db, id);
+    expect(numbers.get(one)).toEqual({ number: 1, continued: false });
+    expect(numbers.get(two)).toEqual({ number: 2, continued: false });
+    expect(await songsInShow(db, id)).toEqual({ songs: 2, fragments: [] });
+  });
+
   it("a private work is in no public count", async () => {
     const privateWork = await entity("WORK", false);
     await row("works", ["id", "title", "slug", "workKindId"], [privateWork, `Hidden ${tag}`, `hidden-${tag}`, await songWorkKind()]);
     const id = await show(12, 3);
     await addSegment(await addSet(id, await listValue("set_types", "name", `set ${tag}`, { displayName: "" })), "a", { workId: privateWork });
     expect((await timesPlayed(db, [privateWork])).size).toBe(0);
-    expect((await timesHeard(db, [privateWork])).size).toBe(0);
+    expect(await songPerformances(db, privateWork, true)).toEqual([]);
     expect(await songPerformances(db, privateWork)).toEqual([]);
     expect((await rawWorkCounts(db, privateWork)).rawSegments).toBe(1);
   });
