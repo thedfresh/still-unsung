@@ -10,12 +10,14 @@ import type { PrismaClient } from "@/generated/prisma/client";
  * - A **gap**: the shows in gaps (public, counting, with a counted play) since the previous counted
  *   play. A fragment never has a gap and never moves the next one.
  *
- * The admin's raw counts (`rawWorkCounts`) follow none of these rules and say so.
+ * Every public count here (`timesPlayed`, `timesHeard`, `songPerformances`) reads only the rows of a
+ * public work (`workVisible`), as `sangAt` does: a caller never gets a private work. The admin's raw
+ * counts (`rawWorkCounts`) follow none of these rules and say so.
  */
 
-/** Only these works, or every work. */
+/** Only the public works, and of those only these, or every one. */
 function works(workIds?: number[]) {
-  return workIds === undefined ? {} : { workId: { in: workIds } };
+  return { workVisible: true, ...(workIds === undefined ? {} : { workId: { in: workIds } }) };
 }
 
 export interface TimesPlayed {
@@ -75,7 +77,7 @@ export interface SongPerformance {
  */
 export async function songPerformances(db: PrismaClient, workId: number, includeFragments = false): Promise<SongPerformance[]> {
   const rows = await db.workShowFact.findMany({
-    where: { workId, ...(includeFragments ? { countedHeard: true } : { countedPlay: true }) },
+    where: { workId, workVisible: true, ...(includeFragments ? { countedHeard: true } : { countedPlay: true }) },
     orderBy: { ordinal: "asc" },
     select: { showId: true, segmentId: true, countedPlay: true, gap: true, debut: true, firstHeard: true },
   });

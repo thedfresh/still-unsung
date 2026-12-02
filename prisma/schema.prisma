@@ -407,26 +407,40 @@ view SegmentFact {
   fragment          Boolean
   /// Public by the visibility rule (`segment_visibility`), through its set, show and parents.
   visible           Boolean
+  /// `counted` and `visible`: a performance in a public count.
+  countedPublic     Boolean
   songNumber        Int?
   takesNumber       Boolean
 
   @@map("segment_facts")
 }
 
-/// HSA-265: the facts of each show for counting, a database view (migration
-/// `20261202150000_counting_facts`). `counts`: not canceled or spurious, of a show type that
-/// counts. `inGaps`: public, counts and has a counted public segment; `gapIndex` numbers those
-/// shows in the show order. `visible`: public by the visibility rule.
+/// HSA-265: the facts of each show for counting, the light view: no segment is read (migration
+/// `20261202150000_counting_facts`). `counts`: not canceled or spurious, of a show type that counts,
+/// and not a show Hunter missed (item 127). `visible`: public by the visibility rule.
+/// `countedShow`: `visible` and `counts`, the one "counted show" rule.
 view ShowCountFact {
+  id          Int     @unique
+  ordinal     Int
+  visible     Boolean
+  counts      Boolean
+  countedShow Boolean
+
+  @@map("show_count_facts")
+}
+
+/// HSA-265: the facts of each show for gaps, on `show_count_facts` and the segments (migration
+/// `20261202150000_counting_facts`). `inGaps`: a counted show with a counted public segment (a show
+/// with no setlist, only talk or only a fragment is skipped); `gapIndex` numbers those shows in the
+/// show order.
+view ShowGapFact {
   id       Int     @unique
   ordinal  Int
-  visible  Boolean
-  counts   Boolean
   hasPlay  Boolean
   inGaps   Boolean
   gapIndex Int?
 
-  @@map("show_count_facts")
+  @@map("show_gap_facts")
 }
 
 /// HSA-265: one row per work per show, a database view (migration
@@ -442,6 +456,8 @@ view WorkShowFact {
   played       Boolean
   heard        Boolean
   fragmentOnly Boolean
+  /// The work is public. A public count reads only these rows.
+  workVisible  Boolean
   showVisible  Boolean
   showCounts   Boolean
   countedPlay  Boolean

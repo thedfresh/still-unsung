@@ -74,7 +74,7 @@ there. Add the row in the ticket that builds the module.
 | Privacy: which fields are never public, and which the agent never sets | The schema's `PRIVATE` and `AGENT-READ-ONLY` marks, copied into `src/lib/content-model.json` and read by `src/lib/visibility/private-fields.ts` | `src/lib/visibility/private-fields.test.ts` |
 | Show order: which show comes first (lists, previous and next, first and last, gaps) | The database view `show_order` of `prisma/migrations/20261202130000_show_order/migration.sql`, read through `src/lib/data/order/filters.ts` (`showOrderBy`, Prisma) and `src/lib/data/order/sql.ts` (`joinShowOrder`, raw SQL); code with the ordinals compares them with `src/lib/order/show-order.ts` | Lint (rule identifiers: a comparison, range or sort on `dateYear`, `dateMonth` or `dateDay` only in the order folders); `tests/db/show-order.test.ts`; `tests/db/agreement.test.ts` |
 | Partial-date range: does a date lie inside a range (a period, a year page, a membership) | `src/lib/order/date-range.ts` (`liesWithin`, `mayOverlap`); in raw SQL `withinDatesSql` (`src/lib/data/order/sql.ts`) | `src/lib/order/date-range.test.ts`; `tests/db/show-order.test.ts` (the SQL form agrees) |
-| Counting: what counts as a play, a show, a gap, a debut; every count by name | The database views `segment_facts`, `show_count_facts` and `work_show_facts` of `prisma/migrations/20261202150000_counting_facts/migration.sql`, read only through `src/lib/data/counting/` (the counts) and `src/lib/counting/` (the delivery rule, no database) | Lint (rule identifiers: `includeInStats`, the show-status and extent values only in the counting folders and the listed files); `tests/db/counting.test.ts`; `tests/db/agreement.test.ts` |
+| Counting: what counts as a play, a show, a gap, a debut; every count by name | The database views `segment_facts`, `show_count_facts`, `show_gap_facts` and `work_show_facts` of `prisma/migrations/20261202150000_counting_facts/migration.sql`, read only through `src/lib/data/counting/` (the counts) and `src/lib/counting/` (the delivery rule, no database) | Lint (rule identifiers: `includeInStats`, the show-status and extent values only in the counting folders and the listed files); `tests/db/counting.test.ts`; `tests/db/agreement.test.ts` |
 | Name sort: a leading article and punctuation ignored | `src/lib/order/names.ts` (`compareNames`, `sortByName`); in raw SQL the function `sort_name` through `nameSortSql` (`src/lib/data/order/sql.ts`) | Lint (rule identifiers: `localeCompare` and a Prisma sort on `name`, `title` or `displayName` only in the order folders); `src/lib/order/names.test.ts`; `tests/db/show-order.test.ts` (the SQL form agrees) |
 
 ## 1. Where code goes
@@ -707,29 +707,41 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   run only for that view (`show-sources.ts`). It is read-only and never says "verified" (item 29).
 - **Not cached yet.** The page reads fresh on each request, because nothing refreshes a cache after
   an agent edit (section 5).
-- **Counting** (HSA-265). The facts live in three database views (catalogue above); the counting
+- **Counting** (HSA-265). The facts live in four database views (catalogue above); the counting
   module `src/lib/data/counting/` names each count once on them. New code calls the module and
   never counts on its own.
   - *Segment facts* (`SegmentFact`), one row per segment. A segment is **counted** when it is
     song-like (not talk, not a container, not a recording played on air, of a work kind that
     counts by default), complete or partial, in a set whose type counts. A **fragment** is the
-    same but a fragment or aborted. `visible` is the visibility rule's answer. The show page's
-    **song number** is one per work per show, for counted public segments, in set and tree order;
-    the first segment takes it and the others continue it. An unknown song has its own number.
-  - *Show facts* (`ShowCountFact`), one row per show. A show **counts** when it is not canceled
-    or spurious and its show type counts. A show is **in gaps** when it is public, counts and has a
-    counted public segment.
+    same but a fragment or aborted. A **container** is a segment with a public segment inside it:
+    when all its parts are hidden, the page shows it as a song, so it counts as one. `visible` is
+    the visibility rule's answer; `countedPublic` is `counted` and `visible`, the one test of a
+    performance in a public count. The show page's **song number** is one per work per show, for
+    counted public segments, in the order of set position, set, then tree path; the first segment
+    takes it and the others continue it. An unknown song has its own number.
+  - *Show facts* (`ShowCountFact`), one row per show, the light view that reads no segment. A show
+    **counts** when it is not canceled or spurious, its show type counts, and Hunter did not miss
+    it (data-model item 127: a show-level lineup entry marked absent for the person with the key
+    `robert-hunter`; the show stays public). A show is **counted** (`countedShow`) when it is
+    public and counts. The band, place and people counts read this view only.
+  - *Gap facts* (`ShowGapFact`), one row per show, built on the two views above. **The gap rule**
+    (owner, 2026-12-02): a gap counts only the shows with a known setlist. A show is **in gaps**
+    when it is counted and has at least one counted public segment. A show with no setlist, a show
+    with only talk and a show with only a fragment of another song count as shows, but a gap skips
+    them.
   - *Work-per-show facts* (`WorkShowFact`), one row per work per show: a later appearance in the
     same show is never a new row. A **counted play** is a counted public segment at a public show
     that counts. **Heard** adds public fragments, teases and quotes (a "quotes" reference from a
     segment). The **gap** counts the shows in gaps since the previous counted play; the debut and
-    a fragment have none. **Debut** is the first counted play; **first heard** may be an earlier
+    a fragment have none. `workVisible` marks a public work: every public count (`timesPlayed`,
+    `timesHeard`, `songPerformances`, `sangAt`) leaves out a private work; only `rawWorkCounts`
+    includes it. **Debut** is the first counted play; **first heard** may be an earlier
     fragment or quote. `rawSegments` is the admin's raw count.
   - The counts: `timesPlayed`, `timesHeard` (including fragments, quotes and teases),
     `songPerformances` (the song page's list, fragments on request with no gap), `songNumbers`
     and `songsInShow` (the show page), `showsAtPlaces` (rolled up the place tree), `showsByBand`
     and `bandShowIds` (as billed and in sets), `personAppearances`, `sangAt`, `rawWorkCounts`
-    (admin, labelled raw). In raw SQL the counted show is `COUNTED_SHOWS_SQL`.
+    (admin, labelled raw). In raw SQL the counted show is `COUNTED_SHOWS_SQL` (at a public place: `COUNTED_PLACE_SHOWS_SQL`) and the counted segment is `COUNTED_SEGMENT_SQL`.
   - The place, band and people pages read their show counts from the module. The song pages, the
     show list, the show page and the admin still count in their own code until they move onto
     it; the copies disagree with the module. Do not copy their counting into new code.

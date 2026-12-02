@@ -9,6 +9,7 @@ import {
   songNumbers,
   songPerformances,
   songsInShow,
+  timesHeard,
   timesPlayed,
 } from "@/lib/data/counting";
 import { getPrisma } from "@/lib/db";
@@ -140,7 +141,7 @@ describe("show and work counts", () => {
     expect(played.has(ids.interview)).toBe(false);
     expect(played.has(ids.medley)).toBe(false);
 
-    const facts = new Map((await db.showCountFact.findMany({ where: { id: { in: [ids.main, ids.studio, ids.spurious, ids.atHiddenVenue, ids.privateShow] } } })).map((one) => [one.id, one]));
+    const facts = new Map((await db.showGapFact.findMany({ where: { id: { in: [ids.main, ids.studio, ids.spurious, ids.atHiddenVenue, ids.privateShow] } } })).map((one) => [one.id, one]));
     expect([ids.main, ids.studio, ids.spurious, ids.atHiddenVenue, ids.privateShow].map((id) => facts.get(id)?.inGaps)).toEqual([true, false, false, true, false]);
   });
 
@@ -170,5 +171,133 @@ describe("show and work counts", () => {
   it("the admin's raw counts take every show and segment", async () => {
     // The main show (two counted segments and the soundcheck), the studio, spurious and private shows.
     expect(await rawWorkCounts(db, ids.songA)).toEqual({ rawShows: 4, rawSegments: 6 });
+  });
+});
+
+// The review round of HSA-265: the rules that nothing else would catch if they broke. Each case has
+// its own works and its own 1990 shows, with no band and no place, so the cases above do not move.
+describe("the hard cases of the review round", () => {
+  const show = (month: number, day = 1) => addShow({ slug: `1990-${month}-${day}-${tag}`, year: 1990, month, day });
+  const more = {
+    gapSong: 0, otherSong: 0, quoted: 0, quotedPrivately: 0, quotedInSoundcheck: 0, quoter: 0, late: 0, early: 0, medley2: 0, hunter: 0,
+    noSetlist: 0, talkOnly: 0, fragmentOnly: 0, hunterMissed: 0,
+    gapShows: [] as number[], orderShow: 0, lateSeg: 0, earlySeg: 0, partTwo: 0, partOne: 0,
+    hiddenParts: 0, shownParts: 0,
+  };
+
+  beforeAll(async () => {
+    const song = await songWorkKind();
+    const mainSet = await listValue("set_types", "name", `set ${tag}`, { displayName: "" });
+    const soundcheckSet = await listValue("set_types", "name", `soundcheck ${tag}`, { displayName: "Soundcheck", includeInStats: false });
+    const play = async (month: number, workId: number) => {
+      const id = await show(month);
+      await addSegment(await addSet(id, mainSet), "a", { workId });
+      return id;
+    };
+    more.gapSong = await work("Gap Song", song);
+    more.otherSong = await work("Other Song", song);
+    more.quoted = await work("Quoted", song);
+    more.quotedPrivately = await work("Quoted Privately", song);
+    more.quotedInSoundcheck = await work("Quoted In Soundcheck", song);
+    more.quoter = await work("Quoter", song);
+    more.late = await work("Late Key", song);
+    more.early = await work("Early Key", song);
+    more.medley2 = await work("Medley Two", song);
+
+    // Gaps: three shows between two plays that a gap must ignore, then a Hunter show and a third play.
+    more.gapShows.push(await play(1, more.gapSong));
+    more.noSetlist = await show(2);
+    more.talkOnly = await show(3);
+    await addSegment(await addSet(more.talkOnly, mainSet), "a", { workId: null, delivery: "SPOKEN" });
+    more.fragmentOnly = await show(4);
+    await addSegment(await addSet(more.fragmentOnly, mainSet), "a", { workId: more.otherSong, extent: "FRAGMENT" });
+    more.gapShows.push(await play(5, more.gapSong));
+    more.hunterMissed = await play(6, more.gapSong);
+    const hunter = await entity("PERSON");
+    await row("people", ["id", "name", "key"], [hunter, `Hunter ${tag}`, "robert-hunter"]);
+    await row("lineup_entries", ["id", "personId", "showId", "absent"], [await entity("LINEUP_ENTRY"), hunter, more.hunterMissed, true]);
+    more.gapShows.push(await play(7, more.gapSong));
+
+    // Quotes: public in a counting set (heard); private; from a soundcheck set (neither is heard).
+    const quotes = await listValue("reference_kinds", "name", "quotes", { ruleKey: "quotes" });
+    const quote = async (month: number, toId: number, over: { isPublic?: boolean; setType?: number }) => {
+      const id = await show(month);
+      const segment = await addSegment(await addSet(id, over.setType ?? mainSet), "a", { workId: more.quoter });
+      await row("references", ["id", "fromId", "toId", "referenceKindId"], [await entity("REFERENCE", over.isPublic ?? true), segment, toId, quotes]);
+    };
+    await quote(8, more.quoted, {});
+    await quote(9, more.quotedPrivately, { isPublic: false });
+    await quote(10, more.quotedInSoundcheck, { setType: soundcheckSet });
+
+    // Song numbers follow the tree path, not the ID: the segment made first has the later key.
+    more.orderShow = await show(11);
+    const orderSet = await addSet(more.orderShow, mainSet);
+    more.lateSeg = await addSegment(orderSet, "m", { workId: more.late });
+    more.earlySeg = await addSegment(orderSet, "c", { workId: more.early });
+    const container = await addSegment(orderSet, "x", { workId: more.medley2 });
+    more.partTwo = await addSegment(orderSet, "b", { workId: more.otherSong, parentId: container });
+    more.partOne = await addSegment(orderSet, "a", { workId: more.gapSong, parentId: container });
+    // Keys "m" and "c" come before "x" only when compared as keys: the container sorts last.
+
+    // Containers: with only hidden parts the page shows a song; with a shown part it is a container.
+    const hiddenSet = await addSet(await show(12), mainSet);
+    more.hiddenParts = await addSegment(hiddenSet, "a", { workId: more.medley2 });
+    await addSegment(hiddenSet, "a", { workId: more.otherSong, parentId: more.hiddenParts, isPublic: false });
+    const shownSet = await addSet(await show(12, 2), mainSet);
+    more.shownParts = await addSegment(shownSet, "a", { workId: more.medley2 });
+    await addSegment(shownSet, "a", { workId: more.otherSong, parentId: more.shownParts });
+  });
+
+  it("a gap ignores a show with no setlist, a show with only talk and a show with only a fragment", async () => {
+    const facts = new Map((await db.showGapFact.findMany({ where: { id: { in: [more.noSetlist, more.talkOnly, more.fragmentOnly, more.gapShows[0]] } } })).map((one) => [one.id, one]));
+    expect([more.noSetlist, more.talkOnly, more.fragmentOnly].map((id) => facts.get(id)?.inGaps)).toEqual([false, false, false]);
+    expect(facts.get(more.gapShows[0])?.inGaps).toBe(true);
+    const plays = await songPerformances(db, more.gapSong);
+    expect(plays.filter((one) => more.gapShows.includes(one.showId)).map((one) => one.gap)).toEqual([null, 0, 0]);
+  });
+
+  it("the three shows still count as shows (light view)", async () => {
+    const facts = await db.showCountFact.findMany({ where: { id: { in: [more.noSetlist, more.talkOnly, more.fragmentOnly] } } });
+    expect(facts.map((one) => one.countedShow)).toEqual([true, true, true]);
+  });
+
+  it("a show Hunter missed is public and counts in no stat", async () => {
+    const fact = await db.showCountFact.findUniqueOrThrow({ where: { id: more.hunterMissed } });
+    expect(fact).toMatchObject({ visible: true, counts: false, countedShow: false });
+    expect(more.gapShows).not.toContain(more.hunterMissed);
+    expect((await timesPlayed(db, [more.gapSong])).get(more.gapSong)?.plays).toBe(4);
+  });
+
+  it("a public quote in a counting set is heard; a private quote and a quote in a soundcheck set are not", async () => {
+    const heard = await timesHeard(db, [more.quoted, more.quotedPrivately, more.quotedInSoundcheck]);
+    expect(heard.get(more.quoted)).toBe(1);
+    expect(heard.has(more.quotedPrivately)).toBe(false);
+    expect(heard.has(more.quotedInSoundcheck)).toBe(false);
+    expect((await timesPlayed(db, [more.quoted])).has(more.quoted)).toBe(false);
+  });
+
+  it("song numbers follow the sort keys and the tree, not the IDs", async () => {
+    const numbers = await songNumbers(db, more.orderShow);
+    expect(numbers.get(more.earlySeg)).toEqual({ number: 1, continued: false });
+    expect(numbers.get(more.lateSeg)).toEqual({ number: 2, continued: false });
+    expect(numbers.get(more.partOne)).toEqual({ number: 3, continued: false });
+    expect(numbers.get(more.partTwo)).toEqual({ number: 4, continued: false });
+  });
+
+  it("a segment is a container only when it has a public part", async () => {
+    const facts = new Map((await db.segmentFact.findMany({ where: { id: { in: [more.hiddenParts, more.shownParts] } } })).map((one) => [one.id, one]));
+    expect(facts.get(more.hiddenParts)).toMatchObject({ isContainer: false, counted: true });
+    expect(facts.get(more.shownParts)).toMatchObject({ isContainer: true, counted: false });
+  });
+
+  it("a private work is in no public count", async () => {
+    const privateWork = await entity("WORK", false);
+    await row("works", ["id", "title", "slug", "workKindId"], [privateWork, `Hidden ${tag}`, `hidden-${tag}`, await songWorkKind()]);
+    const id = await show(12, 3);
+    await addSegment(await addSet(id, await listValue("set_types", "name", `set ${tag}`, { displayName: "" })), "a", { workId: privateWork });
+    expect((await timesPlayed(db, [privateWork])).size).toBe(0);
+    expect((await timesHeard(db, [privateWork])).size).toBe(0);
+    expect(await songPerformances(db, privateWork)).toEqual([]);
+    expect((await rawWorkCounts(db, privateWork)).rawSegments).toBe(1);
   });
 });

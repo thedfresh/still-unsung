@@ -4,19 +4,29 @@ import { joinShowOrder } from "@/lib/data/order";
 import { isPublicSql } from "@/lib/data/visibility";
 
 /**
- * The counts of shows (HSA-265), each named once on the view `show_count_facts` (migration
- * `20261202150000_counting_facts`). A show counts when it is public, not canceled or spurious, and
- * of a show type that counts (item 30). The rules still open in HSA-29 are not applied.
+ * The counts of shows (HSA-265), each named once on the light view `show_count_facts` (migration
+ * `20261202150000_counting_facts`; it reads no segment). A show is counted (`countedShow`) when it
+ * is public, not canceled or spurious, of a show type that counts (item 30), and not a show Hunter
+ * missed (item 127). The rules still open in HSA-29 are not applied.
  */
 
 /**
- * `FROM ... WHERE`: the public shows that count, with the `shows` row as `sh`. Add conditions with
- * `AND`. The one "counted show" of every raw query.
+ * `FROM ... WHERE`: the counted shows, with the `shows` row as `sh`. Add conditions with `AND`. The
+ * one "counted show" of every raw query.
  */
 export const COUNTED_SHOWS_SQL = Prisma.sql`
   FROM show_count_facts scf
   JOIN shows sh ON sh.id = scf.id
-  WHERE scf.visible AND scf.counts`;
+  WHERE scf."countedShow"`;
+
+/** `COUNTED_SHOWS_SQL` for the shows at a public place (a show at a private place counts at no place). */
+export const COUNTED_PLACE_SHOWS_SQL = Prisma.sql`${COUNTED_SHOWS_SQL} AND ${isPublicSql('sh."placeId"')}`;
+
+/**
+ * A condition: the segment (`segment_facts` as `f`) is a counted public segment at a counted show
+ * (`show_count_facts` as `scf`). The one "counted performance" of every raw query on segments.
+ */
+export const COUNTED_SEGMENT_SQL = Prisma.sql`f."countedPublic" AND scf."countedShow"`;
 
 /** Every counted show with its band, date and order: the base of a person's appearances. */
 export function countedShowFacts(db: PrismaClient): Promise<ShowFact[]> {
@@ -42,7 +52,7 @@ export function showsAtPlaces(db: PrismaClient): Promise<PlaceCountRow[]> {
   return db.$queryRaw<PlaceCountRow[]>(Prisma.sql`
     WITH RECURSIVE counted AS (
       SELECT sh."placeId" AS pid, count(*)::int AS n
-      ${COUNTED_SHOWS_SQL} AND ${isPublicSql('sh."placeId"')}
+      ${COUNTED_PLACE_SHOWS_SQL}
       GROUP BY sh."placeId"
     ),
     inside(root, id) AS (

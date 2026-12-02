@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { appearancesOf, showsByBand, type Appearance, type LineupFact } from "@/lib/people/appearances";
 import { isNoneOrPublicSql, isPublicSql } from "@/lib/data/visibility";
-import { countedShowFacts } from "./shows";
+import { COUNTED_SEGMENT_SQL, countedShowFacts } from "./shows";
 
 /**
  * The counts of a person (HSA-265): appearances and "sang at", on the counting views. The lineup
@@ -67,8 +67,7 @@ export function sangAt(db: PrismaClient, personId: number): Promise<SangAtRow[]>
     JOIN segment_facts f ON f.id = ve."segmentId"
     JOIN show_count_facts scf ON scf.id = f."showId"
     WHERE ve."personId" = ${personId}::int
-      AND ${isPublicSql("ve.id")} AND f.counted AND f.visible
-      AND scf.visible AND scf.counts
+      AND ${isPublicSql("ve.id")} AND ${COUNTED_SEGMENT_SQL}
       AND f."workId" IS NOT NULL AND ${isPublicSql('f."workId"')}
     GROUP BY f."workId"`);
 }

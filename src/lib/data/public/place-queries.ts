@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
-import { COUNTED_SHOWS_SQL } from "@/lib/data/counting";
+import { COUNTED_PLACE_SHOWS_SQL } from "@/lib/data/counting";
 import { joinShowOrder } from "@/lib/data/order";
-import { ENTITY_FLAG, isPublicSql, PUBLIC_ENTITY } from "@/lib/data/visibility";
+import { ENTITY_FLAG, PUBLIC_ENTITY } from "@/lib/data/visibility";
 import { JOIN, publicRead, SHOW_LINE } from "./selects";
 
 /**
@@ -12,8 +12,6 @@ import { JOIN, publicRead, SHOW_LINE } from "./selects";
  * counted show at a public place, rolled up the place tree (HSA-185). A show at a private place
  * counts nowhere (HSA-269).
  */
-const COUNTED_SHOWS = Prisma.sql`${COUNTED_SHOWS_SQL} AND ${isPublicSql('sh."placeId"')}`;
-
 export { showsAtPlaces as loadPlaceCounts, type PlaceCountRow } from "@/lib/data/counting";
 
 export interface PlaceShowOrderRow {
@@ -32,7 +30,7 @@ export function loadPlaceShowOrder(db: PrismaClient, placeId: number): Promise<P
     ),
     counted AS (
       SELECT sh.id AS "showId", sh."placeId" AS "placeId", sh."placeNameId" AS "placeNameId"
-      ${COUNTED_SHOWS} AND sh."placeId" IN (SELECT id FROM tree)
+      ${COUNTED_PLACE_SHOWS_SQL} AND sh."placeId" IN (SELECT id FROM tree)
     )
     SELECT c."showId", c."placeId", c."placeNameId" FROM counted c ${joinShowOrder('c."showId"')}
     ORDER BY so.ordinal`);
