@@ -88,7 +88,7 @@ export async function applyChanges(userId: string, token: string, isPublic?: boo
       await tx.changesetItem.createMany({
         data: items.map((item, position) => ({
           label: labels[position],
-          detail: itemDetail(described[position]) as unknown as Prisma.InputJsonValue,
+          detail: { ...itemDetail(described[position]), ...(item.derived ? { derived: item.derived } : {}) } as unknown as Prisma.InputJsonValue,
           changesetId: changeset.id,
           position,
           tableName: modelInfo(item.type).table,
