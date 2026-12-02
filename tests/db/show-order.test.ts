@@ -66,6 +66,16 @@ describe("the show order (view show_order)", () => {
   });
 });
 
+describe("the time label on one date", () => {
+  it("puts an afternoon show before an early show when neither has a stored order", async () => {
+    const date = { year: 1972, month: 3, day: 4 };
+    const early = await addShow({ slug: "1972-03-04-early", ...date, timeLabel: "Early" });
+    const afternoon = await addShow({ slug: "1972-03-04-afternoon", ...date, timeLabel: "Afternoon" });
+    const rows = await db.show.findMany({ where: { id: { in: [early, afternoon] } }, orderBy: showOrderBy(), select: { id: true } });
+    expect(rows.map((row) => row.id)).toEqual([afternoon, early]);
+  });
+});
+
 describe("the name sort in SQL (sort_name)", () => {
   it("agrees with sortName in code", async () => {
     const names = ["The Band", "A Day in the Life", "An Evening", "Another Day", "The", '"William Tell" Bridge', "(Get Your Kicks on) Route 66", '"The Band"', "...", "  The Wheel  ", "Éléonore", "Alabama"];

@@ -369,7 +369,7 @@ view RecordVisibility {
 
 /// HSA-270: the one show order, a database view (migration `20261202130000_show_order`). Every
 /// show has an ordinal, 1 for the first: by date, a missing year, month or day first; then the
-/// order on the date, the start time, the label (none, early, late), the slug number, the ID.
+/// order on the date, the start time, the label (none, afternoon, early, late, other), the slug number, the ID.
 /// Internal: never shown.
 view ShowOrder {
   id      Int  @unique

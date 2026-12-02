@@ -204,7 +204,8 @@ forms and list pages, and each copy drifted.
     A month-only show sorts before the dated shows of its month.
   - On one date (or one partial date): the stored order on the date (`orderOnDate`) first. Then
     compare start times; a show with a start time goes before a show without one. Then the label:
-    no label, then early, then late, then any other label.
+    no label, then afternoon, then early, then late, then any other label (today only
+    midnight).
   - Several year-only shows in one year, or month-only shows in one month, keep a fixed order,
     set by the number at the end of the slug (`1961-07-xx-2`). The ID breaks any last tie.
   - The ordinal is internal: never shown, never stored, never computed in a route or form. It
