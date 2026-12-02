@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { query } from "./auth-fixtures";
+import { addNote, entity, listValue } from "./show-builder";
 
 /**
  * Invented bands, people and shows for the band and people page tests (HSA-254), written with
@@ -24,23 +25,6 @@ export interface PublicBandFixture {
   visible: string[];
   /** Text that must never appear in any public read or page (an email, a private name, a private note). */
   secret: string[];
-}
-
-async function entity(kind: string, isPublic = true): Promise<number> {
-  return (await query<{ id: number }>(`INSERT INTO entities (kind, "isPublic") VALUES ($1::"EntityKind", $2) RETURNING id`, [kind, isPublic]))[0].id;
-}
-
-async function listValue(table: string, key: string, value: string, extra: Record<string, unknown> = {}): Promise<number> {
-  const columns = [key, ...Object.keys(extra)];
-  const values = [value, ...Object.values(extra)];
-  const marks = values.map((_, i) => `$${i + 1}`).join(", ");
-  await query(`INSERT INTO ${table} (${columns.map((c) => `"${c}"`).join(", ")}) VALUES (${marks}) ON CONFLICT DO NOTHING`, values);
-  return (await query<{ id: number }>(`SELECT id FROM ${table} WHERE "${key}" = $1`, [value]))[0].id;
-}
-
-async function note(body: string, isPublic: boolean, entityId: number): Promise<void> {
-  const id = (await query<{ id: number }>(`INSERT INTO notes (body, "isPublic", "updatedAt") VALUES ($1, $2, now()) RETURNING id`, [body, isPublic]))[0].id;
-  await query(`INSERT INTO note_attachments ("noteId", "entityId") VALUES ($1, $2)`, [id, entityId]);
 }
 
 async function band(name: string, slug: string, isHunterBand: boolean, isPublic = true): Promise<number> {
@@ -162,10 +146,10 @@ export async function seedPublicBands(): Promise<PublicBandFixture> {
   await query(`INSERT INTO vocal_entries (id, "segmentId", "personId", role, "updatedAt") VALUES ($1, $2, $3, 'LEAD', now())`, [vocal, segment, jane]);
 
   // Notes, a source that writes about the band, and an outside link.
-  await note(`Public band note ${tag}`, true, bandA);
-  await note(secret.bandNote, false, bandA);
-  await note(`Public person note ${tag}`, true, jane);
-  await note(secret.personNote, false, jane);
+  await addNote(`Public band note ${tag}`, true, bandA);
+  await addNote(secret.bandNote, false, bandA);
+  await addNote(`Public person note ${tag}`, true, jane);
+  await addNote(secret.personNote, false, jane);
   const sourceKind = await listValue("source_kinds", "name", "book");
   const about = await listValue("reference_kinds", "name", `main subject ${tag}`);
   const sourceId = await entity("SOURCE");

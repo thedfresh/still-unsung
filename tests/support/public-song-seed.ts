@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { query } from "./auth-fixtures";
+import { addNote, addSegment, addSet, entity, listValue, row } from "./show-builder";
 
 /**
  * Invented works and shows for the song page tests (HSA-252), written with plain SQL so the
@@ -28,36 +29,11 @@ export interface PublicSongFixture {
   secret: string[];
 }
 
-async function entity(kind: string, isPublic = true): Promise<number> {
-  return (await query<{ id: number }>(`INSERT INTO entities (kind, "isPublic") VALUES ($1::"EntityKind", $2) RETURNING id`, [kind, isPublic]))[0].id;
-}
-
-/** Insert a row. A record table has `updatedAt`; a list table (`stamp` false) has none. */
-async function row(table: string, columns: string[], values: unknown[], stamp = true): Promise<number> {
-  const names = [...columns.map((c) => `"${c}"`), ...(stamp ? ['"updatedAt"'] : [])].join(", ");
-  const marks = [...values.map((_, i) => `$${i + 1}`), ...(stamp ? ["now()"] : [])].join(", ");
-  return (await query<{ id: number }>(`INSERT INTO "${table}" (${names}) VALUES (${marks}) RETURNING id`, values))[0].id;
-}
-
-/** A list value that other tests may also make: take the existing one. */
-async function listValue(table: string, key: string, value: string, extra: Record<string, unknown> = {}): Promise<number> {
-  const columns = [key, ...Object.keys(extra)];
-  const values = [value, ...Object.values(extra)];
-  const marks = values.map((_, i) => `$${i + 1}`).join(", ");
-  await query(`INSERT INTO ${table} (${columns.map((c) => `"${c}"`).join(", ")}) VALUES (${marks}) ON CONFLICT DO NOTHING`, values);
-  return (await query<{ id: number }>(`SELECT id FROM ${table} WHERE "${key}" = $1`, [value]))[0].id;
-}
-
 async function named(kind: "PERSON" | "SOURCE", name: string, isPublic = true, extra: { kindId?: number } = {}): Promise<number> {
   const id = await entity(kind, isPublic);
   if (kind === "PERSON") await row("people", ["id", "name", "key"], [id, name, `person-${id}`]);
   else await row("sources", ["id", "key", "title", "sourceKindId", "dateYear"], [id, `key-${id}`, name, extra.kindId ?? null, 1974]);
   return id;
-}
-
-async function note(body: string, isPublic: boolean, entityId: number): Promise<void> {
-  const id = (await query<{ id: number }>(`INSERT INTO notes (body, "isPublic", "updatedAt") VALUES ($1, $2, now()) RETURNING id`, [body, isPublic]))[0].id;
-  await query(`INSERT INTO note_attachments ("noteId", "entityId") VALUES ($1, $2)`, [id, entityId]);
 }
 
 interface Lists {
@@ -83,17 +59,8 @@ async function show(lists: Lists, slug: string, month: number, songs: { workId: 
   const ids: number[] = [];
   for (const [i, song] of songs.entries()) {
     const typeId = song.soundcheck ? lists.soundcheck : lists.mainSet;
-    if (!sets.has(typeId)) {
-      const setId = await entity("SET");
-      await row("sets", ["id", "showId", "position", "setTypeId"], [setId, showId, sets.size + 1, typeId]);
-      sets.set(typeId, setId);
-    }
-    const id = await entity("SEGMENT", song.isPublic ?? true);
-    await query(
-      `INSERT INTO segments (id, "setId", "sortKey", "workId", extent, delivery, "updatedAt") VALUES ($1, $2, $3, $4, $5::"Extent", $6::"Delivery", now())`,
-      [id, sets.get(typeId), String.fromCharCode(97 + i), song.workId, song.extent ?? "COMPLETE", song.delivery ?? null],
-    );
-    ids.push(id);
+    if (!sets.has(typeId)) sets.set(typeId, await addSet(showId, typeId, sets.size + 1));
+    ids.push(await addSegment(sets.get(typeId)!, String.fromCharCode(97 + i), song));
   }
   return ids;
 }
@@ -166,8 +133,8 @@ export async function seedPublicSongs(): Promise<PublicSongFixture> {
   await credit(player, words, "AS_CREDITED");
   await credit(await named("PERSON", secret.person, false), music, "ATTRIBUTED");
   await row("work_singers", ["id", "workId", "personId"], [await entity("WORK_SINGER"), main, await named("PERSON", `Singer ${tag}`)]);
-  await note(`Public song note ${tag}`, true, main);
-  await note(secret.note, false, main);
+  await addNote(`Public song note ${tag}`, true, main);
+  await addNote(secret.note, false, main);
 
   // A version with private wording and a variant; a private version.
   const versionId = await entity("VERSION");

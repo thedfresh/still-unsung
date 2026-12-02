@@ -4,8 +4,11 @@
 //
 // Needs: GH_TOKEN, GITHUB_REPOSITORY, BRANCH, TICKET, AGENT_TMP (all set by the workflow).
 // Reads the PR description from $AGENT_TMP/pr-body.md and writes the PR URL to $AGENT_TMP/pr-url.
+// Refuses to open the PR when the description is missing or has no "Shared modules used or
+// created:" line (scripts/pr-body.mjs).
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { checkPrBody } from "./pr-body.mjs";
 
 const { GH_TOKEN, GITHUB_REPOSITORY, BRANCH, TICKET, AGENT_TMP } = process.env;
 for (const [name, value] of Object.entries({ GH_TOKEN, GITHUB_REPOSITORY, BRANCH, TICKET, AGENT_TMP })) {
@@ -15,11 +18,18 @@ for (const [name, value] of Object.entries({ GH_TOKEN, GITHUB_REPOSITORY, BRANCH
   }
 }
 
-const subject = execFileSync("git", ["log", "-1", "--format=%s"], { encoding: "utf8" }).trim();
 const bodyFile = `${AGENT_TMP}/pr-body.md`;
-const body = existsSync(bodyFile)
-  ? readFileSync(bodyFile, "utf8")
-  : `Work for ${TICKET}.\n\nRefs: ${TICKET}\n`;
+if (!existsSync(bodyFile)) {
+  console.error(`open-pr: ${bodyFile} is missing. Write the PR description first.`);
+  process.exit(1);
+}
+const body = readFileSync(bodyFile, "utf8");
+const problem = checkPrBody(body);
+if (problem) {
+  console.error(`open-pr: ${problem}`);
+  process.exit(1);
+}
+const subject = execFileSync("git", ["log", "-1", "--format=%s"], { encoding: "utf8" }).trim();
 
 const response = await fetch(`https://api.github.com/repos/${GITHUB_REPOSITORY}/pulls`, {
   method: "POST",

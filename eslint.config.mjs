@@ -2,6 +2,8 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import checkFile from "eslint-plugin-check-file";
+import { FOLDER_BOUNDARIES, RAW_SQL, RULE_IDENTIFIERS } from "./scripts/guardrails/lint-config.mjs";
+import guardrails from "./scripts/guardrails/lint-rules.mjs";
 
 // Long relative paths: use the `@/` alias instead. One `../` is fine.
 const longRelative = {
@@ -21,7 +23,7 @@ const prismaRestriction = [
   },
 ];
 
-// The cache functions that take a tag. The tag must come from src/lib/cache-tags.ts.
+// The cache functions that take a tag. A tag is never a string literal; the tag module is built in HSA-277.
 const tagCall = "CallExpression[callee.name=/^(cacheTag|updateTag|revalidateTag)$/]";
 
 const eslintConfig = defineConfig([
@@ -50,18 +52,29 @@ const eslintConfig = defineConfig([
       "no-restricted-imports": ["error", { patterns: [longRelative] }],
     },
   },
-  // Cache tags come from src/lib/cache-tags.ts, never from a string literal (section 5).
+  // A cache tag is never a string literal; the tag module is built in HSA-277 (section 5).
   {
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/lib/cache-tags.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",
         ...[`${tagCall} > Literal`, `${tagCall} > TemplateLiteral`].map((selector) => ({
           selector,
-          message: "Take cache tags from src/lib/cache-tags.ts, not a string literal.",
+          message: "A cache tag is never a string literal; the tag module is built in HSA-277.",
         })),
       ],
+    },
+  },
+  // Guardrails (docs/CONVENTIONS.md, "Principles"): folder boundaries, rule identifiers and raw
+  // SQL, by syntax tree. Folders and today's exceptions: scripts/guardrails/lint-config.mjs.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/**/*.test.{ts,tsx}"],
+    plugins: { guardrails },
+    rules: {
+      "guardrails/folder-boundaries": ["error", FOLDER_BOUNDARIES],
+      "guardrails/rule-identifiers": ["error", RULE_IDENTIFIERS],
+      "guardrails/raw-sql": ["error", RAW_SQL],
     },
   },
   // File names are kebab-case (section 1). `*.test.ts` is fine.

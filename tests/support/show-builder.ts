@@ -1,0 +1,97 @@
+import { query } from "./auth-fixtures";
+
+export async function entity(kind: string, isPublic = true): Promise<number> {
+  return (await query<{ id: number }>(`INSERT INTO entities (kind, "isPublic") VALUES ($1::"EntityKind", $2) RETURNING id`, [kind, isPublic]))[0].id;
+}
+
+/** Insert a row. A record table has `updatedAt`; a list table (`stamp` false) has none. */
+export async function row(table: string, columns: string[], values: unknown[], stamp = true): Promise<number> {
+  const names = [...columns.map((c) => `"${c}"`), ...(stamp ? ['"updatedAt"'] : [])].join(", ");
+  const marks = [...values.map((_, i) => `$${i + 1}`), ...(stamp ? ["now()"] : [])].join(", ");
+  return (await query<{ id: number }>(`INSERT INTO "${table}" (${names}) VALUES (${marks}) RETURNING id`, values))[0].id;
+}
+
+/** A list value that other tests may also make: take the existing one. */
+export async function listValue(table: string, key: string, value: string, extra: Record<string, unknown> = {}): Promise<number> {
+  const columns = [key, ...Object.keys(extra)];
+  const values = [value, ...Object.values(extra)];
+  const marks = values.map((_, i) => `$${i + 1}`).join(", ");
+  await query(`INSERT INTO ${table} (${columns.map((c) => `"${c}"`).join(", ")}) VALUES (${marks}) ON CONFLICT DO NOTHING`, values);
+  return (await query<{ id: number }>(`SELECT id FROM ${table} WHERE "${key}" = $1`, [value]))[0].id;
+}
+
+/** A note attached to one entity. */
+export async function addNote(body: string, isPublic: boolean, entityId: number): Promise<void> {
+  const id = (await query<{ id: number }>(`INSERT INTO notes (body, "isPublic", "updatedAt") VALUES ($1, $2, now()) RETURNING id`, [body, isPublic]))[0].id;
+  await query(`INSERT INTO note_attachments ("noteId", "entityId") VALUES ($1, $2)`, [id, entityId]);
+}
+
+/**
+ * The one builder for invented shows, sets and segments in plain SQL. The public seeds and the
+ * agreement fixture all use it, so a new column or a new rule changes in one place.
+ */
+export interface ShowSpec {
+  slug: string;
+  year: number;
+  month?: number | null;
+  day?: number | null;
+  orderOnDate?: number | null;
+  timeLabel?: string | null;
+  bandId?: number | null;
+  placeId?: number | null;
+  status?: string;
+  isPublic?: boolean;
+  legacy?: string;
+}
+
+export interface SongSpec {
+  workId: number;
+  extent?: string;
+  joins?: boolean;
+  isPublic?: boolean;
+  parentId?: number | null;
+  delivery?: string | null;
+}
+
+export async function addShow(spec: ShowSpec): Promise<number> {
+  const id = await entity("SHOW", spec.isPublic ?? true);
+  await query(
+    `INSERT INTO shows (id, slug, "dateYear", "dateMonth", "dateDay", "orderOnDate", "timeLabel", "bandId", "placeId", status, "legacyData", "updatedAt")
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::"ShowStatus", $11, now())`,
+    [
+      id, spec.slug, spec.year, spec.month ?? null, spec.day ?? null, spec.orderOnDate ?? null, spec.timeLabel ?? null,
+      spec.bandId ?? null, spec.placeId ?? null, spec.status ?? "TOOK_PLACE", spec.legacy ? JSON.stringify({ note: spec.legacy }) : null,
+    ],
+  );
+  return id;
+}
+
+export async function addSet(showId: number, setTypeId: number, position = 1): Promise<number> {
+  const id = await entity("SET");
+  await row("sets", ["id", "showId", "position", "setTypeId"], [id, showId, position, setTypeId]);
+  return id;
+}
+
+export async function addSegment(setId: number, sortKey: string, song: SongSpec): Promise<number> {
+  const id = await entity("SEGMENT", song.isPublic ?? true);
+  await query(
+    `INSERT INTO segments (id, "setId", "parentId", "sortKey", "workId", extent, "joinsNext", delivery, "updatedAt")
+     VALUES ($1, $2, $3, $4, $5, $6::"Extent", $7::"Join", $8::"Delivery", now())`,
+    [id, setId, song.parentId ?? null, sortKey, song.workId, song.extent ?? "COMPLETE", song.joins ? "RUNS_INTO" : "STOPS", song.delivery ?? null],
+  );
+  return id;
+}
+
+/** One set with the songs in order. Returns the set and the segment ids. */
+export async function addSetlist(showId: number, setTypeId: number, songs: SongSpec[]): Promise<{ setId: number; segmentIds: number[] }> {
+  const setId = await addSet(showId, setTypeId);
+  const segmentIds: number[] = [];
+  for (const [i, song] of songs.entries()) segmentIds.push(await addSegment(setId, String.fromCharCode(97 + i), song));
+  return { setId, segmentIds };
+}
+
+/** The real "song" work kind: take the one that exists, or make it. */
+export async function songWorkKind(): Promise<number> {
+  await query(`INSERT INTO work_kinds (name, "tickedByDefault") VALUES ('song', true) ON CONFLICT DO NOTHING`);
+  return (await query<{ id: number }>(`SELECT id FROM work_kinds WHERE name = 'song'`))[0].id;
+}
