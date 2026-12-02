@@ -48,7 +48,8 @@ export interface ShowSpec {
 }
 
 export interface SongSpec {
-  workId: number;
+  /** Null for talk or an unknown song. */
+  workId: number | null;
   extent?: string;
   joins?: boolean;
   isPublic?: boolean;

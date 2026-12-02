@@ -1,51 +1,15 @@
-import { Prisma, type PrismaClient } from "@/generated/prisma/client";
-import type { LineupFact, ShowFact } from "@/lib/people/appearances";
-import { joinShowOrder } from "@/lib/data/order";
-import { ENTITY_FLAG, isNoneOrPublicSql, isPublicSql, PUBLIC_ENTITY } from "@/lib/data/visibility";
+import type { PrismaClient } from "@/generated/prisma/client";
+import { ENTITY_FLAG, PUBLIC_ENTITY } from "@/lib/data/visibility";
 import { INSTRUMENT_NAMES, JOIN } from "./selects";
-import { COUNTED_SHOW_ROWS } from "./band-queries";
 
 /**
  * The queries behind the public people pages (HSA-254). Each function is one query. Every select
  * is explicit and lists only what the pages show. It never selects a private field (the schema's
  * `PRIVATE` marks, such as `email`), a private note or a citation's excerpt.
+ *
+ * The counted shows and the lineup entries come from the counting module (`src/lib/data/counting/`).
  */
-/** Every counted show with its band, date and order: the base of the appearance rules. A few thousand rows. */
-export function loadCountedShowFacts(db: PrismaClient): Promise<ShowFact[]> {
-  return db.$queryRaw<ShowFact[]>(Prisma.sql`
-    WITH counted AS (SELECT sh.id, sh."bandId", sh."dateYear", sh."dateMonth", sh."dateDay" ${COUNTED_SHOW_ROWS})
-    SELECT c.id, c."bandId", c."dateYear", c."dateMonth", c."dateDay", so.ordinal
-    FROM counted c ${joinShowOrder("c.id")}`);
-}
-
-type LineupRaw = Omit<LineupFact, "instruments"> & { instruments: string[] | null };
-
-/**
- * The public lineup entries of one person, or of everyone with `null`. An entry is public through
- * the visibility view (its own flag and its show, set or segment), and with its person and its band.
- * A set or segment entry names the show of its set
- * (`targetShowId`). One query, with the instruments gathered in it.
- */
-export async function loadLineupFacts(db: PrismaClient, personId: number | null): Promise<LineupFact[]> {
-  const rows = await db.$queryRaw<LineupRaw[]>(Prisma.sql`
-    SELECT le.id, le."personId", le."bandId", le."showId",
-      COALESCE(le."showId", s1."showId", s2."showId") AS "targetShowId",
-      le."dateYear", le."dateMonth", le."dateDay", le."dateEndYear", le."dateEndMonth", le."dateEndDay",
-      le.absent, le."memberOverride", le.sings, le.certainty::text AS certainty,
-      array_agg(i."displayName" ORDER BY li.id) FILTER (WHERE i.id IS NOT NULL) AS instruments
-    FROM lineup_entries le
-    LEFT JOIN sets s1 ON s1.id = le."setId"
-    LEFT JOIN segments sg ON sg.id = le."segmentId"
-    LEFT JOIN sets s2 ON s2.id = sg."setId"
-    LEFT JOIN lineup_instruments li ON li."lineupEntryId" = le.id
-    LEFT JOIN instruments i ON i.id = li."instrumentId"
-    WHERE (${personId}::int IS NULL OR le."personId" = ${personId}::int)
-      AND ${isPublicSql("le.id", "lineupEntry")} AND ${isPublicSql('le."personId"')}
-      AND ${isNoneOrPublicSql('le."bandId"')}
-    GROUP BY le.id, s1."showId", s2."showId"
-    ORDER BY le.id`);
-  return rows.map((row) => ({ ...row, instruments: row.instruments ?? [] }));
-}
+export { countedShowFacts as loadCountedShowFacts, loadLineupFacts } from "@/lib/data/counting";
 
 /** A person's name parts, instruments and flag. Never the email. */
 const PERSON_LINE = {

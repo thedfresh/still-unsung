@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
-import { joinShowOrder, startDateOrderBy } from "@/lib/data/order";
+import { bandShowIds, type BandCountRow } from "@/lib/data/counting";
+import { startDateOrderBy } from "@/lib/data/order";
 import { ENTITY_FLAG, isPublicSql, PUBLIC_ENTITY } from "@/lib/data/visibility";
 import { sortByName } from "@/lib/order/names";
 import { DATE_PARTS, INSTRUMENT_NAMES, JOIN, publicRead, SHOW_LINE } from "./selects";
@@ -8,44 +9,10 @@ import { DATE_PARTS, INSTRUMENT_NAMES, JOIN, publicRead, SHOW_LINE } from "./sel
  * The queries behind the public band pages (HSA-254). Each function is one query. Every select is
  * explicit and lists public fields only.
  *
- * One counting rule for the shows of a band, the same as the place pages (item 80): a public show
- * that is not spurious or canceled, and not of a show type that stays out of the stats. A show is
- * the band's when the show names the band, or one of its public sets does (a guest set). Only a
- * public band gets the show. Once per show.
- * The rules still open in HSA-29 are not applied, and the pages say the counts are provisional.
+ * The shows of a band are counted once, in the counting module (`src/lib/data/counting/`): a
+ * counted show is the band's when the show names the band, or one of its public sets does.
  */
-/** The counted shows, with their band: one row per show. */
-export const COUNTED_SHOW_ROWS = Prisma.sql`
-  FROM shows sh
-  LEFT JOIN show_types sht ON sht.id = sh."showTypeId"
-  WHERE ${isPublicSql("sh.id")}
-    AND sh.status NOT IN ('SPURIOUS', 'CANCELED')
-    AND (sht.id IS NULL OR sht."includeInStats")`;
-
-/**
- * Each counted show with each public band it belongs to: the show's band, and the band of each
- * public set (a guest set).
- */
-const BAND_SHOWS = Prisma.sql`
-  WITH counted AS (SELECT sh.id, sh."bandId" ${COUNTED_SHOW_ROWS}),
-  pairs AS (
-    SELECT c.id AS "showId", c."bandId" AS "bandId" FROM counted c WHERE ${isPublicSql('c."bandId"')}
-    UNION
-    SELECT c.id, st."bandId" FROM counted c JOIN sets st ON st."showId" = c.id
-    WHERE ${isPublicSql("st.id", "set")} AND ${isPublicSql('st."bandId"')}
-  )`;
-
-export interface BandCountRow {
-  bandId: number;
-  total: number;
-}
-
-/** The counted shows of every band, in one query. */
-export function loadBandCounts(db: PrismaClient): Promise<BandCountRow[]> {
-  return db.$queryRaw<BandCountRow[]>(Prisma.sql`
-    ${BAND_SHOWS}
-    SELECT "bandId", count(*)::int AS total FROM pairs GROUP BY "bandId"`);
-}
+export { showsByBand as loadBandCounts, type BandCountRow } from "@/lib/data/counting";
 
 /** The people who were ever a member of each band: a public entry, a public person, not absent. */
 export function loadBandMemberCounts(db: PrismaClient): Promise<BandCountRow[]> {
@@ -62,12 +29,8 @@ export interface BandShowOrderRow {
 }
 
 /** The counted shows of one band, in the show order. */
-export function loadBandShowOrder(db: PrismaClient, bandId: number): Promise<BandShowOrderRow[]> {
-  return db.$queryRaw<BandShowOrderRow[]>(Prisma.sql`
-    ${BAND_SHOWS}
-    SELECT p."showId" AS "showId" FROM pairs p ${joinShowOrder('p."showId"')}
-    WHERE p."bandId" = ${bandId}::int
-    ORDER BY so.ordinal`);
+export async function loadBandShowOrder(db: PrismaClient, bandId: number): Promise<BandShowOrderRow[]> {
+  return (await bandShowIds(db, bandId)).map((showId) => ({ showId }));
 }
 
 /** The band's name and flags. Public fields only. */
