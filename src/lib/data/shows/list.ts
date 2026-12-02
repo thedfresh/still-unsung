@@ -55,9 +55,10 @@ function searchWhere(query: string): Prisma.ShowWhereInput {
 }
 
 /**
- * The shows that have a segment of a work. A show counts once, however many segments of the work
- * it has (a reprise, a medley that comes back to it): "every time played" counts shows (user,
- * 2026-11-27). The work page's count and the shows list both use this, so the numbers agree.
+ * The shows that have a segment of a work, of any extent, public or not: a raw filter, with no
+ * counting rule. A show is listed once, however many segments of the work it has. The admin work
+ * page labels its count of these shows "raw" (the counting module's `rawWorkCounts`); the counted
+ * figure is the module's `timesPlayed`.
  */
 export function showsWithWork(workId: number): Prisma.ShowWhereInput {
   return { sets: { some: { segments: { some: { workId } } } } };

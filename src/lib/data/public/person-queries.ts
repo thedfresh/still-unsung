@@ -7,9 +7,10 @@ import { INSTRUMENT_NAMES, JOIN } from "./selects";
  * is explicit and lists only what the pages show. It never selects a private field (the schema's
  * `PRIVATE` marks, such as `email`), a private note or a citation's excerpt.
  *
- * The counted shows and the lineup entries come from the counting module (`src/lib/data/counting/`).
+ * The appearances, the lineup entries and "sang at" come from the counting module
+ * (`src/lib/data/counting/`).
  */
-export { countedShowFacts as loadCountedShowFacts, loadLineupFacts } from "@/lib/data/counting";
+export { appearancesByPerson, sangAt } from "@/lib/data/counting";
 
 /** A person's name parts, instruments and flag. Never the email. */
 const PERSON_LINE = {
@@ -32,18 +33,9 @@ export function loadAllPeople(db: PrismaClient) {
   return db.person.findMany({ ...JOIN, where: { ...PUBLIC_ENTITY, slug: { not: null } }, orderBy: { id: "asc" }, select: PERSON_LINE });
 }
 
-/** The public songs a person sang: vocal entries on public segments of public works, with the show of each. */
-export function loadSungSegments(db: PrismaClient, personId: number) {
-  return db.vocalEntry.findMany({
-    ...JOIN,
-    // A public vocal entry sits in a public segment, set and show (the visibility view).
-    where: { personId, ...PUBLIC_ENTITY, segment: { work: PUBLIC_ENTITY } },
-    orderBy: { id: "asc" },
-    select: {
-      role: true,
-      segment: { select: { workId: true, work: { select: { id: true, title: true, slug: true } }, set: { select: { showId: true } } } },
-    },
-  });
+/** The titles and addresses of the public works a person sang (the counting module's `sangAt`). */
+export function loadSungWorks(db: PrismaClient, workIds: number[]) {
+  return db.work.findMany({ where: { id: { in: workIds }, ...PUBLIC_ENTITY }, select: { id: true, title: true, slug: true } });
 }
 
 /** The public credits of a person on public works: the role, the kind and the certainty. */
@@ -68,5 +60,5 @@ export function loadPublicPersonAddresses(db: PrismaClient) {
 
 export type PersonLineRow = Awaited<ReturnType<typeof loadAllPeople>>[number];
 export type PublicPersonRowData = NonNullable<Awaited<ReturnType<typeof loadPublicPersonRow>>>;
-export type SungSegmentRow = Awaited<ReturnType<typeof loadSungSegments>>[number];
+export type SungWorkRow = Awaited<ReturnType<typeof loadSungWorks>>[number];
 export type PersonCreditRow = Awaited<ReturnType<typeof loadPersonCredits>>[number];

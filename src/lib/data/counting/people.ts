@@ -37,13 +37,36 @@ export async function loadLineupFacts(db: PrismaClient, personId: number | null)
   return rows.map((row) => ({ ...row, instruments: row.instruments ?? [] }));
 }
 
+export interface PersonFacts {
+  /** The person's public lineup entries (bands, instruments, dates). */
+  entries: LineupFact[];
+  /** The person's appearances at counted shows, in the show order. */
+  appearances: Appearance[];
+}
+
 /**
- * A person's appearances: the counted shows where the lineup rules put the person on stage, as a
- * member of a band on the show's date or as a guest, and never at a show the person missed.
+ * The appearances of one person, or of everyone with `null`, by person: the counted shows where
+ * the lineup rules put the person on stage, as a member of a band on the show's date or as a
+ * guest, and never at a show the person missed. In the show order. Two queries.
  */
-export async function personAppearances(db: PrismaClient, personId: number): Promise<Appearance[]> {
+export async function appearancesByPerson(db: PrismaClient, personId: number | null): Promise<Map<number, PersonFacts>> {
   const [entries, shows] = await Promise.all([loadLineupFacts(db, personId), countedShowFacts(db)]);
-  return appearancesOf(entries, showsByBand(shows), new Set(shows.map((show) => show.id)));
+  const byBand = showsByBand(shows);
+  const counted = new Set(shows.map((show) => show.id));
+  const ordinal = new Map(shows.map((show) => [show.id, show.ordinal]));
+  const byPerson = new Map<number, LineupFact[]>();
+  for (const entry of entries) byPerson.set(entry.personId, [...(byPerson.get(entry.personId) ?? []), entry]);
+  const out = new Map<number, PersonFacts>();
+  for (const [id, own] of byPerson) {
+    const appearances = appearancesOf(own, byBand, counted).sort((a, b) => (ordinal.get(a.showId) ?? 0) - (ordinal.get(b.showId) ?? 0));
+    out.set(id, { entries: own, appearances });
+  }
+  return out;
+}
+
+/** A person's appearances at counted shows, in the show order (`appearancesByPerson`). */
+export async function personAppearances(db: PrismaClient, personId: number): Promise<Appearance[]> {
+  return (await appearancesByPerson(db, personId)).get(personId)?.appearances ?? [];
 }
 
 export interface SangAtRow {

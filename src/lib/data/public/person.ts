@@ -1,8 +1,8 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
+import type { SangAtRow } from "@/lib/data/counting";
 import { compareNames } from "@/lib/order/names";
-import { compareShowOrder } from "@/lib/order/show-order";
-import { appearancesOf, showsByBand, type Appearance } from "@/lib/people/appearances";
+import type { Appearance } from "@/lib/people/appearances";
 import { loadBandShowLabels, loadBandsByIds, type BandLineRow } from "./band-queries";
 import type {
   PublicBandLink,
@@ -13,15 +13,15 @@ import type {
   PublicSungWork,
 } from "./band-types";
 import {
-  loadCountedShowFacts,
-  loadLineupFacts,
+  appearancesByPerson,
   loadPersonCredits,
   loadPublicPersonAddresses,
   loadPublicPersonRow,
-  loadSungSegments,
+  loadSungWorks,
   publicPersonExists as personExists,
+  sangAt,
   type PersonCreditRow,
-  type SungSegmentRow,
+  type SungWorkRow,
 } from "./person-queries";
 import { labelOf } from "./place";
 import { buildMentions, buildWrittenAbout } from "./show-more";
@@ -45,20 +45,14 @@ export function uniqueInOrder(values: string[]): string[] {
   return [...new Set(values)];
 }
 
-/** What a person sang: one line per public work, with the count of counted shows and the parts sung. */
-function buildSang(rows: SungSegmentRow[], counted: Set<number>): PublicSungWork[] {
-  const byWork = new Map<number, { work: { title: string; slug: string | null }; shows: Set<number>; roles: Set<string> }>();
-  for (const row of rows) {
-    const work = row.segment.work;
-    const showId = row.segment.set.showId;
-    if (!work || !counted.has(showId)) continue;
-    const entry = byWork.get(work.id) ?? { work, shows: new Set<number>(), roles: new Set<string>() };
-    entry.shows.add(showId);
-    entry.roles.add(row.role.toLowerCase());
-    byWork.set(work.id, entry);
-  }
-  return [...byWork.entries()]
-    .map(([workId, entry]) => ({ workId, title: entry.work.title, slug: entry.work.slug, shows: entry.shows.size, roles: [...entry.roles] }))
+/** What a person sang (the module's `sangAt`): one line per public work, most shows first. */
+function buildSang(rows: SangAtRow[], works: SungWorkRow[]): PublicSungWork[] {
+  const byId = new Map(works.map((work) => [work.id, work]));
+  return rows
+    .flatMap((row) => {
+      const work = byId.get(row.workId);
+      return work ? [{ workId: row.workId, title: work.title, slug: work.slug, shows: row.shows, roles: row.roles }] : [];
+    })
     .sort((a, b) => b.shows - a.shows || compareNames(a.title, b.title));
 }
 
@@ -81,19 +75,17 @@ function buildCredits(rows: PersonCreditRow[]): PublicPersonCredit[] {
 export async function getPublicPersonPage(slug: string, page = 1, db: PrismaClient = getPrisma()): Promise<PublicPersonPage | null> {
   const person = await loadPublicPersonRow(db, slug);
   if (!person || person.slug === null) return null;
-  const [entries, shows, sungRows, creditRows, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
-    loadLineupFacts(db, person.id),
-    loadCountedShowFacts(db),
-    loadSungSegments(db, person.id),
+  const [facts, sangRows, creditRows, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
+    appearancesByPerson(db, person.id),
+    sangAt(db, person.id),
     loadPersonCredits(db, person.id),
     loadPublicNotes(db, [person.id]),
     loadWrittenAbout(db, person.id),
     loadMentions(db, person.id),
     loadWorkLinks(db, person.id),
   ]);
-  const showById = new Map(shows.map((show) => [show.id, show]));
-  const counted = new Set(showById.keys());
-  const appearances = appearancesOf(entries, showsByBand(shows), counted).sort((a, b) => compareShowOrder(showById.get(a.showId)!, showById.get(b.showId)!));
+  const { entries, appearances } = facts.get(person.id) ?? { entries: [], appearances: [] };
+  const sungWorks = await loadSungWorks(db, sangRows.map((row) => row.workId));
   const bandIds = [...new Set([...entries.flatMap((entry) => (entry.bandId === null ? [] : [entry.bandId])), ...appearances.flatMap((a) => (a.bandId === null ? [] : [a.bandId]))])];
   const bands = new Map((await loadBandsByIds(db, bandIds)).map((band) => [band.id, band]));
 
@@ -132,7 +124,7 @@ export async function getPublicPersonPage(slug: string, page = 1, db: PrismaClie
     first: labels.get(appearances[0]?.showId ?? -1) ?? null,
     last: labels.get(appearances.at(-1)?.showId ?? -1) ?? null,
     shows: { rows: shown.flatMap(rowFor), page: current, pages },
-    sang: buildSang(sungRows, counted),
+    sang: buildSang(sangRows, sungWorks),
     credits: buildCredits(creditRows),
     notes,
     writtenAbout: buildWrittenAbout(aboutRows),

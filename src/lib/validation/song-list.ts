@@ -18,9 +18,17 @@ export const songListParamsSchema = z.object({
 
 export type SongListQuery = z.infer<typeof songListParamsSchema>;
 
-/** The song page's query string: only the page of the performances list. */
+/**
+ * The song page's query string: the page of the performances list, and `fragments=1` for the
+ * checkbox "Include fragments, quotes and teases". Any other value means unticked.
+ */
 export const songPageParamsSchema = z.object({
   page: z.coerce.number().int().min(1).max(10_000).catch(1),
+  fragments: z
+    .string()
+    .optional()
+    .catch(undefined)
+    .transform((value) => value === "1"),
 });
 
 /** The first value of a query parameter that may be given more than once. */

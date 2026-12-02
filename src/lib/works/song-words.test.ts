@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCredit, PublicShowLabel } from "@/lib/data/public/work-types";
-import { creditView, gapText, playsText, songSummary } from "./song-words";
+import { creditView, debutText, gapText, playsText, songSummary } from "./song-words";
 
 let nextId = 1;
 
@@ -69,12 +69,27 @@ describe("songSummary", () => {
 
 describe("gapText and playsText", () => {
   it("words the gap and the count", () => {
-    expect(gapText(null)).toBe("First time in the archive");
-    expect(gapText(0)).toBe("Gap: none (also played at the show before)");
-    expect(gapText(1)).toBe("Gap: 1 show");
-    expect(gapText(12)).toBe("Gap: 12 shows");
+    const played = (gap: number | null, debut = false) => ({ kind: "played" as const, gap, debut });
+    expect(gapText(played(null, true))).toBe("Debut: first time in the archive");
+    expect(gapText(played(0))).toBe("Gap: none (also played at the show before)");
+    expect(gapText(played(1))).toBe("Gap: 1 show");
+    expect(gapText(played(12))).toBe("Gap: 12 shows");
+    expect(gapText({ kind: "fragment", gap: null, debut: false })).toBe("Fragment or tease: not counted, no gap");
+    expect(gapText({ kind: "quote", gap: null, debut: false })).toBe("Quoted in another song: not counted, no gap");
     expect(playsText(0)).toBe("Never played");
     expect(playsText(1)).toBe("Played at 1 show");
     expect(playsText(4)).toBe("Played at 4 shows");
+  });
+});
+
+describe("debutText", () => {
+  it("gives the debut, and the first hearing when a fragment or quote came before it", () => {
+    const debut = { ...show(2002, 8, 3), timeLabel: "Late" };
+    expect(debutText({ first: debut, firstHeard: null })).toBe("Debut: August 3, 2002 (Late).");
+    expect(debutText({ first: debut, firstHeard: show(1978, 9, 22) })).toBe(
+      "Debut: August 3, 2002 (Late). First heard: September 22, 1978, as a fragment, tease or quote.",
+    );
+    expect(debutText({ first: null, firstHeard: show(1978, 9, 22) })).toBe("No counted play yet. First heard: September 22, 1978, as a fragment, tease or quote.");
+    expect(debutText({ first: null, firstHeard: null })).toBeNull();
   });
 });

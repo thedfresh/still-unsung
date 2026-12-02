@@ -2,9 +2,9 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { countShowsInPlace } from "@/lib/data/places";
 import { idsByOtherName } from "@/lib/data/picker";
-import { showsWithWork } from "@/lib/data/shows/list";
+import { rawWorkCounts, showsAtPlaces, showsByBand, timesPlayed } from "@/lib/data/counting";
 import { DEFAULT_PLACE_TYPE, ENTITIES_PER_PAGE, type EntityKind, type EntitySort } from "@/lib/entity-lists";
-import { adminHref, showsListHref } from "@/lib/record-links";
+import { adminHref, publicHref, showsListHref } from "@/lib/record-links";
 import { compareNames } from "@/lib/order/names";
 
 export interface EntityRow {
@@ -150,6 +150,15 @@ export interface EntityDetail {
 const yesNo = (value: boolean) => (value ? "Yes" : "No");
 const countOf = (n: number, word: string) => `${n} ${n === 1 ? word : `${word}s`}`;
 
+/**
+ * A counted figure from the counting module. It links to the public page that lists the same
+ * shows, when there is one (a count above zero means the record is public); else plain text.
+ */
+function counted(n: number, type: string, slug: string | null, opens: string): FactValue {
+  const page = n > 0 ? publicHref(type, slug) : null;
+  return page ? { text: countOf(n, "show"), href: `${page}#${type === "Work" ? "performances" : "shows"}-section`, opens } : countOf(n, "show");
+}
+
 /** A read-only view of one record for its admin page. Admins may see private fields. */
 export async function getEntityDetail(kind: EntityKind, id: number, db: PrismaClient = getPrisma()): Promise<EntityDetail | null> {
   if (kind === "works") {
@@ -158,7 +167,7 @@ export async function getEntityDetail(kind: EntityKind, id: number, db: PrismaCl
       include: { workKind: { select: { name: true } } },
     });
     if (!row) return null;
-    const shows = await db.show.count({ where: showsWithWork(id) });
+    const [played, raw] = await Promise.all([timesPlayed(db, [id]), rawWorkCounts(db, id)]);
     return {
       title: row.title,
       facts: [
@@ -169,9 +178,11 @@ export async function getEntityDetail(kind: EntityKind, id: number, db: PrismaCl
         ["Kind", row.workKind.name],
         ["Title status", row.titleStatus === "WORKING_TITLE" ? "Working title" : "Known"],
         ["Default delivery", row.defaultDelivery?.toLowerCase().replaceAll("_", " ") ?? null],
-        // Counted in shows, not segments: a show with the work twice counts once. The count links
-        // to the shows list with the same filter, so the numbers agree (HSA-186).
-        ["Played in", { text: countOf(shows, "show"), href: showsListHref({ work: id }), opens: "the list of shows with this work" }],
+        // The counted figure is the public pages' (the counting module). The raw counts follow no
+        // rule and say so; the raw show count links to the shows list with the same filter (HSA-186).
+        ["Played in (counted)", counted(played.get(id)?.plays ?? 0, "Work", row.slug, "the public list of times played")],
+        ["Shows with the work (raw)", { text: countOf(raw.rawShows, "show"), href: showsListHref({ work: id }), opens: "the list of shows with this work" }],
+        ["Segments of the work (raw)", countOf(raw.rawSegments, "segment")],
       ],
     };
   }
@@ -191,15 +202,20 @@ export async function getEntityDetail(kind: EntityKind, id: number, db: PrismaCl
     };
   }
   if (kind === "bands") {
-    const row = await db.band.findUnique({ where: { id }, include: { _count: { select: { shows: true } } } });
+    const [row, bandCounts] = await Promise.all([
+      db.band.findUnique({ where: { id }, include: { _count: { select: { shows: true } } } }),
+      showsByBand(db),
+    ]);
     if (!row) return null;
+    const shows = bandCounts.find((one) => one.bandId === id)?.total ?? 0;
     return {
       title: row.name,
       facts: [
         ["Name", row.name],
         ["Display name", row.displayName],
         ["Hunter's own band", yesNo(row.isHunterBand)],
-        ["Billed at", { text: countOf(row._count.shows, "show"), href: showsListHref({ band: id }), opens: "the list of shows of this band" }],
+        ["Shows (counted, as billed and in sets)", counted(shows, "Band", row.slug, "the public list of the band's shows")],
+        ["Billed at (raw)", { text: countOf(row._count.shows, "show"), href: showsListHref({ band: id }), opens: "the list of shows of this band" }],
       ],
     };
   }
@@ -212,7 +228,8 @@ export async function getEntityDetail(kind: EntityKind, id: number, db: PrismaCl
     },
   });
   if (!row) return null;
-  const shows = await countShowsInPlace(id, db);
+  const [shows, placeCounts] = await Promise.all([countShowsInPlace(id, db), showsAtPlaces(db)]);
+  const here = placeCounts.find((one) => one.placeId === id) ?? { total: 0, direct: 0 };
   const inside = row.parent ? { text: row.parent.names[0]?.name ?? `Place ${row.parent.id}`, href: adminHref("Place", row.parent.id) ?? "" } : null;
   return {
     title: row.names[0]?.name ?? `Place ${row.id}`,
@@ -220,10 +237,13 @@ export async function getEntityDetail(kind: EntityKind, id: number, db: PrismaCl
       ["Names", row.names.map((n) => n.name).join("; ") || null],
       ["Kind", row.placeKind?.name ?? null],
       ["Inside", inside],
-      // Roll-up (HSA-185): a city or region counts the shows at the places inside it. Each count
-      // links to the shows list with the same filter (HSA-186).
-      ["Shows here and inside", { text: countOf(shows.inside, "show"), href: showsListHref({ place: id }), opens: "the list of shows here and inside" }],
-      ["Shows attached here", { text: countOf(shows.direct, "show"), href: showsListHref({ place: id, direct: true }), opens: "the list of shows attached here" }],
+      // Roll-up (HSA-185): a city or region counts the shows at the places inside it. The counted
+      // figures are the public pages' (the counting module); each raw count links to the shows
+      // list with the same filter (HSA-186).
+      ["Counted shows here and inside", counted(here.total, "Place", row.slug, "the public list of shows here and inside")],
+      ["Counted shows attached here", countOf(here.direct, "show")],
+      ["Shows here and inside (raw)", { text: countOf(shows.inside, "show"), href: showsListHref({ place: id }), opens: "the list of shows here and inside" }],
+      ["Shows attached here (raw)", { text: countOf(shows.direct, "show"), href: showsListHref({ place: id, direct: true }), opens: "the list of shows attached here" }],
     ],
   };
 }

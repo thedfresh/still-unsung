@@ -3,7 +3,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { buildMentions, buildWrittenAbout } from "./show-more";
 import { loadMentions, loadWrittenAbout } from "./show-more-queries";
 import { loadPublicNotes } from "./show-queries";
-import type { PublicDateParts } from "./show-types";
+import { datePartsOf } from "./selects";
 import {
   loadPartOfReferences,
   loadPublicVersions,
@@ -43,13 +43,6 @@ export async function getPublicWork(id: number, db: PrismaClient = getPrisma()):
   return { id: row.id, title: row.title, alsoKnownAs: row.otherNames.filter((name) => shown.has(name)) };
 }
 
-type DateRow = PublicDateParts;
-
-export function dateOf(row: DateRow): PublicDateParts {
-  const { dateYear, dateMonth, dateDay, dateEndYear, dateEndMonth, dateEndDay, dateAsWritten, dateCertainty } = row;
-  return { dateYear, dateMonth, dateDay, dateEndYear, dateEndMonth, dateEndDay, dateAsWritten, dateCertainty };
-}
-
 function workLink(work: { id: number; title: string; slug: string | null; entity: Shown["entity"] }): PublicWorkLink {
   return isShown(work) ? { id: work.id, title: work.title, slug: work.slug } : { id: work.id, title: null, slug: null };
 }
@@ -60,7 +53,7 @@ function buildVersions(rows: PublicVersionRow[], usualId: number | null, content
     name: row.displayName || row.name,
     of: row.versionOf,
     usual: row.id === usualId,
-    date: dateOf(row),
+    date: datePartsOf(row),
     firstKnownFrom: publicName(row.firstKnownFrom) ?? publicName(row.firstKnownFromBand),
     firstKnownFromCertainty: row.firstKnownFromCertainty,
     sources: contents.filter((item) => item.versionId === row.id).map((item) => item.source.title),
@@ -78,7 +71,7 @@ function buildSources(rows: SourceContentRow[]): PublicSourceContent[] {
   return rows.flatMap((row) => {
     if (seen.has(row.source.id)) return [];
     seen.add(row.source.id);
-    return [{ id: row.source.id, title: row.source.title, kind: row.source.sourceKind?.name ?? null, date: dateOf(row.source), place: row.place }];
+    return [{ id: row.source.id, title: row.source.title, kind: row.source.sourceKind?.name ?? null, date: datePartsOf(row.source), place: row.place }];
   });
 }
 
@@ -98,7 +91,7 @@ function buildSuite(work: PublicWorkRow, refs: PartOfRow[]): PublicSuite | null 
   const alsoAtTimes = refs.flatMap((ref) => {
     const from = ref.from.work;
     if (ref.fromId === work.id || !from || listed.has(from.id)) return [];
-    return [{ work: workLink(from), certainty: ref.certainty, date: dateOf(ref) }];
+    return [{ work: workLink(from), certainty: ref.certainty, date: datePartsOf(ref) }];
   });
   if (parts.length === 0 && alsoAtTimes.length === 0 && work.suiteStructure === null) return null;
   return { parts, alsoAtTimes };
@@ -138,7 +131,7 @@ export async function getPublicWorkPage(slug: string, db: PrismaClient = getPris
     kind: work.workKind.name,
     workingTitle: work.titleStatus === "WORKING_TITLE",
     traditional: work.traditional,
-    written: dateOf(work),
+    written: datePartsOf(work),
     writtenFor: writtenFor ? { name: writtenFor, certainty: work.writtenForCertainty } : null,
     credits: work.credits.map((credit) => ({
       id: credit.id,

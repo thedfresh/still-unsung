@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { FOLD_FROM, FOLD_TO } from "@/lib/fold-name";
 import { sortByName } from "@/lib/order/names";
-import type { ShowFact } from "@/lib/people/appearances";
+import { playedAtShowSql, publicShowsSql } from "@/lib/data/counting";
 import { joinShowOrder, nameSortSql, withinDatesSql } from "@/lib/data/order";
 import { ENTITY_FLAG, isPublicSql, PUBLIC_ENTITY } from "@/lib/data/visibility";
 import { JOIN, publicRead, SHOW_LINE } from "./selects";
@@ -11,9 +11,9 @@ import { SET_LINE } from "./show-queries";
  * The queries behind the public show list (HSA-251). Each function is one query. Every select is
  * explicit and lists public fields only.
  *
- * The list holds the public shows with a page. By default only the shows that count (the rule of
- * the place and band pages, item 80): not spurious or canceled, and not of a show type that stays
- * out of the stats. `all` adds the others. Filters combine with "and".
+ * The list holds the public shows with a page. By default only the counted shows, the rule of the
+ * place and band pages (the counting module, `publicShowsSql`). `all` adds the others. Filters
+ * combine with "and". The song filter is the module's play (`playedAtShowSql`).
  */
 /** The filters of the list, resolved to keys and IDs. `null` means "no filter". */
 export interface ShowListFilter {
@@ -38,27 +38,14 @@ function folded(column: Prisma.Sql): Prisma.Sql {
   return Prisma.sql`regexp_replace(translate(lower(${column}), ${FOLD_FROM}, ${FOLD_TO}), '[^a-z0-9]', '', 'g')`;
 }
 
-/** The counted-play rule of `work-plays.ts`, for one show: complete or partial, in a counting set. */
-function playedIn(workIds: number[]): Prisma.Sql {
-  return Prisma.sql`EXISTS (
-    SELECT 1 FROM segments seg
-    JOIN sets st ON st.id = seg."setId"
-    JOIN set_types stt ON stt.id = st."setTypeId" AND stt."includeInStats"
-    WHERE st."showId" = sh.id AND seg."workId" = ANY(${workIds}::int[])
-      AND ${isPublicSql("seg.id", "segment")}
-      AND seg.extent IN ('COMPLETE', 'PARTIAL')
-      AND seg.delivery IS DISTINCT FROM 'RECORDING_PLAYED')`;
-}
-
 function conditions(filter: ShowListFilter): Prisma.Sql {
   const parts: Prisma.Sql[] = [];
-  if (!filter.all) parts.push(Prisma.sql`sh.status NOT IN ('SPURIOUS', 'CANCELED') AND (sht.id IS NULL OR sht."includeInStats")`);
   if (filter.fromKey !== null || filter.toKey !== null) parts.push(withinDatesSql("sh", filter.fromKey, filter.toKey));
   if (filter.onMonth !== null && filter.onDay !== null) {
     parts.push(Prisma.sql`sh."dateMonth" = ${filter.onMonth}::int AND sh."dateDay" = ${filter.onDay}::int`);
   }
   if (filter.placeIds) parts.push(Prisma.sql`sh."placeId" IN (SELECT id FROM tree) AND ${isPublicSql('sh."placeId"')}`);
-  if (filter.workIds) parts.push(playedIn(filter.workIds));
+  if (filter.workIds) parts.push(playedAtShowSql(filter.workIds));
   if (filter.who) {
     const { bandIds, showIds } = filter.who;
     parts.push(Prisma.sql`(sh."bandId" = ANY(${bandIds}::int[]) OR sh.id = ANY(${showIds}::int[])
@@ -77,10 +64,8 @@ function filtered(filter: ShowListFilter): Prisma.Sql {
       SELECT p.id FROM places p JOIN tree ON p."parentId" = tree.id
     ),
     base AS (
-      SELECT sh.id, sh."dateYear"
-      FROM shows sh
-      LEFT JOIN show_types sht ON sht.id = sh."showTypeId"
-      WHERE sh.slug IS NOT NULL AND ${isPublicSql("sh.id")} ${conditions(filter)}
+      SELECT sh.id, sh."dateYear" ${publicShowsSql(filter.all)}
+        AND sh.slug IS NOT NULL ${conditions(filter)}
     ),
     pairs AS (
       SELECT b.id AS "showId", sh."bandId" AS "bandId" FROM base b
@@ -185,28 +170,11 @@ export function findPeople(db: PrismaClient, text: string): Promise<NameMatchRow
     ORDER BY ${nameSortSql(Prisma.sql`pp.name`)}, pp.name, pp.id`);
 }
 
-/** The shows of the list's base with their band, date and order: what the appearance rules need. */
-export function loadListShowFacts(db: PrismaClient, all: boolean): Promise<ShowFact[]> {
-  const counted = all ? Prisma.empty : Prisma.sql`AND sh.status NOT IN ('SPURIOUS', 'CANCELED') AND (sht.id IS NULL OR sht."includeInStats")`;
-  return db.$queryRaw<ShowFact[]>(Prisma.sql`
-    SELECT sh.id, sh."bandId", sh."dateYear", sh."dateMonth", sh."dateDay", so.ordinal
-    FROM shows sh
-    ${joinShowOrder("sh.id")}
-    LEFT JOIN show_types sht ON sht.id = sh."showTypeId"
-    WHERE sh.slug IS NOT NULL AND ${isPublicSql("sh.id")} ${counted}`);
-}
-
-/** Every year with a counted public show, for the sitemap's year pages. */
-export async function loadShowYears(db: PrismaClient): Promise<number[]> {
-  const rows = await db.$queryRaw<{ year: number }[]>(Prisma.sql`
-    SELECT DISTINCT sh."dateYear" AS year
-    FROM shows sh
-    LEFT JOIN show_types sht ON sht.id = sh."showTypeId"
-    WHERE sh.slug IS NOT NULL AND sh."dateYear" IS NOT NULL AND ${isPublicSql("sh.id")}
-      AND sh.status NOT IN ('SPURIOUS', 'CANCELED') AND (sht.id IS NULL OR sht."includeInStats")
-    ORDER BY year`);
-  return rows.map((row) => row.year);
-}
+/**
+ * The shows of the list's base with their band, date and order: what the appearance rules need.
+ * The counted shows, or every public show with `all` (the counting module).
+ */
+export { countedShowFacts as loadListShowFacts, countedShowYears as loadShowYears } from "@/lib/data/counting";
 
 /** What a show card needs from a show. Public fields only; never `legacyData`. */
 export function loadCardShows(db: PrismaClient, ids: number[]) {

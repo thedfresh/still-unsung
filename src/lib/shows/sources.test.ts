@@ -101,7 +101,7 @@ describe("buildShowSources", () => {
 
   it("names who transcribed stage talk, and the source of an interview", () => {
     const stage = talk("He talks about the weather.");
-    const interview = talk("He talks about his books.", { workId: 77, workTitle: "Radio Interview", workCounts: false });
+    const interview = talk("He talks about his books.", { workId: 77, workTitle: "Radio Interview" });
     const view = buildShowSources(
       show({ sets: [set([stage, interview])] }),
       evidence([citation(77, { aspect: "WORK_DATE", source: { id: 9, title: "Radio Station Log", kind: null } })], [extras(stage.id, { transcribedBy: "Jane Doe" })]),

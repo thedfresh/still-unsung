@@ -696,8 +696,8 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   are the other views (plain links), and each carries a canonical link to the plain address. The
   old `?view=complete` gets a 301 to the plain address in the proxy. The sitemap
   (`src/app/sitemap.ts`) lists only plain addresses. Addresses: `src/lib/shows/show-views.ts`.
-  The Show view's setlist rules live in `src/lib/shows/setlist.ts`; numbering and counting in
-  `src/lib/shows/numbering.ts`; the sources line in `src/lib/shows/sources-line.ts`. The Details
+  The Show view's setlist rules live in `src/lib/shows/setlist.ts`; `src/lib/shows/numbering.ts`
+  reads the numbers and the count from each segment's counting facts; the sources line in `src/lib/shows/sources-line.ts`. The Details
   view's rows and the reading view of an improvised piece live in `src/lib/shows/details.ts`; its
   extra reads run only for that view (`show-details.ts`). A passage always shows by its opening
   words, never by a code such as "V3" (`src/lib/shows/passage-words.ts`). The Sources view is the
@@ -740,11 +740,20 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   - The counts: `timesPlayed`, `timesHeard` (including fragments, quotes and teases),
     `songPerformances` (the song page's list, fragments on request with no gap), `songNumbers`
     and `songsInShow` (the show page), `showsAtPlaces` (rolled up the place tree), `showsByBand`
-    and `bandShowIds` (as billed and in sets), `personAppearances`, `sangAt`, `rawWorkCounts`
-    (admin, labelled raw). In raw SQL the counted show is `COUNTED_SHOWS_SQL` (at a public place: `COUNTED_PLACE_SHOWS_SQL`) and the counted segment is `COUNTED_SEGMENT_SQL`.
-  - The place, band and people pages read their show counts from the module. The song pages, the
-    show list, the show page and the admin still count in their own code until they move onto
-    it; the copies disagree with the module. Do not copy their counting into new code.
+    and `bandShowIds` (as billed and in sets), `personAppearances` and `appearancesByPerson`,
+    `sangAt`, `countedShowYears` (the sitemap's year pages), `rawWorkCounts` (admin, labelled
+    raw). Per segment: `segmentCounts` (the song number, continued, fragment, aborted and talk of
+    each segment, which the show page and the show cards carry as `PublicSegment.count`) and
+    `songsInOrder` (the counted segments of shows in reading order: the song page's songs before
+    and after). In raw SQL the counted show is `COUNTED_SHOWS_SQL` (at a public place:
+    `COUNTED_PLACE_SHOWS_SQL`; with the show list's `all=1`: `publicShowsSql`), the counted
+    segment is `COUNTED_SEGMENT_SQL` and "the song was played at this show" is `playedAtShowSql`.
+  - Every surface reads its figures from the module (HSA-279): the song list and song page, the
+    show list and year pages (the shows that count, the song filter), the show page (numbers, the
+    summary's count, talk), the place, band and people pages, and the admin record pages. The
+    pure files `src/lib/shows/numbering.ts`, `compact-setlist.ts` and `src/lib/works/neighbours.ts`
+    only read the facts. The admin shows the counted figure; a raw figure beside it says "(raw)".
+    The admin shows no raw gap.
   - The rules still open in HSA-29 (guest appearances in gaps, "probable" segments, spoken songs)
     keep today's behaviour and are marked TODO in the migration.
   (test: `tests/db/counting.test.ts`, `tests/db/agreement.test.ts`)
@@ -752,7 +761,13 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   instrumental), with the times played, the first and the last show (`work-list.ts`). Search,
   sort, filter and page are in the address (`songListParamsSchema`, `src/lib/works/song-list.ts`);
   the title sort ignores a leading article; a never-played song says "Never played" and has a
-  filter. Only the plain list is indexed. `/songs/<slug>` reads through `getPublicWorkPage`
+  filter. Only the plain list is indexed. **Every time played** (`getPublicWorkPerformances`,
+  user 2026-12-01) is the module's `songPerformances`: by default every counted play, one row per
+  show in the show order, with its gap and the songs before and after. The checkbox "Include
+  fragments, quotes and teases" (`fragments=1` in the address, a plain form) adds those rows in
+  their place, with no gap. The debut sits above the list, with "first heard" when a fragment or
+  quote came first. Each row shows the show's time label (`timeLabelText`,
+  `src/lib/shows/public-words.ts`), so two shows on one date are told apart. `/songs/<slug>` reads through `getPublicWorkPage`
   (`work.ts`, `work-queries.ts`): the other names from `getPublicWork`, credits, usual singer,
   notes, versions and variants by name (no wording is selected), the sources that carry the work,
   "written about in", outside links and a suite's parts (item 143). `src/proxy.ts` gives an unknown
@@ -867,8 +882,11 @@ names a record or shows a count of records, it links to it.
   The page names each filter and links to its record.
 - **Counts of plays count shows.** "Played in", "every time played" and similar counts count
   shows, not segments. A show with two segments of a work (a reprise, a medley that comes back to
-  it, two fragments) counts once (user, 2026-11-27). `showsWithWork` in
-  `src/lib/data/shows/list.ts` gives the one `where` that the count and the list share. (test: `tests/db/places-rollup.test.ts`)
+  it, two fragments) counts once (user, 2026-11-27). The admin work page shows "Played in
+  (counted)" from the counting module, linked to the song page, and the raw "Shows with the work
+  (raw)", which links to `/admin/shows?work=`: `showsWithWork` in `src/lib/data/shows/list.ts`
+  gives the raw filter, and the module's `rawWorkCounts` gives its count. (test:
+  `tests/db/places-rollup.test.ts`, `tests/db/agreement.test.ts`)
 - **The Changes page.** `src/lib/changes/readout-links.ts` finds the links of the readout: the
   record of a card, a field that names a record, and the heading of a group. A record that only a
   preview makes has no page, so it has no link until the changeset is applied. The plain-text

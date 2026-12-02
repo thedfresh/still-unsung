@@ -1,4 +1,5 @@
 import { ENTITY_FLAG, PUBLIC_ENTITY } from "@/lib/data/visibility";
+import type { PublicDateParts } from "./show-types";
 
 /** Pieces that several public reads share. Not tied to one record type. */
 
@@ -22,6 +23,12 @@ export const DATE_PARTS = {
   dateAsWritten: true,
   dateCertainty: true,
 } as const;
+
+/** The date of a row read with `DATE_PARTS`, as the public types give it. */
+export function datePartsOf(row: PublicDateParts): PublicDateParts {
+  const { dateYear, dateMonth, dateDay, dateEndYear, dateEndMonth, dateEndDay, dateAsWritten, dateCertainty } = row;
+  return { dateYear, dateMonth, dateDay, dateEndYear, dateEndMonth, dateEndDay, dateAsWritten, dateCertainty };
+}
 
 /** A one-query read of the public records among these IDs, in ID order: spread it into `findMany`. */
 export function publicRead(ids: number[]) {

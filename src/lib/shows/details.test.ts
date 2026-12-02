@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicSegmentDetails } from "@/lib/data/public/show-types";
 import { buildDetailsRows, isImprovisedPiece, lyricVariations, passagesSung } from "./details";
-import { details, passage, reference, segment, set, song, talk } from "./test-objects";
+import { details, numbered, passage, reference, segment, set, song, talk } from "./test-objects";
 
 const byId = (...list: PublicSegmentDetails[]) => new Map(list.map((d) => [d.segmentId, d]));
 
@@ -42,11 +42,11 @@ describe("lyricVariations", () => {
 });
 
 describe("buildDetailsRows", () => {
-  it("keeps every segment in order, talk in its place with what it names, and numbers by the counting rules", () => {
-    const a = song(1, "Alpha");
+  it("keeps every segment in order, talk in its place with what it names, and shows the counted numbers", () => {
+    const a = song(1, "Alpha", { count: numbered(1) });
     const chat = talk("He thanks the crowd.");
-    const b = song(2, "Beta", { joinsNext: true });
-    const aAgain = song(1, "Alpha");
+    const b = song(2, "Beta", { joinsNext: true, count: numbered(2) });
+    const aAgain = song(1, "Alpha", { count: numbered(1, true) });
     const sets = [set([a, chat, b, aAgain])];
     const rows = buildDetailsRows(sets, byId(details(chat.id, { references: [reference("Jane Example"), reference("Test Town", { what: "place" })] })))[0].rows;
     expect(rows.map((row) => [row.kind, row.title, row.number, row.continued])).toEqual([
@@ -90,7 +90,7 @@ describe("buildDetailsRows", () => {
   });
 
   it("keeps a suite as a container with its parts", () => {
-    const suite = song(9, "Suite", { children: [song(10, "Part One"), song(11, "Part Two")] });
+    const suite = song(9, "Suite", { children: [song(10, "Part One", { count: numbered(1) }), song(11, "Part Two", { count: numbered(2) })] });
     const row = buildDetailsRows([set([suite])], new Map())[0].rows[0];
     expect(isImprovisedPiece(suite)).toBe(false);
     expect(row.kind).toBe("container");

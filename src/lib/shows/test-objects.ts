@@ -1,3 +1,4 @@
+import type { SegmentCount } from "@/lib/data/counting";
 import type {
   PublicPassage,
   PublicReference,
@@ -13,6 +14,25 @@ import type {
  */
 let nextId = 1000;
 
+/**
+ * The counting facts a segment carries. The counting views decide them (`tests/db/counting.test.ts`
+ * tests the rules); a unit test gives them by hand. None unless given.
+ */
+export const NO_COUNT: SegmentCount = { number: null, continued: false, fragment: false, aborted: false, talk: false };
+
+/** A counted song with its number; a later part of it says `continued`. */
+export function numbered(number: number, continued = false): SegmentCount {
+  return { ...NO_COUNT, number, continued };
+}
+
+/** A fragment, or an aborted song, counted apart. */
+export function fragmentCount(aborted = false): SegmentCount {
+  return { ...NO_COUNT, fragment: true, aborted };
+}
+
+/** Talk: no number. */
+export const TALK: SegmentCount = { ...NO_COUNT, talk: true };
+
 export function segment(over: Partial<PublicSegment> = {}): PublicSegment {
   const id = over.id ?? (nextId += 1);
   return {
@@ -22,7 +42,7 @@ export function segment(over: Partial<PublicSegment> = {}): PublicSegment {
     workSlug: null,
     workIsHidden: false,
     workCertainty: "CONFIRMED",
-    workCounts: true,
+    count: NO_COUNT,
     delivery: null,
     extent: "COMPLETE",
     portionNote: null,
@@ -50,7 +70,7 @@ export function song(workId: number, title: string, over: Partial<PublicSegment>
 
 /** Spoken talk with no work. */
 export function talk(summary: string | null, over: Partial<PublicSegment> = {}): PublicSegment {
-  return segment({ workId: null, workTitle: null, delivery: "SPOKEN", summary, ...over });
+  return segment({ workId: null, workTitle: null, delivery: "SPOKEN", summary, count: TALK, ...over });
 }
 
 /** A passage of a work: a label and an optional role. */
@@ -81,7 +101,7 @@ export function reference(name: string, over: Partial<PublicReference> = {}): Pu
 }
 
 export function set(segments: PublicSegment[], over: Partial<PublicSet> = {}): PublicSet {
-  return { id: (nextId += 1), label: "Set", band: null, counts: true, lineup: [], notes: [], segments, ...over };
+  return { id: (nextId += 1), label: "Set", band: null, lineup: [], notes: [], segments, ...over };
 }
 
 export function show(over: Partial<PublicShow> = {}): PublicShow {

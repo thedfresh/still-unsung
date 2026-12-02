@@ -61,6 +61,14 @@ export function publicDate(date: PublicDateParts): PublicDate {
   return { text, iso: confirmed && !end ? iso(date.dateYear, date.dateMonth, date.dateDay) : null };
 }
 
+/**
+ * The show's time label after its date, " (Early)", so two shows on one date are told apart in a
+ * line. Empty when the show has none.
+ */
+export function timeLabelText(label: string | null | undefined): string {
+  return label ? ` (${label})` : "";
+}
+
 /** The date in the quotable `YYYY-MM-DD` form, as far as it is known. */
 export function isoDateText(date: PublicDateParts): string | null {
   return iso(date.dateYear, date.dateMonth, date.dateDay);

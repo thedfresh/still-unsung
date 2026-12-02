@@ -51,8 +51,11 @@ describe("place roll-up (HSA-185)", () => {
     const tavern = await place("4th Avenue Tavern", olympia);
     await show(tavern, 1);
     const facts = Object.fromEntries((await getEntityDetail("places", olympia))?.facts ?? []);
-    expect(facts["Shows here and inside"]).toMatchObject({ text: "1 show", href: `/admin/shows?place=${olympia}` });
-    expect(facts["Shows attached here"]).toMatchObject({ text: "0 shows", href: `/admin/shows?place=${olympia}&direct=1` });
+    expect(facts["Shows here and inside (raw)"]).toMatchObject({ text: "1 show", href: `/admin/shows?place=${olympia}` });
+    expect(facts["Shows attached here (raw)"]).toMatchObject({ text: "0 shows", href: `/admin/shows?place=${olympia}&direct=1` });
+    // The counted figures, from the counting module. The place has no public page, so no link.
+    expect(facts["Counted shows here and inside"]).toBe("1 show");
+    expect(facts["Counted shows attached here"]).toBe("0 shows");
     expect(facts["Inside"]).toBeNull();
   });
 
@@ -102,7 +105,8 @@ describe("place roll-up (HSA-185)", () => {
     const again = await db.entity.create({ data: { kind: "SEGMENT" } });
     await db.segment.create({ data: { id: again.id, setId: set.id, sortKey: "b", workId: workEntity.id } });
     const workFacts = Object.fromEntries((await getEntityDetail("works", workEntity.id))?.facts ?? []);
-    expect(workFacts["Played in"]).toMatchObject({ text: "1 show", href: `/admin/shows?work=${workEntity.id}` });
+    expect(workFacts["Shows with the work (raw)"]).toMatchObject({ text: "1 show", href: `/admin/shows?work=${workEntity.id}` });
+    expect(workFacts["Segments of the work (raw)"]).toBe("2 segments");
     expect((await listShows("", 1, db, "oldest", { work: workEntity.id })).total).toBe(1);
   });
 

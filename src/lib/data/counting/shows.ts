@@ -23,16 +23,47 @@ export const COUNTED_SHOWS_SQL = Prisma.sql`
 export const COUNTED_PLACE_SHOWS_SQL = Prisma.sql`${COUNTED_SHOWS_SQL} AND ${isPublicSql('sh."placeId"')}`;
 
 /**
+ * `FROM ... WHERE` with `sh`: the counted shows, or with `all` every public show, counted or not
+ * (canceled, spurious, a studio session, a show Hunter missed). The show list's `all=1`.
+ */
+export function publicShowsSql(all: boolean): Prisma.Sql {
+  return all ? Prisma.sql`FROM show_count_facts scf JOIN shows sh ON sh.id = scf.id WHERE scf.visible` : COUNTED_SHOWS_SQL;
+}
+
+/**
+ * A condition on the show `sh`: it has a counted public segment of one of the works, once per show
+ * (`played` in `work_show_facts`). At a counted show this is a counted play. A fragment, a tease or
+ * a quote is not a play.
+ */
+export function playedAtShowSql(workIds: number[]): Prisma.Sql {
+  return Prisma.sql`EXISTS (
+    SELECT 1 FROM work_show_facts wf
+    WHERE wf."showId" = sh.id AND wf."workId" = ANY(${workIds}::int[]) AND wf.played AND wf."workVisible")`;
+}
+
+/**
  * A condition: the segment (`segment_facts` as `f`) is a counted public segment at a counted show
  * (`show_count_facts` as `scf`). The one "counted performance" of every raw query on segments.
  */
 export const COUNTED_SEGMENT_SQL = Prisma.sql`f."countedPublic" AND scf."countedShow"`;
 
-/** Every counted show with its band, date and order: the base of a person's appearances. */
-export function countedShowFacts(db: PrismaClient): Promise<ShowFact[]> {
+/**
+ * Every counted show with its band, date and order: the base of a person's appearances. With `all`,
+ * every public show (the show list's `all=1`).
+ */
+export function countedShowFacts(db: PrismaClient, all = false): Promise<ShowFact[]> {
   return db.$queryRaw<ShowFact[]>(Prisma.sql`
     SELECT sh.id, sh."bandId", sh."dateYear", sh."dateMonth", sh."dateDay", scf.ordinal
-    ${COUNTED_SHOWS_SQL}`);
+    ${publicShowsSql(all)}`);
+}
+
+/** Every year with a counted public show that has a page: the year pages of the sitemap. */
+export async function countedShowYears(db: PrismaClient): Promise<number[]> {
+  const rows = await db.$queryRaw<{ year: number }[]>(Prisma.sql`
+    SELECT DISTINCT sh."dateYear" AS year ${COUNTED_SHOWS_SQL}
+      AND sh.slug IS NOT NULL AND sh."dateYear" IS NOT NULL
+    ORDER BY year`);
+  return rows.map((row) => row.year);
 }
 
 export interface PlaceCountRow {

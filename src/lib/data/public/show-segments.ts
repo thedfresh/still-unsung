@@ -1,3 +1,4 @@
+import { NOT_COUNTED, type SegmentCount } from "@/lib/data/counting";
 import { dropWithJoins } from "@/lib/shows/join-chain";
 import type { PublicNoteRow, PublicSegmentRow, SegmentStructureRow } from "./show-queries";
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicVocal } from "./show-types";
@@ -15,6 +16,8 @@ export interface SegmentParts {
   details: Map<number, PublicSegmentRow>;
   notes: Map<number, PublicNote[]>;
   lineup: Map<number, PublicLineupLine[]>;
+  /** The counting facts of the public segments (`segmentCounts`). */
+  counts: Map<number, SegmentCount>;
 }
 
 /** One segment with its children. A node is a structure row plus, for a public one, its details. */
@@ -43,8 +46,7 @@ function segmentOf(row: PublicSegmentRow, joinsNext: boolean, parts: SegmentPart
     workSlug: work?.slug ?? null,
     workIsHidden: row.work !== null && !isShown(row.work),
     workCertainty: row.workCertainty,
-    // A segment with no work (an unknown song, talk) is not held back by a work kind.
-    workCounts: row.work ? row.work.workKind.tickedByDefault : true,
+    count: parts.counts.get(row.id) ?? NOT_COUNTED,
     delivery: row.delivery,
     extent: row.extent,
     portionNote: row.portionNote,

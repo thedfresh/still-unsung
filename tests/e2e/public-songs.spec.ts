@@ -39,6 +39,29 @@ test.describe("public song pages", () => {
     await expect(performances.getByRole("link", { name: fixture.titles.opener })).toHaveAttribute("href", `/songs/${fixture.slugs.opener}`);
   });
 
+  test("the checkbox adds the fragments in the address; the debut sits above the list", async ({ page }) => {
+    const fixture = await seedPublicSongs();
+    const path = `/songs/${fixture.slugs.main}`;
+    await page.goto(path);
+    const performances = page.getByRole("region", { name: "Every time played" });
+    await expect(performances.getByText(/^Debut: January 1, 1978/)).toBeVisible();
+    // By default only the counted plays: the fragment show is not listed.
+    await expect(performances.getByRole("listitem")).toHaveCount(2);
+    await expect(performances.getByText(/Fragment or tease/)).toHaveCount(0);
+
+    const box = performances.getByRole("checkbox", { name: "Include fragments, quotes and teases" });
+    await expect(box).not.toBeChecked();
+    await box.check();
+    await performances.getByRole("button", { name: "Update the list" }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}\\?fragments=1`));
+    await expect(performances.getByRole("checkbox", { name: "Include fragments, quotes and teases" })).toBeChecked();
+    // The fragment show is in its place in date order, with no gap; the count stays the same.
+    await expect(performances.getByRole("listitem")).toHaveCount(3);
+    await expect(performances.getByRole("listitem").nth(1)).toContainText("Fragment or tease: not counted, no gap");
+    await expect(page.getByText(/The archive records it at 2 shows/)).toBeVisible();
+    expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
+  });
+
   test("the song page has no WCAG 2.2 AA violations and no sideways scroll", async ({ page }) => {
     const fixture = await seedPublicSongs();
     await page.goto(`/songs/${fixture.slugs.main}`);

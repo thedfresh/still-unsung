@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { segment, set, song, talk } from "@/lib/shows/test-objects";
+import { segment, set, song, talk, TALK } from "@/lib/shows/test-objects";
 import { buildShowSetlist, lineupText, songNotes } from "./setlist";
 
 describe("buildShowSetlist", () => {
@@ -25,7 +25,7 @@ describe("buildShowSetlist", () => {
   });
 
   it("puts talk in the Stage talk list with its summary, and marks where it fell", () => {
-    const setlist = buildShowSetlist([set([song(1, "A"), talk("About the weather"), talk(null), song(2, "Interview", { delivery: "SPOKEN", workCounts: false, summary: "Writing songs" })], { label: "First set" })]);
+    const setlist = buildShowSetlist([set([song(1, "A"), talk("About the weather"), talk(null), song(2, "Interview", { delivery: "SPOKEN", count: TALK, summary: "Writing songs" })], { label: "First set" })]);
     expect(setlist.sets[0].items.map((item) => [item.kind, item.title])).toEqual([
       ["song", "A"],
       ["talk", "Talk 1"],

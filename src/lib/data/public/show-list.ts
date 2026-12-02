@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
+import { loadLineupFacts, segmentCounts } from "@/lib/data/counting";
 import { foldName } from "@/lib/fold-name";
 import { appearancesOf, showsByBand } from "@/lib/people/appearances";
 import { publicHref } from "@/lib/record-links";
@@ -9,7 +10,6 @@ import { parsePeriod } from "@/lib/shows/period";
 import { showStatusWords } from "@/lib/shows/review-words";
 import { parseMonthDay } from "@/lib/shows/show-list";
 import { SAT_IN_CHIP, type ShowListQuery } from "@/lib/validation/show-list";
-import { loadLineupFacts } from "./person-queries";
 import { labelOf } from "./place";
 import {
   findBands,
@@ -116,7 +116,8 @@ function statusWordsOf(row: CardShowRow): string | null {
 async function setsByShow(db: PrismaClient, showIds: number[]): Promise<Map<number, PublicSet[]>> {
   const sets = await loadCardSets(db, showIds);
   const structure = await loadSegmentStructure(db, sets.map((set) => set.id));
-  const details = await loadPublicSegments(db, structure.filter((row) => isShown(row)).map((row) => row.id));
+  const publicIds = structure.filter((row) => isShown(row)).map((row) => row.id);
+  const [details, counts] = await Promise.all([loadPublicSegments(db, publicIds), segmentCounts(db, publicIds)]);
   const detailById = new Map(details.map((row) => [row.id, row]));
   const out = new Map<number, PublicSet[]>();
   const built = (set: CardSetRow): PublicSet => {
@@ -126,10 +127,9 @@ async function setsByShow(db: PrismaClient, showIds: number[]): Promise<Map<numb
       id: set.id,
       label: set.setType.displayName || set.setType.name,
       band: publicName(set.band),
-      counts: set.setType.includeInStats,
       lineup: [],
       notes: [],
-      segments: buildLevel(null, { childrenOf, details: detailById, notes: new Map(), lineup: new Map() }),
+      segments: buildLevel(null, { childrenOf, details: detailById, notes: new Map(), lineup: new Map(), counts }),
     };
   };
   for (const set of sets) out.set(set.showId, [...(out.get(set.showId) ?? []), built(set)]);

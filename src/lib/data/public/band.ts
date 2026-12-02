@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { compareNames } from "@/lib/order/names";
+import { datePartsOf } from "./selects";
 import {
   loadAllBands,
   loadBandCounts,
@@ -19,8 +20,8 @@ import { labelOf } from "./place";
 import { buildMentions, buildWrittenAbout } from "./show-more";
 import { loadMentions, loadWrittenAbout } from "./show-more-queries";
 import { loadPublicNotes } from "./show-queries";
-import { buildLinks, dateOf } from "./work";
 import { loadWorkLinks } from "./work-queries";
+import { buildLinks } from "./work";
 import { isShown } from "@/lib/data/visibility";
 
 /** A list longer than 200 rows is split into pages (CONVENTIONS section 8). */
@@ -90,7 +91,7 @@ export async function getPublicBandPage(slug: string, page = 1, db: PrismaClient
       person: { id: row.person.id, slug: row.person.slug, name: row.person.name },
       instruments: row.instruments.map((item) => item.instrument.displayName),
       sings: row.sings,
-      date: dateOf(row),
+      date: datePartsOf(row),
       certainty: "CONFIRMED" as const,
     })),
     totalShows: order.length,

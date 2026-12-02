@@ -9,6 +9,8 @@ export interface PublicShowLabel {
   id: number;
   slug: string | null;
   date: PublicDateParts;
+  /** The show's time label ("Early", "Late"), when the line gives it: two shows on one date are told apart. */
+  timeLabel?: string | null;
   placeName: string | null;
   placeCertainty: PublicCertainty;
 }
@@ -103,23 +105,34 @@ export interface PublicWorkPage {
   updatedAt: Date;
 }
 
-/** One performance on the song page: the show, the songs on each side, and the gap. */
+/** One row on the song page: the show, the songs on each side, and the gap. */
 export interface PublicPerformance {
   show: PublicShowLabel;
-  /** The first counted segment of the work in the show: the link goes to it. */
-  segmentId: number;
+  /**
+   * "played": a counted play. "fragment": only a fragment, tease or aborted start of the work.
+   * "quote": only a quote of it inside another song. The last two are listed on request and have no gap.
+   */
+  kind: "played" | "fragment" | "quote";
+  /** The first counted segment of the work in the show, or for another row its first appearance: the link goes to it. */
+  segmentId: number | null;
   before: { title: string; href: string | null } | null;
   after: { title: string; href: string | null } | null;
-  /** Counted shows since the one before; null for the first performance. */
+  /** Shows with a known setlist since the last counted play; null for the debut and for a row that is not a play. */
   gap: number | null;
+  debut: boolean;
 }
 
 export interface PublicPerformances {
-  /** Every counted show, so the summary can give the count, the first and the last. */
+  /** Every counted play (one per show), so the summary can give the count, the first and the last. */
   total: number;
+  /** The debut: the first counted play. */
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
-  /** The rows of this page, in date order. */
+  /** The show where the work was first heard, only when that was a fragment or quote before the debut. */
+  firstHeard: PublicShowLabel | null;
+  /** True when the list also holds the fragments, quotes and teases. */
+  withFragments: boolean;
+  /** The rows of this page, in the show order. */
   rows: PublicPerformance[];
   page: number;
   pages: number;

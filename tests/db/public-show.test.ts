@@ -8,7 +8,6 @@ import { buildShowSources, withSourceMarks } from "@/lib/shows/sources";
 import { getPrisma } from "@/lib/db";
 import { buildDetailsRows } from "@/lib/shows/details";
 import { jsonLdText, showJsonLd } from "@/lib/json-ld";
-import { countSongs, numberSongs } from "@/lib/shows/numbering";
 import { showSummary } from "@/lib/shows/public-words";
 import { buildShowSetlist } from "@/lib/shows/setlist";
 import { sourcesLine } from "@/lib/shows/sources-line";
@@ -109,18 +108,8 @@ describe("getPublicShow", () => {
     expect(suite?.children.map((child) => child.title)).toEqual([expect.stringContaining("Delta")]);
   });
 
-  it("numbers and counts by the counting rules", async () => {
-    const show = await load();
-    // Alpha, Gamma (partial), Delta, the private-title song, Delta again in the suite (continued),
-    // Beta in the encore, the improvised piece's first stretch, the fixed suite with no parts
-    // listed: the suite with parts and the piece take no number, the piece's second stretch and
-    // the woven Beta are continued, the tease is a fragment.
-    const count = countSongs(show.sets);
-    expect(count.songs).toBe(7);
-    expect(count.fragments).toEqual([{ title: expect.stringContaining("Tease"), aborted: false }]);
-    const numbers = [...numberSongs(show.sets).values()].filter((n) => n.continued);
-    expect(numbers).toHaveLength(3);
-    expect(showSummary(show)).toMatch(/: 7 songs and a fragment of Tease /);
+  it("says the counted songs in the summary (the numbers are the counting module's: tests/db/agreement.test.ts)", async () => {
+    expect(showSummary(await load())).toMatch(/: 7 songs and a fragment of Tease /);
   });
 
   it("builds the lineup from the band's members on the date, with the show's guests", async () => {
@@ -150,7 +139,8 @@ describe("getPublicShow", () => {
   it("runs a fixed number of queries, whatever the show holds", async () => {
     queries = 0;
     await getPublicShow(fixture.slug, counting);
-    expect(queries).toBeLessThanOrEqual(10);
+    // Eleven: the segment counts come from the counting module in one query of their own.
+    expect(queries).toBeLessThanOrEqual(11);
   });
 });
 

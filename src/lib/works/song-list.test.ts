@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicShowLabel, PublicSongRow } from "@/lib/data/public/work-types";
-import { songListParamsSchema, parseQuery } from "@/lib/validation/song-list";
+import { songListParamsSchema, songPageParamsSchema, parseQuery } from "@/lib/validation/song-list";
 import { isPlainSongList, pageSongRows, songListHref, SONGS_PER_PAGE } from "./song-list";
 
 function show(id: number, year: number, month: number | null = null, day: number | null = null): PublicShowLabel {
@@ -64,6 +64,12 @@ describe("the song list's addresses", () => {
   it("leaves default values out of the address", () => {
     expect(songListHref({ q: "", sort: "title", played: "all", page: 1 })).toBe("/songs");
     expect(songListHref({ q: "box of rain", sort: "plays", played: "never", page: 2 })).toBe("/songs?q=box+of+rain&sort=plays&played=never&page=2");
+  });
+
+  it("reads the song page's fragments checkbox: only `fragments=1` ticks it", () => {
+    expect(parseQuery(songPageParamsSchema, { fragments: "1", page: "2" })).toEqual({ page: 2, fragments: true });
+    expect(parseQuery(songPageParamsSchema, {})).toEqual({ page: 1, fragments: false });
+    expect(parseQuery(songPageParamsSchema, { fragments: ["yes", "1"] })).toEqual({ page: 1, fragments: false });
   });
 
   it("indexes only the plain list", () => {

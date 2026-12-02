@@ -2,6 +2,7 @@
  * The shape of a public show, as the public read layer returns it. Every value is safe to show:
  * the layer never selects a private field, so none of them can be in these types.
  */
+import type { SegmentCount } from "@/lib/data/counting";
 
 export type PublicCertainty = "CONFIRMED" | "PROBABLE" | "POSSIBLE" | "UNKNOWN";
 export type PublicDelivery = "SUNG" | "SUNG_A_CAPPELLA" | "PLAYED" | "SPOKEN" | "RECORDING_PLAYED";
@@ -44,8 +45,11 @@ export interface PublicSegment {
   workSlug: string | null;
   workIsHidden: boolean;
   workCertainty: PublicCertainty;
-  /** False when the work's kind is not counted by default (an interview, a poem). */
-  workCounts: boolean;
+  /**
+   * The segment's counting facts, from the counting module (`segmentCounts`): its song number,
+   * fragment and talk. The show page reads them and never decides them again.
+   */
+  count: SegmentCount;
   delivery: PublicDelivery | null;
   extent: PublicExtent;
   portionNote: string | null;
@@ -74,8 +78,6 @@ export interface PublicSet {
   label: string;
   /** The band of this set, only when it differs from the show's band. */
   band: string | null;
-  /** False for a set type that never counts (a soundcheck). */
-  counts: boolean;
   /** Guests and absent members for this set only. */
   lineup: PublicLineupLine[];
   notes: PublicNote[];

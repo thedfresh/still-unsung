@@ -6,7 +6,9 @@ import type { PublicSegment } from "@/lib/data/public/show-types";
 import { listPublicSongs } from "@/lib/data/public/work-list";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
 import { listShows } from "@/lib/data/shows/list";
+import { getEntityDetail } from "@/lib/data/entity-lists";
 import { getPrisma } from "@/lib/db";
+import { countSongs, numberSongs } from "@/lib/shows/numbering";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
 import { parseQuery, songListParamsSchema } from "@/lib/validation/song-list";
 import { seedAgreement, type AgreementCase, type AgreementFixture } from "../support/agreement-seed";
@@ -112,8 +114,7 @@ describe("visibility: one definition (HSA-269)", () => {
 });
 
 // One answer per count (HSA-265): the counting module names each count once, on the counting views.
-// The pages still count in their own queries until they move onto the module; the `todo` below
-// stays until then.
+// Every surface reads it (HSA-279); the last test checks each surface against the module.
 describe("counting: one answer per count (HSA-265)", () => {
   const showIds = (keys: AgreementCase[]) => keys.map((key) => fixture.shows[key]);
 
@@ -184,7 +185,59 @@ describe("counting: one answer per count (HSA-265)", () => {
     expect(await rawWorkCounts(db, fixture.works.song)).toEqual({ rawShows: 8, rawSegments: 10 });
   });
 
-  it.todo("every surface reads these counts: song list, song page, show list song filter, show pages, admin");
+  it("every surface reads these counts: song list, song page, show list song filter, show pages, admin (HSA-279)", async () => {
+    const { song, later } = fixture.works;
+    const played = (await timesPlayed(db, [song])).get(song)!;
+    const plays = await songPerformances(db, song);
+
+    // The song list: the same count, first and last show.
+    const songs = await listPublicSongs(parseQuery(songListParamsSchema, { q: `Agreement Song ${fixture.tag}` }), db);
+    const row = songs.rows.find((one) => one.id === song)!;
+    expect([row.plays, row.first?.id, row.last?.id]).toEqual([played.plays, played.firstShowId, played.lastShowId]);
+
+    // The song page: the same rows, gaps and debut; each row carries its time label.
+    const page = await getPublicWorkPerformances(song, 1, db);
+    expect(page.total).toBe(played.plays);
+    expect(page.rows.map((one) => [one.show.id, one.gap, one.debut])).toEqual(plays.map((one) => [one.showId, one.gap, one.debut]));
+    expect(page.rows.map((one) => one.show.timeLabel ?? null)).toEqual([null, "Early", "Late", null]);
+    expect(page.first?.id).toBe(played.firstShowId);
+
+    // The show list's song filter: the shows with a counted play, in the same order.
+    const list = await listPublicShows({ ...PLAIN_SHOW_LIST, song: `Agreement Song ${fixture.tag}` }, db);
+    expect(list.cards.map((card) => card.id)).toEqual(plays.map((one) => one.showId));
+
+    // The show pages: the summary's count and the numbers are the module's.
+    for (const key of ["early", "late", "fragment"] as const) {
+      const show = (await getPublicShow(fixture.showSlugs[key], db))!;
+      const count = countSongs(show.sets);
+      expect([count.songs, count.fragments.length], key).toEqual(Object.values(await songsInShow(db, fixture.shows[key])));
+      const numbers = await songNumbers(db, fixture.shows[key]);
+      for (const [id, n] of numberSongs(show.sets)) {
+        expect(n.number === null ? undefined : { number: n.number, continued: n.continued }, `${key} ${id}`).toEqual(numbers.get(id));
+      }
+    }
+
+    // The admin: the counted figure is the module's; the raw counts are labelled raw.
+    const facts = Object.fromEntries((await getEntityDetail("works", song, db))!.facts);
+    expect(facts["Played in (counted)"]).toMatchObject({ text: `${played.plays} shows` });
+    const raw = await rawWorkCounts(db, song);
+    expect(facts["Shows with the work (raw)"]).toMatchObject({ text: `${raw.rawShows} shows` });
+    expect(facts["Segments of the work (raw)"]).toBe(`${raw.rawSegments} segments`);
+    expect((await listShows("", 1, db, "oldest", { work: song })).total).toBe(raw.rawShows);
+
+    // The song page with fragments: the fragment and the quote in their place, with no gap; the
+    // debut, and "first heard" before it.
+    const all = await getPublicWorkPerformances(later, 1, db, true);
+    expect(all.rows.map((one) => [one.show.id, one.kind, one.gap])).toEqual([
+      [fixture.shows.fragment, "fragment", null],
+      [fixture.shows.privateSet, "quote", null],
+      [fixture.shows.afterGap, "played", null],
+    ]);
+    expect([all.first?.id, all.firstHeard?.id, all.total]).toEqual([fixture.shows.afterGap, fixture.shows.fragment, 1]);
+    const plain = await getPublicWorkPerformances(later, 1, db);
+    expect(plain.rows.map((one) => one.show.id)).toEqual([fixture.shows.afterGap]);
+    expect(plain.firstHeard?.id).toBe(fixture.shows.fragment);
+  });
 });
 
 describe("order: one show order (HSA-270)", () => {

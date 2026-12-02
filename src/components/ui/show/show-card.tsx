@@ -4,7 +4,7 @@ import type { PublicShowCard } from "@/lib/data/public/show-list-types";
 import { publicHref } from "@/lib/record-links";
 import type { CompactSet } from "@/lib/shows/compact-setlist";
 import { monthPeriod, periodPath, yearPeriod } from "@/lib/shows/period";
-import { countWords, dateWords, placeText, publicDate } from "@/lib/shows/public-words";
+import { countWords, dateWords, placeText, publicDate, timeLabelText } from "@/lib/shows/public-words";
 import { LINK, SMALL_LINK } from "../song/song-sections";
 
 /** A record's name as a link to its page, or plain text when it has none. */
@@ -55,7 +55,7 @@ export function ShowCard({ card, headingLevel = 3 }: { card: PublicShowCard; hea
         {href ? (
           <Link href={href} className={LINK}>
             {label}
-            {card.timeLabel && ` (${card.timeLabel})`}
+            {timeLabelText(card.timeLabel)}
             {place && <span className="sr-only">, {place}</span>}
           </Link>
         ) : (

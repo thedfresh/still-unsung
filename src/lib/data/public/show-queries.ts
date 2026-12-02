@@ -68,7 +68,7 @@ export function loadPublicSets(db: PrismaClient, showId: number) {
 
 /** What a public set shows: its type and its band. The show page and the show cards share it. */
 export const SET_LINE = {
-  setType: { select: { name: true, displayName: true, includeInStats: true } },
+  setType: { select: { name: true, displayName: true } },
   band: { select: { name: true, ...ENTITY_FLAG } },
 } as const;
 
@@ -100,7 +100,7 @@ export function loadPublicSegments(db: PrismaClient, ids: number[]) {
       cutAtEnd: true,
       hasGaps: true,
       workCertainty: true,
-      work: { select: { id: true, title: true, slug: true, workKind: { select: { tickedByDefault: true } }, ...ENTITY_FLAG } },
+      work: { select: { id: true, title: true, slug: true, ...ENTITY_FLAG } },
       tuneFromCertainty: true,
       tuneFromWork: { select: { title: true, ...ENTITY_FLAG } },
       deliveredBy: NAMED,

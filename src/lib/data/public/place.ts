@@ -18,6 +18,7 @@ import {
   type PublicPlaceRowData,
 } from "./place-queries";
 import type { PublicPlaceName, PublicPlacePage, PublicPlaceShow } from "./place-types";
+import { datePartsOf } from "./selects";
 import { buildMentions, buildWrittenAbout } from "./show-more";
 import { loadMentions, loadWrittenAbout } from "./show-more-queries";
 import { loadPublicNotes } from "./show-queries";
@@ -35,16 +36,7 @@ export function labelOf(row: PlaceShowLabelRow): PublicShowLabel {
   return {
     id: row.id,
     slug: row.slug,
-    date: {
-      dateYear: row.dateYear,
-      dateMonth: row.dateMonth,
-      dateDay: row.dateDay,
-      dateEndYear: row.dateEndYear,
-      dateEndMonth: row.dateEndMonth,
-      dateEndDay: row.dateEndDay,
-      dateAsWritten: row.dateAsWritten,
-      dateCertainty: row.dateCertainty,
-    },
+    date: datePartsOf(row),
     placeName: used,
     placeCertainty: row.placeCertainty,
   };

@@ -2,8 +2,9 @@
  * The compact setlist (wireframe "LevelCompact", HSA-251): the shape of a show in lists and
  * search results. Songs only, as people cite a setlist. Pure functions: no database, no React.
  *
- * - The songs follow the counting rules of the show page (data-model item 80, `numbering.ts`): a
- *   song shows once per show, at its first counted segment, and its later parts fold into it.
+ * - The songs follow the show page's numbers, the counting facts of each segment (data-model item
+ *   80, `numbering.ts`): a song shows once per show, at its first counted segment, and its later
+ *   parts fold into it.
  * - Fragments and aborted songs do not show in the line. They are named after it, as the
  *   summary names them ("a fragment of Heart Of Glass").
  * - Talk, a recording played on air, a work of a kind that does not count and every set that
@@ -40,7 +41,7 @@ export interface CompactSetlist {
 function collect(segments: PublicSegment[], numbers: Map<number, SongNumber>, songs: CompactSong[], fragments: FragmentEntry[]): void {
   for (const segment of segments) {
     const number = numbers.get(segment.id);
-    if (number?.fragment) fragments.push({ title: segment.workTitle, aborted: segment.extent === "ABORTED" });
+    if (number?.fragment) fragments.push({ title: segment.workTitle, aborted: segment.count.aborted });
     if (number && number.number !== null && !number.continued) {
       songs.push({ id: segment.id, title: titleOf(segment), href: publicHref("Work", segment.workSlug), joinsNext: segment.joinsNext });
     }

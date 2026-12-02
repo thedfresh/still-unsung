@@ -2,13 +2,12 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { foldName } from "@/lib/fold-name";
 import { compareNames } from "@/lib/order/names";
-import { appearancesOf, showsByBand, type LineupFact } from "@/lib/people/appearances";
 import { pagePersonRows, personSortName, type SortablePerson } from "@/lib/people/person-list";
 import type { PersonListQuery } from "@/lib/validation/people-list";
 import { loadAllBands } from "./band-queries";
 import type { PublicPersonList } from "./band-types";
 import { bandLink, uniqueInOrder } from "./person";
-import { loadAllPeople, loadCountedShowFacts, loadLineupFacts } from "./person-queries";
+import { appearancesByPerson, loadAllPeople } from "./person-queries";
 
 /**
  * The people list (A5.3): every public person with a page, with instruments, bands and the number
@@ -18,19 +17,14 @@ import { loadAllPeople, loadCountedShowFacts, loadLineupFacts } from "./person-q
  * "Musicians" are the people with a lineup entry or a default instrument; "all" adds the rest.
  */
 export async function listPublicPeople(query: PersonListQuery, db: PrismaClient = getPrisma()): Promise<PublicPersonList> {
-  const [people, entries, shows, allBands] = await Promise.all([loadAllPeople(db), loadLineupFacts(db, null), loadCountedShowFacts(db), loadAllBands(db)]);
+  const [people, facts, allBands] = await Promise.all([loadAllPeople(db), appearancesByPerson(db, null), loadAllBands(db)]);
   const bands = new Map(allBands.map((band) => [band.id, band]));
-  const byPerson = new Map<number, LineupFact[]>();
-  for (const entry of entries) byPerson.set(entry.personId, [...(byPerson.get(entry.personId) ?? []), entry]);
-  const byBand = showsByBand(shows);
-  const counted = new Set(shows.map((show) => show.id));
   const needle = foldName(query.q);
   const rows = people.flatMap((person): SortablePerson[] => {
     if (person.slug === null) return [];
-    const own = byPerson.get(person.id) ?? [];
+    const { entries: own, appearances } = facts.get(person.id) ?? { entries: [], appearances: [] };
     const instruments = uniqueInOrder([...person.defaultInstruments.map((row) => row.instrument.displayName), ...own.flatMap((entry) => entry.instruments)]);
     if (query.who === "musicians" && own.length === 0 && instruments.length === 0) return [];
-    const appearances = appearancesOf(own, byBand, counted);
     const bandIds = [...new Set([...own, ...appearances].flatMap((row) => (row.bandId === null ? [] : [row.bandId])))];
     const named = bandIds.flatMap((id) => bandLink(bands.get(id)) ?? []).sort((a, b) => compareNames(a.name, b.name));
     if (needle && ![person.name, ...instruments, ...named.map((band) => band.name)].some((text) => foldName(text).includes(needle))) return [];

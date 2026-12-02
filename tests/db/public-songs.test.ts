@@ -101,15 +101,9 @@ describe("the song page's read (A3.2, A3.4)", () => {
   });
 });
 
-describe("every time played (A3.3) and the counting rules (item 80)", () => {
-  it("counts once per show; partials count; fragments, soundchecks, private shows and records on air do not", async () => {
-    const plays = await getPublicWorkPerformances((await mainPage()).id, 1, db);
-    expect(plays.total).toBe(2);
-    expect(plays.rows.map((row) => row.show.slug)).toEqual([fixture.showSlugs[0], fixture.showSlugs[3]]);
-    expect(plays.first?.slug).toBe(fixture.showSlugs[0]);
-    expect(plays.last?.slug).toBe(fixture.showSlugs[3]);
-  });
-
+// The counting rules themselves (what is a play, a gap, a debut) are the counting module's:
+// tests/db/counting.test.ts tests them, and tests/db/agreement.test.ts checks that this page agrees.
+describe("every time played (A3.3)", () => {
   it("gives the song before and after, links the first segment, and counts the gap in counted shows", async () => {
     const plays = await getPublicWorkPerformances((await mainPage()).id, 1, db);
     const [first, second] = plays.rows;

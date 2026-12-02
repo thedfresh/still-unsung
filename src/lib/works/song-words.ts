@@ -2,14 +2,14 @@
  * Plain words for the public song pages (HSA-252). Pure functions: no database, no React. Every
  * sentence is built from the data, never by a model (SEO rules).
  */
-import type { PublicCredit, PublicPerformances, PublicShowLabel, PublicWorkPage } from "@/lib/data/public/work-types";
+import type { PublicCredit, PublicPerformance, PublicPerformances, PublicShowLabel, PublicWorkPage } from "@/lib/data/public/work-types";
 import { certaintyNote } from "@/lib/shows/review-words";
-import { placeText, publicDate } from "@/lib/shows/public-words";
+import { placeText, publicDate, timeLabelText } from "@/lib/shows/public-words";
 
-/** A show in a line: "November 14, 1980, Test Radio (probable)". */
+/** A show in a line: "November 14, 1980 (Early), Test Radio (probable)". */
 export function showLabelText(show: PublicShowLabel): string {
   const place = placeText(show.placeName, show.placeCertainty);
-  const date = publicDate(show.date).text;
+  const date = `${publicDate(show.date).text}${timeLabelText(show.timeLabel)}`;
   return place ? `${date}, ${place}` : date;
 }
 
@@ -75,11 +75,23 @@ export function songSummary(work: Pick<PublicWorkPage, "title" | "kind" | "credi
   return `${what} The archive records it at ${plays.total} shows, from ${first} to ${publicDate(plays.last.date).text}.`;
 }
 
-/** The gap before a performance in words. */
-export function gapText(gap: number | null): string {
-  if (gap === null) return "First time in the archive";
-  if (gap === 0) return "Gap: none (also played at the show before)";
-  return `Gap: ${gap} ${gap === 1 ? "show" : "shows"}`;
+/** The gap before a row of the song page in words. A fragment or quote has no gap. */
+export function gapText(row: Pick<PublicPerformance, "kind" | "gap" | "debut">): string {
+  if (row.kind === "fragment") return "Fragment or tease: not counted, no gap";
+  if (row.kind === "quote") return "Quoted in another song: not counted, no gap";
+  if (row.debut || row.gap === null) return "Debut: first time in the archive";
+  if (row.gap === 0) return "Gap: none (also played at the show before)";
+  return `Gap: ${row.gap} ${row.gap === 1 ? "show" : "shows"}`;
+}
+
+/**
+ * The debut line, with the "first heard" note when a fragment or quote came first: "Debut: August
+ * 3, 2002. First heard: September 22, 1978, as a fragment or quote."
+ */
+export function debutText(plays: Pick<PublicPerformances, "first" | "firstHeard">): string | null {
+  if (!plays.first && !plays.firstHeard) return null;
+  const debut = plays.first ? `Debut: ${showLabelText(plays.first)}.` : "No counted play yet.";
+  return plays.firstHeard ? `${debut} First heard: ${showLabelText(plays.firstHeard)}, as a fragment, tease or quote.` : debut;
 }
 
 /** "Played at 42 shows" for a row of the song list; "Never played" for none. */

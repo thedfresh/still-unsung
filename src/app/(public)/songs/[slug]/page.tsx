@@ -26,6 +26,15 @@ export async function generateMetadata({ params }: PageProps<"/songs/[slug]">): 
   return { title: `${work.title} – songs – ${SITE_NAME}`, alternates: { canonical } };
 }
 
+/** A page of the performances list, keeping the fragments choice in the address. */
+function performancesHref(path: string, page: number, fragments: boolean): string {
+  const query = new URLSearchParams();
+  if (fragments) query.set("fragments", "1");
+  if (page > 1) query.set("page", String(page));
+  const text = query.toString();
+  return `${path}${text ? `?${text}` : ""}#performances-section`;
+}
+
 function SongNotes({ notes }: { notes: PublicNote[] }) {
   if (notes.length === 0) return null;
   return (
@@ -50,8 +59,8 @@ function SongNotes({ notes }: { notes: PublicNote[] }) {
 async function SongPage({ params, searchParams }: Pick<PageProps<"/songs/[slug]">, "params" | "searchParams">) {
   const work = await getPublicWorkPage((await params).slug);
   if (!work) notFound();
-  const { page } = parseQuery(songPageParamsSchema, await searchParams);
-  const [plays, requestHeaders] = await Promise.all([getPublicWorkPerformances(work.id, page), headers()]);
+  const { page, fragments } = parseQuery(songPageParamsSchema, await searchParams);
+  const [plays, requestHeaders] = await Promise.all([getPublicWorkPerformances(work.id, page, undefined, fragments), headers()]);
   const origin = siteOriginFromHeaders(requestHeaders);
   const path = publicHref("Work", work.slug) ?? "/songs";
   const url = `${origin}${path}`;
@@ -87,7 +96,7 @@ async function SongPage({ params, searchParams }: Pick<PageProps<"/songs/[slug]"
             <Credits work={work} />
             <SongFacts work={work} />
           </div>
-          <Performances plays={plays} pageHref={(n) => (n > 1 ? `${path}?page=${n}#performances-section` : `${path}#performances-section`)} />
+          <Performances plays={plays} pageHref={(n) => performancesHref(path, n, fragments)} action={`${path}#performances-section`} />
         </div>
       </div>
       <div className="mt-6 grid grid-cols-1 gap-6 px-4 sm:px-0 md:grid-cols-2">
