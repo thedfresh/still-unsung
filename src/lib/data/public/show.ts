@@ -16,7 +16,7 @@ import {
 } from "./show-queries";
 import { buildLevel, groupNotes } from "./show-segments";
 import type { PublicDateParts, PublicRecording, PublicSet, PublicShow, PublicShowLink } from "./show-types";
-import { publicName } from "./visibility";
+import { isPublicSql, isShown, PUBLIC_ENTITY, publicName } from "@/lib/data/visibility";
 
 function buildRecordings(show: PublicShowRow, links: RecordingLinkRow[]): PublicRecording[] {
   return show.recordings.map((rec): PublicRecording => ({
@@ -44,12 +44,12 @@ function buildBill(show: PublicShowRow): PublicShow["bill"] {
 
 function placeNameOf(show: PublicShowRow): string | null {
   if (show.placeNameId !== null) return publicName(show.placeName);
-  return show.place && show.place.entity.isPublic ? (show.place.names[0]?.name ?? null) : null;
+  return isShown(show.place) ? (show.place.names[0]?.name ?? null) : null;
 }
 
 /** The page of the show's place, when the place is public and has a slug. */
 function placeSlugOf(show: PublicShowRow): string | null {
-  return show.place && show.place.entity.isPublic ? show.place.slug : null;
+  return isShown(show.place) ? show.place.slug : null;
 }
 
 function dateOf(show: PublicShowRow): PublicDateParts {
@@ -81,8 +81,8 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
   const sets = await loadPublicSets(db, show.id);
   const setIds = sets.map((set) => set.id);
   const structure = await loadSegmentStructure(db, setIds);
-  const publicIds = structure.filter((row) => row.entity.isPublic).map((row) => row.id);
-  const bandId = show.band && show.band.entity.isPublic ? show.band.id : null;
+  const publicIds = structure.filter((row) => isShown(row)).map((row) => row.id);
+  const bandId = isShown(show.band) ? show.band.id : null;
   const recordingIds = show.recordings.map((rec) => rec.id);
   const [details, noteRows, linkRows, lineupRows, aboutRows, mentionRows] = await Promise.all([
     loadPublicSegments(db, publicIds),
@@ -133,10 +133,7 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
     placeSlug: placeSlugOf(show),
     placeCertainty: show.placeCertainty,
     billedAs: show.billedAs,
-    band:
-      show.band && show.band.entity.isPublic
-        ? { name: show.band.name, slug: show.band.slug, isHunterBand: show.band.isHunterBand }
-        : null,
+    band: isShown(show.band) ? { name: show.band.name, slug: show.band.slug, isHunterBand: show.band.isHunterBand } : null,
     statusWords: statusWordsOf(show),
     statusCertainty: show.statusCertainty,
     bill: buildBill(show),
@@ -155,7 +152,7 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
 
 /** True when a public show has this slug: one small query, for the proxy's 404. */
 export async function publicShowExists(slug: string, db: PrismaClient = getPrisma()): Promise<boolean> {
-  return (await db.show.count({ where: { slug, entity: { isPublic: true } } })) > 0;
+  return (await db.show.count({ where: { slug, ...PUBLIC_ENTITY } })) > 0;
 }
 
 /** The plain address of every public show with its last change, for the sitemap. */
@@ -178,8 +175,8 @@ export async function getAdjacentPublicShows(
   const subquery = Prisma.raw(`SELECT ${columns("c")} FROM shows c`);
   const find = async (before: boolean) => {
     const rows = await db.$queryRaw<{ slug: string }[]>(Prisma.sql`
-      SELECT s.slug FROM shows s JOIN entities e ON e.id = s.id
-      WHERE e."isPublic" AND s.slug IS NOT NULL
+      SELECT s.slug FROM shows s
+      WHERE s.slug IS NOT NULL AND ${isPublicSql("s.id")}
         AND ${key("s")} ${Prisma.raw(before ? "<" : ">")} (${subquery} WHERE c.id = ${id})
       ORDER BY COALESCE(s."dateYear", 0) ${Prisma.raw(before ? "DESC" : "ASC")},
                COALESCE(s."dateMonth", 0) ${Prisma.raw(before ? "DESC" : "ASC")},

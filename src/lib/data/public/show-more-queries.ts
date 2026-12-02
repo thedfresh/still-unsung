@@ -1,14 +1,12 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG, PUBLIC_ENTITY } from "./visibility";
+import { ENTITY_FLAG, NOTE_FLAG, PUBLIC_ENTITY, PUBLIC_ENTITY_ROW, PUBLIC_NOTE } from "@/lib/data/visibility";
+import { DATE_PARTS, JOIN, NAMED } from "./selects";
 
 /**
  * The second group of queries behind the public show page: the lineup, the kinds of evidence,
  * and what points at the show. Each function is one query. Every select is explicit and lists
  * only public fields: a citation gives its kinds only, never its excerpt, note or place.
  */
-const JOIN = { relationLoadStrategy: "join" } as const;
-
-const NAMED = { select: { name: true, ...ENTITY_FLAG } } as const;
 const PERSON_LINE = { select: { name: true, slug: true, ...ENTITY_FLAG } } as const;
 
 /** Where the lineup entries of a show can sit: the band (its members), the show, its sets and segments. */
@@ -74,7 +72,7 @@ export function loadCitationKinds(db: PrismaClient, entityIds: number[]) {
 export function loadWrittenAbout(db: PrismaClient, showId: number) {
   return db.reference.findMany({
     ...JOIN,
-    where: { toId: showId, ...PUBLIC_ENTITY, from: { isPublic: true, source: { isNot: null } } },
+    where: { toId: showId, ...PUBLIC_ENTITY, from: { ...PUBLIC_ENTITY_ROW, source: { isNot: null } } },
     orderBy: { id: "asc" },
     select: {
       id: true,
@@ -87,14 +85,7 @@ export function loadWrittenAbout(db: PrismaClient, showId: number) {
 
 const SHOW_LABEL = {
   slug: true,
-  dateYear: true,
-  dateMonth: true,
-  dateDay: true,
-  dateEndYear: true,
-  dateEndMonth: true,
-  dateEndDay: true,
-  dateAsWritten: true,
-  dateCertainty: true,
+  ...DATE_PARTS,
   placeName: NAMED,
 } as const;
 
@@ -104,7 +95,7 @@ export function loadMentions(db: PrismaClient, showId: number) {
     ...JOIN,
     where: {
       toEntityId: showId,
-      OR: [{ fromNote: { isPublic: true } }, { fromGuidePage: PUBLIC_ENTITY }],
+      OR: [{ fromNote: PUBLIC_NOTE }, { fromGuidePage: PUBLIC_ENTITY }],
     },
     orderBy: { id: "asc" },
     select: {
@@ -112,9 +103,9 @@ export function loadMentions(db: PrismaClient, showId: number) {
       fromGuidePage: { select: { id: true, title: true, ...ENTITY_FLAG } },
       fromNote: {
         select: {
-          isPublic: true,
+          ...NOTE_FLAG,
           attachments: {
-            where: { entityId: { not: showId }, entity: { isPublic: true, kind: "SHOW" } },
+            where: { entityId: { not: showId }, entity: { ...PUBLIC_ENTITY_ROW, kind: "SHOW" } },
             orderBy: { id: "asc" },
             select: { entity: { select: { show: { select: SHOW_LABEL } } } },
           },

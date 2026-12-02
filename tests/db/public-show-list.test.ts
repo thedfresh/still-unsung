@@ -110,14 +110,23 @@ describe("the show list", () => {
     expect(none.unmatched).toEqual(["who"]);
   });
 
-  it("filters by song, by title, other name or match spelling; a fragment is not a play (A2.6)", async () => {
+  it("filters by song, by title or shown other name; a fragment is not a play (A2.6)", async () => {
     expect(await slugsOf({ song: fixture.names.alpha })).toEqual(shows(2, 4));
-    expect(await slugsOf({ song: fixture.names.otherAlpha })).toEqual(shows(2, 4));
-    const bySpelling = await list({ song: fixture.matchSpelling.toLowerCase() });
-    expect(bySpelling.cards.map((card) => card.slug)).toEqual(shows(2, 4));
-    expect(bySpelling.matches).toEqual([{ kind: "song", name: fixture.names.alpha, href: `/songs/${fixture.slugs.alpha}` }]);
+    const byName = await list({ song: fixture.names.otherAlpha });
+    expect(byName.cards.map((card) => card.slug)).toEqual(shows(2, 4));
+    expect(byName.matches).toEqual([{ kind: "song", name: fixture.names.alpha, href: `/songs/${fixture.slugs.alpha}` }]);
     expect(await slugsOf({ song: fixture.names.gamma })).toEqual([]);
     expect((await list({ song: "no song by this name" })).unmatched).toEqual(["song"]);
+  });
+
+  it("never matches a private spelling or a hidden other name (item 142, HSA-269)", async () => {
+    // A match would tell which work a private spelling belongs to.
+    for (const text of [fixture.matchSpelling, fixture.hiddenName, fixture.matchSpelling.toLowerCase()]) {
+      const result = await list({ song: text });
+      expect(result.cards, text).toEqual([]);
+      expect(result.matches, text).toEqual([]);
+      expect(result.unmatched, text).toEqual(["song"]);
+    }
   });
 
   it("combines filters", async () => {

@@ -1,6 +1,7 @@
 import { isTownKind } from "@/lib/places/place-words";
 import type { PlaceLineRow } from "./place-queries";
 import type { PublicPlaceLink } from "./place-types";
+import { isShown } from "@/lib/data/visibility";
 
 /** The latest public name of a place (the highest position), or null when no name is public. */
 export function currentName(row: Pick<PlaceLineRow, "names">): string | null {
@@ -13,7 +14,7 @@ export function currentName(row: Pick<PlaceLineRow, "names">): string | null {
  */
 export function lineOf(row: PlaceLineRow, counts: Map<number, number>): PublicPlaceLink | null {
   const name = currentName(row);
-  if (!row.entity.isPublic || name === null) return null;
+  if (!isShown(row) || name === null) return null;
   return { id: row.id, slug: row.slug, name, kind: row.placeKind?.name ?? null, shows: counts.get(row.id) ?? 0 };
 }
 
@@ -26,7 +27,7 @@ export function ancestorsOf(row: Pick<PlaceLineRow, "id" | "parentId">, byId: Ma
     seen.add(parentId);
     const parent = byId.get(parentId);
     if (!parent) break;
-    if (parent.entity.isPublic && currentName(parent) !== null) out.push(parent);
+    if (isShown(parent) && currentName(parent) !== null) out.push(parent);
     parentId = parent.parentId;
   }
   return out;

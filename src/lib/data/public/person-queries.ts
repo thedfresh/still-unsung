@@ -1,15 +1,14 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import type { LineupFact, ShowFact } from "@/lib/people/appearances";
+import { ENTITY_FLAG, isNoneOrPublicSql, isPublicSql, PUBLIC_ENTITY } from "@/lib/data/visibility";
+import { JOIN } from "./selects";
 import { COUNTED_SHOW_ROWS } from "./band-queries";
-import { ENTITY_FLAG, PUBLIC_ENTITY } from "./visibility";
 
 /**
  * The queries behind the public people pages (HSA-254). Each function is one query. Every select
- * is explicit and lists public fields only: never `email`, never `key` or `otherNames` (they are
- * for the editor's search), never a private note or a citation's excerpt.
+ * is explicit and lists only what the pages show. It never selects a private field (the schema's
+ * `PRIVATE` marks, such as `email`), a private note or a citation's excerpt.
  */
-const JOIN = { relationLoadStrategy: "join" } as const;
-
 /** Every counted show with its band and date: the base of the appearance rules. A few thousand rows. */
 export function loadCountedShowFacts(db: PrismaClient): Promise<ShowFact[]> {
   return db.$queryRaw<ShowFact[]>(Prisma.sql`
@@ -19,8 +18,9 @@ export function loadCountedShowFacts(db: PrismaClient): Promise<ShowFact[]> {
 type LineupRaw = Omit<LineupFact, "instruments"> & { instruments: string[] | null };
 
 /**
- * The public lineup entries of one person, or of everyone with `null`. An entry is public with its
- * own flag, its person, its band and its segment. A set or segment entry names the show of its set
+ * The public lineup entries of one person, or of everyone with `null`. An entry is public through
+ * the visibility view (its own flag and its show, set or segment), and with its person and its band.
+ * A set or segment entry names the show of its set
  * (`targetShowId`). One query, with the instruments gathered in it.
  */
 export async function loadLineupFacts(db: PrismaClient, personId: number | null): Promise<LineupFact[]> {
@@ -31,18 +31,14 @@ export async function loadLineupFacts(db: PrismaClient, personId: number | null)
       le.absent, le."memberOverride", le.sings, le.certainty::text AS certainty,
       array_agg(i."displayName" ORDER BY li.id) FILTER (WHERE i.id IS NOT NULL) AS instruments
     FROM lineup_entries le
-    JOIN entities e ON e.id = le.id AND e."isPublic"
-    JOIN entities pe ON pe.id = le."personId" AND pe."isPublic"
-    LEFT JOIN entities be ON be.id = le."bandId"
     LEFT JOIN sets s1 ON s1.id = le."setId"
     LEFT JOIN segments sg ON sg.id = le."segmentId"
-    LEFT JOIN entities sge ON sge.id = sg.id
     LEFT JOIN sets s2 ON s2.id = sg."setId"
     LEFT JOIN lineup_instruments li ON li."lineupEntryId" = le.id
     LEFT JOIN instruments i ON i.id = li."instrumentId"
     WHERE (${personId}::int IS NULL OR le."personId" = ${personId}::int)
-      AND (le."bandId" IS NULL OR be."isPublic")
-      AND (sg.id IS NULL OR sge."isPublic")
+      AND ${isPublicSql("le.id", "lineupEntry")} AND ${isPublicSql('le."personId"')}
+      AND ${isNoneOrPublicSql('le."bandId"')}
     GROUP BY le.id, s1."showId", s2."showId"
     ORDER BY le.id`);
   return rows.map((row) => ({ ...row, instruments: row.instruments ?? [] }));
@@ -73,7 +69,8 @@ export function loadAllPeople(db: PrismaClient) {
 export function loadSungSegments(db: PrismaClient, personId: number) {
   return db.vocalEntry.findMany({
     ...JOIN,
-    where: { personId, ...PUBLIC_ENTITY, segment: { ...PUBLIC_ENTITY, work: PUBLIC_ENTITY, set: PUBLIC_ENTITY } },
+    // A public vocal entry sits in a public segment, set and show (the visibility view).
+    where: { personId, ...PUBLIC_ENTITY, segment: { work: PUBLIC_ENTITY } },
     orderBy: { id: "asc" },
     select: {
       role: true,

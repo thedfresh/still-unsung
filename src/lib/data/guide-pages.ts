@@ -2,6 +2,7 @@ import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { IMPORT_RULES_SLUG } from "@/lib/import-rules";
 import { CHANGES_PAGE_SIZE } from "@/lib/data/changes/list";
+import { PUBLIC_ENTITY } from "@/lib/data/visibility";
 
 /**
  * The agent import rules: the body and the `rev` to cite in an update. Read on every call, never
@@ -22,7 +23,7 @@ export async function getImportRules(): Promise<{ title: string; body: string; r
  */
 export async function getPublicGuidePage(slug: string) {
   return getPrisma().guidePage.findFirst({
-    where: { slug, entity: { isPublic: true } },
+    where: { slug, ...PUBLIC_ENTITY },
     select: { id: true, title: true, body: true, slug: true, updatedAt: true },
   });
 }
@@ -30,7 +31,7 @@ export async function getPublicGuidePage(slug: string) {
 /** Public guide pages for the site map and for search. Private pages are left out. */
 export async function listPublicGuidePages() {
   return getPrisma().guidePage.findMany({
-    where: { entity: { isPublic: true } },
+    where: PUBLIC_ENTITY,
     orderBy: { title: "asc" },
     select: { id: true, title: true, slug: true },
   });

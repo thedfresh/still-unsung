@@ -13,11 +13,13 @@ import { addSegment, addSet, addShow, entity, row, songWorkKind, type ShowSpec, 
  * - `late`: 1979-03-10, the late show; a medley container (a segment of the medley work) holds
  *   the song and the other song.
  * - `fragment`: 1979-04-02; the song as a fragment only.
- * - `privateSegment`: 1979-05-05; the song in a private segment, the other song public.
+ * - `privateSegment`: 1979-05-05; the song in a private segment, the other song public, and the
+ *   song again as a public segment inside a private container (private through its parent).
+ * - `privateSet`: 1979-05-20; the other song in a public set, the song in a private second set.
  * - `canceled`: 1979-06-06; a canceled show with the song complete in its setlist.
  * - `canceledEmpty`: 1979-07-07; a canceled show with no setlist at all (the common real case).
  */
-export type AgreementCase = "yearOnly" | "early" | "late" | "fragment" | "privateSegment" | "canceled" | "canceledEmpty";
+export type AgreementCase = "yearOnly" | "early" | "late" | "fragment" | "privateSegment" | "privateSet" | "canceled" | "canceledEmpty";
 
 export interface AgreementFixture {
   tag: string;
@@ -25,8 +27,23 @@ export interface AgreementFixture {
   workSlugs: { song: string; other: string; medley: string };
   shows: Record<AgreementCase, number>;
   showSlugs: Record<AgreementCase, string>;
-  /** Segments by role: the song's first and reprise segments, the container and its child. */
-  segments: { earlyFirst: number; earlyReprise: number; container: number; inContainer: number; fragment: number; private: number };
+  /**
+   * Segments by role: the song's first and reprise segments, the container and its child, the
+   * fragment, the private segment, the public song inside a private container, and the song in the
+   * private set.
+   */
+  segments: {
+    earlyFirst: number;
+    earlyReprise: number;
+    container: number;
+    inContainer: number;
+    fragment: number;
+    private: number;
+    inPrivateContainer: number;
+    inPrivateSet: number;
+  };
+  /** The private set. */
+  privateSet: number;
 }
 
 export async function seedAgreement(): Promise<AgreementFixture> {
@@ -80,13 +97,20 @@ export async function seedAgreement(): Promise<AgreementFixture> {
   const privateShow = await show("privateSegment", { date: [1979, 5, 5] });
   const privateSegment = await privateShow.segment({ workId: works.song, isPublic: false });
   await privateShow.segment({ workId: works.other });
+  const privateContainer = await privateShow.segment({ workId: works.medley, isPublic: false });
+  const inPrivateContainer = await privateShow.segment({ workId: works.song, parentId: privateContainer });
+
+  const privateSetShow = await show("privateSet", { date: [1979, 5, 20] });
+  await privateSetShow.segment({ workId: works.other });
+  const privateSet = await addSet(privateSetShow.id, setTypeId, 2, false);
+  const inPrivateSet = await addSegment(privateSet, "0001", { workId: works.song });
 
   const canceled = await show("canceled", { date: [1979, 6, 6], status: "CANCELED" });
   await canceled.segment({ workId: works.song });
 
   const canceledEmpty = await show("canceledEmpty", { date: [1979, 7, 7], status: "CANCELED", withSet: false });
 
-  const all = { yearOnly, early, late, fragment: fragmentShow, privateSegment: privateShow, canceled, canceledEmpty };
+  const all = { yearOnly, early, late, fragment: fragmentShow, privateSegment: privateShow, privateSet: privateSetShow, canceled, canceledEmpty };
   const pick = <T>(f: (s: (typeof all)[AgreementCase]) => T) =>
     Object.fromEntries(Object.entries(all).map(([k, v]) => [k, f(v)])) as Record<AgreementCase, T>;
 
@@ -96,6 +120,7 @@ export async function seedAgreement(): Promise<AgreementFixture> {
     workSlugs,
     shows: pick((s) => s.id),
     showSlugs: pick((s) => s.slug),
-    segments: { earlyFirst, earlyReprise, container, inContainer, fragment, private: privateSegment },
+    segments: { earlyFirst, earlyReprise, container, inContainer, fragment, private: privateSegment, inPrivateContainer, inPrivateSet },
+    privateSet,
   };
 }

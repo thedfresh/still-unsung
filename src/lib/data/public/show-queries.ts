@@ -1,15 +1,12 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG, PUBLIC_ENTITY } from "./visibility";
+import { ENTITY_FLAG, PUBLIC_ENTITY, PUBLIC_NOTE } from "@/lib/data/visibility";
+import { DATE_PARTS, JOIN, NAMED, publicRead } from "./selects";
 
 /**
  * The queries behind the public show page. Each function is one query, and the page calls each
  * once, so the query count does not depend on the number of sets and segments. Every select is
- * explicit and lists only public fields (see `visibility.ts`).
+ * explicit and lists only public fields (see `src/lib/data/visibility/filters.ts`).
  */
-const JOIN = { relationLoadStrategy: "join" } as const;
-
-const NAMED = { select: { name: true, ...ENTITY_FLAG } } as const;
-
 export function loadPublicShow(db: PrismaClient, slug: string) {
   return db.show.findFirst({
     ...JOIN,
@@ -17,14 +14,7 @@ export function loadPublicShow(db: PrismaClient, slug: string) {
     select: {
       id: true,
       slug: true,
-      dateYear: true,
-      dateMonth: true,
-      dateDay: true,
-      dateEndYear: true,
-      dateEndMonth: true,
-      dateEndDay: true,
-      dateAsWritten: true,
-      dateCertainty: true,
+      ...DATE_PARTS,
       timeLabel: true,
       placeNameId: true,
       placeCertainty: true,
@@ -96,8 +86,7 @@ export function loadSegmentStructure(db: PrismaClient, setIds: number[]) {
 
 export function loadPublicSegments(db: PrismaClient, ids: number[]) {
   return db.segment.findMany({
-    ...JOIN,
-    where: { id: { in: ids }, ...PUBLIC_ENTITY },
+    ...publicRead(ids),
     select: {
       id: true,
       delivery: true,
@@ -127,7 +116,7 @@ export function loadPublicSegments(db: PrismaClient, ids: number[]) {
 export function loadPublicNotes(db: PrismaClient, entityIds: number[]) {
   return db.noteAttachment.findMany({
     ...JOIN,
-    where: { entityId: { in: entityIds }, note: { isPublic: true } },
+    where: { entityId: { in: entityIds }, note: PUBLIC_NOTE },
     orderBy: { id: "asc" },
     select: { entityId: true, note: { select: { id: true, body: true } } },
   });

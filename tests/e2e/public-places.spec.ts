@@ -44,13 +44,13 @@ test.describe("public place pages", () => {
     await expect(inside.getByRole("link", { name: fixture.names.hallNew, exact: true })).toHaveAttribute("href", `/places/${fixture.slugs.hall}`);
     await expect(inside.getByRole("link", { name: /^4 shows/ })).toHaveAttribute("href", `/places/${fixture.slugs.hall}#shows-section`);
     await expect(inside.getByRole("link", { name: fixture.names.club, exact: true })).toBeVisible();
-    await expect(page.getByText(/7 shows at .* and inside it/)).toBeVisible();
+    await expect(page.getByText(/6 shows at .* and inside it/)).toBeVisible();
     // A show opens its page.
     const shows = page.getByRole("region", { name: "Shows" });
     await expect(shows.getByRole("link", { name: "January 1, 1984" })).toHaveAttribute("href", `/shows/${fixture.showSlugs.city}`);
 
     await page.goto(`/places/${fixture.slugs.country}`);
-    await expect(page.getByText(/7 shows at .* and inside it/)).toBeVisible();
+    await expect(page.getByText(/6 shows at .* and inside it/)).toBeVisible();
     await expect(page.getByRole("region", { name: new RegExp(`^Inside ${fixture.names.country}`) }).getByRole("link", { name: fixture.names.region, exact: true })).toHaveAttribute(
       "href",
       `/places/${fixture.slugs.region}`,

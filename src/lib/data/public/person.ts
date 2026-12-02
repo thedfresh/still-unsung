@@ -28,13 +28,14 @@ import { loadPublicNotes } from "./show-queries";
 import type { PublicCertainty } from "./show-types";
 import { buildLinks } from "./work";
 import { loadWorkLinks } from "./work-queries";
+import { isShown } from "@/lib/data/visibility";
 
 /** A list longer than 200 rows is split into pages (CONVENTIONS section 8). */
 export const PERSON_SHOWS_PER_PAGE = 200;
 
 /** A band as a line, or null when the band is private: a private band never shows. */
 export function bandLink(band: BandLineRow | undefined): PublicBandLink | null {
-  return band?.entity.isPublic ? { id: band.id, slug: band.slug, name: band.name, isHunterBand: band.isHunterBand } : null;
+  return isShown(band) ? { id: band.id, slug: band.slug, name: band.name, isHunterBand: band.isHunterBand } : null;
 }
 
 /** The unique values, in the order first seen. */

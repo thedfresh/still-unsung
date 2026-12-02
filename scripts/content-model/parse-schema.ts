@@ -25,25 +25,46 @@ function literalDefault(attrs: string): FieldInfo["default"] {
   return undefined;
 }
 
-function blocks(source: string, keyword: "model" | "enum"): Array<{ name: string; lines: string[] }> {
-  const out: Array<{ name: string; lines: string[] }> = [];
+/** One code line of a block, with the doc comment (`///` lines) just above it. */
+interface BlockLine {
+  code: string;
+  doc: string;
+}
+
+function blocks(source: string, keyword: "model" | "enum" | "view"):Array<{ name: string; lines: BlockLine[] }> {
+  const out: Array<{ name: string; lines: BlockLine[] }> = [];
   const re = new RegExp(`^${keyword}\\s+(\\w+)\\s*\\{([\\s\\S]*?)^\\}`, "gm");
   for (const match of source.matchAll(re)) {
-    const lines = match[2]
-      .split("\n")
-      .map((line) => line.replace(/\/\/.*$/, "").trim())
-      .filter((line) => line.length > 0);
+    const lines: BlockLine[] = [];
+    let doc: string[] = [];
+    for (const raw of match[2].split("\n")) {
+      const docLine = /^\s*\/\/\/(.*)$/.exec(raw);
+      if (docLine) {
+        doc.push(docLine[1].trim());
+        continue;
+      }
+      const code = raw.replace(/\/\/.*$/, "").trim();
+      if (code.length === 0) continue;
+      lines.push({ code, doc: doc.join(" ") });
+      doc = [];
+    }
     out.push({ name: match[1], lines });
   }
   return out;
 }
 
+/** The schema's marks in a field's doc comment (prisma/schema.prisma, "HOW TO READ IT", point 6). */
+const PRIVATE_MARK = /\bPRIVATE\b/;
+const AGENT_READ_ONLY_MARK = /\bAGENT-READ-ONLY\b/;
+
 export function parseSchema(source: string): ContentModel {
   const enums: Record<string, string[]> = {};
-  for (const block of blocks(source, "enum")) enums[block.name] = block.lines.filter((l) => /^\w+$/.test(l));
+  for (const block of blocks(source, "enum")) enums[block.name] = block.lines.map((l) => l.code).filter((l) => /^\w+$/.test(l));
 
   const raw = blocks(source, "model");
   const modelNames = new Set(raw.map((m) => m.name));
+  // A database view (`view` block) is read only: a relation to it is skipped like any relation.
+  const viewNames = new Set(blocks(source, "view").map((v) => v.name));
   const entityKinds = new Set(enums.EntityKind ?? []);
   const models: Record<string, ModelInfo> = {};
 
@@ -52,13 +73,14 @@ export function parseSchema(source: string): ContentModel {
     const fkByColumn: Record<string, string> = {};
     let table = block.name;
     let hasEntityRelation = false;
-    for (const line of block.lines) {
+    for (const { code: line, doc } of block.lines) {
       const map = /^@@map\("([^"]+)"\)/.exec(line);
       if (map) table = map[1];
       if (line.startsWith("@@")) continue;
       const field = /^(\w+)\s+(\w+)(\[\])?(\?)?\s*(.*)$/.exec(line);
       if (!field) continue;
       const [, name, type, list, optional, attrs] = field;
+      if (viewNames.has(type)) continue;
       if (modelNames.has(type)) {
         const relation = /@relation\([^)]*fields:\s*\[([^\]]+)\]/.exec(attrs);
         if (relation) {
@@ -82,6 +104,8 @@ export function parseSchema(source: string): ContentModel {
       if (varChar) info.maxLength = Number(varChar[1]);
       if (/@id\b/.test(attrs)) info.isId = true;
       if (attrs.includes("@updatedAt")) info.isUpdatedAt = true;
+      if (PRIVATE_MARK.test(doc)) info.private = true;
+      if (AGENT_READ_ONLY_MARK.test(doc)) info.agentReadOnly = true;
       fields[name] = info;
     }
     for (const [column, target] of Object.entries(fkByColumn)) if (fields[column]) fields[column].fk = target;

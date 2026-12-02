@@ -86,9 +86,16 @@ describe("rule identifiers", () => {
     expect(await guardrailErrors("src/lib/visibility/planted.ts", `export const f = (r: { isPublic: boolean }) => r.isPublic;\n`)).toEqual([]);
     expect(await guardrailErrors(file, `// isPublic, "CANCELED", a.dateYear < b.dateYear\nexport const x = 1;\n`)).toEqual([]);
     expect(await guardrailErrors(file, `export const f = (s: { dateYear: number }) => String(s.dateYear);\n`)).toEqual([]);
-    expect(await guardrailErrors("src/lib/data/public/show.ts", `export const f = (r: { isPublic: boolean }) => r.isPublic;\n`)).toEqual(
+    expect(await guardrailErrors("src/lib/data/shows/list.ts", `export const f = (r: { isPublic: boolean }) => r.isPublic;\n`)).toEqual(
       [],
     );
+  });
+
+  it("refuses the visibility flag in the public read layer (HSA-269)", async () => {
+    expect(await guardrailErrors("src/lib/data/public/show.ts", `export const f = (r: { isPublic: boolean }) => r.isPublic;\n`)).toEqual([
+      "guardrails/rule-identifiers",
+      "guardrails/rule-identifiers",
+    ]);
   });
 });
 

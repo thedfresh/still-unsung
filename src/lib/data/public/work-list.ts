@@ -3,7 +3,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { foldName } from "@/lib/fold-name";
 import type { SongListQuery } from "@/lib/validation/song-list";
 import { pageSongRows } from "@/lib/works/song-list";
-import { PUBLIC_ENTITY } from "./visibility";
+import { PUBLIC_ENTITY } from "@/lib/data/visibility";
 import { showLabelOf } from "./work-performances";
 import { loadPlayStats, loadShowLabels } from "./work-plays";
 import type { PublicSongList, PublicSongRow } from "./work-types";

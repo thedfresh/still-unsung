@@ -14,8 +14,9 @@ import { addNote, entity, listValue } from "./show-builder";
  *   date (not counted), 1983-01 a private show (not counted);
  * - at the club: 1978-05;
  * - at the city itself: 1984-01;
- * - at the private venue: 1985-01 (counted for the city; the venue's name never shows).
- * So the hall counts 4, the club 1, the city 4 + 1 + 1 + 1 = 7, the region and the country 7.
+ * - at the private venue: 1985-01 (a public show, but a show at a private place counts at no place:
+ *   HSA-269; the venue's name never shows).
+ * So the hall counts 4, the club 1, the city 4 + 1 + 1 = 6, the region and the country 6.
  */
 export interface PublicPlaceFixture {
   tag: string;

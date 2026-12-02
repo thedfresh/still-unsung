@@ -1,4 +1,5 @@
 import { AGENT_FORBIDDEN_FIELDS, modelInfo } from "@/lib/content-access";
+import { isPrivateField } from "@/lib/visibility/private-fields";
 
 export type Row = Record<string, unknown>;
 
@@ -89,22 +90,13 @@ export function showValue(value: unknown, full = false, max = 200): string {
 }
 
 /**
- * True for a field that the schema marks PRIVATE: only the admin and the agent read it. The
- * readout shows it like other text, marked "(private)".
+ * True for private text: only the admin and the agent read it. The readout shows it like other
+ * text, marked "(private)". A field the schema marks PRIVATE (`isPrivateField`, from the schema),
+ * and the text of a private note or guide page.
  */
 export function isPrivateText(type: string, field: string, row: Row | null): boolean {
+  if (isPrivateField(type, field)) return true;
   switch (`${type}.${field}`) {
-    case "Segment.wordsAsHeard":
-    case "Citation.excerpt":
-    case "Rendition.wording":
-    case "VariantPassage.wording":
-    case "Person.email":
-    case "Source.extractedText":
-    case "Show.legacyData":
-    case "Work.matchSpellings":
-      return true;
-    case "VersionPassage.wording":
-      return row?.wordingPublic !== true;
     case "GuidePage.title":
     case "GuidePage.body":
     case "Note.body":

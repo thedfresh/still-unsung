@@ -1,7 +1,7 @@
 import { publicDate } from "@/lib/shows/public-words";
 import type { CitationKindRow, LineupRow, MentionRow, WrittenAboutRow } from "./show-more-queries";
 import type { PublicCitationKind, PublicDateParts, PublicLineupLine, PublicMention, PublicWrittenAbout } from "./show-types";
-import { publicName } from "./visibility";
+import { isPublicNote, isShown, publicName } from "@/lib/data/visibility";
 
 type DateKeyParts = { year: number | null; month: number | null; day: number | null };
 
@@ -28,7 +28,7 @@ function line(row: LineupRow, role: PublicLineupLine["role"], instruments?: stri
   return {
     id: row.id,
     name: publicName(row.person) ?? "",
-    personSlug: row.person.entity.isPublic ? row.person.slug : null,
+    personSlug: isShown(row.person) ? row.person.slug : null,
     instruments: instruments ?? row.instruments.map((item) => item.instrument.displayName),
     role,
     certainty: row.certainty,
@@ -81,8 +81,8 @@ export function buildLineup(rows: LineupRow[], date: PublicDateParts): ShowLineu
 /** The kinds of each citation. A private source or recording counts as no source or recording. */
 export function buildCitationKinds(rows: CitationKindRow[]): PublicCitationKind[] {
   return rows.flatMap((row) => {
-    const sourceKind = row.source && row.source.entity.isPublic ? (row.source.sourceKind?.name ?? "") : null;
-    const recordingType = row.recording && row.recording.entity.isPublic ? (row.recording.recordingType?.name ?? "") : null;
+    const sourceKind = isShown(row.source) ? (row.source.sourceKind?.name ?? "") : null;
+    const recordingType = isShown(row.recording) ? (row.recording.recordingType?.name ?? "") : null;
     const hasContributor = row.contributorId !== null;
     // A citation whose only evidence is private says nothing on a public page.
     if (sourceKind === null && recordingType === null && !(hasContributor && !row.source && !row.recording)) return [];
@@ -100,10 +100,10 @@ export function buildWrittenAbout(rows: WrittenAboutRow[]): PublicWrittenAbout[]
 export function buildMentions(rows: MentionRow[]): PublicMention[] {
   const out = new Map<string, PublicMention>();
   for (const row of rows) {
-    if (row.fromGuidePage?.entity.isPublic) {
+    if (isShown(row.fromGuidePage)) {
       out.set(`guide-${row.fromGuidePage.id}`, { key: `guide-${row.fromGuidePage.id}`, label: row.fromGuidePage.title, showSlug: null });
     }
-    if (!row.fromNote?.isPublic) continue;
+    if (!isPublicNote(row.fromNote)) continue;
     for (const attachment of row.fromNote.attachments) {
       const show = attachment.entity.show;
       if (!show?.slug) continue;

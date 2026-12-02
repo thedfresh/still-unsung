@@ -406,7 +406,9 @@
      "type": "Json",
      "required": false,
      "list": false,
-     "hasDefault": false
+     "hasDefault": false,
+     "private": true,
+     "agentReadOnly": true
     },
     "slug": {
      "type": "String",
@@ -732,7 +734,8 @@
      "type": "String",
      "required": false,
      "list": false,
-     "hasDefault": false
+     "hasDefault": false,
+     "private": true
     },
     "transcribedById": {
      "type": "Int",
@@ -1784,7 +1787,8 @@
      "type": "String",
      "required": false,
      "list": false,
-     "hasDefault": false
+     "hasDefault": false,
+     "private": true
     },
     "slug": {
      "type": "String",
@@ -1886,7 +1890,8 @@
      "required": false,
      "list": true,
      "hasDefault": true,
-     "default": []
+     "default": [],
+     "private": true
     },
     "titleStatus": {
      "type": "TitleStatus",
@@ -2659,7 +2664,8 @@
      "type": "String",
      "required": false,
      "list": false,
-     "hasDefault": false
+     "hasDefault": false,
+     "private": true
     },
     "startsStanza": {
      "type": "Boolean",
@@ -2820,7 +2826,8 @@
      "type": "String",
      "required": false,
      "list": false,
-     "hasDefault": false
+     "hasDefault": false,
+     "private": true
     },
     "rev": {
      "type": "Int",
@@ -2899,7 +2906,8 @@
      "type": "String",
      "required": false,
      "list": false,
-     "hasDefault": false
+     "hasDefault": false,
+     "private": true
     },
     "firstKnownFromId": {
      "type": "Int",
@@ -3077,7 +3085,8 @@
      "type": "String",
      "required": false,
      "list": false,
-     "hasDefault": false
+     "hasDefault": false,
+     "agentReadOnly": true
     },
     "key": {
      "type": "String",
@@ -3109,19 +3118,23 @@
      "type": "Json",
      "required": false,
      "list": false,
-     "hasDefault": false
+     "hasDefault": false,
+     "agentReadOnly": true
     },
     "syncedAt": {
      "type": "DateTime",
      "required": false,
      "list": false,
-     "hasDefault": false
+     "hasDefault": false,
+     "agentReadOnly": true
     },
     "extractedText": {
      "type": "String",
      "required": false,
      "list": false,
-     "hasDefault": false
+     "hasDefault": false,
+     "private": true,
+     "agentReadOnly": true
     },
     "dateYear": {
      "type": "Int",
@@ -3580,7 +3593,8 @@
      "type": "String",
      "required": false,
      "list": false,
-     "hasDefault": false
+     "hasDefault": false,
+     "private": true
     },
     "note": {
      "type": "String",

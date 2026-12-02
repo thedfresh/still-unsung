@@ -2,6 +2,7 @@
  * The song before and the song after a performance, and the gap since the last one (A3.3).
  * Pure functions: no database, no React.
  */
+import { isShown, type Shown } from "@/lib/data/visibility";
 import { publicHref } from "@/lib/record-links";
 
 /** One segment of a show, as the read layer gives it: order, parent, flag and work. */
@@ -12,9 +13,9 @@ export interface OrderSegment {
   /** Rows come sorted by set, then by `sortKey` (byte order, as the database stores it). */
   sortKey: string;
   workId: number | null;
-  entity: { isPublic: boolean };
+  entity: Shown["entity"];
   set: { showId: number; position: number };
-  work: { title: string; slug: string | null; entity: { isPublic: boolean } } | null;
+  work: { title: string; slug: string | null; entity: Shown["entity"] } | null;
 }
 
 /** A song next to a performance: its title, and its page when it has one. */
@@ -36,7 +37,7 @@ interface Leaf {
 
 function leafOf(row: OrderSegment): Leaf | null {
   if (row.workId === null || row.work === null) return null;
-  if (!row.work.entity.isPublic) return { workId: row.workId, title: "Title not public", href: null };
+  if (!isShown(row.work)) return { workId: row.workId, title: "Title not public", href: null };
   return { workId: row.workId, title: row.work.title, href: publicHref("Work", row.work.slug) };
 }
 
@@ -55,7 +56,7 @@ function readShow(rows: OrderSegment[]): { leaves: Leaf[]; range: Map<number, [n
   });
   for (const setId of sets) {
     const childrenOf = new Map<number | null, OrderSegment[]>();
-    for (const row of rows.filter((one) => one.setId === setId && one.entity.isPublic)) {
+    for (const row of rows.filter((one) => one.setId === setId && isShown(one))) {
       childrenOf.set(row.parentId, [...(childrenOf.get(row.parentId) ?? []), row]);
     }
     const walk = (parentId: number | null) => {

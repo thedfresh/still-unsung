@@ -5,7 +5,7 @@ import { passageWords } from "@/lib/shows/passage-words";
 import { segmentIdsOf } from "./show-details";
 import { loadCitations, loadSegmentSources, type CitationRow, type SegmentSourcesRow } from "./show-sources-queries";
 import type { PublicCitation, PublicFirstKnown, PublicSegment, PublicSegmentSources, PublicShow, PublicShowSources } from "./show-types";
-import { publicName } from "./visibility";
+import { isShown, publicName, type Shown } from "@/lib/data/visibility";
 
 /**
  * One citation with its public parts. Null when its only evidence is private: a private source
@@ -13,8 +13,8 @@ import { publicName } from "./visibility";
  * ("a contributor's report"), with the name only when the person is public.
  */
 export function buildCitation(row: CitationRow): PublicCitation | null {
-  const source = row.source && row.source.entity.isPublic ? { id: row.source.id, title: row.source.title, kind: row.source.sourceKind?.name ?? null } : null;
-  const recording = row.recording && row.recording.entity.isPublic ? { id: row.recording.id, type: row.recording.recordingType?.name ?? null } : null;
+  const source = isShown(row.source) ? { id: row.source.id, title: row.source.title, kind: row.source.sourceKind?.name ?? null } : null;
+  const recording = isShown(row.recording) ? { id: row.recording.id, type: row.recording.recordingType?.name ?? null } : null;
   const hasContributor = row.contributorId !== null;
   if (!source && !recording && !(hasContributor && !row.source && !row.recording)) return null;
   return {
@@ -33,9 +33,9 @@ export function buildCitation(row: CitationRow): PublicCitation | null {
 }
 
 type FirstKnownRow = {
-  firstKnownFrom: { name: string; entity: { isPublic: boolean } } | null;
-  firstKnownFromBand: { name: string; entity: { isPublic: boolean } } | null;
-  origin: { name: string; entity: { isPublic: boolean } } | null;
+  firstKnownFrom: { name: string; entity: Shown["entity"] } | null;
+  firstKnownFromBand: { name: string; entity: Shown["entity"] } | null;
+  origin: { name: string; entity: Shown["entity"] } | null;
   originCertainty: PublicFirstKnown["originCertainty"];
 };
 
@@ -51,8 +51,8 @@ function firstKnown(id: number, label: string, row: FirstKnownRow): PublicFirstK
 
 /** The Sources view's extras for one segment. Pure: the DB test and the page share it. */
 export function buildSegmentSources(row: SegmentSourcesRow, segment: PublicSegment | undefined): PublicSegmentSources {
-  const suite = row.work && row.work.entity.isPublic && row.work.suiteStructure === "FIXED" ? row.work : null;
-  const parts = suite ? suite.suiteParts.flatMap((part) => (part.partWork.entity.isPublic ? [part.partWork.title] : [])) : [];
+  const suite = isShown(row.work) && row.work.suiteStructure === "FIXED" ? row.work : null;
+  const parts = suite ? suite.suiteParts.flatMap((part) => (isShown(part.partWork) ? [part.partWork.title] : [])) : [];
   return {
     segmentId: row.id,
     transcribedBy: publicName(row.transcribedBy),
@@ -61,7 +61,7 @@ export function buildSegmentSources(row: SegmentSourcesRow, segment: PublicSegme
     firstKnown: [
       ...row.variants.map(({ variant }) => firstKnown(variant.id, variant.name, variant)),
       ...row.renditions.map((r) => {
-        const passage = r.passage ? passageWords({ id: 0, label: r.passage.entity.isPublic ? r.passage.label : null, role: r.passage.role, shownWording: null }) : null;
+        const passage = r.passage ? passageWords({ id: 0, label: isShown(r.passage) ? r.passage.label : null, role: r.passage.role, shownWording: null }) : null;
         return firstKnown(r.id, r.description ?? (passage ? `the change to ${passage}` : "a change this night"), r);
       }),
     ],

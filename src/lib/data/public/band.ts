@@ -21,6 +21,7 @@ import { loadMentions, loadWrittenAbout } from "./show-more-queries";
 import { loadPublicNotes } from "./show-queries";
 import { buildLinks, dateOf } from "./work";
 import { loadWorkLinks } from "./work-queries";
+import { isShown } from "@/lib/data/visibility";
 
 /** A list longer than 200 rows is split into pages (CONVENTIONS section 8). */
 export const BAND_SHOWS_PER_PAGE = 200;
@@ -35,7 +36,7 @@ export async function listPublicBands(db: PrismaClient = getPrisma()): Promise<P
   const showCount = new Map(shows.map((row) => [row.bandId, row.total]));
   const memberCount = new Map(members.map((row) => [row.bandId, row.total]));
   const rows = bands.flatMap((band: BandLineRow): PublicBandRow[] =>
-    band.entity.isPublic
+    isShown(band)
       ? [
           {
             id: band.id,

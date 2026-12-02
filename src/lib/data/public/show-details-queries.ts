@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG, PUBLIC_ENTITY } from "./visibility";
+import { ENTITY_FLAG, PUBLIC_ENTITY, PUBLIC_ENTITY_ROW } from "@/lib/data/visibility";
+import { DATE_PARTS, JOIN, NAMED, publicRead } from "./selects";
 
 /**
  * The queries behind the Details view of the public show page (HSA-259). The Show view does not
@@ -10,10 +11,6 @@ import { ENTITY_FLAG, PUBLIC_ENTITY } from "./visibility";
  * - the words as heard and a rendition's words: only when the segment's `wordsPublic` is true;
  * - a version's wording: only when the version's `wordingPublic` is true (item 88).
  */
-const JOIN = { relationLoadStrategy: "join" } as const;
-
-const NAMED = { select: { name: true, ...ENTITY_FLAG } } as const;
-
 const PASSAGE = { select: { id: true, label: true, role: true, ...ENTITY_FLAG } } as const;
 
 const VERSION = { select: { id: true, name: true, displayName: true, ...ENTITY_FLAG } } as const;
@@ -21,9 +18,7 @@ const VERSION = { select: { id: true, name: true, displayName: true, ...ENTITY_F
 /** The version, variants, passages, changes, motifs and singers of the public segments. */
 export function loadSegmentDetails(db: PrismaClient, ids: number[]) {
   return db.segment.findMany({
-    ...JOIN,
-    where: { id: { in: ids }, ...PUBLIC_ENTITY },
-    orderBy: { id: "asc" },
+    ...publicRead(ids),
     select: {
       id: true,
       wordsVersion: VERSION,
@@ -98,14 +93,7 @@ export function loadShownWording(db: PrismaClient, versionIds: number[], passage
 
 const SHOW_LABEL = {
   slug: true,
-  dateYear: true,
-  dateMonth: true,
-  dateDay: true,
-  dateEndYear: true,
-  dateEndMonth: true,
-  dateEndDay: true,
-  dateAsWritten: true,
-  dateCertainty: true,
+  ...DATE_PARTS,
   placeName: NAMED,
 } as const;
 
@@ -113,7 +101,7 @@ const SHOW_LABEL = {
 export function loadSegmentReferences(db: PrismaClient, ids: number[]) {
   return db.reference.findMany({
     ...JOIN,
-    where: { fromId: { in: ids }, ...PUBLIC_ENTITY, to: { isPublic: true } },
+    where: { fromId: { in: ids }, ...PUBLIC_ENTITY, to: PUBLIC_ENTITY_ROW },
     orderBy: { id: "asc" },
     select: {
       id: true,

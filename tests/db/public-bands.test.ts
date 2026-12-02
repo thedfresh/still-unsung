@@ -2,6 +2,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@/generated/prisma/client";
 import { getPublicBandPage, listPublicBandAddresses, listPublicBands, publicBandExists } from "@/lib/data/public/band";
+import { loadBandCounts } from "@/lib/data/public/band-queries";
 import { getPublicPersonPage, listPublicPersonAddresses, publicPersonExists } from "@/lib/data/public/person";
 import { listPublicPeople } from "@/lib/data/public/person-list";
 import { getPublicShow } from "@/lib/data/public/show";
@@ -64,6 +65,14 @@ describe("the band pages: one counting rule (item 80)", () => {
     expect(a.first?.slug).toBe(fixture.showSlugs.first);
     expect(a.last?.slug).toBe(fixture.showSlugs.late);
     expect((await bandPage(fixture.slugs.bandB)).totalShows).toBe(1);
+  });
+
+  it("gives no show to a band from a private set, and no count to a private band (HSA-269)", async () => {
+    // The private band's show holds a private set of band A: band A does not get the show.
+    const a = await bandPage(fixture.slugs.bandA);
+    expect(a.shows.rows.map((row) => row.show.slug)).not.toContain(fixture.privateSetShow);
+    const counts = await loadBandCounts(db);
+    expect(counts.map((row) => row.bandId)).not.toContain(fixture.hiddenBandId);
   });
 
   it("lists the public members with their dates, instruments and the sings flag, and leaves out a private person", async () => {

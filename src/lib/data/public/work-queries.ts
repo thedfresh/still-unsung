@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG, PUBLIC_ENTITY } from "./visibility";
+import { ENTITY_FLAG, PUBLIC_ENTITY, PUBLIC_ENTITY_ROW } from "@/lib/data/visibility";
+import { DATE_PARTS, JOIN, NAMED } from "./selects";
 
 /**
  * The queries behind the public song page (HSA-252). Each function is one query, so the count does
@@ -7,19 +8,9 @@ import { ENTITY_FLAG, PUBLIC_ENTITY } from "./visibility";
  * only public fields: never `matchSpellings` (item 142), never a version's or a variant's wording
  * (item 88), never a passage's text or label. The other names come from `getPublicWork`.
  */
-const JOIN = { relationLoadStrategy: "join" } as const;
-
-const NAMED = { select: { name: true, ...ENTITY_FLAG } } as const;
 const WORK_LINK = { select: { id: true, title: true, slug: true, ...ENTITY_FLAG } } as const;
 const DATE = {
-  dateYear: true,
-  dateMonth: true,
-  dateDay: true,
-  dateEndYear: true,
-  dateEndMonth: true,
-  dateEndDay: true,
-  dateAsWritten: true,
-  dateCertainty: true,
+  ...DATE_PARTS,
 } as const;
 
 /** The work's own fields and what hangs from it, by slug. Null when no public work has the slug. */
@@ -112,7 +103,7 @@ export function loadPartOfReferences(db: PrismaClient, workId: number) {
     where: {
       ...PUBLIC_ENTITY,
       referenceKind: { ruleKey: "part-of" },
-      OR: [{ toId: workId, from: { isPublic: true, kind: "WORK" } }, { fromId: workId, to: { isPublic: true, kind: "WORK" } }],
+      OR: [{ toId: workId, from: { ...PUBLIC_ENTITY_ROW, kind: "WORK" } }, { fromId: workId, to: { ...PUBLIC_ENTITY_ROW, kind: "WORK" } }],
     },
     orderBy: { id: "asc" },
     select: {

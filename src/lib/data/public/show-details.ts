@@ -14,10 +14,10 @@ import {
 } from "./show-details-queries";
 import type { PublicPassage, PublicReference, PublicSegment, PublicSegmentDetails, PublicSet } from "./show-types";
 import { isTalk } from "@/lib/shows/numbering";
-import { publicName } from "./visibility";
+import { isShown, publicName, type Shown } from "@/lib/data/visibility";
 
-type PassageRow = { id: number; label: string; role: PublicPassage["role"]; entity: { isPublic: boolean } };
-type VersionRow = { id: number; name: string; displayName: string | null; entity: { isPublic: boolean } } | null;
+type PassageRow = { id: number; label: string; role: PublicPassage["role"]; entity: Shown["entity"] };
+type VersionRow = { id: number; name: string; displayName: string | null; entity: Shown["entity"] } | null;
 
 /** The IDs of every public segment of the sets, children included. */
 export function segmentIdsOf(sets: PublicSet[]): number[] {
@@ -46,7 +46,7 @@ function wordingVersionOf(row: SegmentDetailRow): number | null {
 }
 
 function versionName(version: VersionRow, usualId: number | null | undefined): string | null {
-  if (!version || !version.entity.isPublic || version.id === usualId) return null;
+  if (!isShown(version) || version.id === usualId) return null;
   return version.displayName || version.name;
 }
 
@@ -121,9 +121,9 @@ export function buildSegmentDetails(parts: DetailParts): Map<number, PublicSegme
       p
         ? {
             id: p.id,
-            label: p.entity.isPublic ? p.label : null,
+            label: isShown(p) ? p.label : null,
             role: p.role,
-            shownWording: p.entity.isPublic && versionId !== null ? (wordingByKey.get(`${versionId}:${p.id}`) ?? null) : null,
+            shownWording: isShown(p) && versionId !== null ? (wordingByKey.get(`${versionId}:${p.id}`) ?? null) : null,
           }
         : null;
     const publicWords = wordsById.get(row.id);
