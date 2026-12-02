@@ -1,7 +1,7 @@
 import { dropWithJoins } from "@/lib/shows/join-chain";
 import type { PublicNoteRow, PublicSegmentRow, SegmentStructureRow } from "./show-queries";
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicVocal } from "./show-types";
-import { publicName } from "./visibility";
+import { isShown, publicName } from "@/lib/data/visibility";
 
 export function groupNotes(rows: PublicNoteRow[]): Map<number, PublicNote[]> {
   const out = new Map<number, PublicNote[]>();
@@ -34,14 +34,14 @@ function vocalsOf(row: PublicSegmentRow): PublicVocal[] {
 }
 
 function segmentOf(row: PublicSegmentRow, joinsNext: boolean, parts: SegmentParts): PublicSegment {
-  const work = row.work && row.work.entity.isPublic ? row.work : null;
+  const work = isShown(row.work) ? row.work : null;
   const tune = row.tuneFromWork;
   return {
     id: row.id,
     workId: work?.id ?? null,
     workTitle: work?.title ?? null,
     workSlug: work?.slug ?? null,
-    workIsHidden: row.work !== null && !row.work.entity.isPublic,
+    workIsHidden: row.work !== null && !isShown(row.work),
     workCertainty: row.workCertainty,
     // A segment with no work (an unknown song, talk) is not held back by a work kind.
     workCounts: row.work ? row.work.workKind.tickedByDefault : true,
@@ -52,7 +52,7 @@ function segmentOf(row: PublicSegmentRow, joinsNext: boolean, parts: SegmentPart
     cutAtStart: row.cutAtStart,
     cutAtEnd: row.cutAtEnd,
     hasGaps: row.hasGaps,
-    tuneFrom: tune ? { title: tune.entity.isPublic ? tune.title : null, certainty: row.tuneFromCertainty } : null,
+    tuneFrom: tune ? { title: isShown(tune) ? tune.title : null, certainty: row.tuneFromCertainty } : null,
     joinsNext,
     summary: row.summary,
     deliveredBy: publicName(row.deliveredBy),
@@ -74,7 +74,7 @@ export function buildLevel(parentId: number | null, parts: SegmentParts): Public
     detail: parts.details.get(structure.id) ?? null,
     joinsNext: structure.joinsNext === "RUNS_INTO",
   }));
-  return dropWithJoins(nodes, (node) => node.detail !== null && node.structure.entity.isPublic).map((node) =>
+  return dropWithJoins(nodes, (node) => node.detail !== null && isShown(node.structure)).map((node) =>
     segmentOf(node.detail as PublicSegmentRow, node.joinsNext, parts),
   );
 }

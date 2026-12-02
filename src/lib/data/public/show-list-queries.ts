@@ -1,7 +1,8 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { FOLD_FROM, FOLD_TO } from "@/lib/fold-name";
 import type { ShowFact } from "@/lib/people/appearances";
-import { ENTITY_FLAG, PUBLIC_ENTITY } from "./visibility";
+import { ENTITY_FLAG, isPublicSql, PUBLIC_ENTITY } from "@/lib/data/visibility";
+import { JOIN, publicRead, SHOW_LINE } from "./selects";
 
 /**
  * The queries behind the public show list (HSA-251). Each function is one query. Every select is
@@ -11,8 +12,6 @@ import { ENTITY_FLAG, PUBLIC_ENTITY } from "./visibility";
  * the place and band pages, item 80): not spurious or canceled, and not of a show type that stays
  * out of the stats. `all` adds the others. Filters combine with "and".
  */
-const JOIN = { relationLoadStrategy: "join" } as const;
-
 /** The filters of the list, resolved to keys and IDs. `null` means "no filter". */
 export interface ShowListFilter {
   all: boolean;
@@ -40,15 +39,12 @@ function folded(column: Prisma.Sql): Prisma.Sql {
 function playedIn(workIds: number[]): Prisma.Sql {
   return Prisma.sql`EXISTS (
     SELECT 1 FROM segments seg
-    JOIN entities se ON se.id = seg.id AND se."isPublic"
-    LEFT JOIN entities pe ON pe.id = seg."parentId"
     JOIN sets st ON st.id = seg."setId"
-    JOIN entities ste ON ste.id = st.id AND ste."isPublic"
     JOIN set_types stt ON stt.id = st."setTypeId" AND stt."includeInStats"
     WHERE st."showId" = sh.id AND seg."workId" = ANY(${workIds}::int[])
+      AND ${isPublicSql("seg.id", "segment")}
       AND seg.extent IN ('COMPLETE', 'PARTIAL')
-      AND seg.delivery IS DISTINCT FROM 'RECORDING_PLAYED'
-      AND (seg."parentId" IS NULL OR pe."isPublic"))`;
+      AND seg.delivery IS DISTINCT FROM 'RECORDING_PLAYED')`;
 }
 
 /** The low and high key of a show's date: a missing month or day covers the whole year or month. */
@@ -63,13 +59,13 @@ function conditions(filter: ShowListFilter): Prisma.Sql {
   if (filter.onMonth !== null && filter.onDay !== null) {
     parts.push(Prisma.sql`sh."dateMonth" = ${filter.onMonth}::int AND sh."dateDay" = ${filter.onDay}::int`);
   }
-  if (filter.placeIds) parts.push(Prisma.sql`sh."placeId" IN (SELECT id FROM tree)`);
+  if (filter.placeIds) parts.push(Prisma.sql`sh."placeId" IN (SELECT id FROM tree) AND ${isPublicSql('sh."placeId"')}`);
   if (filter.workIds) parts.push(playedIn(filter.workIds));
   if (filter.who) {
     const { bandIds, showIds } = filter.who;
     parts.push(Prisma.sql`(sh."bandId" = ANY(${bandIds}::int[]) OR sh.id = ANY(${showIds}::int[])
-      OR EXISTS (SELECT 1 FROM sets ws JOIN entities wse ON wse.id = ws.id AND wse."isPublic"
-                 WHERE ws."showId" = sh.id AND ws."bandId" = ANY(${bandIds}::int[])))`);
+      OR EXISTS (SELECT 1 FROM sets ws
+                 WHERE ws."showId" = sh.id AND ws."bandId" = ANY(${bandIds}::int[]) AND ${isPublicSql("ws.id", "set")}))`);
   }
   return parts.length === 0 ? Prisma.empty : Prisma.sql`AND ${Prisma.join(parts, " AND ")}`;
 }
@@ -85,18 +81,16 @@ function filtered(filter: ShowListFilter): Prisma.Sql {
     base AS (
       SELECT sh.id, sh."dateYear", sh."dateMonth", sh."dateDay", sh."orderOnDate"
       FROM shows sh
-      JOIN entities she ON she.id = sh.id AND she."isPublic"
       LEFT JOIN show_types sht ON sht.id = sh."showTypeId"
-      WHERE sh.slug IS NOT NULL ${conditions(filter)}
+      WHERE sh.slug IS NOT NULL AND ${isPublicSql("sh.id")} ${conditions(filter)}
     ),
     pairs AS (
       SELECT b.id AS "showId", sh."bandId" AS "bandId" FROM base b
-      JOIN shows sh ON sh.id = b.id JOIN entities be ON be.id = sh."bandId" AND be."isPublic"
+      JOIN shows sh ON sh.id = b.id WHERE ${isPublicSql('sh."bandId"')}
       UNION
       SELECT b.id, st."bandId" FROM base b
       JOIN sets st ON st."showId" = b.id
-      JOIN entities ste ON ste.id = st.id AND ste."isPublic"
-      JOIN entities be ON be.id = st."bandId" AND be."isPublic"
+      WHERE ${isPublicSql("st.id", "set")} AND ${isPublicSql('st."bandId"')}
     )`;
 }
 
@@ -144,45 +138,53 @@ export interface NameMatchRow {
 /** At most this many records match one text filter. */
 export const MATCH_LIMIT = 20;
 
-/** Public works whose title, other names or match spellings hold the folded text. */
+/** One text filter: the records the query finds for the folded text, at most `MATCH_LIMIT`. */
+function findBy(db: PrismaClient, text: string, query: (inside: string) => Prisma.Sql): Promise<NameMatchRow[]> {
+  return db.$queryRaw<NameMatchRow[]>(Prisma.sql`${query(`%${text}%`)} LIMIT ${MATCH_LIMIT}`);
+}
+
+/**
+ * Public works whose title or shown other names hold the folded text (item 142). Never the match
+ * spellings (private) or the other names that are not shown: a match would tell which work they
+ * belong to.
+ */
 export function findWorks(db: PrismaClient, text: string): Promise<NameMatchRow[]> {
-  const inside = `%${text}%`;
-  return db.$queryRaw<NameMatchRow[]>(Prisma.sql`
-    SELECT w.id, w.title AS name, w.slug FROM works w JOIN entities e ON e.id = w.id AND e."isPublic"
-    WHERE ${folded(Prisma.sql`w.title`)} LIKE ${inside}
-      OR EXISTS (SELECT 1 FROM unnest(w."otherNames" || w."matchSpellings") AS o WHERE ${folded(Prisma.sql`o`)} LIKE ${inside})
-    ORDER BY w.title, w.id LIMIT ${MATCH_LIMIT}`);
+  return findBy(db, text, (inside) => Prisma.sql`
+    SELECT w.id, w.title AS name, w.slug FROM works w
+    WHERE ${isPublicSql("w.id")}
+      AND (${folded(Prisma.sql`w.title`)} LIKE ${inside}
+        OR EXISTS (SELECT 1 FROM unnest(w."shownOtherNames") AS o WHERE ${folded(Prisma.sql`o`)} LIKE ${inside}))
+    ORDER BY w.title, w.id`);
 }
 
 /** Public places with a public name that holds the folded text, with their latest public name. */
 export function findPlaces(db: PrismaClient, text: string): Promise<NameMatchRow[]> {
-  const inside = `%${text}%`;
-  return db.$queryRaw<NameMatchRow[]>(Prisma.sql`
+  return findBy(db, text, (inside) => Prisma.sql`
     SELECT p.id, p.slug,
-      (SELECT pn2.name FROM place_names pn2 JOIN entities e2 ON e2.id = pn2.id AND e2."isPublic"
-       WHERE pn2."placeId" = p.id ORDER BY pn2.position DESC LIMIT 1) AS name
-    FROM places p JOIN entities e ON e.id = p.id AND e."isPublic"
-    WHERE EXISTS (SELECT 1 FROM place_names pn JOIN entities ne ON ne.id = pn.id AND ne."isPublic"
-                  WHERE pn."placeId" = p.id AND ${folded(Prisma.sql`pn.name`)} LIKE ${inside})
-    ORDER BY p.id LIMIT ${MATCH_LIMIT}`);
+      (SELECT pn2.name FROM place_names pn2
+       WHERE pn2."placeId" = p.id AND ${isPublicSql("pn2.id")} ORDER BY pn2.position DESC LIMIT 1) AS name
+    FROM places p
+    WHERE ${isPublicSql("p.id")}
+      AND EXISTS (SELECT 1 FROM place_names pn
+                  WHERE pn."placeId" = p.id AND ${isPublicSql("pn.id")} AND ${folded(Prisma.sql`pn.name`)} LIKE ${inside})
+    ORDER BY p.id`);
 }
 
 /** Public bands whose name holds the folded text. */
 export function findBands(db: PrismaClient, text: string): Promise<NameMatchRow[]> {
-  const inside = `%${text}%`;
-  return db.$queryRaw<NameMatchRow[]>(Prisma.sql`
-    SELECT b.id, b.name, b.slug FROM bands b JOIN entities e ON e.id = b.id AND e."isPublic"
-    WHERE ${folded(Prisma.sql`b.name`)} LIKE ${inside} OR ${folded(Prisma.sql`COALESCE(b."displayName", '')`)} LIKE ${inside}
-    ORDER BY b.name, b.id LIMIT ${MATCH_LIMIT}`);
+  return findBy(db, text, (inside) => Prisma.sql`
+    SELECT b.id, b.name, b.slug FROM bands b
+    WHERE ${isPublicSql("b.id")}
+      AND (${folded(Prisma.sql`b.name`)} LIKE ${inside} OR ${folded(Prisma.sql`COALESCE(b."displayName", '')`)} LIKE ${inside})
+    ORDER BY b.name, b.id`);
 }
 
-/** Public people whose name holds the folded text. Never the email, the key or the other names. */
+/** Public people whose name holds the folded text. Only the name: never a private field. */
 export function findPeople(db: PrismaClient, text: string): Promise<NameMatchRow[]> {
-  const inside = `%${text}%`;
-  return db.$queryRaw<NameMatchRow[]>(Prisma.sql`
-    SELECT pp.id, pp.name, pp.slug FROM people pp JOIN entities e ON e.id = pp.id AND e."isPublic"
-    WHERE ${folded(Prisma.sql`pp.name`)} LIKE ${inside}
-    ORDER BY pp.name, pp.id LIMIT ${MATCH_LIMIT}`);
+  return findBy(db, text, (inside) => Prisma.sql`
+    SELECT pp.id, pp.name, pp.slug FROM people pp
+    WHERE ${isPublicSql("pp.id")} AND ${folded(Prisma.sql`pp.name`)} LIKE ${inside}
+    ORDER BY pp.name, pp.id`);
 }
 
 /** The shows of the list's base with their band and date: what the appearance rules need. */
@@ -191,9 +193,8 @@ export function loadListShowFacts(db: PrismaClient, all: boolean): Promise<ShowF
   return db.$queryRaw<ShowFact[]>(Prisma.sql`
     SELECT sh.id, sh."bandId", sh."dateYear", sh."dateMonth", sh."dateDay"
     FROM shows sh
-    JOIN entities she ON she.id = sh.id AND she."isPublic"
     LEFT JOIN show_types sht ON sht.id = sh."showTypeId"
-    WHERE sh.slug IS NOT NULL ${counted}`);
+    WHERE sh.slug IS NOT NULL AND ${isPublicSql("sh.id")} ${counted}`);
 }
 
 /** Every year with a counted public show, for the sitemap's year pages. */
@@ -201,41 +202,23 @@ export async function loadShowYears(db: PrismaClient): Promise<number[]> {
   const rows = await db.$queryRaw<{ year: number }[]>(Prisma.sql`
     SELECT DISTINCT sh."dateYear" AS year
     FROM shows sh
-    JOIN entities she ON she.id = sh.id AND she."isPublic"
     LEFT JOIN show_types sht ON sht.id = sh."showTypeId"
-    WHERE sh.slug IS NOT NULL AND sh."dateYear" IS NOT NULL
+    WHERE sh.slug IS NOT NULL AND sh."dateYear" IS NOT NULL AND ${isPublicSql("sh.id")}
       AND sh.status NOT IN ('SPURIOUS', 'CANCELED') AND (sht.id IS NULL OR sht."includeInStats")
     ORDER BY year`);
   return rows.map((row) => row.year);
 }
 
-const NAMED = { select: { name: true, ...ENTITY_FLAG } } as const;
-
 /** What a show card needs from a show. Public fields only; never `legacyData`. */
 export function loadCardShows(db: PrismaClient, ids: number[]) {
   return db.show.findMany({
-    ...JOIN,
-    where: { id: { in: ids }, ...PUBLIC_ENTITY },
+    ...publicRead(ids),
     select: {
-      id: true,
-      slug: true,
-      placeId: true,
-      placeNameId: true,
+      ...SHOW_LINE,
       billedAs: true,
       timeLabel: true,
       status: true,
       statusCertainty: true,
-      dateYear: true,
-      dateMonth: true,
-      dateDay: true,
-      dateEndYear: true,
-      dateEndMonth: true,
-      dateEndDay: true,
-      dateAsWritten: true,
-      dateCertainty: true,
-      placeCertainty: true,
-      placeName: NAMED,
-      place: { select: { id: true, slug: true, ...ENTITY_FLAG, names: { where: PUBLIC_ENTITY, orderBy: { position: "desc" }, take: 1, select: { name: true } } } },
       band: { select: { name: true, slug: true, ...ENTITY_FLAG } },
     },
   });

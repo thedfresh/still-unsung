@@ -1,12 +1,13 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG } from "./visibility";
+import { ENTITY_FLAG, isPublicSql, PUBLIC_ENTITY } from "@/lib/data/visibility";
+import { DATE_PARTS, NAMED, publicRead } from "./selects";
 
 /**
  * The counted plays of works (data-model item 80), in plain SQL so a count over the whole archive
  * is one query. One rule, shared by the song list and the song page, and the same rule as the
  * show page's numbers (`src/lib/shows/numbering.ts`):
  *
- * - a public segment of the work, in a public set of a public show, whose parent (if any) is public;
+ * - a public segment of the work (`record_visibility`: its set, show and parent segments are public);
  * - complete or partial: fragments and aborted segments do not count;
  * - not a recording played on air (item 107);
  * - not in a set whose type never counts, such as a soundcheck (item 31);
@@ -17,17 +18,13 @@ import { ENTITY_FLAG } from "./visibility";
  */
 const COUNTED = Prisma.sql`
   FROM segments seg
-  JOIN entities se ON se.id = seg.id AND se."isPublic"
-  LEFT JOIN entities pe ON pe.id = seg."parentId"
   JOIN sets st ON st.id = seg."setId"
-  JOIN entities ste ON ste.id = st.id AND ste."isPublic"
   JOIN set_types stt ON stt.id = st."setTypeId" AND stt."includeInStats"
   JOIN shows sh ON sh.id = st."showId"
-  JOIN entities she ON she.id = sh.id AND she."isPublic"
   WHERE seg."workId" IS NOT NULL
+    AND ${isPublicSql("seg.id", "segment")}
     AND seg.extent IN ('COMPLETE', 'PARTIAL')
-    AND seg.delivery IS DISTINCT FROM 'RECORDING_PLAYED'
-    AND (seg."parentId" IS NULL OR pe."isPublic")`;
+    AND seg.delivery IS DISTINCT FROM 'RECORDING_PLAYED'`;
 
 /** The date order of shows (as for the previous and next show): a missing part sorts first. */
 const ORDER_KEYS = Prisma.sql`
@@ -73,23 +70,14 @@ export function loadWorkPlays(db: PrismaClient, workId: number): Promise<WorkPla
     ORDER BY sh.id, st.position, seg."sortKey"`);
 }
 
-const NAMED = { select: { name: true, ...ENTITY_FLAG } } as const;
-
 /** The date, place and address of public shows, for a line that names and links a show. */
 export function loadShowLabels(db: PrismaClient, ids: number[]) {
   return db.show.findMany({
-    where: { id: { in: ids }, entity: { isPublic: true } },
+    ...publicRead(ids),
     select: {
       id: true,
       slug: true,
-      dateYear: true,
-      dateMonth: true,
-      dateDay: true,
-      dateEndYear: true,
-      dateEndMonth: true,
-      dateEndDay: true,
-      dateAsWritten: true,
-      dateCertainty: true,
+      ...DATE_PARTS,
       placeCertainty: true,
       placeName: NAMED,
     },
@@ -102,7 +90,7 @@ export function loadShowLabels(db: PrismaClient, ids: number[]) {
  */
 export function loadShowSegments(db: PrismaClient, showIds: number[]) {
   return db.segment.findMany({
-    where: { set: { showId: { in: showIds }, entity: { isPublic: true } } },
+    where: { set: { showId: { in: showIds }, ...PUBLIC_ENTITY } },
     orderBy: [{ setId: "asc" }, { sortKey: "asc" }],
     select: {
       id: true,

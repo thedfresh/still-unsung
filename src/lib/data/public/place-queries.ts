@@ -1,23 +1,22 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG, PUBLIC_ENTITY } from "./visibility";
+import { ENTITY_FLAG, isPublicSql, PUBLIC_ENTITY } from "@/lib/data/visibility";
+import { JOIN, publicRead, SHOW_LINE } from "./selects";
 
 /**
  * The queries behind the public place pages (HSA-253). Each function is one query. Every select is
  * explicit and lists public fields only.
  *
- * One counting rule for the shows of a place (data-model item 80, HSA-185): a public show with a
- * place, not spurious or canceled, and not of a show type that stays out of the stats (a studio
- * session; the old count included studio dates). A count at a place includes every place inside
- * it, at any depth. The rules still open in HSA-29 (partial dates, unknown status) are not applied,
- * and the pages say the counts are provisional.
+ * One counting rule for the shows of a place (data-model item 80, HSA-185): a public show at a
+ * public place, not spurious or canceled, and not of a show type that stays out of the stats (a
+ * studio session; the old count included studio dates). A count at a place includes every place
+ * inside it, at any depth, but a show at a private place counts nowhere (HSA-269). The rules still
+ * open in HSA-29 (partial dates, unknown status) are not applied, and the pages say the counts are
+ * provisional.
  */
-const JOIN = { relationLoadStrategy: "join" } as const;
-
 const COUNTED_SHOWS = Prisma.sql`
   FROM shows sh
-  JOIN entities she ON she.id = sh.id AND she."isPublic"
   LEFT JOIN show_types sht ON sht.id = sh."showTypeId"
-  WHERE sh."placeId" IS NOT NULL
+  WHERE ${isPublicSql("sh.id")} AND ${isPublicSql('sh."placeId"')}
     AND sh.status NOT IN ('SPURIOUS', 'CANCELED')
     AND (sht.id IS NULL OR sht."includeInStats")`;
 
@@ -115,27 +114,9 @@ export function loadAllPlaces(db: PrismaClient) {
   return db.place.findMany({ ...JOIN, orderBy: { id: "asc" }, select: PLACE_LINE });
 }
 
-const SHOW_LABEL = {
-  id: true,
-  slug: true,
-  placeId: true,
-  placeNameId: true,
-  dateYear: true,
-  dateMonth: true,
-  dateDay: true,
-  dateEndYear: true,
-  dateEndMonth: true,
-  dateEndDay: true,
-  dateAsWritten: true,
-  dateCertainty: true,
-  placeCertainty: true,
-  placeName: { select: { name: true, ...ENTITY_FLAG } },
-  place: { select: { id: true, slug: true, ...ENTITY_FLAG, names: { where: PUBLIC_ENTITY, orderBy: { position: "desc" }, take: 1, select: { name: true } } } },
-} as const;
-
 /** The date, name used and place of public shows, for a line that names and links a show. */
 export function loadPlaceShowLabels(db: PrismaClient, ids: number[]) {
-  return db.show.findMany({ ...JOIN, where: { id: { in: ids }, ...PUBLIC_ENTITY }, select: SHOW_LABEL });
+  return db.show.findMany({ ...publicRead(ids), select: SHOW_LINE });
 }
 
 export type PlaceLineRow = Awaited<ReturnType<typeof loadAllPlaces>>[number];

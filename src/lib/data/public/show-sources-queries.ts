@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG, PUBLIC_ENTITY } from "./visibility";
+import { ENTITY_FLAG, PUBLIC_ENTITY } from "@/lib/data/visibility";
+import { JOIN, NAMED, publicRead } from "./selects";
 
 /**
  * The queries behind the Sources view of the public show page (HSA-260). The other views do not
@@ -7,10 +8,6 @@ import { ENTITY_FLAG, PUBLIC_ENTITY } from "./visibility";
  * Every select is explicit. A citation's `excerpt` is private and is never selected; its source,
  * recording and contributor come with their public flag, and the code drops the private ones.
  */
-const JOIN = { relationLoadStrategy: "join" } as const;
-
-const NAMED = { select: { name: true, ...ENTITY_FLAG } } as const;
-
 const FIRST_KNOWN = {
   firstKnownFrom: NAMED,
   firstKnownFromBand: NAMED,
@@ -46,9 +43,7 @@ export function loadCitations(db: PrismaClient, entityIds: number[]) {
  */
 export function loadSegmentSources(db: PrismaClient, ids: number[]) {
   return db.segment.findMany({
-    ...JOIN,
-    where: { id: { in: ids }, ...PUBLIC_ENTITY },
-    orderBy: { id: "asc" },
+    ...publicRead(ids),
     select: {
       id: true,
       transcribedBy: NAMED,

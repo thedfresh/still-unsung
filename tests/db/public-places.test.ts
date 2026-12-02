@@ -49,12 +49,12 @@ describe("the place tree: one counting rule at each level (item 80, HSA-185)", (
     // The hall: four counted shows. A spurious show, a studio date and a private show do not count.
     expect((await pageOf(fixture.slugs.hall)).totalShows).toBe(4);
     expect((await pageOf(fixture.slugs.club)).totalShows).toBe(1);
-    // The city: 4 + 1 at its venues, 1 at the city, 1 at a private venue.
+    // The city: 4 + 1 at its venues, 1 at the city. The show at a private venue counts nowhere (HSA-269).
     const city = await pageOf(fixture.slugs.city);
-    expect(city.totalShows).toBe(7);
+    expect(city.totalShows).toBe(6);
     expect(city.directShows).toBe(1);
-    expect((await pageOf(fixture.slugs.region)).totalShows).toBe(7);
-    expect((await pageOf(fixture.slugs.country)).totalShows).toBe(7);
+    expect((await pageOf(fixture.slugs.region)).totalShows).toBe(6);
+    expect((await pageOf(fixture.slugs.country)).totalShows).toBe(6);
   });
 
   it("lists the places inside a place with their own counts, and leaves out a private place", async () => {
@@ -65,7 +65,7 @@ describe("the place tree: one counting rule at each level (item 80, HSA-185)", (
     ]);
     expect(JSON.stringify(city)).not.toContain(fixture.secret[0]);
     const country = await pageOf(fixture.slugs.country);
-    expect(country.children.map((child) => [child.name, child.shows])).toEqual([[fixture.names.region, 7]]);
+    expect(country.children.map((child) => [child.name, child.shows])).toEqual([[fixture.names.region, 6]]);
     expect(country.chain).toEqual([]);
   });
 
@@ -76,7 +76,7 @@ describe("the place tree: one counting rule at each level (item 80, HSA-185)", (
     expect((await pageOf(fixture.slugs.city)).isVenue).toBe(false);
   });
 
-  it("lists the shows of a town with its venues' shows, in date order, and names the venue", async () => {
+  it("lists the shows of a town with its public venues' shows, in date order, and names the venue", async () => {
     const city = await pageOf(fixture.slugs.city);
     const slugs = city.shows.rows.map((row) => row.show.slug);
     expect(slugs).toEqual([
@@ -86,13 +86,11 @@ describe("the place tree: one counting rule at each level (item 80, HSA-185)", (
       fixture.showSlugs.hallNew,
       fixture.showSlugs.hallDefault,
       fixture.showSlugs.city,
-      expect.stringContaining("hidden"),
     ]);
     expect(city.shows.rows[0].inside).toEqual({ name: fixture.names.hallNew, slug: fixture.slugs.hall });
-    // A show at the town itself has no venue line; a show at a private venue names none.
+    // A show at the town itself has no venue line. The show at the private venue is not listed.
     expect(city.shows.rows[5].inside).toBeNull();
-    expect(city.shows.rows[6].inside).toBeNull();
-    expect(city.shows.rows[6].show.placeName).toBeNull();
+    expect(JSON.stringify(city.shows)).not.toContain("hidden");
   });
 });
 
@@ -168,7 +166,7 @@ describe("what else a place page holds", () => {
   it("pages the shows list", async () => {
     const page = await pageOf(fixture.slugs.city, 99);
     expect(page.shows.page).toBe(page.shows.pages);
-    expect(page.shows.rows).toHaveLength(7);
+    expect(page.shows.rows).toHaveLength(6);
   });
 
   it("runs a fixed number of queries", async () => {
@@ -204,7 +202,7 @@ describe("the place list (A4.1)", () => {
 
   it("gives the countries as the top of the tree", async () => {
     const roots = (await listPublicPlaceRoots(db)).filter((root) => root.name.endsWith(fixture.tag));
-    expect(roots).toEqual([expect.objectContaining({ name: fixture.names.country, slug: fixture.slugs.country, shows: 7 })]);
+    expect(roots).toEqual([expect.objectContaining({ name: fixture.names.country, slug: fixture.slugs.country, shows: 6 })]);
   });
 });
 

@@ -31,7 +31,7 @@ import type { BandChip, PublicShowCard, PublicShowList, ShowListMatch } from "./
 import { loadPublicSegments, loadSegmentStructure, type SegmentStructureRow } from "./show-queries";
 import { buildLevel } from "./show-segments";
 import type { PublicSet } from "./show-types";
-import { publicName } from "./visibility";
+import { isShown, publicName } from "@/lib/data/visibility";
 
 /** Shows per page. Each card carries a setlist, so a page holds fewer rows than a plain list. */
 export const SHOWS_PER_PAGE = 100;
@@ -115,7 +115,7 @@ function statusWordsOf(row: CardShowRow): string | null {
 async function setsByShow(db: PrismaClient, showIds: number[]): Promise<Map<number, PublicSet[]>> {
   const sets = await loadCardSets(db, showIds);
   const structure = await loadSegmentStructure(db, sets.map((set) => set.id));
-  const details = await loadPublicSegments(db, structure.filter((row) => row.entity.isPublic).map((row) => row.id));
+  const details = await loadPublicSegments(db, structure.filter((row) => isShown(row)).map((row) => row.id));
   const detailById = new Map(details.map((row) => [row.id, row]));
   const out = new Map<number, PublicSet[]>();
   const built = (set: CardSetRow): PublicSet => {
@@ -147,7 +147,7 @@ export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()
     const row = byId.get(id);
     if (!row) return [];
     const label = labelOf(row);
-    const band = row.band && row.band.entity.isPublic ? { name: row.band.name, slug: row.band.slug } : null;
+    const band = isShown(row.band) ? { name: row.band.name, slug: row.band.slug } : null;
     const showSets = (sets.get(id) ?? []).map((set) => ({ ...set, band: set.band && set.band !== band?.name ? set.band : null }));
     return [
       {
@@ -156,7 +156,7 @@ export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()
         date: label.date,
         timeLabel: row.timeLabel,
         placeName: label.placeName,
-        placeSlug: row.place && row.place.entity.isPublic ? row.place.slug : null,
+        placeSlug: isShown(row.place) ? row.place.slug : null,
         placeCertainty: row.placeCertainty,
         billedAs: row.billedAs,
         band,

@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG, PUBLIC_ENTITY } from "./visibility";
+import { ENTITY_FLAG, isPublicSql, PUBLIC_ENTITY } from "@/lib/data/visibility";
+import { DATE_PARTS, JOIN, publicRead, SHOW_LINE } from "./selects";
 
 /**
  * The queries behind the public band pages (HSA-254). Each function is one query. Every select is
@@ -7,26 +8,29 @@ import { ENTITY_FLAG, PUBLIC_ENTITY } from "./visibility";
  *
  * One counting rule for the shows of a band, the same as the place pages (item 80): a public show
  * that is not spurious or canceled, and not of a show type that stays out of the stats. A show is
- * the band's when the show names the band, or one of its sets does (a guest set). Once per show.
+ * the band's when the show names the band, or one of its public sets does (a guest set). Only a
+ * public band gets the show. Once per show.
  * The rules still open in HSA-29 are not applied, and the pages say the counts are provisional.
  */
-const JOIN = { relationLoadStrategy: "join" } as const;
-
 /** The counted shows, with their band: one row per show. */
 export const COUNTED_SHOW_ROWS = Prisma.sql`
   FROM shows sh
-  JOIN entities she ON she.id = sh.id AND she."isPublic"
   LEFT JOIN show_types sht ON sht.id = sh."showTypeId"
-  WHERE sh.status NOT IN ('SPURIOUS', 'CANCELED')
+  WHERE ${isPublicSql("sh.id")}
+    AND sh.status NOT IN ('SPURIOUS', 'CANCELED')
     AND (sht.id IS NULL OR sht."includeInStats")`;
 
-/** Each counted show with each band it belongs to (the show's band, and the band of each set). */
+/**
+ * Each counted show with each public band it belongs to: the show's band, and the band of each
+ * public set (a guest set).
+ */
 const BAND_SHOWS = Prisma.sql`
   WITH counted AS (SELECT sh.id, sh."bandId" ${COUNTED_SHOW_ROWS}),
   pairs AS (
-    SELECT c.id AS "showId", c."bandId" AS "bandId" FROM counted c WHERE c."bandId" IS NOT NULL
+    SELECT c.id AS "showId", c."bandId" AS "bandId" FROM counted c WHERE ${isPublicSql('c."bandId"')}
     UNION
-    SELECT c.id, st."bandId" FROM counted c JOIN sets st ON st."showId" = c.id WHERE st."bandId" IS NOT NULL
+    SELECT c.id, st."bandId" FROM counted c JOIN sets st ON st."showId" = c.id
+    WHERE ${isPublicSql("st.id", "set")} AND ${isPublicSql('st."bandId"')}
   )`;
 
 export interface BandCountRow {
@@ -46,9 +50,8 @@ export function loadBandMemberCounts(db: PrismaClient): Promise<BandCountRow[]> 
   return db.$queryRaw<BandCountRow[]>(Prisma.sql`
     SELECT le."bandId" AS "bandId", count(DISTINCT le."personId")::int AS total
     FROM lineup_entries le
-    JOIN entities e ON e.id = le.id AND e."isPublic"
-    JOIN entities pe ON pe.id = le."personId" AND pe."isPublic"
     WHERE le."bandId" IS NOT NULL AND NOT le.absent
+      AND ${isPublicSql("le.id", "lineupEntry")} AND ${isPublicSql('le."personId"')}
     GROUP BY le."bandId"`);
 }
 
@@ -91,14 +94,7 @@ export function loadBandMembers(db: PrismaClient, bandId: number) {
     orderBy: [{ dateYear: { sort: "asc", nulls: "first" } }, { id: "asc" }],
     select: {
       id: true,
-      dateYear: true,
-      dateMonth: true,
-      dateDay: true,
-      dateEndYear: true,
-      dateEndMonth: true,
-      dateEndDay: true,
-      dateAsWritten: true,
-      dateCertainty: true,
+      ...DATE_PARTS,
       sings: true,
       person: { select: { id: true, slug: true, name: true } },
       instruments: { orderBy: { id: "asc" }, select: { instrument: { select: { displayName: true } } } },
@@ -119,26 +115,8 @@ export function loadWorksWrittenFor(db: PrismaClient, bandId: number) {
 /** What a show line needs from a show: its date, the name it used and what it was billed as. */
 export function loadBandShowLabels(db: PrismaClient, ids: number[]) {
   return db.show.findMany({
-    ...JOIN,
-    where: { id: { in: ids }, ...PUBLIC_ENTITY },
-    select: {
-      id: true,
-      slug: true,
-      placeId: true,
-      placeNameId: true,
-      billedAs: true,
-      dateYear: true,
-      dateMonth: true,
-      dateDay: true,
-      dateEndYear: true,
-      dateEndMonth: true,
-      dateEndDay: true,
-      dateAsWritten: true,
-      dateCertainty: true,
-      placeCertainty: true,
-      placeName: { select: { name: true, ...ENTITY_FLAG } },
-      place: { select: { id: true, slug: true, ...ENTITY_FLAG, names: { where: PUBLIC_ENTITY, orderBy: { position: "desc" }, take: 1, select: { name: true } } } },
-    },
+    ...publicRead(ids),
+    select: { ...SHOW_LINE, billedAs: true },
   });
 }
 

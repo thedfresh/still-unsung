@@ -1,5 +1,6 @@
 import contentModel from "@/lib/content-model.json";
 import type { ContentModel, ModelInfo } from "@/lib/content-model-types";
+import { AGENT_READ_ONLY_FIELDS } from "@/lib/visibility/private-fields";
 
 /** The Prisma schema as plain data (generated: `npm run db:content-model`). */
 export const MODEL = contentModel as unknown as ContentModel;
@@ -96,14 +97,12 @@ const LISTS = new Set<string>(LIST_TABLES);
 export const SYSTEM_FIELDS = new Set(["id", "rev", "createdAt", "updatedAt", "legacyId", "previewToken"]);
 
 /**
- * Fields the agent never sets, per type (item 108). A Source's Zotero link and cache belong to
- * the Zotero sync and to the admin, who sets the key. The tools refuse them on create and update.
- * A Show's `legacyData` is the private archive of the old site (item 120): only the import writes it.
+ * Fields the agent never sets, per type: the schema's `AGENT-READ-ONLY` marks (HSA-269). A
+ * Source's Zotero link and cache belong to the Zotero sync and to the admin, who sets the key
+ * (item 108). A Show's `legacyData` is the private archive of the old site (item 120): only the
+ * import writes it. The tools refuse them on create and update.
  */
-export const AGENT_FORBIDDEN_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  Source: ["zoteroKey", "zoteroData", "syncedAt", "extractedText"],
-  Show: ["legacyData"],
-};
+export const AGENT_FORBIDDEN_FIELDS = AGENT_READ_ONLY_FIELDS;
 
 /** Types that count as setlist information for the public mark (data-model item 20). */
 const PUBLIC_BY_DEFAULT = new Set(["Show", "Set", "Segment", "Recording"]);

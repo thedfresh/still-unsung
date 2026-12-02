@@ -68,6 +68,8 @@ there. Add the row in the ticket that builds the module.
 
 | Decision | Module | Check |
 |---|---|---|
+| Visibility: is this record public, through its parent too? | The database views of `prisma/migrations/20261202120000_record_visibility/migration.sql`, read through `src/lib/data/visibility/filters.ts` (Prisma) and `src/lib/data/visibility/sql.ts` (raw SQL) | Lint (rule identifiers: `isPublic` only in the visibility folders and the listed admin files); `tests/db/visibility.test.ts`; `tests/db/agreement.test.ts` |
+| Privacy: which fields are never public, and which the agent never sets | The schema's `PRIVATE` and `AGENT-READ-ONLY` marks, copied into `src/lib/content-model.json` and read by `src/lib/visibility/private-fields.ts` | `src/lib/visibility/private-fields.test.ts` |
 
 ## 1. Where code goes
 
@@ -381,7 +383,8 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   to another work (`checkPassageMove`). (test: `tests/db/credit-passage.test.ts`)
 - **Zotero fields.** A source may have no Zotero link (item 108). The tools may create a
   source with `title`, `key`, `sourceKindId` and `otherNames`, and change them while it is
-  unlinked. They never set `zoteroKey`, `zoteroData` or `syncedAt` (`AGENT_FORBIDDEN_FIELDS`).
+  unlinked. They never set `zoteroKey`, `zoteroData` or `syncedAt` (`AGENT_FORBIDDEN_FIELDS`: the
+  fields the schema marks `AGENT-READ-ONLY`).
   They never change the title of a linked source. (test: `tests/db/agent-changes.test.ts`)
 - **Private show archive.** `Show.legacyData` holds the old site's archive of a show. Only the
   legacy import writes it. The tools refuse it (`AGENT_FORBIDDEN_FIELDS`), and no public read
@@ -409,10 +412,11 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   the ID, or `(new) Type "name"` for a record made in the same call. An ID shows only when
   there is no name: `(deleted record N)` when the record is gone, `(record N, name not found)`
   otherwise. Private text shows like any other text, because only the admin and the agent see
-  the readout (a public change log, later, shows summaries only). `isPrivateText` lists the
-  fields that the schema marks PRIVATE, and the readout puts "(private)" after their names: words
-  as heard, a citation excerpt, a private note body, and the `wording` of a rendition, version
-  passage or variant passage. It cuts private text at about 100 characters, like other text. A
+  the readout (a public change log, later, shows summaries only). `isPrivateText` takes the
+  fields that the schema marks PRIVATE (`isPrivateField`, `src/lib/visibility/private-fields.ts`)
+  and the text of a private note or guide page, and the readout puts "(private)" after their names:
+  words as heard, a citation excerpt, a private note body, and the `wording` of a rendition,
+  version passage or variant passage. It cuts private text at about 100 characters, like other text. A
   private note is titled by the start of its body, with "(private)" after it. A cut ends with
   one "…" character. A card says "Moved" only for a change of parent or order (`MOVE_FIELDS`
   in the readout, including `Segment.parentId`). `Credit.versionId` is the credited subject, so
@@ -613,7 +617,28 @@ kind of change (data-model items 19, 42, 87, 102, 109).
 ## 13. The public read layer
 
 Every public page reads through `src/lib/data/public/` (HSA-177). One rule: a record is public when
-its `Entity.isPublic` is true (`visibility.ts`).
+its own flag (`Entity.isPublic`) is true and the record it sits inside is public too (HSA-269).
+
+- **One visibility definition.** The database view `record_visibility` (Prisma view
+  `RecordVisibility`) holds the rule. The parents: a set's show; a segment's set, show and every
+  segment above it; the segment of a portion entry, segment variant, vocal entry or rendition; the
+  show, set or segment of a lineup entry; the show of a bill entry; the place of a place name.
+  Every other record follows its own flag. A public read uses only the helpers:
+  `PUBLIC_ENTITY`, `ENTITY_FLAG`, `isShown`, `publicName` and, for a note, `PUBLIC_NOTE` and
+  `isPublicNote` (`src/lib/data/visibility/filters.ts`); in raw SQL, `isPublicSql` and
+  `isNoneOrPublicSql` (`sql.ts`). Raw SQL over many sets, segments or lineup entries passes the
+  kind (`isPublicSql("seg.id", "segment")`): it then reads that kind's view, plain joins that stay
+  fast over the whole archive. A public read never names `isPublic` itself. (build: the lint
+  rule; test: `tests/db/visibility.test.ts` checks the views agree, `tests/db/agreement.test.ts`
+  checks a private segment, a segment in a private container and a private set count nowhere)
+- **Counts follow it.** A band gets a show from a public set only, and a private band gets none.
+  A show at a private place counts at no place, not even the places above it.
+- **Private fields come from the schema.** A doc comment `PRIVATE` in `prisma/schema.prisma`
+  marks a field that no public read selects. `npm run db:content-model` copies the mark into
+  `content-model.json`; `src/lib/visibility/private-fields.ts` reads it. The readout's
+  "(private)", the agent's refused fields (the `AGENT-READ-ONLY` mark) and the read layer's check
+  come from it. (test: `src/lib/visibility/private-fields.test.ts` fails when a marked field is
+  missing from the list, and when a public read selects a private field)
 
 - **Explicit selects only.** A public read lists its fields with `select`, never `include`. It
   never selects a private field: `Show.legacyData`, a private note, or a citation's excerpt. For
@@ -623,8 +648,9 @@ its `Entity.isPublic` is true (`visibility.ts`).
   `buildCitation` drops a citation whose only evidence is private, drops the place when the
   source and recording are not public, and names a contributor only when the person is public.
   (test: `tests/db/public-show.test.ts`)
-- **Text behind a flag.** Three text fields are private unless a flag allows them. A read selects
-  them only with the flag in its `where`, so a row without the flag is never read:
+- **Text behind a flag.** Three private text fields may be shown when a flag allows them
+  (`FLAG_GATED_FIELDS`). A read selects them only with the flag in its `where`, so a row without
+  the flag is never read:
   `Segment.wordsAsHeard` and `Rendition.wording` need the segment's `wordsPublic`;
   `VersionPassage.wording` needs the version's `wordingPublic` (item 88). The reads are in
   `show-details-queries.ts`. (test: the same two test files)
@@ -636,7 +662,7 @@ its `Entity.isPublic` is true (`visibility.ts`).
   segments only (`getPublicTalkWords`, flag in the `where`). The words of a song stay in the
   Details view. (test: `tests/db/talk-words.test.ts`, `tests/e2e/show-talk-words.spec.ts`)
 - **A name of a related record** (band, place, work, person) shows only when that record is public
-  (`publicName`). A private work gives the row "Title not public".
+  (`publicName`, `isShown`). A private work gives the row "Title not public".
 - **Hidden segments keep the structure.** The layer reads a private segment's order and join mark
   only, so a segue chain stays true across it (`dropWithJoins`). Its children are hidden too.
 - **The show page** is `/shows/<slug>`. `src/proxy.ts` gives an unknown or private slug a real 404.
@@ -705,8 +731,9 @@ its `Entity.isPublic` is true (`visibility.ts`).
   84): a member of a band on the dates of the member's entry, a guest from an entry on the show, a
   set or a segment, a hand override, and no appearance at a show the person was absent from. The
   page and the list both call `appearancesOf`, so the numbers agree. The lineup is read in one SQL
-  query that keeps public entries of public people, public bands and public segments only. A person
-  read selects no `email`, `key` or `otherNames`. The show page links its band and each lineup name
+  query that keeps public entries (through their show, set or segment) of public people and public
+  bands only. A person read selects no private field (`email`), and the pages do not show `key`
+  or `otherNames`. The show page links its band and each lineup name
   to these pages (`PublicLineupLine.personSlug`). The counts are provisional: the rules still open in
   HSA-29 are not applied. The page text (item 144) waits for its field (HSA-246). The shows of a
   band do not use a set's band to make a person a member. (test: `tests/db/public-bands.test.ts`,
@@ -722,11 +749,11 @@ its `Entity.isPublic` is true (`visibility.ts`).
   one of Hunter's bands, or `sat-in` for every band he sat in with), `date` (a year, month, date or
   range, as in the period addresses), `on` (a month and day of any year), `place` (any public name;
   the shows of every place inside it), `who` (a band, by show or set, or a person, by
-  `appearancesOf`), `song` (a title, an other name or a match spelling, folded like `foldName`; a
-  counted play only) and `all=1`. By default the list holds the shows that count, the rule of the
+  `appearancesOf`), `song` (a title or a shown other name, folded like `foldName`; a counted play
+  only; never a match spelling or an other name that is not shown, item 142, HSA-269) and `all=1`. By default the list holds the shows that count, the rule of the
   place and band pages; `all=1` adds canceled, spurious and studio shows. Filters combine with
   "and". Each band chip counts what it lists under the other filters. A text filter names the
-  records it found, each linked, and never shows a match spelling. `listPublicShows`
+  records it found, each linked. `listPublicShows`
   (`show-list.ts`, `show-list-queries.ts`) runs a fixed number of queries. Only the list with no
   filter is indexed. **Period addresses (D1):** `/1978`, `/1978-05`, `/1978-05-13` and `/1978--1980`
   (`src/lib/shows/period.ts`). `src/proxy.ts` rewrites them to `/years/<period>`, sends
@@ -744,9 +771,10 @@ its `Entity.isPublic` is true (`visibility.ts`).
   shown or not. `shownOtherNames` is the "show on the page" switch: the names in it, which must
   also be in `otherNames`, are listed as "also known as". `matchSpellings` is private: typos,
   abbreviations and old spellings. `getPublicWork` (`src/lib/data/public/work.ts`) selects the
-  title and the shown names only, never `matchSpellings`. The editor's suggestions, the picker,
-  the admin works list and the agent's `search_records` also match other names and match
-  spellings. A result shows the title, never a match spelling. The agent tools read and write
+  title and the shown names only, never `matchSpellings`. The show list's `song` filter matches
+  the title and the shown names only (test: `tests/db/public-show-list.test.ts`). The editor's
+  suggestions, the picker, the admin works list and the agent's `search_records` also match other
+  names and match spellings. A result shows the title, never a match spelling. The agent tools read and write
   both lists. A write is rejected when a shown name is not in `otherNames`, checked on the
   merged row. (test: `tests/db/work-names.test.ts`)
 

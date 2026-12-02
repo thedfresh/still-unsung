@@ -16,6 +16,10 @@ export interface FieldInfo {
   maxLength?: number;
   isId?: boolean;
   isUpdatedAt?: boolean;
+  /** The schema marks the field `PRIVATE`: no public read selects it (item 47). */
+  private?: boolean;
+  /** The schema marks the field `AGENT-READ-ONLY`: the agent's tools never set it. */
+  agentReadOnly?: boolean;
 }
 
 export interface ModelInfo {

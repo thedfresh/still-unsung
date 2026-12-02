@@ -18,7 +18,7 @@ import {
   type WorkLinkRow,
 } from "./work-queries";
 import type { PublicOuterLink, PublicSourceContent, PublicSuite, PublicVersion, PublicWorkLink, PublicWorkPage } from "./work-types";
-import { PUBLIC_ENTITY, publicName } from "./visibility";
+import { isShown, PUBLIC_ENTITY, publicName, type Shown } from "@/lib/data/visibility";
 
 /** The shape of a public work. Every value is safe to show. */
 export interface PublicWork {
@@ -50,8 +50,8 @@ export function dateOf(row: DateRow): PublicDateParts {
   return { dateYear, dateMonth, dateDay, dateEndYear, dateEndMonth, dateEndDay, dateAsWritten, dateCertainty };
 }
 
-function workLink(work: { id: number; title: string; slug: string | null; entity: { isPublic: boolean } }): PublicWorkLink {
-  return work.entity.isPublic ? { id: work.id, title: work.title, slug: work.slug } : { id: work.id, title: null, slug: null };
+function workLink(work: { id: number; title: string; slug: string | null; entity: Shown["entity"] }): PublicWorkLink {
+  return isShown(work) ? { id: work.id, title: work.title, slug: work.slug } : { id: work.id, title: null, slug: null };
 }
 
 function buildVersions(rows: PublicVersionRow[], usualId: number | null, contents: SourceContentRow[]): PublicVersion[] {

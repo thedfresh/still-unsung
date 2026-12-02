@@ -13,11 +13,16 @@ import { addNote, entity, listValue } from "./show-builder";
  *   1978-09 (counted; Jane is marked absent), 1979-01 (counted; after Jane's dates);
  * - 1977-06 spurious and 1977-08 private (not counted).
  * Band B has the show 1977-07, with one set played by band A: it counts for both bands.
+ * The private band has the show 1979-06, with a private set played by band A: it counts for
+ * neither (HSA-269: a private set and a private band give no show).
  * So band A counts 4 + 1 = 5 shows and band B counts 1. Jane is a member of band A from 1977 to
  * 1978, so she played 2 shows (1977-03 and 1978-05), both as a member. Gus played 1, as a guest.
  */
 export interface PublicBandFixture {
   tag: string;
+  /** The private band's ID, and the show of the private band with a private set of band A. */
+  hiddenBandId: number;
+  privateSetShow: string;
   slugs: { bandA: string; bandB: string; hiddenBand: string; jane: string; gus: string; tim: string; hiddenPerson: string; song: string };
   names: { bandA: string; bandB: string; jane: string; gus: string; tim: string; song: string };
   showSlugs: { first: string; guest: string; absent: string; late: string; sitIn: string };
@@ -51,8 +56,8 @@ async function show(slug: string, year: number, month: number, bandId: number, o
   return id;
 }
 
-async function set(showId: number, setTypeId: number, bandId: number | null = null): Promise<number> {
-  const id = await entity("SET");
+async function set(showId: number, setTypeId: number, bandId: number | null = null, isPublic = true): Promise<number> {
+  const id = await entity("SET", isPublic);
   await query(`INSERT INTO sets (id, "showId", position, "setTypeId", "bandId", "updatedAt") VALUES ($1, $2, 1, $3, $4, now())`, [id, showId, setTypeId, bandId]);
   return id;
 }
@@ -110,7 +115,7 @@ export async function seedPublicBands(): Promise<PublicBandFixture> {
   const flute = await listValue("instruments", "name", `flute-${tag}`, { displayName: `flute ${tag}` });
   const bandA = await band(names.bandA, slugs.bandA, true);
   const bandB = await band(names.bandB, slugs.bandB, false);
-  await band(secret.band, slugs.hiddenBand, true, false);
+  const hiddenBandId = await band(secret.band, slugs.hiddenBand, true, false);
 
   const jane = await person(names.jane, slugs.jane, { email: secret.email, first: "Jane", last: `Roe${tag}` });
   const gus = await person(names.gus, slugs.gus);
@@ -129,6 +134,8 @@ export async function seedPublicBands(): Promise<PublicBandFixture> {
   await show(`1977-08-01-band-private-${tag}`, 1977, 8, bandA, { isPublic: false });
   const sitIn = await show(showSlugs.sitIn, 1977, 7, bandB);
   await set(sitIn, setType, bandA);
+  const privateSetShow = `1979-06-01-band-private-set-${tag}`;
+  await set(await show(privateSetShow, 1979, 6, hiddenBandId), setType, bandA, false);
   await lineup(gus, { showId: guest }, flute);
   await lineup(jane, { showId: absent, absent: true });
 
@@ -164,6 +171,8 @@ export async function seedPublicBands(): Promise<PublicBandFixture> {
 
   return {
     tag,
+    hiddenBandId,
+    privateSetShow,
     slugs,
     names,
     showSlugs,

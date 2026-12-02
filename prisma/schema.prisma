@@ -44,9 +44,11 @@
 // 5. Fixed lists are enums; editable lists are tables (item 91). A fixed list grows only with
 //    the code change for the rule that reads it.
 //
-// 6. Private fields are named in a comment `PRIVATE`. The public read layer never selects
-//    them (item 47). No lyric or source text is ever in this repository; only the columns
-//    that will hold it.
+// 6. Private fields are named in a doc comment (`///`) `PRIVATE`. The public read layer never
+//    selects them (item 47). No lyric or source text is ever in this repository; only the
+//    columns that will hold it. A doc comment `AGENT-READ-ONLY` marks a field the agent's
+//    tools never set. `npm run db:content-model` copies both marks into
+//    `src/lib/content-model.json` (HSA-269); `src/lib/visibility/private-fields.ts` reads them.
 //
 // 7. What Prisma cannot express is listed at the end of this file (check constraints,
 //    sort-key collation). The migration `20261125120000_schema` adds them as raw SQL.
@@ -58,7 +60,8 @@ generator client {
   importFileExtension = "ts"
   // Lets a read ask for `relationLoadStrategy: "join"`: one query for a read with its relations
   // (HSA-163, the show review page). It changes no table, so no migration.
-  previewFeatures = ["relationJoins"]
+  // `views` lets the client read the database view `record_visibility` (HSA-269).
+  previewFeatures = ["relationJoins", "views"]
 }
 
 datasource db {
@@ -341,8 +344,27 @@ model Entity {
   backlinks      Backlink[]
   addresses      Address[]
 
+  /// HSA-269: whether the record is public, through its parent too. Read it only through
+  /// `src/lib/data/visibility/`.
+  visibility RecordVisibility?
+
   @@index([kind])
   @@map("entities")
+}
+
+/// HSA-269: the one visibility definition, a database view (migration
+/// `20261202120000_record_visibility`). A record is public when its own flag is true and the
+/// record it sits inside is public: a set's show; a segment's set, show and parent segments; the
+/// segment of a portion entry, segment variant, vocal entry or rendition; the show, set or
+/// segment of a lineup entry; the show of a bill entry; the place of a place name. Every other
+/// record follows its own flag.
+view RecordVisibility {
+  id       Int        @unique
+  kind     EntityKind
+  isPublic Boolean
+  entity   Entity     @relation(fields: [id], references: [id])
+
+  @@map("record_visibility")
 }
 
 // =============================================================================
@@ -394,7 +416,7 @@ model Show {
   /// Item 65: Hunter's participation.
   hunterParticipationCertainty Certainty  @default(CONFIRMED)
 
-  /// Items 119, 120. PRIVATE. The old site's archive of this show: contributor credits, raw
+  /// Items 119, 120. PRIVATE. AGENT-READ-ONLY. The old site's archive of this show: contributor credits, raw
   /// entries, old private notes, billing text and etree ID. Written only by the import; never
   /// public, never written by agents.
   legacyData Json?
@@ -1367,6 +1389,7 @@ model Source {
   id     Int    @id
   entity Entity @relation(fields: [id], references: [id], onDelete: Cascade)
 
+  /// AGENT-READ-ONLY. Item 108: the admin sets it, the Zotero sync reads it.
   zoteroKey    String?     @unique
   /// Item 42: short key ("gallagher-list") and other names, for "find source".
   key          String      @unique
@@ -1376,9 +1399,12 @@ model Source {
 
   /// Read-only cache from Zotero (item 23): the title for search, the rest as received.
   title        String
+  /// AGENT-READ-ONLY. Written by the Zotero sync.
   zoteroData   Json?
+  /// AGENT-READ-ONLY. Written by the Zotero sync.
   syncedAt     DateTime?
-  /// PRIVATE. Extracted text (OCR or a description for visual items). Never edited (section 6).
+  /// PRIVATE. AGENT-READ-ONLY. Extracted text (OCR or a description for visual items). Never
+  /// edited (section 6).
   extractedText String?
 
   /// Release or publication date, shared shape (items 57, 141): a year, a month and year, or a

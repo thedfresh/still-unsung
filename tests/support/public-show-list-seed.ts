@@ -26,8 +26,10 @@ export interface ShowListFixture {
   slugs: { bandA: string; bandB: string; bandC: string; alpha: string; hall: string };
   /** The show slugs, by the numbers above. */
   shows: Record<1 | 2 | 3 | 4 | 5 | 6 | 7, string>;
-  /** A private spelling of Alpha: it finds the song, but never shows. */
+  /** A private spelling of Alpha: the public filter never matches it (item 142, HSA-269). */
   matchSpelling: string;
+  /** An other name of Alpha that is not shown: the public filter never matches it either. */
+  hiddenName: string;
   /** Text that must never appear on a page. */
   secret: string[];
 }
@@ -51,9 +53,18 @@ async function person(name: string, slug: string): Promise<number> {
   return id;
 }
 
-async function work(title: string, slug: string | null, workKindId: number, over: { isPublic?: boolean; other?: string[]; match?: string[] } = {}): Promise<number> {
+async function work(
+  title: string,
+  slug: string | null,
+  workKindId: number,
+  over: { isPublic?: boolean; other?: string[]; shown?: string[]; match?: string[] } = {},
+): Promise<number> {
   const id = await entity("WORK", over.isPublic ?? true);
-  await row("works", ["id", "title", "slug", "workKindId", "otherNames", "matchSpellings"], [id, title, slug, workKindId, over.other ?? [], over.match ?? []]);
+  await row(
+    "works",
+    ["id", "title", "slug", "workKindId", "otherNames", "shownOtherNames", "matchSpellings"],
+    [id, title, slug, workKindId, over.other ?? [], over.shown ?? [], over.match ?? []],
+  );
   return id;
 }
 
@@ -75,7 +86,7 @@ export async function seedShowList(options: { year?: number; on?: { month: numbe
     testville: `Testville ${tag}`,
   };
   const slugs = { bandA: `test-homeband-${tag}`, bandB: `test-otherband-${tag}`, bandC: `test-hostband-${tag}`, alpha: `alpha-song-${tag}`, hall: `test-hall-${tag}` };
-  const secret = { band: `PRIVATE-BAND-${tag}`, work: `PRIVATE-WORK-${tag}`, segment: `PRIVATE-SEGMENT-WORK-${tag}`, legacy: `LEGACY-DATA-${tag}`, match: `ALFAMATCH${tag}` };
+  const secret = { band: `PRIVATE-BAND-${tag}`, work: `PRIVATE-WORK-${tag}`, segment: `PRIVATE-SEGMENT-WORK-${tag}`, legacy: `LEGACY-DATA-${tag}`, match: `ALFAMATCH${tag}`, hiddenName: `ALFAHIDDEN${tag}` };
 
   const workKindId = await row("work_kinds", ["name", "tickedByDefault"], [`song ${tag}`, true], false);
   const setTypeId = await row("set_types", ["name", "displayName"], [`set ${tag}`, ""], false);
@@ -89,7 +100,11 @@ export async function seedShowList(options: { year?: number; on?: { month: numbe
   const othertown = await place(`Othertown ${tag}`, `othertown-${tag}`, null);
   const club = await place(`Test Club ${tag}`, `test-club-${tag}`, othertown);
 
-  const alpha = await work(names.alpha, slugs.alpha, workKindId, { other: [names.otherAlpha], match: [secret.match] });
+  const alpha = await work(names.alpha, slugs.alpha, workKindId, {
+    other: [names.otherAlpha, secret.hiddenName],
+    shown: [names.otherAlpha],
+    match: [secret.match],
+  });
   const beta = await work(names.beta, `beta-song-${tag}`, workKindId);
   const gamma = await work(names.gamma, null, workKindId);
   const hidden = await work(secret.work, `private-work-${tag}`, workKindId, { isPublic: false });
@@ -123,5 +138,5 @@ export async function seedShowList(options: { year?: number; on?: { month: numbe
   const gus = await person(names.gus, `gus-visitor-${tag}`);
   await row("lineup_entries", ["id", "personId", "showId"], [await entity("LINEUP_ENTRY"), gus, ids[4]]);
 
-  return { tag, year, on: `${String(on.month).padStart(2, "0")}-${String(on.day).padStart(2, "0")}`, names, slugs, shows, matchSpelling: secret.match, secret: Object.values(secret) };
+  return { tag, year, on: `${String(on.month).padStart(2, "0")}-${String(on.day).padStart(2, "0")}`, names, slugs, shows, matchSpelling: secret.match, hiddenName: secret.hiddenName, secret: Object.values(secret) };
 }

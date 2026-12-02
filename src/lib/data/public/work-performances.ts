@@ -2,7 +2,7 @@ import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { gapsOf, neighboursOf } from "@/lib/works/neighbours";
 import { compareShowLabels } from "@/lib/works/song-words";
-import { publicName } from "./visibility";
+import { publicName } from "@/lib/data/visibility";
 import { loadCountedShowOrder, loadShowLabels, loadShowSegments, loadWorkPlays, type ShowLabelRow } from "./work-plays";
 import type { PublicPerformances, PublicShowLabel } from "./work-types";
 

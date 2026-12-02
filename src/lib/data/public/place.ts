@@ -24,14 +24,14 @@ import { loadPublicNotes } from "./show-queries";
 import { buildLinks } from "./work";
 import { loadWorkLinks } from "./work-queries";
 import type { PublicShowLabel } from "./work-types";
-import { publicName } from "./visibility";
+import { isShown, publicName } from "@/lib/data/visibility";
 
 /** A list longer than 200 rows is split into pages (CONVENTIONS section 8). */
 export const PLACE_SHOWS_PER_PAGE = 200;
 
 /** The show as a label. A show with no name of its own uses the latest name of its place (item 81). */
 export function labelOf(row: PlaceShowLabelRow): PublicShowLabel {
-  const used = row.placeNameId !== null ? publicName(row.placeName) : row.place?.entity.isPublic ? (row.place.names[0]?.name ?? null) : null;
+  const used = row.placeNameId !== null ? publicName(row.placeName) : isShown(row.place) ? (row.place.names[0]?.name ?? null) : null;
   return {
     id: row.id,
     slug: row.slug,
@@ -122,7 +122,7 @@ export async function getPublicPlacePage(slug: string, page = 1, db: PrismaClien
     const data = rowByShow.get(item.showId);
     if (!show || !data) return [];
     const there = item.placeId === place.id ? null : data.place;
-    const inside = there?.entity.isPublic && there.names[0] ? { name: there.names[0].name, slug: there.slug } : null;
+    const inside = isShown(there) && there.names[0] ? { name: there.names[0].name, slug: there.slug } : null;
     return [{ show, inside }];
   });
   const kind = place.placeKind?.name ?? null;

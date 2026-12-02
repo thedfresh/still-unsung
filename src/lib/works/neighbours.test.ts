@@ -10,9 +10,9 @@ function seg(over: Partial<OrderSegment> & { workId: number | null; key: string 
     setId: 1,
     parentId: null,
     sortKey: over.key,
-    entity: { isPublic: true },
+    entity: { visibility: { isPublic: true } },
     set: { showId: 10, position: 1 },
-    work: over.workId === null ? null : { title: title ?? `Song ${over.workId}`, slug, entity: { isPublic: isPublicWork } },
+    work: over.workId === null ? null : { title: title ?? `Song ${over.workId}`, slug, entity: { visibility: { isPublic: isPublicWork } } },
     ...over,
   };
 }
@@ -30,7 +30,7 @@ describe("neighboursOf", () => {
       seg({ workId: null, key: "b" }),
       seg({ id: 60, workId: 2, key: "c" }),
       seg({ workId: 2, key: "d" }),
-      seg({ workId: 4, key: "e", entity: { isPublic: false } }, "Secret"),
+      seg({ workId: 4, key: "e", entity: { visibility: { isPublic: false } } }, "Secret"),
       seg({ workId: 5, key: "f" }, "Epsilon"),
     ];
     const out = neighboursOf(rows, [{ showId: 10, segmentId: 60, workId: 2 }]);
