@@ -6,6 +6,8 @@
  *   member by the hand override;
  * - a show the person was absent from is not an appearance.
  */
+import { datePartsOf, endDatePartsOf, mayOverlap } from "@/lib/order/date-range";
+
 export interface DateRangeParts {
   dateYear: number | null;
   dateMonth: number | null;
@@ -29,13 +31,14 @@ export interface LineupFact extends DateRangeParts {
   instruments: string[];
 }
 
-/** A counted show, with what the rules need: its band and its (partial) date. */
+/** A counted show, with what the rules need: its band, its (partial) date and its place in the show order. */
 export interface ShowFact {
   id: number;
   bandId: number | null;
   dateYear: number | null;
   dateMonth: number | null;
   dateDay: number | null;
+  ordinal: number;
 }
 
 export interface Appearance {
@@ -48,22 +51,13 @@ export interface Appearance {
   certainty: string;
 }
 
-/** A date as one number. A missing month or day takes `fill`: 0 for the start of a range, 99 for its end. */
-function key(year: number | null, month: number | null, day: number | null, fill: number): number | null {
-  return year === null ? null : year * 10000 + (month ?? fill) * 100 + (day ?? fill);
-}
-
 /**
- * True when the member's dates cover the show's date. A partial date covers its whole month or
- * year, an open end runs on, and a show with no known year matches every member.
+ * True when the member's dates cover the show's date: the one range rule's `mayOverlap`
+ * (`src/lib/order/date-range.ts`). A partial date covers its whole month or year, an open end
+ * runs on, and a show with no known year matches every member.
  */
 export function covers(member: DateRangeParts, show: Pick<ShowFact, "dateYear" | "dateMonth" | "dateDay">): boolean {
-  const showFrom = key(show.dateYear, show.dateMonth, show.dateDay, 0);
-  const showTo = key(show.dateYear, show.dateMonth, show.dateDay, 99);
-  if (showFrom === null || showTo === null) return true;
-  const from = key(member.dateYear, member.dateMonth, member.dateDay, 0) ?? -Infinity;
-  const to = key(member.dateEndYear, member.dateEndMonth, member.dateEndDay, 99) ?? Infinity;
-  return showFrom <= to && showTo >= from;
+  return mayOverlap(datePartsOf(show), datePartsOf(member), endDatePartsOf(member));
 }
 
 /** The counted shows grouped by band. Build it once, then give it to `appearancesOf` for each person. */

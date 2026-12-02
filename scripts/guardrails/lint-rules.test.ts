@@ -78,8 +78,25 @@ describe("rule identifiers", () => {
       `export const f = (a: { dateMonth: number }, b: { dateMonth: number }) => a.dateMonth - b.dateMonth;\n`,
       `export const where = { dateYear: { gte: 1978 } };\n`,
       `export const orderBy = [{ dateDay: "asc" }];\n`,
+      `export const f = (a: { dateYear: number | null }, b: { dateYear: number | null }) => (a.dateYear ?? 0) - (b.dateYear ?? 0);\n`,
     ];
     for (const c of code) expect(await guardrailErrors(file, c)).toEqual(["guardrails/rule-identifiers"]);
+  });
+
+  it("allows a check that a date part is known: wording asks it, not order (HSA-270)", async () => {
+    expect(await guardrailErrors(file, `export const f = (s: { dateYear: number | null }) => s.dateYear === null;\n`)).toEqual([]);
+    expect(await guardrailErrors(file, `export const f = (s: { dateDay?: number }) => s.dateDay !== undefined;\n`)).toEqual([]);
+  });
+
+  it("fails on a name sort outside the order folders (HSA-270)", async () => {
+    const code = [
+      `export const f = (a: string, b: string) => a.localeCompare(b);\n`,
+      `export const orderBy = { name: "asc" };\n`,
+      `export const orderBy = [{ title: { sort: "desc" } }];\n`,
+    ];
+    for (const c of code) expect(await guardrailErrors(file, c)).toEqual(["guardrails/rule-identifiers"]);
+    expect(await guardrailErrors("src/lib/order/planted.ts", code[0])).toEqual([]);
+    expect(await guardrailErrors(file, `export const where = { name: { contains: "x" } };\n`)).toEqual([]);
   });
 
   it("allows the owner folder, a comment, plain reads of a date part and a listed file", async () => {

@@ -9,6 +9,7 @@ import { EXCEPTIONS } from "./lint-exceptions.mjs";
 
 const COUNTING = ["src/lib/counting/", "src/lib/data/counting/"];
 const WORDS = ["src/lib/words/"];
+const ORDER = ["src/lib/order/", "src/lib/data/order/"];
 
 /** Options for guardrails/rule-identifiers. */
 export const RULE_IDENTIFIERS = {
@@ -43,8 +44,18 @@ export const RULE_IDENTIFIERS = {
     {
       rule: "order (show order and date ranges)",
       dateFields: ["dateYear", "dateMonth", "dateDay"],
-      owners: ["src/lib/order/", "src/lib/data/order/"],
+      owners: ORDER,
       exceptions: EXCEPTIONS.dateParts,
+    },
+    {
+      rule: "order (the name sort: compareNames, sortByName)",
+      identifiers: ["localeCompare"],
+      owners: ORDER,
+    },
+    {
+      rule: "order (the name sort: compareNames, sortByName)",
+      sortFields: ["name", "title", "displayName"],
+      owners: ORDER,
     },
   ],
 };

@@ -13,8 +13,12 @@ function show(id: number, year: number, month: number | null = null, day: number
   };
 }
 
+/** Each test show's place in the show order (from the view `show_order`): 1977, 1978, 1978-05, 1980-01-02, 1990. */
+const ORDINAL: Record<number, number> = { 3: 1, 5: 2, 1: 3, 4: 4, 2: 5 };
+
 function row(id: number, title: string, plays = 0, first: PublicShowLabel | null = null, last: PublicShowLabel | null = null): PublicSongRow {
-  return { id, title, slug: `song-${id}`, plays, first, last };
+  const ordinal = (show: PublicShowLabel | null) => (show ? ORDINAL[show.id] : null);
+  return { id, title, slug: `song-${id}`, plays, first, last, firstOrdinal: ordinal(first), lastOrdinal: ordinal(last) };
 }
 
 const query = (over: Record<string, string> = {}) => parseQuery(songListParamsSchema, over);
@@ -33,7 +37,7 @@ describe("pageSongRows", () => {
 
   it("sorts by plays, first and last; a song never played sorts last", () => {
     expect(pageSongRows(rows, query({ sort: "plays" })).rows.map((r) => r.id)).toEqual([2, 1, 4, 3]);
-    // A year-only date sorts before every dated show that year.
+    // The first and last shows sort by their place in the show order, not by their dates.
     expect(pageSongRows(rows, query({ sort: "first" })).rows.map((r) => r.id)).toEqual([2, 4, 1, 3]);
     expect(pageSongRows(rows, query({ sort: "last" })).rows.map((r) => r.id)).toEqual([1, 2, 4, 3]);
   });

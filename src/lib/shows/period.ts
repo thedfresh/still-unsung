@@ -3,9 +3,11 @@
  * range `/1978--1980` or `/1978-05--1978-08`. The range uses "--", the ISO 8601 form of a time
  * interval that is safe in a path. Pure: no database, no React.
  *
- * A show matches a period when its whole known date lies inside it. A show dated only "1978"
- * is in `/1978`, but not in `/1978-05`: the archive does not know its month.
+ * A show matches a period when its whole known date lies inside it (`liesWithin`,
+ * `src/lib/order/date-range.ts`). A show dated only "1978" is in `/1978`, but not in `/1978-05`:
+ * the archive does not know its month.
  */
+import { endsBeforeStart } from "@/lib/order/date-range";
 import { dateWords } from "@/lib/shows/public-words";
 
 /** One end of a period: a year, a year and month, or a full date. */
@@ -43,16 +45,6 @@ export function parseBound(text: string): DateBound | null {
   return { year, month, day };
 }
 
-/** The first key a bound covers: a missing month or day counts from 0. */
-export function lowKey(bound: DateBound): number {
-  return bound.year * 10000 + (bound.month ?? 0) * 100 + (bound.day ?? 0);
-}
-
-/** The last key a bound covers: a missing month or day counts to 99. */
-export function highKey(bound: DateBound): number {
-  return bound.year * 10000 + (bound.month ?? 99) * 100 + (bound.day ?? 99);
-}
-
 const two = (n: number) => String(n).padStart(2, "0");
 
 /** A bound as address text: "1978", "1978-05" or "1978-05-13". */
@@ -80,7 +72,7 @@ export function parsePeriod(text: string): Period | null {
   const from = parseBound(parts[0] ?? "");
   const to = parts.length === 2 ? parseBound(parts[1] ?? "") : from;
   if (!from || !to) return null;
-  if (lowKey(from) > highKey(to)) return null;
+  if (endsBeforeStart(from, to)) return null;
   return { from, to };
 }
 

@@ -1,6 +1,7 @@
 import { LIST_TABLES, modelInfo } from "@/lib/content-access";
 import { bareLabel, changedFields, filledFields, isPrivateText, notKeyFields, showValue, withType, type Row } from "@/lib/changes/labels";
 import { fieldLink, groupHref, hrefPart, linksOf, recordHref, targetType, type ReadoutLink } from "@/lib/changes/readout-links";
+import { compareNames } from "@/lib/order/names";
 
 /**
  * The readout: one plain-words view of what a set of changes adds and changes. The MCP preview
@@ -170,7 +171,7 @@ function visibility(type: string, row: Row | null): string | null {
 function inModelOrder<T extends [string, ...unknown[]]>(type: string, entries: T[]): T[] {
   const order = Object.keys(modelInfo(type)?.fields ?? {});
   const rank = (field: string) => (order.includes(field) ? order.indexOf(field) : order.length);
-  return [...entries].sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]));
+  return [...entries].sort((a, b) => rank(a[0]) - rank(b[0]) || compareNames(a[0], b[0]));
 }
 
 /** The fields of a new record, in words. A default or an empty value has no line. */

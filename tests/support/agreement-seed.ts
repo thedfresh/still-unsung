@@ -7,11 +7,12 @@ import { addSegment, addSet, addShow, entity, row, songWorkKind, type ShowSpec, 
  * surface (song page, show list filter, show page, admin) gives the same answer on it.
  * Names carry a random suffix. Synthetic data only.
  *
- * The song is in every show below, in date order:
+ * The song is in every show below, in the show order (the IDs run against it: see the seed):
  * - `yearOnly`: a show dated 1979 only; the song complete.
- * - `early`: 1979-03-10, the early show; the song complete, and a reprise of it later in the set.
- * - `late`: 1979-03-10, the late show; a medley container (a segment of the medley work) holds
- *   the song and the other song.
+ * - `early`: 1979-03-10, labelled "Early", with no order on the date; the song complete, and a
+ *   reprise of it later in the set.
+ * - `late`: 1979-03-10, labelled "Late", made before the early show; a medley container (a
+ *   segment of the medley work) holds the song and the other song.
  * - `fragment`: 1979-04-02; the song as a fragment only.
  * - `privateSegment`: 1979-05-05; the song in a private segment, the other song public, and the
  *   song again as a public segment inside a private container (private through its parent).
@@ -77,18 +78,17 @@ export async function seedAgreement(): Promise<AgreementFixture> {
     return { id, slug, segment };
   };
 
-  const yearOnly = await show("yearOnly", { date: [1979] });
-  await yearOnly.segment({ workId: works.song });
-
-  const early = await show("early", { date: [1979, 3, 10], orderOnDate: 1, timeLabel: "Early" });
-  const earlyFirst = await early.segment({ workId: works.song });
-  await early.segment({ workId: works.other });
-  const earlyReprise = await early.segment({ workId: works.song });
-
-  const late = await show("late", { date: [1979, 3, 10], orderOnDate: 2, timeLabel: "Late" });
+  // The late show is made before the early show, and the year-only show last, so their IDs run
+  // against the show order: only the order rule (the labels, the partial date) puts them right.
+  const late = await show("late", { date: [1979, 3, 10], timeLabel: "Late" });
   const container = await late.segment({ workId: works.medley });
   const inContainer = await late.segment({ workId: works.song, parentId: container });
   await late.segment({ workId: works.other, parentId: container });
+
+  const early = await show("early", { date: [1979, 3, 10], timeLabel: "Early" });
+  const earlyFirst = await early.segment({ workId: works.song });
+  await early.segment({ workId: works.other });
+  const earlyReprise = await early.segment({ workId: works.song });
 
   const fragmentShow = await show("fragment", { date: [1979, 4, 2] });
   await fragmentShow.segment({ workId: works.other });
@@ -109,6 +109,9 @@ export async function seedAgreement(): Promise<AgreementFixture> {
   await canceled.segment({ workId: works.song });
 
   const canceledEmpty = await show("canceledEmpty", { date: [1979, 7, 7], status: "CANCELED", withSet: false });
+
+  const yearOnly = await show("yearOnly", { date: [1979] });
+  await yearOnly.segment({ workId: works.song });
 
   const all = { yearOnly, early, late, fragment: fragmentShow, privateSegment: privateShow, privateSet: privateSetShow, canceled, canceledEmpty };
   const pick = <T>(f: (s: (typeof all)[AgreementCase]) => T) =>

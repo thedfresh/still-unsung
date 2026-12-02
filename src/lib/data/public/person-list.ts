@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { foldName } from "@/lib/fold-name";
+import { compareNames } from "@/lib/order/names";
 import { appearancesOf, showsByBand, type LineupFact } from "@/lib/people/appearances";
 import { pagePersonRows, personSortName, type SortablePerson } from "@/lib/people/person-list";
 import type { PersonListQuery } from "@/lib/validation/people-list";
@@ -31,7 +32,7 @@ export async function listPublicPeople(query: PersonListQuery, db: PrismaClient 
     if (query.who === "musicians" && own.length === 0 && instruments.length === 0) return [];
     const appearances = appearancesOf(own, byBand, counted);
     const bandIds = [...new Set([...own, ...appearances].flatMap((row) => (row.bandId === null ? [] : [row.bandId])))];
-    const named = bandIds.flatMap((id) => bandLink(bands.get(id)) ?? []).sort((a, b) => a.name.localeCompare(b.name));
+    const named = bandIds.flatMap((id) => bandLink(bands.get(id)) ?? []).sort((a, b) => compareNames(a.name, b.name));
     if (needle && ![person.name, ...instruments, ...named.map((band) => band.name)].some((text) => foldName(text).includes(needle))) return [];
     return [
       {

@@ -133,6 +133,9 @@ export interface PublicSongRow {
   plays: number;
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
+  /** The places of the first and the last show in the show order: for the sort only, never shown. */
+  firstOrdinal: number | null;
+  lastOrdinal: number | null;
 }
 
 export interface PublicSongList {

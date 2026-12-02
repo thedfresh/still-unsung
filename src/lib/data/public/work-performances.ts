@@ -1,7 +1,6 @@
 import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { gapsOf, neighboursOf } from "@/lib/works/neighbours";
-import { compareShowLabels } from "@/lib/works/song-words";
 import { publicName } from "@/lib/data/visibility";
 import { loadCountedShowOrder, loadShowLabels, loadShowSegments, loadWorkPlays, type ShowLabelRow } from "./work-plays";
 import type { PublicPerformances, PublicShowLabel } from "./work-types";
@@ -29,7 +28,7 @@ export function showLabelOf(row: ShowLabelRow): PublicShowLabel {
 }
 
 /**
- * Every time the work was played, by the counting rules (item 80): one row per show, in date order,
+ * Every time the work was played, by the counting rules (item 80): one row per show, in the show order,
  * with the song before and after and the gap since the time before (A3.3). Five queries, whatever
  * the number of shows. The neighbours are read for the rows of the asked page only.
  */
@@ -37,13 +36,11 @@ export async function getPublicWorkPerformances(workId: number, page = 1, db: Pr
   const plays = await loadWorkPlays(db, workId);
   const [labelRows, order] = await Promise.all([loadShowLabels(db, plays.map((play) => play.showId)), loadCountedShowOrder(db)]);
   const labels = new Map(labelRows.map((row) => [row.id, showLabelOf(row)]));
-  const position = new Map(order.map((id, i) => [id, i]));
-  const dated = plays
-    .flatMap((play) => {
-      const show = labels.get(play.showId);
-      return show ? [{ ...play, show }] : [];
-    })
-    .sort((a, b) => (position.get(a.showId) ?? 0) - (position.get(b.showId) ?? 0) || compareShowLabels(a.show, b.show));
+  // The plays come in the show order.
+  const dated = plays.flatMap((play) => {
+    const show = labels.get(play.showId);
+    return show ? [{ ...play, show }] : [];
+  });
   const pages = Math.max(1, Math.ceil(dated.length / PERFORMANCES_PER_PAGE));
   const current = Math.min(Math.max(1, page), pages);
   const shown = dated.slice((current - 1) * PERFORMANCES_PER_PAGE, current * PERFORMANCES_PER_PAGE);

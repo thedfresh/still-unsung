@@ -1,6 +1,8 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { joinShowOrder, startDateOrderBy } from "@/lib/data/order";
 import { ENTITY_FLAG, isPublicSql, PUBLIC_ENTITY } from "@/lib/data/visibility";
-import { DATE_PARTS, JOIN, publicRead, SHOW_LINE } from "./selects";
+import { sortByName } from "@/lib/order/names";
+import { DATE_PARTS, INSTRUMENT_NAMES, JOIN, publicRead, SHOW_LINE } from "./selects";
 
 /**
  * The queries behind the public band pages (HSA-254). Each function is one query. Every select is
@@ -59,13 +61,13 @@ export interface BandShowOrderRow {
   showId: number;
 }
 
-/** The counted shows of one band, in date order (a missing part sorts first, as in the show order). */
+/** The counted shows of one band, in the show order. */
 export function loadBandShowOrder(db: PrismaClient, bandId: number): Promise<BandShowOrderRow[]> {
   return db.$queryRaw<BandShowOrderRow[]>(Prisma.sql`
     ${BAND_SHOWS}
-    SELECT sh.id AS "showId" FROM shows sh JOIN pairs p ON p."showId" = sh.id AND p."bandId" = ${bandId}::int
-    ORDER BY COALESCE(sh."dateYear", 0), COALESCE(sh."dateMonth", 0), COALESCE(sh."dateDay", 0),
-      COALESCE(sh."orderOnDate", 0), sh.id`);
+    SELECT p."showId" AS "showId" FROM pairs p ${joinShowOrder('p."showId"')}
+    WHERE p."bandId" = ${bandId}::int
+    ORDER BY so.ordinal`);
 }
 
 /** The band's name and flags. Public fields only. */
@@ -91,25 +93,25 @@ export function loadBandMembers(db: PrismaClient, bandId: number) {
   return db.lineupEntry.findMany({
     ...JOIN,
     where: { bandId, absent: false, ...PUBLIC_ENTITY, person: PUBLIC_ENTITY },
-    orderBy: [{ dateYear: { sort: "asc", nulls: "first" } }, { id: "asc" }],
+    orderBy: startDateOrderBy(),
     select: {
       id: true,
       ...DATE_PARTS,
       sings: true,
       person: { select: { id: true, slug: true, name: true } },
-      instruments: { orderBy: { id: "asc" }, select: { instrument: { select: { displayName: true } } } },
+      instruments: INSTRUMENT_NAMES,
     },
   });
 }
 
-/** The public works written for the band (item 55), with the certainty of the claim. */
-export function loadWorksWrittenFor(db: PrismaClient, bandId: number) {
-  return db.work.findMany({
+/** The public works written for the band (item 55), with the certainty of the claim, in the one name sort. */
+export async function loadWorksWrittenFor(db: PrismaClient, bandId: number) {
+  const works = await db.work.findMany({
     ...JOIN,
     where: { writtenForBandId: bandId, ...PUBLIC_ENTITY },
-    orderBy: { title: "asc" },
     select: { id: true, title: true, slug: true, writtenForCertainty: true },
   });
+  return sortByName(works, (work) => work.title);
 }
 
 /** What a show line needs from a show: its date, the name it used and what it was billed as. */

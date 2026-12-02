@@ -16,6 +16,7 @@ import {
 } from "./show-queries";
 import { buildLevel, groupNotes } from "./show-segments";
 import type { PublicDateParts, PublicRecording, PublicSet, PublicShow, PublicShowLink } from "./show-types";
+import { joinShowOrder, ordinalOfShowSql } from "@/lib/data/order";
 import { isPublicSql, isShown, PUBLIC_ENTITY, publicName } from "@/lib/data/visibility";
 
 function buildRecordings(show: PublicShowRow, links: RecordingLinkRow[]): PublicRecording[] {
@@ -161,28 +162,17 @@ export async function listPublicShowAddresses(db: PrismaClient = getPrisma()): P
   return rows.flatMap((row) => (row.slug ? [{ slug: row.slug, updatedAt: row.updatedAt }] : []));
 }
 
-/**
- * The previous and the next public show in date order. A year-only date comes before every dated
- * show of that year, and shows of one date follow `orderOnDate`, then the ID (CONVENTIONS section 4).
- */
+/** The previous and the next public show in the one show order (CONVENTIONS section 4). */
 export async function getAdjacentPublicShows(
   id: number,
   db: PrismaClient = getPrisma(),
 ): Promise<{ prev: PublicShowLink | null; next: PublicShowLink | null }> {
-  const columns = (alias: string) =>
-    `COALESCE(${alias}."dateYear", 0), COALESCE(${alias}."dateMonth", 0), COALESCE(${alias}."dateDay", 0), COALESCE(${alias}."orderOnDate", 0), ${alias}.id`;
-  const key = (alias: string) => Prisma.raw(`ROW(${columns(alias)})`);
-  const subquery = Prisma.raw(`SELECT ${columns("c")} FROM shows c`);
   const find = async (before: boolean) => {
     const rows = await db.$queryRaw<{ slug: string }[]>(Prisma.sql`
-      SELECT s.slug FROM shows s
+      SELECT s.slug FROM shows s ${joinShowOrder("s.id")}
       WHERE s.slug IS NOT NULL AND ${isPublicSql("s.id")}
-        AND ${key("s")} ${Prisma.raw(before ? "<" : ">")} (${subquery} WHERE c.id = ${id})
-      ORDER BY COALESCE(s."dateYear", 0) ${Prisma.raw(before ? "DESC" : "ASC")},
-               COALESCE(s."dateMonth", 0) ${Prisma.raw(before ? "DESC" : "ASC")},
-               COALESCE(s."dateDay", 0) ${Prisma.raw(before ? "DESC" : "ASC")},
-               COALESCE(s."orderOnDate", 0) ${Prisma.raw(before ? "DESC" : "ASC")},
-               s.id ${Prisma.raw(before ? "DESC" : "ASC")}
+        AND so.ordinal ${Prisma.raw(before ? "<" : ">")} ${ordinalOfShowSql(id)}
+      ORDER BY so.ordinal ${Prisma.raw(before ? "DESC" : "ASC")}
       LIMIT 1`);
     return rows[0] ?? null;
   };

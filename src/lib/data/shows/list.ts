@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
+import { showOrderBy } from "@/lib/data/order";
 import { placeIdsInside } from "@/lib/data/places";
 import { publicHref, type ShowsFilter } from "@/lib/record-links";
 import { shortDate } from "@/lib/shows/review-words";
@@ -90,7 +91,7 @@ async function filterNames(filter: ShowsFilter, db: PrismaClient): Promise<ShowL
 }
 
 /**
- * One page of shows, newest first. A plain query: no trigram index work yet. Three queries
+ * One page of shows in the one show order, newest first by default. A plain query: no trigram index work yet. Three queries
  * (the count, the shows, the sets with their segment counts), whatever the page holds.
  */
 export async function listShows(
@@ -100,7 +101,6 @@ export async function listShows(
   sort: ShowSort = "newest",
   filter: ShowsFilter = {},
 ): Promise<ShowList> {
-  const dir = sort === "newest" ? "desc" : "asc";
   const where: Prisma.ShowWhereInput = { AND: [searchWhere(query), await filterWhere(filter, db)] };
   const total = await db.show.count({ where });
   const pageCount = Math.max(1, Math.ceil(total / SHOWS_PER_PAGE));
@@ -108,13 +108,7 @@ export async function listShows(
   const shows = await db.show.findMany({
     ...JOIN,
     where,
-    orderBy: [
-      { dateYear: { sort: dir, nulls: "last" } },
-      { dateMonth: { sort: dir, nulls: "last" } },
-      { dateDay: { sort: dir, nulls: "last" } },
-      { orderOnDate: { sort: dir, nulls: "last" } },
-      { id: dir },
-    ],
+    orderBy: showOrderBy(sort === "newest" ? "desc" : "asc"),
     skip: (current - 1) * SHOWS_PER_PAGE,
     take: SHOWS_PER_PAGE,
     select: {

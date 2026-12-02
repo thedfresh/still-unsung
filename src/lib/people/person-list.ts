@@ -3,7 +3,7 @@
  * no React. The search, the sort and the page live in the address, so every view is a plain link.
  */
 import type { PublicPersonList, PublicPersonRow } from "@/lib/data/public/band-types";
-import { compareNames } from "@/lib/sort-name";
+import { compareNames } from "@/lib/order/names";
 import type { PersonListQuery } from "@/lib/validation/people-list";
 
 /** A list longer than 200 rows is split into pages (CONVENTIONS section 8). */

@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { ENTITY_FLAG, NOTE_FLAG, PUBLIC_ENTITY, PUBLIC_ENTITY_ROW, PUBLIC_NOTE } from "@/lib/data/visibility";
-import { DATE_PARTS, JOIN, NAMED } from "./selects";
+import { DATE_PARTS, INSTRUMENT_NAMES, JOIN, NAMED } from "./selects";
 
 /**
  * The second group of queries behind the public show page: the lineup, the kinds of evidence,
@@ -49,7 +49,7 @@ export function loadLineup(db: PrismaClient, scope: LineupScope) {
       absent: true,
       memberOverride: true,
       person: PERSON_LINE,
-      instruments: { orderBy: { id: "asc" }, select: { instrument: { select: { displayName: true } } } },
+      instruments: INSTRUMENT_NAMES,
     },
   });
 }

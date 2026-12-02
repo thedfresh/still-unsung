@@ -1,7 +1,8 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import type { LineupFact, ShowFact } from "@/lib/people/appearances";
+import { joinShowOrder } from "@/lib/data/order";
 import { ENTITY_FLAG, isNoneOrPublicSql, isPublicSql, PUBLIC_ENTITY } from "@/lib/data/visibility";
-import { JOIN } from "./selects";
+import { INSTRUMENT_NAMES, JOIN } from "./selects";
 import { COUNTED_SHOW_ROWS } from "./band-queries";
 
 /**
@@ -9,10 +10,12 @@ import { COUNTED_SHOW_ROWS } from "./band-queries";
  * is explicit and lists only what the pages show. It never selects a private field (the schema's
  * `PRIVATE` marks, such as `email`), a private note or a citation's excerpt.
  */
-/** Every counted show with its band and date: the base of the appearance rules. A few thousand rows. */
+/** Every counted show with its band, date and order: the base of the appearance rules. A few thousand rows. */
 export function loadCountedShowFacts(db: PrismaClient): Promise<ShowFact[]> {
   return db.$queryRaw<ShowFact[]>(Prisma.sql`
-    SELECT sh.id, sh."bandId", sh."dateYear", sh."dateMonth", sh."dateDay" ${COUNTED_SHOW_ROWS}`);
+    WITH counted AS (SELECT sh.id, sh."bandId", sh."dateYear", sh."dateMonth", sh."dateDay" ${COUNTED_SHOW_ROWS})
+    SELECT c.id, c."bandId", c."dateYear", c."dateMonth", c."dateDay", so.ordinal
+    FROM counted c ${joinShowOrder("c.id")}`);
 }
 
 type LineupRaw = Omit<LineupFact, "instruments"> & { instruments: string[] | null };
@@ -52,7 +55,7 @@ const PERSON_LINE = {
   firstName: true,
   lastName: true,
   ...ENTITY_FLAG,
-  defaultInstruments: { orderBy: { id: "asc" }, select: { instrument: { select: { displayName: true } } } },
+  defaultInstruments: INSTRUMENT_NAMES,
 } as const;
 
 /** The person page's own row, by slug. Null when no public person has the slug. */

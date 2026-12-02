@@ -5,7 +5,7 @@ import { idsByOtherName } from "@/lib/data/picker";
 import { showsWithWork } from "@/lib/data/shows/list";
 import { DEFAULT_PLACE_TYPE, ENTITIES_PER_PAGE, type EntityKind, type EntitySort } from "@/lib/entity-lists";
 import { adminHref, showsListHref } from "@/lib/record-links";
-import { compareNames } from "@/lib/sort-name";
+import { compareNames } from "@/lib/order/names";
 
 export interface EntityRow {
   id: number;

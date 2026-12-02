@@ -46,9 +46,11 @@ moves the code deletes its entries. Never add an entry; move the code instead.
   `scripts/guardrails/lint-rules.test.ts`)
   - *Folder boundaries:* a file of one record type (`src/components/ui/<type>/`,
     `src/lib/data/public/<type>*.ts`) never imports a file of another type.
-  - *Rule identifiers:* `isPublic`, `includeInStats`, the show-status and extent values, and a
-    comparison, range or sort on `dateYear`, `dateMonth` or `dateDay` appear only in the owner
-    folder of that rule (visibility, counting, wording or order).
+  - *Rule identifiers:* `isPublic`, `includeInStats`, the show-status and extent values, a
+    comparison, range or sort on `dateYear`, `dateMonth` or `dateDay`, and a name sort
+    (`localeCompare`, a Prisma sort on `name`, `title` or `displayName`) appear only in the owner
+    folder of that rule (visibility, counting, wording or order). A check that a date part is
+    known (`dateYear === null`) is not an order and is allowed everywhere.
   - *Raw SQL:* `$queryRaw`, `$executeRaw` (and their `Unsafe` forms), `Prisma.sql`,
     `Prisma.raw` and `Prisma.join` only in the foundation folders under `src/lib/data/`.
 - **Agreement test** (`tests/db/agreement.test.ts`, fixture `tests/support/agreement-seed.ts`).
@@ -70,6 +72,9 @@ there. Add the row in the ticket that builds the module.
 |---|---|---|
 | Visibility: is this record public, through its parent too? | The database views of `prisma/migrations/20261202120000_record_visibility/migration.sql`, read through `src/lib/data/visibility/filters.ts` (Prisma) and `src/lib/data/visibility/sql.ts` (raw SQL) | Lint (rule identifiers: `isPublic` only in the visibility folders and the listed admin files); `tests/db/visibility.test.ts`; `tests/db/agreement.test.ts` |
 | Privacy: which fields are never public, and which the agent never sets | The schema's `PRIVATE` and `AGENT-READ-ONLY` marks, copied into `src/lib/content-model.json` and read by `src/lib/visibility/private-fields.ts` | `src/lib/visibility/private-fields.test.ts` |
+| Show order: which show comes first (lists, previous and next, first and last, gaps) | The database view `show_order` of `prisma/migrations/20261202130000_show_order/migration.sql`, read through `src/lib/data/order/filters.ts` (`showOrderBy`, Prisma) and `src/lib/data/order/sql.ts` (`joinShowOrder`, raw SQL); code with the ordinals compares them with `src/lib/order/show-order.ts` | Lint (rule identifiers: a comparison, range or sort on `dateYear`, `dateMonth` or `dateDay` only in the order folders); `tests/db/show-order.test.ts`; `tests/db/agreement.test.ts` |
+| Partial-date range: does a date lie inside a range (a period, a year page, a membership) | `src/lib/order/date-range.ts` (`liesWithin`, `mayOverlap`); in raw SQL `withinDatesSql` (`src/lib/data/order/sql.ts`) | `src/lib/order/date-range.test.ts`; `tests/db/show-order.test.ts` (the SQL form agrees) |
+| Name sort: a leading article and punctuation ignored | `src/lib/order/names.ts` (`compareNames`, `sortByName`); in raw SQL the function `sort_name` through `nameSortSql` (`src/lib/data/order/sql.ts`) | Lint (rule identifiers: `localeCompare` and a Prisma sort on `name`, `title` or `displayName` only in the order folders); `src/lib/order/names.test.ts`; `tests/db/show-order.test.ts` (the SQL form agrees) |
 
 ## 1. Where code goes
 
@@ -87,7 +92,7 @@ there. Add the row in the ticket that builds the module.
 
 - Unit tests sit next to their source as `*.test.ts`. (test: Vitest finds them) Test layers,
   mocks and test data: [TESTING.md](TESTING.md).
-- File names are kebab-case: `show-card.tsx`, `sort-name.ts`. Components export PascalCase
+- File names are kebab-case: `show-card.tsx`, `date-range.ts`. Components export PascalCase
   names. (build: `eslint-plugin-check-file` for file names; review for the exports)
 - Import with the `@/` alias, not long relative paths (more than one `../`).
   (build: ESLint `no-restricted-imports`)
@@ -192,9 +197,29 @@ forms and list pages, and each copy drifted.
 - **Partial dates** (`src/lib/partial-date.ts`): a date may have a year only, a year and month,
   or a full date. One type, one Zod schema and one formatter for display. Never fill a missing
   month or day with 1 in a stored or displayed date. (review)
-- **Show order** (unchecked until the order foundation, HSA-270, lands). A year-only show sorts
-  before the dated shows of its year. A month-only show sorts before the dated shows of its
-  month. On one date the order is: no label first, then early, then late. (review)
+- **Show order** (HSA-270). One order for every show, the database view `show_order`: each show
+  has an ordinal. Every list, previous and next show, first and last show and gap sorts by it,
+  through `showOrderBy` or `joinShowOrder` (catalogue above). The order:
+  - A show with no year comes first. A year-only show sorts before the dated shows of its year.
+    A month-only show sorts before the dated shows of its month.
+  - On one date (or one partial date): the stored order on the date (`orderOnDate`) first. Then
+    compare start times; a show with a start time goes before a show without one. Then the label:
+    no label, then afternoon, then early, then late, then any other label (today only
+    midnight).
+  - Several year-only shows in one year, or month-only shows in one month, keep a fixed order,
+    set by the number at the end of the slug (`1961-07-xx-2`). The ID breaks any last tie.
+  - The ordinal is internal: never shown, never stored, never computed in a route or form. It
+    changes when a show is added.
+  (build: the lint rule; test: `tests/db/show-order.test.ts`, `tests/db/agreement.test.ts`)
+- **Partial-date ranges** (HSA-270). A partial date covers a span: "1978" is all of 1978. A show
+  is in a period (a year page, a period address, the show list's date filter) when its whole
+  known date lies inside it (`liesWithin`). A band member covers a show when some of the show's
+  span may fall inside the membership's dates (`mayOverlap`); an open end runs on. Both use
+  `src/lib/order/date-range.ts`. (test: `src/lib/order/date-range.test.ts`)
+- **Name sort** (HSA-270). Every list of names sorts with `compareNames` or `sortByName`
+  (`src/lib/order/names.ts`): a leading article ("The", "A", "An") and leading punctuation are
+  ignored. Raw SQL that must sort names before a limit uses `nameSortSql`. Prisma never sorts by a
+  name. (build: the lint rule; test: `src/lib/order/names.test.ts`)
 - **Slugs** (unchecked until the slug foundation lands). Public pages never compute a slug; they
   read the stored one. A changed slug keeps a redirect from the old address. (review)
 - **Three-state booleans:** many flags are `true`, `false` or `null`, and `null` means "not
@@ -523,8 +548,8 @@ kind of change (data-model items 19, 42, 87, 102, 109).
 - **Catalogue lists** (works, people, bands, places). One generic page,
   `src/app/admin/[kind]/page.tsx`, driven by `src/lib/entity-lists.ts` and
   `src/lib/data/entity-lists.ts`: a search box, a sort and 50 rows to a page. Name sorts ignore
-  leading punctuation and a leading "The", "A" and "An" (`sortName` in `src/lib/sort-name.ts`; the sort runs in code on the
-  matching names, because no column holds the folded form). Each row links to a read-only record
+  leading punctuation and a leading "The", "A" and "An" (`compareNames` in `src/lib/order/names.ts`; the sort runs in code on the
+  matching names, because no column holds the folded form; section 4, *Name sort*). Each row links to a read-only record
   page, `src/app/admin/[kind]/[id]/page.tsx`, which may show private fields. The shows list has
   its own page because it sorts by date, and links the public page when the show has one.
   `src/proxy.ts` gives an unknown record ID a real 404.
@@ -728,7 +753,7 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   address, only a list with no search is indexed, and `src/proxy.ts` gives an unknown or private
   slug a real 404. **One rule for the shows of a
   person** (`src/lib/people/appearances.ts`, pure; the same rules as the show page's lineup, item
-  84): a member of a band on the dates of the member's entry, a guest from an entry on the show, a
+  84): a member of a band on the dates of the member's entry (`mayOverlap`, section 4), a guest from an entry on the show, a
   set or a segment, a hand override, and no appearance at a show the person was absent from. The
   page and the list both call `appearancesOf`, so the numbers agree. The lineup is read in one SQL
   query that keeps public entries (through their show, set or segment) of public people and public
@@ -740,7 +765,7 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   `tests/e2e/public-bands.spec.ts`, `src/lib/people/*.test.ts`)
 
 - **The show list and the period pages** (HSA-251). `/shows` lists the public shows with a page, in
-  date order, 100 to a page, under a heading per year. Each show is a **show card**
+  the show order (section 4), 100 to a page, under a heading per year. Each show is a **show card**
   (`src/components/ui/show/show-card.tsx`): the date, the place, the band, the status and the
   **compact setlist** (`src/lib/shows/compact-setlist.ts`): songs only, one line per set, a song once
   per show by the counting rules of `numbering.ts`, "›" for a segue, and the fragments named after
@@ -759,7 +784,7 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   (`src/lib/shows/period.ts`). `src/proxy.ts` rewrites them to `/years/<period>`, sends
   `/years/<period>` and a range of one bound to the short address, gives a path that starts with
   four digits but is no real period a 404, and sends `/shows?date=<period>` with no other filter
-  to the period page. A show is in a period when its whole known date lies inside it: a show dated
+  to the period page. A show is in a period when its whole known date lies inside it (`liesWithin`, section 4): a show dated
   "1978" is in `/1978`, not in `/1978-05`. No top-level path, old or new, may start with four
   digits (test: `period.test.ts` reads `src/app`). **Today's shows** (A2.7) are on the home page:
   the date in New York time (`TODAY_TIME_ZONE`), at most ten cards and a link to `/shows?on=`. The

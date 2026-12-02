@@ -48,6 +48,8 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
       plays: row?.plays ?? 0,
       first: row ? (labels.get(row.firstId) ?? null) : null,
       last: row ? (labels.get(row.lastId) ?? null) : null,
+      firstOrdinal: row?.firstOrdinal ?? null,
+      lastOrdinal: row?.lastOrdinal ?? null,
     };
   });
   return pageSongRows(rows, query);

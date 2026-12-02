@@ -1,8 +1,11 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { FOLD_FROM, FOLD_TO } from "@/lib/fold-name";
+import { sortByName } from "@/lib/order/names";
 import type { ShowFact } from "@/lib/people/appearances";
+import { joinShowOrder, nameSortSql, withinDatesSql } from "@/lib/data/order";
 import { ENTITY_FLAG, isPublicSql, PUBLIC_ENTITY } from "@/lib/data/visibility";
 import { JOIN, publicRead, SHOW_LINE } from "./selects";
+import { SET_LINE } from "./show-queries";
 
 /**
  * The queries behind the public show list (HSA-251). Each function is one query. Every select is
@@ -15,7 +18,7 @@ import { JOIN, publicRead, SHOW_LINE } from "./selects";
 /** The filters of the list, resolved to keys and IDs. `null` means "no filter". */
 export interface ShowListFilter {
   all: boolean;
-  /** The first and the last date key a show's whole date must lie between (`period.ts`). */
+  /** The first and the last date key a show's whole date must lie between (`startKey`, `endKey`). */
   fromKey: number | null;
   toKey: number | null;
   onMonth: number | null;
@@ -47,15 +50,10 @@ function playedIn(workIds: number[]): Prisma.Sql {
       AND seg.delivery IS DISTINCT FROM 'RECORDING_PLAYED')`;
 }
 
-/** The low and high key of a show's date: a missing month or day covers the whole year or month. */
-const LOW = Prisma.sql`(sh."dateYear" * 10000 + COALESCE(sh."dateMonth", 0) * 100 + COALESCE(sh."dateDay", 0))`;
-const HIGH = Prisma.sql`(sh."dateYear" * 10000 + COALESCE(sh."dateMonth", 99) * 100 + COALESCE(sh."dateDay", 99))`;
-
 function conditions(filter: ShowListFilter): Prisma.Sql {
   const parts: Prisma.Sql[] = [];
   if (!filter.all) parts.push(Prisma.sql`sh.status NOT IN ('SPURIOUS', 'CANCELED') AND (sht.id IS NULL OR sht."includeInStats")`);
-  if (filter.fromKey !== null) parts.push(Prisma.sql`sh."dateYear" IS NOT NULL AND ${LOW} >= ${filter.fromKey}::int`);
-  if (filter.toKey !== null) parts.push(Prisma.sql`sh."dateYear" IS NOT NULL AND ${HIGH} <= ${filter.toKey}::int`);
+  if (filter.fromKey !== null || filter.toKey !== null) parts.push(withinDatesSql("sh", filter.fromKey, filter.toKey));
   if (filter.onMonth !== null && filter.onDay !== null) {
     parts.push(Prisma.sql`sh."dateMonth" = ${filter.onMonth}::int AND sh."dateDay" = ${filter.onDay}::int`);
   }
@@ -79,7 +77,7 @@ function filtered(filter: ShowListFilter): Prisma.Sql {
       SELECT p.id FROM places p JOIN tree ON p."parentId" = tree.id
     ),
     base AS (
-      SELECT sh.id, sh."dateYear", sh."dateMonth", sh."dateDay", sh."orderOnDate"
+      SELECT sh.id, sh."dateYear"
       FROM shows sh
       LEFT JOIN show_types sht ON sht.id = sh."showTypeId"
       WHERE sh.slug IS NOT NULL AND ${isPublicSql("sh.id")} ${conditions(filter)}
@@ -99,7 +97,7 @@ export interface ShowOrderRow {
   dateYear: number | null;
 }
 
-/** The shows that pass every filter, chips included, in date order (a missing part sorts first). */
+/** The shows that pass every filter, chips included, in the show order. */
 export function loadShowListOrder(db: PrismaClient, filter: ShowListFilter): Promise<ShowOrderRow[]> {
   const chips = filter.chips
     ? Prisma.sql`WHERE b.id IN (
@@ -108,8 +106,8 @@ export function loadShowListOrder(db: PrismaClient, filter: ShowListFilter): Pro
     : Prisma.empty;
   return db.$queryRaw<ShowOrderRow[]>(Prisma.sql`
     ${filtered(filter)}
-    SELECT b.id, b."dateYear" FROM base b ${chips}
-    ORDER BY COALESCE(b."dateYear", 0), COALESCE(b."dateMonth", 0), COALESCE(b."dateDay", 0), COALESCE(b."orderOnDate", 0), b.id`);
+    SELECT b.id, b."dateYear" FROM base b ${joinShowOrder("b.id")} ${chips}
+    ORDER BY so.ordinal`);
 }
 
 export interface ChipCountRow {
@@ -154,7 +152,7 @@ export function findWorks(db: PrismaClient, text: string): Promise<NameMatchRow[
     WHERE ${isPublicSql("w.id")}
       AND (${folded(Prisma.sql`w.title`)} LIKE ${inside}
         OR EXISTS (SELECT 1 FROM unnest(w."shownOtherNames") AS o WHERE ${folded(Prisma.sql`o`)} LIKE ${inside}))
-    ORDER BY w.title, w.id`);
+    ORDER BY ${nameSortSql(Prisma.sql`w.title`)}, w.title, w.id`);
 }
 
 /** Public places with a public name that holds the folded text, with their latest public name. */
@@ -176,7 +174,7 @@ export function findBands(db: PrismaClient, text: string): Promise<NameMatchRow[
     SELECT b.id, b.name, b.slug FROM bands b
     WHERE ${isPublicSql("b.id")}
       AND (${folded(Prisma.sql`b.name`)} LIKE ${inside} OR ${folded(Prisma.sql`COALESCE(b."displayName", '')`)} LIKE ${inside})
-    ORDER BY b.name, b.id`);
+    ORDER BY ${nameSortSql(Prisma.sql`b.name`)}, b.name, b.id`);
 }
 
 /** Public people whose name holds the folded text. Only the name: never a private field. */
@@ -184,15 +182,16 @@ export function findPeople(db: PrismaClient, text: string): Promise<NameMatchRow
   return findBy(db, text, (inside) => Prisma.sql`
     SELECT pp.id, pp.name, pp.slug FROM people pp
     WHERE ${isPublicSql("pp.id")} AND ${folded(Prisma.sql`pp.name`)} LIKE ${inside}
-    ORDER BY pp.name, pp.id`);
+    ORDER BY ${nameSortSql(Prisma.sql`pp.name`)}, pp.name, pp.id`);
 }
 
-/** The shows of the list's base with their band and date: what the appearance rules need. */
+/** The shows of the list's base with their band, date and order: what the appearance rules need. */
 export function loadListShowFacts(db: PrismaClient, all: boolean): Promise<ShowFact[]> {
   const counted = all ? Prisma.empty : Prisma.sql`AND sh.status NOT IN ('SPURIOUS', 'CANCELED') AND (sht.id IS NULL OR sht."includeInStats")`;
   return db.$queryRaw<ShowFact[]>(Prisma.sql`
-    SELECT sh.id, sh."bandId", sh."dateYear", sh."dateMonth", sh."dateDay"
+    SELECT sh.id, sh."bandId", sh."dateYear", sh."dateMonth", sh."dateDay", so.ordinal
     FROM shows sh
+    ${joinShowOrder("sh.id")}
     LEFT JOIN show_types sht ON sht.id = sh."showTypeId"
     WHERE sh.slug IS NOT NULL AND ${isPublicSql("sh.id")} ${counted}`);
 }
@@ -230,18 +229,14 @@ export function loadCardSets(db: PrismaClient, showIds: number[]) {
     ...JOIN,
     where: { showId: { in: showIds }, ...PUBLIC_ENTITY },
     orderBy: [{ showId: "asc" }, { position: "asc" }],
-    select: {
-      id: true,
-      showId: true,
-      setType: { select: { name: true, displayName: true, includeInStats: true } },
-      band: { select: { name: true, ...ENTITY_FLAG } },
-    },
+    select: { id: true, showId: true, ...SET_LINE },
   });
 }
 
-/** Every public band, for the chips: Hunter's own bands each get one. */
-export function loadChipBands(db: PrismaClient) {
-  return db.band.findMany({ where: PUBLIC_ENTITY, orderBy: { name: "asc" }, select: { id: true, slug: true, name: true, isHunterBand: true } });
+/** Every public band, for the chips, in the one name sort: Hunter's own bands each get one. */
+export async function loadChipBands(db: PrismaClient) {
+  const bands = await db.band.findMany({ where: PUBLIC_ENTITY, select: { id: true, slug: true, name: true, isHunterBand: true } });
+  return sortByName(bands, (band) => band.name);
 }
 
 export type CardShowRow = Awaited<ReturnType<typeof loadCardShows>>[number];

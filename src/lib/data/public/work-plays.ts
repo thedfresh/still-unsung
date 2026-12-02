@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { joinShowOrder } from "@/lib/data/order";
 import { ENTITY_FLAG, isPublicSql, PUBLIC_ENTITY } from "@/lib/data/visibility";
 import { DATE_PARTS, NAMED, publicRead } from "./selects";
 
@@ -26,33 +27,34 @@ const COUNTED = Prisma.sql`
     AND seg.extent IN ('COMPLETE', 'PARTIAL')
     AND seg.delivery IS DISTINCT FROM 'RECORDING_PLAYED'`;
 
-/** The date order of shows (as for the previous and next show): a missing part sorts first. */
-const ORDER_KEYS = Prisma.sql`
-  COALESCE(sh."dateYear", 0) AS y, COALESCE(sh."dateMonth", 0) AS m, COALESCE(sh."dateDay", 0) AS d,
-  COALESCE(sh."orderOnDate", 0) AS o`;
-
 export interface PlayStatsRow {
   workId: number;
   plays: number;
   firstId: number;
   lastId: number;
+  /** The places of the first and the last show in the show order, for a sort by them. */
+  firstOrdinal: number;
+  lastOrdinal: number;
 }
 
-/** For each work with a counted play: the number of shows, and the first and the last show. */
+/** For each work with a counted play: the number of shows, and the first and the last show in the show order. */
 export function loadPlayStats(db: PrismaClient, workId?: number): Promise<PlayStatsRow[]> {
   const one = workId === undefined ? Prisma.empty : Prisma.sql`AND seg."workId" = ${workId}`;
   return db.$queryRaw<PlayStatsRow[]>(Prisma.sql`
-    WITH plays AS (SELECT DISTINCT seg."workId" AS "workId", sh.id AS "showId", ${ORDER_KEYS} ${COUNTED} ${one})
-    SELECT "workId", count(*)::int AS plays,
-      (array_agg("showId" ORDER BY y, m, d, o, "showId"))[1] AS "firstId",
-      (array_agg("showId" ORDER BY y DESC, m DESC, d DESC, o DESC, "showId" DESC))[1] AS "lastId"
-    FROM plays GROUP BY "workId"`);
+    WITH plays AS (SELECT DISTINCT seg."workId" AS "workId", sh.id AS "showId" ${COUNTED} ${one})
+    SELECT p."workId", count(*)::int AS plays,
+      (array_agg(p."showId" ORDER BY so.ordinal))[1] AS "firstId",
+      (array_agg(p."showId" ORDER BY so.ordinal DESC))[1] AS "lastId",
+      min(so.ordinal)::int AS "firstOrdinal",
+      max(so.ordinal)::int AS "lastOrdinal"
+    FROM plays p ${joinShowOrder('p."showId"')} GROUP BY p."workId"`);
 }
 
-/** Every show with at least one counted play, in date order. A gap counts the shows in this list. */
+/** Every show with at least one counted play, in the show order. A gap counts the shows in this list. */
 export async function loadCountedShowOrder(db: PrismaClient): Promise<number[]> {
   const rows = await db.$queryRaw<{ id: number }[]>(Prisma.sql`
-    SELECT DISTINCT sh.id AS id, ${ORDER_KEYS} ${COUNTED} ORDER BY y, m, d, o, id`);
+    WITH played AS (SELECT DISTINCT sh.id AS id ${COUNTED})
+    SELECT p.id FROM played p ${joinShowOrder("p.id")} ORDER BY so.ordinal`);
   return rows.map((row) => row.id);
 }
 
@@ -62,12 +64,15 @@ export interface WorkPlayRow {
   segmentId: number;
 }
 
-/** The shows where the work has a counted play, one row each, with its first counted segment. */
+/** The shows where the work has a counted play, one row each in the show order, with its first counted segment. */
 export function loadWorkPlays(db: PrismaClient, workId: number): Promise<WorkPlayRow[]> {
   return db.$queryRaw<WorkPlayRow[]>(Prisma.sql`
-    SELECT DISTINCT ON (sh.id) sh.id AS "showId", seg.id AS "segmentId"
-    ${COUNTED} AND seg."workId" = ${workId}
-    ORDER BY sh.id, st.position, seg."sortKey"`);
+    WITH plays AS (
+      SELECT DISTINCT ON (sh.id) sh.id AS "showId", seg.id AS "segmentId"
+      ${COUNTED} AND seg."workId" = ${workId}
+      ORDER BY sh.id, st.position, seg."sortKey"
+    )
+    SELECT p."showId", p."segmentId" FROM plays p ${joinShowOrder('p."showId"')} ORDER BY so.ordinal`);
 }
 
 /** The date, place and address of public shows, for a line that names and links a show. */

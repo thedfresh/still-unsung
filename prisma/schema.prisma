@@ -367,6 +367,18 @@ view RecordVisibility {
   @@map("record_visibility")
 }
 
+/// HSA-270: the one show order, a database view (migration `20261202130000_show_order`). Every
+/// show has an ordinal, 1 for the first: by date, a missing year, month or day first; then the
+/// order on the date, the start time, the label (none, afternoon, early, late, other), the slug number, the ID.
+/// Internal: never shown.
+view ShowOrder {
+  id      Int  @unique
+  ordinal Int
+  show    Show @relation(fields: [id], references: [id])
+
+  @@map("show_order")
+}
+
 // =============================================================================
 // SHOWS (proposal section 2, "Shows")
 // =============================================================================
@@ -432,6 +444,10 @@ model Show {
   bill       BillEntry[]
   groups     ShowGroupMember[]
   lineup     LineupEntry[]
+
+  /// HSA-270: the show's place in the one show order. Sort by it only through
+  /// `src/lib/data/order/`.
+  order ShowOrder?
 
   @@index([dateYear, dateMonth, dateDay])
   @@index([placeId])

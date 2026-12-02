@@ -3,6 +3,7 @@ import { AppError } from "@/lib/errors";
 import { IMPORT_RULES_SLUG } from "@/lib/import-rules";
 import { CHANGES_PAGE_SIZE } from "@/lib/data/changes/list";
 import { PUBLIC_ENTITY } from "@/lib/data/visibility";
+import { sortByName } from "@/lib/order/names";
 
 /**
  * The agent import rules: the body and the `rev` to cite in an update. Read on every call, never
@@ -30,11 +31,11 @@ export async function getPublicGuidePage(slug: string) {
 
 /** Public guide pages for the site map and for search. Private pages are left out. */
 export async function listPublicGuidePages() {
-  return getPrisma().guidePage.findMany({
+  const pages = await getPrisma().guidePage.findMany({
     where: PUBLIC_ENTITY,
-    orderBy: { title: "asc" },
     select: { id: true, title: true, slug: true },
   });
+  return sortByName(pages, (page) => page.title);
 }
 
 export interface ImportRulesView {

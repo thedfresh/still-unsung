@@ -62,13 +62,15 @@ export function loadPublicSets(db: PrismaClient, showId: number) {
     ...JOIN,
     where: { showId, ...PUBLIC_ENTITY },
     orderBy: { position: "asc" },
-    select: {
-      id: true,
-      setType: { select: { name: true, displayName: true, includeInStats: true } },
-      band: { select: { name: true, ...ENTITY_FLAG } },
-    },
+    select: { id: true, ...SET_LINE },
   });
 }
+
+/** What a public set shows: its type and its band. The show page and the show cards share it. */
+export const SET_LINE = {
+  setType: { select: { name: true, displayName: true, includeInStats: true } },
+  band: { select: { name: true, ...ENTITY_FLAG } },
+} as const;
 
 /**
  * The shape of the segments of the public sets, private ones included but only as structure: the

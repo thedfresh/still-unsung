@@ -5,6 +5,9 @@ import { ENTITY_FLAG, PUBLIC_ENTITY } from "@/lib/data/visibility";
 /** Read a record with its relations in one query (`relationLoadStrategy`, HSA-163). */
 export const JOIN = { relationLoadStrategy: "join" } as const;
 
+/** The instruments of a lineup entry or a person, in the order they were entered. */
+export const INSTRUMENT_NAMES = { orderBy: { id: "asc" }, select: { instrument: { select: { displayName: true } } } } as const;
+
 /** A related record's name and whether it is public, for `publicName`. */
 export const NAMED = { select: { name: true, ...ENTITY_FLAG } } as const;
 

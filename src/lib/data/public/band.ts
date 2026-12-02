@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { compareNames } from "@/lib/sort-name";
+import { compareNames } from "@/lib/order/names";
 import {
   loadAllBands,
   loadBandCounts,
