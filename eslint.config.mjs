@@ -23,7 +23,7 @@ const prismaRestriction = [
   },
 ];
 
-// The cache functions that take a tag. The tag must come from src/lib/cache-tags.ts.
+// The cache functions that take a tag. A tag is never a string literal; the tag module is built in HSA-277.
 const tagCall = "CallExpression[callee.name=/^(cacheTag|updateTag|revalidateTag)$/]";
 
 const eslintConfig = defineConfig([
@@ -52,16 +52,15 @@ const eslintConfig = defineConfig([
       "no-restricted-imports": ["error", { patterns: [longRelative] }],
     },
   },
-  // Cache tags come from src/lib/cache-tags.ts, never from a string literal (section 5).
+  // A cache tag is never a string literal; the tag module is built in HSA-277 (section 5).
   {
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/lib/cache-tags.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",
         ...[`${tagCall} > Literal`, `${tagCall} > TemplateLiteral`].map((selector) => ({
           selector,
-          message: "Take cache tags from src/lib/cache-tags.ts, not a string literal.",
+          message: "A cache tag is never a string literal; the tag module is built in HSA-277.",
         })),
       ],
     },

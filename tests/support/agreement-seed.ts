@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { query } from "./auth-fixtures";
-import { entity, row } from "./public-song-seed";
+import { addSegment, addSet, addShow, entity, row, songWorkKind, type ShowSpec, type SongSpec } from "./show-builder";
 
 /**
  * The agreement fixture (docs/CONVENTIONS.md, "Guardrails"): one invented archive with the hard
@@ -16,8 +15,9 @@ import { entity, row } from "./public-song-seed";
  * - `fragment`: 1979-04-02; the song as a fragment only.
  * - `privateSegment`: 1979-05-05; the song in a private segment, the other song public.
  * - `canceled`: 1979-06-06; a canceled show with the song complete in its setlist.
+ * - `canceledEmpty`: 1979-07-07; a canceled show with no setlist at all (the common real case).
  */
-export type AgreementCase = "yearOnly" | "early" | "late" | "fragment" | "privateSegment" | "canceled";
+export type AgreementCase = "yearOnly" | "early" | "late" | "fragment" | "privateSegment" | "canceled" | "canceledEmpty";
 
 export interface AgreementFixture {
   tag: string;
@@ -29,23 +29,9 @@ export interface AgreementFixture {
   segments: { earlyFirst: number; earlyReprise: number; container: number; inContainer: number; fragment: number; private: number };
 }
 
-interface ShowSpec {
-  date: [number, number?, number?];
-  orderOnDate?: number;
-  timeLabel?: string;
-  status?: "TOOK_PLACE" | "CANCELED";
-}
-
-interface SegmentSpec {
-  workId: number;
-  extent?: "COMPLETE" | "PARTIAL" | "FRAGMENT";
-  isPublic?: boolean;
-  parentId?: number;
-}
-
 export async function seedAgreement(): Promise<AgreementFixture> {
   const tag = randomBytes(4).toString("hex");
-  const workKindId = await row("work_kinds", ["name", "tickedByDefault"], [`song ${tag}`, true], false);
+  const workKindId = await songWorkKind();
   const setTypeId = await row("set_types", ["name", "displayName"], [`set ${tag}`, ""], false);
 
   const workSlugs = { song: `agreement-song-${tag}`, other: `agreement-other-${tag}`, medley: `agreement-medley-${tag}` };
@@ -60,26 +46,16 @@ export async function seedAgreement(): Promise<AgreementFixture> {
     medley: await work(`Agreement Medley ${tag}`, workSlugs.medley),
   };
 
-  let sortKey = 0;
-  const show = async (key: AgreementCase, spec: ShowSpec) => {
-    const id = await entity("SHOW");
+  // A show, with a setlist only when `withSet` is true. Segments take sort keys in call order.
+  const show = async (key: AgreementCase, spec: Omit<ShowSpec, "slug" | "year" | "month" | "day"> & { date: [number, number?, number?]; withSet?: boolean }) => {
     const [year, month = null, day = null] = spec.date;
     const slug = `${[year, month, day].filter((n) => n !== null).map((n) => String(n).padStart(2, "0")).join("-")}-${key.toLowerCase()}-${tag}`;
-    await row(
-      "shows",
-      ["id", "slug", "dateYear", "dateMonth", "dateDay", "orderOnDate", "timeLabel", "status"],
-      [id, slug, year, month, day, spec.orderOnDate ?? null, spec.timeLabel ?? null, spec.status ?? "TOOK_PLACE"],
-    );
-    const setId = await entity("SET");
-    await row("sets", ["id", "showId", "position", "setTypeId"], [setId, id, 1, setTypeId]);
-    const segment = async (s: SegmentSpec) => {
-      const segmentId = await entity("SEGMENT", s.isPublic ?? true);
+    const id = await addShow({ ...spec, slug, year, month, day });
+    const setId = spec.withSet === false ? null : await addSet(id, setTypeId);
+    let sortKey = 0;
+    const segment = async (s: SongSpec) => {
       sortKey += 1;
-      await query(
-        `INSERT INTO segments (id, "setId", "parentId", "sortKey", "workId", extent, "updatedAt") VALUES ($1, $2, $3, $4, $5, $6::"Extent", now())`,
-        [segmentId, setId, s.parentId ?? null, String(sortKey).padStart(4, "0"), s.workId, s.extent ?? "COMPLETE"],
-      );
-      return segmentId;
+      return addSegment(setId!, String(sortKey).padStart(4, "0"), s);
     };
     return { id, slug, segment };
   };
@@ -108,7 +84,9 @@ export async function seedAgreement(): Promise<AgreementFixture> {
   const canceled = await show("canceled", { date: [1979, 6, 6], status: "CANCELED" });
   await canceled.segment({ workId: works.song });
 
-  const all = { yearOnly, early, late, fragment: fragmentShow, privateSegment: privateShow, canceled };
+  const canceledEmpty = await show("canceledEmpty", { date: [1979, 7, 7], status: "CANCELED", withSet: false });
+
+  const all = { yearOnly, early, late, fragment: fragmentShow, privateSegment: privateShow, canceled, canceledEmpty };
   const pick = <T>(f: (s: (typeof all)[AgreementCase]) => T) =>
     Object.fromEntries(Object.entries(all).map(([k, v]) => [k, f(v)])) as Record<AgreementCase, T>;
 

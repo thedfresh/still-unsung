@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { query } from "./auth-fixtures";
+import { addNote, entity, listValue } from "./show-builder";
 
 /**
  * Invented places and shows for the place page tests (HSA-253), written with plain SQL so the
@@ -25,23 +26,6 @@ export interface PublicPlaceFixture {
   visible: string[];
   /** Text that must never appear in any public read or page. */
   secret: string[];
-}
-
-async function entity(kind: string, isPublic = true): Promise<number> {
-  return (await query<{ id: number }>(`INSERT INTO entities (kind, "isPublic") VALUES ($1::"EntityKind", $2) RETURNING id`, [kind, isPublic]))[0].id;
-}
-
-async function listValue(table: string, key: string, value: string, extra: Record<string, unknown> = {}): Promise<number> {
-  const columns = [key, ...Object.keys(extra)];
-  const values = [value, ...Object.values(extra)];
-  const marks = values.map((_, i) => `$${i + 1}`).join(", ");
-  await query(`INSERT INTO ${table} (${columns.map((c) => `"${c}"`).join(", ")}) VALUES (${marks}) ON CONFLICT DO NOTHING`, values);
-  return (await query<{ id: number }>(`SELECT id FROM ${table} WHERE "${key}" = $1`, [value]))[0].id;
-}
-
-async function note(body: string, isPublic: boolean, entityId: number): Promise<void> {
-  const id = (await query<{ id: number }>(`INSERT INTO notes (body, "isPublic", "updatedAt") VALUES ($1, $2, now()) RETURNING id`, [body, isPublic]))[0].id;
-  await query(`INSERT INTO note_attachments ("noteId", "entityId") VALUES ($1, $2)`, [id, entityId]);
 }
 
 /** A place with its names (oldest first). Returns the place ID and the name IDs. */
@@ -132,10 +116,10 @@ export async function seedPublicPlaces(): Promise<PublicPlaceFixture> {
   await show(`1985-01-01-place-hidden-${tag}`, 1985, 1, { placeId: hidden.id, placeNameId: hidden.nameIds[0] });
 
   // Notes on the name (the reason for the change) and on the place; written about; an outside link.
-  await note(`The hall was sold in 1978 ${tag}`, true, hall.nameIds[1]);
-  await note(secret.nameNote, false, hall.nameIds[1]);
-  await note(`Public place note ${tag}`, true, hall.id);
-  await note(secret.note, false, hall.id);
+  await addNote(`The hall was sold in 1978 ${tag}`, true, hall.nameIds[1]);
+  await addNote(secret.nameNote, false, hall.nameIds[1]);
+  await addNote(`Public place note ${tag}`, true, hall.id);
+  await addNote(secret.note, false, hall.id);
   const sourceKind = await listValue("source_kinds", "name", "book");
   const sourceId = await entity("SOURCE");
   await query(`INSERT INTO sources (id, key, title, "sourceKindId", "dateYear", "updatedAt") VALUES ($1, $2, $3, $4, 1990, now())`, [sourceId, `key-${sourceId}`, `Hall History ${tag}`, sourceKind]);

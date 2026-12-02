@@ -31,6 +31,11 @@ describe("the agreement fixture", () => {
     expect([early.dateYear, early.dateMonth, early.dateDay]).toEqual([late.dateYear, late.dateMonth, late.dateDay]);
     expect([early.orderOnDate, late.orderOnDate]).toEqual([1, 2]);
     expect(byId.get(fixture.shows.canceled)!.status).toBe("CANCELED");
+    expect(byId.get(fixture.shows.canceledEmpty)!.status).toBe("CANCELED");
+    expect(await db.set.count({ where: { showId: fixture.shows.canceledEmpty } })).toBe(0);
+    expect(await db.set.count({ where: { showId: fixture.shows.canceled } })).toBe(1);
+    const kind = await db.work.findUniqueOrThrow({ where: { id: fixture.works.song }, select: { workKind: { select: { name: true } } } });
+    expect(kind.workKind.name).toBe("song");
 
     const segments = await db.segment.findMany({
       where: { id: { in: Object.values(fixture.segments) } },

@@ -190,6 +190,11 @@ forms and list pages, and each copy drifted.
 - **Partial dates** (`src/lib/partial-date.ts`): a date may have a year only, a year and month,
   or a full date. One type, one Zod schema and one formatter for display. Never fill a missing
   month or day with 1 in a stored or displayed date. (review)
+- **Show order** (unchecked until the order foundation, HSA-270, lands). A year-only show sorts
+  before the dated shows of its year. A month-only show sorts before the dated shows of its
+  month. On one date the order is: no label first, then early, then late. (review)
+- **Slugs** (unchecked until the slug foundation lands). Public pages never compute a slug; they
+  read the stored one. A changed slug keeps a redirect from the old address. (review)
 - **Three-state booleans:** many flags are `true`, `false` or `null`, and `null` means "not
   known". Store them as nullable columns with no default. Validate with
   `z.boolean().nullable()`. Edit them with a three-option control (Yes, No, Not known), never a
