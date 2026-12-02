@@ -6,14 +6,68 @@ a change that breaks one. To change a rule, change this file in its own pull req
 Each rule says how it is enforced: **build** (type check or lint fails `npm run build`),
 **test** (a test fails), or **review** (a person or agent checks it in the pull request).
 
-Rules marked *built with its first user* describe code that does not exist yet. The first
-ticket that needs it builds it once, in the place named here.
-
 Sign-in, roles and headers are in section 10. The wider security review (HSA-135) may add more.
 
 The app runs as one process. During a deploy the old and the new process overlap for a few
 seconds, and each has its own cache. A second long-running process would first need a shared
 cache handler.
+
+## Principles
+
+Five engineering principles (user, 2026-12-01). They come before every rule below. The
+foundations work (HSA-267) moves today's code onto them.
+
+1. **One decision, one place.** When two parts of the system (public pages, admin, MCP, import)
+   would make the same decision about the data (what counts, what is public, what a record is
+   called, what order things go in, how a value reads), it is one function or one database view
+   that everyone calls. Stored facts are only read.
+2. **Shared before second use.** A decision gets its shared home before a second part needs it.
+   Extracting it is part of the second ticket, never a follow-up.
+3. **Shared code lives where it can be found:** in a folder named for its job, never in the file
+   of its first user. One record type's folder never imports from another type's folder.
+4. **Every rule names its check:** a test, a lint rule, or a named item on the duplication
+   review. Mark a rule with no check as unchecked. Checks are static and fast.
+5. **The documents describe what exists.** This file lists only built, checked modules and
+   rules. Planned work lives in Jira.
+
+### Guardrails
+
+These checks enforce the principles. Each exception list holds today's files only: a ticket that
+moves the code deletes its entries. Never add an entry; move the code instead.
+
+- **Copy detector.** `scripts/guardrails/copies.mjs` runs jscpd (pinned) in `npm run build`: on
+  `src/` and `scripts/` at 35 tokens and 4 lines, and on the tests at 70 tokens and 8 lines.
+  A clone that is not in its baseline (`copies-baseline-code.json`, `copies-baseline-tests.json`)
+  fails the build. After you remove copies, run `node scripts/guardrails/copies.mjs --prune` and
+  commit the smaller baseline; `--prune` never adds a clone. (build; test:
+  `scripts/guardrails/copies.test.ts`)
+- **Lint by syntax tree** (`scripts/guardrails/lint-rules.mjs`; folders and exceptions in
+  `lint-config.mjs` and `lint-exceptions.mjs`). Applies to `src/`, not to tests. (build; test:
+  `scripts/guardrails/lint-rules.test.ts`)
+  - *Folder boundaries:* a file of one record type (`src/components/ui/<type>/`,
+    `src/lib/data/public/<type>*.ts`) never imports a file of another type.
+  - *Rule identifiers:* `isPublic`, `includeInStats`, the show-status and extent values, and a
+    comparison, range or sort on `dateYear`, `dateMonth` or `dateDay` appear only in the owner
+    folder of that rule (visibility, counting, wording or order).
+  - *Raw SQL:* `$queryRaw`, `$executeRaw` (and their `Unsafe` forms), `Prisma.sql`,
+    `Prisma.raw` and `Prisma.join` only in the foundation folders under `src/lib/data/`.
+- **Agreement test** (`tests/db/agreement.test.ts`, fixture `tests/support/agreement-seed.ts`).
+  One seeded database with the hard cases. Each foundation adds the assertion that every
+  surface (song page, show list filter, show page, admin) gives the same answer. It is the one
+  accepted exception to "static and fast". (test)
+- **Shared-modules line.** Every pull request description has a line that starts
+  `Shared modules used or created:` and names them, or says "none". The agent's
+  `scripts/open-pr.mjs` refuses a description without it. (test: `scripts/pr-body.test.ts`)
+- **Catalogue test.** `scripts/guardrails/catalogue.test.ts` reads the table below and fails
+  when a path in it does not exist. (test)
+
+## Catalogue of shared modules
+
+One row per decision about the data: the one module that makes it, and the check that keeps it
+there. Add the row in the ticket that builds the module.
+
+| Decision | Module | Check |
+|---|---|---|
 
 ## 1. Where code goes
 
@@ -22,7 +76,7 @@ cache handler.
 | `src/app/` | Routes only: pages, layouts, route handlers, Server Actions. Keep them thin. |
 | `src/lib/data/` | The data access layer: one file per entity, all Prisma reads and writes. |
 | `src/lib/validation/` | Zod schemas for input, shared by forms, Server Actions and API routes. |
-| `src/lib/` (other files) | Shared helpers: errors, IDs, dates, slugs, cache tags, formatters. |
+| `src/lib/` (other files) | Shared helpers: errors, IDs, dates, formatters. |
 | `src/components/ui/` | Shared UI components, used by public pages and admin. |
 | `src/components/admin/` | Admin-only components. |
 | `tests/e2e/` | Playwright and axe tests. |
@@ -31,7 +85,7 @@ cache handler.
 
 - Unit tests sit next to their source as `*.test.ts`. (test: Vitest finds them) Test layers,
   mocks and test data: [TESTING.md](TESTING.md).
-- File names are kebab-case: `event-card.tsx`, `sort-date.ts`. Components export PascalCase
+- File names are kebab-case: `show-card.tsx`, `sort-name.ts`. Components export PascalCase
   names. (build: `eslint-plugin-check-file` for file names; review for the exports)
 - Import with the `@/` alias, not long relative paths (more than one `../`).
   (build: ESLint `no-restricted-imports`)
@@ -104,9 +158,8 @@ Every API route and Server Action reports errors with the same shape, from `src/
   mechanism. Every editable record has an `updatedAt` column that Prisma sets on each write.
   The edit form carries the `updatedAt` it loaded, as a hidden field. The data layer writes
   only if `updatedAt` still matches. If no row changes, it raises `conflict`, and the form says
-  the record changed since it was opened. `defineAction`, `useEntityForm` and the data layer
-  build this in once. (test: a database test with the first editable entity; review until
-  then.) Adding `updatedAt` to every table is also a data-model design requirement (HSA-28,
+  the record changed since it was opened. `defineAction` and the data layer build this in once.
+  (test: a database test with the first editable entity; review until then.) Adding `updatedAt` to every table is also a data-model design requirement (HSA-28,
   HSA-35).
 - Never send `error.message`, a Prisma error, SQL or a stack trace to the client. `toErrorBody`
   logs unknown errors on the server and returns only "Something went wrong." (test)
@@ -117,7 +170,7 @@ Every API route and Server Action reports errors with the same shape, from `src/
 These come from the old app's lessons. There, the same code was copied into dozens of routes,
 forms and list pages, and each copy drifted.
 
-- **`defineAction` (Server Actions)** — built in `src/lib/actions.ts` (HSA-33), except the cache-tag refresh and the `updatedAt` check, which the first cached editable entity adds.
+- **`defineAction` (Server Actions)** — built in `src/lib/actions.ts` (HSA-33), except the cache-tag refresh and the `updatedAt` check, which are not built.
   It takes a Zod schema, the required role, the data-layer call and the cache tags to refresh.
   It validates, checks the role, runs the call, refreshes the tags and returns
   `{ ok: true, data }` or `{ ok: false, error }` in the shape from section 3. It also builds in
@@ -132,75 +185,39 @@ forms and list pages, and each copy drifted.
 - **`defineRoute` (API routes)** — built in `src/lib/api.ts` (HSA-33), except Zod parsing of input, which the first route with input adds. The same
   steps for route handlers: parse params, query and body with Zod, check the role, set
   `Cache-Control`, map errors with `toErrorBody`. (review)
-- **`useEntityForm` (admin forms)** — *built with its first user*, in `src/lib/use-entity-form.ts`.
-  One form hook on top of React's `useActionState`. It carries the hidden `updatedAt` field and
-  shows the conflict message. It shows field errors from `fields`, keeps
-  the input after an error and marks the form as busy while it saves. No admin form writes its
-  own save logic. (review)
-- **Config-driven admin lists** — *built with its first user*, in
-  `src/components/admin/admin-list.tsx`. One list component; each entity gives it a config:
-  columns, filters, default sort and the data-layer call. No hand-written list pages. (review)
+### Domain helpers
 
-### Domain helpers, built once
-
-Each helper lives in one file in `src/lib/`, has unit tests and is the only way to do its job.
-They are *built with their first user*, after the data model (HSA-28, HSA-35) settles the
-fields. (review)
-
-- **Slugs** (`src/lib/slugs.ts`): one `slugify` for every entity, and one way to resolve a
-  collision that relies on the database's unique index. Public pages never compute slugs; they
-  read the stored slug. A changed slug keeps a redirect from the old one.
-- **Sort dates** (`src/lib/sort-date.ts`): the stored sort key is always computed by this
-  helper from the partial date, the show timing and the slug number. Never compute it in a
-  route or a form. The sort key is internal: it may use placeholder values to get the order
-  right, and it is never shown or treated as a real date. The order is:
-  - A year-only date sorts before every dated show that year. A year and month sorts before the
-    dated shows in that month.
-  - Several year-only shows in one year keep a fixed order, set by the number in the slug.
-    The same holds for several year-and-month shows in one month.
-  - Shows on the same day: if both have a start time, compare start times. Otherwise compare
-    the labels: no label, then early, then late. If still tied, the show with a start time
-    goes first.
 - **Partial dates** (`src/lib/partial-date.ts`): a date may have a year only, a year and month,
   or a full date. One type, one Zod schema and one formatter for display. Never fill a missing
-  month or day with 1 in a stored or displayed date. (The sort key above is the one place a
-  placeholder is allowed.)
-- **Three-state booleans** (`src/lib/tri-state.ts`): many flags are `true`, `false` or `null`,
-  and `null` means "not known". Store them as nullable columns with no default. Validate with
+  month or day with 1 in a stored or displayed date. (review)
+- **Three-state booleans:** many flags are `true`, `false` or `null`, and `null` means "not
+  known". Store them as nullable columns with no default. Validate with
   `z.boolean().nullable()`. Edit them with a three-option control (Yes, No, Not known), never a
   checkbox. Never coerce `null`: no `?? false`, `!!value` or `Boolean(value)` on these fields.
+  (review)
 
 ## 5. Caching and revalidation
 
 The old app showed stale pages after admin edits. The cause was never fully pinned down: a
-proxy cache, missing revalidation calls, or both. The new app has one cache, with explicit rules
-and a test.
+proxy cache, missing revalidation calls, or both.
+
+No page is cached yet, and no cache-tag module exists (HSA-277 builds the cache). What holds
+today: the build rule below, the proxy rule, `Cache-Control` on API routes, and the lint rule on
+cache tags.
 
 - The app uses Next.js Cache Components (`cacheComponents: true`). Cache data in the data layer
   with `"use cache"`, always with a `cacheLife` and a `cacheTag`. (review)
-- Cache tags come from one module, `src/lib/cache-tags.ts` (*built with its first user*), for
-  example `event` for all events and `event:42` for one event. Never write a tag as a string
-  literal anywhere else. (build: ESLint `no-restricted-syntax` on `cacheTag`, `updateTag` and
-  `revalidateTag` calls)
-- Every write refreshes the tags it affects, through `defineAction`. Use `updateTag` in Server
-  Actions so the editor sees the change at once. (review)
+- Never write a cache tag as a string literal. (build: ESLint `no-restricted-syntax` on
+  `cacheTag`, `updateTag` and `revalidateTag` calls)
 - **No database content in the build.** The build runs in CI against an empty database, so
   content baked into the build would be wrong. A page that shows database content calls
   `await connection()` (or reads request data) before the cached read. The cache then fills at
   request time. (build: CI runs `npm run build` with a database address that fails on any
   connection, so a page that reads the database at build time breaks the build)
-- Writes from outside the app (changesets, the data import) end with a call to a protected
-  cache-refresh route. That route is *built with its first user*. It uses
-  `revalidateTag(tag, { expire: 0 })`, not `updateTag` (which only works in Server Actions), so
-  the cache entry expires at once and the next visitor sees new data. (review)
 - The proxy in front of the app (nginx) does not cache pages or API responses. It may cache
   `/_next/static/`, whose file names change with every build. (review of the deploy config)
 - API routes set `Cache-Control` themselves: `no-store` unless a route documents otherwise.
   (review)
-- **Stale-data test.** The first cached public page brings an e2e test that loads the page,
-  changes the record through the admin action, loads the page again and expects the new value.
-  Each new cached page adds its case. This test proves that edits show up; it does not check
-  the build rule above. (test)
 
 ## 6. Database and migrations
 
@@ -258,13 +275,16 @@ first public pages exist; a page that misses one needs a reason in its pull requ
 Run these. All must pass.
 
 ```bash
-npm run build      # type check, lint (no warnings allowed), production build
+npm run build      # type check, lint (no warnings allowed), copy detector, production build
 npm test           # unit, component, then database tests (needs the test database)
 npm run test:e2e   # when pages change
 ```
 
 `npm run test:unit`, `npm run test:component` and `npm run test:db` run each part alone. Which tests a change needs:
 [TESTING.md](TESTING.md).
+
+The pull request description has the `Shared modules used or created:` line (*Guardrails*
+above).
 
 **Agent runs** (the Claude agent workflow, user 2026-12-01) run the build, `npm test` and only
 the browser specs their change adds or touches (`npx playwright test <files>`), in the
@@ -629,7 +649,10 @@ its `Entity.isPublic` is true (`visibility.ts`).
   place of the sources line. Its rules live in `src/lib/shows/sources.ts`; its two extra reads
   run only for that view (`show-sources.ts`). It is read-only and never says "verified" (item 29).
 - **Not cached yet.** The page reads fresh on each request, because nothing refreshes a cache after
-  an agent edit (section 5). The first cached public page adds the tags and the stale-data test.
+  an agent edit (section 5).
+- **Counting is not in one place yet.** Each page below counts plays and shows in its own query,
+  and the copies disagree. The foundations work (HSA-267) moves all counting to one module. Do not
+  copy a page's counting into new code.
 - **Song pages** (HSA-252). `/songs` lists the public works whose kind counts by default (song,
   instrumental), with the times played, the first and the last show (`work-list.ts`). Search,
   sort, filter and page are in the address (`songListParamsSchema`, `src/lib/works/song-list.ts`);
@@ -638,11 +661,7 @@ its `Entity.isPublic` is true (`visibility.ts`).
   (`work.ts`, `work-queries.ts`): the other names from `getPublicWork`, credits, usual singer,
   notes, versions and variants by name (no wording is selected), the sources that carry the work,
   "written about in", outside links and a suite's parts (item 143). `src/proxy.ts` gives an unknown
-  or private slug a real 404. **One counting rule for plays** (`work-plays.ts`, plain SQL): a public
-  segment in a public set of a public show, complete or partial, not a recording played on air, not
-  in a set type that never counts, once per show; the same rule as `numbering.ts`. The gap is the
-  number of counted shows in between. Rules still open in HSA-29 (show status, show type, partial
-  dates) are not applied, and the pages say "the counts are provisional". Page text (item 144)
+  or private slug a real 404. The pages say "the counts are provisional". Page text (item 144)
   waits for its field (HSA-246). (test: `tests/db/public-songs.test.ts`,
   `tests/e2e/public-songs.spec.ts`, `src/lib/works/*.test.ts`)
 
@@ -657,10 +676,7 @@ its `Entity.isPublic` is true (`visibility.ts`).
   and its shows. Each level is a page of its own and is in the sitemap. `getPublicPlacePage`
   (`place.ts`, `place-queries.ts`) reads it in a fixed number of queries; `src/proxy.ts` gives an
   unknown or private slug a real 404. A private place never shows in a chain, a list or a count
-  line. **One counting rule for the shows of a place** (`place-queries.ts`, plain SQL; item 80): a
-  public show with a place, not spurious or canceled, and not of a show type that stays out of the
-  stats (a studio date). A count at a place includes every place inside it (HSA-185), so the number
-  and the list of shows on a page always agree. **Names in order and their use (item 81):** each
+  line. A count at a place includes every place inside it (HSA-185). **Names in order and their use (item 81):** each
   name shows with the count, the first and the last show that used it, worked out from the shows at
   the place itself. A show with no name of its own counts for the latest name. No date is typed. A
   public note on a name shows under it. "Written about in", the outside links (verified IDs only)
@@ -679,9 +695,7 @@ its `Entity.isPublic` is true (`visibility.ts`).
   part played (member or guest) and the instruments, the songs sung, the credits, the notes and the
   same foot sections. Lists and pages follow the place pages: the search, sort and page live in the
   address, only a list with no search is indexed, and `src/proxy.ts` gives an unknown or private
-  slug a real 404. **One counting rule for the shows of a band** (`band-queries.ts`, plain SQL): a
-  public show that is not spurious or canceled and not of a show type that stays out of the stats,
-  once per show, where the show or one of its sets names the band. **One rule for the shows of a
+  slug a real 404. **One rule for the shows of a
   person** (`src/lib/people/appearances.ts`, pure; the same rules as the show page's lineup, item
   84): a member of a band on the dates of the member's entry, a guest from an entry on the show, a
   set or a segment, a hand override, and no appearance at a show the person was absent from. The

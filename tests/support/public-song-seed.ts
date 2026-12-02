@@ -28,12 +28,12 @@ export interface PublicSongFixture {
   secret: string[];
 }
 
-async function entity(kind: string, isPublic = true): Promise<number> {
+export async function entity(kind: string, isPublic = true): Promise<number> {
   return (await query<{ id: number }>(`INSERT INTO entities (kind, "isPublic") VALUES ($1::"EntityKind", $2) RETURNING id`, [kind, isPublic]))[0].id;
 }
 
 /** Insert a row. A record table has `updatedAt`; a list table (`stamp` false) has none. */
-async function row(table: string, columns: string[], values: unknown[], stamp = true): Promise<number> {
+export async function row(table: string, columns: string[], values: unknown[], stamp = true): Promise<number> {
   const names = [...columns.map((c) => `"${c}"`), ...(stamp ? ['"updatedAt"'] : [])].join(", ");
   const marks = [...values.map((_, i) => `$${i + 1}`), ...(stamp ? ["now()"] : [])].join(", ");
   return (await query<{ id: number }>(`INSERT INTO "${table}" (${names}) VALUES (${marks}) RETURNING id`, values))[0].id;

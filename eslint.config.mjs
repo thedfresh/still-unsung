@@ -2,6 +2,8 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import checkFile from "eslint-plugin-check-file";
+import { FOLDER_BOUNDARIES, RAW_SQL, RULE_IDENTIFIERS } from "./scripts/guardrails/lint-config.mjs";
+import guardrails from "./scripts/guardrails/lint-rules.mjs";
 
 // Long relative paths: use the `@/` alias instead. One `../` is fine.
 const longRelative = {
@@ -62,6 +64,18 @@ const eslintConfig = defineConfig([
           message: "Take cache tags from src/lib/cache-tags.ts, not a string literal.",
         })),
       ],
+    },
+  },
+  // Guardrails (docs/CONVENTIONS.md, "Principles"): folder boundaries, rule identifiers and raw
+  // SQL, by syntax tree. Folders and today's exceptions: scripts/guardrails/lint-config.mjs.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/**/*.test.{ts,tsx}"],
+    plugins: { guardrails },
+    rules: {
+      "guardrails/folder-boundaries": ["error", FOLDER_BOUNDARIES],
+      "guardrails/rule-identifiers": ["error", RULE_IDENTIFIERS],
+      "guardrails/raw-sql": ["error", RAW_SQL],
     },
   },
   // File names are kebab-case (section 1). `*.test.ts` is fine.
