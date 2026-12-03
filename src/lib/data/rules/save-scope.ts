@@ -1,4 +1,3 @@
-import { modelInfo } from "@/lib/content-access";
 import type { Scope } from "./types";
 
 /** One record a save wrote, as `writeEdits` keeps it. */
@@ -10,9 +9,28 @@ interface Written {
 }
 
 /**
- * The scope of a save for the rules: the records it wrote, and those plus every record their old
- * and new rows point at (a set's show, a vocal entry's segment, a deleted attachment's note).
- * Save-side only: it reads the content model, so the import never loads it.
+ * The groups a written record is part of, for a rule about the group: a set is one of its show's
+ * sets (rule 9), a bill row one of its show's acts (16), a segment one of its set's rows (11), a
+ * vocal entry or a portion entry a part of its segment (12, 13), a name one of its place's names
+ * (19), an attachment one of its note's (20). A record an edit only points at (a segment's work)
+ * is not in the scope.
+ */
+const GROUPS: Record<string, ReadonlyArray<readonly [field: string, type: string]>> = {
+  Set: [["showId", "Show"]],
+  BillEntry: [["showId", "Show"]],
+  Segment: [["setId", "Set"]],
+  VocalEntry: [["segmentId", "Segment"]],
+  PortionEntry: [["segmentId", "Segment"]],
+  Rendition: [["segmentId", "Segment"]],
+  Appearance: [["segmentId", "Segment"]],
+  SegmentVariant: [["segmentId", "Segment"]],
+  PlaceName: [["placeId", "Place"]],
+  NoteAttachment: [["noteId", "Note"]],
+};
+
+/**
+ * The scope of a save for the rules: the records it wrote (`edited`), and those plus the groups
+ * that they are in, before and after the change (`related`).
  */
 export function saveScope(items: readonly Written[]): Scope {
   const edited = new Map<string, Set<number>>();
@@ -21,11 +39,10 @@ export function saveScope(items: readonly Written[]): Scope {
   for (const item of items) {
     add(edited, item.type, item.id);
     add(related, item.type, item.id);
-    const fields = modelInfo(item.type).fields;
-    for (const row of [item.before, item.after]) {
-      for (const [name, value] of Object.entries(row ?? {})) {
-        const target = fields[name]?.fk;
-        if (target && typeof value === "number") add(related, target, value);
+    for (const [field, type] of GROUPS[item.type] ?? []) {
+      for (const row of [item.before, item.after]) {
+        const value = row?.[field];
+        if (typeof value === "number") add(related, type, value);
       }
     }
   }

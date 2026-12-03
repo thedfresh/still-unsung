@@ -1,3 +1,6 @@
+// The search module's one fold; a relative path, because the import runs this under Node.
+// eslint-disable-next-line no-restricted-imports
+import { foldName } from "../../fold-name.ts";
 import { duplicates, idsIn, listWords, whereIn, type Check, type Violation } from "./types.ts";
 
 /** The work rules of architecture 3.2: 17 and 18. */
@@ -33,8 +36,7 @@ export function shownNamesProblem(row: { otherNames?: unknown; shownOtherNames?:
 
 /**
  * Rule 18 (items 76, 142): a work's shown other names are among its other names; a match spelling
- * belongs to one work only (case and edge spaces do not count); a display version is a version of
- * the work.
+ * belongs to one work only, folded as search folds it; a display version is a version of the work.
  */
 export const workNames: Check = async (db, scope) => {
   const ids = idsIn(scope, "Work");
@@ -53,11 +55,12 @@ export const workNames: Check = async (db, scope) => {
   }
   // Every work with a match spelling: a small list, read whole so a clash with any work is found.
   const spelled = await db.work.findMany({ where: { NOT: { matchSpellings: { isEmpty: true } } }, select: { id: true, matchSpellings: true } });
-  const pairs = spelled.flatMap((work) => [...new Set(work.matchSpellings.map((spelling) => spelling.trim().toLowerCase()))].map((key) => ({ key, work })));
-  for (const [key, group] of duplicates(pairs, (pair) => pair.key)) {
+  const pairs = spelled.flatMap((work) => [...new Set(work.matchSpellings.map(foldName))].map((key) => ({ key, work })));
+  for (const group of duplicates(pairs, (pair) => pair.key).values()) {
     if (wanted && !group.some((pair) => wanted.has(pair.work.id))) continue;
     const workIds = group.map((pair) => pair.work.id);
-    out.push({ rule: 18, record: `Work ${workIds[0]}`, message: `The match spelling "${key}" is on works ${listWords(workIds)}: a match spelling belongs to one work only.` });
+    // The spelling itself is private (item 142): the words name the works only.
+    out.push({ rule: 18, record: `Work ${workIds[0]}`, message: `Works ${listWords(workIds)} share a match spelling: a match spelling belongs to one work only.` });
   }
   return out;
 };

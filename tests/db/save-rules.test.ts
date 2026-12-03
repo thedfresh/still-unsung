@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
 import { ruleReport } from "@/lib/data/rules";
 import { getPrisma } from "@/lib/db";
-import { applyChanges, previewChanges } from "../support/agent-writes";
+import { applyChanges, previewChanges, previewUndo } from "../support/agent-writes";
 import { resetDatabase } from "../support/reset-database";
 import { seedAgentSource } from "../support/seed-basics";
 import { addSegment, addSet, addShow, entity, songWorkKind } from "../support/show-builder";
@@ -55,13 +55,20 @@ afterAll(async () => {
 });
 
 describe("the save rules (architecture 3.2)", () => {
-  it("rule 6: refuses a show with a place and no place name, and gives a new show the place's latest name", async () => {
+  it("rule 6: refuses a show with a place and no place name, gives a new show the place's latest name, and lets an undo bring back an old break", async () => {
     const { id: placeId, nameIds } = await place(["The Invented Cellar", "The Invented Cellar Door"]);
     const showTypeId = (await db.showType.findFirstOrThrow()).id;
     const show = { op: "create", type: "Show", fields: { showTypeId, dateYear: 1975, placeId } };
     await refuses([{ ...show, fields: { ...show.fields, placeNameId: null } }], "has a place but no place name");
     await applyChanges(agentId, await takes([show]));
     expect((await db.show.findFirstOrThrow({ where: { placeId } })).placeNameId).toBe(nameIds[1]);
+    // A show stored with no place name is deleted, then the delete is undone: it comes back as it was.
+    const old = await addShow({ slug: "1975-02-02", year: 1975, month: 2, day: 2, placeId });
+    const deleted = await applyChanges(agentId, await takes([{ op: "delete", type: "Show", id: old, rev: 1 }]));
+    if (!deleted.ok) throw new Error("the delete was not applied");
+    const undo = await previewUndo(agentId, deleted.changesetId);
+    expect((await applyChanges(agentId, undo.token as string)).ok).toBe(true);
+    expect((await db.show.findUniqueOrThrow({ where: { id: old } })).placeNameId).toBeNull();
   });
 
   it("rule 9: refuses two sets at one position, and a show's one main set typed other than Set", async () => {
@@ -121,11 +128,11 @@ describe("the save rules (architecture 3.2)", () => {
   });
 
   it("rule 18: refuses a match spelling on two works, and a display version of another work", async () => {
-    await work("Invented Tune", { matchSpellings: ["Invented Toon"] });
+    await work("Invented Tune", { matchSpellings: ["Café Blues"] });
     const other = await work("Other Tune");
     const version = (await db.version.create({ data: { id: await entity("VERSION"), workId: await work("Third Tune"), name: "first" } })).id;
     const update = (fields: Edit) => ({ op: "update", type: "Work", id: other, rev: 1, fields });
-    await refuses([update({ matchSpellings: ["invented toon"] })], "a match spelling belongs to one work only");
+    await refuses([update({ matchSpellings: ["Cafe blues!"] })], "a match spelling belongs to one work only");
     await refuses([update({ displayVersionId: version })], "is a version of another work");
     await takes([update({ matchSpellings: ["Other Toon"] })]);
   });

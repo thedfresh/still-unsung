@@ -1,3 +1,4 @@
+import { setNumberOf } from "./set-numbers.ts";
 import { duplicates, idsIn, listWords, whereIn, type Check, type Violation } from "./types.ts";
 
 /** The set and segment rules of architecture 3.2: 9, 11, 12 and 13. */
@@ -5,12 +6,9 @@ import { duplicates, idsIn, listWords, whereIn, type Check, type Violation } fro
 /** Item 97: the type of a show's one main set. */
 const MAIN_SET = "Set";
 
-/**
- * Item 97: a main set's type is "Set", a numbered set ("Set 1", "Set 2") or an ordinal one ("First
- * set"); an encore, a soundcheck or a reading is not. The legacy import uses it too.
- */
+/** Item 97: a main set's type has a number ("Set", "Set 1", "First set"); an encore or a soundcheck has none. */
 export function isMainSetType(typeName: string): boolean {
-  return /^(set( \d+)?|(first|second|third|fourth) set)$/i.test(typeName.trim());
+  return setNumberOf(typeName) !== null;
 }
 
 /** Rule 9: sets in a show have distinct positions, and a show's one main set has the type "Set". */

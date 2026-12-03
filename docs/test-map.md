@@ -327,7 +327,7 @@ so that the copy detector finds no new copy.
 | 3 | A delete leaves nothing pointing at the record. | `tests/db/agent-changes.test.ts` → "refuses to delete a segment that still has a reference, and names the reference" | db |
 | 4 | The save names its evidence, or says "own knowledge". | `src/lib/validation/content.test.ts` → "needs exactly one kind of evidence" | unit |
 | 5 | A distinct order on a date: shows on one date with the same time, or with no time, each have an order, and the orders differ. (The editor's default time for a label is not built yet.) | `tests/db/show-times.test.ts` → "refuses a save that leaves two shows on one date and time without distinct orders, and takes one that orders both" | db |
-| 6 | A show with a place uses one of the place's names; a new show takes the latest name. | `tests/db/save-rules.test.ts` → "rule 6: refuses a show with a place and no place name, and gives a new show the place's latest name" | db |
+| 6 | A show with a place uses one of the place's names; a new show takes the latest name. | `tests/db/save-rules.test.ts` → "rule 6: refuses a show with a place and no place name, gives a new show the place's latest name, and lets an undo bring back an old break" | db |
 | 7 | A show has a show type. | `tests/db/constraints.test.ts` → "refuses a show with no show type" | db |
 | 8 | A slug follows its rule, and its old address is kept. | 3.1-g and 2.6-r to 2.6-t | db |
 | 9 | Sets in a show have distinct positions; one main set uses the type "Set". | `tests/db/save-rules.test.ts` → "rule 9: refuses two sets at one position, and a show's one main set typed other than Set" | db |
