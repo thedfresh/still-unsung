@@ -15,26 +15,15 @@ const ADMIN_PATH: Record<string, string> = {
 };
 
 /**
- * The record types that have a public page, found by slug: shows, works at `/songs` (HSA-252) and
- * places at `/places` (HSA-253), bands at `/bands` and people at `/people` (HSA-254).
+ * The public path of a record. It is `pathFor` of the addresses module (`src/lib/data/addresses/`),
+ * the one path builder (HSA-298); this name stays so that the existing links keep working.
  */
-const PUBLIC_PATH: Record<string, string> = { Show: "shows", Work: "songs", Place: "places", Band: "bands", Person: "people" };
+export { pathFor as publicHref } from "@/lib/data/addresses/paths";
 
 /** The admin page of a record, or null when its type has none yet. */
 export function adminHref(type: string, id: number): string | null {
   const path = ADMIN_PATH[type];
   return path ? `/admin/${path}/${id}` : null;
-}
-
-/** The public page of a record, or null when its type has none or the record has no slug. */
-export function publicHref(type: string, slug: string | null | undefined): string | null {
-  const path = PUBLIC_PATH[type];
-  return path && slug ? `/${path}/${slug}` : null;
-}
-
-/** The admin and the public address of a record, by type and ID. */
-export function recordAddress(type: string, id: number, slug?: string | null): { admin: string | null; public: string | null } {
-  return { admin: adminHref(type, id), public: publicHref(type, slug) };
 }
 
 /** The filters of the admin shows list that a count of shows can link to. */
