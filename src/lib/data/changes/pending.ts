@@ -11,6 +11,7 @@ import { findShowLinks, type ShowLink } from "@/lib/data/changes/show-links";
 import { CHANGES_PAGE_SIZE, describeChangeEvidence, EVIDENCE_INCLUDE } from "@/lib/data/changes/list";
 import { ConflictAbort, writeEdits, type VersionConflict } from "@/lib/data/changes/write-edits";
 import { AppError } from "@/lib/errors";
+import { writePathOf, type Actor } from "@/lib/roles";
 
 /** The most previews that the list shows. A user may hold at most 20 open previews at once. */
 const LIST_LIMIT = 50;
@@ -51,12 +52,12 @@ export async function changesetExists(id: number): Promise<boolean> {
 }
 
 /** The stored edits, run again as the preview ran them, in a transaction that always rolls back. */
-async function rebuildItems(plan: unknown, path: "MCP" | "ADMIN"): Promise<{ items: PreviewItem[] | null; warnings: string[] }> {
+async function rebuildItems(plan: unknown, actor: Actor): Promise<{ items: PreviewItem[] | null; warnings: string[] }> {
   const undoOf = undoTargetOf(plan);
-  const edits = undoOf === null ? parseEdits(plan, path) : [];
+  const edits = undoOf === null ? parseEdits(plan, writePathOf(actor)) : [];
   try {
     return await getPrisma().$transaction(async (tx) => {
-      if (undoOf !== null) throw new Rollback(await describeItems(tx, await undoItems(tx, undoOf)));
+      if (undoOf !== null) throw new Rollback(await describeItems(tx, await undoItems(tx, undoOf, actor)));
       const { warnings } = await trialRun(tx, edits);
       if (warnings.length > 0) return { items: null, warnings };
       throw new Rollback(await describeItems(tx, await writeEdits(tx, edits)));
@@ -126,7 +127,7 @@ export async function getPendingPreview(id: number): Promise<PendingPreview | nu
   let readout: Readout | null = null;
   let warnings: string[] = [];
   if (state === "open") {
-    const rebuilt = await rebuildItems(row.plan, row.path === "ADMIN" ? "ADMIN" : "MCP");
+    const rebuilt = await rebuildItems(row.plan, { id: row.userId, role: row.user.role });
     warnings = rebuilt.warnings;
     if (rebuilt.items) readout = buildReadout(await withShowIds(rebuilt.items));
   }

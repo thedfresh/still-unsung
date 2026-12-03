@@ -120,7 +120,7 @@ describe("undo of a deleted show", () => {
     expect(await db.address.count({ where: { entityId: null } })).toBe(2);
     expect(await db.backlink.count({ where: { toEntityId: showId } })).toBe(0);
 
-    const undone = await undoAsAdmin(admin.id, result.changesetId);
+    const undone = await undoAsAdmin(admin, result.changesetId);
     if (undone.status !== "undone") throw new Error(`undo refused: ${undone.messages.join(" ")}`);
 
     const after = await snapshot();

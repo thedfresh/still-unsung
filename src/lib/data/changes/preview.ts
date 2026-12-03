@@ -6,6 +6,7 @@ import { AppError } from "@/lib/errors";
 import { withType } from "@/lib/changes/labels";
 import type { PreviewData, PreviewItem } from "@/lib/changes/preview-format";
 import { countsSentence } from "@/lib/changes/readout";
+import { writePathOf, type Actor } from "@/lib/roles";
 import { hashToken } from "@/lib/tokens";
 import { MAX_EDITS, parseEdits, parseEvidence, type Evidence, type ParsedEdit } from "@/lib/validation/content";
 import { describeItems } from "@/lib/data/changes/describe";
@@ -28,8 +29,6 @@ export interface PreviewInput {
   evidence: unknown;
   edits: unknown;
   isPublic?: boolean;
-  /** Who is saving: the MCP server (the default) or the admin screens. */
-  path?: "MCP" | "ADMIN";
 }
 
 /** A record that changed since it was read, with its stored values, for a form to show. */
@@ -121,8 +120,10 @@ export async function trialRun(tx: Tx, edits: ParsedEdit[]): Promise<{ warnings:
  * real inside a transaction that is rolled back, so the database checks them too. When nothing
  * blocks it, the preview is saved as a changeset with a one-time token.
  */
-export async function previewChanges(userId: string, input: PreviewInput): Promise<PreviewResult> {
-  const edits = parseEdits(input.edits, input.path === "ADMIN" ? "ADMIN" : "MCP");
+export async function previewChanges(actor: Actor, input: PreviewInput): Promise<PreviewResult> {
+  const path = writePathOf(actor);
+  const userId = actor.id;
+  const edits = parseEdits(input.edits, path);
   const evidence = parseEvidence(input.evidence);
   const db = getPrisma();
   // A change to the import rules page is always private, whatever the caller passes.
@@ -133,7 +134,8 @@ export async function previewChanges(userId: string, input: PreviewInput): Promi
   let evidenceText = "";
   let warnings: string[] = [];
   let conflicts: PreviewConflict[] = [];
-  if (edits.length > MAX_EDITS) {
+  // The cap binds agents only: the admin deletes a show with all its parts in one save.
+  if (path === "MCP" && edits.length > MAX_EDITS) {
     return { ...base, evidence: "", warnings: [`The call has ${edits.length} edits. The limit is ${MAX_EDITS}. Split it into smaller calls.`] };
   }
   let data: Rollback["data"] | null = null;
@@ -156,7 +158,7 @@ export async function previewChanges(userId: string, input: PreviewInput): Promi
   const changeset = await db.changeset.create({
     data: {
       userId,
-      path: input.path ?? "MCP",
+      path,
       status: "PREVIEWED",
       sourceId: evidence.sourceId,
       recordingId: evidence.recordingId,

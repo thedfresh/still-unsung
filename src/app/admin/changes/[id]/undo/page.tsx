@@ -12,10 +12,10 @@ export const metadata = { title: "Undo a change" };
 
 async function UndoView({ params }: { params: PageProps<"/admin/changes/[id]/undo">["params"] }) {
   // Sign-in first: nothing is read before this call.
-  await requireAdminPage();
+  const admin = await requireAdminPage();
   const id = parseId((await params).id);
   if (id === null || !(await changesetExists(id))) notFound();
-  const { readout, messages } = await dryRunUndo(id);
+  const { readout, messages } = await dryRunUndo(admin, id);
   return (
     <AdminShell title={`Undo change ${id}`}>
       {messages.length > 0 ? (

@@ -455,6 +455,14 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   (test: `src/lib/changes/readout.test.ts`, `tests/db/agent-changes.test.ts`)
 - **Insert by position.** A new segment takes `before` or `after` (a segment ID or a ref)
   instead of `sortKey`. `placeSegment` makes the key between the neighbours. (test)
+- **The actor decides the path and the limits** (HSA-288). `previewChanges`, `applyChanges` and
+  `previewUndo` take the signed-in actor (`Actor` in `src/lib/roles.ts`: the user ID and the role,
+  from the session or the agent token), never a bare user ID and never a path. `writePathOf` gives
+  the path from the role: `ADMIN` writes with path `ADMIN`, `AGENT` with path `MCP`. The cap of 50
+  edits (`MAX_EDITS`) binds agents only; the admin may save a show with all its parts in one save.
+  An agent undoes only a changeset that an agent made (`undoItems` refuses any other with "not
+  made by an agent"); the admin undoes any. Undo applies no field limits: it restores exactly.
+  (test: `tests/db/write-roles.test.ts`)
 - **Every write path makes a changeset** (`src/lib/data/changes/`), linked to the user. The admin
   edit screens reuse `writeEdits` and the changeset code with path `ADMIN`. The page
   `/admin/changes` is a log, newest first, 50 to a page: one line for each change (the counts

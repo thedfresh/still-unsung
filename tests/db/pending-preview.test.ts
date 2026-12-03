@@ -1,11 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
-import { applyChanges } from "@/lib/data/changes/apply";
 import { getPendingPreview, listPendingPreviews } from "@/lib/data/changes/pending";
-import { previewChanges } from "@/lib/data/changes/preview";
 import { addUser } from "@/lib/data/users";
 import { getPrisma } from "@/lib/db";
 import { formatPreview } from "@/lib/changes/preview-format";
+import { applyChanges, previewChanges } from "../support/agent-writes";
 import { resetDatabase } from "../support/reset-database";
 
 const db = getPrisma();

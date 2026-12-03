@@ -129,8 +129,7 @@ describe("saveAdminChanges", () => {
   });
 
   it("names a new place by its first place name, also one made in the same save", async () => {
-    const preview = await previewChanges(admin.id, {
-      path: "ADMIN",
+    const preview = await previewChanges(admin, {
       evidence: own,
       edits: [
         { op: "create", type: "Place", ref: "place", fields: {} },

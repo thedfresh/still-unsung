@@ -2,6 +2,7 @@ import { Prisma } from "@/generated/prisma/client";
 import type { Row } from "@/lib/changes/labels";
 import { MODEL, modelInfo } from "@/lib/content-access";
 import { AppError } from "@/lib/errors";
+import type { Actor } from "@/lib/roles";
 import type { FieldValue, ParsedEdit } from "@/lib/validation/content";
 import { readRow, type Tx } from "@/lib/data/changes/rows";
 import { derivedOf, restoreDerived, rewriteTexts } from "@/lib/data/changes/derived";
@@ -187,11 +188,18 @@ async function restoreLinks(tx: Tx, groups: Group[], written: AppliedItem[]): Pr
  * record now has attachments. Nothing is merged. Returns the written items; the caller saves
  * them as a new changeset and calls `markUndone`.
  */
-export async function undoItems(tx: Tx, changesetId: number): Promise<AppliedItem[]> {
-  const original = await tx.changeset.findUnique({ where: { id: changesetId }, include: { items: { orderBy: { position: "asc" } } } });
+export async function undoItems(tx: Tx, changesetId: number, actor: Actor): Promise<AppliedItem[]> {
+  const original = await tx.changeset.findUnique({
+    where: { id: changesetId },
+    include: { items: { orderBy: { position: "asc" } }, user: { select: { role: true } } },
+  });
   if (!original) throw new AppError("not_found", `Change ${changesetId} does not exist.`);
   if (original.status === "UNDONE") throw new UndoRefused([`Change ${changesetId} was already undone.`]);
   if (original.status !== "APPLIED") throw new UndoRefused([`Change ${changesetId} was never applied, so there is nothing to undo.`]);
+  // An agent undoes only what an agent made. The admin undoes any change.
+  if (actor.role === "AGENT" && original.user.role !== "AGENT") {
+    throw new UndoRefused([`Change ${changesetId} was not made by an agent. Ask the user to undo it in the admin.`]);
+  }
   const groups = groupItems(original.items);
   const { current, messages } = await readCurrent(tx, groups, original);
   if (messages.length > 0) throw new UndoRefused(messages);

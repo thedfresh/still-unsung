@@ -11,7 +11,6 @@ import { resetDatabase } from "../support/reset-database";
 
 const db = getPrisma();
 let admin: CurrentUser;
-let agentId: string;
 let sourceId: number;
 let setId: number;
 let segmentId: number;
@@ -23,7 +22,6 @@ beforeEach(async () => {
   await resetDatabase(db);
   await seedLists(db);
   const adminRow = await addUser({ email: "admin@example.test", role: "ADMIN" });
-  agentId = (await addUser({ email: "agent@example.test", role: "AGENT" })).id;
   admin = { id: adminRow.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
   const source = await db.entity.create({ data: { kind: "SOURCE" } });
   await db.source.create({ data: { id: source.id, key: "k1", title: "Synthetic notebook" } });
@@ -54,7 +52,7 @@ async function setSummary(summary: string): Promise<number> {
 }
 
 async function undo(changesetId: number) {
-  const result = await undoAsAdmin(admin.id, changesetId);
+  const result = await undoAsAdmin(admin, changesetId);
   if (result.status !== "undone") throw new Error(`undo refused: ${result.messages.join(" ")}`);
   return result.changesetId;
 }
@@ -117,7 +115,7 @@ describe("undo of a changeset", () => {
   it("refuses when a later change touched the same record, and names that change", async () => {
     const first = await setSummary("First.");
     const second = await setSummary("Second.");
-    const result = await undoAsAdmin(admin.id, first);
+    const result = await undoAsAdmin(admin, first);
     expect(result.status).toBe("refused");
     if (result.status !== "refused") return;
     expect(result.messages.join(" ")).toContain(`change ${second}`);
@@ -125,7 +123,7 @@ describe("undo of a changeset", () => {
     expect((await db.changeset.findUniqueOrThrow({ where: { id: first } })).status).toBe("APPLIED");
     expect(await db.changeset.count({ where: { undoesId: { not: null } } })).toBe(0);
     // The dry run for the confirm page says the same, and the later change can still be undone first.
-    expect((await dryRunUndo(first)).messages.join(" ")).toContain(`change ${second}`);
+    expect((await dryRunUndo(admin, first)).messages.join(" ")).toContain(`change ${second}`);
     await undo(second);
     await undo(first);
     expect((await db.segment.findUniqueOrThrow({ where: { id: segmentId } })).summary).toBe("Old text.");
@@ -135,7 +133,7 @@ describe("undo of a changeset", () => {
     const changeId = await save([{ op: "create", type: "Segment", after: segmentId, fields: { setId, delivery: "SPOKEN", summary: "Inserted." } }]);
     const created = (await db.changesetItem.findFirstOrThrow({ where: { changesetId: changeId, tableName: "segments" } })).recordId;
     await save([{ op: "create", type: "Citation", fields: { entityId: created, sourceId, aspect: "SEGMENT_IDENTIFICATION" } }]);
-    const result = await undoAsAdmin(admin.id, changeId);
+    const result = await undoAsAdmin(admin, changeId);
     expect(result.status).toBe("refused");
     if (result.status !== "refused") return;
     expect(result.messages.join(" ")).toContain("cannot be deleted");
@@ -157,26 +155,26 @@ describe("undo of a changeset", () => {
   it("refuses to undo a change twice", async () => {
     const changeId = await setSummary("New text.");
     await undo(changeId);
-    const again = await undoAsAdmin(admin.id, changeId);
+    const again = await undoAsAdmin(admin, changeId);
     expect(again).toMatchObject({ status: "refused" });
     expect((again as { messages: string[] }).messages.join(" ")).toContain("already undone");
   });
 
   it("works through preview and apply with a token, as the MCP tool does", async () => {
     const changeId = await setSummary("New text.");
-    const preview = await previewUndo(agentId, changeId);
+    const preview = await previewUndo(admin, changeId);
     expect(preview.warnings).toEqual([]);
     expect(preview.token).toMatch(/^suprev_/);
     expect(preview.items).toHaveLength(1);
     // A preview writes nothing.
     expect((await db.segment.findUniqueOrThrow({ where: { id: segmentId } })).summary).toBe("New text.");
     expect((await db.changeset.findUniqueOrThrow({ where: { id: changeId } })).status).toBe("APPLIED");
-    const applied = await applyChanges(agentId, preview.token as string);
+    const applied = await applyChanges(admin, preview.token as string);
     expect(applied.ok).toBe(true);
     expect((await db.segment.findUniqueOrThrow({ where: { id: segmentId } })).summary).toBe("Old text.");
     expect((await db.changeset.findUniqueOrThrow({ where: { id: changeId } })).status).toBe("UNDONE");
     // The token works once.
-    await expect(applyChanges(agentId, preview.token as string)).rejects.toMatchObject({ code: "not_found" });
+    await expect(applyChanges(admin, preview.token as string)).rejects.toMatchObject({ code: "not_found" });
   });
 
   it("undoes an update of a show after the items went through the database (jsonb reorders keys)", async () => {
@@ -192,7 +190,7 @@ describe("undo of a changeset", () => {
 
   it("saves the preview with the evidence of the change it undoes", async () => {
     const changeId = await setSummary("New text.");
-    const preview = await previewUndo(agentId, changeId);
+    const preview = await previewUndo(admin, changeId);
     expect(preview.changesetId).not.toBeNull();
     const saved = await db.changeset.findUniqueOrThrow({ where: { id: preview.changesetId as number } });
     const original = await db.changeset.findUniqueOrThrow({ where: { id: changeId } });
@@ -208,16 +206,16 @@ describe("undo of a changeset", () => {
   it("gives warnings and no token when the preview is refused", async () => {
     const first = await setSummary("First.");
     await setSummary("Second.");
-    const preview = await previewUndo(agentId, first);
+    const preview = await previewUndo(admin, first);
     expect(preview.token).toBeNull();
     expect(preview.warnings.length).toBeGreaterThan(0);
   });
 
   it("refuses at apply when a record changed between the preview and the apply", async () => {
     const changeId = await setSummary("New text.");
-    const preview = await previewUndo(agentId, changeId);
+    const preview = await previewUndo(admin, changeId);
     await setSummary("Newer text.");
-    const applied = await applyChanges(agentId, preview.token as string);
+    const applied = await applyChanges(admin, preview.token as string);
     expect(applied).toMatchObject({ ok: false, reason: "blocked" });
     expect((await db.segment.findUniqueOrThrow({ where: { id: segmentId } })).summary).toBe("Newer text.");
     expect((await db.changeset.findUniqueOrThrow({ where: { id: changeId } })).status).toBe("APPLIED");

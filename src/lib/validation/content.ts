@@ -138,6 +138,8 @@ const editSchema = z.discriminatedUnion("op", [
 ]);
 
 export const editsSchema = z.array(z.unknown()).min(1, "Send at least one edit.").max(MAX_EDITS * 2, "Far too many edits in one call.");
+/** The admin has no cap: deleting a show with all its parts is one save. */
+const adminEditsSchema = z.array(z.unknown()).min(1, "Send at least one edit.");
 
 function addIssues(fields: Record<string, string[]>, prefix: string, error: z.ZodError): void {
   for (const issue of error.issues) {
@@ -152,7 +154,7 @@ function addIssues(fields: Record<string, string[]>, prefix: string, error: z.Zo
  * records exist and the versions match.
  */
 export function parseEdits(input: unknown, path: "MCP" | "ADMIN" = "MCP"): ParsedEdit[] {
-  const list = editsSchema.safeParse(input);
+  const list = (path === "ADMIN" ? adminEditsSchema : editsSchema).safeParse(input);
   const problems: Record<string, string[]> = {};
   if (!list.success) {
     addIssues(problems, "edits", list.error);
