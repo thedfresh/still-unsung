@@ -113,6 +113,11 @@ function content(row: Row): Row {
   return rest;
 }
 
+/** A state stored before page text joined the shared records has no `pageText` key: read it as null. */
+function withPageText(stored: Row, now: Row): Row {
+  return "pageText" in now && !("pageText" in stored) ? { ...stored, pageText: null } : stored;
+}
+
 /**
  * Compare each record now with the state this change left it in. Returns the records as they are
  * now, or the messages that name every record a later change touched.
@@ -127,7 +132,7 @@ async function readCurrent(tx: Tx, groups: Group[], original: Original): Promise
     const later = await laterChangesOf(tx, group, original);
     if (later.length > 0) {
       messages.push(`${nameOf(group)} was changed after this change, by change ${later[0]}. Undo change ${later[0]} first, or fix it by hand.`);
-    } else if (left === null ? now !== null : now === null || !same(content(left), content(now))) {
+    } else if (left === null ? now !== null : now === null || !same(content(withPageText(left, now)), content(now))) {
       messages.push(`${nameOf(group)} changed after this change, but no change records it. Fix it by hand.`);
     }
   }

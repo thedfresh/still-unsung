@@ -93,6 +93,26 @@ describe("the work editor", () => {
     expect(await db.note.count()).toBe(0);
   });
 
+  it("undoes a change stored before page text joined the record state", async () => {
+    const changeId = await saveDraft((draft) => {
+      draft.fields.title = "Changed";
+    });
+    const items = await db.changesetItem.findMany({ where: { changesetId: changeId } });
+    for (const item of items) {
+      for (const side of ["before", "after"] as const) {
+        const state = item[side] as Record<string, unknown> | null;
+        if (state && "pageText" in state) {
+          const rest = { ...state };
+          delete rest.pageText;
+          await db.changesetItem.update({ where: { id: item.id }, data: { [side]: rest } });
+        }
+      }
+    }
+    const result = await undoAsAdmin(admin, changeId);
+    expect(result.status).toBe("undone");
+    expect((await db.work.findUniqueOrThrow({ where: { id: workId } })).title).toBe("Ripple");
+  });
+
   it("returns both versions when the work changed since the form opened", async () => {
     const data = (await getWorkEditData(workId))!;
     const draft: WorkDraft = structuredClone(data.draft);

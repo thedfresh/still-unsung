@@ -168,7 +168,8 @@ async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
         ...(edit.id === undefined ? {} : { id: edit.id }),
         kind: info.entityKind as "SHOW",
         isPublic: typeof isPublic === "boolean" ? isPublic : true,
-        ...(entityFlag && typeof pageText === "string" ? { pageText } : {}),
+        // An empty page text is stored as none.
+        ...(entityFlag && typeof pageText === "string" && pageText !== "" ? { pageText } : {}),
       },
     });
     data.id = entity.id;
