@@ -10,10 +10,14 @@
 -- refuses to drop those while the counting views exist. The migration drops the counting views, then
 -- the visibility views, then makes the counting views again with the same columns and the same
 -- rules. They no longer call a visibility view: a show, a work and a reference follow their own
--- flag (`entities."isPublic"`), and a segment is public when its own flag, its set's, its show's and
--- the flag of every segment above it are public. The segment chain is walked in the `tree` part of
--- `segment_facts`. The counting views are dropped in a later ticket (the design's section 7); this
+-- flag (`entities."isPublic"`), and a segment is public when its own flag, its set's and its show's
+-- are public. There are no containers (data-model item 148), so the migration also adds a check
+-- that no segment has a parent, and `segment_facts` no longer walks a segment chain. A later ticket
+-- drops the `parentId` column. The counting views are dropped in a later ticket (the design's section 7); this
 -- copy of the rule lives only until then.
+
+-- No segment has a parent (item 148). The database now refuses one, so no rule has to walk a chain.
+ALTER TABLE "segments" ADD CONSTRAINT "segments_no_parent_check" CHECK ("parentId" IS NULL);
 
 DROP VIEW work_show_facts;
 DROP VIEW show_gap_facts;
@@ -28,35 +32,19 @@ DROP VIEW set_visibility;
 DROP FUNCTION segment_chain_is_public(integer);
 
 -- One row per segment. See `20261202150000_counting_facts` for what each column means.
---   visible   the segment, its set, its show and every segment above it are public.
+--   visible   the segment, its set and its show are public.
+--   isContainer is always false: no segment has a parent.
 CREATE VIEW segment_facts AS
-WITH RECURSIVE tree(id, path, open) AS (
-  SELECT sg.id, sg."sortKey" COLLATE "C", e."isPublic"
-  FROM segments sg JOIN entities e ON e.id = sg.id
-  WHERE sg."parentId" IS NULL
-  UNION ALL
-  SELECT c.id, (t.path || chr(1) || c."sortKey") COLLATE "C", t.open AND ce."isPublic"
-  FROM tree t
-  JOIN segments c ON c."parentId" = t.id
-  JOIN entities ce ON ce.id = c.id
-),
-base AS (
-  SELECT sg.id, st."showId", sg."setId", st.position AS "setPosition", t.path, sg."parentId", sg."workId",
+WITH base AS (
+  SELECT sg.id, st."showId", sg."setId", st.position AS "setPosition", (sg."sortKey" COLLATE "C") AS path, sg."parentId", sg."workId",
     sg.extent,
     COALESCE(sg.delivery, w."defaultDelivery", 'SUNG') AS delivery,
     stt."includeInStats" AS "setCounts",
     COALESCE(wk."tickedByDefault", true) AS "workKindCounts",
-    EXISTS (
-      SELECT 1 FROM segments c
-      JOIN tree ct ON ct.id = c.id
-      JOIN sets cst ON cst.id = c."setId"
-      JOIN entities cse ON cse.id = cst.id
-      JOIN entities cshe ON cshe.id = cst."showId"
-      WHERE c."parentId" = sg.id AND ct.open AND cse."isPublic" AND cshe."isPublic"
-    ) AS "isContainer",
-    (t.open AND se."isPublic" AND she."isPublic") AS visible
+    false AS "isContainer",
+    (e."isPublic" AND se."isPublic" AND she."isPublic") AS visible
   FROM segments sg
-  JOIN tree t ON t.id = sg.id
+  JOIN entities e ON e.id = sg.id
   JOIN sets st ON st.id = sg."setId"
   JOIN entities se ON se.id = st.id
   JOIN entities she ON she.id = st."showId"

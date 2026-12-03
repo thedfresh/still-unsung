@@ -12,7 +12,7 @@
 
 /** Every record kind a public read may ask about. Add a name here and a row in `RULES`. */
 export type VisibleKind =
-  | "set" | "segment" | "segmentAbove" | "portionEntry" | "segmentVariant" | "vocalEntry" | "rendition"
+  | "set" | "segment" | "portionEntry" | "segmentVariant" | "vocalEntry" | "rendition"
   | "lineupEntry" | "billEntry" | "placeName"
   | "show" | "work" | "person" | "band" | "place" | "source" | "recording" | "guidePage" | "showGroup"
   | "showGroupMember" | "reference" | "credit" | "workSinger" | "suitePart" | "version" | "versionPassage"
@@ -38,17 +38,13 @@ const required = (relation: string, column: string, kind: VisibleKind): Parent =
 const optional = (relation: string, column: string, kind: VisibleKind): Parent => ({ relation, column, kind, optional: true });
 
 /**
- * `segmentAbove` is a segment seen as the parent of another: only its own flag counts, and the
- * segments above it. The set and show are checked once, on the segment itself.
+ * A segment follows its set and its show only. There are no containers (item 148), and the
+ * database refuses a segment with a parent (`segments_no_parent_check`).
  */
 export const RULES: Record<VisibleKind, Rule> = {
   // Kinds that sit inside another record.
   set: { table: "sets", parents: [required("show", "showId", "show")] },
-  segment: {
-    table: "segments",
-    parents: [required("set", "setId", "set"), optional("parent", "parentId", "segmentAbove")],
-  },
-  segmentAbove: { table: "segments", parents: [optional("parent", "parentId", "segmentAbove")] },
+  segment: { table: "segments", parents: [required("set", "setId", "set")] },
   portionEntry: { table: "portion_entries", parents: [required("segment", "segmentId", "segment")] },
   segmentVariant: { table: "segment_variants", parents: [required("segment", "segmentId", "segment")] },
   vocalEntry: { table: "vocal_entries", parents: [required("segment", "segmentId", "segment")] },
@@ -57,7 +53,10 @@ export const RULES: Record<VisibleKind, Rule> = {
     table: "lineup_entries",
     parents: [optional("show", "showId", "show"), optional("set", "setId", "set"), optional("segment", "segmentId", "segment")],
   },
-  billEntry: { table: "bill_entries", parents: [optional("show", "showId", "show")] },
+  billEntry: {
+    table: "bill_entries",
+    parents: [optional("show", "showId", "show"), optional("showGroup", "showGroupId", "showGroup")],
+  },
   placeName: { table: "place_names", parents: [required("place", "placeId", "place")] },
   // Kinds that follow their own flag only.
   show: own,
@@ -87,10 +86,3 @@ export const RULES: Record<VisibleKind, Rule> = {
 export function ruleOf(kind: VisibleKind): Rule {
   return RULES[kind];
 }
-
-/**
- * How many segments above a segment the rule follows. There are no containers (item 148), so real
- * data nests at most this deep; each level costs query planning time, so the limit stays small.
- * `tests/db/visibility.test.ts` checks the rule up to this depth.
- */
-export const MAX_SEGMENT_NESTING = 2;

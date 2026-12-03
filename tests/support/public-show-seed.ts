@@ -183,9 +183,9 @@ export async function seedPublicShow(): Promise<PublicShowFixture> {
   await segment({ setId: setOne, key: "g", delivery: "SPOKEN", summary: secret.talk, isPublic: false });
   // A segment with a private work: the page shows no title for it.
   await segment({ setId: setOne, key: "h", workId: hidden });
-  const suite = await segment({ setId: setOne, key: "i", workId: beta });
-  await segment({ setId: setOne, key: "a", parentId: suite, workId: delta });
-  await segment({ setId: setOne, key: "b", parentId: suite, workId: gamma, isPublic: false, summary: secret.child });
+  await segment({ setId: setOne, key: "i", workId: beta });
+  // A private segment that carries the private marker (there are no containers, item 148).
+  await segment({ setId: setOne, key: "j", workId: gamma, isPublic: false, summary: secret.child });
 
   await segment({ setId: encore, key: "a", workId: beta });
 
@@ -337,24 +337,6 @@ async function seedDetails(input: DetailsInput): Promise<{ visible: string[]; se
   const named = `Named Person ${tag}`;
   await refer(input.talkId, await person(named), mentionsKind);
 
-  // An improvised piece in the encore: a sung stretch, Beta woven through, a spoken stretch.
-  const pieceTitle = `Freedom Piece ${tag}`;
-  const pieceWork = await entity("WORK");
-  await row("works", ["id", "title", "workKindId", "updatedAt"], [pieceWork, pieceTitle, input.workKindId, new Date()]);
-  const container = await segment({ setId: input.encore, key: "b", workId: pieceWork });
-  const stretchSummary = `He sings of leaving town ${tag}.`;
-  const sung = await segment({ setId: input.encore, key: "a", parentId: container, workId: pieceWork, delivery: "SUNG", summary: stretchSummary, wordsAsHeard: secret.stretchWords });
-  const blackbird = `blackbird ${tag}`;
-  await appearance(sung, await passage(pieceWork, blackbird, null, "MOTIF"));
-  const woven = await segment({ setId: input.encore, key: "b", parentId: container, workId: input.beta, extent: "PARTIAL" });
-  const betaOpening = `When the test tide comes ${tag}`;
-  await portion(woven, 1, await passage(input.beta, betaOpening, "VERSE"));
-  const spoken = await segment({ setId: input.encore, key: "c", parentId: container, workId: pieceWork, delivery: "SPOKEN" });
-  const publicWords = `Public stretch words ${tag}`;
-  await query(`UPDATE segments SET "wordsAsHeard" = $2, "wordsPublic" = true WHERE id = $1`, [spoken, publicWords]);
-  const stretchName = `Stretch Person ${tag}`;
-  await refer(spoken, await person(stretchName), mentionsKind);
-
   return {
     visible: [
       `words: ${liveName}`,
@@ -366,12 +348,6 @@ async function seedDetails(input: DetailsInput): Promise<{ visible: string[]; se
       `${harmony}, harmony (chorus)`,
       `quotes ${tag} Delta ${tag}`,
       named,
-      `Improvised, with Beta ${tag} woven through.`,
-      stretchSummary,
-      blackbird,
-      betaOpening,
-      publicWords,
-      stretchName,
     ],
     secret: Object.values(secret),
     codes: ["V3", "CH"],

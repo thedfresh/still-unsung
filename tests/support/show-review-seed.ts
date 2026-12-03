@@ -58,7 +58,6 @@ export async function seedShowForReview(): Promise<SeededShow> {
   const setId = await entity("SET");
   await query(`INSERT INTO sets (id, "showId", position, "setTypeId", "updatedAt") VALUES ($1, $2, 1, $3, now())`, [setId, showId, setTypeId]);
 
-  // The parent has the later key on purpose: a child follows its parent, whatever its key.
   const firstId = await entity("SEGMENT");
   await query(`INSERT INTO segments (id, "setId", "sortKey", summary, delivery, "workId", "updatedAt") VALUES ($1, $2, 'a', $3, 'SPOKEN', NULL, now())`, [firstId, setId, summaries[0]]);
   const secondId = await entity("SEGMENT");
@@ -68,7 +67,7 @@ export async function seedShowForReview(): Promise<SeededShow> {
     [secondId, setId, summaries[1], wordsAsHeard],
   );
   const childId = await entity("SEGMENT");
-  await query(`INSERT INTO segments (id, "setId", "parentId", "sortKey", summary, delivery, "updatedAt") VALUES ($1, $2, $3, 'a', $4, 'SPOKEN', now())`, [childId, setId, firstId, summaries[2]]);
+  await query(`INSERT INTO segments (id, "setId", "sortKey", summary, delivery, "updatedAt") VALUES ($1, $2, 'c', $3, 'SPOKEN', now())`, [childId, setId, summaries[2]]);
 
   const referenceId = await entity("REFERENCE");
   await query(

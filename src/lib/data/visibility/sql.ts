@@ -1,5 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
-import { MAX_SEGMENT_NESTING, ruleOf, type VisibleKind } from "./rules";
+import { ruleOf, type VisibleKind } from "./rules";
 import type { Viewer } from "./where";
 
 /**
@@ -16,7 +16,7 @@ function column(text: string): Prisma.Sql {
   return Prisma.raw(text);
 }
 
-function test(kind: VisibleKind, id: Prisma.Sql, nesting: number, depth: number): Prisma.Sql {
+function test(kind: VisibleKind, id: Prisma.Sql, depth: number): Prisma.Sql {
   const { table, parents } = ruleOf(kind);
   const e = Prisma.raw(`vis_e${depth}`);
   if (parents.length === 0) {
@@ -25,10 +25,8 @@ function test(kind: VisibleKind, id: Prisma.Sql, nesting: number, depth: number)
   const alias = `vis_t${depth}`;
   const checks: Prisma.Sql[] = [];
   for (const parent of parents) {
-    const above = parent.kind === "segmentAbove";
-    if (above && nesting >= MAX_SEGMENT_NESTING) continue;
     const ref = Prisma.raw(`${alias}."${parent.column}"`);
-    const inner = test(parent.kind, ref, above ? nesting + 1 : nesting, depth + 1);
+    const inner = test(parent.kind, ref, depth + 1);
     checks.push(parent.optional ? Prisma.sql`(${ref} IS NULL OR ${inner})` : inner);
   }
   const all = checks.reduce((sum, one) => Prisma.sql`${sum} AND ${one}`, Prisma.sql`TRUE`);
@@ -38,7 +36,7 @@ function test(kind: VisibleKind, id: Prisma.Sql, nesting: number, depth: number)
 
 /** True when the record of `kind` whose ID is in `idColumn` is public, through its parents too. */
 export function visibleSql(kind: VisibleKind, idColumn: string, viewer: Viewer = "public"): Prisma.Sql {
-  return viewer === "admin" ? Prisma.sql`TRUE` : test(kind, column(idColumn), 0, 0);
+  return viewer === "admin" ? Prisma.sql`TRUE` : test(kind, column(idColumn), 0);
 }
 
 /** True when the optional reference in `idColumn` is empty or points at a public record of `kind`. */

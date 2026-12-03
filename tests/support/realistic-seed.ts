@@ -88,9 +88,9 @@ export async function seedRealisticArchive(): Promise<RealisticArchive> {
   const segmentIds = await entities("SEGMENT", plan.segments.map((s) => s.isPublic));
   await insert(
     "segments",
-    { id: "int", setId: "int", parentId: "int", sortKey: "text", workId: "int", extent: '"Extent"', joinsNext: '"Join"', delivery: '"Delivery"', wordsAsHeard: "text" },
+    { id: "int", setId: "int", sortKey: "text", workId: "int", extent: '"Extent"', joinsNext: '"Join"', delivery: '"Delivery"', wordsAsHeard: "text" },
     plan.segments.map((s, i) => ({
-      id: segmentIds[i], setId: setIds[s.set], parentId: s.parent === null ? null : segmentIds[s.parent], sortKey: s.sortKey, workId: s.work === null ? null : workIds[s.work],
+      id: segmentIds[i], setId: setIds[s.set], sortKey: s.sortKey, workId: s.work === null ? null : workIds[s.work],
       extent: s.extent, joinsNext: s.joins ? "RUNS_INTO" : "STOPS", delivery: s.delivery, wordsAsHeard: s.wordsAsHeard,
     })),
   );

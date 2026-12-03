@@ -194,13 +194,4 @@ describe("deleting rows", () => {
     expect(await db.note.findUnique({ where: { id: note.id } })).toBeNull();
     expect((await db.reference.findMany({ select: { id: true } })).map((r) => r.id)).toEqual([refKept]);
   });
-
-  it("deletes a container with its children and what hangs from the children", async () => {
-    await db.segment.update({ where: { id: rows[2] }, data: { parentId: rows[1] } });
-    const note = await db.note.create({ data: { body: "A remark on the child." } });
-    await db.noteAttachment.create({ data: { noteId: note.id, entityId: rows[2] } });
-    await saveDraft((d) => removeRows(d, [`seg-${rows[1]}`]));
-    expect((await load()).sets[0].segments.map((s) => s.id)).toEqual([rows[0]]);
-    expect(await db.note.count()).toBe(0);
-  });
 });

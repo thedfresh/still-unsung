@@ -12,11 +12,10 @@ import { addSegment, addSet, addShow, entity, listValue, row, songWorkKind, type
  * - `yearOnly`: a show dated 1979 only; the song complete.
  * - `early`: 1979-03-10, labelled "Early", with no order on the date; the song complete, and a
  *   reprise of it later in the set.
- * - `late`: 1979-03-10, labelled "Late", made before the early show; a medley container (a
- *   segment of the medley work) holds the song and the other song.
+ * - `late`: 1979-03-10, labelled "Late", made before the early show; the song and the other
+ *   song. (There are no containers, item 148: the database refuses a segment with a parent.)
  * - `fragment`: 1979-04-02; the song as a fragment only.
- * - `privateSegment`: 1979-05-05; the song in a private segment, the other song public, and the
- *   song again as a public segment inside a private container (private through its parent).
+ * - `privateSegment`: 1979-05-05; the song in a private segment, and the other song public.
  * - `privateSet`: 1979-05-20; the other song in a public set, the song in a private second set.
  * - `canceled`: 1979-06-06; a canceled show with the song complete in its setlist.
  * - `canceledEmpty`: 1979-07-07; a canceled show with no setlist at all (the common real case).
@@ -36,17 +35,14 @@ export interface AgreementFixture {
   showSlugs: Record<AgreementCase, string>;
   /**
    * Segments by role: the song's first and reprise segments, the container and its child, the
-   * fragment, the private segment, the public song inside a private container, and the song in the
-   * private set.
+   * fragment, the private segment, and the song in the private set.
    */
   segments: {
     earlyFirst: number;
     earlyReprise: number;
-    container: number;
-    inContainer: number;
+    lateSong: number;
     fragment: number;
     private: number;
-    inPrivateContainer: number;
     inPrivateSet: number;
     laterFragment: number;
     quoting: number;
@@ -90,9 +86,8 @@ export async function seedAgreement(): Promise<AgreementFixture> {
   // The late show is made before the early show, and the year-only show last, so their IDs run
   // against the show order: only the order rule (the labels, the partial date) puts them right.
   const late = await show("late", { date: [1979, 3, 10], timeLabel: "Late" });
-  const container = await late.segment({ workId: works.medley });
-  const inContainer = await late.segment({ workId: works.song, parentId: container });
-  await late.segment({ workId: works.other, parentId: container });
+  const lateSong = await late.segment({ workId: works.song });
+  await late.segment({ workId: works.other });
 
   const early = await show("early", { date: [1979, 3, 10], timeLabel: "Early" });
   const earlyFirst = await early.segment({ workId: works.song });
@@ -107,8 +102,6 @@ export async function seedAgreement(): Promise<AgreementFixture> {
   const privateShow = await show("privateSegment", { date: [1979, 5, 5] });
   const privateSegment = await privateShow.segment({ workId: works.song, isPublic: false });
   await privateShow.segment({ workId: works.other });
-  const privateContainer = await privateShow.segment({ workId: works.medley, isPublic: false });
-  const inPrivateContainer = await privateShow.segment({ workId: works.song, parentId: privateContainer });
 
   const privateSetShow = await show("privateSet", { date: [1979, 5, 20] });
   const quoting = await privateSetShow.segment({ workId: works.other });
@@ -143,7 +136,7 @@ export async function seedAgreement(): Promise<AgreementFixture> {
     workSlugs,
     shows: pick((s) => s.id),
     showSlugs: pick((s) => s.slug),
-    segments: { earlyFirst, earlyReprise, container, inContainer, fragment, private: privateSegment, inPrivateContainer, inPrivateSet, laterFragment, quoting },
+    segments: { earlyFirst, earlyReprise, lateSong, fragment, private: privateSegment, inPrivateSet, laterFragment, quoting },
     privateSet,
   };
 }

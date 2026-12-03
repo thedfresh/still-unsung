@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG, visibleWhere, visibleWithin, type VisibleKind } from "@/lib/data/visibility";
+import { ENTITY_FLAG, allOf, visibleWhere, visibleWithin, type VisibleKind } from "@/lib/data/visibility";
 
 /** Pieces that several public reads share. Not tied to one record type. */
 
@@ -26,7 +26,7 @@ export const DATE_PARTS = {
 
 /** A one-query read of the public records among these IDs, in ID order: spread it into `findMany`. */
 export function publicRead(kind: VisibleKind, ids: number[]) {
-  return { ...JOIN, where: { id: { in: ids }, ...visibleWhere(kind) }, orderBy: { id: "asc" as const } };
+  return { ...JOIN, where: allOf({ id: { in: ids } }, visibleWhere(kind)), orderBy: { id: "asc" as const } };
 }
 
 /** The public segments among these IDs, with the fields of `select`, in ID order. */
@@ -36,7 +36,7 @@ export function publicSegments<S extends Prisma.SegmentSelect>(db: PrismaClient,
 
 /** The segments among these IDs whose words are public, and public themselves. */
 export function wordsPublicWhere(ids: number[]) {
-  return { id: { in: ids }, wordsPublic: true, ...visibleWhere("segment") };
+  return allOf({ id: { in: ids }, wordsPublic: true }, visibleWhere("segment"));
 }
 
 /** The variants of a public segment: a public entry of a public variant. Read inside the segment's own `where`. */

@@ -52,17 +52,14 @@ describe("the agreement fixture", () => {
 
     const segments = await db.segment.findMany({
       where: { id: { in: Object.values(fixture.segments) } },
-      select: { id: true, workId: true, parentId: true, extent: true, entity: { select: { isPublic: true } } },
+      select: { id: true, workId: true, extent: true, entity: { select: { isPublic: true } } },
     });
     const segment = new Map(segments.map((s) => [s.id, s]));
-    const { earlyFirst, earlyReprise, container, inContainer, fragment } = fixture.segments;
+    const { earlyFirst, earlyReprise, fragment } = fixture.segments;
     expect(segment.get(earlyFirst)!.workId).toBe(segment.get(earlyReprise)!.workId);
-    expect(segment.get(inContainer)!.parentId).toBe(container);
-    expect(segment.get(container)!.workId).toBe(fixture.works.medley);
     expect(segment.get(fragment)!.extent).toBe("FRAGMENT");
     expect(segment.get(fixture.segments.private)!.entity.isPublic).toBe(false);
-    // Public by its own flag, private through its parent (a private container, a private set).
-    expect(segment.get(fixture.segments.inPrivateContainer)!.entity.isPublic).toBe(true);
+    // Public by its own flag, private through its set.
     expect(segment.get(fixture.segments.inPrivateSet)!.entity.isPublic).toBe(true);
     expect((await db.entity.findUniqueOrThrow({ where: { id: fixture.privateSet } })).isPublic).toBe(false);
   });
@@ -74,7 +71,7 @@ function workIdsOf(segments: PublicSegment[]): number[] {
 }
 
 describe("visibility: one definition (HSA-269)", () => {
-  it("says a segment is private through a private container or a private set", async () => {
+  it("says a segment is private through its own flag or a private set", async () => {
     const segmentIds = Object.values(fixture.segments);
     const [segments, sets] = await Promise.all([
       db.segment.findMany({ where: { id: { in: segmentIds }, ...visibleWhere("segment") }, select: { id: true } }),
@@ -82,12 +79,12 @@ describe("visibility: one definition (HSA-269)", () => {
     ]);
     const visible = new Set([...segments, ...sets].map((one) => one.id));
     const shown = { get: (id: number) => visible.has(id) };
-    const { earlyFirst, inContainer, private: hidden, inPrivateContainer, inPrivateSet } = fixture.segments;
-    expect([earlyFirst, inContainer].map((id) => shown.get(id))).toEqual([true, true]);
-    expect([hidden, inPrivateContainer, inPrivateSet, fixture.privateSet].map((id) => shown.get(id))).toEqual([false, false, false, false]);
+    const { earlyFirst, lateSong, private: hidden, inPrivateSet } = fixture.segments;
+    expect([earlyFirst, lateSong].map((id) => shown.get(id))).toEqual([true, true]);
+    expect([hidden, inPrivateSet, fixture.privateSet].map((id) => shown.get(id))).toEqual([false, false, false]);
   });
 
-  it("a private segment, a segment in a private container and a private set count nowhere: song page, show list filter, show pages", async () => {
+  it("a private segment, and a segment in a private set count nowhere: song page, show list filter, show pages", async () => {
     const privateShows = [fixture.shows.privateSegment, fixture.shows.privateSet];
 
     // The song page: the shows where the song was played.
@@ -122,14 +119,14 @@ describe("visibility: one definition (HSA-269)", () => {
 describe("counting: one answer per count (HSA-265)", { timeout: 20_000 }, () => {
   const showIds = (keys: AgreementCase[]) => keys.map((key) => fixture.shows[key]);
 
-  it("times the song was played: once per show; a medley's part counts, the container, a fragment, a private segment and a canceled show do not", async () => {
+  it("times the song was played: once per show; a fragment, a private segment and a canceled show do not", async () => {
     const played = await timesPlayed(db, Object.values(fixture.works));
     expect(played.get(fixture.works.song)).toMatchObject({
       plays: 4,
       firstShowId: fixture.shows.yearOnly,
       lastShowId: fixture.shows.afterGap,
     });
-    // The medley work is only ever a container: it is never played.
+    // The medley work is in no segment: it is never played.
     expect(played.has(fixture.works.medley)).toBe(false);
     expect(played.get(fixture.works.later)).toMatchObject({ plays: 1, firstShowId: fixture.shows.afterGap });
   });
@@ -166,27 +163,26 @@ describe("counting: one answer per count (HSA-265)", { timeout: 20_000 }, () => 
     expect(all[1].segmentId).toBe(fixture.segments.quoting);
   });
 
-  it("the show page's numbers: a reprise continues its song, a container takes no number, a fragment is counted apart", async () => {
+  it("the show page's numbers: a reprise continues its song, a fragment is counted apart", async () => {
     const early = await songNumbers(db, fixture.shows.early);
     expect(early.get(fixture.segments.earlyFirst)).toEqual({ number: 1, continued: false });
     expect(early.get(fixture.segments.earlyReprise)).toEqual({ number: 1, continued: true });
     expect(await songsInShow(db, fixture.shows.early)).toEqual({ songs: 2, fragments: 0 });
 
     const late = await songNumbers(db, fixture.shows.late);
-    expect(late.has(fixture.segments.container)).toBe(false);
-    expect(late.get(fixture.segments.inContainer)).toEqual({ number: 1, continued: false });
+    expect(late.get(fixture.segments.lateSong)).toEqual({ number: 1, continued: false });
     expect(await songsInShow(db, fixture.shows.late)).toEqual({ songs: 2, fragments: 0 });
 
     expect(await songsInShow(db, fixture.shows.fragment)).toEqual({ songs: 1, fragments: 2 });
-    // A private segment and a segment in a private container or set take no number.
+    // A private segment and a segment in a private set take no number.
     const hidden = await songNumbers(db, fixture.shows.privateSegment);
-    for (const id of [fixture.segments.private, fixture.segments.inPrivateContainer]) expect(hidden.has(id)).toBe(false);
+    expect(hidden.has(fixture.segments.private)).toBe(false);
     expect((await songNumbers(db, fixture.shows.privateSet)).has(fixture.segments.inPrivateSet)).toBe(false);
   });
 
   it("the admin's raw counts follow no rule: every show and segment of the work, the canceled and the private ones too", async () => {
     // Every show but the empty canceled one; the early show and the private-segment show have two segments each.
-    expect(await rawWorkCounts(db, fixture.works.song)).toEqual({ rawShows: 8, rawSegments: 10 });
+    expect(await rawWorkCounts(db, fixture.works.song)).toEqual({ rawShows: 8, rawSegments: 9 });
   });
 
   it.todo("every surface reads these counts: song list, song page, show list song filter, show pages, admin");

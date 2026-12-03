@@ -104,23 +104,16 @@ describe("getPublicShow", () => {
     expect(buildShowSetlist((await load()).sets).talk.map((entry) => entry.summary)).toEqual([expect.stringContaining("A talk about the weather")]);
   });
 
-  it("puts the children of a suite inside it and drops a private child", async () => {
-    const suite = buildShowSetlist((await load()).sets).sets[0].items.find((item) => item.title.startsWith("Beta"));
-    expect(suite?.children.map((child) => child.title)).toEqual([expect.stringContaining("Delta")]);
-  });
-
   it("numbers and counts by the counting rules", async () => {
     const show = await load();
-    // Alpha, Gamma (partial), Delta, the private-title song, Delta again in the suite (continued),
-    // Beta in the encore, the improvised piece's first stretch, the fixed suite with no parts
-    // listed: the suite with parts and the piece take no number, the piece's second stretch and
-    // the woven Beta are continued, the tease is a fragment.
+    // Alpha, Gamma (partial), Delta, the private-title song, Beta and the fixed suite with no parts
+    // listed: six songs. Beta in the encore continues its first number. The tease is a fragment.
     const count = countSongs(show.sets);
-    expect(count.songs).toBe(7);
+    expect(count.songs).toBe(6);
     expect(count.fragments).toEqual([{ title: expect.stringContaining("Tease"), aborted: false }]);
     const numbers = [...numberSongs(show.sets).values()].filter((n) => n.continued);
-    expect(numbers).toHaveLength(3);
-    expect(showSummary(show)).toMatch(/: 7 songs and a fragment of Tease /);
+    expect(numbers).toHaveLength(1);
+    expect(showSummary(show)).toMatch(/: 6 songs and a fragment of Tease /);
   });
 
   it("builds the lineup from the band's members on the date, with the show's guests", async () => {
@@ -184,17 +177,6 @@ describe("getPublicSegmentDetails (the Details view)", () => {
     const live = await db.segment.findUniqueOrThrow({ where: { id: alphaId }, select: { wordsVersionId: true, workId: true } });
     await db.work.update({ where: { id: live.workId! }, data: { displayVersionId: live.wordsVersionId } });
     expect((await getPublicSegmentDetails(show.sets, db)).get(alphaId)?.wordsVersion).toBeNull();
-  });
-
-  it("prints words as heard only for a segment whose words are public", async () => {
-    const { sets } = await detailsRows();
-    const piece = sets[1].rows.find((row) => row.kind === "piece")?.piece;
-    expect(piece?.blocks.map((block) => (block.kind === "stretch" ? [block.isWords, block.text] : ["woven", block.sung]))).toEqual([
-      [false, expect.stringMatching(/^He sings of leaving town /)],
-      ["woven", expect.stringMatching(/^“When the test tide comes .*…”$/)],
-      [true, expect.stringMatching(/^Public stretch words /)],
-    ]);
-    expect(piece?.notes.map((note) => note.text)).toEqual([expect.stringMatching(/^Stretch Person .* \(person\)\. Mentions /)]);
   });
 
   it("runs four queries at most, whatever the show holds", async () => {

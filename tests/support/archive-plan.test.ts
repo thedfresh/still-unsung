@@ -25,8 +25,6 @@ describe("the realistic archive plan (HSA-289)", () => {
     expect(plan.bands.some((b) => !b.isPublic)).toBe(true);
     expect(plan.sets.some((s) => !s.isPublic)).toBe(true);
     expect(plan.segments.some((s) => !s.isPublic)).toBe(true);
-    const privateParents = new Set(plan.segments.flatMap((s, i) => (s.isPublic ? [] : [i])));
-    expect(plan.segments.some((s) => s.isPublic && s.parent !== null && privateParents.has(s.parent))).toBe(true);
     expect(plan.notes.some((n) => !n.isPublic)).toBe(true);
     // No public record carries the mark.
     const publicRecords = [...plan.shows, ...plan.works, ...plan.people, ...plan.bands, ...plan.places].filter((r) => r.isPublic);
