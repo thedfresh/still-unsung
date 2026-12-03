@@ -1,6 +1,7 @@
 import { describeRecord, segmentLabel, setLabel } from "@/lib/changes/labels";
 import { typeOfKind } from "@/lib/data/changes/describe";
 import { adminHref } from "@/lib/record-links";
+import { chosenPlaceName, type ShowPlaceChoice } from "@/lib/data/labels";
 import {
   capitalize,
   certaintyNote,
@@ -12,7 +13,7 @@ import {
   joinMark,
   recordingName,
   shortDate,
-} from "@/lib/shows/review-words";
+} from "@/lib/data/wording";
 import type { OriginLookup } from "./review-origin";
 import type { CitationRow, NoteRow, ReferenceRow, SegmentRow, SetRow, ShowRow } from "./review-queries";
 import type {
@@ -32,8 +33,8 @@ export function placeNameOf(place: PlaceWithNames): string | null {
   return place?.names[0]?.name ?? null;
 }
 
-function showLabel(show: DateRow & { placeName?: { name: string } | null; place?: PlaceWithNames }): string {
-  const where = show.placeName?.name ?? placeNameOf(show.place ?? null);
+function showLabel(show: DateRow & ShowPlaceChoice): string {
+  const where = chosenPlaceName(show);
   return `Show ${[shortDate(show), where].filter(Boolean).join(", ")}`;
 }
 

@@ -1,71 +1,4 @@
-/** Plain words for the show review page. Pure functions: no database, no React. */
-
-type Certainty = "CONFIRMED" | "PROBABLE" | "POSSIBLE" | "UNKNOWN";
-
-/** The words for a certainty, or null when the value is CONFIRMED (the default shows as nothing). */
-export function certaintyWords(value: string | null | undefined): string | null {
-  switch (value) {
-    case "PROBABLE":
-      return "probable";
-    case "POSSIBLE":
-      return "possible";
-    case "UNKNOWN":
-      return "not known";
-    default:
-      return null;
-  }
-}
-
-/** A short note such as "(probable)", or an empty string for a confirmed value. */
-export function certaintyNote(value: string | null | undefined): string {
-  const words = certaintyWords(value);
-  return words ? ` (${words})` : "";
-}
-
-const two = (n: number) => String(n).padStart(2, "0");
-
-function partialDate(year: number | null, month: number | null, day: number | null): string | null {
-  if (year === null) return null;
-  if (month === null) return String(year);
-  return day === null ? `${year}-${two(month)}` : `${year}-${two(month)}-${two(day)}`;
-}
-
-export interface DateParts {
-  dateYear: number | null;
-  dateMonth: number | null;
-  dateDay: number | null;
-  dateEndYear: number | null;
-  dateEndMonth: number | null;
-  dateEndDay: number | null;
-  dateAsWritten: string | null;
-  dateCertainty: Certainty | string;
-}
-
-/**
- * A date in words. A partial date says what is missing, never a made-up month or day. A range
- * shows its end. The date as the source wrote it follows when it differs. Certainty follows when
- * it is not CONFIRMED.
- */
-export function dateInWords(row: DateParts): string {
-  const start = partialDate(row.dateYear, row.dateMonth, row.dateDay);
-  if (start === null) {
-    const written = row.dateAsWritten ? `as written: "${row.dateAsWritten}"` : "date not known";
-    return `${written}${certaintyNote(row.dateCertainty)}`;
-  }
-  const parts = [start];
-  const end = partialDate(row.dateEndYear, row.dateEndMonth, row.dateEndDay);
-  if (end !== null) parts[0] = `${start} to ${end}`;
-  if (row.dateMonth === null) parts.push("month and day not known");
-  else if (row.dateDay === null) parts.push("day not known");
-  if (row.dateAsWritten && row.dateAsWritten !== start) parts.push(`as written: "${row.dateAsWritten}"`);
-  const [first, ...rest] = parts;
-  return `${first}${rest.length ? ` (${rest.join("; ")})` : ""}${certaintyNote(row.dateCertainty)}`;
-}
-
-/** A date for a one-line label: the ISO date as far as it is known, or "date not known". */
-export function shortDate(row: Pick<DateParts, "dateYear" | "dateMonth" | "dateDay" | "dateAsWritten">): string {
-  return partialDate(row.dateYear, row.dateMonth, row.dateDay) ?? row.dateAsWritten ?? "date not known";
-}
+/** Plain words for the admin and the show review page. Pure functions: no database, no React. */
 
 const DELIVERY: Record<string, string> = {
   SUNG: "sung",
@@ -128,9 +61,9 @@ export interface OriginInput {
   ownShowRecording?: { type: string | null } | null;
 }
 
-/** A recording named by its type, as it has no description (item 139): "SBD recording of …". */
-export function recordingName(type: string | null, of: string): string {
-  return `${type ? `${type} ` : ""}recording ${of}`;
+/** A recording named by its type, as it has no description (item 139): "SBD recording of …", or "SBD recording". */
+export function recordingName(type: string | null, of?: string): string {
+  return `${type ? `${type} ` : ""}recording${of ? ` ${of}` : ""}`;
 }
 
 /** The first letter in capitals. */

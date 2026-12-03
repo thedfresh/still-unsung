@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { isTalk } from "@/lib/data/setlist/numbers";
-import { passageWords } from "@/lib/shows/passage-words";
+import { passageWords } from "@/lib/data/wording";
 import { segmentIdsOf } from "./show-details";
 import { loadCitations, loadSegmentSources, type CitationRow, type SegmentSourcesRow } from "./show-sources-queries";
 import type { PublicCitation, PublicFirstKnown, PublicSegment, PublicSegmentSources, PublicShow, PublicShowSources } from "./show-types";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isOpeningWords, isPassageCode, passageWords } from "./passage-words";
-import { passage } from "./test-objects";
+import { isOpeningWords, isPassageCode, passageWords } from "@/lib/data/wording";
+import { passage } from "@/lib/shows/test-objects";
 
 describe("isPassageCode", () => {
   it("knows a code from words", () => {

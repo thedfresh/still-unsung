@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { PublicShowLabel, PublicSongList, PublicSongRow } from "@/lib/data/public/work-types";
 import { publicHref } from "@/lib/record-links";
-import { publicDate } from "@/lib/shows/public-words";
+import { showDateLine } from "@/lib/data/labels";
+import { playsText, publicDate } from "@/lib/data/wording";
 import type { SongListQuery } from "@/lib/validation/song-list";
 import { songListHref } from "@/lib/works/song-list";
-import { playsText, showLabelText } from "@/lib/works/song-words";
 import { Pager } from "./performances";
 import { LINK, SMALL_LINK } from "./song-sections";
 
@@ -55,7 +55,7 @@ function ShowLink({ label, show }: { label: string; show: PublicShowLabel | null
   if (!show) return null;
   const href = publicHref("Show", show.slug);
   const date = publicDate(show.date).text;
-  const full = showLabelText(show);
+  const full = showDateLine(show);
   return (
     <span>
       {label}:{" "}

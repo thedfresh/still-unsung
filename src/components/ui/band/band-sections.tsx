@@ -4,8 +4,7 @@ import type { PublicBandMember, PublicBandPage } from "@/lib/data/public/band-ty
 import type { PublicNote } from "@/lib/data/public/show-types";
 import type { PublicShowLabel } from "@/lib/data/public/work-types";
 import { publicHref } from "@/lib/record-links";
-import { certaintyWords } from "@/lib/shows/review-words";
-import { placeText, publicDate } from "@/lib/shows/public-words";
+import { certaintyWords, placeText, publicDate } from "@/lib/data/wording";
 import { Pager } from "../song/performances";
 import { HEADING, SMALL_LINK } from "../song/song-sections";
 import { PersonName } from "../person/person-list-view";

@@ -1,0 +1,116 @@
+/** Dates and certainty in words (architecture 2.4). Pure functions: no database, no React. */
+import type { DateRangeParts } from "@/lib/people/appearances";
+
+/** The words for a certainty, or null when the value is CONFIRMED (the default shows as nothing). */
+export function certaintyWords(value: string | null | undefined): string | null {
+  switch (value) {
+    case "PROBABLE":
+      return "probable";
+    case "POSSIBLE":
+      return "possible";
+    case "UNKNOWN":
+      return "not known";
+    default:
+      return null;
+  }
+}
+
+/** A short note such as "(probable)", or an empty string for a confirmed value. */
+export function certaintyNote(value: string | null | undefined): string {
+  const words = certaintyWords(value);
+  return words ? ` (${words})` : "";
+}
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+const two = (n: number) => String(n).padStart(2, "0");
+
+/** The parts of a date that a show or a record keeps: a start, an optional end, as written and how sure it is. */
+export interface DateParts extends DateRangeParts {
+  dateAsWritten: string | null;
+  dateCertainty: string;
+}
+
+type Parts = Pick<DateParts, "dateYear" | "dateMonth" | "dateDay">;
+
+/** A partial date as `YYYY`, `YYYY-MM` or `YYYY-MM-DD`, as far as it is known. Null with no year. */
+function isoOf(year: number | null, month: number | null, day: number | null): string | null {
+  if (year === null) return null;
+  if (month === null) return String(year);
+  return day === null ? `${year}-${two(month)}` : `${year}-${two(month)}-${two(day)}`;
+}
+
+/** A partial date in words: "1980", "February 1980" or "February 4, 1980". Null with no year. */
+export function dateWords(year: number | null, month: number | null, day: number | null): string | null {
+  if (year === null) return null;
+  if (month === null) return String(year);
+  const name = MONTHS[month - 1] ?? String(month);
+  return day === null ? `${name} ${year}` : `${name} ${day}, ${year}`;
+}
+
+export interface PublicDate {
+  /** The date as far as it is known, in words. Never a made-up month or day. */
+  text: string;
+  /** The ISO date as far as it is known (`1980`, `1980-11`, `1980-11-14`), for `<time>`. Null when no year is known. */
+  iso: string | null;
+}
+
+/**
+ * A show date for the public pages. A partial date says only what is known. A date that is not
+ * confirmed does not give a precise ISO value: the doubt shows in words, and the ISO value stays
+ * out (the SEO rule for uncertain dates).
+ */
+export function publicDate(date: DateParts): PublicDate {
+  const start = dateWords(date.dateYear, date.dateMonth, date.dateDay);
+  if (start === null) {
+    return { text: date.dateAsWritten ? `${date.dateAsWritten} (date as written)` : "Date not known", iso: null };
+  }
+  const end = dateWords(date.dateEndYear, date.dateEndMonth, date.dateEndDay);
+  const text = `${end ? `${start} to ${end}` : start}${certaintyNote(date.dateCertainty)}`;
+  const confirmed = date.dateCertainty === "CONFIRMED";
+  return { text, iso: confirmed && !end ? isoOf(date.dateYear, date.dateMonth, date.dateDay) : null };
+}
+
+/** The date in the quotable `YYYY-MM-DD` form, as far as it is known. */
+export function isoDateText(date: Parts): string | null {
+  return isoOf(date.dateYear, date.dateMonth, date.dateDay);
+}
+
+/**
+ * A date for the admin, in numbers with the doubt spelled out. A partial date says what is
+ * missing, never a made-up month or day. A range shows its end. The date as the source wrote it
+ * follows when it differs. Certainty follows when it is not CONFIRMED.
+ */
+export function dateInWords(row: DateParts): string {
+  const start = isoOf(row.dateYear, row.dateMonth, row.dateDay);
+  if (start === null) {
+    const written = row.dateAsWritten ? `as written: "${row.dateAsWritten}"` : "date not known";
+    return `${written}${certaintyNote(row.dateCertainty)}`;
+  }
+  const parts = [start];
+  const end = isoOf(row.dateEndYear, row.dateEndMonth, row.dateEndDay);
+  if (end !== null) parts[0] = `${start} to ${end}`;
+  if (row.dateMonth === null) parts.push("month and day not known");
+  else if (row.dateDay === null) parts.push("day not known");
+  if (row.dateAsWritten && row.dateAsWritten !== start) parts.push(`as written: "${row.dateAsWritten}"`);
+  const [first, ...rest] = parts;
+  return `${first}${rest.length ? ` (${rest.join("; ")})` : ""}${certaintyNote(row.dateCertainty)}`;
+}
+
+/** A date for a one-line label: the ISO date as far as it is known, or "date not known". */
+export function shortDate(row: Parts & { dateAsWritten: string | null }): string {
+  return isoOf(row.dateYear, row.dateMonth, row.dateDay) ?? row.dateAsWritten ?? "date not known";
+}

@@ -6,10 +6,9 @@ import { listPublicPlaceRoots, listPublicPlaces } from "@/lib/data/public/place-
 import { getPublicShow } from "@/lib/data/public/show";
 import { getPrisma } from "@/lib/db";
 import { jsonLdText, placeJsonLd } from "@/lib/json-ld";
-import { placeSummary } from "@/lib/places/place-words";
+import { placeSummary, publicDate } from "@/lib/data/wording";
 import { placeListParamsSchema } from "@/lib/validation/place-list";
 import { parseQuery } from "@/lib/validation/song-list";
-import { publicDate } from "@/lib/shows/public-words";
 import { query } from "../support/auth-fixtures";
 import { resetDatabase } from "../support/reset-database";
 import { seedPublicPlaces, type PublicPlaceFixture } from "../support/public-place-seed";
@@ -218,5 +217,26 @@ describe("the show page links to place pages", () => {
     expect(show?.placeName).toBeNull();
     await query(`UPDATE entities SET "isPublic" = false WHERE id = (SELECT id FROM places WHERE slug = $1)`, [fixture.slugs.hall]);
     expect((await getPublicShow(fixture.showSlugs.hallOld1, db))?.placeSlug).toBeNull();
+  });
+
+  it("gives the place line: the name the show used, then the town and the region, each with its page", async () => {
+    const used = await getPublicShow(fixture.showSlugs.hallOld1, db);
+    expect(used?.placeLine).toEqual([
+      { name: fixture.names.hallOld, slug: fixture.slugs.hall },
+      { name: fixture.names.city, slug: fixture.slugs.city },
+      { name: fixture.names.region, slug: fixture.slugs.region },
+    ]);
+    // A show with no name of its own uses the latest name of its place (item 81).
+    expect((await getPublicShow(fixture.showSlugs.hallDefault, db))?.placeLine[0]).toEqual({ name: fixture.names.hallNew, slug: fixture.slugs.hall });
+  });
+
+  it("skips a private town in the line, and gives no line for a private place", async () => {
+    await query(`UPDATE entities SET "isPublic" = false WHERE id = (SELECT id FROM places WHERE slug = $1)`, [fixture.slugs.city]);
+    const names = (await getPublicShow(fixture.showSlugs.hallOld1, db))?.placeLine.map((part) => part.name);
+    expect(names).toEqual([fixture.names.hallOld, fixture.names.region]);
+    await query(`UPDATE entities SET "isPublic" = false WHERE id = (SELECT id FROM places WHERE slug = $1)`, [fixture.slugs.hall]);
+    // The name of a private place never shows, whether the show carries the name or takes the place's latest.
+    expect((await getPublicShow(fixture.showSlugs.hallOld1, db))?.placeLine).toEqual([]);
+    expect((await getPublicShow(fixture.showSlugs.hallDefault, db))?.placeLine).toEqual([]);
   });
 });

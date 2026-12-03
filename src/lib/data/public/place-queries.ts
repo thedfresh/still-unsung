@@ -1,6 +1,6 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { ENTITY_FLAG, visibleWhere } from "@/lib/data/visibility";
-import { JOIN, publicRead, SHOW_LINE } from "./selects";
+import { JOIN, loadShowLines } from "./selects";
 
 /**
  * The queries behind the public place pages (HSA-253). Each function is one query. Every select is
@@ -63,9 +63,7 @@ export function loadAllPlaces(db: PrismaClient) {
 }
 
 /** The date, name used and place of public shows, for a line that names and links a show. */
-export function loadPlaceShowLabels(db: PrismaClient, ids: number[]) {
-  return db.show.findMany({ ...publicRead("show", ids), select: SHOW_LINE });
-}
+export const loadPlaceShowLabels = loadShowLines;
 
 export type PlaceLineRow = Awaited<ReturnType<typeof loadAllPlaces>>[number];
 export type PublicPlaceRowData = NonNullable<Awaited<ReturnType<typeof loadPublicPlaceRow>>>;

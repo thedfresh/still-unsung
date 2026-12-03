@@ -20,7 +20,7 @@ import {
   publicPersonExists as personExists,
   type PersonCreditRow,
 } from "./person-queries";
-import { labelOf } from "./place";
+import { showLabelOf } from "@/lib/data/labels";
 import { buildMentions, buildWrittenAbout } from "./show-more";
 import { loadMentions, loadWrittenAbout } from "./show-more-queries";
 import { loadPublicNotes } from "./show-queries";
@@ -90,7 +90,7 @@ export async function getPublicPersonPage(slug: string, page = 1, db: PrismaClie
   const wanted = new Set<number>(shown.map((row) => row.showId));
   for (const row of [appearances[0], appearances.at(-1)]) if (row) wanted.add(row.showId);
   const labelRows = await loadBandShowLabels(db, [...wanted]);
-  const labels = new Map(labelRows.map((row) => [row.id, labelOf(row)]));
+  const labels = new Map(labelRows.map((row) => [row.id, showLabelOf(row)]));
   const rowFor = (row: Appearance): PublicPersonShow[] => {
     const show = labels.get(row.showId);
     if (!show) return [];

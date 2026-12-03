@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { PublicMention, PublicWrittenAbout } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
-import { certaintyWords } from "@/lib/shows/review-words";
+import { certaintyWords } from "@/lib/data/wording";
 import { LICENSE_TEXT, LICENSE_URL, SITE_NAME } from "@/lib/site-config";
 import { HEADING } from "./show-sections";
 

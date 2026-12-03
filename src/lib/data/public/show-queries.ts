@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { ENTITY_FLAG, PUBLIC_NOTE, visibleWhere, visibleWithin } from "@/lib/data/visibility";
-import { DATE_PARTS, JOIN, NAMED } from "./selects";
+import { JOIN, NAMED, SHOW_LINE } from "./selects";
 
 /**
  * The queries behind the public show page. Each function is one query, and the page calls each
@@ -12,25 +12,13 @@ export function loadPublicShow(db: PrismaClient, slug: string) {
     ...JOIN,
     where: { slug, ...visibleWhere("show") },
     select: {
-      id: true,
-      slug: true,
-      ...DATE_PARTS,
+      // The date, the place name the show used and its place: the one select of a show line.
+      ...SHOW_LINE,
       timeLabel: true,
-      placeNameId: true,
-      placeCertainty: true,
       billedAs: true,
       status: true,
       statusCertainty: true,
       updatedAt: true,
-      placeName: NAMED,
-      place: {
-        select: {
-          slug: true,
-          ...ENTITY_FLAG,
-          // The highest position is the latest name (schema, `PlaceName`).
-          names: { where: visibleWhere("placeName"), orderBy: { position: "desc" }, take: 1, select: { name: true } },
-        },
-      },
       band: { select: { id: true, name: true, slug: true, isHunterBand: true, ...ENTITY_FLAG } },
       groups: {
         where: { ...visibleWhere("showGroupMember"), showGroup: visibleWhere("showGroup") },

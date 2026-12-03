@@ -1,9 +1,7 @@
 import Link from "next/link";
 import type { PublicOuterLink, PublicSourceContent, PublicSuite, PublicVersion, PublicWorkLink, PublicWorkPage } from "@/lib/data/public/work-types";
 import { publicHref } from "@/lib/record-links";
-import { publicDate } from "@/lib/shows/public-words";
-import { certaintyNote, deliveryWords } from "@/lib/shows/review-words";
-import { creditView } from "@/lib/works/song-words";
+import { certaintyNote, creditView, deliveryWords, publicDate } from "@/lib/data/wording";
 
 /**
  * The sections of the song page (HSA-252), in the style of the show page. Plain server HTML. A

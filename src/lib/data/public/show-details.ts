@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { publicDate } from "@/lib/shows/public-words";
+import { showDateLine, showLabelOf } from "@/lib/data/labels";
 import {
   loadPublicWords,
   loadSegmentDetails,
@@ -52,8 +52,7 @@ const NAME_OF: Record<string, (to: SegmentReferenceRow["to"]) => string | null |
   PLACE_NAME: (to) => to.placeName?.name,
   SHOW: (to) => {
     if (!to.show) return null;
-    const place = publicName(to.show.placeName);
-    return `the show of ${publicDate(to.show).text}${place ? `, ${place}` : ""}`;
+    return `the show of ${showDateLine(showLabelOf(to.show))}`;
   },
 };
 

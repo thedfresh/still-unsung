@@ -16,7 +16,7 @@ import { publicHref } from "@/lib/record-links";
 import { SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 import { parseQuery, songPageParamsSchema } from "@/lib/validation/song-list";
-import { songSummary } from "@/lib/works/song-words";
+import { songSummary } from "@/lib/data/wording";
 
 /** Every page of the performances list carries a canonical link to the plain address. */
 export async function generateMetadata({ params }: PageProps<"/songs/[slug]">): Promise<Metadata> {

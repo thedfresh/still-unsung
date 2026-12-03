@@ -1,7 +1,8 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { adminHref } from "@/lib/record-links";
-import { dateInWords, shortDate, showStatusWords, certaintyNote } from "@/lib/shows/review-words";
+import { chosenPlaceName } from "@/lib/data/labels";
+import { dateInWords, shortDate, showStatusWords, certaintyNote } from "@/lib/data/wording";
 import { attachmentsOf, groupBy, lineupLines, mapSegments, placeNameOf, setTypeName, type Maps } from "./review-map";
 import { loadOrigins, type OriginType } from "./review-origin";
 import { loadCitations, loadNotes, loadReferences, loadSegments, loadSets, loadShow, type ShowRow } from "./review-queries";
@@ -94,7 +95,7 @@ export async function getShowReview(id: number, db: PrismaClient = getPrisma()):
     }),
   );
 
-  const placeName = show.placeName?.name ?? placeNameOf(show.place);
+  const placeName = chosenPlaceName(show);
   return {
     id,
     title: `Show ${[shortDate(show), placeName].filter(Boolean).join(", ")}`,

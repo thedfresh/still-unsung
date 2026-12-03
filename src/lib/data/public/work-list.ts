@@ -4,7 +4,7 @@ import { foldName } from "@/lib/fold-name";
 import type { SongListQuery } from "@/lib/validation/song-list";
 import { pageSongRows } from "@/lib/works/song-list";
 import { visibleWhere } from "@/lib/data/visibility";
-import { showLabelOf } from "./work-performances";
+import { showLabelOf } from "@/lib/data/labels";
 import { allWorkSummaries } from "@/lib/data/counting";
 import { loadShowLabels } from "./work-plays";
 import type { PublicSongList, PublicSongRow } from "./work-types";

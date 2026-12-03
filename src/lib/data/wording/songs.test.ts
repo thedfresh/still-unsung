@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCredit, PublicShowLabel } from "@/lib/data/public/work-types";
-import { creditView, gapText, playsText, songSummary } from "./song-words";
+import { creditView, gapText, playsText, songSummary } from "@/lib/data/wording";
 
 let nextId = 1;
 

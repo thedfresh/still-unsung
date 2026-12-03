@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { ENTITY_FLAG, visibleWhere } from "@/lib/data/visibility";
-import { DATE_PARTS, NAMED, publicRead } from "./selects";
+import { loadShowLines } from "./selects";
 
 /**
  * The reads around a work's plays on the song list and the song page: the show labels and the
@@ -9,18 +9,7 @@ import { DATE_PARTS, NAMED, publicRead } from "./selects";
  */
 
 /** The date, place and address of public shows, for a line that names and links a show. */
-export function loadShowLabels(db: PrismaClient, ids: number[]) {
-  return db.show.findMany({
-    ...publicRead("show", ids),
-    select: {
-      id: true,
-      slug: true,
-      ...DATE_PARTS,
-      placeCertainty: true,
-      placeName: NAMED,
-    },
-  });
-}
+export const loadShowLabels = loadShowLines;
 
 /**
  * The segments of public sets of the shows: their order and their works, for the song before and

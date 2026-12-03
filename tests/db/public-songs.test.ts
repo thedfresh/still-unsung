@@ -9,7 +9,7 @@ import { getPrisma } from "@/lib/db";
 import { jsonLdText, workJsonLd } from "@/lib/json-ld";
 import { buildShowSetlist } from "@/lib/shows/setlist";
 import { parseQuery, songListParamsSchema } from "@/lib/validation/song-list";
-import { creditView, songSummary } from "@/lib/works/song-words";
+import { creditView, songSummary } from "@/lib/data/wording";
 import { resetDatabase } from "../support/reset-database";
 import { seedPublicSongs, type PublicSongFixture } from "../support/public-song-seed";
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { PublicPersonLink, PublicPersonList, PublicPersonRow } from "@/lib/data/public/band-types";
 import { personListHref } from "@/lib/people/person-list";
-import { showsText } from "@/lib/people/words";
+import { showsText } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
 import type { PersonListQuery } from "@/lib/validation/people-list";
 import { BandName } from "../band/band-list-view";

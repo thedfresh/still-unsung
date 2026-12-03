@@ -53,3 +53,8 @@ export const SHOW_LINE = {
   placeName: NAMED,
   place: { select: { id: true, slug: true, ...ENTITY_FLAG, names: { where: visibleWhere("placeName"), orderBy: { position: "desc" }, take: 1, select: { name: true } } } },
 } as const;
+
+/** The date, name used and place of public shows by id, for a line that names and links a show. */
+export function loadShowLines(db: PrismaClient, ids: number[]) {
+  return db.show.findMany({ ...publicRead("show", ids), select: SHOW_LINE });
+}

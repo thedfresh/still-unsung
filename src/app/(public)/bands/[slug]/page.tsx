@@ -9,11 +9,10 @@ import { LINK, OutsideLinks } from "@/components/ui/song/song-sections";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicBandPage } from "@/lib/data/public/band";
 import { bandJsonLd, breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
-import { bandSummary } from "@/lib/people/words";
 import { publicHref } from "@/lib/record-links";
-import { publicDate } from "@/lib/shows/public-words";
 import { SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
+import { bandSummary, publicDate } from "@/lib/data/wording";
 import { showsPageParamsSchema } from "@/lib/validation/people-list";
 import { parseQuery } from "@/lib/validation/song-list";
 

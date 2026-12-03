@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { segment, set, song, talk } from "@/lib/shows/test-objects";
-import { countWords } from "@/lib/shows/public-words";
+import { countWords } from "@/lib/data/wording";
 import { countSongs, isTalk, numberSongs } from "./numbers";
 
 describe("numberSongs", () => {

@@ -14,7 +14,7 @@
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import { isTalk } from "@/lib/data/setlist/numbers";
-import { certaintyNote, deliveryWords } from "@/lib/shows/review-words";
+import { certaintyNote, deliveryWords } from "@/lib/data/wording";
 
 export interface SetlistItem {
   id: number;

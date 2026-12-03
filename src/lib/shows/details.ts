@@ -26,11 +26,9 @@ import type {
 } from "@/lib/data/public/show-types";
 import { improvisedPieces, type ImprovisedPiece } from "@/lib/data/setlist";
 import { isTalk, numberSongs, type SongNumber } from "@/lib/data/setlist/numbers";
-import { isOpeningWords, isRefrain, passageWords } from "@/lib/shows/passage-words";
+import { certaintyNote, isOpeningWords, isRefrain, joinWords, passageWords } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
-import { certaintyNote } from "@/lib/shows/review-words";
 import { asideOf, lineupText, songNotes, titleOf } from "@/lib/shows/setlist";
-import { joinWords } from "@/lib/shows/public-words";
 
 /** One labelled line under a row: "Sung: verse 1, chorus". */
 export interface DetailLine {

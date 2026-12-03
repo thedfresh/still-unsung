@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { PublicShow, PublicShowLink } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
-import { placeText, publicDate } from "@/lib/shows/public-words";
+import { recordCard } from "@/lib/data/labels";
+import { certaintyNote, publicDate } from "@/lib/data/wording";
 
 const NAV_LINK = "inline-flex min-h-6 items-center rounded-control border border-band-border px-3 py-1 text-small font-medium text-band-ink hover:bg-paper";
 
@@ -33,9 +34,8 @@ function Neighbours({ prev, next }: { prev: PublicShowLink | null; next: PublicS
  */
 export function ShowHeader({ show, prev, next }: { show: PublicShow; prev: PublicShowLink | null; next: PublicShowLink | null }) {
   const date = publicDate(show.date);
-  const place = placeText(show.placeName, show.placeCertainty);
-  // The place name links to the place page when the place is public (CONVENTIONS section 14).
-  const placeHref = publicHref("Place", show.placeSlug);
+  // Each place of the place line links to its page when it is public and has a slug (CONVENTIONS section 14).
+  const place = show.placeLine.map((part) => recordCard("Place", { label: part.name, slug: part.slug }));
   // The band name links to the band page when the band has one (HSA-254).
   const bandHref = publicHref("Band", show.band?.slug);
   return (
@@ -55,15 +55,21 @@ export function ShowHeader({ show, prev, next }: { show: PublicShow; prev: Publi
       <h1 className="flex flex-col text-section font-semibold text-ink sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-3">
         {date.iso ? <time dateTime={date.iso}>{date.text}</time> : <span>{date.text}</span>}
         {show.timeLabel && <span className="text-lead font-normal text-body">{show.timeLabel} show</span>}
-        {place && (
+        {place.length > 0 && (
           <span className="text-lead font-normal text-body">
-            {placeHref ? (
-              <Link href={placeHref} className="text-gold-darker underline">
-                {place}
-              </Link>
-            ) : (
-              place
-            )}
+            {place.map((card, index) => (
+              <span key={`${index}-${card.label}`}>
+                {index > 0 && ", "}
+                {card.href ? (
+                  <Link href={card.href} className="text-gold-darker underline">
+                    {card.label}
+                  </Link>
+                ) : (
+                  card.label
+                )}
+              </span>
+            ))}
+            {certaintyNote(show.placeCertainty)}
           </span>
         )}
       </h1>

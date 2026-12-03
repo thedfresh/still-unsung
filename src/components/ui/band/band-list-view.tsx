@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { PublicBandLink, PublicBandList, PublicBandRow } from "@/lib/data/public/band-types";
-import { membersText, showsText } from "@/lib/people/words";
+import { membersText, showsText } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
 import { LINK, SMALL_LINK } from "../song/song-sections";
 

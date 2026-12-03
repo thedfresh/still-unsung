@@ -3,7 +3,8 @@
  * citation's excerpt is private and is never in the input. Nothing is called "verified" (item 29).
  */
 import type { PublicCertainty, PublicCitation } from "@/lib/data/public/show-types";
-import { capitalize, certaintyWords } from "@/lib/shows/review-words";
+import { certaintyWords } from "./dates";
+import { capitalize, recordingName as recordingTitle } from "./review";
 
 /** The claim a citation's aspect supports, in words. */
 const ASPECT: Record<string, string> = {
@@ -39,15 +40,15 @@ function sentence(text: string): string {
   return /[.!?…]$/.test(text) ? text : `${text}.`;
 }
 
-export function recordingName(type: string | null): string {
-  return type ? `${capitalize(type)} recording` : "Recording";
+export function recordingHeading(type: string | null): string {
+  return capitalize(recordingTitle(type));
 }
 
 /** One citation in words: the source or the recording, its place, the contributor, the date and the note. */
 export function citationText(c: PublicCitation): string {
   const parts: string[] = [];
   if (c.source) parts.push(`${c.source.title}${c.source.kind ? ` (${c.source.kind})` : ""}`);
-  if (c.recording) parts.push(recordingName(c.recording.type));
+  if (c.recording) parts.push(recordingHeading(c.recording.type));
   let text = parts.length > 0 ? parts.join(", ") : `Report by ${c.contributor ?? "a contributor"}`;
   if (c.place) text += `, at ${c.place}`;
   if (parts.length > 0 && c.hasContributor) {
@@ -76,7 +77,7 @@ export function certaintyLine(what: string, certainty: PublicCertainty, cited: b
 export function sourceKeys(c: PublicCitation): { key: string; label: string }[] {
   const out: { key: string; label: string }[] = [];
   if (c.source) out.push({ key: `source-${c.source.id}`, label: `${c.source.title}${c.source.kind ? ` (${c.source.kind})` : ""}` });
-  if (c.recording) out.push({ key: `recording-${c.recording.id}`, label: recordingName(c.recording.type) });
+  if (c.recording) out.push({ key: `recording-${c.recording.id}`, label: recordingHeading(c.recording.type) });
   if (!c.source && !c.recording) {
     out.push({ key: `contributor-${c.contributor ?? ""}`, label: c.contributor ? `Report by ${c.contributor}` : "Report by a contributor who is not named" });
   }

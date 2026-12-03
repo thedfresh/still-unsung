@@ -9,7 +9,7 @@ import { getPrisma } from "@/lib/db";
 import { buildDetailsRows } from "@/lib/shows/details";
 import { jsonLdText, showJsonLd } from "@/lib/json-ld";
 import { countSongs, numberSongs } from "@/lib/data/setlist";
-import { showSummary } from "@/lib/shows/public-words";
+import { showSummary } from "@/lib/data/wording";
 import { buildShowSetlist } from "@/lib/shows/setlist";
 import { sourcesLine } from "@/lib/shows/sources-line";
 import { resetDatabase } from "../support/reset-database";
@@ -156,7 +156,8 @@ describe("getPublicShow", () => {
     queries = 0;
     await getPublicShow(fixture.slug, counting);
     // One more than before HSA-292: the counting marks (`countedIn`), one query for both rules.
-    expect(queries).toBeLessThanOrEqual(11);
+    // Two more for the place line (E14): the ids of the place chain, then the places. Both are fixed.
+    expect(queries).toBeLessThanOrEqual(13);
   });
 });
 

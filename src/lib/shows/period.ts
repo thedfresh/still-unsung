@@ -8,7 +8,7 @@
  * the archive does not know its month.
  */
 import { endsBeforeStart } from "@/lib/order/date-range";
-import { dateWords } from "@/lib/shows/public-words";
+import { dateWords } from "@/lib/data/wording";
 
 /** One end of a period: a year, a year and month, or a full date. */
 export interface DateBound {

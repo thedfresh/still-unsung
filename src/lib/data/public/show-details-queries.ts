@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { ENTITY_FLAG, visibleEntityWhere, visibleWhere, visibleWithin } from "@/lib/data/visibility";
-import { DATE_PARTS, JOIN, NAMED, publicSegments, SEGMENT_VARIANTS_WHERE, wordsPublicWhere } from "./selects";
+import { JOIN, NAMED, publicSegments, SEGMENT_VARIANTS_WHERE, SHOW_LINE, wordsPublicWhere } from "./selects";
 
 /**
  * The queries behind the Details view of the public show page (HSA-259). The Show view does not
@@ -88,12 +88,6 @@ export function loadShownWording(db: PrismaClient, versionIds: number[], passage
   });
 }
 
-const SHOW_LABEL = {
-  slug: true,
-  ...DATE_PARTS,
-  placeName: NAMED,
-} as const;
-
 /** What the public segments name: public references to public records, with the record's name. */
 export function loadSegmentReferences(db: PrismaClient, ids: number[]) {
   return db.reference.findMany({
@@ -118,7 +112,7 @@ export function loadSegmentReferences(db: PrismaClient, ids: number[]) {
             select: { names: { where: visibleWhere("placeName"), orderBy: { position: "desc" }, take: 1, select: { name: true } } },
           },
           placeName: { select: { name: true } },
-          show: { select: SHOW_LABEL },
+          show: { select: SHOW_LINE },
         },
       },
     },

@@ -14,7 +14,8 @@ import { Claims, Evidence, SourceList } from "@/components/ui/show/sources-view"
 import { buildShowSources, withSourceMarks } from "@/lib/shows/sources";
 import { jsonLdText, showJsonLd } from "@/lib/json-ld";
 import { bandThemeClass } from "@/lib/band-theme";
-import { showHeading, showSummary } from "@/lib/shows/public-words";
+import { publicDate, showSummary } from "@/lib/data/wording";
+import { showTitle } from "@/lib/data/labels";
 import { buildDetailsRows } from "@/lib/shows/details";
 import { buildShowSetlist } from "@/lib/shows/setlist";
 import { showViewHref, showViewOf } from "@/lib/shows/show-views";
@@ -29,10 +30,9 @@ import { siteOriginFromHeaders } from "@/lib/site-url";
 export async function generateMetadata({ params }: PageProps<"/shows/[slug]">): Promise<Metadata> {
   const show = await getPublicShow((await params).slug);
   if (!show) return { title: "Show not found" };
-  const performer = show.band?.name ?? "Robert Hunter";
   const canonical = `${siteOriginFromHeaders(await headers())}${showViewHref(show.slug, "show")}`;
   return {
-    title: `${performer}, ${showHeading(show)} – shows – ${SITE_NAME}`,
+    title: `${showTitle(show)}, ${publicDate(show.date).text} – shows – ${SITE_NAME}`,
     description: showSummary(show),
     alternates: { canonical },
   };
@@ -65,7 +65,6 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
   const setlist = buildShowSetlist(show.sets, talkWords);
   const sources = evidence ? buildShowSources(show, evidence) : null;
   const rows = details ? buildDetailsRows(show.sets, details) : null;
-  const performer = show.band?.name ?? "Robert Hunter";
   const url = `${siteOriginFromHeaders(requestHeaders)}${showViewHref(show.slug, "show")}`;
 
   return (
@@ -121,7 +120,7 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
         ) : (
           <SourcesLine labels={sourcesLine(show.citations)} href={showViewHref(show.slug, "sources")} />
         )}
-        <CiteBlock facts={{ url, title: `${performer}, ${showHeading(show)}`, updatedAt: show.updatedAt, accessed: new Date() }} />
+        <CiteBlock facts={{ url, title: `${showTitle(show)}, ${publicDate(show.date).text}`, updatedAt: show.updatedAt, accessed: new Date() }} />
       </div>
     </article>
   );
