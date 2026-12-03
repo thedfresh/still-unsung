@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MarkdownBody } from "@/components/ui/markdown-body";
+import { SetNotes } from "@/components/ui/record-notes";
 import { lineupText, type SetlistItem, type ShowSetlist } from "@/lib/shows/setlist";
 import type { ShowView } from "@/lib/shows/show-views";
 import { SHOW_VIEWS, showViewHref } from "@/lib/shows/show-views";
@@ -86,11 +86,7 @@ export function SetlistView({ setlist }: { setlist: ShowSetlist }) {
             {set.band && <span className="ml-2 text-small font-normal text-body">({set.band})</span>}
           </h3>
           {set.lineup.length > 0 && <p className="mb-1 text-small text-body">Lineup for this set: {set.lineup.map(lineupText).join("; ")}</p>}
-          {set.notes.map((note) => (
-            <div key={note.id} className="mb-2 text-small italic text-body">
-              <MarkdownBody source={note.body} />
-            </div>
-          ))}
+          <SetNotes notes={set.notes} />
           {set.items.length > 0 ? (
             <ol role="list" className="leading-8">
               {set.items.map((item, i) => (

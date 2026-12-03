@@ -6,7 +6,8 @@ import { CiteBlock, SourcesLine, WrittenAbout } from "@/components/ui/show/show-
 import { ShowHeader } from "@/components/ui/show/show-header";
 import { DetailsView } from "@/components/ui/show/details-view";
 import { SetlistView, ViewSwitch } from "@/components/ui/show/setlist-view";
-import { Footnotes, Lineup, Recordings, ShowNotes, StageTalk } from "@/components/ui/show/show-sections";
+import { RecordNotes } from "@/components/ui/record-notes";
+import { Footnotes, Lineup, Recordings, StageTalk } from "@/components/ui/show/show-sections";
 import { getAdjacentPublicShows, getPublicShow } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicTalkWords } from "@/lib/data/public/show-details";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
@@ -105,7 +106,7 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
         <div className="flex flex-col gap-6">
           {/* In Details the talk sits in its place in the order, so it is not repeated here. */}
           {!rows && <StageTalk entries={setlist.talk} />}
-          <ShowNotes notes={show.notes} />
+          <RecordNotes notes={show.notes} id="show-notes" title="Show notes" />
         </div>
         <div className="flex flex-col gap-6">
           <Lineup lineup={show.lineup} fromBand={show.lineupFromBand} notes={sources?.lineup} />

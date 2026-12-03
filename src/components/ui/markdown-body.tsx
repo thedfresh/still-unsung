@@ -32,11 +32,25 @@ const components = {
   img: ({ alt }: ComponentPropsWithoutRef<"img">) => <span>{alt}</span>,
 };
 
-/** Markdown as formatted text. Raw HTML in the source is not parsed: it shows as plain text. */
-export function MarkdownBody({ source }: { source: string }) {
+/** A public link: an address of this site or an outside web address is live. Any other link shows as text. */
+function PublicLink({ href, children }: ComponentPropsWithoutRef<"a">) {
+  if (href?.startsWith("/") && !href.startsWith("//")) {
+    return <a href={href} className="underline">{children}</a>;
+  }
+  if (href && /^https?:\/\//i.test(href)) {
+    return <a href={href} className="underline" rel="noopener noreferrer">{children}</a>;
+  }
+  return <span className="underline">{children}</span>;
+}
+
+/**
+ * Markdown as formatted text. Raw HTML in the source is not parsed: it shows as plain text.
+ * With `links` (public pages) a link is live; without it (admin) a link shows as text.
+ */
+export function MarkdownBody({ source, links = false }: { source: string; links?: boolean }) {
   return (
     <div className="flex flex-col gap-3 break-words">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={links ? { ...components, a: PublicLink } : components}>
         {source}
       </ReactMarkdown>
     </div>

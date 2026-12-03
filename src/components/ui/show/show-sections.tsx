@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { MarkdownBody } from "@/components/ui/markdown-body";
-import type { PublicLineupLine, PublicNote, PublicRecording } from "@/lib/data/public/show-types";
+import { PublicText } from "@/components/ui/public-text";
+import type { PublicLineupLine, PublicRecording } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import { lineupText, type Footnote, type StageTalkEntry } from "@/lib/shows/setlist";
 import type { RecordingSources } from "@/lib/shows/sources";
@@ -20,7 +20,7 @@ export function Footnotes({ footnotes }: { footnotes: Footnote[] }) {
         {footnotes.map((note) => (
           <li key={note.number} id={`footnote-${note.number}`} className="flex gap-2">
             <span className="min-w-6 font-semibold">{note.number}.</span>
-            <div>{note.markdown ? <MarkdownBody source={note.text} /> : note.text}</div>
+            <div>{note.markdown ? <PublicText source={note.text} /> : note.text}</div>
           </li>
         ))}
       </ol>
@@ -53,22 +53,6 @@ export function StageTalk({ entries }: { entries: StageTalkEntry[] }) {
           </li>
         ))}
       </ol>
-    </section>
-  );
-}
-
-export function ShowNotes({ notes }: { notes: PublicNote[] }) {
-  if (notes.length === 0) return null;
-  return (
-    <section aria-labelledby="show-notes">
-      <h2 id="show-notes" className={HEADING}>
-        Show notes
-      </h2>
-      <div className="flex flex-col gap-3">
-        {notes.map((note) => (
-          <MarkdownBody key={note.id} source={note.body} />
-        ))}
-      </div>
     </section>
   );
 }

@@ -1,8 +1,9 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { MarkdownBody } from "@/components/ui/markdown-body";
-import type { PublicPlaceLink, PublicPlaceName, PublicPlacePage, PublicPlaceShow } from "@/lib/data/public/place-types";
+import { RecordNotes } from "@/components/ui/record-notes";
 import type { PublicNote } from "@/lib/data/public/show-types";
+import type { ReactNode } from "react";
+import { PublicText } from "@/components/ui/public-text";
+import type { PublicPlaceLink, PublicPlaceName, PublicPlacePage, PublicPlaceShow } from "@/lib/data/public/place-types";
 import { kindText, nameUseText, placeText, publicDate } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
 import { Pager } from "../song/performances";
@@ -83,7 +84,7 @@ function NameLine({ name }: { name: PublicPlaceName }) {
         )}
       </span>
       {name.notes.map((note) => (
-        <MarkdownBody key={note.id} source={note.body} />
+        <PublicText key={note.id} source={note.body} />
       ))}
     </li>
   );
@@ -181,17 +182,5 @@ export function PlaceShows({ place, pageHref }: { place: PublicPlacePage; pageHr
 
 /** The public notes on the place. */
 export function PlaceNotes({ notes }: { notes: PublicNote[] }) {
-  if (notes.length === 0) return null;
-  return (
-    <section aria-labelledby="place-notes">
-      <h2 id="place-notes" className={HEADING}>
-        Notes
-      </h2>
-      <div className="flex flex-col gap-3">
-        {notes.map((note) => (
-          <MarkdownBody key={note.id} source={note.body} />
-        ))}
-      </div>
-    </section>
-  );
+  return <RecordNotes notes={notes} id="place-notes" />;
 }
