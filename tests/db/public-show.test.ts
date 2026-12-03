@@ -8,7 +8,7 @@ import { buildShowSources, withSourceMarks } from "@/lib/shows/sources";
 import { getPrisma } from "@/lib/db";
 import { buildDetailsRows } from "@/lib/shows/details";
 import { jsonLdText, showJsonLd } from "@/lib/json-ld";
-import { countSongs, numberSongs } from "@/lib/shows/numbering";
+import { countSongs, numberSongs } from "@/lib/data/setlist";
 import { showSummary } from "@/lib/shows/public-words";
 import { buildShowSetlist } from "@/lib/shows/setlist";
 import { sourcesLine } from "@/lib/shows/sources-line";
@@ -155,8 +155,8 @@ describe("getPublicShow", () => {
   it("runs a fixed number of queries, whatever the show holds", async () => {
     queries = 0;
     await getPublicShow(fixture.slug, counting);
-    // Two more than before HSA-292: the counting marks (`countedIn`), one query per rule.
-    expect(queries).toBeLessThanOrEqual(12);
+    // One more than before HSA-292: the counting marks (`countedIn`), one query for both rules.
+    expect(queries).toBeLessThanOrEqual(11);
   });
 });
 

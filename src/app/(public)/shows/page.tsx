@@ -41,7 +41,7 @@ export default function ShowsRoute({ searchParams }: PageProps<"/shows">) {
     <article className={`${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-site flex-col gap-4 px-4 py-6 sm:px-6`}>
       <h1 className="text-section font-semibold text-ink">Shows</h1>
       <p className="text-body">
-        Every show in the archive, in date order, with its songs. A song shows once per show; fragments are named after the songs.
+        Every show in the archive, in date order, with its songs. A song shows once per run of joined songs, and again if it is played again later; fragments are named after the songs.
         &ldquo;›&rdquo; marks a song that runs into the next one.
       </p>
       <Suspense fallback={<p>Loading…</p>}>

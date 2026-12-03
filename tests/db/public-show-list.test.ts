@@ -44,7 +44,7 @@ describe("the show list", () => {
     expect(result.pages).toBe(1);
   });
 
-  it("gives each show its compact setlist: once per show, fragments apart, private titles hidden", async () => {
+  it("gives each show its compact setlist: once per run, fragments apart, private titles hidden", async () => {
     const card = (await list()).cards.find((one) => one.slug === fixture.shows[2]);
     expect(card?.placeName).toBe(fixture.names.hall);
     expect(card?.placeSlug).toBe(fixture.slugs.hall);
@@ -152,8 +152,8 @@ describe("the show list", () => {
     queries = 0;
     await listPublicShows({ ...PLAIN_SHOW_LIST, date: "1977", song: "alpha", place: "test", who: "test", band: [fixture.slugs.bandA] }, counting);
     // Two more than before HSA-292: the song filter's shows (`showsWithPlays`) and the cards' counting
-    // marks (`countedIn`, one query per rule), less the base shows read once for the people filter too.
-    expect(queries).toBeLessThanOrEqual(16);
+    // marks (`countedIn`, one query for both rules), less the base shows read once for the people filter too.
+    expect(queries).toBeLessThanOrEqual(15);
   });
 
   it("gives the cards of shows in the order asked, and the years for the sitemap", async () => {

@@ -7,6 +7,8 @@ import { getPublicSegmentDetails } from "@/lib/data/public/show-details";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
 import { getPublicWorkPage, publicWorkExists } from "@/lib/data/public/work";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
+import { countedIn, countedPlayWhere, HEARD_SELECT, heardWhere, heardWord } from "@/lib/data/counting";
+import { forShow, numberSongs } from "@/lib/data/setlist";
 import { getPrisma } from "@/lib/db";
 import { FLAG_GATED_FIELDS, PRIVATE_FIELDS } from "@/lib/visibility/private-fields";
 import { countedPlays, LEAK_MARK, privateIndexes, workWithPrivateSegments } from "../support/archive-plan";
@@ -158,6 +160,44 @@ describe("the leak test", () => {
     for (const place of plan.places.filter((p) => !p.isPublic)) expect(await getPublicPlacePage(place.slug, 1, timing.db), place.slug).toBeNull();
     for (const band of plan.bands.filter((b) => !b.isPublic)) expect(await getPublicBandPage(band.slug, 1, timing.db), band.slug).toBeNull();
     for (const person of plan.people.filter((p) => !p.isPublic).slice(0, 10)) expect(await getPublicPersonPage(person.slug, 1, timing.db), person.slug).toBeNull();
+  }, 180_000);
+});
+
+describe("the song numbers", () => {
+  it("number exactly the counted plays of countedIn, on every show", async () => {
+    const showIds = (await db.show.findMany({ select: { id: true } })).map((show) => show.id);
+    const marks = await countedIn(db, showIds);
+    const numbered: number[] = [];
+    const fragments: number[] = [];
+    for (const showId of showIds) {
+      const numbers = numberSongs((await forShow(showId, db)).map((set) => ({ segments: set.rows })));
+      for (const [id, number] of numbers) {
+        if (number.number !== null) numbered.push(id);
+        if (number.fragment) fragments.push(id);
+      }
+    }
+    const marked = (want: (mark: string) => boolean) => [...marks].flatMap(([id, mark]) => (want(mark) ? [id] : []));
+    const sorted = (ids: number[]) => [...ids].sort((a, b) => a - b);
+    expect(numbered.length).toBeGreaterThan(1000);
+    expect(sorted(numbered)).toEqual(sorted(marked((mark) => mark === "played")));
+    expect(sorted(fragments)).toEqual(sorted(marked((mark) => mark === "fragment" || mark === "aborted")));
+  }, 180_000);
+});
+
+describe("the counting marks", () => {
+  it("countedIn gives the same played and heard marks as reading the two rules apart", async () => {
+    const showIds = (await db.show.findMany({ select: { id: true } })).map((show) => show.id);
+    const together = await countedIn(db, showIds);
+    const separate = new Map<number, string>();
+    const played = await db.segment.findMany({ where: { AND: [countedPlayWhere(), { set: { showId: { in: showIds } } }] }, select: { id: true } });
+    for (const { id } of played) separate.set(id, "played");
+    const heard = await db.segment.findMany({ where: { AND: [heardWhere(), { set: { showId: { in: showIds } } }] }, select: HEARD_SELECT });
+    for (const row of heard) {
+      expect(separate.has(row.id), `segment ${row.id} is both played and heard`).toBe(false);
+      separate.set(row.id, heardWord(row));
+    }
+    expect(together.size).toBeGreaterThan(1000);
+    expect(new Map([...together].sort((a, b) => a[0] - b[0]))).toEqual(new Map([...separate].sort((a, b) => a[0] - b[0])));
   }, 180_000);
 });
 

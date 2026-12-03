@@ -27,7 +27,7 @@ import type {
 } from "@/lib/data/public/show-types";
 import type { DetailLine, DetailsRow, DetailsSet } from "@/lib/shows/details";
 import { titleOf } from "@/lib/shows/setlist";
-import { isTalk } from "@/lib/shows/numbering";
+import { isTalk } from "@/lib/data/setlist/numbers";
 import { publicDate } from "@/lib/shows/public-words";
 import { aspectWords, certaintyLine, citationText, citedLine, recordingName, sourceKeys } from "@/lib/shows/citation-words";
 import { certaintyNote } from "@/lib/shows/review-words";

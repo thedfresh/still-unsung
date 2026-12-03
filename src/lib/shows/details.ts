@@ -25,7 +25,7 @@ import type {
   PublicSet,
 } from "@/lib/data/public/show-types";
 import { improvisedPieces, type ImprovisedPiece } from "@/lib/data/setlist";
-import { isTalk, numberSongs, type SongNumber } from "@/lib/shows/numbering";
+import { isTalk, numberSongs, type SongNumber } from "@/lib/data/setlist/numbers";
 import { isOpeningWords, isRefrain, passageWords } from "@/lib/shows/passage-words";
 import { publicHref } from "@/lib/record-links";
 import { certaintyNote } from "@/lib/shows/review-words";

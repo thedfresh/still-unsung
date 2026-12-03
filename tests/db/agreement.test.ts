@@ -9,7 +9,7 @@ import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
 import { listShows } from "@/lib/data/shows/list";
 import { visibleWhere } from "@/lib/data/visibility";
 import { getPrisma } from "@/lib/db";
-import { countSongs, numberSongs } from "@/lib/shows/numbering";
+import { countSongs, numberSongs } from "@/lib/data/setlist";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
 import { parseQuery, songListParamsSchema } from "@/lib/validation/song-list";
 import { seedAgreement, type AgreementCase, type AgreementFixture } from "../support/agreement-seed";

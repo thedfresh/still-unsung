@@ -2,8 +2,8 @@ import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import type { ShowFact } from "@/lib/people/appearances";
 import { showIndex } from "@/lib/data/order";
 import { allOf, visibleSql, visibleWhere } from "@/lib/data/visibility";
-import { HEARD_SELECT, heardWord, type HeardWord } from "./heard";
-import { countedPlayWhere, countedShowWhere, heardWhere } from "./where";
+import { playedOrHeardMark, type HeardWord } from "./heard";
+import { countedShowWhere, playedOrHeardWhere } from "./where";
 
 /**
  * The counts of shows (HSA-292), on the one counted-show rule (`countedShowWhere`). A raw query
@@ -136,15 +136,12 @@ export type CountingMark = "played" | Exclude<HeardWord, "quote">;
 /**
  * The counting marks of the segments of these shows, for numbering and marking the setlist:
  * `played` for a counted play, else the heard word. A segment that is in neither is not in the map.
- * Two queries, whatever the number of shows.
+ * One query, whatever the number of shows (`playedOrHeardWhere`).
  */
 export async function countedIn(db: PrismaClient, showIds: number[]): Promise<Map<number, CountingMark>> {
-  const inShows = { set: { showId: { in: showIds } } };
-  const [played, heard] = await Promise.all([
-    db.segment.findMany({ where: allOf(countedPlayWhere(), inShows), select: { id: true } }),
-    db.segment.findMany({ where: allOf(heardWhere(), inShows), select: HEARD_SELECT }),
-  ]);
-  const out = new Map<number, CountingMark>(heard.map((row) => [row.id, heardWord(row)]));
-  for (const row of played) out.set(row.id, "played");
-  return out;
+  const rows = await db.segment.findMany({
+    where: playedOrHeardWhere({ showId: { in: showIds } }),
+    select: { id: true, extent: true, set: { select: { setType: { select: { includeInStats: true } } } } },
+  });
+  return new Map(rows.map((row) => [row.id, playedOrHeardMark(row)]));
 }

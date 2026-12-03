@@ -13,7 +13,7 @@ import {
   type ShownWordingRow,
 } from "./show-details-queries";
 import type { PublicPassage, PublicReference, PublicSegmentDetails, PublicSet } from "./show-types";
-import { isTalk } from "@/lib/shows/numbering";
+import { isTalk } from "@/lib/data/setlist/numbers";
 import { isShown, publicName, type Shown } from "@/lib/data/visibility";
 
 type PassageRow = { id: number; label: string; role: PublicPassage["role"]; entity: Shown["entity"] };

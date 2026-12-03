@@ -65,7 +65,8 @@ moves the code deletes its entries. Never add an entry; move the code instead.
   private record (each carries the text `zzleak`) and no field marked `PRIVATE`. *Speed check:*
   it prints the median of 5 runs for each page against the budgets (5 ms a record query, 15 ms a
   whole-archive pass, 40 ms and 15 queries a page). It reports only; set `ENFORCE_SPEED_BUDGETS`
-  in `speed-check.ts` to make an over-budget page fail. A new public page adds its load to
+  in `speed-check.ts` to make an over-budget page fail. *Song numbers:* on every show, the
+  numbered rows are exactly the counted plays of `countedIn`. A new public page adds its load to
   `page-loads.ts`. `npm test` runs it, so CI does. (test)
 - **Shared-modules line.** Every pull request description has a line that starts
   `Shared modules used or created:` and names them, or says "none". The agent's
@@ -84,10 +85,10 @@ there. Add the row in the ticket that builds the module.
 | Privacy: which fields are never public, and which the agent never sets | The schema's `PRIVATE` and `AGENT-READ-ONLY` marks, copied into `src/lib/content-model.json` and read by `src/lib/visibility/private-fields.ts` | `src/lib/visibility/private-fields.test.ts` |
 | Show order: which show comes first (lists, previous and next, first and last, gaps) | `src/lib/data/order/show-order.ts` (`compareShows` for rows in memory, `orderedShowIds` for a Prisma read; `showOrderSql` in `sql.ts` for raw SQL) and `src/lib/data/order/show-index.ts` (`showIndex`: every visible show in order, with its place, previous and next; a raw query returns its shows and the index sorts them) | Lint (rule identifiers: a comparison, range or sort on `dateYear`, `dateMonth` or `dateDay` only in the order folders); `tests/db/show-order.test.ts` (the comparator, the SQL form and the index agree); `tests/db/agreement.test.ts` |
 | Partial-date range: does a date lie inside a range (a period, a year page, a membership) | `src/lib/order/date-range.ts` (`liesWithin`, `mayOverlap`); in raw SQL `withinDatesSql` (`src/lib/data/order/sql.ts`) | `src/lib/order/date-range.test.ts`; `tests/db/show-order.test.ts` (the SQL form agrees) |
-| Counting: what counts as a play, a show, a gap, a debut; every count by name | The rules as Prisma `where` builders in `src/lib/data/counting/where.ts` (`countedShowWhere`, `countedPlayWhere`, `heardWhere`, `quotedWhere`), and every count on them in `src/lib/data/counting/` (`playIndex`, `workPlays`, `workSummary`, `allWorkSummaries`, `countedIn` and the show, place, band and person counts); `src/lib/counting/` holds the delivery rule and `markPlays` (the gap, debut, last play and first heard from the show order; no database). Hunter's key: `src/lib/people/hunter.ts` | Lint (rule identifiers: `includeInStats`, the show-status and extent values only in the counting folders and the listed files); `tests/db/counting.test.ts`; `tests/db/agreement.test.ts` |
+| Counting: what counts as a play, a show, a gap, a debut; every count by name | The rules as Prisma `where` builders in `src/lib/data/counting/where.ts`, each cut into show-, set- and segment-level pieces (`countedShowWhere`; `countedPlayWhere` bottom-up and `showWithCountedPlayWhere` top-down from the same pieces; `heardWhere`, `playedOrHeardWhere`, `quotedWhere`), and every count on them in `src/lib/data/counting/` (`playIndex`, `workPlays`, `workSummary`, `allWorkSummaries`, `countedIn` and the show, place, band and person counts); `src/lib/counting/` holds the delivery rule and `markPlays` (the gap, debut, last play and first heard from the show order; no database). Hunter's key: `src/lib/people/hunter.ts` | Lint (rule identifiers: `includeInStats`, the show-status and extent values only in the counting folders and the listed files); `tests/db/counting.test.ts`; `tests/db/agreement.test.ts` |
 | Name sort: a leading article and punctuation ignored | `src/lib/order/names.ts` (`compareNames`, `sortByName`); in raw SQL the function `sort_name` through `nameSortSql` (`src/lib/data/order/sql.ts`) | Lint (rule identifiers: `localeCompare` and a Prisma sort on `name`, `title` or `displayName` only in the order folders); `src/lib/order/names.test.ts`; `tests/db/show-order.test.ts` (the SQL form agrees) |
 | Band group: which of the six groups a band is in | `src/lib/band-group.ts` (`bandGroup`: Robert Hunter, Roadhog, Comfort and Dinosaurs by band; any other Hunter band is Ad Hoc; a band that is not Hunter's is Guest Appearances). The colour theme (`src/lib/band-theme.ts`) and the show list's band filter both read it | `src/lib/band-group.test.ts`; `tests/db/public-show-list.test.ts` |
-| Setlist: a show's segments as flat rows, the runs of joined rows, the improvised pieces | `src/lib/data/setlist/` (`forShow` and `flatRows` for the rows, on `visibleWhere` and the counting module's `countedIn`; `runs`; `improvisedPieces`). The words of the rows are in `src/lib/shows/` (`setlist.ts`, `details.ts`, `numbering.ts`) | `tests/db/setlist.test.ts`; `src/lib/data/setlist/runs.test.ts`; `tests/db/constraints.test.ts` (the database refuses a nested segment); the speed report |
+| Setlist: a show's segments as flat rows, the runs of joined rows, the song numbers, the compact setlist, the improvised pieces | `src/lib/data/setlist/` (`forShow` and `flatRows` for the rows, on `visibleWhere` and the counting module's `countedIn`; `runs`; `numberSongs` and `countSongs` in `numbers.ts`, from the counting marks; `compactSetlist` in `compact.ts`, once per run; `improvisedPieces`). The words of the rows are in `src/lib/shows/` (`setlist.ts`, `details.ts`) | `tests/db/setlist.test.ts`; `src/lib/data/setlist/runs.test.ts`, `numbers.test.ts`, `compact.test.ts`; `tests/db/realistic-archive.test.ts` (the numbers equal `countedIn` on every show); `tests/db/constraints.test.ts` (the database refuses a nested segment); the speed report |
 | Show list: which shows a list holds, from which filters, in which order | `src/lib/data/shows/public-list.ts` (`filterShows`, on the show index, the counting module's `countedShowIds` and `setBandPairs`, `showsWithPlays` and `loadLineupFacts`; the text filters are in `public-list-find.ts`; the place tree is `visiblePlacesInside` in `src/lib/data/places.ts`; a date test is `liesWithin` and `fallsOnDay` in `src/lib/order/date-range.ts`) | `tests/db/public-show-list.test.ts`; `tests/db/agreement.test.ts` |
 
 ## 1. Where code goes
@@ -736,8 +737,10 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   are the other views (plain links), and each carries a canonical link to the plain address. The
   old `?view=complete` gets a 301 to the plain address in the proxy. The sitemap
   (`src/app/sitemap.ts`) lists only plain addresses. Addresses: `src/lib/shows/show-views.ts`.
-  The Show view's setlist rules live in `src/lib/shows/setlist.ts`; the numbering in
-  `src/lib/shows/numbering.ts`, from the counting module's marks; the sources line in `src/lib/shows/sources-line.ts`. The Details
+  The Show view's setlist rules live in `src/lib/shows/setlist.ts`; the song numbers in the
+  setlist module (`src/lib/data/setlist/numbers.ts`), from the counting module's marks. Only a
+  public work keys a song number: each segment of a private work is its own song. The song
+  number is not the admin's row number ("1.1"). The sources line in `src/lib/shows/sources-line.ts`. The Details
   view's rows and the reading view of an improvised piece live in `src/lib/shows/details.ts`; its
   extra reads run only for that view (`show-details.ts`). A passage always shows by its opening
   words, never by a code such as "V3" (`src/lib/shows/passage-words.ts`). The Sources view is the
@@ -752,6 +755,11 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   `where.ts`; every count asks the database for the rows that pass it. New code calls the module
   and never counts on its own. Counting follows the extent, never the delivery (data-model item
   146 as amended).
+  - **One rule, three levels** (HSA-295). Each rule is cut into a show-, a set- and a
+    segment-level piece, and each piece tests only its own record. A read from a segment nests
+    the pieces bottom-up (`countedPlayWhere`); a read from a show nests the same pieces top-down
+    (`showWithCountedPlayWhere`: the play index, the show list's song filter). Neither joins back
+    to a level it came from. Never write a second form of a rule (raw SQL or a copy).
   - **Counted show** (`countedShowWhere`): public; its status is "took place", at any certainty; a
     show type that counts (item 30); no show-level lineup entry says Hunter was absent (item 127).
     A canceled, spurious or status-unknown show never counts. Hunter is the person with the key
@@ -770,8 +778,9 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
     of every gap; kept for the request), `workPlays` (one row per show, with the gap, debut, last
     play and first heard; `includeHeard` adds the heard rows with their word), `workSummary`,
     `allWorkSummaries` (the song list), `showsWithPlays` (the show list's song filter),
-    `countedIn` (the marks of a show's segments: the show page and the show cards number from
-    them in `src/lib/shows/numbering.ts`, which decides nothing), `countedShowIds` and
+    `countedIn` (the marks of a show's segments, in one read on `playedOrHeardWhere`: the show
+    page and the show cards number from them in `src/lib/data/setlist/numbers.ts`, which
+    decides nothing), `countedShowIds` and
     `countedShowFacts`, `showsAtPlaces` and `countedShowsInPlace` (rolled up the place tree),
     `showsByBand` and `bandShowIds` (as billed and in sets), `personAppearances`, `sangAt`. A
     count of a work reads only a public work.
@@ -838,9 +847,10 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
 - **The show list and the period pages** (HSA-251). `/shows` lists the public shows with a page, in
   the show order (section 4), 100 to a page, under a heading per year. Each show is a **show card**
   (`src/components/ui/show/show-card.tsx`): the date, the place, the band, the status and the
-  **compact setlist** (`src/lib/shows/compact-setlist.ts`): songs only, one line per set, a song once
-  per show by the numbers of `numbering.ts`, "›" for a segue, and the fragments named after
-  the line. The same card is used on the period pages and on the home page. The filters are all in
+  **compact setlist** (`src/lib/data/setlist/compact.ts`): songs only, one line per set, the songs
+  the song numbers count, each once per run (a stretch of rows joined by "runs into"). Songs
+  shown side by side in a run get "›" between them; the last song of a run has none. The fragments are
+  named after the line. The same card is used on the period pages and on the home page. The filters are all in
   the address (`parseShowListQuery`, `src/lib/validation/show-list.ts`): `band` (several; a slug of
   one of Hunter's bands, or `sat-in` for every band he sat in with), `date` (a year, month, date or
   range, as in the period addresses), `on` (a month and day of any year), `place` (any public name;
@@ -862,7 +872,7 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   the date in New York time (`TODAY_TIME_ZONE`), at most ten cards and a link to `/shows?on=`. The
   sitemap lists `/shows` and each year page. (test: `tests/db/public-show-list.test.ts`,
   `tests/e2e/public-show-list.spec.ts`, `src/lib/shows/period.test.ts`,
-  `src/lib/shows/show-list.test.ts`, `src/lib/shows/compact-setlist.test.ts`)
+  `src/lib/shows/show-list.test.ts`, `src/lib/data/setlist/compact.test.ts`)
 
 - **Work names** (item 142). A work has three kinds of name. `otherNames` lists all other names,
   shown or not. `shownOtherNames` is the "show on the page" switch: the names in it, which must

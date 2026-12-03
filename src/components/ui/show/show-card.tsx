@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import type { PublicShowCard } from "@/lib/data/public/show-list-types";
 import { publicHref } from "@/lib/record-links";
-import type { CompactSet } from "@/lib/shows/compact-setlist";
+import type { CompactSet } from "@/lib/data/setlist/compact";
 import { monthPeriod, periodPath, yearPeriod } from "@/lib/shows/period";
 import { countWords, dateWords, placeText, publicDate } from "@/lib/shows/public-words";
 import { LINK, SMALL_LINK } from "../song/song-sections";

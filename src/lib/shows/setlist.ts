@@ -13,7 +13,7 @@
  */
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
-import { isTalk } from "@/lib/shows/numbering";
+import { isTalk } from "@/lib/data/setlist/numbers";
 import { certaintyNote, deliveryWords } from "@/lib/shows/review-words";
 
 export interface SetlistItem {

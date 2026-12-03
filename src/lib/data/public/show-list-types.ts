@@ -1,4 +1,4 @@
-import type { CompactSetlist } from "@/lib/shows/compact-setlist";
+import type { CompactSetlist } from "@/lib/data/setlist/compact";
 import type { PublicCertainty, PublicDateParts } from "./show-types";
 
 /** One show in a list: the show card (A2.1, A2.7), with its compact setlist. */
