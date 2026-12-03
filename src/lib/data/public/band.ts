@@ -15,7 +15,7 @@ import {
   type BandLineRow,
 } from "./band-queries";
 import type { PublicBandList, PublicBandPage, PublicBandRow } from "./band-types";
-import { labelOf } from "./place";
+import { showLabelOf } from "@/lib/data/labels";
 import { buildMentions, buildWrittenAbout } from "./show-more";
 import { loadMentions, loadWrittenAbout } from "./show-more-queries";
 import { loadPublicNotes } from "./show-queries";
@@ -78,7 +78,7 @@ export async function getPublicBandPage(slug: string, page = 1, db: PrismaClient
   const byShow = new Map(labelRows.map((row) => [row.id, row]));
   const labelOf1 = (id: number | undefined) => {
     const row = byShow.get(id ?? -1);
-    return row ? labelOf(row) : null;
+    return row ? showLabelOf(row) : null;
   };
   return {
     id: band.id,
@@ -99,7 +99,7 @@ export async function getPublicBandPage(slug: string, page = 1, db: PrismaClient
     shows: {
       rows: shown.flatMap((item) => {
         const row = byShow.get(item.showId);
-        return row ? [{ show: labelOf(row), billedAs: row.billedAs }] : [];
+        return row ? [{ show: showLabelOf(row), billedAs: row.billedAs }] : [];
       }),
       page: current,
       pages,

@@ -2,7 +2,7 @@ import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { foldName } from "@/lib/fold-name";
 import { pagePlaceRows } from "@/lib/places/place-list";
-import { isVenueKind } from "@/lib/places/place-words";
+import { isVenueKind } from "@/lib/data/wording";
 import type { PlaceListQuery } from "@/lib/validation/place-list";
 import { compareNames } from "@/lib/order/names";
 import { ancestorsOf, lineOf, townAndRegion } from "./place-lines";

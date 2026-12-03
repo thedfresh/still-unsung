@@ -28,9 +28,7 @@ import type {
 import type { DetailLine, DetailsRow, DetailsSet } from "@/lib/shows/details";
 import { titleOf } from "@/lib/shows/setlist";
 import { isTalk } from "@/lib/data/setlist/numbers";
-import { publicDate } from "@/lib/shows/public-words";
-import { aspectWords, certaintyLine, citationText, citedLine, recordingName, sourceKeys } from "@/lib/shows/citation-words";
-import { certaintyNote } from "@/lib/shows/review-words";
+import { aspectWords, certaintyLine, certaintyNote, citationText, citedLine, publicDate, recordingHeading, sourceKeys } from "@/lib/data/wording";
 import { sourcesLine } from "@/lib/shows/sources-line";
 
 /** One footnote: the claim, then one line per reason (a certainty, a citation, a transcriber). */
@@ -280,7 +278,7 @@ export function buildShowSources(show: PublicShow, sources: PublicShowSources): 
 
   const recordingNotes = show.recordings.map((rec) => {
     const own = cited.get(rec.id) ?? [];
-    const n = notes.add(`${recordingName(rec.type)}`, own.map((c) => citedLine(c, aspectWords(c.aspect))), own);
+    const n = notes.add(`${recordingHeading(rec.type)}`, own.map((c) => citedLine(c, aspectWords(c.aspect))), own);
     return { id: rec.id, notes: notesOf(n) };
   });
   // What each recording supports is known only once every footnote is in.

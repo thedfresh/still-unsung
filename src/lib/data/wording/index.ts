@@ -1,0 +1,12 @@
+/**
+ * Wording (architecture 2.4): a stored value has one way to read, wherever it shows. Every
+ * function here is pure: no database, no React. Each phrasing is written once.
+ */
+export * from "./dates";
+export * from "./review";
+export * from "./shows";
+export * from "./citations";
+export * from "./passages";
+export * from "./songs";
+export * from "./places";
+export * from "./people";

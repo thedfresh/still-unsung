@@ -3,7 +3,7 @@ import { getPrisma } from "@/lib/db";
 import { orderedShowIds } from "@/lib/data/order";
 import { placeIdsInside } from "@/lib/data/places";
 import { publicHref, type ShowsFilter } from "@/lib/record-links";
-import { shortDate } from "@/lib/shows/review-words";
+import { shortDate } from "@/lib/data/wording";
 import { parseShowSearch } from "@/lib/shows/search";
 import type { ShowSort } from "@/lib/validation/shows";
 import { JOIN } from "./review-queries";

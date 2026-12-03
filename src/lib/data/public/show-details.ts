@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { publicDate } from "@/lib/shows/public-words";
+import { publicDate } from "@/lib/data/wording";
 import {
   loadPublicWords,
   loadSegmentDetails,

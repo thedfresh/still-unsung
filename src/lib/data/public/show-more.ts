@@ -1,5 +1,5 @@
 import { covers } from "@/lib/people/appearances";
-import { publicDate } from "@/lib/shows/public-words";
+import { publicDate } from "@/lib/data/wording";
 import type { CitationKindRow, LineupRow, MentionRow, WrittenAboutRow } from "./show-more-queries";
 import type { PublicCitationKind, PublicDateParts, PublicLineupLine, PublicMention, PublicWrittenAbout } from "./show-types";
 import { isPublicNote, isShown, publicName } from "@/lib/data/visibility";

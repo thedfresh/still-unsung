@@ -4,7 +4,7 @@ import type { PublicShowCard } from "@/lib/data/public/show-list-types";
 import { publicHref } from "@/lib/record-links";
 import type { CompactSet } from "@/lib/data/setlist/compact";
 import { monthPeriod, periodPath, yearPeriod } from "@/lib/shows/period";
-import { countWords, dateWords, placeText, publicDate } from "@/lib/shows/public-words";
+import { countWords, dateWords, placeText, publicDate } from "@/lib/data/wording";
 import { LINK, SMALL_LINK } from "../song/song-sections";
 
 /** A record's name as a link to its page, or plain text when it has none. */

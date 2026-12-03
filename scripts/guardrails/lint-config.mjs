@@ -8,7 +8,7 @@
 import { EXCEPTIONS } from "./lint-exceptions.mjs";
 
 const COUNTING = ["src/lib/counting/", "src/lib/data/counting/"];
-const WORDS = ["src/lib/words/"];
+const WORDS = ["src/lib/data/wording/"];
 const ORDER = ["src/lib/order/", "src/lib/data/order/"];
 
 /** Options for guardrails/rule-identifiers. */

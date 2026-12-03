@@ -2,12 +2,6 @@
  * Plain words for the public band and people pages (HSA-254). Pure: no database, no React.
  */
 
-/** "12 shows", "1 show", "No shows". */
-export function showsText(count: number): string {
-  if (count === 0) return "No shows";
-  return `${count} ${count === 1 ? "show" : "shows"}`;
-}
-
 /** "3 members", "1 member", "No members". */
 export function membersText(count: number): string {
   if (count === 0) return "No members";

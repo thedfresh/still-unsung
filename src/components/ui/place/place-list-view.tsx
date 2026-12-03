@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { PublicPlaceLink, PublicPlaceList, PublicPlaceRow } from "@/lib/data/public/place-types";
 import { placeListHref } from "@/lib/places/place-list";
-import { kindText, showsText } from "@/lib/places/place-words";
+import { kindText, showsText } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
 import type { PlaceListQuery } from "@/lib/validation/place-list";
 import { Pager } from "../song/performances";

@@ -1,6 +1,6 @@
 import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
-import { isVenueKind } from "@/lib/places/place-words";
+import { isVenueKind } from "@/lib/data/wording";
 import { compareNames } from "@/lib/order/names";
 import { ancestorsOf, currentName, lineOf } from "./place-lines";
 import {
@@ -13,7 +13,6 @@ import {
   loadPublicPlaceAddresses,
   loadPublicPlaceRow,
   publicPlaceExists as placeExists,
-  type PlaceShowLabelRow,
   type PlaceShowOrderRow,
   type PublicPlaceRowData,
 } from "./place-queries";
@@ -24,31 +23,11 @@ import { loadPublicNotes } from "./show-queries";
 import { buildLinks } from "./work";
 import { loadWorkLinks } from "./work-queries";
 import type { PublicShowLabel } from "./work-types";
-import { isShown, publicName } from "@/lib/data/visibility";
+import { isShown } from "@/lib/data/visibility";
+import { showLabelOf } from "@/lib/data/labels";
 
 /** A list longer than 200 rows is split into pages (CONVENTIONS section 8). */
 export const PLACE_SHOWS_PER_PAGE = 200;
-
-/** The show as a label. A show with no name of its own uses the latest name of its place (item 81). */
-export function labelOf(row: PlaceShowLabelRow): PublicShowLabel {
-  const used = row.placeNameId !== null ? publicName(row.placeName) : isShown(row.place) ? (row.place.names[0]?.name ?? null) : null;
-  return {
-    id: row.id,
-    slug: row.slug,
-    date: {
-      dateYear: row.dateYear,
-      dateMonth: row.dateMonth,
-      dateDay: row.dateDay,
-      dateEndYear: row.dateEndYear,
-      dateEndMonth: row.dateEndMonth,
-      dateEndDay: row.dateEndDay,
-      dateAsWritten: row.dateAsWritten,
-      dateCertainty: row.dateCertainty,
-    },
-    placeName: used,
-    placeCertainty: row.placeCertainty,
-  };
-}
 
 /**
  * When each name was in use, from the shows at the place itself (item 81): the count, the first and
@@ -110,7 +89,7 @@ export async function getPublicPlacePage(slug: string, page = 1, db: PrismaClien
     for (const row of [used[0], used.at(-1)]) if (row) wanted.add(row.showId);
   }
   const labelRows = await loadPlaceShowLabels(db, [...wanted]);
-  const labelByShow = new Map(labelRows.map((row) => [row.id, labelOf(row)]));
+  const labelByShow = new Map(labelRows.map((row) => [row.id, showLabelOf(row)]));
   const rowByShow = new Map(labelRows.map((row) => [row.id, row]));
 
   const notes = new Map<number, { id: number; body: string }[]>();

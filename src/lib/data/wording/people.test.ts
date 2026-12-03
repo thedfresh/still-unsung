@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandSummary, membersText, personSummary, showsText } from "./words";
+import { bandSummary, membersText, personSummary, showsText } from "@/lib/data/wording";
 
 describe("counts in words", () => {
   it("handles none, one and many", () => {

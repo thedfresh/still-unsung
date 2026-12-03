@@ -24,6 +24,11 @@ export function showsText(count: number): string {
   return `${count} ${count === 1 ? "show" : "shows"}`;
 }
 
+/** A place line as one text: "Lupo's Heartbreak Hotel, Providence, RI". Empty when the line has no part. */
+export function placeLineText(parts: readonly { name: string }[]): string {
+  return parts.map((part) => part.name).join(", ");
+}
+
 /** The kind of a place in a heading, in sentence case: "Hall", "City". "Place" when it has no kind. */
 export function kindText(kind: string | null): string {
   return kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : "Place";

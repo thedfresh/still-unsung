@@ -1,6 +1,8 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { showStatusWords } from "@/lib/shows/review-words";
+import { showStatusWords } from "@/lib/data/wording";
+import { placeLine, placeNameUsed } from "@/lib/data/labels";
+import { placeChain } from "@/lib/data/labels/place-chain";
 import { buildCitationKinds, buildLineup, buildMentions, buildWrittenAbout } from "./show-more";
 import { loadCitationKinds, loadLineup, loadMentions, loadPublicShowAddresses, loadWrittenAbout } from "./show-more-queries";
 import {
@@ -43,11 +45,6 @@ function buildBill(show: PublicShowRow): PublicShow["bill"] {
   });
 }
 
-function placeNameOf(show: PublicShowRow): string | null {
-  if (show.placeNameId !== null) return publicName(show.placeName);
-  return isShown(show.place) ? (show.place.names[0]?.name ?? null) : null;
-}
-
 /** The page of the show's place, when the place is public and has a slug. */
 function placeSlugOf(show: PublicShowRow): string | null {
   return isShown(show.place) ? show.place.slug : null;
@@ -73,7 +70,7 @@ function statusWordsOf(show: PublicShowRow): string | null {
 
 /**
  * Everything the public show page needs, by slug. Null when no public show has the slug. It
- * runs a fixed number of queries (twelve at most), whatever the number of sets and segments.
+ * runs a fixed number of queries (fourteen at most, two of them for the place line), whatever the number of sets and segments.
  * Private records never leave this function: it selects public fields of public records only.
  */
 export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()): Promise<PublicShow | null> {
@@ -86,13 +83,14 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
   const publicIds = details.map((row) => row.id);
   const bandId = isShown(show.band) ? show.band.id : null;
   const recordingIds = show.recordings.map((rec) => rec.id);
-  const [noteRows, linkRows, lineupRows, aboutRows, mentionRows, counted] = await Promise.all([
+  const [noteRows, linkRows, lineupRows, aboutRows, mentionRows, counted, chain] = await Promise.all([
     loadPublicNotes(db, [show.id, ...setIds, ...publicIds]),
     loadRecordingLinks(db, recordingIds),
     loadLineup(db, { bandId, showId: show.id, setIds, segmentIds: publicIds }),
     loadWrittenAbout(db, show.id),
     loadMentions(db, show.id),
     countedIn(db, [show.id]),
+    isShown(show.place) ? placeChain(db, show.placeId) : Promise.resolve([]),
   ]);
   // The evidence behind the show and its public parts. A band member's entry is the band's, not the show's.
   const citedIds = [
@@ -106,6 +104,7 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
   const citationRows = await loadCitationKinds(db, citedIds);
   const notes = groupNotes(noteRows);
   const date = dateOf(show);
+  const placeName = placeNameUsed(show);
   const lineup = buildLineup(lineupRows, date);
   const detailById = new Map(details.map((row) => [row.id, row]));
   const structureOf = structureBySet(structure);
@@ -127,7 +126,8 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
     slug: show.slug,
     date,
     timeLabel: show.timeLabel,
-    placeName: placeNameOf(show),
+    placeName,
+    placeLine: placeLine(placeName, placeSlugOf(show), chain),
     placeSlug: placeSlugOf(show),
     placeCertainty: show.placeCertainty,
     billedAs: show.billedAs,

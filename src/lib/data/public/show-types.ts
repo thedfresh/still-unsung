@@ -2,6 +2,7 @@
  * The shape of a public show, as the public read layer returns it. Every value is safe to show:
  * the layer never selects a private field, so none of them can be in these types.
  */
+import type { DateParts } from "@/lib/data/wording/dates";
 
 export type PublicCertainty = "CONFIRMED" | "PROBABLE" | "POSSIBLE" | "UNKNOWN";
 export type PublicDelivery = "SUNG" | "SUNG_A_CAPPELLA" | "PLAYED" | "SPOKEN" | "RECORDING_PLAYED";
@@ -106,16 +107,8 @@ export interface PublicRecording {
   links: PublicRecordingLink[];
 }
 
-export interface PublicDateParts {
-  dateYear: number | null;
-  dateMonth: number | null;
-  dateDay: number | null;
-  dateEndYear: number | null;
-  dateEndMonth: number | null;
-  dateEndDay: number | null;
-  dateAsWritten: string | null;
-  dateCertainty: PublicCertainty;
-}
+/** The date parts of a show, as the wording module reads them, with the certainty narrowed. */
+export type PublicDateParts = Omit<DateParts, "dateCertainty"> & { dateCertainty: PublicCertainty };
 
 /** A show group (a tour, a festival, a run) that the show belongs to. */
 export interface PublicShowGroup {
@@ -162,6 +155,8 @@ export interface PublicShow {
   timeLabel: string | null;
   /** The name of the place that this show used. Null when the place is not known or not public. */
   placeName: string | null;
+  /** The place line: the name used, then the public places above it (`placeLine`). Empty when the place is not public. Each part links by its slug. */
+  placeLine: { name: string; slug: string | null }[];
   /** The slug of the show's place when that place is public and has a page: the name links to it (HSA-253). */
   placeSlug: string | null;
   placeCertainty: PublicCertainty;

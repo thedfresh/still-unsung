@@ -1,8 +1,7 @@
 import Link from "next/link";
 import type { PublicPersonPage, PublicPersonShow } from "@/lib/data/public/band-types";
 import { publicHref } from "@/lib/record-links";
-import { certaintyWords } from "@/lib/shows/review-words";
-import { placeText, publicDate } from "@/lib/shows/public-words";
+import { certaintyWords, placeText, publicDate } from "@/lib/data/wording";
 import { BandName } from "../band/band-list-view";
 import { membershipText, ShowDate } from "../band/band-sections";
 import { Pager } from "../song/performances";

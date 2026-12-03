@@ -91,6 +91,8 @@ there. Add the row in the ticket that builds the module.
 | Setlist: a show's segments as flat rows, the runs of joined rows, the song numbers, the compact setlist, the improvised pieces | `src/lib/data/setlist/` (`forShow` and `flatRows` for the rows, on `visibleWhere` and the counting module's `countedIn`; `runs`; `numberSongs` and `countSongs` in `numbers.ts`, from the counting marks; `compactSetlist` in `compact.ts`, once per run; `improvisedPieces`). The words of the rows are in `src/lib/shows/` (`setlist.ts`, `details.ts`) | `tests/db/setlist.test.ts`; `src/lib/data/setlist/runs.test.ts`, `numbers.test.ts`, `compact.test.ts`; `tests/db/realistic-archive.test.ts` (the numbers equal `countedIn` on every show); `tests/db/constraints.test.ts` (the database refuses a nested segment); the speed report |
 | Show list: which shows a list holds, from which filters, in which order | `src/lib/data/shows/public-list.ts` (`filterShows`, on the show index, the counting module's `countedShowIds` and `setBandPairs`, `showsWithPlays` and `loadLineupFacts`; the text filters are in `public-list-find.ts`; the place tree is `visiblePlacesInside` in `src/lib/data/places.ts`; a date test is `liesWithin` and `fallsOnDay` in `src/lib/order/date-range.ts`) | `tests/db/public-show-list.test.ts`; `tests/db/agreement.test.ts` |
 | Address: the path of a record, what a public path answers (record, one 301, 410, date range, not found), the slug of a record, and the old path kept when a slug changes | `src/lib/data/addresses/` (`pathFor` and `urlFor` in `paths.ts`, no database; `resolve` in `resolve.ts`, on `visibleWhere` and the `Address` table; `slugFor` in `slugs.ts`, the one slug rule, no database, used by the save and by the legacy import's `step-slugs.ts`; `followSlug` in `follow.ts`, which `writeEdits` calls when a show's date or label or a record's name changes, and `place-slugs.ts` for a place's names; `keepOldPath` in `keep-old.ts`, in the same transaction as a slug change). `parseEdits` refuses a typed slug. `publicHref` in `src/lib/record-links.ts` is `pathFor` under its old name. The proxy (`src/proxy.ts`) answers every record page, old address and placeholder through `resolve` | `src/lib/data/addresses/paths.test.ts`, `slugs.test.ts`; `tests/db/addresses.test.ts`, `tests/db/slugs.test.ts`; `tests/db/import-legacy.test.ts` |
+| Wording: how a stored value reads (dates, certainty, delivery, extent, cut marks, counts, summaries, citations, passages) | `src/lib/data/wording/` (`dates.ts`: `dateWords`, `publicDate`, `isoDateText`, `dateInWords`, `shortDate`, `certaintyNote`; `shows.ts`, `review.ts`, `citations.ts`, `passages.ts`, `songs.ts`, `places.ts`, `people.ts`). Each phrasing is written once. Pure: no database | `src/lib/data/wording/shows.test.ts`, `review.test.ts`, `songs.test.ts`, `places.test.ts`, `people.test.ts`, `passages.test.ts`; lint (rule identifiers: the show-status and extent values only here and in the counting folders and the listed files) |
+| Labels: what a record is called, the name a show used for its place, the place line with its chain, the show title, the record card | `src/lib/data/labels/` (`placeNameUsed`; `placeLine` with `placeChain` in `place-chain.ts`; `showLabelOf`; `showTitle`, `showDateLine`, `eventLabel`; `recordCard`, which links through `pathFor` of the addresses module) | `src/lib/data/labels/labels.test.ts`; `tests/db/public-show.test.ts` |
 
 ## 1. Where code goes
 
@@ -744,7 +746,7 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   number is not the admin's row number ("1.1"). The sources line in `src/lib/shows/sources-line.ts`. The Details
   view's rows and the reading view of an improvised piece live in `src/lib/shows/details.ts`; its
   extra reads run only for that view (`show-details.ts`). A passage always shows by its opening
-  words, never by a code such as "V3" (`src/lib/shows/passage-words.ts`). The Sources view is the
+  words, never by a code such as "V3" (`src/lib/data/wording/passages.ts`). The Sources view is the
   Details view plus a footnote for every claim with a citation, the reason for each claim that is
   not confirmed, the taper and the claims each recording supports, and the full source list in
   place of the sources line. Its rules live in `src/lib/shows/sources.ts`; its two extra reads
@@ -803,7 +805,7 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   `tests/e2e/public-songs.spec.ts`, `src/lib/works/*.test.ts`)
 
 - **Place pages** (HSA-253). `/places` is the flat list of venues: a venue is a place whose kind is
-  not country, region, city or village (`isVenueKind`, `src/lib/places/place-words.ts`). Each row
+  not country, region, city or village (`isVenueKind`, `src/lib/data/wording/places.ts`). Each row
   has its town, its region and its count of shows. Search (every name of the venue, and its town
   and region), sort (name with a leading article ignored, or most shows) and page are in the
   address (`placeListParamsSchema`); only the list with no search is indexed. Above the list sits

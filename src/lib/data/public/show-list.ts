@@ -3,14 +3,14 @@ import { getPrisma } from "@/lib/db";
 import { foldName } from "@/lib/fold-name";
 import { publicHref } from "@/lib/record-links";
 import { parsePeriod } from "@/lib/shows/period";
-import { showStatusWords } from "@/lib/shows/review-words";
+import { showStatusWords } from "@/lib/data/wording";
 import { parseMonthDay } from "@/lib/shows/show-list";
 import { SAT_IN_CHIP, type ShowListQuery } from "@/lib/validation/show-list";
 import { countedIn } from "@/lib/data/counting";
 import { countByBand, countByGroup, filterShows, showYears, type ShowListFilter } from "@/lib/data/shows/public-list";
 import { findBands, findPeople, findPlaces, findWorks, publicBands, type NameMatchRow, type PublicBand } from "@/lib/data/shows/public-list-find";
 import { isShown, publicName } from "@/lib/data/visibility";
-import { labelOf } from "./place";
+import { showLabelOf } from "@/lib/data/labels";
 import { loadCardSets, loadCardShows, type CardSetRow, type CardShowRow } from "./show-card-queries";
 import type { BandChip, PublicShowCard, PublicShowList, ShowListMatch } from "./show-list-types";
 import { loadPublicSegments, loadSegmentStructure } from "./show-queries";
@@ -110,7 +110,7 @@ export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()
   return ids.flatMap((id): PublicShowCard[] => {
     const row = byId.get(id);
     if (!row) return [];
-    const label = labelOf(row);
+    const label = showLabelOf(row);
     const band = isShown(row.band) ? { name: row.band.name, slug: row.band.slug } : null;
     const showSets = (sets.get(id) ?? []).map((set) => ({ ...set, band: set.band && set.band !== band?.name ? set.band : null }));
     return [

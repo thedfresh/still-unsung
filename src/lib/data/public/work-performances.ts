@@ -2,31 +2,12 @@ import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { neighboursOf } from "@/lib/works/neighbours";
 import { workPlays } from "@/lib/data/counting";
-import { publicName } from "@/lib/data/visibility";
-import { loadShowLabels, loadShowSegments, type ShowLabelRow } from "./work-plays";
-import type { PublicPerformances, PublicShowLabel } from "./work-types";
+import { showLabelOf } from "@/lib/data/labels";
+import { loadShowLabels, loadShowSegments } from "./work-plays";
+import type { PublicPerformances } from "./work-types";
 
 /** A list longer than 200 rows is split into pages (CONVENTIONS section 8). */
 export const PERFORMANCES_PER_PAGE = 200;
-
-export function showLabelOf(row: ShowLabelRow): PublicShowLabel {
-  return {
-    id: row.id,
-    slug: row.slug,
-    date: {
-      dateYear: row.dateYear,
-      dateMonth: row.dateMonth,
-      dateDay: row.dateDay,
-      dateEndYear: row.dateEndYear,
-      dateEndMonth: row.dateEndMonth,
-      dateEndDay: row.dateEndDay,
-      dateAsWritten: row.dateAsWritten,
-      dateCertainty: row.dateCertainty,
-    },
-    placeName: publicName(row.placeName),
-    placeCertainty: row.placeCertainty,
-  };
-}
 
 /**
  * Every time the work was played, by the counting module (`workPlays`; a work of any kind counts

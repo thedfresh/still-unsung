@@ -12,7 +12,7 @@ import {
   joinMark,
   recordingName,
   shortDate,
-} from "@/lib/shows/review-words";
+} from "@/lib/data/wording";
 import type { OriginLookup } from "./review-origin";
 import type { CitationRow, NoteRow, ReferenceRow, SegmentRow, SetRow, ShowRow } from "./review-queries";
 import type {

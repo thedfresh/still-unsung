@@ -1,8 +1,7 @@
 import Link from "next/link";
 import type { PublicPerformance, PublicPerformances } from "@/lib/data/public/work-types";
 import { publicHref } from "@/lib/record-links";
-import { placeText, publicDate } from "@/lib/shows/public-words";
-import { gapText } from "@/lib/works/song-words";
+import { gapText, placeText, publicDate } from "@/lib/data/wording";
 import { HEADING, LINK, SMALL_LINK } from "./song-sections";
 
 /** The song next to a performance: a link to its page when it has one. */

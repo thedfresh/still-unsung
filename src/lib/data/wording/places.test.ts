@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTownKind, isVenueKind, kindText, nameUseText, placeSummary, showsText } from "./place-words";
+import { isTownKind, isVenueKind, kindText, nameUseText, placeSummary, showsText } from "@/lib/data/wording";
 
 describe("place kinds", () => {
   it("treats countries, regions, cities and villages as areas, and everything else as a venue", () => {

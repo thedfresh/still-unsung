@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { MODEL } from "@/lib/content-access";
-import { describeOrigin, recordingName, shortDate } from "@/lib/shows/review-words";
+import { describeOrigin, recordingName, shortDate } from "@/lib/data/wording";
 import { DATE_SELECT, JOIN } from "./review-queries";
 
 /** The record types the page shows, by the name the content model uses. */

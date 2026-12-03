@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { certaintyWords, cutWords, dateInWords, deliveryWords, describeOrigin, extentWords, joinMark, shortDate } from "./review-words";
-import { parseShowSearch } from "./search";
+import { certaintyWords, cutWords, dateInWords, deliveryWords, describeOrigin, extentWords, joinMark, shortDate } from "@/lib/data/wording";
+import { parseShowSearch } from "@/lib/shows/search";
 
 const NO_DATE = { dateYear: null, dateMonth: null, dateDay: null, dateEndYear: null, dateEndMonth: null, dateEndDay: null, dateAsWritten: null, dateCertainty: "CONFIRMED" };
 

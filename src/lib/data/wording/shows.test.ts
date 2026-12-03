@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PublicDateParts, PublicShow } from "@/lib/data/public/show-types";
 import { jsonLdText, showJsonLd } from "@/lib/json-ld";
 import { set, show as baseShow, song, talk } from "@/lib/shows/test-objects";
-import { publicDate, showSummary } from "./public-words";
+import { publicDate, showSummary } from "@/lib/data/wording";
 
 const date = (over: Partial<PublicDateParts> = {}): PublicDateParts => ({
   dateYear: 1980,

@@ -1,4 +1,4 @@
-import { isTownKind } from "@/lib/places/place-words";
+import { isTownKind } from "@/lib/data/wording";
 import type { PlaceLineRow } from "./place-queries";
 import type { PublicPlaceLink } from "./place-types";
 import { isShown } from "@/lib/data/visibility";

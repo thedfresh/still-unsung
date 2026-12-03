@@ -2,7 +2,7 @@ import { getPrisma } from "@/lib/db";
 import type { Row } from "@/lib/changes/labels";
 import { MODEL } from "@/lib/content-access";
 import { JOIN } from "@/lib/data/shows/review-queries";
-import { shortDate } from "@/lib/shows/review-words";
+import { shortDate } from "@/lib/data/wording";
 
 export interface ShowLink {
   id: number;

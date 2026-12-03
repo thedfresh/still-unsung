@@ -2,17 +2,9 @@
  * Plain words for the public song pages (HSA-252). Pure functions: no database, no React. Every
  * sentence is built from the data, never by a model (SEO rules).
  */
-import type { PublicCredit, PublicPerformances, PublicShowLabel, PublicWorkPage } from "@/lib/data/public/work-types";
-import { certaintyNote } from "@/lib/shows/review-words";
-import { joinWords, placeText, publicDate } from "@/lib/shows/public-words";
-
-/** A show in a line: "November 14, 1980, Test Radio (probable)". */
-export function showLabelText(show: PublicShowLabel): string {
-  const place = placeText(show.placeName, show.placeCertainty);
-  const date = publicDate(show.date).text;
-  return place ? `${date}, ${place}` : date;
-}
-
+import type { PublicCredit, PublicPerformances, PublicWorkPage } from "@/lib/data/public/work-types";
+import { certaintyNote, publicDate } from "./dates";
+import { joinWords } from "./shows";
 
 /** One line of credits: a role and the people in it, "Words: Robert Hunter and Jane Doe (probable)". */
 export interface CreditLine {

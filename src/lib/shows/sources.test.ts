@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCitation, PublicSegmentSources, PublicShowSources } from "@/lib/data/public/show-types";
 import { buildDetailsRows } from "./details";
-import { certaintyLine, citationText } from "./citation-words";
+import { certaintyLine, citationText } from "@/lib/data/wording";
 import { buildShowSources, withSourceMarks } from "./sources";
 import { set, show, song, talk } from "./test-objects";
 

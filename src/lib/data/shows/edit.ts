@@ -3,7 +3,7 @@ import { getPrisma } from "@/lib/db";
 import type { EditAttached, EditSegment, EditSet, ShowEditData } from "@/lib/shows/edit-types";
 import { adminHref, publicHref } from "@/lib/record-links";
 import { legacyParts } from "@/lib/shows/legacy-view";
-import { shortDate } from "@/lib/shows/review-words";
+import { shortDate } from "@/lib/data/wording";
 import { JOIN } from "./review-queries";
 import { isUpdatable } from "@/lib/content-access";
 import { referrersOf } from "@/lib/data/changes/write-edits";

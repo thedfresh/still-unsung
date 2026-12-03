@@ -2,9 +2,9 @@ import type { PublicBandPage, PublicPersonPage } from "@/lib/data/public/band-ty
 import type { PublicPlacePage } from "@/lib/data/public/place-types";
 import type { PublicShow } from "@/lib/data/public/show-types";
 import type { PublicWorkPage } from "@/lib/data/public/work-types";
-import { creditedNames } from "@/lib/works/song-words";
+import { creditedNames, publicDate } from "@/lib/data/wording";
+import { showTitle } from "@/lib/data/labels";
 import { LICENSE_URL } from "@/lib/site-config";
-import { publicDate, showHeading } from "@/lib/shows/public-words";
 
 /**
  * JSON for a `<script type="application/ld+json">` tag. It escapes `<` as `<`, so a value
@@ -24,7 +24,7 @@ export function showJsonLd(show: PublicShow): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
     "@type": "MusicEvent",
-    name: `${performer}: ${showHeading(show)}`,
+    name: `${showTitle(show)}, ${publicDate(show.date).text}`,
     ...(startDate ? { startDate } : {}),
     ...(show.placeName ? { location: { "@type": "Place", name: show.placeName } } : {}),
     // Hunter himself is a person; every other band is a group.
