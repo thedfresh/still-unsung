@@ -210,6 +210,8 @@ export function planArchive(): ArchivePlan {
   const { sets, segments } = planSegments(rand, shows, works.length);
   const notes: PlannedNote[] = shows.flatMap((show, i) => (i % 9 === 0 ? [{ show: i, body: `${LEAK_MARK} private note ${i}`, isPublic: false }] : []));
   const members: PlannedMember[] = bands.flatMap((_, band) => Array.from({ length: 4 }, (_, k) => ({ band, person: (band * 4 + k * 17) % people.length })));
+  // The first band, which is public, also has a private member: a public band page must not list the person.
+  members.push({ band: 0, person: people.findIndex((p) => !p.isPublic) });
   return { places, bands, people, works, shows, sets, segments, notes, members };
 }
 
