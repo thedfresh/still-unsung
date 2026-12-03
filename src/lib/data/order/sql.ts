@@ -26,6 +26,19 @@ export function withinDatesSql(alias: string, fromKey: number | null, toKey: num
   return Prisma.join(parts, " AND ");
 }
 
+/**
+ * The show order as an `ORDER BY` list, the same rule as `compareShows`: `ORDER BY ${showOrderSql("sh")}`.
+ * `alias` is the `shows` row. `tests/db/show-order.test.ts` checks that both agree.
+ */
+export function showOrderSql(alias: string): Prisma.Sql {
+  const a = Prisma.raw(alias);
+  return Prisma.sql`${a}."dateYear" ASC NULLS FIRST, ${a}."dateMonth" ASC NULLS FIRST, ${a}."dateDay" ASC NULLS FIRST,
+    ${a}."orderOnDate" ASC NULLS LAST, ${a}."scheduledTime" ASC NULLS LAST,
+    CASE lower(btrim(COALESCE(${a}."timeLabel", ''))) WHEN '' THEN 0 WHEN 'afternoon' THEN 1 WHEN 'early' THEN 2 WHEN 'late' THEN 3 ELSE 4 END,
+    substring(${a}.slug FROM '^[0-9]{4}-(?:[0-9]{2}|xx)-(?:[0-9]{2}|xx)-([0-9]{1,6})$')::int ASC NULLS FIRST,
+    ${a}.id ASC`;
+}
+
 /** The sort form of a name in SQL: `ORDER BY ${nameSortSql(Prisma.sql`b.name`)}, b.name, b.id`. */
 export function nameSortSql(name: Prisma.Sql): Prisma.Sql {
   return Prisma.sql`sort_name(${name})`;

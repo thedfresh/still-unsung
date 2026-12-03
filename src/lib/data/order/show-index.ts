@@ -2,11 +2,10 @@ import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { visibleWhere } from "@/lib/data/visibility";
-import { SHOW_ORDER_SELECT, showOrderBy, type ShowOrderKey } from "./show-order";
+import { compareShows, SHOW_ORDER_SELECT, type ShowOrderKey } from "./show-order";
 
 /** One visible show in the index: what the order reads, and what a list or a link needs at once. */
 export interface IndexedShow extends ShowOrderKey {
-  slug: string | null;
   bandId: number | null;
   placeId: number | null;
   /** The place of the show in the index: 0 for the first show. Internal: never shown, never stored. */
@@ -70,10 +69,9 @@ export class ShowIndex {
 async function readShowIndex(db: PrismaClient): Promise<ShowIndex> {
   const rows = await db.show.findMany({
     where: visibleWhere("show"),
-    orderBy: showOrderBy(),
-    select: { ...SHOW_ORDER_SELECT, slug: true, bandId: true, placeId: true },
+    select: { ...SHOW_ORDER_SELECT, bandId: true, placeId: true },
   });
-  return new ShowIndex(rows.map((row, position) => ({ ...row, position })));
+  return new ShowIndex(rows.sort(compareShows).map((row, position) => ({ ...row, position })));
 }
 
 const perRequest = cache(readShowIndex);

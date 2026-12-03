@@ -82,7 +82,7 @@ there. Add the row in the ticket that builds the module.
 |---|---|---|
 | Visibility: is this record public, through its parent too? | The table `src/lib/data/visibility/rules.ts`, read by `src/lib/data/visibility/where.ts` (`visibleWhere`, Prisma) and `src/lib/data/visibility/sql.ts` (`visibleSql`, raw SQL) | Lint (rule identifiers: `isPublic` only in the visibility folders and the listed admin files); `tests/db/visibility.test.ts`; `tests/db/agreement.test.ts` |
 | Privacy: which fields are never public, and which the agent never sets | The schema's `PRIVATE` and `AGENT-READ-ONLY` marks, copied into `src/lib/content-model.json` and read by `src/lib/visibility/private-fields.ts` | `src/lib/visibility/private-fields.test.ts` |
-| Show order: which show comes first (lists, previous and next, first and last, gaps) | `src/lib/data/order/show-order.ts` (`showOrderBy` for a database read, `compareShows` for rows in memory) and `src/lib/data/order/show-index.ts` (`showIndex`: every visible show in order, with its place, previous and next; a raw query returns its shows and the index sorts them) | Lint (rule identifiers: a comparison, range or sort on `dateYear`, `dateMonth` or `dateDay` only in the order folders); `tests/db/show-order.test.ts` (the builder, the comparator and the index agree); `tests/db/agreement.test.ts` |
+| Show order: which show comes first (lists, previous and next, first and last, gaps) | `src/lib/data/order/show-order.ts` (`compareShows` for rows in memory, `orderedShowIds` for a Prisma read; `showOrderSql` in `sql.ts` for raw SQL) and `src/lib/data/order/show-index.ts` (`showIndex`: every visible show in order, with its place, previous and next; a raw query returns its shows and the index sorts them) | Lint (rule identifiers: a comparison, range or sort on `dateYear`, `dateMonth` or `dateDay` only in the order folders); `tests/db/show-order.test.ts` (the comparator, the SQL form and the index agree); `tests/db/agreement.test.ts` |
 | Partial-date range: does a date lie inside a range (a period, a year page, a membership) | `src/lib/order/date-range.ts` (`liesWithin`, `mayOverlap`); in raw SQL `withinDatesSql` (`src/lib/data/order/sql.ts`) | `src/lib/order/date-range.test.ts`; `tests/db/show-order.test.ts` (the SQL form agrees) |
 | Counting: what counts as a play, a show, a gap, a debut; every count by name | The database views `segment_facts`, `show_count_facts`, `show_gap_facts` and `work_show_facts` of `prisma/migrations/20261202150000_counting_facts/migration.sql`, read only through `src/lib/data/counting/` (the counts) and `src/lib/counting/` (the delivery rule and `markPlays`, which finds the gap, debut, last play and first heard from the show order; no database) | Lint (rule identifiers: `includeInStats`, the show-status and extent values only in the counting folders and the listed files); `tests/db/counting.test.ts`; `tests/db/agreement.test.ts` |
 | Name sort: a leading article and punctuation ignored | `src/lib/order/names.ts` (`compareNames`, `sortByName`); in raw SQL the function `sort_name` through `nameSortSql` (`src/lib/data/order/sql.ts`) | Lint (rule identifiers: `localeCompare` and a Prisma sort on `name`, `title` or `displayName` only in the order folders); `src/lib/order/names.test.ts`; `tests/db/show-order.test.ts` (the SQL form agrees) |
@@ -210,17 +210,17 @@ forms and list pages, and each copy drifted.
   month or day with 1 in a stored or displayed date. (review)
 - **Show order** (HSA-270, HSA-291). One order for every show, in code
   (`src/lib/data/order/show-order.ts`). No database view holds it and no ordinal exists. A Prisma
-  read sorts with `showOrderBy()`. Rows in memory sort with `compareShows`. Anything that needs
+  read sorts with `orderedShowIds()`. Rows in memory sort with `compareShows`. Anything that needs
   the place of a show (a list from raw SQL, previous and next, first and last, a gap) asks
   `showIndex()`: one query for every visible show, in order, kept for the request. A raw query
   returns its shows, and `showIndex().sort` puts them in order. The order:
   - A show with no year comes first. A year-only show sorts before the dated shows of its year.
     A month-only show sorts before the dated shows of its month.
-  - On one date (or one partial date): the scheduled time first; a show with a time goes before a
-    show without one. Then the order on the date (`orderOnDate`), a show with one first. Then the
-    label: no label, then the labels as plain text (afternoon, early, late, other). Then the ID.
-  - The time certainty and the default times arrive with ticket D10; that ticket changes this one
-    file. There is no slug number step: shows that tie on every step go by ID.
+  - On one date (or one partial date): the order on the date (`orderOnDate`), a show with one
+    first. Then the scheduled time, a show with a time first. Then the label rank, not
+    case-sensitive: none, afternoon, early, late, other. Then the number at the end of the slug
+    (`1971-xx-xx-2`), a slug without one first. Then the ID.
+  - This is the old view's order, ported unchanged. HSA-284 changes this rule in that one file.
   - The place in the index is internal: never shown, never stored. It changes when a show is added.
   (build: the lint rule; test: `tests/db/show-order.test.ts`, `tests/db/agreement.test.ts`)
 - **Partial-date ranges** (HSA-270). A partial date covers a span: "1978" is all of 1978. A show
