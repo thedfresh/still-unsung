@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { countedShowWhere } from "@/lib/data/counting";
 import { ENTITY_FLAG, visibleWhere } from "@/lib/data/visibility";
 import { INSTRUMENT_NAMES, JOIN } from "./selects";
 
@@ -50,6 +51,19 @@ export async function loadCreditedPersonIds(db: PrismaClient): Promise<Set<numbe
     select: { personId: true },
   });
   return new Set(rows.map((row) => row.personId));
+}
+
+/**
+ * The IDs of the people on a public vocal entry of a segment at a counted show. A guest recorded
+ * only by such an entry has a person page and belongs in the people list. One query.
+ */
+export async function loadVocalPersonIds(db: PrismaClient): Promise<Set<number>> {
+  const rows = await db.vocalEntry.findMany({
+    where: { ...visibleWhere("vocalEntry"), personId: { not: null }, segment: { set: { show: countedShowWhere() } } },
+    distinct: ["personId"],
+    select: { personId: true },
+  });
+  return new Set(rows.flatMap((row) => (row.personId === null ? [] : [row.personId])));
 }
 
 /** True when a public person has this slug: one small query, for the proxy's 404. */

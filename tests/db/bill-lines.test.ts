@@ -13,7 +13,7 @@ import { getPrisma } from "@/lib/db";
 import { query } from "../support/auth-fixtures";
 import { resetDatabase } from "../support/reset-database";
 import { seedPublicPlaces, type PublicPlaceFixture } from "../support/public-place-seed";
-import { addShow, entity, listValue } from "../support/show-builder";
+import { addSetlist, addShow, entity, listValue } from "../support/show-builder";
 
 const db = getPrisma();
 
@@ -142,6 +142,15 @@ describe("lists show only records with shows or credits (P9, P11, P13)", () => {
     expect(slugs).toContain(fixture.people.writer);
     expect(slugs).not.toContain(fixture.people.idler);
     expect(slugs).not.toContain(fixture.people.solo);
+  });
+
+  it("lists a person recorded only by a vocal entry at a counted show", async () => {
+    const guest = await person(`Vocal Guest ${tag}`, `vocal-guest-${tag}`);
+    const show = await addShow({ slug: `1980-06-01-vocal-${tag}`, year: 1980, month: 6, day: 1 });
+    const { segmentIds } = await addSetlist(show, await listValue("set_types", "name", `set ${tag}`, { displayName: "Set", includeInStats: true }), [{ workId: null }]);
+    await query(`INSERT INTO vocal_entries (id, "segmentId", "personId", role, "updatedAt") VALUES ($1, $2, $3, 'LEAD', now())`, [await entity("VOCAL_ENTRY"), segmentIds[0], guest]);
+    const list = await listPublicPeople(parseQuery(personListParamsSchema, { who: "all" }), db);
+    expect(list.rows.map((row) => row.slug)).toContain(`vocal-guest-${tag}`);
   });
 
   it("lists a place only when shows were counted at it or inside it, at every level of the tree", async () => {
