@@ -1,6 +1,8 @@
 // Pure mapping rules of the legacy import (HSA-37). No database, no I/O: each rule is a plain
 // function, so a unit test can check it with synthetic values.
 
+import { defaultMinutes } from "../../src/lib/data/shows/show-times.ts";
+
 /** One row of an old table, as the `pg` driver returns it. */
 export type Row = Record<string, unknown>;
 
@@ -191,19 +193,27 @@ export interface TimingInput {
   month: number | null;
   day: number | null;
   timing: string | null;
+  /** A time of day from the written date ("Afternoon"), when the timing text has none. */
+  label: string | null;
+  /** The show's band is one of Hunter's, or the show has no band. */
+  hunterBand: boolean;
+  /** The old site's sort date, as a number; null when it had none. */
+  oldOrder: number | null;
 }
 
 export interface TimingResult {
   timeLabel: string | null;
   /** "HH:MM:SS"; "24:00:00" is midnight at the end of the date (user, 2026-11-24). */
   scheduledTime: string | null;
+  /** A clock time from the source is confirmed; a label's default time is possible (item 95, amended). */
+  scheduledTimeCertainty: "CONFIRMED" | "POSSIBLE";
   orderOnDate: number | null;
   /** A lone "Early" or "Late" show: listed in the report (item 95). */
   unpaired: boolean;
   /** The timing text holds digits, but no clock time can be read from it: listed, time left empty. */
   ambiguousTime: boolean;
-  /** The date has several shows and their labels or times do not order them: listed. */
-  unordered: boolean;
+  /** "1980-02-28" when the show ties with another on its date and time, so the import gave it an order. */
+  orderedOn: string | null;
 }
 
 /**
@@ -232,73 +242,85 @@ function timeText(minutes: number): string {
   return `${String(hour).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}:00`;
 }
 
+/** The label and time of one show; the time in minutes too, for the order on its date. */
+function showTime(show: TimingInput): Pick<TimingResult, "timeLabel" | "scheduledTime" | "scheduledTimeCertainty" | "ambiguousTime"> & {
+  minutes: number | null;
+  bareMidnight: boolean;
+} {
+  const lower = (show.timing ?? "").trim().toLowerCase();
+  const clock = lower === "" ? null : clockMinutes(lower);
+  // The word "Midnight" with no digits is the label; it is a clock time only beside real clock
+  // times on its date (1978-07-22: 8pm, 10pm, midnight), which `assignShowTiming` checks.
+  const bareMidnight = clock === 1440 && !/\d/.test(lower);
+  let timeLabel: string | null = null;
+  if (lower === "early") timeLabel = "Early";
+  else if (lower === "late") timeLabel = "Late";
+  else if (clock === 1440) timeLabel = "Midnight";
+  else if (lower !== "" && clock === null) timeLabel = show.timing?.trim() ?? null;
+  timeLabel ??= show.label;
+  // A clock time from the source is confirmed; with none, the label's default time is possible.
+  const minutes = clock ?? defaultMinutes(timeLabel);
+  return {
+    timeLabel,
+    minutes,
+    bareMidnight,
+    scheduledTime: minutes === null ? null : timeText(minutes),
+    scheduledTimeCertainty: (clock === null || bareMidnight) && minutes !== null ? "POSSIBLE" : "CONFIRMED",
+    ambiguousTime: lower !== "" && lower !== "early" && lower !== "late" && clock === null && /\d/.test(lower),
+  };
+}
+
 /**
- * Item 95: "Early" and "Late" become the label as written; clock times become a scheduled
- * time. A date with several shows gets an order only when every show has a label or time that
- * orders it (all early or late, or all clock times, with no ties). Otherwise the order stays
- * empty and the date is listed: the script does not invent an order.
+ * Item 95 (amended, HSA-284). "Early" and "Late" become the label as written, and a label gets
+ * its default time, marked possible (Afternoon 14:00, Early 20:00, Late 22:00, Midnight 24:00). A
+ * clock time from the source is the scheduled time, confirmed. The time sorts the shows of a
+ * date. Only a show that still ties with another on its date and time gets an order on the date:
+ * its place among the date's shows, Hunter's own show before the show of the act he opened for,
+ * then the old site's order, then the old ID. `orderedOn` names the date, for the report.
  */
 export function assignShowTiming(shows: TimingInput[]): Map<number, TimingResult> {
   const result = new Map<number, TimingResult>();
+  const minutesOf = new Map<number, number | null>();
+  const bare = new Set<number>();
   const groups = new Map<string, TimingInput[]>();
   for (const show of shows) {
+    const { minutes, bareMidnight, ...time } = showTime(show);
+    minutesOf.set(show.id, minutes);
+    if (bareMidnight) bare.add(show.id);
+    result.set(show.id, { ...time, orderOnDate: null, unpaired: false, orderedOn: null });
     if (show.year !== null && show.month !== null && show.day !== null) {
-      const key = `${show.year}-${show.month}-${show.day}`;
+      const key = `${show.year}-${String(show.month).padStart(2, "0")}-${String(show.day).padStart(2, "0")}`;
       groups.set(key, [...(groups.get(key) ?? []), show]);
     }
   }
-  const parse = (text: string | null) => {
-    const lower = (text ?? "").trim().toLowerCase();
-    const minutes = lower === "" ? null : clockMinutes(lower);
-    return { lower, minutes };
+  const timeOf = (show: TimingInput) => minutesOf.get(show.id) ?? null;
+  // A show with no time sorts after every time of its date; two shows with no time are equal.
+  const compareTimes = (a: TimingInput, b: TimingInput) => {
+    const x = timeOf(a);
+    const y = timeOf(b);
+    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+    return x - y;
   };
-  for (const show of shows) {
-    const { lower, minutes } = parse(show.timing);
-    let timeLabel: string | null = null;
-    if (lower === "early") timeLabel = "Early";
-    else if (lower === "late") timeLabel = "Late";
-    else if (minutes === 1440) timeLabel = "Midnight";
-    else if (lower !== "" && minutes === null) timeLabel = show.timing?.trim() ?? null;
-    result.set(show.id, {
-      timeLabel,
-      scheduledTime: minutes === null ? null : timeText(minutes),
-      orderOnDate: null,
-      unpaired: false,
-      ambiguousTime: lower !== "" && lower !== "early" && lower !== "late" && minutes === null && /\d/.test(lower),
-      unordered: false,
-    });
-  }
-  for (const group of groups.values()) {
+  for (const [date, group] of groups) {
+    // A bare "Midnight" beside a real clock time on its date is a clock time from the source.
+    const clocked = group.some((show) => timeOf(show) !== null && !bare.has(show.id) && result.get(show.id)?.scheduledTimeCertainty === "CONFIRMED");
+    for (const show of group) if (clocked && bare.has(show.id)) (result.get(show.id) as TimingResult).scheduledTimeCertainty = "CONFIRMED";
     if (group.length === 1) {
-      const only = result.get(group[0].id);
       const lower = (group[0].timing ?? "").trim().toLowerCase();
-      if (only && (lower === "early" || lower === "late")) only.unpaired = true;
+      if (lower === "early" || lower === "late") (result.get(group[0].id) as TimingResult).unpaired = true;
       continue;
     }
-    // One sort key for each show, or null when its text does not order it.
-    const allClock = group.every((show) => parse(show.timing).minutes !== null);
-    const allLabels = group.every((show) => ["early", "late"].includes(parse(show.timing).lower));
-    const keyOf = (show: TimingInput): number | null => {
-      const { lower, minutes } = parse(show.timing);
-      if (allClock) return minutes;
-      if (allLabels) return lower === "early" ? 1 : 2;
-      return null;
-    };
-    const keys = group.map(keyOf);
-    const ordersThem = keys.every((key) => key !== null) && new Set(keys).size === group.length;
-    if (!ordersThem) {
-      for (const show of group) {
-        const entry = result.get(show.id);
-        if (entry) entry.unordered = true;
-      }
-      continue;
-    }
-    [...group]
-      .sort((a, b) => (keyOf(a) as number) - (keyOf(b) as number))
-      .forEach((show, index) => {
-        const entry = result.get(show.id);
-        if (entry) entry.orderOnDate = index + 1;
-      });
+    const ties = (show: TimingInput) => group.some((other) => other.id !== show.id && timeOf(other) === timeOf(show));
+    if (!group.some(ties)) continue;
+    const placed = [...group].sort(
+      (a, b) => compareTimes(a, b) || Number(b.hunterBand) - Number(a.hunterBand) || (a.oldOrder ?? 0) - (b.oldOrder ?? 0) || a.id - b.id,
+    );
+    placed.forEach((show, index) => {
+      if (!ties(show)) return;
+      const entry = result.get(show.id) as TimingResult;
+      entry.orderOnDate = index + 1;
+      entry.orderedOn = date;
+    });
   }
   return result;
 }

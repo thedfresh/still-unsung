@@ -17,6 +17,8 @@ export function loadCardShows(db: PrismaClient, ids: number[]) {
       ...SHOW_LINE,
       billedAs: true,
       timeLabel: true,
+      scheduledTime: true,
+      scheduledTimeCertainty: true,
       status: true,
       statusCertainty: true,
       band: { select: { name: true, slug: true, ...ENTITY_FLAG } },

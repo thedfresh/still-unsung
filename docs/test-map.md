@@ -63,7 +63,7 @@ so that the copy detector finds no new copy.
 
 | # | Rule | Kept test | Level |
 |---|---|---|---|
-| 2.3-a | One order of shows: date (a missing part first), time, order on the date, then ID. | `tests/db/show-order.test.ts` → "is the order of the comparator, whatever order the rows arrive in" | db |
+| 2.3-a | One order of shows: date (a missing part first), time whatever its certainty (24:00 last on its date), order on the date, then ID. No label rank. | `tests/db/show-order.test.ts` → "is the order of the comparator, whatever order the rows arrive in" | db |
 | 2.3-b | The SQL form of the show order agrees with the comparator. | `tests/db/show-order.test.ts` → "is the order of the SQL form, which agrees with the comparator" | db |
 | 2.3-c | The show index holds every show in order, with previous and next. | `tests/db/show-order.test.ts` → "is the order of the show index, with each show's place, previous and next" | db |
 | 2.3-d | Segments in a show go by set position, then sort key (byte order). | `tests/db/counting.test.ts` → "the show page's numbers follow the sort keys, not the IDs" | db |
@@ -74,6 +74,7 @@ so that the copy detector finds no new copy.
 | 2.3-i | A partial date lies within a range only when all of it is inside: a year-only show is in its year, not in a month. | `src/lib/order/date-range.test.ts` → "puts a year-only show in its year, not in a month of it" | unit |
 | 2.3-j | Member dates cover a show when the spans may overlap. | `src/lib/order/date-range.test.ts` → "lets a member from May 1978 cover a show dated 1978 only" | unit |
 | 2.3-k | The SQL date-range form agrees with the code. | `tests/db/show-order.test.ts` → "keeps the same shows as liesWithin, for every range" | db |
+| 2.3-l | The show order in descending order is the exact reverse. | `tests/db/show-order.test.ts` → "gives the exact reverse in descending order, from the comparator and from orderedShowIds" | db |
 
 ## 2.4 wording
 
@@ -81,7 +82,7 @@ so that the copy detector finds no new copy.
 |---|---|---|---|
 | 2.4-a | A partial date reads with only what is known. | `src/lib/data/wording/shows.test.ts` → "writes a partial date with only what is known" | unit |
 | 2.4-b | The ISO date gives only the sure parts, or nothing. | `src/lib/data/wording/shows.test.ts` → "gives no ISO value for a date that is not confirmed, and says so in words" | unit |
-| 2.4-c | A time reads as the confirmed time, else the label; 24:00 reads "midnight". | — | |
+| 2.4-c | A time reads as the confirmed time, else the label; 24:00 reads "midnight" and stays on its own date. | `src/lib/data/wording/times.test.ts` → "prints a time only when it is confirmed, 24:00 as midnight on its own date, and otherwise the label" | unit |
 | 2.4-d | Extent and cut marks read as words: partial, cuts, gaps, doubt. | `src/lib/shows/setlist.test.ts` → "says partial, cuts, gaps, doubt that it was played, who sang and the guests" | unit |
 | 2.4-e | Counts read in words: an aborted song, one song, more than three fragments. | `src/lib/data/setlist/numbers.test.ts` → "names an aborted song, says one song, and gives more than three fragments as a number" | unit |
 | 2.4-f | The page summary is built from data, never typed. | `src/lib/data/wording/shows.test.ts` → "names the performer, the place and the date, and says it is the archive's record" | unit |
@@ -305,7 +306,7 @@ so that the copy detector finds no new copy.
 | 2 | Every fact record has its own `Entity` row and is deleted through it. | `tests/db/agent-changes.test.ts` → "removes the entity row of a deleted record in the same transaction" | db |
 | 3 | A delete leaves nothing pointing at the record. | `tests/db/agent-changes.test.ts` → "refuses to delete a segment that still has a reference, and names the reference" | db |
 | 4 | The save names its evidence, or says "own knowledge". | `src/lib/validation/content.test.ts` → "needs exactly one kind of evidence" | unit |
-| 5 | A distinct order on a date; a time label fills the default time. | — | |
+| 5 | A distinct order on a date: shows on one date with the same time, or with no time, each have an order, and the orders differ. (The editor's default time for a label is not built yet.) | `tests/db/show-times.test.ts` → "refuses a save that leaves two shows on one date and time without distinct orders, and takes one that orders both" | db |
 | 6 | A show's place name is one of its place's names. | — | |
 | 7 | A show has a show type. | `tests/db/constraints.test.ts` → "refuses a show with no show type" | db |
 | 8 | A slug follows its rule, and its old address is kept. | 3.1-g and 2.6-r to 2.6-t | db |
@@ -405,6 +406,8 @@ Not built (left to later work). No rule to keep.
 | 3.7-ai | A stage-talk fix splits a row into pieces found in order. | `scripts/import-legacy/name-fixes.test.ts` → "splits a row into pieces found in order, and stops on a passage that is missing" | unit |
 | 3.7-aj | A credit marked with "?" is split off as possible (review list 08). | `scripts/import-legacy/rules.test.ts` → "credits a name marked with ? as possible" | unit |
 | 3.7-ak | A season date and a time of day are read from the written date (item 22). | `scripts/import-legacy/rules.test.ts` → "reads season dates and a time of day in the written date" | unit |
+| 3.7-am | A clock time is confirmed; a label (Afternoon, Early, Late, Midnight) gets its default time as possible; only shows that still tie on date and time get an order, Hunter's own show first, then the old site's order (item 95, amended). | `scripts/import-legacy/rules.test.ts` → "gives a label its default time as possible, a clock time as confirmed, and orders only the shows that tie on time" | unit |
+| 3.7-an | A bare "Midnight" with no clock time on its date is the label: 24:00 as a default, possible (item 95, amended). | `scripts/import-legacy/rules.test.ts` → "reads a bare Midnight with no clock time on its date as the label's default time, possible" | unit |
 | 3.7-al | An edition's lineup goes onto its one show with the show's own act, after a bill from the billing text and without repeats; an edition of several shows places none (items 82, 145a). | `tests/db/import-legacy.test.ts` → "puts an edition's lineup on its one show with the show's own act, after a text bill, never on an edition of several shows (items 82, 145a)" | db |
 
 ## 3.8 Server drafts

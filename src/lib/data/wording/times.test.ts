@@ -1,0 +1,18 @@
+import { describe, expect, it } from "vitest";
+import { dateWords, timeText } from "@/lib/data/wording";
+
+/** A time as Prisma reads a `time` column: on 1970-01-01, and 24:00 as the start of the next day. */
+const at = (hours: number, minutes = 0) => new Date(Date.UTC(1970, 0, 1, hours, minutes));
+
+describe("timeText (item 95, amended)", () => {
+  it("prints a time only when it is confirmed, 24:00 as midnight on its own date, and otherwise the label", () => {
+    expect(timeText({ timeLabel: null, scheduledTime: at(20), scheduledTimeCertainty: "CONFIRMED" })).toBe("8 PM");
+    expect(timeText({ timeLabel: null, scheduledTime: at(22, 30), scheduledTimeCertainty: "CONFIRMED" })).toBe("10:30 PM");
+    expect(timeText({ timeLabel: "Midnight", scheduledTime: at(24), scheduledTimeCertainty: "CONFIRMED" })).toBe("midnight");
+    expect(timeText({ timeLabel: "Early", scheduledTime: at(20), scheduledTimeCertainty: "POSSIBLE" })).toBe("Early");
+    expect(timeText({ timeLabel: null, scheduledTime: at(20), scheduledTimeCertainty: "PROBABLE" })).toBeNull();
+    expect(timeText({ timeLabel: null, scheduledTime: null, scheduledTimeCertainty: "CONFIRMED" })).toBeNull();
+    // A show on 12/2 at 24:00 is a show of December 2: the date reads from the date parts alone.
+    expect(dateWords(1979, 12, 2)).toBe("December 2, 1979");
+  });
+});

@@ -55,7 +55,7 @@ export function ShowCard({ card, headingLevel = 3 }: { card: PublicShowCard; hea
         {href ? (
           <Link href={href} className={LINK}>
             {label}
-            {card.timeLabel && ` (${card.timeLabel})`}
+            {card.timeText && ` (${card.timeText})`}
             {place && <span className="sr-only">, {place}</span>}
           </Link>
         ) : (

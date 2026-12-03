@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CiteBlock, SourcesLine, WrittenAbout } from "@/components/ui/show/show-foot";
 import { ShowHeader } from "@/components/ui/show/show-header";
+import { AlsoAt } from "@/components/ui/show/also-at";
+import { sameEvent } from "@/lib/data/shows/same-event";
 import { DetailsView } from "@/components/ui/show/details-view";
 import { SetlistView, ViewSwitch } from "@/components/ui/show/setlist-view";
 import { RecordNotes } from "@/components/ui/record-notes";
@@ -53,8 +55,10 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
   const show = await getPublicShow((await params).slug);
   if (!show) notFound();
   const view = showViewOf((await searchParams).view);
-  const [{ prev, next }, requestHeaders, details, evidence, talkWords] = await Promise.all([
+  const [{ prev, next }, event, requestHeaders, details, evidence, talkWords] = await Promise.all([
     getAdjacentPublicShows(show.id),
+    // The other shows of the event, from the show index (no query of its own).
+    sameEvent(show.id),
     headers(),
     // Only the Details and Sources views read the passages, changes and references.
     view === "show" ? null : getPublicSegmentDetails(show.sets),
@@ -74,6 +78,7 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
       <div className="overflow-hidden border-y border-l-8 border-band-border bg-paper shadow-card sm:rounded-card sm:border-r">
         <ShowHeader show={show} prev={prev} next={next} />
         <div className="flex flex-col gap-4 px-4 py-4 sm:px-5">
+          <AlsoAt event={event} year={show.date.dateYear} />
           <p className="text-body">{showSummary(show)}</p>
           <ViewSwitch slug={show.slug} view={view} />
           {sources && (

@@ -1,0 +1,30 @@
+/** The fields of a show that its time reads from (data-model item 95, as amended). */
+export interface ShowTime {
+  timeLabel: string | null;
+  /** The time on 1970-01-01; 24:00 reads back as the start of 1970-01-02. */
+  scheduledTime: Date | null;
+  scheduledTimeCertainty: string;
+}
+
+const MINUTES_IN_DAY = 1440;
+
+/** A clock time in words: "8 PM", "10:30 PM", "midnight" for 24:00 (the end of the show's own date). */
+function clockWords(time: Date): string {
+  const minutes = Math.round(time.getTime() / 60000);
+  if (minutes === MINUTES_IN_DAY) return "midnight";
+  const hour = Math.floor(minutes / 60) % 24;
+  const minute = minutes % 60;
+  const twelve = hour % 12 === 0 ? 12 : hour % 12;
+  return `${twelve}${minute === 0 ? "" : `:${String(minute).padStart(2, "0")}`} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+/**
+ * The time of a show as a page prints it (item 95): the time only when it is confirmed, else the
+ * label as the source states it ("Early"), else nothing. A label's default time is "possible", so
+ * it never shows: it only sorts the show.
+ */
+export function timeText(show: ShowTime): string | null {
+  if (show.scheduledTime !== null && show.scheduledTimeCertainty === "CONFIRMED") return clockWords(show.scheduledTime);
+  const label = show.timeLabel?.trim();
+  return label ? label : null;
+}

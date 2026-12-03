@@ -312,6 +312,19 @@
      "hasDefault": false,
      "dbType": "Time"
     },
+    "scheduledTimeCertainty": {
+     "type": "Certainty",
+     "required": true,
+     "list": false,
+     "hasDefault": true,
+     "enum": [
+      "CONFIRMED",
+      "PROBABLE",
+      "POSSIBLE",
+      "UNKNOWN"
+     ],
+     "default": "CONFIRMED"
+    },
     "orderOnDate": {
      "type": "Int",
      "required": false,

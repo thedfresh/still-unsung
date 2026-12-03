@@ -6,7 +6,8 @@ export interface PublicShowCard {
   id: number;
   slug: string | null;
   date: PublicDateParts;
-  timeLabel: string | null;
+  /** The time as the page prints it (`timeText`): "8 PM" when confirmed, else the label ("Early"). */
+  timeText: string | null;
   placeName: string | null;
   /** The place page, when the place is public and has a slug. */
   placeSlug: string | null;

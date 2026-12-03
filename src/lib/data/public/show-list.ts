@@ -4,7 +4,7 @@ import { getPrisma } from "@/lib/db";
 import { foldName } from "@/lib/fold-name";
 import { publicHref } from "@/lib/record-links";
 import { parsePeriod } from "@/lib/shows/period";
-import { showStatusWords } from "@/lib/data/wording";
+import { showStatusWords, timeText } from "@/lib/data/wording";
 import { parseMonthDay } from "@/lib/shows/show-list";
 import { SAT_IN_CHIP, type ShowListQuery } from "@/lib/validation/show-list";
 import { countedIn } from "@/lib/data/counting";
@@ -121,7 +121,7 @@ export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()
         id: row.id,
         slug: row.slug,
         date: label.date,
-        timeLabel: row.timeLabel,
+        timeText: timeText(row),
         placeName: label.placeName,
         placeSlug: isShown(row.place) ? row.place.slug : null,
         placeCertainty: row.placeCertainty,
