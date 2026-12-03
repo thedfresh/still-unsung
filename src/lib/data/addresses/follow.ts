@@ -73,6 +73,19 @@ function takenFor(tx: Tx, kind: SlugKind, id: number) {
   };
 }
 
+/** The band (slug or name) of the show that holds a slug, as a slug or as an old address. Undefined when unknown. */
+function holderBandFor(tx: Tx, id: number) {
+  return async (slug: string): Promise<string | null | undefined> => {
+    const select = { band: { select: { slug: true, name: true } } } as const;
+    let show: { band: { slug: string | null; name: string } | null } | null = await tx.show.findFirst({ where: { slug, NOT: { id } }, select });
+    if (!show) {
+      const address = await tx.address.findUnique({ where: { path: pathFor("Show", slug) as string }, select: { entityId: true } });
+      if (address?.entityId != null) show = await tx.show.findUnique({ where: { id: address.entityId }, select });
+    }
+    return show ? (show.band?.slug ?? show.band?.name ?? null) : undefined;
+  };
+}
+
 /**
  * Set a record's slug by its rule when what it follows changed (`baseBefore`, from `baseSlugOf`
  * before the write; undefined for a new record) or when it has none. The old path goes into
@@ -82,7 +95,7 @@ export async function followSlug(tx: Tx, kind: SlugKind, id: number, baseBefore:
   const current = await currentOf(tx, kind, id);
   if (!current) return false;
   if (current.slug !== null && baseBefore !== undefined && baseSlug(current.facts) === baseBefore) return false;
-  const slug = await slugFor(current.facts, takenFor(tx, kind, id));
+  const slug = await slugFor(current.facts, takenFor(tx, kind, id), kind === "Show" ? holderBandFor(tx, id) : undefined);
   if (slug === null || slug === current.slug) return false;
   await delegateOf(tx, kind).updateMany({ where: { id }, data: { slug } });
   await keepOldPath(tx, kind, id, current.slug, slug);

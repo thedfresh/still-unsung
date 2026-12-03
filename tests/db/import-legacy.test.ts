@@ -818,8 +818,8 @@ describe("legacy import: works, people and places", () => {
     // "Summer 1976": the import keeps the year only.
     expect(byLegacy(shows, "events:13").slug).toBe("1976-xx-xx");
     expect(byLegacy(shows, "events:14").slug).toBe("1977-06-05-afternoon");
-    // Two shows on one date with no label: the second adds its band.
-    expect([byLegacy(shows, "events:10").slug, byLegacy(shows, "events:11").slug]).toEqual(["1993-03-03", "1993-03-03-test-band"]);
+    // Two shows on one date with no label: the same band, so the second adds -2.
+    expect([byLegacy(shows, "events:10").slug, byLegacy(shows, "events:11").slug]).toEqual(["1993-03-03", "1993-03-03-2"]);
     expect(await resolve("/event/e10", prisma)).toEqual({ type: "redirect", status: 301, to: "/shows/1993-03-03" });
     expect(await resolve("/shows/e1", prisma)).toEqual({ type: "redirect", status: 301, to: "/shows/1999-01-02-early" });
     // Every record with a page has a slug; an old slug that followed the old site stays.

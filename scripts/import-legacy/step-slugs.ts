@@ -26,7 +26,7 @@ function addressOwners(ctx: Ctx): Map<string, number> {
  * new slug is added to it. A slug is free when no other record holds it and no other record has
  * it as an old path.
  */
-async function assign(kind: SlugKind, records: Pending[], held: Map<string, number>, owners: Map<string, number>): Promise<Map<number, string>> {
+async function assign(kind: SlugKind, records: Pending[], held: Map<string, number>, owners: Map<string, number>, bands: Map<number, string | null> = new Map()): Promise<Map<number, string>> {
   const out = new Map<number, string>();
   for (const record of records) {
     const isTaken = (slug: string) => {
@@ -34,7 +34,11 @@ async function assign(kind: SlugKind, records: Pending[], held: Map<string, numb
       const owner = owners.get(pathFor(kind, slug) as string);
       return (holder !== undefined && holder !== record.id) || (owner !== undefined && owner !== record.id);
     };
-    const slug = await slugFor(record.facts, isTaken);
+    const holderBand = (slug: string) => {
+      const holder = held.get(slug) ?? owners.get(pathFor(kind, slug) as string);
+      return holder === undefined ? undefined : bands.get(holder);
+    };
+    const slug = await slugFor(record.facts, isTaken, holderBand);
     if (slug === null) continue;
     held.set(slug, record.id);
     out.set(record.id, slug);
@@ -52,7 +56,8 @@ async function showSlugs(ctx: Ctx, owners: Map<string, number>): Promise<void> {
     const { slug, band, dateYear, dateMonth, dateDay, timeLabel } = byId.get(id) as (typeof rows)[number];
     return { id, slug, facts: { kind: "Show" as const, dateYear, dateMonth, dateDay, timeLabel, band: band?.slug ?? band?.name ?? null } };
   });
-  const slugs = await assign("Show", records, new Map(), owners);
+  const bands = new Map(rows.map((row) => [row.id, row.band?.slug ?? row.band?.name ?? null] as const));
+  const slugs = await assign("Show", records, new Map(), owners, bands);
   const changed = records.filter((record) => slugs.has(record.id) && slugs.get(record.id) !== record.slug);
   // Clear first, so two shows can swap slugs without a clash on the unique index.
   await ctx.db.show.updateMany({ where: { id: { in: changed.map((record) => record.id) } }, data: { slug: null } });

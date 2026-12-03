@@ -44,6 +44,15 @@ describe("a show's slug", () => {
     expect(await slugFor(facts, takenBy("1980-02-28-late", "1980-02-28-late-jgb", "1980-02-28-late-jgb-2"))).toBe("1980-02-28-late-jgb-3");
   });
 
+  it("adds -2, not the band, when the tied show has the same band", async () => {
+    const facts = show({ band: "robert-hunter" });
+    const holderBand = () => "robert-hunter";
+    expect(await slugFor(facts, takenBy("1980-02-28"), holderBand)).toBe("1980-02-28-2");
+    expect(await slugFor(facts, takenBy("1980-02-28", "1980-02-28-2"), holderBand)).toBe("1980-02-28-3");
+    // A different band keeps the band suffix.
+    expect(await slugFor(facts, takenBy("1980-02-28"), () => "jerry-garcia-band")).toBe("1980-02-28-robert-hunter");
+  });
+
   it("adds -2 straight away for a show with no band", async () => {
     expect(await slugFor(show({}), takenBy("1980-02-28"))).toBe("1980-02-28-2");
   });

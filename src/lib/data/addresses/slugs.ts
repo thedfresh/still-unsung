@@ -5,7 +5,8 @@
  * - A show's slug follows its date and time label: `1980-02-28-late`. An unknown date part reads
  *   `xx`: `1961-07-xx`. Nothing else goes in it.
  * - Every other record's slug follows its name.
- * - A slug that is taken gets a tie-breaker: a show adds its band (`1980-02-28-late-jgb`), then
+ * - A slug that is taken gets a tie-breaker: a show adds its band when the holder has another band
+ *   (`1980-02-28-late-jgb`), then
  *   anything still tied adds `-2`, `-3` and so on.
  * - A slug is never typed by hand.
  */
@@ -71,11 +72,19 @@ export function baseSlug(facts: SlugFacts): string | null {
  * The slug of a record: its base slug, made free with the tie-breakers. `isTaken` says whether a
  * slug belongs to another record of the family, or is an old address of another record.
  */
-export async function slugFor(facts: SlugFacts, isTaken: (slug: string) => boolean | Promise<boolean>): Promise<string | null> {
+export async function slugFor(
+  facts: SlugFacts,
+  isTaken: (slug: string) => boolean | Promise<boolean>,
+  /** The band (slug or name) of the show that holds a slug. Undefined when unknown. */
+  holderBand?: (slug: string) => string | null | undefined | Promise<string | null | undefined>,
+): Promise<string | null> {
   const base = baseSlug(facts);
   if (base === null) return null;
   if (!(await isTaken(base))) return base;
-  const band = facts.kind === "Show" ? slugify(facts.band ?? "") : "";
+  // The band tells different bands apart. When the holder has the same band, it adds nothing.
+  const holder = holderBand ? await holderBand(base) : undefined;
+  const sameBand = facts.kind === "Show" && holder !== undefined && holder === (facts.band ?? null);
+  const band = facts.kind === "Show" && !sameBand ? slugify(facts.band ?? "") : "";
   const stem = band ? `${base}-${band}` : base;
   if (band && !(await isTaken(stem))) return stem;
   for (let n = 2; ; n += 1) {
