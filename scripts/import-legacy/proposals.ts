@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { HUNTER_KEY } from "../../src/lib/people/hunter.ts";
 import { PROPOSAL_NAMES, type Ctx } from "./context.ts";
 import { addContext } from "./proposal-context.ts";
 import { PROPOSAL_INFO } from "./proposal-info.ts";
@@ -11,7 +12,7 @@ import { normalizeName } from "./rules.ts";
 /** Lists 6 and 7 come from the new data: names that match once spelling is ignored. */
 export async function collectMergeProposals(ctx: Ctx): Promise<void> {
   const people = await ctx.db.person.findMany({
-    where: { key: { notIn: ["robert-hunter", "audience", "curator", "claude"] } },
+    where: { key: { notIn: [HUNTER_KEY, "audience", "curator", "claude"] } },
     select: { id: true, name: true, legacyId: true },
   });
   const byName = new Map<string, typeof people>();

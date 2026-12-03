@@ -123,7 +123,7 @@ export async function seedAgreement(): Promise<AgreementFixture> {
   const yearOnly = await show("yearOnly", { date: [1979] });
   await yearOnly.segment({ workId: works.song });
 
-  // Give the planner statistics on the new rows. Without them the old counting views run slowly on CI.
+  // Give the planner statistics on the new rows, as a real archive has.
   await query("ANALYZE");
 
   const all = { yearOnly, early, late, fragment: fragmentShow, privateSegment: privateShow, privateSet: privateSetShow, canceled, canceledEmpty, afterGap };

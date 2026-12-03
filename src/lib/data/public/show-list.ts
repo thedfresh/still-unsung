@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { foldName } from "@/lib/fold-name";
-import { appearancesOf, showsByBand } from "@/lib/people/appearances";
+import { appearancesOf, showsByBand, type ShowFact } from "@/lib/people/appearances";
 import { publicHref } from "@/lib/record-links";
 import { compactSetlist } from "@/lib/shows/compact-setlist";
 import { endKey, startKey } from "@/lib/order/date-range";
@@ -32,6 +32,7 @@ import type { BandChip, PublicShowCard, PublicShowList, ShowListMatch } from "./
 import { loadPublicSegments, loadSegmentStructure, type SegmentStructureRow } from "./show-queries";
 import { buildLevel } from "./show-segments";
 import type { PublicSet } from "./show-types";
+import { countedIn, showsWithPlays } from "@/lib/data/counting";
 import { isShown, publicName } from "@/lib/data/visibility";
 
 /** Shows per page. Each card carries a setlist, so a page holds fewer rows than a plain list. */
@@ -44,9 +45,9 @@ const match = (kind: ShowListMatch["kind"], type: string) => (row: NameMatchRow)
 });
 
 /** The shows of the matched people, by the lineup rules of their pages (`appearancesOf`). */
-async function showsOfPeople(db: PrismaClient, personIds: number[], all: boolean): Promise<number[]> {
+async function showsOfPeople(db: PrismaClient, personIds: number[], facts: ShowFact[]): Promise<number[]> {
   if (personIds.length === 0) return [];
-  const [entries, facts] = await Promise.all([loadLineupFacts(db, null), loadListShowFacts(db, all)]);
+  const entries = await loadLineupFacts(db, null);
   const wanted = new Set(personIds);
   const byBand = showsByBand(facts);
   const ids = new Set(facts.map((fact) => fact.id));
@@ -72,27 +73,32 @@ async function resolve(query: ShowListQuery, db: PrismaClient): Promise<Resolved
   const period = query.date ? parsePeriod(query.date) : null;
   const on = query.on ? parseMonthDay(query.on) : null;
   const text = { song: foldName(query.song), place: foldName(query.place), who: foldName(query.who) };
-  const [works, places, bands, people] = await Promise.all([
+  const [works, places, bands, people, base] = await Promise.all([
     text.song ? findWorks(db, text.song) : null,
     text.place ? findPlaces(db, text.place) : null,
     text.who ? findBands(db, text.who) : null,
     text.who ? findPeople(db, text.who) : null,
+    loadListShowFacts(db, query.all),
   ]);
-  const personShows = people ? await showsOfPeople(db, people.map((row) => row.id), query.all) : [];
+  const [personShows, playedShowIds] = await Promise.all([
+    people ? showsOfPeople(db, people.map((row) => row.id), base) : [],
+    works ? showsWithPlays(db, works.map((row) => row.id)) : null,
+  ]);
+  const baseIds = base.map((show) => show.id);
   const unmatched: PublicShowList["unmatched"] = [];
   if (works?.length === 0) unmatched.push("song");
   if (places?.length === 0) unmatched.push("place");
   if (bands?.length === 0 && people?.length === 0) unmatched.push("who");
   return {
     filter: {
-      all: query.all,
+      baseIds,
       // A date the list cannot read matches no show, rather than every show.
       fromKey: period ? startKey(period.from) : query.date ? UNREADABLE_DATE_KEY : null,
       toKey: period ? endKey(period.to) : null,
       onMonth: on?.month ?? null,
       onDay: on?.day ?? null,
       placeIds: places ? places.map((row) => row.id) : null,
-      workIds: works ? works.map((row) => row.id) : null,
+      playedShowIds,
       who: bands && people ? { bandIds: bands.map((row) => row.id), showIds: personShows } : null,
       chips: null,
     },
@@ -114,7 +120,7 @@ function statusWordsOf(row: CardShowRow): string | null {
 
 /** The public sets of each show, with their segments built by the show page's rules. */
 async function setsByShow(db: PrismaClient, showIds: number[]): Promise<Map<number, PublicSet[]>> {
-  const sets = await loadCardSets(db, showIds);
+  const [sets, counted] = await Promise.all([loadCardSets(db, showIds), countedIn(db, showIds)]);
   const structure = await loadSegmentStructure(db, sets.map((set) => set.id));
   const details = await loadPublicSegments(db, sets.map((set) => set.id));
   const detailById = new Map(details.map((row) => [row.id, row]));
@@ -126,10 +132,9 @@ async function setsByShow(db: PrismaClient, showIds: number[]): Promise<Map<numb
       id: set.id,
       label: set.setType.displayName || set.setType.name,
       band: publicName(set.band),
-      counts: set.setType.includeInStats,
       lineup: [],
       notes: [],
-      segments: buildLevel(null, { childrenOf, details: detailById, notes: new Map(), lineup: new Map() }),
+      segments: buildLevel(null, { childrenOf, details: detailById, notes: new Map(), lineup: new Map(), counted }),
     };
   };
   for (const set of sets) out.set(set.showId, [...(out.get(set.showId) ?? []), built(set)]);

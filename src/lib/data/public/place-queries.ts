@@ -1,6 +1,4 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
-import { COUNTED_PLACE_SHOWS_SQL } from "@/lib/data/counting";
-import { showIndex } from "@/lib/data/order";
 import { ENTITY_FLAG, visibleWhere } from "@/lib/data/visibility";
 import { JOIN, publicRead, SHOW_LINE } from "./selects";
 
@@ -12,29 +10,12 @@ import { JOIN, publicRead, SHOW_LINE } from "./selects";
  * counted show at a public place, rolled up the place tree (HSA-185). A show at a private place
  * counts nowhere (HSA-269).
  */
-export { showsAtPlaces as loadPlaceCounts, type PlaceCountRow } from "@/lib/data/counting";
-
-export interface PlaceShowOrderRow {
-  showId: number;
-  placeId: number;
-  placeNameId: number | null;
-}
-
-/** The counted shows at a place and inside it, in the show order. */
-export async function loadPlaceShowOrder(db: PrismaClient, placeId: number): Promise<PlaceShowOrderRow[]> {
-  const rows = await db.$queryRaw<PlaceShowOrderRow[]>(Prisma.sql`
-    WITH RECURSIVE tree(id) AS (
-      SELECT ${placeId}::int
-      UNION
-      SELECT p.id FROM places p JOIN tree ON p."parentId" = tree.id
-    ),
-    counted AS (
-      SELECT sh.id AS "showId", sh."placeId" AS "placeId", sh."placeNameId" AS "placeNameId"
-      ${COUNTED_PLACE_SHOWS_SQL} AND sh."placeId" IN (SELECT id FROM tree)
-    )
-    SELECT c."showId", c."placeId", c."placeNameId" FROM counted c`);
-  return (await showIndex(db)).sort(rows, (row) => row.showId);
-}
+export {
+  countedShowsInPlace as loadPlaceShowOrder,
+  showsAtPlaces as loadPlaceCounts,
+  type PlaceCountRow,
+  type PlaceShowRow as PlaceShowOrderRow,
+} from "@/lib/data/counting";
 
 /** The IDs of a place and of every place it is inside, with each one's parent: the chain, in any order. */
 export function loadPlaceChainIds(db: PrismaClient, placeId: number): Promise<{ id: number; parentId: number | null }[]> {

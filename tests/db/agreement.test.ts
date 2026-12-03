@@ -1,14 +1,15 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { rawWorkCounts, songNumbers, songPerformances, songsInShow, timesHeard, timesPlayed } from "@/lib/data/counting";
+import { workPlays } from "@/lib/data/counting";
 import { showIndex } from "@/lib/data/order";
 import { getAdjacentPublicShows, getPublicShow } from "@/lib/data/public/show";
-import { listPublicShows } from "@/lib/data/public/show-list";
+import { getShowCards, listPublicShows } from "@/lib/data/public/show-list";
 import type { PublicSegment } from "@/lib/data/public/show-types";
 import { listPublicSongs } from "@/lib/data/public/work-list";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
 import { listShows } from "@/lib/data/shows/list";
 import { visibleWhere } from "@/lib/data/visibility";
 import { getPrisma } from "@/lib/db";
+import { countSongs, numberSongs } from "@/lib/shows/numbering";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
 import { parseQuery, songListParamsSchema } from "@/lib/validation/song-list";
 import { seedAgreement, type AgreementCase, type AgreementFixture } from "../support/agreement-seed";
@@ -112,81 +113,65 @@ describe("visibility: one definition (HSA-269)", () => {
   });
 });
 
-// One answer per count (HSA-265): the counting module names each count once, on the counting views.
-// The pages still count in their own queries until they move onto the module; the `todo` below
-// stays until then.
-// The 20 s timeout is for the old counting views, which are slow on the CI runner. Remove it when
-// the counting views are dropped.
-describe("counting: one answer per count (HSA-265)", { timeout: 20_000 }, () => {
+// One answer per count (HSA-265, HSA-292): every count comes from the counting module's rules, and
+// each page below shows the same answer. The assertions read the pages' own data functions.
+describe("counting: one answer per count (HSA-292)", () => {
   const showIds = (keys: AgreementCase[]) => keys.map((key) => fixture.shows[key]);
+  /** The counted plays of the song: a fragment, a private segment and a canceled show do not count. */
+  const PLAYED: AgreementCase[] = ["yearOnly", "early", "late", "afterGap"];
 
-  it("times the song was played: once per show; a fragment, a private segment and a canceled show do not", async () => {
-    const played = await timesPlayed(db, Object.values(fixture.works));
-    expect(played.get(fixture.works.song)).toMatchObject({
-      plays: 4,
-      firstShowId: fixture.shows.yearOnly,
-      lastShowId: fixture.shows.afterGap,
-    });
-    // The medley work is in no segment: it is never played.
-    expect(played.has(fixture.works.medley)).toBe(false);
-    expect(played.get(fixture.works.later)).toMatchObject({ plays: 1, firstShowId: fixture.shows.afterGap });
-  });
-
-  it("including fragments, quotes and teases: the fragment show and the quote count, the canceled show does not", async () => {
-    const heard = await timesHeard(db, Object.values(fixture.works));
-    expect(heard.get(fixture.works.song)).toBe(5);
-    expect(heard.get(fixture.works.later)).toBe(3);
-  });
-
-  it("the song page's list: one row per show with its gap; fragments only on request, with no gap", async () => {
-    const plays = await songPerformances(db, fixture.works.song);
-    expect(plays.map((row) => row.showId)).toEqual(showIds(["yearOnly", "early", "late", "afterGap"]));
-    // Three counted shows lie between the late show and the last one; the canceled shows do not count.
-    expect(plays.map((row) => row.gap)).toEqual([null, 0, 0, 3]);
-    expect(plays.map((row) => row.debut)).toEqual([true, false, false, false]);
+  it("the song page: one row per counted show, with its gap, first and last", async () => {
+    const page = await getPublicWorkPerformances(fixture.works.song, 1, db);
+    expect(page.rows.map((row) => row.show.id)).toEqual(showIds(PLAYED));
+    expect(page.total).toBe(4);
+    // Three counted shows with a play lie between the late show and the last one; the canceled shows do not count.
+    expect(page.rows.map((row) => row.gap)).toEqual([null, 0, 0, 3]);
+    expect([page.first?.id, page.last?.id]).toEqual(showIds(["yearOnly", "afterGap"]));
     // The reprise is not a new row: the row points at the first segment.
-    expect(plays[1].segmentId).toBe(fixture.segments.earlyFirst);
-
-    const all = await songPerformances(db, fixture.works.song, true);
-    expect(all.map((row) => row.showId)).toEqual(showIds(["yearOnly", "early", "late", "fragment", "afterGap"]));
-    expect(all.map((row) => [row.kind, row.gap])).toEqual([["played", null], ["played", 0], ["played", 0], ["fragment", null], ["played", 3]]);
+    expect(page.rows[1].segmentId).toBe(fixture.segments.earlyFirst);
   });
 
-  it("first heard as a fragment, then a quote, before the debut", async () => {
-    const all = await songPerformances(db, fixture.works.later, true);
+  it("the song list: the same times played, first and last as the song page", async () => {
+    const list = await listPublicSongs(parseQuery(songListParamsSchema, { q: `Agreement Song ${fixture.tag}` }), db);
+    const row = list.rows.find((one) => one.id === fixture.works.song);
+    expect([row?.plays, row?.first?.id, row?.last?.id]).toEqual([4, ...showIds(["yearOnly", "afterGap"])]);
+    const later = await listPublicSongs(parseQuery(songListParamsSchema, { q: `Agreement Later ${fixture.tag}` }), db);
+    expect(later.rows.find((one) => one.id === fixture.works.later)?.plays).toBe(1);
+  });
+
+  it("the show list's song filter: the same shows as the song page", async () => {
+    const list = await listPublicShows({ ...PLAIN_SHOW_LIST, song: `Agreement Song ${fixture.tag}` }, db);
+    expect(list.cards.map((card) => card.id)).toEqual(showIds(PLAYED));
+  });
+
+  it("the show page and the show card: a reprise continues its song, a fragment is counted apart", async () => {
+    const early = (await getPublicShow(fixture.showSlugs.early, db))!;
+    const numbers = numberSongs(early.sets);
+    expect(numbers.get(fixture.segments.earlyFirst)).toMatchObject({ number: 1, continued: false });
+    expect(numbers.get(fixture.segments.earlyReprise)).toMatchObject({ number: 1, continued: true });
+    expect(countSongs(early.sets)).toEqual({ songs: 2, fragments: [] });
+
+    const fragment = (await getPublicShow(fixture.showSlugs.fragment, db))!;
+    expect(countSongs(fragment.sets).songs).toBe(1);
+    expect(countSongs(fragment.sets).fragments.map((one) => one.title)).toEqual([`Agreement Song ${fixture.tag}`, `Agreement Later ${fixture.tag}`]);
+    // The show card in the list says the same.
+    const [card] = await getShowCards([fixture.shows.fragment], db);
+    expect(card.setlist.sets.flatMap((set) => set.songs.map((song) => song.title))).toEqual([`Other Song ${fixture.tag}`]);
+    expect(card.setlist.fragments).toEqual(countSongs(fragment.sets).fragments);
+  });
+
+  it("heard before the debut: a fragment, then a quote; neither is a play", async () => {
+    const all = await workPlays(db, fixture.works.later, { includeHeard: true });
     expect(all.map((row) => row.showId)).toEqual(showIds(["fragment", "privateSet", "afterGap"]));
     expect(all.map((row) => [row.kind, row.firstHeard, row.debut, row.gap])).toEqual([
       ["fragment", true, false, null],
-      ["fragment", false, false, null],
+      ["quote", false, false, null],
       ["played", false, true, null],
     ]);
     expect(all[0].segmentId).toBe(fixture.segments.laterFragment);
     expect(all[1].segmentId).toBe(fixture.segments.quoting);
+    expect((await getPublicWorkPerformances(fixture.works.later, 1, db)).rows.map((row) => row.show.id)).toEqual(showIds(["afterGap"]));
   });
-
-  it("the show page's numbers: a reprise continues its song, a fragment is counted apart", async () => {
-    const early = await songNumbers(db, fixture.shows.early);
-    expect(early.get(fixture.segments.earlyFirst)).toEqual({ number: 1, continued: false });
-    expect(early.get(fixture.segments.earlyReprise)).toEqual({ number: 1, continued: true });
-    expect(await songsInShow(db, fixture.shows.early)).toEqual({ songs: 2, fragments: 0 });
-
-    const late = await songNumbers(db, fixture.shows.late);
-    expect(late.get(fixture.segments.lateSong)).toEqual({ number: 1, continued: false });
-    expect(await songsInShow(db, fixture.shows.late)).toEqual({ songs: 2, fragments: 0 });
-
-    expect(await songsInShow(db, fixture.shows.fragment)).toEqual({ songs: 1, fragments: 2 });
-    // A private segment and a segment in a private set take no number.
-    const hidden = await songNumbers(db, fixture.shows.privateSegment);
-    expect(hidden.has(fixture.segments.private)).toBe(false);
-    expect((await songNumbers(db, fixture.shows.privateSet)).has(fixture.segments.inPrivateSet)).toBe(false);
-  });
-
-  it("the admin's raw counts follow no rule: every show and segment of the work, the canceled and the private ones too", async () => {
-    // Every show but the empty canceled one; the early show and the private-segment show have two segments each.
-    expect(await rawWorkCounts(db, fixture.works.song)).toEqual({ rawShows: 8, rawSegments: 9 });
-  });
-
-  it.todo("every surface reads these counts: song list, song page, show list song filter, show pages, admin");
 });
 
 describe("order: one show order (HSA-270)", () => {

@@ -12,7 +12,7 @@ describe("numberSongs", () => {
       song(1, "Independence Day", { id: 13, joinsNext: true }),
       song(2, "Sugaree", { id: 14 }),
     ];
-    const numbers = numberSongs([set([song(9, "Friend Of The Devil", { id: 10 }), segment({ id: 20, workId: null, workTitle: null, children: parts })])]);
+    const numbers = numberSongs([set([song(9, "Friend Of The Devil", { id: 10 }), segment({ id: 20, workId: null, workTitle: null, counting: null, children: parts })])]);
     expect(numbers.get(10)).toEqual({ number: 1, continued: false, fragment: false });
     expect(numbers.get(20)).toEqual({ number: null, continued: false, fragment: false });
     expect(numbers.get(11)).toEqual({ number: 2, continued: false, fragment: false });
@@ -23,25 +23,28 @@ describe("numberSongs", () => {
 
   it("gives fragments and aborted segments no number, and marks them", () => {
     const numbers = numberSongs([
-      set([song(1, "A", { id: 1 }), song(2, "Tease", { id: 2, extent: "FRAGMENT" }), song(3, "Stop", { id: 3, extent: "ABORTED" }), song(4, "B", { id: 4, extent: "PARTIAL" })]),
+      set([song(1, "A", { id: 1 }), song(2, "Tease", { id: 2, counting: "fragment" }), song(3, "Stop", { id: 3, counting: "aborted" }), song(4, "B", { id: 4 })]),
     ]);
     expect(numbers.get(2)).toEqual({ number: null, continued: false, fragment: true });
     expect(numbers.get(3)).toEqual({ number: null, continued: false, fragment: true });
     expect(numbers.get(4)?.number).toBe(2);
+    expect(countSongs([set([song(3, "Stop", { counting: "aborted" })])]).fragments).toEqual([{ title: "Stop", aborted: true }]);
   });
 
-  it("never numbers talk, an interview, a recording played, an uncounted kind or a soundcheck", () => {
+  it("numbers only the counting module's counted plays: never a soundcheck or an uncounted segment", () => {
+    // The marks come from the counting module: talk, an interview, a recording played and a poem have none.
     const numbers = numberSongs([
-      set([song(5, "Check", { id: 5 })], { counts: false }),
+      set([song(5, "Check", { id: 5, counting: "soundcheck" })]),
       set([
         talk("Hello", { id: 1 }),
-        song(2, "An interview", { id: 2, delivery: "SPOKEN", workCounts: false }),
-        song(3, "On the radio", { id: 3, delivery: "RECORDING_PLAYED" }),
-        song(4, "A poem", { id: 4, workCounts: false }),
+        song(2, "An interview", { id: 2, delivery: "SPOKEN", workCounts: false, counting: null }),
+        song(3, "On the radio", { id: 3, delivery: "RECORDING_PLAYED", counting: null }),
+        song(4, "A poem", { id: 4, workCounts: false, counting: null }),
         song(6, "Real song", { id: 6 }),
       ]),
     ]);
     for (const id of [1, 2, 3, 4, 5]) expect(numbers.get(id)?.number, String(id)).toBeNull();
+    expect(numbers.get(5)?.fragment).toBe(false);
     expect(numbers.get(6)?.number).toBe(1);
   });
 
@@ -67,7 +70,7 @@ describe("isTalk", () => {
 
 describe("countWords", () => {
   it("says the count as the summary uses it", () => {
-    const sets = [set([...Array.from({ length: 23 }, (_, i) => song(i + 1, `S${i}`)), song(99, "Heart Of Glass", { extent: "FRAGMENT" })])];
+    const sets = [set([...Array.from({ length: 23 }, (_, i) => song(i + 1, `S${i}`)), song(99, "Heart Of Glass", { counting: "fragment" })])];
     expect(countWords(countSongs(sets))).toBe("23 songs and a fragment of Heart Of Glass");
   });
 

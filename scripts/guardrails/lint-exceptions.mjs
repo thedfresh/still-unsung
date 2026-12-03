@@ -26,12 +26,7 @@ export const EXCEPTIONS = {
     "src/lib/shows/edit-types.ts",
     "src/lib/validation/content.ts",
   ],
-  stats: [
-    "src/lib/data/public/show-list-queries.ts",
-    "src/lib/data/public/show-list.ts",
-    "src/lib/data/public/show-queries.ts",
-    "src/lib/data/public/show.ts",
-  ],
+  stats: [],
   showStatus: [
     "src/components/admin/show-editor/show-fields-form.tsx",
     "src/lib/data/public/show-list.ts",
@@ -41,10 +36,8 @@ export const EXCEPTIONS = {
   extent: [
     "src/components/admin/show-editor/segment-fields.tsx",
     "src/lib/data/public/show-types.ts",
-    "src/lib/shows/compact-setlist.ts",
     "src/lib/shows/draft-segments.ts",
     "src/lib/shows/edit-edits.ts",
-    "src/lib/shows/numbering.ts",
     "src/lib/shows/review-words.ts",
     "src/lib/shows/setlist-row.ts",
     "src/lib/shows/setlist.ts",
@@ -59,7 +52,6 @@ export const EXCEPTIONS = {
     "src/lib/data/public/place-queries.ts",
     "src/lib/data/public/show-list-queries.ts",
     "src/lib/data/public/show.ts",
-    "src/lib/data/public/work-plays.ts",
     "src/lib/data/records.ts",
     "src/lib/data/work-suggestions.ts",
   ],

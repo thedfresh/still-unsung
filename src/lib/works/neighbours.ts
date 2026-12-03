@@ -1,6 +1,6 @@
 /**
- * The song before and the song after a performance, and the gap since the last one (A3.3).
- * Pure functions: no database, no React.
+ * The song before and the song after a performance (A3.3). The gap since the last one is the
+ * counting module's (`workPlays`). Pure functions: no database, no React.
  */
 import { isShown, type Shown } from "@/lib/data/visibility";
 import { publicHref } from "@/lib/record-links";
@@ -99,21 +99,6 @@ export function neighboursOf(rows: OrderSegment[], targets: { showId: number; se
     for (let i = span[1]; i < leaves.length && !after; i += 1) if (other(leaves[i])) after = leaves[i];
     const plain = (leaf: Leaf | undefined): Neighbour | null => (leaf ? { title: leaf.title, href: leaf.href } : null);
     out.set(target.segmentId, { before: plain(before), after: plain(after) });
-  }
-  return out;
-}
-
-/**
- * The gap before each performance: how many counted shows came between it and the one before.
- * `order` is every show with a counted play, in date order; `shows` are the work's shows. The first
- * performance has no gap (null). A show missing from the order also gets null.
- */
-export function gapsOf(order: number[], shows: number[]): Map<number, number | null> {
-  const index = new Map(order.map((id, i) => [id, i]));
-  const sorted = shows.filter((id) => index.has(id)).sort((a, b) => (index.get(a) as number) - (index.get(b) as number));
-  const out = new Map<number, number | null>(shows.map((id) => [id, null]));
-  for (let i = 1; i < sorted.length; i += 1) {
-    out.set(sorted[i], (index.get(sorted[i]) as number) - (index.get(sorted[i - 1]) as number) - 1);
   }
   return out;
 }

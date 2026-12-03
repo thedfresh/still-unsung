@@ -25,6 +25,8 @@ export function segment(over: Partial<PublicSegment> = {}): PublicSegment {
     workCounts: true,
     delivery: null,
     extent: "COMPLETE",
+    // The counting module's mark: a counted play unless a test says otherwise.
+    counting: "played",
     portionNote: null,
     playedCertainty: "CONFIRMED",
     cutAtStart: false,
@@ -50,7 +52,7 @@ export function song(workId: number, title: string, over: Partial<PublicSegment>
 
 /** Spoken talk with no work. */
 export function talk(summary: string | null, over: Partial<PublicSegment> = {}): PublicSegment {
-  return segment({ workId: null, workTitle: null, delivery: "SPOKEN", summary, ...over });
+  return segment({ workId: null, workTitle: null, delivery: "SPOKEN", counting: null, summary, ...over });
 }
 
 /** A passage of a work: a label and an optional role. */
@@ -81,7 +83,7 @@ export function reference(name: string, over: Partial<PublicReference> = {}): Pu
 }
 
 export function set(segments: PublicSegment[], over: Partial<PublicSet> = {}): PublicSet {
-  return { id: (nextId += 1), label: "Set", band: null, counts: true, lineup: [], notes: [], segments, ...over };
+  return { id: (nextId += 1), label: "Set", band: null, lineup: [], notes: [], segments, ...over };
 }
 
 export function show(over: Partial<PublicShow> = {}): PublicShow {

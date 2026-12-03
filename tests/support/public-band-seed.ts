@@ -140,7 +140,8 @@ export async function seedPublicBands(): Promise<PublicBandFixture> {
   await lineup(jane, { showId: absent, absent: true });
 
   // A song written for band A, credited to Jane, and sung by her at the first show.
-  const workKind = await listValue("work_kinds", "name", `ballad ${tag}`);
+  // A kind ticked by default: only a song's play counts as singing it (data-model item 94).
+  const workKind = await listValue("work_kinds", "name", `ballad ${tag}`, { tickedByDefault: true });
   const song = await entity("WORK");
   await query(`INSERT INTO works (id, title, slug, "workKindId", "writtenForBandId", "updatedAt") VALUES ($1, $2, $3, $4, $5, now())`, [song, names.song, slugs.song, workKind, bandA]);
   const role = await listValue("credit_roles", "name", `words ${tag}`);

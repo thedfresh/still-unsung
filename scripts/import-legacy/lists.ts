@@ -1,4 +1,5 @@
 import type { EntityKind } from "@/generated/prisma/enums";
+import { HUNTER_KEY } from "../../src/lib/people/hunter.ts";
 import type { Ctx } from "./context.ts";
 import { LINK_SYSTEMS, bool, normalizeName, slugify, str } from "./rules.ts";
 
@@ -220,7 +221,7 @@ async function createPerson(ctx: Ctx, key: string, name: string): Promise<number
 
 /** Robert Hunter, Audience, the curator and Claude (plan section 3). */
 export async function seedFixedPeople(ctx: Ctx): Promise<void> {
-  ctx.fixedPerson.hunter = await createPerson(ctx, "robert-hunter", "Robert Hunter");
+  ctx.fixedPerson.hunter = await createPerson(ctx, HUNTER_KEY, "Robert Hunter");
   ctx.fixedPerson.audience = await createPerson(ctx, "audience", "Audience");
   ctx.fixedPerson.curator = await createPerson(ctx, "curator", "The curator");
   ctx.fixedPerson.claude = await createPerson(ctx, "claude", "Claude");

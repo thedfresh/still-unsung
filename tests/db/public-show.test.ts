@@ -111,15 +111,16 @@ describe("getPublicShow", () => {
 
   it("numbers and counts by the counting rules", async () => {
     const show = await load();
-    // Alpha, Gamma (partial), Delta, the private-title song, Delta again in the suite (continued),
-    // Beta in the encore, the improvised piece's first stretch, the fixed suite with no parts
-    // listed: the suite with parts and the piece take no number, the piece's second stretch and
-    // the woven Beta are continued, the tease is a fragment.
+    // The counting rule has no containers (data-model item 148): a segment counts by itself, its
+    // parent ignored. Numbered: Alpha, Gamma (partial), Delta, the private-title song, Beta (the
+    // suite segment), the improvised piece, and the fixed suite with no parts listed. Continued:
+    // Delta in the suite, Beta in the encore, the piece's three stretches (the woven Beta among
+    // them). The tease is a fragment.
     const count = countSongs(show.sets);
     expect(count.songs).toBe(7);
     expect(count.fragments).toEqual([{ title: expect.stringContaining("Tease"), aborted: false }]);
     const numbers = [...numberSongs(show.sets).values()].filter((n) => n.continued);
-    expect(numbers).toHaveLength(3);
+    expect(numbers).toHaveLength(5);
     expect(showSummary(show)).toMatch(/: 7 songs and a fragment of Tease /);
   });
 
@@ -150,7 +151,8 @@ describe("getPublicShow", () => {
   it("runs a fixed number of queries, whatever the show holds", async () => {
     queries = 0;
     await getPublicShow(fixture.slug, counting);
-    expect(queries).toBeLessThanOrEqual(10);
+    // Two more than before HSA-292: the counting marks (`countedIn`), one query per rule.
+    expect(queries).toBeLessThanOrEqual(12);
   });
 });
 

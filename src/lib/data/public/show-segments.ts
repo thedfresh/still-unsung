@@ -1,6 +1,7 @@
 import { dropWithJoins } from "@/lib/shows/join-chain";
 import type { PublicNoteRow, PublicSegmentRow, SegmentStructureRow } from "./show-queries";
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicVocal } from "./show-types";
+import type { CountingMark } from "@/lib/data/counting";
 import { isShown, publicName } from "@/lib/data/visibility";
 
 export function groupNotes(rows: PublicNoteRow[]): Map<number, PublicNote[]> {
@@ -15,6 +16,8 @@ export interface SegmentParts {
   details: Map<number, PublicSegmentRow>;
   notes: Map<number, PublicNote[]>;
   lineup: Map<number, PublicLineupLine[]>;
+  /** How each segment counts, from the counting module (`countedIn`). */
+  counted: Map<number, CountingMark>;
 }
 
 /** One segment with its children. A node is a structure row plus, for a public one, its details. */
@@ -47,6 +50,7 @@ function segmentOf(row: PublicSegmentRow, joinsNext: boolean, parts: SegmentPart
     workCounts: row.work ? row.work.workKind.tickedByDefault : true,
     delivery: row.delivery,
     extent: row.extent,
+    counting: parts.counted.get(row.id) ?? null,
     portionNote: row.portionNote,
     playedCertainty: row.playedCertainty,
     cutAtStart: row.cutAtStart,

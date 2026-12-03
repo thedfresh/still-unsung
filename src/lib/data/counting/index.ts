@@ -1,5 +1,8 @@
-// The counting module (HSA-265): every count, named once, on the counting views of migration
-// `20261202150000_counting_facts`. No page, admin screen, MCP tool or import counts on its own.
+// The counting module (HSA-265, HSA-292; the design's module 2.11): every count, named once. The
+// rules are Prisma `where` builders (`where.ts`); the counts are built on them. No page, admin
+// screen, MCP tool or import counts on its own.
+export * from "./heard";
 export * from "./people";
 export * from "./plays";
 export * from "./shows";
+export * from "./where";
