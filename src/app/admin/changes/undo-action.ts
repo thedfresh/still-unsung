@@ -9,7 +9,7 @@ import { idSchema } from "@/lib/ids";
 const undo = defineAction({
   input: z.object({ changesetId: idSchema }),
   roles: ["ADMIN"],
-  run: (input, user) => undoAsAdmin(user.id, input.changesetId),
+  run: (input, user) => undoAsAdmin(user, input.changesetId),
 });
 
 /**

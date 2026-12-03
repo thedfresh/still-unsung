@@ -56,7 +56,7 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
     },
     ({ evidence, edits, isPublic }) =>
       run(async () => {
-        const preview = await previewChanges(user.id, { evidence, edits, isPublic });
+        const preview = await previewChanges(user, { evidence, edits, isPublic });
         return formatPreview(preview, pendingPreviewUrl(preview.changesetId));
       }),
   );
@@ -70,7 +70,7 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
         isPublic: z.boolean().optional().describe("Change whether the change is listed in recent changes, as the user chose."),
       },
     },
-    ({ token, isPublic }) => run(async () => formatApplyResult(await applyChanges(user.id, token, isPublic))),
+    ({ token, isPublic }) => run(async () => formatApplyResult(await applyChanges(user, token, isPublic))),
   );
 
   server.registerTool(
@@ -82,7 +82,7 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
     },
     ({ changesetId }) =>
       run(async () => {
-        const preview = await previewUndo(user.id, changesetId);
+        const preview = await previewUndo(user, changesetId);
         return formatPreview(preview, pendingPreviewUrl(preview.changesetId));
       }),
   );

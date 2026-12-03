@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
+import { agentActor } from "../support/actors";
 import { applyChanges } from "@/lib/data/changes/apply";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { previewChanges } from "@/lib/data/changes/preview";
@@ -268,12 +269,12 @@ describe("the MCP server and the editor", () => {
     work = addNote(work, "Remark.", true);
     const changes = buildChanges(base, work, await setTypes());
     const edits = editsOf(changes, new Set(changes.map((c) => c.key)));
-    const preview = await previewChanges(admin.id, { evidence: own, edits });
+    const preview = await previewChanges(agentActor(admin.id), { evidence: own, edits });
     expect(preview.warnings).toEqual([]);
     expect(preview.conflicts).toEqual([]);
     expect(preview.token).toBeTruthy();
     expect(await db.changeset.count({ where: { status: "APPLIED" } })).toBe(0);
-    const applied = await applyChanges(admin.id, preview.token as string);
+    const applied = await applyChanges(agentActor(admin.id), preview.token as string);
     expect(applied.ok).toBe(true);
     expect((await load()).sets[0].segments.map((s) => s.number)).toEqual(["1", "1.1"]);
   });
@@ -282,9 +283,9 @@ describe("the MCP server and the editor", () => {
     await change((d) => addSegment(addSet(d, 1), "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, summary: "from the start" }, null));
     const segment = (await load()).sets[0].segments[0];
     const mcp = async (summary: string, rev: number) => {
-      const preview = await previewChanges(admin.id, { evidence: own, edits: [{ op: "update", type: "Segment", id: segment.id, rev, fields: { summary } }] });
+      const preview = await previewChanges(agentActor(admin.id), { evidence: own, edits: [{ op: "update", type: "Segment", id: segment.id, rev, fields: { summary } }] });
       expect(preview.token).toBeTruthy();
-      expect((await applyChanges(admin.id, preview.token as string)).ok).toBe(true);
+      expect((await applyChanges(agentActor(admin.id), preview.token as string)).ok).toBe(true);
     };
     // The draft starts before the MCP edit.
     const staleBase = await open();

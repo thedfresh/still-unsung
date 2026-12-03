@@ -2,6 +2,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { modelInfo } from "@/lib/content-access";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
+import { writePathOf, type Actor } from "@/lib/roles";
 import { hashToken } from "@/lib/tokens";
 import { parseEdits } from "@/lib/validation/content";
 import { withType, type Row } from "@/lib/changes/labels";
@@ -59,11 +60,11 @@ async function report(conflicts: VersionConflict[]): Promise<ConflictReport[]> {
  * Apply a previewed change by its token. Every version is checked again inside the write. If a
  * record changed since the preview, nothing is written and both versions are returned.
  */
-export async function applyChanges(userId: string, token: string, isPublic?: boolean): Promise<ApplyResult> {
-  const changeset = await claim(userId, token, isPublic);
+export async function applyChanges(actor: Actor, token: string, isPublic?: boolean): Promise<ApplyResult> {
+  const changeset = await claim(actor.id, token, isPublic);
   // The plan of an undo names the changeset to undo; any other plan is a list of edits.
   const undoOf = undoTargetOf(changeset.plan);
-  const edits = undoOf === null ? parseEdits(changeset.plan, changeset.path === "ADMIN" ? "ADMIN" : "MCP") : [];
+  const edits = undoOf === null ? parseEdits(changeset.plan, writePathOf(actor)) : [];
   // A change to the import rules page is never public, even when the apply call says so.
   if (await touchesRulesPage(getPrisma(), edits)) {
     await getPrisma().changeset.update({ where: { id: changeset.id }, data: { isPublic: false } });
@@ -74,7 +75,7 @@ export async function applyChanges(userId: string, token: string, isPublic?: boo
     return await getPrisma().$transaction(async (tx) => {
       let items;
       if (undoOf !== null) {
-        items = await undoItems(tx, undoOf);
+        items = await undoItems(tx, undoOf, actor);
       } else {
         const messages = [...(await findRulesPageRefusals(tx, edits)), ...(await findMissingListValues(tx, edits))];
         if (messages.length > 0) return { ok: false as const, reason: "blocked" as const, messages };

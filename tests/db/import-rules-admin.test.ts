@@ -1,7 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedImportRulesPage, seedLists } from "../../prisma/seed/index.ts";
-import { applyChanges } from "@/lib/data/changes/apply";
-import { previewChanges } from "@/lib/data/changes/preview";
+import { applyChanges, previewChanges } from "../support/agent-writes";
 import { getImportRulesForAdmin } from "@/lib/data/guide-pages";
 import { addUser } from "@/lib/data/users";
 import { getPrisma } from "@/lib/db";

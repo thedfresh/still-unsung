@@ -78,11 +78,11 @@ export async function saveAdminChanges(
   getUser: (roles: readonly Role[]) => Promise<CurrentUser> = requireAdmin,
 ): Promise<SaveResult> {
   const user = await getUser(["ADMIN"]);
-  const preview = await previewChanges(user.id, { ...input, path: "ADMIN" });
+  const preview = await previewChanges(user, input);
   // The preview lists one warning per conflict after the other problems: report every problem at once.
   if (preview.conflicts.length > 0) return conflictResult(preview.conflicts, preview.warnings.slice(0, preview.warnings.length - preview.conflicts.length));
   if (!preview.token) return { status: "blocked", messages: preview.warnings.length > 0 ? preview.warnings : ["Nothing was saved."] };
-  const result = await applyChanges(user.id, preview.token);
+  const result = await applyChanges(user, preview.token);
   if (result.ok) return { status: "saved", changesetId: result.changesetId };
   if (result.reason === "blocked") return { status: "blocked", messages: result.messages };
   return conflictResult(result.conflicts.map((c) => ({ record: c.record, expectedRev: c.expectedRev, current: c.current, proposed: c.proposed })));

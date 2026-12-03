@@ -1,7 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
-import { applyChanges } from "@/lib/data/changes/apply";
-import { previewChanges } from "@/lib/data/changes/preview";
+import { applyChanges, previewChanges } from "../support/agent-writes";
 import { getEntityDetail, listEntities } from "@/lib/data/entity-lists";
 import { searchPicker } from "@/lib/data/picker";
 import { getPublicWork } from "@/lib/data/public/work";
