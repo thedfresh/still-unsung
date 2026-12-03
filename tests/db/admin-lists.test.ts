@@ -8,6 +8,7 @@ import type { CurrentUser, Role } from "@/lib/roles";
 import { listConfigBySlug } from "@/lib/lists/config";
 import { deleteEdit } from "@/lib/lists/edits";
 import { resetDatabase } from "../support/reset-database";
+import { showTypeId } from "../support/show-builder";
 
 const db = getPrisma();
 const config = listConfigBySlug("set-types")!;
@@ -38,7 +39,7 @@ describe("editable lists", () => {
   it("counts the records that use a value, and refuses to delete it with a plain message", async () => {
     const [first] = await rows();
     const show = await db.entity.create({ data: { kind: "SHOW" } });
-    await db.show.create({ data: { id: show.id } });
+    await db.show.create({ data: { id: show.id, showTypeId: await showTypeId() } });
     for (const position of [1, 2]) {
       const set = await db.entity.create({ data: { kind: "SET" } });
       await db.set.create({ data: { id: set.id, showId: show.id, position, setTypeId: first.id } });

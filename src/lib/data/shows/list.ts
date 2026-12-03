@@ -16,7 +16,7 @@ export interface ShowListRow {
   date: string;
   placeName: string | null;
   band: string | null;
-  showType: string | null;
+  showType: string;
   setCount: number;
   segmentCount: number;
   placeId: number | null;
@@ -146,7 +146,7 @@ export async function listShows(
     band: show.band?.name ?? null,
     placeId: show.placeId,
     bandId: show.bandId,
-    showType: show.showType?.name ?? null,
+    showType: show.showType.name,
     setCount: counts.get(show.id)?.sets ?? 0,
     segmentCount: counts.get(show.id)?.segments ?? 0,
     publicHref: show.entity.isPublic ? publicHref("Show", show.slug) : null,

@@ -467,7 +467,7 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   version passage or variant passage. It cuts private text at about 100 characters, like other text. A
   private note is titled by the start of its body, with "(private)" after it. A cut ends with
   one "…" character. A card says "Moved" only for a change of parent or order (`MOVE_FIELDS`
-  in the readout, including `Segment.parentId`). `Credit.versionId` is the credited subject, so
+  in the readout, including `Place.parentId`). `Credit.versionId` is the credited subject, so
   a change to it reads "Changed".
   `describeItems` (`src/lib/data/changes/describe.ts`) finds the names and the parent. It caches
   each lookup per call (one key per set). The preview and the apply step run it inside a
@@ -723,9 +723,8 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   Details view. (unchecked: no kept test)
 - **A name of a related record** (band, place, work, person) shows only when that record is public
   (`publicName`, `isShown`). A private work gives the row "Title not public".
-- **A set is a flat list** (HSA-294, item 148). There are no containers: no segment has a parent,
-  and the database refuses one (the check `segments_not_nested_check`; the column goes in a later
-  ticket). The setlist module `src/lib/data/setlist/` reads the rows of a set in stored order
+- **A set is a flat list** (item 148). There are no containers: a segment has no parent column.
+  The setlist module `src/lib/data/setlist/` reads the rows of a set in stored order
   (`flatRows`, and `forShow` for one show), `runs` finds the stretches joined by "runs into", and
   `improvisedPieces` finds the pieces for the reading view: a work with two or more stretches in
   one run, another song woven between them and at least one stretch spoken. A piece shows from
@@ -800,7 +799,7 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   notes, versions and variants by name (no wording is selected), the sources that carry the work,
   "written about in", outside links and a suite's parts (item 143). `src/proxy.ts` gives an unknown
   or private slug a real 404. The pages say "the counts are provisional". Page text (item 144)
-  waits for its field (HSA-246). (test: `tests/db/public-songs.test.ts`,
+  has its field (`Entity.pageText`); the page does not show it yet. (test: `tests/db/public-songs.test.ts`,
   `tests/e2e/public-songs.spec.ts`, `src/lib/works/*.test.ts`)
 
 - **Place pages** (HSA-253). `/places` is the flat list of venues: a venue is a place whose kind is
@@ -818,7 +817,7 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   name shows with the count, the first and the last show that used it, worked out from the shows at
   the place itself. A show with no name of its own counts for the latest name. No date is typed. A
   public note on a name shows under it. "Written about in", the outside links (verified IDs only)
-  and the sitemap follow the song page. The page text (item 144) waits for its field (HSA-246).
+  and the sitemap follow the song page. The page text (item 144) has its field (`Entity.pageText`); the page does not show it yet.
   The show page links its place name to the place page when the place is public and has a slug
   (`PublicShow.placeSlug`). The counts are provisional: the rules still open in HSA-29 are not
   applied. (test: `tests/db/public-places.test.ts`, `tests/e2e/public-places.spec.ts`,
@@ -842,7 +841,7 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   bands only. A person read selects no private field (`email`), and the pages do not show `key`
   or `otherNames`. The show page links its band and each lineup name
   to these pages (`PublicLineupLine.personSlug`). The counts are provisional: the rules still open in
-  HSA-29 are not applied. The page text (item 144) waits for its field (HSA-246). The shows of a
+  HSA-29 are not applied. The page text (item 144) has its field (`Entity.pageText`); the page does not show it yet. The shows of a
   band do not use a set's band to make a person a member. (test: `tests/db/public-bands.test.ts`,
   `tests/e2e/public-bands.spec.ts`, `src/lib/people/*.test.ts`)
 

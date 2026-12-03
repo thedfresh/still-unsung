@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { query } from "./auth-fixtures";
+import { showTypeId } from "./show-builder";
 
 /**
  * One invented show for the public page tests, written with plain SQL (Playwright cannot load the
@@ -145,9 +146,9 @@ export async function seedPublicShow(): Promise<PublicShowFixture> {
 
   const showId = await entity("SHOW");
   await query(
-    `INSERT INTO shows (id, slug, "dateYear", "dateMonth", "dateDay", "placeId", "placeNameId", "bandId", "billedAs", "legacyData", "updatedAt")
-     VALUES ($1, $2, 1980, 11, 14, $3, $4, $5, $6, $7::jsonb, now())`,
-    [showId, slug, placeId, placeNameId, bandId, billedAs, JSON.stringify({ secret: secret.legacy })],
+    `INSERT INTO shows (id, slug, "dateYear", "dateMonth", "dateDay", "placeId", "placeNameId", "bandId", "billedAs", "legacyData", "showTypeId", "updatedAt")
+     VALUES ($1, $2, 1980, 11, 14, $3, $4, $5, $6, $7::jsonb, $8, now())`,
+    [showId, slug, placeId, placeNameId, bandId, billedAs, JSON.stringify({ secret: secret.legacy }), await showTypeId()],
   );
   const billId = await entity("BILL_ENTRY");
   await row("bill_entries", ["id", "showId", "actBandId", "role", "position", "updatedAt"], [billId, showId, openerId, "OPENER", 1, new Date()]);
@@ -546,7 +547,7 @@ async function seedAroundTheSetlist(input: AroundInput): Promise<{ visible: stri
 
   // Another public show whose public note links here; a private note that links here too.
   const otherId = await entity("SHOW");
-  await query(`INSERT INTO shows (id, slug, "dateYear", "dateMonth", "dateDay", "updatedAt") VALUES ($1, $2, 1981, 3, 2, now())`, [otherId, `1981-03-02-${tag}`]);
+  await query(`INSERT INTO shows (id, slug, "dateYear", "dateMonth", "dateDay", "showTypeId", "updatedAt") VALUES ($1, $2, 1981, 3, 2, $3, now())`, [otherId, `1981-03-02-${tag}`, await showTypeId()]);
   const linkNote = async (body: string, isPublic: boolean) => {
     const id = (await query<{ id: number }>(`INSERT INTO notes (body, "isPublic", "updatedAt") VALUES ($1, $2, now()) RETURNING id`, [body, isPublic]))[0].id;
     await query(`INSERT INTO note_attachments ("noteId", "entityId") VALUES ($1, $2)`, [id, otherId]);
@@ -554,7 +555,7 @@ async function seedAroundTheSetlist(input: AroundInput): Promise<{ visible: stri
   };
   await linkNote(`See the 1980 show ${tag}`, true);
   const privateShow = await entity("SHOW", false);
-  await query(`INSERT INTO shows (id, slug, "dateYear", "updatedAt") VALUES ($1, $2, 1982, now())`, [privateShow, secret.mention]);
+  await query(`INSERT INTO shows (id, slug, "dateYear", "showTypeId", "updatedAt") VALUES ($1, $2, 1982, $3, now())`, [privateShow, secret.mention, await showTypeId()]);
   const privateNote = (await query<{ id: number }>(`INSERT INTO notes (body, "isPublic", "updatedAt") VALUES ('x', true, now()) RETURNING id`))[0].id;
   await query(`INSERT INTO note_attachments ("noteId", "entityId") VALUES ($1, $2)`, [privateNote, privateShow]);
   await query(`INSERT INTO backlinks ("fromNoteId", "toEntityId") VALUES ($1, $2)`, [privateNote, showId]);

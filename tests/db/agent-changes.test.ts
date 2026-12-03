@@ -13,12 +13,14 @@ const db = getPrisma();
 let agentId: string;
 let sourceId: number;
 let setTypeId: number;
+let showTypeId: number;
 
 beforeEach(async () => {
   await resetDatabase(db);
   await seedLists(db);
   ({ agentId, sourceId } = await seedAgentSource(db));
   setTypeId = (await db.setType.findFirstOrThrow()).id;
+  showTypeId = (await db.showType.findFirstOrThrow()).id;
 });
 afterAll(async () => {
   await db.$disconnect();
@@ -29,7 +31,7 @@ const evidence = () => ({ sourceId, place: "page 4" });
 async function makeShow() {
   const preview = await previewChanges(agentId, {
     evidence: evidence(),
-    edits: [{ op: "create", type: "Show", fields: { dateYear: 1978, dateMonth: 5, dateDay: 23 } }],
+    edits: [{ op: "create", type: "Show", fields: { showTypeId, dateYear: 1978, dateMonth: 5, dateDay: 23 } }],
   });
   await applyChanges(agentId, preview.token as string);
   return db.show.findFirstOrThrow();
@@ -65,7 +67,7 @@ describe("preview and apply", () => {
   });
 
   it("works once", async () => {
-    const preview = await previewChanges(agentId, { evidence: { ownKnowledge: true }, edits: [{ op: "create", type: "Show", fields: { dateYear: 1990 } }] });
+    const preview = await previewChanges(agentId, { evidence: { ownKnowledge: true }, edits: [{ op: "create", type: "Show", fields: { showTypeId, dateYear: 1990 } }] });
     await applyChanges(agentId, preview.token as string);
     await expect(applyChanges(agentId, preview.token as string)).rejects.toMatchObject({ code: "not_found" });
     expect(await db.show.count()).toBe(1);
@@ -74,7 +76,7 @@ describe("preview and apply", () => {
 
   it("refuses an expired token and another user's token", async () => {
     const other = (await addUser({ email: "agent2@example.test", role: "AGENT" })).id;
-    const preview = await previewChanges(agentId, { evidence: { ownKnowledge: true }, edits: [{ op: "create", type: "Show", fields: { dateYear: 1990 } }] });
+    const preview = await previewChanges(agentId, { evidence: { ownKnowledge: true }, edits: [{ op: "create", type: "Show", fields: { showTypeId, dateYear: 1990 } }] });
     await expect(applyChanges(other, preview.token as string)).rejects.toMatchObject({ code: "not_found" });
     await db.changeset.update({ where: { id: preview.changesetId as number }, data: { previewExpiresAt: new Date(Date.now() - 1000) } });
     await expect(applyChanges(agentId, preview.token as string)).rejects.toMatchObject({ code: "not_found" });
@@ -89,7 +91,7 @@ describe("what an agent may not do", () => {
     const preview = await previewChanges(agentId, {
       evidence: evidence(),
       edits: [
-        { op: "create", type: "Show", fields: { dateYear: 1991 } },
+        { op: "create", type: "Show", fields: { showTypeId, dateYear: 1991 } },
         { op: "create", type: "WorkKind", fields: { name: "Invented kind" } },
         { op: "update", type: "Show", id: show.id, rev: show.rev, fields: { timeLabel: "Late" } },
       ],
@@ -107,7 +109,7 @@ describe("read and search", () => {
     const preview = await previewChanges(agentId, {
       evidence: { ownKnowledge: true },
       edits: [
-        { op: "create", type: "Show", ref: "show", fields: { dateYear: 1980 } },
+        { op: "create", type: "Show", ref: "show", fields: { showTypeId, dateYear: 1980 } },
         { op: "create", type: "Set", ref: "s2", fields: { showId: { ref: "show" }, position: 2, setTypeId } },
         { op: "create", type: "Set", ref: "s1", fields: { showId: { ref: "show" }, position: 1, setTypeId } },
         { op: "create", type: "Segment", fields: { setId: { ref: "s1" }, sortKey: "b" } },
@@ -164,7 +166,7 @@ describe("delete edits (HSA-167)", () => {
     const preview = await previewChanges(agentId, {
       evidence: evidence(),
       edits: [
-        { op: "create", type: "Show", ref: "show", fields: { dateYear: 1980, dateMonth: 11, dateDay: 14 } },
+        { op: "create", type: "Show", ref: "show", fields: { showTypeId, dateYear: 1980, dateMonth: 11, dateDay: 14 } },
         { op: "create", type: "Set", ref: "set", fields: { showId: { ref: "show" }, position: 1, setTypeId } },
         { op: "create", type: "Segment", ref: "a", fields: { setId: { ref: "set" }, sortKey: "a", delivery: "SPOKEN", summary: "First talk." } },
         { op: "create", type: "Segment", ref: "b", fields: { setId: { ref: "set" }, sortKey: "b", delivery: "SPOKEN", summary: "Second talk." } },

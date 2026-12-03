@@ -233,7 +233,8 @@ export function privateIndexes(plan: ArchivePlan): { sets: number[]; segments: n
  * How many times the song page counts a work: once per show that took place with a counted segment
  * (complete or partial, not a recording played, not in a soundcheck). With `publicOnly`, a private
  * segment does not count. The rules are the ones of `src/lib/data/counting/where.ts`, for the cases
- * this plan holds (every work is a song; no show type and no absence of Hunter).
+ * this plan holds (every work is a song; every show is a public performance, which counts; no
+ * absence of Hunter).
  */
 export function countedPlays(plan: ArchivePlan, work: number, publicOnly: boolean): number {
   const hidden = new Set(publicOnly ? privateIndexes(plan).segments : []);

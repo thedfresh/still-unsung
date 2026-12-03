@@ -14,6 +14,7 @@ import { buildChanges } from "@/lib/shows/draft-changes";
 import { addBill, addNote, addSegment, addSet, patchSegment, removeNote } from "@/lib/shows/draft-ops";
 import { BLANK_SEGMENT } from "@/lib/shows/edit-edits";
 import { resetDatabase } from "../support/reset-database";
+import { showTypeId } from "../support/show-builder";
 
 const db = getPrisma();
 let admin: CurrentUser;
@@ -62,7 +63,7 @@ beforeEach(async () => {
   const row = await addUser({ email: "admin@example.test", role: "ADMIN" });
   admin = { id: row.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
   const show = await db.entity.create({ data: { kind: "SHOW" } });
-  await db.show.create({ data: { id: show.id, dateYear: 1978, dateMonth: 5, dateDay: 23 } });
+  await db.show.create({ data: { id: show.id, dateYear: 1978, dateMonth: 5, dateDay: 23, showTypeId: await showTypeId() } });
   showId = show.id;
   const band = await db.entity.create({ data: { kind: "BAND" } });
   await db.band.create({ data: { id: band.id, name: "The Test Band" } });

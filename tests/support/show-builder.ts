@@ -20,6 +20,11 @@ export async function listValue(table: string, key: string, value: string, extra
   return (await query<{ id: number }>(`SELECT id FROM ${table} WHERE "${key}" = $1`, [value]))[0].id;
 }
 
+/** Every show has a type (Q5). The fixtures give a show "Public performance": take it, or make it. */
+export async function showTypeId(): Promise<number> {
+  return listValue("show_types", "name", "Public performance");
+}
+
 /** A note attached to one entity. */
 export async function addNote(body: string, isPublic: boolean, entityId: number): Promise<void> {
   const id = (await query<{ id: number }>(`INSERT INTO notes (body, "isPublic", "updatedAt") VALUES ($1, $2, now()) RETURNING id`, [body, isPublic]))[0].id;
@@ -59,11 +64,12 @@ export interface SongSpec {
 export async function addShow(spec: ShowSpec): Promise<number> {
   const id = await entity("SHOW", spec.isPublic ?? true);
   await query(
-    `INSERT INTO shows (id, slug, "dateYear", "dateMonth", "dateDay", "orderOnDate", "timeLabel", "scheduledTime", "bandId", "placeId", status, "legacyData", "updatedAt")
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::time, $9, $10, $11::"ShowStatus", $12, now())`,
+    `INSERT INTO shows (id, slug, "dateYear", "dateMonth", "dateDay", "orderOnDate", "timeLabel", "scheduledTime", "bandId", "placeId", status, "legacyData", "showTypeId", "updatedAt")
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::time, $9, $10, $11::"ShowStatus", $12, $13, now())`,
     [
       id, spec.slug, spec.year, spec.month ?? null, spec.day ?? null, spec.orderOnDate ?? null, spec.timeLabel ?? null, spec.scheduledTime ?? null,
       spec.bandId ?? null, spec.placeId ?? null, spec.status ?? "TOOK_PLACE", spec.legacy ? JSON.stringify({ note: spec.legacy }) : null,
+      await showTypeId(),
     ],
   );
   return id;

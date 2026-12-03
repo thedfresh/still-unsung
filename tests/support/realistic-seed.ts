@@ -1,6 +1,6 @@
 import { query } from "./auth-fixtures";
 import { LEAK_MARK, planArchive, type ArchivePlan } from "./archive-plan";
-import { listValue, songWorkKind } from "./show-builder";
+import { listValue, showTypeId, songWorkKind } from "./show-builder";
 
 /**
  * Write the realistic generated archive (`archive-plan.ts`) with plain bulk SQL: a few dozen
@@ -73,12 +73,13 @@ export async function seedRealisticArchive(): Promise<RealisticArchive> {
   await insert("lineup_entries", { id: "int", bandId: "int", personId: "int" }, plan.members.map((m, i) => ({ id: memberIds[i], bandId: bandIds[m.band], personId: personIds[m.person] })));
 
   const showIds = await entities("SHOW", plan.shows.map((s) => s.isPublic));
+  const typeId = await showTypeId();
   await insert(
     "shows",
-    { id: "int", slug: "text", dateYear: "int", dateMonth: "int", dateDay: "int", orderOnDate: "int", status: '"ShowStatus"', dateCertainty: '"Certainty"', placeId: "int", bandId: "int", legacyData: "jsonb" },
+    { id: "int", slug: "text", dateYear: "int", dateMonth: "int", dateDay: "int", orderOnDate: "int", status: '"ShowStatus"', dateCertainty: '"Certainty"', placeId: "int", bandId: "int", legacyData: "jsonb", showTypeId: "int" },
     plan.shows.map((s, i) => ({
       id: showIds[i], slug: s.slug, dateYear: s.year, dateMonth: s.month, dateDay: s.day, orderOnDate: s.orderOnDate, status: s.status, dateCertainty: s.dateCertainty,
-      placeId: s.place === null ? null : placeIds[s.place], bandId: bandIds[s.band], legacyData: JSON.stringify({ note: s.legacy }),
+      placeId: s.place === null ? null : placeIds[s.place], bandId: bandIds[s.band], legacyData: JSON.stringify({ note: s.legacy }), showTypeId: typeId,
     })),
   );
 

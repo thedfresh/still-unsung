@@ -149,7 +149,7 @@ async function readPublicWorkPage(slug: string, db: PrismaClient): Promise<Publi
       certainty: credit.certainty,
       partOnly: credit.passageId !== null,
     })),
-    singers: work.defaultSingers.map((singer) => ({ id: singer.id, name: publicName(singer.person), band: publicName(singer.band) })),
+    singers: work.defaultSingers.map((singer) => ({ id: singer.id, name: publicName(singer.person) })),
     defaultDelivery: work.defaultDelivery,
     notes: notes.map((row) => row.note),
     writtenAbout: buildWrittenAbout(aboutRows),

@@ -10,6 +10,7 @@ import { draftOfData, editsOf } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
 import { removeRows, summarizeRemoval } from "@/lib/shows/draft-moves";
 import { resetDatabase } from "../support/reset-database";
+import { showTypeId } from "../support/show-builder";
 
 const db = getPrisma();
 let admin: CurrentUser;
@@ -32,7 +33,7 @@ beforeEach(async () => {
   const row = await addUser({ email: "admin@example.test", role: "ADMIN" });
   admin = { id: row.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
   showId = await entity("SHOW");
-  await db.show.create({ data: { id: showId, dateYear: 1980, dateMonth: 2, dateDay: 4 } });
+  await db.show.create({ data: { id: showId, dateYear: 1980, dateMonth: 2, dateDay: 4, showTypeId: await showTypeId() } });
   const types = await db.setType.findMany({ orderBy: { id: "asc" }, take: 2 });
   sets = [];
   for (const [i, type] of types.entries()) {

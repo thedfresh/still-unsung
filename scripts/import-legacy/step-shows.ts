@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { Certainty, ShowStatus } from "@/generated/prisma/enums";
 import { HINT_LISTS, bulk, newEntities, type Ctx } from "./context.ts";
-import { seededSetType, seededShowType } from "./lists.ts";
+import { DEFAULT_SHOW_TYPE, seededSetType, seededShowType } from "./lists.ts";
 import {
   SETTLED_HINTS,
   assignShowTiming,
@@ -83,7 +83,7 @@ function jsonOrText(row: Row, key: string, notJson?: (key: string) => void): unk
 interface ShowPlan {
   row: Row;
   status: ShowStatus;
-  showTypeId: number | null;
+  showTypeId: number;
   isInterview: boolean;
   /** The public note without its "Contributor:" lines, and the names those lines held. */
   publicNote: string | null;
@@ -179,7 +179,7 @@ export async function importShows(ctx: Ctx): Promise<void> {
     return {
       row,
       status: errata ? "SPURIOUS" : "TOOK_PLACE",
-      showTypeId: typeName ? (ctx.list.showType.get(typeName) ?? null) : null,
+      showTypeId: showTypeIdOf(ctx, typeName),
       isInterview,
       publicNote: taken ? taken.remaining : null,
       lineNames,
@@ -214,6 +214,14 @@ export async function importShows(ctx: Ctx): Promise<void> {
     ctx.interviewShows.push({ oldId: Number(plan.row.id), displayDate: str(plan.row, "display_date"), showTypeId: plan.showTypeId });
   }
   await importFestivals(ctx);
+}
+
+/** Q5: every show has a type. A show with no old type (the spurious shows) is a public performance. */
+function showTypeIdOf(ctx: Ctx, typeName: string | null): number {
+  const name = typeName ?? DEFAULT_SHOW_TYPE;
+  const id = ctx.list.showType.get(name);
+  if (id === undefined) throw new Error(`Show type "${name}" is not in the list`);
+  return id;
 }
 
 function showData(

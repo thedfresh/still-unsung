@@ -298,11 +298,11 @@ so that the copy detector finds no new copy.
 | 4 | The save names its evidence, or says "own knowledge". | `src/lib/validation/content.test.ts` → "needs exactly one kind of evidence" | unit |
 | 5 | A distinct order on a date; a time label fills the default time. | — | |
 | 6 | A show's place name is one of its place's names. | — | |
-| 7 | A show has a show type. | — | |
+| 7 | A show has a show type. | `tests/db/constraints.test.ts` → "refuses a show with no show type" | db |
 | 8 | A slug follows its rule, and its old address is kept. | 3.1-g and 2.6-r to 2.6-t | db |
 | 9 | Sets in a show have distinct positions; one main set uses the type "Set". | — | |
 | 10 | An event kind is set only with an event name. | — | |
-| 11 | A set is a flat list: no segment sits inside another. | `tests/db/constraints.test.ts` → "refuses a segment with a parent, on create and on update" | db |
+| 11 | A set is a flat list: no segment sits inside another. | — (cannot break: a segment has no parent column) | |
 | 12 | A talk segment names at most one speaker. | — | |
 | 13 | What hangs from a segment belongs to its work. | — | |
 | 14 | A segment's summary is 300 characters or less. | `src/lib/validation/content.test.ts` → "accepts a segment summary up to 300 characters and the recording-played delivery" | unit |
@@ -311,7 +311,7 @@ so that the copy detector finds no new copy.
 | 16 | A bill row belongs to a show and names exactly one act. | `tests/db/constraints.test.ts` → "bill entry: one of show or group, and one of band or person" | db |
 | 17 | A credit on a passage names the passage's own work. | `tests/db/credit-passage.test.ts` → "refuses a passage from a different work" | db |
 | 18 | A work's shown other names are among its other names. | `tests/db/work-names.test.ts` → "rejects a create with a shown name that is not an other name" | db |
-| 19 | No place sits inside itself; a place keeps a name. | `tests/db/constraints.test.ts` → "a place or a segment cannot be its own parent" (only one level deep) | db |
+| 19 | No place sits inside itself; a place keeps a name. | `tests/db/constraints.test.ts` → "a place cannot be its own parent" (only one level deep) | db |
 | 20 | A note is attached to at least one record. | — | |
 | 21 | A list value in use cannot be deleted. | `tests/db/admin-lists.test.ts` → "counts the records that use a value, and refuses to delete it with a plain message" | db |
 | 22 | A source linked to Zotero keeps its title. | `tests/db/agent-changes.test.ts` → "refuses to change the title of a linked source" | db |
@@ -365,7 +365,7 @@ Not built (left to later work). No rule to keep.
 | 3.7-d | The import writes no citation and no contributor person (items 119, 120). | `tests/db/import-legacy.test.ts` → "makes no citation and no contributor person (items 119, 120)" | db |
 | 3.7-e | The import writes no private flag on the parts of a private show (Q1). | — (a test asserts the old rule; see *Open points*) | |
 | 3.7-f | The import rules page comes from the rules file and keeps the curator's edits. | `tests/db/import-rules.test.ts` → "takes its body from the rules file, replaces only the placeholder, and keeps edited text (HSA-219)" | db |
-| 3.7-g | The ten spurious shows with no show type get "public performance". | — (a test asserts the old rule; see *Open points*) | |
+| 3.7-g | The ten spurious shows with no show type get "public performance". | `tests/db/import-legacy.test.ts` → "gives a spurious show with no old type the type Public Performance (Q5)" | db |
 | 3.7-h | No show groups: each becomes an event name and kind on its shows. | — (tests assert the old rule; see *Open points*) | |
 | 3.7-i | The credits guide page gets the names of the old site's contributors. | — | |
 | 3.7-j | A reported reviewed fix that matched nothing is listed; one that applied is not (HSA-205). | `tests/db/import-legacy.test.ts` → "reports a reviewed fix that matched nothing, and not one that applied (HSA-205)" | db |
@@ -469,12 +469,12 @@ test setup. The ticket says to delete them. I propose to keep them; strike any r
 
 ## Open points
 
-1. **Rules with no test.** 30 rows above show "—". The pruning added no test, so these stay
+1. **Rules with no test.** 29 rows above show "—". The pruning added no test, so these stay
    untested.
 2. **Tests of an old rule.** Four import tests asserted what the design has since replaced
    (the errata show, the two show-group tests and the private-show test). They are deleted.
-3. **The legacy import** keeps 26 of its 88 database tests and 6 helper unit tests (rows 3.7-a to
-   3.7-ak). It keeps each test of a reviewed decision. The tests that only proved a mapping detail
+3. **The legacy import** keeps 26 of its 88 database tests, one added since (3.7-g), and 6 helper
+   unit tests (rows 3.7-a to 3.7-ak). It keeps each test of a reviewed decision. The tests that only proved a mapping detail
    are deleted. Decision D12 will change the import.
 4. **The leak test** stays at the database level, where it checks every public page's data load.
    No browser test checks a page's HTML for private text.

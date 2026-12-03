@@ -297,6 +297,10 @@ model Entity {
   /// Item 47: the one public/private flag. Default public; a source's content is gated by
   /// its license instead (item 53).
   isPublic  Boolean    @default(true)
+  /// PUBLIC. Item 144: the record's one page text, Markdown with wikilinks, shown at the top of
+  /// its public page before the public notes. Empty: the page has none. It is edited later in the
+  /// shared panel of every editor; its backlinks are not written yet.
+  pageText  String?
   createdAt DateTime   @default(now())
 
   // The record behind this row (exactly one is set, matching `kind`).
@@ -387,8 +391,9 @@ model Show {
 
   bandId     Int?
   band       Band?     @relation(fields: [bandId], references: [id], onDelete: Restrict)
-  showTypeId Int?
-  showType   ShowType? @relation(fields: [showTypeId], references: [id], onDelete: Restrict)
+  /// Q5: every show has a type. The import gives a show with no old type "Public performance".
+  showTypeId Int
+  showType   ShowType  @relation(fields: [showTypeId], references: [id], onDelete: Restrict)
 
   /// Item 63.
   status                       ShowStatus @default(TOOK_PLACE)
@@ -456,14 +461,9 @@ model Segment {
 
   setId    Int
   set      Set      @relation(fields: [setId], references: [id], onDelete: Restrict)
-  /// Item 35, 39, 64 (d): the container segment. AGENT-READ-ONLY. Always null since item 148 (HSA-294);
-  /// the database refuses a parent. A later ticket drops the column.
-  parentId Int?
-  parent   Segment? @relation("SegmentInside", fields: [parentId], references: [id], onDelete: Restrict)
-  children Segment[] @relation("SegmentInside")
-  /// Order among its siblings (same set, same parent). A fractional-index key (compared as
-  /// bytes, collation "C"), so an insert needs no renumber and the id never changes when a
-  /// segment moves (section 7, point A).
+  /// Order in its set: a set is a flat list, no segment sits inside another (item 148). A
+  /// fractional-index key (compared as bytes, collation "C"), so an insert needs no renumber
+  /// and the id never changes when a segment moves (section 7, point A).
   sortKey  String
   joinsNext Join    @default(STOPS)
 
@@ -531,7 +531,7 @@ model Segment {
   vocals      VocalEntry[]
   lineup      LineupEntry[]
 
-  @@index([setId, parentId, sortKey])
+  @@index([setId, sortKey])
   @@index([workId])
   @@index([wordsFromWorkId])
   @@index([tuneFromWorkId])
@@ -872,7 +872,6 @@ model Band {
   billEntries  BillEntry[]
   periods      Period[]
   worksFor     Work[]
-  singers      WorkSinger[]
   versionsFirst   Version[]   @relation("VersionFirstKnownFromBand")
   variantsFirst   Variant[]   @relation("VariantFirstKnownFromBand")
   renditionsFirst Rendition[] @relation("RenditionFirstKnownFromBand")
@@ -1018,16 +1017,14 @@ model Work {
   @@map("works")
 }
 
-/// Item 33: the default lead singer of a work, optionally for one band ("with the Dinosaurs,
-/// Barry Melton"). personId empty means "unknown": not Hunter, singer not known.
+/// Item 33: the default lead singer of a work. No band scope (item 121): it applies when the
+/// singer is in the lineup. personId empty means "unknown": not Hunter, singer not known.
 model WorkSinger {
   id     Int    @id
   entity Entity @relation(fields: [id], references: [id], onDelete: Cascade)
 
   workId   Int
   work     Work    @relation(fields: [workId], references: [id], onDelete: Restrict)
-  bandId   Int?
-  band     Band?   @relation(fields: [bandId], references: [id], onDelete: Restrict)
   personId Int?
   person   Person? @relation(fields: [personId], references: [id], onDelete: Restrict)
 

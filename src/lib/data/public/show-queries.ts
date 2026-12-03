@@ -98,7 +98,7 @@ export function loadPublicSegments(db: PrismaClient, setIds: number[]) {
           title: true,
           slug: true,
           defaultDelivery: true,
-          // The default singers who are people and public; the one singer rule reads them (a band is never one, D11).
+          // The default singers who are people and public; the one singer rule reads them.
           defaultSingers: { where: { personId: { not: null }, ...visibleWhere("workSinger"), person: visibleWhere("person") }, orderBy: { id: "asc" }, select: { personId: true } },
           workKind: { select: { tickedByDefault: true } },
           ...ENTITY_FLAG,

@@ -64,7 +64,7 @@ export function SongFacts({ work }: { work: PublicWorkPage }) {
     ["Kind", work.kind + (work.workingTitle ? " (a working title)" : "")],
     ...(written ? [["Written", written] as [string, string]] : []),
     ...(work.writtenFor ? [["Written for", `${work.writtenFor.name}${certaintyNote(work.writtenFor.certainty)}`] as [string, string]] : []),
-    ...work.singers.map((singer): [string, string] => ["Usual singer", `${singer.name ?? "not known"}${singer.band ? ` (with ${singer.band})` : ""}`]),
+    ...work.singers.map((singer): [string, string] => ["Usual singer", singer.name ?? "not known"]),
     ...(delivery ? [["Usually", delivery] as [string, string]] : []),
   ];
   return (

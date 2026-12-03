@@ -140,7 +140,8 @@ export function draftOfData(data: ShowEditData): DraftDoc {
         key: `seg-${segment.id}`,
         id: segment.id,
         rev: segment.rev,
-        parentKey: segment.parentId === null ? null : `seg-${segment.parentId}`,
+        // A set is a flat list (item 148): no stored segment has a parent.
+        parentKey: null,
         sortKey: segment.sortKey,
         values: draftOfSegment(segment),
         workLabel: segment.workTitle,

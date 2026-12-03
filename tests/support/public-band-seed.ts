@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { query } from "./auth-fixtures";
-import { addNote, entity, listValue } from "./show-builder";
+import { addNote, entity, listValue, showTypeId } from "./show-builder";
 
 /**
  * Invented bands, people and shows for the band and people page tests (HSA-254), written with
@@ -50,8 +50,8 @@ async function person(name: string, slug: string, over: { isPublic?: boolean; em
 async function show(slug: string, year: number, month: number, bandId: number, over: { isPublic?: boolean; status?: string } = {}): Promise<number> {
   const id = await entity("SHOW", over.isPublic ?? true);
   await query(
-    `INSERT INTO shows (id, slug, "dateYear", "dateMonth", "dateDay", "bandId", status, "updatedAt") VALUES ($1, $2, $3, $4, 1, $5, $6::"ShowStatus", now())`,
-    [id, slug, year, month, bandId, over.status ?? "TOOK_PLACE"],
+    `INSERT INTO shows (id, slug, "dateYear", "dateMonth", "dateDay", "bandId", status, "showTypeId", "updatedAt") VALUES ($1, $2, $3, $4, 1, $5, $6::"ShowStatus", $7, now())`,
+    [id, slug, year, month, bandId, over.status ?? "TOOK_PLACE", await showTypeId()],
   );
   return id;
 }

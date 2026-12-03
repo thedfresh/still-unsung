@@ -183,7 +183,7 @@ export async function seedSample(db: Db): Promise<void> {
   // A show known only by its year: no month or day is stored.
   const yearOnlyId = await createEntity(db, "SHOW");
   await db.show.create({
-    data: { id: yearOnlyId, dateYear: 1989, dateCertainty: "PROBABLE", dateAsWritten: "1989?", slug: "1989-sample" },
+    data: { id: yearOnlyId, dateYear: 1989, dateCertainty: "PROBABLE", dateAsWritten: "1989?", slug: "1989-sample", showTypeId: showType.id },
   });
 }
 
