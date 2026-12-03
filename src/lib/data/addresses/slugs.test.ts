@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { baseSlug, followsSlugRule, slugFor, slugify, type ShowSlugFacts } from "./slugs";
+
+const show = (facts: Partial<ShowSlugFacts>): ShowSlugFacts => ({
+  kind: "Show",
+  dateYear: 1980,
+  dateMonth: 2,
+  dateDay: 28,
+  timeLabel: null,
+  band: null,
+  ...facts,
+});
+
+/** A taken-check over a fixed list of slugs that other records hold. */
+const takenBy = (...slugs: string[]) => (slug: string) => slugs.includes(slug);
+
+describe("slugify", () => {
+  it("drops accents, case and punctuation", () => {
+    expect(slugify("Reuben And Cérise")).toBe("reuben-and-cerise");
+    expect(slugify("  Sugaree!  ")).toBe("sugaree");
+    expect(slugify("Bill Gallagher")).toBe("bill-gallagher");
+  });
+});
+
+describe("a show's slug", () => {
+  it("is the date, with the label when there is one", () => {
+    expect(baseSlug(show({}))).toBe("1980-02-28");
+    expect(baseSlug(show({ timeLabel: "Late" }))).toBe("1980-02-28-late");
+  });
+
+  it("writes an unknown date part as xx", () => {
+    expect(baseSlug(show({ dateMonth: 7, dateDay: null, dateYear: 1961 }))).toBe("1961-07-xx");
+    expect(baseSlug(show({ dateYear: null, dateMonth: null, dateDay: null }))).toBe("xxxx-xx-xx");
+  });
+
+  it("adds the band when the date and label are taken", async () => {
+    const facts = show({ timeLabel: "Late", band: "jgb" });
+    expect(await slugFor(facts, takenBy("1980-02-28-late"))).toBe("1980-02-28-late-jgb");
+  });
+
+  it("adds -2 when the band is taken too, and -3 after that", async () => {
+    const facts = show({ timeLabel: "Late", band: "jgb" });
+    expect(await slugFor(facts, takenBy("1980-02-28-late", "1980-02-28-late-jgb"))).toBe("1980-02-28-late-jgb-2");
+    expect(await slugFor(facts, takenBy("1980-02-28-late", "1980-02-28-late-jgb", "1980-02-28-late-jgb-2"))).toBe("1980-02-28-late-jgb-3");
+  });
+
+  it("adds -2 straight away for a show with no band", async () => {
+    expect(await slugFor(show({}), takenBy("1980-02-28"))).toBe("1980-02-28-2");
+  });
+
+  it("takes nothing else: no event kind, no old ending", () => {
+    // The old forms `-interview`, `-spurious`, `-1` and `-unknown` came from outside the rule.
+    expect(baseSlug(show({ dateYear: 1979, dateMonth: 5, dateDay: 9 }))).toBe("1979-05-09");
+  });
+});
+
+describe("any other record's slug", () => {
+  it("follows its name, with -2 for a tie", async () => {
+    expect(await slugFor({ kind: "Work", name: "Sugaree" }, takenBy())).toBe("sugaree");
+    expect(await slugFor({ kind: "Person", name: "Jane Roe" }, takenBy("jane-roe"))).toBe("jane-roe-2");
+  });
+
+  it("is none for a record with no name yet, and `untitled` for a name with no letters", async () => {
+    expect(await slugFor({ kind: "Place", name: null }, takenBy())).toBeNull();
+    expect(baseSlug({ kind: "Work", name: "???" })).toBe("untitled");
+  });
+});
+
+describe("followsSlugRule", () => {
+  it("covers the record types with a page, except guide pages", () => {
+    for (const type of ["Show", "Work", "Place", "Band", "Person", "Source"]) expect(followsSlugRule(type)).toBe(true);
+    expect(followsSlugRule("GuidePage")).toBe(false);
+    expect(followsSlugRule("Segment")).toBe(false);
+  });
+});

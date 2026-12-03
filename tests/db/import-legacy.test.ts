@@ -4,6 +4,7 @@ import path from "node:path";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPrismaClient } from "@/lib/db";
+import { resolve } from "@/lib/data/addresses";
 import { listShows } from "@/lib/data/shows/list";
 import { runImport } from "../../scripts/import-legacy/index";
 import { buildLegacyFixture, dropLegacyFixture, LEGACY_SCHEMA } from "../support/legacy-fixture";
@@ -808,6 +809,33 @@ describe("legacy import: works, people and places", () => {
   it("makes an address for every old slug", async () => {
     const paths = (await prisma.address.findMany()).map((a) => a.path);
     expect(paths).toEqual(expect.arrayContaining(["/event/e1", "/shows/e1", "/song/alpha-song", "/venue/test-hall", "/band/test-band"]));
+  });
+
+  it("sets show slugs by the rule, fills every missing slug, and forwards each old slug in one hop (HSA-299)", async () => {
+    const shows = await prisma.show.findMany();
+    expect(byLegacy(shows, "events:1").slug).toBe("1999-01-02-early");
+    expect(byLegacy(shows, "events:2").slug).toBe("1999-01-02-late");
+    // "Summer 1976": the import keeps the year only.
+    expect(byLegacy(shows, "events:13").slug).toBe("1976-xx-xx");
+    expect(byLegacy(shows, "events:14").slug).toBe("1977-06-05-afternoon");
+    // Two shows on one date with no label: the second adds its band.
+    expect([byLegacy(shows, "events:10").slug, byLegacy(shows, "events:11").slug]).toEqual(["1993-03-03", "1993-03-03-test-band"]);
+    expect(await resolve("/event/e10", prisma)).toEqual({ type: "redirect", status: 301, to: "/shows/1993-03-03" });
+    expect(await resolve("/shows/e1", prisma)).toEqual({ type: "redirect", status: 301, to: "/shows/1999-01-02-early" });
+    // Every record with a page has a slug; an old slug that followed the old site stays.
+    const counts = await Promise.all([
+      prisma.show.count({ where: { slug: null } }),
+      prisma.work.count({ where: { slug: null } }),
+      prisma.person.count({ where: { slug: null } }),
+      prisma.band.count({ where: { slug: null } }),
+      prisma.source.count({ where: { slug: null } }),
+      prisma.place.count({ where: { slug: null } }),
+    ]);
+    expect(counts).toEqual([0, 0, 0, 0, 0, 0]);
+    expect((await prisma.place.findFirstOrThrow({ where: { names: { some: { name: "Testville" } } } })).slug).toBe("testville");
+    // A fixed person the import makes itself gets the slug of the name.
+    expect((await prisma.person.findFirstOrThrow({ where: { name: "Robert Hunter" } })).slug).toBe("robert-hunter");
+    expect(await resolve("/musician/robert-hunter-old", prisma)).toEqual({ type: "redirect", status: 301, to: "/people/robert-hunter" });
   });
 
   it("makes the two accounts from the settings and the three sources from their keys", async () => {

@@ -1,6 +1,6 @@
 import { LIST_TABLES, modelInfo } from "@/lib/content-access";
 import { bareLabel, changedFields, filledFields, isPrivateText, notKeyFields, showValue, withType, type Row } from "@/lib/changes/labels";
-import { fieldLink, groupHref, hrefPart, linksOf, recordHref, targetType, type ReadoutLink } from "@/lib/changes/readout-links";
+import { fieldLink, groupHref, hrefPart, linksOf, pushAddress, recordHref, targetType, type ReadoutLink } from "@/lib/changes/readout-links";
 import { compareNames } from "@/lib/order/names";
 
 /**
@@ -180,6 +180,7 @@ function fillFields(item: ReadoutItem, skip: Set<string>): ReadoutField[] {
   for (const [field, value] of inModelOrder(item.type, filledFields(item.type, item.after))) {
     // The label already says a name, title or short body: do not print it twice.
     if (SKIPPED_FIELDS.has(field) || skip.has(field) || value === bareLabel(item.type, item.label)) continue;
+    if (field === "slug" && pushAddress(fields, item.type, null, value)) continue;
     const link = item.links.after[field];
     fields.push({ name: privateName(item, field, fieldName(field)), value: showField(item.type, field, value, link), ...linksOf(fieldLink(item, field, value, link)) });
   }
@@ -207,6 +208,7 @@ function changeFields(item: ReadoutItem): ReadoutField[] {
   const fields: ReadoutField[] = [];
   for (const [field, from, to] of inModelOrder(item.type, changedFields(before, item.after))) {
     if (SKIPPED_FIELDS.has(field)) continue;
+    if (field === "slug" && pushAddress(fields, item.type, from, to)) continue;
     const name = privateName(item, field, fieldName(field));
     const isText = (typeof from === "string" || typeof to === "string") && !/^[A-Z][A-Z0-9_]+$/.test(String(to));
     const longText = isText && (String(from ?? "").length > 40 || String(to ?? "").length > 40 || isPrivateText(item.type, field, item.after));
