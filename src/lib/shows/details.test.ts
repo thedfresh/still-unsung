@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicSegmentDetails } from "@/lib/data/public/show-types";
-import { buildDetailsRows, lyricVariations, passagesSung } from "./details";
-import { details, passage, reference, segment, set, song, talk } from "./test-objects";
+import { buildDetailsRows, passagesSung } from "./details";
+import { details, passage, reference, set, song } from "./test-objects";
 
 const byId = (...list: PublicSegmentDetails[]) => new Map(list.map((d) => [d.segmentId, d]));
 
@@ -28,37 +28,7 @@ describe("passagesSung", () => {
   });
 });
 
-describe("lyricVariations", () => {
-  it("gives the description, and the words only when the read layer returned them", () => {
-    const p = passage("Fare you well my honey", { role: "VERSE" });
-    expect(lyricVariations([{ id: 1, passage: p, portionEntryId: null, change: "CHANGED", description: "sings “heart” for “flame”", words: null }])).toEqual([
-      "Fare you well my honey: sings “heart” for “flame”",
-    ]);
-    expect(lyricVariations([{ id: 2, passage: null, portionEntryId: null, change: "CHANGED", description: null, words: "a heart to lay it down" }])).toEqual([
-      "“a heart to lay it down”",
-    ]);
-    expect(lyricVariations([{ id: 3, passage: null, portionEntryId: null, change: "CHANGED", description: null, words: null }])).toEqual([]);
-  });
-});
-
 describe("buildDetailsRows", () => {
-  it("keeps every segment in order, talk in its place with what it names, and numbers by the counting rules", () => {
-    const a = song(1, "Alpha");
-    const chat = talk("He thanks the crowd.");
-    const b = song(2, "Beta", { joinsNext: true });
-    const aAgain = song(1, "Alpha");
-    const sets = [set([a, chat, b, aAgain])];
-    const rows = buildDetailsRows(sets, byId(details(chat.id, { references: [reference("Jane Example"), reference("Test Town", { what: "place" })] })))[0].rows;
-    expect(rows.map((row) => [row.kind, row.title, row.number, row.continued])).toEqual([
-      ["song", "Alpha", 1, false],
-      ["talk", "Stage talk", null, false],
-      ["song", "Beta", 2, false],
-      ["song", "Alpha", null, true],
-    ]);
-    expect(rows[1].text).toBe("He thanks the crowd.");
-    expect(rows[1].isWords).toBe(false);
-    expect(rows[1].lines).toEqual([{ label: "Names", items: ["Jane Example (person)", "Test Town (place)"] }]);
-  });
 
   it("shows the version and variants when not the usual ones, quotes, motifs and scoped vocals", () => {
     const a = song(1, "Alpha", { vocals: [{ id: 5, name: "Sam Singer", role: "LEAD", scoped: false }] });
@@ -81,25 +51,6 @@ describe("buildDetailsRows", () => {
       { label: "Vocals", items: ["Pat Harmony, harmony (chorus)"] },
     ]);
     expect(row.facts).toContain("Sung by Sam Singer.");
-  });
-
-  it("shows talk words only when the read layer returned them", () => {
-    const chat = talk("A summary.");
-    const rows = buildDetailsRows([set([chat])], byId(details(chat.id, { wordsAsHeard: "thank you, thank you" })))[0].rows;
-    expect(rows[0]).toMatchObject({ text: "thank you, thank you", isWords: true });
-  });
-
-  it("gives a joined run of songs as flat rows, in order, with their numbers", () => {
-    const rows = buildDetailsRows([set([song(10, "Part One", { joinsNext: true }), song(11, "Part Two")])], new Map())[0].rows;
-    expect(rows.map((row) => [row.kind, row.title, row.number, row.joinsNext])).toEqual([
-      ["song", "Part One", 1, true],
-      ["song", "Part Two", 2, false],
-    ]);
-  });
-
-  it("shows a song that comes back after another song as ordinary rows, not a reading view", () => {
-    const rows = buildDetailsRows([set([song(1, "Dire Wolf", { joinsNext: true }), song(2, "Peggy-O", { joinsNext: true }), song(1, "Dire Wolf")])], new Map())[0].rows;
-    expect(rows.map((row) => row.kind)).toEqual(["song", "song", "song"]);
   });
 });
 
@@ -129,12 +80,6 @@ describe("the reading view of an improvised piece", () => {
     }),
   );
 
-  it("is found in a run by its own stretches, and takes the place of the run's rows", () => {
-    const rows = buildDetailsRows([set([song(1, "Opener"), ...run, song(3, "Closer")])], map)[0].rows;
-    expect(rows.map((row) => [row.kind, row.title])).toEqual([["song", "Opener"], ["piece", "Freedom Song"], ["song", "Closer"]]);
-    expect(rows[1].piece?.meta).toBe("Improvised, with River Tune woven through.");
-  });
-
   it("runs the stretches in order with their delivery, woven songs as opening lines, motifs and notes", () => {
     const piece = buildDetailsRows([set(run)], map)[0].rows[0].piece!;
     expect(piece.blocks.map((block) => block.kind)).toEqual(["stretch", "woven", "stretch", "woven", "stretch"]);
@@ -147,29 +92,5 @@ describe("the reading view of an improvised piece", () => {
     );
     expect(piece.notes.map((note) => note.text)).toEqual(["Jo President (person). Mentions.", "Old Song (work). Alludes to."]);
     expect(JSON.stringify(piece)).not.toMatch(/\b(V1|CH)\b/);
-  });
-
-  it("prints the words as heard only when the read layer returned them", () => {
-    const withWords = new Map(map);
-    withWords.set(sung.id, details(sung.id, { wordsAsHeard: "bye bye blackbird" }));
-    const piece = buildDetailsRows([set(run)], withWords)[0].rows[0].piece!;
-    expect(piece.blocks[0]).toMatchObject({ text: "bye bye blackbird", isWords: true });
-  });
-
-  it("a woven song with no passages noted says so", () => {
-    const bare = [song(30, "Piece", { delivery: "SPOKEN", joinsNext: true }), segment({ workId: 31, workTitle: "Other", joinsNext: true }), song(30, "Piece", { delivery: "SPOKEN" })];
-    const piece = buildDetailsRows([set(bare)], new Map())[0].rows[0].piece!;
-    expect(piece.blocks[1]).toMatchObject({ kind: "woven", sung: "passages not noted" });
-  });
-
-  it("renders every row of a piece whose first stretch is spoken and does not count", () => {
-    const rows = [
-      song(40, "Recited", { delivery: "SPOKEN", workCounts: false, joinsNext: true }),
-      song(41, "Woven", { joinsNext: true }),
-      song(40, "Recited", { delivery: "SPOKEN", workCounts: false }),
-    ];
-    const found = buildDetailsRows([set(rows)], new Map())[0].rows;
-    expect(found.map((row) => row.kind)).toEqual(["piece"]);
-    expect(found[0].piece?.blocks.map((block) => block.kind)).toEqual(["stretch", "woven", "stretch"]);
   });
 });

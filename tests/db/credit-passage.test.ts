@@ -1,10 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
-import { applyChanges, previewChanges } from "../support/agent-writes";
-import { getRecord } from "@/lib/data/records";
+import { previewChanges } from "../support/agent-writes";
 import { addUser } from "@/lib/data/users";
 import { getPrisma } from "@/lib/db";
-import { formatPreview } from "@/lib/changes/preview-format";
 import { resetDatabase } from "../support/reset-database";
 
 const db = getPrisma();
@@ -56,31 +54,6 @@ function creditFields(s: Setup, extra: Record<string, unknown>) {
 }
 
 describe("credit for one passage (item 123)", () => {
-  it("previews, applies and reads back a credit for one passage", async () => {
-    const s = await setup();
-    const preview = await previewChanges(agentId, {
-      evidence: evidence(),
-      edits: [{ op: "create", type: "Credit", fields: creditFields(s, { workId: s.workId, passageId: s.passageId }) }],
-    });
-    expect(preview.warnings).toEqual([]);
-    expect(formatPreview(preview)).toContain("verse 2");
-    expect(await db.credit.count()).toBe(0);
-    await applyChanges(agentId, preview.token as string);
-    const credit = await db.credit.findFirstOrThrow();
-    expect(credit.passageId).toBe(s.passageId);
-    const read = await getRecord("Credit", { id: credit.id });
-    expect(read.passageId).toBe(s.passageId);
-  });
-
-  it("still allows a credit with no passage", async () => {
-    const s = await setup();
-    const preview = await previewChanges(agentId, {
-      evidence: evidence(),
-      edits: [{ op: "create", type: "Credit", fields: creditFields(s, { workId: s.workId }) }],
-    });
-    await applyChanges(agentId, preview.token as string);
-    expect((await db.credit.findFirstOrThrow()).passageId).toBeNull();
-  });
 
   it("refuses a passage from a different work", async () => {
     const s = await setup();
@@ -90,60 +63,5 @@ describe("credit for one passage (item 123)", () => {
         edits: [{ op: "create", type: "Credit", fields: creditFields(s, { workId: s.workId, passageId: s.otherPassageId }) }],
       }),
     ).rejects.toThrow(/belongs to another work/);
-  });
-
-  it("refuses a passage on a credit for a version, which names no work", async () => {
-    const s = await setup();
-    const entity = await db.entity.create({ data: { kind: "VERSION" } });
-    await db.version.create({ data: { id: entity.id, workId: s.workId, name: "Synthetic version" } });
-    await expect(
-      previewChanges(agentId, {
-        evidence: evidence(),
-        edits: [{ op: "create", type: "Credit", fields: creditFields(s, { versionId: entity.id, passageId: s.passageId }) }],
-      }),
-    ).rejects.toThrow(/must also name the work/);
-  });
-
-  it("refuses an update that moves the credit to another work and keeps the passage", async () => {
-    const s = await setup();
-    const make = await previewChanges(agentId, {
-      evidence: evidence(),
-      edits: [{ op: "create", type: "Credit", fields: creditFields(s, { workId: s.workId, passageId: s.passageId }) }],
-    });
-    await applyChanges(agentId, make.token as string);
-    const credit = await db.credit.findFirstOrThrow();
-    await expect(
-      previewChanges(agentId, {
-        evidence: evidence(),
-        edits: [{ op: "update", type: "Credit", id: credit.id, rev: credit.rev, fields: { workId: s.otherWorkId } }],
-      }),
-    ).rejects.toThrow(/belongs to another work/);
-  });
-
-  it("refuses moving a passage that has credits to another work", async () => {
-    const s = await setup();
-    const make = await previewChanges(agentId, {
-      evidence: evidence(),
-      edits: [{ op: "create", type: "Credit", fields: creditFields(s, { workId: s.workId, passageId: s.passageId }) }],
-    });
-    await applyChanges(agentId, make.token as string);
-    const passage = await db.passage.findUniqueOrThrow({ where: { id: s.passageId } });
-    await expect(
-      previewChanges(agentId, {
-        evidence: evidence(),
-        edits: [{ op: "update", type: "Passage", id: passage.id, rev: passage.rev, fields: { workId: s.otherWorkId } }],
-      }),
-    ).rejects.toThrow(/cannot move to another work/);
-  });
-
-  it("still allows moving a passage with no credits", async () => {
-    const s = await setup();
-    const passage = await db.passage.findUniqueOrThrow({ where: { id: s.otherPassageId } });
-    const preview = await previewChanges(agentId, {
-      evidence: evidence(),
-      edits: [{ op: "update", type: "Passage", id: passage.id, rev: passage.rev, fields: { workId: s.workId } }],
-    });
-    await applyChanges(agentId, preview.token as string);
-    expect((await db.passage.findUniqueOrThrow({ where: { id: passage.id } })).workId).toBe(s.workId);
   });
 });

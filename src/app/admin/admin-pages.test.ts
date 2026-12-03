@@ -56,12 +56,6 @@ describe("admin pages, signed out", () => {
     });
   });
 
-  it("finds the admin pages from the files", () => {
-    expect(pages).toContain("page.tsx");
-    expect(pages).toContain("shows/[id]/edit/page.tsx");
-    expect(pages.length).toBeGreaterThanOrEqual(10);
-  });
-
   it.each(pages)("%s sends the visitor to sign in and reads no data", async (file) => {
     const mod = await PAGE_MODULES[`./${file}`]();
     const props = { params: paramsOf(file), searchParams: Promise.resolve({}) };

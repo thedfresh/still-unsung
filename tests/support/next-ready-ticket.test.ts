@@ -64,29 +64,6 @@ function run(url: string, env: Record<string, string> = {}) {
 }
 
 describe("next-ready-ticket", () => {
-  it("asks Jira, as the agent, for its Ready tickets oldest first, and starts a run for the first", async () => {
-    const { url, dispatches, calls } = await setup({ issues: [issue("HSA-10", ["Fable"]), issue("HSA-11"), issue("HSA-12")] });
-    await run(url);
-    expect(calls).toHaveLength(1);
-    expect(calls[0].name).toBe("searchJiraIssuesUsingJql");
-    expect(calls[0].args.jql).toBe(
-      "project = HSA AND status = Ready AND assignee = currentUser() ORDER BY statusCategoryChangedDate ASC, key ASC",
-    );
-    expect(dispatches).toEqual([{ ref: "main", inputs: { ticket: "HSA-10", model: "fable", tried: "HSA-1" } }]);
-  });
-
-  it("skips the ticket of this run and the tickets of earlier runs in the chain", async () => {
-    const { url, dispatches } = await setup({ issues: [issue("HSA-1"), issue("HSA-2"), issue("HSA-3", ["opus"])] });
-    await run(url, { TICKET: "HSA-1", TRIED: "HSA-2" });
-    expect(dispatches).toEqual([{ ref: "main", inputs: { ticket: "HSA-3", model: "opus", tried: "HSA-2,HSA-1" } }]);
-  });
-
-  it("starts nothing when the queue is empty", async () => {
-    const { url, dispatches } = await setup({ issues: [issue("HSA-1")] });
-    const out = await run(url);
-    expect(dispatches).toEqual([]);
-    expect(out).toContain("queue is empty");
-  });
 
   it("starts nothing when another ticket run is waiting or running", async () => {
     const { url, dispatches } = await setup({
@@ -99,30 +76,5 @@ describe("next-ready-ticket", () => {
     const out = await run(url);
     expect(dispatches).toEqual([]);
     expect(out).toContain("continues the queue");
-  });
-
-  it("ignores finished runs and comment runs", async () => {
-    const { url, dispatches } = await setup({
-      issues: [issue("HSA-2")],
-      runs: [
-        { id: 90, event: "workflow_dispatch", status: "completed" },
-        { id: 91, event: "issue_comment", status: "in_progress" },
-      ],
-    });
-    await run(url);
-    expect(dispatches).toHaveLength(1);
-  });
-
-  it("prints the dispatch and sends nothing in a dry run", async () => {
-    const { url, dispatches } = await setup({ issues: [issue("HSA-2")] });
-    const out = await run(url, { DRY_RUN: "true" });
-    expect(dispatches).toEqual([]);
-    expect(out).toContain('"ticket":"HSA-2"');
-  });
-
-  it("fails when Jira refuses the login, instead of reporting an empty queue", async () => {
-    const { url, dispatches } = await setup({ issues: [issue("HSA-2")] });
-    await expect(run(url, { JIRA_TOKEN: "wrong-token" })).rejects.toThrow(/searching Jira failed: .*401/);
-    expect(dispatches).toEqual([]);
   });
 });

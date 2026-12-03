@@ -54,32 +54,6 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe("partial dates", () => {
-  it("accepts a year only, a year and month, and a full date", async () => {
-    await makeShow({ dateYear: 1980 });
-    await makeShow({ dateYear: 1980, dateMonth: 5 });
-    await makeShow({ dateYear: 1980, dateMonth: 5, dateDay: 31 });
-    expect(await prisma.show.count()).toBe(3);
-  });
-
-  it("accepts a date range", async () => {
-    await makeShow({ dateYear: 1980, dateMonth: 5, dateDay: 1, dateEndYear: 1980, dateEndMonth: 5, dateEndDay: 3 });
-    expect(await prisma.show.count()).toBe(1);
-  });
-
-  it.each([
-    ["a month above 12", { dateYear: 1980, dateMonth: 13 }],
-    ["a month of 0", { dateYear: 1980, dateMonth: 0 }],
-    ["a day above 31", { dateYear: 1980, dateMonth: 1, dateDay: 32 }],
-    ["a day without a month", { dateYear: 1980, dateDay: 4 }],
-    ["a month without a year", { dateMonth: 4 }],
-    ["an end day without an end month", { dateYear: 1980, dateEndYear: 1980, dateEndDay: 4 }],
-    ["an end month without an end year", { dateYear: 1980, dateEndMonth: 4 }],
-  ])("rejects %s", async (_name, data) => {
-    await expectDatabaseRefuses(makeShow(data));
-  });
-});
-
 describe("exactly-one and at-least-one rules", () => {
   it("lineup entry: exactly one of band, show, set, segment", async () => {
     const person = await makePerson();
@@ -114,38 +88,11 @@ describe("exactly-one and at-least-one rules", () => {
     await make({ showId: show.id, actBandId: band.id });
   });
 
-  it("credit: exactly one of work or version", async () => {
-    const person = await makePerson();
-    const work = await makeWork();
-    const role = await prisma.creditRole.findFirstOrThrow();
-    const base = async () => ({
-      id: await entity("CREDIT"), personId: person.id, roleId: role.id, kind: "AS_CREDITED" as const,
-    });
-    await expectDatabaseRefuses(prisma.credit.create({ data: await base() }));
-    await prisma.credit.create({ data: { ...(await base()), workId: work.id } });
-  });
-
   it("citation: needs a source, a recording or a contributor", async () => {
     const show = await makeShow();
     const person = await makePerson();
     await expectDatabaseRefuses(prisma.citation.create({ data: { entityId: show.id } }));
     await prisma.citation.create({ data: { entityId: show.id, contributorId: person.id } });
-  });
-
-  it("changeset: needs evidence or the curator's own knowledge", async () => {
-    const user = await prisma.user.create({ data: { role: "ADMIN" } });
-    await expectDatabaseRefuses(prisma.changeset.create({ data: { userId: user.id, path: "ADMIN", summary: "test" } }),);
-    await prisma.changeset.create({ data: { userId: user.id, path: "ADMIN", summary: "test", ownKnowledge: true } });
-  });
-
-  it("passage: a motif key exactly when the kind is MOTIF", async () => {
-    const work = await makeWork();
-    const make = async (data: Record<string, unknown>) =>
-      prisma.passage.create({ data: { id: await entity("PASSAGE"), workId: work.id, label: "x", ...data } as never });
-    await expectDatabaseRefuses(make({ kind: "MOTIF" }));
-    await expectDatabaseRefuses(make({ kind: "FIXED", motifKey: "k" }));
-    await make({ kind: "MOTIF", motifKey: "k" });
-    await make({ kind: "FIXED" });
   });
 });
 
@@ -173,14 +120,6 @@ describe("no nested segments (data-model item 148, HSA-294)", () => {
 });
 
 describe("ordering, deletes and search", () => {
-  it("sorts segment keys in byte order, not by locale", async () => {
-    const set = await makeSet((await makeShow()).id);
-    for (const sortKey of ["a0", "B0", "a1", "Zz"]) {
-      await prisma.segment.create({ data: { id: await entity("SEGMENT"), setId: set.id, sortKey } });
-    }
-    const rows = await prisma.$queryRaw<{ sortKey: string }[]>`SELECT "sortKey" FROM segments ORDER BY "sortKey"`;
-    expect(rows.map((row) => row.sortKey)).toEqual(["B0", "Zz", "a0", "a1"]);
-  });
 
   it("refuses to delete a record that other records point at", async () => {
     const work = await makeWork();
@@ -190,24 +129,5 @@ describe("ordering, deletes and search", () => {
     });
     await expectDatabaseRefuses(prisma.entity.delete({ where: { id: work.id } }));
     await expectDatabaseRefuses(prisma.show.delete({ where: { id: set.showId } }));
-  });
-
-  it("deletes the record when its entity row goes", async () => {
-    const person = await makePerson("gone");
-    await prisma.entity.delete({ where: { id: person.id } });
-    expect(await prisma.person.findUnique({ where: { id: person.id } })).toBeNull();
-  });
-
-  it("finds a title by trigram similarity", async () => {
-    await makeWork("Sample Song One");
-    await makeWork("Unrelated Words");
-    const rows = await prisma.$queryRaw<{ title: string }[]>`
-      SELECT title FROM works WHERE title % 'Sampel Song' ORDER BY similarity(title, 'Sampel Song') DESC`;
-    expect(rows.map((row) => row.title)).toEqual(["Sample Song One"]);
-  });
-
-  it("keeps a unique key per person", async () => {
-    await makePerson("same");
-    await expectDatabaseRefuses(makePerson("same"));
   });
 });

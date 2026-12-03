@@ -14,8 +14,4 @@ describe("sourcesLine", () => {
       ]),
     ).toEqual(["audience recording, listened", "poster", "contributor's report", "source", "recording"]);
   });
-
-  it("is empty when the show has no citation, so the page shows no line", () => {
-    expect(sourcesLine([])).toEqual([]);
-  });
 });

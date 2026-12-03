@@ -9,67 +9,10 @@ async function noSidewaysScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-/** Today's month and day in New York, as the home page takes it. */
-function todayInNewYork(): { month: number; day: number } {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "numeric", day: "numeric" }).formatToParts(new Date());
-  const part = (type: string) => Number(parts.find((one) => one.type === type)?.value);
-  return { month: part("month"), day: part("day") };
-}
 
 // Each test runs at phone, tablet and desktop widths (the projects in playwright.config.ts).
 // Other tests write shows too, so each test filters to its own invented place, names or year.
 test.describe("public show list and period pages", () => {
-  test("the list shows compact setlists, filters in the address and leaks nothing private", async ({ page, request }) => {
-    const fixture = await seedShowList();
-    const path = `/shows?place=${encodeURIComponent(fixture.names.testville)}`;
-
-    const html = await (await request.get(path)).text();
-    for (const secret of fixture.secret) expect(html, secret).not.toContain(secret);
-    expect(html).toContain(fixture.names.alpha);
-
-    await page.goto(path);
-    await expect(page.getByRole("heading", { level: 1, name: "Shows" })).toBeVisible();
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/shows$/);
-    await expect(page.getByRole("status")).toContainText("3 shows");
-    await expect(page.getByRole("link", { name: fixture.names.testville })).toHaveAttribute("href", `/places/testville-${fixture.tag}`);
-    const card = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: `March 1, ${fixture.year}` }) });
-    await expect(card.getByRole("heading", { level: 3 }).getByRole("link")).toHaveAttribute("href", `/shows/${fixture.shows[2]}`);
-    await expect(card.getByRole("link", { name: fixture.names.alpha })).toHaveAttribute("href", `/songs/${fixture.slugs.alpha}`);
-    await expect(card.getByRole("link", { name: fixture.names.bandA })).toHaveAttribute("href", `/bands/${fixture.slugs.bandA}`);
-    await expect(card).toContainText("runs into");
-    await expect(card).toContainText(`Also a fragment of ${fixture.names.gamma}.`);
-    await expect(page.getByRole("heading", { level: 2, name: String(fixture.year) }).getByRole("link")).toHaveAttribute("href", `/${fixture.year}`);
-    expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
-    await noSidewaysScroll(page);
-
-    // The form is a plain GET form: a song name and a band chip become part of the address.
-    await page.getByLabel("Song", { exact: true }).fill(fixture.names.otherAlpha);
-    await page.getByRole("button", { name: "Find shows" }).click();
-    await expect(page).toHaveURL(/song=Other\+Alpha/);
-    await expect(page.getByRole("status")).toContainText("2 shows");
-    await page.getByRole("checkbox", { name: /Bands he sat in with \(1\)/ }).check();
-    await page.getByRole("button", { name: "Find shows" }).click();
-    await expect(page).toHaveURL(/band=sat-in/);
-    await expect(page.getByRole("status")).toContainText("1 show");
-    await expect(page.getByRole("heading", { level: 3, name: new RegExp(`May 20, ${fixture.year}`) })).toBeVisible();
-  });
-
-  test("a band or person finds member and guest shows; the extra shows come on request", async ({ page }) => {
-    const fixture = await seedShowList();
-    await page.goto(`/shows?who=${encodeURIComponent(fixture.names.jane)}`);
-    await expect(page.getByRole("status")).toContainText("2 shows");
-    await expect(page.getByRole("link", { name: fixture.names.jane })).toHaveAttribute("href", `/people/jane-member-${fixture.tag}`);
-    await page.getByRole("checkbox", { name: /Also list the shows that do not count/ }).check();
-    await page.getByRole("button", { name: "Find shows" }).click();
-    await expect(page).toHaveURL(/all=1/);
-    await expect(page.getByRole("status")).toContainText("3 shows");
-    await expect(page.getByText("Canceled", { exact: true })).toBeVisible();
-    await page.goto(`/shows?who=${encodeURIComponent(fixture.names.gus)}`);
-    await expect(page.getByRole("status")).toContainText("1 show");
-    await page.goto("/shows?song=no-song-has-this-name-at-all");
-    await expect(page.getByText("No song in the archive has that title or name.")).toBeVisible();
-  });
 
   test("a year page lists the year by month; addresses that are not a period are a 404", async ({ page, request }) => {
     const fixture = await seedShowList();
@@ -102,17 +45,6 @@ test.describe("public show list and period pages", () => {
     for (const bad of [`/${year}-13`, `/${year}--${year - 1}`, `/${year}-02-30`, "/12345"]) {
       expect((await request.get(bad)).status(), bad).toBe(404);
     }
-  });
-
-  test("the home page shows the shows on this day with the same card", async ({ page }) => {
-    const fixture = await seedShowList({ on: todayInNewYork() });
-    await page.goto("/");
-    const section = page.getByRole("region", { name: /On this day/ });
-    await expect(section.getByRole("link", { name: new RegExp(`, ${fixture.year}`) }).first()).toBeVisible();
-    await expect(section.getByRole("link", { name: fixture.names.beta }).first()).toBeVisible();
-    await expect(section.getByRole("link", { name: /on this day|shows on|The show on/ }).last()).toHaveAttribute("href", `/shows?on=${fixture.on}`);
-    expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
-    await noSidewaysScroll(page);
   });
 
   test("the plain list is indexed and in the sitemap with the year pages", async ({ page, request, baseURL }) => {

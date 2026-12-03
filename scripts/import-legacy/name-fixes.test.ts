@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkNameFixes, creditFullName, markFixUsed, nameFixesFrom, noNameFixes, trackFixUse, unmatchedFixes } from "./name-fixes.ts";
+import { checkNameFixes, creditFullName, markFixUsed, nameFixesFrom, trackFixUse, unmatchedFixes } from "./name-fixes.ts";
 import { SUMMARY_LIMIT, stageTalkSegments } from "./stage-talk.ts";
 
 // Invented entries only: the real reviewed list is private.
@@ -10,27 +10,11 @@ const fixes = nameFixesFrom({
 });
 
 describe("the reviewed list", () => {
-  it("reads each export into its field, and a missing export as an empty list", () => {
-    expect(fixes.creditFullNames.size).toBe(2);
-    expect(fixes.whitegumPages.size).toBe(0);
-    expect(noNameFixes().billActs.size).toBe(0);
-  });
-
-  it("reports an export it does not read, and refuses one that is not a Map", () => {
-    const ignored: string[] = [];
-    nameFixesFrom({ WHITEGUM_LINKS: new Map() }, (names) => ignored.push(...names));
-    expect(ignored).toEqual(["WHITEGUM_LINKS"]);
-    expect(() => nameFixesFrom({ BILLED_AS: [[1, "x"]] })).toThrow(/not a Map/);
-  });
 
   it("finds a credit fix only on its own song", () => {
     expect(creditFullName(fixes, "songs:1:musicBy", "smith")).toBe("Alice Smith");
     expect(creditFullName(fixes, "songs:2:musicBy", "smith")).toBeUndefined();
     expect(creditFullName(fixes, "musicians:1", "smith")).toBeUndefined();
-  });
-
-  it("finds no mistakes in a sound list", () => {
-    expect(checkNameFixes(fixes)).toEqual([]);
   });
 
   it("reports the mistakes that would make the import skip or misread a fix", () => {
@@ -62,56 +46,7 @@ describe("fixes that matched nothing (HSA-205)", () => {
   });
 });
 
-describe("added segments (review list 18)", () => {
-  it("reports a segment with no work, with both, and with a work not in OUTSIDE_WORKS", () => {
-    const bad = nameFixesFrom({ ADDED_SEGMENTS: new Map([[1, [{ where: "after" }, { where: "before", song: 2, work: "x" }, { where: "after", work: "nope" }]]]) });
-    expect(checkNameFixes(bad)).toEqual([
-      "ADDED_SEGMENTS 1 segment 1: needs a song or a work, not both",
-      "ADDED_SEGMENTS 1 segment 2: needs a song or a work, not both",
-      'ADDED_SEGMENTS 1 segment 2: "x" is not in OUTSIDE_WORKS',
-      'ADDED_SEGMENTS 1 segment 3: "nope" is not in OUTSIDE_WORKS',
-    ]);
-  });
-});
-
-describe("suite parts (review list 09)", () => {
-  it("reports a part listed twice, a key not in NEW_WORKS and a new work with no words credit", () => {
-    const bad = nameFixesFrom({
-      NEW_WORKS: new Map([["part", { title: "Part", words: [] }]]),
-      SUITE_PARTS: new Map([["Suite", [1, 1, "missing", "part"]]]),
-    });
-    expect(checkNameFixes(bad)).toEqual([
-      "NEW_WORKS part: needs a words credit",
-      "SUITE_PARTS Suite: a part is listed twice",
-      'SUITE_PARTS Suite: "missing" is not in NEW_WORKS',
-    ]);
-  });
-});
-
 describe("stage-talk fixes (review list 03)", () => {
-  it("reports a fix the import could not apply", () => {
-    const bad = nameFixesFrom({
-      STAGE_TALK: new Map([
-        [1, { summary: true, pieces: [{ words: "a" }] }],
-        [2, { pieces: [] }],
-        [3, { pieces: [{ words: "a", song: 4 }, { given: true }, { song: 4, speaker: "audience" }] }],
-        [4, { pieces: [{ words: "a", summary: "a" }, { summary: "b", sung: true }, { summary: "c", work: "nope", quotes: "poem" }] }],
-      ]),
-      OUTSIDE_WORKS: new Map([["poem", { title: "A Poem", kind: "poem" }]]),
-    });
-    expect(checkNameFixes(bad)).toEqual([
-      "STAGE_TALK 1: both summary and pieces",
-      "STAGE_TALK 2: pieces is empty",
-      "STAGE_TALK 3 piece 1: needs one of words, summary or a song",
-      "STAGE_TALK 3 piece 2: needs one of words, summary or a song",
-      'STAGE_TALK 3 piece 2: "given" without words',
-      "STAGE_TALK 3 piece 3: a played song has no speaker, cut start or work",
-      "STAGE_TALK 4 piece 1: needs one of words, summary or a song",
-      'STAGE_TALK 4 piece 2: "sung" or "extent" without a work',
-      'STAGE_TALK 4 piece 3: "nope" is not in OUTSIDE_WORKS',
-      'OUTSIDE_WORKS poem: needs an author or "traditional", not both',
-    ]);
-  });
 
   it("keeps the old text as the words as heard, or as the summary", () => {
     expect(stageTalkSegments(7, "Some words.", undefined)).toEqual([{ legacyId: "show_banter:7", index: 0, summary: null, words: "Some words.", piece: null }]);

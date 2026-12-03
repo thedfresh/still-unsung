@@ -1,12 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { searchPicker } from "@/lib/data/picker";
 import { forShow } from "@/lib/data/setlist";
-import { find, suggest } from "@/lib/data/search";
-import { searchRecords } from "@/lib/data/records";
-import { listPublicSongs } from "@/lib/data/public/work-list";
-import { searchWorkSuggestions } from "@/lib/data/work-suggestions";
+import { suggest } from "@/lib/data/search";
 import { getPrisma } from "@/lib/db";
-import { parseQuery, songListParamsSchema } from "@/lib/validation/song-list";
 import { resetDatabase } from "../support/reset-database";
 import { addSetlist, addShow, entity, listValue, row, songWorkKind } from "../support/show-builder";
 
@@ -67,39 +62,6 @@ describe("search results and suggestions", () => {
     expect(found).toContain("Pine Road (Alder/Birch)");
     // The last name of a person with none stored is the last word of the name.
     expect(found).toContain("pine road (Cedar)");
-  });
-
-  it("adds traditional for a traditional work, and nothing for a work with no credits", async () => {
-    const found = await labels("pine road");
-    expect(found).toContain("Pine Road (traditional)");
-    expect(found).toContain("Pine Road");
-  });
-
-  it("leaves a unique title plain, and ignores a private work", async () => {
-    expect(await labels("lone tune")).toEqual(["Lone Tune"]);
-    expect(await labels("echo lane")).toEqual(["Echo Lane"]);
-  });
-
-  it("gives the same labels on the results page", async () => {
-    const group = (await find("pine road", db)).groups.find((one) => one.kind === "work");
-    expect(group?.items.map((item) => item.label)).toContain("Pine Road (Alder/Birch)");
-  });
-});
-
-describe("the other places a song is picked", () => {
-  it("adds the writers in the admin picker, the setlist suggestions and the MCP search", async () => {
-    expect((await searchPicker("work", "pine road", db)).map((choice) => choice.label)).toContain("Pine Road (Alder/Birch)");
-    const suggestions = await searchWorkSuggestions("pine road", db);
-    expect(suggestions.map((one) => one.listLabel)).toContain("Pine Road (Alder/Birch)");
-    // The row of a setlist keeps the plain title.
-    expect(suggestions.every((one) => one.label.toLowerCase() === "pine road")).toBe(true);
-    const hits = await searchRecords({ type: "Work", query: "pine road" });
-    expect(hits.map((hit) => hit.label)).toContain('Work "Pine Road (Alder/Birch)"');
-  });
-
-  it("adds the writers in the public song list", async () => {
-    const list = await listPublicSongs(parseQuery(songListParamsSchema, { q: "pine road" }), db);
-    expect(list.rows.map((one) => one.title)).toContain("Pine Road (Alder/Birch)");
   });
 });
 

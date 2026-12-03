@@ -56,15 +56,6 @@ function run(url: string, env: Record<string, string> = {}) {
 const transitions = (calls: ToolCall[]) => calls.filter((c) => c.name === "transitionJiraIssue");
 
 describe("claim-ticket", () => {
-  it("moves a Ready ticket assigned to the agent to In Progress", async () => {
-    const { url, calls } = await setup({ status: "Ready", assignee: AGENT });
-    const { code, out } = await run(url);
-    expect(code).toBe(0);
-    expect(out).toContain("moved from Ready to In Progress");
-    expect(transitions(calls)).toEqual([
-      { name: "transitionJiraIssue", args: { cloudId: "dfresh.atlassian.net", issueIdOrKey: "HSA-7", transitionName: "In Progress" } },
-    ]);
-  });
 
   it("stops the run, changing nothing, when the ticket is not Ready", async () => {
     const { url, calls } = await setup({ status: "In Progress", assignee: AGENT });
@@ -72,35 +63,5 @@ describe("claim-ticket", () => {
     expect(code).toBe(1);
     expect(out).toContain("HSA-7 is In Progress, not Ready");
     expect(transitions(calls)).toEqual([]);
-  });
-
-  it("stops the run, changing nothing, when the ticket is assigned to someone else", async () => {
-    const { url, calls } = await setup({ status: "Ready", assignee: "someone-else" });
-    const { code, out } = await run(url);
-    expect(code).toBe(1);
-    expect(out).toContain("not to the agent");
-    expect(transitions(calls)).toEqual([]);
-  });
-
-  it("checks but moves nothing in a dry run", async () => {
-    const { url, calls } = await setup({ status: "Ready", assignee: AGENT });
-    const { code, out } = await run(url, { DRY_RUN: "true" });
-    expect(code).toBe(0);
-    expect(out).toContain("Dry run");
-    expect(transitions(calls)).toEqual([]);
-  });
-
-  it("stops the run when Jira refuses the login", async () => {
-    const { url } = await setup({ status: "Ready", assignee: AGENT });
-    const { code, out } = await run(url, { JIRA_TOKEN: "wrong-token" });
-    expect(code).toBe(1);
-    expect(out).toContain("401");
-  });
-
-  it("refuses a key that is not an HSA key", async () => {
-    const { url, calls } = await setup({ status: "Ready", assignee: AGENT });
-    const { code } = await run(url, { TICKET: "bad" });
-    expect(code).toBe(1);
-    expect(calls).toEqual([]);
   });
 });

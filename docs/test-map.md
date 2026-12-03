@@ -2,7 +2,9 @@
 
 This map names the one test that keeps each rule. A rule is a decision of the design: the data
 layer (architecture sections 2.1 to 2.17), the write path (sections 3.1 to 3.8) and the leak test.
-Every test that is not in this map is deleted in the second step of the pruning work.
+The maintainer approved the map on the pull request, with one change: the legacy import keeps every
+test that encodes a reviewed decision (rows 3.7-j to 3.7-ak). Every test that is not in this map is
+deleted in this pull request (the second step of the pruning work).
 
 ## How to read the map
 
@@ -25,10 +27,11 @@ Lines are counted with `wc -l` on tracked files: test code is everything under `
 |---|---|---|---|
 | Before (2026-12-03) | 20,820 | 28,029 | 0.74 |
 | Goal | under 14,014 | | under 0.5 |
-| Estimate with this map | about 8,600 | 28,029 | about 0.31 |
+| After the deletions | 8,684 | 28,029 | 0.31 |
 
-The estimate removes each test that is not in the map, with its lines, and every support file
-that no kept test imports. It keeps the shared setup at the top of each file.
+The deletions removed each test that is not in the map, with the helpers that only those tests used,
+and every file that no kept test imports. Two seed helpers moved to `tests/support/seed-basics.ts`
+so that the copy detector finds no new copy.
 
 ## 2.1 visibility
 
@@ -365,6 +368,34 @@ Not built (left to later work). No rule to keep.
 | 3.7-g | The ten spurious shows with no show type get "public performance". | — (a test asserts the old rule; see *Open points*) | |
 | 3.7-h | No show groups: each becomes an event name and kind on its shows. | — (tests assert the old rule; see *Open points*) | |
 | 3.7-i | The credits guide page gets the names of the old site's contributors. | — | |
+| 3.7-j | A reported reviewed fix that matched nothing is listed; one that applied is not (HSA-205). | `tests/db/import-legacy.test.ts` → "reports a reviewed fix that matched nothing, and not one that applied (HSA-205)" | db |
+| 3.7-k | The reviewed list's show certainties apply, and the show leaves list 15 (item 129). | `tests/db/import-legacy.test.ts` → "applies the reviewed show certainties and takes the show off list 15 (item 129)" | db |
+| 3.7-l | A reviewed work certainty and played certainty reach a segment (items 126, 129). | `tests/db/import-legacy.test.ts` → "applies a reviewed work certainty and played certainty to a segment (items 126, 129)" | db |
+| 3.7-m | An uncertain song stays a work; the certainty of its other segments is left alone (item 105). | `tests/db/import-legacy.test.ts` → "keeps an uncertain song as a work and leaves its other segments' certainty alone (item 105)" | db |
+| 3.7-n | The reviewed list's stage-talk fixes apply (items 64, 111, 128). | `tests/db/import-legacy.test.ts` → "applies the stage-talk fixes from review list 03 (items 64, 111, 128)" | db |
+| 3.7-o | The reviewed list adds a tease before a performance and a quote after it (review list 18). | `tests/db/import-legacy.test.ts` → "adds a tease before a performance and a quote after it, as fragments (review list 18)" | db |
+| 3.7-p | Note lists feed quotes and teases that Hunter does not play. | `tests/db/import-legacy.test.ts` → "feeds the new note lists: quotes and teases, reported, Hunter does not play; an album note stays a note" | db |
+| 3.7-q | Hunter is absent for the shows and segments of the lineup rule (solo Hunter). | `tests/db/import-legacy.test.ts` → "drops a lineup row that repeats the band, keeps an exception, and marks the others absent for solo Hunter" | db |
+| 3.7-r | A reviewed credit marked with "?" is possible (review list 08). | `tests/db/import-legacy.test.ts` → "credits a name marked with ? as possible (review list 08)" | db |
+| 3.7-s | A name on the review list makes no credit and is listed (item 121). | `tests/db/import-legacy.test.ts` → "makes no credit for a name on the review list, and lists it (item 121)" | db |
+| 3.7-t | The reviewed list orders a fixed suite's parts (review list 09). | `tests/db/import-legacy.test.ts` → "orders a fixed suite's parts from the reviewed list, with a part no tag names and a new work (review list 09)" | db |
+| 3.7-u | A concept album's tracks follow its suite order (review list 09). | `tests/db/import-legacy.test.ts` → "makes a concept album's tracks from its suite order, keeping a track number it has (review list 09)" | db |
+| 3.7-v | The reviewed list corrects an interview show's content type and gives its show type. | `tests/db/import-legacy.test.ts` → "makes no interview of a show whose content type the reviewed list corrects, and takes its show type from the list" | db |
+| 3.7-w | An interview show gets the type Interview (item 96). | `tests/db/import-legacy.test.ts` → "gives an interview show the type Interview, whatever its old event type (item 96)" | db |
+| 3.7-x | A season date loses its month; a time of day moves to the time label (item 22). | `tests/db/import-legacy.test.ts` → "clears the month of a season date and moves a time of day to the time label (item 22)" | db |
+| 3.7-y | The sets of a Poetry Reading show get the Reading set type (item 16). | `tests/db/import-legacy.test.ts` → "gives the sets of a Poetry Reading show the Reading set type (item 16)" | db |
+| 3.7-z | An imported show is not public in any public read (item 120). | `tests/db/import-legacy.test.ts` → "is not public in any public read of a show (item 120)" | db |
+| 3.7-aa | A contributor line leaves the public note for the show archive (items 119, 120). | `tests/db/import-legacy.test.ts` → "moves a contributor line out of the public note and into the show archive (items 119, 120)" | db |
+| 3.7-ab | An interview's segment takes the show's private setting. | `tests/db/import-legacy.test.ts` → "puts an interview in the show's existing set, and gives its segment the show's private setting" | db |
+| 3.7-ac | The import writes the agent import rules page private (HSA-219). | `tests/db/import-legacy.test.ts` → "writes the agent import rules page from the rules file, private (HSA-219)" | db |
+| 3.7-ad | Every old slug gets an address. | `tests/db/import-legacy.test.ts` → "makes an address for every old slug" | db |
+| 3.7-ae | A festival edition is named as billed without its year; the year stays in its address (HSA-191). | `tests/db/import-legacy.test.ts` → "names a festival edition as billed, without its year, and keeps the year in its address (HSA-191)" | db |
+| 3.7-af | The reviewed list is read; a credit fix applies only on its own song. | `scripts/import-legacy/name-fixes.test.ts` → "finds a credit fix only on its own song" | unit |
+| 3.7-ag | A reviewed fix counts as used when a lookup finds it or it is marked by hand; the rest are listed (HSA-205). | `scripts/import-legacy/name-fixes.test.ts` → "counts a lookup that finds an entry, or a use marked by hand, and lists the rest" | unit |
+| 3.7-ah | A stage-talk fix keeps the old text as words as heard, or as the summary. | `scripts/import-legacy/name-fixes.test.ts` → "keeps the old text as the words as heard, or as the summary" | unit |
+| 3.7-ai | A stage-talk fix splits a row into pieces found in order. | `scripts/import-legacy/name-fixes.test.ts` → "splits a row into pieces found in order, and stops on a passage that is missing" | unit |
+| 3.7-aj | A credit marked with "?" is split off as possible (review list 08). | `scripts/import-legacy/rules.test.ts` → "credits a name marked with ? as possible" | unit |
+| 3.7-ak | A season date and a time of day are read from the written date (item 22). | `scripts/import-legacy/rules.test.ts` → "reads season dates and a time of day in the written date" | unit |
 
 ## 3.8 Server drafts
 
@@ -438,20 +469,17 @@ test setup. The ticket says to delete them. I propose to keep them; strike any r
 
 ## Open points
 
-1. **Rules with no test.** 30 rows above show "—". The pruning adds no test, so these stay
+1. **Rules with no test.** 30 rows above show "—". The pruning added no test, so these stay
    untested.
-2. **Tests of an old rule.** Four import tests in `tests/db/import-legacy.test.ts` assert what the
-   design has since replaced. They are not in the map, so the second step deletes them:
-   - "makes an errata show spurious and gives it no type": the design gives these shows the type
-     "public performance".
-   - "makes a festival context a show group of kind festival, not a parent place" and "makes
-     groups from venue contexts, …": the design makes no show groups.
-   - "keeps a private show private all the way down": it expects a private flag on each set and
-     segment; the design writes no flag on the parts.
-3. **The legacy import.** It keeps 5 of its 88 database tests and none of the unit tests of its
-   helper rules. The import still runs on every staging refresh until cutover. The other tests
-   prove the import's mapping choices, which are not rules of sections 2 and 3.
+2. **Tests of an old rule.** Four import tests asserted what the design has since replaced
+   (the errata show, the two show-group tests and the private-show test). They are deleted.
+3. **The legacy import** keeps 26 of its 88 database tests and 6 helper unit tests (rows 3.7-a to
+   3.7-ak). It keeps each test of a reviewed decision. The tests that only proved a mapping detail
+   are deleted. Decision D12 will change the import.
 4. **The leak test** stays at the database level, where it checks every public page's data load.
    No browser test checks a page's HTML for private text.
 5. **Support files that no test imports** but a config uses stay:
    `tests/support/fake-google-server.ts` (started by `playwright.config.ts`).
+6. **No component test is kept.** `npm run test:component` runs with `--passWithNoTests`.
+7. **`docs/CONVENTIONS.md`** named some deleted tests. Where a rule has no kept test, the entry now
+   says "unchecked: no kept test".

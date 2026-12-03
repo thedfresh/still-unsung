@@ -12,7 +12,7 @@
     "start": "next start",
     "test": "npm run test:unit && npm run test:component && npm run test:db",
     "test:unit": "vitest run --project unit",
-    "test:component": "vitest run --project component",
+    "test:component": "vitest run --project component --passWithNoTests",
     "test:db": "vitest run --project db",
     "test:e2e": "playwright test",
     "db:migrate": "prisma migrate dev",

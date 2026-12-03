@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { searchPicker } from "@/lib/data/picker";
 import { find, suggest } from "@/lib/data/search";
 import { getPrisma } from "@/lib/db";
 import { HUNTER_KEY } from "@/lib/people/hunter";
@@ -66,10 +65,6 @@ afterAll(async () => {
 const labels = async (text: string) => (await suggest(text, db)).items.map((item) => item.label);
 
 describe("one name rule", () => {
-  it("finds a name without its accents or case", async () => {
-    expect(await labels("CAFE melange")).toEqual(["Café Mélange"]);
-    expect(await labels("nunez")).toEqual(["Ana Núñez"]);
-  });
 
   it("finds a work by an other name and by a match spelling, and shows only the title", async () => {
     expect(await labels("cafe blend")).toEqual(["Café Mélange"]);
@@ -79,65 +74,12 @@ describe("one name rule", () => {
     expect(JSON.stringify(await find("kafe melanj", db))).not.toContain("Kafe");
   });
 
-  it("finds a person by an other name, a band, a place by any name and an event", async () => {
-    expect(await labels("annie")).toEqual(["Ana Núñez"]);
-    expect(await labels("invented band")).toEqual(["The Invented Band"]);
-    expect(await labels("uncle tests")).toEqual(["Uncle Test's Hall"]);
-    expect(await labels("invented fest")).toEqual(["Invented Festival"]);
-  });
-
-  it("links a record to its address", async () => {
-    const [item] = (await suggest("melange", db)).items;
-    expect(item).toMatchObject({ kindWord: "Song", href: "/songs/cafe-melange" });
-  });
-
   it("never finds a private record, by name, other name or match spelling", async () => {
     for (const text of ["hidden", "hiddn waltz", "secret sam", "secret"]) {
       expect(await labels(text), text).toEqual([]);
       const found = await find(text, db);
       expect(found.groups, text).toEqual([]);
     }
-  });
-});
-
-describe("dates in the forms readers type", () => {
-  it.each(["1980-02-04", "2/4/80", "2/4/1980", "Feb 4 1980", "February 4, 1980", "4 Feb 1980"])("finds the public shows of the day from %s", async (text) => {
-    const found = await find(text, db);
-    expect(found.shows.map((show) => show.id)).toEqual([ids.took, ids.canceled]);
-    expect(found.date).toEqual({ words: "February 4, 1980", href: "/shows/1980-02-04" });
-  });
-
-  it("never finds a private show, and marks a canceled show", async () => {
-    const found = await find("1980-02-04", db);
-    expect(found.shows.map((show) => show.id)).not.toContain(ids.secretShow);
-    expect(found.shows.map((show) => show.notice)).toEqual([null, "Canceled"]);
-    expect(found.shows[0].label).toBe("February 4, 1980, Uncle Test's Hall");
-    expect(found.shows[0].href).toBe("/shows/1980-02-04");
-  });
-
-  it("finds a Hunter-absent show and marks it", async () => {
-    const found = await find("Mar 1 1980", db);
-    expect(found.shows).toMatchObject([{ id: ids.absent, notice: "Hunter did not perform at this show" }]);
-  });
-
-  it("finds a month and a year; a year-only show is in its year, not in a month", async () => {
-    expect((await find("1980-02", db)).shows.map((show) => show.id)).toEqual([ids.took, ids.canceled]);
-    expect((await find("1981", db)).shows.map((show) => show.id)).toEqual([ids.yearOnly]);
-    expect((await find("1981-05", db)).shows).toEqual([]);
-  });
-
-  it("a date gives its page with no query", async () => {
-    reset();
-    expect(await suggest("2/4/80", counting)).toMatchObject({ date: { href: "/shows/1980-02-04" }, items: [] });
-    expect(count()).toBe(0);
-  });
-});
-
-describe("text that folds to nothing", () => {
-  it.each(["?", "&", "日本語"])("matches no record for %s", async (text) => {
-    expect(await suggest(text, db)).toEqual({ date: null, items: [] });
-    expect(await find(text, db)).toMatchObject({ groups: [], events: [], shows: [] });
-    expect(await searchPicker("work", text, db)).toEqual([]);
   });
 });
 
@@ -157,11 +99,5 @@ describe("suggest", () => {
     const result = await suggest("cafe", counting);
     expect(result.items.map((item) => item.label)).toEqual(["Café Mélange"]);
     expect(count()).toBe(1);
-  });
-
-  it("gives nothing, with no query, for an empty text", async () => {
-    reset();
-    expect(await suggest("   ", counting)).toEqual({ date: null, items: [] });
-    expect(count()).toBe(0);
   });
 });

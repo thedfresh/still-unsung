@@ -27,9 +27,4 @@ test.describe("addresses", () => {
       expect(new URL(placeholder.headers().location, "http://x").pathname).toBe("/");
     }
   });
-
-  test("a year under /shows answers 200 and a bad date 404", async ({ request }) => {
-    expect((await request.get("/shows/1978")).status()).toBe(200);
-    expect((await request.get("/shows/1978-13")).status()).toBe(404);
-  });
 });
