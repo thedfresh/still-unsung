@@ -38,6 +38,13 @@ describe("singersOf", () => {
     expect(singersOf(input({ vocals }))).toEqual({ source: "vocal", people: vocals });
   });
 
+  it("ignores a harmony or backing entry alone, and keeps only the lead entries", () => {
+    const harmony = [{ personId: GUS, role: "HARMONY" as const }, { personId: GUS, role: "BACKING" as const }];
+    expect(singersOf(input({ vocals: harmony })).source).toBe("default");
+    const lead = { personId: MELTON, role: "LEAD" as const };
+    expect(singersOf(input({ vocals: [...harmony, lead] }))).toEqual({ source: "vocal", people: [lead] });
+  });
+
   it("keeps an unknown singer: an entry with no person still wins", () => {
     const vocals = [{ personId: null, role: "LEAD" as const }];
     expect(singersOf(input({ vocals })).source).toBe("vocal");

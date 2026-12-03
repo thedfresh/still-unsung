@@ -8,7 +8,6 @@
  * - a show the person was absent from is not an appearance.
  */
 import { memberCovers } from "@/lib/membership/lineup";
-import { datePartsOf, endDatePartsOf, mayOverlap } from "@/lib/order/date-range";
 
 export interface DateRangeParts {
   dateYear: number | null;
@@ -57,15 +56,6 @@ export interface Appearance {
   instruments: string[];
   sings: boolean;
   certainty: string;
-}
-
-/**
- * True when the member's dates cover the show's date: the one range rule's `mayOverlap`
- * (`src/lib/order/date-range.ts`). A partial date covers its whole month or year, an open end
- * runs on, and a show with no known year matches every member.
- */
-export function covers(member: DateRangeParts, show: Pick<ShowFact, "dateYear" | "dateMonth" | "dateDay">): boolean {
-  return mayOverlap(datePartsOf(show), datePartsOf(member), endDatePartsOf(member));
 }
 
 /** The counted shows grouped by band. Build it once, then give it to `appearancesOf` for each person. */

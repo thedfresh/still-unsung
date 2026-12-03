@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appearancesOf, covers, showsByBand, type LineupFact, type ShowFact } from "./appearances";
+import { appearancesOf, showsByBand, type LineupFact, type ShowFact } from "./appearances";
 
 const NONE = { dateYear: null, dateMonth: null, dateDay: null, dateEndYear: null, dateEndMonth: null, dateEndDay: null };
 
@@ -30,21 +30,6 @@ const show = (id: number, bandId: number | null, year: number | null, month: num
   dateMonth: month,
   dateDay: day,
   isHunterBand: false,
-});
-
-describe("covers", () => {
-  it("covers a partial show date by overlap, and an open end runs on", () => {
-    const member = { ...NONE, dateYear: 1976, dateEndYear: 1978, dateEndMonth: 6 };
-    expect(covers(member, { dateYear: 1977, dateMonth: null, dateDay: null })).toBe(true);
-    expect(covers(member, { dateYear: 1978, dateMonth: 6, dateDay: 30 })).toBe(true);
-    expect(covers(member, { dateYear: 1978, dateMonth: 7, dateDay: 1 })).toBe(false);
-    expect(covers({ ...NONE, dateYear: 1980 }, { dateYear: 1999, dateMonth: 1, dateDay: 1 })).toBe(true);
-    expect(covers({ ...NONE, dateYear: 1980 }, { dateYear: 1979, dateMonth: 12, dateDay: 31 })).toBe(false);
-  });
-
-  it("matches every member when the show has no known year", () => {
-    expect(covers({ ...NONE, dateYear: 1980 }, { dateYear: null, dateMonth: null, dateDay: null })).toBe(true);
-  });
 });
 
 describe("appearancesOf", () => {

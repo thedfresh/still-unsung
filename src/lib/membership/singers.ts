@@ -1,6 +1,6 @@
 /**
  * Who sang a segment (architecture 2.8, data-model items 33, 83 and 121). First found wins:
- * 1. the segment's own vocal entries;
+ * 1. the segment's own lead vocal entries (a harmony or backing entry alone settles nothing);
  * 2. the work's default singers, those who are in the lineup for the segment;
  * 3. Hunter.
  * A segment that is not sung (played, spoken, a recording played) or that has no work has no
@@ -42,7 +42,9 @@ export function isSungDelivery(delivery: string | null | undefined): boolean {
 }
 
 export function singersOf(input: SingersInput): Singers {
-  if (input.vocals.length > 0) return { source: "vocal", people: [...input.vocals] };
+  // Only a lead entry settles who sang. A harmony or backing entry alone does not.
+  const leads = input.vocals.filter((vocal) => vocal.role === "LEAD");
+  if (leads.length > 0) return { source: "vocal", people: leads };
   if (!input.isSung) return NONE;
   const present = input.defaultSingers.filter((id) => inLineup(id, input.lineup, input.at));
   if (present.length > 0) return { source: "default", people: present.map((personId) => ({ personId, role: "LEAD" })) };

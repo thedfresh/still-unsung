@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { countedPlayWhere, loadLineupFacts } from "@/lib/data/counting";
-import { allOf, visibleWhere, visibleWithin } from "@/lib/data/visibility";
+import { allOf, ENTITY_FLAG, isShown, visibleWhere, visibleWithin } from "@/lib/data/visibility";
 import { isHunterKey } from "@/lib/people/hunter";
 import type { LineupFact } from "@/lib/people/appearances";
 import { isSungDelivery, singersOf } from "@/lib/membership/singers";
@@ -34,7 +34,7 @@ export async function sangAt(db: PrismaClient, person: { id: number; key: string
     isHunter ? defaultSingersOf(db, null) : null,
     isHunter ? loadLineupFacts(db, null) : (lineup ?? loadLineupFacts(db, person.id)),
   ]);
-  const mine = { OR: [{ vocals: { some: { personId: person.id, ...visibleWithin("vocalEntry", "segment") } } }, { work: { defaultSingers: { some: { personId: person.id } } } }] };
+  const mine = { OR: [{ vocals: { some: { personId: person.id, ...visibleWithin("vocalEntry", "segment") } } }, { work: { defaultSingers: { some: { personId: person.id, ...visibleWhere("workSinger") } } } }] };
   const segments = await db.segment.findMany({
     where: allOf(countedPlayWhere(), { work: visibleWhere("work") }, isHunter ? {} : mine),
     orderBy: { id: "asc" },
@@ -42,7 +42,15 @@ export async function sangAt(db: PrismaClient, person: { id: number; key: string
       id: true,
       delivery: true,
       work: { select: { id: true, title: true, slug: true, defaultDelivery: true } },
-      set: { select: { id: true, showId: true, show: { select: { bandId: true, dateYear: true, dateMonth: true, dateDay: true, band: { select: { isHunterBand: true } } } } } },
+      // The set's band when it has its own (a public one), else the show's.
+      set: {
+        select: {
+          id: true,
+          showId: true,
+          band: { select: { id: true, isHunterBand: true, ...ENTITY_FLAG } },
+          show: { select: { bandId: true, dateYear: true, dateMonth: true, dateDay: true, band: { select: { isHunterBand: true } } } },
+        },
+      },
       vocals: { where: visibleWithin("vocalEntry", "segment"), orderBy: { id: "asc" }, select: { personId: true, role: true } },
     },
   });
@@ -51,15 +59,18 @@ export async function sangAt(db: PrismaClient, person: { id: number; key: string
     const work = segment.work;
     if (!work) continue;
     const { set } = segment;
+    const setBand = isShown(set.band) ? { bandId: set.band.id, isHunterBand: set.band.isHunterBand } : { bandId: set.show.bandId, isHunterBand: set.show.band?.isHunterBand ?? false };
     const singers = singersOf({
       vocals: segment.vocals,
       defaultSingers: defaults ? (defaults.get(work.id) ?? []) : [person.id],
       isSung: isSungDelivery(segment.delivery ?? work.defaultDelivery),
       hunterId: isHunter ? person.id : null,
       lineup: entries,
-      at: { bandId: set.show.bandId, isHunterBand: set.show.band?.isHunterBand ?? false, showId: set.showId, setId: set.id, segmentId: segment.id, date: set.show },
+      at: { ...setBand, showId: set.showId, setId: set.id, segmentId: segment.id, date: set.show },
     });
-    for (const singer of singers.people) {
+    // The rule names the lead singers. The person's own harmony or backing entries are singing too.
+    const own = segment.vocals.filter((vocal) => vocal.personId === person.id && vocal.role !== "LEAD");
+    for (const singer of [...singers.people, ...own]) {
       if (singer.personId !== person.id) continue;
       const entry = byWork.get(work.id) ?? { title: work.title, slug: work.slug, shows: new Set<number>(), roles: new Set<string>() };
       entry.shows.add(set.showId);

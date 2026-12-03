@@ -169,6 +169,36 @@ describe("the sang list", () => {
   });
 });
 
+describe("review fixes", () => {
+  it("does not count a private default-singer row in the sang list", async () => {
+    const priv = await person("Pat Private", `priv-${tag}`);
+    const secret = await work("Song F");
+    await row("work_singers", ["id", "workId", "personId"], [await entity("WORK_SINGER", false), secret, priv]);
+    await member(priv, ids.bandH, 1987, 1988);
+    const show = await addShow({ slug: `1987-01-01-${tag}`, year: 1987, month: 1, day: 1, bandId: ids.bandH });
+    await addSegment(await addSet(show, await listValue("set_types", "name", `set ${tag}`, { displayName: "" })), "a", { workId: secret });
+    expect(await sangAt(db, { id: priv, key: `priv-${tag}` })).toEqual([]);
+  });
+
+  it("takes the lineup from the set's own band, not the show's", async () => {
+    const cal = await person("Cal Comfort", `cal-${tag}`);
+    const bandC = await band("Comfort Band", false);
+    const song = await work("Song G");
+    await row("work_singers", ["id", "workId", "personId"], [await entity("WORK_SINGER"), song, cal]);
+    await member(cal, bandC, 1978, 1979);
+    // A show of Hunter's band with one set by the other band.
+    const show = await addShow({ slug: `1978-03-10-${tag}`, year: 1978, month: 3, day: 10, bandId: ids.bandH });
+    const set = await addSet(show, await listValue("set_types", "name", `set ${tag}`, { displayName: "" }));
+    await query(`UPDATE sets SET "bandId" = $1 WHERE id = $2`, [bandC, set]);
+    await addSegment(set, "a", { workId: song });
+    const page = await getPublicShow(`1978-03-10-${tag}`, db);
+    expect(page!.sets[0].segments[0].derivedSingers).toEqual([{ name: "Cal Comfort", personSlug: `cal-${tag}-${tag}` }]);
+    expect(page!.sets[0].lineup.map((line) => line.name)).toEqual(["Cal Comfort"]);
+    expect((await sangAt(db, { id: cal, key: `cal-${tag}` })).map((s) => s.title)).toEqual([`Song G ${tag}`]);
+    expect((await sangAt(db, { id: ids.hunter, key: HUNTER_KEY })).map((s) => s.title)).not.toContain(`Song G ${tag}`);
+  });
+});
+
 describe("one read per record per request", () => {
   it("reads a show once for the metadata and the page", async () => {
     queries = 0;

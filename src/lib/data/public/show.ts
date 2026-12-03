@@ -82,11 +82,15 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
   const details = await loadPublicSegments(db, setIds);
   const publicIds = details.map((row) => row.id);
   const bandId = isShown(show.band) ? show.band.id : null;
+  const showBand = { bandId, isHunterBand: isShown(show.band) && show.band.isHunterBand };
+  // The band of each set: its own when it has a public one, else the show's. Membership follows it.
+  const setBands = new Map(sets.map((set) => [set.id, isShown(set.band) ? { bandId: set.band.id, isHunterBand: set.band.isHunterBand } : showBand]));
+  const bandIds = [...new Set([bandId, ...[...setBands.values()].map((band) => band.bandId)].filter((id): id is number => id !== null))];
   const recordingIds = show.recordings.map((rec) => rec.id);
   const [noteRows, linkRows, lineupRows, aboutRows, mentionRows, counted, chain] = await Promise.all([
     loadPublicNotes(db, [show.id, ...setIds, ...publicIds]),
     loadRecordingLinks(db, recordingIds),
-    loadLineup(db, { bandId, showId: show.id, setIds, segmentIds: publicIds }),
+    loadLineup(db, { bandIds, showId: show.id, setIds, segmentIds: publicIds }),
     loadWrittenAbout(db, show.id),
     loadMentions(db, show.id),
     countedIn(db, [show.id]),
@@ -105,11 +109,10 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
   const notes = groupNotes(noteRows);
   const date = dateOf(show);
   const placeName = placeNameUsed(show);
-  const isHunterBand = isShown(show.band) && show.band.isHunterBand;
-  const lineup = buildLineup(lineupRows, date, isHunterBand);
+  const lineup = buildLineup(lineupRows, date, showBand, setBands);
   const detailById = new Map(details.map((row) => [row.id, row]));
   const structureOf = structureBySet(structure);
-  const singers = singersOfShow(details, lineupRows, { place: { bandId, isHunterBand, showId: show.id, date } });
+  const singers = singersOfShow(details, lineupRows, { place: { showId: show.id, date }, setBands });
 
   const publicSets = sets.map((set): PublicSet => {
     const bandName = publicName(set.band);

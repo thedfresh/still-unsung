@@ -3,8 +3,10 @@ import type { LineupEntryFact, LineupPlace } from "@/lib/membership/lineup";
 
 /** What `singersForSegment` needs about the show, read once for all its segments. */
 export interface ShowSingerContext {
-  /** The show's band, the show's date and the show itself. */
-  place: Pick<LineupPlace, "bandId" | "isHunterBand" | "showId" | "date">;
+  /** The show and its date. */
+  place: Pick<LineupPlace, "showId" | "date">;
+  /** The band of each set: the set's own band when it has one, else the show's. */
+  setBands: ReadonlyMap<number, Pick<LineupPlace, "bandId" | "isHunterBand">>;
   /** Every public lineup entry of the show: its band's, the show's, its sets' and its segments'. */
   lineup: readonly LineupEntryFact[];
 }
@@ -35,6 +37,6 @@ export function singersForSegment(context: ShowSingerContext, segment: SingerFac
     isSung: segment.workId !== null && isSungDelivery(segment.delivery ?? segment.workDefaultDelivery),
     hunterId: null,
     lineup: context.lineup,
-    at: { ...context.place, setId: segment.setId, segmentId: segment.id },
+    at: { ...(context.setBands.get(segment.setId) ?? { bandId: null, isHunterBand: false }), ...context.place, setId: segment.setId, segmentId: segment.id },
   });
 }

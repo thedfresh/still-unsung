@@ -11,7 +11,8 @@ const PERSON_LINE = { select: { name: true, slug: true, ...ENTITY_FLAG } } as co
 
 /** Where the lineup entries of a show can sit: the band (its members), the show, its sets and segments. */
 export interface LineupScope {
-  bandId: number | null;
+  /** The show's band and the bands of its sets. */
+  bandIds: number[];
   showId: number;
   setIds: number[];
   segmentIds: number[];
@@ -25,7 +26,7 @@ export function loadLineup(db: PrismaClient, scope: LineupScope) {
       ...visibleWhere("lineupEntry"),
       person: visibleWhere("person"),
       OR: [
-        ...(scope.bandId === null ? [] : [{ bandId: scope.bandId }]),
+        ...(scope.bandIds.length === 0 ? [] : [{ bandId: { in: scope.bandIds } }]),
         { showId: scope.showId },
         { setId: { in: scope.setIds } },
         { segmentId: { in: scope.segmentIds } },
