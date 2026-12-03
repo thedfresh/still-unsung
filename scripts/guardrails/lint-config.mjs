@@ -62,7 +62,7 @@ export const RULE_IDENTIFIERS = {
 
 /** Options for guardrails/raw-sql. */
 export const RAW_SQL = {
-  owners: ["src/lib/data/counting/", "src/lib/data/visibility/", "src/lib/data/order/"],
+  owners: ["src/lib/data/counting/", "src/lib/data/visibility/", "src/lib/data/order/", "src/lib/data/search/"],
   exceptions: EXCEPTIONS.rawSql,
 };
 

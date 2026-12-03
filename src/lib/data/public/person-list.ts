@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { foldName } from "@/lib/fold-name";
+import { holdsName } from "@/lib/data/search/fold";
 import { compareNames } from "@/lib/order/names";
 import { appearancesOf, showsByBand, type LineupFact } from "@/lib/people/appearances";
 import { pagePersonRows, personSortName, type SortablePerson } from "@/lib/people/person-list";
@@ -24,7 +24,6 @@ export async function listPublicPeople(query: PersonListQuery, db: PrismaClient 
   for (const entry of entries) byPerson.set(entry.personId, [...(byPerson.get(entry.personId) ?? []), entry]);
   const byBand = showsByBand(shows);
   const counted = new Set(shows.map((show) => show.id));
-  const needle = foldName(query.q);
   const rows = people.flatMap((person): SortablePerson[] => {
     if (person.slug === null) return [];
     const own = byPerson.get(person.id) ?? [];
@@ -33,7 +32,7 @@ export async function listPublicPeople(query: PersonListQuery, db: PrismaClient 
     const appearances = appearancesOf(own, byBand, counted);
     const bandIds = [...new Set([...own, ...appearances].flatMap((row) => (row.bandId === null ? [] : [row.bandId])))];
     const named = bandIds.flatMap((id) => bandLink(bands.get(id)) ?? []).sort((a, b) => compareNames(a.name, b.name));
-    if (needle && ![person.name, ...instruments, ...named.map((band) => band.name)].some((text) => foldName(text).includes(needle))) return [];
+    if (!holdsName([person.name, ...instruments, ...named.map((band) => band.name)], query.q)) return [];
     return [
       {
         id: person.id,

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { SearchBox } from "@/components/ui/search-box";
 import { SiteNav } from "@/components/ui/site-nav";
 import { SiteFooter } from "@/components/ui/site-footer";
 import { MAIN_NAV, SITE_NAME } from "@/lib/site-config";
@@ -15,10 +16,14 @@ export function SiteFrame({ children }: { children: ReactNode }) {
         Skip to main content
       </a>
       <header className="border-b border-line bg-paper">
-        <div className="mx-auto flex w-full max-w-site items-center justify-between gap-6 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex w-full max-w-site flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
           <Link href="/" className="text-lead font-semibold text-ink hover:text-gold-darker">
             {SITE_NAME}
           </Link>
+          {/* The plain box and its suggestions; the header's final look comes with the page design. */}
+          <div className="order-last w-full md:order-none md:w-auto">
+            <SearchBox />
+          </div>
           {/* The menu reads the path in the browser. On a page whose address is only known at request time, the plain links show first. */}
           <Suspense
             fallback={
