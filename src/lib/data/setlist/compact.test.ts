@@ -7,21 +7,33 @@ const titles = (sets: ReturnType<typeof compactSetlist>["sets"]) => sets.map((on
 const runsInto = { joinsNext: true };
 
 describe("compactSetlist", () => {
-  it("shows a woven run once per song; the mark comes from each song's last segment", () => {
-    // Two songs in and out of each other through eight joined segments; the last part stops.
+  it("shows a woven run once per song, joined side by side", () => {
+    // Two songs in and out of each other through joined segments; the last part stops.
     const woven = [1, 2, 1, 2, 1, 2, 1].map((work) => song(work, work === 1 ? "Lantern Day" : "Copper Road", runsInto));
     const result = compactSetlist([set([...woven, song(2, "Copper Road"), song(3, "Barn Dance")])]);
-    // Copper Road's last segment stops: nothing runs into Barn Dance.
+    // The run holds both songs: Lantern Day runs into Copper Road. Barn Dance is its own run.
     expect(titles(result.sets)).toEqual([["Lantern Day ›", "Copper Road", "Barn Dance"]]);
   });
 
-  it("shows a sandwich (a song split around another) once, with the joins of the last segments", () => {
-    // A > B > A, and the second A stops: A has no mark, and B is the run's last song.
+  it("shows a sandwich once: A > B > A (stop) gives A ›, B", () => {
     const stops = compactSetlist([set([song(1, "Blue Hollow", runsInto), song(2, "Quarry Song", runsInto), song(1, "Blue Hollow"), song(3, "Tin Bell")])]);
-    expect(titles(stops.sets)).toEqual([["Blue Hollow", "Quarry Song", "Tin Bell"]]);
-    // A > B > A > C: the second A runs into C.
+    expect(titles(stops.sets)).toEqual([["Blue Hollow ›", "Quarry Song", "Tin Bell"]]);
+    // A > B > A > C: all four rows are one run, so A › B › C.
     const runsOn = compactSetlist([set([song(1, "Blue Hollow", runsInto), song(2, "Quarry Song", runsInto), song(1, "Blue Hollow", runsInto), song(3, "Tin Bell")])]);
     expect(titles(runsOn.sets)).toEqual([["Blue Hollow ›", "Quarry Song ›", "Tin Bell"]]);
+  });
+
+  it("ends a run that closes on a repeated song without a mark, before the next run", () => {
+    // Dire Wolf > Peggy-O > Dire Wolf > Peggy-O > Dire Wolf (stop), then Delia.
+    const rows = [
+      song(1, "Dire Wolf", runsInto),
+      song(2, "Peggy-O", runsInto),
+      song(1, "Dire Wolf", runsInto),
+      song(2, "Peggy-O", runsInto),
+      song(1, "Dire Wolf"),
+      song(3, "Delia"),
+    ];
+    expect(titles(compactSetlist([set(rows)]).sets)).toEqual([["Dire Wolf ›", "Peggy-O", "Delia"]]);
   });
 
   it("shows a song again in a later run, so a run never seems to segue past it", () => {

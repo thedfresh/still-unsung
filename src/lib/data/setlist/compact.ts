@@ -7,9 +7,9 @@
  *   in each run, at its first counted segment there; its later segments in the run fold into it.
  *   "Peggy-O › Dire Wolf" stands for "Peggy-O > Dire Wolf > Peggy-O > Dire Wolf". A song played
  *   again in a later run shows again.
- * - **"›" comes from the song's last segment in the run.** The song runs into the next song only
- *   when its last segment there runs into the next row. The last song of a run never has the mark:
- *   nothing it runs into shows after it.
+ * - **"›" joins the songs shown side by side in a run.** Each song except the last one of the run
+ *   has the mark. The last song of a run never has it: the line goes on with a comma. The line
+ *   never shows a segue that did not happen, and never hides one that did.
  * - The songs are the rows the song numbers count (`numbers.ts`, on the counting module's marks).
  *   Talk, a recording played, a work of a kind that does not count and a soundcheck stay out.
  * - Fragments and aborted songs do not show in the line. They are named after it, as the summary
@@ -51,10 +51,7 @@ function songsOfRun(run: readonly PublicSegment[], numbers: Map<number, SongNumb
   for (const segment of run) {
     const number = numbers.get(segment.id)?.number;
     if (number === null || number === undefined) continue;
-    const song = bySong.get(number) ?? { id: segment.id, title: titleOf(segment), href: publicHref("Work", segment.workSlug), joinsNext: false };
-    // The last segment of the song in the run says whether it runs on.
-    song.joinsNext = segment.joinsNext;
-    bySong.set(number, song);
+    if (!bySong.has(number)) bySong.set(number, { id: segment.id, title: titleOf(segment), href: publicHref("Work", segment.workSlug), joinsNext: true });
   }
   const songs = [...bySong.values()];
   const last = songs.at(-1);

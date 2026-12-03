@@ -848,8 +848,8 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   the show order (section 4), 100 to a page, under a heading per year. Each show is a **show card**
   (`src/components/ui/show/show-card.tsx`): the date, the place, the band, the status and the
   **compact setlist** (`src/lib/data/setlist/compact.ts`): songs only, one line per set, the songs
-  the song numbers count, each once per run (a stretch of rows joined by "runs into"). A song's
-  "›" comes from its last segment in the run; the last song of a run has none. The fragments are
+  the song numbers count, each once per run (a stretch of rows joined by "runs into"). Songs
+  shown side by side in a run get "›" between them; the last song of a run has none. The fragments are
   named after the line. The same card is used on the period pages and on the home page. The filters are all in
   the address (`parseShowListQuery`, `src/lib/validation/show-list.ts`): `band` (several; a slug of
   one of Hunter's bands, or `sat-in` for every band he sat in with), `date` (a year, month, date or
