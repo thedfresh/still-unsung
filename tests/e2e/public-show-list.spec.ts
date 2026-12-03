@@ -44,7 +44,7 @@ test.describe("public show list and period pages", () => {
     await noSidewaysScroll(page);
 
     // The form is a plain GET form: a song name and a band chip become part of the address.
-    await page.getByLabel("Song").fill(fixture.names.otherAlpha);
+    await page.getByLabel("Song", { exact: true }).fill(fixture.names.otherAlpha);
     await page.getByRole("button", { name: "Find shows" }).click();
     await expect(page).toHaveURL(/song=Other\+Alpha/);
     await expect(page.getByRole("status")).toContainText("2 shows");
