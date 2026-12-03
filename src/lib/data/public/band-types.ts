@@ -22,10 +22,17 @@ export interface PublicBandRow extends PublicBandLink {
   members: number;
 }
 
-/** The band list in two groups (A5.1): Hunter's own bands, and the bands he sat in with. */
+/** A band with no show of its own that shared a bill with Hunter's act, with its bill line. */
+export interface PublicActRow extends PublicBandRow {
+  shared: number;
+  openedFor: number;
+}
+
+/** The band list in three groups (A5.1, P11): Hunter's own bands, the bands he sat in with, and the acts that only shared a bill. */
 export interface PublicBandList {
   own: PublicBandRow[];
   sitIn: PublicBandRow[];
+  acts: PublicActRow[];
 }
 
 /** A person named in a line, linked when the person has a page. */
@@ -53,7 +60,14 @@ export interface PublicBandWork {
   certainty: PublicCertainty;
 }
 
-export interface PublicBandPage {
+/** The bill lines of a band or person (HSA-307): the shows shared with Hunter's act, and those where he opened for the act. */
+export interface PublicBill {
+  shared: number;
+  openedFor: number;
+  shows: { show: PublicShowLabel; openedFor: boolean }[];
+}
+
+export interface PublicBandPage extends PublicRecordTail {
   id: number;
   slug: string;
   name: string;
@@ -64,6 +78,11 @@ export interface PublicBandPage {
   last: PublicShowLabel | null;
   shows: { rows: { show: PublicShowLabel; billedAs: string | null }[]; page: number; pages: number };
   worksWrittenFor: PublicBandWork[];
+  bill: PublicBill;
+}
+
+/** What every record page ends with: notes, the sources that write about it, mentions and outside links. */
+interface PublicRecordTail {
   notes: PublicNote[];
   writtenAbout: PublicWrittenAbout[];
   mentionedIn: PublicMention[];
@@ -123,7 +142,7 @@ export interface PublicPersonCredit {
   certainty: PublicCertainty;
 }
 
-export interface PublicPersonPage {
+export interface PublicPersonPage extends PublicRecordTail {
   id: number;
   slug: string;
   name: string;
@@ -137,9 +156,5 @@ export interface PublicPersonPage {
   shows: { rows: PublicPersonShow[]; page: number; pages: number };
   sang: PublicSungWork[];
   credits: PublicPersonCredit[];
-  notes: PublicNote[];
-  writtenAbout: PublicWrittenAbout[];
-  mentionedIn: PublicMention[];
-  links: PublicOuterLink[];
-  updatedAt: Date;
+  bill: PublicBill;
 }

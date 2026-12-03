@@ -34,3 +34,10 @@ export function personSummary(facts: Span & { name: string; instruments: string[
   const role = facts.totalShows === 0 ? "" : ` Of those, ${facts.asMember} as a member of a band and ${facts.asGuest} as a guest.`;
   return `${facts.name}${plays}. ${span(facts, "with them")}${role}`;
 }
+
+/** The bill line of a band or person page: "Shared a bill with Hunter at 3 shows; Hunter opened for them at 2". Null when none. */
+export function billLineText(lines: { shared: number; openedFor: number }): string | null {
+  if (lines.shared === 0) return null;
+  const shared = `Shared a bill with Hunter at ${lines.shared} ${lines.shared === 1 ? "show" : "shows"}`;
+  return lines.openedFor === 0 ? `${shared}.` : `${shared}; Hunter opened for them at ${lines.openedFor}.`;
+}

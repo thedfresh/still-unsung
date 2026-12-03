@@ -30,7 +30,7 @@ export async function listPublicPlaces(query: PlaceListQuery, db: PrismaClient =
   const { places, byId, totals } = await loadPlaceLookups(db);
   const rows: PublicPlaceRow[] = places.flatMap((place) => {
     const line = lineOf(place, totals);
-    if (!line || !isVenueKind(line.kind)) return [];
+    if (!line || line.shows === 0 || !isVenueKind(line.kind)) return [];
     const { town, region } = townAndRegion(place, byId);
     const searched = [...place.names.map((name) => name.name), town?.name ?? "", region?.name ?? ""];
     if (!holdsName(searched, query.q)) return [];
@@ -41,12 +41,13 @@ export async function listPublicPlaces(query: PlaceListQuery, db: PrismaClient =
 
 /**
  * The top of the place tree: the public places with no public place above them (the countries),
- * each with its count of shows. The tree's lower levels are the places' own pages.
+ * each with its count of shows. A place with no counted show inside it is left out. The tree's lower levels are the places' own pages.
  */
 export async function listPublicPlaceRoots(db: PrismaClient = getPrisma()): Promise<PublicPlaceLink[]> {
   const { places, byId, totals } = await loadPlaceLookups(db);
   return places
     .filter((place) => ancestorsOf(place, byId).length === 0)
     .flatMap((place) => lineOf(place, totals) ?? [])
+    .filter((line) => line.shows > 0)
     .sort((a, b) => b.shows - a.shows || compareNames(a.name, b.name));
 }

@@ -143,6 +143,18 @@ so that the copy detector finds no new copy.
 | 2.7-b | Counts roll up the tree: a venue, and the town, region and country around it. | `tests/db/public-places.test.ts` → "counts a venue's counted shows, and a town, region and country the shows inside them" | db |
 | 2.7-c | A place's names in order, each with its first and last show (item 81). | `tests/db/public-places.test.ts` → "gives each name's count, first and last show; a show with no name of its own uses the latest" | db |
 
+| 2.7-d | A place list, and the place tree, hold only places with counted shows; a place with none still has its page. | `tests/db/bill-lines.test.ts` → "lists a place only when shows were counted at it or inside it, at every level of the tree" | db |
+
+## 2.7a bills (HSA-307)
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 2.7a-a | A bill line counts the shows where the act and Hunter's act shared a bill, and those where he opened for the act. | `src/lib/bills/lines.test.ts` → "counts a shared bill, and the shows where Hunter opened for the act" | unit |
+| 2.7a-b | Only counted shows give a bill line, for a band and for a person. | `tests/db/bill-lines.test.ts` → "counts the shows that shared a bill with Hunter's act, and those where he opened for the act" | db |
+| 2.7a-c | A band list leaves out a band with no show, and lists an act that only shared a bill apart. | `tests/db/bill-lines.test.ts` → "leaves a band with no show out of the band list, and puts an act on a bill in its own group" | db |
+| 2.7a-d | The people list holds Robert Hunter and anyone with a show or a credit, and nobody else. | `tests/db/bill-lines.test.ts` → "includes Robert Hunter and a credited person, and leaves out a person with neither a show nor a credit" | db |
+| 2.7a-e | A band member's certainty comes from the lineup entry. | `tests/db/bill-lines.test.ts` → "reads the member's certainty from the lineup entry" | db |
+
 ## 2.8 membership
 
 | # | Rule | Kept test | Level |

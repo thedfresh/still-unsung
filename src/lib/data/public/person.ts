@@ -32,6 +32,8 @@ import { loadWorkLinks } from "./work-queries";
 import { sangAt, type SangAtRow } from "@/lib/data/membership";
 import { showIndex } from "@/lib/data/order";
 import { isShown } from "@/lib/data/visibility";
+import { billLinesFor } from "@/lib/data/bills";
+import { buildBill } from "./bill";
 
 /** A list longer than 200 rows is split into pages (CONVENTIONS section 8). */
 export const PERSON_SHOWS_PER_PAGE = 200;
@@ -72,12 +74,13 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
   if (!person || person.slug === null) return null;
   // The person's lineup entries are read once and shared by the shows, the bands and the "sang" list.
   const lineupRead = loadLineupFacts(db, person.id);
-  const [index, entries, shows, sungRows, creditRows, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
+  const [index, entries, shows, sungRows, creditRows, billLines, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
     showIndex(db),
     lineupRead,
     loadCountedShowFacts(db),
     sangAt(db, person, lineupRead),
     loadPersonCredits(db, person.id),
+    billLinesFor(db, { personId: person.id }),
     loadPublicNotes(db, [person.id]),
     loadWrittenAbout(db, person.id),
     loadMentions(db, person.id),
@@ -91,6 +94,7 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
   const { rows: shown, page: current, pages } = cutPage(appearances, page, PERSON_SHOWS_PER_PAGE);
   const wanted = new Set<number>(shown.map((row) => row.showId));
   for (const row of [appearances[0], appearances.at(-1)]) if (row) wanted.add(row.showId);
+  for (const id of billLines.sharedShowIds) wanted.add(id);
   const labelRows = await loadBandShowLabels(db, [...wanted]);
   const labels = new Map(labelRows.map((row) => [row.id, showLabelOf(row)]));
   const rowFor = (row: Appearance): PublicPersonShow[] => {
@@ -123,6 +127,7 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
     shows: { rows: shown.flatMap(rowFor), page: current, pages },
     sang: buildSang(sungRows),
     credits: buildCredits(creditRows),
+    bill: buildBill(billLines, (id) => labels.get(id) ?? null),
     notes,
     writtenAbout: buildWrittenAbout(aboutRows),
     mentionedIn: buildMentions(mentionRows),
