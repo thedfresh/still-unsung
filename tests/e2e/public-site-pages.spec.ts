@@ -4,7 +4,7 @@ import { expect, test, type Page } from "../support/e2e";
 import { entity, row } from "../support/show-builder";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const PAGES = ["/", "/about", "/contact", "/credits", "/shows-that-werent", "/gone"];
+const PAGES = ["/", "/about", "/contact", "/credits", "/shows-that-werent", "/gone", "/no-such-page"];
 
 async function noSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -23,6 +23,7 @@ test.describe("guide pages", () => {
     // The wikilink to a missing page is plain words, never a link.
     await expect(page.getByText("a page that does not exist")).toBeVisible();
     await expect(page.getByRole("link", { name: "a page that does not exist" })).toHaveCount(0);
+    expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
   });
 });
 

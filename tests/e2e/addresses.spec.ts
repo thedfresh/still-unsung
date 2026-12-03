@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { query } from "../support/auth-fixtures";
 import { seedPublicSongs } from "../support/public-song-seed";
-import { entity, row, songWorkKind } from "../support/show-builder";
+import { addShow, entity, row, songWorkKind } from "../support/show-builder";
 
 // The proxy answers old addresses, deleted records, placeholders and date ranges before any HTML.
 test.describe("addresses", () => {
@@ -29,7 +29,18 @@ test.describe("addresses", () => {
     const missing = await request.get(`/songs/no-such-song-${tag}`, { maxRedirects: 0 });
     expect(missing.status()).toBe(404);
     expect(await missing.text()).toContain("Page not found");
-    for (const path of ["/hunter", "/blog", "/published-works", "/guides/deep-dives", "/guides/researchers"]) {
+    // The old site's bare indexes and its numeric show address: one 301 each.
+    // A number above 2999 is never a year, and the tag keeps it apart from other runs.
+    const oldId = String(3_000_000 + parseInt(tag, 16));
+    const showId = await addShow({ slug: `1977-02-03-${tag}`, year: 1977, month: 2, day: 3 });
+    await query(`UPDATE shows SET "legacyId" = $1 WHERE id = $2`, [`events:${oldId}`, showId]);
+    const indexes = { "/event": "/shows", "/song": "/songs", "/venue": "/places", "/band": "/bands", "/musician": "/people", [`/shows/${oldId}`]: `/shows/1977-02-03-${tag}` };
+    for (const [path, to] of Object.entries(indexes)) {
+      const index = await request.get(path, { maxRedirects: 0 });
+      expect(index.status(), path).toBe(301);
+      expect(new URL(index.headers().location, "http://x").pathname, path).toBe(to);
+    }
+    for (const path of ["/hunter", "/blog", "/published-works", "/guides/deep-dives", "/guides/researchers", "/beta", "/design"]) {
       const placeholder = await request.get(path, { maxRedirects: 0 });
       expect(placeholder.status(), path).toBe(302);
       expect(new URL(placeholder.headers().location, "http://x").pathname).toBe("/");

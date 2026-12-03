@@ -275,6 +275,7 @@ so that the copy detector finds no new copy.
 | 2.15-c | A private or missing target becomes plain words. | `src/lib/data/text/rewrite.test.ts` → "makes a Markdown link when the answer has a path, and plain words when it has none" | unit |
 | 2.15-d | Broken links are listed for the admin. | — | |
 | 2.15-e | A guide page shows its record's title and its text through the text module. | `tests/e2e/public-site-pages.spec.ts` → "a guide page shows its record's title and its text through the text module" | e2e |
+| 2.15-f | The public error page shows no error details and no record data (architecture P22, 6.2). | — | |
 
 ## 2.16 search
 
@@ -457,7 +458,7 @@ and the sideways-scroll check. The leak test stays at the database level (2.2-a)
 
 | Page type | Kept test |
 |---|---|
-| Home, about, contact, credits, shows that weren't, the removed page | `tests/e2e/public-site-pages.spec.ts` → "${path} has one h1, no violations and no sideways scroll" |
+| Home, about, contact, credits, shows that weren't, the removed page, the not-found page | `tests/e2e/public-site-pages.spec.ts` → "${path} has one h1, no violations and no sideways scroll" |
 | Shows index (P2): years with counts, six groups, indexed; sitemap with year pages only | `tests/e2e/public-show-list.spec.ts` → "the shows index lists the years and the six groups, is indexed, and the sitemap has the year pages only" |
 | Year, month and day lists (P3): year indexed, month and day `noindex, follow`; old addresses redirect; a real 404 | `tests/e2e/public-show-list.spec.ts` → "a year page lists the year by month; month and day lists are not indexed; other addresses are a 404" |
 | Home: "today" is Pacific time; the address of each list | `src/lib/shows/show-list.test.ts` → "is the date in Pacific time, not New York time", "puts a year, month and day page under /shows" |
@@ -472,7 +473,7 @@ and the sideways-scroll check. The leak test stays at the database level (2.2-a)
 | Band and person pages | `tests/e2e/public-bands.spec.ts` → "the band and people pages have no WCAG 2.2 AA violations and no sideways scroll" |
 | People list | `tests/e2e/public-bands.spec.ts` → "the people list searches and sorts in the address, and has no WCAG violations" |
 | Search | `tests/e2e/search.spec.ts` → "the search page has no WCAG 2.2 AA violations and no sideways scroll" |
-| Old addresses: a real 301, 410 (the removed page, in the site frame) and 302; a real 404 with the not-found page | `tests/e2e/addresses.spec.ts` → "an old address gives one 301, a deleted record 410, a placeholder 302" |
+| Old addresses: a real 301 (old records, the bare old indexes, the old numeric show address), 410 (the removed page, in the site frame) and 302; a real 404 with the not-found page | `tests/e2e/addresses.spec.ts` → "an old address gives one 301, a deleted record 410, a placeholder 302" |
 | Feed | `tests/e2e/smoke.spec.ts` → "/rss.xml answers with a valid empty RSS feed" |
 | robots.txt; `X-Robots-Tag: noindex` on admin responses | `tests/e2e/smoke.spec.ts` → "/robots.txt keeps crawlers out of the admin and the API, and every admin response says noindex" |
 | Health check | `tests/e2e/smoke.spec.ts` → "health check reports ok" |
