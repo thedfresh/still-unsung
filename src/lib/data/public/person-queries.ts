@@ -24,7 +24,7 @@ const PERSON_LINE = {
 
 /** The person page's own row, by slug. Null when no public person has the slug. */
 export function loadPublicPersonRow(db: PrismaClient, slug: string) {
-  return db.person.findFirst({ ...JOIN, where: { slug, ...visibleWhere("person") }, select: { ...PERSON_LINE, updatedAt: true } });
+  return db.person.findFirst({ ...JOIN, where: { slug, ...visibleWhere("person") }, select: { ...PERSON_LINE, key: true, updatedAt: true } });
 }
 
 /** Every public person with a page, for the list. */

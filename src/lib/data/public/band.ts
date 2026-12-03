@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { compareNames } from "@/lib/order/names";
@@ -57,7 +58,7 @@ export async function listPublicBands(db: PrismaClient = getPrisma()): Promise<P
  * Everything a band page needs, by slug. Null when no public band has the slug. One page of shows
  * in date order. A fixed number of queries (nine at most), whatever the number of shows or members.
  */
-export async function getPublicBandPage(slug: string, page = 1, db: PrismaClient = getPrisma()): Promise<PublicBandPage | null> {
+async function readPublicBandPage(slug: string, page: number, db: PrismaClient): Promise<PublicBandPage | null> {
   const band = await loadPublicBandRow(db, slug);
   if (!band || band.slug === null) return null;
   const [order, memberRows, works, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
@@ -111,6 +112,13 @@ export async function getPublicBandPage(slug: string, page = 1, db: PrismaClient
     links: buildLinks(linkRows),
     updatedAt: band.updatedAt,
   };
+}
+
+const bandPageOnce = cache(readPublicBandPage);
+
+/** The band page, read once per request: `generateMetadata` and the page share the one read (HSA-301). */
+export function getPublicBandPage(slug: string, page = 1, db: PrismaClient = getPrisma()): Promise<PublicBandPage | null> {
+  return bandPageOnce(slug, page, db);
 }
 
 /** True when a public band has this slug, for the proxy's 404. */

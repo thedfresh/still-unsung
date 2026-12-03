@@ -88,7 +88,7 @@ export async function filterShows(db: PrismaClient, filter: ShowListFilter, know
   const [inPlaces, played, ofPeople] = await Promise.all([
     filter.placeIds ? visiblePlacesInside(filter.placeIds, db) : null,
     filter.workIds ? showsWithPlays(db, filter.workIds).then((ids) => new Set(ids)) : null,
-    filter.who ? showsOfPeople(db, filter.who.personIds, base) : null,
+    filter.who ? showsOfPeople(db, filter.who.personIds, base.map((show) => ({ ...show, isHunterBand: bands.get(show.bandId ?? -1)?.isHunterBand ?? false }))) : null,
   ]);
   const { date, onDay, who } = filter;
   const beforeBands = base.filter((show) => {

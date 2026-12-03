@@ -48,7 +48,8 @@ export function loadLineup(db: PrismaClient, scope: LineupScope) {
       certainty: true,
       absent: true,
       memberOverride: true,
-      person: PERSON_LINE,
+      // The key only tells the builder who Hunter is (`isHunterKey`); it never leaves the builder.
+      person: { select: { ...PERSON_LINE.select, key: true } },
       instruments: INSTRUMENT_NAMES,
     },
   });

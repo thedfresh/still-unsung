@@ -82,6 +82,7 @@ export function loadPublicSegments(db: PrismaClient, setIds: number[]) {
     orderBy: { id: "asc" },
     select: {
       id: true,
+      setId: true,
       delivery: true,
       extent: true,
       portionNote: true,
@@ -91,7 +92,18 @@ export function loadPublicSegments(db: PrismaClient, setIds: number[]) {
       cutAtEnd: true,
       hasGaps: true,
       workCertainty: true,
-      work: { select: { id: true, title: true, slug: true, workKind: { select: { tickedByDefault: true } }, ...ENTITY_FLAG } },
+      work: {
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          defaultDelivery: true,
+          // The default singers who are people and public; the one singer rule reads them (a band is never one, D11).
+          defaultSingers: { where: { personId: { not: null }, ...visibleWhere("workSinger"), person: visibleWhere("person") }, orderBy: { id: "asc" }, select: { personId: true } },
+          workKind: { select: { tickedByDefault: true } },
+          ...ENTITY_FLAG,
+        },
+      },
       tuneFromCertainty: true,
       tuneFromWork: { select: { title: true, ...ENTITY_FLAG } },
       deliveredBy: NAMED,
@@ -99,7 +111,7 @@ export function loadPublicSegments(db: PrismaClient, setIds: number[]) {
       vocals: {
         where: visibleWithin("vocalEntry", "segment"),
         orderBy: { id: "asc" },
-        select: { id: true, role: true, passageId: true, scopeNote: true, person: NAMED },
+        select: { id: true, role: true, personId: true, passageId: true, scopeNote: true, person: NAMED },
       },
     },
   });

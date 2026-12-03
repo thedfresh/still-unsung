@@ -12,8 +12,12 @@ import { countedShowWhere, playedOrHeardWhere } from "./where";
  */
 
 /** Every counted show with its band and date: the base of a person's appearances and of the show list's filters. */
-export function countedShowFacts(db: PrismaClient): Promise<ShowFact[]> {
-  return db.show.findMany({ where: countedShowWhere(), select: { id: true, bandId: true, dateYear: true, dateMonth: true, dateDay: true } });
+export async function countedShowFacts(db: PrismaClient): Promise<ShowFact[]> {
+  const rows = await db.show.findMany({
+    where: countedShowWhere(),
+    select: { id: true, bandId: true, dateYear: true, dateMonth: true, dateDay: true, band: { select: { isHunterBand: true } } },
+  });
+  return rows.map(({ band, ...show }) => ({ ...show, isHunterBand: band?.isHunterBand ?? false }));
 }
 
 /** The IDs of the counted shows, in no order. One query. */

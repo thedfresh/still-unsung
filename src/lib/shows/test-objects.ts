@@ -38,6 +38,7 @@ export function segment(over: Partial<PublicSegment> = {}): PublicSegment {
     deliveredBy: null,
     deliveredByCertainty: "CONFIRMED",
     vocals: [],
+    derivedSingers: [],
     lineup: [],
     notes: [],
     ...over,

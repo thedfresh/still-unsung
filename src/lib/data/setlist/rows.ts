@@ -1,6 +1,6 @@
 import { dropWithJoins } from "@/lib/shows/join-chain";
 import type { PublicNoteRow, PublicSegmentRow, SegmentStructureRow } from "@/lib/data/public/show-queries";
-import type { PublicLineupLine, PublicNote, PublicSegment, PublicVocal } from "@/lib/data/public/show-types";
+import type { PublicLineupLine, PublicNote, PublicSegment, PublicSinger, PublicVocal } from "@/lib/data/public/show-types";
 import type { CountingMark } from "@/lib/data/counting";
 import { isShown, publicName } from "@/lib/data/visibility";
 
@@ -15,6 +15,8 @@ export interface SegmentParts {
   details: Map<number, PublicSegmentRow>;
   notes: Map<number, PublicNote[]>;
   lineup: Map<number, PublicLineupLine[]>;
+  /** The derived singers of each segment (`singersForSegment`), apart from Hunter. */
+  singers: Map<number, PublicSinger[]>;
   /** How each segment counts, from the counting module (`countedIn`). */
   counted: Map<number, CountingMark>;
 }
@@ -61,6 +63,7 @@ function segmentOf(row: PublicSegmentRow, joinsNext: boolean, parts: SegmentPart
     deliveredBy: publicName(row.deliveredBy),
     deliveredByCertainty: row.deliveredByCertainty,
     vocals: vocalsOf(row),
+    derivedSingers: parts.singers.get(row.id) ?? [],
     lineup: parts.lineup.get(row.id) ?? [],
     notes: parts.notes.get(row.id) ?? [],
   };

@@ -92,7 +92,7 @@ async function setsByShow(db: PrismaClient, showIds: number[]): Promise<Map<numb
       band: publicName(set.band),
       lineup: [],
       notes: [],
-      segments: flatRows(structureOf.get(set.id) ?? [], { details: detailById, notes: new Map(), lineup: new Map(), counted }),
+      segments: flatRows(structureOf.get(set.id) ?? [], { details: detailById, notes: new Map(), lineup: new Map(), singers: new Map(), counted }),
     };
   };
   for (const set of sets) out.set(set.showId, [...(out.get(set.showId) ?? []), built(set)]);

@@ -1,11 +1,13 @@
 /**
  * Where a person played, from the lineup rules of data-model item 84 (HSA-254). Pure: no database,
  * no React. It mirrors `buildLineup` for one person across many shows:
- * - a band entry makes the person a member of every show of that band on the dates the entry covers;
+ * - a band entry makes the person a member of every show of that band on the dates the entry covers
+ *   (Hunter: of every show of his own bands, whatever the dates, `memberCovers`);
  * - an entry on a show, set or segment is an exception: absent (on the show), or a guest, or a
  *   member by the hand override;
  * - a show the person was absent from is not an appearance.
  */
+import { memberCovers } from "@/lib/membership/lineup";
 import { datePartsOf, endDatePartsOf, mayOverlap } from "@/lib/order/date-range";
 
 export interface DateRangeParts {
@@ -29,6 +31,11 @@ export interface LineupFact extends DateRangeParts {
   sings: boolean;
   certainty: string;
   instruments: string[];
+  /** The set or segment the entry sits on, when it does. */
+  setId: number | null;
+  segmentId: number | null;
+  /** True when the entry's person is Robert Hunter (his key; see `src/lib/membership/lineup.ts`). */
+  isHunter: boolean;
 }
 
 /** A counted show, with what the rules need: its band and its (partial) date. */
@@ -38,6 +45,8 @@ export interface ShowFact {
   dateYear: number | null;
   dateMonth: number | null;
   dateDay: number | null;
+  /** True when the show's band is one of Hunter's own. */
+  isHunterBand: boolean;
 }
 
 export interface Appearance {
@@ -76,7 +85,7 @@ export function appearancesOf(entries: LineupFact[], byBand: Map<number, ShowFac
   for (const entry of entries) {
     if (entry.bandId === null || entry.absent) continue;
     for (const show of byBand.get(entry.bandId) ?? []) {
-      if (!found.has(show.id) && covers(entry, show)) {
+      if (!found.has(show.id) && memberCovers(entry, { isHunterBand: show.isHunterBand, date: show })) {
         found.set(show.id, { showId: show.id, role: "member", bandId: entry.bandId, instruments: entry.instruments, sings: entry.sings, certainty: "CONFIRMED" });
       }
     }
