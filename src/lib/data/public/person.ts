@@ -2,6 +2,7 @@ import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { compareNames } from "@/lib/order/names";
+import { cutPage } from "@/lib/lists/pages";
 import { appearancesOf, showsByBand, type Appearance } from "@/lib/people/appearances";
 import { loadBandShowLabels, loadBandsByIds, type BandLineRow } from "./band-queries";
 import type {
@@ -87,9 +88,7 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
   const bandIds = [...new Set([...entries.flatMap((entry) => (entry.bandId === null ? [] : [entry.bandId])), ...appearances.flatMap((a) => (a.bandId === null ? [] : [a.bandId]))])];
   const bands = new Map((await loadBandsByIds(db, bandIds)).map((band) => [band.id, band]));
 
-  const pages = Math.max(1, Math.ceil(appearances.length / PERSON_SHOWS_PER_PAGE));
-  const current = Math.min(Math.max(1, page), pages);
-  const shown = appearances.slice((current - 1) * PERSON_SHOWS_PER_PAGE, current * PERSON_SHOWS_PER_PAGE);
+  const { rows: shown, page: current, pages } = cutPage(appearances, page, PERSON_SHOWS_PER_PAGE);
   const wanted = new Set<number>(shown.map((row) => row.showId));
   for (const row of [appearances[0], appearances.at(-1)]) if (row) wanted.add(row.showId);
   const labelRows = await loadBandShowLabels(db, [...wanted]);

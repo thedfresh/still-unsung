@@ -6,8 +6,10 @@ import { listPublicSongs } from "@/lib/data/public/work-list";
 import { bandThemeClass } from "@/lib/band-theme";
 import { SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
-import { parseQuery, songListParamsSchema } from "@/lib/validation/song-list";
-import { isPlainSongList } from "@/lib/works/song-list";
+import { isPlainList } from "@/lib/lists/address";
+import { parseQuery } from "@/lib/lists/query";
+import { songListParamsSchema } from "@/lib/validation/song-list";
+import { SONGS_LIST } from "@/lib/works/song-list";
 
 /**
  * The song list (A3.1, HSA-252). Every view carries a canonical link to the plain `/songs`. A
@@ -19,7 +21,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/songs">): P
     title: `Songs – ${SITE_NAME}`,
     description: "Every song in the archive, with the times played and the first and last show.",
     alternates: { canonical: `${siteOriginFromHeaders(await headers())}/songs` },
-    ...(isPlainSongList(query) ? {} : { robots: { index: false, follow: true } }),
+    ...(isPlainList(SONGS_LIST, query) ? {} : { robots: { index: false, follow: true } }),
   };
 }
 

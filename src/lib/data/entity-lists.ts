@@ -1,3 +1,4 @@
+import { cutPage } from "@/lib/lists/pages";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { countShowsInPlace } from "@/lib/data/places";
@@ -118,9 +119,8 @@ export function sortRows(rows: EntityRow[], sort: EntitySort): EntityRow[] {
  */
 export async function listEntities(kind: EntityKind, q: string, sort: EntitySort, page: number, type = "", db: PrismaClient = getPrisma()): Promise<EntityList> {
   const all = sortRows(await LOADERS[kind](db, q, type), sort);
-  const pageCount = Math.max(1, Math.ceil(all.length / ENTITIES_PER_PAGE));
-  const current = Math.min(Math.max(1, page), pageCount);
-  return { rows: all.slice((current - 1) * ENTITIES_PER_PAGE, current * ENTITIES_PER_PAGE), total: all.length, page: current, pageCount };
+  const { pages, ...cut } = cutPage(all, page, ENTITIES_PER_PAGE);
+  return { ...cut, pageCount: pages };
 }
 
 const DELEGATE = { works: "work", people: "person", bands: "band", places: "place" } as const;

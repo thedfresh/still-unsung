@@ -6,7 +6,8 @@ import { listPublicSongs } from "@/lib/data/public/work-list";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
 import { getPrisma } from "@/lib/db";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
-import { parseQuery, songListParamsSchema } from "@/lib/validation/song-list";
+import { parseQuery } from "@/lib/lists/query";
+import { songListParamsSchema } from "@/lib/validation/song-list";
 import { seedAgreement, type AgreementCase, type AgreementFixture } from "../support/agreement-seed";
 import { resetDatabase } from "../support/reset-database";
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Found } from "@/lib/data/search";
 import { KIND_WORDS } from "@/lib/data/search";
 import type { ShowResult } from "@/lib/data/search";
-import { LINK } from "../song/song-sections";
+import { LINK } from "@/components/ui/styles";
 
 /** One show: its date line as a link, the band, and the mark when it does not count. */
 function ShowItem({ show }: { show: ShowResult }) {

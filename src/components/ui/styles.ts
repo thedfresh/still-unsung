@@ -1,0 +1,17 @@
+/**
+ * The class strings that the public pages share: section headings, links and the controls of a
+ * list's form. One place, so every page looks the same.
+ */
+
+/** The heading of a section on a record page. */
+export const HEADING = "mb-2 text-lead font-semibold text-band-ink";
+export const LINK = "text-gold-darker underline";
+/** A link in a short line of facts: at least 24 pixels high, so it is a large enough tap target. */
+export const SMALL_LINK = `${LINK} inline-flex min-h-6 items-center`;
+
+/** A text box or a select in a list's form: at least 44 pixels high. */
+export const CONTROL = "min-h-11 rounded-control border border-line bg-paper px-3 py-2 text-ink";
+/** A label and its control in a list's form. */
+export const FIELD = "flex flex-col gap-1 text-small font-medium text-ink";
+/** The submit button of a list's form. */
+export const BUTTON = "min-h-11 rounded-control bg-gold-darker px-4 py-2 font-semibold text-paper hover:bg-ink";

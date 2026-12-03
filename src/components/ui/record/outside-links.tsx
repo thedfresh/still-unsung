@@ -1,0 +1,29 @@
+import { HEADING, LINK } from "@/components/ui/styles";
+
+/** A verified page about the record on another site. */
+export interface OutsideLink {
+  url: string;
+  label: string;
+}
+
+/** Pages about the record elsewhere: verified outside IDs with a web address. */
+export function OutsideLinks({ links, about }: { links: OutsideLink[]; about: string }) {
+  if (links.length === 0) return null;
+  return (
+    <section aria-labelledby="outside-links">
+      <h2 id="outside-links" className={HEADING}>
+        Elsewhere
+      </h2>
+      <ul role="list" className="flex flex-col gap-1">
+        {links.map((link) => (
+          <li key={link.url}>
+            <a href={link.url} rel="noopener noreferrer" className={LINK}>
+              {link.label}
+              <span className="sr-only"> (opens a page about {about} on another site)</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

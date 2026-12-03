@@ -4,17 +4,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ShowCards } from "@/components/ui/show/show-card";
-import { Pager } from "@/components/ui/song/performances";
-import { SMALL_LINK } from "@/components/ui/song/song-sections";
+import { Pager } from "@/components/ui/list/pager";
+import { SMALL_LINK } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
 import { listPublicShows } from "@/lib/data/public/show-list";
 import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
 import { isSingle, parsePeriod, periodPath, periodText, periodWords, stepPeriod, type Period } from "@/lib/shows/period";
-import { PLAIN_SHOW_LIST, showListHref } from "@/lib/shows/show-list";
+import { PLAIN_SHOW_LIST, SHOWS_LIST } from "@/lib/shows/show-list";
 import { SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
-import { showsPageParamsSchema } from "@/lib/validation/people-list";
-import { parseQuery } from "@/lib/validation/song-list";
+import { listHref, pagedHref } from "@/lib/lists/address";
+import { listPage } from "@/lib/lists/query";
 
 /**
  * A year, month, date or range page (D1, HSA-251), at `/1978`, `/1978-05`, `/1978-05-13` or
@@ -52,10 +52,10 @@ function Steps({ period }: { period: Period }) {
 }
 
 async function PeriodPage({ params, searchParams }: Pick<PageProps<"/years/[period]">, "params" | "searchParams">) {
-  const [{ period: text }, search, requestHeaders] = await Promise.all([params, searchParams, headers()]);
+  const [{ period: text }, requestHeaders] = await Promise.all([params, headers()]);
   const period = parsePeriod(text);
   if (!period) notFound();
-  const { page } = parseQuery(showsPageParamsSchema, search);
+  const page = await listPage(searchParams);
   const query = { ...PLAIN_SHOW_LIST, date: periodText(period) };
   const list = await listPublicShows({ ...query, page });
   const words = periodWords(period);
@@ -86,13 +86,13 @@ async function PeriodPage({ params, searchParams }: Pick<PageProps<"/years/[peri
         studio dates are not counted. The counts are provisional: some counting rules are still open.
       </p>
       <p className="text-small">
-        <Link href={showListHref(query)} className={SMALL_LINK}>
+        <Link href={listHref(SHOWS_LIST, query)} className={SMALL_LINK}>
           Filter these shows by band, place, person or song
         </Link>
       </p>
       <Steps period={period} />
       <ShowCards cards={list.cards} groupBy={isSingle(period) && period.from.month === null ? "month" : "year"} />
-      <Pager page={list.page} pages={list.pages} href={(n) => (n > 1 ? `${path}?page=${n}` : path)} label="Pages of shows" />
+      <Pager page={list.page} pages={list.pages} href={(n) => pagedHref(path, n)} label="Pages of shows" />
     </>
   );
 }

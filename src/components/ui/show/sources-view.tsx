@@ -1,5 +1,5 @@
 import type { ClaimLine, ShowSourcesView } from "@/lib/shows/sources";
-import { HEADING } from "./show-sections";
+import { HEADING } from "@/components/ui/styles";
 import { SourceMarks, sourceNoteId } from "./source-marks";
 
 /**

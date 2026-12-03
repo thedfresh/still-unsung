@@ -10,3 +10,4 @@ export * from "./passages";
 export * from "./songs";
 export * from "./places";
 export * from "./people";
+export * from "./lists";

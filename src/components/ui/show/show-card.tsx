@@ -5,7 +5,7 @@ import { publicHref } from "@/lib/record-links";
 import type { CompactSet } from "@/lib/data/setlist/compact";
 import { monthPeriod, periodPath, yearPeriod } from "@/lib/shows/period";
 import { countWords, dateWords, placeText, publicDate } from "@/lib/data/wording";
-import { LINK, SMALL_LINK } from "../song/song-sections";
+import { LINK, SMALL_LINK } from "@/components/ui/styles";
 
 /** A record's name as a link to its page, or plain text when it has none. */
 function Named({ name, href }: { name: string; href: string | null }) {

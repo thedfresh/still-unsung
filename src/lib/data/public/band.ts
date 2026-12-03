@@ -1,6 +1,7 @@
 import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
+import { cutPage } from "@/lib/lists/pages";
 import { compareNames } from "@/lib/order/names";
 import {
   loadAllBands,
@@ -70,9 +71,7 @@ async function readPublicBandPage(slug: string, page: number, db: PrismaClient):
     loadMentions(db, band.id),
     loadWorkLinks(db, band.id),
   ]);
-  const pages = Math.max(1, Math.ceil(order.length / BAND_SHOWS_PER_PAGE));
-  const current = Math.min(Math.max(1, page), pages);
-  const shown = order.slice((current - 1) * BAND_SHOWS_PER_PAGE, current * BAND_SHOWS_PER_PAGE);
+  const { rows: shown, page: current, pages } = cutPage(order, page, BAND_SHOWS_PER_PAGE);
   const wanted = new Set<number>(shown.map((row) => row.showId));
   for (const row of [order[0], order.at(-1)]) if (row) wanted.add(row.showId);
   const labelRows = await loadBandShowLabels(db, [...wanted]);

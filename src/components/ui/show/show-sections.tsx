@@ -4,9 +4,8 @@ import type { PublicLineupLine, PublicRecording } from "@/lib/data/public/show-t
 import { publicHref } from "@/lib/record-links";
 import { lineupText, type Footnote, type StageTalkEntry } from "@/lib/shows/setlist";
 import type { RecordingSources } from "@/lib/shows/sources";
+import { HEADING } from "@/components/ui/styles";
 import { SourceMarks } from "./source-marks";
-
-export const HEADING = "mb-2 text-lead font-semibold text-band-ink";
 
 /** The notes behind the setlist's markers. */
 export function Footnotes({ footnotes }: { footnotes: Footnote[] }) {

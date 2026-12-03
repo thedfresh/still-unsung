@@ -4,11 +4,12 @@ import { Suspense } from "react";
 import { PersonListForm, PersonListView } from "@/components/ui/person/person-list-view";
 import { listPublicPeople } from "@/lib/data/public/person-list";
 import { bandThemeClass } from "@/lib/band-theme";
-import { isPlainPersonList } from "@/lib/people/person-list";
+import { isPlainList } from "@/lib/lists/address";
+import { parseQuery } from "@/lib/lists/query";
+import { PEOPLE_LIST } from "@/lib/people/person-list";
 import { SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 import { personListParamsSchema } from "@/lib/validation/people-list";
-import { parseQuery } from "@/lib/validation/song-list";
 
 /**
  * The people list (A5.3, HSA-254). Every view carries a canonical link to the plain `/people`. A
@@ -20,7 +21,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/people">): 
     title: `People – ${SITE_NAME}`,
     description: "The musicians and other people in the archive, with their instruments, their bands and the number of shows.",
     alternates: { canonical: `${siteOriginFromHeaders(await headers())}/people` },
-    ...(isPlainPersonList(query) ? {} : { robots: { index: false, follow: true } }),
+    ...(isPlainList(PEOPLE_LIST, query) ? {} : { robots: { index: false, follow: true } }),
   };
 }
 

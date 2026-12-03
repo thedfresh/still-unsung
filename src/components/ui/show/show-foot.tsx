@@ -3,9 +3,8 @@ import type { PublicMention, PublicWrittenAbout } from "@/lib/data/public/show-t
 import { publicHref } from "@/lib/record-links";
 import { certaintyWords } from "@/lib/data/wording";
 import { LICENSE_TEXT, LICENSE_URL, SITE_NAME } from "@/lib/site-config";
-import { HEADING } from "./show-sections";
+import { HEADING, LINK } from "@/components/ui/styles";
 
-const LINK = "text-gold-darker underline";
 
 /** "Written about in" (sources that point at the show) and "Mentioned in" (texts that link to it). */
 export function WrittenAbout({ writtenAbout, mentionedIn }: { writtenAbout: PublicWrittenAbout[]; mentionedIn: PublicMention[] }) {

@@ -4,10 +4,11 @@ import { Suspense } from "react";
 import { PlaceBrowse, PlaceListForm, PlaceListView } from "@/components/ui/place/place-list-view";
 import { listPublicPlaceRoots, listPublicPlaces } from "@/lib/data/public/place-list";
 import { bandThemeClass } from "@/lib/band-theme";
-import { isPlainPlaceList } from "@/lib/places/place-list";
+import { isPlainList } from "@/lib/lists/address";
+import { parseQuery } from "@/lib/lists/query";
+import { PLACES_LIST } from "@/lib/places/place-list";
 import { SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
-import { parseQuery } from "@/lib/validation/song-list";
 import { placeListParamsSchema } from "@/lib/validation/place-list";
 
 /**
@@ -20,7 +21,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/places">): 
     title: `Places – ${SITE_NAME}`,
     description: "Every venue in the archive, with its town, its region and the number of shows. Browse by country, region and town.",
     alternates: { canonical: `${siteOriginFromHeaders(await headers())}/places` },
-    ...(isPlainPlaceList(query) ? {} : { robots: { index: false, follow: true } }),
+    ...(isPlainList(PLACES_LIST, query) ? {} : { robots: { index: false, follow: true } }),
   };
 }
 
