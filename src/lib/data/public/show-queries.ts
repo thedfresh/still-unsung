@@ -18,6 +18,8 @@ export function loadPublicShow(db: PrismaClient, slug: string) {
       billedAs: true,
       status: true,
       statusCertainty: true,
+      hunterParticipationCertainty: true,
+      showType: { select: { name: true } },
       updatedAt: true,
       band: { select: { id: true, name: true, slug: true, isHunterBand: true, ...ENTITY_FLAG } },
       groups: {
@@ -50,7 +52,7 @@ export function loadPublicSets(db: PrismaClient, showId: number) {
     ...JOIN,
     where: { showId, ...visibleWhere("set") },
     orderBy: { position: "asc" },
-    select: { id: true, ...SET_LINE },
+    select: { id: true, ...SET_LINE, incompleteReason: { select: { name: true } } },
   });
 }
 

@@ -26,7 +26,7 @@ import type {
 } from "@/lib/data/public/show-types";
 import { improvisedPieces, type ImprovisedPiece } from "@/lib/data/setlist";
 import { isTalk, numberSongs, type SongNumber } from "@/lib/data/setlist/numbers";
-import { certaintyNote, isOpeningWords, isRefrain, joinWords, passageWords } from "@/lib/data/wording";
+import { certaintyNote, incompleteNote, isOpeningWords, isRefrain, joinWords, passageWords } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
 import { asideOf, lineupText, songNotes, titleOf } from "@/lib/shows/setlist";
 
@@ -67,6 +67,8 @@ export interface DetailsSet {
   band: string | null;
   notes: PublicNote[];
   lineup: string[];
+  /** Why the setlist of the set is incomplete, in words; null when nothing is claimed. */
+  incomplete: string | null;
   rows: DetailsRow[];
 }
 
@@ -343,6 +345,7 @@ export function buildDetailsRows(sets: PublicSet[], details: Map<number, PublicS
     band: set.band,
     notes: set.notes,
     lineup: set.lineup.map(lineupText),
+    incomplete: incompleteNote(set.incompleteReason),
     rows: buildSetRows(set.segments, b),
   }));
 }

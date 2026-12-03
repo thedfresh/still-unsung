@@ -5,6 +5,7 @@ import { getPublicShowSources } from "@/lib/data/public/show-sources";
 import { buildShowSources, withSourceMarks } from "@/lib/shows/sources";
 import { getPrisma } from "@/lib/db";
 import { buildDetailsRows } from "@/lib/shows/details";
+import { buildShowSetlist } from "@/lib/shows/setlist";
 import { resetDatabase } from "../support/reset-database";
 import { seedPublicShow, type PublicShowFixture } from "../support/public-show-seed";
 
@@ -22,6 +23,22 @@ async function load() {
   expect(show).not.toBeNull();
   return show!;
 }
+
+describe("getPublicShow (the facts of the Show view)", () => {
+  it("loads the show type, Hunter's part and why a set is incomplete, and numbers the songs", async () => {
+    const type = await db.showType.create({ data: { name: "Radio session" } });
+    const reason = await db.incompleteReason.create({ data: { name: "Inferred from the tape" } });
+    const first = await db.set.findFirstOrThrow({ where: { showId: fixture.showId }, orderBy: { position: "asc" } });
+    await db.show.update({ where: { id: fixture.showId }, data: { showTypeId: type.id, hunterParticipationCertainty: "PROBABLE" } });
+    await db.set.update({ where: { id: first.id }, data: { incompleteReasonId: reason.id } });
+    const show = await load();
+    expect(show).toMatchObject({ showType: "Radio session", hunterCertainty: "PROBABLE", hunterAbsent: false });
+    expect(show.sets[0].incompleteReason).toBe("Inferred from the tape");
+    expect(show.sets[1].incompleteReason).toBeNull();
+    const numbers = buildShowSetlist(show.sets).sets.flatMap((set) => set.items.map((item) => item.number));
+    expect(numbers.filter((n) => n !== null).length).toBeGreaterThan(0);
+  });
+});
 
 describe("getPublicSegmentDetails (the Details view)", () => {
   async function detailsRows() {

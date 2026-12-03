@@ -14,6 +14,26 @@ export function showNotice(show: { status: string; hunterAbsent: boolean }): str
   return show.hunterAbsent ? "Hunter did not perform at this show" : null;
 }
 
+/** The line for a show that Hunter sat out (items 125, 127); null when he did not. */
+export function hunterAbsentNote(hunterAbsent: boolean): string | null {
+  return hunterAbsent ? showNotice({ status: "", hunterAbsent }) : null;
+}
+
+/** The show type, said only when the show is not a public performance (item 133). */
+export function showTypeNote(typeName: string): string | null {
+  return typeName === "Public performance" ? null : typeName;
+}
+
+/** Hunter's part, said only when it is not confirmed (item 65): "Hunter's part: probable". */
+export function hunterPartNote(certainty: PublicCertainty): string | null {
+  return certainty === "CONFIRMED" ? null : `Hunter's part: ${certainty.toLowerCase()}`;
+}
+
+/** Why a set's setlist is incomplete (item 97): "Setlist incomplete: inferred from the tape". */
+export function incompleteNote(reason: string | null): string | null {
+  return reason ? `Setlist incomplete: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}` : null;
+}
+
 /** The place and its certainty: "Fillmore West (probable)". */
 export function placeText(name: string | null, certainty: PublicCertainty): string | null {
   return name ? `${name}${certaintyNote(certainty)}` : null;

@@ -88,6 +88,8 @@ so that the copy detector finds no new copy.
 | 2.4-g | A show's status reads one way: canceled, spurious, Hunter absent. | `src/lib/data/wording/shows.test.ts` → "marks a canceled, a spurious and a Hunter-absent show, and no other" | unit |
 | 2.4-h | A passage reads by its words, never by its code. | `src/lib/data/wording/passages.test.ts` → "never shows a code: the shown wording first, else the role and number" | unit |
 | 2.4-i | A credit adds "credited as" where the printed credit differs (item 67). | `src/lib/data/wording/songs.test.ts` → "adds 'credited as' where the printed credit differs" | unit |
+| 2.4-j | The show page says the show type, Hunter's part and a set's incomplete reason only when they are not the usual, and the Hunter-absent line one way. | `src/lib/data/wording/shows.test.ts` → "say the show type, Hunter's part and an incomplete setlist only when they are not the usual" | unit |
+| 2.4-k | The show read loads the show type, Hunter's part and each set's incomplete reason, and the Show view numbers its songs. | `tests/db/public-show.test.ts` → "loads the show type, Hunter's part and why a set is incomplete, and numbers the songs" | db |
 
 ## 2.5 labels
 
