@@ -4,6 +4,7 @@ import { MODEL, modelInfo } from "@/lib/content-access";
 import { AppError } from "@/lib/errors";
 import type { FieldValue, ParsedEdit } from "@/lib/validation/content";
 import { readRow, type Tx } from "@/lib/data/changes/rows";
+import { derivedOf, restoreDerived, rewriteTexts } from "@/lib/data/changes/derived";
 import { ConflictAbort, writeEdits, type AppliedItem } from "@/lib/data/changes/write-edits";
 
 /**
@@ -26,7 +27,7 @@ export function undoTargetOf(plan: unknown): number | null {
   return typeof target === "number" && Number.isInteger(target) ? target : null;
 }
 
-type StoredItem = { position: number; tableName: string; recordId: number; label: string | null; before: unknown; after: unknown };
+type StoredItem = { position: number; tableName: string; recordId: number; label: string | null; before: unknown; after: unknown; detail: unknown };
 
 interface Group {
   type: string;
@@ -165,6 +166,22 @@ function undoWords(message: string): string {
 }
 
 /**
+ * After a restore: re-point the old addresses of each restored record, and rebuild the backlinks
+ * to it. The texts that were restored get their own backlinks again, now that every record is back.
+ */
+async function restoreLinks(tx: Tx, groups: Group[], written: AppliedItem[]): Promise<void> {
+  const created = written.filter((item) => item.op === "create");
+  const restored = new Set(created.map((item) => `${item.type}:${item.id}`));
+  for (const group of groups) {
+    if (group.last.after !== null || !restored.has(`${group.type}:${group.id}`)) continue;
+    const derived = derivedOf(group.last.detail);
+    if (derived) await restoreDerived(tx, group.id, derived);
+  }
+  const ids = (type: string) => created.filter((item) => item.type === type).map((item) => item.id);
+  await rewriteTexts(tx, ids("Note"), ids("GuidePage"));
+}
+
+/**
  * Reverse a changeset inside the open transaction. Refuses (throws `UndoRefused`) when the
  * changeset is not applied, when a later change touched one of its records, or when a created
  * record now has attachments. Nothing is merged. Returns the written items; the caller saves
@@ -184,7 +201,9 @@ export async function undoItems(tx: Tx, changesetId: number): Promise<AppliedIte
     .map((group) => inverseOf(group, current.get(group) ?? null))
     .filter((edit): edit is ParsedEdit => edit !== null);
   try {
-    return await writeEdits(tx, edits);
+    const written = await writeEdits(tx, edits);
+    await restoreLinks(tx, groups, written);
+    return written;
   } catch (err) {
     if (err instanceof AppError) throw new UndoRefused([undoWords(err.message)]);
     if (err instanceof ConflictAbort) throw new UndoRefused(err.conflicts.map((c) => `${c.type} ${c.id} changed while the undo ran. Try again.`));

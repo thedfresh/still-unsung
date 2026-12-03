@@ -5,6 +5,7 @@ import { isList, MODEL, modelInfo, usesEntityPublicFlag } from "@/lib/content-ac
 import { shownNamesProblem, type FieldValue, type ParsedEdit } from "@/lib/validation/content";
 import { rewriteBacklinks } from "@/lib/data/backlinks";
 import { placeSegment } from "@/lib/data/changes/placement";
+import { readDerived, type DerivedLinks } from "@/lib/data/changes/derived";
 import { delegateOf, labelRow, readRow, type Tx } from "@/lib/data/changes/rows";
 
 export interface AppliedItem {
@@ -16,6 +17,8 @@ export interface AppliedItem {
   before: Row | null;
   /** Null for a delete: the record is gone. */
   after: Row | null;
+  /** For a delete: the addresses and backlinks the database drops, kept so an undo can rebuild them. */
+  derived?: DerivedLinks;
 }
 
 /** A record that changed since the agent read it: both versions are kept to show the user. */
@@ -36,14 +39,18 @@ export class ConflictAbort extends Error {
   }
 }
 
-function isRef(value: FieldValue): value is { ref: string } {
-  return value !== null && typeof value === "object" && !(value instanceof Date) && !Array.isArray(value);
+/** A `{ ref }` is an object whose only key is `ref`, on a field that points at another record. A JSON column is never one. */
+function isRef(type: string, name: string, value: FieldValue): value is { ref: string } {
+  if (!modelInfo(type).fields[name]?.fk) return false;
+  if (value === null || typeof value !== "object" || value instanceof Date || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  return keys.length === 1 && keys[0] === "ref" && typeof (value as { ref: unknown }).ref === "string";
 }
 
 /** Replace each `{ ref }` with the ID of the new record it names. */
-function resolveRefs(fields: Record<string, FieldValue>, refIds: Map<string, number>): Record<string, unknown> {
+function resolveRefs(type: string, fields: Record<string, FieldValue>, refIds: Map<string, number>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const [name, value] of Object.entries(fields)) out[name] = isRef(value) ? refIds.get(value.ref) : value;
+  for (const [name, value] of Object.entries(fields)) out[name] = isRef(type, name, value) ? refIds.get(value.ref) : value;
   return out;
 }
 
@@ -242,10 +249,11 @@ async function deleteRecord(tx: Tx, index: number, edit: ParsedEdit): Promise<Ap
       `Edit ${index}: ${name} cannot be deleted. It still has ${countList(attached.counts)} attached (${attached.examples.join(", ")}). Delete them or move them to another record first, in the same call.`,
     );
   }
+  const derived = modelInfo(edit.type).entityKind ? await readDerived(tx, id) : null;
   const result = await delegateOf(tx, edit.type).deleteMany({ where: { id, ...(edit.rev === undefined ? {} : { rev: edit.rev }) } });
   if (result.count !== 1) throw new ConflictAbort([{ index, type: edit.type, id, expectedRev: edit.rev ?? 0, current: await readRow(tx, edit.type, id), proposed: {} }]);
   if (modelInfo(edit.type).entityKind) await tx.entity.deleteMany({ where: { id } });
-  return { index, op: "delete", type: edit.type, id, expectedRev: edit.rev ?? null, before, after: null };
+  return { index, op: "delete", type: edit.type, id, expectedRev: edit.rev ?? null, before, after: null, ...(derived ? { derived } : {}) };
 }
 
 type Indexed = Array<[number, ParsedEdit]>;
@@ -290,7 +298,7 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[]): Promise<AppliedIt
         items.push(await deleteRecord(tx, index, edit));
         continue;
       }
-      const resolved = resolveRefs(edit.fields, refIds);
+      const resolved = resolveRefs(edit.type, edit.fields, refIds);
       const values = edit.placement ? await placeSegment(tx, index, edit.placement, resolved, refIds) : resolved;
       const item = edit.op === "create" ? await createRecord(tx, index, edit, values) : await updateRecord(tx, index, edit, values);
       if (edit.ref !== undefined) refIds.set(edit.ref, item.id);

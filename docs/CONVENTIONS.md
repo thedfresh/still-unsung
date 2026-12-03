@@ -466,7 +466,10 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   change that was undone, with the undo that reversed it, does not count. It refuses when a
   created record now has attachments (item 45). A deleted record comes back with the same ID.
   The undo is a changeset with `undoesId`; the undone one gets `UNDONE` and `undoneAt`. Undoing
-  an undo sets the first changeset back to `APPLIED`. Two entry points call it: the Changes page
+  an undo sets the first changeset back to `APPLIED`. A delete keeps the record's old addresses and
+  the texts that linked to it in `detail.derived` (`derived.ts`); the undo re-points the addresses
+  and rewrites those backlinks. A JSON column passes through `writeEdits` unchanged: only an object
+  with the single key `ref`, on a relation field, is a ref (`tests/db/undo-restore.test.ts`). Two entry points call it: the Changes page
   (an Undo link, then `/admin/changes/[id]/undo` lists what will change, and a Confirm button
   applies it) and the MCP `undo` tool (a preview with a token; `apply_changes` applies it).
   (test: `tests/db/undo.test.ts`, `tests/e2e/admin-undo.spec.ts`, `tests/e2e/agent-mcp.spec.ts`)

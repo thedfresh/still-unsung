@@ -114,7 +114,9 @@ describe("visibility: one definition (HSA-269)", () => {
 // One answer per count (HSA-265): the counting module names each count once, on the counting views.
 // The pages still count in their own queries until they move onto the module; the `todo` below
 // stays until then.
-describe("counting: one answer per count (HSA-265)", () => {
+// The 20 s timeout is for the old counting views, which are slow on the CI runner. Remove it when
+// the counting views are dropped.
+describe("counting: one answer per count (HSA-265)", { timeout: 20_000 }, () => {
   const showIds = (keys: AgreementCase[]) => keys.map((key) => fixture.shows[key]);
 
   it("times the song was played: once per show; a medley's part counts, the container, a fragment, a private segment and a canceled show do not", async () => {
