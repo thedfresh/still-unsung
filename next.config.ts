@@ -18,7 +18,14 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // The admin and the API are never indexed, whatever the page says (architecture 6.4).
+    const noindex = [{ key: "X-Robots-Tag", value: "noindex" }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/admin", headers: noindex },
+      { source: "/admin/:path*", headers: noindex },
+      { source: "/api/:path*", headers: noindex },
+    ];
   },
   /* config options here */
   cacheComponents: true,

@@ -10,6 +10,7 @@ import { listPublicPlaceRoots, listPublicPlaces } from "@/lib/data/public/place-
 import { getAdjacentPublicShows, getPublicShow, listPublicShowAddresses } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicTalkWords } from "@/lib/data/public/show-details";
 import { listPublicShowIndex, listPublicShowYears, listPublicShows } from "@/lib/data/public/show-list";
+import { listShowsThatWereNot } from "@/lib/data/public/show-werent";
 import { publicBands } from "@/lib/data/shows/public-list-find";
 import { loadPublicSegments } from "@/lib/data/public/show-queries";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
@@ -125,6 +126,7 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Place list, searched for the leak text", kind: "pass", load: () => listPublicPlaces(parseQuery(placeListParamsSchema, { q: LEAK_MARK }), db) },
     { name: "Place page (a venue)", kind: "record", load: () => getPublicPlacePage(plan.places[venue].slug, 1, db) },
     { name: "Place page (the country)", kind: "record", load: () => getPublicPlacePage(plan.places[0].slug, 1, db) },
+    { name: "Shows that weren't", kind: "pass", load: () => listShowsThatWereNot(db) },
     { name: "Band list", kind: "pass", load: () => listPublicBands(db) },
     { name: "Band page", kind: "record", load: () => getPublicBandPage(plan.bands[band].slug, 1, db) },
     { name: "People list", kind: "pass", load: () => listPublicPeople(parseQuery(personListParamsSchema, {}), db) },

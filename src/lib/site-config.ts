@@ -25,6 +25,7 @@ export const FOOTER_NAV: readonly { href: string; label: string }[] = [
   { href: "/credits", label: "Credits and rights" },
   { href: "/credits#citing", label: "Citing the archive" },
   { href: "/contact", label: "Contact" },
+  { href: "/shows-that-werent", label: "Shows that weren't" },
 ];
 
 /**

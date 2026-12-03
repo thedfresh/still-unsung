@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { PublicShowCard } from "@/lib/data/public/show-list-types";
 import { publicHref } from "@/lib/record-links";
 import type { CompactSet } from "@/lib/data/setlist/compact";
@@ -40,8 +40,8 @@ function SetLine({ set, label }: { set: CompactSet; label: string | null }) {
   );
 }
 
-/** The show card (A2.1, A2.7): the date, the place, the band and the compact setlist. */
-export function ShowCard({ card, headingLevel = 3 }: { card: PublicShowCard; headingLevel?: 2 | 3 }) {
+/** The show card (A2.1, A2.7): the date, the place, the band and the compact setlist. `children` go at its foot. */
+export function ShowCard({ card, headingLevel = 3, children }: { card: PublicShowCard; headingLevel?: 2 | 3; children?: ReactNode }) {
   const date = publicDate(card.date);
   const href = publicHref("Show", card.slug);
   const label = date.iso ? <time dateTime={date.iso}>{date.text}</time> : date.text;
@@ -74,6 +74,7 @@ export function ShowCard({ card, headingLevel = 3 }: { card: PublicShowCard; hea
         sets.map((set) => <SetLine key={set.id} set={set} label={sets.length > 1 || set.band ? `${set.label}${set.band ? ` (${set.band})` : ""}` : null} />)
       )}
       {fragments && <p className="text-small text-body">Also {fragments}.</p>}
+      {children}
     </li>
   );
 }

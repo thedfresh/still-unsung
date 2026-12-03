@@ -20,7 +20,15 @@ test.describe("addresses", () => {
     const old = await request.get(`/song/old-${tag}`, { maxRedirects: 0 });
     expect(old.status()).toBe(301);
     expect(new URL(old.headers().location, "http://x").pathname).toBe(`/songs/${fixture.slugs.main}`);
-    expect((await request.get(`/song/gone-${tag}`, { maxRedirects: 0 })).status()).toBe(410);
+    const gone = await request.get(`/song/gone-${tag}`, { maxRedirects: 0 });
+    expect(gone.status()).toBe(410);
+    // The 410 shows the removed page in the site frame, with the search box.
+    const goneHtml = await gone.text();
+    expect(goneHtml).toContain("This page was removed");
+    expect(goneHtml).toContain('id="main"');
+    const missing = await request.get(`/songs/no-such-song-${tag}`, { maxRedirects: 0 });
+    expect(missing.status()).toBe(404);
+    expect(await missing.text()).toContain("Page not found");
     for (const path of ["/hunter", "/blog", "/published-works", "/guides/deep-dives", "/guides/researchers"]) {
       const placeholder = await request.get(path, { maxRedirects: 0 });
       expect(placeholder.status(), path).toBe(302);

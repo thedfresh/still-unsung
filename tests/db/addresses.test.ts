@@ -85,3 +85,36 @@ describe("resolve: dates under /shows", () => {
     expect(await resolve("/shows/1978-07-15", db)).toMatchObject({ type: "record", kind: "Show", id });
   });
 });
+
+describe("resolve: the old site's other addresses", () => {
+  it("forwards the old numeric show address to the show, and keeps a number that is a year a year", async () => {
+    const id = await makeShow("1979-01-20", 1979, 1, 20);
+    await db.show.update({ where: { id }, data: { legacyId: "events:42" } });
+    expect(await resolve("/shows/42", db)).toEqual({ type: "redirect", status: 301, to: "/shows/1979-01-20" });
+    expect(await resolve("/shows/43", db)).toEqual({ type: "not-found" });
+    expect(await resolve("/shows/1979", db)).toMatchObject({ type: "range" });
+  });
+
+  it("sends each bare old index to its list with one 301, and /beta and /design home with a 302", async () => {
+    const lists = { "/event": "/shows", "/song": "/songs", "/venue": "/places", "/band": "/bands", "/musician": "/people" };
+    for (const [path, to] of Object.entries(lists)) expect(await resolve(path, db), path).toEqual({ type: "redirect", status: 301, to });
+    for (const path of ["/beta", "/design"]) expect(await resolve(path, db), path).toEqual({ type: "redirect", status: 302, to: "/" });
+  });
+});
+
+describe("resolve: guide pages", () => {
+  async function makeGuidePage(slug: string, isPublic = true): Promise<number> {
+    const { id } = await db.entity.create({ data: { kind: "GUIDE_PAGE", isPublic } });
+    await db.guidePage.create({ data: { id, title: `Invented ${slug}`, body: "Invented text.", slug } });
+    return id;
+  }
+
+  it("answers a public guide page at its address, sends about to its fixed address, and hides a private page", async () => {
+    const id = await makeGuidePage("getting-started");
+    await makeGuidePage("about");
+    await makeGuidePage("agent-import-rules", false);
+    expect(await resolve("/guides/getting-started", db)).toMatchObject({ type: "record", kind: "GuidePage", id });
+    expect(await resolve("/guides/about", db)).toEqual({ type: "redirect", status: 301, to: "/about" });
+    expect(await resolve("/guides/agent-import-rules", db)).toEqual({ type: "not-found" });
+  });
+});

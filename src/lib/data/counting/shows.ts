@@ -4,7 +4,7 @@ import { showIndex } from "@/lib/data/order";
 import { allOf, visibleSql, visibleWhere } from "@/lib/data/visibility";
 import { playedOrHeardMark, type HeardWord } from "./heard";
 import type { ShowStatus } from "@/generated/prisma/enums";
-import { countedShowWhere, HUNTER_ABSENT, playedOrHeardWhere } from "./where";
+import { countedShowWhere, HUNTER_ABSENT, playedOrHeardWhere, showThatWasNotWhere } from "./where";
 
 /**
  * The counts of shows (HSA-292), on the one counted-show rule (`countedShowWhere`). A raw query
@@ -38,11 +38,24 @@ export interface UncountedShowFact {
  */
 export async function uncountedShowFacts(db: PrismaClient, ids: number[]): Promise<Map<number, UncountedShowFact>> {
   if (ids.length === 0) return new Map();
+  return showFacts(db, { id: { in: ids }, NOT: countedShowWhere() });
+}
+
+/** The status of each show that passes `where`, and whether Hunter was absent from it. One query. */
+async function showFacts(db: PrismaClient, where: Prisma.ShowWhereInput): Promise<Map<number, UncountedShowFact>> {
   const rows = await db.show.findMany({
-    where: { id: { in: ids }, NOT: countedShowWhere() },
+    where,
     select: { id: true, status: true, lineup: { where: HUNTER_ABSENT, select: { id: true }, take: 1 } },
   });
   return new Map(rows.map((row) => [row.id, { status: row.status, hunterAbsent: row.lineup.length > 0 }]));
+}
+
+/**
+ * Every show that wasn't (item 149: canceled, spurious, or Hunter absent), with the facts that say
+ * why, in no order. One query.
+ */
+export function showsThatWereNot(db: PrismaClient): Promise<Map<number, UncountedShowFact>> {
+  return showFacts(db, showThatWasNotWhere());
 }
 
 export interface PlaceCountRow {

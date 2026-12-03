@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { IMPORT_RULES_SLUG } from "@/lib/import-rules";
@@ -19,15 +20,17 @@ export async function getImportRules(): Promise<{ title: string; body: string; r
 }
 
 /**
- * A guide page for the public site, by slug. A page whose entity is private is never returned:
- * it reads as missing. Every public read of a guide page goes through this function.
+ * A guide page for the public site, by slug: its title and its text (`body`, Markdown with
+ * wikilinks). A page whose entity is private is never returned: it reads as missing. Every public
+ * read of a guide page goes through this function. It reads once per request, so the metadata and
+ * the page share one read.
  */
-export async function getPublicGuidePage(slug: string) {
+export const getPublicGuidePage = cache(async (slug: string) => {
   return getPrisma().guidePage.findFirst({
     where: { slug, ...visibleWhere("guidePage") },
     select: { id: true, title: true, body: true, slug: true, updatedAt: true },
   });
-}
+});
 
 /** Public guide pages for the site map and for search. Private pages are left out. */
 export async function listPublicGuidePages() {

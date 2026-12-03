@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
-import { bandThemeClass } from "@/lib/band-theme";
+import { GuidePage } from "@/components/ui/guide-page";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 
@@ -16,12 +16,12 @@ export async function generateMetadata(): Promise<Metadata> {
 const LINK = "underline hover:text-gold-darker";
 
 /**
- * About (A6.2). PLACEHOLDER text: the user rewrites it. The final text is a guide page, edited in
- * the admin (A6.2), so this page is the plain first version.
+ * The plain first text of the about page. PLACEHOLDER: it shows until a public guide page with
+ * the slug `about` exists; the curator writes that page's text.
  */
-export default function AboutPage() {
+function AboutPlaceholder() {
   return (
-    <article className={`${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 sm:px-6`}>
+    <>
       <h1 className="text-section font-semibold text-ink">About {SITE_NAME}</h1>
       <p className="text-body">
         {SITE_NAME} is {SITE_DESCRIPTION.replace(/^The /, "the ")}. It lists the shows Robert Hunter played, the songs he sang, the places
@@ -40,6 +40,11 @@ export default function AboutPage() {
         The <Link href="/credits" className={LINK}>credits and rights page</Link> says who made the archive and how you may reuse it.
       </p>
       <p className="text-small text-muted">Placeholder text. The curator will rewrite this page.</p>
-    </article>
+    </>
   );
+}
+
+/** About (A6.2, architecture P17): the guide page `about`, or the plain first text. */
+export default function AboutPage() {
+  return <GuidePage slug="about" fallback={<AboutPlaceholder />} />;
 }
