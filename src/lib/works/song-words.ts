@@ -4,7 +4,7 @@
  */
 import type { PublicCredit, PublicPerformances, PublicShowLabel, PublicWorkPage } from "@/lib/data/public/work-types";
 import { certaintyNote } from "@/lib/shows/review-words";
-import { placeText, publicDate } from "@/lib/shows/public-words";
+import { joinWords, placeText, publicDate } from "@/lib/shows/public-words";
 
 /** A show in a line: "November 14, 1980, Test Radio (probable)". */
 export function showLabelText(show: PublicShowLabel): string {
@@ -13,10 +13,6 @@ export function showLabelText(show: PublicShowLabel): string {
   return place ? `${date}, ${place}` : date;
 }
 
-/** "a, b and c". */
-export function joinWords(parts: string[]): string {
-  return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
-}
 
 /** One line of credits: a role and the people in it, "Words: Robert Hunter and Jane Doe (probable)". */
 export interface CreditLine {

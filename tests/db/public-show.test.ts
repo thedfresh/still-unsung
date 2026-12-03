@@ -73,8 +73,8 @@ describe("getPublicShow", () => {
   it("shows no title for a work that is not public, and keeps the private segment out", async () => {
     const items = buildShowSetlist((await load()).sets).sets[0].items;
     expect(items.map((item) => item.title)).toContain("Title not public");
-    // Alpha, Tease, Gamma, Delta, a talk, the hidden-title row, the suite: the private segments are not items.
-    expect(items).toHaveLength(7);
+    // Alpha, Tease, Gamma, Delta, a talk, the hidden-title row, Beta and Delta of the joined run: the private segments are not items.
+    expect(items).toHaveLength(8);
   });
 
   it("keeps the segue chain across a private segment, and shows the fragment inline", async () => {
@@ -104,23 +104,27 @@ describe("getPublicShow", () => {
     expect(buildShowSetlist((await load()).sets).talk.map((entry) => entry.summary)).toEqual([expect.stringContaining("A talk about the weather")]);
   });
 
-  it("puts the children of a suite inside it and drops a private child", async () => {
-    const suite = buildShowSetlist((await load()).sets).sets[0].items.find((item) => item.title.startsWith("Beta"));
-    expect(suite?.children.map((child) => child.title)).toEqual([expect.stringContaining("Delta")]);
+  it("reads a set as flat items, with a private segment dropped and no nesting", async () => {
+    const items = buildShowSetlist((await load()).sets).sets[0].items;
+    expect(items.map((item) => item.title).filter((title) => title.startsWith("Beta") || title.startsWith("Delta"))).toEqual([
+      expect.stringContaining("Delta"),
+      expect.stringContaining("Beta"),
+      expect.stringContaining("Delta"),
+    ]);
+    expect(items.every((item) => !("children" in item))).toBe(true);
   });
 
   it("numbers and counts by the counting rules", async () => {
     const show = await load();
-    // The counting rule has no containers (data-model item 148): a segment counts by itself, its
-    // parent ignored. Numbered: Alpha, Gamma (partial), Delta, the private-title song, Beta (the
-    // suite segment), the improvised piece, and the fixed suite with no parts listed. Continued:
-    // Delta in the suite, Beta in the encore, the piece's three stretches (the woven Beta among
-    // them). The tease is a fragment.
+    // A set is a flat list (data-model item 148): a segment counts by itself. Numbered: Alpha,
+    // Gamma (partial), Delta, the private-title song, Beta, the improvised piece's work (its
+    // first stretch) and the fixed suite with no parts listed. Continued: Delta again, Beta in the
+    // encore, the woven Beta and the piece's spoken stretch. The tease is a fragment.
     const count = countSongs(show.sets);
     expect(count.songs).toBe(7);
     expect(count.fragments).toEqual([{ title: expect.stringContaining("Tease"), aborted: false }]);
     const numbers = [...numberSongs(show.sets).values()].filter((n) => n.continued);
-    expect(numbers).toHaveLength(5);
+    expect(numbers).toHaveLength(4);
     expect(showSummary(show)).toMatch(/: 7 songs and a fragment of Tease /);
   });
 

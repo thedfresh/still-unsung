@@ -93,7 +93,7 @@ export function showSummary(show: PublicShow): string {
 }
 
 /** "a, b and c". */
-function joinWords(parts: string[]): string {
+export function joinWords(parts: string[]): string {
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 

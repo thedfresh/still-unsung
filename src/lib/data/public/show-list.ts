@@ -14,8 +14,8 @@ import { isShown, publicName } from "@/lib/data/visibility";
 import { labelOf } from "./place";
 import { loadCardSets, loadCardShows, type CardSetRow, type CardShowRow } from "./show-card-queries";
 import type { BandChip, PublicShowCard, PublicShowList, ShowListMatch } from "./show-list-types";
-import { loadPublicSegments, loadSegmentStructure, type SegmentStructureRow } from "./show-queries";
-import { buildLevel } from "./show-segments";
+import { loadPublicSegments, loadSegmentStructure } from "./show-queries";
+import { flatRows, structureBySet } from "@/lib/data/setlist";
 import type { PublicSet } from "./show-types";
 
 /** Shows per page. Each card carries a setlist, so a page holds fewer rows than a plain list. */
@@ -84,17 +84,16 @@ async function setsByShow(db: PrismaClient, showIds: number[]): Promise<Map<numb
   const structure = await loadSegmentStructure(db, sets.map((set) => set.id));
   const details = await loadPublicSegments(db, sets.map((set) => set.id));
   const detailById = new Map(details.map((row) => [row.id, row]));
+  const structureOf = structureBySet(structure);
   const out = new Map<number, PublicSet[]>();
   const built = (set: CardSetRow): PublicSet => {
-    const childrenOf = new Map<number | null, SegmentStructureRow[]>();
-    for (const row of structure.filter((one) => one.setId === set.id)) childrenOf.set(row.parentId, [...(childrenOf.get(row.parentId) ?? []), row]);
     return {
       id: set.id,
       label: set.setType.displayName || set.setType.name,
       band: publicName(set.band),
       lineup: [],
       notes: [],
-      segments: buildLevel(null, { childrenOf, details: detailById, notes: new Map(), lineup: new Map(), counted }),
+      segments: flatRows(structureOf.get(set.id) ?? [], { details: detailById, notes: new Map(), lineup: new Map(), counted }),
     };
   };
   for (const set of sets) out.set(set.showId, [...(out.get(set.showId) ?? []), built(set)]);

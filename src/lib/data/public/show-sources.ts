@@ -50,14 +50,14 @@ function firstKnown(id: number, label: string, row: FirstKnownRow): PublicFirstK
 }
 
 /** The Sources view's extras for one segment. Pure: the DB test and the page share it. */
-export function buildSegmentSources(row: SegmentSourcesRow, segment: PublicSegment | undefined): PublicSegmentSources {
+export function buildSegmentSources(row: SegmentSourcesRow): PublicSegmentSources {
   const suite = isShown(row.work) && row.work.suiteStructure === "FIXED" ? row.work : null;
   const parts = suite ? suite.suiteParts.flatMap((part) => (isShown(part.partWork) ? [part.partWork.title] : [])) : [];
   return {
     segmentId: row.id,
     transcribedBy: publicName(row.transcribedBy),
     // Item 35: a fixed suite segment with no parts listed shows the suite's parts, not checked.
-    inheritedParts: parts.length > 0 && (segment?.children.length ?? 0) === 0 ? parts : null,
+    inheritedParts: parts.length > 0 ? parts : null,
     firstKnown: [
       ...row.variants.map(({ variant }) => firstKnown(variant.id, variant.name, variant)),
       ...row.renditions.map((r) => {
@@ -70,13 +70,7 @@ export function buildSegmentSources(row: SegmentSourcesRow, segment: PublicSegme
 
 function segmentsById(show: PublicShow): Map<number, PublicSegment> {
   const out = new Map<number, PublicSegment>();
-  const walk = (segments: PublicSegment[]) => {
-    for (const segment of segments) {
-      out.set(segment.id, segment);
-      walk(segment.children);
-    }
-  };
-  for (const set of show.sets) walk(set.segments);
+  for (const set of show.sets) for (const segment of set.segments) out.set(segment.id, segment);
   return out;
 }
 
@@ -111,6 +105,6 @@ export async function getPublicShowSources(show: PublicShow, db: PrismaClient = 
   const citations = (await loadCitations(db, citedIds(show, segments, rows))).flatMap((row) => buildCitation(row) ?? []);
   return {
     citations,
-    segments: new Map(rows.map((row) => [row.id, buildSegmentSources(row, segments.get(row.id))])),
+    segments: new Map(rows.map((row) => [row.id, buildSegmentSources(row)])),
   };
 }

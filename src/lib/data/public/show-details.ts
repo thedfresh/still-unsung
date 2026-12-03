@@ -12,24 +12,16 @@ import {
   type SegmentReferenceRow,
   type ShownWordingRow,
 } from "./show-details-queries";
-import type { PublicPassage, PublicReference, PublicSegment, PublicSegmentDetails, PublicSet } from "./show-types";
+import type { PublicPassage, PublicReference, PublicSegmentDetails, PublicSet } from "./show-types";
 import { isTalk } from "@/lib/shows/numbering";
 import { isShown, publicName, type Shown } from "@/lib/data/visibility";
 
 type PassageRow = { id: number; label: string; role: PublicPassage["role"]; entity: Shown["entity"] };
 type VersionRow = { id: number; name: string; displayName: string | null; entity: Shown["entity"] } | null;
 
-/** The IDs of every public segment of the sets, children included. */
+/** The IDs of every public segment of the sets. */
 export function segmentIdsOf(sets: PublicSet[]): number[] {
-  const out: number[] = [];
-  const walk = (segments: PublicSegment[]) => {
-    for (const segment of segments) {
-      out.push(segment.id);
-      walk(segment.children);
-    }
-  };
-  for (const set of sets) walk(set.segments);
-  return out;
+  return sets.flatMap((set) => set.segments.map((segment) => segment.id));
 }
 
 /** The first line of a wording, at most eight words. */
@@ -174,17 +166,9 @@ export async function getPublicSegmentDetails(
   return buildSegmentDetails({ rows, words, wording, references });
 }
 
-/** The IDs of the public talk and interview segments of the sets, children included. */
+/** The IDs of the public talk and interview segments of the sets. */
 export function talkIdsOf(sets: PublicSet[]): number[] {
-  const out: number[] = [];
-  const walk = (segments: PublicSegment[]) => {
-    for (const segment of segments) {
-      if (isTalk(segment)) out.push(segment.id);
-      walk(segment.children);
-    }
-  };
-  for (const set of sets) walk(set.segments);
-  return out;
+  return sets.flatMap((set) => set.segments.filter(isTalk).map((segment) => segment.id));
 }
 
 /**

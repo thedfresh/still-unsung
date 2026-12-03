@@ -53,7 +53,6 @@ export interface SongSpec {
   extent?: string;
   joins?: boolean;
   isPublic?: boolean;
-  parentId?: number | null;
   delivery?: string | null;
 }
 
@@ -79,9 +78,9 @@ export async function addSet(showId: number, setTypeId: number, position = 1, is
 export async function addSegment(setId: number, sortKey: string, song: SongSpec): Promise<number> {
   const id = await entity("SEGMENT", song.isPublic ?? true);
   await query(
-    `INSERT INTO segments (id, "setId", "parentId", "sortKey", "workId", extent, "joinsNext", delivery, "updatedAt")
-     VALUES ($1, $2, $3, $4, $5, $6::"Extent", $7::"Join", $8::"Delivery", now())`,
-    [id, setId, song.parentId ?? null, sortKey, song.workId, song.extent ?? "COMPLETE", song.joins ? "RUNS_INTO" : "STOPS", song.delivery ?? null],
+    `INSERT INTO segments (id, "setId", "sortKey", "workId", extent, "joinsNext", delivery, "updatedAt")
+     VALUES ($1, $2, $3, $4, $5::"Extent", $6::"Join", $7::"Delivery", now())`,
+    [id, setId, sortKey, song.workId, song.extent ?? "COMPLETE", song.joins ? "RUNS_INTO" : "STOPS", song.delivery ?? null],
   );
   return id;
 }

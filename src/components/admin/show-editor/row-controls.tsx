@@ -3,7 +3,6 @@
 import type { DraftSegment } from "@/lib/shows/draft";
 import { newKey } from "@/lib/shows/draft";
 import { breakBefore, canBreakBefore, canStep, liveSets, moveToNewSet, nextSetTypeId, relocate, setOfRow, stepRow } from "@/lib/shows/draft-moves";
-import { nestSegment, segmentSpots, unnestSegment } from "@/lib/shows/draft-ops";
 import { addBlankRow, chooseTalk } from "@/lib/shows/draft-rows";
 import { BUTTON, useEditor } from "./editor-context";
 import { RowMenu, type MenuItem } from "./row-menu";
@@ -48,8 +47,6 @@ export function RowLead({ segment, name }: { segment: DraftSegment; name: string
 /** The menu of a row: everything that is not up, down or delete. */
 function useMenuItems(segment: DraftSegment, setKey: string, onDetails: () => void): MenuItem[] {
   const { doc, update, setTypes, focus } = useEditor();
-  const set = doc.sets.find((s) => s.key === setKey);
-  const spots = set ? segmentSpots(set.segments, segment.key) : { first: true, last: true, nested: false };
   const items: MenuItem[] = [{ label: "Details", onSelect: onDetails }];
   if (canBreakBefore(doc, segment.key)) {
     items.push({ label: "Setbreak before this row", onSelect: () => update((d) => breakBefore(d, segment.key, setTypes)) });
@@ -68,8 +65,6 @@ function useMenuItems(segment: DraftSegment, setKey: string, onDetails: () => vo
     },
   });
   items.push({ label: "Mark as talk", onSelect: () => update((d) => chooseTalk(d, setKey, segment.key)) });
-  if (!spots.first) items.push({ label: "Nest inside the row above", onSelect: () => update((d) => nestSegment(d, setKey, segment.key)) });
-  if (segment.parentKey !== null) items.push({ label: "Move out of its container", onSelect: () => update((d) => unnestSegment(d, setKey, segment.key)) });
   return items;
 }
 

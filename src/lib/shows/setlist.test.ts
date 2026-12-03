@@ -51,13 +51,12 @@ describe("buildShowSetlist", () => {
     ]);
   });
 
-  it("shows a container with what it holds, and the tune a song is sung to", () => {
+  it("shows a joined run as flat items, and the tune a song is sung to", () => {
     const setlist = buildShowSetlist([
-      set([segment({ workId: null, workTitle: null, children: [song(1, "Sugaree", { joinsNext: true }), song(2, "Independence Day")] }), song(3, "Words", { tuneFrom: { title: "Old Tune", certainty: "PROBABLE" } })]),
+      set([song(1, "Sugaree", { joinsNext: true }), song(2, "Independence Day"), song(3, "Words", { tuneFrom: { title: "Old Tune", certainty: "PROBABLE" } })]),
     ]);
-    const [medley, words] = setlist.sets[0].items;
-    expect(medley.title).toBe("Medley");
-    expect(medley.children.map((child) => child.title)).toEqual(["Sugaree", "Independence Day"]);
+    const [first, second, words] = setlist.sets[0].items;
+    expect([first.title, first.joinsNext, second.title, second.joinsNext]).toEqual(["Sugaree", true, "Independence Day", false]);
     expect(words.aside).toBe("to the tune of Old Tune (probable)");
   });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compactSetlist } from "./compact-setlist";
-import { segment, set, song, talk } from "./test-objects";
+import { set, song, talk } from "./test-objects";
 
 const titles = (sets: ReturnType<typeof compactSetlist>["sets"]) => sets.map((one) => one.songs.map((s) => `${s.title}${s.joinsNext ? " ›" : ""}`));
 
@@ -23,9 +23,8 @@ describe("compactSetlist", () => {
     expect(result.fragments).toEqual([{ title: "Heart Of Glass", aborted: false }]);
   });
 
-  it("shows a medley's parts and gives its segue to the last part; a set's last song has no mark", () => {
-    const medley = segment({ workId: null, workTitle: null, counting: null, joinsNext: true, children: [song(5, "Sugaree", { joinsNext: true }), song(6, "Independence Day")] });
-    const result = compactSetlist([set([medley, song(7, "Ripple", { joinsNext: true })])]);
+  it("marks a joined run with ›; a set's last song has no mark", () => {
+    const result = compactSetlist([set([song(5, "Sugaree", { joinsNext: true }), song(6, "Independence Day", { joinsNext: true }), song(7, "Ripple", { joinsNext: true })])]);
     expect(titles(result.sets)).toEqual([["Sugaree ›", "Independence Day ›", "Ripple"]]);
   });
 

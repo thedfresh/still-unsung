@@ -160,6 +160,17 @@ describe("self references", () => {
   });
 });
 
+describe("no nested segments (data-model item 148, HSA-294)", () => {
+  it("refuses a segment with a parent, on create and on update", async () => {
+    const set = await makeSet((await makeShow()).id);
+    const first = await prisma.segment.create({ data: { id: await entity("SEGMENT"), setId: set.id, sortKey: "a0" } });
+    await expectDatabaseRefuses(prisma.segment.create({ data: { id: await entity("SEGMENT"), setId: set.id, sortKey: "a1", parentId: first.id } }));
+    const second = await prisma.segment.create({ data: { id: await entity("SEGMENT"), setId: set.id, sortKey: "a2" } });
+    await expectDatabaseRefuses(prisma.segment.update({ where: { id: second.id }, data: { parentId: first.id } }));
+    expect((await prisma.segment.findUniqueOrThrow({ where: { id: second.id } })).parentId).toBeNull();
+  });
+});
+
 describe("ordering, deletes and search", () => {
   it("sorts segment keys in byte order, not by locale", async () => {
     const set = await makeSet((await makeShow()).id);

@@ -40,7 +40,6 @@ export function segment(over: Partial<PublicSegment> = {}): PublicSegment {
     vocals: [],
     lineup: [],
     notes: [],
-    children: [],
     ...over,
   };
 }

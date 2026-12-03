@@ -87,6 +87,7 @@ there. Add the row in the ticket that builds the module.
 | Counting: what counts as a play, a show, a gap, a debut; every count by name | The rules as Prisma `where` builders in `src/lib/data/counting/where.ts` (`countedShowWhere`, `countedPlayWhere`, `heardWhere`, `quotedWhere`), and every count on them in `src/lib/data/counting/` (`playIndex`, `workPlays`, `workSummary`, `allWorkSummaries`, `countedIn` and the show, place, band and person counts); `src/lib/counting/` holds the delivery rule and `markPlays` (the gap, debut, last play and first heard from the show order; no database). Hunter's key: `src/lib/people/hunter.ts` | Lint (rule identifiers: `includeInStats`, the show-status and extent values only in the counting folders and the listed files); `tests/db/counting.test.ts`; `tests/db/agreement.test.ts` |
 | Name sort: a leading article and punctuation ignored | `src/lib/order/names.ts` (`compareNames`, `sortByName`); in raw SQL the function `sort_name` through `nameSortSql` (`src/lib/data/order/sql.ts`) | Lint (rule identifiers: `localeCompare` and a Prisma sort on `name`, `title` or `displayName` only in the order folders); `src/lib/order/names.test.ts`; `tests/db/show-order.test.ts` (the SQL form agrees) |
 | Band group: which of the six groups a band is in | `src/lib/band-group.ts` (`bandGroup`: Robert Hunter, Roadhog, Comfort and Dinosaurs by band; any other Hunter band is Ad Hoc; a band that is not Hunter's is Guest Appearances). The colour theme (`src/lib/band-theme.ts`) and the show list's band filter both read it | `src/lib/band-group.test.ts`; `tests/db/public-show-list.test.ts` |
+| Setlist: a show's segments as flat rows, the runs of joined rows, the improvised pieces | `src/lib/data/setlist/` (`forShow` and `flatRows` for the rows, on `visibleWhere` and the counting module's `countedIn`; `runs`; `improvisedPieces`). The words of the rows are in `src/lib/shows/` (`setlist.ts`, `details.ts`, `numbering.ts`) | `tests/db/setlist.test.ts`; `src/lib/data/setlist/runs.test.ts`; `tests/db/constraints.test.ts` (the database refuses a nested segment); the speed report |
 | Show list: which shows a list holds, from which filters, in which order | `src/lib/data/shows/public-list.ts` (`filterShows`, on the show index, the counting module's `countedShowIds` and `setBandPairs`, `showsWithPlays` and `loadLineupFacts`; the text filters are in `public-list-find.ts`; the place tree is `visiblePlacesInside` in `src/lib/data/places.ts`; a date test is `liesWithin` and `fallsOnDay` in `src/lib/order/date-range.ts`) | `tests/db/public-show-list.test.ts`; `tests/db/agreement.test.ts` |
 
 ## 1. Where code goes
@@ -596,11 +597,10 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   draft up to date after a partial save). A version conflict shows per change through
   `SaveProblems` and the draft stays. The parts are the show fields (a partial date from
   `src/lib/partial-date.ts`, place and place name, band, billed as, status), the bill, the sets
-  (add, set type, reorder), the segments (**one row each, typed from the keyboard**, see below; add at the end, after or inside another segment; edit
-  work, delivery, extent including aborted, segue, portion note and summary; move, nest and
-  unnest) and the show's notes. `src/lib/shows/draft-ops.ts` holds what the editor does to the
-  draft, as pure functions. A moved segment changes only its own `sortKey` (and `parentId` for a
-  nest). A spoken segment hides extent and portion. A work picker shows each work's variants.
+  (add, set type, reorder), the segments (**one row each, typed from the keyboard**, see below; add at the end or after another segment; edit
+  work, delivery, extent including aborted, segue, portion note and summary; move) and the
+  show's notes. `src/lib/shows/draft-ops.ts` holds what the editor does to the draft, as pure
+  functions. A moved segment changes only its own `sortKey`. A spoken segment hides extent and portion. A work picker shows each work's variants.
   `RecordPicker` searches by name through `searchPickerAction`, which is read-only and ADMIN only.
   (test: `tests/db/show-editor.test.ts` including the MCP preview of a draft's edits,
   `src/lib/shows/draft.test.ts`, `tests/e2e/admin-v1.spec.ts`)
@@ -631,7 +631,7 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   the segue button, ↑, ↓ and × (delete, `row-controls.tsx`). One "⋯" menu holds the rest
   (`row-menu.tsx`, a real menu button: Enter, Space and ↓ open it, ↑ ↓ Home End move, Escape
   returns to the button): Details, Setbreak before this row (not on the first row), Move to each
-  other set, Move to a new set, Insert a row below, Mark as talk, and Nest and Unnest. A faint "+"
+  other set, Move to a new set, Insert a row below and Mark as talk. A faint "+"
   in the margin between two rows, and after the last row, inserts a blank row exactly there. What
   the actions do to the draft is pure code in `src/lib/shows/draft-moves.ts`: `relocate` moves
   rows (each with its children) to a place in any set; `stepRow` and `stepRows` move one place
@@ -720,8 +720,17 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   Details view. (test: `tests/db/talk-words.test.ts`, `tests/e2e/show-talk-words.spec.ts`)
 - **A name of a related record** (band, place, work, person) shows only when that record is public
   (`publicName`, `isShown`). A private work gives the row "Title not public".
+- **A set is a flat list** (HSA-294, item 148). There are no containers: no segment has a parent,
+  and the database refuses one (the check `segments_not_nested_check`; the column goes in a later
+  ticket). The setlist module `src/lib/data/setlist/` reads the rows of a set in stored order
+  (`flatRows`, and `forShow` for one show), `runs` finds the stretches joined by "runs into", and
+  `improvisedPieces` finds the pieces for the reading view: a work with two or more stretches in
+  one run, another song woven between them and at least one stretch spoken. A piece shows from
+  its first stretch to the end of its run. No other code may nest rows or read a parent.
+  (test: `tests/db/setlist.test.ts`, `src/lib/data/setlist/runs.test.ts`,
+  `tests/db/constraints.test.ts`)
 - **Hidden segments keep the structure.** The layer reads a private segment's order and join mark
-  only, so a segue chain stays true across it (`dropWithJoins`). Its children are hidden too.
+  only, so a segue chain stays true across it (`dropWithJoins`).
 - **The show page** is `/shows/<slug>`. `src/proxy.ts` gives an unknown or private slug a real 404.
   The plain address is the Show view, the only indexed one; `?view=details` and `?view=sources`
   are the other views (plain links), and each carries a canonical link to the plain address. The

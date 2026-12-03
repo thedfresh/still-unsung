@@ -67,9 +67,9 @@ describe("the agreement fixture", () => {
   });
 });
 
-/** Every work ID in a public show's setlist, at any depth. */
+/** Every work ID in a public show's setlist. */
 function workIdsOf(segments: PublicSegment[]): number[] {
-  return segments.flatMap((one) => [...(one.workId === null ? [] : [one.workId]), ...workIdsOf(one.children)]);
+  return segments.flatMap((one) => (one.workId === null ? [] : [one.workId]));
 }
 
 describe("visibility: one definition (HSA-269)", () => {

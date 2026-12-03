@@ -86,7 +86,7 @@ async function makeSet(showId: number, position: number) {
   return id;
 }
 
-async function makeSegment(setId: number, sortKey: string, extra: { parentId?: number; summary?: string; wordsAsHeard?: string; workId?: number } = {}) {
+async function makeSegment(setId: number, sortKey: string, extra: { summary?: string; wordsAsHeard?: string; workId?: number } = {}) {
   const id = await entity("SEGMENT");
   await db.segment.create({ data: { id, setId, sortKey, ...extra } });
   return id;
@@ -110,9 +110,9 @@ describe("getShowReview", () => {
     const showId = await makeShow({ year: 1980, month: 11, day: 14 });
     const set2 = await makeSet(showId, 2); // made first on purpose: the position decides the order
     const set1 = await makeSet(showId, 1);
-    const parent = await makeSegment(set1, "b", { summary: "The parent summary." });
-    const second = await makeSegment(set1, "c", { workId });
-    const child = await makeSegment(set1, "a", { parentId: parent, wordsAsHeard: "Words as heard, private." });
+    await makeSegment(set1, "a", { summary: "The first summary." });
+    const second = await makeSegment(set1, "b", { workId });
+    const child = await makeSegment(set1, "c", { wordsAsHeard: "Words as heard, private." });
     const other = await makeSegment(set2, "a", { summary: "Second set talk." });
     await db.segment.update({ where: { id: second }, data: { joinsNext: "RUNS_INTO" } });
     await decorate(child, "child");
@@ -126,17 +126,16 @@ describe("getShowReview", () => {
     expect(show!.date).toBe("1980-11-14");
     expect(show!.band).toBe("Test Band");
     expect(show!.origin).toBe('Added by the agent on 2026-11-25 from the source "Synthetic notebook" (page 4)');
-    // Sets by position; in a set, the parent comes first, then its child (sortKey "a" is
-    // before the parent's own "b", but a child belongs under its parent), then the next sibling.
+    // Sets by position; in a set, the segments go by sort key and are numbered 1, 2, 3 (a flat list).
     expect(show!.sets.map((set) => set.position)).toEqual([1, 2]);
     const [first, secondSet] = show!.sets;
-    expect(first.segments.map((s) => [s.number, s.depth])).toEqual([["1", 0], ["1.1", 1], ["2", 0]]);
-    expect(first.segments[0].summary).toBe("The parent summary.");
-    expect(first.segments[2].work).toBe("Test Song");
-    expect(first.segments[2].joinMark).toBe(">");
+    expect(first.segments.map((s) => s.number)).toEqual(["1", "2", "3"]);
+    expect(first.segments[0].summary).toBe("The first summary.");
+    expect(first.segments[1].work).toBe("Test Song");
+    expect(first.segments[1].joinMark).toBe(">");
     expect(secondSet.segments.map((s) => s.summary)).toEqual(["Second set talk."]);
 
-    const childView = first.segments[1];
+    const childView = first.segments[2];
     expect(childView.wordsAsHeard).toBe("Words as heard, private.");
     // The show and the child come from the same change: the page says it once, under the show.
     expect(childView.origin).toBeNull();

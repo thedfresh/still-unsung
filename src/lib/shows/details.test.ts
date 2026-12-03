@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicSegmentDetails } from "@/lib/data/public/show-types";
-import { buildDetailsRows, isImprovisedPiece, lyricVariations, passagesSung } from "./details";
+import { buildDetailsRows, lyricVariations, passagesSung } from "./details";
 import { details, passage, reference, segment, set, song, talk } from "./test-objects";
 
 const byId = (...list: PublicSegmentDetails[]) => new Map(list.map((d) => [d.segmentId, d]));
@@ -89,26 +89,28 @@ describe("buildDetailsRows", () => {
     expect(rows[0]).toMatchObject({ text: "thank you, thank you", isWords: true });
   });
 
-  it("keeps a suite as a container with its parts", () => {
-    // The counting module marks the parts, not the suite, as counted plays.
-    const suite = song(9, "Suite", { counting: null, children: [song(10, "Part One"), song(11, "Part Two")] });
-    const row = buildDetailsRows([set([suite])], new Map())[0].rows[0];
-    expect(isImprovisedPiece(suite)).toBe(false);
-    expect(row.kind).toBe("container");
-    expect(row.children.map((child) => [child.title, child.number])).toEqual([
-      ["Part One", 1],
-      ["Part Two", 2],
+  it("gives a joined run of songs as flat rows, in order, with their numbers", () => {
+    const rows = buildDetailsRows([set([song(10, "Part One", { joinsNext: true }), song(11, "Part Two")])], new Map())[0].rows;
+    expect(rows.map((row) => [row.kind, row.title, row.number, row.joinsNext])).toEqual([
+      ["song", "Part One", 1, true],
+      ["song", "Part Two", 2, false],
     ]);
+  });
+
+  it("shows a song that comes back after another song as ordinary rows, not a reading view", () => {
+    const rows = buildDetailsRows([set([song(1, "Dire Wolf", { joinsNext: true }), song(2, "Peggy-O", { joinsNext: true }), song(1, "Dire Wolf")])], new Map())[0].rows;
+    expect(rows.map((row) => row.kind)).toEqual(["song", "song", "song"]);
   });
 });
 
 describe("the reading view of an improvised piece", () => {
   // Invented: "Freedom Song", improvised, with "River Tune" woven through twice.
-  const sung = song(20, "Freedom Song", { delivery: "SUNG", summary: "He sings about leaving." });
-  const woven1 = song(21, "River Tune", { extent: "PARTIAL" });
-  const spoken = song(20, "Freedom Song", { delivery: "SPOKEN", summary: "He talks about the news." });
+  const sung = song(20, "Freedom Song", { delivery: "SUNG", summary: "He sings about leaving.", joinsNext: true });
+  const woven1 = song(21, "River Tune", { extent: "PARTIAL", joinsNext: true });
+  const spoken = song(20, "Freedom Song", { delivery: "SPOKEN", summary: "He talks about the news.", joinsNext: true });
   const woven2 = song(21, "River Tune", { extent: "PARTIAL", hasGaps: true });
-  const container = song(20, "Freedom Song", { children: [sung, woven1, spoken, woven2] });
+  // One run of four joined rows (item 148: no container).
+  const run = [sung, woven1, spoken, woven2];
   const verse1 = passage("V1", { role: "VERSE", shownWording: null });
   const chorus = passage("CH", { role: "CHORUS" });
   const map = byId(
@@ -126,16 +128,14 @@ describe("the reading view of an improvised piece", () => {
     }),
   );
 
-  it("is found by its own stretches, and takes the place of the box of parts", () => {
-    expect(isImprovisedPiece(container)).toBe(true);
-    const row = buildDetailsRows([set([container])], map)[0].rows[0];
-    expect(row.kind).toBe("piece");
-    expect(row.children).toEqual([]);
-    expect(row.piece?.meta).toBe("Improvised, with River Tune woven through.");
+  it("is found in a run by its own stretches, and takes the place of the run's rows", () => {
+    const rows = buildDetailsRows([set([song(1, "Opener"), ...run, song(3, "Closer")])], map)[0].rows;
+    expect(rows.map((row) => [row.kind, row.title])).toEqual([["song", "Opener"], ["piece", "Freedom Song"], ["song", "Closer"]]);
+    expect(rows[1].piece?.meta).toBe("Improvised, with River Tune woven through.");
   });
 
   it("runs the stretches in order with their delivery, woven songs as opening lines, motifs and notes", () => {
-    const piece = buildDetailsRows([set([container])], map)[0].rows[0].piece!;
+    const piece = buildDetailsRows([set(run)], map)[0].rows[0].piece!;
     expect(piece.blocks.map((block) => block.kind)).toEqual(["stretch", "woven", "stretch", "woven"]);
     expect(piece.blocks[0]).toMatchObject({ delivery: "Sung", text: "He sings about leaving.", isWords: false, motifs: ["blackbird", "cage"] });
     expect(piece.blocks[1]).toMatchObject({ title: "River Tune", sung: "“When the river rises…” + chorus" });
@@ -151,13 +151,13 @@ describe("the reading view of an improvised piece", () => {
   it("prints the words as heard only when the read layer returned them", () => {
     const withWords = new Map(map);
     withWords.set(sung.id, details(sung.id, { wordsAsHeard: "bye bye blackbird" }));
-    const piece = buildDetailsRows([set([container])], withWords)[0].rows[0].piece!;
+    const piece = buildDetailsRows([set(run)], withWords)[0].rows[0].piece!;
     expect(piece.blocks[0]).toMatchObject({ text: "bye bye blackbird", isWords: true });
   });
 
   it("a woven song with no passages noted says so", () => {
-    const bare = song(30, "Piece", { children: [song(30, "Piece"), segment({ workId: 31, workTitle: "Other" })] });
-    const piece = buildDetailsRows([set([bare])], new Map())[0].rows[0].piece!;
+    const bare = [song(30, "Piece", { delivery: "SPOKEN", joinsNext: true }), segment({ workId: 31, workTitle: "Other", joinsNext: true }), song(30, "Piece", { delivery: "SPOKEN" })];
+    const piece = buildDetailsRows([set(bare)], new Map())[0].rows[0].piece!;
     expect(piece.blocks[1]).toMatchObject({ kind: "woven", sung: "passages not noted" });
   });
 });

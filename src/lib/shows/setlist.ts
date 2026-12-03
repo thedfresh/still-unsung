@@ -10,7 +10,6 @@
  * - "To the tune of" shows after the title.
  * - Talk and interview segments are not songs: the line marks where each fell, and the Stage
  *   talk section shows the words as heard when they are public, with the summary above them.
- * - A container shows with what it holds, in brackets after its name.
  */
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
@@ -29,7 +28,6 @@ export interface SetlistItem {
   /** The number of the Stage talk entry, for a talk item. */
   talkNumber: number | null;
   joinsNext: boolean;
-  children: SetlistItem[];
 }
 
 export interface SetlistSet {
@@ -70,10 +68,11 @@ export function titleOf(segment: PublicSegment): string {
   if (segment.workIsHidden) return "Title not public";
   if (segment.workTitle !== null) return `${segment.workTitle}${certaintyNote(segment.workCertainty)}`;
   if (segment.delivery === "RECORDING_PLAYED") return "Recording played";
-  return segment.children.length > 0 ? "Medley" : "Unknown song";
+  return "Unknown song";
 }
 
-function asideOf(segment: PublicSegment): string | null {
+/** "to the tune of …" after a title, when the song is sung to another song's tune. */
+export function asideOf(segment: PublicSegment): string | null {
   if (!segment.tuneFrom) return null;
   return `to the tune of ${segment.tuneFrom.title ?? "a song whose title is not public"}${certaintyNote(segment.tuneFrom.certainty)}`;
 }
@@ -174,7 +173,7 @@ function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
     if (isTalk(segment)) {
       const number = b.talk.length + 1;
       b.talk.push({ number, id: segment.id, title: segment.workTitle, summary: segment.summary, words: b.talkWords.get(segment.id) ?? null, setLabel: b.setLabel });
-      return { id: segment.id, kind: "talk", title: `Talk ${number}`, href: null, aside: null, footnotes: [], talkNumber: number, joinsNext: segment.joinsNext, children: [] };
+      return { id: segment.id, kind: "talk", title: `Talk ${number}`, href: null, aside: null, footnotes: [], talkNumber: number, joinsNext: segment.joinsNext };
     }
     const footnotes = [
       ...songNotes(segment).map((text) => b.footnotes.number(text, false)),
@@ -189,7 +188,6 @@ function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
       footnotes,
       talkNumber: null,
       joinsNext: segment.joinsNext,
-      children: buildItems(segment.children, b),
     };
   });
 }

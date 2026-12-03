@@ -5,11 +5,10 @@
 import { isShown, type Shown } from "@/lib/data/visibility";
 import { publicHref } from "@/lib/record-links";
 
-/** One segment of a show, as the read layer gives it: order, parent, flag and work. */
+/** One segment of a show, as the read layer gives it: order, flag and work. */
 export interface OrderSegment {
   id: number;
   setId: number;
-  parentId: number | null;
   /** Rows come sorted by set, then by `sortKey` (byte order, as the database stores it). */
   sortKey: string;
   workId: number | null;
@@ -42,9 +41,9 @@ function leafOf(row: OrderSegment): Leaf | null {
 }
 
 /**
- * The songs of one show in reading order: sets by position, then each segment before what it
- * holds. Private segments drop out with what they hold. A container (a suite with its parts) is
- * not a song of its own here: its parts are. `range` gives, for each segment, the songs it covers.
+ * The songs of one show in reading order: sets by position, then each segment by its stored
+ * order (a set is a flat list, item 148). Private segments drop out. `range` gives, for each
+ * segment, the songs it covers.
  */
 function readShow(rows: OrderSegment[]): { leaves: Leaf[]; range: Map<number, [number, number]> } {
   const leaves: Leaf[] = [];
@@ -55,23 +54,12 @@ function readShow(rows: OrderSegment[]): { leaves: Leaf[]; range: Map<number, [n
     return pa - pb || a - b;
   });
   for (const setId of sets) {
-    const childrenOf = new Map<number | null, OrderSegment[]>();
     for (const row of rows.filter((one) => one.setId === setId && isShown(one))) {
-      childrenOf.set(row.parentId, [...(childrenOf.get(row.parentId) ?? []), row]);
+      const start = leaves.length;
+      const leaf = leafOf(row);
+      if (leaf) leaves.push(leaf);
+      range.set(row.id, [start, leaves.length]);
     }
-    const walk = (parentId: number | null) => {
-      for (const row of childrenOf.get(parentId) ?? []) {
-        const start = leaves.length;
-        if (childrenOf.has(row.id)) {
-          walk(row.id);
-        } else {
-          const leaf = leafOf(row);
-          if (leaf) leaves.push(leaf);
-        }
-        range.set(row.id, [start, leaves.length]);
-      }
-    };
-    walk(null);
   }
   return { leaves, range };
 }

@@ -12,9 +12,8 @@ describe("numberSongs", () => {
       song(1, "Independence Day", { id: 13, joinsNext: true }),
       song(2, "Sugaree", { id: 14 }),
     ];
-    const numbers = numberSongs([set([song(9, "Friend Of The Devil", { id: 10 }), segment({ id: 20, workId: null, workTitle: null, counting: null, children: parts })])]);
+    const numbers = numberSongs([set([song(9, "Friend Of The Devil", { id: 10 }), ...parts])]);
     expect(numbers.get(10)).toEqual({ number: 1, continued: false, fragment: false });
-    expect(numbers.get(20)).toEqual({ number: null, continued: false, fragment: false });
     expect(numbers.get(11)).toEqual({ number: 2, continued: false, fragment: false });
     expect(numbers.get(12)).toEqual({ number: 3, continued: false, fragment: false });
     expect(numbers.get(13)).toEqual({ number: 2, continued: true, fragment: false });

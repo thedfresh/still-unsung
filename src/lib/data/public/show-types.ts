@@ -70,8 +70,6 @@ export interface PublicSegment {
   /** Guests and absent members for this segment only. */
   lineup: PublicLineupLine[];
   notes: PublicNote[];
-  /** The segments inside this one (a suite), in order. */
-  children: PublicSegment[];
 }
 
 export interface PublicSet {
