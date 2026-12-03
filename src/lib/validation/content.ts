@@ -98,7 +98,11 @@ export function editableFields(type: string): Record<string, FieldInfo> {
     if (!SYSTEM_FIELDS.has(name) && !field.isUpdatedAt) out[name] = field;
   }
   // A shared record's public mark lives on its `entities` row (item 47).
-  if (info.entityKind && !("isPublic" in out)) out.isPublic = { type: "Boolean", required: true, list: false, hasDefault: true };
+  if (info.entityKind && !("isPublic" in out)) {
+    out.isPublic = { type: "Boolean", required: true, list: false, hasDefault: true };
+    // The page text (item 144) lives there too: Markdown, empty for none.
+    out.pageText = { type: "String", required: false, list: false, hasDefault: false };
+  }
   return out;
 }
 

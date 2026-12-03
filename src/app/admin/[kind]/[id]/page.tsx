@@ -33,8 +33,15 @@ async function RecordPage({ params }: PageProps<"/admin/[kind]/[id]">) {
   if (!detail) notFound();
   return (
     <AdminShell title={detail.title}>
-      <p>This page is read-only. Editors for {ENTITY_CONFIGS[kind].plural.toLowerCase()} come later. Fields marked (private) are for admins only.</p>
+      <p>
+        This page is read-only. {kind === "works" ? "Use the link below to edit the work." : `Editors for ${ENTITY_CONFIGS[kind].plural.toLowerCase()} come later.`} Fields marked (private) are for admins only.
+      </p>
       <Facts items={detail.facts.map(([label, value]) => [label, factNode(value)])} />
+      {kind === "works" ? (
+        <p>
+          <TextLink href={`/admin/works/${id}/edit`}>Edit this work</TextLink>
+        </p>
+      ) : null}
       <TextLink href={`/admin/${kind}`}>Back to {ENTITY_CONFIGS[kind].plural.toLowerCase()}</TextLink>
     </AdminShell>
   );
