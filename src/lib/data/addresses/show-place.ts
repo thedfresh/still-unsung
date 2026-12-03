@@ -1,4 +1,4 @@
-import type { ShowCity } from "./slugs";
+import { slugify, type ShowCity } from "./slugs.ts";
 
 /**
  * What a show's place gives its slug on a tie (HSA-299, architecture 2.6): the venue (the show's
@@ -8,6 +8,8 @@ import type { ShowCity } from "./slugs";
 
 export interface PlaceStep {
   slug: string | null;
+  /** The place's latest public name. The venue suffix of a show is this name slugged. */
+  name: string | null;
   parentId: number | null;
   /** The name of the place's kind: "city", "village", "region", "hall" … */
   kind: string | null;
@@ -28,7 +30,7 @@ export async function showPlaceFacts(placeId: number | null, read: (id: number) 
     seen.add(id);
     const step = await read(id);
     if (!step) break;
-    if (id === placeId) venue = step.slug;
+    if (id === placeId) venue = slugify(step.name ?? "") || null;
     if (city === null && (step.kind === "city" || step.kind === "village")) city = step.slug;
     if (city !== null && region === null && step.kind === "region") region = step.slug;
     id = step.parentId;

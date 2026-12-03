@@ -1,6 +1,6 @@
 import { pathFor } from "../../src/lib/data/addresses/paths.ts";
 import { showPlaceFacts, type PlaceStep } from "../../src/lib/data/addresses/show-place.ts";
-import { hunterFirst, slugFor, type ShowTie, type SlugFacts, type SlugKind } from "../../src/lib/data/addresses/slugs.ts";
+import { baseSlug, planTies, slugFor, type ShowSlugFacts, type ShowTie, type SlugFacts, type SlugKind } from "../../src/lib/data/addresses/slugs.ts";
 import { orderedShowIds } from "../../src/lib/data/order/show-order.ts";
 import type { Ctx } from "./context.ts";
 
@@ -27,7 +27,7 @@ function addressOwners(ctx: Ctx): Map<string, number> {
  * new slug is added to it. A slug is free when no other record holds it and no other record has
  * it as an old path.
  */
-async function assign(kind: SlugKind, records: Pending[], held: Map<string, number>, owners: Map<string, number>, ties: Map<number, ShowTie> = new Map()): Promise<Map<number, string>> {
+async function assign(kind: SlugKind, records: Pending[], held: Map<string, number>, owners: Map<string, number>): Promise<Map<number, string>> {
   const out = new Map<number, string>();
   for (const record of records) {
     const isTaken = (slug: string) => {
@@ -35,11 +35,7 @@ async function assign(kind: SlugKind, records: Pending[], held: Map<string, numb
       const owner = owners.get(pathFor(kind, slug) as string);
       return (holder !== undefined && holder !== record.id) || (owner !== undefined && owner !== record.id);
     };
-    const holderOf = (slug: string) => {
-      const holder = held.get(slug) ?? owners.get(pathFor(kind, slug) as string);
-      return holder === undefined ? undefined : ties.get(holder);
-    };
-    const slug = await slugFor(record.facts, isTaken, holderOf);
+    const slug = await slugFor(record.facts, isTaken);
     if (slug === null) continue;
     held.set(slug, record.id);
     out.set(record.id, slug);
@@ -53,7 +49,7 @@ async function showSlugs(ctx: Ctx, owners: Map<string, number>): Promise<void> {
     select: { id: true, slug: true, legacyId: true, dateYear: true, dateMonth: true, dateDay: true, timeLabel: true, placeId: true, band: { select: { slug: true, name: true } } },
   });
   const byId = new Map(rows.map((row) => [row.id, row]));
-  const places = new Map((await ctx.db.place.findMany({ select: { id: true, slug: true, parentId: true, placeKind: { select: { name: true } } } })).map((place) => [place.id, { slug: place.slug, parentId: place.parentId, kind: place.placeKind?.name ?? null } satisfies PlaceStep]));
+  const places = new Map((await ctx.db.place.findMany({ select: { id: true, slug: true, parentId: true, placeKind: { select: { name: true } }, names: { orderBy: { position: "desc" }, take: 1, select: { name: true } } } })).map((place) => [place.id, { slug: place.slug, name: place.names[0]?.name ?? null, parentId: place.parentId, kind: place.placeKind?.name ?? null } satisfies PlaceStep]));
   const ties = new Map<number, ShowTie>();
   const ordered = await orderedShowIds(ctx.db);
   const records: Pending[] = [];
@@ -64,7 +60,35 @@ async function showSlugs(ctx: Ctx, owners: Map<string, number>): Promise<void> {
     ties.set(id, { band: bandKey, ...place });
     records.push({ id, slug, facts: { kind: "Show" as const, dateYear, dateMonth, dateDay, timeLabel, band: bandKey, ...place } });
   }
-  const slugs = await assign("Show", hunterFirst(records), new Map(), owners, ties);
+  // Shows with the same base slug are set together: the import order never decides a tie.
+  const groups = new Map<string, Pending[]>();
+  for (const record of records) {
+    const base = baseSlug(record.facts) as string;
+    groups.set(base, [...(groups.get(base) ?? []), record]);
+  }
+  const held = new Map<string, number>();
+  const slugs = new Map<number, string>();
+  for (const [base, members] of groups) {
+    const planned = planTies(base, members.map((record) => ({ id: record.id, facts: record.facts as ShowSlugFacts })));
+    const group = new Set(members.map((record) => record.id));
+    for (const record of members) {
+      // Taken: another show holds it, or another show outside the group has it as an old address.
+      // A show of the group may take the slug that an old address of a group member holds.
+      const isTaken = (slug: string) => {
+        const holder = held.get(slug);
+        const owner = owners.get(pathFor("Show", slug) as string);
+        return (holder !== undefined && holder !== record.id) || (owner !== undefined && owner !== record.id && !group.has(owner));
+      };
+      const wanted = planned.get(record.id) as string;
+      const holderOf = (slug: string) => {
+        const holder = held.get(slug) ?? owners.get(pathFor("Show", slug) as string);
+        return holder === undefined ? undefined : ties.get(holder);
+      };
+      const slug = isTaken(wanted) ? ((await slugFor(record.facts, isTaken, holderOf)) as string) : wanted;
+      held.set(slug, record.id);
+      slugs.set(record.id, slug);
+    }
+  }
   const changed = records.filter((record) => slugs.has(record.id) && slugs.get(record.id) !== record.slug);
   // Clear first, so two shows can swap slugs without a clash on the unique index.
   await ctx.db.show.updateMany({ where: { id: { in: changed.map((record) => record.id) } }, data: { slug: null } });

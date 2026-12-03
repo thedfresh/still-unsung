@@ -36,7 +36,7 @@ export interface ShowCity {
 export interface ShowTie {
   band: string | null;
   city: ShowCity | null;
-  /** The slug of the show's own place. */
+  /** The venue's own name slugged, not its full place slug (`wbru-fm-studio`, not `…-providence-ri`). */
   venue: string | null;
 }
 
@@ -68,13 +68,58 @@ export function slugify(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+/** A show of a tie group: its id and what its slug follows. */
+export interface TieShow {
+  id: number;
+  facts: ShowSlugFacts;
+}
+
+/** The members of a list by key, in order of first appearance. */
+function groupBy<T>(items: T[], keyOf: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) groups.set(keyOf(item), [...(groups.get(keyOf(item)) ?? []), item]);
+  return groups;
+}
+
+/** The first show takes `stem`, the next `stem-2`, then `stem-3`. */
+function numbered(members: TieShow[], stem: string, out: Map<number, string>): void {
+  members.forEach((member, index) => out.set(member.id, index === 0 ? stem : `${stem}-${index + 1}`));
+}
+
+/** Shows still tied: where the venues differ each takes its venue; else the same venue adds -2, -3. */
+function byVenue(members: TieShow[], stem: string, out: Map<number, string>): void {
+  const venues = groupBy(members, (member) => member.facts.venue ?? "");
+  if (members.length === 1 || venues.size === 1) return numbered(members, stem, out);
+  for (const [venue, group] of venues) numbered(group, venue ? `${stem}-${venue}` : stem, out);
+}
+
+/** Shows tied: where the cities differ each takes its city and region; the rest go on to the venue. */
+function byCity(members: TieShow[], stem: string, out: Map<number, string>): void {
+  const key = (member: TieShow) => (member.facts.city ? `${member.facts.city.slug}${member.facts.city.region ? `-${member.facts.city.region}` : ""}` : "");
+  const cities = groupBy(members, key);
+  if (members.length === 1 || cities.size === 1) return byVenue(members, stem, out);
+  for (const [city, group] of cities) byVenue(group, city ? `${stem}-${city}` : stem, out);
+}
+
 /**
- * Robert Hunter shows first, the rest in their order (a stable sort). A Hunter show never takes a
- * band suffix, so on a tie it must come first to hold the plain slug, whatever the import order.
+ * The slugs of the shows that share one base slug (the import sets them together, so the order of
+ * the import decides nothing). A Robert Hunter show never takes a band suffix, so the Hunter shows
+ * hold the plain slug. Of the other bands, the first holds it, and each other band adds its slug.
+ * Inside one band, when the cities or the venues differ, every show takes its suffix and none
+ * stays bare. Only shows at the same venue add -2, -3.
  */
-export function hunterFirst<T extends { facts: SlugFacts }>(records: T[]): T[] {
-  const rank = (record: T) => (record.facts.kind === "Show" && slugify(record.facts.band ?? "") === HUNTER_BAND ? 0 : 1);
-  return [...records].sort((a, b) => rank(a) - rank(b));
+export function planTies(base: string, shows: TieShow[]): Map<number, string> {
+  const out = new Map<number, string>();
+  const bands = groupBy(shows, (show) => slugify(show.facts.band ?? ""));
+  const hunter = bands.get(HUNTER_BAND) ?? [];
+  if (hunter.length > 0) byCity(hunter, base, out);
+  let plain = hunter.length === 0;
+  for (const [band, members] of bands) {
+    if (band === HUNTER_BAND) continue;
+    byCity(members, plain || !band ? base : `${base}-${band}`, out);
+    plain = false;
+  }
+  return out;
 }
 
 /** A date part with zeros in front, or `xx` (`xxxx` for a year) when it is unknown. */

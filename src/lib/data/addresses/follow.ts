@@ -18,8 +18,8 @@ interface Current {
 
 /** One step of a place chain, read from the database. */
 const placeStep = (tx: Tx) => async (id: number): Promise<PlaceStep | undefined> => {
-  const place = await tx.place.findUnique({ where: { id }, select: { slug: true, parentId: true, placeKind: { select: { name: true } } } });
-  return place ? { slug: place.slug, parentId: place.parentId, kind: place.placeKind?.name ?? null } : undefined;
+  const place = await tx.place.findUnique({ where: { id }, select: { slug: true, parentId: true, placeKind: { select: { name: true } }, names: { where: visibleWhere("placeName"), orderBy: { position: "desc" }, take: 1, select: { name: true } } } });
+  return place ? { slug: place.slug, name: place.names[0]?.name ?? null, parentId: place.parentId, kind: place.placeKind?.name ?? null } : undefined;
 };
 
 const name = (row: { slug: string | null; name: string } | null, kind: Exclude<SlugKind, "Show">): Current | null =>

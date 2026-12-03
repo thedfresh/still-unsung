@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseSlug, followsSlugRule, hunterFirst, slugFor, slugify, type ShowSlugFacts, type ShowTie } from "./slugs";
+import { baseSlug, followsSlugRule, planTies, slugFor, slugify, type ShowSlugFacts, type ShowTie } from "./slugs";
 
 const show = (facts: Partial<ShowSlugFacts>): ShowSlugFacts => ({
   kind: "Show",
@@ -54,9 +54,31 @@ describe("a show's slug", () => {
     expect(await slugFor(hunter, takenBy("1980-02-28-late"), () => tie({ band: "jerry-garcia-band" }))).toBe("1980-02-28-late-2");
     const other = show({ timeLabel: "Late", band: "jerry-garcia-band" });
     expect(await slugFor(other, takenBy("1980-02-28-late"), () => tie({ band: "robert-hunter" }))).toBe("1980-02-28-late-jerry-garcia-band");
-    // The import sets the Hunter show first, so the other show never holds the plain slug.
-    const records = [{ id: 1, facts: other }, { id: 2, facts: hunter }, { id: 3, facts: other }];
-    expect(hunterFirst(records).map((record) => record.id)).toEqual([2, 1, 3]);
+  });
+
+  it("rule 1 in the import: the Hunter show takes the bare slug whatever the order, the other band adds its slug", () => {
+    const hunter = show({ dateDay: null, band: "robert-hunter" });
+    const trio = show({ dateDay: null, band: "garcia-leicester-hunter" });
+    const plan = planTies("1980-02-xx", [{ id: 1, facts: trio }, { id: 2, facts: hunter }]);
+    expect(plan.get(2)).toBe("1980-02-xx");
+    expect(plan.get(1)).toBe("1980-02-xx-garcia-leicester-hunter");
+  });
+
+  it("rule 2 in the import: when a tie is split by city, every tied show takes its suffix", () => {
+    const ithacaShow = { id: 1, facts: show({ band: "b", city: ithaca, venue: "a-barn" }) };
+    const berkeleyShow = { id: 2, facts: show({ band: "b", city: berkeley, venue: "a-hall" }) };
+    const plan = planTies("1980-02-28", [ithacaShow, berkeleyShow]);
+    expect(plan.get(1)).toBe("1980-02-28-ithaca-ny");
+    expect(plan.get(2)).toBe("1980-02-28-berkeley-ca");
+  });
+
+  it("rule 3 in the import: when a tie is split by venue, every tied show takes its venue name", () => {
+    const plan = planTies("1980-02-28", [
+      { id: 1, facts: show({ band: "b", city: ithaca, venue: "wbru-fm-studio" }) },
+      { id: 2, facts: show({ band: "b", city: ithaca, venue: "a-barn" }) },
+      { id: 3, facts: show({ band: "b", city: ithaca, venue: "a-barn" }) },
+    ]);
+    expect([plan.get(1), plan.get(2), plan.get(3)]).toEqual(["1980-02-28-wbru-fm-studio", "1980-02-28-a-barn", "1980-02-28-a-barn-2"]);
   });
 
   it("rule 2: shows still tied add the city and state where the cities differ", async () => {
