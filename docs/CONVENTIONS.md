@@ -797,7 +797,7 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   (`work-list.ts`). A song never played is not listed. Search, sort, three filters and page are in the
   address (`songListParamsSchema`, `src/lib/works/song-list.ts`): `wrote` (`writerKind`, labels
   module: Hunter alone, Hunter with others, others, traditional), `sang` (`singersByWork`, membership
-  module: default singers and vocal entries) and `with` (the shows of the show list's band and
+  module: `singersOf` over the counted segments, the rule `sangAt` uses) and `with` (the shows of the show list's band and
   lineup filter, `filterShows`). A typed name finds people and bands through `findWho`. The title
   sort ignores a leading article. Only the plain list is indexed. `/songs/<slug>` takes `?all=1`
   and `?sort=gap` (`songPageParamsSchema`). It loads plays and summary from `workPlays` and

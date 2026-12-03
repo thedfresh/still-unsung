@@ -37,10 +37,13 @@ beforeAll(async () => {
   const gamma = await song("Gamma Other", [pat]);
   const delta = await song("Delta Trad", [], true);
   await song("Epsilon Never", [hunter]);
+  const ghost = await person("Gil Ghost", "gil-ghost");
   await row("work_singers", ["id", "workId", "personId"], [await entity("WORK_SINGER"), beta, sam]);
+  await row("work_singers", ["id", "workId", "personId"], [await entity("WORK_SINGER"), gamma, ghost]);
   const comfortId = await entity("BAND");
   await row("bands", ["id", "name", "slug", "isHunterBand"], [comfortId, "Comfort", "comfort", true]);
   const main = await listValue("set_types", "name", "main", { displayName: "" });
+  await row("lineup_entries", ["id", "personId", "bandId", "dateYear", "dateEndYear"], [await entity("LINEUP_ENTRY"), sam, comfortId, 1981, 1981]);
   await addSetlist(await addShow({ slug: "1980-02-04", year: 1980, month: 2, day: 4 }), main, [{ workId: alpha }, { workId: gamma }]);
   await addSetlist(await addShow({ slug: "1981-03-05", year: 1981, month: 3, day: 5, bandId: comfortId }), main, [{ workId: beta }, { workId: delta }]);
 });
@@ -58,5 +61,9 @@ describe("the song list", () => {
     expect(await titles({ sang: "Sam" })).toEqual(["Beta Both"]);
     expect(await titles({ with: "Comfort" })).toEqual(["Beta Both", "Delta Trad"]);
     expect(await titles({ sang: "Nobody Known" })).toEqual([]);
+  });
+
+  it("does not match a default singer who was never in the lineup", async () => {
+    expect(await titles({ sang: "Gil Ghost" })).toEqual([]);
   });
 });
