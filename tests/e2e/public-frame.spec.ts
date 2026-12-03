@@ -38,6 +38,11 @@ test.describe("home page frame", () => {
     await page.keyboard.press("Tab"); // skip link
     await page.keyboard.press("Tab");
     await expect(page.getByRole("banner").getByRole("link", { name: "StillUnsung" })).toBeFocused();
+    // The search box and its button come before the menu.
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("searchbox")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Search" })).toBeFocused();
     await page.keyboard.press("Tab");
     if (testInfo.project.name === "phone") {
       const menu = page.getByRole("button", { name: "Menu" });

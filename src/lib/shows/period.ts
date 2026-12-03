@@ -139,6 +139,7 @@ export const KNOWN_TOP_LEVEL_PATHS = [
   "song",
   "venue",
   "shows",
+  "search",
   "beta",
   "rss.xml",
   "admin",

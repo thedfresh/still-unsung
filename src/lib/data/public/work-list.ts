@@ -1,6 +1,6 @@
 import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
-import { foldName } from "@/lib/fold-name";
+import { holdsName } from "@/lib/data/search/fold";
 import type { SongListQuery } from "@/lib/validation/song-list";
 import { pageSongRows } from "@/lib/works/song-list";
 import { visibleWhere } from "@/lib/data/visibility";
@@ -27,13 +27,7 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
     }),
     allWorkSummaries(db),
   ]);
-  const needle = foldName(query.q);
-  const matching = works.filter((work) => {
-    if (!needle) return true;
-    const shown = new Set(work.shownOtherNames);
-    const names = [work.title, ...work.otherNames.filter((name) => shown.has(name))];
-    return names.some((name) => foldName(name).includes(needle));
-  });
+  const matching = works.filter((work) => holdsName([work.title, ...work.shownOtherNames], query.q));
   const byWork = stats;
   const showIds = [...new Set(matching.flatMap((work) => {
     const row = byWork.get(work.id);

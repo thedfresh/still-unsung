@@ -1,13 +1,13 @@
 import { isReadable, modelInfo } from "@/lib/content-access";
 import { getPrisma } from "@/lib/db";
+import { foldName } from "@/lib/fold-name";
+import { matchNames, type NameHit, type NameKind } from "@/lib/data/search/names";
 import { AppError } from "@/lib/errors";
 import { withType, type Row } from "@/lib/changes/labels";
 import { describeChangeEvidence, EVIDENCE_INCLUDE } from "@/lib/data/changes/list";
 import { delegateOf, labelRow, toJson } from "@/lib/data/changes/rows";
 
 const NAME_FIELDS = ["name", "title", "displayName", "label", "slug", "value", "body", "key", "zoteroKey", "legacyId"];
-/** The text-list columns that hold other names. A work also has private match spellings. */
-const LIST_NAME_FIELDS = ["otherNames", "matchSpellings"];
 /** IDs and keys match the whole text, ignoring case: `events:12` must not find `events:120`. */
 const EXACT_FIELDS = ["key", "zoteroKey", "legacyId"];
 const MAX_RESULTS = 25;
@@ -137,19 +137,24 @@ const FIELD_LABELS: Record<string, string> = {
   legacyId: "old ID",
 };
 
-/** The IDs of rows with an other name (or a match spelling) that contains the text. */
-async function idsByListName(type: string, text: string): Promise<number[]> {
-  const info = modelInfo(type);
-  const columns = LIST_NAME_FIELDS.filter((name) => info.fields[name]?.list);
-  if (columns.length === 0) return [];
-  const pattern = `%${text.replace(/[\\%_]/g, "\\$&")}%`;
-  // The table and the columns come from the generated content model, never from the caller.
-  const joined = columns.map((c) => `t."${c}"`).join(" || ");
-  const rows = await getPrisma().$queryRawUnsafe<{ id: number }[]>(
-    `SELECT t.id FROM "${info.table}" t WHERE EXISTS (SELECT 1 FROM unnest(${joined}) AS o WHERE o ILIKE $1) LIMIT 200`,
-    pattern,
-  );
-  return rows.map((row) => row.id);
+/** The record types whose names the search module matches, and the kind of each there. */
+const NAME_KIND: Record<string, NameKind> = { Work: "work", Person: "person", Band: "band", Place: "place", Source: "source", Subject: "subject", ShowGroup: "event" };
+/** The fields the name rule covers for those types: the generic field match skips them. */
+const NAME_RULE_FIELDS = ["name", "title", "displayName"];
+
+/** The records of a type whose name holds the text, on the one name rule (admin view: every name, spellings too). */
+async function nameHits(type: string, text: string): Promise<Map<number, NameHit>> {
+  const kind = NAME_KIND[type];
+  if (!kind || foldName(text) === "") return new Map();
+  const hits = await matchNames(getPrisma(), { text, kinds: [kind], viewer: "admin", scope: "all", limit: 200, order: "name" });
+  return new Map(hits.map((hit) => [hit.id, hit]));
+}
+
+/** How a name hit matched, in the words the agent reads. */
+function nameReason(type: string, hit: NameHit): string {
+  if (hit.via === "other") return `other name: ${hit.matched}`;
+  if (hit.via === "spelling") return `match spelling: ${hit.matched}`;
+  return type === "Work" || type === "Source" ? "title" : type === "Place" ? "place name" : "name";
 }
 
 /** External IDs (Live Music Archive identifier, YouTube ID, Zotero key) that contain the text. */
@@ -164,25 +169,27 @@ async function externalIdsByValue(text: string): Promise<Map<number, string[]>> 
   return byEntity;
 }
 
+/** The IDs of the places with a name that holds the text, or a slug that does (for the show's place filter). */
 async function placeIds(text: string): Promise<number[]> {
-  const db = getPrisma();
-  const byName = await db.placeName.findMany({ where: { name: { contains: text, mode: "insensitive" } }, select: { placeId: true }, take: 200 });
-  const bySlug = await db.place.findMany({ where: { slug: { contains: text, mode: "insensitive" } }, select: { id: true }, take: 200 });
-  return [...new Set([...byName.map((p) => p.placeId), ...bySlug.map((p) => p.id)])];
+  const bySlug = await getPrisma().place.findMany({ where: { slug: { contains: text, mode: "insensitive" } }, select: { id: true }, take: 200 });
+  return [...new Set([...(await nameHits("Place", text)).keys(), ...bySlug.map((p) => p.id)])];
 }
 
-async function buildWhere(input: SearchInput): Promise<Record<string, unknown>> {
+/** Whether a field is matched by the generic field test: not a name, when the name rule covers the type. */
+function isFieldMatched(type: string, name: string): boolean {
+  return NAME_FIELDS.includes(name) && !(type in NAME_KIND && NAME_RULE_FIELDS.includes(name));
+}
+
+async function buildWhere(input: SearchInput, names: Map<number, NameHit>): Promise<Record<string, unknown>> {
   const info = modelInfo(input.type);
   const and: Record<string, unknown>[] = [];
   if (input.query) {
     const text = input.query;
     const or: Record<string, unknown>[] = Object.keys(info.fields)
-      .filter((name) => NAME_FIELDS.includes(name) && info.fields[name].type === "String")
+      .filter((name) => isFieldMatched(input.type, name) && info.fields[name].type === "String")
       .map((name) => ({ [name]: EXACT_FIELDS.includes(name) ? { equals: text, mode: "insensitive" } : { contains: text, mode: "insensitive" } }));
-    if (input.type === "Place") or.push({ id: { in: await placeIds(text) } });
-    // A record is also found by its other names and, for a work, its match spellings (item 142).
-    const byListName = await idsByListName(input.type, text);
-    if (byListName.length > 0) or.push({ id: { in: byListName } });
+    // A record is found by its names on the one name rule: other names, and for a work its match spellings (item 142).
+    if (input.type in NAME_KIND) or.push({ id: { in: [...names.keys()] } });
     // An external ID belongs to the record's shared ID (item 42).
     if (info.entityKind) {
       const byExternalId = [...(await externalIdsByValue(text)).keys()];
@@ -204,23 +211,21 @@ async function buildWhere(input: SearchInput): Promise<Record<string, unknown>> 
 }
 
 /** How a row matched the query text: each field that holds it, and each external ID that does. */
-function matchReasons(type: string, row: Record<string, unknown>, text: string, external: Map<number, string[]>): string[] {
+function matchReasons(type: string, row: Record<string, unknown>, text: string, external: Map<number, string[]>, names: Map<number, NameHit>): string[] {
   const needle = text.toLowerCase();
   const reasons: string[] = [];
+  const named = names.get(row.id as number);
+  if (named) reasons.push(nameReason(type, named));
   if (needle) {
     for (const name of Object.keys(modelInfo(type).fields)) {
       const value = row[name];
-      if (NAME_FIELDS.includes(name) && typeof value === "string" && fieldMatches(name, value.toLowerCase(), needle)) {
+      if (isFieldMatched(type, name) && typeof value === "string" && fieldMatches(name, value.toLowerCase(), needle)) {
         reasons.push(FIELD_LABELS[name] ?? name);
-      }
-      if (LIST_NAME_FIELDS.includes(name) && Array.isArray(value)) {
-        const label = name === "otherNames" ? "other name" : "match spelling";
-        for (const item of value) if (typeof item === "string" && item.toLowerCase().includes(needle)) reasons.push(`${label}: ${item}`);
       }
     }
     for (const value of external.get(row.id as number) ?? []) reasons.push(`external ID: ${value}`);
   }
-  if (reasons.length === 0) reasons.push(type === "Place" && needle ? "place name" : "date or place filter");
+  if (reasons.length === 0) reasons.push("date or place filter");
   return reasons;
 }
 
@@ -232,8 +237,9 @@ export async function searchRecords(input: SearchInput): Promise<SearchHit[]> {
   }
   const db = getPrisma();
   const external = input.query && modelInfo(input.type).entityKind ? await externalIdsByValue(input.query) : new Map<number, string[]>();
+  const names = await nameHits(input.type, input.query ?? "");
   const rows = await delegateOf(db, input.type).findMany({
-    where: await buildWhere(input),
+    where: await buildWhere(input, names),
     orderBy: { id: "asc" },
     take: Math.min(Math.max(input.limit ?? 10, 1), MAX_RESULTS),
   });
@@ -244,7 +250,7 @@ export async function searchRecords(input: SearchInput): Promise<SearchHit[]> {
       rev: typeof row.rev === "number" ? row.rev : null,
       label: withType(input.type, await labelRow(db, input.type, toJson(row))),
       legacyId: typeof row.legacyId === "string" ? row.legacyId : null,
-      matchedBy: matchReasons(input.type, row, input.query ?? "", external),
+      matchedBy: matchReasons(input.type, row, input.query ?? "", external, names),
     });
   }
   return hits;

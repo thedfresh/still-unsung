@@ -8,7 +8,7 @@ import { parseMonthDay } from "@/lib/shows/show-list";
 import { SAT_IN_CHIP, type ShowListQuery } from "@/lib/validation/show-list";
 import { countedIn } from "@/lib/data/counting";
 import { countByBand, countByGroup, filterShows, showYears, type ShowListFilter } from "@/lib/data/shows/public-list";
-import { findBands, findPeople, findPlaces, findWorks, publicBands, type NameMatchRow, type PublicBand } from "@/lib/data/shows/public-list-find";
+import { findPlaces, findWho, findWorks, publicBands, type NameMatchRow, type PublicBand } from "@/lib/data/shows/public-list-find";
 import { isShown, publicName } from "@/lib/data/visibility";
 import { showLabelOf } from "@/lib/data/labels";
 import { loadCardSets, loadCardShows, type CardSetRow, type CardShowRow } from "./show-card-queries";
@@ -37,12 +37,13 @@ async function resolve(query: ShowListQuery, db: PrismaClient, bands: PublicBand
   const period = query.date ? parsePeriod(query.date) : null;
   const on = query.on ? parseMonthDay(query.on) : null;
   const text = { song: foldName(query.song), place: foldName(query.place), who: foldName(query.who) };
-  const [works, places, people] = await Promise.all([
+  const [works, places, who] = await Promise.all([
     text.song ? findWorks(db, text.song) : null,
     text.place ? findPlaces(db, text.place) : null,
-    text.who ? findPeople(db, text.who) : null,
+    text.who ? findWho(db, text.who) : null,
   ]);
-  const matchedBands = text.who ? findBands(bands, text.who) : null;
+  const people = who?.people ?? null;
+  const matchedBands = who?.bands ?? null;
   const unmatched: PublicShowList["unmatched"] = [];
   if (works?.length === 0) unmatched.push("song");
   if (places?.length === 0) unmatched.push("place");

@@ -4,6 +4,16 @@ import { countSongs, type SongCount } from "@/lib/data/setlist/numbers";
 import { certaintyNote, publicDate } from "./dates";
 import { placeLineText } from "./places";
 
+/**
+ * The mark beside a show that does not count (item 149): search lists these shows, so a reader
+ * sees why a show is not in the lists and counts. Null when the show has no such reason.
+ */
+export function showNotice(show: { status: string; hunterAbsent: boolean }): string | null {
+  if (show.status === "CANCELED") return "Canceled";
+  if (show.status === "SPURIOUS") return "Spurious: this show did not take place as listed";
+  return show.hunterAbsent ? "Hunter did not perform at this show" : null;
+}
+
 /** The place and its certainty: "Fillmore West (probable)". */
 export function placeText(name: string | null, certainty: PublicCertainty): string | null {
   return name ? `${name}${certaintyNote(certainty)}` : null;

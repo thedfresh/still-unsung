@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PublicDateParts, PublicShow } from "@/lib/data/public/show-types";
 import { jsonLdText, showJsonLd } from "@/lib/json-ld";
 import { set, show as baseShow, song, talk } from "@/lib/shows/test-objects";
-import { publicDate, showSummary } from "@/lib/data/wording";
+import { publicDate, showNotice, showSummary } from "@/lib/data/wording";
 
 const date = (over: Partial<PublicDateParts> = {}): PublicDateParts => ({
   dateYear: 1980,
@@ -71,5 +71,14 @@ describe("show JSON-LD", () => {
 
   it("escapes < so a value cannot close the script tag", () => {
     expect(jsonLdText({ name: "</script><b>" })).not.toContain("<");
+  });
+});
+
+describe("showNotice", () => {
+  it("marks a canceled, a spurious and a Hunter-absent show, and no other", () => {
+    expect(showNotice({ status: "CANCELED", hunterAbsent: false })).toBe("Canceled");
+    expect(showNotice({ status: "SPURIOUS", hunterAbsent: false })).toMatch(/did not take place/);
+    expect(showNotice({ status: "TOOK_PLACE", hunterAbsent: true })).toBe("Hunter did not perform at this show");
+    expect(showNotice({ status: "TOOK_PLACE", hunterAbsent: false })).toBeNull();
   });
 });

@@ -45,13 +45,10 @@ export const EXCEPTIONS = {
   dateParts: [],
   rawSql: [
     "src/lib/data/health.ts",
-    "src/lib/data/picker.ts",
     "src/lib/data/places.ts",
     "src/lib/data/public/band-queries.ts",
     "src/lib/data/public/place-queries.ts",
     "src/lib/data/public/show.ts",
-    "src/lib/data/records.ts",
-    "src/lib/data/work-suggestions.ts",
   ],
   folderBoundaries: [
     "src/components/ui/band/band-list-view -> src/components/ui/song/song-sections",

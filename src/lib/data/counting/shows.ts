@@ -3,7 +3,8 @@ import type { ShowFact } from "@/lib/people/appearances";
 import { showIndex } from "@/lib/data/order";
 import { allOf, visibleSql, visibleWhere } from "@/lib/data/visibility";
 import { playedOrHeardMark, type HeardWord } from "./heard";
-import { countedShowWhere, playedOrHeardWhere } from "./where";
+import type { ShowStatus } from "@/generated/prisma/enums";
+import { countedShowWhere, HUNTER_ABSENT, playedOrHeardWhere } from "./where";
 
 /**
  * The counts of shows (HSA-292), on the one counted-show rule (`countedShowWhere`). A raw query
@@ -23,6 +24,25 @@ export async function countedShowFacts(db: PrismaClient): Promise<ShowFact[]> {
 /** The IDs of the counted shows, in no order. One query. */
 export async function countedShowIds(db: PrismaClient): Promise<number[]> {
   return (await db.show.findMany({ where: countedShowWhere(), select: { id: true } })).map((row) => row.id);
+}
+
+/** Why a show does not count: its status and whether Hunter was absent. Words come from `showNotice` (wording). */
+export interface UncountedShowFact {
+  status: ShowStatus;
+  hunterAbsent: boolean;
+}
+
+/**
+ * The shows among `ids` that the counted-show rule leaves out, with the facts that say why (item
+ * 149: search lists them, marked). A counted show is not in the map. One query.
+ */
+export async function uncountedShowFacts(db: PrismaClient, ids: number[]): Promise<Map<number, UncountedShowFact>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db.show.findMany({
+    where: { id: { in: ids }, NOT: countedShowWhere() },
+    select: { id: true, status: true, lineup: { where: HUNTER_ABSENT, select: { id: true }, take: 1 } },
+  });
+  return new Map(rows.map((row) => [row.id, { status: row.status, hunterAbsent: row.lineup.length > 0 }]));
 }
 
 export interface PlaceCountRow {

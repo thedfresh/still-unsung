@@ -1,7 +1,8 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { countShowsInPlace } from "@/lib/data/places";
-import { idsByOtherName } from "@/lib/data/picker";
+import { idsByName } from "@/lib/data/picker";
+import { holdsName } from "@/lib/data/search/fold";
 import { showsWithWork } from "@/lib/data/shows/list";
 import { DEFAULT_PLACE_TYPE, ENTITIES_PER_PAGE, type EntityKind, type EntitySort } from "@/lib/entity-lists";
 import { adminHref, showsListHref } from "@/lib/record-links";
@@ -24,13 +25,16 @@ export interface EntityList {
 
 type Loader = (db: PrismaClient, q: string, type: string) => Promise<EntityRow[]>;
 
+/** The most records a catalogue list's search reads: far above the size of any one kind. */
+const LIST_MATCH_LIMIT = 5000;
+
 const match = (q: string) => ({ contains: q, mode: "insensitive" }) as const;
 
 const LOADERS: Record<EntityKind, Loader> = {
   works: async (db, q) => {
     const rows = await db.work.findMany({
       // Other names (shown or not) and match spellings find a work. The row shows the title only.
-      where: q ? { OR: [{ title: match(q) }, { id: { in: await idsByOtherName(db, "works", q) } }] } : {},
+      where: q ? { id: { in: await idsByName(db, "work", q, LIST_MATCH_LIMIT) } } : {},
       select: { id: true, title: true, titleStatus: true, workKind: { select: { name: true } }, updatedAt: true },
     });
     return rows.map((row) => ({
@@ -42,14 +46,14 @@ const LOADERS: Record<EntityKind, Loader> = {
   },
   people: async (db, q) => {
     const rows = await db.person.findMany({
-      where: q ? { OR: [{ name: match(q) }, { key: match(q) }, { otherNames: { has: q } }] } : {},
+      where: q ? { OR: [{ id: { in: await idsByName(db, "person", q, LIST_MATCH_LIMIT) } }, { key: match(q) }] } : {},
       select: { id: true, name: true, key: true, updatedAt: true },
     });
     return rows.map((row) => ({ id: row.id, name: row.name, detail: `Key: ${row.key}`, updatedAt: row.updatedAt }));
   },
   bands: async (db, q) => {
     const rows = await db.band.findMany({
-      where: q ? { OR: [{ name: match(q) }, { displayName: match(q) }] } : {},
+      where: q ? { id: { in: await idsByName(db, "band", q, LIST_MATCH_LIMIT) } } : {},
       select: { id: true, name: true, displayName: true, updatedAt: true },
     });
     return rows.map((row) => ({ id: row.id, name: row.name, detail: row.displayName, updatedAt: row.updatedAt }));
@@ -79,11 +83,10 @@ const LOADERS: Record<EntityKind, Loader> = {
       return out;
     };
     const wanted = type || DEFAULT_PLACE_TYPE;
-    const needle = q.toLowerCase();
     return rows
       .filter((row) => (wanted === "all" ? true : wanted === "none" ? !row.placeKind : row.placeKind?.name.toLowerCase() === wanted))
       .map((row) => ({ row, path: ancestors(row) }))
-      .filter(({ row, path }) => !needle || [...row.names.map((n) => n.name), ...path].some((text) => text.toLowerCase().includes(needle)))
+      .filter(({ row, path }) => holdsName([...row.names.map((n) => n.name), ...path], q))
       .map(({ row, path }) => ({
         id: row.id,
         name: nameOf(row),

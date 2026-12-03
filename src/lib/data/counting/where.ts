@@ -19,7 +19,7 @@ import { allOf, visibleWhere, visibleWithin } from "@/lib/data/visibility";
  */
 
 /** A lineup entry that says Hunter was absent. */
-const HUNTER_ABSENT: Prisma.LineupEntryWhereInput = { absent: true, person: { key: HUNTER_KEY } };
+export const HUNTER_ABSENT: Prisma.LineupEntryWhereInput = { absent: true, person: { key: HUNTER_KEY } };
 
 /** The deliveries that are a performance: every one but a recording played on air (item 107). */
 const PERFORMED = Object.values(Delivery).filter(countsAsPerformance);

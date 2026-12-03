@@ -1,12 +1,13 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { foldName } from "@/lib/fold-name";
 import { sortByName } from "@/lib/order/names";
-import { visibleWhere, visibleWithin } from "@/lib/data/visibility";
+import { matchNames, type NameKind } from "@/lib/data/search/names";
+import { visibleWhere } from "@/lib/data/visibility";
 
 /**
  * The text filters of the public show list: each finds the public records whose name holds the
- * folded text. Every read is a Prisma read through the visibility rule, and the match runs in
- * memory on the folded names (`foldName`: no case, accents, "&" or punctuation).
+ * text, on the one name rule of the search module (`matchNames`, scope `shown`). A work matches by
+ * its title and the other names it shows, never by a match spelling or a hidden name: a match would
+ * tell which work they belong to (item 142).
  */
 
 export interface NameMatchRow {
@@ -36,54 +37,29 @@ export async function publicBands(db: PrismaClient): Promise<PublicBand[]> {
   return sortByName(bands, (band) => band.name);
 }
 
-const holds = (names: (string | null)[], text: string) => names.some((name) => name !== null && foldName(name).includes(text));
+/** Hits of every kind read in one query, so a filter with two kinds costs one query. */
+const READ_LIMIT = 1000;
 
-/**
- * Public works whose title or shown other names hold the folded text (item 142). Never the match
- * spellings (private) or the other names that are not shown: a match would tell which work they
- * belong to.
- */
-export async function findWorks(db: PrismaClient, text: string): Promise<NameMatchRow[]> {
-  const works = await db.work.findMany({
-    where: visibleWhere("work"),
-    select: { id: true, title: true, slug: true, shownOtherNames: true },
-  });
-  const found = works.filter((work) => holds([work.title, ...work.shownOtherNames], text));
-  return sortByName(found, (work) => work.title)
-    .slice(0, MATCH_LIMIT)
-    .map((work) => ({ id: work.id, name: work.title, slug: work.slug }));
+async function findKinds(db: PrismaClient, kinds: NameKind[], text: string): Promise<Map<NameKind, NameMatchRow[]>> {
+  const hits = await matchNames(db, { text, kinds, viewer: "public", scope: "shown", limit: READ_LIMIT, order: "name" });
+  return new Map(
+    kinds.map((kind) => [kind, hits.filter((hit) => hit.kind === kind).slice(0, MATCH_LIMIT).map((hit) => ({ id: hit.id, name: hit.label, slug: hit.slug }))]),
+  );
 }
 
-/** Public places with a public name that holds the folded text, with their latest public name. */
-export async function findPlaces(db: PrismaClient, text: string): Promise<NameMatchRow[]> {
-  const places = await db.place.findMany({
-    where: visibleWhere("place"),
-    orderBy: { id: "asc" },
-    select: {
-      id: true,
-      slug: true,
-      names: { where: visibleWithin("placeName", "place"), orderBy: { position: "asc" }, select: { name: true } },
-    },
-  });
-  return places
-    .filter((place) => holds(place.names.map((one) => one.name), text))
-    .slice(0, MATCH_LIMIT)
-    .map((place) => ({ id: place.id, name: place.names.at(-1)?.name ?? "", slug: place.slug }));
+async function findNamed(db: PrismaClient, kind: NameKind, text: string): Promise<NameMatchRow[]> {
+  return (await findKinds(db, [kind], text)).get(kind) ?? [];
 }
 
-/** The bands (from `publicBands`) whose name or display name holds the folded text. */
-export function findBands(bands: PublicBand[], text: string): NameMatchRow[] {
-  return bands
-    .filter((band) => holds([band.name, band.displayName], text))
-    .slice(0, MATCH_LIMIT)
-    .map((band) => ({ id: band.id, name: band.name, slug: band.slug }));
+/** Public people and bands whose name holds the text, in one query: the show list's "who" filter. */
+export async function findWho(db: PrismaClient, text: string): Promise<{ people: NameMatchRow[]; bands: NameMatchRow[] }> {
+  const found = await findKinds(db, ["person", "band"], text);
+  return { people: found.get("person") ?? [], bands: found.get("band") ?? [] };
 }
 
-/** Public people whose name holds the folded text. Only the name: never a private field. */
-export async function findPeople(db: PrismaClient, text: string): Promise<NameMatchRow[]> {
-  const people = await db.person.findMany({ where: visibleWhere("person"), select: { id: true, name: true, slug: true } });
-  return sortByName(
-    people.filter((person) => holds([person.name], text)),
-    (person) => person.name,
-  ).slice(0, MATCH_LIMIT);
-}
+/** Public works whose title or shown other names hold the text, in the one name sort. */
+export const findWorks = (db: PrismaClient, text: string) => findNamed(db, "work", text);
+
+/** Public places with a public name that holds the text, with their latest public name. */
+export const findPlaces = (db: PrismaClient, text: string) => findNamed(db, "place", text);
+
