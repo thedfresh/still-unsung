@@ -3,15 +3,15 @@
  * filter lives in the address, so a filtered list is a link and works with no JavaScript.
  */
 import { isPlainList, type ListAddress } from "@/lib/lists/address";
-import { parsePeriod, periodPath, periodWords } from "@/lib/shows/period";
+import { isSingle, parsePeriod, periodPath, periodWords } from "@/lib/shows/period";
 import type { ShowListQuery } from "@/lib/validation/show-list";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-/** The time zone of "today" for the shows on this day. The archive's shows are mostly in the United States. */
-export const TODAY_TIME_ZONE = "America/New_York";
+/** The time zone of "today" for the shows on this day: US Pacific time (architecture P1). */
+export const TODAY_TIME_ZONE = "America/Los_Angeles";
 /** The time zone in words, for the page. */
-export const TODAY_TIME_ZONE_WORDS = "New York time";
+export const TODAY_TIME_ZONE_WORDS = "Pacific time";
 
 export interface MonthDay {
   month: number;
@@ -46,6 +46,10 @@ export function todayMonthDay(now: Date = new Date()): MonthDay {
   return { month: part("month"), day: part("day") };
 }
 
+/** The label of the check box that adds the shows that do not count (data-model item 149). */
+export const ALL_SHOWS_WORDS =
+  "Also list the shows that do not count: canceled, spurious, shows Hunter did not perform, and studio dates.";
+
 /** The empty query: the whole list, page 1. */
 export const PLAIN_SHOW_LIST: ShowListQuery = { band: [], date: "", on: "", place: "", who: "", song: "", all: false, page: 1 };
 
@@ -57,14 +61,20 @@ export const SHOWS_LIST: ListAddress<ShowListQuery> = {
 };
 
 /**
- * A typed year, month, date or range with no other filter goes straight to its page (A2.3, D1):
- * `/shows?date=1978` answers with the address `/1978`. Null when the query is anything else.
+ * A typed year, month or date with no other filter goes straight to its page (A2.3, D1):
+ * `/shows?date=1978` answers with the address `/shows/1978`. Null when the query is anything else,
+ * a range included: it stays on the filtered list.
  */
 export function periodRedirect(query: ShowListQuery): string | null {
   if (!query.date || query.page > 1) return null;
   if (!isPlainList(SHOWS_LIST, { ...query, date: "" })) return null;
   const period = parsePeriod(query.date);
-  return period ? periodPath(period) : null;
+  return period && isSingle(period) ? periodPath(period) : null;
+}
+
+/** Does the query hold a filter besides the band groups? Then `/shows` is the filtered list, not the index. */
+export function hasListFilter(query: ShowListQuery): boolean {
+  return !isPlainList(SHOWS_LIST, { ...query, band: [], page: 1 });
 }
 
 /** The filters in words, for the heading line: "in 1978 · place “Fillmore”". Empty for none. */

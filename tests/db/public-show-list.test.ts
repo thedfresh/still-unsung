@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { listPublicShows } from "@/lib/data/public/show-list";
+import { listPublicShowIndex, listPublicShows } from "@/lib/data/public/show-list";
 import { filterShows } from "@/lib/data/shows/public-list";
 import type { BandGroup } from "@/lib/band-group";
 import { getPrisma } from "@/lib/db";
@@ -52,14 +52,42 @@ describe("the show list", () => {
   it("filters by band group: every band in the group, as billed or in a set (design 2.12, Q9a)", async () => {
     const all = { all: false, date: null, onDay: null, placeIds: null, workIds: null, who: null } as const;
     const slugsIn = async (groups: BandGroup[]) => {
-      const { shows } = await filterShows(db, { ...all, bands: { ids: [], groups } });
+      const { shows } = await filterShows(db, { ...all, bands: groups });
       return shows.map((show) => show.slug);
     };
     // The fixture's bands have no special slug: Hunter's are Ad Hoc, the other is Guest Appearances.
-    expect(await slugsIn(["guest-appearances"])).toEqual(await slugsOf({ band: ["sat-in"] }));
-    expect(await slugsIn(["ad-hoc"])).toEqual(await slugsOf({ band: [fixture.slugs.bandA, fixture.slugs.bandB] }));
+    expect(await slugsIn(["guest-appearances"])).toEqual(await slugsOf({ band: ["guest-appearances"] }));
+    expect(await slugsIn(["guest-appearances"])).toEqual(shows(4));
+    expect(await slugsIn(["ad-hoc"])).toEqual(await slugsOf({ band: ["ad-hoc"] }));
+    expect(await slugsIn(["ad-hoc"])).toEqual(shows(1, 2, 3, 5));
     expect(await slugsIn(["roadhog", "comfort"])).toEqual([]);
     expect(await slugsIn(["ad-hoc", "guest-appearances"])).toEqual(shows(1, 2, 3, 4, 5));
+    // The chips count each group, and the six groups are always listed.
+    const chips = (await list()).chips;
+    expect(chips.map((chip) => [chip.value, chip.count])).toEqual([
+      ["robert-hunter", 0],
+      ["roadhog", 0],
+      ["comfort", 0],
+      ["dinosaurs", 0],
+      ["ad-hoc", 4],
+      ["guest-appearances", 1],
+    ]);
+  });
+
+  it("lists a show with no band under Ad Hoc, as its theme is", async () => {
+    await db.show.updateMany({ where: { slug: fixture.shows[4] }, data: { bandId: null } });
+    expect(await slugsOf({ band: ["ad-hoc"] })).toEqual(shows(1, 2, 3, 4, 5));
+    expect(await slugsOf({ band: ["guest-appearances"] })).toEqual([]);
+  });
+
+  it("gives the shows index each year with its count, matching the year page, for a chosen group", async () => {
+    const all = await listPublicShowIndex({ band: [] }, db);
+    expect(all.years).toEqual([{ year: 1977, count: 5 }]);
+    expect(all.total).toBe(5);
+    const guests = await listPublicShowIndex({ band: ["guest-appearances"] }, db);
+    expect(guests.years).toEqual([{ year: 1977, count: 1 }]);
+    expect(guests.years[0]?.count).toBe((await list({ date: "1977", band: ["guest-appearances"] })).total);
+    expect((await listPublicShowIndex({ band: ["roadhog"] }, db)).years).toEqual([]);
   });
 
   it("filters by date, month, year, range and day of the year (A2.3, A2.7)", async () => {

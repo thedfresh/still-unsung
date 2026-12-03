@@ -88,9 +88,9 @@ there. Add the row in the ticket that builds the module.
 | Partial-date range: does a date lie inside a range (a period, a year page, a membership) | `src/lib/order/date-range.ts` (`liesWithin`, `mayOverlap`); in raw SQL `withinDatesSql` (`src/lib/data/order/sql.ts`) | `src/lib/order/date-range.test.ts`; `tests/db/show-order.test.ts` (the SQL form agrees) |
 | Counting: what counts as a play, a show, a gap, a debut; every count by name | The rules as Prisma `where` builders in `src/lib/data/counting/where.ts`, each cut into show-, set- and segment-level pieces (`countedShowWhere`; `countedPlayWhere` bottom-up and `showWithCountedPlayWhere` top-down from the same pieces; `heardWhere`, `playedOrHeardWhere`, `quotedWhere`), and every count on them in `src/lib/data/counting/` (`playIndex`, `workPlays`, `workSummary`, `allWorkSummaries`, `countedIn` and the show, place, band and person counts); `src/lib/counting/` holds the delivery rule and `markPlays` (the gap, debut, last play and first heard from the show order; no database). Hunter's key: `src/lib/people/hunter.ts` | Lint (rule identifiers: `includeInStats`, the show-status and extent values only in the counting folders and the listed files); `tests/db/counting.test.ts`; `tests/db/agreement.test.ts` |
 | Name sort: a leading article and punctuation ignored | `src/lib/order/names.ts` (`compareNames`, `sortByName`); in raw SQL the function `sort_name` through `nameSortSql` (`src/lib/data/order/sql.ts`) | Lint (rule identifiers: `localeCompare` and a Prisma sort on `name`, `title` or `displayName` only in the order folders); `src/lib/order/names.test.ts`; `tests/db/show-order.test.ts` (the SQL form agrees) |
-| Band group: which of the six groups a band is in | `src/lib/band-group.ts` (`bandGroup`: Robert Hunter, Roadhog, Comfort and Dinosaurs by band; any other Hunter band is Ad Hoc; a band that is not Hunter's is Guest Appearances). The colour theme (`src/lib/band-theme.ts`) and the show list's band filter both read it | `src/lib/band-group.test.ts`; `tests/db/public-show-list.test.ts` |
+| Band group: which of the six groups a band is in | `src/lib/band-group.ts` (`bandGroup`: Robert Hunter, Roadhog, Comfort and Dinosaurs by band; any other Hunter band is Ad Hoc; a band that is not Hunter's is Guest Appearances; `groupsOfBands`: a show with no band is Ad Hoc; `BAND_GROUP_LABELS` and `parseBandGroup` for the chips and the address). The colour theme (`src/lib/band-theme.ts`) and the show list's band filter both read it | `src/lib/band-group.test.ts`; `tests/db/public-show-list.test.ts` |
 | Setlist: a show's segments as flat rows, the runs of joined rows, the song numbers, the compact setlist, the improvised pieces | `src/lib/data/setlist/` (`forShow` and `flatRows` for the rows, on `visibleWhere` and the counting module's `countedIn`; `runs`; `numberSongs` and `countSongs` in `numbers.ts`, from the counting marks; `compactSetlist` in `compact.ts`, once per run; `improvisedPieces`). The words of the rows are in `src/lib/shows/` (`setlist.ts`, `details.ts`) | `tests/db/setlist.test.ts`; `src/lib/data/setlist/runs.test.ts`, `numbers.test.ts`, `compact.test.ts`; `tests/db/realistic-archive.test.ts` (the numbers equal `countedIn` on every show); `tests/db/constraints.test.ts` (the database refuses a nested segment); the speed report |
-| Show list: which shows a list holds, from which filters, in which order | `src/lib/data/shows/public-list.ts` (`filterShows`, on the show index, the counting module's `countedShowIds` and `setBandPairs`, `showsWithPlays` and `loadLineupFacts`; the text filters are in `public-list-find.ts`; the place tree is `visiblePlacesInside` in `src/lib/data/places.ts`; a date test is `liesWithin` and `fallsOnDay` in `src/lib/order/date-range.ts`) | `tests/db/public-show-list.test.ts`; `tests/db/agreement.test.ts` |
+| Show list: which shows a list holds, from which filters, in which order | `src/lib/data/shows/public-list.ts` (`filterShows`, on the show index, whose `hasPage` flag says a show has a page; the counting module's `countedShowIds` and `setBandPairs`, `showsWithPlays` and `loadLineupFacts`; the text filters are in `public-list-find.ts`; the place tree is `visiblePlacesInside` in `src/lib/data/places.ts`; a date test is `liesWithin` and `fallsOnDay` in `src/lib/order/date-range.ts`) | `tests/db/public-show-list.test.ts`; `tests/db/agreement.test.ts` |
 | Show time: a label's default time, and the order a date needs where shows tie on time (save rule 5) | `src/lib/data/shows/show-times.ts` (`defaultMinutes`; `orderTies`, pure; `findOrderTies`, called by `writeEdits` and the legacy import). Runs under Node too, for the import | `tests/db/show-times.test.ts`; `scripts/import-legacy/rules.test.ts` |
 | Same event: the other shows with a show's event name, in its year and in other years (item 147; there is no show group or event record) | `src/lib/data/shows/same-event.ts` (`sameEvent`, from the show index, which carries `eventName`; no query of its own; the year test is `liesWithin` of `src/lib/order/date-range.ts`). The event's words are `eventLabel` of the labels module | `tests/db/same-event.test.ts` |
 | Address: the path of a record, what a public path answers (record, one 301, 410, date range, not found), the slug of a record, and the old path kept when a slug changes | `src/lib/data/addresses/` (`pathFor` and `urlFor` in `paths.ts`, no database; `resolve` in `resolve.ts`, on `visibleWhere` and the `Address` table; `slugFor` in `slugs.ts`, the one slug rule, no database, used by the save and by the legacy import's `step-slugs.ts`; `followSlug` in `follow.ts`, which `writeEdits` calls when a show's date or label or a record's name changes, and `place-slugs.ts` for a place's names; `keepOldPath` in `keep-old.ts`, in the same transaction as a slug change). `parseEdits` refuses a typed slug. `publicHref` in `src/lib/record-links.ts` is `pathFor` under its old name. The proxy (`src/proxy.ts`) answers every record page, old address and placeholder through `resolve` | `src/lib/data/addresses/paths.test.ts`, `slugs.test.ts`; `tests/db/addresses.test.ts`, `tests/db/slugs.test.ts`; `tests/db/import-legacy.test.ts` |
@@ -861,32 +861,38 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   band do not use a set's band to make a person a member. (test: `tests/db/public-bands.test.ts`,
   `tests/e2e/public-bands.spec.ts`, `src/lib/people/*.test.ts`)
 
-- **The show list and the period pages** (HSA-251). `/shows` lists the public shows with a page, in
+- **The shows index, the show list and the period pages** (HSA-251, HSA-306). `/shows` is the
+  index: each year with its number of counted shows, and the six band-group chips with their counts
+  (`listPublicShowIndex`). With a text filter in the address (anything but `band` and `page`),
+  `/shows` is the filtered list: the public shows with a page, in
   the show order (section 4), 100 to a page, under a heading per year. Each show is a **show card**
   (`src/components/ui/show/show-card.tsx`): the date, the place, the band, the status and the
   **compact setlist** (`src/lib/data/setlist/compact.ts`): songs only, one line per set, the songs
   the song numbers count, each once per run (a stretch of rows joined by "runs into"). Songs
   shown side by side in a run get "›" between them; the last song of a run has none. The fragments are
   named after the line. The same card is used on the period pages and on the home page. The filters are all in
-  the address (`parseShowListQuery`, `src/lib/validation/show-list.ts`): `band` (several; a slug of
-  one of Hunter's bands, or `sat-in` for every band he sat in with), `date` (a year, month, date or
-  range, as in the period addresses), `on` (a month and day of any year), `place` (any public name;
+  the address (`parseShowListQuery`, `src/lib/validation/show-list.ts`): `band` (several; one of
+  the six groups: `robert-hunter`, `roadhog`, `comfort`, `dinosaurs`, `ad-hoc`, `guest-appearances`; a show with no band is Ad Hoc), `date` (a year, month, date or
+  range), `on` (a month and day of any year), `place` (any public name;
   the shows of every place inside it), `who` (a band, by show or set, or a person, by
   `appearancesOf`), `song` (a title or a shown other name, folded like `foldName`; a counted play
   only; never a match spelling or an other name that is not shown, item 142, HSA-269) and `all=1`. By default the list holds the shows that count, the rule of the
   place and band pages; `all=1` adds canceled, spurious and studio shows. Filters combine with
-  "and". Each band chip counts what it lists under the other filters. A text filter names the
+  "and". Each group chip counts what it lists under the other filters. A text filter names the
   records it found, each linked. `listPublicShows`
   (`show-list.ts`) runs a fixed number of queries. Which shows the list holds is the show list
   module's job (`src/lib/data/shows/public-list.ts`, HSA-293): `filterShows` filters the show index
-  in memory and counts nothing on its own. Only the list with no filter is indexed. **Period addresses (D1):** `/1978`, `/1978-05`, `/1978-05-13` and `/1978--1980`
-  (`src/lib/shows/period.ts`). `src/proxy.ts` rewrites them to `/years/<period>`, sends
-  `/years/<period>` and a range of one bound to the short address, gives a path that starts with
-  four digits but is no real period a 404, and sends `/shows?date=<period>` with no other filter
-  to the period page. A show is in a period when its whole known date lies inside it (`liesWithin`, section 4): a show dated
-  "1978" is in `/1978`, not in `/1978-05`. No top-level path, old or new, may start with four
-  digits (unchecked: no kept test). **Today's shows** (A2.7) are on the home page:
-  the date in New York time (`TODAY_TIME_ZONE`), at most ten cards and a link to `/shows?on=`. The
+  in memory and counts nothing on its own. Only the plain index is indexed. **Period addresses (architecture Q2):** `/shows/1978`, `/shows/1978-05` and
+  `/shows/1978-05-13` (`src/lib/shows/period.ts`); a show's slug is tried first (`resolve`), so the
+  two never collide. `src/proxy.ts` rewrites a period to the internal route `/years/<period>`. The old
+  `/1978`, `/1978-05`, `/1978-05-13` and `/years/<period>` answer with one 301 to the new address; a range
+  or a path that starts with four digits but is no real period is a 404. `/shows?date=<period>` with
+  no other filter goes to the period page; a range stays on the filtered list. A **year page is indexed**
+  and in the sitemap; a **month or day list is `noindex, follow`** and out of the sitemap; a view with a
+  band group chosen is not indexed. A show is in a period when its whole known date lies inside it (`liesWithin`, section 4): a show dated
+  "1978" is in `/shows/1978`, not in `/shows/1978-05`. **Today's shows** (A2.7) are on the home page:
+  the date in US Pacific time (`TODAY_TIME_ZONE`), at most ten cards and a link to `/shows?on=`. The
+  home page text is a marked placeholder until F22 makes the guide pages. The
   sitemap lists `/shows` and each year page. (test: `tests/db/public-show-list.test.ts`,
   `tests/e2e/public-show-list.spec.ts`, `src/lib/data/setlist/compact.test.ts`)
 

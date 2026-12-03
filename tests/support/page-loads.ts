@@ -9,7 +9,7 @@ import { getPublicPlacePage, listPublicPlaceAddresses } from "@/lib/data/public/
 import { listPublicPlaceRoots, listPublicPlaces } from "@/lib/data/public/place-list";
 import { getAdjacentPublicShows, getPublicShow, listPublicShowAddresses } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicTalkWords } from "@/lib/data/public/show-details";
-import { listPublicShowYears, listPublicShows } from "@/lib/data/public/show-list";
+import { listPublicShowIndex, listPublicShowYears, listPublicShows } from "@/lib/data/public/show-list";
 import { publicBands } from "@/lib/data/shows/public-list-find";
 import { loadPublicSegments } from "@/lib/data/public/show-queries";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
@@ -108,7 +108,8 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Song summaries (every work's times played)", kind: "pass", load: () => allWorkSummaries(db) },
     { name: `A work's plays, most played (${works[0][1]} segments; play index read before)`, kind: "record", load: busiestPlays },
     { name: "Show list", kind: "pass", load: async () => [await listPublicShows(PLAIN_SHOW_LIST, db), await listPublicShowYears(db)] },
-    { name: "Show list, filtered by a band", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, band: [plan.bands[band].slug] }, db) },
+    { name: "Shows index (years and the six groups)", kind: "pass", load: () => listPublicShowIndex({ band: [] }, db) },
+    { name: "Show list, filtered by a band group", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, band: ["ad-hoc"] }, db) },
     { name: "Show list, filtered by a person", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, who: plan.people[person].name }, db) },
     { name: "Year page (1980)", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, date: "1980" }, db) },
     { name: `Show page, Show view (${shows[0][1]} segments)`, kind: "record", load: () => showPage(biggestShow.slug, "show") },

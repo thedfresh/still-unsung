@@ -227,6 +227,8 @@ so that the copy detector finds no new copy.
 | 2.12-f | Filter by place, with every place inside it. | `tests/db/public-show-list.test.ts` → "filters by place, with every place inside it (A2.4)" | db |
 | 2.12-g | Filter by band or person, as a member or a guest. | `tests/db/public-show-list.test.ts` → "filters by band or person, as a member or a guest (A2.5)" | db |
 | 2.12-h | Filter by song: a fragment is not a play. | `tests/db/public-show-list.test.ts` → "filters by song, by title or shown other name; a fragment is not a play (A2.6)" | db |
+| 2.12-i | A show with no band is in the Ad Hoc group, as its theme is. | `tests/db/public-show-list.test.ts` → "lists a show with no band under Ad Hoc, as its theme is" | db |
+| 2.12-j | The shows index counts each year as its page lists it, for a chosen group. | `tests/db/public-show-list.test.ts` → "gives the shows index each year with its count, matching the year page, for a chosen group" | db |
 | 2.12-i | The other shows with the same event name (item 147). | `tests/db/same-event.test.ts` → "lists the other visible shows of the name in the same year, and in other years, in the show order" | db |
 | 2.12-j | A show with no event name, or a private show, has no other shows of its event. | `tests/db/same-event.test.ts` → "gives nothing for a show with no event name or a private show" | db |
 
@@ -438,8 +440,9 @@ and the sideways-scroll check. The leak test stays at the database level (2.2-a)
 | Page type | Kept test |
 |---|---|
 | Home, about, contact, credits | `tests/e2e/public-site-pages.spec.ts` → "${path} has one h1, no violations and no sideways scroll" |
-| Show list; sitemap | `tests/e2e/public-show-list.spec.ts` → "the plain list is indexed and in the sitemap with the year pages" |
-| Year and month pages; a real 404 | `tests/e2e/public-show-list.spec.ts` → "a year page lists the year by month; addresses that are not a period are a 404" |
+| Shows index (P2): years with counts, six groups, indexed; sitemap with year pages only | `tests/e2e/public-show-list.spec.ts` → "the shows index lists the years and the six groups, is indexed, and the sitemap has the year pages only" |
+| Year, month and day lists (P3): year indexed, month and day `noindex, follow`; old addresses redirect; a real 404 | `tests/e2e/public-show-list.spec.ts` → "a year page lists the year by month; month and day lists are not indexed; other addresses are a 404" |
+| Home: "today" is Pacific time; the address of each list | `src/lib/shows/show-list.test.ts` → "is the date in Pacific time, not New York time", "puts a year, month and day page under /shows" |
 | Show page, Show view | `tests/e2e/public-show.spec.ts` → "has no WCAG 2.2 AA violations and no sideways scroll" |
 | Show page, Details view | `tests/e2e/public-show.spec.ts` → "the Details view has no WCAG 2.2 AA violations and no sideways scroll" |
 | Show page, Sources view | `tests/e2e/public-show.spec.ts` → "the Sources view has no WCAG 2.2 AA violations and no sideways scroll" |

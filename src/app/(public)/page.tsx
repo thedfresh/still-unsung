@@ -63,6 +63,7 @@ export default function Home() {
     <div className={`${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-10 sm:px-8`}>
       <div className="flex flex-col gap-4">
         <h1 className="text-title font-semibold">{SITE_NAME}</h1>
+        {/* PLACEHOLDER (F22): this text moves into a guide page (P17) when F22 makes the guide pages. Until then it stays here. */}
         <p className="text-lg">
           {SITE_NAME} is {SITE_DESCRIPTION.replace(/^The /, "the ")}: a record of the shows Robert Hunter played, the songs he sang and the
           people who played with him.

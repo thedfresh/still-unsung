@@ -1,8 +1,6 @@
 import { z } from "zod";
+import { parseBandGroup, type BandGroup } from "@/lib/band-group";
 import { pageParam, parseQuery, searchParam, type SearchParams } from "@/lib/lists/query";
-
-/** The band chip for every band that is not one of Hunter's own: the shows he sat in with. */
-export const SAT_IN_CHIP = "sat-in";
 
 const text = searchParam;
 
@@ -27,16 +25,14 @@ export const showListParamsSchema = z.object({
 });
 
 export type ShowListQuery = z.infer<typeof showListParamsSchema> & {
-  /** Band slugs, and `sat-in` for the bands he sat in with. */
-  band: string[];
+  /** The band groups chosen (`robert-hunter`, `roadhog`, `comfort`, `dinosaurs`, `ad-hoc`, `guest-appearances`). */
+  band: BandGroup[];
 };
 
-const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
-
-/** Parse the show list's `searchParams`. Unknown band values drop out; at most 30 are kept. */
+/** Parse the show list's `searchParams`. A band value that is not one of the six groups drops out. */
 export function parseShowListQuery(params: SearchParams): ShowListQuery {
   const raw = params.band;
   const values = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
-  const band = [...new Set(values.map((value) => value.trim()).filter((value) => SLUG.test(value)))].slice(0, 30);
+  const band = [...new Set(values.map((value) => parseBandGroup(value.trim())).filter((group): group is BandGroup => group !== null))];
   return { ...parseQuery(showListParamsSchema, params), band };
 }

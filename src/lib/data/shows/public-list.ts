@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { bandGroup, type BandGroup } from "@/lib/band-group";
+import { groupsOfBands, type BandGroup } from "@/lib/band-group";
 import { countedShowIds, loadLineupFacts, setBandPairs, showsWithPlays } from "@/lib/data/counting";
 import { showIndex, type IndexedShow } from "@/lib/data/order";
 import { visiblePlacesInside } from "@/lib/data/places";
@@ -31,8 +31,8 @@ export interface ShowListFilter {
   workIds: number[] | null;
   /** Shows of these bands, or with these people on stage. */
   who: { bandIds: number[]; personIds: number[] } | null;
-  /** Shows of these bands, or of any band in these groups. */
-  bands: { ids: number[]; groups: BandGroup[] } | null;
+  /** Shows of any band in these groups (a show with no public band is Ad Hoc). */
+  bands: BandGroup[] | null;
 }
 
 export interface ShowListResult {
@@ -50,7 +50,8 @@ export interface ShowListResult {
 async function showsOfPeople(db: PrismaClient, personIds: number[], facts: ShowFact[]): Promise<Set<number>> {
   const out = new Set<number>();
   if (personIds.length === 0) return out;
-  const entries = await loadLineupFacts(db, null);
+  // Only the matched people's entries are read, not every entry of the archive.
+  const entries = await loadLineupFacts(db, [...new Set(personIds)]);
   const byBand = showsByBand(facts);
   const ids = new Set(facts.map((fact) => fact.id));
   for (const personId of new Set(personIds)) {
@@ -69,9 +70,9 @@ function bandsOfShows(shows: readonly IndexedShow[], sets: { showId: number; ban
   return out;
 }
 
-/** Does the show have a band the choice names, by ID or by group? */
-function hasChosenBand(bandIds: Set<number> | undefined, choice: NonNullable<ShowListFilter["bands"]>, bands: Map<number, PublicBand>): boolean {
-  return [...(bandIds ?? [])].some((id) => choice.ids.includes(id) || choice.groups.includes(bandGroup(bands.get(id))));
+/** The groups of a show, from its public bands. */
+function groupsOfShow(bandIds: Set<number> | undefined, bands: Map<number, PublicBand>): Set<BandGroup> {
+  return groupsOfBands([...(bandIds ?? [])].map((id) => bands.get(id) ?? {}));
 }
 
 /** The shows that pass the filter, in the show order. The filter runs in memory on the show index. */
@@ -83,7 +84,7 @@ export async function filterShows(db: PrismaClient, filter: ShowListFilter, know
     known ?? publicBands(db),
   ]);
   const bands = new Map(bandList.map((band) => [band.id, band]));
-  const base = index.shows.filter((show) => show.slug !== null && (counted === null || counted.has(show.id)));
+  const base = index.shows.filter((show) => show.hasPage && (counted === null || counted.has(show.id)));
   const bandsOfShow = bandsOfShows(base, sets, bands);
   const [inPlaces, played, ofPeople] = await Promise.all([
     filter.placeIds ? visiblePlacesInside(filter.placeIds, db) : null,
@@ -101,30 +102,28 @@ export async function filterShows(db: PrismaClient, filter: ShowListFilter, know
     return true;
   });
   const choice = filter.bands;
-  const shows = choice ? beforeBands.filter((show) => hasChosenBand(bandsOfShow.get(show.id), choice, bands)) : beforeBands;
+  const shows = choice ? beforeBands.filter((show) => choice.some((group) => groupsOfShow(bandsOfShow.get(show.id), bands).has(group))) : beforeBands;
   return { shows, beforeBands, bandsOfShow, bands };
-}
-
-/** How many of the shows each band has, by band ID. */
-export function countByBand(shows: readonly IndexedShow[], bandsOfShow: Map<number, Set<number>>): Map<number, number> {
-  const out = new Map<number, number>();
-  for (const show of shows) for (const id of bandsOfShow.get(show.id) ?? []) out.set(id, (out.get(id) ?? 0) + 1);
-  return out;
 }
 
 /** How many of the shows each band group has (a show with several bands counts once in each group). */
 export function countByGroup(shows: readonly IndexedShow[], bandsOfShow: Map<number, Set<number>>, bands: Map<number, PublicBand>): Map<BandGroup, number> {
   const out = new Map<BandGroup, number>();
   for (const show of shows) {
-    for (const group of new Set([...(bandsOfShow.get(show.id) ?? [])].map((id) => bandGroup(bands.get(id))))) out.set(group, (out.get(group) ?? 0) + 1);
+    for (const group of groupsOfShow(bandsOfShow.get(show.id), bands)) out.set(group, (out.get(group) ?? 0) + 1);
   }
   return out;
 }
 
+/** How many of the shows each year has, earliest year first. A show with no year has no year page and is left out. */
+export function countByYear(shows: readonly IndexedShow[]): { year: number; count: number }[] {
+  const out = new Map<number, number>();
+  for (const show of shows) if (show.dateYear !== null) out.set(show.dateYear, (out.get(show.dateYear) ?? 0) + 1);
+  return [...out].sort((a, b) => a[0] - b[0]).map(([year, count]) => ({ year, count }));
+}
+
 /** Every year with a visible show that has a page and counts, earliest first: the year pages. */
 export async function showYears(db: PrismaClient): Promise<number[]> {
-  const [index, counted] = await Promise.all([showIndex(db), countedShowIds(db).then((ids) => new Set(ids))]);
-  const years = new Set<number>();
-  for (const show of index.shows) if (show.slug !== null && show.dateYear !== null && counted.has(show.id)) years.add(show.dateYear);
-  return [...years].sort((a, b) => a - b);
+  const { shows } = await filterShows(db, { all: false, date: null, onDay: null, placeIds: null, workIds: null, who: null, bands: null });
+  return countByYear(shows).map((one) => one.year);
 }

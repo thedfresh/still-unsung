@@ -8,7 +8,7 @@ import { findCurrentUser } from "@/lib/data/users";
 import { parseId } from "@/lib/ids";
 import { entityKindOf } from "@/lib/entity-lists";
 import { listConfigBySlug } from "@/lib/lists/config";
-import { parsePeriod, periodText } from "@/lib/shows/period";
+import { isSingle, parsePeriod, periodPath, periodText } from "@/lib/shows/period";
 import { periodRedirect } from "@/lib/shows/show-list";
 import { isRetiredView } from "@/lib/shows/show-views";
 import { parseShowListQuery } from "@/lib/validation/show-list";
@@ -59,6 +59,7 @@ async function addressResponse(request: NextRequest): Promise<NextResponse | nul
         headers: { "content-type": "text/html; charset=utf-8" },
       });
     case "range":
+      // The page lives at an internal route; the address stays `/shows/<period>`.
       return NextResponse.rewrite(new URL(`/years/${periodText(answer.period)}${search}`, request.url));
     case "not-found":
       return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
@@ -73,9 +74,10 @@ async function addressResponse(request: NextRequest): Promise<NextResponse | nul
 }
 
 /**
- * The period addresses (D1, HSA-251). `/1978`, `/1978-05`, `/1978-05-13` and `/1978--1980` show the
- * page at `/years/<period>`; that address itself answers with a permanent redirect to the short
- * one. A path that starts with four digits but is not a real period is a 404. A typed date on the
+ * The old period addresses (D1, architecture Q2). The year, month and day pages live at
+ * `/shows/<period>` (see `addressResponse`). The old `/1978`, `/1978-05`, `/1978-05-13` and
+ * `/years/1978` answer with one permanent redirect to the new address. A path that starts with
+ * four digits but is not a real single period (a range, a bad date) is a 404. A typed date on the
  * show list with no other filter goes to its page (A2.3). Null for any other path.
  */
 function periodResponse(request: NextRequest): NextResponse | null {
@@ -90,12 +92,8 @@ function periodResponse(request: NextRequest): NextResponse | null {
   const long = /^\/years\/([^/]+)$/.exec(path);
   if (!short && !long) return null;
   const period = parsePeriod((short ?? long)?.[1] ?? "");
-  if (!period) return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
-  const text = periodText(period);
-  const search = request.nextUrl.search;
-  // One address per period: "/1978--1978" and "/years/1978" both answer with "/1978".
-  if (long || short?.[1] !== text) return NextResponse.redirect(new URL(`/${text}${search}`, request.url), 308);
-  return NextResponse.rewrite(new URL(`/years/${text}${search}`, request.url));
+  if (!period || !isSingle(period)) return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
+  return NextResponse.redirect(new URL(`${periodPath(period)}${request.nextUrl.search}`, request.url), 301);
 }
 
 /**
