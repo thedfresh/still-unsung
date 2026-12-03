@@ -45,3 +45,11 @@ export const NOTE_FLAG = { isPublic: true } as const;
 export function isPublicNote<T extends { isPublic: boolean }>(note: T | null | undefined): note is T & { isPublic: true } {
   return note?.isPublic === true;
 }
+
+/**
+ * The editors' side of the flag (HSA-312). `publicMarkOf` reads a record's mark into a form;
+ * `publicMarkField` names it in the edits of the shared save. A form never writes the flag's name.
+ */
+export const publicMarkOf = (record: { isPublic: boolean }): boolean => record.isPublic;
+
+export const publicMarkField = (mark: boolean): { isPublic: boolean } => ({ isPublic: mark });

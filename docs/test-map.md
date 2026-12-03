@@ -444,6 +444,22 @@ browser smoke rows for the band, person, place and song pages load it.
 | 4.0-c | Only a view with no search and no filter is indexed; a sort or a page does not matter. | `src/lib/lists/lists.test.ts` → "indexes a sorted or paged view, never a searched or filtered one" | unit |
 | 4.0-d | A repeated query key gives its first value; a bad value falls back to the default. | `src/lib/lists/lists.test.ts` → "reads the first value of a repeated key, and page 1 for a bad page number" | unit |
 
+## 4.1 Work editor (HSA-312)
+
+The work editor (`/admin/works/[id]/edit`): a skeleton of plain forms. It saves through the one
+shared save (3.1) and adds no write rule of its own. These rows are the rules the editor owns.
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 4.1-a | The editor sends only the fields that changed, with the work's `rev`; no change sends nothing. | `src/lib/works/work-edits.test.ts` → "sends only the fields that changed, with the work's rev" | unit |
+| 4.1-b | One list of names makes the three stored lists: each shown name is also an other name; match spellings stay apart (item 142). | `src/lib/works/work-edits.test.ts` → "keeps each shown name among the other names, and spellings apart (item 142)" | unit |
+| 4.1-c | A work is written for a band or a person, not both; a credit needs a person. | `src/lib/works/work-edits.test.ts` → "refuses a work written for a band and a person, and a credit with no person" | unit |
+| 4.1-d | A removed note goes with its attachment, and stays when another record uses it. | `src/lib/works/work-edits.test.ts` → "deletes a removed note with its attachment, and keeps a note that another record uses" | unit |
+| 4.1-e | Every part of a work saves in one change, and the editor reads it back the same; the page text is saved with the shared record. | `tests/db/work-editor.test.ts` → "saves every part of a work in one change, and reads it back the same" | db |
+| 4.1-f | One undo reverses a whole editor save. | `tests/db/work-editor.test.ts` → "undoes the change as one" | db |
+| 4.1-g | A save of a work that changed since the form opened writes nothing. | `tests/db/work-editor.test.ts` → "returns both versions when the work changed since the form opened" | db |
+| 4.1-h | The page loads without accessibility violations or sideways scroll, saves, and lists the change with Undo. | `tests/e2e/admin-work-editor.spec.ts` → "loads without violations, saves a change, and lists it with an Undo link" | e2e |
+
 ## Browser smoke set
 
 Each page type loads once in a real browser. Most of these tests also run the accessibility scan

@@ -33,11 +33,11 @@ export async function readRow(tx: Tx, type: string, id: number): Promise<Row | n
   if (!("id" in info.fields)) return null;
   const row = await delegateOf(tx, type).findUnique({
     where: { id },
-    ...(usesEntityPublicFlag(type) ? { include: { entity: { select: { isPublic: true } } } } : {}),
+    ...(usesEntityPublicFlag(type) ? { include: { entity: { select: { isPublic: true, pageText: true } } } } : {}),
   });
   if (!row) return null;
-  const { entity, ...rest } = row as Row & { entity?: { isPublic: boolean } };
-  return toJson(usesEntityPublicFlag(type) ? { ...rest, isPublic: entity?.isPublic ?? true } : rest);
+  const { entity, ...rest } = row as Row & { entity?: { isPublic: boolean; pageText: string | null } };
+  return toJson(usesEntityPublicFlag(type) ? { ...rest, isPublic: entity?.isPublic ?? true, pageText: entity?.pageText ?? null } : rest);
 }
 
 /** Lookups already made in one describe call, so a long changeset does not repeat them. */

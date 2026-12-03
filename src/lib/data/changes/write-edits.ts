@@ -158,13 +158,18 @@ function checkWorkNames(index: number, row: Row): void {
 async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Record<string, unknown>): Promise<AppliedItem> {
   const info = modelInfo(edit.type);
   const entityFlag = usesEntityPublicFlag(edit.type);
-  const { isPublic, ...others } = values;
+  const { isPublic, pageText, ...others } = values;
   const data: Record<string, unknown> = entityFlag ? { ...others } : { ...values };
   if (edit.id !== undefined) data.id = edit.id;
   if (info.entityKind) {
     // An undo brings a deleted record back with its old ID (item 130); a plain create takes a new one.
     const entity = await tx.entity.create({
-      data: { ...(edit.id === undefined ? {} : { id: edit.id }), kind: info.entityKind as "SHOW", isPublic: typeof isPublic === "boolean" ? isPublic : true },
+      data: {
+        ...(edit.id === undefined ? {} : { id: edit.id }),
+        kind: info.entityKind as "SHOW",
+        isPublic: typeof isPublic === "boolean" ? isPublic : true,
+        ...(entityFlag && typeof pageText === "string" ? { pageText } : {}),
+      },
     });
     data.id = entity.id;
   }
@@ -186,7 +191,7 @@ async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
     throw new AppError("invalid_input", `Edit ${index}: this source is linked to Zotero, so its title is read-only. Change the title in Zotero.`);
   }
   const entityFlag = usesEntityPublicFlag(edit.type);
-  const { isPublic, ...others } = values;
+  const { isPublic, pageText, ...others } = values;
   const columns = entityFlag ? others : values;
   const slugKind = followsSlugRule(edit.type) && !("slug" in values) ? edit.type : null;
   const baseBefore = slugKind ? await baseSlugOf(tx, slugKind, id) : undefined;
@@ -195,7 +200,14 @@ async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
     data: { ...columns, rev: { increment: 1 } },
   });
   if (result.count !== 1 || !before) throw new ConflictAbort([{ index, type: edit.type, id, expectedRev: edit.rev as number, current: before, proposed: edit.fields }]);
-  if (entityFlag && typeof isPublic === "boolean") await tx.entity.update({ where: { id }, data: { isPublic } });
+  if (entityFlag) {
+    const entityData = {
+      ...(typeof isPublic === "boolean" ? { isPublic } : {}),
+      // An empty page text is stored as none.
+      ...(pageText === null || typeof pageText === "string" ? { pageText: pageText === "" ? null : pageText } : {}),
+    };
+    if (Object.keys(entityData).length > 0) await tx.entity.update({ where: { id }, data: entityData });
+  }
   // Rule 8: the slug follows the date and label, or the name, when they changed.
   if (slugKind) await followSlug(tx, slugKind, id, baseBefore);
   const after = (await readRow(tx, edit.type, id)) as Row;

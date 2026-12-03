@@ -596,6 +596,20 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   page, `src/app/admin/[kind]/[id]/page.tsx`, which may show private fields. The shows list has
   its own page because it sorts by date, and links the public page when the show has one.
   `src/proxy.ts` gives an unknown record ID a real 404.
+- **The work editor** (`/admin/works/[id]/edit`, HSA-312). A skeleton of plain forms: the page
+  reads the work once through `getWorkEditData` (`src/lib/data/works/edit.ts`: a fixed number of
+  queries) and `WorkEditor` (`src/components/admin/work-editor/`) holds one draft in React state.
+  `buildWorkEdits` (`src/lib/works/work-edits.ts`, pure) compares the draft with the stored work and
+  returns the edits of the shared save: the fields that changed, and a create, update or delete
+  for each credit, default singer, note, citation, outside ID and reference. Save runs the shared
+  save at once; the server draft and review step (G24) is not built, and the note in
+  `work-editor.tsx` marks where it goes. The page text and the public mark live on the record's
+  `entities` row: the save writes them as the virtual fields `pageText` and `isPublic` of any
+  shared record, and the readers `readRow` and `editableFields` report them. A form names the
+  public mark only through `publicMarkOf` and `publicMarkField` of the visibility module. Suites
+  are shelved: the editor shows a suite's parts in the official order, read-only. (test:
+  `src/lib/works/work-edits.test.ts`, `tests/db/work-editor.test.ts`,
+  `tests/e2e/admin-work-editor.spec.ts`)
 - **The show editor** (`/admin/shows/[id]/edit`). The page reads the show once through
   `getShowEditData` (`src/lib/data/shows/edit.ts`: a fixed number of queries) and passes plain
   values to `ShowEditor` (`src/components/admin/show-editor/`). **The editor saves as a draft,
