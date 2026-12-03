@@ -1,5 +1,5 @@
 /**
- * The song list's rules (A3.1): filter, sort and page, and the address of the list. Pure: no
+ * The song list's rules (P7): sort and page, and the address of the list. Pure: no
  * database, no React. Paging and the addresses of the views come from the list kit (`src/lib/lists/`).
  */
 import type { PublicSongList, PublicSongRow } from "@/lib/data/public/work-types";
@@ -11,11 +11,11 @@ import type { SongListQuery } from "@/lib/validation/song-list";
 /** A list longer than 200 rows is split into pages (CONVENTIONS section 8). */
 export const SONGS_PER_PAGE = 100;
 
-/** The song list: `/songs`, sorted by title, all songs. A search or the played filter is not indexed. */
+/** The song list: `/songs`, sorted by title, every song played. A search or a filter is not indexed. */
 export const SONGS_LIST: ListAddress<SongListQuery> = {
   path: "/songs",
-  defaults: { q: "", sort: "title", played: "all", page: 1 },
-  filters: ["q", "played"],
+  defaults: { q: "", sort: "title", wrote: "", sang: "", with: "", page: 1 },
+  filters: ["q", "wrote", "sang", "with"],
 };
 
 /** Two shows by their place in the show index, where a song with no play sorts last in every order. */
@@ -38,11 +38,7 @@ function sorter(sort: SongListQuery["sort"]): (a: PublicSongRow, b: PublicSongRo
   }
 }
 
-/** Apply the played filter, sort and cut one page. The counts for the filter's labels come first. */
+/** Sort the songs and cut one page. The filters ran before, on the module answers. */
 export function pageSongRows(rows: PublicSongRow[], query: SongListQuery): PublicSongList {
-  const playedCount = rows.filter((row) => row.plays > 0).length;
-  const neverPlayedCount = rows.length - playedCount;
-  const kept = rows.filter((row) => (query.played === "played" ? row.plays > 0 : query.played === "never" ? row.plays === 0 : true));
-  const sorted = [...kept].sort(sorter(query.sort));
-  return { ...cutPage(sorted, query.page, SONGS_PER_PAGE), playedCount, neverPlayedCount };
+  return cutPage([...rows].sort(sorter(query.sort)), query.page, SONGS_PER_PAGE);
 }

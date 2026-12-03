@@ -70,8 +70,43 @@ export function gapText(gap: number | null): string {
   return `Gap: ${gap} ${gap === 1 ? "show" : "shows"}`;
 }
 
-/** "Played at 42 shows" for a row of the song list; "Never played" for none. */
+/** "Played at 42 shows" for a row of the song list. */
 export function playsText(plays: number): string {
-  if (plays === 0) return "Never played";
   return `Played at ${plays} ${plays === 1 ? "show" : "shows"}`;
+}
+
+/** The facts of the play summary of a song page, as the counting module gives them. */
+export interface PlaySummaryFacts {
+  timesPlayed: number;
+  segmentCount: number;
+  heardCount: number;
+  /** The debut and the last play, as dates in words. */
+  debut: string | null;
+  last: string | null;
+  /** The first time it was heard or played: its date in words, and how (a heard word, or "played"). */
+  firstHeard: { date: string; how: string } | null;
+}
+
+const times = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The lines under the song page's summary (P8): the layers in one line ("at 84 shows, in 102
+ * segments, and once more as a fragment"), the debut and last play, and "first heard as a
+ * fragment, 1978-09-22" when the song was heard before it was played. Pure.
+ */
+export function playSummaryLines(facts: PlaySummaryFacts): string[] {
+  if (facts.timesPlayed === 0 || facts.debut === null) {
+    return facts.firstHeard ? [`Never played whole. First heard as ${aHeard(facts.firstHeard.how)}, ${facts.firstHeard.date}.`] : [];
+  }
+  const layers = [`at ${times(facts.timesPlayed, "show", "shows")}`];
+  if (facts.segmentCount > facts.timesPlayed) layers.push(`in ${times(facts.segmentCount, "segment", "segments")}`);
+  const heard = facts.heardCount > 0 ? `, and ${facts.heardCount === 1 ? "once" : `${facts.heardCount} times`} more heard only (a fragment, quote, tease or soundcheck)` : "";
+  const lines = [`Played ${layers.join(", ")}${heard}.`, `Debut: ${facts.debut}. Last played: ${facts.last}.`];
+  if (facts.firstHeard && facts.firstHeard.how !== "played") lines.push(`First heard as ${aHeard(facts.firstHeard.how)}, ${facts.firstHeard.date}.`);
+  return lines;
+}
+
+/** "a fragment", "an aborted start". */
+function aHeard(word: string): string {
+  return `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
 }

@@ -12,7 +12,7 @@ import { RecordName } from "@/components/ui/list/record-name";
 import { SMALL_LINK } from "@/components/ui/styles";
 
 /** The search, sort and filter of the song list. */
-export function SongListForm({ query, list }: { query: SongListQuery; list: PublicSongList }) {
+export function SongListForm({ query }: { query: SongListQuery }) {
   return (
     <ListForm action={SONGS_LIST.path} label="Songs" submit="Show songs">
       <SearchField id="song-search" label="Search titles" value={query.q} />
@@ -27,16 +27,20 @@ export function SongListForm({ query, list }: { query: SongListQuery; list: Publ
         ]}
       />
       <SelectField
-        id="song-played"
-        name="played"
-        label="Show"
-        value={query.played}
+        id="song-wrote"
+        name="wrote"
+        label="Who wrote it"
+        value={query.wrote}
         options={[
-          ["all", `All songs (${list.playedCount + list.neverPlayedCount})`],
-          ["played", `Played (${list.playedCount})`],
-          ["never", `Never played (${list.neverPlayedCount})`],
+          ["", "Anyone"],
+          ["hunter", "Hunter alone"],
+          ["hunter-and-others", "Hunter with others"],
+          ["others", "Others"],
+          ["traditional", "Traditional"],
         ]}
       />
+      <SearchField id="song-sang" name="sang" label="Who sang it" value={query.sang} hint="A name, for example Barry Melton." />
+      <SearchField id="song-with" name="with" label="Performed by or with" value={query.with} hint="A band or a person, for example Comfort." />
     </ListForm>
   );
 }

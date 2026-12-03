@@ -7,4 +7,5 @@
  */
 export { sangAt, type SangAtRow } from "./sang";
 export { defaultSingersOf } from "./singers";
+export { singersByWork } from "./work-singers";
 export { singersForSegment, type ShowSingerContext, type SingerFacts } from "./show-singers";

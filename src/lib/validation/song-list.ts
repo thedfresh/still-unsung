@@ -1,20 +1,32 @@
 import { z } from "zod";
+import { WRITER_KINDS } from "@/lib/data/labels";
 import { pageParam, searchParam } from "@/lib/lists/query";
+import { PERFORMANCE_SORTS } from "@/lib/works/performance-order";
 
 /** How the song list sorts: by title (a leading article ignored), most played, first or last played. */
 export const SONG_SORTS = ["title", "plays", "first", "last"] as const;
 export type SongSort = (typeof SONG_SORTS)[number];
 
-/** Which songs the list shows: all, only those played, or only those never played. */
-export const SONG_PLAYED = ["all", "played", "never"] as const;
-export type SongPlayed = (typeof SONG_PLAYED)[number];
+/** Who wrote the song: a value of `WRITER_KINDS`, or "" for any. A bad value means any. */
+const wroteParam = z.enum(WRITER_KINDS).or(z.literal("")).catch("");
 
 /** The query string of the public song list. A bad value falls back to the default. */
 export const songListParamsSchema = z.object({
   q: searchParam,
   sort: z.enum(SONG_SORTS).catch("title"),
-  played: z.enum(SONG_PLAYED).catch("all"),
+  wrote: wroteParam,
+  sang: searchParam,
+  with: searchParam,
   page: pageParam,
 });
 
 export type SongListQuery = z.infer<typeof songListParamsSchema>;
+
+/** The query string of a song page: the page of plays, the checkbox (`all=1`) and the sort. */
+export const songPageParamsSchema = z.object({
+  page: pageParam,
+  all: z.literal("1").transform(() => true).catch(false),
+  sort: z.enum(PERFORMANCE_SORTS).catch("date"),
+});
+
+export type SongPageQuery = z.infer<typeof songPageParamsSchema>;

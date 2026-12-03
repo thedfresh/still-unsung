@@ -35,7 +35,7 @@ describe("visibility: one definition (HSA-269)", () => {
     const privateShows = [fixture.shows.privateSegment, fixture.shows.privateSet];
 
     // The song page: the shows where the song was played.
-    const plays = await getPublicWorkPerformances(fixture.works.song, 1, db);
+    const plays = await getPublicWorkPerformances(fixture.works.song, {}, db);
     const songPageShows = plays.rows.map((row) => row.show.id);
     for (const id of privateShows) expect(songPageShows).not.toContain(id);
 

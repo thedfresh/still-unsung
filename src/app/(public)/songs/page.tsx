@@ -31,7 +31,7 @@ async function SongList({ searchParams }: Pick<PageProps<"/songs">, "searchParam
   const list = await listPublicSongs(query);
   return (
     <>
-      <SongListForm query={query} list={list} />
+      <SongListForm query={query} />
       <SongListView query={query} list={list} />
     </>
   );
@@ -42,7 +42,7 @@ export default function SongsRoute({ searchParams }: PageProps<"/songs">) {
     <article className={`${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-site flex-col gap-4 px-4 py-6 sm:px-6`}>
       <h1 className="text-section font-semibold text-ink">Songs</h1>
       <p className="text-body">
-        Every song and instrumental in the archive. A song counts once per show; fragments and teases do not count.
+        Every song and instrumental Hunter performed. A song counts once per show; fragments and teases do not count.
       </p>
       <Suspense fallback={<p>Loading…</p>}>
         <SongList searchParams={searchParams} />

@@ -21,6 +21,7 @@ export function ListSection({
   page,
   pages,
   label,
+  pageHref,
 }: {
   /** The section's id, also the anchor of its pages: "shows-section". */
   id: string;
@@ -34,6 +35,8 @@ export function ListSection({
   page: number;
   pages: number;
   label: string;
+  /** The address of a page, when the section's view has parameters of its own (a song page's checkbox). */
+  pageHref?: (page: number) => string;
 }) {
   const headingId = `${id}-heading`;
   const path = publicHref(record.kind, record.slug) ?? "";
@@ -50,7 +53,7 @@ export function ListSection({
             {intro} {PROVISIONAL}
           </p>
           <ol role="list">{rows}</ol>
-          <Pager page={page} pages={pages} href={(n) => pagedHref(path, n, id)} label={label} />
+          <Pager page={page} pages={pages} href={pageHref ?? ((n) => pagedHref(path, n, id))} label={label} />
         </>
       )}
     </section>

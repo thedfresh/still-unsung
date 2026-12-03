@@ -110,17 +110,36 @@ export interface PublicPerformance {
   segmentId: number;
   before: { title: string; href: string | null } | null;
   after: { title: string; href: string | null } | null;
-  /** Counted shows since the one before; null for the first performance. */
+  /** Counted shows since the one before; null for the first performance and for a heard row. */
   gap: number | null;
+  /** "played", or the word for a heard row: fragment, aborted, soundcheck, quote. */
+  kind: "played" | "fragment" | "aborted" | "soundcheck" | "quote";
+  /** The song was only probably played here (item 126); it counts and is marked. */
+  probable: boolean;
+}
+
+/** The first time a song was heard or played, and how. */
+export interface PublicFirstHeard {
+  show: PublicShowLabel;
+  how: PublicPerformance["kind"];
 }
 
 export interface PublicPerformances {
   /** Every counted show, so the summary can give the count, the first and the last. */
   total: number;
+  /** The counted segments (a song split in a show has more segments than shows). */
+  segmentCount: number;
+  /** The shows where the song was only heard. */
+  heardCount: number;
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
-  /** The rows of this page, in date order. */
+  firstHeard: PublicFirstHeard | null;
+  /** The checkbox is on: the rows hold the heard rows too. */
+  includesHeard: boolean;
+  /** The rows of this page, in the asked order. */
   rows: PublicPerformance[];
+  /** The rows on every page: the plays, and with the checkbox the heard rows. */
+  rowCount: number;
   page: number;
   pages: number;
 }
@@ -144,7 +163,4 @@ export interface PublicSongList {
   total: number;
   page: number;
   pages: number;
-  /** Counts over the search, before the played filter, for the filter's labels. */
-  playedCount: number;
-  neverPlayedCount: number;
 }
