@@ -57,6 +57,16 @@ moves the code deletes its entries. Never add an entry; move the code instead.
   One seeded database with the hard cases. Each foundation adds the assertion that every
   surface (song page, show list filter, show page, admin) gives the same answer. It is the one
   accepted exception to "static and fast". (test)
+- **Realistic archive, leak test and speed check** (`tests/db/realistic-archive.test.ts`; the
+  generated archive is `tests/support/archive-plan.ts` and `realistic-seed.ts`, the page loads
+  are `page-loads.ts`, the timing is `speed-check.ts`). The test seeds 850 shows, about 10,000
+  segments, 450 works and 250 people once per run, with private records at every level, then runs
+  `ANALYZE`. *Leak test:* every public page data load, and a spread of records, must show no
+  private record (each carries the text `zzleak`) and no field marked `PRIVATE`. *Speed check:*
+  it prints the median of 5 runs for each page against the budgets (5 ms a record query, 15 ms a
+  whole-archive pass, 40 ms and 15 queries a page). It reports only; set `ENFORCE_SPEED_BUDGETS`
+  in `speed-check.ts` to make an over-budget page fail. A new public page adds its load to
+  `page-loads.ts`. `npm test` runs it, so CI does. (test)
 - **Shared-modules line.** Every pull request description has a line that starts
   `Shared modules used or created:` and names them, or says "none". The agent's
   `scripts/open-pr.mjs` refuses a description without it. (test: `scripts/pr-body.test.ts`)

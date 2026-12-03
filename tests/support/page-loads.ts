@@ -1,0 +1,102 @@
+import type { PrismaClient } from "@/generated/prisma/client";
+import { listPublicBandAddresses, getPublicBandPage, listPublicBands } from "@/lib/data/public/band";
+import { getPublicPersonPage, listPublicPersonAddresses } from "@/lib/data/public/person";
+import { listPublicPeople } from "@/lib/data/public/person-list";
+import { getPublicPlacePage, listPublicPlaceAddresses } from "@/lib/data/public/place";
+import { listPublicPlaceRoots, listPublicPlaces } from "@/lib/data/public/place-list";
+import { getAdjacentPublicShows, getPublicShow, listPublicShowAddresses } from "@/lib/data/public/show";
+import { getPublicSegmentDetails, getPublicTalkWords } from "@/lib/data/public/show-details";
+import { listPublicShowYears, listPublicShows } from "@/lib/data/public/show-list";
+import { getPublicShowSources } from "@/lib/data/public/show-sources";
+import { getPublicWorkPage, listPublicWorkAddresses } from "@/lib/data/public/work";
+import { listPublicSongs } from "@/lib/data/public/work-list";
+import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
+import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
+import { personListParamsSchema } from "@/lib/validation/people-list";
+import { placeListParamsSchema } from "@/lib/validation/place-list";
+import { parseQuery, songListParamsSchema } from "@/lib/validation/song-list";
+import type { RealisticArchive } from "./realistic-seed";
+
+/**
+ * What each public page loads, as one function per page: the same calls, in the same shape, as
+ * the page in `src/app/(public)/`. The leak test checks every result, and the speed check times
+ * every load, so both cover the same set (HSA-289).
+ */
+export interface PageLoad {
+  name: string;
+  kind: "pass" | "record";
+  load: () => Promise<unknown>;
+}
+
+/** The segments of each public show and of each public work, to pick a large page and a typical one. */
+function counts(archive: RealisticArchive) {
+  const { plan } = archive;
+  const perShow = new Map<number, number>();
+  const perWork = new Map<number, number>();
+  for (const segment of plan.segments) {
+    const show = plan.sets[segment.set].show;
+    perShow.set(show, (perShow.get(show) ?? 0) + 1);
+    if (segment.work !== null) perWork.set(segment.work, (perWork.get(segment.work) ?? 0) + 1);
+  }
+  const ranked = (map: Map<number, number>, usable: (index: number) => boolean) => [...map.entries()].filter(([index]) => usable(index)).sort((a, b) => b[1] - a[1]);
+  const shows = ranked(perShow, (i) => plan.shows[i].isPublic);
+  const works = ranked(perWork, (i) => plan.works[i].isPublic);
+  return { shows, works };
+}
+
+/** The public page loads on the generated archive. */
+export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad[] {
+  const { plan } = archive;
+  const { shows, works } = counts(archive);
+  const biggestShow = plan.shows[shows[0][0]];
+  const typicalShow = plan.shows[shows[Math.floor(shows.length / 2)][0]];
+  const yearOnlyShow = plan.shows.find((s) => s.isPublic && s.month === null)!;
+  const busiestWork = works[0][0];
+  const typicalWork = works[Math.floor(works.length / 2)][0];
+  const venue = plan.places.findIndex((p) => p.isPublic && p.kind === "hall");
+  const band = plan.bands.findIndex((b) => b.isPublic);
+  const person = plan.people.findIndex((p, i) => p.isPublic && archive.plan.members.some((m) => m.person === i));
+  const songs = parseQuery(songListParamsSchema, {});
+
+  const showPage = async (slug: string, view: "show" | "details" | "sources") => {
+    const show = await getPublicShow(slug, db);
+    if (!show) return null;
+    const [adjacent, details, sources, talk] = await Promise.all([
+      getAdjacentPublicShows(show.id, db),
+      view === "show" ? null : getPublicSegmentDetails(show.sets, db),
+      view === "sources" ? getPublicShowSources(show, db) : null,
+      view === "show" ? getPublicTalkWords(show.sets, db) : null,
+    ]);
+    return { show, adjacent, details, sources, talk: talk ? [...talk.values()] : null };
+  };
+  const workPage = async (index: number) => {
+    const work = await getPublicWorkPage(plan.works[index].slug, db);
+    return { work, plays: work ? await getPublicWorkPerformances(work.id, 1, db) : null };
+  };
+
+  return [
+    { name: "Home and the show list", kind: "pass", load: async () => [await listPublicShows(PLAIN_SHOW_LIST, db), await listPublicShowYears(db)] },
+    { name: "Year page (1980)", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, date: "1980" }, db) },
+    { name: `Show page, Show view (${shows[0][1]} segments)`, kind: "record", load: () => showPage(biggestShow.slug, "show") },
+    { name: "Show page, Show view (typical)", kind: "record", load: () => showPage(typicalShow.slug, "show") },
+    { name: "Show page, Details view", kind: "record", load: () => showPage(biggestShow.slug, "details") },
+    { name: "Show page, Sources view", kind: "record", load: () => showPage(biggestShow.slug, "sources") },
+    { name: "Show page, year-only show", kind: "record", load: () => showPage(yearOnlyShow.slug, "show") },
+    { name: "Song list", kind: "pass", load: () => listPublicSongs(songs, db) },
+    { name: `Song page, most played (${works[0][1]} segments)`, kind: "record", load: () => workPage(busiestWork) },
+    { name: "Song page, typical", kind: "record", load: () => workPage(typicalWork) },
+    { name: "Place list", kind: "pass", load: async () => [await listPublicPlaces(parseQuery(placeListParamsSchema, {}), db), await listPublicPlaceRoots(db)] },
+    { name: "Place page (a venue)", kind: "record", load: () => getPublicPlacePage(plan.places[venue].slug, 1, db) },
+    { name: "Place page (the country)", kind: "record", load: () => getPublicPlacePage(plan.places[0].slug, 1, db) },
+    { name: "Band list", kind: "pass", load: () => listPublicBands(db) },
+    { name: "Band page", kind: "record", load: () => getPublicBandPage(plan.bands[band].slug, 1, db) },
+    { name: "People list", kind: "pass", load: () => listPublicPeople(parseQuery(personListParamsSchema, {}), db) },
+    { name: "Person page", kind: "record", load: () => getPublicPersonPage(plan.people[person].slug, 1, db) },
+    {
+      name: "Sitemap",
+      kind: "pass",
+      load: async () =>
+        Promise.all([listPublicShowAddresses(db), listPublicWorkAddresses(db), listPublicBandAddresses(db), listPublicPersonAddresses(db), listPublicPlaceAddresses(db), listPublicShowYears(db)]),
+    },
+  ];
+}
