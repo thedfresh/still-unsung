@@ -92,10 +92,11 @@ describe("a slug follows its record", () => {
     expect(text).toContain("/shows/1980-02-04-late");
   });
 
-  it("leaves the slug alone when the save does not change what it follows", async () => {
-    const band = await makeBand("Invented Band", "an-old-slug");
-    await update("Band", band, { displayName: "The Invented Band" });
-    expect((await db.band.findUniqueOrThrow({ where: { id: band } })).slug).toBe("an-old-slug");
+  it("makes a band's slug follow its display name when it has one, else its name", async () => {
+    const band = await makeBand("Invented Long Band Name", "invented-long-band-name");
+    await update("Band", band, { displayName: "Invented, Short & Co" });
+    expect((await db.band.findUniqueOrThrow({ where: { id: band } })).slug).toBe("invented-short-co");
+    expect(await resolve("/bands/invented-long-band-name", db)).toEqual({ type: "redirect", status: 301, to: "/bands/invented-short-co" });
   });
 
   it("gives a new place its slug from its first name, and follows its latest name", async () => {

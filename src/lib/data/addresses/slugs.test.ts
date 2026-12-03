@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseSlug, followsSlugRule, slugFor, slugify, type ShowSlugFacts } from "./slugs";
+import { baseSlug, followsSlugRule, hunterFirst, slugFor, slugify, type ShowSlugFacts, type ShowTie } from "./slugs";
 
 const show = (facts: Partial<ShowSlugFacts>): ShowSlugFacts => ({
   kind: "Show",
@@ -44,13 +44,38 @@ describe("a show's slug", () => {
     expect(await slugFor(facts, takenBy("1980-02-28-late", "1980-02-28-late-jgb", "1980-02-28-late-jgb-2"))).toBe("1980-02-28-late-jgb-3");
   });
 
-  it("adds -2, not the band, when the tied show has the same band", async () => {
-    const facts = show({ band: "robert-hunter" });
-    const holderBand = () => "robert-hunter";
-    expect(await slugFor(facts, takenBy("1980-02-28"), holderBand)).toBe("1980-02-28-2");
-    expect(await slugFor(facts, takenBy("1980-02-28", "1980-02-28-2"), holderBand)).toBe("1980-02-28-3");
-    // A different band keeps the band suffix.
-    expect(await slugFor(facts, takenBy("1980-02-28"), () => "jerry-garcia-band")).toBe("1980-02-28-robert-hunter");
+  const tie = (facts: Partial<ShowTie>): ShowTie => ({ band: null, city: null, venue: null, ...facts });
+  const ithaca = { slug: "ithaca", region: "ny" };
+  const berkeley = { slug: "berkeley", region: "ca" };
+
+  it("rule 1: a Robert Hunter show never takes a band suffix, and holds the plain slug whatever the order", async () => {
+    const hunter = show({ timeLabel: "Late", band: "robert-hunter" });
+    // Tied with another band's show, Hunter does not add his band; the other show adds its band.
+    expect(await slugFor(hunter, takenBy("1980-02-28-late"), () => tie({ band: "jerry-garcia-band" }))).toBe("1980-02-28-late-2");
+    const other = show({ timeLabel: "Late", band: "jerry-garcia-band" });
+    expect(await slugFor(other, takenBy("1980-02-28-late"), () => tie({ band: "robert-hunter" }))).toBe("1980-02-28-late-jerry-garcia-band");
+    // The import sets the Hunter show first, so the other show never holds the plain slug.
+    const records = [{ id: 1, facts: other }, { id: 2, facts: hunter }, { id: 3, facts: other }];
+    expect(hunterFirst(records).map((record) => record.id)).toEqual([2, 1, 3]);
+  });
+
+  it("rule 2: shows still tied add the city and state where the cities differ", async () => {
+    const facts = show({ band: "invented-band", city: berkeley, venue: "a-hall" });
+    const holder = () => tie({ band: "invented-band", city: ithaca, venue: "a-barn" });
+    expect(await slugFor(facts, takenBy("1980-02-28"), holder)).toBe("1980-02-28-berkeley-ca");
+  });
+
+  it("rule 3: else the venue's slug", async () => {
+    const facts = show({ band: "invented-band", city: ithaca, venue: "wbru-fm-studio" });
+    const holder = () => tie({ band: "invented-band", city: ithaca, venue: "a-barn" });
+    expect(await slugFor(facts, takenBy("1980-02-28"), holder)).toBe("1980-02-28-wbru-fm-studio");
+  });
+
+  it("rule 4: only shows at the same venue still tied add -2, then -3", async () => {
+    const facts = show({ band: "invented-band", city: ithaca, venue: "a-barn" });
+    const holder = () => tie({ band: "invented-band", city: ithaca, venue: "a-barn" });
+    expect(await slugFor(facts, takenBy("1980-02-28"), holder)).toBe("1980-02-28-2");
+    expect(await slugFor(facts, takenBy("1980-02-28", "1980-02-28-2"), holder)).toBe("1980-02-28-3");
   });
 
   it("adds -2 straight away for a show with no band", async () => {

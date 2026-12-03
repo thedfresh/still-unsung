@@ -2,7 +2,8 @@ import { delegateOf, type Tx } from "@/lib/data/changes/rows";
 import { visibleWhere } from "@/lib/data/visibility/where";
 import { keepOldPath } from "./keep-old";
 import { pathFor } from "./paths";
-import { baseSlug, slugFor, type SlugFacts, type SlugKind } from "./slugs";
+import { showPlaceFacts, type PlaceStep } from "./show-place";
+import { baseSlug, slugFor, type ShowTie, type SlugFacts, type SlugKind } from "./slugs";
 
 /**
  * The save's side of the slug rule (HSA-299, architecture 3.1 step 4): read what a record's slug
@@ -15,6 +16,12 @@ interface Current {
   facts: SlugFacts;
 }
 
+/** One step of a place chain, read from the database. */
+const placeStep = (tx: Tx) => async (id: number): Promise<PlaceStep | undefined> => {
+  const place = await tx.place.findUnique({ where: { id }, select: { slug: true, parentId: true, placeKind: { select: { name: true } } } });
+  return place ? { slug: place.slug, parentId: place.parentId, kind: place.placeKind?.name ?? null } : undefined;
+};
+
 const name = (row: { slug: string | null; name: string } | null, kind: Exclude<SlugKind, "Show">): Current | null =>
   row ? { slug: row.slug, facts: { kind, name: row.name } } : null;
 
@@ -25,11 +32,11 @@ async function currentOf(tx: Tx, kind: SlugKind, id: number): Promise<Current | 
     case "Show": {
       const show = await tx.show.findUnique({
         where,
-        select: { slug: true, dateYear: true, dateMonth: true, dateDay: true, timeLabel: true, band: { select: { slug: true, name: true } } },
+        select: { slug: true, dateYear: true, dateMonth: true, dateDay: true, timeLabel: true, placeId: true, band: { select: { slug: true, name: true } } },
       });
       if (!show) return null;
-      const { slug, band, ...date } = show;
-      return { slug, facts: { kind, ...date, band: band?.slug ?? band?.name ?? null } };
+      const { slug, band, placeId, ...date } = show;
+      return { slug, facts: { kind, ...date, band: band?.slug ?? band?.name ?? null, ...(await showPlaceFacts(placeId, placeStep(tx))) } };
     }
     case "Work": {
       const work = await tx.work.findUnique({ where, select: { slug: true, title: true } });
@@ -41,8 +48,11 @@ async function currentOf(tx: Tx, kind: SlugKind, id: number): Promise<Current | 
     }
     case "Person":
       return name(await tx.person.findUnique({ where, select: { slug: true, name: true } }), kind);
-    case "Band":
-      return name(await tx.band.findUnique({ where, select: { slug: true, name: true } }), kind);
+    case "Band": {
+      // A band's slug follows its display name when it has one, else its name.
+      const band = await tx.band.findUnique({ where, select: { slug: true, name: true, displayName: true } });
+      return name(band && { slug: band.slug, name: band.displayName?.trim() || band.name }, kind);
+    }
     case "Place": {
       // The latest public name: a private name never shows in an address.
       const place = await tx.place.findUnique({
@@ -73,16 +83,17 @@ function takenFor(tx: Tx, kind: SlugKind, id: number) {
   };
 }
 
-/** The band (slug or name) of the show that holds a slug, as a slug or as an old address. Undefined when unknown. */
-function holderBandFor(tx: Tx, id: number) {
-  return async (slug: string): Promise<string | null | undefined> => {
-    const select = { band: { select: { slug: true, name: true } } } as const;
-    let show: { band: { slug: string | null; name: string } | null } | null = await tx.show.findFirst({ where: { slug, NOT: { id } }, select });
+/** What the show that holds a slug has (band, city, venue), as a slug or as an old address. Undefined when unknown. */
+function holderFor(tx: Tx, id: number) {
+  return async (slug: string): Promise<ShowTie | undefined> => {
+    const select = { placeId: true, band: { select: { slug: true, name: true } } } as const;
+    let show = await tx.show.findFirst({ where: { slug, NOT: { id } }, select });
     if (!show) {
       const address = await tx.address.findUnique({ where: { path: pathFor("Show", slug) as string }, select: { entityId: true } });
       if (address?.entityId != null) show = await tx.show.findUnique({ where: { id: address.entityId }, select });
     }
-    return show ? (show.band?.slug ?? show.band?.name ?? null) : undefined;
+    if (!show) return undefined;
+    return { band: show.band?.slug ?? show.band?.name ?? null, ...(await showPlaceFacts(show.placeId, placeStep(tx))) };
   };
 }
 
@@ -95,7 +106,7 @@ export async function followSlug(tx: Tx, kind: SlugKind, id: number, baseBefore:
   const current = await currentOf(tx, kind, id);
   if (!current) return false;
   if (current.slug !== null && baseBefore !== undefined && baseSlug(current.facts) === baseBefore) return false;
-  const slug = await slugFor(current.facts, takenFor(tx, kind, id), kind === "Show" ? holderBandFor(tx, id) : undefined);
+  const slug = await slugFor(current.facts, takenFor(tx, kind, id), kind === "Show" ? holderFor(tx, id) : undefined);
   if (slug === null || slug === current.slug) return false;
   await delegateOf(tx, kind).updateMany({ where: { id }, data: { slug } });
   await keepOldPath(tx, kind, id, current.slug, slug);

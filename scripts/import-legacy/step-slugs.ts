@@ -1,5 +1,6 @@
 import { pathFor } from "../../src/lib/data/addresses/paths.ts";
-import { slugFor, type SlugFacts, type SlugKind } from "../../src/lib/data/addresses/slugs.ts";
+import { showPlaceFacts, type PlaceStep } from "../../src/lib/data/addresses/show-place.ts";
+import { hunterFirst, slugFor, type ShowTie, type SlugFacts, type SlugKind } from "../../src/lib/data/addresses/slugs.ts";
 import { orderedShowIds } from "../../src/lib/data/order/show-order.ts";
 import type { Ctx } from "./context.ts";
 
@@ -26,7 +27,7 @@ function addressOwners(ctx: Ctx): Map<string, number> {
  * new slug is added to it. A slug is free when no other record holds it and no other record has
  * it as an old path.
  */
-async function assign(kind: SlugKind, records: Pending[], held: Map<string, number>, owners: Map<string, number>, bands: Map<number, string | null> = new Map()): Promise<Map<number, string>> {
+async function assign(kind: SlugKind, records: Pending[], held: Map<string, number>, owners: Map<string, number>, ties: Map<number, ShowTie> = new Map()): Promise<Map<number, string>> {
   const out = new Map<number, string>();
   for (const record of records) {
     const isTaken = (slug: string) => {
@@ -34,11 +35,11 @@ async function assign(kind: SlugKind, records: Pending[], held: Map<string, numb
       const owner = owners.get(pathFor(kind, slug) as string);
       return (holder !== undefined && holder !== record.id) || (owner !== undefined && owner !== record.id);
     };
-    const holderBand = (slug: string) => {
+    const holderOf = (slug: string) => {
       const holder = held.get(slug) ?? owners.get(pathFor(kind, slug) as string);
-      return holder === undefined ? undefined : bands.get(holder);
+      return holder === undefined ? undefined : ties.get(holder);
     };
-    const slug = await slugFor(record.facts, isTaken, holderBand);
+    const slug = await slugFor(record.facts, isTaken, holderOf);
     if (slug === null) continue;
     held.set(slug, record.id);
     out.set(record.id, slug);
@@ -49,15 +50,21 @@ async function assign(kind: SlugKind, records: Pending[], held: Map<string, numb
 /** Shows: every slug by the rule, in the one show order, so the earlier show gets the plainer slug. */
 async function showSlugs(ctx: Ctx, owners: Map<string, number>): Promise<void> {
   const rows = await ctx.db.show.findMany({
-    select: { id: true, slug: true, legacyId: true, dateYear: true, dateMonth: true, dateDay: true, timeLabel: true, band: { select: { slug: true, name: true } } },
+    select: { id: true, slug: true, legacyId: true, dateYear: true, dateMonth: true, dateDay: true, timeLabel: true, placeId: true, band: { select: { slug: true, name: true } } },
   });
   const byId = new Map(rows.map((row) => [row.id, row]));
-  const records = (await orderedShowIds(ctx.db)).map((id) => {
-    const { slug, band, dateYear, dateMonth, dateDay, timeLabel } = byId.get(id) as (typeof rows)[number];
-    return { id, slug, facts: { kind: "Show" as const, dateYear, dateMonth, dateDay, timeLabel, band: band?.slug ?? band?.name ?? null } };
-  });
-  const bands = new Map(rows.map((row) => [row.id, row.band?.slug ?? row.band?.name ?? null] as const));
-  const slugs = await assign("Show", records, new Map(), owners, bands);
+  const places = new Map((await ctx.db.place.findMany({ select: { id: true, slug: true, parentId: true, placeKind: { select: { name: true } } } })).map((place) => [place.id, { slug: place.slug, parentId: place.parentId, kind: place.placeKind?.name ?? null } satisfies PlaceStep]));
+  const ties = new Map<number, ShowTie>();
+  const ordered = await orderedShowIds(ctx.db);
+  const records: Pending[] = [];
+  for (const id of ordered) {
+    const { slug, band, placeId, dateYear, dateMonth, dateDay, timeLabel } = byId.get(id) as (typeof rows)[number];
+    const bandKey = band?.slug ?? band?.name ?? null;
+    const place = await showPlaceFacts(placeId, (placeOf) => places.get(placeOf));
+    ties.set(id, { band: bandKey, ...place });
+    records.push({ id, slug, facts: { kind: "Show" as const, dateYear, dateMonth, dateDay, timeLabel, band: bandKey, ...place } });
+  }
+  const slugs = await assign("Show", hunterFirst(records), new Map(), owners, ties);
   const changed = records.filter((record) => slugs.has(record.id) && slugs.get(record.id) !== record.slug);
   // Clear first, so two shows can swap slugs without a clash on the unique index.
   await ctx.db.show.updateMany({ where: { id: { in: changed.map((record) => record.id) } }, data: { slug: null } });
@@ -80,7 +87,8 @@ async function nameless(ctx: Ctx): Promise<Array<{ kind: Exclude<SlugKind, "Show
     // The import gives a place's names the place's own flag, so the latest name is also the latest public one.
     { kind: "Place", rows: places.map((p) => ({ id: p.id, slug: p.slug, name: p.names[0]?.name ?? null })) },
     { kind: "Person", rows: await ctx.db.person.findMany({ select: { ...select, name: true } }) },
-    { kind: "Band", rows: await ctx.db.band.findMany({ select: { ...select, name: true } }) },
+    // A band's slug follows its display name when it has one, else its name.
+    { kind: "Band", rows: (await ctx.db.band.findMany({ select: { ...select, name: true, displayName: true } })).map((b) => ({ id: b.id, slug: b.slug, name: b.displayName?.trim() || b.name })) },
     { kind: "Work", rows: works.map((w) => ({ id: w.id, slug: w.slug, name: w.title })) },
     { kind: "Source", rows: sources.map((s) => ({ id: s.id, slug: s.slug, name: s.title })) },
   ];
