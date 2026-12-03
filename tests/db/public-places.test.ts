@@ -235,8 +235,8 @@ describe("the show page links to place pages", () => {
     const names = (await getPublicShow(fixture.showSlugs.hallOld1, db))?.placeLine.map((part) => part.name);
     expect(names).toEqual([fixture.names.hallOld, fixture.names.region]);
     await query(`UPDATE entities SET "isPublic" = false WHERE id = (SELECT id FROM places WHERE slug = $1)`, [fixture.slugs.hall]);
-    // A show that carries its own public name keeps it, with no link and no chain; one that takes its place's name has no line.
-    expect((await getPublicShow(fixture.showSlugs.hallOld1, db))?.placeLine).toEqual([{ name: fixture.names.hallOld, slug: null }]);
+    // The name of a private place never shows, whether the show carries the name or takes the place's latest.
+    expect((await getPublicShow(fixture.showSlugs.hallOld1, db))?.placeLine).toEqual([]);
     expect((await getPublicShow(fixture.showSlugs.hallDefault, db))?.placeLine).toEqual([]);
   });
 });

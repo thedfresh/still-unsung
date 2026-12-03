@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { ENTITY_FLAG, NOTE_FLAG, PUBLIC_ENTITY_ROW, PUBLIC_NOTE, visibleWhere } from "@/lib/data/visibility";
-import { DATE_PARTS, INSTRUMENT_NAMES, JOIN, NAMED } from "./selects";
+import { INSTRUMENT_NAMES, JOIN, SHOW_LINE } from "./selects";
 
 /**
  * The second group of queries behind the public show page: the lineup, the kinds of evidence,
@@ -83,12 +83,6 @@ export function loadWrittenAbout(db: PrismaClient, showId: number) {
   });
 }
 
-const SHOW_LABEL = {
-  slug: true,
-  ...DATE_PARTS,
-  placeName: NAMED,
-} as const;
-
 /** The public texts that link to the show: public guide pages, and public notes on other public shows. */
 export function loadMentions(db: PrismaClient, showId: number) {
   return db.backlink.findMany({
@@ -107,7 +101,7 @@ export function loadMentions(db: PrismaClient, showId: number) {
           attachments: {
             where: { entityId: { not: showId }, entity: { ...PUBLIC_ENTITY_ROW, kind: "SHOW" } },
             orderBy: { id: "asc" },
-            select: { entity: { select: { show: { select: SHOW_LABEL } } } },
+            select: { entity: { select: { show: { select: SHOW_LINE } } } },
           },
         },
       },

@@ -6,7 +6,8 @@ import { publicHref, type ShowsFilter } from "@/lib/record-links";
 import { shortDate } from "@/lib/data/wording";
 import { parseShowSearch } from "@/lib/shows/search";
 import type { ShowSort } from "@/lib/validation/shows";
-import { JOIN } from "./review-queries";
+import { chosenPlaceName } from "@/lib/data/labels";
+import { JOIN, LATEST_PLACE_NAME } from "./review-queries";
 
 export const SHOWS_PER_PAGE = 50;
 
@@ -120,8 +121,9 @@ export async function listShows(
       dateAsWritten: true,
       slug: true,
       entity: { select: { isPublic: true } },
+      placeNameId: true,
       placeName: { select: { name: true } },
-      place: { select: { names: { orderBy: { position: "asc" }, take: 1, select: { name: true } } } },
+      place: { select: LATEST_PLACE_NAME },
       band: { select: { name: true } },
       showType: { select: { name: true } },
     },
@@ -140,7 +142,7 @@ export async function listShows(
   const rows = shows.map((show) => ({
     id: show.id,
     date: shortDate(show),
-    placeName: show.placeName?.name ?? show.place?.names[0]?.name ?? null,
+    placeName: chosenPlaceName(show),
     band: show.band?.name ?? null,
     placeId: show.placeId,
     bandId: show.bandId,

@@ -1,7 +1,8 @@
 import { getPrisma } from "@/lib/db";
 import type { Row } from "@/lib/changes/labels";
 import { MODEL } from "@/lib/content-access";
-import { JOIN } from "@/lib/data/shows/review-queries";
+import { chosenPlaceName } from "@/lib/data/labels";
+import { JOIN, LATEST_PLACE_NAME } from "@/lib/data/shows/review-queries";
 import { shortDate } from "@/lib/data/wording";
 
 export interface ShowLink {
@@ -90,13 +91,14 @@ export async function findShowLinks(items: LinkableItem[]): Promise<Map<number, 
           dateMonth: true,
           dateDay: true,
           dateAsWritten: true,
+          placeNameId: true,
           placeName: { select: { name: true } },
-          place: { select: { names: { orderBy: { position: "asc" }, take: 1, select: { name: true } } } },
+          place: { select: LATEST_PLACE_NAME },
         },
       })
     : [];
   const labels = new Map(
-    shows.map((show) => [show.id, `Show ${[shortDate(show), show.placeName?.name ?? show.place?.names[0]?.name].filter(Boolean).join(", ")}`]),
+    shows.map((show) => [show.id, `Show ${[shortDate(show), chosenPlaceName(show)].filter(Boolean).join(", ")}`]),
   );
   const out = new Map<number, ShowLink[]>();
   for (const [changeset, set] of direct) {

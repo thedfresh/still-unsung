@@ -12,6 +12,8 @@ const TITLE = { select: { title: true } } as const;
 export const DATE_SELECT = { dateYear: true, dateMonth: true, dateDay: true, dateAsWritten: true } as const;
 
 const FIRST_PLACE_NAME = { names: { orderBy: { position: "asc" }, take: 1, select: { name: true } } } as const;
+/** The latest name of a place (highest position): the name a show takes when it carries none (item 81). */
+export const LATEST_PLACE_NAME = { names: { orderBy: { position: "desc" }, take: 1, select: { name: true } } } as const;
 
 const PERSON_WITH_INSTRUMENTS = {
   person: NAME,
@@ -23,7 +25,7 @@ export function loadShow(db: PrismaClient, id: number) {
     ...JOIN,
     where: { id },
     include: {
-      place: { include: FIRST_PLACE_NAME },
+      place: { include: LATEST_PLACE_NAME },
       placeName: NAME,
       band: NAME,
       showType: NAME,
@@ -68,7 +70,7 @@ export function loadSegments(db: PrismaClient, setIds: number[]) {
 const TARGET_SELECT = {
   id: true,
   kind: true,
-  show: { select: { ...DATE_SELECT, placeName: NAME, place: { include: FIRST_PLACE_NAME } } },
+  show: { select: { ...DATE_SELECT, placeNameId: true, placeName: NAME, place: { include: LATEST_PLACE_NAME } } },
   set: { select: { position: true, showId: true, show: { select: DATE_SELECT } } },
   segment: {
     select: { summary: true, work: TITLE, set: { select: { showId: true, show: { select: DATE_SELECT } } } },

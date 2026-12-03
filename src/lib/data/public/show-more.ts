@@ -1,5 +1,5 @@
 import { covers } from "@/lib/people/appearances";
-import { publicDate } from "@/lib/data/wording";
+import { showDateLine, showLabelOf } from "@/lib/data/labels";
 import type { CitationKindRow, LineupRow, MentionRow, WrittenAboutRow } from "./show-more-queries";
 import type { PublicCitationKind, PublicDateParts, PublicLineupLine, PublicMention, PublicWrittenAbout } from "./show-types";
 import { isPublicNote, isShown, publicName } from "@/lib/data/visibility";
@@ -87,8 +87,7 @@ export function buildMentions(rows: MentionRow[]): PublicMention[] {
     for (const attachment of row.fromNote.attachments) {
       const show = attachment.entity.show;
       if (!show?.slug) continue;
-      const place = publicName(show.placeName);
-      const label = `${publicDate(show).text}${place ? `, ${place}` : ""}`;
+      const label = showDateLine(showLabelOf(show));
       out.set(`show-${show.slug}`, { key: `show-${show.slug}`, label, showSlug: show.slug });
     }
   }
