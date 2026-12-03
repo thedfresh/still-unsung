@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { Suspense } from "react";
-import { AdminLink } from "@/components/ui/admin-link";
 import { NewsletterForm } from "@/components/ui/newsletter-form";
 import { FOOTER_NAV, LICENSE_TEXT, LICENSE_URL } from "@/lib/site-config";
 
-/** The footer: the small newsletter form, the footer links, the license line and, for an admin, the Admin link. */
+/**
+ * The footer: the small newsletter form, the footer links and the license line. It reads no
+ * session, so every reader gets the same HTML (architecture 6.4).
+ */
 export function SiteFooter() {
   return (
     <footer className="border-t border-line bg-surface">
@@ -21,11 +22,6 @@ export function SiteFooter() {
                 </Link>
               </li>
             ))}
-            <li>
-              <Suspense fallback={null}>
-                <AdminLink />
-              </Suspense>
-            </li>
           </ul>
         </nav>
         <p className="text-small text-muted">

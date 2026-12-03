@@ -134,6 +134,9 @@ so that the copy detector finds no new copy.
 | 2.6-s | The review shows the new slug and the old address it leaves behind. | `tests/db/slugs.test.ts` → "shows the new address and the old one in the review" | db |
 | 2.6-t | A path in `Address` is never given to another record as its slug. | `tests/db/slugs.test.ts` → "never takes an old address of another record" | db |
 | 2.6-u | A merge points the loser's addresses at the survivor. | — | |
+| 2.6-v | The old numeric show address (`/shows/<old id>`) answers one 301 to the show; a number that is also a year stays the year. | `tests/db/addresses.test.ts` → "forwards the old numeric show address to the show, and keeps a number that is a year a year" | db |
+| 2.6-w | The bare old indexes answer one 301 to their lists; `/beta` answers 301 to home; `/design` answers 410. | `tests/db/addresses.test.ts` → "sends each bare old index to its list with one 301, /beta home with a 301, and /design gone" | db |
+| 2.6-x | A public guide page answers at `/guides/<slug>`; the about and credits pages have their fixed address at the root; a private guide page is not found. | `tests/db/addresses.test.ts` → "answers a public guide page at its address, sends about to its fixed address, and hides a private page" | db |
 
 ## 2.7 places
 
@@ -226,6 +229,7 @@ so that the copy detector finds no new copy.
 | 2.11-q | Shows by a band: its own shows, and those where one of its sets played. | `tests/db/public-bands.test.ts` → "counts the shows of a band: its own, and those where one of its sets played" | db |
 | 2.11-r | Shows with a person: from the band's lineup on the date, less the shows the person missed. | `tests/db/public-bands.test.ts` → "counts a member from the band's lineup on the show's date, and drops a show where the member was absent" | db |
 | 2.11-s | Show stats: debut, last play, only play, a return after a gap of 50 or more. | — | |
+| 2.11-w | "Shows that weren't" (item 149): every public canceled, spurious and Hunter-absent show, in the show order, with its public notes; never a show of unknown status, a studio session, a private show or a show he sat out one set of. | `tests/db/shows-that-werent.test.ts` → "lists every public canceled, spurious and Hunter-absent show in the show order, with its public notes, and no other show" | db |
 
 ## 2.12 shows
 
@@ -270,6 +274,8 @@ so that the copy detector finds no new copy.
 | 2.15-b | A wikilink links to the record's address today. | `tests/db/text.test.ts` → "links a wikilink to a public record, at its address today" | db |
 | 2.15-c | A private or missing target becomes plain words. | `src/lib/data/text/rewrite.test.ts` → "makes a Markdown link when the answer has a path, and plain words when it has none" | unit |
 | 2.15-d | Broken links are listed for the admin. | — | |
+| 2.15-e | A guide page shows its record's title and its text through the text module. | `tests/e2e/public-site-pages.spec.ts` → "a guide page shows its record's title and its text through the text module" | e2e |
+| 2.15-f | The public error page shows no error details and no record data (architecture P22, 6.2). | — | |
 
 ## 2.16 search
 
@@ -443,6 +449,7 @@ browser smoke rows for the band, person, place and song pages load it.
 | 4.0-b | A default value stays out of a list's address, so the plain view is the list's path. | `src/lib/lists/lists.test.ts` → "leaves every default value out of an address, in the order of the defaults" | unit |
 | 4.0-c | Only a view with no search and no filter is indexed; a sort or a page does not matter. | `src/lib/lists/lists.test.ts` → "indexes a sorted or paged view, never a searched or filtered one" | unit |
 | 4.0-d | A repeated query key gives its first value; a bad value falls back to the default. | `src/lib/lists/lists.test.ts` → "reads the first value of a repeated key, and page 1 for a bad page number" | unit |
+| 4.0-e | Public pages never read the session: no public route, frame or footer imports a session reader (architecture 6.4). | `src/app/(public)/no-session.test.ts` → "never read the session: no public page, frame or footer imports a session reader" | unit |
 
 ## Browser smoke set
 
@@ -451,7 +458,7 @@ and the sideways-scroll check. The leak test stays at the database level (2.2-a)
 
 | Page type | Kept test |
 |---|---|
-| Home, about, contact, credits | `tests/e2e/public-site-pages.spec.ts` → "${path} has one h1, no violations and no sideways scroll" |
+| Home, about, contact, credits, shows that weren't, the removed page, the not-found page | `tests/e2e/public-site-pages.spec.ts` → "${path} has one h1, no violations and no sideways scroll" |
 | Shows index (P2): years with counts, six groups, indexed; sitemap with year pages only | `tests/e2e/public-show-list.spec.ts` → "the shows index lists the years and the six groups, is indexed, and the sitemap has the year pages only" |
 | Year, month and day lists (P3): year indexed, month and day `noindex, follow`; old addresses redirect; a real 404 | `tests/e2e/public-show-list.spec.ts` → "a year page lists the year by month; month and day lists are not indexed; other addresses are a 404" |
 | Home: "today" is Pacific time; the address of each list | `src/lib/shows/show-list.test.ts` → "is the date in Pacific time, not New York time", "puts a year, month and day page under /shows" |
@@ -466,8 +473,9 @@ and the sideways-scroll check. The leak test stays at the database level (2.2-a)
 | Band and person pages | `tests/e2e/public-bands.spec.ts` → "the band and people pages have no WCAG 2.2 AA violations and no sideways scroll" |
 | People list | `tests/e2e/public-bands.spec.ts` → "the people list searches and sorts in the address, and has no WCAG violations" |
 | Search | `tests/e2e/search.spec.ts` → "the search page has no WCAG 2.2 AA violations and no sideways scroll" |
-| Old addresses: a real 301, 410 and 302 | `tests/e2e/addresses.spec.ts` → "an old address gives one 301, a deleted record 410, a placeholder 302" |
+| Old addresses: a real 301 (old records, the bare old indexes, the old numeric show address), 410 (the removed page, in the site frame) and 302; a real 404 with the not-found page | `tests/e2e/addresses.spec.ts` → "an old address gives one 301, a deleted record 410, a placeholder 302" |
 | Feed | `tests/e2e/smoke.spec.ts` → "/rss.xml answers with a valid empty RSS feed" |
+| robots.txt; `X-Robots-Tag: noindex` on admin responses | `tests/e2e/smoke.spec.ts` → "/robots.txt keeps crawlers out of the admin and the API, and every admin response says noindex" |
 | Health check | `tests/e2e/smoke.spec.ts` → "health check reports ok" |
 | Every admin page | `tests/e2e/admin-design.spec.ts` → "every admin page has no violations and no sideways scroll" |
 | Admin sign-in page | `tests/e2e/admin-auth.spec.ts` → "the sign-in page offers Google and a passkey, and passes axe" |

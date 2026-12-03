@@ -14,8 +14,25 @@ export type Resolved =
 
 const NOT_FOUND: Resolved = { type: "not-found" };
 
-/** Empty placeholders: each answers 302 to home, so the path stays free for a page later (Q13). */
+/**
+ * Empty placeholders: each answers 302 to home, so the path stays free for a page later (Q13).
+ */
 const PLACEHOLDERS = new Set(["/hunter", "/blog", "/published-works", "/guides/deep-dives", "/guides/researchers"]);
+
+/** The old site's other pages (P23): `/beta` moved home for good; `/design` is gone (it is an admin page now). */
+const OLD_PAGES: ReadonlyMap<string, Resolved> = new Map<string, Resolved>([
+  ["/beta", { type: "redirect", status: 301, to: "/" }],
+  ["/design", { type: "gone" }],
+]);
+
+/** The old site's bare indexes: each answers one 301 to the list that replaces it (P23). */
+const OLD_INDEXES: ReadonlyMap<string, string> = new Map([
+  ["/event", "/shows"],
+  ["/song", "/songs"],
+  ["/venue", "/places"],
+  ["/band", "/bands"],
+  ["/musician", "/people"],
+]);
 
 /** The family of each `Entity.kind` that has a path. */
 const KIND_OF_ENTITY: Record<string, AddressKind> = {
@@ -79,17 +96,38 @@ async function resolveOld(db: PrismaClient, path: string): Promise<Resolved> {
 }
 
 /**
+ * The old site's numeric show address, `/shows/<old id>`: one 301 to the show the import made from
+ * that old row (`legacyId` "events:<id>"). Not found when no public show has that old id.
+ */
+async function resolveOldId(db: PrismaClient, oldId: string): Promise<Resolved> {
+  const show = await db.show.findFirst({
+    where: allOf(visibleWhere("show"), { legacyId: `events:${oldId}` }),
+    orderBy: { id: "asc" },
+    select: { slug: true },
+  });
+  const target = show && pathFor("Show", show.slug);
+  return target ? { type: "redirect", status: 301, to: target } : NOT_FOUND;
+}
+
+/**
  * Resolve a public path (architecture 2.6): the record, a 301 to its address today, a 410 for a
  * deleted record, a date range (`/shows/1978-07`) or not found. The proxy calls it before any
  * HTML is sent.
  */
 export async function resolve(path: string, db: PrismaClient = getPrisma()): Promise<Resolved> {
   if (PLACEHOLDERS.has(path)) return { type: "redirect", status: 302, to: "/" };
+  const oldPage = OLD_PAGES.get(path);
+  if (oldPage) return oldPage;
+  const index = OLD_INDEXES.get(path);
+  if (index) return { type: "redirect", status: 301, to: index };
   const parts = partsOf(path);
   if (!parts) return NOT_FOUND;
   const kind = (Object.keys(FAMILIES) as AddressKind[]).find((one) => FAMILIES[one] === parts.family);
   if (kind) {
     const record = await findRecord(db, kind, { slug: parts.slug });
+    // A record with a fixed address of its own (the about page) answers its family path with one 301.
+    const own = record && pathFor(kind, record.slug);
+    if (record && own && own !== path) return { type: "redirect", status: 301, to: own };
     if (record) return { type: "record", kind, id: record.id, path };
   }
   const old = await resolveOld(db, path);
@@ -97,5 +135,7 @@ export async function resolve(path: string, db: PrismaClient = getPrisma()): Pro
   // `/shows/<path>` is a show when a slug says so, otherwise a day, a month or a year.
   const period = parsePeriod(parts.slug);
   // One address per period: "1978--1978" is not a second way to write "1978".
-  return period && isSingle(period) && periodText(period) === parts.slug ? { type: "range", period } : NOT_FOUND;
+  if (period && isSingle(period) && periodText(period) === parts.slug) return { type: "range", period };
+  // Last, the old numeric form. A number that is also a year ("1978") is the year.
+  return /^\d+$/.test(parts.slug) ? resolveOldId(db, parts.slug) : NOT_FOUND;
 }

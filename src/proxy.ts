@@ -37,12 +37,36 @@ function decodedPath(request: NextRequest): string {
   }
 }
 
+/** The page that a 410 shows: the error layout, in the site frame. */
+const GONE_PAGE = "/gone";
+
+/**
+ * The 410 for a deleted record, with the removed page as its body. A rewrite cannot carry the
+ * status to a page (Next.js sends 200), so the proxy reads the page from this server over plain
+ * http, with only the request's cookie (never its forwarding or upgrade headers), within two
+ * seconds, and sends it with 410. If that read fails, a short page stands in.
+ */
+async function goneResponse(request: NextRequest): Promise<NextResponse> {
+  const headers = { "content-type": "text/html; charset=utf-8" };
+  try {
+    const url = new URL(GONE_PAGE, request.url);
+    url.protocol = "http:";
+    const cookie = request.headers.get("cookie");
+    const page = await fetch(url, { headers: cookie ? { cookie } : {}, cache: "no-store", signal: AbortSignal.timeout(2000) });
+    if (page.ok) return new NextResponse(await page.text(), { status: 410, headers });
+  } catch {
+    // Fall through to the short page.
+  }
+  return new NextResponse("<!doctype html><title>Gone</title><p>This page was removed.</p>", { status: 410, headers });
+}
+
 /** The public paths that the addresses module answers (HSA-298): record pages, old addresses, placeholders. */
-const ADDRESS_PATH = /^\/(?:(?:shows|songs|places|bands|people|event|song|venue|band|musician)\/[^/]+|hunter|blog|published-works|guides\/(?:deep-dives|researchers))$/;
+const ADDRESS_PATH = /^\/(?:(?:shows|songs|places|bands|people|guides|event|song|venue|band|musician)\/[^/]+|event|song|venue|band|musician|hunter|blog|published-works|beta|design)$/;
 
 /**
  * Answer a public path through `resolve` before any HTML is sent: the page itself, one 301 from an
- * old address, a 410 for a deleted record, a 302 for an empty placeholder, a date range at
+ * old address or an old index, a 410 for a deleted record (the removed page), a 302 for an empty
+ * placeholder, a date range at
  * `/shows/<date>` (shown by the year page until the range pages arrive), or a real 404.
  */
 async function addressResponse(request: NextRequest): Promise<NextResponse | null> {
@@ -53,11 +77,7 @@ async function addressResponse(request: NextRequest): Promise<NextResponse | nul
     case "redirect":
       return NextResponse.redirect(new URL(`${answer.to}${search}`, request.url), answer.status);
     case "gone":
-      // The not-found page always sends 404, so the proxy sends the 410 itself, with a short page.
-      return new NextResponse("<!doctype html><title>Gone</title><p>This page was removed.</p>", {
-        status: 410,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      return goneResponse(request);
     case "range":
       // The page lives at an internal route; the address stays `/shows/<period>`.
       return NextResponse.rewrite(new URL(`/years/${periodText(answer.period)}${search}`, request.url));
@@ -147,11 +167,17 @@ export const config = { matcher: [
     "/venue/:slug",
     "/band/:slug",
     "/musician/:slug",
+    "/guides/:slug",
+    "/event",
+    "/song",
+    "/venue",
+    "/band",
+    "/musician",
     "/hunter",
     "/blog",
     "/published-works",
-    "/guides/deep-dives",
-    "/guides/researchers",
+    "/beta",
+    "/design",
     "/shows",
     "/years/:period",
     "/:period(\\d\\d\\d\\d[-0-9]*)",

@@ -21,8 +21,12 @@ export function hasFamily(kind: string): kind is AddressKind {
   return Object.hasOwn(FAMILIES, kind);
 }
 
+/** The guide pages that live at a fixed address at the root instead of under `/guides/` (architecture 2.6, P17). */
+export const ROOT_GUIDE_SLUGS: ReadonlySet<string> = new Set(["about", "credits"]);
+
 /** The path of a record, or null when its type has no family or the record has no slug. */
 export function pathFor(kind: string, slug: string | null | undefined): string | null {
+  if (kind === "GuidePage" && slug && ROOT_GUIDE_SLUGS.has(slug)) return `/${slug}`;
   return hasFamily(kind) && slug ? `${FAMILIES[kind]}/${slug}` : null;
 }
 

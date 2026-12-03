@@ -58,6 +58,17 @@ export function countedShowWhere(): Prisma.ShowWhereInput {
   });
 }
 
+/**
+ * A show that wasn't (item 149): visible, and canceled, spurious, or a show-level entry says
+ * Hunter was absent. None of these counts. The "Shows that weren't" page lists exactly these. A
+ * show of unknown status or a studio session does not count either, but it is not one of them.
+ */
+export function showThatWasNotWhere(): Prisma.ShowWhereInput {
+  return allOf(visibleWhere("show"), {
+    OR: [{ status: { in: ["CANCELED", "SPURIOUS"] } }, { lineup: { some: HUNTER_ABSENT } }],
+  });
+}
+
 // --- The set level ---
 
 /**

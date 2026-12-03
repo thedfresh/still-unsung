@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
-import { bandThemeClass } from "@/lib/band-theme";
+import { GuidePage } from "@/components/ui/guide-page";
 import { LICENSE_TEXT, LICENSE_URL, SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 
@@ -18,8 +18,8 @@ const LINK = "underline hover:text-gold-darker";
 const H2 = "text-lead font-semibold text-ink";
 
 /**
- * Credits and rights (A6.3, D4). The license rules are in the planning repository's licensing
- * document. PLACEHOLDER: the old credits list is not in this repository; the curator adds it.
+ * The example citation of the "Citing the archive" section (A6.3, D4). The license rules are in
+ * the planning repository's licensing document.
  */
 async function CitationExample() {
   const origin = siteOriginFromHeaders(await headers());
@@ -30,9 +30,14 @@ async function CitationExample() {
   );
 }
 
-export default function CreditsPage() {
+/**
+ * The plain first text of the credits page. PLACEHOLDER: it shows until a public guide page with
+ * the slug `credits` exists; that page's text then holds all of this and the thanks to every
+ * contributor by name (Q6).
+ */
+function CreditsPlaceholder() {
   return (
-    <article className={`${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 sm:px-6`}>
+    <>
       <h1 className="text-section font-semibold text-ink">Credits and rights</h1>
 
       <h2 className={H2}>Credits</h2>
@@ -91,6 +96,11 @@ export default function CreditsPage() {
         Do you own material on this site and want it removed? <Link href="/contact" className={LINK}>Write to us</Link>. Tell us the page,
         the item and how you can show that you own it. We hide the material while we check, and we reply as soon as we can.
       </p>
-    </article>
+    </>
   );
+}
+
+/** Credits and rights (A6.3, D4, architecture P17): the guide page `credits`, or the plain first text. */
+export default function CreditsPage() {
+  return <GuidePage slug="credits" fallback={<CreditsPlaceholder />} />;
 }

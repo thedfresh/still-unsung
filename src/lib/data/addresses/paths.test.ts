@@ -10,6 +10,8 @@ describe("pathFor", () => {
     expect(pathFor("Person", "jane-roe")).toBe("/people/jane-roe");
     expect(pathFor("Source", "a-book")).toBe("/sources/a-book");
     expect(pathFor("GuidePage", "getting-started")).toBe("/guides/getting-started");
+    expect(pathFor("GuidePage", "about")).toBe("/about");
+    expect(pathFor("GuidePage", "credits")).toBe("/credits");
   });
 });
 

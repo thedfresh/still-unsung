@@ -11,6 +11,21 @@ test("health check reports ok", async ({ request }) => {
   });
 });
 
+test("/robots.txt keeps crawlers out of the admin and the API, and every admin response says noindex", async ({ request }) => {
+  const robots = await request.get("/robots.txt");
+  expect(robots.status()).toBe(200);
+  const text = await robots.text();
+  expect(text).toContain("Disallow: /admin");
+  expect(text).toContain("Disallow: /api/");
+  expect(text).toMatch(/Sitemap: \S+\/sitemap\.xml/);
+  // A signed-out admin page (a redirect to sign in), the sign-in page and an admin 404 all carry it.
+  for (const path of ["/admin", "/admin/sign-in", "/admin/shows/999999999"]) {
+    const res = await request.get(path, { maxRedirects: 0 });
+    expect(res.headers()["x-robots-tag"], path).toBe("noindex");
+  }
+  expect((await request.get("/about")).headers()["x-robots-tag"]).toBeUndefined();
+});
+
 test("/rss.xml answers with a valid empty RSS feed", async ({ request }) => {
   const res = await request.get("/rss.xml");
   expect(res.status()).toBe(200);
