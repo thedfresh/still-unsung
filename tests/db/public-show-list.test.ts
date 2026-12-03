@@ -1,7 +1,5 @@
-import { PrismaPg } from "@prisma/adapter-pg";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { PrismaClient } from "@/generated/prisma/client";
-import { getShowCards, listPublicShowYears, listPublicShows } from "@/lib/data/public/show-list";
+import { beforeEach, describe, expect, it } from "vitest";
+import { listPublicShows } from "@/lib/data/public/show-list";
 import { filterShows } from "@/lib/data/shows/public-list";
 import type { BandGroup } from "@/lib/band-group";
 import { getPrisma } from "@/lib/db";
@@ -12,24 +10,11 @@ import { seedShowList, type ShowListFixture } from "../support/public-show-list-
 
 const db = getPrisma();
 
-let queries = 0;
-const counting = new PrismaClient({
-  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL as string }),
-  log: [{ emit: "event", level: "query" }],
-});
-counting.$on("query", () => {
-  queries += 1;
-});
-
 let fixture: ShowListFixture;
 
 beforeEach(async () => {
   await resetDatabase(db);
   fixture = await seedShowList({ year: 1977 });
-});
-
-afterAll(async () => {
-  await counting.$disconnect();
 });
 
 const list = (query: Partial<ShowListQuery> = {}) => listPublicShows({ ...PLAIN_SHOW_LIST, ...query }, db);
@@ -58,31 +43,10 @@ describe("the show list", () => {
     expect(card?.setlist.fragments).toEqual([{ title: fixture.names.gamma, aborted: false }]);
   });
 
-  it("never returns a private show, band, work, segment or the old-site data", async () => {
-    const text = JSON.stringify(await list({ all: true }));
-    for (const secret of fixture.secret) expect(text, secret).not.toContain(secret);
-    expect(text).not.toContain(fixture.shows[7]);
-  });
-
   it("adds the shows that do not count on request, with their status", async () => {
     const result = await list({ all: true });
     expect(result.total).toBe(6);
     expect(result.cards.find((card) => card.slug === fixture.shows[6])?.statusWords).toBe("Canceled");
-  });
-
-  it("filters by band chips; each chip counts what it lists (A2.2)", async () => {
-    const result = await list();
-    expect(result.allBands).toBe(5);
-    expect(result.chips).toEqual([
-      { value: fixture.slugs.bandA, label: fixture.names.bandA, count: 2, chosen: false },
-      { value: fixture.slugs.bandB, label: fixture.names.bandB, count: 2, chosen: false },
-      { value: "sat-in", label: "Bands he sat in with", count: 1, chosen: false },
-    ]);
-    expect(await slugsOf({ band: [fixture.slugs.bandA] })).toEqual(shows(2, 5));
-    expect(await slugsOf({ band: [fixture.slugs.bandA, "sat-in"] })).toEqual(shows(2, 4, 5));
-    // A chip's count follows the other filters.
-    const inMay = await list({ date: "1977-05" });
-    expect(inMay.chips.map((chip) => chip.count)).toEqual([0, 1, 1]);
   });
 
   it("filters by band group: every band in the group, as billed or in a set (design 2.12, Q9a)", async () => {
@@ -132,34 +96,5 @@ describe("the show list", () => {
     expect(byName.matches).toEqual([{ kind: "song", name: fixture.names.alpha, href: `/songs/${fixture.slugs.alpha}` }]);
     expect(await slugsOf({ song: fixture.names.gamma })).toEqual([]);
     expect((await list({ song: "no song by this name" })).unmatched).toEqual(["song"]);
-  });
-
-  it("never matches a private spelling or a hidden other name (item 142, HSA-269)", async () => {
-    // A match would tell which work a private spelling belongs to.
-    for (const text of [fixture.matchSpelling, fixture.hiddenName, fixture.matchSpelling.toLowerCase()]) {
-      const result = await list({ song: text });
-      expect(result.cards, text).toEqual([]);
-      expect(result.matches, text).toEqual([]);
-      expect(result.unmatched, text).toEqual(["song"]);
-    }
-  });
-
-  it("combines filters", async () => {
-    expect(await slugsOf({ song: fixture.names.alpha, place: fixture.names.testville, band: ["sat-in"] })).toEqual(shows(4));
-  });
-
-  it("runs a fixed number of queries with every filter set", async () => {
-    queries = 0;
-    await listPublicShows({ ...PLAIN_SHOW_LIST, date: "1977", song: "alpha", place: "test", who: "test", band: [fixture.slugs.bandA] }, counting);
-    // Two more than before HSA-292: the song filter's shows (`showsWithPlays`) and the cards' counting
-    // marks (`countedIn`, one query for both rules), less the base shows read once for the people filter too.
-    expect(queries).toBeLessThanOrEqual(15);
-  });
-
-  it("gives the cards of shows in the order asked, and the years for the sitemap", async () => {
-    const all = await list({ all: true });
-    const ids = all.cards.map((card) => card.id).reverse();
-    expect((await getShowCards(ids, db)).map((card) => card.id)).toEqual(ids);
-    expect(await listPublicShowYears(db)).toEqual([1977]);
   });
 });

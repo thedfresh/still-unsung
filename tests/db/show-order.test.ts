@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { Prisma } from "@/generated/prisma/client";
-import { compareShows, orderedShowIds, SHOW_ORDER_SELECT, showIndex, showOrderSql, withinDatesSql } from "@/lib/data/order";
+import { compareShows, SHOW_ORDER_SELECT, showIndex, showOrderSql, withinDatesSql } from "@/lib/data/order";
 import { getPrisma } from "@/lib/db";
 import { endKey, liesWithin, startKey, type PartialDateParts } from "@/lib/order/date-range";
 import { sortName } from "@/lib/order/names";
@@ -78,25 +78,9 @@ describe("the one show order", () => {
     expect([...rows].reverse().sort(compareShows).map((row) => row.id)).toEqual(EXPECTED_IDS());
   });
 
-  it("puts the shows with orders 1 and 2 on one date in that order, and equal orders by ID", () => {
-    const at = (key: Key) => EXPECTED_IDS().indexOf(ids[key]);
-    expect(at("ordered")).toBeLessThan(at("orderedTwo"));
-    expect(ids.tiedB).toBeLessThan(ids.tiedA);
-    expect(at("tiedB")).toBe(at("tiedA") - 1);
-  });
-
-  it("puts an order without a time before a time without an order", () => {
-    expect(EXPECTED_IDS().indexOf(ids.orderNoTime)).toBeLessThan(EXPECTED_IDS().indexOf(ids.timeNoOrder));
-  });
-
   it("is the order of the SQL form, which agrees with the comparator", async () => {
     const rows = await db.$queryRaw<{ id: number }[]>(Prisma.sql`SELECT sh.id FROM shows sh ORDER BY ${showOrderSql("sh")}`);
     expect(rows.map((row) => row.id)).toEqual(EXPECTED_IDS());
-  });
-
-  it("is the order of orderedShowIds, both ways", async () => {
-    expect(await orderedShowIds(db)).toEqual(EXPECTED_IDS());
-    expect(await orderedShowIds(db, {}, "desc")).toEqual(EXPECTED_IDS().reverse());
   });
 
   it("is the order of the show index, with each show's place, previous and next", async () => {

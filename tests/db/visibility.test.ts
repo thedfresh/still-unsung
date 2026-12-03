@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { Prisma } from "@/generated/prisma/client";
-import { allOf, visibleEntityWhere, visibleSql, visibleWhere } from "@/lib/data/visibility";
+import { visibleEntityWhere, visibleSql, visibleWhere } from "@/lib/data/visibility";
 import { getPrisma } from "@/lib/db";
 import { query } from "../support/auth-fixtures";
 import { resetDatabase } from "../support/reset-database";
@@ -184,12 +184,6 @@ describe("visibleWhere and visibleSql", () => {
     ]);
   });
 
-  it("joins two filters with allOf without losing either", async () => {
-    const both = allOf(visibleWhere("segment"), { AND: [{ id: ids.privateSegment }] });
-    expect(await db.segment.count({ where: both })).toBe(0);
-    expect(await db.segment.count({ where: allOf(visibleWhere("segment"), { id: ids.top }) })).toBe(1);
-  });
-
   it("answers for a reference's target of any kind with visibleEntityWhere", async () => {
     const found = new Set((await db.entity.findMany({ where: visibleEntityWhere(), select: { id: true } })).map((one) => one.id));
     expect(byName(found)(PUBLIC).map(([, shown]) => shown)).toEqual(PUBLIC.map(() => true));
@@ -201,11 +195,6 @@ describe("visibleWhere and visibleSql", () => {
     expect(await db.segment.count({ where: visibleWhere("segment", "admin") })).toBe(await db.segment.count());
     const sql = await db.$queryRaw<{ total: number }[]>(Prisma.sql`SELECT count(*)::int AS total FROM segments t WHERE ${visibleSql("segment", "t.id", "admin")}`);
     expect(sql[0].total).toBe(await db.segment.count());
-  });
-
-  it("refuses anything but a column reference", () => {
-    expect(() => visibleSql("segment", "seg.id; DROP TABLE shows")).toThrow();
-    expect(() => visibleSql("band", 'le."bandId"')).not.toThrow();
   });
 
   it("leaves no visibility view or function in the database", async () => {

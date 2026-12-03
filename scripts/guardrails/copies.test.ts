@@ -32,15 +32,4 @@ describe("copy detector", () => {
     const { fresh } = runScan(scan, { baseline });
     expect(fresh.length).toBeGreaterThan(0);
   });
-
-  it("--prune never adds a new copy to the baseline", () => {
-    const { scan, baseline } = plant({ "a.ts": code, "b.ts": code.replace("share", "again") });
-    runScan(scan, { baseline, update: true });
-    expect(runScan(scan, { baseline }).fresh.length).toBeGreaterThan(0);
-  });
-
-  it("passes on code with no copy", () => {
-    const { scan, baseline } = plant({ "a.ts": code });
-    expect(runScan(scan, { baseline }).fresh).toEqual([]);
-  });
 });

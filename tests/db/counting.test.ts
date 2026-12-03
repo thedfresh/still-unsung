@@ -4,14 +4,10 @@ import {
   allWorkSummaries,
   countedIn,
   countedShowIds,
-  personAppearances,
   playIndex,
-  showsAtPlaces,
-  showsByBand,
   workPlays,
   workSummary,
 } from "@/lib/data/counting";
-import { sangAt } from "@/lib/data/membership";
 import { showIndex } from "@/lib/data/order";
 import { getPublicShow } from "@/lib/data/public/show";
 import { numberSongs } from "@/lib/data/setlist";
@@ -123,17 +119,6 @@ describe("the counting marks of each segment", () => {
     // Talk, an interview (a kind not ticked) and a recording played on air count nowhere.
     for (const id of [ids.talk, ids.interviewSeg, ids.recording]) expect(marks.has(id), String(id)).toBe(false);
   });
-
-  it("the show page numbers the songs in set order: a partial play continues its song; an unknown song has its own number", async () => {
-    const numbers = await pageNumbers(`1985-01-01-${tag}`);
-    expect(numbers.get(ids.first)).toMatchObject({ number: 1, continued: false });
-    expect(numbers.get(ids.inMedleyB)).toMatchObject({ number: 2, continued: false });
-    expect(numbers.get(ids.inMedleyA)).toMatchObject({ number: 1, continued: true });
-    expect(numbers.get(ids.unknown)).toMatchObject({ number: 3, continued: false });
-    expect(numbers.get(ids.guestSetB)).toMatchObject({ number: 2, continued: true });
-    for (const id of [ids.talk, ids.interviewSeg, ids.recording, ids.soundcheck]) expect(numbers.get(id)?.number ?? null, String(id)).toBeNull();
-    expect(numbers.get(ids.soundcheck)?.fragment).toBe(false);
-  });
 });
 
 describe("show and work counts", () => {
@@ -148,31 +133,8 @@ describe("show and work counts", () => {
     expect([ids.main, ids.studio, ids.spurious, ids.atHiddenVenue, ids.privateShow].map((id) => ruler.places.has(id))).toEqual([true, false, false, true, false]);
   });
 
-  it("a gap skips the shows that do not count", async () => {
-    const plays = await workPlays(db, ids.songB);
-    expect(plays.map((one) => [one.showId, one.gap])).toEqual([[ids.main, null], [ids.atHiddenVenue, 0]]);
-  });
-
   it("a work's summary comes from the same rows as its plays", async () => {
     expect(await workSummary(db, ids.songB)).toEqual({ timesPlayed: 2, first: ids.main, last: ids.atHiddenVenue, firstHeard: ids.main, heardCount: 0, segmentCount: 3 });
-  });
-
-  it("shows at a place roll up the tree; a private venue gives its shows to no place", async () => {
-    const counts = new Map((await showsAtPlaces(db)).map((one) => [one.placeId, one]));
-    expect(counts.get(ids.venue)).toEqual({ placeId: ids.venue, total: 1, direct: 1 });
-    expect(counts.get(ids.city)).toEqual({ placeId: ids.city, total: 1, direct: 0 });
-    expect(counts.get(ids.hiddenVenue)?.total).toBe(0);
-  });
-
-  it("shows by a band: as billed and in sets", async () => {
-    const counts = new Map((await showsByBand(db)).map((one) => [one.bandId, one.total]));
-    expect(counts.get(ids.bandX)).toBe(2);
-    expect(counts.get(ids.bandY)).toBe(1);
-  });
-
-  it("a person's appearances and what the person sang", async () => {
-    expect((await personAppearances(db, ids.singer)).map((one) => [one.showId, one.role])).toEqual([[ids.main, "guest"]]);
-    expect(await sangAt(db, { id: ids.singer, key: `singer-${tag}` })).toEqual([{ workId: ids.songA, title: `Song A ${tag}`, slug: `song a-${tag}`, shows: 1, roles: ["lead"] }]);
   });
 });
 
@@ -250,11 +212,6 @@ describe("the hard cases of the review round", () => {
     expect(ruler.places.has(more.gapShows[0])).toBe(true);
     const plays = await workPlays(db, more.gapSong);
     expect(plays.filter((one) => more.gapShows.includes(one.showId)).map((one) => one.gap)).toEqual([null, 0, 0]);
-  });
-
-  it("the three shows still count as shows", async () => {
-    const counted = new Set(await countedShowIds(db));
-    expect([more.noSetlist, more.talkOnly, more.fragmentOnly].map((id) => counted.has(id))).toEqual([true, true, true]);
   });
 
   it("a show Hunter missed is public and counts in no stat", async () => {

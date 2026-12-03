@@ -11,12 +11,6 @@ describe("pathFor", () => {
     expect(pathFor("Source", "a-book")).toBe("/sources/a-book");
     expect(pathFor("GuidePage", "getting-started")).toBe("/guides/getting-started");
   });
-  it("gives null with no slug or no family", () => {
-    expect(pathFor("Show", null)).toBeNull();
-    expect(pathFor("Show", "")).toBeNull();
-    expect(pathFor("Segment", "x")).toBeNull();
-    expect(pathFor("toString", "x")).toBeNull();
-  });
 });
 
 describe("urlFor", () => {

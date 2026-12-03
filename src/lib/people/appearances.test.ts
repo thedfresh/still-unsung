@@ -37,21 +37,6 @@ describe("appearancesOf", () => {
   const byBand = showsByBand(shows);
   const counted = new Set(shows.map((s) => s.id));
 
-  it("makes a band member of the band's shows inside the member's dates", () => {
-    const rows = appearancesOf([entry({ bandId: 5, dateYear: 1977, dateEndYear: 1978, instruments: ["bass"], sings: true })], byBand, counted);
-    expect(rows).toEqual([{ showId: 10, role: "member", bandId: 5, instruments: ["bass"], sings: true, certainty: "CONFIRMED" }]);
-  });
-
-  it("makes Hunter a member of every show of his own band, outside his member dates", () => {
-    const own = [{ ...show(10, 5, 1988, 3, 20), isHunterBand: true }, { ...show(11, 6, 1988, 3, 21), isHunterBand: false }];
-    const dated = { bandId: 5, dateYear: 1975, dateEndYear: 1976 };
-    const hunter = appearancesOf([entry({ ...dated, isHunter: true })], showsByBand(own), new Set([10, 11]));
-    expect(hunter).toMatchObject([{ showId: 10, role: "member", bandId: 5 }]);
-    // Another member keeps the dates rule, and Hunter keeps it at a band that is not his.
-    expect(appearancesOf([entry(dated)], showsByBand(own), new Set([10, 11]))).toEqual([]);
-    expect(appearancesOf([entry({ ...dated, bandId: 6, isHunter: true })], showsByBand(own), new Set([10, 11]))).toEqual([]);
-  });
-
   it("makes an entry on a show a guest, or a member when the person is in the band", () => {
     const guest = appearancesOf([entry({ showId: 12, targetShowId: 12, instruments: ["flute"] })], byBand, counted);
     expect(guest).toMatchObject([{ showId: 12, role: "guest", bandId: null, instruments: ["flute"] }]);
@@ -64,16 +49,5 @@ describe("appearancesOf", () => {
     expect(rows).toMatchObject([{ showId: 12, role: "member" }]);
     const guest = appearancesOf([entry({ bandId: 5 }), entry({ id: 2, showId: 10, targetShowId: 10, memberOverride: "GUEST" })], byBand, counted);
     expect(guest.find((a) => a.showId === 10)?.role).toBe("guest");
-  });
-
-  it("drops a show the person was absent from, and ignores an absent set entry", () => {
-    const absentShow = appearancesOf([entry({ bandId: 5 }), entry({ id: 2, showId: 10, targetShowId: 10, absent: true })], byBand, counted);
-    expect(absentShow.map((a) => a.showId)).toEqual([11]);
-    const absentSet = appearancesOf([entry({ bandId: 5 }), entry({ id: 2, showId: null, targetShowId: 10, absent: true })], byBand, counted);
-    expect(absentSet.map((a) => a.showId).sort()).toEqual([10, 11]);
-  });
-
-  it("leaves out a show that is not counted", () => {
-    expect(appearancesOf([entry({ showId: 99, targetShowId: 99 })], byBand, counted)).toEqual([]);
   });
 });

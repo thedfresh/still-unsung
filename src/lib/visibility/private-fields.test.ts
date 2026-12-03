@@ -1,8 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { isPrivateText } from "@/lib/changes/labels";
 import { AGENT_FORBIDDEN_FIELDS } from "@/lib/content-access";
-import { AGENT_READ_ONLY_FIELDS, FLAG_GATED_FIELDS, isPrivateField, PRIVATE_FIELDS } from "./private-fields";
+import { AGENT_READ_ONLY_FIELDS, FLAG_GATED_FIELDS, PRIVATE_FIELDS } from "./private-fields";
 
 /**
  * Every field the schema marks PRIVATE, read straight from the schema text: a doc comment (`///`)
@@ -50,22 +49,6 @@ describe("the private-field list", () => {
     expect(listed(AGENT_READ_ONLY_FIELDS)).toEqual(markedInSchema(/\bAGENT-READ-ONLY\b/));
     expect(AGENT_FORBIDDEN_FIELDS).toBe(AGENT_READ_ONLY_FIELDS);
   });
-
-  it("marks every private field \"(private)\" in the readout", () => {
-    for (const name of listed(PRIVATE_FIELDS)) {
-      const [type, field] = name.split(".");
-      expect(isPrivateText(type, field, {}), name).toBe(true);
-    }
-    expect(isPrivateText("Segment", "summary", {})).toBe(false);
-    expect(isPrivateField("Work", "shownOtherNames")).toBe(false);
-  });
-
-  it("gates only private fields behind a flag", () => {
-    for (const name of Object.keys(FLAG_GATED_FIELDS)) {
-      const [type, field] = name.split(".");
-      expect(isPrivateField(type, field), name).toBe(true);
-    }
-  });
 });
 
 describe("the public read layer", () => {
@@ -85,11 +68,5 @@ describe("the public read layer", () => {
       }
     }
     expect(found).toEqual([]);
-  });
-
-  it("finds the gated reader's selects, so the check above reads the right files", () => {
-    const text = readFileSync(PUBLIC_DIR + GATED_READER, "utf8");
-    expect(text).toMatch(/\bwordsAsHeard: true\b/);
-    expect(text).toMatch(/\bwording: true\b/);
   });
 });

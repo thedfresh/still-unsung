@@ -1,0 +1,485 @@
+# Test map
+
+This map names the one test that keeps each rule. A rule is a decision of the design: the data
+layer (architecture sections 2.1 to 2.17), the write path (sections 3.1 to 3.8) and the leak test.
+The maintainer approved the map on the pull request, with one change: the legacy import keeps every
+test that encodes a reviewed decision (rows 3.7-j to 3.7-ak). Every test that is not in this map is
+deleted in this pull request (the second step of the pruning work).
+
+## How to read the map
+
+- **Kept test** gives the file and the test name. The name is the text of the `it(...)` or
+  `test(...)` call. A name with `${...}` or `%s` is a loop: every case of the loop stays.
+- **Level** is the cheapest level that proves the rule: unit, then database (db), then browser
+  (e2e).
+- One test may keep more than one rule. Each rule has exactly one kept test.
+- **"—"** in the kept test column means that no test proves the rule today. The pruning adds no
+  test. Each such row is a gap to fill in other work.
+- Fixtures, seeds and helpers stay only while a kept test uses them.
+
+## Size
+
+Lines are counted with `wc -l` on tracked files: test code is everything under `tests/` and every
+`*.test.ts` and `*.test.tsx` file; app code is `src/` without generated files
+(`src/lib/content-model.json`).
+
+| | Test code | App code | Test ÷ app |
+|---|---|---|---|
+| Before (2026-12-03) | 20,820 | 28,029 | 0.74 |
+| Goal | under 14,014 | | under 0.5 |
+| After the deletions | 8,684 | 28,029 | 0.31 |
+
+The deletions removed each test that is not in the map, with the helpers that only those tests used,
+and every file that no kept test imports. Two seed helpers moved to `tests/support/seed-basics.ts`
+so that the copy detector finds no new copy.
+
+## 2.1 visibility
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 2.1-a | A segment is visible only when its own flag, its set and its show are public. | `tests/db/visibility.test.ts` → "makes a segment private through its own flag, its set or its show" | db |
+| 2.1-b | A bill entry is visible only when its show is public. | `tests/db/visibility.test.ts` → "makes a bill entry private through its show or its show group" | db |
+| 2.1-c | A reference's target of any kind uses the same rule. | `tests/db/visibility.test.ts` → "answers for a reference's target of any kind with visibleEntityWhere" | db |
+| 2.1-d | An admin sees every record. | `tests/db/visibility.test.ts` → "gives the admin every record" | db |
+| 2.1-e | The Prisma form and the raw SQL form of the rule give the same records. | `tests/db/visibility.test.ts` → "gives the same records for ${kind} in Prisma and in raw SQL" | db |
+| 2.1-f | Visibility is worked out at read: no view or function in the database holds it. | `tests/db/visibility.test.ts` → "leaves no visibility view or function in the database" | db |
+| 2.1-g | A private segment, or a segment in a private set, counts nowhere. | `tests/db/agreement.test.ts` → "a private segment, and a segment in a private set count nowhere: song page, show list filter, show pages" | db |
+| 2.1-h | A venue inside a private place is private. | — | |
+| 2.1-i | A note is visible when its own flag is on and one public record holds it. | — | |
+
+## 2.2 privacy
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 2.2-a | **The leak test.** No private record and no `PRIVATE` field reaches a public page. This includes the never-public fields: old-site data, match spellings, a person's email, citation excerpts. | `tests/db/realistic-archive.test.ts` → "shows no private record and no private field on any page" | db |
+| 2.2-b | The private-field list holds every field that the schema marks `PRIVATE`. The leak test reads this list. | `src/lib/visibility/private-fields.test.ts` → "holds every field the schema marks PRIVATE (run `npm run db:content-model` after a schema change)" | unit |
+| 2.2-c | The public read layer never selects a private field; flag-gated text is read in one reader only. | `src/lib/visibility/private-fields.test.ts` → "never selects a private field, and selects flag-gated text in one reader only" | unit |
+| 2.2-d | Words as heard show only when the segment's "words public" switch is on. | `tests/db/public-show.test.ts` → "prints words as heard only for a segment whose words are public" | db |
+| 2.2-e | Version wording and rendition words never show unless the switch allows them. | `tests/db/public-show.test.ts` → "leaves no private text in the result: not the usual wording, a rendition's words, words as heard or a private target" | db |
+| 2.2-f | A note body shows only when the note is public. | `tests/db/public-places.test.ts` → "gives the date range of the place and a public note on a name, never a private one" | db |
+| 2.2-g | Source content shows only when the source has a known license. | — | |
+
+## 2.3 order
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 2.3-a | One order of shows: date (a missing part first), time, order on the date, then ID. | `tests/db/show-order.test.ts` → "is the order of the comparator, whatever order the rows arrive in" | db |
+| 2.3-b | The SQL form of the show order agrees with the comparator. | `tests/db/show-order.test.ts` → "is the order of the SQL form, which agrees with the comparator" | db |
+| 2.3-c | The show index holds every show in order, with previous and next. | `tests/db/show-order.test.ts` → "is the order of the show index, with each show's place, previous and next" | db |
+| 2.3-d | Segments in a show go by set position, then sort key (byte order). | `tests/db/counting.test.ts` → "the show page's numbers follow the sort keys, not the IDs" | db |
+| 2.3-e | A new sort key falls between its neighbours, however many inserts. | `src/lib/sort-key.test.ts` → "keeps order over many inserts at random positions" | unit |
+| 2.3-f | Names sort past a leading "The", "A" or "An". | `src/lib/order/names.test.ts` → "drops a leading The, A or An" | unit |
+| 2.3-g | The SQL name sort agrees with the code. | `tests/db/show-order.test.ts` → "agrees with sortName in code" | db |
+| 2.3-h | People sort by last name. | `src/lib/people/person-list.test.ts` → "puts the last name first, and keeps a name with no parts whole" | unit |
+| 2.3-i | A partial date lies within a range only when all of it is inside: a year-only show is in its year, not in a month. | `src/lib/order/date-range.test.ts` → "puts a year-only show in its year, not in a month of it" | unit |
+| 2.3-j | Member dates cover a show when the spans may overlap. | `src/lib/order/date-range.test.ts` → "lets a member from May 1978 cover a show dated 1978 only" | unit |
+| 2.3-k | The SQL date-range form agrees with the code. | `tests/db/show-order.test.ts` → "keeps the same shows as liesWithin, for every range" | db |
+
+## 2.4 wording
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 2.4-a | A partial date reads with only what is known. | `src/lib/data/wording/shows.test.ts` → "writes a partial date with only what is known" | unit |
+| 2.4-b | The ISO date gives only the sure parts, or nothing. | `src/lib/data/wording/shows.test.ts` → "gives no ISO value for a date that is not confirmed, and says so in words" | unit |
+| 2.4-c | A time reads as the confirmed time, else the label; 24:00 reads "midnight". | — | |
+| 2.4-d | Extent and cut marks read as words: partial, cuts, gaps, doubt. | `src/lib/shows/setlist.test.ts` → "says partial, cuts, gaps, doubt that it was played, who sang and the guests" | unit |
+| 2.4-e | Counts read in words: an aborted song, one song, more than three fragments. | `src/lib/data/setlist/numbers.test.ts` → "names an aborted song, says one song, and gives more than three fragments as a number" | unit |
+| 2.4-f | The page summary is built from data, never typed. | `src/lib/data/wording/shows.test.ts` → "names the performer, the place and the date, and says it is the archive's record" | unit |
+| 2.4-g | A show's status reads one way: canceled, spurious, Hunter absent. | `src/lib/data/wording/shows.test.ts` → "marks a canceled, a spurious and a Hunter-absent show, and no other" | unit |
+| 2.4-h | A passage reads by its words, never by its code. | `src/lib/data/wording/passages.test.ts` → "never shows a code: the shown wording first, else the role and number" | unit |
+| 2.4-i | A credit adds "credited as" where the printed credit differs (item 67). | `src/lib/data/wording/songs.test.ts` → "adds 'credited as' where the printed credit differs" | unit |
+
+## 2.5 labels
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 2.5-a | The place line starts with the name the show used, then the places above it (item 81). | `src/lib/data/labels/labels.test.ts` → "names the place the show used, then the places above it" | unit |
+| 2.5-b | The place line leaves out a town already named (item 136). | `src/lib/data/labels/labels.test.ts` → "leaves out a town already named in an earlier part (item 136)" | unit |
+| 2.5-c | A show's title is its performer and its place line. | `src/lib/data/labels/labels.test.ts` → "titles a show with its performer and place line" | unit |
+| 2.5-d | An event label adds the year of the show (item 147). | `src/lib/data/labels/labels.test.ts` → "adds the year of the show to the event name" | unit |
+| 2.5-e | A card has a label and no path for a private record or one with no page (item 47). | `src/lib/data/labels/labels.test.ts` → "gives a label and no path for a record with no slug, no page or no public name" | unit |
+| 2.5-f | Band groups: Hunter's four named bands by band, other Hunter bands Ad Hoc, the rest Guest Appearances (Q9). | `src/lib/band-group.test.ts` → "puts a band that is not Hunter's in Guest Appearances, even with a known slug" | unit |
+| 2.5-g | In search tools and song lists, a shared title adds the writers or "traditional". | `tests/db/same-title.test.ts` → "adds the writers in credit order, each once, to works that share a title" | db |
+| 2.5-h | A setlist and a record page keep the plain title. | `tests/db/same-title.test.ts` → "still shows the plain title" | db |
+| 2.5-i | A show label: the date, plus the time or label when the date has more than one show. | — | |
+| 2.5-j | A set label: nothing for a show's one main set (item 97). | — | |
+| 2.5-k | A segment label: the title, "unknown song", or "Robert Hunter, between songs". | — | |
+| 2.5-l | The bill sentence: "Opened for …. Also on the bill: …" (item 124d). | — | |
+
+## 2.6 addresses
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 2.6-a | A path is built in one place, from the slug. | `src/lib/data/addresses/paths.test.ts` → "builds the path of each family from the slug" | unit |
+| 2.6-b | The absolute address comes from the one site-origin setting. | `src/lib/data/addresses/paths.test.ts` → "joins the origin and the path" | unit |
+| 2.6-c | Every old address answers with one 301 to the address today, after any number of renames. | `tests/db/addresses.test.ts` → "forwards the first address of a record renamed twice in one hop" | db |
+| 2.6-d | An address of a deleted record answers 410. | `tests/db/addresses.test.ts` → "gives 410 for a deleted record" | db |
+| 2.6-e | An old address never forwards to a private record. | `tests/db/addresses.test.ts` → "does not forward to a private record" | db |
+| 2.6-f | Under `/shows/`, a show's slug wins over a date range. | `tests/db/addresses.test.ts` → "answers a show with that slug before the range" | db |
+| 2.6-g | Under `/shows/`, a day, a month and a year give their ranges. | `tests/db/addresses.test.ts` → "resolves a day, a month and a year to their ranges" | db |
+| 2.6-h | A show's slug is its date, with the label where the date has more than one show. | `src/lib/data/addresses/slugs.test.ts` → "is the date, with the label when there is one" | unit |
+| 2.6-i | An unknown date part reads `xx`. | `src/lib/data/addresses/slugs.test.ts` → "writes an unknown date part as xx" | unit |
+| 2.6-j | Another band's show with the same date and label adds the band's slug. | `src/lib/data/addresses/slugs.test.ts` → "adds the band when the date and label are taken" | unit |
+| 2.6-k | A Robert Hunter show never takes a band suffix. | `src/lib/data/addresses/slugs.test.ts` → "rule 1: a Robert Hunter show never takes a band suffix, and holds the plain slug whatever the order" | unit |
+| 2.6-l | Shows still tied add the city and state where the cities differ. | `src/lib/data/addresses/slugs.test.ts` → "rule 2: shows still tied add the city and state where the cities differ" | unit |
+| 2.6-m | Else they add the venue. | `src/lib/data/addresses/slugs.test.ts` → "rule 3: else the venue's slug" | unit |
+| 2.6-n | Only shows at the same venue add `-2`, then `-3`. | `src/lib/data/addresses/slugs.test.ts` → "rule 4: only shows at the same venue still tied add -2, then -3" | unit |
+| 2.6-o | Nothing else goes in a show's slug. | `src/lib/data/addresses/slugs.test.ts` → "takes nothing else: no event kind, no old ending" | unit |
+| 2.6-p | Every other record's slug follows its name. | `src/lib/data/addresses/slugs.test.ts` → "follows its name, with -2 for a tie" | unit |
+| 2.6-q | Every record kind with a page has a slug from its first save. | `src/lib/data/addresses/slugs.test.ts` → "covers the record types with a page, except guide pages" | unit |
+| 2.6-r | A slug is never typed by hand. | `tests/db/slugs.test.ts` → "is refused for the admin and for an agent" | db |
+| 2.6-s | The review shows the new slug and the old address it leaves behind. | `tests/db/slugs.test.ts` → "shows the new address and the old one in the review" | db |
+| 2.6-t | A path in `Address` is never given to another record as its slug. | `tests/db/slugs.test.ts` → "never takes an old address of another record" | db |
+| 2.6-u | A merge points the loser's addresses at the survivor. | — | |
+
+## 2.7 places
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 2.7-a | The chain of a place, from the outermost to the nearest. | `tests/db/public-places.test.ts` → "gives the chain from the outermost place to the nearest" | db |
+| 2.7-b | Counts roll up the tree: a venue, and the town, region and country around it. | `tests/db/public-places.test.ts` → "counts a venue's counted shows, and a town, region and country the shows inside them" | db |
+| 2.7-c | A place's names in order, each with its first and last show (item 81). | `tests/db/public-places.test.ts` → "gives each name's count, first and last show; a show with no name of its own uses the latest" | db |
+
+## 2.8 membership
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 2.8-a | A member plays the shows inside the member dates, and not outside them. | `src/lib/membership/lineup.test.ts` → "is in for a member on the date and out for one off the dates" | unit |
+| 2.8-b | Hunter plays every show of his own band; only an absent entry takes him out. | `src/lib/membership/lineup.test.ts` → "keeps Hunter in his own band's show and takes him out only by an absent entry" | unit |
+| 2.8-c | The most specific entry wins: segment, set, show, then the band (item 84). | `src/lib/membership/lineup.test.ts` → "lets the most specific entry win: segment, set, show, then the band" | unit |
+| 2.8-d | A set with its own band takes its lineup from that band. | `tests/db/membership.test.ts` → "takes the lineup from the set's own band, not the show's" | db |
+| 2.8-e | "Guest" is derived: an entry on a show is a guest unless the person is in the band. | `src/lib/people/appearances.test.ts` → "makes an entry on a show a guest, or a member when the person is in the band" | unit |
+| 2.8-f | An entry can override member or guest by hand. | `src/lib/people/appearances.test.ts` → "lets the hand override decide" | unit |
+| 2.8-g | Lead singer: the segment's own vocal entries win. | `src/lib/membership/singers.test.ts` → "lets the vocal entries win over the default singer" | unit |
+| 2.8-h | Lead singer: then the work's default singer, when that person is in the lineup. | `src/lib/membership/singers.test.ts` → "names the default singer when that person is in the lineup" | unit |
+| 2.8-i | Lead singer: otherwise Hunter. | `src/lib/membership/singers.test.ts` → "falls back to Hunter when the default singer is not in the lineup" | unit |
+| 2.8-j | A band's members, with dates, instruments and "sings"; never a private person. | `tests/db/public-bands.test.ts` → "lists the public members with their dates, instruments and the sings flag, and leaves out a private person" | db |
+
+## 2.9 records
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 2.9-a | A private record answers "not found", exactly as a missing one. | `tests/db/realistic-archive.test.ts` → "answers a private record as missing" | db |
+| 2.9-b | A record reads only the fields the viewer may see. | The leak test (2.2-a) | db |
+| 2.9-c | An agent reads a record with its parts in order. | `tests/db/agent-changes.test.ts` → "reads a show with its sets and segments in order" | db |
+
+## 2.10 setlist
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 2.10-a | A set is a flat list of segments, joined by "runs into" or "stops" (item 148). | `tests/db/setlist.test.ts` → "gives a 35-segment show as 35 flat rows, with an alternating pair as one joined run" | db |
+| 2.10-b | Every view reads the same rows; no view has rules of its own. | `tests/db/setlist.test.ts` → "reads the same rows as the show page" | db |
+| 2.10-c | A join carries across a private segment that also runs on. | `src/lib/shows/join-chain.test.ts` → "carries a segue across a dropped item that also runs on" | unit |
+| 2.10-d | Runs are the stretches of joined segments. | `src/lib/data/setlist/runs.test.ts` → "cuts a flat list at each row that stops" | unit |
+| 2.10-e | The compact setlist gives each song once per run, segues marked. | `src/lib/data/setlist/compact.test.ts` → "shows a woven run once per song, joined side by side" | unit |
+| 2.10-f | The compact setlist folds fragments into one note and leaves talk, recordings and soundchecks out. | `src/lib/data/setlist/compact.test.ts` → "names fragments after the line and leaves talk, recordings and soundchecks out" | unit |
+| 2.10-g | A split song has one number; its later segments say "continued". | `src/lib/data/setlist/numbers.test.ts` → "gives a split song one number: its later parts say continued" | unit |
+| 2.10-h | A fragment or an aborted segment gets no number. | `src/lib/data/setlist/numbers.test.ts` → "gives fragments and aborted segments no number, and marks them" | unit |
+| 2.10-i | Only the counting module's counted plays take a number. | `src/lib/data/setlist/numbers.test.ts` → "numbers only the counting module's counted plays: never a soundcheck or an uncounted segment" | unit |
+| 2.10-j | Certainty is marked in the title, never only in a footnote. | `src/lib/shows/setlist.test.ts` → "marks certainty in the title, never only in a footnote" | unit |
+| 2.10-k | Footnotes are one list: songs with the same note share one footnote. | `src/lib/shows/setlist.test.ts` → "shares one footnote between songs with the same note" | unit |
+| 2.10-l | The Details level adds versions, variants, quotes, motifs and scoped vocals. | `src/lib/shows/details.test.ts` → "shows the version and variants when not the usual ones, quotes, motifs and scoped vocals" | unit |
+| 2.10-m | The Details level names the passages sung by their words, with repeats, additions and omissions. | `src/lib/shows/details.test.ts` → "names each passage by its opening words, marks a repeat, an addition and a passage left out" | unit |
+| 2.10-n | The reading view: an improvised piece's stretches in order, each woven song as one line. | `src/lib/shows/details.test.ts` → "runs the stretches in order with their delivery, woven songs as opening lines, motifs and notes" | unit |
+| 2.10-o | The Sources level gives every claim with a citation its footnote, in reading order. | `src/lib/shows/sources.test.ts` → "gives every claim with a citation its footnote, in reading order, and none to a claim without" | unit |
+
+## 2.11 counting
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 2.11-a | A counted show: a show type that counts, a status of "took place", visible. A studio session, a spurious show and a private show never count. | `tests/db/counting.test.ts` → "a studio session, a spurious show and a private show count nowhere; a show at a private venue counts for the band" | db |
+| 2.11-b | A show of unknown status never counts (Q5). | `tests/db/counting.test.ts` → "a show of unknown status never counts" | db |
+| 2.11-c | A show that Hunter missed stays public and counts in no stat (item 127). | `tests/db/counting.test.ts` → "a show Hunter missed is public and counts in no stat" | db |
+| 2.11-d | Every delivery counts except "recording played" (item 107). | `src/lib/counting/delivery.test.ts` → "counts every delivery except a recording played" | unit |
+| 2.11-e | A song recited whole counts; a probable play counts (item 126). | `tests/db/counting.test.ts` → "a song recited whole counts; a probable play counts" | db |
+| 2.11-f | Segments that Hunter sat out stop counting; the show still counts (item 125). | `tests/db/counting.test.ts` → "Hunter absent from a segment or a set: those segments stop counting; the show and its other songs still count" | db |
+| 2.11-g | A work kind that is not ticked (a poem) counts on its own page only, with no gap (item 146). | `tests/db/counting.test.ts` → "a poem's own page counts its reading; it is not a song play and sets no gap" | db |
+| 2.11-h | Played and heard marks of each segment. | `tests/db/counting.test.ts` → "says which segments are counted plays and which are only heard" | db |
+| 2.11-i | A public quote in a counting set is heard; a private quote or one in a soundcheck is not. | `tests/db/counting.test.ts` → "a public quote in a counting set is heard; a private quote and a quote in a soundcheck set are not" | db |
+| 2.11-j | Times played: once per show; partials count; fragments, soundchecks, private shows and recordings played do not (item 80). | `tests/db/public-songs.test.ts` → "counts once per show; partials count; fragments, soundchecks, private shows and records on air do not" | db |
+| 2.11-k | Debut, last play and gap; the first heard. | `src/lib/counting/play-marks.test.ts` → "finds the gap, the debut, the last play and the first heard" | unit |
+| 2.11-l | A fragment gets no gap and does not change the next gap. | `src/lib/counting/play-marks.test.ts` → "gives a fragment no gap and lets it leave the next gap alone" | unit |
+| 2.11-m | A gap counts only counted shows with a play: a show with no setlist adds nothing. | `tests/db/counting.test.ts` → "a gap ignores a show with no setlist, a show with only talk and a show with only a fragment" | db |
+| 2.11-n | A work's summary comes from the same rows as its plays. | `tests/db/counting.test.ts` → "a work's summary comes from the same rows as its plays" | db |
+| 2.11-o | A private work is in no public count. | `tests/db/counting.test.ts` → "a private work is in no public count" | db |
+| 2.11-p | One count gives one answer on every page: song list and song page agree. | `tests/db/agreement.test.ts` → "the song list: the same times played, first and last as the song page" | db |
+| 2.11-q | Shows by a band: its own shows, and those where one of its sets played. | `tests/db/public-bands.test.ts` → "counts the shows of a band: its own, and those where one of its sets played" | db |
+| 2.11-r | Shows with a person: from the band's lineup on the date, less the shows the person missed. | `tests/db/public-bands.test.ts` → "counts a member from the band's lineup on the show's date, and drops a show where the member was absent" | db |
+| 2.11-s | Show stats: debut, last play, only play, a return after a gap of 50 or more. | — | |
+
+## 2.12 shows
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 2.12-a | The show list is the counted public shows, in the one order. | `tests/db/public-show-list.test.ts` → "lists the counted public shows in date order, a year-only date first" | db |
+| 2.12-b | Each card has its compact setlist. | `tests/db/public-show-list.test.ts` → "gives each show its compact setlist: once per run, fragments apart, private titles hidden" | db |
+| 2.12-c | Shows that do not count come only on request, with their status. | `tests/db/public-show-list.test.ts` → "adds the shows that do not count on request, with their status" | db |
+| 2.12-d | Filter by band group: every band in the group, as billed or in a set (Q9a). | `tests/db/public-show-list.test.ts` → "filters by band group: every band in the group, as billed or in a set (design 2.12, Q9a)" | db |
+| 2.12-e | Filter by date, month, year, range and day of the year (on this day). | `tests/db/public-show-list.test.ts` → "filters by date, month, year, range and day of the year (A2.3, A2.7)" | db |
+| 2.12-f | Filter by place, with every place inside it. | `tests/db/public-show-list.test.ts` → "filters by place, with every place inside it (A2.4)" | db |
+| 2.12-g | Filter by band or person, as a member or a guest. | `tests/db/public-show-list.test.ts` → "filters by band or person, as a member or a guest (A2.5)" | db |
+| 2.12-h | Filter by song: a fragment is not a play. | `tests/db/public-show-list.test.ts` → "filters by song, by title or shown other name; a fragment is not a play (A2.6)" | db |
+| 2.12-i | The other shows with the same event name (item 147). | — | |
+
+## 2.13 evidence
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 2.13-a | Nothing is ever marked "verified". | `src/lib/shows/sources.test.ts` → "never uses the word verified" | unit |
+| 2.13-b | A citation whose only evidence is private is dropped; a private contributor stays unnamed. | `tests/db/public-show.test.ts` → "drops a citation whose only evidence is private, and keeps a private contributor unnamed" | db |
+| 2.13-c | The "Sources:" line names each kind of evidence once, and is empty with no citation. | `src/lib/shows/sources-line.test.ts` → "names each kind of evidence once, in the order the citations give them" | unit |
+| 2.13-d | A record's evidence includes the evidence of every change to it. | `tests/db/agent-changes.test.ts` → "lists the evidence of every change to a record, newest first" | db |
+
+## 2.14 references
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 2.14-a | Backlinks: the save rewrites the rows when a text adds or removes a link (item 52). | `tests/db/backlinks.test.ts` → "rewrites the rows when an edit adds one link and removes another" | db |
+| 2.14-b | "Written about in" comes from public sources only. | `tests/db/public-places.test.ts` → "gives 'written about in' from public sources and outside links from verified IDs" | db |
+| 2.14-c | A reference whose source record is private is left out. | — | |
+| 2.14-d | A work's appearances besides its plays: as a tune, quoted, talked about. | — | |
+
+## 2.15 text
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 2.15-a | Wikilinks are read one way: dates, typed links and link text. | `src/lib/wikilinks.test.ts` → "reads dates, typed links and link text" | unit |
+| 2.15-b | A wikilink links to the record's address today. | `tests/db/text.test.ts` → "links a wikilink to a public record, at its address today" | db |
+| 2.15-c | A private or missing target becomes plain words. | `src/lib/data/text/rewrite.test.ts` → "makes a Markdown link when the answer has a path, and plain words when it has none" | unit |
+| 2.15-d | Broken links are listed for the admin. | — | |
+
+## 2.16 search
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 2.16-a | A name is matched one way: case, accents, ampersands, punctuation and spaces ignored. | `src/lib/fold-name.test.ts` → "ignores case, accents, ampersands, punctuation and spaces" | unit |
+| 2.16-b | A work is found by its title, other names and match spellings; a reader sees only the title. | `tests/db/search.test.ts` → "finds a work by an other name and by a match spelling, and shows only the title" | db |
+| 2.16-c | Search never finds a private record. | `tests/db/search.test.ts` → "never finds a private record, by name, other name or match spelling" | db |
+| 2.16-d | A typed year, month or date goes to its page. | `src/lib/data/search/dates.test.ts` → "reads a year and a month" | unit |
+| 2.16-e | Shows are found by their event name. | `tests/db/search.test.ts` → "lists every public show of the event, marked when it does not count" | db |
+| 2.16-f | Suggestions as you type: one query, no whole-archive pass. | `tests/db/search.test.ts` → "makes one query and reads no whole-archive pass" | db |
+| 2.16-g | Matching a work or a source gives one, several or none: never a guess (item 142). | `tests/db/search-records.test.ts` → "says several when more than one record matches, and tells the agent to ask" | db |
+| 2.16-h | A source is found by its other name or its Zotero key (item 42). | `tests/db/search-records.test.ts` → "finds a person by an other name and a source by an other name or Zotero key" | db |
+
+## 2.17 changes
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 2.17-a | A change reads one way: a stored item gives the same text as its preview. | `src/lib/changes/readout.test.ts` → "builds the same text from a stored item as from the preview item" | unit |
+| 2.17-b | A change shows who can see each record in words, with no raw flags or system fields. | `src/lib/changes/readout.test.ts` → "words who can see each record and shows no raw flags or system fields" | unit |
+| 2.17-c | Pending previews, newest first. | `tests/db/pending-preview.test.ts` → "lists open previews newest first, with counts" | db |
+
+## 3.1 The one shared save
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 3.1-a | A preview writes nothing; the apply writes one changeset. | `tests/db/agent-changes.test.ts` → "previews a change without writing it, then applies it with a changeset" | db |
+| 3.1-b | A preview token works once. | `tests/db/agent-changes.test.ts` → "works once" | db |
+| 3.1-c | A token expires, and works only for its own user. | `tests/db/agent-changes.test.ts` → "refuses an expired token and another user's token" | db |
+| 3.1-d | The apply is all or nothing. | `tests/db/agent-changes.test.ts` → "rolls back the whole apply when one edit fails" | db |
+| 3.1-e | A `ref` lets a later edit point at a record made in the same save. | `tests/db/admin-save.test.ts` → "creates a segment and a record that points at it in one save" | db |
+| 3.1-f | The changeset records the user, the path, the evidence and one item per record. | `tests/db/admin-save.test.ts` → "writes one ADMIN changeset with the user, the evidence and the items" | db |
+| 3.1-g | A slug follows a rename or a new date in the same save, and the old address forwards in one hop. | `tests/db/slugs.test.ts` → "renames a work and changes a show's date: both slugs follow, and every old address forwards in one hop" | db |
+| 3.1-h | A note stays while another record still uses it (item 103). | `tests/db/show-editor.test.ts` → "keeps a removed note that another record still uses" | db |
+| 3.1-i | A delete takes everything that hangs from the record, all the way down, in one changeset. | `tests/db/row-moves.test.ts` → "deletes a row whose lineup entries have instruments, a note and a citation, in one changeset" | db |
+| 3.1-j | Moving a row to another set changes its set and its place only. | `src/lib/shows/draft-moves.test.ts` → "a row moved to another set changes its set, its place and nothing else" | unit |
+| 3.1-k | A setbreak makes a new set and moves the rows into it, in one changeset. | `src/lib/shows/draft-moves.test.ts` → "a setbreak makes a new set and moves the rows into it in the same changeset" | unit |
+| 3.1-l | Joining sets moves the rows to the end of the set above and deletes the set. | `src/lib/shows/draft-moves.test.ts` → "joins a set with the set above: its rows go to the end of that set and the set is deleted" | unit |
+| 3.1-m | No citation is written from the save's evidence (item 109). | — | |
+| 3.1-n | A pasted setlist becomes rows; an unmatched title is flagged. | — | |
+
+## 3.2 The rules every save enforces
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 1 | The record's `rev` is the one the edit read; otherwise nothing is written and both versions show. | `tests/db/admin-save.test.ts` → "writes nothing and returns both versions when the rev is stale" | db |
+| 2 | Every fact record has its own `Entity` row and is deleted through it. | `tests/db/agent-changes.test.ts` → "removes the entity row of a deleted record in the same transaction" | db |
+| 3 | A delete leaves nothing pointing at the record. | `tests/db/agent-changes.test.ts` → "refuses to delete a segment that still has a reference, and names the reference" | db |
+| 4 | The save names its evidence, or says "own knowledge". | `src/lib/validation/content.test.ts` → "needs exactly one kind of evidence" | unit |
+| 5 | A distinct order on a date; a time label fills the default time. | — | |
+| 6 | A show's place name is one of its place's names. | — | |
+| 7 | A show has a show type. | — | |
+| 8 | A slug follows its rule, and its old address is kept. | 3.1-g and 2.6-r to 2.6-t | db |
+| 9 | Sets in a show have distinct positions; one main set uses the type "Set". | — | |
+| 10 | An event kind is set only with an event name. | — | |
+| 11 | A set is a flat list: no segment sits inside another. | `tests/db/constraints.test.ts` → "refuses a segment with a parent, on create and on update" | db |
+| 12 | A talk segment names at most one speaker. | — | |
+| 13 | What hangs from a segment belongs to its work. | — | |
+| 14 | A segment's summary is 300 characters or less. | `src/lib/validation/content.test.ts` → "accepts a segment summary up to 300 characters and the recording-played delivery" | unit |
+| 15a | A lineup entry sits at exactly one level. | `tests/db/constraints.test.ts` → "lineup entry: exactly one of band, show, set, segment" | db |
+| 15b | Member dates are only on a band's entries. | `tests/db/constraints.test.ts` → "lineup entry: member dates only at band level" | db |
+| 16 | A bill row belongs to a show and names exactly one act. | `tests/db/constraints.test.ts` → "bill entry: one of show or group, and one of band or person" | db |
+| 17 | A credit on a passage names the passage's own work. | `tests/db/credit-passage.test.ts` → "refuses a passage from a different work" | db |
+| 18 | A work's shown other names are among its other names. | `tests/db/work-names.test.ts` → "rejects a create with a shown name that is not an other name" | db |
+| 19 | No place sits inside itself; a place keeps a name. | `tests/db/constraints.test.ts` → "a place or a segment cannot be its own parent" (only one level deep) | db |
+| 20 | A note is attached to at least one record. | — | |
+| 21 | A list value in use cannot be deleted. | `tests/db/admin-lists.test.ts` → "counts the records that use a value, and refuses to delete it with a plain message" | db |
+| 22 | A source linked to Zotero keeps its title. | `tests/db/agent-changes.test.ts` → "refuses to change the title of a linked source" | db |
+| 23a | An agent writes only the content tables, and may add a list value. | `src/lib/content-access.test.ts` → "lets the tools create exactly the writable group and the lists" | unit |
+| 23b | An agent cannot change or delete a list value. | `src/lib/content-access.test.ts` → "refuses a change or delete of a list value, and allows a delete of a content record" | unit |
+| 23c | An agent cannot write a field marked `AGENT-READ-ONLY`. | `src/lib/visibility/private-fields.test.ts` → "holds every field the schema marks AGENT-READ-ONLY, and the agent's tools refuse exactly those" | unit |
+| 23d | One agent call holds about 50 edits. | `tests/db/write-roles.test.ts` → "still stops an agent at 50 edits" | db |
+| 23e | The role decides the path: an agent cannot pass as the admin. | `tests/db/write-roles.test.ts` → "does not let an agent pass itself off as the admin" | db |
+| db | The database refuses a delete of a record that others point at, and the save says so in words. | `tests/db/constraints.test.ts` → "refuses to delete a record that other records point at" | db |
+| db | A citation names a source, a recording or a contributor. | `tests/db/constraints.test.ts` → "citation: needs a source, a recording or a contributor" | db |
+
+## 3.3 Changesets
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 3.3-a | A preview that is never applied expires; an applied one reads as applied. | `tests/db/pending-preview.test.ts` → "reads an expired preview as expired and an applied one as applied, and lists neither" | db |
+| 3.3-b | Items keep record IDs as plain values, so history outlives a deleted record. | `tests/db/agent-changes.test.ts` → "reads a delete on the Changes page" | db |
+
+## 3.4 Undo
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 3.4-a | Undo reverses a whole changeset, never part of one. | `tests/db/undo.test.ts` → "undoes a whole changeset of several records, never part of one" | db |
+| 3.4-b | An undo is a changeset of its own, and can be undone. | `tests/db/undo.test.ts` → "undoes an undo: the first change applies again and counts as applied" | db |
+| 3.4-c | Undo is refused when a later change touched the same record, and names that change. | `tests/db/undo.test.ts` → "refuses when a later change touched the same record, and names that change" | db |
+| 3.4-d | A deleted record comes back with the same ID. | `tests/db/undo.test.ts` → "brings a deleted record back with the same ID and the old values" | db |
+| 3.4-e | Undo restores the exact previous state: every field, every dependent row, the old addresses, the backlinks. | `tests/db/undo-restore.test.ts` → "brings back every field, every dependent row, the old addresses and the backlinks" | db |
+| 3.4-f | Undo runs through preview and apply. | `tests/db/undo.test.ts` → "works through preview and apply with a token, as the MCP tool does" | db |
+| 3.4-g | An agent cannot undo the admin's change. | `tests/db/write-roles.test.ts` → "refuses an agent's undo of the admin's change, a list value included" | db |
+| 3.4-h | Undo works only while the column names are as they were (item 122). | — | |
+
+## 3.5 The MCP tools
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 3.5-a | The admin and the MCP tools build the same changeset from the same edits. | `tests/db/show-editor.test.ts` → "takes the edits a draft builds in its preview, unchanged" | db |
+| 3.5-b | The import rules page is private and the agent cannot expose, rename or delete it (item 115). | `tests/db/import-rules.test.ts` → "refuses agent edits that expose, rename or delete the page" | db |
+| 3.5-c | Only an agent token opens the MCP tools. | `tests/db/auth.test.ts` → "acts as the agent user and never as an admin" | db |
+
+## 3.6 Bulk replay
+
+Not built (left to later work). No rule to keep.
+
+## 3.7 The imports
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 3.7-a | The legacy import accounts for every old row. | `tests/db/import-legacy.test.ts` → "accounts for every old row" | db |
+| 3.7-b | The old "uncertain" flag becomes a certainty. | `tests/db/import-legacy.test.ts` → "maps the uncertain flags to certainty" | db |
+| 3.7-c | Every record with a page gets a slug; show slugs follow the rule; each old slug forwards in one hop. | `tests/db/import-legacy.test.ts` → "sets show slugs by the rule, fills every missing slug, and forwards each old slug in one hop (HSA-299)" | db |
+| 3.7-d | The import writes no citation and no contributor person (items 119, 120). | `tests/db/import-legacy.test.ts` → "makes no citation and no contributor person (items 119, 120)" | db |
+| 3.7-e | The import writes no private flag on the parts of a private show (Q1). | — (a test asserts the old rule; see *Open points*) | |
+| 3.7-f | The import rules page comes from the rules file and keeps the curator's edits. | `tests/db/import-rules.test.ts` → "takes its body from the rules file, replaces only the placeholder, and keeps edited text (HSA-219)" | db |
+| 3.7-g | The ten spurious shows with no show type get "public performance". | — (a test asserts the old rule; see *Open points*) | |
+| 3.7-h | No show groups: each becomes an event name and kind on its shows. | — (tests assert the old rule; see *Open points*) | |
+| 3.7-i | The credits guide page gets the names of the old site's contributors. | — | |
+| 3.7-j | A reported reviewed fix that matched nothing is listed; one that applied is not (HSA-205). | `tests/db/import-legacy.test.ts` → "reports a reviewed fix that matched nothing, and not one that applied (HSA-205)" | db |
+| 3.7-k | The reviewed list's show certainties apply, and the show leaves list 15 (item 129). | `tests/db/import-legacy.test.ts` → "applies the reviewed show certainties and takes the show off list 15 (item 129)" | db |
+| 3.7-l | A reviewed work certainty and played certainty reach a segment (items 126, 129). | `tests/db/import-legacy.test.ts` → "applies a reviewed work certainty and played certainty to a segment (items 126, 129)" | db |
+| 3.7-m | An uncertain song stays a work; the certainty of its other segments is left alone (item 105). | `tests/db/import-legacy.test.ts` → "keeps an uncertain song as a work and leaves its other segments' certainty alone (item 105)" | db |
+| 3.7-n | The reviewed list's stage-talk fixes apply (items 64, 111, 128). | `tests/db/import-legacy.test.ts` → "applies the stage-talk fixes from review list 03 (items 64, 111, 128)" | db |
+| 3.7-o | The reviewed list adds a tease before a performance and a quote after it (review list 18). | `tests/db/import-legacy.test.ts` → "adds a tease before a performance and a quote after it, as fragments (review list 18)" | db |
+| 3.7-p | Note lists feed quotes and teases that Hunter does not play. | `tests/db/import-legacy.test.ts` → "feeds the new note lists: quotes and teases, reported, Hunter does not play; an album note stays a note" | db |
+| 3.7-q | Hunter is absent for the shows and segments of the lineup rule (solo Hunter). | `tests/db/import-legacy.test.ts` → "drops a lineup row that repeats the band, keeps an exception, and marks the others absent for solo Hunter" | db |
+| 3.7-r | A reviewed credit marked with "?" is possible (review list 08). | `tests/db/import-legacy.test.ts` → "credits a name marked with ? as possible (review list 08)" | db |
+| 3.7-s | A name on the review list makes no credit and is listed (item 121). | `tests/db/import-legacy.test.ts` → "makes no credit for a name on the review list, and lists it (item 121)" | db |
+| 3.7-t | The reviewed list orders a fixed suite's parts (review list 09). | `tests/db/import-legacy.test.ts` → "orders a fixed suite's parts from the reviewed list, with a part no tag names and a new work (review list 09)" | db |
+| 3.7-u | A concept album's tracks follow its suite order (review list 09). | `tests/db/import-legacy.test.ts` → "makes a concept album's tracks from its suite order, keeping a track number it has (review list 09)" | db |
+| 3.7-v | The reviewed list corrects an interview show's content type and gives its show type. | `tests/db/import-legacy.test.ts` → "makes no interview of a show whose content type the reviewed list corrects, and takes its show type from the list" | db |
+| 3.7-w | An interview show gets the type Interview (item 96). | `tests/db/import-legacy.test.ts` → "gives an interview show the type Interview, whatever its old event type (item 96)" | db |
+| 3.7-x | A season date loses its month; a time of day moves to the time label (item 22). | `tests/db/import-legacy.test.ts` → "clears the month of a season date and moves a time of day to the time label (item 22)" | db |
+| 3.7-y | The sets of a Poetry Reading show get the Reading set type (item 16). | `tests/db/import-legacy.test.ts` → "gives the sets of a Poetry Reading show the Reading set type (item 16)" | db |
+| 3.7-z | An imported show is not public in any public read (item 120). | `tests/db/import-legacy.test.ts` → "is not public in any public read of a show (item 120)" | db |
+| 3.7-aa | A contributor line leaves the public note for the show archive (items 119, 120). | `tests/db/import-legacy.test.ts` → "moves a contributor line out of the public note and into the show archive (items 119, 120)" | db |
+| 3.7-ab | An interview's segment takes the show's private setting. | `tests/db/import-legacy.test.ts` → "puts an interview in the show's existing set, and gives its segment the show's private setting" | db |
+| 3.7-ac | The import writes the agent import rules page private (HSA-219). | `tests/db/import-legacy.test.ts` → "writes the agent import rules page from the rules file, private (HSA-219)" | db |
+| 3.7-ad | Every old slug gets an address. | `tests/db/import-legacy.test.ts` → "makes an address for every old slug" | db |
+| 3.7-ae | A festival edition is named as billed without its year; the year stays in its address (HSA-191). | `tests/db/import-legacy.test.ts` → "names a festival edition as billed, without its year, and keeps the year in its address (HSA-191)" | db |
+| 3.7-af | The reviewed list is read; a credit fix applies only on its own song. | `scripts/import-legacy/name-fixes.test.ts` → "finds a credit fix only on its own song" | unit |
+| 3.7-ag | A reviewed fix counts as used when a lookup finds it or it is marked by hand; the rest are listed (HSA-205). | `scripts/import-legacy/name-fixes.test.ts` → "counts a lookup that finds an entry, or a use marked by hand, and lists the rest" | unit |
+| 3.7-ah | A stage-talk fix keeps the old text as words as heard, or as the summary. | `scripts/import-legacy/name-fixes.test.ts` → "keeps the old text as the words as heard, or as the summary" | unit |
+| 3.7-ai | A stage-talk fix splits a row into pieces found in order. | `scripts/import-legacy/name-fixes.test.ts` → "splits a row into pieces found in order, and stops on a passage that is missing" | unit |
+| 3.7-aj | A credit marked with "?" is split off as possible (review list 08). | `scripts/import-legacy/rules.test.ts` → "credits a name marked with ? as possible" | unit |
+| 3.7-ak | A season date and a time of day are read from the written date (item 22). | `scripts/import-legacy/rules.test.ts` → "reads season dates and a time of day in the written date" | unit |
+
+## 3.8 Server drafts
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 3.8-a | A draft that is out of date shows as a conflict before the review step. | `tests/db/show-editor.test.ts` → "lets the editor change a show that an MCP edit changed, and sees an MCP edit made after the draft began as a conflict" | db |
+| 3.8-b | A draft saved on one device loads on another. | — | |
+
+## Browser smoke set
+
+Each page type loads once in a real browser. Most of these tests also run the accessibility scan
+and the sideways-scroll check. The leak test stays at the database level (2.2-a).
+
+| Page type | Kept test |
+|---|---|
+| Home, about, contact, credits | `tests/e2e/public-site-pages.spec.ts` → "${path} has one h1, no violations and no sideways scroll" |
+| Show list; sitemap | `tests/e2e/public-show-list.spec.ts` → "the plain list is indexed and in the sitemap with the year pages" |
+| Year and month pages; a real 404 | `tests/e2e/public-show-list.spec.ts` → "a year page lists the year by month; addresses that are not a period are a 404" |
+| Show page, Show view | `tests/e2e/public-show.spec.ts` → "has no WCAG 2.2 AA violations and no sideways scroll" |
+| Show page, Details view | `tests/e2e/public-show.spec.ts` → "the Details view has no WCAG 2.2 AA violations and no sideways scroll" |
+| Show page, Sources view | `tests/e2e/public-show.spec.ts` → "the Sources view has no WCAG 2.2 AA violations and no sideways scroll" |
+| Song list | `tests/e2e/public-songs.spec.ts` → "the song list has no WCAG 2.2 AA violations and no sideways scroll" |
+| Song page | `tests/e2e/public-songs.spec.ts` → "the song page has no WCAG 2.2 AA violations and no sideways scroll" |
+| Place list | `tests/e2e/public-places.spec.ts` → "the place list has no WCAG 2.2 AA violations and no sideways scroll" |
+| Place pages | `tests/e2e/public-places.spec.ts` → "the place pages have no WCAG 2.2 AA violations and no sideways scroll" |
+| Band list | `tests/e2e/public-bands.spec.ts` → "the band list has Hunter's own bands and the bands he sat in with, with counts" |
+| Band and person pages | `tests/e2e/public-bands.spec.ts` → "the band and people pages have no WCAG 2.2 AA violations and no sideways scroll" |
+| People list | `tests/e2e/public-bands.spec.ts` → "the people list searches and sorts in the address, and has no WCAG violations" |
+| Search | `tests/e2e/search.spec.ts` → "the search page has no WCAG 2.2 AA violations and no sideways scroll" |
+| Old addresses: a real 301, 410 and 302 | `tests/e2e/addresses.spec.ts` → "an old address gives one 301, a deleted record 410, a placeholder 302" |
+| Feed | `tests/e2e/smoke.spec.ts` → "/rss.xml answers with a valid empty RSS feed" |
+| Health check | `tests/e2e/smoke.spec.ts` → "health check reports ok" |
+| Every admin page | `tests/e2e/admin-design.spec.ts` → "every admin page has no violations and no sideways scroll" |
+| Admin sign-in page | `tests/e2e/admin-auth.spec.ts` → "the sign-in page offers Google and a passkey, and passes axe" |
+| MCP endpoint | `tests/e2e/agent-mcp.spec.ts` → "tells a new client to read the import rules, serves them, and shows an edit at once" |
+
+## Outside sections 2 and 3: proposed to keep
+
+These tests prove no rule of sections 2 and 3, but each guards sign-in, security, the build or the
+test setup. The ticket says to delete them. I propose to keep them; strike any row to delete it.
+
+| Area | Kept test | Level |
+|---|---|---|
+| Auth: closed sign-up | `tests/db/auth.test.ts` → "refuses to create a user and writes no row" | db |
+| Auth: tokens are stored only as a hash | `tests/db/auth.test.ts` → "stores only the hash" | db |
+| Auth: a revoked token stops at once | `tests/db/auth.test.ts` → "refuses a revoked token at once" | db |
+| Auth: wrong tokens are rate limited | `tests/db/auth.test.ts` → "limits wrong tokens for each client, then refuses even a valid one" | db |
+| Auth: the last admin cannot be removed | `tests/db/auth.test.ts` → "refuses to remove the last admin" | db |
+| Auth: Google must have verified the email | `src/lib/sign-in-policy.test.ts` → "refuses a Google account whose email Google did not verify" | unit |
+| Auth: every admin page sends a signed-out visitor to sign in | `src/app/admin/admin-pages.test.ts` → "%s sends the visitor to sign in and reads no data" | unit |
+| Auth: an action checks the role before it runs | `src/lib/actions.test.ts` → "refuses the wrong role and does not run the call" | unit |
+| Auth: sign in with Google (fake) | `tests/e2e/admin-auth.spec.ts` → "a user an admin added signs in" | e2e |
+| Auth: sign in with a passkey | `tests/e2e/passkey.spec.ts` → "a signed-in user adds a passkey, then signs in with it" | e2e |
+| Security headers on every response | `tests/e2e/admin-auth.spec.ts` → "every response has the security headers" | e2e |
+| An unknown error hides its details | `src/lib/errors.test.ts` → "hides the details of an unknown error and logs it" | unit |
+| Structured data cannot close its script tag | `src/lib/data/wording/shows.test.ts` → "escapes < so a value cannot close the script tag" | unit |
+| The CI speed check (architecture 6.6) | `tests/db/realistic-archive.test.ts` → "times every public page data load against the design's budgets" | db |
+| Tests never touch a database whose name does not end in `_test` | `tests/support/assert-test-database.test.ts` → "refuses the dev, staging and production databases" | unit |
+| The generated content model matches the schema | `scripts/content-model/content-model.test.ts` → "matches the Prisma schema (run `npm run db:content-model` after a schema change)" | unit |
+| The module catalogue names real paths | `scripts/guardrails/catalogue.test.ts` → "names only paths that exist, and every row has a module and a check" | unit |
+| The copy detector finds a new copy | `scripts/guardrails/copies.test.ts` → "fails on a planted copy that is not in the baseline" | unit |
+| Lint: folder boundaries | `scripts/guardrails/lint-rules.test.ts` → "fails on a planted import from another type's folder" | unit |
+| Lint: visibility and stats flags stay in their folders | `scripts/guardrails/lint-rules.test.ts` → "fails on isPublic and includeInStats outside their folders" | unit |
+| Lint: date comparisons stay in the order module | `scripts/guardrails/lint-rules.test.ts` → "fails on a date-part comparison, range or sort" | unit |
+| Lint: name sorts stay in the order module | `scripts/guardrails/lint-rules.test.ts` → "fails on a name sort outside the order folders (HSA-270)" | unit |
+| Lint: raw SQL stays in the foundation folders | `scripts/guardrails/lint-rules.test.ts` → "fails on $queryRaw and Prisma.sql outside the foundation folders" | unit |
+| The pull request description has the shared-modules line | `scripts/pr-body.test.ts` → "refuses to open a PR without the shared-modules line, before it calls GitHub" | unit |
+| The agent run claims only a Ready ticket | `tests/support/claim-ticket.test.ts` → "stops the run, changing nothing, when the ticket is not Ready" | unit |
+| The agent queue starts one run at a time | `tests/support/next-ready-ticket.test.ts` → "starts nothing when another ticket run is waiting or running" | unit |
+| The reviewed list's mistakes are reported before an import | `scripts/import-legacy/name-fixes.test.ts` → "reports the mistakes that would make the import skip or misread a fix" | unit |
+
+## Open points
+
+1. **Rules with no test.** 30 rows above show "—". The pruning added no test, so these stay
+   untested.
+2. **Tests of an old rule.** Four import tests asserted what the design has since replaced
+   (the errata show, the two show-group tests and the private-show test). They are deleted.
+3. **The legacy import** keeps 26 of its 88 database tests and 6 helper unit tests (rows 3.7-a to
+   3.7-ak). It keeps each test of a reviewed decision. The tests that only proved a mapping detail
+   are deleted. Decision D12 will change the import.
+4. **The leak test** stays at the database level, where it checks every public page's data load.
+   No browser test checks a page's HTML for private text.
+5. **Support files that no test imports** but a config uses stay:
+   `tests/support/fake-google-server.ts` (started by `playwright.config.ts`).
+6. **No component test is kept.** `npm run test:component` runs with `--passWithNoTests`.
+7. **`docs/CONVENTIONS.md`** named some deleted tests. Where a rule has no kept test, the entry now
+   says "unchecked: no kept test".

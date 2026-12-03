@@ -92,11 +92,11 @@ there. Add the row in the ticket that builds the module.
 | Setlist: a show's segments as flat rows, the runs of joined rows, the song numbers, the compact setlist, the improvised pieces | `src/lib/data/setlist/` (`forShow` and `flatRows` for the rows, on `visibleWhere` and the counting module's `countedIn`; `runs`; `numberSongs` and `countSongs` in `numbers.ts`, from the counting marks; `compactSetlist` in `compact.ts`, once per run; `improvisedPieces`). The words of the rows are in `src/lib/shows/` (`setlist.ts`, `details.ts`) | `tests/db/setlist.test.ts`; `src/lib/data/setlist/runs.test.ts`, `numbers.test.ts`, `compact.test.ts`; `tests/db/realistic-archive.test.ts` (the numbers equal `countedIn` on every show); `tests/db/constraints.test.ts` (the database refuses a nested segment); the speed report |
 | Show list: which shows a list holds, from which filters, in which order | `src/lib/data/shows/public-list.ts` (`filterShows`, on the show index, the counting module's `countedShowIds` and `setBandPairs`, `showsWithPlays` and `loadLineupFacts`; the text filters are in `public-list-find.ts`; the place tree is `visiblePlacesInside` in `src/lib/data/places.ts`; a date test is `liesWithin` and `fallsOnDay` in `src/lib/order/date-range.ts`) | `tests/db/public-show-list.test.ts`; `tests/db/agreement.test.ts` |
 | Address: the path of a record, what a public path answers (record, one 301, 410, date range, not found), the slug of a record, and the old path kept when a slug changes | `src/lib/data/addresses/` (`pathFor` and `urlFor` in `paths.ts`, no database; `resolve` in `resolve.ts`, on `visibleWhere` and the `Address` table; `slugFor` in `slugs.ts`, the one slug rule, no database, used by the save and by the legacy import's `step-slugs.ts`; `followSlug` in `follow.ts`, which `writeEdits` calls when a show's date or label or a record's name changes, and `place-slugs.ts` for a place's names; `keepOldPath` in `keep-old.ts`, in the same transaction as a slug change). `parseEdits` refuses a typed slug. `publicHref` in `src/lib/record-links.ts` is `pathFor` under its old name. The proxy (`src/proxy.ts`) answers every record page, old address and placeholder through `resolve` | `src/lib/data/addresses/paths.test.ts`, `slugs.test.ts`; `tests/db/addresses.test.ts`, `tests/db/slugs.test.ts`; `tests/db/import-legacy.test.ts` |
-| Wording: how a stored value reads (dates, certainty, delivery, extent, cut marks, counts, summaries, citations, passages) | `src/lib/data/wording/` (`dates.ts`: `dateWords`, `publicDate`, `isoDateText`, `dateInWords`, `shortDate`, `certaintyNote`; `shows.ts`, `review.ts`, `citations.ts`, `passages.ts`, `songs.ts`, `places.ts`, `people.ts`). Each phrasing is written once. Pure: no database | `src/lib/data/wording/shows.test.ts`, `review.test.ts`, `songs.test.ts`, `places.test.ts`, `people.test.ts`, `passages.test.ts`; lint (rule identifiers: the show-status and extent values only here and in the counting folders and the listed files) |
+| Wording: how a stored value reads (dates, certainty, delivery, extent, cut marks, counts, summaries, citations, passages) | `src/lib/data/wording/` (`dates.ts`: `dateWords`, `publicDate`, `isoDateText`, `dateInWords`, `shortDate`, `certaintyNote`; `shows.ts`, `review.ts`, `citations.ts`, `passages.ts`, `songs.ts`, `places.ts`, `people.ts`). Each phrasing is written once. Pure: no database | `src/lib/data/wording/shows.test.ts`, `songs.test.ts`, `passages.test.ts`; lint (rule identifiers: the show-status and extent values only here and in the counting folders and the listed files) |
 | Labels: what a record is called, the name a show used for its place, the place line with its chain, the show title, the record card | `src/lib/data/labels/` (`placeNameUsed`; `placeLine` with `placeChain` in `place-chain.ts`; `showLabelOf`; `showTitle`, `showDateLine`, `eventLabel`; `recordCard`, which links through `pathFor` of the addresses module; `workTitleWithWriters` and `listTitles` in `work-title.ts`: where a song is picked from a list of matches, a title that another work shares adds the writers' last names or "traditional". Only `matchNames` of the search module and the public song list call them; setlists and record pages keep the plain title) | `src/lib/data/labels/labels.test.ts`; `tests/db/public-show.test.ts`; `tests/db/same-title.test.ts` |
 | Membership: who is in the lineup, who sang | `src/lib/membership/` (pure: `lineupState`, `inLineup` and `memberCovers` for the lineup, in which Hunter is a member of every show of his own bands whatever his member dates say; `singersOf` for who sang: the segment's vocal entries, else the work's default singer when in the lineup, else Hunter). `src/lib/data/membership/` reads what the rules need (`defaultSingersOf`), gives a show page its derived singers (`singersForSegment`) and a person's "sang" list (`sangAt`). `appearancesOf` (`src/lib/people/appearances.ts`) and the show page's `buildLineup` both call `memberCovers`; `loadLineupFacts` (counting module) reads the lineup entries | `src/lib/membership/lineup.test.ts`, `singers.test.ts`; `src/lib/people/appearances.test.ts`; `tests/db/membership.test.ts` |
 | Text: Markdown and wikilinks on public pages. A link to a public record goes to its address today; a private, missing or unknown target is plain words | `src/lib/data/text/` (`renderText` and `resolveLinks` in `render.ts`, on `visibleWhere`, `orderedShowIds` and `pathFor`; `replaceWikilinks` and `wikilinksOf` in `rewrite.ts`, no database). The component `PublicText` (`src/components/ui/public-text.tsx`) is the one way a public page shows a note or page text; `MarkdownBody` with `links` makes a Markdown link live | `src/lib/data/text/rewrite.test.ts`; `tests/db/text.test.ts` |
-| Search: which records a typed text finds, by name (other names, match spellings, accents, case) and by date; every public show, marked when it does not count | `src/lib/data/search/` (`matchNames` in `names.ts`, the one name rule, one SQL query, for a `viewer` and a `scope`; `holdsName` in `fold.ts`, the same rule on rows a page holds; `foldSql` is `foldName` of `src/lib/fold-name.ts` in SQL; `parseDate` in `dates.ts`, no database; `suggest` for the header box, one query and none for a date; `find` for the results page; `showResults` in `shows.ts`, public shows with their notice from `uncountedShowFacts` of the counting module and `showNotice` of the wording module). The public show list's text filters, the admin pickers and lists, the setlist's title field and the MCP `search_records` match names through it. A list page's own search box over rows it holds uses `holdsName` | `src/lib/data/search/dates.test.ts`; `tests/db/search.test.ts` (accent, other name, match spelling, each date form, a private record never found, one query for `suggest`); `tests/db/search-records.test.ts`, `tests/db/picker.test.ts`, `tests/db/setlist-rows.test.ts`, `tests/db/public-show-list.test.ts`; lint (raw SQL only in the foundation folders, which now include `src/lib/data/search/`) |
+| Search: which records a typed text finds, by name (other names, match spellings, accents, case) and by date; every public show, marked when it does not count | `src/lib/data/search/` (`matchNames` in `names.ts`, the one name rule, one SQL query, for a `viewer` and a `scope`; `holdsName` in `fold.ts`, the same rule on rows a page holds; `foldSql` is `foldName` of `src/lib/fold-name.ts` in SQL; `parseDate` in `dates.ts`, no database; `suggest` for the header box, one query and none for a date; `find` for the results page; `showResults` in `shows.ts`, public shows with their notice from `uncountedShowFacts` of the counting module and `showNotice` of the wording module). The public show list's text filters, the admin pickers and lists, the setlist's title field and the MCP `search_records` match names through it. A list page's own search box over rows it holds uses `holdsName` | `src/lib/data/search/dates.test.ts`; `tests/db/search.test.ts` (accent, other name, match spelling, each date form, a private record never found, one query for `suggest`); `tests/db/search-records.test.ts`, `tests/db/public-show-list.test.ts`; lint (raw SQL only in the foundation folders, which now include `src/lib/data/search/`) |
 | Records: one read per record kind, once per request | `getPublicShow`, `getPublicWorkPage`, `getPublicPlacePage`, `getPublicBandPage` and `getPublicPersonPage` in `src/lib/data/public/`. Each wraps its read in React `cache`, so `generateMetadata` and the page share one read; the two call it with the same arguments | `tests/db/membership.test.ts` (the second call runs no query) |
 
 ## 1. Where code goes
@@ -211,7 +211,7 @@ forms and list pages, and each copy drifted.
   country), so a city lists the shows at its venues. Use `countShowsInPlace` in
   `src/lib/data/places.ts` (one recursive query) or the same `WITH RECURSIVE` tree; never
   `_count.shows` on a place alone. Where it helps, also show the shows attached directly.
-  (test: `tests/db/places-rollup.test.ts`)
+  (unchecked: no kept test)
 - **`defineRoute` (API routes)** — built in `src/lib/api.ts` (HSA-33), except Zod parsing of input, which the first route with input adds. The same
   steps for route handlers: parse params, query and body with Zod, check the role, set
   `Cache-Control`, map errors with `toErrorBody`. (review)
@@ -396,8 +396,7 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   through `getImportRulesForAdmin` (`src/lib/data/guide-pages.ts`), which ignores the public
   mark, after `requireAdminPage()`. `MarkdownBody` (`src/components/ui/markdown-body.tsx`)
   renders the markdown in a server component. It never parses raw HTML, and links and images
-  show as text. The page is read-only. (test: `tests/db/import-rules-admin.test.ts`,
-  `src/components/admin/import-rules-view.test.tsx`, `tests/e2e/agent-mcp.spec.ts`)
+  show as text. The page is read-only. (test: `tests/e2e/agent-mcp.spec.ts`)
 - **Six tools.** `preview_changes`, `undo` and `apply_changes` write (`undo` only previews; `apply_changes` applies it). `get_record`, `search_records`
   and `get_import_rules` read. `search_records` finds a record before the agent cites or edits it
   (item 42). It matches names, titles, other names, match spellings and external IDs by part of the text. It matches `key`, Zotero key and `legacyId` by the whole text, ignoring case.
@@ -503,7 +502,7 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   with the single key `ref`, on a relation field, is a ref (`tests/db/undo-restore.test.ts`). Two entry points call it: the Changes page
   (an Undo link, then `/admin/changes/[id]/undo` lists what will change, and a Confirm button
   applies it) and the MCP `undo` tool (a preview with a token; `apply_changes` applies it).
-  (test: `tests/db/undo.test.ts`, `tests/e2e/admin-undo.spec.ts`, `tests/e2e/agent-mcp.spec.ts`)
+  (test: `tests/db/undo.test.ts`, `tests/e2e/agent-mcp.spec.ts`)
 - **Pending preview page.** `/admin/changes/pending/[id]` shows an open preview as cards, with
   the shared `ReadoutView` (`src/components/admin/readout-view.tsx`). `/admin/changes/pending`
   lists the open previews, newest first, each with its stored counts. The changeset keeps only
@@ -571,15 +570,14 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   is also refused by the data layer. A field that code reads (`ReferenceKind.ruleKey`) is
   read-only. Only the ADMIN path may update or delete a list value: `parseEdits` and
   `writeRefusal` take the path, and the MCP tools keep refusing it (section 11). Fixed lists
-  (enums) have no page. (test: `src/lib/lists/*.test.ts`, `tests/db/admin-lists.test.ts`,
-  `tests/e2e/admin-lists.spec.ts`)
+  (enums) have no page. (test: `src/lib/lists/*.test.ts`, `tests/db/admin-lists.test.ts`)
 - **Admin pages and navigation** (HSA-178). `src/lib/admin-nav.ts` lists every admin page once;
   the navigation bar and the admin home both read it, so a new page is one new entry. The home
   page shows the five latest changes. Every admin page, old and new, has this shape: the default
   export is a `Suspense` around an inner component, and the inner component starts with
   `await requireAdminPage();` before it awaits anything that reads data (section 10). The users
   and tokens pages follow it too. Each page has a signed-out e2e test that checks the raw
-  response holds no record data. (test: `tests/e2e/admin-v1.spec.ts`, `admin-lists.spec.ts`)
+  response holds no record data. (unchecked: no kept test)
 - **Catalogue lists** (works, people, bands, places). One generic page,
   `src/app/admin/[kind]/page.tsx`, driven by `src/lib/entity-lists.ts` and
   `src/lib/data/entity-lists.ts`: a search box, a sort and 50 rows to a page. Name sorts ignore
@@ -611,8 +609,7 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   show's notes. `src/lib/shows/draft-ops.ts` holds what the editor does to the draft, as pure
   functions. A moved segment changes only its own `sortKey`. A spoken segment hides extent and portion. A work picker shows each work's variants.
   `RecordPicker` searches by name through `searchPickerAction`, which is read-only and ADMIN only.
-  (test: `tests/db/show-editor.test.ts` including the MCP preview of a draft's edits,
-  `src/lib/shows/draft.test.ts`, `tests/e2e/admin-v1.spec.ts`)
+  (test: `tests/db/show-editor.test.ts` including the MCP preview of a draft's edits)
 - **Setlist rows** (HSA-225). A segment is one row: its number, a title field, chips, the segue
   button and, when the segment has lyrics, one grey line. The state of a row comes from
   `rowState` (`src/lib/shows/setlist-row.ts`): blank, unresolved (a typed title that no work
@@ -634,8 +631,7 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   the default: a delivery other than the work's default (a work with none is sung), an extent
   other than complete, a cut at the start or end, gaps, a guest and a lead singer. The lyrics
   line (`lyricsLine`) lists passages, motifs and new words, read-only; the "Lyrics ›" link comes
-  with the lyrics screen. (test: `src/lib/shows/draft-rows.test.ts`, `src/lib/fold-name.test.ts`,
-  `tests/db/setlist-rows.test.ts`, `tests/e2e/setlist-rows.spec.ts`)
+  with the lyrics screen. (test: `src/lib/fold-name.test.ts`)
 - **Row actions** (HSA-226). A row keeps only the frequent controls: a tick box, a drag handle,
   the segue button, ↑, ↓ and × (delete, `row-controls.tsx`). One "⋯" menu holds the rest
   (`row-menu.tsx`, a real menu button: Enter, Space and ↓ open it, ↑ ↓ Home End move, Escape
@@ -660,14 +656,12 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   and variants, vocal entries, lineup entries, citations, notes). The change for a deleted row
   deletes those records first and the row last, so the shared save writes all of it in one
   changeset. A note that no other record uses goes too. A row's lyrics move and delete with the
-  row. (test: `src/lib/shows/draft-moves.test.ts`, `tests/db/row-moves.test.ts`,
-  `tests/e2e/row-actions.spec.ts`)
+  row. (test: `src/lib/shows/draft-moves.test.ts`, `tests/db/row-moves.test.ts`)
 - **Old-site data in the editor** (HSA-261). `getShowEditData` reads `Show.legacyData` and
   `legacyParts` (`src/lib/shows/legacy-view.ts`) turns it into labelled parts: contributor
   credits, the raw entries, old private notes, the original billing text and the etree show ID.
   `LegacyPanel` shows them read-only beside the setlist. A show with none draws no box. Only the
-  admin editor reads this; no public read selects it. (test: `src/lib/shows/legacy-view.test.ts`,
-  `tests/e2e/show-edit-legacy.spec.ts`)
+  admin editor reads this; no public read selects it. (unchecked: no kept test)
 - **Not built yet:** undo from the admin (the changeset keeps `before`), deletes from most admin
   screens (the show editor deletes only a bill entry and a note's link), editors for works,
   people, bands and places, lineups, vocals, recordings and citations in the show editor, and
@@ -726,7 +720,7 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   heard when its `wordsPublic` is true, with the summary above them. With no public words it shows
   the summary alone; with neither it shows only the label. One query reads them for the talk
   segments only (`getPublicTalkWords`, flag in the `where`). The words of a song stay in the
-  Details view. (test: `tests/db/talk-words.test.ts`, `tests/e2e/show-talk-words.spec.ts`)
+  Details view. (unchecked: no kept test)
 - **A name of a related record** (band, place, work, person) shows only when that record is public
   (`publicName`, `isShown`). A private work gives the row "Title not public".
 - **A set is a flat list** (HSA-294, item 148). There are no containers: no segment has a parent,
@@ -876,11 +870,10 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   four digits but is no real period a 404, and sends `/shows?date=<period>` with no other filter
   to the period page. A show is in a period when its whole known date lies inside it (`liesWithin`, section 4): a show dated
   "1978" is in `/1978`, not in `/1978-05`. No top-level path, old or new, may start with four
-  digits (test: `period.test.ts` reads `src/app`). **Today's shows** (A2.7) are on the home page:
+  digits (unchecked: no kept test). **Today's shows** (A2.7) are on the home page:
   the date in New York time (`TODAY_TIME_ZONE`), at most ten cards and a link to `/shows?on=`. The
   sitemap lists `/shows` and each year page. (test: `tests/db/public-show-list.test.ts`,
-  `tests/e2e/public-show-list.spec.ts`, `src/lib/shows/period.test.ts`,
-  `src/lib/shows/show-list.test.ts`, `src/lib/data/setlist/compact.test.ts`)
+  `tests/e2e/public-show-list.spec.ts`, `src/lib/data/setlist/compact.test.ts`)
 
 - **Work names** (item 142). A work has three kinds of name. `otherNames` lists all other names,
   shown or not. `shownOtherNames` is the "show on the page" switch: the names in it, which must
@@ -902,7 +895,7 @@ names a record or shows a count of records, it links to it.
   site it opens the public page. (review)
 - **A count of records is a link to the list of those records.** The list is a page with the
   filter set. For example, the number of shows at a place opens the shows list filtered by that
-  place, with the roll-up of section 4. (review; test: `tests/e2e/internal-links.spec.ts`)
+  place, with the roll-up of section 4. (review)
 - **Plain text only where no page exists yet.** When the page arrives, the link follows. (review)
 - **Link text says what it opens** (WCAG 2.2, link purpose). A count link whose words are only
   "3 shows" adds a visually hidden phrase, for example ", open the list of shows here and inside".
@@ -912,18 +905,18 @@ names a record or shows a count of records, it links to it.
   record address by hand. A type with no page gives `null`, and `RecordLink`
   (`src/components/admin/ui/components.tsx`) then shows plain text. A new page for a record type
   adds one line to the helper, and every page that names the record links to it.
-  (test: `src/lib/record-links.test.ts`)
+  (unchecked: no kept test)
 - **The shows list filters.** `/admin/shows` takes `place` (with roll-up; `direct=1` keeps only
   the shows attached to the place itself), `band` and `work` (shows with a segment of the work).
   The page names each filter and links to its record.
 - **Counts of plays count shows.** "Played in", "every time played" and similar counts count
   shows, not segments. A show with two segments of a work (a reprise, a medley that comes back to
   it, two fragments) counts once (user, 2026-11-27). `showsWithWork` in
-  `src/lib/data/shows/list.ts` gives the one `where` that the count and the list share. (test: `tests/db/places-rollup.test.ts`)
+  `src/lib/data/shows/list.ts` gives the one `where` that the count and the list share. (unchecked: no kept test)
 - **The Changes page.** `src/lib/changes/readout-links.ts` finds the links of the readout: the
   record of a card, a field that names a record, and the heading of a group. A record that only a
   preview makes has no page, so it has no link until the changeset is applied. The plain-text
-  preview of an agent never has links. (test: `src/lib/changes/readout-links.test.ts`)
+  preview of an agent never has links. (unchecked: no kept test)
 - **Public pages today.** Shows, songs (works), places, bands and people have a public page. The show
   page links its neighbouring shows, its place, its band, each lineup name and each song with a page
   (Show and Details views); each setlist row has the

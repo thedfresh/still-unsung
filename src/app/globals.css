@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 /* Design tokens, carried over from the design system (docs/design-system in the planning
-   repository) on purpose, not copied rule for rule. Contrast is checked by
-   src/lib/band-theme.test.ts. There is no dark mode: the design system does not define one. */
+   repository) on purpose, not copied rule for rule. Band colors are in
+   src/lib/band-theme.ts. There is no dark mode: the design system does not define one. */
 @theme {
   /* Brand colors. Gold is for fills and large marks. Gold text on white needs gold-darker. */
   --color-gold: #b8913d;

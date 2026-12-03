@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inLineup, lineupState, memberCovers, type LineupEntryFact, type LineupPlace } from "./lineup";
+import { inLineup, lineupState, type LineupEntryFact, type LineupPlace } from "./lineup";
 
 const NONE = { dateYear: null, dateMonth: null, dateDay: null, dateEndYear: null, dateEndMonth: null, dateEndDay: null };
 const BAND = 10;
@@ -26,20 +26,6 @@ const at = (over: Partial<LineupPlace> = {}): LineupPlace => ({
   ...over,
 });
 
-describe("memberCovers", () => {
-  it("follows the member dates for anyone else", () => {
-    expect(memberCovers({ ...NONE, dateYear: 1985, dateEndYear: 1986, isHunter: false }, at({ isHunterBand: true }))).toBe(false);
-    expect(memberCovers({ ...NONE, dateYear: 1985, dateEndYear: 1990, isHunter: false }, at())).toBe(true);
-  });
-
-  it("puts Hunter in every show of his own band, whatever the member dates say", () => {
-    const dated = { ...NONE, dateYear: 1975, dateEndYear: 1976, isHunter: true };
-    expect(memberCovers(dated, at({ isHunterBand: true }))).toBe(true);
-    // At a band that is not his, his member dates apply.
-    expect(memberCovers(dated, at({ isHunterBand: false }))).toBe(false);
-  });
-});
-
 describe("lineupState", () => {
   it("is in for a member on the date and out for one off the dates", () => {
     expect(lineupState(1, [entry({ bandId: BAND, dateYear: 1980 })], at())).toBe("in");
@@ -61,10 +47,5 @@ describe("lineupState", () => {
     expect(lineupState(1, [entry({ setId: 200, absent: true }), entry({ segmentId: 300 })], at())).toBe("in");
     // An entry for another set or segment does not apply.
     expect(lineupState(1, [member, entry({ setId: 201, absent: true })], at())).toBe("in");
-  });
-
-  it("is in for a guest named on the show, and ignores other people's entries", () => {
-    expect(lineupState(1, [entry({ showId: 100 })], at())).toBe("in");
-    expect(lineupState(2, [entry({ showId: 100 })], at())).toBe("out");
   });
 });

@@ -60,33 +60,6 @@ describe("the setlist module: flat rows (HSA-294, item 148)", () => {
     expect(long.map((r) => r.counting)).toEqual(Array(8).fill("played"));
   });
 
-  it("keeps the stored order and the stored joins exactly, and has no children", async () => {
-    const a = await work("A");
-    const b = await work("B");
-    const showId = await addShow({ slug: `order-${tag}`, year: 2002, month: 8, day: 7 });
-    const spec: SongSpec[] = [{ workId: a, joins: true }, { workId: b, joins: true }, { workId: a }, { workId: b, joins: true }, { workId: a }];
-    const { ids } = await seedSet(showId, spec);
-    const [set] = await forShow(showId, db);
-    expect(set.rows.map((r) => [r.id, r.joinsNext])).toEqual(ids.map((id, i) => [id, i < 4 && spec[i].joins === true]));
-    expect(set.rows.every((r) => !("children" in r))).toBe(true);
-  });
-
-  it("carries a join across a private segment and ends the run where the private one stopped", async () => {
-    const a = await work("A");
-    const b = await work("B");
-    const c = await work("C");
-    const showId = await addShow({ slug: `private-${tag}`, year: 1981 });
-    const { ids } = await seedSet(showId, [
-      { workId: a, joins: true },
-      { workId: b, joins: true, isPublic: false },
-      { workId: c, joins: false },
-      { workId: a, joins: true },
-      { workId: b, isPublic: false, joins: false },
-    ]);
-    const [set] = await forShow(showId, db);
-    expect(set.rows.map((r) => [r.id, r.joinsNext])).toEqual([[ids[0], true], [ids[2], false], [ids[3], false]]);
-  });
-
   it("reads the same rows as the show page", async () => {
     const a = await work("A");
     const showId = await addShow({ slug: `same-${tag}`, year: 1982 });
@@ -94,21 +67,5 @@ describe("the setlist module: flat rows (HSA-294, item 148)", () => {
     const page = await getPublicShow(`same-${tag}`, db);
     const [set] = await forShow(showId, db);
     expect(page!.sets[0].segments.map((s) => [s.id, s.joinsNext, s.counting])).toEqual(set.rows.map((s) => [s.id, s.joinsNext, s.counting]));
-  });
-
-  it("reads the largest show (46 segments) quickly: four queries, and well under a page's budget", async () => {
-    const filler = await work("Filler");
-    const showId = await addShow({ slug: `big-${tag}`, year: 1983 });
-    await seedSet(showId, Array.from({ length: 46 }, (_, i) => ({ workId: filler, joins: i % 3 !== 2 })));
-    await forShow(showId, db);
-    const times: number[] = [];
-    for (let i = 0; i < 5; i += 1) {
-      const start = performance.now();
-      const [set] = await forShow(showId, db);
-      times.push(performance.now() - start);
-      expect(set.rows).toHaveLength(46);
-    }
-    // The speed report (tests/db/realistic-archive.test.ts) shows the figure against the 5 ms budget; this only guards a gross slowdown.
-    expect(times.sort((x, y) => x - y)[2]).toBeLessThan(250);
   });
 });

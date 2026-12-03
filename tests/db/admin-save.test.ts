@@ -1,17 +1,15 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
-import { recentEvidence, saveAdminChanges } from "@/lib/data/changes/admin-save";
+import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { listChangesets } from "@/lib/data/changes/list";
-import { previewChanges } from "@/lib/data/changes/preview";
-import { addUser } from "@/lib/data/users";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
 import { resetDatabase } from "../support/reset-database";
+import { seedAdminSegment } from "../support/seed-basics";
 
 const db = getPrisma();
 let admin: CurrentUser;
-let agent: CurrentUser;
 let sourceId: number;
 let setId: number;
 let segmentId: number;
@@ -25,21 +23,7 @@ const own = { ownKnowledge: true };
 beforeEach(async () => {
   await resetDatabase(db);
   await seedLists(db);
-  const adminRow = await addUser({ email: "admin@example.test", role: "ADMIN" });
-  const agentRow = await addUser({ email: "agent@example.test", role: "AGENT" });
-  admin = { id: adminRow.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
-  agent = { id: agentRow.id, email: "agent@example.test", name: null, role: "AGENT", via: "token" };
-  const source = await db.entity.create({ data: { kind: "SOURCE" } });
-  await db.source.create({ data: { id: source.id, key: "k1", title: "Synthetic notebook" } });
-  sourceId = source.id;
-  const show = await db.entity.create({ data: { kind: "SHOW" } });
-  await db.show.create({ data: { id: show.id, dateYear: 1978, dateMonth: 5, dateDay: 23 } });
-  const set = await db.entity.create({ data: { kind: "SET" } });
-  await db.set.create({ data: { id: set.id, showId: show.id, position: 1, setTypeId: (await db.setType.findFirstOrThrow()).id } });
-  setId = set.id;
-  const segment = await db.entity.create({ data: { kind: "SEGMENT" } });
-  await db.segment.create({ data: { id: segment.id, setId, sortKey: "a", delivery: "SPOKEN", summary: "Old text." } });
-  segmentId = segment.id;
+  ({ admin, sourceId, setId, segmentId } = await seedAdminSegment(db));
 });
 afterAll(async () => {
   await db.$disconnect();
@@ -96,81 +80,5 @@ describe("saveAdminChanges", () => {
     const created = await db.segment.findFirstOrThrow({ where: { summary: "Inserted." } });
     expect(await db.citation.count({ where: { entityId: created.id } })).toBe(1);
     expect(await db.changeset.count({ where: { path: "ADMIN" } })).toBe(1);
-  });
-
-  it("says in words when a list value is missing", async () => {
-    const result = await saveAdminChanges(
-      { edits: [{ op: "create", type: "Set", fields: { showId: setId, position: 2, setTypeId: 999999 } }], evidence: own },
-      asUser(admin),
-    );
-    expect(result.status).toBe("blocked");
-    if (result.status === "blocked") expect(result.messages[0]).toContain("does not exist");
-  });
-
-  it("returns every problem of one save: a stale version and a missing list value", async () => {
-    const segment = await db.segment.findUniqueOrThrow({ where: { id: segmentId } });
-    await db.segment.update({ where: { id: segmentId }, data: { summary: "Moved on.", rev: { increment: 1 } } });
-    const result = await saveAdminChanges(
-      {
-        edits: [
-          { op: "update", type: "Segment", id: segmentId, rev: segment.rev, fields: { summary: "Stale." } },
-          { op: "create", type: "Set", fields: { showId: setId, position: 2, setTypeId: 999999 } },
-        ],
-        evidence: own,
-      },
-      asUser(admin),
-    );
-    expect(result.status).toBe("conflict");
-    if (result.status !== "conflict") return;
-    expect(result.messages).toHaveLength(2);
-    expect(result.messages.join("\n")).toContain(`Segment ${segmentId}`);
-    expect(result.messages.join("\n")).toContain("does not exist");
-    expect(await db.changeset.count({ where: { status: "APPLIED" } })).toBe(0);
-  });
-
-  it("names a new place by its first place name, also one made in the same save", async () => {
-    const preview = await previewChanges(admin, {
-      evidence: own,
-      edits: [
-        { op: "create", type: "Place", ref: "place", fields: {} },
-        { op: "create", type: "PlaceName", fields: { placeId: { ref: "place" }, name: "Capitol Theatre", position: 1 } },
-        { op: "create", type: "PlaceName", fields: { placeId: { ref: "place" }, name: "Later Name", position: 2 } },
-      ],
-    });
-    expect(preview.warnings).toEqual([]);
-    const place = preview.items.find((item) => item.type === "Place");
-    expect(place?.label).toBe('Place "Capitol Theatre"');
-  });
-
-  it("refuses a user who is not an admin, and writes nothing", async () => {
-    const segment = await db.segment.findUniqueOrThrow({ where: { id: segmentId } });
-    const input = { edits: [{ op: "update", type: "Segment", id: segmentId, rev: segment.rev, fields: { summary: "Nope." } }], evidence: own };
-    await expect(saveAdminChanges(input, asUser(agent))).rejects.toMatchObject({ code: "forbidden" });
-    await expect(
-      saveAdminChanges(input, async () => {
-        throw new AppError("unauthorized");
-      }),
-    ).rejects.toMatchObject({ code: "unauthorized" });
-    expect(await db.changeset.count()).toBe(0);
-    expect((await db.segment.findUniqueOrThrow({ where: { id: segmentId } })).summary).toBe("Old text.");
-  });
-});
-
-describe("recentEvidence", () => {
-  it("lists the five latest distinct choices of the user and skips own knowledge", async () => {
-    const save = async (evidence: object, n: number) => {
-      const segment = await db.segment.findUniqueOrThrow({ where: { id: segmentId } });
-      await saveAdminChanges(
-        { edits: [{ op: "update", type: "Segment", id: segmentId, rev: segment.rev, fields: { summary: `Text ${n}` } }], evidence },
-        asUser(admin),
-      );
-    };
-    await save(own, 0);
-    for (let n = 1; n <= 7; n++) await save({ sourceId, place: `page ${n % 6}` }, n);
-    const recent = await recentEvidence(admin.id);
-    expect(recent).toHaveLength(5);
-    expect(recent[0].evidence).toEqual({ sourceId, place: "page 1" });
-    expect(new Set(recent.map((r) => r.label)).size).toBe(5);
-    expect(await recentEvidence(agent.id)).toEqual([]);
   });
 });

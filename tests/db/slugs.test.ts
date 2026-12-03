@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { formatPreview } from "@/lib/changes/preview-format";
 import { resolve } from "@/lib/data/addresses";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
-import { undoAsAdmin } from "@/lib/data/changes/undo";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
@@ -91,52 +90,9 @@ describe("a slug follows its record", () => {
     expect(text).toContain("/shows/1980-02-04 (forwards to the new address)");
     expect(text).toContain("/shows/1980-02-04-late");
   });
-
-  it("makes a band's slug follow its display name when it has one, else its name", async () => {
-    const band = await makeBand("Invented Long Band Name", "invented-long-band-name");
-    await update("Band", band, { displayName: "Invented, Short & Co" });
-    expect((await db.band.findUniqueOrThrow({ where: { id: band } })).slug).toBe("invented-short-co");
-    expect(await resolve("/bands/invented-long-band-name", db)).toEqual({ type: "redirect", status: 301, to: "/bands/invented-short-co" });
-  });
-
-  it("gives a new place its slug from its first name, and follows its latest name", async () => {
-    await save([
-      { op: "create", type: "Place", ref: "p", fields: {} },
-      { op: "create", type: "PlaceName", fields: { placeId: { ref: "p" }, name: "Old Hall", position: 1 } },
-    ]);
-    const place = await db.place.findFirstOrThrow({ where: { slug: "old-hall" } });
-    await save([{ op: "create", type: "PlaceName", fields: { placeId: place.id, name: "New Hall", position: 2 } }]);
-    expect((await db.place.findUniqueOrThrow({ where: { id: place.id } })).slug).toBe("new-hall");
-    expect(await resolve("/places/old-hall", db)).toEqual({ type: "redirect", status: 301, to: "/places/new-hall" });
-  });
-
-  it("brings the old slug back when the rename is undone", async () => {
-    const band = await makeBand("First Name", "first-name");
-    const changesetId = await update("Band", band, { name: "Second Name" });
-    expect((await db.band.findUniqueOrThrow({ where: { id: band } })).slug).toBe("second-name");
-    expect((await undoAsAdmin(admin, changesetId)).status).toBe("undone");
-    expect((await db.band.findUniqueOrThrow({ where: { id: band } })).slug).toBe("first-name");
-    expect(await resolve("/bands/second-name", db)).toEqual({ type: "redirect", status: 301, to: "/bands/first-name" });
-  });
 });
 
 describe("show-slug ties", () => {
-  it("adds the label, then the band, then -2", async () => {
-    const jgb = await makeBand("Jerry Garcia Band", "jgb");
-    await makeShow([1980, 2, 28], { slug: "1980-02-28-late", timeLabel: "Late" });
-    const second = await makeShow([1980, 2, 28], { bandId: jgb });
-    const third = await makeShow([1980, 2, 28], { bandId: jgb });
-    await update("Show", second, { timeLabel: "Late" });
-    await update("Show", third, { timeLabel: "Late" });
-    expect(await slugOfShow(second)).toBe("1980-02-28-late-jgb");
-    expect(await slugOfShow(third)).toBe("1980-02-28-late-jgb-2");
-  });
-
-  it("writes an unknown day as xx", async () => {
-    const show = await makeShow([1961, 7, 15], { slug: "1961-07-15" });
-    await update("Show", show, { dateDay: null });
-    expect(await slugOfShow(show)).toBe("1961-07-xx");
-  });
 
   it("never takes an old address of another record", async () => {
     const other = await makeShow([1977, 5, 9], { slug: "1977-05-09" });

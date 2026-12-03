@@ -19,13 +19,4 @@ describe("markPlays", () => {
     expect(marked.map((one) => one.gap)).toEqual([null, null, 2]);
     expect(marked.map((one) => one.debut)).toEqual([true, false, false]);
   });
-
-  it("marks a fragment heard before the debut as the first heard", () => {
-    const marked = markPlays([row(10, false), row(12, true)], PLACES);
-    expect(marked.map((one) => [one.firstHeard, one.debut, one.gap])).toEqual([[true, false, null], [false, true, null]]);
-  });
-
-  it("marks nothing for a work with no rows", () => {
-    expect(markPlays([], PLACES)).toEqual([]);
-  });
 });

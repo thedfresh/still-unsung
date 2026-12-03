@@ -18,26 +18,4 @@ describe("the catalogue in docs/CONVENTIONS.md", () => {
     expect(missing(conventions)).toEqual([]);
     expect(emptyCells(conventions)).toEqual([]);
   });
-
-  it("fails on a planted missing path", () => {
-    const planted = conventions.replace(
-      /(\| *Decision *\| *Module *\| *Check *\|\n\|[-| ]+\|\n)/,
-      "$1| Planted | `src/lib/planted-missing.ts` | `src/lib/planted-missing.test.ts` |\n",
-    );
-    expect(planted).not.toBe(conventions);
-    expect(missing(planted)).toEqual(["src/lib/planted-missing.ts", "src/lib/planted-missing.test.ts"]);
-  });
-
-  it("fails on a planted row with an empty Module cell", () => {
-    const planted = conventions.replace(
-      /(\| *Decision *\| *Module *\| *Check *\|\n\|[-| ]+\|\n)/,
-      "$1| Planted | | `docs/CONVENTIONS.md` |\n",
-    );
-    expect(planted).not.toBe(conventions);
-    expect(emptyCells(planted)).toEqual(['module of "Planted"']);
-  });
-
-  it("refuses a document without the catalogue section", () => {
-    expect(() => catalogueRows("# Engineering conventions\n")).toThrow(/Catalogue of shared modules/);
-  });
 });
