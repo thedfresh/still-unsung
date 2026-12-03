@@ -1,0 +1,71 @@
+import { idsIn, listWords, whereIn, type Check, type RuleDb, type Violation } from "./types.ts";
+
+/** The rules of architecture 3.2 on places, notes, sources and entity rows: 2, 19, 20 and 22. */
+
+/** "LINEUP_ENTRY" → "lineupEntry": the entity's relation to its record, and the record's delegate. */
+function relationOf(kind: string): string {
+  return kind.toLowerCase().replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+}
+
+/**
+ * Rule 2 in stored data: every entity row has the record of its own kind. A record whose entity
+ * row has another kind leaves that row without its record, so one query per kind finds both.
+ * The save writes the two together, so this runs in the report only.
+ */
+export const entityKinds: Check = async (db) => {
+  const kinds = await db.entity.groupBy({ by: ["kind"] });
+  const out: Violation[] = [];
+  for (const { kind } of kinds) {
+    const lonely = await db.entity.findMany({ where: { kind, [relationOf(kind)]: { is: null } }, select: { id: true } });
+    for (const entity of lonely) {
+      out.push({ rule: 2, record: `Entity ${entity.id}`, message: `Entity ${entity.id} is of kind ${kind} but has no ${relationOf(kind)} record of that ID.` });
+    }
+  }
+  return out;
+};
+
+/** The parent of each place, read whole: the tree is small. */
+async function parents(db: RuleDb): Promise<Map<number, number | null>> {
+  return new Map((await db.place.findMany({ select: { id: true, parentId: true } })).map((place) => [place.id, place.parentId]));
+}
+
+/** Rule 19 (items 36, 81): no place sits inside itself at any depth, and a place keeps a name. */
+export const placeTree: Check = async (db, scope) => {
+  const ids = idsIn(scope, "Place");
+  const up = await parents(db);
+  const out: Violation[] = [];
+  for (const id of ids === "all" ? up.keys() : ids) {
+    const chain: number[] = [];
+    for (let at = up.get(id) ?? null; at !== null && !chain.includes(at); at = up.get(at) ?? null) {
+      chain.push(at);
+      if (at === id) {
+        out.push({ rule: 19, record: `Place ${id}`, message: `Place ${id} sits inside itself (through places ${listWords(chain)}): choose another place around it.` });
+        break;
+      }
+    }
+  }
+  const nameless = await db.place.findMany({ where: { ...whereIn("id", ids), names: { none: {} } }, select: { id: true } });
+  for (const place of nameless) out.push({ rule: 19, record: `Place ${place.id}`, message: `Place ${place.id} has no name: a place keeps at least one name.` });
+  return out;
+};
+
+/** Rule 20 (item 103): a note is attached to at least one record. */
+export const noteAttached: Check = async (db, scope) => {
+  const notes = await db.note.findMany({ where: { ...whereIn("id", idsIn(scope, "Note")), attachments: { none: {} } }, select: { id: true } });
+  return notes.map((note) => ({ rule: 20, record: `Note ${note.id}`, message: `Note ${note.id} is attached to no record: attach it to one, or delete it.` }));
+};
+
+/** The fields of a linked source that Zotero gives (item 108). Its creators are not written by the save. */
+const ZOTERO_FIELDS = ["title", "dateYear", "dateMonth", "dateDay", "dateEndYear", "dateEndMonth", "dateEndDay", "dateAsWritten", "dateCertainty"];
+
+/**
+ * Rule 22 (item 108): a source linked to Zotero keeps its title and date as Zotero gave them. An
+ * edit-level check: the save calls it with the stored row and the values to write. Null when the
+ * edit may go ahead.
+ */
+export function linkedSourceRefusal(type: string, before: Record<string, unknown> | null, values: Record<string, unknown>): string | null {
+  if (type !== "Source" || before?.zoteroKey == null) return null;
+  const changed = ZOTERO_FIELDS.filter((field) => field in values);
+  if (changed.length === 0) return null;
+  return `this source is linked to Zotero, so its title and date are read-only (${changed.join(", ")}). Change them in Zotero.`;
+}

@@ -2,7 +2,7 @@ import { AppError } from "@/lib/errors";
 import { withType, type Row } from "@/lib/changes/labels";
 import { countList } from "@/lib/changes/readout";
 import { isList, MODEL, modelInfo, usesEntityPublicFlag } from "@/lib/content-access";
-import { shownNamesProblem, type FieldValue, type ParsedEdit } from "@/lib/validation/content";
+import type { FieldValue, ParsedEdit } from "@/lib/validation/content";
 import { baseSlugOf, followSlug } from "@/lib/data/addresses/follow";
 import { keepOldPath } from "@/lib/data/addresses/keep-old";
 import { followsSlugRule } from "@/lib/data/addresses/slugs";
@@ -10,7 +10,11 @@ import { rewriteBacklinks } from "@/lib/data/backlinks";
 import { NamedPlaces } from "@/lib/data/changes/place-slugs";
 import { placeSegment } from "@/lib/data/changes/placement";
 import { readDerived, type DerivedLinks } from "@/lib/data/changes/derived";
-import { findOrderTies } from "@/lib/data/shows/show-times";
+import { checkRules } from "@/lib/data/rules";
+import { databaseWords } from "@/lib/data/rules/database-words";
+import { linkedSourceRefusal } from "@/lib/data/rules/record-rules";
+import { saveScope } from "@/lib/data/rules/save-scope";
+import { fillPlaceName } from "@/lib/data/rules/show-rules";
 import { delegateOf, labelRow, readRow, type Tx } from "@/lib/data/changes/rows";
 
 export interface AppliedItem {
@@ -70,16 +74,11 @@ function listValueName(edit: ParsedEdit): string | null {
   return null;
 }
 
-/** True when the error is the database's refusal of a segment with a parent (`segments_not_nested_check`). */
-function refusesNesting(err: unknown): boolean {
-  const text = err instanceof Error ? `${err.message} ${JSON.stringify((err as { meta?: unknown }).meta ?? "")}` : "";
-  return text.includes("segments_not_nested_check");
-}
-
 /** Turn a database error into a fixed, safe message that names the edit. */
 export function mapDbError(err: unknown, index: number, edit: ParsedEdit): unknown {
   const code = typeof err === "object" && err !== null && "code" in err ? (err as { code: unknown }).code : null;
-  if (edit.type === "Segment" && refusesNesting(err)) return new AppError("invalid_input", `Edit ${index}: a segment cannot be nested.`);
+  const words = databaseWords(err);
+  if (words !== null) return new AppError("invalid_input", `Edit ${index}: ${words}`);
   if (code === "P2002") {
     const name = isList(edit.type) ? listValueName(edit) : null;
     if (name !== null) return new AppError("conflict", `Edit ${index}: ${edit.type} "${name}" already exists. Use its ID instead of making it again.`);
@@ -122,37 +121,10 @@ export async function findConflicts(tx: Tx, edits: ParsedEdit[]): Promise<Versio
   return conflicts;
 }
 
-/** Item 123: a credit that names a passage must also name the work that owns the passage. */
-async function checkCreditPassage(tx: Tx, index: number, row: Row): Promise<void> {
-  if (row.passageId == null) return;
-  const passage = await tx.passage.findUnique({ where: { id: row.passageId as number }, select: { workId: true } });
-  if (!passage) return;
-  if (row.workId == null) {
-    throw new AppError("invalid_input", `Edit ${index}: a credit for a passage must also name the work that the passage belongs to.`);
-  }
-  if (passage.workId !== row.workId) {
-    throw new AppError("invalid_input", `Edit ${index}: passage ${row.passageId as number} belongs to another work, not work ${row.workId as number}. Choose a passage of the credited work.`);
-  }
-}
-
-/** Item 123: a passage with credits stays with its work, or those credits would name the wrong work. */
-async function checkPassageMove(tx: Tx, index: number, passageId: number): Promise<void> {
-  const credits = await tx.credit.count({ where: { passageId } });
-  if (credits > 0) {
-    throw new AppError("invalid_input", `Edit ${index}: passage ${passageId} has ${credits} credit${credits === 1 ? "" : "s"}, so it cannot move to another work. Change or remove the credits first.`);
-  }
-}
-
 /** Item 52: a note or guide page keeps its backlinks in step with its text, in the same transaction. */
 async function syncBacklinks(tx: Tx, type: string, row: Row): Promise<void> {
   if (type === "Note") await rewriteBacklinks(tx, { fromNoteId: row.id as number }, String(row.body ?? ""));
   if (type === "GuidePage") await rewriteBacklinks(tx, { fromGuidePageId: row.id as number }, String(row.body ?? ""));
-}
-
-/** Work names: the resulting row must keep the shown names inside the other names. */
-function checkWorkNames(index: number, row: Row): void {
-  const problem = shownNamesProblem(row);
-  if (problem) throw new AppError("invalid_input", `Edit ${index}: ${problem}`);
 }
 
 async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Record<string, unknown>): Promise<AppliedItem> {
@@ -179,8 +151,6 @@ async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
   // Rule 8: a new record gets its slug by its rule. Only an undo names a slug: it brings the old one back.
   if (followsSlugRule(edit.type) && !("slug" in values)) await followSlug(tx, edit.type, id, undefined);
   const after = (await readRow(tx, edit.type, id)) ?? JSON.parse(JSON.stringify(created));
-  if (edit.type === "Credit") await checkCreditPassage(tx, index, after);
-  if (edit.type === "Work") checkWorkNames(index, after);
   await syncBacklinks(tx, edit.type, after);
   return { index, op: "create", type: edit.type, id, expectedRev: null, before: null, after };
 }
@@ -188,9 +158,8 @@ async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
 async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Record<string, unknown>): Promise<AppliedItem> {
   const id = edit.id as number;
   const before = await readRow(tx, edit.type, id);
-  if (edit.type === "Source" && "title" in values && before?.zoteroKey != null) {
-    throw new AppError("invalid_input", `Edit ${index}: this source is linked to Zotero, so its title is read-only. Change the title in Zotero.`);
-  }
+  const linked = linkedSourceRefusal(edit.type, before, values);
+  if (linked) throw new AppError("invalid_input", `Edit ${index}: ${linked}`);
   const entityFlag = usesEntityPublicFlag(edit.type);
   const { isPublic, pageText, ...others } = values;
   const columns = entityFlag ? others : values;
@@ -212,9 +181,6 @@ async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
   // Rule 8: the slug follows the date and label, or the name, when they changed.
   if (slugKind) await followSlug(tx, slugKind, id, baseBefore);
   const after = (await readRow(tx, edit.type, id)) as Row;
-  if (edit.type === "Credit") await checkCreditPassage(tx, index, after);
-  if (edit.type === "Work") checkWorkNames(index, after);
-  if (edit.type === "Passage" && after.workId !== before.workId) await checkPassageMove(tx, index, id);
   await syncBacklinks(tx, edit.type, after);
   await keepOldPath(tx, edit.type, id, before.slug, after.slug);
   return { index, op: "update", type: edit.type, id, expectedRev: edit.rev ?? null, before, after };
@@ -335,7 +301,8 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[]): Promise<AppliedIt
         continue;
       }
       const resolved = resolveRefs(edit.type, edit.fields, refIds);
-      const values = edit.placement ? await placeSegment(tx, index, edit.placement, resolved, refIds) : resolved;
+      const placed = edit.placement ? await placeSegment(tx, index, edit.placement, resolved, refIds) : resolved;
+      const values = await fillPlaceName(tx, edit.type, placed);
       await named.note(tx, index, edit, values);
       const item = edit.op === "create" ? await createRecord(tx, index, edit, values) : await updateRecord(tx, index, edit, values);
       if (edit.ref !== undefined) refIds.set(edit.ref, item.id);
@@ -346,10 +313,9 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[]): Promise<AppliedIt
   }
   // Rule 8 for places: a place's slug follows its latest name.
   await named.follow(tx, items);
-  // Rule 5: shows that tie on date and time need distinct orders. Checked once, after every edit,
-  // so one call can set the time or the order of each show of the date.
-  const shows = items.filter((item) => item.type === "Show" && item.op !== "delete").map((item) => item.id);
-  const ties = await findOrderTies(tx, shows);
-  if (ties.length > 0) throw new AppError("invalid_input", ties.join(" "));
+  // The rules of architecture 3.2, once, after every edit, on the records the call touched: one
+  // call can set the order of each show of a date, or add a place and its first name.
+  const broken = await checkRules(tx, saveScope(items));
+  if (broken.length > 0) throw new AppError("invalid_input", broken.map((violation) => violation.message).join(" "));
   return items;
 }

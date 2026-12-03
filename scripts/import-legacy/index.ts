@@ -20,6 +20,7 @@ import { importSlugs } from "./step-slugs.ts";
 import { importInterviews, importShows } from "./step-shows.ts";
 import { importWorks } from "./step-works.ts";
 import { findOrderTies } from "../../src/lib/data/shows/show-times.ts";
+import { ruleReport } from "../../src/lib/data/rules/index.ts";
 
 // The legacy import (HSA-37): reads the old database copy, writes the new schema, never
 // classifies. Each run empties the target and rebuilds it (item 49); there is no upsert.
@@ -91,6 +92,8 @@ export async function runImport(options: ImportOptions): Promise<{ unaccounted: 
   await writeFile(path.join(options.outputDir, "place-chains.tsv"), `${stress.placeChains.join("\n")}\n`);
   // HSA-205: every reviewed-list entry the import never used.
   const unmatched = unmatchedFixes(options.settings.nameFixes, ctx.fixUse);
-  const { unaccounted } = await writeReport(ctx, options.outputDir, { startedAt, proposalFiles, stress: stress.results, unmatchedFixes: unmatched });
+  // Architecture 3.2: every save rule over the whole database, listed beside the unmapped rows.
+  const rules = await ruleReport(options.db);
+  const { unaccounted } = await writeReport(ctx, options.outputDir, { startedAt, proposalFiles, stress: stress.results, unmatchedFixes: unmatched, rules });
   return { unaccounted, unmatchedFixes: unmatched.length, reportPath: path.join(options.outputDir, "report.md") };
 }

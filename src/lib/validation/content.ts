@@ -269,16 +269,6 @@ function checkRefs(
   }
 }
 
-/**
- * Work names (item 142): every shown other name must also be an other name. Pass the resulting
- * lists, that is the stored row with the edit merged over it. Returns the message, or null.
- */
-export function shownNamesProblem(row: { otherNames?: unknown; shownOtherNames?: unknown }): string | null {
-  const names = Array.isArray(row.otherNames) ? (row.otherNames as string[]) : [];
-  const shown = Array.isArray(row.shownOtherNames) ? (row.shownOtherNames as string[]) : [];
-  const missing = [...new Set(shown.filter((name) => !names.includes(name)))];
-  return missing.length === 0 ? null : `Shown other names must also be other names: ${missing.join(", ")}.`;
-}
 
 export const evidenceSchema = z
   .object({
