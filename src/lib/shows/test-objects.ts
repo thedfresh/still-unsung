@@ -113,7 +113,7 @@ export function show(over: Partial<PublicShow> = {}): PublicShow {
     hunterCertainty: "CONFIRMED",
     hunterAbsent: false,
     bill: [],
-    groups: [],
+    event: null,
     lineup: [],
     lineupFromBand: false,
     notes: [],

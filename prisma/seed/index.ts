@@ -64,7 +64,7 @@ export async function seedLists(db: Db): Promise<void> {
   await upsertAll(db.workKind, lists.workKinds);
   await upsertAll(db.setType, lists.setTypes);
   await upsertAll(db.showType, lists.showTypes);
-  await upsertAll(db.showGroupKind, lists.showGroupKinds.map((name) => ({ name })));
+  await upsertAll(db.eventKind, lists.eventKinds.map((name) => ({ name })));
   await upsertAll(db.creditRole, lists.creditRoles.map((name) => ({ name })));
   await upsertAll(db.referenceKind, lists.referenceKinds);
   await upsertAll(db.linkSystem, [...lists.linkSystems]);

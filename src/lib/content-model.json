@@ -134,8 +134,6 @@
    "VOCAL_ENTRY",
    "LINEUP_ENTRY",
    "BILL_ENTRY",
-   "SHOW_GROUP",
-   "SHOW_GROUP_MEMBER",
    "PERIOD",
    "RECORDING",
    "PLACE",
@@ -187,8 +185,6 @@
       "VOCAL_ENTRY",
       "LINEUP_ENTRY",
       "BILL_ENTRY",
-      "SHOW_GROUP",
-      "SHOW_GROUP_MEMBER",
       "PERIOD",
       "RECORDING",
       "PLACE",
@@ -354,6 +350,19 @@
      "required": false,
      "list": false,
      "hasDefault": false
+    },
+    "eventName": {
+     "type": "String",
+     "required": false,
+     "list": false,
+     "hasDefault": false
+    },
+    "eventKindId": {
+     "type": "Int",
+     "required": false,
+     "list": false,
+     "hasDefault": false,
+     "fk": "EventKind"
     },
     "bandId": {
      "type": "Int",
@@ -1179,17 +1188,10 @@
     },
     "showId": {
      "type": "Int",
-     "required": false,
+     "required": true,
      "list": false,
      "hasDefault": false,
      "fk": "Show"
-    },
-    "showGroupId": {
-     "type": "Int",
-     "required": false,
-     "list": false,
-     "hasDefault": false,
-     "fk": "ShowGroup"
     },
     "actBandId": {
      "type": "Int",
@@ -1467,102 +1469,6 @@
     }
    },
    "entityKind": "PLACE_NAME"
-  },
-  "ShowGroup": {
-   "delegate": "showGroup",
-   "table": "show_groups",
-   "fields": {
-    "id": {
-     "type": "Int",
-     "required": true,
-     "list": false,
-     "hasDefault": false,
-     "isId": true,
-     "fk": "Entity"
-    },
-    "name": {
-     "type": "String",
-     "required": true,
-     "list": false,
-     "hasDefault": false
-    },
-    "showGroupKindId": {
-     "type": "Int",
-     "required": true,
-     "list": false,
-     "hasDefault": false,
-     "fk": "ShowGroupKind"
-    },
-    "slug": {
-     "type": "String",
-     "required": false,
-     "list": false,
-     "hasDefault": false
-    },
-    "rev": {
-     "type": "Int",
-     "required": true,
-     "list": false,
-     "hasDefault": true,
-     "default": 1
-    },
-    "createdAt": {
-     "type": "DateTime",
-     "required": true,
-     "list": false,
-     "hasDefault": true
-    },
-    "updatedAt": {
-     "type": "DateTime",
-     "required": true,
-     "list": false,
-     "hasDefault": false,
-     "isUpdatedAt": true
-    }
-   },
-   "entityKind": "SHOW_GROUP"
-  },
-  "ShowGroupMember": {
-   "delegate": "showGroupMember",
-   "table": "show_group_members",
-   "fields": {
-    "id": {
-     "type": "Int",
-     "required": true,
-     "list": false,
-     "hasDefault": false,
-     "isId": true,
-     "fk": "Entity"
-    },
-    "showGroupId": {
-     "type": "Int",
-     "required": true,
-     "list": false,
-     "hasDefault": false,
-     "fk": "ShowGroup"
-    },
-    "showId": {
-     "type": "Int",
-     "required": true,
-     "list": false,
-     "hasDefault": false,
-     "fk": "Show"
-    },
-    "rev": {
-     "type": "Int",
-     "required": true,
-     "list": false,
-     "hasDefault": true,
-     "default": 1
-    },
-    "createdAt": {
-     "type": "DateTime",
-     "required": true,
-     "list": false,
-     "hasDefault": true
-    }
-   },
-   "entityKind": "SHOW_GROUP_MEMBER"
   },
   "Period": {
    "delegate": "period",
@@ -4571,9 +4477,9 @@
    },
    "entityKind": null
   },
-  "ShowGroupKind": {
-   "delegate": "showGroupKind",
-   "table": "show_group_kinds",
+  "EventKind": {
+   "delegate": "eventKind",
+   "table": "event_kinds",
    "fields": {
     "id": {
      "type": "Int",

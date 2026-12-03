@@ -6,12 +6,12 @@ import { labelRow, memo, readRow, setRowOf, toJson, type LookupCache, type Tx } 
 import type { AppliedItem } from "@/lib/data/changes/write-edits";
 
 /** Records that head their own group in the readout. */
-const ROOT_TYPES = new Set(["Show", "Work", "Person", "Band", "Place", "Source", "Subject", "ShowGroup", "Period", "Note", "GuidePage"]);
+const ROOT_TYPES = new Set(["Show", "Work", "Person", "Band", "Place", "Source", "Subject", "Period", "Note", "GuidePage"]);
 /**
  * The fields that say which record another record belongs under, most specific first. A citation
  * sits under the record it supports (`entityId`), not under its source, so `entityId` comes first.
  */
-const PARENT_FIELDS = ["showId", "setId", "segmentId", "lineupEntryId", "versionId", "workId", "personId", "bandId", "placeId", "entityId", "sourceId", "showGroupId", "fromId"];
+const PARENT_FIELDS = ["showId", "setId", "segmentId", "lineupEntryId", "versionId", "workId", "personId", "bandId", "placeId", "entityId", "sourceId", "fromId"];
 const MAX_DEPTH = 6;
 
 /** The model whose records have this shared-record kind. */

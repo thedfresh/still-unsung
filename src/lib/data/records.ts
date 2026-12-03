@@ -138,7 +138,7 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 /** The record types whose names the search module matches, and the kind of each there. */
-const NAME_KIND: Record<string, NameKind> = { Work: "work", Person: "person", Band: "band", Place: "place", Source: "source", Subject: "subject", ShowGroup: "event" };
+const NAME_KIND: Record<string, NameKind> = { Work: "work", Person: "person", Band: "band", Place: "place", Source: "source", Subject: "subject" };
 /** The fields the name rule covers for those types: the generic field match skips them. */
 const NAME_RULE_FIELDS = ["name", "title", "displayName"];
 

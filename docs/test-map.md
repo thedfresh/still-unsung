@@ -38,7 +38,7 @@ so that the copy detector finds no new copy.
 | # | Rule | Kept test | Level |
 |---|---|---|---|
 | 2.1-a | A segment is visible only when its own flag, its set and its show are public. | `tests/db/visibility.test.ts` → "makes a segment private through its own flag, its set or its show" | db |
-| 2.1-b | A bill entry is visible only when its show is public. | `tests/db/visibility.test.ts` → "makes a bill entry private through its show or its show group" | db |
+| 2.1-b | A bill entry is visible only when its show is public. | `tests/db/visibility.test.ts` → "makes a bill entry private through its show or its own flag" | db |
 | 2.1-c | A reference's target of any kind uses the same rule. | `tests/db/visibility.test.ts` → "answers for a reference's target of any kind with visibleEntityWhere" | db |
 | 2.1-d | An admin sees every record. | `tests/db/visibility.test.ts` → "gives the admin every record" | db |
 | 2.1-e | The Prisma form and the raw SQL form of the rule give the same records. | `tests/db/visibility.test.ts` → "gives the same records for ${kind} in Prisma and in raw SQL" | db |
@@ -221,7 +221,8 @@ so that the copy detector finds no new copy.
 | 2.12-f | Filter by place, with every place inside it. | `tests/db/public-show-list.test.ts` → "filters by place, with every place inside it (A2.4)" | db |
 | 2.12-g | Filter by band or person, as a member or a guest. | `tests/db/public-show-list.test.ts` → "filters by band or person, as a member or a guest (A2.5)" | db |
 | 2.12-h | Filter by song: a fragment is not a play. | `tests/db/public-show-list.test.ts` → "filters by song, by title or shown other name; a fragment is not a play (A2.6)" | db |
-| 2.12-i | The other shows with the same event name (item 147). | — | |
+| 2.12-i | The other shows with the same event name (item 147). | `tests/db/same-event.test.ts` → "lists the other visible shows of the name in the same year, and in other years, in the show order" | db |
+| 2.12-j | A show with no event name, or a private show, has no other shows of its event. | `tests/db/same-event.test.ts` → "gives nothing for a show with no event name or a private show" | db |
 
 ## 2.13 evidence
 
@@ -259,6 +260,7 @@ so that the copy detector finds no new copy.
 | 2.16-c | Search never finds a private record. | `tests/db/search.test.ts` → "never finds a private record, by name, other name or match spelling" | db |
 | 2.16-d | A typed year, month or date goes to its page. | `src/lib/data/search/dates.test.ts` → "reads a year and a month" | unit |
 | 2.16-e | Shows are found by their event name. | `tests/db/search.test.ts` → "lists every public show of the event, marked when it does not count" | db |
+| 2.16-i | An event name that only private shows hold is never found. | `tests/db/search.test.ts` → "never finds an event name that only private shows hold" | db |
 | 2.16-f | Suggestions as you type: one query, no whole-archive pass. | `tests/db/search.test.ts` → "makes one query and reads no whole-archive pass" | db |
 | 2.16-g | Matching a work or a source gives one, several or none: never a guess (item 142). | `tests/db/search-records.test.ts` → "says several when more than one record matches, and tells the agent to ask" | db |
 | 2.16-h | A source is found by its other name or its Zotero key (item 42). | `tests/db/search-records.test.ts` → "finds a person by an other name and a source by an other name or Zotero key" | db |
@@ -310,7 +312,7 @@ so that the copy detector finds no new copy.
 | 14 | A segment's summary is 300 characters or less. | `src/lib/validation/content.test.ts` → "accepts a segment summary up to 300 characters and the recording-played delivery" | unit |
 | 15a | A lineup entry sits at exactly one level. | `tests/db/constraints.test.ts` → "lineup entry: exactly one of band, show, set, segment" | db |
 | 15b | Member dates are only on a band's entries. | `tests/db/constraints.test.ts` → "lineup entry: member dates only at band level" | db |
-| 16 | A bill row belongs to a show and names exactly one act. | `tests/db/constraints.test.ts` → "bill entry: one of show or group, and one of band or person" | db |
+| 16 | A bill row belongs to a show and names exactly one act. | `tests/db/constraints.test.ts` → "bill entry: one of band or person (its show is required, item 145a)" | db |
 | 17 | A credit on a passage names the passage's own work. | `tests/db/credit-passage.test.ts` → "refuses a passage from a different work" | db |
 | 18 | A work's shown other names are among its other names. | `tests/db/work-names.test.ts` → "rejects a create with a shown name that is not an other name" | db |
 | 19 | No place sits inside itself; a place keeps a name. | `tests/db/constraints.test.ts` → "a place cannot be its own parent" (only one level deep) | db |
@@ -368,7 +370,7 @@ Not built (left to later work). No rule to keep.
 | 3.7-e | The import writes no private flag on the parts of a private show (Q1). | — (a test asserts the old rule; see *Open points*) | |
 | 3.7-f | The import rules page comes from the rules file and keeps the curator's edits. | `tests/db/import-rules.test.ts` → "takes its body from the rules file, replaces only the placeholder, and keeps edited text (HSA-219)" | db |
 | 3.7-g | The ten spurious shows with no show type get "public performance". | `tests/db/import-legacy.test.ts` → "gives a spurious show with no old type the type Public Performance (Q5)" | db |
-| 3.7-h | No show groups: each becomes an event name and kind on its shows. | — (tests assert the old rule; see *Open points*) | |
+| 3.7-h | No show groups: each becomes an event name and kind on its shows. | `tests/db/import-legacy.test.ts` → "puts each event's name, as billed without its year, and its kind on its shows, and makes no show group (item 147)" | db |
 | 3.7-i | The credits guide page gets the names of the old site's contributors. | — | |
 | 3.7-j | A reported reviewed fix that matched nothing is listed; one that applied is not (HSA-205). | `tests/db/import-legacy.test.ts` → "reports a reviewed fix that matched nothing, and not one that applied (HSA-205)" | db |
 | 3.7-k | The reviewed list's show certainties apply, and the show leaves list 15 (item 129). | `tests/db/import-legacy.test.ts` → "applies the reviewed show certainties and takes the show off list 15 (item 129)" | db |
@@ -391,13 +393,14 @@ Not built (left to later work). No rule to keep.
 | 3.7-ab | An interview's segment takes the show's private setting. | `tests/db/import-legacy.test.ts` → "puts an interview in the show's existing set, and gives its segment the show's private setting" | db |
 | 3.7-ac | The import writes the agent import rules page private (HSA-219). | `tests/db/import-legacy.test.ts` → "writes the agent import rules page from the rules file, private (HSA-219)" | db |
 | 3.7-ad | Every old slug gets an address. | `tests/db/import-legacy.test.ts` → "makes an address for every old slug" | db |
-| 3.7-ae | A festival edition is named as billed without its year; the year stays in its address (HSA-191). | `tests/db/import-legacy.test.ts` → "names a festival edition as billed, without its year, and keeps the year in its address (HSA-191)" | db |
+| 3.7-ae | A festival edition is named as billed without its year (HSA-191). | `tests/db/import-legacy.test.ts` → "puts each event's name, as billed without its year, and its kind on its shows, and makes no show group (item 147)" | db |
 | 3.7-af | The reviewed list is read; a credit fix applies only on its own song. | `scripts/import-legacy/name-fixes.test.ts` → "finds a credit fix only on its own song" | unit |
 | 3.7-ag | A reviewed fix counts as used when a lookup finds it or it is marked by hand; the rest are listed (HSA-205). | `scripts/import-legacy/name-fixes.test.ts` → "counts a lookup that finds an entry, or a use marked by hand, and lists the rest" | unit |
 | 3.7-ah | A stage-talk fix keeps the old text as words as heard, or as the summary. | `scripts/import-legacy/name-fixes.test.ts` → "keeps the old text as the words as heard, or as the summary" | unit |
 | 3.7-ai | A stage-talk fix splits a row into pieces found in order. | `scripts/import-legacy/name-fixes.test.ts` → "splits a row into pieces found in order, and stops on a passage that is missing" | unit |
 | 3.7-aj | A credit marked with "?" is split off as possible (review list 08). | `scripts/import-legacy/rules.test.ts` → "credits a name marked with ? as possible" | unit |
 | 3.7-ak | A season date and a time of day are read from the written date (item 22). | `scripts/import-legacy/rules.test.ts` → "reads season dates and a time of day in the written date" | unit |
+| 3.7-al | An edition's lineup goes onto its one show with the show's own act, after a bill from the billing text and without repeats; an edition of several shows places none (items 82, 145a). | `tests/db/import-legacy.test.ts` → "puts an edition's lineup on its one show with the show's own act, after a text bill, never on an edition of several shows (items 82, 145a)" | db |
 
 ## 3.8 Server drafts
 
@@ -484,12 +487,12 @@ test setup. The ticket says to delete them. I propose to keep them; strike any r
 
 ## Open points
 
-1. **Rules with no test.** 29 rows above show "—". The pruning added no test, so these stay
+1. **Rules with no test.** 27 rows above show "—". The pruning added no test, so these stay
    untested.
 2. **Tests of an old rule.** Four import tests asserted what the design has since replaced
    (the errata show, the two show-group tests and the private-show test). They are deleted.
-3. **The legacy import** keeps 26 of its 88 database tests, one added since (3.7-g), and 6 helper
-   unit tests (rows 3.7-a to 3.7-ak). It keeps each test of a reviewed decision. The tests that only proved a mapping detail
+3. **The legacy import** keeps 26 of its 88 database tests, three added since (3.7-g, 3.7-h, 3.7-al), and 6 helper
+   unit tests (rows 3.7-a to 3.7-al). It keeps each test of a reviewed decision. The tests that only proved a mapping detail
    are deleted. Decision D12 will change the import.
 4. **The leak test** stays at the database level, where it checks every public page's data load.
    No browser test checks a page's HTML for private text.

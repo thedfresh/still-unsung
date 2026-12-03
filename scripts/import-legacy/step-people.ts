@@ -321,8 +321,8 @@ export async function importPlaces(ctx: Ctx): Promise<void> {
       continue;
     }
 
-    // A context that names a festival becomes a show group of kind festival (made with the
-    // shows; items 21, 121). The old row may have the name and context reversed: then the context
+    // A context that names a festival becomes the event name of the shows there, kind festival
+    // (set with the shows; items 21, 121, 147). The old row may have the name and context reversed: then the context
     // is the venue. Any other context (a campus, a park, a hotel) becomes a parent place: campus
     // or park by its name (HSA-63), otherwise no kind, which the curator sets (plan section 4, Venue).
     let festival: string | null = null;
@@ -359,6 +359,6 @@ export async function importPlaces(ctx: Ctx): Promise<void> {
     ctx.note(made.placeId, str(row, "private_notes"), false, `venues:${id}:privateNotes`);
     if (slug) ctx.addresses.push({ path: `/venue/${slug}`, entityId: made.placeId, slug });
     if (context && !isFestival) ctx.line("Venue contexts", `venues:${id} has a context: made a parent place`);
-    if (isFestival) ctx.line("Festival venue contexts", `venues:${id}: its context becomes a show group of kind festival`);
+    if (isFestival) ctx.line("Festival venue contexts", `venues:${id}: its context becomes the event name of its shows (festival)`);
   }
 }

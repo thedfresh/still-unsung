@@ -22,11 +22,8 @@ export function loadPublicShow(db: PrismaClient, slug: string) {
       showType: { select: { name: true } },
       updatedAt: true,
       band: { select: { id: true, name: true, slug: true, isHunterBand: true, ...ENTITY_FLAG } },
-      groups: {
-        where: { ...visibleWhere("showGroupMember"), showGroup: visibleWhere("showGroup") },
-        orderBy: { id: "asc" },
-        select: { showGroup: { select: { id: true, name: true, showGroupKind: { select: { name: true } } } } },
-      },
+      eventName: true,
+      eventKind: { select: { name: true } },
       bill: {
         where: visibleWhere("billEntry"),
         orderBy: { position: "asc" },

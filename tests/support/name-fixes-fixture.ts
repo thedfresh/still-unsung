@@ -4,19 +4,22 @@ import { nameFixesFrom } from "../../scripts/import-legacy/name-fixes";
 // old records); see scripts/import-legacy/name-fixes.ts.
 export const TEST_NAME_FIXES = nameFixesFrom({
   SAME_PERSON: new Map([["dave freiberg", "David Freiberg"]]),
-  BILL_ACTS: new Map([["jerry garcia band", { kind: "band", name: "Jerry Garcia Band" }]]),
+  BILL_ACTS: new Map([["jerry garcia band", { kind: "band", name: "Jerry Garcia Band" }], ["test co-bill act", { kind: "person", name: "Test Cobill Singer" }], ["test band", { kind: "band", name: "Test Band" }]]),
   // Review list 15 (item 129): the old flag on show 3 is about its date; segment 13's is "not on tape".
   // Review list 18: a tease before performance 9, and a quote sung after it by musician 2.
   // HSA-190: performance 13 is a medley split in two; the second song runs on from it.
   ADDED_SEGMENTS: new Map<number, object[]>([[13, [{ where: "after", song: 2, extent: "COMPLETE", joined: true }]], [9, [{ where: "before", song: 2 }, { where: "after", work: "air", delivery: "SUNG_A_CAPPELLA", by: 2, playedCertainty: "PROBABLE" }]]]),
   // HSA-193: set 1 is incomplete by its show's notes (the rule gives the reason); set 6 with a given reason.
   INCOMPLETE_SETS: new Map<number, true | string>([[1, true], [6, "reported"]]),
-  // HSA-191: a group from a venue context with another kind, one renamed, and an edition whose
-  // name drops its year.
+  // HSA-191: an event from a venue context with another kind, one renamed, and an edition whose
+  // name drops its year. Item 147: an edition's lineup goes onto its one show; show 14 already has
+  // a bill from its billing text; the reunion has two shows, so its lineup belongs to neither.
   VENUE_GROUPS: new Map<string, { name?: string; kind?: "ceremony" }>([["Songwriters Hall of Fame", { kind: "ceremony" }], ["Fete des Leus", { name: "Fête des Leus" }]]),
   FESTIVAL_EDITIONS: new Map([
-    ["Test Rally 1983", { kind: "rally" as const, events: [10] }],
-    ["Test Reunion 1993", { kind: "festival" as const, name: "Test Reunion: A Family Gathering", events: [11] }],
+    // The rally's lineup names the show's own band: it is on the bill once.
+    ["Test Rally 1983", { kind: "rally" as const, events: [10], bill: ["test co-bill act", "test band"] }],
+    ["Test Reunion 1993", { kind: "festival" as const, name: "Test Reunion: A Family Gathering", events: [11, 12], bill: ["test co-bill act"] }],
+    ["Test Fair 1977", { kind: "festival" as const, events: [14], bill: ["jerry garcia band", "test co-bill act"] }],
   ]),
   // HSA-63: the context "Test Campus" in Testville gets its full name.
   CONTEXT_PLACES: new Map([["Test Campus|Testville", "Test Campus University"]]),

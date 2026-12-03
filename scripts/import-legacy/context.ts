@@ -259,7 +259,7 @@ export class Ctx {
     linkSystem: new Map<string, number>(),
     recordingType: new Map<string, number>(),
     placeKind: new Map<string, number>(),
-    showGroupKind: new Map<string, number>(),
+    eventKind: new Map<string, number>(),
     sourceKind: new Map<string, number>(),
     source: new Map<string, number>(),
     incompleteReason: new Map<string, number>(),

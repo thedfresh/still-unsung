@@ -466,9 +466,9 @@ export function capitalizeTitle(title: string): string {
 }
 
 /**
- * HSA-191 (user, 2026-11-30): a show group is named as billed, with no year; the year comes from its
- * shows' dates. A festival edition's key in the reviewed list keeps its year, so two editions of
- * one event have distinct keys and addresses: the name drops the trailing year.
+ * HSA-191 (user, 2026-11-30): an event is named as billed, with no year; the year comes from its
+ * shows' dates (item 147). A festival edition's key in the reviewed list keeps its year, so two
+ * editions of one event have distinct keys: the name drops the trailing year.
  */
 export function billedGroupName(key: string): string {
   return key.replace(/\s+\d{4}$/, "");

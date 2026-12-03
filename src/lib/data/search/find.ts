@@ -46,7 +46,7 @@ export async function find(text: string, db: PrismaClient = getPrisma()): Promis
   const perKind = await Promise.all(PUBLIC_KINDS.map((kind) => matchNames(db, { text, kinds: [kind], viewer: "public", scope: "all", limit: FIND_LIMIT })));
   const hits = perKind.flat();
   const events = hits.filter((hit) => hit.kind === "event").slice(0, FIND_LIMIT);
-  const shows = await showResults(db, { eventIds: events.map((event) => event.id) });
+  const shows = await showResults(db, { eventNames: events.map((event) => event.label) });
   const groups = PUBLIC_KINDS.filter((kind) => kind !== "event").flatMap((kind) => {
     const items = hits.filter((hit) => hit.kind === kind).slice(0, FIND_LIMIT).map(suggestionOf);
     return items.length > 0 ? [{ kind, items }] : [];
@@ -54,7 +54,7 @@ export async function find(text: string, db: PrismaClient = getPrisma()): Promis
   return {
     date: null,
     groups,
-    events: events.map((event) => ({ id: event.id, label: event.label, shows: shows.filter((show) => show.eventId === event.id) })),
+    events: events.map((event) => ({ id: event.id, label: event.label, shows: shows.filter((show) => show.eventName === event.label) })),
     shows: [],
   };
 }

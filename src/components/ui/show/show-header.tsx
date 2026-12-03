@@ -82,9 +82,12 @@ export function ShowHeader({ show, prev, next }: { show: PublicShow; prev: Publi
       {hunterNotice && <p className="text-small font-medium text-ink">{hunterNotice}</p>}
       {typeNote && <p className="text-small text-body">Show type: {typeNote}</p>}
       {hunterPart && <p className="text-small text-body">{hunterPart}</p>}
-      {show.groups.length > 0 && (
-        // A show group has no public page yet, so its name is plain text (CONVENTIONS section 14).
-        <p className="text-small text-body">Part of: {show.groups.map((group) => `${group.name} (${group.kind})`).join("; ")}</p>
+      {show.event && (
+        // An event has no page of its own (item 147), so its name is plain text (CONVENTIONS section 14).
+        <p className="text-small text-body">
+          Event: {show.event.label}
+          {show.event.kind ? ` (${show.event.kind})` : ""}
+        </p>
       )}
       {show.bill.length > 0 && (
         <section aria-label="Bill">

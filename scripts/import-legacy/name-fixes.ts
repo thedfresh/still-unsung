@@ -57,9 +57,9 @@ export interface NameFixes {
   billActs: ReadonlyMap<string, BillAct>;
   /** BILL_OVERRIDES. Old event ID → its bill, in bill order; replaces what the import reads. */
   billOverrides: ReadonlyMap<number, readonly BillRow[]>;
-  /** FESTIVAL_EDITIONS. A show group's name → the edition (one show group per edition). */
+  /** FESTIVAL_EDITIONS. An edition's key, the event name with its year → the edition: its shows take the name and kind (item 147). */
   festivalEditions: ReadonlyMap<string, FestivalEdition>;
-  /** VENUE_GROUPS. A show group the import makes from an old venue's context, by that name → its name and kind. */
+  /** VENUE_GROUPS. An event the import takes from an old venue's context, by that name → its event name and kind. */
   venueGroups: ReadonlyMap<string, { name?: string; kind?: FestivalEdition["kind"] }>;
   /** CONTEXT_PLACES. "context|town" as the old venue row gives them → the full name of the place made from it. */
   contextPlaces: ReadonlyMap<string, string>;
