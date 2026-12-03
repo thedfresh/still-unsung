@@ -187,7 +187,7 @@ export async function getAdjacentPublicShows(
   db: PrismaClient = getPrisma(),
 ): Promise<{ prev: PublicShowLink | null; next: PublicShowLink | null }> {
   const index = await showIndex(db);
-  const linked = (show: IndexedShow) => show.slug !== null;
+  const linked = (show: IndexedShow) => show.hasPage;
   const link = (show: IndexedShow | null) => (show?.slug ? { slug: show.slug } : null);
   return { prev: link(index.previous(id, linked)), next: link(index.next(id, linked)) };
 }

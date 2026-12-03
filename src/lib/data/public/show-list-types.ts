@@ -27,14 +27,24 @@ export interface ShowListMatch {
   href: string | null;
 }
 
-/** One band chip (A2.2): a band of Hunter's own, or every band he sat in with. */
+/** One band-group chip (P2): one of the six groups. */
 export interface BandChip {
-  /** The value in the address: the band's slug, or `sat-in`. */
+  /** The value in the address: the group's key, such as `dinosaurs`. */
   value: string;
   label: string;
   /** The shows the chip lists under every other filter. */
   count: number;
   chosen: boolean;
+}
+
+/** The shows index (P2): the years with their counts, and the six group chips. */
+export interface PublicShowIndex {
+  years: { year: number; count: number }[];
+  /** The counted shows under the chosen groups. */
+  total: number;
+  chips: BandChip[];
+  /** All counted shows, under every group. */
+  allBands: number;
 }
 
 export interface PublicShowList {

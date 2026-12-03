@@ -81,9 +81,12 @@ export function periodText(period: Period): string {
   return isSingle(period) ? boundText(period.from) : `${boundText(period.from)}--${boundText(period.to)}`;
 }
 
-/** The address of a period's page: `/1978`, `/1978-05`, `/1978--1980`. */
+/**
+ * The address of a year, month or day page: `/shows/1978`, `/shows/1978-05`, `/shows/1978-05-13`
+ * (architecture Q2). A range has no page of its own: the show list's date filter holds it.
+ */
 export function periodPath(period: Period): string {
-  return `/${periodText(period)}`;
+  return `/shows/${periodText(period)}`;
 }
 
 /** A period in words: "1978", "May 1978", "May 13, 1978", "1978 to 1980". */

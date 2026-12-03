@@ -21,3 +21,26 @@ export function bandGroup(band: GroupedBand | null | undefined): BandGroup {
   const slug = band?.slug;
   return slug && OWN_GROUPS.has(slug) ? (slug as BandGroup) : "ad-hoc";
 }
+
+/** Each group as the band filter's chip reads it (architecture P2). */
+export const BAND_GROUP_LABELS: Record<BandGroup, string> = {
+  "robert-hunter": "Solo",
+  roadhog: "Roadhog",
+  comfort: "Comfort",
+  dinosaurs: "Dinosaurs",
+  "ad-hoc": "Ad Hoc",
+  "guest-appearances": "Guest Appearances",
+};
+
+/** The group a chip value in an address names, or null for any other text. */
+export function parseBandGroup(value: string): BandGroup | null {
+  return (BAND_GROUPS as readonly string[]).includes(value) ? (value as BandGroup) : null;
+}
+
+/**
+ * The groups of one show, from its bands. A show with no public band is Ad Hoc, as its theme is
+ * (`bandGroup(null)`), so the Ad Hoc filter finds it.
+ */
+export function groupsOfBands(bands: readonly GroupedBand[]): Set<BandGroup> {
+  return bands.length === 0 ? new Set<BandGroup>(["ad-hoc"]) : new Set(bands.map((band) => bandGroup(band)));
+}

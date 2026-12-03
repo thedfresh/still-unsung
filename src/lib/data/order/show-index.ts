@@ -12,6 +12,8 @@ export interface IndexedShow extends ShowOrderKey {
   eventName: string | null;
   /** How sure the scheduled time is: a page shows the time only when it is confirmed (item 95). */
   scheduledTimeCertainty: string;
+  /** The show has a public page: it has a slug. The one place that decides it; lists and links read this flag. */
+  hasPage: boolean;
   /** The place of the show in the index: 0 for the first show. Internal: never shown, never stored. */
   position: number;
 }
@@ -75,7 +77,7 @@ async function readShowIndex(db: PrismaClient): Promise<ShowIndex> {
     where: visibleWhere("show"),
     select: { ...SHOW_ORDER_SELECT, bandId: true, placeId: true, eventName: true, scheduledTimeCertainty: true },
   });
-  return new ShowIndex(rows.sort(compareShows).map((row, position) => ({ ...row, position })));
+  return new ShowIndex(rows.sort(compareShows).map((row, position) => ({ ...row, hasPage: row.slug !== null, position })));
 }
 
 const perRequest = cache(readShowIndex);

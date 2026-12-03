@@ -6,14 +6,15 @@ import { publicHref } from "@/lib/record-links";
 import { parsePeriod } from "@/lib/shows/period";
 import { showStatusWords, timeText } from "@/lib/data/wording";
 import { parseMonthDay } from "@/lib/shows/show-list";
-import { SAT_IN_CHIP, type ShowListQuery } from "@/lib/validation/show-list";
+import { BAND_GROUPS, BAND_GROUP_LABELS, type BandGroup } from "@/lib/band-group";
+import type { ShowListQuery } from "@/lib/validation/show-list";
 import { countedIn } from "@/lib/data/counting";
-import { countByBand, countByGroup, filterShows, showYears, type ShowListFilter } from "@/lib/data/shows/public-list";
-import { findPlaces, findWho, findWorks, publicBands, type NameMatchRow, type PublicBand } from "@/lib/data/shows/public-list-find";
+import { countByGroup, countByYear, filterShows, showYears, type ShowListFilter } from "@/lib/data/shows/public-list";
+import { findPlaces, findWho, findWorks, type NameMatchRow } from "@/lib/data/shows/public-list-find";
 import { isShown, publicName } from "@/lib/data/visibility";
 import { showLabelOf } from "@/lib/data/labels";
 import { loadCardSets, loadCardShows, type CardSetRow, type CardShowRow } from "./show-card-queries";
-import type { BandChip, PublicShowCard, PublicShowList, ShowListMatch } from "./show-list-types";
+import type { PublicShowCard, PublicShowIndex, PublicShowList, ShowListMatch, BandChip } from "./show-list-types";
 import { loadPublicSegments, loadSegmentStructure } from "./show-queries";
 import { compactSetlist, flatRows, structureBySet } from "@/lib/data/setlist";
 import type { PublicSet } from "./show-types";
@@ -34,7 +35,7 @@ interface Resolved {
 }
 
 /** Turn the query into IDs and parts: the text filters find their records first. */
-async function resolve(query: ShowListQuery, db: PrismaClient, bands: PublicBand[]): Promise<Resolved> {
+async function resolve(query: ShowListQuery, db: PrismaClient): Promise<Resolved> {
   const period = query.date ? parsePeriod(query.date) : null;
   const on = query.on ? parseMonthDay(query.on) : null;
   const text = { song: foldName(query.song), place: foldName(query.place), who: foldName(query.who) };
@@ -49,9 +50,6 @@ async function resolve(query: ShowListQuery, db: PrismaClient, bands: PublicBand
   if (works?.length === 0) unmatched.push("song");
   if (places?.length === 0) unmatched.push("place");
   if (matchedBands?.length === 0 && people?.length === 0) unmatched.push("who");
-  const chosen = new Set(query.band);
-  const chosenIds = bands.filter((band) => band.slug !== null && chosen.has(band.slug)).map((band) => band.id);
-  const satIn = chosen.has(SAT_IN_CHIP);
   return {
     filter: {
       all: query.all,
@@ -61,7 +59,7 @@ async function resolve(query: ShowListQuery, db: PrismaClient, bands: PublicBand
       placeIds: places ? places.map((row) => row.id) : null,
       workIds: works ? works.map((row) => row.id) : null,
       who: matchedBands && people ? { bandIds: matchedBands.map((row) => row.id), personIds: people.map((row) => row.id) } : null,
-      bands: chosenIds.length > 0 || satIn ? { ids: chosenIds, groups: satIn ? ["guest-appearances"] : [] } : null,
+      bands: query.band.length > 0 ? query.band : null,
     },
     matches: [
       ...(works ?? []).map(match("song", "Work")),
@@ -139,24 +137,36 @@ export function listPublicShowYears(db: PrismaClient = getPrisma()): Promise<num
   return showYears(db);
 }
 
+/** The six band-group chips with the shows each lists, in the groups' order. */
+function bandChips(counts: Map<BandGroup, number>, chosen: readonly BandGroup[]): BandChip[] {
+  return BAND_GROUPS.map((group) => ({ value: group, label: BAND_GROUP_LABELS[group], count: counts.get(group) ?? 0, chosen: chosen.includes(group) }));
+}
+
+/**
+ * The shows index (P2): each year with its number of counted shows, and the six band-group chips
+ * with their counts. With a group chosen, the years and counts are for that group. A count is
+ * what the year's page lists under the same choice. One pass over the show index.
+ */
+export async function listPublicShowIndex(query: Pick<ShowListQuery, "band">, db: PrismaClient = getPrisma()): Promise<PublicShowIndex> {
+  const filter = { all: false, date: null, onDay: null, placeIds: null, workIds: null, who: null, bands: query.band.length > 0 ? query.band : null };
+  const { shows, beforeBands, bandsOfShow, bands } = await filterShows(db, filter);
+  return {
+    years: countByYear(shows),
+    total: shows.length,
+    chips: bandChips(countByGroup(beforeBands, bandsOfShow, bands), query.band),
+    allBands: beforeBands.length,
+  };
+}
+
 /**
  * The show list (A2.1 to A2.6): the shows that pass every filter, in date order, one page of
  * cards, and the band chips with their counts. The filter runs in memory on the show index
  * (`src/lib/data/shows/public-list.ts`); a fixed number of queries, whatever the number of shows.
  */
 export async function listPublicShows(query: ShowListQuery, db: PrismaClient = getPrisma()): Promise<PublicShowList> {
-  const bands = await publicBands(db);
-  const { filter, matches, unmatched } = await resolve(query, db, bands);
-  const { shows, beforeBands, bandsOfShow, bands: bandById } = await filterShows(db, filter, bands);
-  const chosen = new Set(query.band);
-  const countOf = countByBand(beforeBands, bandsOfShow);
-  const satInCount = countByGroup(beforeBands, bandsOfShow, bandById).get("guest-appearances") ?? 0;
-  const chipList: BandChip[] = [
-    ...bands.flatMap((band) =>
-      band.isHunterBand && band.slug ? [{ value: band.slug, label: band.name, count: countOf.get(band.id) ?? 0, chosen: chosen.has(band.slug) }] : [],
-    ),
-    { value: SAT_IN_CHIP, label: "Bands he sat in with", count: satInCount, chosen: chosen.has(SAT_IN_CHIP) },
-  ];
+  const { filter, matches, unmatched } = await resolve(query, db);
+  const { shows, beforeBands, bandsOfShow, bands } = await filterShows(db, filter);
+  const chipList = bandChips(countByGroup(beforeBands, bandsOfShow, bands), query.band);
   const { rows: shown, page, pages } = cutPage(shows, query.page, SHOWS_PER_PAGE);
   const ids = shown.map((row) => row.id);
   return {

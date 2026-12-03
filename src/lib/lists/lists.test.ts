@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PLAIN_SHOW_LIST, SHOWS_LIST } from "@/lib/shows/show-list";
 import { PEOPLE_LIST } from "@/lib/people/person-list";
 import type { PersonListQuery } from "@/lib/validation/people-list";
+import type { ShowListQuery } from "@/lib/validation/show-list";
 import { isPlainList, listHref, pagedHref } from "./address";
 import { cutPage } from "./pages";
 import { pageOnlyParamsSchema, parseQuery } from "./query";
@@ -14,8 +15,8 @@ describe("the list kit", () => {
 
   it("leaves every default value out of an address, in the order of the defaults", () => {
     expect(listHref(PEOPLE_LIST, { q: "", sort: "name", who: "musicians", page: 1 })).toBe("/people");
-    expect(listHref(SHOWS_LIST, { ...PLAIN_SHOW_LIST, page: 2, all: true, band: ["roadhog", "sat-in"], song: "Box" })).toBe(
-      "/shows?band=roadhog&band=sat-in&song=Box&all=1&page=2",
+    expect(listHref(SHOWS_LIST, { ...PLAIN_SHOW_LIST, page: 2, all: true, band: ["roadhog", "guest-appearances"], song: "Box" })).toBe(
+      "/shows?band=roadhog&band=guest-appearances&song=Box&all=1&page=2",
     );
     expect(pagedHref("/bands/roadhog", 1, "shows-section")).toBe("/bands/roadhog#shows-section");
     expect(pagedHref("/bands/roadhog", 2, "shows-section")).toBe("/bands/roadhog?page=2#shows-section");
@@ -26,7 +27,8 @@ describe("the list kit", () => {
     const searched: PersonListQuery = { q: "garcia", sort: "name", who: "musicians", page: 1 };
     expect(isPlainList(PEOPLE_LIST, sorted)).toBe(true);
     expect(isPlainList(PEOPLE_LIST, searched)).toBe(false);
-    expect(isPlainList(SHOWS_LIST, { ...PLAIN_SHOW_LIST, band: ["roadhog"] })).toBe(false);
+    const chosen: ShowListQuery = { ...PLAIN_SHOW_LIST, band: ["roadhog"] };
+    expect(isPlainList(SHOWS_LIST, chosen)).toBe(false);
   });
 
   it("reads the first value of a repeated key, and page 1 for a bad page number", () => {

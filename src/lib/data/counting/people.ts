@@ -17,7 +17,9 @@ type LineupRaw = Omit<LineupFact, "instruments"> & { instruments: string[] | nul
  * A set or segment entry names the show of its set (`targetShowId`). One query, with the
  * instruments gathered in it.
  */
-export async function loadLineupFacts(db: PrismaClient, personId: number | null): Promise<LineupFact[]> {
+export async function loadLineupFacts(db: PrismaClient, who: number | readonly number[] | null): Promise<LineupFact[]> {
+  // `null` is everyone; a number or a list limits the read to those people.
+  const personIds = who === null ? null : typeof who === "number" ? [who] : [...who];
   const rows = await db.$queryRaw<LineupRaw[]>(Prisma.sql`
     SELECT le.id, le."personId", le."bandId", le."showId", le."setId", le."segmentId", (p.key = ${HUNTER_KEY}) AS "isHunter",
       COALESCE(le."showId", s1."showId", s2."showId") AS "targetShowId",
@@ -31,7 +33,7 @@ export async function loadLineupFacts(db: PrismaClient, personId: number | null)
     LEFT JOIN sets s2 ON s2.id = sg."setId"
     LEFT JOIN lineup_instruments li ON li."lineupEntryId" = le.id
     LEFT JOIN instruments i ON i.id = li."instrumentId"
-    WHERE (${personId}::int IS NULL OR le."personId" = ${personId}::int)
+    WHERE (${personIds}::int[] IS NULL OR le."personId" = ANY(${personIds}::int[]))
       AND ${visibleSql("lineupEntry", "le.id")} AND ${visibleSql("person", 'le."personId"')}
       AND ${visibleOrNoneSql("band", 'le."bandId"')}
     GROUP BY le.id, p.key, s1."showId", s2."showId"

@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { allOf, visibleWhere } from "@/lib/data/visibility/where";
-import { isSingle, parsePeriod, type Period } from "@/lib/shows/period";
+import { isSingle, parsePeriod, periodText, type Period } from "@/lib/shows/period";
 import { FAMILIES, pathFor, type AddressKind } from "./paths";
 
 /** What a public path answers (architecture 2.6, P23). */
@@ -96,5 +96,6 @@ export async function resolve(path: string, db: PrismaClient = getPrisma()): Pro
   if (old.type !== "not-found" || kind !== "Show") return old;
   // `/shows/<path>` is a show when a slug says so, otherwise a day, a month or a year.
   const period = parsePeriod(parts.slug);
-  return period && isSingle(period) ? { type: "range", period } : NOT_FOUND;
+  // One address per period: "1978--1978" is not a second way to write "1978".
+  return period && isSingle(period) && periodText(period) === parts.slug ? { type: "range", period } : NOT_FOUND;
 }
