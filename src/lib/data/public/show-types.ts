@@ -94,6 +94,8 @@ export interface PublicSet {
   lineup: PublicLineupLine[];
   notes: PublicNote[];
   segments: PublicSegment[];
+  /** Why the setlist of this set is incomplete (item 97), as the list names it. Null: nothing is claimed. */
+  incompleteReason: string | null;
 }
 
 export interface PublicBillLine {
@@ -178,6 +180,12 @@ export interface PublicShow {
   statusWords: string | null;
   /** How sure the status is; the Sources view explains it when it is not confirmed. */
   statusCertainty: PublicCertainty;
+  /** The show type's name (item 133); the wording module decides when the page says it. */
+  showType: string;
+  /** How sure it is that Hunter took part (item 65). */
+  hunterCertainty: PublicCertainty;
+  /** True when a lineup entry says Hunter sat out this show (items 125, 127). */
+  hunterAbsent: boolean;
   bill: PublicBillLine[];
   groups: PublicShowGroup[];
   /** Who played: the band's members on the date, with the show's own guests and absences. */

@@ -83,7 +83,7 @@ export function reference(name: string, over: Partial<PublicReference> = {}): Pu
 }
 
 export function set(segments: PublicSegment[], over: Partial<PublicSet> = {}): PublicSet {
-  return { id: (nextId += 1), label: "Set", band: null, lineup: [], notes: [], segments, ...over };
+  return { id: (nextId += 1), label: "Set", band: null, lineup: [], notes: [], segments, incompleteReason: null, ...over };
 }
 
 export function show(over: Partial<PublicShow> = {}): PublicShow {
@@ -109,6 +109,9 @@ export function show(over: Partial<PublicShow> = {}): PublicShow {
     band: null,
     statusWords: null,
     statusCertainty: "CONFIRMED",
+    showType: "Public performance",
+    hunterCertainty: "CONFIRMED",
+    hunterAbsent: false,
     bill: [],
     groups: [],
     lineup: [],

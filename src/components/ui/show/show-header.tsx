@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { PublicShow, PublicShowLink } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import { recordCard } from "@/lib/data/labels";
-import { certaintyNote, publicDate } from "@/lib/data/wording";
+import { certaintyNote, hunterAbsentNote, hunterPartNote, publicDate, showTypeNote } from "@/lib/data/wording";
 
 const NAV_LINK = "inline-flex min-h-6 items-center rounded-control border border-band-border px-3 py-1 text-small font-medium text-band-ink hover:bg-paper";
 
@@ -38,6 +38,9 @@ export function ShowHeader({ show, prev, next }: { show: PublicShow; prev: Publi
   const place = show.placeLine.map((part) => recordCard("Place", { label: part.name, slug: part.slug }));
   // The band name links to the band page when the band has one (HSA-254).
   const bandHref = publicHref("Band", show.band?.slug);
+  const hunterNotice = hunterAbsentNote(show.hunterAbsent);
+  const typeNote = showTypeNote(show.showType);
+  const hunterPart = hunterPartNote(show.hunterCertainty);
   return (
     <header className="flex flex-col gap-2 border-b border-band-border bg-band-bg px-4 py-4 sm:px-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -76,6 +79,9 @@ export function ShowHeader({ show, prev, next }: { show: PublicShow; prev: Publi
       {date.iso && <p className="text-small text-body">Date: {date.iso}</p>}
       {show.billedAs && <p className="text-small italic text-body">Billed as: {show.billedAs}</p>}
       {show.statusWords && <p className="text-small font-medium text-ink">Status: {show.statusWords}</p>}
+      {hunterNotice && <p className="text-small font-medium text-ink">{hunterNotice}</p>}
+      {typeNote && <p className="text-small text-body">Show type: {typeNote}</p>}
+      {hunterPart && <p className="text-small text-body">{hunterPart}</p>}
       {show.groups.length > 0 && (
         // A show group has no public page yet, so its name is plain text (CONVENTIONS section 14).
         <p className="text-small text-body">Part of: {show.groups.map((group) => `${group.name} (${group.kind})`).join("; ")}</p>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SetNotes } from "@/components/ui/record-notes";
+import { runs } from "@/lib/data/setlist";
 import { lineupText, type SetlistItem, type ShowSetlist } from "@/lib/shows/setlist";
 import type { ShowView } from "@/lib/shows/show-views";
 import { SHOW_VIEWS, showViewHref } from "@/lib/shows/show-views";
@@ -54,22 +55,35 @@ function Markers({ item }: { item: SetlistItem }) {
 function Item({ item, last }: { item: SetlistItem; last: boolean }) {
   if (item.kind === "talk") {
     return (
-      <li className="inline">
+      <span>
         <a href={`#talk-${item.talkNumber}`} className="rounded-pill bg-surface px-2 py-0.5 text-small text-body underline">
           {item.title}
           <span className="sr-only">: stage talk, read what was said</span>
         </a>
         <Separator joins={item.joinsNext} last={last} />
-      </li>
+      </span>
     );
   }
   // The id lets a song page link to the show at that song (HSA-252).
   return (
-    <li id={`segment-${item.id}`} className="inline">
+    <span id={`segment-${item.id}`}>
+      {item.number !== null && !item.continued && <span className="text-small text-body">{item.number}. </span>}
       <SongTitle title={item.title} href={item.href} />
+      {item.continued && <span className="text-small text-body"> (continued)</span>}
       {item.aside && <span className="text-small text-body"> ({item.aside})</span>}
       <Markers item={item} />
       <Separator joins={item.joinsNext} last={last} />
+    </span>
+  );
+}
+
+/** One run of joined rows, drawn as one piece (the setlist module's `runs`). A comma follows the run. */
+function Run({ run, lastRun }: { run: SetlistItem[]; lastRun: boolean }) {
+  return (
+    <li className="inline" data-run={run.length > 1 ? "joined" : undefined}>
+      {run.map((item, i) => (
+        <Item key={item.id} item={item} last={i === run.length - 1 && lastRun} />
+      ))}
     </li>
   );
 }
@@ -86,11 +100,12 @@ export function SetlistView({ setlist }: { setlist: ShowSetlist }) {
             {set.band && <span className="ml-2 text-small font-normal text-body">({set.band})</span>}
           </h3>
           {set.lineup.length > 0 && <p className="mb-1 text-small text-body">Lineup for this set: {set.lineup.map(lineupText).join("; ")}</p>}
+          {set.incomplete && <p className="mb-1 text-small italic text-body">{set.incomplete}</p>}
           <SetNotes notes={set.notes} />
           {set.items.length > 0 ? (
             <ol role="list" className="leading-8">
-              {set.items.map((item, i) => (
-                <Item key={item.id} item={item} last={i === set.items.length - 1} />
+              {runs(set.items).map((run, i, all) => (
+                <Run key={run[0].id} run={run} lastRun={i === all.length - 1} />
               ))}
             </ol>
           ) : (

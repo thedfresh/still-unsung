@@ -215,6 +215,7 @@ export function DetailsView({ sets }: { sets: DetailsSet[] }) {
             {set.band && <span className="ml-2 text-small font-normal text-body">({set.band})</span>}
           </h3>
           {set.lineup.length > 0 && <p className="mb-1 text-small text-body">Lineup for this set: {set.lineup.join("; ")}</p>}
+          {set.incomplete && <p className="mb-1 text-small italic text-body">{set.incomplete}</p>}
           <SetNotes notes={set.notes} />
           {set.rows.length > 0 ? <Rows rows={set.rows} /> : <p className="text-body italic">No songs are known for this set.</p>}
         </section>

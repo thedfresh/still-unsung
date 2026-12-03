@@ -2,7 +2,20 @@ import { describe, expect, it } from "vitest";
 import type { PublicDateParts, PublicShow } from "@/lib/data/public/show-types";
 import { jsonLdText } from "@/lib/json-ld";
 import { show as baseShow } from "@/lib/shows/test-objects";
-import { publicDate, showNotice, showSummary } from "@/lib/data/wording";
+import { hunterAbsentNote, hunterPartNote, incompleteNote, publicDate, showNotice, showSummary, showTypeNote } from "@/lib/data/wording";
+
+describe("the page's notes on a show", () => {
+  it("say the show type, Hunter's part and an incomplete setlist only when they are not the usual", () => {
+    expect(hunterAbsentNote(false)).toBeNull();
+    expect(hunterAbsentNote(true)).toBe("Hunter did not perform at this show");
+    expect(showTypeNote("Public performance")).toBeNull();
+    expect(showTypeNote("Radio session")).toBe("Radio session");
+    expect(hunterPartNote("CONFIRMED")).toBeNull();
+    expect(hunterPartNote("PROBABLE")).toBe("Hunter's part: probable");
+    expect(incompleteNote(null)).toBeNull();
+    expect(incompleteNote("Inferred from the tape")).toBe("Setlist incomplete: inferred from the tape");
+  });
+});
 
 const date = (over: Partial<PublicDateParts> = {}): PublicDateParts => ({
   dateYear: 1980,

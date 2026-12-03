@@ -13,8 +13,8 @@
  */
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
-import { isTalk } from "@/lib/data/setlist/numbers";
-import { certaintyNote, deliveryWords } from "@/lib/data/wording";
+import { isTalk, numberSongs, type SongNumber } from "@/lib/data/setlist/numbers";
+import { certaintyNote, deliveryWords, incompleteNote } from "@/lib/data/wording";
 
 export interface SetlistItem {
   id: number;
@@ -28,6 +28,10 @@ export interface SetlistItem {
   /** The number of the Stage talk entry, for a talk item. */
   talkNumber: number | null;
   joinsNext: boolean;
+  /** The song number from the numbering rule; null for talk, a fragment or an uncounted row. */
+  number: number | null;
+  /** A later part of a song that already has its number. */
+  continued: boolean;
 }
 
 export interface SetlistSet {
@@ -36,6 +40,8 @@ export interface SetlistSet {
   band: string | null;
   notes: PublicNote[];
   lineup: PublicLineupLine[];
+  /** Why the setlist of the set is incomplete, in words; null when nothing is claimed. */
+  incomplete: string | null;
   items: SetlistItem[];
 }
 
@@ -168,6 +174,7 @@ interface Builder {
   talk: StageTalkEntry[];
   talkWords: Map<number, string>;
   setLabel: string;
+  numbers: Map<number, SongNumber>;
 }
 
 function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
@@ -175,7 +182,7 @@ function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
     if (isTalk(segment)) {
       const number = b.talk.length + 1;
       b.talk.push({ number, id: segment.id, title: segment.workTitle, summary: segment.summary, words: b.talkWords.get(segment.id) ?? null, setLabel: b.setLabel });
-      return { id: segment.id, kind: "talk", title: `Talk ${number}`, href: null, aside: null, footnotes: [], talkNumber: number, joinsNext: segment.joinsNext };
+      return { id: segment.id, kind: "talk", title: `Talk ${number}`, href: null, aside: null, footnotes: [], talkNumber: number, joinsNext: segment.joinsNext, number: null, continued: false };
     }
     const footnotes = [
       ...songNotes(segment).map((text) => b.footnotes.number(text, false)),
@@ -190,6 +197,8 @@ function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
       footnotes,
       talkNumber: null,
       joinsNext: segment.joinsNext,
+      number: b.numbers.get(segment.id)?.number ?? null,
+      continued: b.numbers.get(segment.id)?.continued ?? false,
     };
   });
 }
@@ -198,6 +207,7 @@ function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
 export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, string> = new Map()): ShowSetlist {
   const footnotes = new FootnoteList();
   const talk: StageTalkEntry[] = [];
+  const numbers = numberSongs(sets);
   const out = sets.map(
     (set): SetlistSet => ({
       id: set.id,
@@ -205,7 +215,8 @@ export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, strin
       band: set.band,
       notes: set.notes,
       lineup: set.lineup,
-      items: buildItems(set.segments, { footnotes, talk, talkWords, setLabel: set.label }),
+      incomplete: incompleteNote(set.incompleteReason),
+      items: buildItems(set.segments, { footnotes, talk, talkWords, setLabel: set.label, numbers }),
     }),
   );
   return { sets: out, footnotes: footnotes.list, talk };

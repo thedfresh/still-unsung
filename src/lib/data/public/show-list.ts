@@ -94,6 +94,7 @@ async function setsByShow(db: PrismaClient, showIds: number[]): Promise<Map<numb
       band: publicName(set.band),
       lineup: [],
       notes: [],
+      incompleteReason: null,
       segments: flatRows(structureOf.get(set.id) ?? [], { details: detailById, notes: new Map(), lineup: new Map(), singers: new Map(), counted }),
     };
   };
