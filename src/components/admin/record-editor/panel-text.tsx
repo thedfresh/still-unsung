@@ -1,11 +1,12 @@
 "use client";
 
-import type { NoteRow } from "@/lib/works/edit-types";
-import { AddRow, CARD, CheckField, patchRow, RemoveRow, Section, TextField } from "./controls";
-import type { EditorProps } from "./editor-props";
+import type { NoteRow, PanelDraft } from "@/lib/records/edit-types";
+import { AddRow, CARD, CheckField, patchRow, RemoveRow, Section, TextField, type Update } from "./controls";
+import type { PanelProps } from "./panel-props";
 
 /** The shared panel's words: the page text, the public flag and the notes. */
-export function PageTextSection({ draft, update }: EditorProps) {
+export function PageTextSection<D extends PanelDraft>({ draft, update }: PanelProps<D>) {
+  const setField = (patch: Partial<D["fields"]>) => update((d) => ({ ...d, fields: { ...d.fields, ...patch } }));
   return (
     <Section id="page-text" title="Page text and visibility">
       <div className={CARD}>
@@ -13,16 +14,16 @@ export function PageTextSection({ draft, update }: EditorProps) {
           label="Page text"
           rows={8}
           value={draft.fields.pageText}
-          onChange={(pageText) => update((d) => ({ ...d, fields: { ...d.fields, pageText } }))}
+          onChange={(pageText) => setField({ pageText } as Partial<D["fields"]>)}
           hint="Markdown with wikilinks. It shows at the top of the public page. Leave it empty for none."
         />
-        <CheckField label="The record is public" checked={draft.fields.publicMark} onChange={(publicMark) => update((d) => ({ ...d, fields: { ...d.fields, publicMark } }))} />
+        <CheckField label="The record is public" checked={draft.fields.publicMark} onChange={(publicMark) => setField({ publicMark } as Partial<D["fields"]>)} />
       </div>
     </Section>
   );
 }
 
-function NoteCard({ row, index, update }: { row: NoteRow; index: number; update: EditorProps["update"] }) {
+function NoteCard<D extends PanelDraft>({ row, index, update }: { row: NoteRow; index: number; update: Update<D> }) {
   const set = (patch: Partial<NoteRow>) => update((d) => ({ ...d, notes: patchRow(d.notes, row.key, patch) }));
   return (
     <li className={CARD}>
@@ -33,17 +34,17 @@ function NoteCard({ row, index, update }: { row: NoteRow; index: number; update:
       ) : null}
       <TextField label={`Text of note ${index + 1}`} rows={4} value={row.body} onChange={(body) => set({ body })} />
       <CheckField label={`Note ${index + 1} is public`} checked={row.publicMark} onChange={(publicMark) => set({ publicMark })} />
-      <RemoveRow list="notes" rowKey={row.key} label={`Remove note ${index + 1} from this work`} update={update} />
+      <RemoveRow list="notes" rowKey={row.key} label={`Remove note ${index + 1} from this record`} update={update} />
     </li>
   );
 }
 
-/** The work's notes. A new note and its link to the work save together. */
-export function NotesSection({ draft, update }: EditorProps) {
+/** The record's notes. A new note and its link to the record save together. */
+export function NotesSection<D extends PanelDraft>({ draft, update }: PanelProps<D>) {
   const shown = draft.notes.filter((n) => !n.removed);
   return (
     <Section id="notes" title="Notes">
-      {shown.length === 0 ? <p>No notes on this work.</p> : null}
+      {shown.length === 0 ? <p>No notes on this record.</p> : null}
       <ul className="flex flex-col gap-3">
         {shown.map((row, index) => (
           <NoteCard key={row.key} row={row} index={index} update={update} />

@@ -1,14 +1,8 @@
 "use client";
 
-import type { CitationRow, ExternalIdRow, ReferenceRow } from "@/lib/works/edit-types";
-import { AddRow, CARD, CERTAINTIES, choiceOptions, patchRow, RemoveRow, SelectField, Section, TextField, words } from "./controls";
-import type { EditorProps } from "./editor-props";
-
-const ASPECTS: Array<[string, string]> = [
-  ["", "The whole record"],
-  ["WORK_CREDIT", "The credit"],
-  ["WORK_DATE", "The date of the work"],
-];
+import type { CitationRow, ExternalIdRow, PanelDraft, ReferenceRow } from "@/lib/records/edit-types";
+import { AddRow, CARD, CERTAINTIES, choiceOptions, patchRow, RemoveRow, SelectField, Section, TextField, words, type Update } from "./controls";
+import type { PanelProps } from "./panel-props";
 
 const TARGETS: Array<[string, string]> = [
   ["source", "Source"],
@@ -16,7 +10,7 @@ const TARGETS: Array<[string, string]> = [
   ["contributor", "Contributor"],
 ];
 
-function CitationCard({ row, index, update }: { row: CitationRow; index: number; update: EditorProps["update"] }) {
+function CitationCard<D extends PanelDraft>({ row, index, update, aspects }: { row: CitationRow; index: number; update: Update<D>; aspects: Array<[string, string]> }) {
   const set = (patch: Partial<CitationRow>) => update((d) => ({ ...d, citations: patchRow(d.citations, row.key, patch) }));
   return (
     <li className={CARD}>
@@ -27,7 +21,7 @@ function CitationCard({ row, index, update }: { row: CitationRow; index: number;
         </p>
       ) : (
         <>
-          <SelectField label={`Aspect of citation ${index + 1}`} value={row.aspect} onChange={(aspect) => set({ aspect })} options={ASPECTS} />
+          {aspects.length > 1 ? <SelectField label={`Aspect of citation ${index + 1}`} value={row.aspect} onChange={(aspect) => set({ aspect })} options={aspects} /> : null}
           <SelectField label={`Citation ${index + 1} names a`} value={row.kind} onChange={(kind) => set({ kind: kind as CitationRow["kind"] })} options={TARGETS} />
           <TextField label={`${words(row.kind)} ID of citation ${index + 1}`} inputMode="numeric" value={row.target} onChange={(target) => set({ target })} />
           <TextField label={`Page or time of citation ${index + 1}`} value={row.place} onChange={(place) => set({ place })} />
@@ -40,14 +34,14 @@ function CitationCard({ row, index, update }: { row: CitationRow; index: number;
 }
 
 /** Citations: one fact at a time, from a source, a recording or a contributor. */
-export function CitationsSection({ draft, update }: EditorProps) {
+export function CitationsSection<D extends PanelDraft>({ draft, update, data }: PanelProps<D>) {
   const shown = draft.citations.filter((c) => !c.removed);
   return (
     <Section id="citations" title="Citations">
       {shown.length === 0 ? <p>No citations.</p> : null}
       <ul className="flex flex-col gap-3">
         {shown.map((row, index) => (
-          <CitationCard key={row.key} row={row} index={index} update={update} />
+          <CitationCard key={row.key} row={row} index={index} update={update} aspects={data.aspects} />
         ))}
       </ul>
       <AddRow list="citations" label="Add a citation" update={update} row={{ aspect: "", kind: "source", target: "", targetLabel: "", place: "", note: "" }} />
@@ -55,7 +49,7 @@ export function CitationsSection({ draft, update }: EditorProps) {
   );
 }
 
-function ExternalIdCard({ row, index, props }: { row: ExternalIdRow; index: number; props: EditorProps }) {
+function ExternalIdCard<D extends PanelDraft>({ row, index, props }: { row: ExternalIdRow; index: number; props: PanelProps<D> }) {
   const { update, data } = props;
   const set = (patch: Partial<ExternalIdRow>) => update((d) => ({ ...d, externalIds: patchRow(d.externalIds, row.key, patch) }));
   const system = data.linkSystems.find((s) => s.id === row.linkSystemId)?.label ?? "";
@@ -76,7 +70,7 @@ function ExternalIdCard({ row, index, props }: { row: ExternalIdRow; index: numb
   );
 }
 
-function ReferenceCard({ row, index, props }: { row: ReferenceRow; index: number; props: EditorProps }) {
+function ReferenceCard<D extends PanelDraft>({ row, index, props }: { row: ReferenceRow; index: number; props: PanelProps<D> }) {
   const { update, data } = props;
   const set = (patch: Partial<ReferenceRow>) => update((d) => ({ ...d, references: patchRow(d.references, row.key, patch) }));
   const kind = data.referenceKinds.find((k) => k.id === row.referenceKindId)?.label ?? "";
@@ -99,8 +93,8 @@ function ReferenceCard({ row, index, props }: { row: ReferenceRow; index: number
   );
 }
 
-/** Outside IDs and references out from the work. */
-export function LinksSection(props: EditorProps) {
+/** Outside IDs and references out from the record. */
+export function LinksSection<D extends PanelDraft>(props: PanelProps<D>) {
   const { draft, update, data } = props;
   const ids = draft.externalIds.filter((e) => !e.removed);
   const refs = draft.references.filter((r) => !r.removed);

@@ -1,0 +1,73 @@
+import { parsePartialDate } from "@/lib/partial-date";
+import type { Edit } from "@/lib/shows/edit-edits";
+import type { DateText } from "./edit-types";
+
+/**
+ * Small pure helpers every record editor's edit builder uses: text to a stored value, a partial
+ * date to its columns, and the create, update or delete of each row of a list. No database.
+ */
+
+export const orNull = (text: string) => (text.trim() === "" ? null : text.trim());
+
+export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+export interface BuiltEdits {
+  edits: Edit[];
+  /** Plain messages for the form. A non-empty list means: do not save. */
+  problems: string[];
+}
+
+/** An empty date, for a form row that starts with no date. */
+export const NO_DATE: DateText = { year: "", month: "", day: "", endYear: "", endMonth: "", endDay: "", asWritten: "", certainty: "CONFIRMED" };
+
+/** The date text as the stored columns of one date (the shared shape), or a message. `what` names the date in the message. */
+export function dateParts(date: DateText, problems: string[], what: string) {
+  const start = parsePartialDate(date.year, date.month, date.day);
+  const end = parsePartialDate(date.endYear, date.endMonth, date.endDay);
+  if (!start.ok) problems.push(`${what}: ${start.error}`);
+  if (!end.ok) problems.push(`End of ${what.toLowerCase()}: ${end.error}`);
+  const none = { year: null, month: null, day: null };
+  const [s, e] = [start.ok ? start.date : none, end.ok ? end.date : none];
+  return {
+    dateYear: s.year,
+    dateMonth: s.month,
+    dateDay: s.day,
+    dateEndYear: e.year,
+    dateEndMonth: e.month,
+    dateEndDay: e.day,
+    dateAsWritten: orNull(date.asWritten),
+    dateCertainty: date.certainty,
+  };
+}
+
+/** The fields of an update: only the values that differ from the old ones. */
+export const changedFields = (next: Record<string, unknown>, old: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(next).filter(([name, value]) => !same(value, old[name])));
+
+/** A row's own edits: create when new, delete when removed, update when a column changed. */
+export function rowEdits<T extends { key: string; id: number | null; rev: number; removed: boolean }>(
+  type: string,
+  rows: T[],
+  baseRows: T[],
+  values: (row: T, index: number) => Record<string, unknown> | null,
+  updatable: boolean,
+): Edit[] {
+  const baseOf = new Map(baseRows.map((row) => [row.key, row]));
+  const kept = rows.filter((row) => !row.removed);
+  const edits: Edit[] = [];
+  for (const row of rows) {
+    const old = baseOf.get(row.key);
+    if (row.id === null) {
+      const fields = row.removed ? null : values(row, kept.indexOf(row));
+      if (fields) edits.push({ op: "create", type, fields });
+    } else if (old && row.removed) {
+      edits.push({ op: "delete", type, id: row.id, rev: old.rev });
+    } else if (old && updatable) {
+      const next = values(row, kept.indexOf(row)) ?? {};
+      const was = values(old, baseRows.filter((r) => !r.removed).indexOf(old)) ?? {};
+      const fields = changedFields(next, was);
+      if (Object.keys(fields).length > 0) edits.push({ op: "update", type, id: row.id, rev: old.rev, fields });
+    }
+  }
+  return edits;
+}

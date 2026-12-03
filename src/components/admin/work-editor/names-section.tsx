@@ -1,7 +1,7 @@
 "use client";
 
+import { CARD, ListButton, SelectField, Section, TextField } from "@/components/admin/record-editor/controls";
 import type { NameMark } from "@/lib/works/edit-types";
-import { CARD, ListButton, SelectField, Section, TextField } from "./controls";
 import type { EditorProps } from "./editor-props";
 
 const MARKS: Array<[NameMark, string]> = [

@@ -1,8 +1,8 @@
 "use client";
 
+import { CARD, CERTAINTIES, CheckField, choiceOptions, DateFields, SelectField, Section, TextField } from "@/components/admin/record-editor/controls";
 import { RecordPicker } from "@/components/admin/record-picker";
 import type { WorkEditData, WorkFields } from "@/lib/works/edit-types";
-import { CARD, CERTAINTIES, CheckField, choiceOptions, SelectField, Section, TextField } from "./controls";
 import type { EditorProps } from "./editor-props";
 
 const DELIVERIES: Array<[string, string]> = [
@@ -64,20 +64,9 @@ function WrittenFor({ fields, set }: { fields: WorkFields; set: (patch: Partial<
 }
 
 function When({ fields, set }: { fields: WorkFields; set: (patch: Partial<WorkFields>) => void }) {
-  const date = fields.date;
-  const setDate = (patch: Partial<typeof date>) => set({ date: { ...date, ...patch } });
   return (
     <div className={CARD}>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <TextField label="Year written" value={date.year} inputMode="numeric" onChange={(year) => setDate({ year })} />
-        <TextField label="Month written" value={date.month} inputMode="numeric" onChange={(month) => setDate({ month })} />
-        <TextField label="Day written" value={date.day} inputMode="numeric" onChange={(day) => setDate({ day })} />
-        <TextField label="End year" value={date.endYear} inputMode="numeric" onChange={(endYear) => setDate({ endYear })} />
-        <TextField label="End month" value={date.endMonth} inputMode="numeric" onChange={(endMonth) => setDate({ endMonth })} />
-        <TextField label="End day" value={date.endDay} inputMode="numeric" onChange={(endDay) => setDate({ endDay })} />
-      </div>
-      <TextField label="Date as written" value={date.asWritten} onChange={(asWritten) => setDate({ asWritten })} />
-      <SelectField label="How sure is the date" value={date.certainty} onChange={(certainty) => setDate({ certainty })} options={CERTAINTIES} />
+      <DateFields date={fields.date} onChange={(date) => set({ date })} />
       <RecordPicker
         kind="place"
         label="Place written"

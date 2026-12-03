@@ -473,6 +473,30 @@ shared save (3.1) and adds no write rule of its own. These rows are the rules th
 | 4.1-g | A save of a work that changed since the form opened writes nothing. | `tests/db/work-editor.test.ts` → "returns both versions when the work changed since the form opened" | db |
 | 4.1-h | The page loads without accessibility violations or sideways scroll, saves, and lists the change with Undo. | `tests/e2e/admin-work-editor.spec.ts` → "loads without violations, saves a change, and lists it with an Undo link" | e2e |
 
+## 4.2 Person and band editors (HSA-313)
+
+The person editor (`/admin/people/[id]/edit`) and the band editor (`/admin/bands/[id]/edit`): plain
+forms on the one shared save (3.1) and the shared panel. They add no write rule of their own, except
+that the shared save refuses a change to Robert Hunter's key. These rows are the rules they own.
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 4.2-a | The person editor sends only the fields that changed, with the person's `rev`; no change sends nothing. | `src/lib/people/person-edits.test.ts` → "sends only the fields that changed, with the person's rev; no change sends nothing" | unit |
+| 4.2-b | Other names are kept once, with no blank; a person needs a name and a key. | `src/lib/people/person-edits.test.ts` → "keeps each other name once, drops blank ones, and asks for a name and a key" | unit |
+| 4.2-c | Only the default instruments that changed are created or deleted. | `src/lib/people/person-edits.test.ts` → "creates and deletes only the default instruments that changed" | unit |
+| 4.2-d | The band editor sends only the fields that changed, with the band's `rev`; no change sends nothing. | `src/lib/bands/band-edits.test.ts` → "sends only the fields that changed, with the band's rev; no change sends nothing" | unit |
+| 4.2-e | A new member and its instruments save together, by a ref. | `src/lib/bands/band-edits.test.ts` → "saves a new member and its instruments together, by a ref" | unit |
+| 4.2-f | The membership certainty is an editable field of the member. | `src/lib/bands/band-edits.test.ts` → "makes the membership certainty editable: it is the only field of the update" | unit |
+| 4.2-g | A removed member goes with its instruments, instruments first. | `src/lib/bands/band-edits.test.ts` → "deletes a removed member with its instruments first" | unit |
+| 4.2-h | A member needs a person, and a member's dates must be valid. | `src/lib/bands/band-edits.test.ts` → "refuses a member with no person and a date that is not a date" | unit |
+| 4.2-i | Every field of a person saves in one change, reads back the same, and one undo reverses it. | `tests/db/person-band-editors.test.ts` → "saves every field of a person in one change, reads it back the same, and undoes it as one" | db |
+| 4.2-j | The shared save refuses to change Robert Hunter's key, and to give his key to another person; his other fields still save. | `tests/db/person-band-editors.test.ts` → "refuses to change Robert Hunter's key, and to give his key to another person" | db |
+| 4.2-k | A save of a person that changed since the form opened writes nothing. | `tests/db/person-band-editors.test.ts` → "returns both versions when the person changed since the form opened" | db |
+| 4.2-l | The band, its members with dates, certainty and instruments save in one change, and one undo reverses it. | `tests/db/person-band-editors.test.ts` → "saves the band, its members with dates, certainty and instruments in one change, and undoes it as one" | db |
+| 4.2-m | A member's certainty and instruments change, and a removed member leaves no instrument row. | `tests/db/person-band-editors.test.ts` → "changes a member's certainty and instruments, then removes the member" | db |
+| 4.2-n | Both pages load without accessibility violations or sideways scroll, save, and list the change with Undo. | `tests/e2e/admin-person-band-editors.spec.ts` → "the person editor loads without violations, saves a change, and lists it with an Undo link" and "the band editor loads without violations, saves a change, and lists it with an Undo link" | e2e |
+| 4.2-o | The band form shows a message for a member with no person. | `tests/e2e/admin-person-band-editors.spec.ts` → "a member with no person is refused with a message" | e2e |
+
 ## Browser smoke set
 
 Each page type loads once in a real browser. Most of these tests also run the accessibility scan

@@ -1,8 +1,8 @@
 "use client";
 
-import { RecordPicker } from "@/components/admin/record-picker";
+import { PersonField } from "@/components/admin/record-editor/person-field";
+import { AddRow, CARD, CERTAINTIES, choiceOptions, patchRow, RemoveRow, SelectField, Section } from "@/components/admin/record-editor/controls";
 import type { CreditRow, SingerRow } from "@/lib/works/edit-types";
-import { AddRow, CARD, CERTAINTIES, choiceOptions, patchRow, RemoveRow, SelectField, Section } from "./controls";
 import type { EditorProps } from "./editor-props";
 
 function CreditCard({ row, index, props }: { row: CreditRow; index: number; props: EditorProps }) {
@@ -10,14 +10,7 @@ function CreditCard({ row, index, props }: { row: CreditRow; index: number; prop
   const set = (patch: Partial<CreditRow>) => update((d) => ({ ...d, credits: patchRow(d.credits, row.key, patch) }));
   return (
     <li className={CARD}>
-      <RecordPicker
-        kind="person"
-        label={`Person of credit ${index + 1}`}
-        emptyText="No person yet"
-        clearable={false}
-        value={row.personId === null ? null : { id: row.personId, label: row.personLabel }}
-        onChange={(choice) => set({ personId: choice?.id ?? null, personLabel: choice?.label ?? "" })}
-      />
+      <PersonField label={`Person of credit ${index + 1}`} emptyText="No person yet" clearable={false} personId={row.personId} personLabel={row.personLabel} onChange={set} />
       <SelectField label={`Role of credit ${index + 1}`} value={String(row.roleId)} onChange={(v) => set({ roleId: Number(v) })} options={choiceOptions(data.creditRoles)} />
       <SelectField
         label={`Credit ${index + 1} is`}
@@ -56,13 +49,7 @@ function SingerCard({ row, index, update }: { row: SingerRow; index: number; upd
   const set = (patch: Partial<SingerRow>) => update((d) => ({ ...d, singers: patchRow(d.singers, row.key, patch) }));
   return (
     <li className={CARD}>
-      <RecordPicker
-        kind="person"
-        label={`Singer ${index + 1}`}
-        emptyText="Unknown: not Hunter, singer not known"
-        value={row.personId === null ? null : { id: row.personId, label: row.personLabel }}
-        onChange={(choice) => set({ personId: choice?.id ?? null, personLabel: choice?.label ?? "" })}
-      />
+      <PersonField label={`Singer ${index + 1}`} emptyText="Unknown: not Hunter, singer not known" personId={row.personId} personLabel={row.personLabel} onChange={set} />
       <RemoveRow list="singers" rowKey={row.key} label={`Remove singer ${index + 1}`} update={update} />
     </li>
   );

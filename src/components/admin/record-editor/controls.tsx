@@ -2,9 +2,9 @@
 
 import type { ReactNode } from "react";
 import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS } from "@/components/admin/ui/styles";
-import type { Choice, WorkDraft } from "@/lib/works/edit-types";
+import type { Choice, DateText } from "@/lib/records/edit-types";
 
-/** The plain controls of the work editor: a label above a text box, a list or a check box. */
+/** The plain controls of the record editors: a label above a text box, a list or a check box. */
 
 export const SECTION = "flex flex-col gap-3";
 export const CARD = "flex min-w-0 flex-col gap-3 rounded-card border border-line bg-paper p-3";
@@ -67,18 +67,19 @@ export const newKey = (prefix: string) => `${prefix}-new-${++newRowCount}`;
 /** The fields every new row has: not stored, nothing to delete. */
 export const fresh = (prefix: string) => ({ key: newKey(prefix), id: null, rev: 1, removed: false });
 
-/** The lists of the draft whose rows are stored records. */
-type RowList = "credits" | "singers" | "notes" | "citations" | "externalIds" | "references";
-type Update = (change: (draft: WorkDraft) => WorkDraft) => void;
+type RowKey = { key: string; id: number | null; removed: boolean };
+
+/** How a section changes the form's draft. `D` is the draft of one editor. */
+export type Update<D> = (change: (draft: D) => D) => void;
 
 /** Add a new row to one list of the draft. `row` holds the fields the kind of row needs. */
-export function AddRow({ list, label, row, update }: { list: RowList; label: string; row: object; update: Update }) {
-  return <ListButton label={label} onClick={() => update((d) => ({ ...d, [list]: [...d[list], { ...fresh(list), ...row }] }))} />;
+export function AddRow<D, L extends keyof D>({ list, label, row, update }: { list: L; label: string; row: object; update: Update<D> }) {
+  return <ListButton label={label} onClick={() => update((d) => ({ ...d, [list]: [...(d[list] as unknown[]), { ...fresh(String(list)), ...row }] }))} />;
 }
 
 /** Remove a row: a stored row is marked for deletion, a new row leaves the list. */
-export function RemoveRow({ list, rowKey, label, update }: { list: RowList; rowKey: string; label: string; update: Update }) {
-  return <ListButton label={label} onClick={() => update((d) => ({ ...d, [list]: dropRow(d[list] as Array<{ key: string; id: number | null; removed: boolean }>, rowKey) }))} />;
+export function RemoveRow<D, L extends keyof D>({ list, rowKey, label, update }: { list: L; rowKey: string; label: string; update: Update<D> }) {
+  return <ListButton label={label} onClick={() => update((d) => ({ ...d, [list]: dropRow(d[list] as unknown as RowKey[], rowKey) }))} />;
 }
 
 export function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -111,3 +112,22 @@ export const CERTAINTIES: Array<[string, string]> = [
   ["POSSIBLE", "Possible"],
   ["UNKNOWN", "Unknown"],
 ];
+
+/** The partial date fields of a form: year, month, day, an end, the text as written and how sure. */
+export function DateFields({ date, onChange, tag = "" }: { date: DateText; onChange: (date: DateText) => void; tag?: string }) {
+  const set = (patch: Partial<DateText>) => onChange({ ...date, ...patch });
+  return (
+    <>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <TextField label={`Year${tag}`} value={date.year} inputMode="numeric" onChange={(year) => set({ year })} />
+        <TextField label={`Month${tag}`} value={date.month} inputMode="numeric" onChange={(month) => set({ month })} />
+        <TextField label={`Day${tag}`} value={date.day} inputMode="numeric" onChange={(day) => set({ day })} />
+        <TextField label={`End year${tag}`} value={date.endYear} inputMode="numeric" onChange={(endYear) => set({ endYear })} />
+        <TextField label={`End month${tag}`} value={date.endMonth} inputMode="numeric" onChange={(endMonth) => set({ endMonth })} />
+        <TextField label={`End day${tag}`} value={date.endDay} inputMode="numeric" onChange={(endDay) => set({ endDay })} />
+      </div>
+      <TextField label={`Date as written${tag}`} value={date.asWritten} onChange={(asWritten) => set({ asWritten })} />
+      <SelectField label={`How sure is the date${tag}`} value={date.certainty} onChange={(certainty) => set({ certainty })} options={CERTAINTIES} />
+    </>
+  );
+}

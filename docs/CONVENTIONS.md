@@ -103,6 +103,8 @@ there. Add the row in the ticket that builds the module.
 | Record page frame: the skeleton of every record page (breadcrumb, header, summary, foot, cite block, JSON-LD, metadata) | `src/components/ui/record/` (`RecordPage`, `recordMetadata`, `recordRoute` and `SideBySide` in `record-page.tsx`; the list page of each kind in `record-kinds.ts`; `Facts`, `NamedLines` and `OutsideLinks` for the sections). A page gives only its own sections | The browser smoke set (`tests/e2e/public-bands.spec.ts`, `public-places.spec.ts`, `public-songs.spec.ts`); the copy detector |
 | Bill lines: how an act on a bill relates to Hunter's act (shared a bill; Hunter opened for them), for a band or person page and the band list's acts group | `src/lib/bills/lines.ts` (`billLinesOf`, `billLinesByBand`, pure) and `src/lib/data/bills/index.ts` (`billLinesFor`, `allBandBillLines`: one query each, on `visibleWhere` and `countedShowWhere`). The words are `billLineText` of the wording module | `src/lib/bills/lines.test.ts`; `tests/db/bill-lines.test.ts` |
 | Save rules: the 23 rules of architecture 3.2, each written once; which records break them | `src/lib/data/rules/` (`SAVE_RULES` and `checkRules` in `index.ts`: each rule's number, words, the record types that make the save run it, and its `check` on stored records, or `heldBy` where the edits, the save or the database hold it; the checks in `show-rules.ts`, `set-rules.ts`, `work-rules.ts` and `record-rules.ts`, which call `findOrderTies` and `baseSlug` and copy neither). `writeEdits` runs `checkRules` once, after every edit, on the records the call wrote and the groups they are in (a set's show, a segment's set, a note's attachments; `saveScope`), never on a record an edit only points at. Preview, apply, undo, the admin and the MCP tools all run them; a break refuses the save in words that name the record. An undo is refused only for a new break: a break on a record it brings back is the old state (architecture 3.4). Before a write, `fillPlaceName` gives a new show with a place, or a show moved to another place, the place's latest name when the edit names none, and `linkedSourceRefusal` refuses a change to a linked source's title or date. `ruleReport` runs every rule over the whole database: the admin page (`src/app/admin/rules/page.tsx`, through `loadRuleReport`) and the legacy import's report call it. `databaseWords` (`database-words.ts`) says a refused check constraint or the show's place-name key in plain words. `setNumberOf` (`set-numbers.ts`, pure) reads a set type's number, for the show editor's set moves, rule 9 (`isMainSetType`) and the legacy import. Rule 18 folds match spellings with `foldName`, as search does, and its words never quote one. Runs under Node too, for the import: no alias import at run time | `tests/db/save-rules.test.ts`; the rows of section 3.2 in `docs/test-map.md` |
+| Editor panel: the part every record editor shares (page text, public mark, notes, citations, outside IDs, references, old addresses, past changes), how its rows become the edits of the shared save, and how an editor's form is framed | `src/lib/records/` (`panel-edits.ts`: `panelEdits`, `panelValues`; `edit-values.ts`: `rowEdits`, `dateParts`, `changedFields`; `instrument-edits.ts`: `instrumentEdits`; `panel-rows.ts`; `panel-aspects.ts`, no database); `src/lib/data/records/panel.ts` (`readPanel`, a fixed number of queries); `src/components/admin/record-editor/` (`EditorForm`, `PanelSections`, the controls). The work, person and band editors all call them | `src/lib/works/work-edits.test.ts`, `src/lib/people/person-edits.test.ts`, `src/lib/bands/band-edits.test.ts`; `tests/db/work-editor.test.ts`, `tests/db/person-band-editors.test.ts`; the copy detector |
+| Hunter's key: it never changes, and no other person takes it | `checkHunterKey` in `src/lib/data/changes/write-edits.ts`, on `isHunterKey` of `src/lib/people/hunter.ts`. Every write path calls it (admin, agent, undo) | `tests/db/person-band-editors.test.ts` → "refuses to change Robert Hunter's key, and to give his key to another person" |
 | Records: one read per record kind, once per request | `getPublicShow`, `getPublicWorkPage`, `getPublicPlacePage`, `getPublicBandPage` and `getPublicPersonPage` in `src/lib/data/public/`. Each wraps its read in React `cache`, so `generateMetadata` and the page share one read; the two call it with the same arguments | `tests/db/membership.test.ts` (the second call runs no query) |
 
 ## 1. Where code goes
@@ -604,13 +606,32 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   returns the edits of the shared save: the fields that changed, and a create, update or delete
   for each credit, default singer, note, citation, outside ID and reference. Save runs the shared
   save at once; the server draft and review step (G24) is not built, and the note in
-  `work-editor.tsx` marks where it goes. The page text and the public mark live on the record's
+  `editor-form.tsx` marks where it goes. The page text and the public mark live on the record's
   `entities` row: the save writes them as the virtual fields `pageText` and `isPublic` of any
   shared record, and the readers `readRow` and `editableFields` report them. A form names the
   public mark only through `publicMarkOf` and `publicMarkField` of the visibility module. Suites
   are shelved: the editor shows a suite's parts in the official order, read-only. (test:
   `src/lib/works/work-edits.test.ts`, `tests/db/work-editor.test.ts`,
   `tests/e2e/admin-work-editor.spec.ts`)
+- **The person and band editors** (`/admin/people/[id]/edit`, `/admin/bands/[id]/edit`, HSA-313).
+  The same skeleton as the work editor, on the same address pattern: `getPersonEditData`
+  (`src/lib/data/people/edit.ts`) and `getBandEditData` (`src/lib/data/bands/edit.ts`) read the
+  record once; `buildPersonEdits` (`src/lib/people/person-edits.ts`) and `buildBandEdits`
+  (`src/lib/bands/band-edits.ts`, pure) build the edits of the shared save. A person has names, key,
+  other names, a private email and default instruments (`PersonInstrument`). A band has its name,
+  display name, the Hunter-band flag and its members: a lineup entry at band level with a person,
+  dates, a membership certainty (editable), who sings and instruments. A removed member goes with
+  its instruments. The band's members show in the order stored: no shared member order exists yet.
+  The shared save refuses to change Robert Hunter's key and to give his key to another person
+  (`checkHunterKey` in `write-edits.ts`, with `isHunterKey`); the refusal holds for the agent and
+  for undo too. The forms are the work editor's: the frame (`EditorForm`), the controls, the shared
+  panel (`PanelSections`) and its read-only facts are in `src/components/admin/record-editor/`; the
+  panel's edits are `panelEdits` and `panelValues` (`src/lib/records/panel-edits.ts`), its read is
+  `readPanel` (`src/lib/data/records/panel.ts`), and `instrumentEdits`
+  (`src/lib/records/instrument-edits.ts`) builds the instrument rows. One record type's editor
+  never imports another's. (test: `src/lib/people/person-edits.test.ts`,
+  `src/lib/bands/band-edits.test.ts`, `tests/db/person-band-editors.test.ts`,
+  `tests/e2e/admin-person-band-editors.spec.ts`)
 - **The show editor** (`/admin/shows/[id]/edit`). The page reads the show once through
   `getShowEditData` (`src/lib/data/shows/edit.ts`: a fixed number of queries) and passes plain
   values to `ShowEditor` (`src/components/admin/show-editor/`). **The editor saves as a draft,
