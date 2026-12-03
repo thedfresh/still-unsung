@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import type { ShowFact } from "@/lib/people/appearances";
 import { joinShowOrder } from "@/lib/data/order";
-import { isPublicSql } from "@/lib/data/visibility";
+import { visibleSql } from "@/lib/data/visibility";
 
 /**
  * The counts of shows (HSA-265), each named once on the light view `show_count_facts` (migration
@@ -20,7 +20,7 @@ export const COUNTED_SHOWS_SQL = Prisma.sql`
   WHERE scf."countedShow"`;
 
 /** `COUNTED_SHOWS_SQL` for the shows at a public place (a show at a private place counts at no place). */
-export const COUNTED_PLACE_SHOWS_SQL = Prisma.sql`${COUNTED_SHOWS_SQL} AND ${isPublicSql('sh."placeId"')}`;
+export const COUNTED_PLACE_SHOWS_SQL = Prisma.sql`${COUNTED_SHOWS_SQL} AND ${visibleSql("place", 'sh."placeId"')}`;
 
 /**
  * A condition: the segment (`segment_facts` as `f`) is a counted public segment at a counted show
@@ -74,10 +74,10 @@ export function showsAtPlaces(db: PrismaClient): Promise<PlaceCountRow[]> {
 export const BAND_SHOW_PAIRS_SQL = Prisma.sql`
   WITH counted AS (SELECT sh.id, sh."bandId" ${COUNTED_SHOWS_SQL}),
   pairs AS (
-    SELECT c.id AS "showId", c."bandId" AS "bandId" FROM counted c WHERE ${isPublicSql('c."bandId"')}
+    SELECT c.id AS "showId", c."bandId" AS "bandId" FROM counted c WHERE ${visibleSql("band", 'c."bandId"')}
     UNION
     SELECT c.id, st."bandId" FROM counted c JOIN sets st ON st."showId" = c.id
-    WHERE ${isPublicSql("st.id", "set")} AND ${isPublicSql('st."bandId"')}
+    WHERE ${visibleSql("set", "st.id")} AND ${visibleSql("band", 'st."bandId"')}
   )`;
 
 export interface BandCountRow {

@@ -18,7 +18,7 @@ import {
   type WorkLinkRow,
 } from "./work-queries";
 import type { PublicOuterLink, PublicSourceContent, PublicSuite, PublicVersion, PublicWorkLink, PublicWorkPage } from "./work-types";
-import { isShown, PUBLIC_ENTITY, publicName, type Shown } from "@/lib/data/visibility";
+import { isShown, publicName, visibleWhere, type Shown } from "@/lib/data/visibility";
 
 /** The shape of a public work. Every value is safe to show. */
 export interface PublicWork {
@@ -34,7 +34,7 @@ export interface PublicWork {
  */
 export async function getPublicWork(id: number, db: PrismaClient = getPrisma()): Promise<PublicWork | null> {
   const row = await db.work.findFirst({
-    where: { id, ...PUBLIC_ENTITY },
+    where: { id, ...visibleWhere("work") },
     select: { id: true, title: true, otherNames: true, shownOtherNames: true },
   });
   if (!row) return null;
@@ -169,6 +169,6 @@ export function publicWorkExists(slug: string, db: PrismaClient = getPrisma()): 
 
 /** The address and last change of every public work with a slug, for the sitemap. */
 export async function listPublicWorkAddresses(db: PrismaClient = getPrisma()): Promise<{ slug: string; updatedAt: Date }[]> {
-  const rows = await db.work.findMany({ where: { ...PUBLIC_ENTITY, slug: { not: null } }, orderBy: { id: "asc" }, select: { slug: true, updatedAt: true } });
+  const rows = await db.work.findMany({ where: { ...visibleWhere("work"), slug: { not: null } }, orderBy: { id: "asc" }, select: { slug: true, updatedAt: true } });
   return rows.flatMap((row) => (row.slug ? [{ slug: row.slug, updatedAt: row.updatedAt }] : []));
 }

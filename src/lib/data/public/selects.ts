@@ -1,4 +1,5 @@
-import { ENTITY_FLAG, PUBLIC_ENTITY } from "@/lib/data/visibility";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import { ENTITY_FLAG, visibleWhere, visibleWithin, type VisibleKind } from "@/lib/data/visibility";
 
 /** Pieces that several public reads share. Not tied to one record type. */
 
@@ -24,9 +25,22 @@ export const DATE_PARTS = {
 } as const;
 
 /** A one-query read of the public records among these IDs, in ID order: spread it into `findMany`. */
-export function publicRead(ids: number[]) {
-  return { ...JOIN, where: { id: { in: ids }, ...PUBLIC_ENTITY }, orderBy: { id: "asc" as const } };
+export function publicRead(kind: VisibleKind, ids: number[]) {
+  return { ...JOIN, where: { id: { in: ids }, ...visibleWhere(kind) }, orderBy: { id: "asc" as const } };
 }
+
+/** The public segments among these IDs, with the fields of `select`, in ID order. */
+export function publicSegments<S extends Prisma.SegmentSelect>(db: PrismaClient, ids: number[], select: S) {
+  return db.segment.findMany({ ...publicRead("segment", ids), select });
+}
+
+/** The segments among these IDs whose words are public, and public themselves. */
+export function wordsPublicWhere(ids: number[]) {
+  return { id: { in: ids }, wordsPublic: true, ...visibleWhere("segment") };
+}
+
+/** The variants of a public segment: a public entry of a public variant. Read inside the segment's own `where`. */
+export const SEGMENT_VARIANTS_WHERE = { ...visibleWithin("segmentVariant", "segment"), variant: visibleWhere("variant") } as const;
 
 /** What a line that names and links a show needs: its date, the place name it used and its place's latest public name. */
 export const SHOW_LINE = {
@@ -37,5 +51,5 @@ export const SHOW_LINE = {
   ...DATE_PARTS,
   placeCertainty: true,
   placeName: NAMED,
-  place: { select: { id: true, slug: true, ...ENTITY_FLAG, names: { where: PUBLIC_ENTITY, orderBy: { position: "desc" }, take: 1, select: { name: true } } } },
+  place: { select: { id: true, slug: true, ...ENTITY_FLAG, names: { where: visibleWhere("placeName"), orderBy: { position: "desc" }, take: 1, select: { name: true } } } },
 } as const;

@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG, PUBLIC_ENTITY, PUBLIC_ENTITY_ROW } from "@/lib/data/visibility";
+import { ENTITY_FLAG, PUBLIC_ENTITY_ROW, visibleWhere } from "@/lib/data/visibility";
 import { DATE_PARTS, JOIN, NAMED } from "./selects";
 
 /**
@@ -17,7 +17,7 @@ const DATE = {
 export function loadPublicWorkRow(db: PrismaClient, slug: string) {
   return db.work.findFirst({
     ...JOIN,
-    where: { slug, ...PUBLIC_ENTITY },
+    where: { slug, ...visibleWhere("work") },
     select: {
       id: true,
       slug: true,
@@ -34,22 +34,22 @@ export function loadPublicWorkRow(db: PrismaClient, slug: string) {
       writtenForBand: NAMED,
       writtenForPerson: NAMED,
       credits: {
-        where: { ...PUBLIC_ENTITY, person: PUBLIC_ENTITY },
+        where: { ...visibleWhere("credit"), person: visibleWhere("person") },
         orderBy: [{ position: "asc" }, { id: "asc" }],
         select: { id: true, kind: true, certainty: true, passageId: true, role: { select: { name: true } }, person: { select: { name: true } } },
       },
       defaultSingers: {
-        where: PUBLIC_ENTITY,
+        where: visibleWhere("workSinger"),
         orderBy: { id: "asc" },
         select: { id: true, person: NAMED, band: NAMED },
       },
       suiteParts: {
-        where: { ...PUBLIC_ENTITY, partWork: PUBLIC_ENTITY },
+        where: { ...visibleWhere("suitePart"), partWork: visibleWhere("work") },
         orderBy: { position: "asc" },
         select: { id: true, partWork: WORK_LINK },
       },
       partOfSuites: {
-        where: { ...PUBLIC_ENTITY, suiteWork: PUBLIC_ENTITY },
+        where: { ...visibleWhere("suitePart"), suiteWork: visibleWhere("work") },
         orderBy: { id: "asc" },
         select: { id: true, suiteWork: WORK_LINK },
       },
@@ -61,7 +61,7 @@ export function loadPublicWorkRow(db: PrismaClient, slug: string) {
 export function loadPublicVersions(db: PrismaClient, workId: number) {
   return db.version.findMany({
     ...JOIN,
-    where: { workId, ...PUBLIC_ENTITY },
+    where: { workId, ...visibleWhere("version") },
     orderBy: { id: "asc" },
     select: {
       id: true,
@@ -73,7 +73,7 @@ export function loadPublicVersions(db: PrismaClient, workId: number) {
       firstKnownFrom: NAMED,
       firstKnownFromBand: NAMED,
       variants: {
-        where: PUBLIC_ENTITY,
+        where: visibleWhere("variant"),
         orderBy: { id: "asc" },
         select: { id: true, name: true, firstKnownFrom: NAMED, firstKnownFromBand: NAMED },
       },
@@ -85,7 +85,7 @@ export function loadPublicVersions(db: PrismaClient, workId: number) {
 export function loadSourceContents(db: PrismaClient, workId: number) {
   return db.sourceWork.findMany({
     ...JOIN,
-    where: { workId, ...PUBLIC_ENTITY, source: PUBLIC_ENTITY },
+    where: { workId, ...visibleWhere("sourceWork"), source: visibleWhere("source") },
     orderBy: { id: "asc" },
     select: {
       id: true,
@@ -101,7 +101,7 @@ export function loadPartOfReferences(db: PrismaClient, workId: number) {
   return db.reference.findMany({
     ...JOIN,
     where: {
-      ...PUBLIC_ENTITY,
+      ...visibleWhere("reference"),
       referenceKind: { ruleKey: "part-of" },
       OR: [{ toId: workId, from: { ...PUBLIC_ENTITY_ROW, kind: "WORK" } }, { fromId: workId, to: { ...PUBLIC_ENTITY_ROW, kind: "WORK" } }],
     },
@@ -129,7 +129,7 @@ export function loadWorkLinks(db: PrismaClient, workId: number) {
 
 /** True when a public work has this slug: one small query, for the proxy's 404. */
 export async function publicWorkExists(slug: string, db: PrismaClient): Promise<boolean> {
-  return (await db.work.count({ where: { slug, ...PUBLIC_ENTITY } })) > 0;
+  return (await db.work.count({ where: { slug, ...visibleWhere("work") } })) > 0;
 }
 
 export type PublicWorkRow = NonNullable<Awaited<ReturnType<typeof loadPublicWorkRow>>>;

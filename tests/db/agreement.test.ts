@@ -6,6 +6,7 @@ import type { PublicSegment } from "@/lib/data/public/show-types";
 import { listPublicSongs } from "@/lib/data/public/work-list";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
 import { listShows } from "@/lib/data/shows/list";
+import { visibleWhere } from "@/lib/data/visibility";
 import { getPrisma } from "@/lib/db";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
 import { parseQuery, songListParamsSchema } from "@/lib/validation/song-list";
@@ -74,11 +75,13 @@ function workIdsOf(segments: PublicSegment[]): number[] {
 
 describe("visibility: one definition (HSA-269)", () => {
   it("says a segment is private through a private container or a private set", async () => {
-    const rows = await db.recordVisibility.findMany({
-      where: { id: { in: [...Object.values(fixture.segments), fixture.privateSet] } },
-      select: { id: true, isPublic: true },
-    });
-    const shown = new Map(rows.map((one) => [one.id, one.isPublic]));
+    const segmentIds = Object.values(fixture.segments);
+    const [segments, sets] = await Promise.all([
+      db.segment.findMany({ where: { id: { in: segmentIds }, ...visibleWhere("segment") }, select: { id: true } }),
+      db.set.findMany({ where: { id: fixture.privateSet, ...visibleWhere("set") }, select: { id: true } }),
+    ]);
+    const visible = new Set([...segments, ...sets].map((one) => one.id));
+    const shown = { get: (id: number) => visible.has(id) };
     const { earlyFirst, inContainer, private: hidden, inPrivateContainer, inPrivateSet } = fixture.segments;
     expect([earlyFirst, inContainer].map((id) => shown.get(id))).toEqual([true, true]);
     expect([hidden, inPrivateContainer, inPrivateSet, fixture.privateSet].map((id) => shown.get(id))).toEqual([false, false, false, false]);

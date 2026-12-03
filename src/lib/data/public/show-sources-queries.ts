@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG, PUBLIC_ENTITY } from "@/lib/data/visibility";
-import { JOIN, NAMED, publicRead } from "./selects";
+import { ENTITY_FLAG, visibleWhere, visibleWithin } from "@/lib/data/visibility";
+import { JOIN, NAMED, publicSegments, SEGMENT_VARIANTS_WHERE } from "./selects";
 
 /**
  * The queries behind the Sources view of the public show page (HSA-260). The other views do not
@@ -42,9 +42,7 @@ export function loadCitations(db: PrismaClient, entityIds: number[]) {
  * known from.
  */
 export function loadSegmentSources(db: PrismaClient, ids: number[]) {
-  return db.segment.findMany({
-    ...publicRead(ids),
-    select: {
+  return publicSegments(db, ids, {
       id: true,
       transcribedBy: NAMED,
       work: {
@@ -52,19 +50,19 @@ export function loadSegmentSources(db: PrismaClient, ids: number[]) {
           suiteStructure: true,
           ...ENTITY_FLAG,
           suiteParts: {
-            where: PUBLIC_ENTITY,
+            where: visibleWhere("suitePart"),
             orderBy: { position: "asc" },
             select: { partWork: { select: { title: true, ...ENTITY_FLAG } } },
           },
         },
       },
       variants: {
-        where: { ...PUBLIC_ENTITY, variant: PUBLIC_ENTITY },
+        where: SEGMENT_VARIANTS_WHERE,
         orderBy: { id: "asc" },
         select: { variant: { select: { id: true, name: true, ...FIRST_KNOWN } } },
       },
       renditions: {
-        where: PUBLIC_ENTITY,
+        where: visibleWithin("rendition", "segment"),
         orderBy: { id: "asc" },
         select: {
           id: true,
@@ -73,7 +71,6 @@ export function loadSegmentSources(db: PrismaClient, ids: number[]) {
           ...FIRST_KNOWN,
         },
       },
-    },
   });
 }
 

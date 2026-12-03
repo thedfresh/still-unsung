@@ -1,6 +1,6 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { joinShowOrder } from "@/lib/data/order";
-import { ENTITY_FLAG, isPublicSql, PUBLIC_ENTITY } from "@/lib/data/visibility";
+import { ENTITY_FLAG, visibleSql, visibleWhere } from "@/lib/data/visibility";
 import { DATE_PARTS, NAMED, publicRead } from "./selects";
 
 /**
@@ -8,7 +8,7 @@ import { DATE_PARTS, NAMED, publicRead } from "./selects";
  * is one query. One rule, shared by the song list and the song page, and the same rule as the
  * show page's numbers (`src/lib/shows/numbering.ts`):
  *
- * - a public segment of the work (`record_visibility`: its set, show and parent segments are public);
+ * - a public segment of the work (the visibility rule: its set, show and parent segments are public);
  * - complete or partial: fragments and aborted segments do not count;
  * - not a recording played on air (item 107);
  * - not in a set whose type never counts, such as a soundcheck (item 31);
@@ -23,7 +23,7 @@ const COUNTED = Prisma.sql`
   JOIN set_types stt ON stt.id = st."setTypeId" AND stt."includeInStats"
   JOIN shows sh ON sh.id = st."showId"
   WHERE seg."workId" IS NOT NULL
-    AND ${isPublicSql("seg.id", "segment")}
+    AND ${visibleSql("segment", "seg.id")}
     AND seg.extent IN ('COMPLETE', 'PARTIAL')
     AND seg.delivery IS DISTINCT FROM 'RECORDING_PLAYED'`;
 
@@ -78,7 +78,7 @@ export function loadWorkPlays(db: PrismaClient, workId: number): Promise<WorkPla
 /** The date, place and address of public shows, for a line that names and links a show. */
 export function loadShowLabels(db: PrismaClient, ids: number[]) {
   return db.show.findMany({
-    ...publicRead(ids),
+    ...publicRead("show", ids),
     select: {
       id: true,
       slug: true,
@@ -95,7 +95,7 @@ export function loadShowLabels(db: PrismaClient, ids: number[]) {
  */
 export function loadShowSegments(db: PrismaClient, showIds: number[]) {
   return db.segment.findMany({
-    where: { set: { showId: { in: showIds }, ...PUBLIC_ENTITY } },
+    where: { set: { showId: { in: showIds }, ...visibleWhere("set") } },
     orderBy: [{ setId: "asc" }, { sortKey: "asc" }],
     select: {
       id: true,

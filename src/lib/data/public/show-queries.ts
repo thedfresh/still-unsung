@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG, PUBLIC_ENTITY, PUBLIC_NOTE } from "@/lib/data/visibility";
-import { DATE_PARTS, JOIN, NAMED, publicRead } from "./selects";
+import { ENTITY_FLAG, PUBLIC_NOTE, visibleWhere, visibleWithin } from "@/lib/data/visibility";
+import { DATE_PARTS, JOIN, NAMED } from "./selects";
 
 /**
  * The queries behind the public show page. Each function is one query, and the page calls each
@@ -10,7 +10,7 @@ import { DATE_PARTS, JOIN, NAMED, publicRead } from "./selects";
 export function loadPublicShow(db: PrismaClient, slug: string) {
   return db.show.findFirst({
     ...JOIN,
-    where: { slug, ...PUBLIC_ENTITY },
+    where: { slug, ...visibleWhere("show") },
     select: {
       id: true,
       slug: true,
@@ -28,22 +28,22 @@ export function loadPublicShow(db: PrismaClient, slug: string) {
           slug: true,
           ...ENTITY_FLAG,
           // The highest position is the latest name (schema, `PlaceName`).
-          names: { where: PUBLIC_ENTITY, orderBy: { position: "desc" }, take: 1, select: { name: true } },
+          names: { where: visibleWhere("placeName"), orderBy: { position: "desc" }, take: 1, select: { name: true } },
         },
       },
       band: { select: { id: true, name: true, slug: true, isHunterBand: true, ...ENTITY_FLAG } },
       groups: {
-        where: { ...PUBLIC_ENTITY, showGroup: PUBLIC_ENTITY },
+        where: { ...visibleWhere("showGroupMember"), showGroup: visibleWhere("showGroup") },
         orderBy: { id: "asc" },
         select: { showGroup: { select: { id: true, name: true, showGroupKind: { select: { name: true } } } } },
       },
       bill: {
-        where: PUBLIC_ENTITY,
+        where: visibleWhere("billEntry"),
         orderBy: { position: "asc" },
         select: { id: true, role: true, certainty: true, actBand: NAMED, actPerson: NAMED },
       },
       recordings: {
-        where: PUBLIC_ENTITY,
+        where: visibleWhere("recording"),
         orderBy: { id: "asc" },
         select: {
           id: true,
@@ -60,7 +60,7 @@ export function loadPublicShow(db: PrismaClient, slug: string) {
 export function loadPublicSets(db: PrismaClient, showId: number) {
   return db.set.findMany({
     ...JOIN,
-    where: { showId, ...PUBLIC_ENTITY },
+    where: { showId, ...visibleWhere("set") },
     orderBy: { position: "asc" },
     select: { id: true, ...SET_LINE },
   });
@@ -86,9 +86,12 @@ export function loadSegmentStructure(db: PrismaClient, setIds: number[]) {
   });
 }
 
-export function loadPublicSegments(db: PrismaClient, ids: number[]) {
+/** The public segments of these sets: the segment's flag, its set's and show's, and every segment above it. */
+export function loadPublicSegments(db: PrismaClient, setIds: number[]) {
   return db.segment.findMany({
-    ...publicRead(ids),
+    ...JOIN,
+    where: { setId: { in: setIds }, ...visibleWhere("segment") },
+    orderBy: { id: "asc" },
     select: {
       id: true,
       delivery: true,
@@ -106,7 +109,7 @@ export function loadPublicSegments(db: PrismaClient, ids: number[]) {
       deliveredBy: NAMED,
       deliveredByCertainty: true,
       vocals: {
-        where: PUBLIC_ENTITY,
+        where: visibleWithin("vocalEntry", "segment"),
         orderBy: { id: "asc" },
         select: { id: true, role: true, passageId: true, scopeNote: true, person: NAMED },
       },

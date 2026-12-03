@@ -116,7 +116,7 @@ function statusWordsOf(row: CardShowRow): string | null {
 async function setsByShow(db: PrismaClient, showIds: number[]): Promise<Map<number, PublicSet[]>> {
   const sets = await loadCardSets(db, showIds);
   const structure = await loadSegmentStructure(db, sets.map((set) => set.id));
-  const details = await loadPublicSegments(db, structure.filter((row) => isShown(row)).map((row) => row.id));
+  const details = await loadPublicSegments(db, sets.map((set) => set.id));
   const detailById = new Map(details.map((row) => [row.id, row]));
   const out = new Map<number, PublicSet[]>();
   const built = (set: CardSetRow): PublicSet => {

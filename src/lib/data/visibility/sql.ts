@@ -1,24 +1,12 @@
 import { Prisma } from "@/generated/prisma/client";
+import { MAX_SEGMENT_NESTING, ruleOf, type VisibleKind } from "./rules";
+import type { Viewer } from "./where";
 
 /**
- * The visibility rule in raw SQL (HSA-269): the same database views as `filters.ts`, so a raw query
- * and a Prisma read give the same answer. A query never joins `entities` to read the flag itself.
- *
- * `record_visibility` answers for any record. For a set, a segment or a lineup entry, pass its kind:
- * the query then reads that kind's view (`set_visibility`, `segment_visibility`,
- * `lineup_entry_visibility`), plain joins that stay fast over the whole archive. All the views
- * hold one rule (migration `20261202120000_record_visibility`); `tests/db/visibility.test.ts`
- * checks that they agree.
+ * The visibility rule in raw SQL (HSA-290): generated from the same table as `visibleWhere`
+ * (`rules.ts`), so a raw query and a Prisma read give the same answer. A query never joins
+ * `entities` to read the flag itself. Each call makes nested `EXISTS` tests on primary keys.
  */
-
-const VIEWS = {
-  record: "record_visibility",
-  set: "set_visibility",
-  segment: "segment_visibility",
-  lineupEntry: "lineup_entry_visibility",
-} as const;
-
-export type VisibilityKind = keyof typeof VIEWS;
 
 /** A column reference such as `seg.id` or `le."bandId"`: an alias, a dot and a column. */
 const COLUMN = /^[a-z_][a-z0-9_]*\.(?:[a-z_][a-z0-9_]*|"[A-Za-z_][A-Za-z0-9_]*")$/;
@@ -28,12 +16,33 @@ function column(text: string): Prisma.Sql {
   return Prisma.raw(text);
 }
 
-/** True when the record whose ID is in `idColumn` is public, through its parent too. */
-export function isPublicSql(idColumn: string, kind: VisibilityKind = "record"): Prisma.Sql {
-  return Prisma.sql`EXISTS (SELECT 1 FROM ${Prisma.raw(VIEWS[kind])} rv WHERE rv.id = ${column(idColumn)} AND rv."isPublic")`;
+function test(kind: VisibleKind, id: Prisma.Sql, nesting: number, depth: number): Prisma.Sql {
+  const { table, parents } = ruleOf(kind);
+  const e = Prisma.raw(`vis_e${depth}`);
+  if (parents.length === 0) {
+    return Prisma.sql`EXISTS (SELECT 1 FROM entities ${e} WHERE ${e}.id = ${id} AND ${e}."isPublic")`;
+  }
+  const alias = `vis_t${depth}`;
+  const checks: Prisma.Sql[] = [];
+  for (const parent of parents) {
+    const above = parent.kind === "segmentAbove";
+    if (above && nesting >= MAX_SEGMENT_NESTING) continue;
+    const ref = Prisma.raw(`${alias}."${parent.column}"`);
+    const inner = test(parent.kind, ref, above ? nesting + 1 : nesting, depth + 1);
+    checks.push(parent.optional ? Prisma.sql`(${ref} IS NULL OR ${inner})` : inner);
+  }
+  const all = checks.reduce((sum, one) => Prisma.sql`${sum} AND ${one}`, Prisma.sql`TRUE`);
+  const t = Prisma.raw(alias);
+  return Prisma.sql`EXISTS (SELECT 1 FROM ${Prisma.raw(table ?? "")} ${t} JOIN entities ${e} ON ${e}.id = ${t}.id WHERE ${t}.id = ${id} AND ${e}."isPublic" AND ${all})`;
 }
 
-/** True when the optional reference in `idColumn` is empty or points at a public record. */
-export function isNoneOrPublicSql(idColumn: string, kind: VisibilityKind = "record"): Prisma.Sql {
-  return Prisma.sql`(${column(idColumn)} IS NULL OR ${isPublicSql(idColumn, kind)})`;
+/** True when the record of `kind` whose ID is in `idColumn` is public, through its parents too. */
+export function visibleSql(kind: VisibleKind, idColumn: string, viewer: Viewer = "public"): Prisma.Sql {
+  return viewer === "admin" ? Prisma.sql`TRUE` : test(kind, column(idColumn), 0, 0);
+}
+
+/** True when the optional reference in `idColumn` is empty or points at a public record of `kind`. */
+export function visibleOrNoneSql(kind: VisibleKind, idColumn: string, viewer: Viewer = "public"): Prisma.Sql {
+  if (viewer === "admin") return Prisma.sql`TRUE`;
+  return Prisma.sql`(${column(idColumn)} IS NULL OR ${visibleSql(kind, idColumn)})`;
 }

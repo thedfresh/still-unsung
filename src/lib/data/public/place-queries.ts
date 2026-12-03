@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { COUNTED_PLACE_SHOWS_SQL } from "@/lib/data/counting";
 import { joinShowOrder } from "@/lib/data/order";
-import { ENTITY_FLAG, PUBLIC_ENTITY } from "@/lib/data/visibility";
+import { ENTITY_FLAG, visibleWhere } from "@/lib/data/visibility";
 import { JOIN, publicRead, SHOW_LINE } from "./selects";
 
 /**
@@ -54,14 +54,14 @@ const PLACE_LINE = {
   parentId: true,
   placeKind: { select: { name: true } },
   ...ENTITY_FLAG,
-  names: { where: PUBLIC_ENTITY, orderBy: { position: "asc" }, select: { id: true, name: true } },
+  names: { where: visibleWhere("placeName"), orderBy: { position: "asc" }, select: { id: true, name: true } },
 } as const;
 
 /** The place page's own row, by slug. Null when no public place has the slug. */
 export function loadPublicPlaceRow(db: PrismaClient, slug: string) {
   return db.place.findFirst({
     ...JOIN,
-    where: { slug, ...PUBLIC_ENTITY },
+    where: { slug, ...visibleWhere("place") },
     select: { ...PLACE_LINE, updatedAt: true },
   });
 }
@@ -83,7 +83,7 @@ export function loadAllPlaces(db: PrismaClient) {
 
 /** The date, name used and place of public shows, for a line that names and links a show. */
 export function loadPlaceShowLabels(db: PrismaClient, ids: number[]) {
-  return db.show.findMany({ ...publicRead(ids), select: SHOW_LINE });
+  return db.show.findMany({ ...publicRead("show", ids), select: SHOW_LINE });
 }
 
 export type PlaceLineRow = Awaited<ReturnType<typeof loadAllPlaces>>[number];
@@ -92,10 +92,10 @@ export type PlaceShowLabelRow = Awaited<ReturnType<typeof loadPlaceShowLabels>>[
 
 /** True when a public place has this slug: one small query, for the proxy's 404. */
 export async function publicPlaceExists(slug: string, db: PrismaClient): Promise<boolean> {
-  return (await db.place.count({ where: { slug, ...PUBLIC_ENTITY } })) > 0;
+  return (await db.place.count({ where: { slug, ...visibleWhere("place") } })) > 0;
 }
 
 /** The address and last change of every public place with a slug, for the sitemap. */
 export function loadPublicPlaceAddresses(db: PrismaClient) {
-  return db.place.findMany({ where: { ...PUBLIC_ENTITY, slug: { not: null } }, orderBy: { id: "asc" }, select: { slug: true, updatedAt: true } });
+  return db.place.findMany({ where: { ...visibleWhere("place"), slug: { not: null } }, orderBy: { id: "asc" }, select: { slug: true, updatedAt: true } });
 }

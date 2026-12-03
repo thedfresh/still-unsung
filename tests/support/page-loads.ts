@@ -7,6 +7,8 @@ import { listPublicPlaceRoots, listPublicPlaces } from "@/lib/data/public/place-
 import { getAdjacentPublicShows, getPublicShow, listPublicShowAddresses } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicTalkWords } from "@/lib/data/public/show-details";
 import { listPublicShowYears, listPublicShows } from "@/lib/data/public/show-list";
+import { loadChipBands } from "@/lib/data/public/show-list-queries";
+import { loadPublicSegments } from "@/lib/data/public/show-queries";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
 import { getPublicWorkPage, listPublicWorkAddresses } from "@/lib/data/public/work";
 import { listPublicSongs } from "@/lib/data/public/work-list";
@@ -78,7 +80,17 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     return { work, plays: work ? await getPublicWorkPerformances(work.id, 1, db) : null };
   };
 
+  // The two reads of HSA-290 on their own: every public band, and the segments of the biggest show.
+  let biggestSetIds: number[] | null = null;
+  const biggestShowSegments = async () => {
+    biggestSetIds ??= (await db.set.findMany({ where: { show: { slug: biggestShow.slug } }, select: { id: true } })).map((set) => set.id);
+    // Only the IDs go to the leak test: the rows hold the flags of related records that the page builder removes.
+    return (await loadPublicSegments(db, biggestSetIds)).map((segment) => ({ id: segment.id }));
+  };
+
   return [
+    { name: "The public bands (the chips)", kind: "record", load: () => loadChipBands(db) },
+    { name: `The segments of one show (${shows[0][1]} segments)`, kind: "record", load: biggestShowSegments },
     { name: "Home page (shows on this day)", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, on: today }, db) },
     { name: "Show list", kind: "pass", load: async () => [await listPublicShows(PLAIN_SHOW_LIST, db), await listPublicShowYears(db)] },
     { name: "Show list, filtered by a band", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, band: [plan.bands[band].slug] }, db) },

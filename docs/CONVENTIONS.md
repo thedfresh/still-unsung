@@ -80,7 +80,7 @@ there. Add the row in the ticket that builds the module.
 
 | Decision | Module | Check |
 |---|---|---|
-| Visibility: is this record public, through its parent too? | The database views of `prisma/migrations/20261202120000_record_visibility/migration.sql`, read through `src/lib/data/visibility/filters.ts` (Prisma) and `src/lib/data/visibility/sql.ts` (raw SQL) | Lint (rule identifiers: `isPublic` only in the visibility folders and the listed admin files); `tests/db/visibility.test.ts`; `tests/db/agreement.test.ts` |
+| Visibility: is this record public, through its parent too? | The table `src/lib/data/visibility/rules.ts`, read by `src/lib/data/visibility/where.ts` (`visibleWhere`, Prisma) and `src/lib/data/visibility/sql.ts` (`visibleSql`, raw SQL) | Lint (rule identifiers: `isPublic` only in the visibility folders and the listed admin files); `tests/db/visibility.test.ts`; `tests/db/agreement.test.ts` |
 | Privacy: which fields are never public, and which the agent never sets | The schema's `PRIVATE` and `AGENT-READ-ONLY` marks, copied into `src/lib/content-model.json` and read by `src/lib/visibility/private-fields.ts` | `src/lib/visibility/private-fields.test.ts` |
 | Show order: which show comes first (lists, previous and next, first and last, gaps) | The database view `show_order` of `prisma/migrations/20261202130000_show_order/migration.sql`, read through `src/lib/data/order/filters.ts` (`showOrderBy`, Prisma) and `src/lib/data/order/sql.ts` (`joinShowOrder`, raw SQL); code with the ordinals compares them with `src/lib/order/show-order.ts` | Lint (rule identifiers: a comparison, range or sort on `dateYear`, `dateMonth` or `dateDay` only in the order folders); `tests/db/show-order.test.ts`; `tests/db/agreement.test.ts` |
 | Partial-date range: does a date lie inside a range (a period, a year page, a membership) | `src/lib/order/date-range.ts` (`liesWithin`, `mayOverlap`); in raw SQL `withinDatesSql` (`src/lib/data/order/sql.ts`) | `src/lib/order/date-range.test.ts`; `tests/db/show-order.test.ts` (the SQL form agrees) |
@@ -666,18 +666,24 @@ kind of change (data-model items 19, 42, 87, 102, 109).
 Every public page reads through `src/lib/data/public/` (HSA-177). One rule: a record is public when
 its own flag (`Entity.isPublic`) is true and the record it sits inside is public too (HSA-269).
 
-- **One visibility definition.** The database view `record_visibility` (Prisma view
-  `RecordVisibility`) holds the rule. The parents: a set's show; a segment's set, show and every
-  segment above it; the segment of a portion entry, segment variant, vocal entry or rendition; the
-  show, set or segment of a lineup entry; the show of a bill entry; the place of a place name.
-  Every other record follows its own flag. A public read uses only the helpers:
-  `PUBLIC_ENTITY`, `ENTITY_FLAG`, `isShown`, `publicName` and, for a note, `PUBLIC_NOTE` and
-  `isPublicNote` (`src/lib/data/visibility/filters.ts`); in raw SQL, `isPublicSql` and
-  `isNoneOrPublicSql` (`sql.ts`). Raw SQL over many sets, segments or lineup entries passes the
-  kind (`isPublicSql("seg.id", "segment")`): it then reads that kind's view, plain joins that stay
-  fast over the whole archive. A public read never names `isPublic` itself. (build: the lint
-  rule; test: `tests/db/visibility.test.ts` checks the views agree, `tests/db/agreement.test.ts`
-  checks a private segment, a segment in a private container and a private set count nowhere)
+- **One visibility definition** (HSA-290). The rule is one table in code,
+  `src/lib/data/visibility/rules.ts`: for each record kind, whose flags it follows. No database
+  view or function holds it. The parents: a set's show; a segment's set, show and the segments
+  above it (up to `MAX_SEGMENT_NESTING` levels: there are no containers, item 148); the segment
+  of a portion entry, segment variant, vocal entry or rendition; the show, set or segment of a
+  lineup entry; the show of a bill entry; the place of a place name. Every other record follows
+  its own flag. A public read uses only these builders, all from the table: `visibleWhere(kind,
+  viewer)` (a Prisma `where`; the admin viewer gets none), `visibleWithin(kind, inside)` (the same
+  for a relation read inside a parent that the query already limits), `visibleEntityWhere()` (a
+  link to a record of any kind, such as a reference's target) and, in raw SQL, `visibleSql(kind,
+  column)` and `visibleOrNoneSql`. A related record's name shows through `ENTITY_FLAG`, `isShown`
+  and `publicName`, and a note through `PUBLIC_NOTE` and `isPublicNote`
+  (`src/lib/data/visibility/filters.ts`): those test the own flag of a record that a row only
+  points at. A public read never names `isPublic` itself. A new kind that a public read needs
+  gets a row in the table first. (build: the lint rule; test: `tests/db/visibility.test.ts`
+  checks the Prisma and SQL forms agree, and that no visibility view is left;
+  `tests/db/agreement.test.ts` checks a private segment, a segment in a private container and a
+  private set count nowhere)
 - **Counts follow it.** A band gets a show from a public set only, and a private band gets none.
   A show at a private place counts at no place, not even the places above it.
 - **Private fields come from the schema.** A doc comment `PRIVATE` in `prisma/schema.prisma`
