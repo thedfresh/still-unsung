@@ -65,7 +65,7 @@ test.describe("site pages", () => {
   });
 
   test("the placeholder pages redirect home", async ({ request }) => {
-    for (const path of ["/hunter", "/blog", "/published-works", "/guides/getting-started"]) {
+    for (const path of ["/hunter", "/blog", "/published-works", "/guides/deep-dives", "/guides/researchers"]) {
       const response = await request.get(path, { maxRedirects: 0 });
       expect(response.status(), path).toBe(302);
       expect(new URL(response.headers()["location"], "http://localhost").pathname, path).toBe("/");

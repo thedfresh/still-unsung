@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { resolve } from "@/lib/data/addresses";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
+import { undoAsAdmin } from "@/lib/data/changes/undo";
 import { addUser } from "@/lib/data/users";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
@@ -94,6 +95,21 @@ describe("resolve: old addresses", () => {
     await db.band.delete({ where: { id } });
     await db.entity.delete({ where: { id } });
     expect(await resolve("/band/short-lived", db)).toEqual({ type: "gone" });
+  });
+
+  it("gives 410 for the current path of a deleted record, and an undo restores it", async () => {
+    const id = await makeBand("deleted-band");
+    const band = await db.band.findUniqueOrThrow({ where: { id } });
+    const result = await saveAdminChanges(
+      { edits: [{ op: "delete", type: "Band", id, rev: band.rev }], evidence: { ownKnowledge: true } },
+      asAdmin,
+    );
+    if (result.status !== "saved") throw new Error("delete was not saved");
+    expect(await resolve("/bands/deleted-band", db)).toEqual({ type: "gone" });
+
+    const undone = await undoAsAdmin(admin, result.changesetId);
+    expect(undone.status).toBe("undone");
+    expect(await resolve("/bands/deleted-band", db)).toEqual({ type: "record", kind: "Band", id, path: "/bands/deleted-band" });
   });
 
   it("does not forward to a private record", async () => {

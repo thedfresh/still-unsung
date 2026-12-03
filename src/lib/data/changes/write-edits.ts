@@ -258,6 +258,8 @@ async function deleteRecord(tx: Tx, index: number, edit: ParsedEdit): Promise<Ap
       `Edit ${index}: ${name} cannot be deleted. It still has ${countList(attached.counts)} attached (${attached.examples.join(", ")}). Delete them or move them to another record first, in the same call.`,
     );
   }
+  // Keep the current path, so the delete turns it into a 410. Read it as derived: an undo points it back.
+  await keepOldPath(tx, edit.type, id, before.slug, null);
   const derived = modelInfo(edit.type).entityKind ? await readDerived(tx, id) : null;
   const result = await delegateOf(tx, edit.type).deleteMany({ where: { id, ...(edit.rev === undefined ? {} : { rev: edit.rev }) } });
   if (result.count !== 1) throw new ConflictAbort([{ index, type: edit.type, id, expectedRev: edit.rev ?? 0, current: await readRow(tx, edit.type, id), proposed: {} }]);
