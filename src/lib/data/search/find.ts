@@ -42,7 +42,9 @@ export async function find(text: string, db: PrismaClient = getPrisma()): Promis
   if (text.trim() === "") return NOTHING;
   const date = parseDate(text);
   if (date) return { ...NOTHING, date: dateTarget(text), shows: await showResults(db, { date }) };
-  const hits = await matchNames(db, { text, kinds: PUBLIC_KINDS, viewer: "public", scope: "all", limit: FIND_LIMIT * PUBLIC_KINDS.length });
+  // The limit applies to each kind, so a short text cannot fill the list with one kind.
+  const perKind = await Promise.all(PUBLIC_KINDS.map((kind) => matchNames(db, { text, kinds: [kind], viewer: "public", scope: "all", limit: FIND_LIMIT })));
+  const hits = perKind.flat();
   const events = hits.filter((hit) => hit.kind === "event").slice(0, FIND_LIMIT);
   const shows = await showResults(db, { eventIds: events.map((event) => event.id) });
   const groups = PUBLIC_KINDS.filter((kind) => kind !== "event").flatMap((kind) => {

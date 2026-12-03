@@ -2,7 +2,7 @@ import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { pathFor } from "@/lib/data/addresses/paths";
 import { dateWords } from "@/lib/data/wording";
-import { periodPath } from "@/lib/shows/period";
+import { periodText } from "@/lib/shows/period";
 import { parseDate } from "./dates";
 import { matchNames, type NameHit, type NameKind } from "./names";
 
@@ -52,7 +52,7 @@ export function dateTarget(text: string): { words: string; href: string } | null
   const date = parseDate(text);
   if (!date) return null;
   const period = { from: date, to: date };
-  return { words: dateWords(date.year, date.month, date.day) ?? "", href: periodPath(period) };
+  return { words: dateWords(date.year, date.month, date.day) ?? "", href: pathFor("Show", periodText(period)) ?? "" };
 }
 
 /**

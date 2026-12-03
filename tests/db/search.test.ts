@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { searchPicker } from "@/lib/data/picker";
 import { find, suggest } from "@/lib/data/search";
 import { getPrisma } from "@/lib/db";
 import { HUNTER_KEY } from "@/lib/people/hunter";
@@ -103,7 +104,7 @@ describe("dates in the forms readers type", () => {
   it.each(["1980-02-04", "2/4/80", "2/4/1980", "Feb 4 1980", "February 4, 1980", "4 Feb 1980"])("finds the public shows of the day from %s", async (text) => {
     const found = await find(text, db);
     expect(found.shows.map((show) => show.id)).toEqual([ids.took, ids.canceled]);
-    expect(found.date).toEqual({ words: "February 4, 1980", href: "/1980-02-04" });
+    expect(found.date).toEqual({ words: "February 4, 1980", href: "/shows/1980-02-04" });
   });
 
   it("never finds a private show, and marks a canceled show", async () => {
@@ -127,8 +128,16 @@ describe("dates in the forms readers type", () => {
 
   it("a date gives its page with no query", async () => {
     reset();
-    expect(await suggest("2/4/80", counting)).toMatchObject({ date: { href: "/1980-02-04" }, items: [] });
+    expect(await suggest("2/4/80", counting)).toMatchObject({ date: { href: "/shows/1980-02-04" }, items: [] });
     expect(count()).toBe(0);
+  });
+});
+
+describe("text that folds to nothing", () => {
+  it.each(["?", "&", "日本語"])("matches no record for %s", async (text) => {
+    expect(await suggest(text, db)).toEqual({ date: null, items: [] });
+    expect(await find(text, db)).toMatchObject({ groups: [], events: [], shows: [] });
+    expect(await searchPicker("work", text, db)).toEqual([]);
   });
 });
 

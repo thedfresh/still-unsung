@@ -98,12 +98,14 @@ function nameRows(kinds: readonly NameKind[], viewer: Viewer, scope: NameScope):
 /**
  * The records whose name holds the text: one query, one hit for each record (the best of its
  * names), the first `limit` in the order asked for. It reads names only, never a whole-archive
- * pass of shows, plays or counts. An empty text matches every record.
+ * pass of shows, plays or counts. Text that folds to nothing matches no record.
  */
 export async function matchNames(db: PrismaClient, query: NameQuery): Promise<NameHit[]> {
   const rows = nameRows(query.kinds, query.viewer, query.scope);
   if (rows.length === 1) return [];
   const text = foldName(query.text);
+  // Text that folds to nothing ("?", "&", non-Latin letters) names no record.
+  if (text === "") return [];
   const starts = `${text}%`;
   const inside = `%${text}%`;
   const order =
