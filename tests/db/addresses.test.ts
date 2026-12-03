@@ -95,10 +95,11 @@ describe("resolve: the old site's other addresses", () => {
     expect(await resolve("/shows/1979", db)).toMatchObject({ type: "range" });
   });
 
-  it("sends each bare old index to its list with one 301, and /beta and /design home with a 302", async () => {
+  it("sends each bare old index to its list with one 301, /beta home with a 301, and /design gone", async () => {
     const lists = { "/event": "/shows", "/song": "/songs", "/venue": "/places", "/band": "/bands", "/musician": "/people" };
     for (const [path, to] of Object.entries(lists)) expect(await resolve(path, db), path).toEqual({ type: "redirect", status: 301, to });
-    for (const path of ["/beta", "/design"]) expect(await resolve(path, db), path).toEqual({ type: "redirect", status: 302, to: "/" });
+    expect(await resolve("/beta", db)).toEqual({ type: "redirect", status: 301, to: "/" });
+    expect(await resolve("/design", db)).toEqual({ type: "gone" });
   });
 });
 

@@ -135,7 +135,7 @@ so that the copy detector finds no new copy.
 | 2.6-t | A path in `Address` is never given to another record as its slug. | `tests/db/slugs.test.ts` → "never takes an old address of another record" | db |
 | 2.6-u | A merge points the loser's addresses at the survivor. | — | |
 | 2.6-v | The old numeric show address (`/shows/<old id>`) answers one 301 to the show; a number that is also a year stays the year. | `tests/db/addresses.test.ts` → "forwards the old numeric show address to the show, and keeps a number that is a year a year" | db |
-| 2.6-w | The bare old indexes answer one 301 to their lists; `/beta` and `/design` answer 302 to home. | `tests/db/addresses.test.ts` → "sends each bare old index to its list with one 301, and /beta and /design home with a 302" | db |
+| 2.6-w | The bare old indexes answer one 301 to their lists; `/beta` answers 301 to home; `/design` answers 410. | `tests/db/addresses.test.ts` → "sends each bare old index to its list with one 301, /beta home with a 301, and /design gone" | db |
 | 2.6-x | A public guide page answers at `/guides/<slug>`; the about and credits pages have their fixed address at the root; a private guide page is not found. | `tests/db/addresses.test.ts` → "answers a public guide page at its address, sends about to its fixed address, and hides a private page" | db |
 
 ## 2.7 places

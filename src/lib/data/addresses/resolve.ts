@@ -16,9 +16,14 @@ const NOT_FOUND: Resolved = { type: "not-found" };
 
 /**
  * Empty placeholders: each answers 302 to home, so the path stays free for a page later (Q13).
- * The old site's `/beta` and `/design` go home the same way.
  */
-const PLACEHOLDERS = new Set(["/hunter", "/blog", "/published-works", "/guides/deep-dives", "/guides/researchers", "/beta", "/design"]);
+const PLACEHOLDERS = new Set(["/hunter", "/blog", "/published-works", "/guides/deep-dives", "/guides/researchers"]);
+
+/** The old site's other pages (P23): `/beta` moved home for good; `/design` is gone (it is an admin page now). */
+const OLD_PAGES: ReadonlyMap<string, Resolved> = new Map<string, Resolved>([
+  ["/beta", { type: "redirect", status: 301, to: "/" }],
+  ["/design", { type: "gone" }],
+]);
 
 /** The old site's bare indexes: each answers one 301 to the list that replaces it (P23). */
 const OLD_INDEXES: ReadonlyMap<string, string> = new Map([
@@ -111,6 +116,8 @@ async function resolveOldId(db: PrismaClient, oldId: string): Promise<Resolved> 
  */
 export async function resolve(path: string, db: PrismaClient = getPrisma()): Promise<Resolved> {
   if (PLACEHOLDERS.has(path)) return { type: "redirect", status: 302, to: "/" };
+  const oldPage = OLD_PAGES.get(path);
+  if (oldPage) return oldPage;
   const index = OLD_INDEXES.get(path);
   if (index) return { type: "redirect", status: 301, to: index };
   const parts = partsOf(path);
