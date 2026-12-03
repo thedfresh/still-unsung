@@ -245,10 +245,13 @@ export async function searchRecords(input: SearchInput): Promise<SearchHit[]> {
   });
   const hits: SearchHit[] = [];
   for (const row of rows) {
+    // A work found by name carries the title of the search module when it adds the writers (another work shares the title).
+    const hitTitle = input.type === "Work" && typeof row.id === "number" ? names.get(row.id)?.label : undefined;
+    const named = hitTitle !== undefined && hitTitle !== row.title ? `Work "${hitTitle}"` : undefined;
     hits.push({
       id: typeof row.id === "number" ? row.id : null,
       rev: typeof row.rev === "number" ? row.rev : null,
-      label: withType(input.type, await labelRow(db, input.type, toJson(row))),
+      label: withType(input.type, named ?? (await labelRow(db, input.type, toJson(row)))),
       legacyId: typeof row.legacyId === "string" ? row.legacyId : null,
       matchedBy: matchReasons(input.type, row, input.query ?? "", external, names),
     });

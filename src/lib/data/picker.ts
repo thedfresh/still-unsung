@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { matchNames, type NameKind } from "@/lib/data/search/names";
+import { matchNames, type NameHit, type NameKind } from "@/lib/data/search/names";
 import { sortByName } from "@/lib/order/names";
 import type { EditChoice } from "@/lib/shows/edit-types";
 
@@ -39,8 +39,12 @@ const VARIANT_LIMIT = 6;
  * name, match spellings included); this file only reads the rows to show.
  */
 export async function idsByName(db: PrismaClient, kind: NameKind, text: string, limit: number): Promise<number[]> {
-  const hits = await matchNames(db, { text, kinds: [kind], viewer: "admin", scope: "all", limit, order: "name" });
-  return hits.map((hit) => hit.id);
+  return (await hitsByName(db, kind, text, limit)).map((hit) => hit.id);
+}
+
+/** The same match as `idsByName`, with each hit's label: a work's title adds its writers when another work shares it. */
+function hitsByName(db: PrismaClient, kind: NameKind, text: string, limit: number): Promise<NameHit[]> {
+  return matchNames(db, { text, kinds: [kind], viewer: "admin", scope: "all", limit, order: "name" });
 }
 
 /**
@@ -49,8 +53,10 @@ export async function idsByName(db: PrismaClient, kind: NameKind, text: string, 
  * checked the sign-in.
  */
 export async function searchPicker(kind: PickerKind, q: string, db: PrismaClient = getPrisma()): Promise<PickerChoice[]> {
-  const ids = await idsByName(db, kind, q, LIMIT);
+  const hits = await hitsByName(db, kind, q, LIMIT);
+  const ids = hits.map((hit) => hit.id);
   if (kind === "work") {
+    const titles = new Map(hits.map((hit) => [hit.id, hit.label]));
     const rows = await db.work.findMany({
       where: { id: { in: ids } },
       select: { id: true, title: true, versions: { select: { variants: { select: { name: true } } } } },
@@ -60,7 +66,7 @@ export async function searchPicker(kind: PickerKind, q: string, db: PrismaClient
       const shown = variants.slice(0, VARIANT_LIMIT).join(", ");
       return {
         id: row.id,
-        label: row.title,
+        label: titles.get(row.id) ?? row.title,
         hint: variants.length === 0 ? null : `Variants: ${shown}${variants.length > VARIANT_LIMIT ? ", …" : ""}`,
       };
     });
