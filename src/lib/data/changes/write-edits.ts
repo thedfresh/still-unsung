@@ -302,7 +302,7 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[]): Promise<AppliedIt
       }
       const resolved = resolveRefs(edit.type, edit.fields, refIds);
       const placed = edit.placement ? await placeSegment(tx, index, edit.placement, resolved, refIds) : resolved;
-      const values = await fillPlaceName(tx, edit.type, placed);
+      const values = await fillPlaceName(tx, edit.type, edit.op === "update" ? edit.id : undefined, placed);
       await named.note(tx, index, edit, values);
       const item = edit.op === "create" ? await createRecord(tx, index, edit, values) : await updateRecord(tx, index, edit, values);
       if (edit.ref !== undefined) refIds.set(edit.ref, item.id);

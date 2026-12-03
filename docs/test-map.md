@@ -339,6 +339,7 @@ so that the copy detector finds no new copy.
 | 15a | A lineup entry sits at exactly one level. | `tests/db/constraints.test.ts` → "lineup entry: exactly one of band, show, set, segment" | db |
 | 15b | Member dates are only on a band's entries. | `tests/db/constraints.test.ts` → "lineup entry: member dates only at band level" | db |
 | 16 | A bill row belongs to a show and names exactly one act. | `tests/db/constraints.test.ts` → "bill entry: one of band or person (its show is required, item 145a)" | db |
+| 16b | Positions on a show's bill are distinct. | `tests/db/save-rules.test.ts` → "rule 16: refuses two acts at one position on a show's bill" | db |
 | 17 | A credit on a passage names the passage's own work. | `tests/db/credit-passage.test.ts` → "refuses a passage from a different work" | db |
 | 18b | A match spelling belongs to one work only; a display version is a version of that work. | `tests/db/save-rules.test.ts` → "rule 18: refuses a match spelling on two works, and a display version of another work" | db |
 | 18 | A work's shown other names are among its other names. | `tests/db/work-names.test.ts` → "rejects a create with a shown name that is not an other name" | db |
@@ -353,7 +354,7 @@ so that the copy detector finds no new copy.
 | 23c | An agent cannot write a field marked `AGENT-READ-ONLY`. | `src/lib/visibility/private-fields.test.ts` → "holds every field the schema marks AGENT-READ-ONLY, and the agent's tools refuse exactly those" | unit |
 | 23d | One agent call holds about 50 edits. | `tests/db/write-roles.test.ts` → "still stops an agent at 50 edits" | db |
 | 23e | The role decides the path: an agent cannot pass as the admin. | `tests/db/write-roles.test.ts` → "does not let an agent pass itself off as the admin" | db |
-| db-words | A rule the database holds (a check constraint, the show's place-name key, a required value) reads in plain words in the save. | `tests/db/save-rules.test.ts` → "says a rule the database holds in plain words" | db |
+| db-words | A rule the database holds (a check constraint, the show's place-name key) reads in plain words in the save. | `tests/db/save-rules.test.ts` → "says a rule the database holds in plain words" | db |
 | report | The whole-database report runs every rule and lists the breaks a save never saw (the import's report and `/admin/rules`). | `tests/db/save-rules.test.ts` → "the report runs every rule over the whole database and lists the breaks a save never saw" | db |
 | db | The database refuses a delete of a record that others point at, and the save says so in words. | `tests/db/constraints.test.ts` → "refuses to delete a record that other records point at" | db |
 | db | A citation names a source, a recording or a contributor. | `tests/db/constraints.test.ts` → "citation: needs a source, a recording or a contributor" | db |

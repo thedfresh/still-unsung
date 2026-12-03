@@ -2,6 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { Certainty, ShowStatus } from "@/generated/prisma/enums";
 import { HINT_LISTS, bulk, newEntities, type Ctx } from "./context.ts";
 import { DEFAULT_SHOW_TYPE, seededSetType, seededShowType } from "./lists.ts";
+import { isMainSetType } from "../../src/lib/data/rules/set-rules.ts";
 import {
   SETTLED_HINTS,
   assignShowTiming,
@@ -391,7 +392,7 @@ async function importSets(ctx: Ctx, sets: Row[], events: Row[]): Promise<void> {
   // Item 97(a): a show's only main set is "Set", never "Set 1" (which implies a second set).
   const isMainSet = (row: (typeof kept)[number]) => {
     const oldName = oldTypes.get(num(row, "set_type_id") ?? -1);
-    return /^set( \d+)?$/.test(normalizeName(oldName ? (seededSetType(oldName) ?? oldName) : "Set"));
+    return isMainSetType(oldName ? (seededSetType(oldName) ?? oldName) : "Set");
   };
   const mainSets = new Map<number, number>();
   for (const row of kept) if (isMainSet(row)) mainSets.set(Number(row.event_id), (mainSets.get(Number(row.event_id)) ?? 0) + 1);

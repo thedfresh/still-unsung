@@ -111,6 +111,15 @@ describe("the save rules (architecture 3.2)", () => {
     await takes([{ ...entry, fields: { ...entry.fields, passageId: ownVerse } }]);
   });
 
+  it("rule 16: refuses two acts at one position on a show's bill", async () => {
+    const showId = await addShow({ slug: "1979-06-01", year: 1979, month: 6, day: 1 });
+    const actPersonId = await person("invented-opener");
+    await db.billEntry.create({ data: { id: await entity("BILL_ENTRY"), showId, actPersonId, role: "HEADLINER", position: 1 } });
+    const opener = { op: "create", type: "BillEntry", fields: { showId, actBandId: (await db.band.create({ data: { id: await entity("BAND"), name: "Invented Openers" } })).id, role: "OPENER", position: 1 } };
+    await refuses([opener], "2 acts at bill position 1");
+    await takes([{ ...opener, fields: { ...opener.fields, position: 2 } }]);
+  });
+
   it("rule 18: refuses a match spelling on two works, and a display version of another work", async () => {
     await work("Invented Tune", { matchSpellings: ["Invented Toon"] });
     const other = await work("Other Tune");
@@ -149,7 +158,10 @@ describe("the save rules (architecture 3.2)", () => {
     const bandId = (await db.band.create({ data: { id: await entity("BAND"), name: "Invented Band" } })).id;
     const entry = { op: "create", type: "LineupEntry", fields: { personId: await person("invented-player"), showId } };
     await refuses([{ ...entry, fields: { ...entry.fields, bandId } }], "a lineup entry belongs to exactly one of a band, a show, a set or a segment");
-    await takes([entry]);
+    const here = await place(["Invented Hall"]);
+    const there = await place(["Other Invented Hall"]);
+    const moved = { op: "update", type: "Show", id: showId, rev: 1, fields: { placeId: here.id, placeNameId: there.nameIds[0] } };
+    await refuses([moved], "a show's place name is one of its own place's names");    await takes([entry, { ...moved, fields: { placeId: here.id, placeNameId: here.nameIds[0] } }]);
   });
 
   it("the report runs every rule over the whole database and lists the breaks a save never saw", async () => {

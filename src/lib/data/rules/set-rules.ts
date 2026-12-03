@@ -5,9 +5,12 @@ import { duplicates, idsIn, listWords, whereIn, type Check, type Violation } fro
 /** Item 97: the type of a show's one main set. */
 const MAIN_SET = "Set";
 
-/** A main set's type ends in "set" ("Set", "First set", "Second set"); an encore or a soundcheck does not. */
-function isMainSet(typeName: string): boolean {
-  return /(^|\s)set$/i.test(typeName.trim());
+/**
+ * Item 97: a main set's type is "Set", a numbered set ("Set 1", "Set 2") or an ordinal one ("First
+ * set"); an encore, a soundcheck or a reading is not. The legacy import uses it too.
+ */
+export function isMainSetType(typeName: string): boolean {
+  return /^(set( \d+)?|(first|second|third|fourth) set)$/i.test(typeName.trim());
 }
 
 /** Rule 9: sets in a show have distinct positions, and a show's one main set has the type "Set". */
@@ -22,10 +25,10 @@ export const setPositions: Check = async (db, scope) => {
     out.push({ rule: 9, record: `Show ${showId}`, message: `Show ${showId} has ${group.length} sets at position ${group[0].position} (sets ${listWords(group.map((set) => set.id))}): give each a position of its own.` });
   }
   const mains = new Map<number, typeof sets>();
-  for (const set of sets) if (isMainSet(set.setType.name)) mains.set(set.showId, [...(mains.get(set.showId) ?? []), set]);
+  for (const set of sets) if (isMainSetType(set.setType.name)) mains.set(set.showId, [...(mains.get(set.showId) ?? []), set]);
   for (const [showId, main] of mains) {
     if (main.length !== 1 || main[0].setType.name === MAIN_SET) continue;
-    out.push({ rule: 9, record: `Set ${main[0].id}`, message: `Show ${showId} has one main set, so its type is "${MAIN_SET}", not "${main[0].setType.name}" (set ${main[0].id}).` });
+    out.push({ rule: 9, record: `Set ${main[0].id}`, message: `Show ${showId} has one main set, so its type is "${MAIN_SET}", not "${main[0].setType.name}" (set ${main[0].id}), which implies a second set.` });
   }
   return out;
 };

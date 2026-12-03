@@ -13,7 +13,7 @@ async function RuleReport() {
   const rows = await loadRuleReport();
   return (
     <AdminShell title="Save rules">
-      <p>Every rule that a save enforces, run over the whole database, with the records that break it. A save that touches one of these records is refused until it is fixed.</p>
+      <p>Every rule that a save enforces, run over the whole database, with the records that break it. Except for rules 2 and 8, which only this report checks, a save that touches a listed record is refused until the break is fixed.</p>
       <ol className="flex flex-col gap-3">
         {rows.map((row) => (
           <li key={row.number}>

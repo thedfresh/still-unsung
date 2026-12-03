@@ -22,12 +22,15 @@ export const showPlaceName: Check = async (db, scope) => {
 };
 
 /**
- * Rule 6, the default: a show that gets a place and no name takes the place's latest name. The
- * save calls it before it writes a show; a value the edit gives is kept.
+ * Rule 6, the default: a new show with a place, or a show moved to another place, takes the
+ * place's latest name when the edit names none. The save calls it before it writes a show; a name
+ * the edit gives, or the stored name of an unchanged place, is kept. `id` is the show of an update.
  */
-export async function fillPlaceName(db: RuleDb, type: string, values: Record<string, unknown>): Promise<Record<string, unknown>> {
+export async function fillPlaceName(db: RuleDb, type: string, id: number | undefined, values: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (type !== "Show" || !("placeId" in values) || "placeNameId" in values) return values;
   const placeId = values.placeId;
+  const stored = id === undefined ? null : await db.show.findUnique({ where: { id }, select: { placeId: true } });
+  if (stored && stored.placeId === placeId) return values;
   if (typeof placeId !== "number") return { ...values, placeNameId: null };
   const latest = await db.placeName.findFirst({ where: { placeId }, orderBy: { position: "desc" }, select: { id: true } });
   return { ...values, placeNameId: latest?.id ?? null };

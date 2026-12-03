@@ -24,12 +24,6 @@ const WORDS: Record<string, string> = {
   shows_placeNameId_placeId_fkey: "a show's place name is one of its own place's names.",
 };
 
-/** Required columns, by name, when the database refuses an empty one. */
-const REQUIRED: Record<string, string> = {
-  showTypeId: "a show has a show type.",
-  setTypeId: "a set has a set type.",
-};
-
 /** The text of a database error: its message and its details. */
 function errorText(err: unknown): string {
   if (!(err instanceof Error)) return "";
@@ -40,8 +34,6 @@ function errorText(err: unknown): string {
 export function databaseWords(err: unknown): string | null {
   const text = errorText(err);
   for (const [name, words] of Object.entries(WORDS)) if (text.includes(name)) return words;
-  if (/null|not-null|P2011/i.test(text)) {
-    for (const [column, words] of Object.entries(REQUIRED)) if (text.includes(column)) return words;
-  }
+  // A required value (a show's type) never reaches the database: the edits are checked first.
   return null;
 }
