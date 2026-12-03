@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG, PUBLIC_ENTITY } from "@/lib/data/visibility";
+import { ENTITY_FLAG, visibleWhere } from "@/lib/data/visibility";
 import { INSTRUMENT_NAMES, JOIN } from "./selects";
 
 /**
@@ -24,20 +24,20 @@ const PERSON_LINE = {
 
 /** The person page's own row, by slug. Null when no public person has the slug. */
 export function loadPublicPersonRow(db: PrismaClient, slug: string) {
-  return db.person.findFirst({ ...JOIN, where: { slug, ...PUBLIC_ENTITY }, select: { ...PERSON_LINE, updatedAt: true } });
+  return db.person.findFirst({ ...JOIN, where: { slug, ...visibleWhere("person") }, select: { ...PERSON_LINE, updatedAt: true } });
 }
 
 /** Every public person with a page, for the list. */
 export function loadAllPeople(db: PrismaClient) {
-  return db.person.findMany({ ...JOIN, where: { ...PUBLIC_ENTITY, slug: { not: null } }, orderBy: { id: "asc" }, select: PERSON_LINE });
+  return db.person.findMany({ ...JOIN, where: { ...visibleWhere("person"), slug: { not: null } }, orderBy: { id: "asc" }, select: PERSON_LINE });
 }
 
 /** The public songs a person sang: vocal entries on public segments of public works, with the show of each. */
 export function loadSungSegments(db: PrismaClient, personId: number) {
   return db.vocalEntry.findMany({
     ...JOIN,
-    // A public vocal entry sits in a public segment, set and show (the visibility view).
-    where: { personId, ...PUBLIC_ENTITY, segment: { work: PUBLIC_ENTITY } },
+    // A public vocal entry sits in a public segment, set and show (the visibility rule).
+    where: { personId, ...visibleWhere("vocalEntry"), segment: { work: visibleWhere("work") } },
     orderBy: { id: "asc" },
     select: {
       role: true,
@@ -50,7 +50,7 @@ export function loadSungSegments(db: PrismaClient, personId: number) {
 export function loadPersonCredits(db: PrismaClient, personId: number) {
   return db.credit.findMany({
     ...JOIN,
-    where: { personId, ...PUBLIC_ENTITY, work: PUBLIC_ENTITY },
+    where: { personId, ...visibleWhere("credit"), work: visibleWhere("work") },
     orderBy: [{ id: "asc" }],
     select: { id: true, kind: true, certainty: true, role: { select: { name: true } }, work: { select: { title: true, slug: true } } },
   });
@@ -58,12 +58,12 @@ export function loadPersonCredits(db: PrismaClient, personId: number) {
 
 /** True when a public person has this slug: one small query, for the proxy's 404. */
 export async function publicPersonExists(slug: string, db: PrismaClient): Promise<boolean> {
-  return (await db.person.count({ where: { slug, ...PUBLIC_ENTITY } })) > 0;
+  return (await db.person.count({ where: { slug, ...visibleWhere("person") } })) > 0;
 }
 
 /** The address and last change of every public person with a slug, for the sitemap. */
 export function loadPublicPersonAddresses(db: PrismaClient) {
-  return db.person.findMany({ where: { ...PUBLIC_ENTITY, slug: { not: null } }, orderBy: { id: "asc" }, select: { slug: true, updatedAt: true } });
+  return db.person.findMany({ where: { ...visibleWhere("person"), slug: { not: null } }, orderBy: { id: "asc" }, select: { slug: true, updatedAt: true } });
 }
 
 export type PersonLineRow = Awaited<ReturnType<typeof loadAllPeople>>[number];

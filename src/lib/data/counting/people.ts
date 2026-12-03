@@ -1,6 +1,6 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { appearancesOf, showsByBand, type Appearance, type LineupFact } from "@/lib/people/appearances";
-import { isNoneOrPublicSql, isPublicSql } from "@/lib/data/visibility";
+import { visibleOrNoneSql, visibleSql } from "@/lib/data/visibility";
 import { COUNTED_SEGMENT_SQL, countedShowFacts } from "./shows";
 
 /**
@@ -12,7 +12,7 @@ type LineupRaw = Omit<LineupFact, "instruments"> & { instruments: string[] | nul
 
 /**
  * The public lineup entries of one person, or of everyone with `null`. An entry is public through
- * the visibility view (its own flag and its show, set or segment), and with its person and its band.
+ * the visibility rule (its own flag and its show, set or segment), and with its person and its band.
  * A set or segment entry names the show of its set (`targetShowId`). One query, with the
  * instruments gathered in it.
  */
@@ -30,8 +30,8 @@ export async function loadLineupFacts(db: PrismaClient, personId: number | null)
     LEFT JOIN lineup_instruments li ON li."lineupEntryId" = le.id
     LEFT JOIN instruments i ON i.id = li."instrumentId"
     WHERE (${personId}::int IS NULL OR le."personId" = ${personId}::int)
-      AND ${isPublicSql("le.id", "lineupEntry")} AND ${isPublicSql('le."personId"')}
-      AND ${isNoneOrPublicSql('le."bandId"')}
+      AND ${visibleSql("lineupEntry", "le.id")} AND ${visibleSql("person", 'le."personId"')}
+      AND ${visibleOrNoneSql("band", 'le."bandId"')}
     GROUP BY le.id, s1."showId", s2."showId"
     ORDER BY le.id`);
   return rows.map((row) => ({ ...row, instruments: row.instruments ?? [] }));
@@ -67,7 +67,7 @@ export function sangAt(db: PrismaClient, personId: number): Promise<SangAtRow[]>
     JOIN segment_facts f ON f.id = ve."segmentId"
     JOIN show_count_facts scf ON scf.id = f."showId"
     WHERE ve."personId" = ${personId}::int
-      AND ${isPublicSql("ve.id")} AND ${COUNTED_SEGMENT_SQL}
-      AND f."workId" IS NOT NULL AND ${isPublicSql('f."workId"')}
+      AND ${visibleSql("vocalEntry", "ve.id")} AND ${COUNTED_SEGMENT_SQL}
+      AND f."workId" IS NOT NULL AND ${visibleSql("work", 'f."workId"')}
     GROUP BY f."workId"`);
 }

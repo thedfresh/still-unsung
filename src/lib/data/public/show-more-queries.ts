@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG, NOTE_FLAG, PUBLIC_ENTITY, PUBLIC_ENTITY_ROW, PUBLIC_NOTE } from "@/lib/data/visibility";
+import { ENTITY_FLAG, NOTE_FLAG, PUBLIC_ENTITY_ROW, PUBLIC_NOTE, visibleWhere } from "@/lib/data/visibility";
 import { DATE_PARTS, INSTRUMENT_NAMES, JOIN, NAMED } from "./selects";
 
 /**
@@ -22,8 +22,8 @@ export function loadLineup(db: PrismaClient, scope: LineupScope) {
   return db.lineupEntry.findMany({
     ...JOIN,
     where: {
-      ...PUBLIC_ENTITY,
-      person: PUBLIC_ENTITY,
+      ...visibleWhere("lineupEntry"),
+      person: visibleWhere("person"),
       OR: [
         ...(scope.bandId === null ? [] : [{ bandId: scope.bandId }]),
         { showId: scope.showId },
@@ -72,7 +72,7 @@ export function loadCitationKinds(db: PrismaClient, entityIds: number[]) {
 export function loadWrittenAbout(db: PrismaClient, showId: number) {
   return db.reference.findMany({
     ...JOIN,
-    where: { toId: showId, ...PUBLIC_ENTITY, from: { ...PUBLIC_ENTITY_ROW, source: { isNot: null } } },
+    where: { toId: showId, ...visibleWhere("reference"), from: { ...PUBLIC_ENTITY_ROW, source: { isNot: null } } },
     orderBy: { id: "asc" },
     select: {
       id: true,
@@ -95,7 +95,7 @@ export function loadMentions(db: PrismaClient, showId: number) {
     ...JOIN,
     where: {
       toEntityId: showId,
-      OR: [{ fromNote: PUBLIC_NOTE }, { fromGuidePage: PUBLIC_ENTITY }],
+      OR: [{ fromNote: PUBLIC_NOTE }, { fromGuidePage: visibleWhere("guidePage") }],
     },
     orderBy: { id: "asc" },
     select: {
@@ -118,7 +118,7 @@ export function loadMentions(db: PrismaClient, showId: number) {
 /** The address and last change of every public show with a slug, for the sitemap. */
 export function loadPublicShowAddresses(db: PrismaClient) {
   return db.show.findMany({
-    where: { ...PUBLIC_ENTITY, slug: { not: null } },
+    where: { ...visibleWhere("show"), slug: { not: null } },
     orderBy: { id: "asc" },
     select: { slug: true, updatedAt: true },
   });

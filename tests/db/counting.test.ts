@@ -18,7 +18,7 @@ import { resetDatabase } from "../support/reset-database";
 import { addSegment, addSet, addShow, entity, listValue, row, songWorkKind } from "../support/show-builder";
 
 // The counting views and module (HSA-265) on the hard cases that the agreement fixture does not
-// hold: talk, an interview, a recording played on air, a soundcheck set, a container, an unknown
+// hold: talk, an interview, a recording played on air, a soundcheck set, an unknown
 // song, a studio session, a spurious show, a private show, a place tree with a private venue, a
 // guest set of another band, and a person who sang. Invented data only.
 
@@ -29,7 +29,7 @@ const ids = {
   songA: 0, songB: 0, interview: 0, medley: 0,
   city: 0, venue: 0, hiddenVenue: 0, bandX: 0, bandY: 0, singer: 0,
   main: 0, studio: 0, spurious: 0, atHiddenVenue: 0, privateShow: 0,
-  talk: 0, first: 0, interviewSeg: 0, recording: 0, container: 0, inMedleyB: 0, inMedleyA: 0, unknown: 0, soundcheck: 0, guestSetB: 0,
+  talk: 0, first: 0, interviewSeg: 0, recording: 0, inMedleyB: 0, inMedleyA: 0, unknown: 0, soundcheck: 0, guestSetB: 0,
 };
 
 async function work(title: string, kindId: number): Promise<number> {
@@ -84,9 +84,8 @@ beforeAll(async () => {
   ids.first = await addSegment(first, "b", { workId: ids.songA });
   ids.interviewSeg = await addSegment(first, "c", { workId: ids.interview, delivery: "SPOKEN" });
   ids.recording = await addSegment(first, "d", { workId: ids.songB, delivery: "RECORDING_PLAYED" });
-  ids.container = await addSegment(first, "e", { workId: ids.medley });
-  ids.inMedleyB = await addSegment(first, "a", { workId: ids.songB, parentId: ids.container });
-  ids.inMedleyA = await addSegment(first, "b", { workId: ids.songA, parentId: ids.container, extent: "PARTIAL" });
+  ids.inMedleyB = await addSegment(first, "ea", { workId: ids.songB });
+  ids.inMedleyA = await addSegment(first, "eb", { workId: ids.songA, extent: "PARTIAL" });
   ids.unknown = await addSegment(first, "f", { workId: null });
   ids.soundcheck = await addSegment(await addSet(ids.main, soundcheckSet, 2), "a", { workId: ids.songA });
   const guestSet = await addSet(ids.main, mainSet, 3);
@@ -114,21 +113,20 @@ describe("segment facts", () => {
     expect(fact.get(ids.talk)).toMatchObject({ isTalk: true, songLike: false, counted: false });
     expect(fact.get(ids.interviewSeg)).toMatchObject({ isTalk: true, workKindCounts: false, counted: false });
     expect(fact.get(ids.recording)).toMatchObject({ isRecordingPlayed: true, counted: false });
-    expect(fact.get(ids.container)).toMatchObject({ isContainer: true, counted: false });
     expect(fact.get(ids.soundcheck)).toMatchObject({ setCounts: false, counted: false, fragment: false });
     expect(fact.get(ids.first)).toMatchObject({ counted: true, visible: true, delivery: "SUNG" });
     expect(fact.get(ids.inMedleyA)).toMatchObject({ counted: true, extent: "PARTIAL" });
     expect(fact.get(ids.unknown)).toMatchObject({ songLike: true, counted: true, workId: null });
   });
 
-  it("numbers the songs in set and tree order: a part inside a container continues its song; an unknown song has its own number", async () => {
+  it("numbers the songs in set order: a partial play continues its song; an unknown song has its own number", async () => {
     const numbers = await songNumbers(db, ids.main);
     expect(numbers.get(ids.first)).toEqual({ number: 1, continued: false });
     expect(numbers.get(ids.inMedleyB)).toEqual({ number: 2, continued: false });
     expect(numbers.get(ids.inMedleyA)).toEqual({ number: 1, continued: true });
     expect(numbers.get(ids.unknown)).toEqual({ number: 3, continued: false });
     expect(numbers.get(ids.guestSetB)).toEqual({ number: 2, continued: true });
-    for (const id of [ids.talk, ids.interviewSeg, ids.recording, ids.container, ids.soundcheck]) expect(numbers.has(id)).toBe(false);
+    for (const id of [ids.talk, ids.interviewSeg, ids.recording, ids.soundcheck]) expect(numbers.has(id)).toBe(false);
     expect(await songsInShow(db, ids.main)).toEqual({ songs: 3, fragments: 0 });
   });
 });
@@ -182,7 +180,6 @@ describe("the hard cases of the review round", () => {
     gapSong: 0, otherSong: 0, quoted: 0, quotedPrivately: 0, quotedInSoundcheck: 0, quoter: 0, late: 0, early: 0, medley2: 0, hunter: 0,
     noSetlist: 0, talkOnly: 0, fragmentOnly: 0, hunterMissed: 0,
     gapShows: [] as number[], orderShow: 0, lateSeg: 0, earlySeg: 0, partTwo: 0, partOne: 0,
-    hiddenParts: 0, shownParts: 0,
   };
 
   beforeAll(async () => {
@@ -229,23 +226,20 @@ describe("the hard cases of the review round", () => {
     await quote(9, more.quotedPrivately, { isPublic: false });
     await quote(10, more.quotedInSoundcheck, { setType: soundcheckSet });
 
-    // Song numbers follow the tree path, not the ID: the segment made first has the later key.
+    // Song numbers follow the sort key, not the ID: the segment made first has the later key.
     more.orderShow = await show(11);
     const orderSet = await addSet(more.orderShow, mainSet);
     more.lateSeg = await addSegment(orderSet, "m", { workId: more.late });
     more.earlySeg = await addSegment(orderSet, "c", { workId: more.early });
-    const container = await addSegment(orderSet, "x", { workId: more.medley2 });
-    more.partTwo = await addSegment(orderSet, "b", { workId: more.otherSong, parentId: container });
-    more.partOne = await addSegment(orderSet, "a", { workId: more.gapSong, parentId: container });
-    // Keys "m" and "c" come before "x" only when compared as keys: the container sorts last.
+    more.partTwo = await addSegment(orderSet, "xb", { workId: more.otherSong });
+    more.partOne = await addSegment(orderSet, "xa", { workId: more.gapSong });
+    // Keys "m" and "c" come before "xa" and "xb" only when compared as keys.
 
-    // Containers: with only hidden parts the page shows a song; with a shown part it is a container.
+    // A private segment and a public one in two more shows.
     const hiddenSet = await addSet(await show(12), mainSet);
-    more.hiddenParts = await addSegment(hiddenSet, "a", { workId: more.medley2 });
-    await addSegment(hiddenSet, "a", { workId: more.otherSong, parentId: more.hiddenParts, isPublic: false });
+    await addSegment(hiddenSet, "a", { workId: more.otherSong, isPublic: false });
     const shownSet = await addSet(await show(12, 2), mainSet);
-    more.shownParts = await addSegment(shownSet, "a", { workId: more.medley2 });
-    await addSegment(shownSet, "a", { workId: more.otherSong, parentId: more.shownParts });
+    await addSegment(shownSet, "a", { workId: more.otherSong });
   });
 
   it("a gap ignores a show with no setlist, a show with only talk and a show with only a fragment", async () => {
@@ -276,18 +270,12 @@ describe("the hard cases of the review round", () => {
     expect((await timesPlayed(db, [more.quoted])).has(more.quoted)).toBe(false);
   });
 
-  it("song numbers follow the sort keys and the tree, not the IDs", async () => {
+  it("song numbers follow the sort keys, not the IDs", async () => {
     const numbers = await songNumbers(db, more.orderShow);
     expect(numbers.get(more.earlySeg)).toEqual({ number: 1, continued: false });
     expect(numbers.get(more.lateSeg)).toEqual({ number: 2, continued: false });
     expect(numbers.get(more.partOne)).toEqual({ number: 3, continued: false });
     expect(numbers.get(more.partTwo)).toEqual({ number: 4, continued: false });
-  });
-
-  it("a segment is a container only when it has a public part", async () => {
-    const facts = new Map((await db.segmentFact.findMany({ where: { id: { in: [more.hiddenParts, more.shownParts] } } })).map((one) => [one.id, one]));
-    expect(facts.get(more.hiddenParts)).toMatchObject({ isContainer: false, counted: true });
-    expect(facts.get(more.shownParts)).toMatchObject({ isContainer: true, counted: false });
   });
 
   it("a private work is in no public count", async () => {

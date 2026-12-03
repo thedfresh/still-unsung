@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG, PUBLIC_ENTITY, PUBLIC_ENTITY_ROW } from "@/lib/data/visibility";
-import { DATE_PARTS, JOIN, NAMED, publicRead } from "./selects";
+import { ENTITY_FLAG, visibleEntityWhere, visibleWhere, visibleWithin } from "@/lib/data/visibility";
+import { DATE_PARTS, JOIN, NAMED, publicSegments, SEGMENT_VARIANTS_WHERE, wordsPublicWhere } from "./selects";
 
 /**
  * The queries behind the Details view of the public show page (HSA-259). The Show view does not
@@ -17,36 +17,33 @@ const VERSION = { select: { id: true, name: true, displayName: true, ...ENTITY_F
 
 /** The version, variants, passages, changes, motifs and singers of the public segments. */
 export function loadSegmentDetails(db: PrismaClient, ids: number[]) {
-  return db.segment.findMany({
-    ...publicRead(ids),
-    select: {
+  return publicSegments(db, ids, {
       id: true,
       wordsVersion: VERSION,
       tuneVersion: VERSION,
       // Only the ID of the usual version: it is compared, never shown.
       work: { select: { displayVersionId: true } },
-      portion: { where: PUBLIC_ENTITY, orderBy: { position: "asc" }, select: { id: true, passage: PASSAGE } },
+      portion: { where: visibleWithin("portionEntry", "segment"), orderBy: { position: "asc" }, select: { id: true, passage: PASSAGE } },
       variants: {
-        where: { ...PUBLIC_ENTITY, variant: PUBLIC_ENTITY },
+        where: SEGMENT_VARIANTS_WHERE,
         orderBy: { id: "asc" },
         select: { variant: { select: { id: true, name: true, description: true } } },
       },
       renditions: {
-        where: PUBLIC_ENTITY,
+        where: visibleWithin("rendition", "segment"),
         orderBy: { id: "asc" },
         select: { id: true, portionEntryId: true, change: true, description: true, passage: PASSAGE },
       },
       appearances: {
-        where: { ...PUBLIC_ENTITY, passage: PUBLIC_ENTITY },
+        where: { ...visibleWhere("appearance"), passage: visibleWhere("passage") },
         orderBy: { id: "asc" },
         select: { id: true, passage: { select: { label: true } } },
       },
       vocals: {
-        where: PUBLIC_ENTITY,
+        where: visibleWithin("vocalEntry", "segment"),
         orderBy: { id: "asc" },
         select: { id: true, role: true, scopeNote: true, person: NAMED, passage: PASSAGE },
       },
-    },
   });
 }
 
@@ -57,12 +54,12 @@ export function loadSegmentDetails(db: PrismaClient, ids: number[]) {
 export function loadPublicWords(db: PrismaClient, ids: number[]) {
   return db.segment.findMany({
     ...JOIN,
-    where: { id: { in: ids }, wordsPublic: true, ...PUBLIC_ENTITY },
+    where: wordsPublicWhere(ids),
     orderBy: { id: "asc" },
     select: {
       id: true,
       wordsAsHeard: true,
-      renditions: { where: PUBLIC_ENTITY, orderBy: { id: "asc" }, select: { id: true, wording: true } },
+      renditions: { where: visibleWithin("rendition", "segment"), orderBy: { id: "asc" }, select: { id: true, wording: true } },
     },
   });
 }
@@ -70,7 +67,7 @@ export function loadPublicWords(db: PrismaClient, ids: number[]) {
 /** The words as heard of the given segments, only where the segment's words are public. The Show view reads talk this way. */
 export function loadTalkWords(db: PrismaClient, ids: number[]) {
   return db.segment.findMany({
-    where: { id: { in: ids }, wordsPublic: true, ...PUBLIC_ENTITY },
+    where: wordsPublicWhere(ids),
     orderBy: { id: "asc" },
     select: { id: true, wordsAsHeard: true },
   });
@@ -83,8 +80,8 @@ export function loadShownWording(db: PrismaClient, versionIds: number[], passage
     where: {
       versionId: { in: versionIds },
       passageId: { in: passageIds },
-      ...PUBLIC_ENTITY,
-      version: { wordingPublic: true, ...PUBLIC_ENTITY },
+      ...visibleWhere("versionPassage"),
+      version: { wordingPublic: true, ...visibleWhere("version") },
     },
     orderBy: [{ versionId: "asc" }, { position: "asc" }],
     select: { versionId: true, passageId: true, wording: true },
@@ -101,7 +98,7 @@ const SHOW_LABEL = {
 export function loadSegmentReferences(db: PrismaClient, ids: number[]) {
   return db.reference.findMany({
     ...JOIN,
-    where: { fromId: { in: ids }, ...PUBLIC_ENTITY, to: PUBLIC_ENTITY_ROW },
+    where: { fromId: { in: ids }, ...visibleWhere("reference"), to: visibleEntityWhere() },
     orderBy: { id: "asc" },
     select: {
       id: true,
@@ -118,7 +115,7 @@ export function loadSegmentReferences(db: PrismaClient, ids: number[]) {
           subject: { select: { name: true, subjectKind: { select: { name: true } } } },
           source: { select: { title: true } },
           place: {
-            select: { names: { where: PUBLIC_ENTITY, orderBy: { position: "desc" }, take: 1, select: { name: true } } },
+            select: { names: { where: visibleWhere("placeName"), orderBy: { position: "desc" }, take: 1, select: { name: true } } },
           },
           placeName: { select: { name: true } },
           show: { select: SHOW_LABEL },

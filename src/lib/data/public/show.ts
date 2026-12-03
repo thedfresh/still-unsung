@@ -17,7 +17,7 @@ import {
 import { buildLevel, groupNotes } from "./show-segments";
 import type { PublicDateParts, PublicRecording, PublicSet, PublicShow, PublicShowLink } from "./show-types";
 import { joinShowOrder, ordinalOfShowSql } from "@/lib/data/order";
-import { isPublicSql, isShown, PUBLIC_ENTITY, publicName } from "@/lib/data/visibility";
+import { isShown, publicName, visibleSql, visibleWhere } from "@/lib/data/visibility";
 
 function buildRecordings(show: PublicShowRow, links: RecordingLinkRow[]): PublicRecording[] {
   return show.recordings.map((rec): PublicRecording => ({
@@ -82,11 +82,11 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
   const sets = await loadPublicSets(db, show.id);
   const setIds = sets.map((set) => set.id);
   const structure = await loadSegmentStructure(db, setIds);
-  const publicIds = structure.filter((row) => isShown(row)).map((row) => row.id);
+  const details = await loadPublicSegments(db, setIds);
+  const publicIds = details.map((row) => row.id);
   const bandId = isShown(show.band) ? show.band.id : null;
   const recordingIds = show.recordings.map((rec) => rec.id);
-  const [details, noteRows, linkRows, lineupRows, aboutRows, mentionRows] = await Promise.all([
-    loadPublicSegments(db, publicIds),
+  const [noteRows, linkRows, lineupRows, aboutRows, mentionRows] = await Promise.all([
     loadPublicNotes(db, [show.id, ...setIds, ...publicIds]),
     loadRecordingLinks(db, recordingIds),
     loadLineup(db, { bandId, showId: show.id, setIds, segmentIds: publicIds }),
@@ -153,7 +153,7 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
 
 /** True when a public show has this slug: one small query, for the proxy's 404. */
 export async function publicShowExists(slug: string, db: PrismaClient = getPrisma()): Promise<boolean> {
-  return (await db.show.count({ where: { slug, ...PUBLIC_ENTITY } })) > 0;
+  return (await db.show.count({ where: { slug, ...visibleWhere("show") } })) > 0;
 }
 
 /** The plain address of every public show with its last change, for the sitemap. */
@@ -170,7 +170,7 @@ export async function getAdjacentPublicShows(
   const find = async (before: boolean) => {
     const rows = await db.$queryRaw<{ slug: string }[]>(Prisma.sql`
       SELECT s.slug FROM shows s ${joinShowOrder("s.id")}
-      WHERE s.slug IS NOT NULL AND ${isPublicSql("s.id")}
+      WHERE s.slug IS NOT NULL AND ${visibleSql("show", "s.id")}
         AND so.ordinal ${Prisma.raw(before ? "<" : ">")} ${ordinalOfShowSql(id)}
       ORDER BY so.ordinal ${Prisma.raw(before ? "DESC" : "ASC")}
       LIMIT 1`);

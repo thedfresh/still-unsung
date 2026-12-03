@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { bandShowIds, type BandCountRow } from "@/lib/data/counting";
 import { startDateOrderBy } from "@/lib/data/order";
-import { ENTITY_FLAG, isPublicSql, PUBLIC_ENTITY } from "@/lib/data/visibility";
+import { ENTITY_FLAG, visibleSql, visibleWhere } from "@/lib/data/visibility";
 import { sortByName } from "@/lib/order/names";
 import { DATE_PARTS, INSTRUMENT_NAMES, JOIN, publicRead, SHOW_LINE } from "./selects";
 
@@ -20,7 +20,7 @@ export function loadBandMemberCounts(db: PrismaClient): Promise<BandCountRow[]> 
     SELECT le."bandId" AS "bandId", count(DISTINCT le."personId")::int AS total
     FROM lineup_entries le
     WHERE le."bandId" IS NOT NULL AND NOT le.absent
-      AND ${isPublicSql("le.id", "lineupEntry")} AND ${isPublicSql('le."personId"')}
+      AND ${visibleSql("lineupEntry", "le.id")} AND ${visibleSql("person", 'le."personId"')}
     GROUP BY le."bandId"`);
 }
 
@@ -38,7 +38,7 @@ const BAND_LINE = { id: true, slug: true, name: true, isHunterBand: true, ...ENT
 
 /** The band page's own row, by slug. Null when no public band has the slug. */
 export function loadPublicBandRow(db: PrismaClient, slug: string) {
-  return db.band.findFirst({ ...JOIN, where: { slug, ...PUBLIC_ENTITY }, select: { ...BAND_LINE, updatedAt: true } });
+  return db.band.findFirst({ ...JOIN, where: { slug, ...visibleWhere("band") }, select: { ...BAND_LINE, updatedAt: true } });
 }
 
 /** Every band, for the list: the builder drops the private ones. */
@@ -55,7 +55,7 @@ export function loadBandsByIds(db: PrismaClient, ids: number[]) {
 export function loadBandMembers(db: PrismaClient, bandId: number) {
   return db.lineupEntry.findMany({
     ...JOIN,
-    where: { bandId, absent: false, ...PUBLIC_ENTITY, person: PUBLIC_ENTITY },
+    where: { bandId, absent: false, ...visibleWhere("lineupEntry"), person: visibleWhere("person") },
     orderBy: startDateOrderBy(),
     select: {
       id: true,
@@ -71,7 +71,7 @@ export function loadBandMembers(db: PrismaClient, bandId: number) {
 export async function loadWorksWrittenFor(db: PrismaClient, bandId: number) {
   const works = await db.work.findMany({
     ...JOIN,
-    where: { writtenForBandId: bandId, ...PUBLIC_ENTITY },
+    where: { writtenForBandId: bandId, ...visibleWhere("work") },
     select: { id: true, title: true, slug: true, writtenForCertainty: true },
   });
   return sortByName(works, (work) => work.title);
@@ -80,19 +80,19 @@ export async function loadWorksWrittenFor(db: PrismaClient, bandId: number) {
 /** What a show line needs from a show: its date, the name it used and what it was billed as. */
 export function loadBandShowLabels(db: PrismaClient, ids: number[]) {
   return db.show.findMany({
-    ...publicRead(ids),
+    ...publicRead("show", ids),
     select: { ...SHOW_LINE, billedAs: true },
   });
 }
 
 /** True when a public band has this slug: one small query, for the proxy's 404. */
 export async function publicBandExists(slug: string, db: PrismaClient): Promise<boolean> {
-  return (await db.band.count({ where: { slug, ...PUBLIC_ENTITY } })) > 0;
+  return (await db.band.count({ where: { slug, ...visibleWhere("band") } })) > 0;
 }
 
 /** The address and last change of every public band with a slug, for the sitemap. */
 export function loadPublicBandAddresses(db: PrismaClient) {
-  return db.band.findMany({ where: { ...PUBLIC_ENTITY, slug: { not: null } }, orderBy: { id: "asc" }, select: { slug: true, updatedAt: true } });
+  return db.band.findMany({ where: { ...visibleWhere("band"), slug: { not: null } }, orderBy: { id: "asc" }, select: { slug: true, updatedAt: true } });
 }
 
 export type BandLineRow = Awaited<ReturnType<typeof loadAllBands>>[number];

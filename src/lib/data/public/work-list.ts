@@ -3,7 +3,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { foldName } from "@/lib/fold-name";
 import type { SongListQuery } from "@/lib/validation/song-list";
 import { pageSongRows } from "@/lib/works/song-list";
-import { PUBLIC_ENTITY } from "@/lib/data/visibility";
+import { visibleWhere } from "@/lib/data/visibility";
 import { showLabelOf } from "./work-performances";
 import { loadPlayStats, loadShowLabels } from "./work-plays";
 import type { PublicSongList, PublicSongRow } from "./work-types";
@@ -21,7 +21,7 @@ import type { PublicSongList, PublicSongRow } from "./work-types";
 export async function listPublicSongs(query: SongListQuery, db: PrismaClient = getPrisma()): Promise<PublicSongList> {
   const [works, stats] = await Promise.all([
     db.work.findMany({
-      where: { ...PUBLIC_ENTITY, workKind: { tickedByDefault: true } },
+      where: { ...visibleWhere("work"), workKind: { tickedByDefault: true } },
       select: { id: true, title: true, slug: true, otherNames: true, shownOtherNames: true },
     }),
     loadPlayStats(db),

@@ -32,7 +32,6 @@ export interface PlannedShow {
 export interface PlannedSet { show: number; position: number; kind: "set" | "soundcheck"; isPublic: boolean }
 export interface PlannedSegment {
   set: number;
-  parent: number | null;
   sortKey: string;
   work: number | null;
   extent: "COMPLETE" | "PARTIAL" | "FRAGMENT" | "ABORTED";
@@ -147,7 +146,7 @@ function planSegments(rand: () => number, shows: PlannedShow[], workCount: numbe
       const add = (over: Partial<PlannedSegment>): number => {
         key += 1;
         return segments.push({
-          set: setIndex, parent: null, sortKey: pad(key), work: pickWork(rand, workCount), extent: "COMPLETE", joins: false, delivery: null,
+          set: setIndex, sortKey: pad(key), work: pickWork(rand, workCount), extent: "COMPLETE", joins: false, delivery: null,
           isPublic: true, wordsAsHeard: null, ...over,
         }) - 1;
       };
@@ -162,10 +161,10 @@ function planSegments(rand: () => number, shows: PlannedShow[], workCount: numbe
           add({ work: a });
           n += 2;
         } else if (serial % 60 === 0) {
-          // A container with two parts; the container is private every other time.
-          const container = add({ work: pickWork(rand, workCount), isPublic: serial % 120 !== 0 });
-          add({ parent: container });
-          add({ parent: container });
+          // Three plain segments in a row (there are no containers, item 148); the first is private every other time.
+          add({ work: pickWork(rand, workCount), isPublic: serial % 120 !== 0 });
+          add({});
+          add({});
         } else if (serial % 29 === 0) add({ work: null, delivery: "SPOKEN" }); // stage talk
         else if (serial % 31 === 0) add({ delivery: "SPOKEN" }); // a work recited
         else if (serial % 97 === 0) add({ work: null, delivery: "RECORDING_PLAYED" });
@@ -217,15 +216,14 @@ export function planArchive(): ArchivePlan {
 
 /**
  * The indexes of every private set and every private segment. A set is private when it or its show
- * is. A segment is private when it, its set or its parent segment is: a public part inside a
- * private container is private to a reader. A private set or segment has no marker in its text,
+ * is. A segment is private when it or its set is private. A private set or segment has no marker in its text,
  * so the leak test looks for its ID.
  */
 export function privateIndexes(plan: ArchivePlan): { sets: number[]; segments: number[] } {
   const privateSet = plan.sets.map((set) => !set.isPublic || !plan.shows[set.show].isPublic);
   const privateSegment: boolean[] = [];
   plan.segments.forEach((segment, i) => {
-    privateSegment[i] = !segment.isPublic || privateSet[segment.set] || (segment.parent !== null && privateSegment[segment.parent]);
+    privateSegment[i] = !segment.isPublic || privateSet[segment.set];
   });
   const indexes = (flags: boolean[]) => flags.flatMap((flag, i) => (flag ? [i] : []));
   return { sets: indexes(privateSet), segments: indexes(privateSegment) };
