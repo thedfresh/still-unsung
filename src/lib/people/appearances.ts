@@ -31,14 +31,13 @@ export interface LineupFact extends DateRangeParts {
   instruments: string[];
 }
 
-/** A counted show, with what the rules need: its band, its (partial) date and its place in the show order. */
+/** A counted show, with what the rules need: its band and its (partial) date. */
 export interface ShowFact {
   id: number;
   bandId: number | null;
   dateYear: number | null;
   dateMonth: number | null;
   dateDay: number | null;
-  ordinal: number;
 }
 
 export interface Appearance {

@@ -1,23 +1,13 @@
 import { Prisma } from "@/generated/prisma/client";
 
 /**
- * The order rules in raw SQL (HSA-270): the same view and rules as `filters.ts` and
- * `src/lib/order/`, so a raw query and a Prisma read give the same order.
+ * The order rules in raw SQL (HSA-270, HSA-291): the same rules as `src/lib/order/`.
  *
- * - The show order: join `show_order` once (`joinShowOrder`) and sort by `<alias>.ordinal`.
+ * - The show order has no SQL form: a raw query returns its shows, and the show index sorts them
+ *   (`showIndex().sort(rows, ...)`, `show-index.ts`).
  * - The partial-date range: `withinDatesSql`, the SQL form of `liesWithin`.
  * - The name sort: `nameSortSql`, the SQL form of `sortName` (the function `sort_name`).
  */
-
-/** `JOIN show_order <alias> ON <alias>.id = <showId>`: then sort by `<alias>.ordinal`. */
-export function joinShowOrder(showId: string, alias = "so"): Prisma.Sql {
-  return Prisma.sql`JOIN show_order ${Prisma.raw(alias)} ON ${Prisma.raw(alias)}.id = ${Prisma.raw(showId)}`;
-}
-
-/** The ordinal of one show, as a value: `<alias>.ordinal < ${ordinalOfShowSql(id)}`. */
-export function ordinalOfShowSql(showId: number): Prisma.Sql {
-  return Prisma.sql`(SELECT so_one.ordinal FROM show_order so_one WHERE so_one.id = ${showId}::int)`;
-}
 
 /**
  * True when the show's whole known date lies inside the keys (`startKey` and `endKey` of the
@@ -34,6 +24,19 @@ export function withinDatesSql(alias: string, fromKey: number | null, toKey: num
     parts.push(Prisma.sql`(${a}."dateYear" * 10000 + COALESCE(${a}."dateMonth", 99) * 100 + COALESCE(${a}."dateDay", 99)) <= ${toKey}::int`);
   }
   return Prisma.join(parts, " AND ");
+}
+
+/**
+ * The show order as an `ORDER BY` list, the same rule as `compareShows`: `ORDER BY ${showOrderSql("sh")}`.
+ * `alias` is the `shows` row. `tests/db/show-order.test.ts` checks that both agree.
+ */
+export function showOrderSql(alias: string): Prisma.Sql {
+  const a = Prisma.raw(alias);
+  return Prisma.sql`${a}."dateYear" ASC NULLS FIRST, ${a}."dateMonth" ASC NULLS FIRST, ${a}."dateDay" ASC NULLS FIRST,
+    ${a}."orderOnDate" ASC NULLS LAST, ${a}."scheduledTime" ASC NULLS LAST,
+    CASE lower(btrim(COALESCE(${a}."timeLabel", ''))) WHEN '' THEN 0 WHEN 'afternoon' THEN 1 WHEN 'early' THEN 2 WHEN 'late' THEN 3 ELSE 4 END,
+    substring(${a}.slug FROM '^[0-9]{4}-(?:[0-9]{2}|xx)-(?:[0-9]{2}|xx)-([0-9]{1,6})$')::int ASC NULLS FIRST,
+    ${a}.id ASC`;
 }
 
 /** The sort form of a name in SQL: `ORDER BY ${nameSortSql(Prisma.sql`b.name`)}, b.name, b.id`. */

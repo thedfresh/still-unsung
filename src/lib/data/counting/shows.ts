@@ -1,6 +1,6 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import type { ShowFact } from "@/lib/people/appearances";
-import { joinShowOrder } from "@/lib/data/order";
+import { showIndex } from "@/lib/data/order";
 import { visibleSql } from "@/lib/data/visibility";
 
 /**
@@ -28,10 +28,10 @@ export const COUNTED_PLACE_SHOWS_SQL = Prisma.sql`${COUNTED_SHOWS_SQL} AND ${vis
  */
 export const COUNTED_SEGMENT_SQL = Prisma.sql`f."countedPublic" AND scf."countedShow"`;
 
-/** Every counted show with its band, date and order: the base of a person's appearances. */
+/** Every counted show with its band and date: the base of a person's appearances. */
 export function countedShowFacts(db: PrismaClient): Promise<ShowFact[]> {
   return db.$queryRaw<ShowFact[]>(Prisma.sql`
-    SELECT sh.id, sh."bandId", sh."dateYear", sh."dateMonth", sh."dateDay", scf.ordinal
+    SELECT sh.id, sh."bandId", sh."dateYear", sh."dateMonth", sh."dateDay"
     ${COUNTED_SHOWS_SQL}`);
 }
 
@@ -96,9 +96,8 @@ export function showsByBand(db: PrismaClient): Promise<BandCountRow[]> {
 export async function bandShowIds(db: PrismaClient, bandId: number): Promise<number[]> {
   const rows = await db.$queryRaw<{ showId: number }[]>(Prisma.sql`
     ${BAND_SHOW_PAIRS_SQL}
-    SELECT p."showId" FROM pairs p ${joinShowOrder('p."showId"')}
-    WHERE p."bandId" = ${bandId}::int ORDER BY so.ordinal`);
-  return rows.map((row) => row.showId);
+    SELECT p."showId" FROM pairs p WHERE p."bandId" = ${bandId}::int`);
+  return (await showIndex(db)).sort(rows, (row) => row.showId).map((row) => row.showId);
 }
 
 export interface SongNumber {

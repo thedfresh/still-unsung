@@ -13,12 +13,12 @@ function show(id: number, year: number, month: number | null = null, day: number
   };
 }
 
-/** Each test show's place in the show order (from the view `show_order`): 1977, 1978, 1978-05, 1980-01-02, 1990. */
-const ORDINAL: Record<number, number> = { 3: 1, 5: 2, 1: 3, 4: 4, 2: 5 };
+/** Each test show's place in the show index: 1977, 1978, 1978-05, 1980-01-02, 1990. */
+const PLACE: Record<number, number> = { 3: 1, 5: 2, 1: 3, 4: 4, 2: 5 };
 
 function row(id: number, title: string, plays = 0, first: PublicShowLabel | null = null, last: PublicShowLabel | null = null): PublicSongRow {
-  const ordinal = (show: PublicShowLabel | null) => (show ? ORDINAL[show.id] : null);
-  return { id, title, slug: `song-${id}`, plays, first, last, firstOrdinal: ordinal(first), lastOrdinal: ordinal(last) };
+  const place = (show: PublicShowLabel | null) => (show ? PLACE[show.id] : null);
+  return { id, title, slug: `song-${id}`, plays, first, last, firstPosition: place(first), lastPosition: place(last) };
 }
 
 const query = (over: Record<string, string> = {}) => parseQuery(songListParamsSchema, over);

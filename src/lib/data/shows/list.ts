@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { showOrderBy } from "@/lib/data/order";
+import { orderedShowIds } from "@/lib/data/order";
 import { placeIdsInside } from "@/lib/data/places";
 import { publicHref, type ShowsFilter } from "@/lib/record-links";
 import { shortDate } from "@/lib/shows/review-words";
@@ -102,15 +102,14 @@ export async function listShows(
   filter: ShowsFilter = {},
 ): Promise<ShowList> {
   const where: Prisma.ShowWhereInput = { AND: [searchWhere(query), await filterWhere(filter, db)] };
-  const total = await db.show.count({ where });
+  const orderedIds = await orderedShowIds(db, where, sort === "newest" ? "desc" : "asc");
+  const total = orderedIds.length;
   const pageCount = Math.max(1, Math.ceil(total / SHOWS_PER_PAGE));
   const current = Math.min(Math.max(1, page), pageCount);
-  const shows = await db.show.findMany({
+  const pageIds = orderedIds.slice((current - 1) * SHOWS_PER_PAGE, current * SHOWS_PER_PAGE);
+  const found = await db.show.findMany({
     ...JOIN,
-    where,
-    orderBy: showOrderBy(sort === "newest" ? "desc" : "asc"),
-    skip: (current - 1) * SHOWS_PER_PAGE,
-    take: SHOWS_PER_PAGE,
+    where: { id: { in: pageIds } },
     select: {
       id: true,
       placeId: true,
@@ -127,6 +126,8 @@ export async function listShows(
       showType: { select: { name: true } },
     },
   });
+  const byId = new Map(found.map((show) => [show.id, show]));
+  const shows = pageIds.map((id) => byId.get(id)!);
   const sets = await db.set.findMany({
     where: { showId: { in: shows.map((show) => show.id) } },
     select: { showId: true, _count: { select: { segments: true } } },

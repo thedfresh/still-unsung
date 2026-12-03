@@ -1,4 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { markPlays } from "@/lib/counting";
+import { showIndex } from "@/lib/data/order";
 
 /**
  * The counts of works (HSA-265, data-model item 80), each named once on the view
@@ -26,28 +28,39 @@ export interface TimesPlayed {
   /** The debut and the last counted play. */
   firstShowId: number;
   lastShowId: number;
-  /** Their places in the show order, for a sort by them (internal). */
-  firstOrdinal: number;
-  lastOrdinal: number;
+  /** Their places in the show index, for a sort by them (internal). */
+  firstPosition: number;
+  lastPosition: number;
+}
+
+/**
+ * The counted shows that have a counted play, in the show order (HSA-291): the ruler a gap is
+ * measured on. `places` gives the place of a show on it, from 0. One query and the show index.
+ */
+export async function playIndex(db: PrismaClient): Promise<{ order: number[]; places: Map<number, number> }> {
+  const [index, rows] = await Promise.all([showIndex(db), db.showGapFact.findMany({ where: { inGaps: true }, select: { id: true } })]);
+  const order = index.sort(rows, (row) => row.id).map((row) => row.id);
+  return { order, places: new Map(order.map((id, at) => [id, at])) };
 }
 
 /** Times played: for each work with a counted play, the count and the first and last show. Two queries. */
 export async function timesPlayed(db: PrismaClient, workIds?: number[]): Promise<Map<number, TimesPlayed>> {
-  const [counts, ends] = await Promise.all([
-    db.workShowFact.groupBy({ by: ["workId"], where: { countedPlay: true, ...works(workIds) }, _count: { _all: true } }),
-    db.workShowFact.findMany({
-      where: { countedPlay: true, OR: [{ debut: true }, { lastPlay: true }], ...works(workIds) },
-      select: { workId: true, showId: true, ordinal: true, debut: true, lastPlay: true },
-    }),
+  const [index, rows] = await Promise.all([
+    showIndex(db),
+    db.workShowFact.findMany({ where: { countedPlay: true, ...works(workIds) }, select: { workId: true, showId: true } }),
   ]);
-  const first = new Map(ends.filter((row) => row.debut).map((row) => [row.workId, row]));
-  const last = new Map(ends.filter((row) => row.lastPlay).map((row) => [row.workId, row]));
   const out = new Map<number, TimesPlayed>();
-  for (const count of counts) {
-    const a = first.get(count.workId);
-    const b = last.get(count.workId);
-    if (!a || !b) continue;
-    out.set(count.workId, { plays: count._count._all, firstShowId: a.showId, lastShowId: b.showId, firstOrdinal: a.ordinal, lastOrdinal: b.ordinal });
+  for (const row of rows) {
+    const position = index.positionOf(row.showId);
+    if (position === undefined) continue;
+    const one = out.get(row.workId);
+    if (!one) {
+      out.set(row.workId, { plays: 1, firstShowId: row.showId, lastShowId: row.showId, firstPosition: position, lastPosition: position });
+      continue;
+    }
+    one.plays += 1;
+    if (position < one.firstPosition) Object.assign(one, { firstShowId: row.showId, firstPosition: position });
+    if (position > one.lastPosition) Object.assign(one, { lastShowId: row.showId, lastPosition: position });
   }
   return out;
 }
@@ -73,22 +86,29 @@ export interface SongPerformance {
 /**
  * The song page's list (user, 2026-12-01): every counted play of the work, one row per show in the
  * show order, with its gap. `includeFragments` adds the shows with only a fragment, tease or quote,
- * in their place, with no gap. One query.
+ * in their place, with no gap. The view says which rows count; the show index puts them in order and
+ * `markPlays` finds the gap, the debut and the first heard. Three queries (the play index, the show
+ * index and the rows).
  */
 export async function songPerformances(db: PrismaClient, workId: number, includeFragments = false): Promise<SongPerformance[]> {
-  const rows = await db.workShowFact.findMany({
-    where: { workId, workVisible: true, ...(includeFragments ? { countedHeard: true } : { countedPlay: true }) },
-    orderBy: { ordinal: "asc" },
-    select: { showId: true, segmentId: true, countedPlay: true, gap: true, debut: true, firstHeard: true },
-  });
-  return rows.map((row) => ({
-    showId: row.showId,
-    segmentId: row.segmentId,
-    kind: row.countedPlay ? "played" : "fragment",
-    gap: row.gap,
-    debut: row.debut,
-    firstHeard: row.firstHeard,
-  }));
+  const [index, ruler, rows] = await Promise.all([
+    showIndex(db),
+    playIndex(db),
+    db.workShowFact.findMany({
+      where: { workId, workVisible: true, countedHeard: true },
+      select: { showId: true, segmentId: true, countedPlay: true, countedHeard: true },
+    }),
+  ]);
+  return markPlays(index.sort(rows, (row) => row.showId), ruler.places)
+    .filter((row) => includeFragments || row.countedPlay)
+    .map((row) => ({
+      showId: row.showId,
+      segmentId: row.segmentId,
+      kind: row.countedPlay ? "played" : "fragment",
+      gap: row.gap,
+      debut: row.debut,
+      firstHeard: row.firstHeard,
+    }));
 }
 
 export interface RawWorkCounts {

@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 // A relative path with the extension: the import script runs under Node, which has no "@/" alias.
 import { parseShowDate, readLinks, type Wikilink } from "../wikilinks.ts";
-import { showOrderBy } from "./order/filters.ts";
+import { orderedShowIds } from "./order/show-order.ts";
 
 /** A Prisma client or a transaction: both give the same reads and writes. */
 export type BacklinkDb = Pick<Prisma.TransactionClient, "show" | "work" | "band" | "person" | "placeName" | "guidePage" | "backlink">;
@@ -18,18 +18,13 @@ async function resolveWikilink(db: BacklinkDb, link: Wikilink): Promise<number |
     case "show": {
       const date = parseShowDate(link.target);
       if (!date) return null;
-      const shows = await db.show.findMany({
-        where: {
-          dateYear: date.year,
-          dateMonth: date.month,
-          dateDay: date.day,
-          ...(date.label ? { timeLabel: { equals: date.label, mode: "insensitive" as const } } : {}),
-        },
-        orderBy: showOrderBy(),
-        select: { id: true },
-        take: 1,
+      const [first] = await orderedShowIds(db, {
+        dateYear: date.year,
+        dateMonth: date.month,
+        dateDay: date.day,
+        ...(date.label ? { timeLabel: { equals: date.label, mode: "insensitive" as const } } : {}),
       });
-      return shows[0]?.id ?? null;
+      return first ?? null;
     }
     case "work":
       return (await db.work.findFirst({ where: { title: same }, orderBy: { id: "asc" }, select: { id: true } }))?.id ?? null;
