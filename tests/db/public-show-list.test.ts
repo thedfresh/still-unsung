@@ -152,8 +152,8 @@ describe("the show list", () => {
     queries = 0;
     await listPublicShows({ ...PLAIN_SHOW_LIST, date: "1977", song: "alpha", place: "test", who: "test", band: [fixture.slugs.bandA] }, counting);
     // Two more than before HSA-292: the song filter's shows (`showsWithPlays`) and the cards' counting
-    // marks (`countedIn`, one query per rule), less the base shows read once for the people filter too.
-    expect(queries).toBeLessThanOrEqual(16);
+    // marks (`countedIn`, one query for both rules), less the base shows read once for the people filter too.
+    expect(queries).toBeLessThanOrEqual(15);
   });
 
   it("gives the cards of shows in the order asked, and the years for the sitemap", async () => {

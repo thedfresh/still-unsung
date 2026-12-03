@@ -54,6 +54,20 @@ describe("compactSetlist", () => {
     expect(result.fragments).toEqual([{ title: "Heart Of Glass", aborted: false }]);
   });
 
+  it("joins the songs on both sides of a fragment in the middle of a run", () => {
+    // A > fragment > B: the fragment is not in the line, so A › B.
+    const result = compactSetlist([set([song(1, "Deal", runsInto), song(2, "Heart Of Glass", { counting: "fragment", ...runsInto }), song(3, "Ripple")])]);
+    expect(titles(result.sets)).toEqual([["Deal ›", "Ripple"]]);
+    expect(result.fragments).toEqual([{ title: "Heart Of Glass", aborted: false }]);
+  });
+
+  it("shows each segment of a private work as its own song in a woven run", () => {
+    // A > private > A > private (stop). A private work has no work ID, so each of its segments is a song.
+    const hidden = { workId: null, workIsHidden: true, workTitle: null };
+    const rows = [song(1, "Deal", runsInto), song(0, "", { ...hidden, ...runsInto }), song(1, "Deal", runsInto), song(0, "", hidden)];
+    expect(titles(compactSetlist([set(rows)]).sets)).toEqual([["Deal ›", "Title not public ›", "Title not public"]]);
+  });
+
   it("names fragments after the line and leaves talk, recordings and soundchecks out", () => {
     // The marks are the counting module's: a recording played is not counted, a soundcheck is heard.
     const result = compactSetlist([

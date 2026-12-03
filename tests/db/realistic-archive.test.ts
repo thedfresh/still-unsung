@@ -7,7 +7,7 @@ import { getPublicSegmentDetails } from "@/lib/data/public/show-details";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
 import { getPublicWorkPage, publicWorkExists } from "@/lib/data/public/work";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
-import { countedIn } from "@/lib/data/counting";
+import { countedIn, countedPlayWhere, HEARD_SELECT, heardWhere, heardWord } from "@/lib/data/counting";
 import { forShow, numberSongs } from "@/lib/data/setlist";
 import { getPrisma } from "@/lib/db";
 import { FLAG_GATED_FIELDS, PRIVATE_FIELDS } from "@/lib/visibility/private-fields";
@@ -181,6 +181,23 @@ describe("the song numbers", () => {
     expect(numbered.length).toBeGreaterThan(1000);
     expect(sorted(numbered)).toEqual(sorted(marked((mark) => mark === "played")));
     expect(sorted(fragments)).toEqual(sorted(marked((mark) => mark === "fragment" || mark === "aborted")));
+  }, 180_000);
+});
+
+describe("the counting marks", () => {
+  it("countedIn gives the same played and heard marks as reading the two rules apart", async () => {
+    const showIds = (await db.show.findMany({ select: { id: true } })).map((show) => show.id);
+    const together = await countedIn(db, showIds);
+    const separate = new Map<number, string>();
+    const played = await db.segment.findMany({ where: { AND: [countedPlayWhere(), { set: { showId: { in: showIds } } }] }, select: { id: true } });
+    for (const { id } of played) separate.set(id, "played");
+    const heard = await db.segment.findMany({ where: { AND: [heardWhere(), { set: { showId: { in: showIds } } }] }, select: HEARD_SELECT });
+    for (const row of heard) {
+      expect(separate.has(row.id), `segment ${row.id} is both played and heard`).toBe(false);
+      separate.set(row.id, heardWord(row));
+    }
+    expect(together.size).toBeGreaterThan(1000);
+    expect(new Map([...together].sort((a, b) => a[0] - b[0]))).toEqual(new Map([...separate].sort((a, b) => a[0] - b[0])));
   }, 180_000);
 });
 

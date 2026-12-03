@@ -155,8 +155,8 @@ describe("getPublicShow", () => {
   it("runs a fixed number of queries, whatever the show holds", async () => {
     queries = 0;
     await getPublicShow(fixture.slug, counting);
-    // Two more than before HSA-292: the counting marks (`countedIn`), one query per rule.
-    expect(queries).toBeLessThanOrEqual(12);
+    // One more than before HSA-292: the counting marks (`countedIn`), one query for both rules.
+    expect(queries).toBeLessThanOrEqual(11);
   });
 });
 
