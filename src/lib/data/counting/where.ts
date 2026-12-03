@@ -1,5 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { Delivery } from "@/generated/prisma/enums";
+import { Delivery, type Extent } from "@/generated/prisma/enums";
 import { countsAsPerformance } from "@/lib/counting";
 import { HUNTER_KEY } from "@/lib/people/hunter";
 import { allOf, visibleWhere, visibleWithin } from "@/lib/data/visibility";
@@ -11,6 +11,11 @@ import { allOf, visibleWhere, visibleWithin } from "@/lib/data/visibility";
  *
  * Counting depends on the extent, never on the delivery: a complete or partial segment counts,
  * whether sung, played or spoken. A fragment or an aborted segment never counts.
+ *
+ * **One rule, three levels (HSA-295).** Each rule is cut into a show-level, a set-level and a
+ * segment-level piece. Each piece tests only its own record. A read that starts from a segment
+ * nests them bottom-up (`countedPlayWhere`); a read that starts from a show nests the same pieces
+ * top-down (`showWithCountedPlayWhere`). Neither joins back to a level it came from.
  */
 
 /** A lineup entry that says Hunter was absent. */
@@ -21,6 +26,24 @@ const PERFORMED = Object.values(Delivery).filter(countsAsPerformance);
 
 /** The deliveries of a song with no work: a performance, and not spoken (that is talk). */
 const SONG_WITHOUT_WORK = PERFORMED.filter((delivery) => delivery !== "SPOKEN");
+
+/**
+ * What each extent is: a play (complete or partial) or only heard (a fragment, an aborted segment).
+ * The type lists every extent, so a new extent fails the type check until it is placed here.
+ */
+const EXTENT_COUNTS: Record<Extent, "played" | "heard"> = { COMPLETE: "played", PARTIAL: "played", FRAGMENT: "heard", ABORTED: "heard" };
+
+const extentsThat = (counts: "played" | "heard") => (Object.keys(EXTENT_COUNTS) as Extent[]).filter((extent) => EXTENT_COUNTS[extent] === counts);
+
+/** The extents of a play, and of a segment that is only heard. */
+export const PLAYED_EXTENTS: readonly Extent[] = extentsThat("played");
+export const HEARD_EXTENTS: readonly Extent[] = extentsThat("heard");
+
+/** A set whose type counts (item 31); a soundcheck does not. */
+const COUNTED_SET_TYPE: Prisma.SetWhereInput = { setType: { includeInStats: true } };
+const UNCOUNTED_SET_TYPE: Prisma.SetWhereInput = { setType: { includeInStats: false } };
+
+// --- The show level ---
 
 /**
  * A counted show: visible; it took place, at any certainty; a show type that counts (item 30);
@@ -34,6 +57,18 @@ export function countedShowWhere(): Prisma.ShowWhereInput {
     lineup: { none: HUNTER_ABSENT },
   });
 }
+
+// --- The set level ---
+
+/**
+ * The set's own part, inside a show that is tested on its own: visible within its show, and no
+ * entry says Hunter was absent from the set (item 125). `extra` adds the set-type condition.
+ */
+function setLevel(extra: Prisma.SetWhereInput = {}): Prisma.SetWhereInput {
+  return allOf(visibleWithin("set", "show"), { lineup: { none: HUNTER_ABSENT } }, extra);
+}
+
+// --- The segment level ---
 
 /**
  * A performed song, not talk (one join of the work):
@@ -55,16 +90,21 @@ function performedSongWhere(anyKind: boolean): Prisma.SegmentWhereInput {
 }
 
 /**
- * A visible segment at a counted show, with no entry saying Hunter was absent from its set or from
- * the segment itself (item 125). `set` adds conditions on the set. The set and the show are each
- * joined once: the segment's and the set's own flags are tested here (`visibleWithin`), the show's
- * in `countedShowWhere`.
+ * The segment's own part, inside a set that is tested on its own: visible within its set, and no
+ * entry says Hunter was absent from the segment (item 125). `extra` adds more conditions.
  */
-function atCountedShowWhere(set: Prisma.SetWhereInput = {}): Prisma.SegmentWhereInput {
-  return allOf(visibleWithin("segment", "set"), {
-    lineup: { none: HUNTER_ABSENT },
-    set: allOf(visibleWithin("set", "show"), { lineup: { none: HUNTER_ABSENT }, show: countedShowWhere() }, set),
-  });
+function segmentOwn(extra: Prisma.SegmentWhereInput = {}): Prisma.SegmentWhereInput {
+  return allOf(visibleWithin("segment", "set"), { lineup: { none: HUNTER_ABSENT } }, extra);
+}
+
+/** The segment level of a play or a heard segment: its own part, and a performed song. `extra` adds the extent. */
+function segmentLevel(anyKind: boolean, extra: Prisma.SegmentWhereInput = {}): Prisma.SegmentWhereInput {
+  return segmentOwn(allOf(performedSongWhere(anyKind), extra));
+}
+
+/** Bottom-up: a segment that passes `segment`, in a set that passes `set`, at a counted show. */
+function fromSegment(segment: Prisma.SegmentWhereInput, set: Prisma.SetWhereInput): Prisma.SegmentWhereInput {
+  return allOf(segment, { set: allOf(set, { show: countedShowWhere() }) });
 }
 
 export interface KindOption {
@@ -72,14 +112,29 @@ export interface KindOption {
   anyKind?: boolean;
 }
 
+/** The set and the segment level of a counted play: complete or partial, in a set whose type counts. */
+function playLevels(anyKind: boolean) {
+  return { set: setLevel(COUNTED_SET_TYPE), segment: segmentLevel(anyKind, { extent: { in: [...PLAYED_EXTENTS] } }) };
+}
+
 /**
  * A counted play: a performed song segment at a counted show (above), complete or partial, in a
  * set whose type counts (item 31: not a soundcheck). A song only probably played counts (item 126).
+ * Read from the segment: the pieces nest bottom-up.
  */
 export function countedPlayWhere({ anyKind = false }: KindOption = {}): Prisma.SegmentWhereInput {
-  return allOf(atCountedShowWhere({ setType: { includeInStats: true } }), performedSongWhere(anyKind), {
-    extent: { in: ["COMPLETE", "PARTIAL"] },
-  });
+  const levels = playLevels(anyKind);
+  return fromSegment(levels.segment, levels.set);
+}
+
+/**
+ * A counted show with a counted play: the same pieces as `countedPlayWhere`, read from the show
+ * (top-down). `segment` adds a condition on the play (one work). The play index and the show list's
+ * song filter read it.
+ */
+export function showWithCountedPlayWhere(segment: Prisma.SegmentWhereInput = {}): Prisma.ShowWhereInput {
+  const levels = playLevels(false);
+  return allOf(countedShowWhere(), { sets: { some: allOf(levels.set, { segments: { some: allOf(levels.segment, segment) } }) } });
 }
 
 /**
@@ -88,9 +143,21 @@ export function countedPlayWhere({ anyKind = false }: KindOption = {}): Prisma.S
  * too: see `quotedWhere`.
  */
 export function heardWhere({ anyKind = false }: KindOption = {}): Prisma.SegmentWhereInput {
-  return allOf(atCountedShowWhere(), performedSongWhere(anyKind), {
-    OR: [{ extent: { in: ["FRAGMENT", "ABORTED"] } }, { set: { setType: { includeInStats: false } } }],
+  return allOf(fromSegment(segmentLevel(anyKind), setLevel()), {
+    OR: [{ extent: { in: [...HEARD_EXTENTS] } }, { set: UNCOUNTED_SET_TYPE }],
   });
+}
+
+/**
+ * A counted play or a heard segment, in one read: what `countedPlayWhere` passes, and what
+ * `heardWhere` passes. The two rules share the show, set and segment pieces and differ only in the
+ * extent and the set type. Every extent is a played one or a heard one (`EXTENT_COUNTS`), and a
+ * set's type counts or not, so the union of the two rules is the shared pieces alone.
+ * `playedOrHeardMark` (`heard.ts`) tells the two apart. `set` limits the sets (the sets of some
+ * shows); it joins with the set level, so the database starts from those sets.
+ */
+export function playedOrHeardWhere(set: Prisma.SetWhereInput = {}): Prisma.SegmentWhereInput {
+  return fromSegment(segmentLevel(false), setLevel(set));
 }
 
 /**
@@ -101,6 +168,6 @@ export function quotedWhere(workId: number): Prisma.ReferenceWhereInput {
   return allOf(visibleWhere("reference"), {
     toId: workId,
     referenceKind: { ruleKey: "quotes" },
-    from: { segment: { is: atCountedShowWhere({ setType: { includeInStats: true } }) } },
+    from: { segment: { is: fromSegment(segmentOwn(), setLevel(COUNTED_SET_TYPE)) } },
   });
 }

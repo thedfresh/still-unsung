@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { segment, set, song, talk } from "@/lib/shows/test-objects";
-import { countSongs, isTalk, numberSongs } from "./numbering";
-import { countWords } from "./public-words";
+import { countWords } from "@/lib/shows/public-words";
+import { countSongs, isTalk, numberSongs } from "./numbers";
 
 describe("numberSongs", () => {
   it("gives a split song one number: its later parts say continued", () => {
@@ -54,6 +54,32 @@ describe("numberSongs", () => {
 
   it("counts each segment with no public work as its own song", () => {
     expect(countSongs([set([segment({ workId: null, workTitle: null }), segment({ workId: null, workTitle: null, workIsHidden: true })])]).songs).toBe(2);
+  });
+
+  it("gives each segment of a private work its own number: only a public work keys the number", () => {
+    // Two parts of one private work, split around a public song. The rows carry no work ID for it.
+    const hidden = { workId: null, workTitle: null, workIsHidden: true };
+    const numbers = numberSongs([set([segment({ id: 1, ...hidden, joinsNext: true }), song(5, "Public Song", { id: 2, joinsNext: true }), segment({ id: 3, ...hidden })])]);
+    expect([1, 2, 3].map((id) => numbers.get(id))).toEqual([
+      { number: 1, continued: false, fragment: false },
+      { number: 2, continued: false, fragment: false },
+      { number: 3, continued: false, fragment: false },
+    ]);
+  });
+
+  it("is not the row's place in the set: the admin's row numbers (1, 1.1, 2) count every row", () => {
+    // Rows 1 to 5 in the editor: talk, a fragment, a song, its second part, another song.
+    const numbers = numberSongs([
+      set([
+        talk("hello", { id: 1 }),
+        song(7, "Tease", { id: 2, counting: "fragment" }),
+        song(8, "First Song", { id: 3, joinsNext: true }),
+        song(8, "First Song", { id: 4 }),
+        song(9, "Second Song", { id: 5 }),
+      ]),
+    ]);
+    expect([1, 2, 3, 4, 5].map((id) => numbers.get(id)?.number ?? null)).toEqual([null, null, 1, 1, 2]);
+    expect(numbers.get(4)?.continued).toBe(true);
   });
 });
 

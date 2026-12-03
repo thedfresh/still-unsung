@@ -5,7 +5,7 @@ import { getPrisma } from "@/lib/db";
 import { segmentOrderBy, showIndex } from "@/lib/data/order";
 import { allOf, visibleWhere } from "@/lib/data/visibility";
 import { HEARD_SELECT, heardWord, type HeardWord } from "./heard";
-import { countedPlayWhere, heardWhere, quotedWhere } from "./where";
+import { countedPlayWhere, heardWhere, quotedWhere, showWithCountedPlayWhere } from "./where";
 
 /**
  * The counts of works (HSA-292; the design's module 2.11), on the rules of `where.ts`:
@@ -30,7 +30,8 @@ export interface PlayIndex {
 async function readPlayIndex(db: PrismaClient): Promise<PlayIndex> {
   const [index, rows] = await Promise.all([
     showIndex(db),
-    db.show.findMany({ where: { sets: { some: { segments: { some: countedPlayWhere() } } } }, select: { id: true } }),
+    // Top-down from the show: the same pieces as `countedPlayWhere`, with no join back (HSA-295).
+    db.show.findMany({ where: showWithCountedPlayWhere(), select: { id: true } }),
   ]);
   const order = index.sort(rows, (row) => row.id).map((row) => row.id);
   return { order, places: new Map(order.map((id, at) => [id, at])) };
@@ -166,12 +167,8 @@ export async function workSummary(db: PrismaClient, workId: number, options: Pic
 
 /** The IDs of the shows with a counted play of any of these works: the show list's song filter. One query. */
 export async function showsWithPlays(db: PrismaClient, workIds: number[]): Promise<number[]> {
-  const rows = await db.set.findMany({
-    where: { segments: { some: allOf(countedPlayWhere(), { workId: { in: workIds } }) } },
-    distinct: ["showId"],
-    select: { showId: true },
-  });
-  return rows.map((row) => row.showId);
+  const rows = await db.show.findMany({ where: showWithCountedPlayWhere({ workId: { in: workIds } }), select: { id: true } });
+  return rows.map((row) => row.id);
 }
 
 export interface WorkPlaysSummary {

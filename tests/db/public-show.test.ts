@@ -8,7 +8,7 @@ import { buildShowSources, withSourceMarks } from "@/lib/shows/sources";
 import { getPrisma } from "@/lib/db";
 import { buildDetailsRows } from "@/lib/shows/details";
 import { jsonLdText, showJsonLd } from "@/lib/json-ld";
-import { countSongs, numberSongs } from "@/lib/shows/numbering";
+import { countSongs, numberSongs } from "@/lib/data/setlist";
 import { showSummary } from "@/lib/shows/public-words";
 import { buildShowSetlist } from "@/lib/shows/setlist";
 import { sourcesLine } from "@/lib/shows/sources-line";

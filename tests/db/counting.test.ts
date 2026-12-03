@@ -14,7 +14,7 @@ import {
 } from "@/lib/data/counting";
 import { showIndex } from "@/lib/data/order";
 import { getPublicShow } from "@/lib/data/public/show";
-import { numberSongs } from "@/lib/shows/numbering";
+import { numberSongs } from "@/lib/data/setlist";
 import { getPrisma } from "@/lib/db";
 import { query } from "../support/auth-fixtures";
 import { resetDatabase } from "../support/reset-database";

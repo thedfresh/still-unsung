@@ -44,7 +44,7 @@ describe("the show list", () => {
     expect(result.pages).toBe(1);
   });
 
-  it("gives each show its compact setlist: once per show, fragments apart, private titles hidden", async () => {
+  it("gives each show its compact setlist: once per run, fragments apart, private titles hidden", async () => {
     const card = (await list()).cards.find((one) => one.slug === fixture.shows[2]);
     expect(card?.placeName).toBe(fixture.names.hall);
     expect(card?.placeSlug).toBe(fixture.slugs.hall);

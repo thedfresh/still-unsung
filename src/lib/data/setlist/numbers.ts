@@ -1,17 +1,24 @@
 /**
- * The song numbers of one show, from the counting marks the read layer puts on each segment
- * (`PublicSegment.counting`, from the counting module's `countedIn`; HSA-292). This file decides
+ * The song numbers of one show (architecture 2.10, HSA-295), from the counting marks on the flat
+ * rows (`PublicSegment.counting`, from the counting module's `countedIn`). This file decides
  * nothing about what counts: it only numbers. Pure functions: no database, no React.
  *
  * - **One number per counted song.** A song counts once per show, however it is split: its
  *   later segments say "continued" and take no new number (Sugaree's four parts are one number).
+ * - **Only a public work keys the number.** A segment of a private work, or with no work, is its
+ *   own song: two segments of one private work take two numbers.
  * - **A fragment or an aborted segment** takes no number; it is counted apart. A soundcheck
  *   segment takes no number and is not a fragment.
+ * - **The number is not the row's place.** The admin's row number ("1", "1.1") counts every row;
+ *   the song number counts songs only.
  *
  * The Show view is inline and shows no numbers; the row views (Details, Sources) show them. The
  * summary's count is the same count.
  */
-import type { PublicSegment, PublicSet } from "@/lib/data/public/show-types";
+import type { PublicSegment } from "@/lib/data/public/show-types";
+
+/** What numbering reads of a set: its flat rows, in stored order. */
+type SetOfRows = { segments: readonly PublicSegment[] };
 
 /**
  * Talk: a spoken segment with no work, or a spoken work whose kind is not counted by default (an
@@ -41,7 +48,7 @@ function songKey(segment: PublicSegment): string {
 const NONE: SongNumber = { number: null, continued: false, fragment: false };
 
 /** The number of every segment of the show, by segment ID, in show order. */
-export function numberSongs(sets: PublicSet[]): Map<number, SongNumber> {
+export function numberSongs(sets: readonly SetOfRows[]): Map<number, SongNumber> {
   const out = new Map<number, SongNumber>();
   const seen = new Map<string, number>();
   for (const set of sets) {
@@ -82,7 +89,7 @@ export function fragmentEntry(segment: PublicSegment): FragmentEntry {
 }
 
 /** The show's count: the counted songs, and each fragment or aborted segment in show order. */
-export function countSongs(sets: PublicSet[]): SongCount {
+export function countSongs(sets: readonly SetOfRows[]): SongCount {
   const numbers = numberSongs(sets);
   let songs = 0;
   const fragments: FragmentEntry[] = [];

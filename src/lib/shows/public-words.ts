@@ -1,7 +1,7 @@
 /** Plain words for the public show page. Pure functions: no database, no React. */
 import type { PublicCertainty, PublicDateParts, PublicShow } from "@/lib/data/public/show-types";
 import { certaintyNote } from "@/lib/shows/review-words";
-import { countSongs, type SongCount } from "@/lib/shows/numbering";
+import { countSongs, type SongCount } from "@/lib/data/setlist/numbers";
 
 const MONTHS = [
   "January",

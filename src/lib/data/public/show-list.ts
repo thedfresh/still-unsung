@@ -2,7 +2,6 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { foldName } from "@/lib/fold-name";
 import { publicHref } from "@/lib/record-links";
-import { compactSetlist } from "@/lib/shows/compact-setlist";
 import { parsePeriod } from "@/lib/shows/period";
 import { showStatusWords } from "@/lib/shows/review-words";
 import { parseMonthDay } from "@/lib/shows/show-list";
@@ -15,7 +14,7 @@ import { labelOf } from "./place";
 import { loadCardSets, loadCardShows, type CardSetRow, type CardShowRow } from "./show-card-queries";
 import type { BandChip, PublicShowCard, PublicShowList, ShowListMatch } from "./show-list-types";
 import { loadPublicSegments, loadSegmentStructure } from "./show-queries";
-import { flatRows, structureBySet } from "@/lib/data/setlist";
+import { compactSetlist, flatRows, structureBySet } from "@/lib/data/setlist";
 import type { PublicSet } from "./show-types";
 
 /** Shows per page. Each card carries a setlist, so a page holds fewer rows than a plain list. */

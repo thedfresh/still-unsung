@@ -6,8 +6,8 @@ import { PrismaClient } from "@/generated/prisma/client";
  * The speed check (HSA-289; design docs/architecture.md, sections 1.3 and 6.6). It times each
  * public page's data load on the generated archive and prints a table.
  *
- * It only reports until the rebuilt pages land (ticket C8b). Set this to `true` then, and a page
- * over a budget fails the test.
+ * It only reports for now. A later ticket (C9) speeds up the reads that are not counting and sets
+ * this to `true`; then a page over a budget fails the test.
  */
 export const ENFORCE_SPEED_BUDGETS = false;
 
