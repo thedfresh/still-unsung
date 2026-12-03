@@ -1,8 +1,9 @@
 import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
-import { gapsOf, neighboursOf } from "@/lib/works/neighbours";
+import { neighboursOf } from "@/lib/works/neighbours";
+import { workPlays } from "@/lib/data/counting";
 import { publicName } from "@/lib/data/visibility";
-import { loadCountedShowOrder, loadShowLabels, loadShowSegments, loadWorkPlays, type ShowLabelRow } from "./work-plays";
+import { loadShowLabels, loadShowSegments, type ShowLabelRow } from "./work-plays";
 import type { PublicPerformances, PublicShowLabel } from "./work-types";
 
 /** A list longer than 200 rows is split into pages (CONVENTIONS section 8). */
@@ -28,13 +29,14 @@ export function showLabelOf(row: ShowLabelRow): PublicShowLabel {
 }
 
 /**
- * Every time the work was played, by the counting rules (item 80): one row per show, in the show order,
- * with the song before and after and the gap since the time before (A3.3). Five queries, whatever
- * the number of shows. The neighbours are read for the rows of the asked page only.
+ * Every time the work was played, by the counting module (`workPlays`; a work of any kind counts
+ * its own readings): one row per show, in the show order, with the song before and after and the
+ * gap since the time before (A3.3). A fixed number of queries, whatever the number of shows. The
+ * neighbours are read for the rows of the asked page only.
  */
 export async function getPublicWorkPerformances(workId: number, page = 1, db: PrismaClient = getPrisma()): Promise<PublicPerformances> {
-  const plays = await loadWorkPlays(db, workId);
-  const [labelRows, order] = await Promise.all([loadShowLabels(db, plays.map((play) => play.showId)), loadCountedShowOrder(db)]);
+  const plays = await workPlays(db, workId, { anyKind: true });
+  const labelRows = await loadShowLabels(db, plays.map((play) => play.showId));
   const labels = new Map(labelRows.map((row) => [row.id, showLabelOf(row)]));
   // The plays come in the show order.
   const dated = plays.flatMap((play) => {
@@ -44,7 +46,6 @@ export async function getPublicWorkPerformances(workId: number, page = 1, db: Pr
   const pages = Math.max(1, Math.ceil(dated.length / PERFORMANCES_PER_PAGE));
   const current = Math.min(Math.max(1, page), pages);
   const shown = dated.slice((current - 1) * PERFORMANCES_PER_PAGE, current * PERFORMANCES_PER_PAGE);
-  const gaps = gapsOf(order, dated.map((play) => play.showId));
   const segments = shown.length > 0 ? await loadShowSegments(db, shown.map((play) => play.showId)) : [];
   const sides = neighboursOf(segments, shown.map((play) => ({ ...play, workId })));
   return {
@@ -56,7 +57,7 @@ export async function getPublicWorkPerformances(workId: number, page = 1, db: Pr
       segmentId: play.segmentId,
       before: sides.get(play.segmentId)?.before ?? null,
       after: sides.get(play.segmentId)?.after ?? null,
-      gap: gaps.get(play.showId) ?? null,
+      gap: play.gap,
     })),
     page: current,
     pages,

@@ -1,129 +1,222 @@
-import type { PrismaClient } from "@/generated/prisma/client";
+import { cache } from "react";
+import type { Certainty, PrismaClient } from "@/generated/prisma/client";
 import { markPlays } from "@/lib/counting";
-import { showIndex } from "@/lib/data/order";
+import { getPrisma } from "@/lib/db";
+import { segmentOrderBy, showIndex } from "@/lib/data/order";
+import { allOf, visibleWhere } from "@/lib/data/visibility";
+import { HEARD_SELECT, heardWord, type HeardWord } from "./heard";
+import { countedPlayWhere, heardWhere, quotedWhere } from "./where";
 
 /**
- * The counts of works (HSA-265, data-model item 80), each named once on the view
- * `work_show_facts` (migration `20261202150000_counting_facts`): one row per work per show.
+ * The counts of works (HSA-292; the design's module 2.11), on the rules of `where.ts`:
  *
- * - A **counted play** (`countedPlay`): a counted public segment of the work (song-like, complete
- *   or partial, in a set that counts) at a public show that counts. Once per show.
- * - **Heard** (`countedHeard`): a counted play, or a public fragment, tease or quote of the work.
- * - A **gap**: the shows in gaps (public, counting, with a counted play) since the previous counted
- *   play. A fragment never has a gap and never moves the next one.
- *
- * Every public count here (`timesPlayed`, `timesHeard`, `songPerformances`) reads only the rows of a
- * public work (`workVisible`), as `sangAt` does: a caller never gets a private work. The admin's raw
- * counts (`rawWorkCounts`) follow none of these rules and say so.
+ * - **Times played**: the counted shows with at least one counted play of the work. Once per show,
+ *   however the song is split.
+ * - **Debut, last play**: the first and the last of those shows in the show order.
+ * - **Gap**: the counted shows with a counted play of any work (the play index) between two plays.
+ * - **Heard**: a fragment, an aborted segment, a soundcheck segment or a quote. Never a play: it
+ *   has no gap and does not move the next one.
  */
-
-/** Only the public works, and of those only these, or every one. */
-function works(workIds?: number[]) {
-  return { workVisible: true, ...(workIds === undefined ? {} : { workId: { in: workIds } }) };
-}
-
-export interface TimesPlayed {
-  /** The counted plays: one per show. */
-  plays: number;
-  /** The debut and the last counted play. */
-  firstShowId: number;
-  lastShowId: number;
-  /** Their places in the show index, for a sort by them (internal). */
-  firstPosition: number;
-  lastPosition: number;
-}
 
 /**
- * The counted shows that have a counted play, in the show order (HSA-291): the ruler a gap is
- * measured on. `places` gives the place of a show on it, from 0. One query and the show index.
+ * The play index: the ids of the counted shows that have a counted play, in the show order. The
+ * ruler a gap is measured on. `places` gives the place of a show on it, from 0.
  */
-export async function playIndex(db: PrismaClient): Promise<{ order: number[]; places: Map<number, number> }> {
-  const [index, rows] = await Promise.all([showIndex(db), db.showGapFact.findMany({ where: { inGaps: true }, select: { id: true } })]);
+export interface PlayIndex {
+  order: number[];
+  places: Map<number, number>;
+}
+
+async function readPlayIndex(db: PrismaClient): Promise<PlayIndex> {
+  const [index, rows] = await Promise.all([
+    showIndex(db),
+    db.show.findMany({ where: { sets: { some: { segments: { some: countedPlayWhere() } } } }, select: { id: true } }),
+  ]);
   const order = index.sort(rows, (row) => row.id).map((row) => row.id);
   return { order, places: new Map(order.map((id, at) => [id, at])) };
 }
 
-/** Times played: for each work with a counted play, the count and the first and last show. Two queries. */
-export async function timesPlayed(db: PrismaClient, workIds?: number[]): Promise<Map<number, TimesPlayed>> {
-  const [index, rows] = await Promise.all([
-    showIndex(db),
-    db.workShowFact.findMany({ where: { countedPlay: true, ...works(workIds) }, select: { workId: true, showId: true } }),
-  ]);
-  const out = new Map<number, TimesPlayed>();
-  for (const row of rows) {
-    const position = index.positionOf(row.showId);
-    if (position === undefined) continue;
-    const one = out.get(row.workId);
-    if (!one) {
-      out.set(row.workId, { plays: 1, firstShowId: row.showId, lastShowId: row.showId, firstPosition: position, lastPosition: position });
-      continue;
-    }
-    one.plays += 1;
-    if (position < one.firstPosition) Object.assign(one, { firstShowId: row.showId, firstPosition: position });
-    if (position > one.lastPosition) Object.assign(one, { lastShowId: row.showId, lastPosition: position });
-  }
-  return out;
+const perRequest = cache(readPlayIndex);
+
+/** The play index for this request: one whole-archive pass, kept for the request (like `showIndex`). */
+export function playIndex(db: PrismaClient = getPrisma()): Promise<PlayIndex> {
+  return perRequest(db);
 }
 
-/** Times heard, including fragments, quotes and teases: the shows, once each, by work. */
-export async function timesHeard(db: PrismaClient, workIds?: number[]): Promise<Map<number, number>> {
-  const counts = await db.workShowFact.groupBy({ by: ["workId"], where: { countedHeard: true, ...works(workIds) }, _count: { _all: true } });
-  return new Map(counts.map((count) => [count.workId, count._count._all]));
-}
-
-export interface SongPerformance {
+export interface WorkPlay {
   showId: number;
-  /** The first counted segment in the show, or for a fragment row the first public appearance. */
-  segmentId: number | null;
-  /** "played" for a counted play; "fragment" for a fragment, tease or quote only. */
-  kind: "played" | "fragment";
-  /** The shows since the previous counted play. Null for the debut and for a fragment row. */
+  /** The first counted segment of the work in the show; for a heard row, the first segment heard (or the quoting one). */
+  segmentId: number;
+  /** "played" for a counted play, else the word for how it was heard. */
+  kind: "played" | HeardWord;
+  /** How sure we are the segment was played (item 126): a probable play counts. */
+  playedCertainty: Certainty;
+  /** The shows of the play index since the previous play. Null for the debut, a heard row, or a play off the index. */
   gap: number | null;
   debut: boolean;
+  last: boolean;
+  /** The first row: the first time the work was heard or played. */
   firstHeard: boolean;
 }
 
-/**
- * The song page's list (user, 2026-12-01): every counted play of the work, one row per show in the
- * show order, with its gap. `includeFragments` adds the shows with only a fragment, tease or quote,
- * in their place, with no gap. The view says which rows count; the show index puts them in order and
- * `markPlays` finds the gap, the debut and the first heard. Three queries (the play index, the show
- * index and the rows).
- */
-export async function songPerformances(db: PrismaClient, workId: number, includeFragments = false): Promise<SongPerformance[]> {
-  const [index, ruler, rows] = await Promise.all([
-    showIndex(db),
-    playIndex(db),
-    db.workShowFact.findMany({
-      where: { workId, workVisible: true, countedHeard: true },
-      select: { showId: true, segmentId: true, countedPlay: true, countedHeard: true },
-    }),
+export interface WorkPlayOptions {
+  /** Add the shows where the work was only heard, each in its place, with no gap. */
+  includeHeard?: boolean;
+  /** The work's own page: count a work of any kind (a poem's readings) by the same rule. */
+  anyKind?: boolean;
+  /** The play index, when the caller has read it already (outside a request, nothing keeps it). */
+  ruler?: PlayIndex;
+}
+
+interface ShowRow {
+  showId: number;
+  segmentId: number;
+  kind: WorkPlay["kind"];
+  playedCertainty: Certainty;
+}
+
+/** The first row of each show, keeping the order the rows came in. */
+function firstPerShow(rows: ShowRow[], into: Map<number, ShowRow>): void {
+  for (const row of rows) if (!into.has(row.showId)) into.set(row.showId, row);
+}
+
+/** A count of a work reads only a public work: a private work is in no public count. */
+const ofWork = (workId: number) => ({ workId, work: visibleWhere("work") });
+
+async function readWorkRows(db: PrismaClient, workId: number, { includeHeard = false, anyKind = false }: WorkPlayOptions) {
+  const orderBy = segmentOrderBy();
+  const [played, heard, quotes] = await Promise.all([
+    db.segment.findMany({ where: allOf(countedPlayWhere({ anyKind }), ofWork(workId)), orderBy, select: HEARD_SELECT }),
+    includeHeard ? db.segment.findMany({ where: allOf(heardWhere({ anyKind }), ofWork(workId)), orderBy, select: HEARD_SELECT }) : [],
+    includeHeard
+      ? db.reference.findMany({
+          where: allOf(quotedWhere(workId), { to: { work: { is: visibleWhere("work") } } }),
+          orderBy: { id: "asc" },
+          select: { fromId: true, from: { select: { segment: { select: { playedCertainty: true, set: { select: { showId: true } } } } } } },
+        })
+      : [],
   ]);
-  return markPlays(index.sort(rows, (row) => row.showId), ruler.places)
-    .filter((row) => includeFragments || row.countedPlay)
-    .map((row) => ({
+  const byShow = new Map<number, ShowRow>();
+  firstPerShow(played.map((row) => ({ showId: row.set.showId, segmentId: row.id, kind: "played", playedCertainty: row.playedCertainty })), byShow);
+  firstPerShow(heard.map((row) => ({ showId: row.set.showId, segmentId: row.id, kind: heardWord(row), playedCertainty: row.playedCertainty })), byShow);
+  firstPerShow(
+    quotes.flatMap((row) => {
+      const segment = row.from.segment;
+      return segment ? [{ showId: segment.set.showId, segmentId: row.fromId, kind: "quote" as const, playedCertainty: segment.playedCertainty }] : [];
+    }),
+    byShow,
+  );
+  return { rows: [...byShow.values()], playedSegments: played.length };
+}
+
+/**
+ * The work's plays: one row per counted show with a counted play, in the show order, with its
+ * gap, debut and last play. `includeHeard` adds the shows where the work was only heard. Four
+ * queries at most (the plays, the heard segments, the quotes, the show index) and the play index.
+ */
+export async function workPlays(db: PrismaClient, workId: number, options: WorkPlayOptions = {}): Promise<WorkPlay[]> {
+  return (await readWork(db, workId, options)).plays;
+}
+
+async function readWork(db: PrismaClient, workId: number, options: WorkPlayOptions) {
+  const [index, ruler, { rows, playedSegments }] = await Promise.all([showIndex(db), options.ruler ?? playIndex(db), readWorkRows(db, workId, options)]);
+  const sorted = index.sort(rows, (row) => row.showId).map((row) => ({ ...row, countedPlay: row.kind === "played", countedHeard: true }));
+  const plays = markPlays(sorted, ruler.places).map(
+    (row): WorkPlay => ({
       showId: row.showId,
       segmentId: row.segmentId,
-      kind: row.countedPlay ? "played" : "fragment",
+      kind: row.kind,
+      playedCertainty: row.playedCertainty,
       gap: row.gap,
       debut: row.debut,
+      last: row.lastPlay,
       firstHeard: row.firstHeard,
-    }));
+    }),
+  );
+  return { plays, playedSegments };
 }
 
-export interface RawWorkCounts {
-  /** Raw: every show with a segment of the work, public or not, of any status and extent. */
-  rawShows: number;
-  /** Raw: every segment of the work. */
-  rawSegments: number;
+export interface WorkSummary {
+  /** The counted shows with a counted play. */
+  timesPlayed: number;
+  /** The debut and the last play: show ids, null when never played. */
+  first: number | null;
+  last: number | null;
+  /** The first show where the work was heard or played. */
+  firstHeard: number | null;
+  /** The shows where the work was only heard. */
+  heardCount: number;
+  /** The counted segments of the work: a split song has more segments than shows. */
+  segmentCount: number;
 }
 
-/** The admin's raw counts of a work: no counting rule, no visibility rule. Never shown in public. */
-export async function rawWorkCounts(db: PrismaClient, workId: number): Promise<RawWorkCounts> {
-  const sums = await db.workShowFact.aggregate({
-    where: { workId, rawSegments: { gt: 0 } },
-    _count: { _all: true },
-    _sum: { rawSegments: true },
+/** The summary of one work, from the same rows as `workPlays`. */
+export async function workSummary(db: PrismaClient, workId: number, options: Pick<WorkPlayOptions, "anyKind"> = {}): Promise<WorkSummary> {
+  const { plays, playedSegments } = await readWork(db, workId, { ...options, includeHeard: true });
+  const played = plays.filter((row) => row.kind === "played");
+  return {
+    timesPlayed: played.length,
+    first: played[0]?.showId ?? null,
+    last: played.at(-1)?.showId ?? null,
+    firstHeard: plays[0]?.showId ?? null,
+    heardCount: plays.length - played.length,
+    segmentCount: playedSegments,
+  };
+}
+
+/** The IDs of the shows with a counted play of any of these works: the show list's song filter. One query. */
+export async function showsWithPlays(db: PrismaClient, workIds: number[]): Promise<number[]> {
+  const rows = await db.set.findMany({
+    where: { segments: { some: allOf(countedPlayWhere(), { workId: { in: workIds } }) } },
+    distinct: ["showId"],
+    select: { showId: true },
   });
-  return { rawShows: sums._count._all, rawSegments: sums._sum.rawSegments ?? 0 };
+  return rows.map((row) => row.showId);
+}
+
+export interface WorkPlaysSummary {
+  workId: number;
+  timesPlayed: number;
+  first: number;
+  last: number;
+  /** The places of the first and the last show in the show index, for a sort by them (internal). */
+  firstPosition: number;
+  lastPosition: number;
+  /** The shows it was played at, in the show order. */
+  showIds: number[];
+}
+
+/**
+ * For every public work with a counted play: times played, the debut and the last play, and the shows.
+ * One whole-archive pass (two queries and the show index), for the song list and its filters.
+ */
+export async function allWorkSummaries(db: PrismaClient): Promise<Map<number, WorkPlaysSummary>> {
+  const [index, pairs, sets] = await Promise.all([
+    showIndex(db),
+    db.segment.groupBy({ by: ["workId", "setId"], where: allOf(countedPlayWhere(), { workId: { not: null }, work: visibleWhere("work") }) }),
+    db.set.findMany({ select: { id: true, showId: true } }),
+  ]);
+  const showOf = new Map(sets.map((set) => [set.id, set.showId]));
+  const showsOf = new Map<number, Set<number>>();
+  for (const pair of pairs) {
+    const showId = showOf.get(pair.setId);
+    if (pair.workId === null || showId === undefined) continue;
+    showsOf.set(pair.workId, (showsOf.get(pair.workId) ?? new Set()).add(showId));
+  }
+  const out = new Map<number, WorkPlaysSummary>();
+  for (const [workId, shows] of showsOf) {
+    const showIds = index.sort([...shows], (id) => id);
+    const first = showIds[0];
+    const last = showIds[showIds.length - 1];
+    out.set(workId, {
+      workId,
+      timesPlayed: showIds.length,
+      first,
+      last,
+      firstPosition: index.positionOf(first) ?? 0,
+      lastPosition: index.positionOf(last) ?? 0,
+      showIds,
+    });
+  }
+  return out;
 }

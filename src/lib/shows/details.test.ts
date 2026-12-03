@@ -90,7 +90,8 @@ describe("buildDetailsRows", () => {
   });
 
   it("keeps a suite as a container with its parts", () => {
-    const suite = song(9, "Suite", { children: [song(10, "Part One"), song(11, "Part Two")] });
+    // The counting module marks the parts, not the suite, as counted plays.
+    const suite = song(9, "Suite", { counting: null, children: [song(10, "Part One"), song(11, "Part Two")] });
     const row = buildDetailsRows([set([suite])], new Map())[0].rows[0];
     expect(isImprovisedPiece(suite)).toBe(false);
     expect(row.kind).toBe("container");

@@ -1,10 +1,11 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { appearancesOf, showsByBand, type Appearance, type LineupFact } from "@/lib/people/appearances";
-import { visibleOrNoneSql, visibleSql } from "@/lib/data/visibility";
-import { COUNTED_SEGMENT_SQL, countedShowFacts } from "./shows";
+import { allOf, visibleOrNoneSql, visibleSql, visibleWhere } from "@/lib/data/visibility";
+import { countedShowFacts } from "./shows";
+import { countedPlayWhere } from "./where";
 
 /**
- * The counts of a person (HSA-265): appearances and "sang at", on the counting views. The lineup
+ * The counts of a person (HSA-265, HSA-292): appearances and "sang at", on the counting rules. The lineup
  * rules themselves (member on the dates, guest, absent) are pure, in `src/lib/people/appearances.ts`.
  */
 
@@ -48,26 +49,33 @@ export async function personAppearances(db: PrismaClient, personId: number): Pro
 
 export interface SangAtRow {
   workId: number;
+  title: string;
+  slug: string | null;
   /** The counted shows where the person sang the work. */
   shows: number;
-  /** The parts sung, in lower case: "lead", "harmony", "backing". */
+  /** The parts sung, in lower case, in the order first met: "lead", "harmony", "backing". */
   roles: string[];
 }
 
 /**
  * Sang at: for each public work, the counted shows where the person has a public vocal entry on a
- * counted public segment of it. Once per show. A fragment, talk or a private segment is not singing
- * the song.
+ * counted play of it (`countedPlayWhere`). Once per show. A fragment, talk or a private segment is
+ * not singing the song. One query.
  */
-export function sangAt(db: PrismaClient, personId: number): Promise<SangAtRow[]> {
-  return db.$queryRaw<SangAtRow[]>(Prisma.sql`
-    SELECT f."workId", count(DISTINCT f."showId")::int AS shows,
-      array_agg(DISTINCT lower(ve.role::text) ORDER BY lower(ve.role::text)) AS roles
-    FROM vocal_entries ve
-    JOIN segment_facts f ON f.id = ve."segmentId"
-    JOIN show_count_facts scf ON scf.id = f."showId"
-    WHERE ve."personId" = ${personId}::int
-      AND ${visibleSql("vocalEntry", "ve.id")} AND ${COUNTED_SEGMENT_SQL}
-      AND f."workId" IS NOT NULL AND ${visibleSql("work", 'f."workId"')}
-    GROUP BY f."workId"`);
+export async function sangAt(db: PrismaClient, personId: number): Promise<SangAtRow[]> {
+  const rows = await db.vocalEntry.findMany({
+    where: allOf(visibleWhere("vocalEntry"), { personId, segment: allOf(countedPlayWhere(), { work: visibleWhere("work") }) }),
+    orderBy: { id: "asc" },
+    select: { role: true, segment: { select: { work: { select: { id: true, title: true, slug: true } }, set: { select: { showId: true } } } } },
+  });
+  const byWork = new Map<number, { title: string; slug: string | null; shows: Set<number>; roles: Set<string> }>();
+  for (const row of rows) {
+    const work = row.segment.work;
+    if (!work) continue;
+    const entry = byWork.get(work.id) ?? { title: work.title, slug: work.slug, shows: new Set<number>(), roles: new Set<string>() };
+    entry.shows.add(row.segment.set.showId);
+    entry.roles.add(row.role.toLowerCase());
+    byWork.set(work.id, entry);
+  }
+  return [...byWork].map(([workId, entry]) => ({ workId, title: entry.title, slug: entry.slug, shows: entry.shows.size, roles: [...entry.roles] }));
 }

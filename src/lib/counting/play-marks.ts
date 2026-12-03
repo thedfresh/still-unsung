@@ -1,10 +1,11 @@
 /**
  * The marks of a work's rows that need the show order (HSA-291): the gap, the debut, the last play
- * and the first heard. The database views say which rows are counted plays; the show order is code,
- * so these four marks are found here, once, from the rows in the show order. Pure: no database.
+ * and the first heard. The counting rules (`src/lib/data/counting/where.ts`) say which rows are
+ * counted plays; these four marks are found here, once, from the rows in the show order. Pure: no
+ * database.
  */
 
-/** One row per work per show: the two flags the view gives. */
+/** One row per work per show: is it a counted play, and was the work heard or played there. */
 export interface PlayRow {
   showId: number;
   /** A counted play: a counted public segment at a counted show. */

@@ -48,6 +48,11 @@ export interface PublicSegment {
   workCounts: boolean;
   delivery: PublicDelivery | null;
   extent: PublicExtent;
+  /**
+   * How the segment counts, from the counting module: "played" (a counted play), "fragment",
+   * "aborted" or "soundcheck" (heard, never a play), or null (talk, a recording played).
+   */
+  counting: "played" | "fragment" | "aborted" | "soundcheck" | null;
   portionNote: string | null;
   playedCertainty: PublicCertainty;
   cutAtStart: boolean;
@@ -74,8 +79,6 @@ export interface PublicSet {
   label: string;
   /** The band of this set, only when it differs from the show's band. */
   band: string | null;
-  /** False for a set type that never counts (a soundcheck). */
-  counts: boolean;
   /** Guests and absent members for this set only. */
   lineup: PublicLineupLine[];
   notes: PublicNote[];

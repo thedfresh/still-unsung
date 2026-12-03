@@ -1,25 +1,22 @@
 /**
- * The counting rules for one show (data-model item 80; HSA-29) and the song numbers that follow
- * from them. Pure functions: no database, no React.
+ * The song numbers of one show, from the counting marks the read layer puts on each segment
+ * (`PublicSegment.counting`, from the counting module's `countedIn`; HSA-292). This file decides
+ * nothing about what counts: it only numbers. Pure functions: no database, no React.
  *
  * - **One number per counted song.** A song counts once per show, however it is split: its
  *   later segments say "continued" and take no new number (Sugaree's four parts are one number).
- * - **Complete and partial count; fragments and aborted segments do not.** They get no number
- *   and are counted apart.
- * - **Never counted:** talk and interviews, a recording played on air (item 107), a work whose
- *   kind is not counted by default (item 94), and every segment of a set that never counts (a
- *   soundcheck, item 31).
- * - **A container** (a medley, a suite with its parts) takes no number; its parts are numbered.
+ * - **A fragment or an aborted segment** takes no number; it is counted apart. A soundcheck
+ *   segment takes no number and is not a fragment.
  *
  * The Show view is inline and shows no numbers; the row views (Details, Sources) show them. The
  * summary's count is the same count.
  */
 import type { PublicSegment, PublicSet } from "@/lib/data/public/show-types";
-import { countsAsPerformance } from "@/lib/counting";
 
 /**
  * Talk: a spoken segment with no work, or a spoken work whose kind is not counted by default (an
- * interview). Its summary goes to the Stage talk section, never into the setlist line.
+ * interview). Its summary goes to the Stage talk section, never into the setlist line. This is
+ * where a segment shows, not whether it counts.
  */
 export function isTalk(segment: PublicSegment): boolean {
   if (segment.delivery !== "SPOKEN") return false;
@@ -27,22 +24,12 @@ export function isTalk(segment: PublicSegment): boolean {
   return noWork || !segment.workCounts;
 }
 
-/** A fragment or an aborted segment: never a song of the count. */
-export function isFragment(segment: PublicSegment): boolean {
-  return segment.extent === "FRAGMENT" || segment.extent === "ABORTED";
-}
-
-/** True when the segment could be a counted song: a performance of a counted kind, not talk. */
-function isSongLike(segment: PublicSegment): boolean {
-  return !isTalk(segment) && countsAsPerformance(segment.delivery) && segment.workCounts && segment.children.length === 0;
-}
-
 export interface SongNumber {
   /** The song's number. A continued part has the number of the song it continues. Null for no number. */
   number: number | null;
   /** A later part of a song that already has its number. */
   continued: boolean;
-  /** A fragment or an aborted segment of a counting set. */
+  /** A fragment or an aborted segment. */
   fragment: boolean;
 }
 
@@ -51,16 +38,18 @@ function songKey(segment: PublicSegment): string {
   return segment.workId !== null ? `work-${segment.workId}` : `segment-${segment.id}`;
 }
 
+const NONE: SongNumber = { number: null, continued: false, fragment: false };
+
 /** The number of every segment of the show, by segment ID, in show order. */
 export function numberSongs(sets: PublicSet[]): Map<number, SongNumber> {
   const out = new Map<number, SongNumber>();
   const seen = new Map<string, number>();
-  const walk = (segments: PublicSegment[], counts: boolean) => {
+  const walk = (segments: PublicSegment[]) => {
     for (const segment of segments) {
-      if (!counts || !isSongLike(segment)) {
-        out.set(segment.id, { number: null, continued: false, fragment: false });
-      } else if (isFragment(segment)) {
-        out.set(segment.id, { number: null, continued: false, fragment: true });
+      if (segment.counting === "fragment" || segment.counting === "aborted") {
+        out.set(segment.id, { ...NONE, fragment: true });
+      } else if (segment.counting !== "played") {
+        out.set(segment.id, NONE);
       } else {
         const key = songKey(segment);
         const known = seen.get(key);
@@ -71,10 +60,10 @@ export function numberSongs(sets: PublicSet[]): Map<number, SongNumber> {
           out.set(segment.id, { number: seen.size, continued: false, fragment: false });
         }
       }
-      walk(segment.children, counts);
+      walk(segment.children);
     }
   };
-  for (const set of sets) walk(set.segments, set.counts);
+  for (const set of sets) walk(set.segments);
   return out;
 }
 
@@ -89,6 +78,11 @@ export interface SongCount {
   fragments: FragmentEntry[];
 }
 
+/** A fragment entry for a segment numbered as a fragment. */
+export function fragmentEntry(segment: PublicSegment): FragmentEntry {
+  return { title: segment.workTitle, aborted: segment.counting === "aborted" };
+}
+
 /** The show's count: the counted songs, and each fragment or aborted segment in show order. */
 export function countSongs(sets: PublicSet[]): SongCount {
   const numbers = numberSongs(sets);
@@ -98,7 +92,7 @@ export function countSongs(sets: PublicSet[]): SongCount {
     for (const segment of segments) {
       const n = numbers.get(segment.id);
       if (n?.number !== null && n?.number !== undefined && !n.continued) songs += 1;
-      if (n?.fragment) fragments.push({ title: segment.workTitle, aborted: segment.extent === "ABORTED" });
+      if (n?.fragment) fragments.push(fragmentEntry(segment));
       walk(segment.children);
     }
   };

@@ -32,20 +32,6 @@ export function loadAllPeople(db: PrismaClient) {
   return db.person.findMany({ ...JOIN, where: { ...visibleWhere("person"), slug: { not: null } }, orderBy: { id: "asc" }, select: PERSON_LINE });
 }
 
-/** The public songs a person sang: vocal entries on public segments of public works, with the show of each. */
-export function loadSungSegments(db: PrismaClient, personId: number) {
-  return db.vocalEntry.findMany({
-    ...JOIN,
-    // A public vocal entry sits in a public segment, set and show (the visibility rule).
-    where: { personId, ...visibleWhere("vocalEntry"), segment: { work: visibleWhere("work") } },
-    orderBy: { id: "asc" },
-    select: {
-      role: true,
-      segment: { select: { workId: true, work: { select: { id: true, title: true, slug: true } }, set: { select: { showId: true } } } },
-    },
-  });
-}
-
 /** The public credits of a person on public works: the role, the kind and the certainty. */
 export function loadPersonCredits(db: PrismaClient, personId: number) {
   return db.credit.findMany({
@@ -68,5 +54,4 @@ export function loadPublicPersonAddresses(db: PrismaClient) {
 
 export type PersonLineRow = Awaited<ReturnType<typeof loadAllPeople>>[number];
 export type PublicPersonRowData = NonNullable<Awaited<ReturnType<typeof loadPublicPersonRow>>>;
-export type SungSegmentRow = Awaited<ReturnType<typeof loadSungSegments>>[number];
 export type PersonCreditRow = Awaited<ReturnType<typeof loadPersonCredits>>[number];

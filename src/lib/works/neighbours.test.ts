@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gapsOf, neighboursOf, type OrderSegment } from "./neighbours";
+import { neighboursOf, type OrderSegment } from "./neighbours";
 
 let nextId = 1;
 
@@ -61,19 +61,5 @@ describe("neighboursOf", () => {
 
   it("gives no neighbours for a segment it cannot place", () => {
     expect(neighboursOf([], [{ showId: 10, segmentId: 99, workId: 1 }]).get(99)).toEqual({ before: null, after: null });
-  });
-});
-
-describe("gapsOf", () => {
-  it("counts the counted shows in between; the first time has no gap", () => {
-    const order = [1, 2, 3, 4, 5, 6];
-    const gaps = gapsOf(order, [5, 1, 2]);
-    expect(gaps.get(1)).toBeNull();
-    expect(gaps.get(2)).toBe(0);
-    expect(gaps.get(5)).toBe(2);
-  });
-
-  it("gives null to a show missing from the order", () => {
-    expect(gapsOf([1, 2], [3]).get(3)).toBeNull();
   });
 });

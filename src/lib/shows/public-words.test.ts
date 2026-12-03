@@ -48,7 +48,7 @@ describe("showSummary", () => {
   it("counts songs by the counting rules, names the fragments and counts recordings; talk is not a song", () => {
     const text = showSummary(
       show({
-        sets: [set([song(1, "Song", { joinsNext: true }), song(2, "Other"), song(1, "Song"), talk("Hello"), song(3, "Heart Of Glass", { extent: "FRAGMENT" })])],
+        sets: [set([song(1, "Song", { joinsNext: true }), song(2, "Other"), song(1, "Song"), talk("Hello"), song(3, "Heart Of Glass", { extent: "FRAGMENT", counting: "fragment" })])],
         recordings: [{ id: 1, type: null, taper: null, lengthMinutes: null, inCirculation: true, links: [] }],
       }),
     );

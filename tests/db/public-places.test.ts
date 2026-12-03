@@ -173,7 +173,9 @@ describe("what else a place page holds", () => {
     queries = 0;
     await getPublicPlacePage(fixture.slugs.city, 1, counting);
     // One more than before HSA-291: the show index. In a request React keeps it, so a page reads it once.
-    expect(queries).toBeLessThanOrEqual(12);
+    // Two more than before HSA-292: the counted shows are read by the counting rule first, then the
+    // place tree takes their counts or IDs (the counts at each place, and the shows inside this one).
+    expect(queries).toBeLessThanOrEqual(14);
     const first = queries;
     queries = 0;
     await getPublicPlacePage(fixture.slugs.hall, 1, counting);

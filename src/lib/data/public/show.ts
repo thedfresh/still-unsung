@@ -16,6 +16,7 @@ import {
 } from "./show-queries";
 import { buildLevel, groupNotes } from "./show-segments";
 import type { PublicDateParts, PublicRecording, PublicSet, PublicShow, PublicShowLink } from "./show-types";
+import { countedIn } from "@/lib/data/counting";
 import { showIndex, type IndexedShow } from "@/lib/data/order";
 import { isShown, publicName, visibleWhere } from "@/lib/data/visibility";
 
@@ -73,7 +74,7 @@ function statusWordsOf(show: PublicShowRow): string | null {
 
 /**
  * Everything the public show page needs, by slug. Null when no public show has the slug. It
- * runs a fixed number of queries (ten at most), whatever the number of sets and segments.
+ * runs a fixed number of queries (twelve at most), whatever the number of sets and segments.
  * Private records never leave this function: it selects public fields of public records only.
  */
 export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()): Promise<PublicShow | null> {
@@ -86,12 +87,13 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
   const publicIds = details.map((row) => row.id);
   const bandId = isShown(show.band) ? show.band.id : null;
   const recordingIds = show.recordings.map((rec) => rec.id);
-  const [noteRows, linkRows, lineupRows, aboutRows, mentionRows] = await Promise.all([
+  const [noteRows, linkRows, lineupRows, aboutRows, mentionRows, counted] = await Promise.all([
     loadPublicNotes(db, [show.id, ...setIds, ...publicIds]),
     loadRecordingLinks(db, recordingIds),
     loadLineup(db, { bandId, showId: show.id, setIds, segmentIds: publicIds }),
     loadWrittenAbout(db, show.id),
     loadMentions(db, show.id),
+    countedIn(db, [show.id]),
   ]);
   // The evidence behind the show and its public parts. A band member's entry is the band's, not the show's.
   const citedIds = [
@@ -118,10 +120,9 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
       id: set.id,
       label: set.setType.displayName || set.setType.name,
       band: bandName && bandName !== show.band?.name ? bandName : null,
-      counts: set.setType.includeInStats,
       lineup: lineup.bySet.get(set.id) ?? [],
       notes: notes.get(set.id) ?? [],
-      segments: buildLevel(null, { childrenOf, details: detailById, notes, lineup: lineup.bySegment }),
+      segments: buildLevel(null, { childrenOf, details: detailById, notes, lineup: lineup.bySegment, counted }),
     };
   });
 

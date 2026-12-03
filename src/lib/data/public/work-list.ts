@@ -5,13 +5,14 @@ import type { SongListQuery } from "@/lib/validation/song-list";
 import { pageSongRows } from "@/lib/works/song-list";
 import { visibleWhere } from "@/lib/data/visibility";
 import { showLabelOf } from "./work-performances";
-import { loadPlayStats, loadShowLabels } from "./work-plays";
+import { allWorkSummaries } from "@/lib/data/counting";
+import { loadShowLabels } from "./work-plays";
 import type { PublicSongList, PublicSongRow } from "./work-types";
 
 /**
  * The song list (A3.1): every public work of a kind that counts as a song by default (song,
- * instrumental; item 94), with the times played, the first and the last show. Three queries,
- * whatever the number of works: the works, the counts, and the first and last shows.
+ * instrumental; item 94), with the times played, the first and the last show from the counting
+ * module (`allWorkSummaries`). A fixed number of queries, whatever the number of works.
  *
  * The search matches the title and the other names switched on to show, folded (no case, accents
  * or punctuation). It never matches a match spelling here, so a result never reveals one. The sort
@@ -24,7 +25,7 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
       where: { ...visibleWhere("work"), workKind: { tickedByDefault: true } },
       select: { id: true, title: true, slug: true, otherNames: true, shownOtherNames: true },
     }),
-    loadPlayStats(db),
+    allWorkSummaries(db),
   ]);
   const needle = foldName(query.q);
   const matching = works.filter((work) => {
@@ -33,10 +34,10 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
     const names = [work.title, ...work.otherNames.filter((name) => shown.has(name))];
     return names.some((name) => foldName(name).includes(needle));
   });
-  const byWork = new Map(stats.map((row) => [row.workId, row]));
+  const byWork = stats;
   const showIds = [...new Set(matching.flatMap((work) => {
     const row = byWork.get(work.id);
-    return row ? [row.firstId, row.lastId] : [];
+    return row ? [row.first, row.last] : [];
   }))];
   const labels = new Map((await loadShowLabels(db, showIds)).map((row) => [row.id, showLabelOf(row)]));
   const rows: PublicSongRow[] = matching.map((work) => {
@@ -45,9 +46,9 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
       id: work.id,
       title: work.title,
       slug: work.slug,
-      plays: row?.plays ?? 0,
-      first: row ? (labels.get(row.firstId) ?? null) : null,
-      last: row ? (labels.get(row.lastId) ?? null) : null,
+      plays: row?.timesPlayed ?? 0,
+      first: row ? (labels.get(row.first) ?? null) : null,
+      last: row ? (labels.get(row.last) ?? null) : null,
       firstPosition: row?.firstPosition ?? null,
       lastPosition: row?.lastPosition ?? null,
     };

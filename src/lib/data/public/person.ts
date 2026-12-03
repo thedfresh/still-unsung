@@ -17,10 +17,8 @@ import {
   loadPersonCredits,
   loadPublicPersonAddresses,
   loadPublicPersonRow,
-  loadSungSegments,
   publicPersonExists as personExists,
   type PersonCreditRow,
-  type SungSegmentRow,
 } from "./person-queries";
 import { labelOf } from "./place";
 import { buildMentions, buildWrittenAbout } from "./show-more";
@@ -29,6 +27,7 @@ import { loadPublicNotes } from "./show-queries";
 import type { PublicCertainty } from "./show-types";
 import { buildLinks } from "./work";
 import { loadWorkLinks } from "./work-queries";
+import { sangAt, type SangAtRow } from "@/lib/data/counting";
 import { showIndex } from "@/lib/data/order";
 import { isShown } from "@/lib/data/visibility";
 
@@ -45,21 +44,9 @@ export function uniqueInOrder(values: string[]): string[] {
   return [...new Set(values)];
 }
 
-/** What a person sang: one line per public work, with the count of counted shows and the parts sung. */
-function buildSang(rows: SungSegmentRow[], counted: Set<number>): PublicSungWork[] {
-  const byWork = new Map<number, { work: { title: string; slug: string | null }; shows: Set<number>; roles: Set<string> }>();
-  for (const row of rows) {
-    const work = row.segment.work;
-    const showId = row.segment.set.showId;
-    if (!work || !counted.has(showId)) continue;
-    const entry = byWork.get(work.id) ?? { work, shows: new Set<number>(), roles: new Set<string>() };
-    entry.shows.add(showId);
-    entry.roles.add(row.role.toLowerCase());
-    byWork.set(work.id, entry);
-  }
-  return [...byWork.entries()]
-    .map(([workId, entry]) => ({ workId, title: entry.work.title, slug: entry.work.slug, shows: entry.shows.size, roles: [...entry.roles] }))
-    .sort((a, b) => b.shows - a.shows || compareNames(a.title, b.title));
+/** What a person sang (the counting module's `sangAt`): most shows first, then by title. */
+function buildSang(rows: SangAtRow[]): PublicSungWork[] {
+  return rows.map((row) => ({ ...row })).sort((a, b) => b.shows - a.shows || compareNames(a.title, b.title));
 }
 
 function buildCredits(rows: PersonCreditRow[]): PublicPersonCredit[] {
@@ -85,7 +72,7 @@ export async function getPublicPersonPage(slug: string, page = 1, db: PrismaClie
     showIndex(db),
     loadLineupFacts(db, person.id),
     loadCountedShowFacts(db),
-    loadSungSegments(db, person.id),
+    sangAt(db, person.id),
     loadPersonCredits(db, person.id),
     loadPublicNotes(db, [person.id]),
     loadWrittenAbout(db, person.id),
@@ -132,7 +119,7 @@ export async function getPublicPersonPage(slug: string, page = 1, db: PrismaClie
     first: labels.get(appearances[0]?.showId ?? -1) ?? null,
     last: labels.get(appearances.at(-1)?.showId ?? -1) ?? null,
     shows: { rows: shown.flatMap(rowFor), page: current, pages },
-    sang: buildSang(sungRows, counted),
+    sang: buildSang(sungRows),
     credits: buildCredits(creditRows),
     notes,
     writtenAbout: buildWrittenAbout(aboutRows),

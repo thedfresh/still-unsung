@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { allWorkSummaries, playIndex, workPlays, type PlayIndex } from "@/lib/data/counting";
 import { showIndex } from "@/lib/data/order";
 import { listPublicBandAddresses, getPublicBandPage, listPublicBands } from "@/lib/data/public/band";
 import { getPublicPersonPage, listPublicPersonAddresses } from "@/lib/data/public/person";
@@ -89,11 +90,19 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     return (await loadPublicSegments(db, biggestSetIds)).map((segment) => ({ id: segment.id }));
   };
 
+  // A work's plays on their own: the play index is a whole-archive pass that a page reads once per
+  // request, so it is read once here, outside the timed runs after the first.
+  let ruler: PlayIndex | null = null;
+  const busiestPlays = async () => workPlays(db, archive.ids.works[busiestWork], { anyKind: true, ruler: (ruler ??= await playIndex(db)) });
+
   return [
     { name: "The public bands (the chips)", kind: "record", load: () => loadChipBands(db) },
     { name: `The segments of one show (${shows[0][1]} segments)`, kind: "record", load: biggestShowSegments },
     { name: "Home page (shows on this day)", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, on: today }, db) },
     { name: "Show index (every visible show, in order)", kind: "pass", load: () => showIndex(db) },
+    { name: "Play index (counted shows with a counted play, in order)", kind: "pass", load: () => playIndex(db) },
+    { name: "Song summaries (every work's times played)", kind: "pass", load: () => allWorkSummaries(db) },
+    { name: `A work's plays, most played (${works[0][1]} segments; play index read before)`, kind: "record", load: busiestPlays },
     { name: "Show list", kind: "pass", load: async () => [await listPublicShows(PLAIN_SHOW_LIST, db), await listPublicShowYears(db)] },
     { name: "Show list, filtered by a band", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, band: [plan.bands[band].slug] }, db) },
     { name: "Show list, filtered by a person", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, who: plan.people[person].name }, db) },

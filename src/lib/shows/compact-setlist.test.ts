@@ -14,16 +14,17 @@ describe("compactSetlist", () => {
   });
 
   it("names fragments after the line and leaves talk, recordings and soundchecks out", () => {
+    // The marks are the counting module's: a recording played is not counted, a soundcheck is heard.
     const result = compactSetlist([
-      set([song(1, "Deal"), song(2, "Heart Of Glass", { extent: "FRAGMENT" }), talk("about the weather"), song(3, "On Air", { delivery: "RECORDING_PLAYED" })]),
-      set([song(4, "Tuning Song")], { counts: false, label: "Soundcheck" }),
+      set([song(1, "Deal"), song(2, "Heart Of Glass", { counting: "fragment" }), talk("about the weather"), song(3, "On Air", { counting: null })]),
+      set([song(4, "Tuning Song", { counting: "soundcheck" })], { label: "Soundcheck" }),
     ]);
     expect(titles(result.sets)).toEqual([["Deal"]]);
     expect(result.fragments).toEqual([{ title: "Heart Of Glass", aborted: false }]);
   });
 
   it("shows a medley's parts and gives its segue to the last part; a set's last song has no mark", () => {
-    const medley = segment({ workId: null, workTitle: null, joinsNext: true, children: [song(5, "Sugaree", { joinsNext: true }), song(6, "Independence Day")] });
+    const medley = segment({ workId: null, workTitle: null, counting: null, joinsNext: true, children: [song(5, "Sugaree", { joinsNext: true }), song(6, "Independence Day")] });
     const result = compactSetlist([set([medley, song(7, "Ripple", { joinsNext: true })])]);
     expect(titles(result.sets)).toEqual([["Sugaree ›", "Independence Day ›", "Ripple"]]);
   });
