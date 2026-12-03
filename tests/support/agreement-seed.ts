@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { query } from "./auth-fixtures";
 import { addSegment, addSet, addShow, entity, listValue, row, songWorkKind, type ShowSpec, type SongSpec } from "./show-builder";
 
 /**
@@ -128,6 +129,9 @@ export async function seedAgreement(): Promise<AgreementFixture> {
 
   const yearOnly = await show("yearOnly", { date: [1979] });
   await yearOnly.segment({ workId: works.song });
+
+  // Give the planner statistics on the new rows. Without them the old counting views run slowly on CI.
+  await query("ANALYZE");
 
   const all = { yearOnly, early, late, fragment: fragmentShow, privateSegment: privateShow, privateSet: privateSetShow, canceled, canceledEmpty, afterGap };
   const pick = <T>(f: (s: (typeof all)[AgreementCase]) => T) =>
