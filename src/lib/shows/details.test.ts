@@ -108,9 +108,10 @@ describe("the reading view of an improvised piece", () => {
   const sung = song(20, "Freedom Song", { delivery: "SUNG", summary: "He sings about leaving.", joinsNext: true });
   const woven1 = song(21, "River Tune", { extent: "PARTIAL", joinsNext: true });
   const spoken = song(20, "Freedom Song", { delivery: "SPOKEN", summary: "He talks about the news.", joinsNext: true });
-  const woven2 = song(21, "River Tune", { extent: "PARTIAL", hasGaps: true });
-  // One run of four joined rows (item 148: no container).
-  const run = [sung, woven1, spoken, woven2];
+  const woven2 = song(21, "River Tune", { extent: "PARTIAL", hasGaps: true, joinsNext: true });
+  const closing = song(20, "Freedom Song", { delivery: "SUNG" });
+  // One run of five joined rows (item 148: no container). The piece ends at its last stretch.
+  const run = [sung, woven1, spoken, woven2, closing];
   const verse1 = passage("V1", { role: "VERSE", shownWording: null });
   const chorus = passage("CH", { role: "CHORUS" });
   const map = byId(
@@ -136,7 +137,7 @@ describe("the reading view of an improvised piece", () => {
 
   it("runs the stretches in order with their delivery, woven songs as opening lines, motifs and notes", () => {
     const piece = buildDetailsRows([set(run)], map)[0].rows[0].piece!;
-    expect(piece.blocks.map((block) => block.kind)).toEqual(["stretch", "woven", "stretch", "woven"]);
+    expect(piece.blocks.map((block) => block.kind)).toEqual(["stretch", "woven", "stretch", "woven", "stretch"]);
     expect(piece.blocks[0]).toMatchObject({ delivery: "Sung", text: "He sings about leaving.", isWords: false, motifs: ["blackbird", "cage"] });
     expect(piece.blocks[1]).toMatchObject({ title: "River Tune", sung: "“When the river rises…” + chorus" });
     expect(piece.blocks[2]).toMatchObject({ delivery: "Spoken", notes: [1, 2] });
