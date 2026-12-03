@@ -4,7 +4,7 @@ import { holdsName } from "@/lib/data/search/fold";
 import type { SongListQuery } from "@/lib/validation/song-list";
 import { pageSongRows } from "@/lib/works/song-list";
 import { visibleWhere } from "@/lib/data/visibility";
-import { showLabelOf } from "@/lib/data/labels";
+import { listTitles, showLabelOf } from "@/lib/data/labels";
 import { allWorkSummaries } from "@/lib/data/counting";
 import { loadShowLabels } from "./work-plays";
 import type { PublicSongList, PublicSongRow } from "./work-types";
@@ -22,12 +22,34 @@ import type { PublicSongList, PublicSongRow } from "./work-types";
 export async function listPublicSongs(query: SongListQuery, db: PrismaClient = getPrisma()): Promise<PublicSongList> {
   const [works, stats] = await Promise.all([
     db.work.findMany({
-      where: { ...visibleWhere("work"), workKind: { tickedByDefault: true } },
-      select: { id: true, title: true, slug: true, otherNames: true, shownOtherNames: true },
+      // Every public work, of any kind: a title is shared with any other public work.
+      where: visibleWhere("work"),
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        otherNames: true,
+        shownOtherNames: true,
+        traditional: true,
+        workKind: { select: { tickedByDefault: true } },
+        credits: {
+          where: { ...visibleWhere("credit"), person: visibleWhere("person"), passageId: null, versionId: null },
+          orderBy: [{ position: "asc" }, { id: "asc" }],
+          select: { kind: true, role: { select: { name: true } }, person: { select: { name: true, lastName: true } } },
+        },
+      },
     }),
     allWorkSummaries(db),
   ]);
-  const matching = works.filter((work) => holdsName([work.title, ...work.shownOtherNames], query.q));
+  const titles = listTitles(
+    works.map((work) => ({
+      id: work.id,
+      title: work.title,
+      traditional: work.traditional,
+      credits: work.credits.map((credit) => ({ role: credit.role.name, kind: credit.kind, name: credit.person.name, lastName: credit.person.lastName })),
+    })),
+  );
+  const matching = works.filter((work) => work.workKind.tickedByDefault && holdsName([work.title, ...work.shownOtherNames], query.q));
   const byWork = stats;
   const showIds = [...new Set(matching.flatMap((work) => {
     const row = byWork.get(work.id);
@@ -38,7 +60,7 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
     const row = byWork.get(work.id);
     return {
       id: work.id,
-      title: work.title,
+      title: titles.get(work.id) ?? work.title,
       slug: work.slug,
       plays: row?.timesPlayed ?? 0,
       first: row ? (labels.get(row.first) ?? null) : null,

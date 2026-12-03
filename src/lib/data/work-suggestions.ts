@@ -7,7 +7,10 @@ import { foldName } from "@/lib/fold-name";
 /** One suggestion for a setlist row: a work, with the name that matched and its default delivery. */
 export interface WorkSuggestion {
   id: number;
+  /** The plain title: the setlist row keeps it. */
   label: string;
+  /** The title as the list of matches shows it: with the writers when another work shares the title. */
+  listLabel: string;
   /** A short line: the other name or variant that matched, or the variants. */
   hint: string | null;
   /** True when the typed text is exactly the work's title, an other name or a variant name. */
@@ -42,6 +45,6 @@ export async function searchWorkSuggestions(q: string, db: PrismaClient = getPri
     const variantHint = variants.length > 0 ? `Variants: ${shown}` : null;
     // A match spelling is private: the suggestion shows the title, never the spelling (item 142).
     const hint = hit.via === "spelling" ? variantHint : hit.matched !== work.title ? `Also called: ${hit.matched}` : variantHint;
-    return [{ id: work.id, label: work.title, hint, exact: hit.rank === 0, defaultDelivery: work.defaultDelivery }];
+    return [{ id: work.id, label: work.title, listLabel: hit.label, hint, exact: hit.rank === 0, defaultDelivery: work.defaultDelivery }];
   });
 }

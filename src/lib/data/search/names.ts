@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { nameSortSql } from "@/lib/data/order";
 import { visibleSql, type Viewer } from "@/lib/data/visibility";
+import { workTitleWithWriters, type TitleCredit } from "@/lib/data/labels";
 import { foldName } from "@/lib/fold-name";
 import { foldSql } from "./fold";
 
@@ -28,7 +29,10 @@ export type NameVia = "name" | "other" | "spelling" | "variant";
 export interface NameHit {
   kind: NameKind;
   id: number;
-  /** The record's own name: a work's title, a place's latest public name. */
+  /**
+   * The record's own name: a work's title, a place's latest public name. A work whose title another
+   * work shares adds its writers or "traditional" (`workTitleWithWriters`): a hit is a pick from a list.
+   */
   label: string;
   slug: string | null;
   /** The name that matched, and which kind of name it is. */
@@ -47,6 +51,9 @@ export interface NameQuery {
   /** `best` puts a whole-name match first, then the start of a name; `name` is the one name sort only. */
   order?: "best" | "name";
 }
+
+/** A row of the match query: the hit, and for a work what its title rule reads. */
+type FoundRow = Omit<NameHit, "matched"> & { name: string; shared: boolean | null; traditional: boolean | null; credits: TitleCredit[] | null };
 
 /** The name rows of every kind asked for: `kind, id, label, slug, name, via`. Table names here are fixed words. */
 function nameRows(kinds: readonly NameKind[], viewer: Viewer, scope: NameScope): Prisma.Sql[] {
@@ -108,24 +115,42 @@ export async function matchNames(db: PrismaClient, query: NameQuery): Promise<Na
   if (text === "") return [];
   const starts = `${text}%`;
   const inside = `%${text}%`;
-  const order =
-    query.order === "name"
-      ? Prisma.sql`${nameSortSql(Prisma.sql`d.label`)}, d.label, d.kind, d.id`
-      : Prisma.sql`d.rank, ${nameSortSql(Prisma.sql`d.label`)}, d.label, d.kind, d.id`;
-  const found = await db.$queryRaw<(Omit<NameHit, "matched"> & { name: string })[]>(Prisma.sql`
-    SELECT d.kind, d.id, d.label, d.slug, d.name, d.via, d.rank
+  const orderOf = (alias: string) => {
+    const a = Prisma.raw(alias);
+    const tail = Prisma.sql`${nameSortSql(Prisma.sql`${a}.label`)}, ${a}.label, ${a}.kind, ${a}.id`;
+    return query.order === "name" ? tail : Prisma.sql`${a}.rank, ${tail}`;
+  };
+  // The title rule reads the shared titles and the credits of the hits in this one query: no query per row.
+  const sharedTitle = Prisma.sql`EXISTS (SELECT 1 FROM works o WHERE o.id <> t.id AND ${foldSql(Prisma.sql`o.title`)} = ${foldSql(Prisma.sql`t.label`)} AND ${visibleSql("work", "o.id", query.viewer)})`;
+  const writing = Prisma.sql`(SELECT coalesce(json_agg(json_build_object('role', r.name, 'kind', c.kind, 'name', p.name, 'lastName', p."lastName") ORDER BY c.position, c.id), '[]'::json)
+    FROM credits c JOIN credit_roles r ON r.id = c."roleId" JOIN people p ON p.id = c."personId"
+    WHERE c."workId" = t.id AND c."passageId" IS NULL AND c."versionId" IS NULL AND ${visibleSql("credit", "c.id", query.viewer)} AND ${visibleSql("person", "p.id", query.viewer)})`;
+  const found = await db.$queryRaw<FoundRow[]>(Prisma.sql`
+    SELECT t.kind, t.id, t.label, t.slug, t.name, t.via, t.rank,
+      CASE WHEN t.kind = 'work' THEN ${sharedTitle} END AS shared,
+      CASE WHEN t.kind = 'work' THEN (SELECT w.traditional FROM works w WHERE w.id = t.id) END AS traditional,
+      CASE WHEN t.kind = 'work' THEN ${writing} END AS credits
     FROM (
-      SELECT DISTINCT ON (m.kind, m.id) m.kind, m.id, m.label, m.slug, m.name, m.via, m.rank
+      SELECT d.kind, d.id, d.label, d.slug, d.name, d.via, d.rank
       FROM (
-        SELECT n.kind, n.id, n.label, n.slug, n.name, n.via,
-          CASE WHEN x.f = ${text} THEN 0 WHEN x.f LIKE ${starts} THEN 1 ELSE 2 END AS rank
-        FROM (${Prisma.join(rows, " UNION ALL ")}) n
-        CROSS JOIN LATERAL (SELECT ${foldSql(Prisma.sql`n.name`)} AS f) x
-        WHERE x.f LIKE ${inside} AND n.label IS NOT NULL
-      ) m
-      ORDER BY m.kind, m.id, m.rank, (m.via = 'spelling')
-    ) d
-    ORDER BY ${order}
-    LIMIT ${query.limit}`);
-  return found.map(({ name, ...hit }) => ({ ...hit, matched: name, rank: Number(hit.rank) as NameHit["rank"] }));
+        SELECT DISTINCT ON (m.kind, m.id) m.kind, m.id, m.label, m.slug, m.name, m.via, m.rank
+        FROM (
+          SELECT n.kind, n.id, n.label, n.slug, n.name, n.via,
+            CASE WHEN x.f = ${text} THEN 0 WHEN x.f LIKE ${starts} THEN 1 ELSE 2 END AS rank
+          FROM (${Prisma.join(rows, " UNION ALL ")}) n
+          CROSS JOIN LATERAL (SELECT ${foldSql(Prisma.sql`n.name`)} AS f) x
+          WHERE x.f LIKE ${inside} AND n.label IS NOT NULL
+        ) m
+        ORDER BY m.kind, m.id, m.rank, (m.via = 'spelling')
+      ) d
+      ORDER BY ${orderOf("d")}
+      LIMIT ${query.limit}
+    ) t
+    ORDER BY ${orderOf("t")}`);
+  return found.map(({ name, shared, traditional, credits, ...hit }) => ({
+    ...hit,
+    label: hit.kind === "work" ? workTitleWithWriters({ title: hit.label, traditional: traditional === true, credits: credits ?? [] }, shared === true) : hit.label,
+    matched: name,
+    rank: Number(hit.rank) as NameHit["rank"],
+  }));
 }

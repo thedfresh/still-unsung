@@ -207,7 +207,7 @@ function SuggestionList({ id, name, list, active, onPick }: ListProps) {
             onPick(work);
           }}
         >
-          <span>{work.label}</span>
+          <span>{work.listLabel}</span>
           {work.hint ? <span className={`block ${HINT_CLASS}`}>{work.hint}</span> : null}
         </li>
       ))}
