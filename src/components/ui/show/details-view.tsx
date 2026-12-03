@@ -1,4 +1,5 @@
-import { MarkdownBody } from "@/components/ui/markdown-body";
+import { PublicText } from "@/components/ui/public-text";
+import { SetNotes } from "@/components/ui/record-notes";
 import type { DetailLine, DetailsRow, DetailsSet, ReadingPiece } from "@/lib/shows/details";
 import { SongTitle } from "./song-title";
 import { SourceMarks } from "./source-marks";
@@ -31,7 +32,7 @@ function Facts({ row }: { row: DetailsRow }) {
       {row.facts.length > 0 && <p>{row.facts.join(" ")}</p>}
       {row.notes.map((note) => (
         <div key={note.id} className="italic">
-          <MarkdownBody source={note.body} />
+          <PublicText source={note.body} />
         </div>
       ))}
     </div>
@@ -214,11 +215,7 @@ export function DetailsView({ sets }: { sets: DetailsSet[] }) {
             {set.band && <span className="ml-2 text-small font-normal text-body">({set.band})</span>}
           </h3>
           {set.lineup.length > 0 && <p className="mb-1 text-small text-body">Lineup for this set: {set.lineup.join("; ")}</p>}
-          {set.notes.map((note) => (
-            <div key={note.id} className="mb-2 text-small italic text-body">
-              <MarkdownBody source={note.body} />
-            </div>
-          ))}
+          <SetNotes notes={set.notes} />
           {set.rows.length > 0 ? <Rows rows={set.rows} /> : <p className="text-body italic">No songs are known for this set.</p>}
         </section>
       ))}

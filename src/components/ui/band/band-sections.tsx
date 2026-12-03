@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { MarkdownBody } from "@/components/ui/markdown-body";
+export { RecordNotes } from "@/components/ui/record-notes";
 import type { PublicBandMember, PublicBandPage } from "@/lib/data/public/band-types";
-import type { PublicNote } from "@/lib/data/public/show-types";
 import type { PublicShowLabel } from "@/lib/data/public/work-types";
 import { publicHref } from "@/lib/record-links";
 import { certaintyWords, placeText, publicDate } from "@/lib/data/wording";
@@ -142,23 +141,6 @@ export function BandShows({ band, pageHref }: { band: PublicBandPage; pageHref: 
           <Pager page={band.shows.page} pages={band.shows.pages} href={pageHref} label="Pages of shows" />
         </>
       )}
-    </section>
-  );
-}
-
-/** The public notes on a band or a person. */
-export function RecordNotes({ notes, id }: { notes: PublicNote[]; id: string }) {
-  if (notes.length === 0) return null;
-  return (
-    <section aria-labelledby={id}>
-      <h2 id={id} className={HEADING}>
-        Notes
-      </h2>
-      <div className="flex flex-col gap-3">
-        {notes.map((note) => (
-          <MarkdownBody key={note.id} source={note.body} />
-        ))}
-      </div>
     </section>
   );
 }

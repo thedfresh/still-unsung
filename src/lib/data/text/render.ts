@@ -1,0 +1,103 @@
+import type { PrismaClient } from "@/generated/prisma/client";
+import { getPrisma } from "@/lib/db";
+import { pathFor } from "@/lib/data/addresses";
+import { orderedShowIds } from "@/lib/data/order/show-order";
+import { allOf, visibleWhere } from "@/lib/data/visibility/where";
+import { dateWords } from "@/lib/data/wording";
+import { parseShowDate } from "@/lib/wikilinks";
+import { replaceWikilinks, wikilinksOf, type Resolution, type Wikilink } from "./rewrite";
+
+const PARTIAL_DATE = /^(\d{4})(?:-(\d{2}))?$/;
+
+/** The show a date names: a full date (first show, or the early or late one) or a partial date. Public shows only. */
+async function showOf(db: PrismaClient, date: string): Promise<Resolution | null> {
+  const full = parseShowDate(date);
+  const partial = PARTIAL_DATE.exec(date.trim());
+  if (!full && !partial) return null;
+  const year = full ? full.year : Number(partial![1]);
+  const month = full ? full.month : partial![2] ? Number(partial![2]) : null;
+  const day = full ? full.day : null;
+  const label = dateWords(year, month, day) ?? date;
+  const where = {
+    dateYear: year,
+    ...(month !== null ? { dateMonth: month } : {}),
+    ...(day !== null ? { dateDay: day } : {}),
+    ...(full?.label ? { timeLabel: { equals: full.label, mode: "insensitive" as const } } : {}),
+  };
+  const ids = await orderedShowIds(db, allOf(visibleWhere("show"), where));
+  // A partial date links only when exactly one show matches; a full date links the first show.
+  if (ids.length === 0 || (!full && ids.length > 1)) return { label, path: null };
+  const show = await db.show.findUnique({ where: { id: ids[0] }, select: { slug: true } });
+  return { label, path: pathFor("Show", show?.slug) };
+}
+
+async function placeOf(db: PrismaClient, name: string): Promise<Resolution | null> {
+  const found = await db.placeName.findFirst({
+    where: allOf(visibleWhere("placeName"), { name: { equals: name, mode: "insensitive" } }),
+    orderBy: { position: "desc" },
+    select: { place: { select: { id: true, slug: true } } },
+  });
+  if (!found) return null;
+  const current = await db.placeName.findFirst({ where: { placeId: found.place.id }, orderBy: { position: "desc" }, select: { name: true } });
+  return { label: current?.name ?? name, path: pathFor("Place", found.place.slug) };
+}
+
+/** The answer for one link, read from public records only. Null: unknown type or no public record. */
+async function answerFor(db: PrismaClient, link: Wikilink): Promise<Resolution | null> {
+  const same = { equals: link.target, mode: "insensitive" as const };
+  switch (link.prefix) {
+    case null:
+      return showOf(db, link.target);
+    case "segment":
+    case "performance": {
+      const [date] = link.target.split("/");
+      const shown = await showOf(db, date.trim());
+      const song = link.target.slice(date.length + 1).trim();
+      return shown && { path: shown.path, label: song ? `${song} (${shown.label})` : shown.label };
+    }
+    case "song": {
+      const work = await db.work.findFirst({ where: allOf(visibleWhere("work"), { title: same }), orderBy: { id: "asc" }, select: { title: true, slug: true } });
+      return work && { label: work.title, path: pathFor("Work", work.slug) };
+    }
+    case "band": {
+      const band = await db.band.findFirst({ where: allOf(visibleWhere("band"), { name: same }), orderBy: { id: "asc" }, select: { name: true, slug: true } });
+      return band && { label: band.name, path: pathFor("Band", band.slug) };
+    }
+    case "musician": {
+      const person = await db.person.findFirst({ where: allOf(visibleWhere("person"), { name: same }), orderBy: { id: "asc" }, select: { name: true, slug: true } });
+      return person && { label: person.name, path: pathFor("Person", person.slug) };
+    }
+    case "venue":
+      return placeOf(db, link.target);
+    case "guide": {
+      const page = await db.guidePage.findFirst({ where: allOf(visibleWhere("guidePage"), { slug: link.target.toLowerCase() }), select: { title: true, slug: true } });
+      return page && { label: page.title, path: pathFor("GuidePage", page.slug) };
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * The answer for each wikilink of a text, by the `[[…]]` as written. A target that is private,
+ * missing or of an unknown type has the author's words as its label and no path.
+ */
+export async function resolveLinks(markdown: string, db: PrismaClient = getPrisma()): Promise<Map<string, Resolution>> {
+  const out = new Map<string, Resolution>();
+  for (const link of wikilinksOf(markdown)) {
+    if (out.has(link.raw)) continue;
+    out.set(link.raw, (await answerFor(db, link)) ?? { label: link.text ?? link.target, path: null });
+  }
+  return out;
+}
+
+/**
+ * Markdown with each wikilink resolved for a public reader (architecture 2.15). A public record
+ * becomes a link to its address today. A private, missing or unknown target becomes plain
+ * words: never a dead link, never the record's own name. Other Markdown is unchanged.
+ */
+export async function renderText(markdown: string, db: PrismaClient = getPrisma()): Promise<string> {
+  if (!markdown.includes("[[")) return markdown;
+  const answers = await resolveLinks(markdown, db);
+  return replaceWikilinks(markdown, (link) => answers.get(link.raw) ?? null);
+}

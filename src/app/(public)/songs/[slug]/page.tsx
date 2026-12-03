@@ -1,15 +1,14 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
-import { MarkdownBody } from "@/components/ui/markdown-body";
+import { RecordNotes } from "@/components/ui/record-notes";
 import { CiteBlock, WrittenAbout } from "@/components/ui/show/show-foot";
 import { Performances } from "@/components/ui/song/performances";
-import { Credits, HEADING, LINK, OutsideLinks, Releases, SongFacts, SuiteParts, Versions } from "@/components/ui/song/song-sections";
+import { Credits, LINK, OutsideLinks, Releases, SongFacts, SuiteParts, Versions } from "@/components/ui/song/song-sections";
 import { getPublicWorkPage } from "@/lib/data/public/work";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
-import type { PublicNote } from "@/lib/data/public/show-types";
 import { bandThemeClass } from "@/lib/band-theme";
 import { breadcrumbJsonLd, jsonLdText, workJsonLd } from "@/lib/json-ld";
 import { publicHref } from "@/lib/record-links";
@@ -24,22 +23,6 @@ export async function generateMetadata({ params }: PageProps<"/songs/[slug]">): 
   if (!work) return { title: "Song not found" };
   const canonical = `${siteOriginFromHeaders(await headers())}${publicHref("Work", work.slug)}`;
   return { title: `${work.title} – songs – ${SITE_NAME}`, alternates: { canonical } };
-}
-
-function SongNotes({ notes }: { notes: PublicNote[] }) {
-  if (notes.length === 0) return null;
-  return (
-    <section aria-labelledby="song-notes">
-      <h2 id="song-notes" className={HEADING}>
-        Notes
-      </h2>
-      <div className="flex flex-col gap-3">
-        {notes.map((note) => (
-          <MarkdownBody key={note.id} source={note.body} />
-        ))}
-      </div>
-    </section>
-  );
 }
 
 /**
@@ -94,7 +77,7 @@ async function SongPage({ params, searchParams }: Pick<PageProps<"/songs/[slug]"
         <div className="flex flex-col gap-6">
           <SuiteParts suite={work.suite} partOf={work.partOf} />
           <Versions versions={work.versions} />
-          <SongNotes notes={work.notes} />
+          <RecordNotes notes={work.notes} id="song-notes" />
         </div>
         <div className="flex flex-col gap-6">
           <Releases sources={work.sources} />
