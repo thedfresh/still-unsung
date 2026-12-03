@@ -66,4 +66,9 @@ describe("assignShowTiming (item 95, amended)", () => {
     expect(time(11)).toEqual([null, "22:00:00", "CONFIRMED", null, null]);
     expect(time(9)).toEqual(["Midnight", "24:00:00", "CONFIRMED", null, null]);
   });
+
+  it("reads a bare Midnight with no clock time on its date as the label's default time, possible", () => {
+    const result = assignShowTiming([input({ id: 1, date: [1982, 3, 5], timing: "Midnight" }), input({ id: 2, date: [1982, 3, 5], timing: "Early" })]);
+    expect(result.get(1)).toMatchObject({ timeLabel: "Midnight", scheduledTime: "24:00:00", scheduledTimeCertainty: "POSSIBLE" });
+  });
 });

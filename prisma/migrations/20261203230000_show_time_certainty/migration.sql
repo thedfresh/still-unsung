@@ -14,3 +14,10 @@ SET "scheduledTime" = CASE lower(btrim("timeLabel"))
     "scheduledTimeCertainty" = 'POSSIBLE'
 WHERE "scheduledTime" IS NULL
   AND lower(btrim("timeLabel")) IN ('afternoon', 'early', 'late', 'midnight');
+
+-- A "Midnight" label at 24:00 with no cited time is the label's default, not a sourced time.
+UPDATE "shows" s
+SET "scheduledTimeCertainty" = 'POSSIBLE'
+WHERE lower(btrim(s."timeLabel")) = 'midnight'
+  AND s."scheduledTime" = TIME '24:00'
+  AND NOT EXISTS (SELECT 1 FROM "citations" c WHERE c."entityId" = s.id AND c.aspect = 'SHOW_TIME');

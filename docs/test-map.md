@@ -407,6 +407,7 @@ Not built (left to later work). No rule to keep.
 | 3.7-aj | A credit marked with "?" is split off as possible (review list 08). | `scripts/import-legacy/rules.test.ts` → "credits a name marked with ? as possible" | unit |
 | 3.7-ak | A season date and a time of day are read from the written date (item 22). | `scripts/import-legacy/rules.test.ts` → "reads season dates and a time of day in the written date" | unit |
 | 3.7-am | A clock time is confirmed; a label (Afternoon, Early, Late, Midnight) gets its default time as possible; only shows that still tie on date and time get an order, Hunter's own show first, then the old site's order (item 95, amended). | `scripts/import-legacy/rules.test.ts` → "gives a label its default time as possible, a clock time as confirmed, and orders only the shows that tie on time" | unit |
+| 3.7-an | A bare "Midnight" with no clock time on its date is the label: 24:00 as a default, possible (item 95, amended). | `scripts/import-legacy/rules.test.ts` → "reads a bare Midnight with no clock time on its date as the label's default time, possible" | unit |
 | 3.7-al | An edition's lineup goes onto its one show with the show's own act, after a bill from the billing text and without repeats; an edition of several shows places none (items 82, 145a). | `tests/db/import-legacy.test.ts` → "puts an edition's lineup on its one show with the show's own act, after a text bill, never on an edition of several shows (items 82, 145a)" | db |
 
 ## 3.8 Server drafts

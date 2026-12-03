@@ -243,9 +243,15 @@ function timeText(minutes: number): string {
 }
 
 /** The label and time of one show; the time in minutes too, for the order on its date. */
-function showTime(show: TimingInput): Pick<TimingResult, "timeLabel" | "scheduledTime" | "scheduledTimeCertainty" | "ambiguousTime"> & { minutes: number | null } {
+function showTime(show: TimingInput): Pick<TimingResult, "timeLabel" | "scheduledTime" | "scheduledTimeCertainty" | "ambiguousTime"> & {
+  minutes: number | null;
+  bareMidnight: boolean;
+} {
   const lower = (show.timing ?? "").trim().toLowerCase();
   const clock = lower === "" ? null : clockMinutes(lower);
+  // The word "Midnight" with no digits is the label; it is a clock time only beside real clock
+  // times on its date (1978-07-22: 8pm, 10pm, midnight), which `assignShowTiming` checks.
+  const bareMidnight = clock === 1440 && !/\d/.test(lower);
   let timeLabel: string | null = null;
   if (lower === "early") timeLabel = "Early";
   else if (lower === "late") timeLabel = "Late";
@@ -257,8 +263,9 @@ function showTime(show: TimingInput): Pick<TimingResult, "timeLabel" | "schedule
   return {
     timeLabel,
     minutes,
+    bareMidnight,
     scheduledTime: minutes === null ? null : timeText(minutes),
-    scheduledTimeCertainty: clock === null && minutes !== null ? "POSSIBLE" : "CONFIRMED",
+    scheduledTimeCertainty: (clock === null || bareMidnight) && minutes !== null ? "POSSIBLE" : "CONFIRMED",
     ambiguousTime: lower !== "" && lower !== "early" && lower !== "late" && clock === null && /\d/.test(lower),
   };
 }
@@ -273,20 +280,31 @@ function showTime(show: TimingInput): Pick<TimingResult, "timeLabel" | "schedule
  */
 export function assignShowTiming(shows: TimingInput[]): Map<number, TimingResult> {
   const result = new Map<number, TimingResult>();
-  const minutesOf = new Map<number, number>();
+  const minutesOf = new Map<number, number | null>();
+  const bare = new Set<number>();
   const groups = new Map<string, TimingInput[]>();
   for (const show of shows) {
-    const { minutes, ...time } = showTime(show);
-    // A show with no time sorts after every time of its date.
-    minutesOf.set(show.id, minutes ?? Infinity);
+    const { minutes, bareMidnight, ...time } = showTime(show);
+    minutesOf.set(show.id, minutes);
+    if (bareMidnight) bare.add(show.id);
     result.set(show.id, { ...time, orderOnDate: null, unpaired: false, orderedOn: null });
     if (show.year !== null && show.month !== null && show.day !== null) {
       const key = `${show.year}-${String(show.month).padStart(2, "0")}-${String(show.day).padStart(2, "0")}`;
       groups.set(key, [...(groups.get(key) ?? []), show]);
     }
   }
-  const timeOf = (show: TimingInput) => minutesOf.get(show.id) as number;
+  const timeOf = (show: TimingInput) => minutesOf.get(show.id) ?? null;
+  // A show with no time sorts after every time of its date; two shows with no time are equal.
+  const compareTimes = (a: TimingInput, b: TimingInput) => {
+    const x = timeOf(a);
+    const y = timeOf(b);
+    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+    return x - y;
+  };
   for (const [date, group] of groups) {
+    // A bare "Midnight" beside a real clock time on its date is a clock time from the source.
+    const clocked = group.some((show) => timeOf(show) !== null && !bare.has(show.id) && result.get(show.id)?.scheduledTimeCertainty === "CONFIRMED");
+    for (const show of group) if (clocked && bare.has(show.id)) (result.get(show.id) as TimingResult).scheduledTimeCertainty = "CONFIRMED";
     if (group.length === 1) {
       const lower = (group[0].timing ?? "").trim().toLowerCase();
       if (lower === "early" || lower === "late") (result.get(group[0].id) as TimingResult).unpaired = true;
@@ -295,7 +313,7 @@ export function assignShowTiming(shows: TimingInput[]): Map<number, TimingResult
     const ties = (show: TimingInput) => group.some((other) => other.id !== show.id && timeOf(other) === timeOf(show));
     if (!group.some(ties)) continue;
     const placed = [...group].sort(
-      (a, b) => timeOf(a) - timeOf(b) || Number(b.hunterBand) - Number(a.hunterBand) || (a.oldOrder ?? 0) - (b.oldOrder ?? 0) || a.id - b.id,
+      (a, b) => compareTimes(a, b) || Number(b.hunterBand) - Number(a.hunterBand) || (a.oldOrder ?? 0) - (b.oldOrder ?? 0) || a.id - b.id,
     );
     placed.forEach((show, index) => {
       if (!ties(show)) return;
