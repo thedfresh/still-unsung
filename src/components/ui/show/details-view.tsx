@@ -69,13 +69,23 @@ function Talk({ row }: { row: DetailsRow }) {
         ) : (
           <p className="italic text-body">No summary yet.</p>
         )}
-        <Facts row={row} />
-        <Lines lines={row.lines} />
+        <FactLines row={row} />
       </div>
     </li>
   );
 }
 
+/** The facts and the labelled lines under a row's title. */
+function FactLines({ row }: { row: DetailsRow }) {
+  return (
+    <>
+      <Facts row={row} />
+      <Lines lines={row.lines} />
+    </>
+  );
+}
+
+/** A song row. An improvised piece is the same row with its reading view under it. */
 function Song({ row }: { row: DetailsRow }) {
   return (
     <li id={`segment-${row.id}`} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2 py-1">
@@ -86,14 +96,8 @@ function Song({ row }: { row: DetailsRow }) {
         {row.aside && <span className="text-small text-body"> ({row.aside})</span>}
         <SourceMarks notes={row.sourceNotes} />
         <Segue row={row} />
-        <Facts row={row} />
-        <Lines lines={row.lines} />
-        {row.children.length > 0 && (
-          <div className="mt-2 rounded-card border border-line bg-surface px-2 py-1">
-            <p className="text-label text-body">Inside {row.title}, in order:</p>
-            <Rows rows={row.children} />
-          </div>
-        )}
+        <FactLines row={row} />
+        {row.piece && <Reading id={row.id} piece={row.piece} />}
       </div>
     </li>
   );
@@ -190,28 +194,10 @@ function Reading({ id, piece }: { id: number; piece: ReadingPiece }) {
   );
 }
 
-function Piece({ row }: { row: DetailsRow }) {
-  return (
-    <li id={`segment-${row.id}`} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2 py-1">
-      <RowNumber row={row} />
-      <div className="min-w-0">
-        <SongTitle title={row.title} href={row.href} />
-        <SourceMarks notes={row.sourceNotes} />
-        <Segue row={row} />
-        <Facts row={row} />
-        <Lines lines={row.lines} />
-        {row.piece && <Reading id={row.id} piece={row.piece} />}
-      </div>
-    </li>
-  );
-}
-
 function Rows({ rows }: { rows: DetailsRow[] }) {
   return (
     <ol role="list" className="flex flex-col">
-      {rows.map((row) =>
-        row.kind === "talk" ? <Talk key={row.id} row={row} /> : row.kind === "piece" ? <Piece key={row.id} row={row} /> : <Song key={row.id} row={row} />,
-      )}
+      {rows.map((row) => (row.kind === "talk" ? <Talk key={row.id} row={row} /> : <Song key={row.id} row={row} />))}
     </ol>
   );
 }

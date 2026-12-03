@@ -12,7 +12,6 @@ import { delegateOf, type Tx } from "@/lib/data/changes/rows";
 type SegmentRow = {
   id: number;
   rev: number;
-  parentId: number | null;
   sortKey: string;
   delivery: string | null;
   extent: string;
@@ -40,11 +39,6 @@ function leadSingerOf(vocals: SegmentRow["vocals"]): string | null {
   return lead ? (lead.person?.name ?? "unknown") : null;
 }
 
-/**
- * The segments of one set in reading order: a container, then its children, each level by sort
- * key. Sort keys compare as bytes, as the database does. A segment whose parent is missing from
- * the set is shown at the top level, so nothing is lost.
- */
 const attachedOf = (row: SegmentRow): EditAttached[] => [
   ...row.portion.map((r): EditAttached => ({ type: "PortionEntry", id: r.id, rev: r.rev })),
   ...row.appearances.map((r): EditAttached => ({ type: "Appearance", id: r.id, rev: r.rev })),
@@ -55,50 +49,37 @@ const attachedOf = (row: SegmentRow): EditAttached[] => [
   ...(row.extra ?? []),
 ];
 
+/** The segments of one set in stored order, by sort key (byte order, as the database sorts). */
 export function orderSegments(rows: SegmentRow[]): EditSegment[] {
-  const ids = new Set(rows.map((row) => row.id));
-  const children = new Map<number | null, SegmentRow[]>();
-  for (const row of rows) {
-    const parent = row.parentId !== null && ids.has(row.parentId) ? row.parentId : null;
-    children.set(parent, [...(children.get(parent) ?? []), row]);
-  }
-  const out: EditSegment[] = [];
-  const walk = (parent: number | null, depth: number, prefix: string) => {
-    const list = (children.get(parent) ?? []).sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : a.id - b.id));
-    list.forEach((row, index) => {
-      const number = `${prefix}${index + 1}`;
-      out.push({
-        id: row.id,
-        rev: row.rev,
-        parentId: row.parentId,
-        sortKey: row.sortKey,
-        depth,
-        number,
-        workId: row.workId,
-        workTitle: row.work?.title ?? null,
-        delivery: row.delivery,
-        extent: row.extent,
-        joinsNext: row.joinsNext === "RUNS_INTO",
-        portionNote: row.portionNote,
-        summary: row.summary,
-        workDefaultDelivery: row.work?.defaultDelivery ?? null,
-        cutAtStart: row.cutAtStart,
-        cutAtEnd: row.cutAtEnd,
-        hasGaps: row.hasGaps,
-        guests: row.lineup.filter((l) => !l.absent && l.memberOverride !== "MEMBER").map((l) => l.person.name),
-        leadSinger: leadSingerOf(row.vocals),
-        lyrics: {
-          passages: row.portion.map((p) => p.passage.label),
-          motifs: row.appearances.map((a) => a.passage.label),
-          newWords: row.renditions.map((r) => r.passage?.label ?? r.description ?? "new words"),
-        },
-        attached: attachedOf(row),
-      });
-      walk(row.id, depth + 1, `${number}.`);
-    });
-  };
-  walk(null, 0, "");
-  return out;
+  const list = [...rows].sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : a.id - b.id));
+  return list.map((row, index): EditSegment => ({
+    id: row.id,
+    rev: row.rev,
+    // A set is a flat list (item 148): no segment has a parent.
+    parentId: null,
+    sortKey: row.sortKey,
+    depth: 0,
+    number: String(index + 1),
+    workId: row.workId,
+    workTitle: row.work?.title ?? null,
+    delivery: row.delivery,
+    extent: row.extent,
+    joinsNext: row.joinsNext === "RUNS_INTO",
+    portionNote: row.portionNote,
+    summary: row.summary,
+    workDefaultDelivery: row.work?.defaultDelivery ?? null,
+    cutAtStart: row.cutAtStart,
+    cutAtEnd: row.cutAtEnd,
+    hasGaps: row.hasGaps,
+    guests: row.lineup.filter((l) => !l.absent && l.memberOverride !== "MEMBER").map((l) => l.person.name),
+    leadSinger: leadSingerOf(row.vocals),
+    lyrics: {
+      passages: row.portion.map((p) => p.passage.label),
+      motifs: row.appearances.map((a) => a.passage.label),
+      newWords: row.renditions.map((r) => r.passage?.label ?? r.description ?? "new words"),
+    },
+    attached: attachedOf(row),
+  }));
 }
 
 /** The sets in position order, each with its segments in reading order. */
@@ -266,7 +247,6 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
       id: true,
       rev: true,
       setId: true,
-      parentId: true,
       sortKey: true,
       delivery: true,
       extent: true,

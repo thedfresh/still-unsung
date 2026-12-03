@@ -65,9 +65,16 @@ function listValueName(edit: ParsedEdit): string | null {
   return null;
 }
 
+/** True when the error is the database's refusal of a segment with a parent (`segments_not_nested_check`). */
+function refusesNesting(err: unknown): boolean {
+  const text = err instanceof Error ? `${err.message} ${JSON.stringify((err as { meta?: unknown }).meta ?? "")}` : "";
+  return text.includes("segments_not_nested_check");
+}
+
 /** Turn a database error into a fixed, safe message that names the edit. */
 export function mapDbError(err: unknown, index: number, edit: ParsedEdit): unknown {
   const code = typeof err === "object" && err !== null && "code" in err ? (err as { code: unknown }).code : null;
+  if (edit.type === "Segment" && refusesNesting(err)) return new AppError("invalid_input", `Edit ${index}: a segment cannot be nested.`);
   if (code === "P2002") {
     const name = isList(edit.type) ? listValueName(edit) : null;
     if (name !== null) return new AppError("conflict", `Edit ${index}: ${edit.type} "${name}" already exists. Use its ID instead of making it again.`);

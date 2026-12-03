@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { allWorkSummaries, playIndex, workPlays, type PlayIndex } from "@/lib/data/counting";
 import { showIndex } from "@/lib/data/order";
+import { forShow } from "@/lib/data/setlist";
 import { listPublicBandAddresses, getPublicBandPage, listPublicBands } from "@/lib/data/public/band";
 import { getPublicPersonPage, listPublicPersonAddresses } from "@/lib/data/public/person";
 import { listPublicPeople } from "@/lib/data/public/person-list";
@@ -98,6 +99,8 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
   return [
     { name: "The public bands (the chips)", kind: "record", load: () => publicBands(db) },
     { name: `The segments of one show (${shows[0][1]} segments)`, kind: "record", load: biggestShowSegments },
+    // The setlist module (HSA-294): the flat rows of the largest show, with their counting marks.
+    { name: `The setlist rows of one show (${shows[0][1]} segments)`, kind: "record", load: () => forShow(archive.ids.shows[shows[0][0]], db) },
     { name: "Home page (shows on this day)", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, on: today }, db) },
     { name: "Show index (every visible show, in order)", kind: "pass", load: () => showIndex(db) },
     { name: "Play index (counted shows with a counted play, in order)", kind: "pass", load: () => playIndex(db) },

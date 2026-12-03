@@ -44,14 +44,14 @@ export function draftOfShow(show: ShowEditData): ShowDraft {
 
 export const textOrNull = (text: string) => (text.trim() === "" ? null : text.trim());
 
-/** Where a new segment goes: the end of the set, after a segment, or inside a segment (at its end). */
-export type Placement = { kind: "end" } | { kind: "before"; key: string } | { kind: "after"; key: string } | { kind: "inside"; key: string };
+/** Where a new segment goes: the end of the set, or before or after a segment (a set has no nesting, item 148). */
+export type Placement = { kind: "end" } | { kind: "before"; key: string } | { kind: "after"; key: string };
 
 export function parsePlacement(value: string): Placement {
   const at = value.indexOf(":");
   const kind = at < 0 ? value : value.slice(0, at);
   const key = at < 0 ? "" : value.slice(at + 1);
-  return (kind === "after" || kind === "inside") && key !== "" ? { kind, key } : { kind: "end" };
+  return kind === "after" && key !== "" ? { kind, key } : { kind: "end" };
 }
 
 /** The fields of a segment form. A blank work is an unknown song (or talk). */

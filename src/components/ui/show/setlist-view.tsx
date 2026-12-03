@@ -69,18 +69,6 @@ function Item({ item, last }: { item: SetlistItem; last: boolean }) {
       <SongTitle title={item.title} href={item.href} />
       {item.aside && <span className="text-small text-body"> ({item.aside})</span>}
       <Markers item={item} />
-      {item.children.length > 0 && (
-        <>
-          {" "}
-          <span className="text-body">[</span>
-          <ol role="list" className="inline">
-            {item.children.map((child, i) => (
-              <Item key={child.id} item={child} last={i === item.children.length - 1} />
-            ))}
-          </ol>
-          <span className="text-body">]</span>
-        </>
-      )}
       <Separator joins={item.joinsNext} last={last} />
     </li>
   );

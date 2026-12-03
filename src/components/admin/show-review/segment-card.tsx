@@ -3,10 +3,10 @@ import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import { Attachments, CARD, Facts, linked, Lines, Origin } from "./parts";
 import { SummaryEditor } from "./summary-editor";
 
-/** One segment: its facts, its summary in full, and what hangs under it. Children are indented. */
+/** One segment: its facts, its summary in full, and what hangs under it. */
 export function SegmentCard({ segment, recent }: { segment: ReviewSegment; recent: RecentEvidence[] }) {
   return (
-    <li id={`segment-${segment.id}`} style={{ marginInlineStart: `${segment.depth * 1.25}rem` }} className="list-none">
+    <li id={`segment-${segment.id}`} className="list-none">
       <article className={`${CARD} flex flex-col gap-2`} aria-labelledby={`segment-${segment.id}-title`}>
         <h3 id={`segment-${segment.id}-title`} className="text-lg font-semibold">
           {segment.number}. {linked(segment.work, segment.workHref)}

@@ -188,12 +188,11 @@ function workTitle(row: SegmentRow): string {
   return "Unknown song";
 }
 
-function mapSegment(row: SegmentRow, number: string, depth: number, maps: Maps): ReviewSegment {
+function mapSegment(row: SegmentRow, number: string, maps: Maps): ReviewSegment {
   return {
     id: row.id,
     rev: row.rev,
     number,
-    depth,
     origin: maps.origin("Segment", row.id),
     work: workTitle(row),
     workHref: row.work && row.workId !== null ? adminHref("Work", row.workId) : null,
@@ -217,22 +216,9 @@ function mapSegment(row: SegmentRow, number: string, depth: number, maps: Maps):
   };
 }
 
-/** The segments of one set in reading order: children follow their parent, indented by depth. */
+/** The segments of one set in stored order, numbered 1, 2, 3 (a set is a flat list, item 148). */
 export function mapSegments(rows: SegmentRow[], maps: Maps): ReviewSegment[] {
-  const ids = new Set(rows.map((row) => row.id));
-  const children = groupBy(
-    rows.filter((row) => row.parentId !== null && ids.has(row.parentId)),
-    (row) => row.parentId as number,
-  );
-  const out: ReviewSegment[] = [];
-  const walk = (row: SegmentRow, number: string, depth: number) => {
-    out.push(mapSegment(row, number, depth, maps));
-    (children.get(row.id) ?? []).forEach((child, index) => walk(child, `${number}.${index + 1}`, depth + 1));
-  };
-  rows
-    .filter((row) => row.parentId === null || !ids.has(row.parentId))
-    .forEach((row, index) => walk(row, String(index + 1), 0));
-  return out;
+  return rows.map((row, index) => mapSegment(row, String(index + 1), maps));
 }
 
 export function setTypeName(set: SetRow): string {

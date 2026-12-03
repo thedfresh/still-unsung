@@ -9,8 +9,9 @@
  *   (never a code), lyric variations, quotes and allusions, motifs heard and shared or scoped
  *   vocals.
  * - Numbers follow the counting rules: one per counted song; a later part says "continued".
- * - A container shows its parts inside it. An improvised piece (a container whose parts include
- *   stretches of its own work, such as Independence Day) shows as a reading view instead.
+ * - A set is a flat list (item 148). An improvised piece (a run that holds spoken stretches of
+ *   one work with other songs woven between, such as Independence Day) shows as one reading
+ *   view in place of its rows.
  * - Text policy until HSA-199 is decided: the words as heard and a rendition's words show only
  *   when the segment's words are public; the read layer never returns them otherwise.
  */
@@ -23,11 +24,13 @@ import type {
   PublicSegmentDetails,
   PublicSet,
 } from "@/lib/data/public/show-types";
+import { improvisedPieces, type ImprovisedPiece } from "@/lib/data/setlist";
 import { isTalk, numberSongs, type SongNumber } from "@/lib/shows/numbering";
 import { isOpeningWords, isRefrain, passageWords } from "@/lib/shows/passage-words";
 import { publicHref } from "@/lib/record-links";
 import { certaintyNote } from "@/lib/shows/review-words";
-import { lineupText, songNotes } from "@/lib/shows/setlist";
+import { asideOf, lineupText, songNotes, titleOf } from "@/lib/shows/setlist";
+import { joinWords } from "@/lib/shows/public-words";
 
 /** One labelled line under a row: "Sung: verse 1, chorus". */
 export interface DetailLine {
@@ -37,7 +40,7 @@ export interface DetailLine {
 
 export interface DetailsRow {
   id: number;
-  kind: "song" | "talk" | "container" | "piece";
+  kind: "song" | "talk" | "piece";
   /** The song's number, or null for no number. */
   number: number | null;
   continued: boolean;
@@ -54,7 +57,6 @@ export interface DetailsRow {
   text: string | null;
   isWords: boolean;
   joinsNext: boolean;
-  children: DetailsRow[];
   /** The reading view, for an improvised piece. */
   piece: ReadingPiece | null;
   /** The Sources view's footnote numbers for this row (`src/lib/shows/sources.ts`); empty in Details. */
@@ -127,18 +129,6 @@ const EMPTY: PublicSegmentDetails = {
 };
 
 const CHANGE_WORDS = { ADDED: "added", CHANGED: "changed", LEFT_OUT: "left out" } as const;
-
-export function titleOf(segment: PublicSegment): string {
-  if (segment.workIsHidden) return "Title not public";
-  if (segment.workTitle !== null) return `${segment.workTitle}${certaintyNote(segment.workCertainty)}`;
-  if (segment.delivery === "RECORDING_PLAYED") return "Recording played";
-  return segment.children.length > 0 ? "Medley" : "Unknown song";
-}
-
-function asideOf(segment: PublicSegment): string | null {
-  if (!segment.tuneFrom) return null;
-  return `to the tune of ${segment.tuneFrom.title ?? "a song whose title is not public"}${certaintyNote(segment.tuneFrom.certainty)}`;
-}
 
 /**
  * The passages sung, in order, each by its opening words. A passage a rendition adds or changes
@@ -233,11 +223,6 @@ function readingNote(ref: PublicReference): string {
   return `${ref.name} (${ref.what}${certaintyNote(ref.certainty).replace(/^ \((.*)\)$/, ", $1")}). ${kind}.${ref.note ? ` ${ref.note}` : ""}`;
 }
 
-/** True when a container is an improvised piece: some of its parts are stretches of its own work. */
-export function isImprovisedPiece(segment: PublicSegment): boolean {
-  return segment.workId !== null && segment.children.some((child) => child.workId === segment.workId && child.children.length === 0);
-}
-
 /** The opening words of what a woven song sang, from its portion. */
 function wovenSung(segment: PublicSegment, d: PublicSegmentDetails): string {
   if (d.portion.length === 0) return segment.portionNote ?? "passages not noted";
@@ -249,8 +234,12 @@ function wovenSung(segment: PublicSegment, d: PublicSegmentDetails): string {
     .join(" + ");
 }
 
-/** The reading view of an improvised piece. Notes are numbered within the piece. */
-export function buildReadingPiece(container: PublicSegment, details: Map<number, PublicSegmentDetails>): ReadingPiece {
+/**
+ * The reading view of an improvised piece, from its flat rows (`improvisedPieces`). A row of the
+ * piece's own work is a stretch; a row of another work is a woven song. Notes are numbered
+ * within the piece.
+ */
+export function buildReadingPiece(piece: ImprovisedPiece, details: Map<number, PublicSegmentDetails>): ReadingPiece {
   const notes: ReadingNote[] = [];
   const noteFor = (refs: PublicReference[]) =>
     refs.map((ref) => {
@@ -258,10 +247,10 @@ export function buildReadingPiece(container: PublicSegment, details: Map<number,
       return notes.length;
     });
   const woven = new Set<string>();
-  const blocks = container.children.map((child): ReadingStretch | ReadingWoven => {
+  const blocks = piece.rows.map((child): ReadingStretch | ReadingWoven => {
     const d = details.get(child.id) ?? EMPTY;
     const motifs = d.motifs.map((m) => m.name);
-    if (child.workId === container.workId) {
+    if (child.workId === piece.workId) {
       return {
         kind: "stretch",
         id: child.id,
@@ -289,11 +278,7 @@ export function buildReadingPiece(container: PublicSegment, details: Map<number,
   });
   const names = [...woven];
   const meta = names.length > 0 ? `Improvised, with ${joinWords(names)} woven through.` : "Improvised.";
-  return { title: titleOf(container), meta, blocks, notes };
-}
-
-function joinWords(parts: string[]): string {
-  return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  return { title: titleOf(piece.rows[0]), meta, blocks, notes };
 }
 
 interface Builder {
@@ -301,7 +286,7 @@ interface Builder {
   details: Map<number, PublicSegmentDetails>;
 }
 
-function buildRow(segment: PublicSegment, b: Builder): DetailsRow {
+function buildRow(segment: PublicSegment, b: Builder, piece: ImprovisedPiece | null = null): DetailsRow {
   const d = b.details.get(segment.id) ?? EMPTY;
   const n = b.numbers.get(segment.id);
   const base = {
@@ -315,10 +300,12 @@ function buildRow(segment: PublicSegment, b: Builder): DetailsRow {
     joinsNext: segment.joinsNext,
     text: null,
     isWords: false,
-    children: [] as DetailsRow[],
     piece: null,
     sourceNotes: [],
   };
+  if (piece) {
+    return { ...base, kind: "piece", facts: songNotes(segment), lines: songLines(d), piece: buildReadingPiece(piece, b.details) };
+  }
   if (isTalk(segment)) {
     const names = d.references.map(namedInTalk);
     return {
@@ -332,18 +319,21 @@ function buildRow(segment: PublicSegment, b: Builder): DetailsRow {
       isWords: d.wordsAsHeard !== null,
     };
   }
-  if (isImprovisedPiece(segment)) {
-    return { ...base, kind: "piece", facts: songNotes(segment), lines: songLines(d), piece: buildReadingPiece(segment, b.details) };
-  }
   const lines = songLines(d);
   if (d.wordsAsHeard) lines.unshift({ label: "Words as heard", items: [d.wordsAsHeard] });
-  return {
-    ...base,
-    kind: segment.children.length > 0 ? "container" : "song",
-    facts: songNotes(segment),
-    lines,
-    children: segment.children.map((child) => buildRow(child, b)),
-  };
+  return { ...base, kind: "song", facts: songNotes(segment), lines };
+}
+
+/** The rows of one set. An improvised piece takes the place of its rows: one row, the reading view. */
+function buildSetRows(segments: PublicSegment[], b: Builder): DetailsRow[] {
+  const pieces = new Map(improvisedPieces(segments).map((piece) => [piece.start, piece]));
+  const rows: DetailsRow[] = [];
+  for (let at = 0; at < segments.length; at += 1) {
+    const piece = pieces.get(at) ?? null;
+    rows.push(buildRow(segments[at], b, piece));
+    if (piece) at += piece.rows.length - 1;
+  }
+  return rows;
 }
 
 /** The sets of the Details view, every public segment in order. */
@@ -355,6 +345,6 @@ export function buildDetailsRows(sets: PublicSet[], details: Map<number, PublicS
     band: set.band,
     notes: set.notes,
     lineup: set.lineup.map(lineupText),
-    rows: set.segments.map((segment) => buildRow(segment, b)),
+    rows: buildSetRows(set.segments, b),
   }));
 }

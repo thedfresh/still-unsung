@@ -1,6 +1,6 @@
 import { dropWithJoins } from "@/lib/shows/join-chain";
-import type { PublicNoteRow, PublicSegmentRow, SegmentStructureRow } from "./show-queries";
-import type { PublicLineupLine, PublicNote, PublicSegment, PublicVocal } from "./show-types";
+import type { PublicNoteRow, PublicSegmentRow, SegmentStructureRow } from "@/lib/data/public/show-queries";
+import type { PublicLineupLine, PublicNote, PublicSegment, PublicVocal } from "@/lib/data/public/show-types";
 import type { CountingMark } from "@/lib/data/counting";
 import { isShown, publicName } from "@/lib/data/visibility";
 
@@ -10,9 +10,8 @@ export function groupNotes(rows: PublicNoteRow[]): Map<number, PublicNote[]> {
   return out;
 }
 
-/** What a set's segments are built from. */
+/** What a set's rows are built from. */
 export interface SegmentParts {
-  childrenOf: Map<number | null, SegmentStructureRow[]>;
   details: Map<number, PublicSegmentRow>;
   notes: Map<number, PublicNote[]>;
   lineup: Map<number, PublicLineupLine[]>;
@@ -20,7 +19,7 @@ export interface SegmentParts {
   counted: Map<number, CountingMark>;
 }
 
-/** One segment with its children. A node is a structure row plus, for a public one, its details. */
+/** One segment of the set. A node is a structure row plus, for a public one, its details. */
 interface Node {
   structure: SegmentStructureRow;
   detail: PublicSegmentRow | null;
@@ -64,21 +63,28 @@ function segmentOf(row: PublicSegmentRow, joinsNext: boolean, parts: SegmentPart
     vocals: vocalsOf(row),
     lineup: parts.lineup.get(row.id) ?? [],
     notes: parts.notes.get(row.id) ?? [],
-    children: buildLevel(row.id, parts),
   };
 }
 
 /**
- * The public segments of one level, in order. Private segments drop out and the segue chain
- * carries across them. Children of a private segment are never reached, so they drop out too.
+ * The rows of one set: its public segments in stored order, as plain facts (item 148: a set is a
+ * flat list, with no containers). `structure` holds every segment of the set, private ones too,
+ * in order. A private segment drops out and the segue chain carries across it.
  */
-export function buildLevel(parentId: number | null, parts: SegmentParts): PublicSegment[] {
-  const nodes: Node[] = (parts.childrenOf.get(parentId) ?? []).map((structure) => ({
-    structure,
-    detail: parts.details.get(structure.id) ?? null,
-    joinsNext: structure.joinsNext === "RUNS_INTO",
+export function flatRows(structure: readonly SegmentStructureRow[], parts: SegmentParts): PublicSegment[] {
+  const nodes: Node[] = structure.map((row) => ({
+    structure: row,
+    detail: parts.details.get(row.id) ?? null,
+    joinsNext: row.joinsNext === "RUNS_INTO",
   }));
   return dropWithJoins(nodes, (node) => node.detail !== null && isShown(node.structure)).map((node) =>
     segmentOf(node.detail as PublicSegmentRow, node.joinsNext, parts),
   );
+}
+
+/** The structure rows of each set, by set ID, in stored order. */
+export function structureBySet(structure: readonly SegmentStructureRow[]): Map<number, SegmentStructureRow[]> {
+  const out = new Map<number, SegmentStructureRow[]>();
+  for (const row of structure) out.set(row.setId, [...(out.get(row.setId) ?? []), row]);
+  return out;
 }

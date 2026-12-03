@@ -44,8 +44,8 @@ const NONE: SongNumber = { number: null, continued: false, fragment: false };
 export function numberSongs(sets: PublicSet[]): Map<number, SongNumber> {
   const out = new Map<number, SongNumber>();
   const seen = new Map<string, number>();
-  const walk = (segments: PublicSegment[]) => {
-    for (const segment of segments) {
+  for (const set of sets) {
+    for (const segment of set.segments) {
       if (segment.counting === "fragment" || segment.counting === "aborted") {
         out.set(segment.id, { ...NONE, fragment: true });
       } else if (segment.counting !== "played") {
@@ -60,10 +60,8 @@ export function numberSongs(sets: PublicSet[]): Map<number, SongNumber> {
           out.set(segment.id, { number: seen.size, continued: false, fragment: false });
         }
       }
-      walk(segment.children);
     }
-  };
-  for (const set of sets) walk(set.segments);
+  }
   return out;
 }
 
@@ -88,14 +86,12 @@ export function countSongs(sets: PublicSet[]): SongCount {
   const numbers = numberSongs(sets);
   let songs = 0;
   const fragments: FragmentEntry[] = [];
-  const walk = (segments: PublicSegment[]) => {
-    for (const segment of segments) {
+  for (const set of sets) {
+    for (const segment of set.segments) {
       const n = numbers.get(segment.id);
       if (n?.number !== null && n?.number !== undefined && !n.continued) songs += 1;
       if (n?.fragment) fragments.push(fragmentEntry(segment));
-      walk(segment.children);
     }
-  };
-  for (const set of sets) walk(set.segments);
+  }
   return { songs, fragments };
 }

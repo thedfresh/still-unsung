@@ -44,12 +44,6 @@ function collect(segments: PublicSegment[], numbers: Map<number, SongNumber>, so
     if (number && number.number !== null && !number.continued) {
       songs.push({ id: segment.id, title: titleOf(segment), href: publicHref("Work", segment.workSlug), joinsNext: segment.joinsNext });
     }
-    if (segment.children.length > 0) {
-      collect(segment.children, numbers, songs, fragments);
-      // A container that runs into the next song: its last song carries the mark.
-      const last = songs.at(-1);
-      if (segment.joinsNext && last) last.joinsNext = true;
-    }
   }
 }
 

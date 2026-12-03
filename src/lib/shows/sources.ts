@@ -25,7 +25,8 @@ import type {
   PublicShow,
   PublicShowSources,
 } from "@/lib/data/public/show-types";
-import { titleOf, type DetailLine, type DetailsRow, type DetailsSet } from "@/lib/shows/details";
+import type { DetailLine, DetailsRow, DetailsSet } from "@/lib/shows/details";
+import { titleOf } from "@/lib/shows/setlist";
 import { isTalk } from "@/lib/shows/numbering";
 import { publicDate } from "@/lib/shows/public-words";
 import { aspectWords, certaintyLine, citationText, citedLine, recordingName, sourceKeys } from "@/lib/shows/citation-words";
@@ -268,13 +269,7 @@ export function buildShowSources(show: PublicShow, sources: PublicShowSources): 
   const claims = [...own.slice(0, 3), ...billClaims(show, cited), ...own.slice(3)].map((claim) => claimNote(notes, claim));
 
   const segments = new Map<number, SegmentSourceMarks>();
-  const walk = (list: PublicSegment[]) => {
-    for (const segment of list) {
-      segments.set(segment.id, segmentMarks(segment, input, notes));
-      walk(segment.children);
-    }
-  };
-  for (const set of show.sets) walk(set.segments);
+  for (const set of show.sets) for (const segment of set.segments) segments.set(segment.id, segmentMarks(segment, input, notes));
 
   const lineup = new Map<number, number[]>();
   for (const line of show.lineup) {
@@ -316,7 +311,6 @@ export function withSourceMarks(sets: DetailsSet[], marks: Map<number, SegmentSo
       ...r,
       sourceNotes: m?.notes ?? [],
       lines: [...r.lines, ...(m?.lines ?? [])],
-      children: r.children.map(row),
       piece: r.piece && {
         ...r.piece,
         blocks: r.piece.blocks.map((block) => {

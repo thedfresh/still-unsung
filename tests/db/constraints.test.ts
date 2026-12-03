@@ -35,13 +35,14 @@ async function makeSet(showId: number) {
 }
 
 /** The database itself must refuse the write. A Prisma input error would not prove a rule. */
-async function expectDatabaseRefuses(write: Promise<unknown>): Promise<void> {
+async function expectDatabaseRefuses(write: Promise<unknown>, constraint?: string): Promise<void> {
   const error = await write.then(
     () => null,
     (caught: unknown) => caught,
   );
   expect(error).not.toBeNull();
   expect((error as Error).name).not.toBe("PrismaClientValidationError");
+  if (constraint) expect(`${(error as Error).message} ${JSON.stringify((error as { meta?: unknown }).meta ?? "")}`).toContain(constraint);
 }
 
 beforeEach(async () => {
@@ -157,6 +158,17 @@ describe("self references", () => {
       data: { id: await entity("SEGMENT"), setId: set.id, sortKey: "a0" },
     });
     await expectDatabaseRefuses(prisma.segment.update({ where: { id: segment.id }, data: { parentId: segment.id } }),);
+  });
+});
+
+describe("no nested segments (data-model item 148, HSA-294)", () => {
+  it("refuses a segment with a parent, on create and on update", async () => {
+    const set = await makeSet((await makeShow()).id);
+    const first = await prisma.segment.create({ data: { id: await entity("SEGMENT"), setId: set.id, sortKey: "a0" } });
+    await expectDatabaseRefuses(prisma.segment.create({ data: { id: await entity("SEGMENT"), setId: set.id, sortKey: "a1", parentId: first.id } }), "segments_not_nested_check");
+    const second = await prisma.segment.create({ data: { id: await entity("SEGMENT"), setId: set.id, sortKey: "a2" } });
+    await expectDatabaseRefuses(prisma.segment.update({ where: { id: second.id }, data: { parentId: first.id } }), "segments_not_nested_check");
+    expect((await prisma.segment.findUniqueOrThrow({ where: { id: second.id } })).parentId).toBeNull();
   });
 });
 

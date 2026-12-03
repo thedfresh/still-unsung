@@ -42,21 +42,21 @@ test.describe("admin", () => {
     await page.getByRole("link", { name: new RegExp(seeded.placeName) }).click();
     await expect(page.getByRole("heading", { level: 1, name: `Show 1980-11-14, ${seeded.placeName}` })).toBeVisible();
 
-    // The segments come in reading order: the first one, its child, then the next one.
-    const [first, second, child] = seeded.summaries;
+    // The segments come in stored order, numbered 1, 2, 3.
+    const [first, second, third] = seeded.summaries;
     const articles = page.locator("main article");
     await expect(articles).toHaveCount(3);
     await expect(articles.nth(0)).toContainText(first);
-    await expect(articles.nth(1)).toContainText(child);
-    await expect(articles.nth(2)).toContainText(second);
-    await expect(articles.nth(1).getByRole("heading", { level: 3 })).toContainText("1.1.");
+    await expect(articles.nth(1)).toContainText(second);
+    await expect(articles.nth(2)).toContainText(third);
+    await expect(articles.nth(2).getByRole("heading", { level: 3 })).toContainText("3.");
 
     // A reference by name, a citation by source name, and the private marks.
-    await expect(articles.nth(2).getByText(`work "${seeded.workTitle}"`)).toBeVisible();
-    await expect(articles.nth(2).getByText(/Test Notebook/)).toBeVisible();
-    await expect(articles.nth(2).getByRole("heading", { name: "Words as heard (private)" })).toBeVisible();
-    await expect(articles.nth(2)).toContainText("Excerpt (private)");
-    await expect(articles.nth(2)).toContainText("(private) A private note");
+    await expect(articles.nth(1).getByText(`work "${seeded.workTitle}"`)).toBeVisible();
+    await expect(articles.nth(1).getByText(/Test Notebook/)).toBeVisible();
+    await expect(articles.nth(1).getByRole("heading", { name: "Words as heard (private)" })).toBeVisible();
+    await expect(articles.nth(1)).toContainText("Excerpt (private)");
+    await expect(articles.nth(1)).toContainText("(private) A private note");
 
     expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
     await noSidewaysScroll(page);

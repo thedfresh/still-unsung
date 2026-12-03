@@ -12,9 +12,8 @@ import {
   loadSegmentStructure,
   type PublicShowRow,
   type RecordingLinkRow,
-  type SegmentStructureRow,
 } from "./show-queries";
-import { buildLevel, groupNotes } from "./show-segments";
+import { flatRows, groupNotes, structureBySet } from "@/lib/data/setlist";
 import type { PublicDateParts, PublicRecording, PublicSet, PublicShow, PublicShowLink } from "./show-types";
 import { countedIn } from "@/lib/data/counting";
 import { showIndex, type IndexedShow } from "@/lib/data/order";
@@ -109,12 +108,9 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
   const date = dateOf(show);
   const lineup = buildLineup(lineupRows, date);
   const detailById = new Map(details.map((row) => [row.id, row]));
+  const structureOf = structureBySet(structure);
 
   const publicSets = sets.map((set): PublicSet => {
-    const childrenOf = new Map<number | null, SegmentStructureRow[]>();
-    for (const row of structure.filter((one) => one.setId === set.id)) {
-      childrenOf.set(row.parentId, [...(childrenOf.get(row.parentId) ?? []), row]);
-    }
     const bandName = publicName(set.band);
     return {
       id: set.id,
@@ -122,7 +118,7 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
       band: bandName && bandName !== show.band?.name ? bandName : null,
       lineup: lineup.bySet.get(set.id) ?? [],
       notes: notes.get(set.id) ?? [],
-      segments: buildLevel(null, { childrenOf, details: detailById, notes, lineup: lineup.bySegment, counted }),
+      segments: flatRows(structureOf.get(set.id) ?? [], { details: detailById, notes, lineup: lineup.bySegment, counted }),
     };
   });
 

@@ -544,6 +544,7 @@
      "required": false,
      "list": false,
      "hasDefault": false,
+     "agentReadOnly": true,
      "fk": "Segment"
     },
     "sortKey": {

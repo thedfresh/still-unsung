@@ -74,7 +74,7 @@ export const SET_LINE = {
 
 /**
  * The shape of the segments of the public sets, private ones included but only as structure: the
- * order, the parent, the join mark and the flag. This lets a hidden segment break or keep a
+ * order, the join mark and the flag. This lets a hidden segment break or keep a
  * segue chain, with no content read.
  */
 export function loadSegmentStructure(db: PrismaClient, setIds: number[]) {
@@ -82,11 +82,11 @@ export function loadSegmentStructure(db: PrismaClient, setIds: number[]) {
     where: { setId: { in: setIds } },
     // `sortKey` is stored with byte order, so the database order is the reading order.
     orderBy: [{ setId: "asc" }, { sortKey: "asc" }],
-    select: { id: true, setId: true, parentId: true, joinsNext: true, ...ENTITY_FLAG },
+    select: { id: true, setId: true, joinsNext: true, ...ENTITY_FLAG },
   });
 }
 
-/** The public segments of these sets: the segment's flag, its set's and show's, and every segment above it. */
+/** The public segments of these sets: the segment's flag, its set's and its show's. */
 export function loadPublicSegments(db: PrismaClient, setIds: number[]) {
   return db.segment.findMany({
     ...JOIN,

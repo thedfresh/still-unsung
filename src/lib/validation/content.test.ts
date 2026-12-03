@@ -102,6 +102,11 @@ describe("parseEdits", () => {
     expect(problems([{ op: "create", type: "Segment", fields: { ...fields, summary: "x".repeat(301) } }])).toHaveProperty(["edits.0.fields.summary"]);
   });
 
+  it("refuses Segment.parentId with a plain message", () => {
+    const found = problems([{ op: "create", type: "Segment", fields: { setId: 1, sortKey: "a", parentId: 5 } }]);
+    expect(found["edits.0.fields.parentId"]).toEqual(["The tools never set Segment.parentId. A segment cannot be nested."]);
+  });
+
   it("refuses a Json field and an empty list", () => {
     expect(problems([{ op: "create", type: "Source", fields: { zoteroData: {} } }])).toBeTruthy();
     expect(problems([])).toHaveProperty(["edits"]);

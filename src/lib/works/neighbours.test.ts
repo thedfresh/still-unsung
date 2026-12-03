@@ -8,7 +8,6 @@ function seg(over: Partial<OrderSegment> & { workId: number | null; key: string 
   return {
     id,
     setId: 1,
-    parentId: null,
     sortKey: over.key,
     entity: { isPublic: true },
     set: { showId: 10, position: 1 },
@@ -45,17 +44,15 @@ describe("neighboursOf", () => {
     expect(neighboursOf(rows, [{ showId: 10, segmentId: 70, workId: 6 }]).get(70)).toEqual({ before: null, after: { title: "Encore song", href: null } });
   });
 
-  it("treats a suite's parts as the songs and gives a suite the songs around all its parts", () => {
+  it("skips a reprise of the same song and a private segment", () => {
     const rows = [
       seg({ workId: 1, key: "a" }, "Before"),
-      seg({ id: 80, workId: 8, key: "b" }, "Suite"),
-      seg({ workId: 9, key: "a", parentId: 80 }, "Part one"),
-      seg({ workId: 10, key: "b", parentId: 80 }, "Part two"),
-      seg({ workId: 11, key: "c" }, "After"),
+      seg({ id: 80, workId: 8, key: "b" }, "Song"),
+      seg({ workId: 8, key: "c" }, "Song"),
+      seg({ workId: 12, key: "d", entity: { isPublic: false } }, "Private"),
+      seg({ workId: 11, key: "e" }, "After"),
     ];
-    const out = neighboursOf(rows, [
-      { showId: 10, segmentId: 80, workId: 8 },
-    ]);
+    const out = neighboursOf(rows, [{ showId: 10, segmentId: 80, workId: 8 }]);
     expect(out.get(80)).toEqual({ before: { title: "Before", href: null }, after: { title: "After", href: null } });
   });
 

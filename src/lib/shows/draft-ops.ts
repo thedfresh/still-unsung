@@ -79,7 +79,7 @@ export function addSegment(doc: DraftDoc, setKey: string, where: Placement, valu
   const { key, seq } = newKey(doc, "seg");
   const next = withSegments({ ...doc, seq }, setKey, (segments) => {
     const target = where.kind === "end" ? undefined : segments.findIndex((s) => s.key === where.key);
-    const parentKey = where.kind === "end" || target === undefined || target < 0 ? null : where.kind === "inside" ? segments[target].key : segments[target].parentKey;
+    const parentKey = where.kind === "end" || target === undefined || target < 0 ? null : segments[target].parentKey;
     const at = target === undefined || target < 0 ? segments.length : where.kind === "before" ? target : blockEnd(segments, target);
     const segment: DraftSegment = { key, id: null, rev: 0, parentKey, sortKey: "", values, workLabel, ...extra };
     return [...segments.slice(0, at), segment, ...segments.slice(at)];
@@ -112,37 +112,11 @@ export function moveSegment(doc: DraftDoc, setKey: string, key: string, directio
   });
 }
 
-/** Put a segment inside the sibling before it, as that sibling's last child. */
-export function nestSegment(doc: DraftDoc, setKey: string, key: string): DraftDoc {
-  return withSegments(doc, setKey, (segments) => {
-    const me = segments.find((s) => s.key === key);
-    if (!me) return segments;
-    const siblings = siblingsOf(segments, me.parentKey);
-    const before = siblings[siblings.findIndex((s) => s.key === key) - 1];
-    if (!before) return segments;
-    const { block, rest } = takeBlock(segments, key);
-    const at = blockEnd(rest, rest.findIndex((s) => s.key === before.key));
-    return [...rest.slice(0, at), { ...block[0], parentKey: before.key, moved: true }, ...block.slice(1), ...rest.slice(at)];
-  });
-}
-
-/** Take a segment out of its container: it goes right after the container. */
-export function unnestSegment(doc: DraftDoc, setKey: string, key: string): DraftDoc {
-  return withSegments(doc, setKey, (segments) => {
-    const me = segments.find((s) => s.key === key);
-    const parent = me?.parentKey == null ? undefined : segments.find((s) => s.key === me.parentKey);
-    if (!me || !parent) return segments;
-    const { block, rest } = takeBlock(segments, key);
-    const at = blockEnd(rest, rest.findIndex((s) => s.key === parent.key));
-    return [...rest.slice(0, at), { ...block[0], parentKey: parent.parentKey, moved: true }, ...block.slice(1), ...rest.slice(at)];
-  });
-}
-
-/** Whether a segment can move, nest or unnest, for the buttons. */
-export function segmentSpots(segments: DraftSegment[], key: string): { first: boolean; last: boolean; nested: boolean } {
+/** Whether a segment is first or last in its set, for the buttons. */
+export function segmentSpots(segments: DraftSegment[], key: string): { first: boolean; last: boolean } {
   const me = segments.find((s) => s.key === key);
   const siblings = siblingsOf(segments, me?.parentKey ?? null);
-  return { first: siblings[0]?.key === key, last: siblings.at(-1)?.key === key, nested: me?.parentKey !== null && me?.parentKey !== undefined };
+  return { first: siblings[0]?.key === key, last: siblings.at(-1)?.key === key };
 }
 
 // --- Notes ---

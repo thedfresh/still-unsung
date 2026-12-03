@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { describeStaleness, draftOfData, editsOf, marksOf, numberSegments, staleSince, toggleChange, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
-import { addBill, addNote, addSegment, addSet, moveBill, moveSegment, nestSegment, patchBill, patchNote, patchSegment, removeBill, removeNote, unnestSegment } from "./draft-ops";
+import { addBill, addNote, addSegment, addSet, moveBill, moveSegment, patchBill, patchNote, patchSegment, removeBill, removeNote } from "./draft-ops";
 import { rebaseAfterSave } from "./draft-rebase";
 import { BLANK_SEGMENT, parsePlacement } from "./edit-edits";
 import type { EditSegment, ShowEditData } from "./edit-types";
@@ -172,17 +172,10 @@ describe("segments", () => {
     expect([fields.setId, fields.summary]).toEqual([20, "new"]);
     expect(fields.sortKey > "a" && fields.sortKey < "b").toBe(true);
   });
-  it("nests and unnests with the parent and the number", () => {
-    const nested = nestSegment(base, "set-20", "seg-31");
-    expect(numberSegments(set(nested).segments).get("seg-31")).toEqual({ depth: 1, number: "1.1" });
-    const [change] = changesOf(nested);
-    expect(change.edits[0].fields).toMatchObject({ parentId: 30 });
-    expect(changesOf(unnestSegment(nested, "set-20", "seg-31"))).toEqual([]);
-  });
-  it("moves a container with its children", () => {
-    const nested = nestSegment(base, "set-20", "seg-31");
-    const moved = moveSegment(nested, "set-20", "seg-30", 1);
-    expect(set(moved).segments.map((s) => s.key)).toEqual(["seg-32", "seg-30", "seg-31"]);
+  it("numbers a flat set 1, 2, 3 and sends no parent with a new segment", () => {
+    expect([...numberSegments(set(base).segments).values()].map((n) => n.number)).toEqual(["1", "2", "3"]);
+    const work = addSegment(base, "set-20", { kind: "after", key: "seg-30" }, { ...BLANK_SEGMENT, summary: "new" }, null);
+    expect(changesOf(work)[0].edits[0].fields).not.toHaveProperty("parentId");
   });
   it("refuses a summary over 300 characters", () => {
     const work = patchSegment(base, "set-20", "seg-30", { values: { ...BLANK_SEGMENT, summary: "x".repeat(301) } });

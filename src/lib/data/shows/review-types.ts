@@ -51,9 +51,8 @@ export interface ReviewSegment {
   id: number;
   /** The version of the record that this page read. An edit form sends it back (item 87). */
   rev: number;
-  /** Number in the set: "3", or "3.1" for a child of segment 3. */
+  /** Number in the set: "1", "2", "3". */
   number: string;
-  depth: number;
   origin: string | null;
   /** Work title, or words such as "unknown song" or "talk". */
   work: string;

@@ -41,14 +41,11 @@ function AddSegmentForm({ set, position }: { set: DraftSet; position: number }) 
         Where
         <select value={where} onChange={(e) => setWhere(e.target.value)} className={INPUT}>
           <option value="end">At the end of the set</option>
-          {set.segments.flatMap((segment) => [
+          {set.segments.map((segment) => (
             <option key={`after-${segment.key}`} value={`after:${segment.key}`}>
               After {nameOf(segment.key, segment.workLabel)}
-            </option>,
-            <option key={`inside-${segment.key}`} value={`inside:${segment.key}`}>
-              Inside {nameOf(segment.key, segment.workLabel)} (as its last part)
-            </option>,
-          ])}
+            </option>
+          ))}
         </select>
       </label>
       <SegmentFields draft={draft} onChange={setDraft} workLabel={workLabel} onWorkLabel={setWorkLabel} />

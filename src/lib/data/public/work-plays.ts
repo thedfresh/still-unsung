@@ -33,7 +33,6 @@ export function loadShowSegments(db: PrismaClient, showIds: number[]) {
     select: {
       id: true,
       setId: true,
-      parentId: true,
       sortKey: true,
       workId: true,
       joinsNext: true,
