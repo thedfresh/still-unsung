@@ -3,6 +3,7 @@ import { withType, type Row } from "@/lib/changes/labels";
 import { countList } from "@/lib/changes/readout";
 import { isList, MODEL, modelInfo, usesEntityPublicFlag } from "@/lib/content-access";
 import { shownNamesProblem, type FieldValue, type ParsedEdit } from "@/lib/validation/content";
+import { keepOldPath } from "@/lib/data/addresses/keep-old";
 import { rewriteBacklinks } from "@/lib/data/backlinks";
 import { placeSegment } from "@/lib/data/changes/placement";
 import { readDerived, type DerivedLinks } from "@/lib/data/changes/derived";
@@ -192,6 +193,7 @@ async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
   if (edit.type === "Work") checkWorkNames(index, after);
   if (edit.type === "Passage" && after.workId !== before.workId) await checkPassageMove(tx, index, id);
   await syncBacklinks(tx, edit.type, after);
+  await keepOldPath(tx, edit.type, id, before.slug, after.slug);
   return { index, op: "update", type: edit.type, id, expectedRev: edit.rev ?? null, before, after };
 }
 
@@ -256,6 +258,8 @@ async function deleteRecord(tx: Tx, index: number, edit: ParsedEdit): Promise<Ap
       `Edit ${index}: ${name} cannot be deleted. It still has ${countList(attached.counts)} attached (${attached.examples.join(", ")}). Delete them or move them to another record first, in the same call.`,
     );
   }
+  // Keep the current path, so the delete turns it into a 410. Read it as derived: an undo points it back.
+  await keepOldPath(tx, edit.type, id, before.slug, null);
   const derived = modelInfo(edit.type).entityKind ? await readDerived(tx, id) : null;
   const result = await delegateOf(tx, edit.type).deleteMany({ where: { id, ...(edit.rev === undefined ? {} : { rev: edit.rev }) } });
   if (result.count !== 1) throw new ConflictAbort([{ index, type: edit.type, id, expectedRev: edit.rev ?? 0, current: await readRow(tx, edit.type, id), proposed: {} }]);

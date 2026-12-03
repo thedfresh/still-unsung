@@ -1,11 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClosedAdapter } from "@/lib/data/auth-adapter";
 import { changesetExists } from "@/lib/data/changes/pending";
-import { publicBandExists } from "@/lib/data/public/band";
-import { publicPersonExists } from "@/lib/data/public/person";
-import { publicPlaceExists } from "@/lib/data/public/place";
-import { publicShowExists } from "@/lib/data/public/show";
-import { publicWorkExists } from "@/lib/data/public/work";
+import { resolve } from "@/lib/data/addresses";
 import { entityExists } from "@/lib/data/entity-lists";
 import { showExists } from "@/lib/data/shows/review";
 import { findCurrentUser } from "@/lib/data/users";
@@ -14,7 +10,7 @@ import { entityKindOf } from "@/lib/entity-lists";
 import { listConfigBySlug } from "@/lib/lists/config";
 import { parsePeriod, periodText } from "@/lib/shows/period";
 import { periodRedirect } from "@/lib/shows/show-list";
-import { isRetiredView, showViewHref } from "@/lib/shows/show-views";
+import { isRetiredView } from "@/lib/shows/show-views";
 import { parseShowListQuery } from "@/lib/validation/show-list";
 
 /** The Auth.js session cookie: the secure name is used over HTTPS. */
@@ -31,13 +27,48 @@ async function sessionUserId(request: NextRequest): Promise<string | null> {
   return null;
 }
 
-/** The slug in a public path such as `/songs/<slug>`, or "" when the escape is malformed. */
-function slugOf(request: NextRequest): string {
+/** The path of the request with its escapes decoded, or "" when an escape is malformed. */
+function decodedPath(request: NextRequest): string {
   try {
-    return decodeURIComponent(request.nextUrl.pathname.split("/")[2] ?? "");
+    return decodeURIComponent(request.nextUrl.pathname);
   } catch {
-    // A malformed escape is not a slug: it falls through to the 404.
+    // A malformed escape is not a path: it falls through to the 404.
     return "";
+  }
+}
+
+/** The public paths that the addresses module answers (HSA-298): record pages, old addresses, placeholders. */
+const ADDRESS_PATH = /^\/(?:(?:shows|songs|places|bands|people|event|song|venue|band|musician)\/[^/]+|hunter|blog|published-works|guides\/(?:deep-dives|researchers))$/;
+
+/**
+ * Answer a public path through `resolve` before any HTML is sent: the page itself, one 301 from an
+ * old address, a 410 for a deleted record, a 302 for an empty placeholder, a date range at
+ * `/shows/<date>` (shown by the year page until the range pages arrive), or a real 404.
+ */
+async function addressResponse(request: NextRequest): Promise<NextResponse | null> {
+  if (!ADDRESS_PATH.test(request.nextUrl.pathname)) return null;
+  const answer = await resolve(decodedPath(request));
+  const search = request.nextUrl.search;
+  switch (answer.type) {
+    case "redirect":
+      return NextResponse.redirect(new URL(`${answer.to}${search}`, request.url), answer.status);
+    case "gone":
+      // The not-found page always sends 404, so the proxy sends the 410 itself, with a short page.
+      return new NextResponse("<!doctype html><title>Gone</title><p>This page was removed.</p>", {
+        status: 410,
+        headers: { "content-type": "text/html; charset=utf-8" },
+      });
+    case "range":
+      return NextResponse.rewrite(new URL(`/years/${periodText(answer.period)}${search}`, request.url));
+    case "not-found":
+      return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
+    case "record": {
+      // The retired view answers with a permanent redirect to the plain address, the Show view.
+      if (answer.kind === "Show" && isRetiredView(request.nextUrl.searchParams.get("view"))) {
+        return NextResponse.redirect(new URL(answer.path, request.url), 301);
+      }
+      return NextResponse.next();
+    }
   }
 }
 
@@ -79,37 +110,8 @@ function periodResponse(request: NextRequest): NextResponse | null {
 export async function proxy(request: NextRequest) {
   const period = periodResponse(request);
   if (period) return period;
-  // The public song page: an unknown or private slug is a real 404 for everyone (HSA-252).
-  if (request.nextUrl.pathname.startsWith("/songs/")) {
-    const slug = slugOf(request);
-    if (slug && (await publicWorkExists(slug))) return NextResponse.next();
-    return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
-  }
-  // The public place page: an unknown or private slug is a real 404 for everyone (HSA-253).
-  if (request.nextUrl.pathname.startsWith("/places/")) {
-    const slug = slugOf(request);
-    if (slug && (await publicPlaceExists(slug))) return NextResponse.next();
-    return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
-  }
-  // The public band page and person page: an unknown or private slug is a real 404 (HSA-254).
-  if (request.nextUrl.pathname.startsWith("/bands/") || request.nextUrl.pathname.startsWith("/people/")) {
-    const slug = slugOf(request);
-    const exists = request.nextUrl.pathname.startsWith("/bands/") ? publicBandExists : publicPersonExists;
-    if (slug && (await exists(slug))) return NextResponse.next();
-    return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
-  }
-  // The public show page: an unknown or private slug is a real 404 for everyone.
-  if (request.nextUrl.pathname.startsWith("/shows/")) {
-    const slug = slugOf(request);
-    if (slug && (await publicShowExists(slug))) {
-      // The retired view answers with a permanent redirect to the plain address, the Show view.
-      if (isRetiredView(request.nextUrl.searchParams.get("view"))) {
-        return NextResponse.redirect(new URL(showViewHref(slug, "show"), request.url), 301);
-      }
-      return NextResponse.next();
-    }
-    return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
-  }
+  const address = await addressResponse(request);
+  if (address) return address;
   const userId = await sessionUserId(request);
   const user = userId ? await findCurrentUser(userId) : null;
   if (user?.role !== "ADMIN") return NextResponse.next();
@@ -142,6 +144,16 @@ export const config = { matcher: [
     "/places/:slug",
     "/bands/:slug",
     "/people/:slug",
+    "/event/:slug",
+    "/song/:slug",
+    "/venue/:slug",
+    "/band/:slug",
+    "/musician/:slug",
+    "/hunter",
+    "/blog",
+    "/published-works",
+    "/guides/deep-dives",
+    "/guides/researchers",
     "/shows",
     "/years/:period",
     "/:period(\\d\\d\\d\\d[-0-9]*)",

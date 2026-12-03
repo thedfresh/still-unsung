@@ -64,9 +64,11 @@ test.describe("site pages", () => {
     expect(hrefs.some((href) => /^\/(hunter|blog|published-works|guides)/.test(href))).toBe(false);
   });
 
-  test("the placeholder pages answer 404", async ({ request }) => {
-    for (const path of ["/hunter", "/blog", "/published-works", "/guides/getting-started"]) {
-      expect((await request.get(path)).status(), path).toBe(404);
+  test("the placeholder pages redirect home", async ({ request }) => {
+    for (const path of ["/hunter", "/blog", "/published-works", "/guides/deep-dives", "/guides/researchers"]) {
+      const response = await request.get(path, { maxRedirects: 0 });
+      expect(response.status(), path).toBe(302);
+      expect(new URL(response.headers()["location"], "http://localhost").pathname, path).toBe("/");
     }
   });
 

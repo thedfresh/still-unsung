@@ -1,0 +1,35 @@
+import { randomBytes } from "node:crypto";
+import { expect, test } from "../support/e2e";
+import { query } from "../support/auth-fixtures";
+import { seedPublicSongs } from "../support/public-song-seed";
+import { entity, row, songWorkKind } from "../support/show-builder";
+
+// The proxy answers old addresses, deleted records, placeholders and date ranges before any HTML.
+test.describe("addresses", () => {
+  test("an old address gives one 301, a deleted record 410, a placeholder 302", async ({ request }) => {
+    const fixture = await seedPublicSongs();
+    const tag = randomBytes(4).toString("hex");
+    const [work] = await query<{ id: number }>(`SELECT id FROM works WHERE slug = $1`, [fixture.slugs.main]);
+    const goneId = await entity("WORK");
+    await row("works", ["id", "title", "slug", "workKindId"], [goneId, `Gone ${tag}`, `gone-${tag}`, await songWorkKind()]);
+    await row("addresses", ["path", "entityId"], [`/song/old-${tag}`, work.id], false);
+    await row("addresses", ["path", "entityId"], [`/song/gone-${tag}`, goneId], false);
+    await query(`DELETE FROM works WHERE id = $1`, [goneId]);
+    await query(`DELETE FROM entities WHERE id = $1`, [goneId]);
+
+    const old = await request.get(`/song/old-${tag}`, { maxRedirects: 0 });
+    expect(old.status()).toBe(301);
+    expect(new URL(old.headers().location, "http://x").pathname).toBe(`/songs/${fixture.slugs.main}`);
+    expect((await request.get(`/song/gone-${tag}`, { maxRedirects: 0 })).status()).toBe(410);
+    for (const path of ["/hunter", "/blog", "/published-works", "/guides/deep-dives", "/guides/researchers"]) {
+      const placeholder = await request.get(path, { maxRedirects: 0 });
+      expect(placeholder.status(), path).toBe(302);
+      expect(new URL(placeholder.headers().location, "http://x").pathname).toBe("/");
+    }
+  });
+
+  test("a year under /shows answers 200 and a bad date 404", async ({ request }) => {
+    expect((await request.get("/shows/1978")).status()).toBe(200);
+    expect((await request.get("/shows/1978-13")).status()).toBe(404);
+  });
+});
