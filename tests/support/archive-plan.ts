@@ -212,3 +212,48 @@ export function planArchive(): ArchivePlan {
   const members: PlannedMember[] = bands.flatMap((_, band) => Array.from({ length: 4 }, (_, k) => ({ band, person: (band * 4 + k * 17) % people.length })));
   return { places, bands, people, works, shows, sets, segments, notes, members };
 }
+
+/**
+ * The indexes of every private set and every private segment. A set is private when it or its show
+ * is. A segment is private when it, its set or its parent segment is: a public part inside a
+ * private container is private to a reader. A private set or segment has no marker in its text,
+ * so the leak test looks for its ID.
+ */
+export function privateIndexes(plan: ArchivePlan): { sets: number[]; segments: number[] } {
+  const privateSet = plan.sets.map((set) => !set.isPublic || !plan.shows[set.show].isPublic);
+  const privateSegment: boolean[] = [];
+  plan.segments.forEach((segment, i) => {
+    privateSegment[i] = !segment.isPublic || privateSet[segment.set] || (segment.parent !== null && privateSegment[segment.parent]);
+  });
+  const indexes = (flags: boolean[]) => flags.flatMap((flag, i) => (flag ? [i] : []));
+  return { sets: indexes(privateSet), segments: indexes(privateSegment) };
+}
+
+/**
+ * How many times the song page counts a work: once per show with a counted segment (complete or
+ * partial, not a recording played, not in a soundcheck). With `publicOnly`, a private segment does
+ * not count. The rules are the ones of `src/lib/data/public/work-plays.ts`.
+ */
+export function countedPlays(plan: ArchivePlan, work: number, publicOnly: boolean): number {
+  const hidden = new Set(publicOnly ? privateIndexes(plan).segments : []);
+  const shows = new Set<number>();
+  plan.segments.forEach((segment, i) => {
+    if (segment.work !== work || hidden.has(i)) return;
+    if (segment.extent !== "COMPLETE" && segment.extent !== "PARTIAL") return;
+    if (segment.delivery === "RECORDING_PLAYED" || plan.sets[segment.set].kind === "soundcheck") return;
+    shows.add(plan.sets[segment.set].show);
+  });
+  return shows.size;
+}
+
+/** The most played public work whose count changes when its private segments are left out. */
+export function workWithPrivateSegments(plan: ArchivePlan): number {
+  let best = -1;
+  let bestCount = -1;
+  plan.works.forEach((work, i) => {
+    if (!work.isPublic) return;
+    const publicCount = countedPlays(plan, i, true);
+    if (publicCount > bestCount && countedPlays(plan, i, false) !== publicCount) [best, bestCount] = [i, publicCount];
+  });
+  return best;
+}

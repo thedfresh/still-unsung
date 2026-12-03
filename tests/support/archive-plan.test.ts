@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LEAK_MARK, planArchive } from "./archive-plan";
+import { countedPlays, LEAK_MARK, planArchive, privateIndexes, workWithPrivateSegments } from "./archive-plan";
 
 describe("the realistic archive plan (HSA-289)", () => {
   const plan = planArchive();
@@ -32,6 +32,30 @@ describe("the realistic archive plan (HSA-289)", () => {
     const publicRecords = [...plan.shows, ...plan.works, ...plan.people, ...plan.bands, ...plan.places].filter((r) => r.isPublic);
     const named = (r: object) => JSON.stringify([(r as { slug: string }).slug, (r as { name?: string }).name, (r as { title?: string }).title]);
     expect(publicRecords.some((r) => marked(named(r)))).toBe(false);
+  });
+
+  it("links private records from public pages", () => {
+    const { shows, sets, segments, works, bands, places, people, members } = plan;
+    const publicShow = (i: number) => shows[i].isPublic;
+    // A public segment, in a public set of a public show, that uses a private work.
+    expect(segments.some((s) => s.isPublic && s.work !== null && !works[s.work].isPublic && sets[s.set].isPublic && publicShow(sets[s.set].show))).toBe(true);
+    expect(shows.some((s) => s.isPublic && !bands[s.band].isPublic)).toBe(true);
+    expect(shows.some((s) => s.isPublic && s.place !== null && !places[s.place].isPublic)).toBe(true);
+    expect(members.some((m) => bands[m.band].isPublic && !people[m.person].isPublic)).toBe(true);
+  });
+
+  it("lists private sets and segments, and a work whose count they change", () => {
+    const hidden = privateIndexes(plan);
+    expect(hidden.sets.length).toBeGreaterThan(0);
+    expect(hidden.segments.length).toBeGreaterThan(0);
+    // A segment under a private show is private, though its own flag is public.
+    const underPrivateShow = hidden.segments.some((i) => plan.segments[i].isPublic && !plan.shows[plan.sets[plan.segments[i].set].show].isPublic);
+    expect(underPrivateShow).toBe(true);
+    const work = workWithPrivateSegments(plan);
+    expect(work).toBeGreaterThanOrEqual(0);
+    expect(plan.works[work].isPublic).toBe(true);
+    expect(countedPlays(plan, work, true)).toBeGreaterThan(0);
+    expect(countedPlays(plan, work, true)).toBeLessThan(countedPlays(plan, work, false));
   });
 
   it("has the hard cases", () => {

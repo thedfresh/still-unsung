@@ -9,7 +9,7 @@ import { getPublicWorkPage, publicWorkExists } from "@/lib/data/public/work";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
 import { getPrisma } from "@/lib/db";
 import { FLAG_GATED_FIELDS, PRIVATE_FIELDS } from "@/lib/visibility/private-fields";
-import { LEAK_MARK } from "../support/archive-plan";
+import { countedPlays, LEAK_MARK, privateIndexes, workWithPrivateSegments } from "../support/archive-plan";
 import { pageLoads } from "../support/page-loads";
 import { seedRealisticArchive, type RealisticArchive } from "../support/realistic-seed";
 import { resetDatabase } from "../support/reset-database";
@@ -53,29 +53,59 @@ describe("the generated archive", () => {
   });
 });
 
-/** Every key name in a result, to check no private field is selected. */
-function keysOf(value: unknown, into = new Set<string>()): Set<string> {
-  if (Array.isArray(value)) value.forEach((item) => keysOf(item, into));
-  else if (value instanceof Map) [...value.values()].forEach((item) => keysOf(item, into));
-  else if (value && typeof value === "object" && !(value instanceof Date)) {
+/** Visit every key and value of a result, to any depth, through arrays, Sets and Maps. */
+function walk(value: unknown, visit: (key: string, item: unknown) => void): void {
+  if (Array.isArray(value) || value instanceof Set) [...value].forEach((item) => walk(item, visit));
+  else if (value instanceof Map) {
+    for (const [key, item] of value) {
+      if (typeof key === "string") visit(key, item);
+      walk(item, visit);
+    }
+  } else if (value && typeof value === "object" && !(value instanceof Date)) {
     for (const [key, item] of Object.entries(value)) {
-      into.add(key);
-      keysOf(item, into);
+      visit(key, item);
+      walk(item, visit);
     }
   }
+}
+
+/** Every key name in a result, to check no private field is selected. */
+function keysOf(value: unknown, into = new Set<string>()): Set<string> {
+  walk(value, (key) => into.add(key));
   return into;
 }
+
+/** Every value of an `id` key in a result. */
+function idsOf(value: unknown): Set<number> {
+  const ids = new Set<number>();
+  walk(value, (key, item) => {
+    if (key === "id" && typeof item === "number") ids.add(item);
+  });
+  return ids;
+}
+
+/** The text of a result, with a Map as its entries and a Set as its values. */
+const textOf = (result: unknown) =>
+  JSON.stringify(result, (_key, value) => (value instanceof Map ? [...value.entries()] : value instanceof Set ? [...value] : value)) ?? "";
 
 /** The private fields no page may select, not even a null. The gated ones are checked by value. */
 const NEVER_SELECTED = Object.values(PRIVATE_FIELDS)
   .flat()
   .filter((field) => !Object.keys(FLAG_GATED_FIELDS).some((gated) => gated.endsWith(`.${field}`)));
 
+/** The IDs of every private set and segment (and everything under a private set, show or segment). They carry no marker. */
+function hiddenIds(): Set<number> {
+  const hidden = privateIndexes(archive.plan);
+  return new Set([...hidden.sets.map((i) => archive.ids.sets[i]), ...hidden.segments.map((i) => archive.ids.segments[i])]);
+}
+
 function expectNoLeak(name: string, result: unknown) {
-  const text = JSON.stringify(result, (_key, value) => (value instanceof Map ? [...value.entries()] : value)) ?? "";
-  expect(text.toLowerCase().includes(LEAK_MARK), `${name}: a private record or value is in the result`).toBe(false);
+  expect(textOf(result).toLowerCase().includes(LEAK_MARK), `${name}: a private record or value is in the result`).toBe(false);
   const keys = keysOf(result);
   for (const field of NEVER_SELECTED) expect(keys.has(field), `${name}: the private field ${field} is in the result`).toBe(false);
+  const hidden = hiddenIds();
+  const leaked = [...idsOf(result)].filter((id) => hidden.has(id));
+  expect(leaked, `${name}: the ID of a private set or segment is in the result`).toEqual([]);
 }
 
 describe("the leak test", () => {
@@ -105,6 +135,15 @@ describe("the leak test", () => {
     for (const i of every(plan.people, 7)) expectNoLeak(plan.people[i].slug, await getPublicPersonPage(plan.people[i].slug, 1, timing.db));
     for (const i of every(plan.places, 6)) expectNoLeak(plan.places[i].slug, await getPublicPlacePage(plan.places[i].slug, 1, timing.db));
   }, 180_000);
+
+  it("counts only the public segments of a work on its song page", async () => {
+    const { plan, ids } = archive;
+    const index = workWithPrivateSegments(plan);
+    const expected = countedPlays(plan, index, true);
+    expect(expected).toBeLessThan(countedPlays(plan, index, false));
+    const page = await getPublicWorkPerformances(ids.works[index], 1, timing.db);
+    expect(page.total).toBe(expected);
+  });
 
   it("answers a private record as missing", async () => {
     const { plan } = archive;

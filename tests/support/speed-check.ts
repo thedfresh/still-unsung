@@ -68,6 +68,8 @@ export async function measurePage(
     const durations = timing.stop();
     runs.push({ queries: durations.length, dbMs: durations.reduce((a, b) => a + b, 0), slowestMs: Math.max(0, ...durations), wallMs });
   }
+  // A page load with no query means the query log is broken, and every number here is false.
+  if (runs.some((run) => run.queries === 0)) throw new Error(`${name}: the page load recorded 0 queries, so the query log is broken`);
   const result = {
     name,
     kind,

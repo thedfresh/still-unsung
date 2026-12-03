@@ -11,10 +11,11 @@ import { getPublicShowSources } from "@/lib/data/public/show-sources";
 import { getPublicWorkPage, listPublicWorkAddresses } from "@/lib/data/public/work";
 import { listPublicSongs } from "@/lib/data/public/work-list";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
-import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
+import { PLAIN_SHOW_LIST, monthDayText } from "@/lib/shows/show-list";
 import { personListParamsSchema } from "@/lib/validation/people-list";
 import { placeListParamsSchema } from "@/lib/validation/place-list";
 import { parseQuery, songListParamsSchema } from "@/lib/validation/song-list";
+import { LEAK_MARK } from "./archive-plan";
 import type { RealisticArchive } from "./realistic-seed";
 
 /**
@@ -57,6 +58,9 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
   const band = plan.bands.findIndex((b) => b.isPublic);
   const person = plan.people.findIndex((p, i) => p.isPublic && archive.plan.members.some((m) => m.person === i));
   const songs = parseQuery(songListParamsSchema, {});
+  // The home page asks for the shows on one day of the year: pick the day of a public, fully dated show.
+  const dated = plan.shows.find((s) => s.isPublic && s.month !== null && s.day !== null)!;
+  const today = monthDayText({ month: dated.month!, day: dated.day! });
 
   const showPage = async (slug: string, view: "show" | "details" | "sources") => {
     const show = await getPublicShow(slug, db);
@@ -75,7 +79,10 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
   };
 
   return [
-    { name: "Home and the show list", kind: "pass", load: async () => [await listPublicShows(PLAIN_SHOW_LIST, db), await listPublicShowYears(db)] },
+    { name: "Home page (shows on this day)", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, on: today }, db) },
+    { name: "Show list", kind: "pass", load: async () => [await listPublicShows(PLAIN_SHOW_LIST, db), await listPublicShowYears(db)] },
+    { name: "Show list, filtered by a band", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, band: [plan.bands[band].slug] }, db) },
+    { name: "Show list, filtered by a person", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, who: plan.people[person].name }, db) },
     { name: "Year page (1980)", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, date: "1980" }, db) },
     { name: `Show page, Show view (${shows[0][1]} segments)`, kind: "record", load: () => showPage(biggestShow.slug, "show") },
     { name: "Show page, Show view (typical)", kind: "record", load: () => showPage(typicalShow.slug, "show") },
@@ -83,14 +90,17 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Show page, Sources view", kind: "record", load: () => showPage(biggestShow.slug, "sources") },
     { name: "Show page, year-only show", kind: "record", load: () => showPage(yearOnlyShow.slug, "show") },
     { name: "Song list", kind: "pass", load: () => listPublicSongs(songs, db) },
+    { name: "Song list, searched for the leak text", kind: "pass", load: () => listPublicSongs(parseQuery(songListParamsSchema, { q: LEAK_MARK }), db) },
     { name: `Song page, most played (${works[0][1]} segments)`, kind: "record", load: () => workPage(busiestWork) },
     { name: "Song page, typical", kind: "record", load: () => workPage(typicalWork) },
     { name: "Place list", kind: "pass", load: async () => [await listPublicPlaces(parseQuery(placeListParamsSchema, {}), db), await listPublicPlaceRoots(db)] },
+    { name: "Place list, searched for the leak text", kind: "pass", load: () => listPublicPlaces(parseQuery(placeListParamsSchema, { q: LEAK_MARK }), db) },
     { name: "Place page (a venue)", kind: "record", load: () => getPublicPlacePage(plan.places[venue].slug, 1, db) },
     { name: "Place page (the country)", kind: "record", load: () => getPublicPlacePage(plan.places[0].slug, 1, db) },
     { name: "Band list", kind: "pass", load: () => listPublicBands(db) },
     { name: "Band page", kind: "record", load: () => getPublicBandPage(plan.bands[band].slug, 1, db) },
     { name: "People list", kind: "pass", load: () => listPublicPeople(parseQuery(personListParamsSchema, {}), db) },
+    { name: "People list, searched for the leak text", kind: "pass", load: () => listPublicPeople(parseQuery(personListParamsSchema, { q: LEAK_MARK }), db) },
     { name: "Person page", kind: "record", load: () => getPublicPersonPage(plan.people[person].slug, 1, db) },
     {
       name: "Sitemap",
