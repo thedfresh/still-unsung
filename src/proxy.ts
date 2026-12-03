@@ -42,14 +42,17 @@ const GONE_PAGE = "/gone";
 
 /**
  * The 410 for a deleted record, with the removed page as its body. A rewrite cannot carry the
- * status to a page (Next.js sends 200), so the proxy reads the page from this server, with the
- * request's own headers (a staging password too), and sends it with 410. If that read fails, a
- * short page stands in.
+ * status to a page (Next.js sends 200), so the proxy reads the page from this server over plain
+ * http, with only the request's cookie (never its forwarding or upgrade headers), within two
+ * seconds, and sends it with 410. If that read fails, a short page stands in.
  */
 async function goneResponse(request: NextRequest): Promise<NextResponse> {
   const headers = { "content-type": "text/html; charset=utf-8" };
   try {
-    const page = await fetch(new URL(GONE_PAGE, request.url), { headers: request.headers, cache: "no-store" });
+    const url = new URL(GONE_PAGE, request.url);
+    url.protocol = "http:";
+    const cookie = request.headers.get("cookie");
+    const page = await fetch(url, { headers: cookie ? { cookie } : {}, cache: "no-store", signal: AbortSignal.timeout(2000) });
     if (page.ok) return new NextResponse(await page.text(), { status: 410, headers });
   } catch {
     // Fall through to the short page.
