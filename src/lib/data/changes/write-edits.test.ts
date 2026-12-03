@@ -25,6 +25,13 @@ describe("mapDbError (HSA-170)", () => {
     expect(error.message).toContain('SubjectKind "brand" already exists');
   });
 
+  it("maps the nesting check to a plain refusal", () => {
+    const raw = new Error('new row for relation "segments" violates check constraint "segments_not_nested_check"');
+    const error = mapDbError(raw, 3, edit({}, { type: "Segment" })) as AppError;
+    expect(error.code).toBe("invalid_input");
+    expect(error.message).toBe("Edit 3: a segment cannot be nested.");
+  });
+
   it("keeps the general message for a duplicate in another table", () => {
     const error = mapDbError({ code: "P2002" }, 1, edit({ key: "k" }, { type: "Source" })) as AppError;
     expect(error.message).toContain("a value that must be unique is already taken");

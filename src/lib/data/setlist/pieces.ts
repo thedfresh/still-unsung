@@ -12,9 +12,10 @@ export interface ImprovisedPiece {
 
 /**
  * The improvised pieces of one set, read from its flat rows (item 148; architecture 2.10
- * `readingView`). A piece ends at its last stretch; a song after it is an ordinary row. A piece is a work with at least two stretches inside one run, a segment of
+ * `readingView`). A piece is a work with at least two stretches inside one run, a segment of
  * another work between them, and at least one stretch spoken (a recited stretch, not a song
- * that comes back). At Lupo's, Independence Day alternates with Sugaree in one run. Pure.
+ * that comes back). A piece ends at its last stretch; a song after it is an ordinary row.
+ * At Lupo's, Independence Day alternates with Sugaree in one run. Pure.
  */
 export function improvisedPieces(rows: readonly PublicSegment[]): ImprovisedPiece[] {
   const out: ImprovisedPiece[] = [];

@@ -726,7 +726,7 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   (`flatRows`, and `forShow` for one show), `runs` finds the stretches joined by "runs into", and
   `improvisedPieces` finds the pieces for the reading view: a work with two or more stretches in
   one run, another song woven between them and at least one stretch spoken. A piece shows from
-  its first stretch to the end of its run. No other code may nest rows or read a parent.
+  its first stretch to its last stretch. A song after the last stretch is an ordinary row. No other code may nest rows or read a parent.
   (test: `tests/db/setlist.test.ts`, `src/lib/data/setlist/runs.test.ts`,
   `tests/db/constraints.test.ts`)
 - **Hidden segments keep the structure.** The layer reads a private segment's order and join mark
