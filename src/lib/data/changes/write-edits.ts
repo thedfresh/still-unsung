@@ -3,8 +3,11 @@ import { withType, type Row } from "@/lib/changes/labels";
 import { countList } from "@/lib/changes/readout";
 import { isList, MODEL, modelInfo, usesEntityPublicFlag } from "@/lib/content-access";
 import { shownNamesProblem, type FieldValue, type ParsedEdit } from "@/lib/validation/content";
+import { baseSlugOf, followSlug } from "@/lib/data/addresses/follow";
 import { keepOldPath } from "@/lib/data/addresses/keep-old";
+import { followsSlugRule } from "@/lib/data/addresses/slugs";
 import { rewriteBacklinks } from "@/lib/data/backlinks";
+import { NamedPlaces } from "@/lib/data/changes/place-slugs";
 import { placeSegment } from "@/lib/data/changes/placement";
 import { readDerived, type DerivedLinks } from "@/lib/data/changes/derived";
 import { delegateOf, labelRow, readRow, type Tx } from "@/lib/data/changes/rows";
@@ -166,6 +169,8 @@ async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
   }
   const created = await delegateOf(tx, edit.type).create({ data });
   const id = created.id as number;
+  // Rule 8: a new record gets its slug by its rule. Only an undo names a slug: it brings the old one back.
+  if (followsSlugRule(edit.type) && !("slug" in values)) await followSlug(tx, edit.type, id, undefined);
   const after = (await readRow(tx, edit.type, id)) ?? JSON.parse(JSON.stringify(created));
   if (edit.type === "Credit") await checkCreditPassage(tx, index, after);
   if (edit.type === "Work") checkWorkNames(index, after);
@@ -182,12 +187,16 @@ async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
   const entityFlag = usesEntityPublicFlag(edit.type);
   const { isPublic, ...others } = values;
   const columns = entityFlag ? others : values;
+  const slugKind = followsSlugRule(edit.type) && !("slug" in values) ? edit.type : null;
+  const baseBefore = slugKind ? await baseSlugOf(tx, slugKind, id) : undefined;
   const result = await delegateOf(tx, edit.type).updateMany({
     where: { id, rev: edit.rev },
     data: { ...columns, rev: { increment: 1 } },
   });
   if (result.count !== 1 || !before) throw new ConflictAbort([{ index, type: edit.type, id, expectedRev: edit.rev as number, current: before, proposed: edit.fields }]);
   if (entityFlag && typeof isPublic === "boolean") await tx.entity.update({ where: { id }, data: { isPublic } });
+  // Rule 8: the slug follows the date and label, or the name, when they changed.
+  if (slugKind) await followSlug(tx, slugKind, id, baseBefore);
   const after = (await readRow(tx, edit.type, id)) as Row;
   if (edit.type === "Credit") await checkCreditPassage(tx, index, after);
   if (edit.type === "Work") checkWorkNames(index, after);
@@ -301,16 +310,19 @@ async function orderDeletes(tx: Tx, deletes: Indexed): Promise<Indexed> {
 export async function writeEdits(tx: Tx, edits: ParsedEdit[]): Promise<AppliedItem[]> {
   const refIds = new Map<string, number>();
   const items: AppliedItem[] = [];
+  const named = new NamedPlaces();
   const all: Indexed = [...edits.entries()];
   const order = [...all.filter(([, e]) => e.op !== "delete"), ...(await orderDeletes(tx, all.filter(([, e]) => e.op === "delete")))];
   for (const [index, edit] of order) {
     try {
       if (edit.op === "delete") {
+        await named.note(tx, index, edit, {});
         items.push(await deleteRecord(tx, index, edit));
         continue;
       }
       const resolved = resolveRefs(edit.type, edit.fields, refIds);
       const values = edit.placement ? await placeSegment(tx, index, edit.placement, resolved, refIds) : resolved;
+      await named.note(tx, index, edit, values);
       const item = edit.op === "create" ? await createRecord(tx, index, edit, values) : await updateRecord(tx, index, edit, values);
       if (edit.ref !== undefined) refIds.set(edit.ref, item.id);
       items.push(item);
@@ -318,5 +330,7 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[]): Promise<AppliedIt
       throw mapDbError(err, index, edit);
     }
   }
+  // Rule 8 for places: a place's slug follows its latest name.
+  await named.follow(tx, items);
   return items;
 }

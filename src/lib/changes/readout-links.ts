@@ -1,6 +1,7 @@
 import { modelInfo } from "@/lib/content-access";
 import { withType } from "@/lib/changes/labels";
-import type { LinkInfo, ReadoutItem } from "@/lib/changes/readout";
+import type { LinkInfo, ReadoutField, ReadoutItem } from "@/lib/changes/readout";
+import { pathFor } from "@/lib/data/addresses/paths";
 import { parseId } from "@/lib/ids";
 import { adminHref } from "@/lib/record-links";
 
@@ -31,6 +32,19 @@ export function fieldLink(item: ReadoutItem, field: string, value: unknown, link
   const href = adminHref(link.type, value);
   if (!href) return null;
   return { text: link.isNew || targetType(item.type, field) === "Entity" ? withType(link.type, link.label) : link.name, href };
+}
+
+/**
+ * Add a slug to the fields as the address it gives (rule 8, HSA-299): the new address, and the
+ * old one it leaves, which forwards to it. False, with nothing added, for a type with no address.
+ */
+export function pushAddress(fields: ReadoutField[], type: string, from: unknown, to: unknown): boolean {
+  const now = pathFor(type, typeof to === "string" ? to : null);
+  const was = pathFor(type, typeof from === "string" ? from : null);
+  if (!now && !was) return false;
+  if (!was) fields.push({ name: "address", value: now as string });
+  else fields.push({ name: "address", was: `${was} (forwards to the new address)`, now: now ?? "none", overwrite: true });
+  return true;
 }
 
 /** The `links` part of a field: nothing when no value in it links. */

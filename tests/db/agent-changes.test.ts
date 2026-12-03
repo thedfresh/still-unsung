@@ -400,14 +400,16 @@ describe("what an agent may not do", () => {
     const preview = await previewChanges(agentId, {
       evidence: evidence(),
       edits: [
-        { op: "create", type: "Show", fields: { dateYear: 1991, slug: "dup" } },
+        { op: "create", type: "Show", fields: { dateYear: 1991 } },
+        { op: "create", type: "WorkKind", fields: { name: "Invented kind" } },
         { op: "update", type: "Show", id: show.id, rev: show.rev, fields: { timeLabel: "Late" } },
       ],
     });
-    // A unique slug gets taken before the apply.
-    await db.show.update({ where: { id: show.id }, data: { slug: "dup" } });
+    // A unique name gets taken before the apply. (A slug is never typed: HSA-299.)
+    await db.workKind.create({ data: { name: "Invented kind" } });
     await expect(applyChanges(agentId, preview.token as string)).rejects.toMatchObject({ code: "conflict" });
     expect(await db.show.count()).toBe(1);
+    expect((await db.show.findUniqueOrThrow({ where: { id: show.id } })).timeLabel).toBeNull();
   });
 });
 

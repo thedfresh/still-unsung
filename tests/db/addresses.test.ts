@@ -28,10 +28,11 @@ async function makeShow(slug: string, year: number, month: number, day: number):
   return id;
 }
 
-async function rename(id: number, slug: string): Promise<void> {
+/** Rename a band through the save. Its slug follows the name (HSA-299): "Second Name" gives `second-name`. */
+async function rename(id: number, name: string): Promise<void> {
   const band = await db.band.findUniqueOrThrow({ where: { id } });
   const result = await saveAdminChanges(
-    { edits: [{ op: "update", type: "Band", id, rev: band.rev, fields: { slug } }], evidence: { ownKnowledge: true } },
+    { edits: [{ op: "update", type: "Band", id, rev: band.rev, fields: { name } }], evidence: { ownKnowledge: true } },
     asAdmin,
   );
   expect(result.status).toBe("saved");
@@ -60,8 +61,8 @@ describe("resolve: records", () => {
 describe("resolve: old addresses", () => {
   it("forwards the first address of a record renamed twice in one hop", async () => {
     const id = await makeBand("first-name");
-    await rename(id, "second-name");
-    await rename(id, "third-name");
+    await rename(id, "Second Name");
+    await rename(id, "Third Name");
     const expected = { type: "redirect", status: 301, to: "/bands/third-name" };
     expect(await resolve("/bands/first-name", db)).toEqual(expected);
     expect(await resolve("/bands/second-name", db)).toEqual(expected);
@@ -70,8 +71,8 @@ describe("resolve: old addresses", () => {
 
   it("answers a path the record takes back with the record, not a loop", async () => {
     const id = await makeBand("name-a");
-    await rename(id, "name-b");
-    await rename(id, "name-a");
+    await rename(id, "Name B");
+    await rename(id, "Name A");
     expect(await resolve("/bands/name-a", db)).toMatchObject({ type: "record", id });
     expect(await resolve("/bands/name-b", db)).toEqual({ type: "redirect", status: 301, to: "/bands/name-a" });
   });

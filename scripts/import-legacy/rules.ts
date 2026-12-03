@@ -48,12 +48,8 @@ export function normalizeName(text: string): string {
     .trim();
 }
 
-/** "Bill Gallagher" becomes "bill-gallagher" (item 42). */
-export function slugify(text: string): string {
-  return normalizeName(text)
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
+/** "Bill Gallagher" becomes "bill-gallagher" (item 42). The one rule is the addresses module's (HSA-299). */
+export { slugify } from "../../src/lib/data/addresses/slugs.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Credits (item 98)

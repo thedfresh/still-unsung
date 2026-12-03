@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AGENT_FORBIDDEN_FIELDS, isUpdatable, MODEL, modelInfo, SYSTEM_FIELDS, writeRefusal } from "@/lib/content-access";
+import { followsSlugRule } from "@/lib/data/addresses/slugs";
 import type { FieldInfo } from "@/lib/content-model-types";
 import { AppError } from "@/lib/errors";
 
@@ -193,6 +194,11 @@ export function parseEdits(input: unknown, path: "MCP" | "ADMIN" = "MCP"): Parse
         problems[`${prefix}.fields.${name}`] = [`The tools never set ${type}.${name}. ${owner}`];
       }
       return;
+    }
+    // Rule 8: a slug follows its rule and is never typed, by the admin or by an agent.
+    if (followsSlugRule(type) && Object.hasOwn(sent, "slug")) {
+      const follows = type === "Show" ? "the show's date and time label" : "the record's name";
+      return void (problems[`${prefix}.fields.slug`] = [`A slug is never typed. The save sets it from ${follows}, and keeps the old address.`]);
     }
     const problemCount = Object.keys(problems).length;
     const placement = edit.data.op === "create" ? placementOf(edit.data, type, `${prefix}`, created, problems) : undefined;

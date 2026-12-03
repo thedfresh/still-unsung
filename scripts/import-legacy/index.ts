@@ -16,6 +16,7 @@ import { flushEvidence, flushNotes, importLinks, importRecordingCandidates } fro
 import { importLineups } from "./step-lineups.ts";
 import { importBands, importPeople, importPlaces } from "./step-people.ts";
 import { importSegments } from "./step-segments.ts";
+import { importSlugs } from "./step-slugs.ts";
 import { importInterviews, importShows } from "./step-shows.ts";
 import { importWorks } from "./step-works.ts";
 
@@ -73,6 +74,8 @@ export async function runImport(options: ImportOptions): Promise<{ unaccounted: 
   await importLinks(ctx);
   await importAlbums(ctx);
   await flushEvidence(ctx);
+  // 7a. Slugs by the save's rule (HSA-299); the old slugs are already in the addresses.
+  await importSlugs(ctx);
   // 7 and 8. Notes with their backlinks, then the addresses.
   await flushNotes(ctx);
   ctx.line("Creation dates", `${await applyCreatedDates(ctx)} records carry the old created_at`);
