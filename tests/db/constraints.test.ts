@@ -26,7 +26,8 @@ async function makeWork(title = "Title") {
 }
 
 async function makeShow(data: Record<string, unknown> = {}) {
-  return prisma.show.create({ data: { id: await entity("SHOW"), ...data } as never });
+  const showType = await prisma.showType.findFirstOrThrow();
+  return prisma.show.create({ data: { id: await entity("SHOW"), showTypeId: showType.id, ...data } as never });
 }
 
 async function makeSet(showId: number) {
@@ -97,25 +98,18 @@ describe("exactly-one and at-least-one rules", () => {
 });
 
 describe("self references", () => {
-  it("a place or a segment cannot be its own parent", async () => {
+  it("a place cannot be its own parent", async () => {
     const place = await prisma.place.create({ data: { id: await entity("PLACE") } });
     await expectDatabaseRefuses(prisma.place.update({ where: { id: place.id }, data: { parentId: place.id } }));
-    const set = await makeSet((await makeShow()).id);
-    const segment = await prisma.segment.create({
-      data: { id: await entity("SEGMENT"), setId: set.id, sortKey: "a0" },
-    });
-    await expectDatabaseRefuses(prisma.segment.update({ where: { id: segment.id }, data: { parentId: segment.id } }),);
   });
 });
 
-describe("no nested segments (data-model item 148, HSA-294)", () => {
-  it("refuses a segment with a parent, on create and on update", async () => {
-    const set = await makeSet((await makeShow()).id);
-    const first = await prisma.segment.create({ data: { id: await entity("SEGMENT"), setId: set.id, sortKey: "a0" } });
-    await expectDatabaseRefuses(prisma.segment.create({ data: { id: await entity("SEGMENT"), setId: set.id, sortKey: "a1", parentId: first.id } }), "segments_not_nested_check");
-    const second = await prisma.segment.create({ data: { id: await entity("SEGMENT"), setId: set.id, sortKey: "a2" } });
-    await expectDatabaseRefuses(prisma.segment.update({ where: { id: second.id }, data: { parentId: first.id } }), "segments_not_nested_check");
-    expect((await prisma.segment.findUniqueOrThrow({ where: { id: second.id } })).parentId).toBeNull();
+describe("every show has a type (Q5)", () => {
+  it("refuses a show with no show type", async () => {
+    const id = await entity("SHOW");
+    await expectDatabaseRefuses(prisma.$executeRawUnsafe(`INSERT INTO shows (id, "updatedAt") VALUES ($1, now())`, id), "showTypeId");
+    const show = await makeShow();
+    await expectDatabaseRefuses(prisma.$executeRawUnsafe(`UPDATE shows SET "showTypeId" = NULL WHERE id = $1`, show.id), "showTypeId");
   });
 });
 

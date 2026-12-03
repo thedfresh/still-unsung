@@ -53,7 +53,7 @@ const UNCOUNTED_SET_TYPE: Prisma.SetWhereInput = { setType: { includeInStats: fa
 export function countedShowWhere(): Prisma.ShowWhereInput {
   return allOf(visibleWhere("show"), {
     status: "TOOK_PLACE",
-    OR: [{ showTypeId: null }, { showType: { includeInStats: true } }],
+    showType: { includeInStats: true },
     lineup: { none: HUNTER_ABSENT },
   });
 }

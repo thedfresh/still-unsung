@@ -230,7 +230,7 @@ export class Ctx {
   readonly placeByVenue = new Map<number, { placeId: number; nameId: number | null }>();
   /** Venues whose old context names a festival: old venue id to the festival name (plan, Venue). */
   /** Interview shows (item 96), handled after the segments exist. */
-  readonly interviewShows: Array<{ oldId: number; displayDate: string | null; showTypeId: number | null }> = [];
+  readonly interviewShows: Array<{ oldId: number; displayDate: string | null; showTypeId: number }> = [];
   readonly festivalByVenue = new Map<number, string>();
   readonly workBySong = new Map<number, number>();
   /** Works by others from the reviewed list's OUTSIDE_WORKS, by key (review list 03). */

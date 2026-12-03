@@ -11,7 +11,9 @@ const SET_TYPE_NAMES = [
   "Set", "Set 1", "Set 2", "Set 3", "Encore", "Encore 2", "Soundcheck",
   "Guest Appearance", "Studio Session", "Reading",
 ];
-const SHOW_TYPE_NAMES = ["Public Performance", "Studio Session", "Interview"];
+/** Q5: a show with no old type (the spurious shows) gets this one. */
+export const DEFAULT_SHOW_TYPE = "Public Performance";
+const SHOW_TYPE_NAMES = [DEFAULT_SHOW_TYPE, "Studio Session", "Interview"];
 const WORK_KINDS: Array<{ name: string; tickedByDefault: boolean }> = [
   { name: "song", tickedByDefault: true },
   { name: "instrumental", tickedByDefault: true },

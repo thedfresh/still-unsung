@@ -124,12 +124,11 @@ function removedChange(found: Owner, set: DraftSet): Change {
   return { key: old.key, kind: "removed", title, lines, edits, needs };
 }
 
-/** The changes of one set's segments. A stored segment that moved gets a new sort key and parent. */
+/** The changes of one set's segments. A stored segment that moved gets a new sort key. */
 function segmentChanges(ctx: Context, oldSet: DraftSet | null, set: DraftSet, setRef: number | { ref: string }, setNeeds: string[], workKindId: number | null): Change[] {
   // The sort keys of a group come from the same set only: a row that crossed a setbreak gets a new key.
   const baseOf = new Map((oldSet?.segments ?? []).map((s) => [s.key, s]));
   const numbers = numberSegments(set.segments);
-  const newKeys = new Set(set.segments.filter((s) => s.id === null).map((s) => s.key));
   const groups = new Map<string | null, DraftSegment[]>();
   for (const segment of set.segments.filter((s) => !s.removed)) groups.set(segment.parentKey, [...(groups.get(segment.parentKey) ?? []), segment]);
   const sortKeys = new Map<string, string>();
@@ -157,9 +156,7 @@ function segmentChanges(ctx: Context, oldSet: DraftSet | null, set: DraftSet, se
     const tooLong = segment.values.summary.trim().length > SUMMARY_LIMIT;
     const error = rowError(segment, state, workKindId) ?? (tooLong ? `The summary may have at most ${SUMMARY_LIMIT} characters.` : orderError);
     const workEdits: Edit[] = state === "newWork" && workKindId !== null ? [{ op: "create", type: "Work", ref: `work-${segment.key}`, fields: { title: segment.workLabel, workKindId } }] : [];
-    const parentNew = segment.parentKey !== null && newKeys.has(segment.parentKey);
-    const parentRef = segment.parentKey === null ? null : parentNew ? { ref: segment.parentKey } : Number(segment.parentKey.slice(4));
-    const needs = [...setNeeds, ...(parentNew ? [segment.parentKey!] : [])];
+    const needs = setNeeds;
     const sortKey = sortKeys.get(segment.key) ?? "";
     if (!old) {
       const values = Object.fromEntries(Object.entries(segmentValues(segment.values)).filter(([, v]) => v !== null && v !== "STOPS" && v !== "COMPLETE"));
@@ -172,7 +169,7 @@ function segmentChanges(ctx: Context, oldSet: DraftSet | null, set: DraftSet, se
         kind: "new",
         title,
         lines: [{ field: "Place in the set", before: null, after: number }, ...lines],
-        edits: [...workEdits, { op: "create", type: "Segment", ref: segment.key, fields: { setId: setRef, sortKey, ...(parentRef === null ? {} : { parentId: parentRef }), ...values, ...workRef } }],
+        edits: [...workEdits, { op: "create", type: "Segment", ref: segment.key, fields: { setId: setRef, sortKey, ...values, ...workRef } }],
         needs,
         ...(error ? { error } : {}),
       });
@@ -182,9 +179,8 @@ function segmentChanges(ctx: Context, oldSet: DraftSet | null, set: DraftSet, se
     const before = segmentValues(old.values);
     const fields = Object.fromEntries(Object.entries(wanted).filter(([name, value]) => value !== before[name]));
     const changedSet = found!.set.key !== set.key;
-    const moved = segment.parentKey !== old.parentKey || sortKey !== old.sortKey || changedSet;
+    const moved = sortKey !== old.sortKey || changedSet;
     if (sortKey !== old.sortKey) fields.sortKey = sortKey;
-    if (segment.parentKey !== old.parentKey) fields.parentId = parentRef;
     if (changedSet) fields.setId = setRef;
     if (workEdits.length > 0) fields.workId = { ref: `work-${segment.key}` };
     if (Object.keys(fields).length === 0) continue;

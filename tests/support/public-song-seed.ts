@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { query } from "./auth-fixtures";
-import { addNote, addSegment, addSet, entity, listValue, row } from "./show-builder";
+import { addNote, addSegment, addSet, entity, listValue, row, showTypeId } from "./show-builder";
 
 /**
  * Invented works and shows for the song page tests (HSA-252), written with plain SQL so the
@@ -54,7 +54,7 @@ async function work(lists: Lists, title: string, slug: string | null, over: { is
 
 async function show(lists: Lists, slug: string, month: number, songs: { workId: number; extent?: string; delivery?: string; soundcheck?: boolean; isPublic?: boolean }[], over: { isPublic?: boolean; place?: string } = {}) {
   const showId = await entity("SHOW", over.isPublic ?? true);
-  await row("shows", ["id", "slug", "dateYear", "dateMonth", "dateDay"], [showId, slug, 1978, month, 1]);
+  await row("shows", ["id", "slug", "dateYear", "dateMonth", "dateDay", "showTypeId"], [showId, slug, 1978, month, 1, await showTypeId()]);
   const sets = new Map<number, number>();
   const ids: number[] = [];
   for (const [i, song] of songs.entries()) {

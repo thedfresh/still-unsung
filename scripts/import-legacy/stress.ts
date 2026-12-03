@@ -17,10 +17,10 @@ type Resolved = string;
 async function leadSingers(ctx: Ctx): Promise<StressResult> {
   const segments = await ctx.db.segment.findMany({
     where: { workId: { not: null }, OR: [{ delivery: null }, { delivery: { not: "SPOKEN" } }] },
-    select: { id: true, workId: true, legacyId: true, set: { select: { show: { select: { bandId: true } } } } },
+    select: { id: true, workId: true, legacyId: true },
   });
   const entries = await ctx.db.vocalEntry.findMany({ where: { role: "LEAD" }, select: { segmentId: true, personId: true } });
-  const singers = await ctx.db.workSinger.findMany({ select: { workId: true, bandId: true, personId: true } });
+  const singers = await ctx.db.workSinger.findMany({ select: { workId: true, personId: true } });
   const leadBySegment = new Map<number, Set<Resolved>>();
   for (const entry of entries) leadBySegment.set(entry.segmentId, (leadBySegment.get(entry.segmentId) ?? new Set()).add(String(entry.personId)));
   const singersByWork = new Map<number, typeof singers>();
@@ -30,9 +30,8 @@ async function leadSingers(ctx: Ctx): Promise<StressResult> {
   const newSingers = (segment: (typeof segments)[number]): Set<Resolved> => {
     const own = leadBySegment.get(segment.id);
     if (own) return own;
-    const defaults = singersByWork.get(segment.workId as number) ?? [];
-    const forBand = defaults.filter((row) => row.bandId !== null && row.bandId === segment.set.show.bandId);
-    const chosen = forBand.length > 0 ? forBand : defaults.filter((row) => row.bandId === null);
+    // Item 121: default singers have no band scope.
+    const chosen = singersByWork.get(segment.workId as number) ?? [];
     return chosen.length > 0 ? new Set(chosen.map((row) => String(row.personId))) : new Set([hunter]);
   };
 
@@ -173,7 +172,7 @@ async function counts(ctx: Ctx): Promise<StressResult> {
     row.total += 1;
     const fragment = segment.extent === "FRAGMENT" || segment.extent === "ABORTED";
     const setType = !segment.set.setType.includeInStats;
-    const showType = segment.set.show.showType ? !segment.set.show.showType.includeInStats : false;
+    const showType = !segment.set.show.showType.includeInStats;
     const spurious = segment.set.show.status !== "TOOK_PLACE";
     if (fragment) row.fragment += 1;
     if (setType) row.setType += 1;

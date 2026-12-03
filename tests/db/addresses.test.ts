@@ -6,6 +6,7 @@ import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
 import { resetDatabase } from "../support/reset-database";
+import { showTypeId } from "../support/show-builder";
 
 const db = getPrisma();
 let admin: CurrentUser;
@@ -23,7 +24,7 @@ async function makeBand(slug: string, isPublic = true): Promise<number> {
 
 async function makeShow(slug: string, year: number, month: number, day: number): Promise<number> {
   const { id } = await db.entity.create({ data: { kind: "SHOW" } });
-  await db.show.create({ data: { id, dateYear: year, dateMonth: month, dateDay: day, slug } });
+  await db.show.create({ data: { id, dateYear: year, dateMonth: month, dateDay: day, slug, showTypeId: await showTypeId() } });
   return id;
 }
 

@@ -13,7 +13,6 @@ import type { EditAttached, EditSegment, ShowEditData } from "./edit-types";
 const segment = (id: number, sortKey: string, extra: Partial<EditSegment> = {}): EditSegment => ({
   id,
   rev: 1,
-  parentId: null,
   sortKey,
   depth: 0,
   number: String(id),

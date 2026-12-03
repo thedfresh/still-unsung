@@ -221,6 +221,12 @@
      "hasDefault": true,
      "default": true
     },
+    "pageText": {
+     "type": "String",
+     "required": false,
+     "list": false,
+     "hasDefault": false
+    },
     "createdAt": {
      "type": "DateTime",
      "required": true,
@@ -358,7 +364,7 @@
     },
     "showTypeId": {
      "type": "Int",
-     "required": false,
+     "required": true,
      "list": false,
      "hasDefault": false,
      "fk": "ShowType"
@@ -538,14 +544,6 @@
      "list": false,
      "hasDefault": false,
      "fk": "Set"
-    },
-    "parentId": {
-     "type": "Int",
-     "required": false,
-     "list": false,
-     "hasDefault": false,
-     "agentReadOnly": true,
-     "fk": "Segment"
     },
     "sortKey": {
      "type": "String",
@@ -2097,13 +2095,6 @@
      "list": false,
      "hasDefault": false,
      "fk": "Work"
-    },
-    "bandId": {
-     "type": "Int",
-     "required": false,
-     "list": false,
-     "hasDefault": false,
-     "fk": "Band"
     },
     "personId": {
      "type": "Int",

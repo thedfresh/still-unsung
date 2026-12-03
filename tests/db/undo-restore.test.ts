@@ -6,6 +6,7 @@ import { addUser } from "@/lib/data/users";
 import { getPrisma } from "@/lib/db";
 import type { CurrentUser } from "@/lib/roles";
 import { resetDatabase } from "../support/reset-database";
+import { showTypeId } from "../support/show-builder";
 
 const db = getPrisma();
 let admin: CurrentUser;
@@ -33,7 +34,7 @@ beforeEach(async () => {
   await db.person.create({ data: { id: personId, name: "Invented Person", key: "invented-person" } });
   showId = await entity("SHOW");
   await db.show.create({
-    data: { id: showId, dateYear: 1978, dateMonth: 7, dateDay: 19, timeLabel: "early", legacyData, orderOnDate: 2 },
+    data: { id: showId, dateYear: 1978, dateMonth: 7, dateDay: 19, timeLabel: "early", legacyData, orderOnDate: 2, showTypeId: await showTypeId() },
   });
   const setId = await entity("SET");
   await db.set.create({ data: { id: setId, showId, position: 1, setTypeId: (await db.setType.findFirstOrThrow()).id } });

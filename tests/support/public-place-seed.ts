@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { query } from "./auth-fixtures";
-import { addNote, entity, listValue } from "./show-builder";
+import { addNote, entity, listValue, showTypeId } from "./show-builder";
 
 /**
  * Invented places and shows for the place page tests (HSA-253), written with plain SQL so the
@@ -59,7 +59,7 @@ async function show(
   await query(
     `INSERT INTO shows (id, slug, "dateYear", "dateMonth", "dateDay", "placeId", "placeNameId", status, "showTypeId", "updatedAt")
      VALUES ($1, $2, $3, $4, 1, $5, $6, $7::"ShowStatus", $8, now())`,
-    [id, slug, year, month, at.placeId, at.placeNameId ?? null, over.status ?? "TOOK_PLACE", over.showTypeId ?? null],
+    [id, slug, year, month, at.placeId, at.placeNameId ?? null, over.status ?? "TOOK_PLACE", over.showTypeId ?? (await showTypeId())],
   );
 }
 

@@ -108,7 +108,7 @@ export async function getShowReview(id: number, db: PrismaClient = getPrisma()):
     billedAs: show.billedAs,
     band: show.band?.name ?? null,
     bandHref: show.bandId !== null ? adminHref("Band", show.bandId) : null,
-    showType: show.showType?.name ?? null,
+    showType: show.showType.name,
     status:
       show.status === "TOOK_PLACE" && certaintyNote(show.statusCertainty) === ""
         ? null

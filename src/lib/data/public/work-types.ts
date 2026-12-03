@@ -89,8 +89,8 @@ export interface PublicWorkPage {
   written: PublicDateParts;
   writtenFor: { name: string; certainty: PublicCertainty } | null;
   credits: PublicCredit[];
-  /** The default lead singers (item 33): a name, or null for "not known", with the band it holds for. */
-  singers: { id: number; name: string | null; band: string | null }[];
+  /** The default lead singers (items 33, 121): a name, or null for "not known". */
+  singers: { id: number; name: string | null }[];
   defaultDelivery: string | null;
   notes: PublicNote[];
   writtenAbout: PublicWrittenAbout[];

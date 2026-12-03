@@ -55,8 +55,6 @@ export function orderSegments(rows: SegmentRow[]): EditSegment[] {
   return list.map((row, index): EditSegment => ({
     id: row.id,
     rev: row.rev,
-    // A set is a flat list (item 148): no segment has a parent.
-    parentId: null,
     sortKey: row.sortKey,
     depth: 0,
     number: String(index + 1),

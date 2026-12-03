@@ -87,9 +87,8 @@ async function Shows({ searchParams }: { searchParams: PageProps<"/admin/shows">
                     {show.band}
                   </RecordLink>
                 ) : null}
-                {show.band && show.showType ? ", " : ""}
-                {show.showType}
-                {!show.band && !show.showType ? "No band or show type" : ""}. {show.setCount} {show.setCount === 1 ? "set" : "sets"},{" "}
+                {show.band ? ", " : ""}
+                {show.showType}. {show.setCount} {show.setCount === 1 ? "set" : "sets"},{" "}
                 {show.segmentCount} {show.segmentCount === 1 ? "segment" : "segments"}.
               </p>
               <p className="flex flex-wrap gap-2">

@@ -8,6 +8,7 @@ import type { CurrentUser, Role } from "@/lib/roles";
 import { seedActors } from "../support/actors";
 import { previewChanges } from "../support/agent-writes";
 import { resetDatabase } from "../support/reset-database";
+import { showTypeId } from "../support/show-builder";
 
 // HSA-299, rule 8: a slug follows its rule, the save sets it, and the old address forwards in one hop.
 
@@ -47,7 +48,7 @@ async function makeBand(name: string, slug: string): Promise<number> {
 
 async function makeShow(date: [number, number | null, number | null], extra: { slug?: string; timeLabel?: string; bandId?: number } = {}): Promise<number> {
   const { id } = await db.entity.create({ data: { kind: "SHOW" } });
-  await db.show.create({ data: { id, dateYear: date[0], dateMonth: date[1], dateDay: date[2], ...extra } });
+  await db.show.create({ data: { id, dateYear: date[0], dateMonth: date[1], dateDay: date[2], showTypeId: await showTypeId(), ...extra } });
   return id;
 }
 

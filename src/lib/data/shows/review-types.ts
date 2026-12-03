@@ -102,7 +102,7 @@ export interface ReviewShow {
   billedAs: string | null;
   band: string | null;
   bandHref: string | null;
-  showType: string | null;
+  showType: string;
   /** Only a status other than "took place", the default. */
   status: string | null;
   timeLabel: string | null;

@@ -1,6 +1,7 @@
 import { addUser } from "@/lib/data/users";
 import type { getPrisma } from "@/lib/db";
 import type { CurrentUser } from "@/lib/roles";
+import { showTypeId } from "./show-builder";
 
 type Db = ReturnType<typeof getPrisma>;
 
@@ -11,7 +12,7 @@ export async function seedAdminSegment(db: Db) {
   const source = await db.entity.create({ data: { kind: "SOURCE" } });
   await db.source.create({ data: { id: source.id, key: "k1", title: "Synthetic notebook" } });
   const show = await db.entity.create({ data: { kind: "SHOW" } });
-  await db.show.create({ data: { id: show.id, dateYear: 1978, dateMonth: 5, dateDay: 23 } });
+  await db.show.create({ data: { id: show.id, dateYear: 1978, dateMonth: 5, dateDay: 23, showTypeId: await showTypeId() } });
   const set = await db.entity.create({ data: { kind: "SET" } });
   await db.set.create({ data: { id: set.id, showId: show.id, position: 1, setTypeId: (await db.setType.findFirstOrThrow()).id } });
   const segment = await db.entity.create({ data: { kind: "SEGMENT" } });

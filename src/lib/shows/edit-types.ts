@@ -9,7 +9,6 @@ export interface EditChoice {
 export interface EditSegment {
   id: number;
   rev: number;
-  parentId: number | null;
   sortKey: string;
   /** How deep it sits: 0 for a top-level segment. */
   depth: number;

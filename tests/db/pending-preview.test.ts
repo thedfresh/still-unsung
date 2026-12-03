@@ -9,17 +9,19 @@ import { resetDatabase } from "../support/reset-database";
 const db = getPrisma();
 const own = { ownKnowledge: true };
 let agentId: string;
+let showTypeId: number;
 
 beforeEach(async () => {
   await resetDatabase(db);
   await seedLists(db);
   agentId = (await addUser({ email: "agent@example.test", role: "AGENT" })).id;
+  showTypeId = (await db.showType.findFirstOrThrow()).id;
 });
 afterAll(async () => {
   await db.$disconnect();
 });
 
-const createShow = (year: number) => ({ op: "create", type: "Show", fields: { dateYear: year } });
+const createShow = (year: number) => ({ op: "create", type: "Show", fields: { dateYear: year, showTypeId } });
 
 
 

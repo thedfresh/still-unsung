@@ -41,7 +41,7 @@ export function loadPublicWorkRow(db: PrismaClient, slug: string) {
       defaultSingers: {
         where: visibleWhere("workSinger"),
         orderBy: { id: "asc" },
-        select: { id: true, person: NAMED, band: NAMED },
+        select: { id: true, person: NAMED },
       },
       suiteParts: {
         where: { ...visibleWhere("suitePart"), partWork: visibleWhere("work") },

@@ -83,7 +83,7 @@ class Lookup {
           date: formatPartialDate(row),
           place: row.placeName?.name ?? row.place?.names[0]?.name ?? "place unknown",
           band: row.band?.name ?? "no band",
-          showType: row.showType?.name ?? "no show type",
+          showType: row.showType.name,
         });
       }
     }
