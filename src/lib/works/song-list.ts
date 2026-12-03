@@ -5,16 +5,15 @@
  */
 import type { PublicSongList, PublicSongRow } from "@/lib/data/public/work-types";
 import { compareNames } from "@/lib/order/names";
-import { compareShowOrder } from "@/lib/order/show-order";
 import type { SongListQuery } from "@/lib/validation/song-list";
 
 /** A list longer than 200 rows is split into pages (CONVENTIONS section 8). */
 export const SONGS_PER_PAGE = 100;
 
-/** Two shows by their place in the show order, where a song with no play sorts last in every order. */
+/** Two shows by their place in the show index, where a song with no play sorts last in every order. */
 function byShow(a: number | null, b: number | null, dir: 1 | -1): number {
   if (a === null || b === null) return (a === null ? 1 : 0) - (b === null ? 1 : 0);
-  return dir * compareShowOrder({ ordinal: a }, { ordinal: b });
+  return dir * (a - b);
 }
 
 function sorter(sort: SongListQuery["sort"]): (a: PublicSongRow, b: PublicSongRow) => number {
@@ -22,9 +21,9 @@ function sorter(sort: SongListQuery["sort"]): (a: PublicSongRow, b: PublicSongRo
     case "plays":
       return (a, b) => b.plays - a.plays || compareNames(a.title, b.title);
     case "first":
-      return (a, b) => byShow(a.firstOrdinal, b.firstOrdinal, 1) || compareNames(a.title, b.title);
+      return (a, b) => byShow(a.firstPosition, b.firstPosition, 1) || compareNames(a.title, b.title);
     case "last":
-      return (a, b) => byShow(a.lastOrdinal, b.lastOrdinal, -1) || compareNames(a.title, b.title);
+      return (a, b) => byShow(a.lastPosition, b.lastPosition, -1) || compareNames(a.title, b.title);
     default:
       // Article-stripping sort: "The Wheel" sorts under W (`sortName`).
       return (a, b) => compareNames(a.title, b.title);

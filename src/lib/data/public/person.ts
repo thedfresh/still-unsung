@@ -1,7 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { compareNames } from "@/lib/order/names";
-import { compareShowOrder } from "@/lib/order/show-order";
 import { appearancesOf, showsByBand, type Appearance } from "@/lib/people/appearances";
 import { loadBandShowLabels, loadBandsByIds, type BandLineRow } from "./band-queries";
 import type {
@@ -30,6 +29,7 @@ import { loadPublicNotes } from "./show-queries";
 import type { PublicCertainty } from "./show-types";
 import { buildLinks } from "./work";
 import { loadWorkLinks } from "./work-queries";
+import { showIndex } from "@/lib/data/order";
 import { isShown } from "@/lib/data/visibility";
 
 /** A list longer than 200 rows is split into pages (CONVENTIONS section 8). */
@@ -81,7 +81,8 @@ function buildCredits(rows: PersonCreditRow[]): PublicPersonCredit[] {
 export async function getPublicPersonPage(slug: string, page = 1, db: PrismaClient = getPrisma()): Promise<PublicPersonPage | null> {
   const person = await loadPublicPersonRow(db, slug);
   if (!person || person.slug === null) return null;
-  const [entries, shows, sungRows, creditRows, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
+  const [index, entries, shows, sungRows, creditRows, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
+    showIndex(db),
     loadLineupFacts(db, person.id),
     loadCountedShowFacts(db),
     loadSungSegments(db, person.id),
@@ -91,9 +92,8 @@ export async function getPublicPersonPage(slug: string, page = 1, db: PrismaClie
     loadMentions(db, person.id),
     loadWorkLinks(db, person.id),
   ]);
-  const showById = new Map(shows.map((show) => [show.id, show]));
-  const counted = new Set(showById.keys());
-  const appearances = appearancesOf(entries, showsByBand(shows), counted).sort((a, b) => compareShowOrder(showById.get(a.showId)!, showById.get(b.showId)!));
+  const counted = new Set(shows.map((show) => show.id));
+  const appearances = index.sort(appearancesOf(entries, showsByBand(shows), counted), (a) => a.showId);
   const bandIds = [...new Set([...entries.flatMap((entry) => (entry.bandId === null ? [] : [entry.bandId])), ...appearances.flatMap((a) => (a.bandId === null ? [] : [a.bandId]))])];
   const bands = new Map((await loadBandsByIds(db, bandIds)).map((band) => [band.id, band]));
 

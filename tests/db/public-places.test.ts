@@ -172,7 +172,8 @@ describe("what else a place page holds", () => {
   it("runs a fixed number of queries", async () => {
     queries = 0;
     await getPublicPlacePage(fixture.slugs.city, 1, counting);
-    expect(queries).toBeLessThanOrEqual(11);
+    // One more than before HSA-291: the show index. In a request React keeps it, so a page reads it once.
+    expect(queries).toBeLessThanOrEqual(12);
     const first = queries;
     queries = 0;
     await getPublicPlacePage(fixture.slugs.hall, 1, counting);

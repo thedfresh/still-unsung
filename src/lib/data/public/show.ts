@@ -1,4 +1,4 @@
-import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { showStatusWords } from "@/lib/shows/review-words";
 import { buildCitationKinds, buildLineup, buildMentions, buildWrittenAbout } from "./show-more";
@@ -16,8 +16,8 @@ import {
 } from "./show-queries";
 import { buildLevel, groupNotes } from "./show-segments";
 import type { PublicDateParts, PublicRecording, PublicSet, PublicShow, PublicShowLink } from "./show-types";
-import { joinShowOrder, ordinalOfShowSql } from "@/lib/data/order";
-import { isShown, publicName, visibleSql, visibleWhere } from "@/lib/data/visibility";
+import { showIndex, type IndexedShow } from "@/lib/data/order";
+import { isShown, publicName, visibleWhere } from "@/lib/data/visibility";
 
 function buildRecordings(show: PublicShowRow, links: RecordingLinkRow[]): PublicRecording[] {
   return show.recordings.map((rec): PublicRecording => ({
@@ -162,20 +162,13 @@ export async function listPublicShowAddresses(db: PrismaClient = getPrisma()): P
   return rows.flatMap((row) => (row.slug ? [{ slug: row.slug, updatedAt: row.updatedAt }] : []));
 }
 
-/** The previous and the next public show in the one show order (CONVENTIONS section 4). */
+/** The previous and the next public show in the one show order (CONVENTIONS section 4), from the show index. */
 export async function getAdjacentPublicShows(
   id: number,
   db: PrismaClient = getPrisma(),
 ): Promise<{ prev: PublicShowLink | null; next: PublicShowLink | null }> {
-  const find = async (before: boolean) => {
-    const rows = await db.$queryRaw<{ slug: string }[]>(Prisma.sql`
-      SELECT s.slug FROM shows s ${joinShowOrder("s.id")}
-      WHERE s.slug IS NOT NULL AND ${visibleSql("show", "s.id")}
-        AND so.ordinal ${Prisma.raw(before ? "<" : ">")} ${ordinalOfShowSql(id)}
-      ORDER BY so.ordinal ${Prisma.raw(before ? "DESC" : "ASC")}
-      LIMIT 1`);
-    return rows[0] ?? null;
-  };
-  const [prev, next] = await Promise.all([find(true), find(false)]);
-  return { prev, next };
+  const index = await showIndex(db);
+  const linked = (show: IndexedShow) => show.slug !== null;
+  const link = (show: IndexedShow | null) => (show?.slug ? { slug: show.slug } : null);
+  return { prev: link(index.previous(id, linked)), next: link(index.next(id, linked)) };
 }

@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { showIndex } from "@/lib/data/order";
 import { listPublicBandAddresses, getPublicBandPage, listPublicBands } from "@/lib/data/public/band";
 import { getPublicPersonPage, listPublicPersonAddresses } from "@/lib/data/public/person";
 import { listPublicPeople } from "@/lib/data/public/person-list";
@@ -92,6 +93,7 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "The public bands (the chips)", kind: "record", load: () => loadChipBands(db) },
     { name: `The segments of one show (${shows[0][1]} segments)`, kind: "record", load: biggestShowSegments },
     { name: "Home page (shows on this day)", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, on: today }, db) },
+    { name: "Show index (every visible show, in order)", kind: "pass", load: () => showIndex(db) },
     { name: "Show list", kind: "pass", load: async () => [await listPublicShows(PLAIN_SHOW_LIST, db), await listPublicShowYears(db)] },
     { name: "Show list, filtered by a band", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, band: [plan.bands[band].slug] }, db) },
     { name: "Show list, filtered by a person", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, who: plan.people[person].name }, db) },

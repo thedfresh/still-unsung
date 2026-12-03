@@ -348,18 +348,6 @@ model Entity {
   @@map("entities")
 }
 
-/// HSA-270: the one show order, a database view (migration `20261202130000_show_order`). Every
-/// show has an ordinal, 1 for the first: by date, a missing year, month or day first; then the
-/// order on the date, the start time, the label (none, afternoon, early, late, other), the slug number, the ID.
-/// Internal: never shown.
-view ShowOrder {
-  id      Int  @unique
-  ordinal Int
-  show    Show @relation(fields: [id], references: [id])
-
-  @@map("show_order")
-}
-
 /// HSA-265: the facts of each segment for counting, a database view (migration
 /// `20261202150000_counting_facts`). Read them only through `src/lib/data/counting/`.
 /// `counted`: a song-like segment (not talk, not a container, not a recording played, a work kind
@@ -402,7 +390,6 @@ view SegmentFact {
 /// `countedShow`: `visible` and `counts`, the one "counted show" rule.
 view ShowCountFact {
   id          Int     @unique
-  ordinal     Int
   visible     Boolean
   counts      Boolean
   countedShow Boolean
@@ -412,27 +399,24 @@ view ShowCountFact {
 
 /// HSA-265: the facts of each show for gaps, on `show_count_facts` and the segments (migration
 /// `20261202150000_counting_facts`). `inGaps`: a counted show with a counted public segment (a show
-/// with no setlist, only talk or only a fragment is skipped); `gapIndex` numbers those shows in the
-/// show order.
+/// with no setlist, only talk or only a fragment is skipped). The order of those shows is code
+/// (`playIndex`, HSA-291).
 view ShowGapFact {
   id       Int     @unique
-  ordinal  Int
   hasPlay  Boolean
   inGaps   Boolean
-  gapIndex Int?
 
   @@map("show_gap_facts")
 }
 
 /// HSA-265: one row per work per show, a database view (migration
 /// `20261202150000_counting_facts`). `countedPlay`: a counted public segment at a public show
-/// that counts. `countedHeard`: the same, or a fragment, tease or quote. `gap` (counted plays
-/// only, not the debut): the shows in gaps since the previous counted play. `rawSegments`: every
+/// that counts. `countedHeard`: the same, or a fragment, tease or quote. The debut, the last play
+/// and the gap need the show order, so they are code (`src/lib/data/counting/`). `rawSegments`: every
 /// segment of the work in the show, public or not (the admin's raw count).
 view WorkShowFact {
   workId       Int
   showId       Int
-  ordinal      Int
   segmentId    Int?
   played       Boolean
   heard        Boolean
@@ -443,10 +427,6 @@ view WorkShowFact {
   showCounts   Boolean
   countedPlay  Boolean
   countedHeard Boolean
-  gap          Int?
-  debut        Boolean
-  lastPlay     Boolean
-  firstHeard   Boolean
   rawSegments  Int
 
   @@unique([workId, showId])
@@ -518,10 +498,6 @@ model Show {
   bill       BillEntry[]
   groups     ShowGroupMember[]
   lineup     LineupEntry[]
-
-  /// HSA-270: the show's place in the one show order. Sort by it only through
-  /// `src/lib/data/order/`.
-  order ShowOrder?
 
   @@index([dateYear, dateMonth, dateDay])
   @@index([placeId])

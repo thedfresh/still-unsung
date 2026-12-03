@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 // A relative path with the extension: the import script runs under Node, which has no "@/" alias.
 import { parseShowDate, readLinks, type Wikilink } from "../wikilinks.ts";
-import { showOrderBy } from "./order/filters.ts";
+import { showOrderBy } from "./order/show-order.ts";
 
 /** A Prisma client or a transaction: both give the same reads and writes. */
 export type BacklinkDb = Pick<Prisma.TransactionClient, "show" | "work" | "band" | "person" | "placeName" | "guidePage" | "backlink">;

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { Prisma } from "@/generated/prisma/client";
-import { showOrderBy, withinDatesSql } from "@/lib/data/order";
+import { compareShows, SHOW_ORDER_SELECT, showIndex, showOrderBy, withinDatesSql } from "@/lib/data/order";
 import { getPrisma } from "@/lib/db";
 import { endKey, liesWithin, startKey, type PartialDateParts } from "@/lib/order/date-range";
 import { sortName } from "@/lib/order/names";
@@ -8,20 +8,21 @@ import { query } from "../support/auth-fixtures";
 import { resetDatabase } from "../support/reset-database";
 import { addShow } from "../support/show-builder";
 
-// The one show order and the SQL forms of the order rules (HSA-270): the view `show_order`, the
-// function `sort_name` and `withinDatesSql`, each checked against its rule in code.
+// The one show order (HSA-291): the `orderBy` builder, the comparator and the show index must agree.
+// The SQL forms of the other order rules (HSA-270): the function `sort_name` and `withinDatesSql`,
+// each checked against its rule in code.
 
 const db = getPrisma();
 
 /** The shows in the expected order. Each is made in the order of `MADE`, so the IDs run against it. */
 const EXPECTED = [
   "noYear", // a show with no year first
-  "yearOnly", // 1971: before every show of its year
-  "yearOnly2", // 1971, slug number 2: after the slug without a number, though made first
+  "yearOnly2", // 1971, made first: before every dated show of its year, and before the other year-only show by ID
+  "yearOnly", // 1971, made second: the ID breaks the tie
   "monthOnly", // 1971-05: before the dated shows of May
   "dated", // 1971-05-01
-  "ordered", // 1971-06-10, order on the date 1, labelled "Late": the stored order wins
   "timed", // 1971-06-10, a start time: before the shows without one
+  "ordered", // 1971-06-10, order on the date 1, labelled "Late": the stored order wins over the label
   "plain", // 1971-06-10, no label
   "early", // 1971-06-10, "Early"
   "late", // 1971-06-10, "Late"
@@ -45,24 +46,44 @@ beforeAll(async () => {
     timed: { slug: "1971-06-10-timed", ...june10, scheduledTime: "20:00" },
     plain: { slug: "1971-06-10", ...june10 },
     early: { slug: "1971-06-10-early", ...june10, timeLabel: "Early" },
-    late: { slug: "1971-06-10-late", ...june10, timeLabel: "late" },
+    late: { slug: "1971-06-10-late", ...june10, timeLabel: "Late" },
     other: { slug: "1971-06-10-midnight", ...june10, timeLabel: "Midnight" },
   };
   for (const key of MADE) ids[key] = await addShow(specs[key]);
 });
 
-describe("the show order (view show_order)", () => {
-  it("gives every show an ordinal in the one order, against the ID order", async () => {
-    const rows = await db.showOrder.findMany({ orderBy: { ordinal: "asc" }, select: { id: true, ordinal: true } });
-    expect(rows.map((row) => row.id)).toEqual(EXPECTED.map((key) => ids[key]));
-    expect(rows.map((row) => row.ordinal)).toEqual(EXPECTED.map((_, i) => i + 1));
-  });
+const EXPECTED_IDS = () => EXPECTED.map((key) => ids[key]);
 
+describe("the one show order", () => {
   it("is the order of a Prisma read through showOrderBy, both ways", async () => {
     const asc = await db.show.findMany({ orderBy: showOrderBy(), select: { id: true } });
-    expect(asc.map((row) => row.id)).toEqual(EXPECTED.map((key) => ids[key]));
+    expect(asc.map((row) => row.id)).toEqual(EXPECTED_IDS());
     const desc = await db.show.findMany({ orderBy: showOrderBy("desc"), select: { id: true } });
-    expect(desc.map((row) => row.id)).toEqual(EXPECTED.map((key) => ids[key]).reverse());
+    expect(desc.map((row) => row.id)).toEqual(EXPECTED_IDS().reverse());
+  });
+
+  it("is the order of the comparator: the builder and the comparator agree", async () => {
+    const rows = await db.show.findMany({ select: SHOW_ORDER_SELECT });
+    const inCode = [...rows].sort(compareShows).map((row) => row.id);
+    expect(inCode).toEqual(EXPECTED_IDS());
+    const inDatabase = await db.show.findMany({ orderBy: showOrderBy(), select: SHOW_ORDER_SELECT });
+    expect(inCode).toEqual(inDatabase.map((row) => row.id));
+    // The comparator does not depend on the order the rows arrive in.
+    expect([...rows].reverse().sort(compareShows).map((row) => row.id)).toEqual(inCode);
+  });
+
+  it("is the order of the show index, with each show's place, previous and next", async () => {
+    const index = await showIndex(db);
+    expect(index.shows.map((show) => show.id)).toEqual(EXPECTED_IDS());
+    expect(index.shows.map((show) => show.position)).toEqual(EXPECTED.map((_, at) => at));
+    const timed = ids.timed;
+    expect(index.previous(timed)?.id).toBe(ids.dated);
+    expect(index.next(timed)?.id).toBe(ids.ordered);
+    expect(index.previous(ids.noYear)).toBeNull();
+    expect(index.next(ids.other)).toBeNull();
+    expect(index.previous(timed, (show) => show.dateYear === 1971 && show.dateMonth === 5 && show.dateDay === null)?.id).toBe(ids.monthOnly);
+    expect(index.positionOf(-1)).toBeUndefined();
+    expect(index.sort([ids.other, ids.noYear, ids.dated], (id) => id)).toEqual([ids.noYear, ids.dated, ids.other]);
   });
 });
 

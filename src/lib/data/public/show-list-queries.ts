@@ -2,7 +2,7 @@ import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { FOLD_FROM, FOLD_TO } from "@/lib/fold-name";
 import { sortByName } from "@/lib/order/names";
 import type { ShowFact } from "@/lib/people/appearances";
-import { joinShowOrder, nameSortSql, withinDatesSql } from "@/lib/data/order";
+import { nameSortSql, showIndex, withinDatesSql } from "@/lib/data/order";
 import { ENTITY_FLAG, visibleSql, visibleWhere } from "@/lib/data/visibility";
 import { JOIN, publicRead, SHOW_LINE } from "./selects";
 import { SET_LINE } from "./show-queries";
@@ -97,17 +97,17 @@ export interface ShowOrderRow {
   dateYear: number | null;
 }
 
-/** The shows that pass every filter, chips included, in the show order. */
-export function loadShowListOrder(db: PrismaClient, filter: ShowListFilter): Promise<ShowOrderRow[]> {
+/** The shows that pass every filter, chips included, in the show order (the show index sorts them). */
+export async function loadShowListOrder(db: PrismaClient, filter: ShowListFilter): Promise<ShowOrderRow[]> {
   const chips = filter.chips
     ? Prisma.sql`WHERE b.id IN (
         SELECT p."showId" FROM pairs p JOIN bands bd ON bd.id = p."bandId"
         WHERE p."bandId" = ANY(${filter.chips.bandIds}::int[]) OR (${filter.chips.satIn}::boolean AND NOT bd."isHunterBand"))`
     : Prisma.empty;
-  return db.$queryRaw<ShowOrderRow[]>(Prisma.sql`
+  const rows = await db.$queryRaw<ShowOrderRow[]>(Prisma.sql`
     ${filtered(filter)}
-    SELECT b.id, b."dateYear" FROM base b ${joinShowOrder("b.id")} ${chips}
-    ORDER BY so.ordinal`);
+    SELECT b.id, b."dateYear" FROM base b ${chips}`);
+  return (await showIndex(db)).sort(rows, (row) => row.id);
 }
 
 export interface ChipCountRow {
@@ -185,13 +185,12 @@ export function findPeople(db: PrismaClient, text: string): Promise<NameMatchRow
     ORDER BY ${nameSortSql(Prisma.sql`pp.name`)}, pp.name, pp.id`);
 }
 
-/** The shows of the list's base with their band, date and order: what the appearance rules need. */
+/** The shows of the list's base with their band and date: what the appearance rules need. */
 export function loadListShowFacts(db: PrismaClient, all: boolean): Promise<ShowFact[]> {
   const counted = all ? Prisma.empty : Prisma.sql`AND sh.status NOT IN ('SPURIOUS', 'CANCELED') AND (sht.id IS NULL OR sht."includeInStats")`;
   return db.$queryRaw<ShowFact[]>(Prisma.sql`
-    SELECT sh.id, sh."bandId", sh."dateYear", sh."dateMonth", sh."dateDay", so.ordinal
+    SELECT sh.id, sh."bandId", sh."dateYear", sh."dateMonth", sh."dateDay"
     FROM shows sh
-    ${joinShowOrder("sh.id")}
     LEFT JOIN show_types sht ON sht.id = sh."showTypeId"
     WHERE sh.slug IS NOT NULL AND ${visibleSql("show", "sh.id")} ${counted}`);
 }

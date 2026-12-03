@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { rawWorkCounts, songNumbers, songPerformances, songsInShow, timesHeard, timesPlayed } from "@/lib/data/counting";
+import { showIndex } from "@/lib/data/order";
 import { getAdjacentPublicShows, getPublicShow } from "@/lib/data/public/show";
 import { listPublicShows } from "@/lib/data/public/show-list";
 import type { PublicSegment } from "@/lib/data/public/show-types";
@@ -194,9 +195,9 @@ describe("order: one show order (HSA-270)", () => {
   const ids = () => ORDER.map((key) => fixture.shows[key]);
 
   it("the early show sorts before the late show, and the year-only show first in 1979: every surface", async () => {
-    // The view itself.
-    const view = await db.showOrder.findMany({ where: { id: { in: ids() } }, orderBy: { ordinal: "asc" }, select: { id: true } });
-    expect(view.map((row) => row.id)).toEqual(ids());
+    // The show index.
+    const index = await showIndex(db);
+    expect(index.sort(ids().reverse(), (id) => id)).toEqual(ids());
 
     // The public show list and the year page (every show, so counting rules hide none).
     const list = await listPublicShows({ ...PLAIN_SHOW_LIST, date: "1979", all: true }, db);

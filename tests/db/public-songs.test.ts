@@ -127,7 +127,8 @@ describe("every time played (A3.3) and the counting rules (item 80)", () => {
   it("runs a fixed number of queries for the performances", async () => {
     queries = 0;
     await getPublicWorkPerformances((await mainPage()).id, 1, counting);
-    expect(queries).toBeLessThanOrEqual(5);
+    // One more than before HSA-291: the show index (kept once per request in the app, read per call here).
+    expect(queries).toBeLessThanOrEqual(6);
   });
 });
 

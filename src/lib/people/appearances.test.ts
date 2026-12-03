@@ -26,7 +26,6 @@ const show = (id: number, bandId: number | null, year: number | null, month: num
   dateYear: year,
   dateMonth: month,
   dateDay: day,
-  ordinal: id,
 });
 
 describe("covers", () => {
