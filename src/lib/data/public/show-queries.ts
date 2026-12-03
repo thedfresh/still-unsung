@@ -15,6 +15,8 @@ export function loadPublicShow(db: PrismaClient, slug: string) {
       // The date, the place name the show used and its place: the one select of a show line.
       ...SHOW_LINE,
       timeLabel: true,
+      scheduledTime: true,
+      scheduledTimeCertainty: true,
       billedAs: true,
       status: true,
       statusCertainty: true,

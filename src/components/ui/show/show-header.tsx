@@ -57,7 +57,7 @@ export function ShowHeader({ show, prev, next }: { show: PublicShow; prev: Publi
       </div>
       <h1 className="flex flex-col text-section font-semibold text-ink sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-3">
         {date.iso ? <time dateTime={date.iso}>{date.text}</time> : <span>{date.text}</span>}
-        {show.timeLabel && <span className="text-lead font-normal text-body">{show.timeLabel} show</span>}
+        {show.timeText && <span className="text-lead font-normal text-body">{show.timeText} show</span>}
         {place.length > 0 && (
           <span className="text-lead font-normal text-body">
             {place.map((card, index) => (

@@ -369,9 +369,15 @@ model Show {
 
   /// Item 95: the label as the source states it ("Early", "Late", "Midnight").
   timeLabel     String?
-  /// Item 95: only when a source gives it (cited with aspect SHOW_TIME); never inferred.
+  /// Item 95 (amended): the time the show was set to start. A time from a source is confirmed
+  /// (cited with aspect SHOW_TIME); a label's default time (Afternoon 14:00, Early 20:00, Late
+  /// 22:00, Midnight 24:00) is possible. 24:00 belongs to its own date. It sorts the shows of a
+  /// date whatever its certainty; pages show it only when it is confirmed.
   scheduledTime DateTime?   @db.Time(0)
-  /// Item 95: 1, 2, 3 when a date has more than one show; sorts them.
+  /// Item 95 (amended): how sure the scheduled time is.
+  scheduledTimeCertainty Certainty @default(CONFIRMED)
+  /// Item 95 (amended): 1, 2, 3 for shows on one date that share a time or have none; sorts them
+  /// after the time. The save refuses such a tie without distinct orders.
   orderOnDate   Int?
 
   /// Item 36: the most specific place known.

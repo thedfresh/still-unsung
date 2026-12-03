@@ -166,8 +166,8 @@ export interface PublicShow {
   id: number;
   slug: string;
   date: PublicDateParts;
-  /** "Early", "Late" and so on, as the source states it. */
-  timeLabel: string | null;
+  /** The time as the page prints it (`timeText`): "8 PM" when confirmed, else the label ("Early"). */
+  timeText: string | null;
   /** The name of the place that this show used. Null when the place is not known or not public. */
   placeName: string | null;
   /** The place line: the name used, then the public places above it (`placeLine`). Empty when the place is not public. Each part links by its slug. */

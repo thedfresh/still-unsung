@@ -45,6 +45,8 @@ export interface ShowSpec {
   timeLabel?: string | null;
   /** A start time, "20:00". */
   scheduledTime?: string | null;
+  /** "POSSIBLE" for a label's default time; CONFIRMED when left out. */
+  scheduledTimeCertainty?: string;
   bandId?: number | null;
   placeId?: number | null;
   status?: string;
@@ -64,12 +66,12 @@ export interface SongSpec {
 export async function addShow(spec: ShowSpec): Promise<number> {
   const id = await entity("SHOW", spec.isPublic ?? true);
   await query(
-    `INSERT INTO shows (id, slug, "dateYear", "dateMonth", "dateDay", "orderOnDate", "timeLabel", "scheduledTime", "bandId", "placeId", status, "legacyData", "showTypeId", "updatedAt")
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::time, $9, $10, $11::"ShowStatus", $12, $13, now())`,
+    `INSERT INTO shows (id, slug, "dateYear", "dateMonth", "dateDay", "orderOnDate", "timeLabel", "scheduledTime", "bandId", "placeId", status, "legacyData", "showTypeId", "scheduledTimeCertainty", "updatedAt")
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::time, $9, $10, $11::"ShowStatus", $12, $13, $14::"Certainty", now())`,
     [
       id, spec.slug, spec.year, spec.month ?? null, spec.day ?? null, spec.orderOnDate ?? null, spec.timeLabel ?? null, spec.scheduledTime ?? null,
       spec.bandId ?? null, spec.placeId ?? null, spec.status ?? "TOOK_PLACE", spec.legacy ? JSON.stringify({ note: spec.legacy }) : null,
-      await showTypeId(),
+      await showTypeId(), spec.scheduledTimeCertainty ?? "CONFIRMED",
     ],
   );
   return id;

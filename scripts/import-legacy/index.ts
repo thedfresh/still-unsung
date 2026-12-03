@@ -19,6 +19,7 @@ import { importSegments } from "./step-segments.ts";
 import { importSlugs } from "./step-slugs.ts";
 import { importInterviews, importShows } from "./step-shows.ts";
 import { importWorks } from "./step-works.ts";
+import { findOrderTies } from "../../src/lib/data/shows/show-times.ts";
 
 // The legacy import (HSA-37): reads the old database copy, writes the new schema, never
 // classifies. Each run empties the target and rebuilds it (item 49); there is no upsert.
@@ -74,6 +75,9 @@ export async function runImport(options: ImportOptions): Promise<{ unaccounted: 
   await importLinks(ctx);
   await importAlbums(ctx);
   await flushEvidence(ctx);
+  // Save rule 5: no two shows tie on date and time without distinct orders. The save's own check.
+  const ties = await findOrderTies(options.db, "all");
+  if (ties.length > 0) throw new Error(`The import left shows that tie on date and time: ${ties.join(" ")}`);
   // 7a. Slugs by the save's rule (HSA-299); the old slugs are already in the addresses.
   await importSlugs(ctx);
   // 7 and 8. Notes with their backlinks, then the addresses.

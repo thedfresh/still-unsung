@@ -136,10 +136,22 @@ export async function importShows(ctx: Ctx): Promise<void> {
 
   // A show with an uncertain set, in 1975, gets an uncertain date as well (user, 2026-11-24).
   const eventsWithUncertainSet = new Set(sets.filter((row) => bool(row, "is_uncertain")).map((row) => Number(row.event_id)));
+  // Item 95 (amended): where shows tie on date and time, Hunter's own show goes before the act's.
+  const otherActs = new Set((await ctx.db.band.findMany({ where: { isHunterBand: false }, select: { id: true } })).map((band) => band.id));
   const timing = assignShowTiming(
     kept.map((row) => {
       const date = eventDate(row);
-      return { id: Number(row.id), year: date.year, month: date.month, day: date.day, timing: str(row, "show_timing") };
+      const bandId = ctx.bandByBand.get(num(row, "primary_band_id") ?? -1);
+      return {
+        id: Number(row.id),
+        year: date.year,
+        month: date.month,
+        day: date.day,
+        timing: str(row, "show_timing"),
+        label: date.label,
+        hunterBand: bandId === undefined || !otherActs.has(bandId),
+        oldOrder: dateOf(row, "sort_date")?.getTime() ?? null,
+      };
     }),
   );
 
@@ -208,6 +220,7 @@ export async function importShows(ctx: Ctx): Promise<void> {
   );
   plans.forEach((plan, index) => afterShow(ctx, plan, ids[index], timing.get(Number(plan.row.id))));
   await writeScheduledTimes(ctx, kept, ids, timing);
+  reportOrderedDates(ctx, timing);
   await importSets(ctx, sets, kept);
   for (const plan of plans.filter((p) => p.isInterview)) {
     ctx.interviewShows.push({ oldId: Number(plan.row.id), displayDate: str(plan.row, "display_date"), showTypeId: plan.showTypeId });
@@ -248,6 +261,7 @@ function showData(
     dateAsWritten: display && !displayDateMatches(display, year, month, day) ? display : null,
     dateCertainty: certaintyOf(dateUncertain),
     timeLabel: slot?.timeLabel ?? label,
+    scheduledTimeCertainty: slot?.scheduledTimeCertainty ?? "CONFIRMED",
     orderOnDate: slot?.orderOnDate ?? null,
     placeId: venue?.placeId ?? null,
     placeNameId: venue?.nameId ?? null,
@@ -274,9 +288,8 @@ function afterShow(ctx: Ctx, plan: ShowPlan, showId: number, slot: TimingResult 
   ctx.eventBand.set(oldId, num(row, "primary_band_id"));
   ctx.tally.mapped("events", oldId);
   if (slot?.unpaired) ctx.line("Unpaired Early or Late shows", `events:${oldId}`);
-  if (slot?.unordered) ctx.line("Dates with several shows and no order (orderOnDate left empty)", `events:${oldId}`);
   if (slot?.ambiguousTime) ctx.line("Show times that cannot be read (time left empty; label kept as written)", `events:${oldId}`);
-  if (slot?.scheduledTime) ctx.line("Shows with a clock time", `events:${oldId} at ${slot.scheduledTime}: cite its source`);
+  if (slot?.scheduledTime && slot.scheduledTimeCertainty === "CONFIRMED") ctx.line("Shows with a clock time", `events:${oldId} at ${slot.scheduledTime}: cite its source`);
   if (bool(row, "verified")) ctx.fieldDrop("events.verified: not migrated (items 29, 120)");
   if (plan.legacyData) ctx.fieldDrop("shows.legacyData: filled (credits, raw entries, old private notes, billing, etree show ID)");
   if (plan.lineNames.length > 0) ctx.line("Contributor lines moved from public notes to the show archive", `events:${oldId}: ${plan.lineNames.length} line(s)`);
@@ -314,6 +327,18 @@ function afterShow(ctx: Ctx, plan: ShowPlan, showId: number, slot: TimingResult 
     if (!text) continue;
     const base = { showId, legacyId: `events:${oldId}`, proposal: "check this note", source: field, text };
     for (const hint of noteHints(text).filter((h) => !SETTLED_HINTS.has(h))) ctx.propose(HINT_LISTS[hint], { ...base, matchedText: matchedText(text, hint) });
+  }
+}
+
+/** Item 95 (amended): every date whose tied shows the import put in order, with the shows in that order. */
+function reportOrderedDates(ctx: Ctx, timing: ReturnType<typeof assignShowTiming>): void {
+  const dates = new Map<string, Array<[number, number]>>();
+  for (const [oldId, slot] of timing) {
+    if (slot.orderedOn !== null && slot.orderOnDate !== null) dates.set(slot.orderedOn, [...(dates.get(slot.orderedOn) ?? []), [slot.orderOnDate, oldId]]);
+  }
+  for (const [date, shows] of [...dates].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const order = shows.sort(([a], [b]) => a - b).map(([place, oldId]) => `${place}: events:${oldId}`);
+    ctx.line("Dates with shows that tie on time, ordered by the import (Hunter's own show first, then the old site's order)", `${date}: ${order.join(", ")}`);
   }
 }
 

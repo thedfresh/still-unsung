@@ -10,6 +10,7 @@ import { rewriteBacklinks } from "@/lib/data/backlinks";
 import { NamedPlaces } from "@/lib/data/changes/place-slugs";
 import { placeSegment } from "@/lib/data/changes/placement";
 import { readDerived, type DerivedLinks } from "@/lib/data/changes/derived";
+import { findOrderTies } from "@/lib/data/shows/show-times";
 import { delegateOf, labelRow, readRow, type Tx } from "@/lib/data/changes/rows";
 
 export interface AppliedItem {
@@ -332,5 +333,10 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[]): Promise<AppliedIt
   }
   // Rule 8 for places: a place's slug follows its latest name.
   await named.follow(tx, items);
+  // Rule 5: shows that tie on date and time need distinct orders. Checked once, after every edit,
+  // so one call can set the time or the order of each show of the date.
+  const shows = items.filter((item) => item.type === "Show" && item.op !== "delete").map((item) => item.id);
+  const ties = await findOrderTies(tx, shows);
+  if (ties.length > 0) throw new AppError("invalid_input", ties.join(" "));
   return items;
 }
