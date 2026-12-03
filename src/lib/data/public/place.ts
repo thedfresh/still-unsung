@@ -117,7 +117,10 @@ async function readPublicPlacePage(slug: string, page: number, db: PrismaClient)
     totalShows: order.length,
     first: labelByShow.get(order[0]?.showId ?? -1) ?? null,
     last: labelByShow.get(order.at(-1)?.showId ?? -1) ?? null,
-    children: children.flatMap((row) => lineOf(row, counts) ?? []).sort((a, b) => compareNames(a.name, b.name)),
+    children: children
+      .flatMap((row) => lineOf(row, counts) ?? [])
+      .filter((line) => line.shows > 0)
+      .sort((a, b) => compareNames(a.name, b.name)),
     shows: { rows, page: current, pages },
     notes: notes.get(place.id) ?? [],
     writtenAbout: buildWrittenAbout(aboutRows),

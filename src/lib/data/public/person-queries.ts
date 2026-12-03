@@ -42,6 +42,16 @@ export function loadPersonCredits(db: PrismaClient, personId: number) {
   });
 }
 
+/** The IDs of the people with at least one public credit on a public work. One query. */
+export async function loadCreditedPersonIds(db: PrismaClient): Promise<Set<number>> {
+  const rows = await db.credit.findMany({
+    where: { ...visibleWhere("credit"), work: visibleWhere("work") },
+    distinct: ["personId"],
+    select: { personId: true },
+  });
+  return new Set(rows.map((row) => row.personId));
+}
+
 /** True when a public person has this slug: one small query, for the proxy's 404. */
 export async function publicPersonExists(slug: string, db: PrismaClient): Promise<boolean> {
   return (await db.person.count({ where: { slug, ...visibleWhere("person") } })) > 0;

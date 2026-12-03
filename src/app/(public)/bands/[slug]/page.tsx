@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { BandFacts, BandMembers, BandShows, BandWorks } from "@/components/ui/band/band-sections";
 import { RecordNotes } from "@/components/ui/record-notes";
 import { RecordPage, SideBySide, recordMetadata, recordRoute } from "@/components/ui/record/record-page";
+import { BillSection } from "@/components/ui/record/bill-section";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicBandPage } from "@/lib/data/public/band";
 import { bandSummary, publicDate } from "@/lib/data/wording";
@@ -50,6 +51,7 @@ async function BandPage(props: Props) {
         <BandMembers members={band.members} />
       </SideBySide>
       <BandWorks band={band} />
+      <BillSection bill={band.bill} id="band-bill" />
       <RecordNotes notes={band.notes} id="band-notes" />
       <BandShows band={band} />
     </RecordPage>

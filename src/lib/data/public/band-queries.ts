@@ -61,6 +61,7 @@ export function loadBandMembers(db: PrismaClient, bandId: number) {
       id: true,
       ...DATE_PARTS,
       sings: true,
+      dateCertainty: true,
       person: { select: { id: true, slug: true, name: true } },
       instruments: INSTRUMENT_NAMES,
     },

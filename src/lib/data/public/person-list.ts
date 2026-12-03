@@ -8,17 +8,24 @@ import type { PersonListQuery } from "@/lib/validation/people-list";
 import { loadAllBands } from "./band-queries";
 import type { PublicPersonList } from "./band-types";
 import { bandLink, uniqueInOrder } from "./person";
-import { loadAllPeople, loadCountedShowFacts, loadLineupFacts } from "./person-queries";
+import { loadAllPeople, loadCountedShowFacts, loadCreditedPersonIds, loadLineupFacts } from "./person-queries";
 
 /**
- * The people list (A5.3): every public person with a page, with instruments, bands and the number
- * of shows played. Four queries, whatever the number of people. The search matches the name, the
+ * The people list (A5.3, P13): every public person with a page and a counted show or a credit, with
+ * instruments, bands and the number of shows played. Robert Hunter is in it like anyone else: his
+ * shows come from the same lineup rule. Five queries, whatever the number of people. The search matches the name, the
  * instruments and the bands, folded (no case, accents or punctuation). The sort and the page run
  * in code: the name sort uses the last name, which no column folds (CONVENTIONS section 12).
  * "Musicians" are the people with a lineup entry or a default instrument; "all" adds the rest.
  */
 export async function listPublicPeople(query: PersonListQuery, db: PrismaClient = getPrisma()): Promise<PublicPersonList> {
-  const [people, entries, shows, allBands] = await Promise.all([loadAllPeople(db), loadLineupFacts(db, null), loadCountedShowFacts(db), loadAllBands(db)]);
+  const [people, entries, shows, allBands, credited] = await Promise.all([
+    loadAllPeople(db),
+    loadLineupFacts(db, null),
+    loadCountedShowFacts(db),
+    loadAllBands(db),
+    loadCreditedPersonIds(db),
+  ]);
   const bands = new Map(allBands.map((band) => [band.id, band]));
   const byPerson = new Map<number, LineupFact[]>();
   for (const entry of entries) byPerson.set(entry.personId, [...(byPerson.get(entry.personId) ?? []), entry]);
@@ -30,6 +37,8 @@ export async function listPublicPeople(query: PersonListQuery, db: PrismaClient 
     const instruments = uniqueInOrder([...person.defaultInstruments.map((row) => row.instrument.displayName), ...own.flatMap((entry) => entry.instruments)]);
     if (query.who === "musicians" && own.length === 0 && instruments.length === 0) return [];
     const appearances = appearancesOf(own, byBand, counted);
+    // A person with no counted show and no credit has nothing to list.
+    if (appearances.length === 0 && !credited.has(person.id)) return [];
     const bandIds = [...new Set([...own, ...appearances].flatMap((row) => (row.bandId === null ? [] : [row.bandId])))];
     const named = bandIds.flatMap((id) => bandLink(bands.get(id)) ?? []).sort((a, b) => compareNames(a.name, b.name));
     if (!holdsName([person.name, ...instruments, ...named.map((band) => band.name)], query.q)) return [];

@@ -59,6 +59,8 @@ test.describe("public band and people pages", () => {
     await page.getByLabel("Show", { exact: true }).selectOption("all");
     await page.getByRole("button", { name: "Show people" }).click();
     await expect(page).toHaveURL(/who=all/);
-    await expect(page.getByRole("link", { name: fixture.names.tim, exact: true })).toHaveAttribute("href", `/people/${fixture.slugs.tim}`);
+    // Tim has no show and no credit, so even the "all" view leaves him out; his page still exists.
+    await expect(page.getByRole("link", { name: fixture.names.jane, exact: true })).toHaveAttribute("href", `/people/${fixture.slugs.jane}`);
+    await expect(page.getByRole("link", { name: fixture.names.tim, exact: true })).toHaveCount(0);
   });
 });

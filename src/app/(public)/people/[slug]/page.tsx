@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { PersonBands, PersonCredits, PersonFacts, PersonSang, PersonShows } from "@/components/ui/person/person-sections";
 import { RecordNotes } from "@/components/ui/record-notes";
+import { BillSection } from "@/components/ui/record/bill-section";
 import { RecordPage, SideBySide, recordMetadata, recordRoute } from "@/components/ui/record/record-page";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicPersonPage } from "@/lib/data/public/person";
@@ -53,6 +54,7 @@ async function PersonPage(props: Props) {
       </SideBySide>
       <PersonSang person={person} />
       <PersonCredits person={person} />
+      <BillSection bill={person.bill} id="person-bill" />
       <RecordNotes notes={person.notes} id="person-notes" />
       <PersonShows person={person} />
     </RecordPage>
