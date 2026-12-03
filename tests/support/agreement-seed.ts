@@ -13,7 +13,7 @@ import { addSegment, addSet, addShow, entity, listValue, row, songWorkKind, type
  * - `early`: 1979-03-10, labelled "Early", with no order on the date; the song complete, and a
  *   reprise of it later in the set.
  * - `late`: 1979-03-10, labelled "Late", made before the early show; the song and the other
- *   song. (There are no containers, item 148: the database refuses a segment with a parent.)
+ *   song. (There are no containers, item 148: the rule ignores a segment's parent.)
  * - `fragment`: 1979-04-02; the song as a fragment only.
  * - `privateSegment`: 1979-05-05; the song in a private segment, and the other song public.
  * - `privateSet`: 1979-05-20; the other song in a public set, the song in a private second set.

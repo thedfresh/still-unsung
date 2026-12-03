@@ -13,7 +13,7 @@ import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
 import { draftOfData, editsOf, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
-import { addBill, addNote, addSegment, addSet, moveBill, moveSegment, moveSet, nestSegment, patchBill, patchNote, patchSegment, patchSet, removeBill, removeNote } from "@/lib/shows/draft-ops";
+import { addBill, addNote, addSegment, addSet, moveBill, moveSegment, moveSet, nestSegment, patchBill, patchNote, patchSegment, patchSet, removeBill, removeNote, unnestSegment } from "@/lib/shows/draft-ops";
 import { BLANK_SEGMENT, parsePlacement } from "@/lib/shows/edit-edits";
 import { resetDatabase } from "../support/reset-database";
 
@@ -123,17 +123,18 @@ describe("show fields", () => {
 });
 
 describe("sets and segments", () => {
-  it("saves a new set with new segments, as one changeset", async () => {
+  it("saves a new set with new segments, one inside another, as one changeset", async () => {
     const typeId = (await db.setType.findFirstOrThrow()).id;
     const { set, show } = await change((d) => {
       let doc = addSet(d, typeId);
       doc = addSegment(doc, "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, summary: "one", workId }, "Test Song");
       doc = addSegment(doc, "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, summary: "two" }, null);
+      doc = addSegment(doc, "set-new1", parsePlacement("inside:seg-new3"), { ...BLANK_SEGMENT, summary: "two-a" }, null);
       return doc;
     });
-    expect(set.items).toHaveLength(3);
+    expect(set.items).toHaveLength(4);
     expect(show.sets).toHaveLength(1);
-    expect(show.sets[0].segments.map((s) => `${s.number}:${s.summary}:${s.depth}`)).toEqual(["1:one:0", "2:two:0"]);
+    expect(show.sets[0].segments.map((s) => `${s.number}:${s.summary}:${s.depth}`)).toEqual(["1:one:0", "2:two:0", "2.1:two-a:1"]);
     expect(show.sets[0].segments[0].workTitle).toBe("Test Song");
   });
 
@@ -149,16 +150,17 @@ describe("sets and segments", () => {
     expect(show.sets.map((s) => s.id)).toEqual([b, a]);
   });
 
-  it("adds a segment after a stored one, with the right order", async () => {
+  it("adds segments after and inside a stored one, with the right order and parent", async () => {
     const typeId = (await db.setType.findFirstOrThrow()).id;
     await change((d) => addSegment(addSegment(addSet(d, typeId), "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, summary: "one" }, null), "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, summary: "three" }, null));
     const first = (await load()).sets[0].segments[0].id;
     await change((d) => addSegment(d, d.sets[0].key, parsePlacement(`after:seg-${first}`), { ...BLANK_SEGMENT, summary: "two" }, null));
-    const show = await load();
-    expect(show.sets[0].segments.map((s) => `${s.number}:${s.summary}:${s.depth}`)).toEqual(["1:one:0", "2:two:0", "3:three:0"]);
+    const third = (await load()).sets[0].segments.find((s) => s.summary === "three")!.id;
+    const { show } = await change((d) => addSegment(d, d.sets[0].key, parsePlacement(`inside:seg-${third}`), { ...BLANK_SEGMENT, summary: "three-a" }, null));
+    expect(show.sets[0].segments.map((s) => `${s.number}:${s.summary}:${s.depth}`)).toEqual(["1:one:0", "2:two:0", "3:three:0", "3.1:three-a:1"]);
   });
 
-  it("edits a segment's fields, and moves it", async () => {
+  it("edits a segment's fields, moves it, nests it and takes it out", async () => {
     const typeId = (await db.setType.findFirstOrThrow()).id;
     await change((d) => ["a", "b", "c"].reduce((doc, summary) => addSegment(doc, "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, summary }, null), addSet(d, typeId)));
     const keyOf = async (summary: string) => `seg-${(await load()).sets[0].segments.find((s) => s.summary === summary)!.id}`;
@@ -170,8 +172,9 @@ describe("sets and segments", () => {
     expect(moved.set.items).toHaveLength(1);
     expect(await order()).toEqual(["a:0", "c:0", "b:0"]);
 
-    // The database refuses a segment with a parent (item 148), so the editor cannot save a nested one.
-    await expect(change((d) => nestSegment(d, setKey, c))).rejects.toThrow();
+    await change((d) => nestSegment(d, setKey, c));
+    expect((await load()).sets[0].segments.find((s) => s.summary === "c")!.number).toBe("1.1");
+    await change((d) => unnestSegment(d, setKey, c));
     expect(await order()).toEqual(["a:0", "c:0", "b:0"]);
 
     const { set } = await change((d) =>
@@ -262,6 +265,7 @@ describe("the MCP server and the editor", () => {
     let work = { ...base, show: { ...base.show, fields: { ...base.show.fields, billedAs: "Flyer" } } };
     work = addBill(work, { kind: "band", id: bandId }, "The Test Band", "OPENER", "POSSIBLE");
     work = addSegment(addSet(work, await typeId()), "set-new2", { kind: "end" }, { ...BLANK_SEGMENT, summary: "talk", workId }, null);
+    work = addSegment(work, "set-new2", parsePlacement("inside:seg-new3"), { ...BLANK_SEGMENT, summary: "part" }, null);
     work = addNote(work, "Remark.", true);
     const changes = buildChanges(base, work, await setTypes());
     const edits = editsOf(changes, new Set(changes.map((c) => c.key)));
@@ -272,7 +276,7 @@ describe("the MCP server and the editor", () => {
     expect(await db.changeset.count({ where: { status: "APPLIED" } })).toBe(0);
     const applied = await applyChanges(agentActor(admin.id), preview.token as string);
     expect(applied.ok).toBe(true);
-    expect((await load()).sets[0].segments.map((s) => s.number)).toEqual(["1"]);
+    expect((await load()).sets[0].segments.map((s) => s.number)).toEqual(["1", "1.1"]);
   });
 
   it("lets the editor change a show that an MCP edit changed, and sees an MCP edit made after the draft began as a conflict", async () => {

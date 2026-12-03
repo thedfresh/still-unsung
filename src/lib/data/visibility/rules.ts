@@ -38,8 +38,8 @@ const required = (relation: string, column: string, kind: VisibleKind): Parent =
 const optional = (relation: string, column: string, kind: VisibleKind): Parent => ({ relation, column, kind, optional: true });
 
 /**
- * A segment follows its set and its show only. There are no containers (item 148), and the
- * database refuses a segment with a parent (`segments_no_parent_check`).
+ * A segment follows its set and its show only. There are no containers (item 148), so the rule
+ * does not walk a parent chain. A later ticket drops the `parentId` column.
  */
 export const RULES: Record<VisibleKind, Rule> = {
   // Kinds that sit inside another record.

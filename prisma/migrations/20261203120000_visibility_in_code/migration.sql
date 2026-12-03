@@ -11,13 +11,11 @@
 -- the visibility views, then makes the counting views again with the same columns and the same
 -- rules. They no longer call a visibility view: a show, a work and a reference follow their own
 -- flag (`entities."isPublic"`), and a segment is public when its own flag, its set's and its show's
--- are public. There are no containers (data-model item 148), so the migration also adds a check
--- that no segment has a parent, and `segment_facts` no longer walks a segment chain. A later ticket
--- drops the `parentId` column. The counting views are dropped in a later ticket (the design's section 7); this
--- copy of the rule lives only until then.
-
--- No segment has a parent (item 148). The database now refuses one, so no rule has to walk a chain.
-ALTER TABLE "segments" ADD CONSTRAINT "segments_no_parent_check" CHECK ("parentId" IS NULL);
+-- are public. There are no containers (data-model item 148), so `segment_facts` no longer walks a
+-- segment chain. The database does not yet refuse a segment with a parent: the later setlist ticket
+-- removes the container code, then adds that check and drops the `parentId` column. The counting
+-- views are dropped in a later ticket (the design's section 7); this copy of the rule lives only
+-- until then.
 
 DROP VIEW work_show_facts;
 DROP VIEW show_gap_facts;

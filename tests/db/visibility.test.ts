@@ -184,13 +184,6 @@ describe("visibleWhere and visibleSql", () => {
     ]);
   });
 
-  it("refuses to save a segment with a parent", async () => {
-    await expect(
-      db.segment.create({ data: { id: await entity("SEGMENT"), setId: ids.set, sortKey: "z", parentId: ids.top } }),
-    ).rejects.toThrow();
-    await expect(query(`UPDATE segments SET "parentId" = $1 WHERE id = $2`, [ids.top, ids.publicChild])).rejects.toThrow(/segments_no_parent_check/);
-  });
-
   it("joins two filters with allOf without losing either", async () => {
     const both = allOf(visibleWhere("segment"), { AND: [{ id: ids.privateSegment }] });
     expect(await db.segment.count({ where: both })).toBe(0);

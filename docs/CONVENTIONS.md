@@ -669,7 +669,7 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
 - **One visibility definition** (HSA-290). The rule is one table in code,
   `src/lib/data/visibility/rules.ts`: for each record kind, whose flags it follows. No database
   view or function holds it. The parents: a set's show; a segment's set and show (there are no
-  containers, item 148, and a check constraint refuses a segment with a parent); the segment
+  containers, item 148, so the rule does not walk a parent chain); the segment
   of a portion entry, segment variant, vocal entry or rendition; the show, set or segment of a
   lineup entry; the show or the show group of a bill entry; the place of a place name. Every other record follows
   its own flag. A public read uses only these builders, all from the table: `visibleWhere(kind,
