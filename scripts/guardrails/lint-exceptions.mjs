@@ -50,7 +50,6 @@ export const EXCEPTIONS = {
     "src/lib/data/places.ts",
     "src/lib/data/public/band-queries.ts",
     "src/lib/data/public/place-queries.ts",
-    "src/lib/data/public/show-list-queries.ts",
     "src/lib/data/public/show.ts",
     "src/lib/data/records.ts",
     "src/lib/data/work-suggestions.ts",

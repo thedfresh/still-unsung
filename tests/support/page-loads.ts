@@ -9,7 +9,7 @@ import { listPublicPlaceRoots, listPublicPlaces } from "@/lib/data/public/place-
 import { getAdjacentPublicShows, getPublicShow, listPublicShowAddresses } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicTalkWords } from "@/lib/data/public/show-details";
 import { listPublicShowYears, listPublicShows } from "@/lib/data/public/show-list";
-import { loadChipBands } from "@/lib/data/public/show-list-queries";
+import { publicBands } from "@/lib/data/shows/public-list-find";
 import { loadPublicSegments } from "@/lib/data/public/show-queries";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
 import { getPublicWorkPage, listPublicWorkAddresses } from "@/lib/data/public/work";
@@ -96,7 +96,7 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
   const busiestPlays = async () => workPlays(db, archive.ids.works[busiestWork], { anyKind: true, ruler: (ruler ??= await playIndex(db)) });
 
   return [
-    { name: "The public bands (the chips)", kind: "record", load: () => loadChipBands(db) },
+    { name: "The public bands (the chips)", kind: "record", load: () => publicBands(db) },
     { name: `The segments of one show (${shows[0][1]} segments)`, kind: "record", load: biggestShowSegments },
     { name: "Home page (shows on this day)", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, on: today }, db) },
     { name: "Show index (every visible show, in order)", kind: "pass", load: () => showIndex(db) },

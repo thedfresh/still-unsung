@@ -86,6 +86,8 @@ there. Add the row in the ticket that builds the module.
 | Partial-date range: does a date lie inside a range (a period, a year page, a membership) | `src/lib/order/date-range.ts` (`liesWithin`, `mayOverlap`); in raw SQL `withinDatesSql` (`src/lib/data/order/sql.ts`) | `src/lib/order/date-range.test.ts`; `tests/db/show-order.test.ts` (the SQL form agrees) |
 | Counting: what counts as a play, a show, a gap, a debut; every count by name | The rules as Prisma `where` builders in `src/lib/data/counting/where.ts` (`countedShowWhere`, `countedPlayWhere`, `heardWhere`, `quotedWhere`), and every count on them in `src/lib/data/counting/` (`playIndex`, `workPlays`, `workSummary`, `allWorkSummaries`, `countedIn` and the show, place, band and person counts); `src/lib/counting/` holds the delivery rule and `markPlays` (the gap, debut, last play and first heard from the show order; no database). Hunter's key: `src/lib/people/hunter.ts` | Lint (rule identifiers: `includeInStats`, the show-status and extent values only in the counting folders and the listed files); `tests/db/counting.test.ts`; `tests/db/agreement.test.ts` |
 | Name sort: a leading article and punctuation ignored | `src/lib/order/names.ts` (`compareNames`, `sortByName`); in raw SQL the function `sort_name` through `nameSortSql` (`src/lib/data/order/sql.ts`) | Lint (rule identifiers: `localeCompare` and a Prisma sort on `name`, `title` or `displayName` only in the order folders); `src/lib/order/names.test.ts`; `tests/db/show-order.test.ts` (the SQL form agrees) |
+| Band group: which of the six groups a band is in | `src/lib/band-group.ts` (`bandGroup`: Robert Hunter, Roadhog, Comfort and Dinosaurs by band; any other Hunter band is Ad Hoc; a band that is not Hunter's is Guest Appearances). The colour theme (`src/lib/band-theme.ts`) and the show list's band filter both read it | `src/lib/band-group.test.ts`; `tests/db/public-show-list.test.ts` |
+| Show list: which shows a list holds, from which filters, in which order | `src/lib/data/shows/public-list.ts` (`filterShows`, on the show index, the counting module's `countedShowIds` and `setBandPairs`, `showsWithPlays` and `loadLineupFacts`; the text filters are in `public-list-find.ts`; the place tree is `visiblePlacesInside` in `src/lib/data/places.ts`; a date test is `liesWithin` and `fallsOnDay` in `src/lib/order/date-range.ts`) | `tests/db/public-show-list.test.ts`; `tests/db/agreement.test.ts` |
 
 ## 1. Where code goes
 
@@ -839,8 +841,9 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   place and band pages; `all=1` adds canceled, spurious and studio shows. Filters combine with
   "and". Each band chip counts what it lists under the other filters. A text filter names the
   records it found, each linked. `listPublicShows`
-  (`show-list.ts`, `show-list-queries.ts`) runs a fixed number of queries. Only the list with no
-  filter is indexed. **Period addresses (D1):** `/1978`, `/1978-05`, `/1978-05-13` and `/1978--1980`
+  (`show-list.ts`) runs a fixed number of queries. Which shows the list holds is the show list
+  module's job (`src/lib/data/shows/public-list.ts`, HSA-293): `filterShows` filters the show index
+  in memory and counts nothing on its own. Only the list with no filter is indexed. **Period addresses (D1):** `/1978`, `/1978-05`, `/1978-05-13` and `/1978--1980`
   (`src/lib/shows/period.ts`). `src/proxy.ts` rewrites them to `/years/<period>`, sends
   `/years/<period>` and a range of one bound to the short address, gives a path that starts with
   four digits but is no real period a 404, and sends `/shows?date=<period>` with no other filter
