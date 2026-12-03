@@ -303,6 +303,9 @@ function buildRow(segment: PublicSegment, b: Builder, piece: ImprovisedPiece | n
     piece: null,
     sourceNotes: [],
   };
+  if (piece) {
+    return { ...base, kind: "piece", facts: songNotes(segment), lines: songLines(d), piece: buildReadingPiece(piece, b.details) };
+  }
   if (isTalk(segment)) {
     const names = d.references.map(namedInTalk);
     return {
@@ -315,9 +318,6 @@ function buildRow(segment: PublicSegment, b: Builder, piece: ImprovisedPiece | n
       text: d.wordsAsHeard ?? segment.summary,
       isWords: d.wordsAsHeard !== null,
     };
-  }
-  if (piece) {
-    return { ...base, kind: "piece", facts: songNotes(segment), lines: songLines(d), piece: buildReadingPiece(piece, b.details) };
   }
   const lines = songLines(d);
   if (d.wordsAsHeard) lines.unshift({ label: "Words as heard", items: [d.wordsAsHeard] });

@@ -46,14 +46,14 @@ describe("improvisedPieces", () => {
     const [piece] = improvisedPieces(rows);
     expect(piece.start).toBe(1);
     expect(piece.rows.map((row) => row.workTitle)).toEqual(["Piece", "Woven", "Piece"]);
-    // The piece runs to the end of its run, so a song woven after the last stretch is in it.
+    // The piece ends at its last stretch: a song after it in the same run is an ordinary row.
     const longer = [
       song(2, "Piece", { delivery: "SUNG", joinsNext: true }),
       song(3, "Woven", { joinsNext: true }),
       song(2, "Piece", { delivery: "SPOKEN", joinsNext: true }),
       song(4, "Last"),
     ];
-    expect(improvisedPieces(longer)[0].rows.map((row) => row.workTitle)).toEqual(["Piece", "Woven", "Piece", "Last"]);
+    expect(improvisedPieces(longer)[0].rows.map((row) => row.workTitle)).toEqual(["Piece", "Woven", "Piece"]);
   });
 
   it("ignores a song that comes back with no spoken stretch, and stretches in two runs", () => {

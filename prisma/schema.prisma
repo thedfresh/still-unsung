@@ -456,7 +456,8 @@ model Segment {
 
   setId    Int
   set      Set      @relation(fields: [setId], references: [id], onDelete: Restrict)
-  /// Item 35, 39, 64 (d): the container segment (a suite, a free-text piece) it sits inside.
+  /// Item 35, 39, 64 (d): the container segment. AGENT-READ-ONLY. Always null since item 148 (HSA-294);
+  /// the database refuses a parent. A later ticket drops the column.
   parentId Int?
   parent   Segment? @relation("SegmentInside", fields: [parentId], references: [id], onDelete: Restrict)
   children Segment[] @relation("SegmentInside")

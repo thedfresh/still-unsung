@@ -160,4 +160,15 @@ describe("the reading view of an improvised piece", () => {
     const piece = buildDetailsRows([set(bare)], new Map())[0].rows[0].piece!;
     expect(piece.blocks[1]).toMatchObject({ kind: "woven", sung: "passages not noted" });
   });
+
+  it("renders every row of a piece whose first stretch is spoken and does not count", () => {
+    const rows = [
+      song(40, "Recited", { delivery: "SPOKEN", workCounts: false, joinsNext: true }),
+      song(41, "Woven", { joinsNext: true }),
+      song(40, "Recited", { delivery: "SPOKEN", workCounts: false }),
+    ];
+    const found = buildDetailsRows([set(rows)], new Map())[0].rows;
+    expect(found.map((row) => row.kind)).toEqual(["piece"]);
+    expect(found[0].piece?.blocks.map((block) => block.kind)).toEqual(["stretch", "woven", "stretch"]);
+  });
 });
