@@ -2,6 +2,8 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@/generated/prisma/client";
 import { getShowCards, listPublicShowYears, listPublicShows } from "@/lib/data/public/show-list";
+import { filterShows } from "@/lib/data/shows/public-list";
+import type { BandGroup } from "@/lib/band-group";
 import { getPrisma } from "@/lib/db";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
 import type { ShowListQuery } from "@/lib/validation/show-list";
@@ -81,6 +83,19 @@ describe("the show list", () => {
     // A chip's count follows the other filters.
     const inMay = await list({ date: "1977-05" });
     expect(inMay.chips.map((chip) => chip.count)).toEqual([0, 1, 1]);
+  });
+
+  it("filters by band group: every band in the group, as billed or in a set (design 2.12, Q9a)", async () => {
+    const all = { all: false, date: null, onDay: null, placeIds: null, workIds: null, who: null } as const;
+    const slugsIn = async (groups: BandGroup[]) => {
+      const { shows } = await filterShows(db, { ...all, bands: { ids: [], groups } });
+      return shows.map((show) => show.slug);
+    };
+    // The fixture's bands have no special slug: Hunter's are Ad Hoc, the other is Guest Appearances.
+    expect(await slugsIn(["guest-appearances"])).toEqual(await slugsOf({ band: ["sat-in"] }));
+    expect(await slugsIn(["ad-hoc"])).toEqual(await slugsOf({ band: [fixture.slugs.bandA, fixture.slugs.bandB] }));
+    expect(await slugsIn(["roadhog", "comfort"])).toEqual([]);
+    expect(await slugsIn(["ad-hoc", "guest-appearances"])).toEqual(shows(1, 2, 3, 4, 5));
   });
 
   it("filters by date, month, year, range and day of the year (A2.3, A2.7)", async () => {

@@ -110,6 +110,19 @@ export async function showsByBand(db: PrismaClient): Promise<BandCountRow[]> {
     SELECT "bandId", count(*)::int AS total FROM pairs GROUP BY "bandId"`);
 }
 
+/**
+ * The public band of each public set, with the set's show: a guest set gives its show to a second
+ * band. A show gets a band from a public set only, and a private band gets none. One query. The
+ * show's own band is read from the show index (`IndexedShow.bandId`).
+ */
+export async function setBandPairs(db: PrismaClient): Promise<{ showId: number; bandId: number }[]> {
+  const sets = await db.set.findMany({
+    where: allOf(visibleWhere("set"), { bandId: { not: null }, band: visibleWhere("band") }),
+    select: { showId: true, bandId: true },
+  });
+  return sets.flatMap((set) => (set.bandId === null ? [] : [{ showId: set.showId, bandId: set.bandId }]));
+}
+
 /** The counted shows of one public band, as billed and in sets, in the show order. One query and the show index. */
 export async function bandShowIds(db: PrismaClient, bandId: number): Promise<number[]> {
   const band = { bandId, band: visibleWhere("band") };

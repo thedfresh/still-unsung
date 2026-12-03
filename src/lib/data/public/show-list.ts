@@ -1,39 +1,22 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { foldName } from "@/lib/fold-name";
-import { appearancesOf, showsByBand, type ShowFact } from "@/lib/people/appearances";
 import { publicHref } from "@/lib/record-links";
 import { compactSetlist } from "@/lib/shows/compact-setlist";
-import { endKey, startKey } from "@/lib/order/date-range";
 import { parsePeriod } from "@/lib/shows/period";
 import { showStatusWords } from "@/lib/shows/review-words";
 import { parseMonthDay } from "@/lib/shows/show-list";
 import { SAT_IN_CHIP, type ShowListQuery } from "@/lib/validation/show-list";
-import { loadLineupFacts } from "./person-queries";
+import { countedIn } from "@/lib/data/counting";
+import { countByBand, countByGroup, filterShows, showYears, type ShowListFilter } from "@/lib/data/shows/public-list";
+import { findBands, findPeople, findPlaces, findWorks, publicBands, type NameMatchRow, type PublicBand } from "@/lib/data/shows/public-list-find";
+import { isShown, publicName } from "@/lib/data/visibility";
 import { labelOf } from "./place";
-import {
-  findBands,
-  findPeople,
-  findPlaces,
-  findWorks,
-  loadCardSets,
-  loadCardShows,
-  loadChipBands,
-  loadChipCounts,
-  loadListShowFacts,
-  loadShowListOrder,
-  loadShowYears,
-  type CardSetRow,
-  type CardShowRow,
-  type NameMatchRow,
-  type ShowListFilter,
-} from "./show-list-queries";
+import { loadCardSets, loadCardShows, type CardSetRow, type CardShowRow } from "./show-card-queries";
 import type { BandChip, PublicShowCard, PublicShowList, ShowListMatch } from "./show-list-types";
 import { loadPublicSegments, loadSegmentStructure, type SegmentStructureRow } from "./show-queries";
 import { buildLevel } from "./show-segments";
 import type { PublicSet } from "./show-types";
-import { countedIn, showsWithPlays } from "@/lib/data/counting";
-import { isShown, publicName } from "@/lib/data/visibility";
 
 /** Shows per page. Each card carries a setlist, so a page holds fewer rows than a plain list. */
 export const SHOWS_PER_PAGE = 100;
@@ -44,68 +27,45 @@ const match = (kind: ShowListMatch["kind"], type: string) => (row: NameMatchRow)
   href: publicHref(type, row.slug),
 });
 
-/** The shows of the matched people, by the lineup rules of their pages (`appearancesOf`). */
-async function showsOfPeople(db: PrismaClient, personIds: number[], facts: ShowFact[]): Promise<number[]> {
-  if (personIds.length === 0) return [];
-  const entries = await loadLineupFacts(db, null);
-  const wanted = new Set(personIds);
-  const byBand = showsByBand(facts);
-  const ids = new Set(facts.map((fact) => fact.id));
-  const out = new Set<number>();
-  for (const personId of wanted) {
-    const own = entries.filter((entry) => entry.personId === personId);
-    for (const appearance of appearancesOf(own, byBand, ids)) out.add(appearance.showId);
-  }
-  return [...out];
-}
-
-/** A date key above every real one (the last year is 2999), so a date the list cannot read matches no show. */
-const UNREADABLE_DATE_KEY = 99_999_999;
-
 interface Resolved {
   filter: ShowListFilter;
   matches: ShowListMatch[];
   unmatched: PublicShowList["unmatched"];
 }
 
-/** Turn the query into keys and IDs: the text filters find their records first. */
-async function resolve(query: ShowListQuery, db: PrismaClient): Promise<Resolved> {
+/** Turn the query into IDs and parts: the text filters find their records first. */
+async function resolve(query: ShowListQuery, db: PrismaClient, bands: PublicBand[]): Promise<Resolved> {
   const period = query.date ? parsePeriod(query.date) : null;
   const on = query.on ? parseMonthDay(query.on) : null;
   const text = { song: foldName(query.song), place: foldName(query.place), who: foldName(query.who) };
-  const [works, places, bands, people, base] = await Promise.all([
+  const [works, places, people] = await Promise.all([
     text.song ? findWorks(db, text.song) : null,
     text.place ? findPlaces(db, text.place) : null,
-    text.who ? findBands(db, text.who) : null,
     text.who ? findPeople(db, text.who) : null,
-    loadListShowFacts(db, query.all),
   ]);
-  const [personShows, playedShowIds] = await Promise.all([
-    people ? showsOfPeople(db, people.map((row) => row.id), base) : [],
-    works ? showsWithPlays(db, works.map((row) => row.id)) : null,
-  ]);
-  const baseIds = base.map((show) => show.id);
+  const matchedBands = text.who ? findBands(bands, text.who) : null;
   const unmatched: PublicShowList["unmatched"] = [];
   if (works?.length === 0) unmatched.push("song");
   if (places?.length === 0) unmatched.push("place");
-  if (bands?.length === 0 && people?.length === 0) unmatched.push("who");
+  if (matchedBands?.length === 0 && people?.length === 0) unmatched.push("who");
+  const chosen = new Set(query.band);
+  const chosenIds = bands.filter((band) => band.slug !== null && chosen.has(band.slug)).map((band) => band.id);
+  const satIn = chosen.has(SAT_IN_CHIP);
   return {
     filter: {
-      baseIds,
+      all: query.all,
       // A date the list cannot read matches no show, rather than every show.
-      fromKey: period ? startKey(period.from) : query.date ? UNREADABLE_DATE_KEY : null,
-      toKey: period ? endKey(period.to) : null,
-      onMonth: on?.month ?? null,
-      onDay: on?.day ?? null,
+      date: period ? { from: period.from, to: period.to } : query.date ? "never" : null,
+      onDay: on,
       placeIds: places ? places.map((row) => row.id) : null,
-      playedShowIds,
-      who: bands && people ? { bandIds: bands.map((row) => row.id), showIds: personShows } : null,
-      chips: null,
+      workIds: works ? works.map((row) => row.id) : null,
+      who: matchedBands && people ? { bandIds: matchedBands.map((row) => row.id), personIds: people.map((row) => row.id) } : null,
+      bands: chosenIds.length > 0 || satIn ? { ids: chosenIds, groups: satIn ? ["guest-appearances"] : [] } : null,
     },
     matches: [
       ...(works ?? []).map(match("song", "Work")),
-      ...(places ?? []).filter((row) => row.name !== null).map(match("place", "Place")),
-      ...(bands ?? []).map(match("band", "Band")),
+      ...(places ?? []).map(match("place", "Place")),
+      ...(matchedBands ?? []).map(match("band", "Band")),
       ...(people ?? []).map(match("person", "Person")),
     ],
     unmatched,
@@ -175,39 +135,37 @@ export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()
 
 /** Every year with a counted public show: each has a year page (D1), for the sitemap. */
 export function listPublicShowYears(db: PrismaClient = getPrisma()): Promise<number[]> {
-  return loadShowYears(db);
+  return showYears(db);
 }
 
 /**
  * The show list (A2.1 to A2.6): the shows that pass every filter, in date order, one page of
- * cards, and the band chips with their counts. A fixed number of queries, whatever the number of
- * shows (at most twelve, with every filter set).
+ * cards, and the band chips with their counts. The filter runs in memory on the show index
+ * (`src/lib/data/shows/public-list.ts`); a fixed number of queries, whatever the number of shows.
  */
 export async function listPublicShows(query: ShowListQuery, db: PrismaClient = getPrisma()): Promise<PublicShowList> {
-  const { filter, matches, unmatched } = await resolve(query, db);
-  const bands = await loadChipBands(db);
+  const bands = await publicBands(db);
+  const { filter, matches, unmatched } = await resolve(query, db, bands);
+  const { shows, beforeBands, bandsOfShow, bands: bandById } = await filterShows(db, filter, bands);
   const chosen = new Set(query.band);
-  const chosenIds = bands.filter((band) => band.slug !== null && chosen.has(band.slug)).map((band) => band.id);
-  const satIn = chosen.has(SAT_IN_CHIP);
-  const chips = chosenIds.length > 0 || satIn ? { bandIds: chosenIds, satIn } : null;
-  const [order, counts] = await Promise.all([loadShowListOrder(db, { ...filter, chips }), loadChipCounts(db, filter)]);
-  const countOf = new Map(counts.map((row) => [row.bandId, row.total]));
+  const countOf = countByBand(beforeBands, bandsOfShow);
+  const satInCount = countByGroup(beforeBands, bandsOfShow, bandById).get("guest-appearances") ?? 0;
   const chipList: BandChip[] = [
     ...bands.flatMap((band) =>
       band.isHunterBand && band.slug ? [{ value: band.slug, label: band.name, count: countOf.get(band.id) ?? 0, chosen: chosen.has(band.slug) }] : [],
     ),
-    { value: SAT_IN_CHIP, label: "Bands he sat in with", count: countOf.get(null) ?? 0, chosen: satIn },
+    { value: SAT_IN_CHIP, label: "Bands he sat in with", count: satInCount, chosen: chosen.has(SAT_IN_CHIP) },
   ];
-  const pages = Math.max(1, Math.ceil(order.length / SHOWS_PER_PAGE));
+  const pages = Math.max(1, Math.ceil(shows.length / SHOWS_PER_PAGE));
   const page = Math.min(Math.max(1, query.page), pages);
-  const ids = order.slice((page - 1) * SHOWS_PER_PAGE, page * SHOWS_PER_PAGE).map((row) => row.id);
+  const ids = shows.slice((page - 1) * SHOWS_PER_PAGE, page * SHOWS_PER_PAGE).map((row) => row.id);
   return {
-    total: order.length,
+    total: shows.length,
     page,
     pages,
     cards: await getShowCards(ids, db),
     chips: chipList,
-    allBands: countOf.get(-1) ?? 0,
+    allBands: beforeBands.length,
     matches,
     unmatched,
   };

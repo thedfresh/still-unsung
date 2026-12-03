@@ -43,7 +43,7 @@ describe("folder boundaries", () => {
 
   it("knows the record type of a path", () => {
     expect(recordTypeOf("src/components/ui/song/performances")).toBe("work");
-    expect(recordTypeOf("src/lib/data/public/show-list-queries")).toBe("show");
+    expect(recordTypeOf("src/lib/data/public/show-card-queries")).toBe("show");
     expect(recordTypeOf("src/lib/data/public/visibility")).toBeNull();
     expect(recordTypeOf("src/components/ui/site-nav")).toBeNull();
     expect(resolveImport("src/components/ui/place/a.tsx", "../song/b")).toBe("src/components/ui/song/b");

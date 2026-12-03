@@ -73,6 +73,11 @@ export function mayOverlap(date: PartialDateParts, from: PartialDateParts, to: P
   return start <= high && end >= low;
 }
 
+/** True when the record's month and day are exactly this month and day, in any year (the "on this day" list). */
+export function fallsOnDay(row: { dateMonth: number | null; dateDay: number | null }, month: number, day: number): boolean {
+  return row.dateMonth === month && row.dateDay === day;
+}
+
 /** True when the range from `from` to `to` is empty: it ends before it starts. */
 export function endsBeforeStart(from: PartialDateParts, to: PartialDateParts): boolean {
   const low = startKey(from);
