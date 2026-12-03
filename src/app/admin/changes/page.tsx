@@ -1,3 +1,4 @@
+import { pageCount } from "@/lib/lists/pages";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
@@ -61,7 +62,7 @@ async function Changes({ pageParam }: { pageParam: Promise<number> }) {
   await requireAdminPage();
   const requested = await pageParam;
   const { changes, total, page } = await listChangesets(requested);
-  const pages = Math.max(1, Math.ceil(total / CHANGES_PAGE_SIZE));
+  const pages = pageCount(total, CHANGES_PAGE_SIZE);
   return (
     <AdminShell title="Changes">
       <p>One line for each applied change, newest first. An undo is a change too. Open a line to read what it added and changed.</p>

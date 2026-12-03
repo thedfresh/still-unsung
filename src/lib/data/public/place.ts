@@ -1,3 +1,4 @@
+import { cutPage } from "@/lib/lists/pages";
 import { cache } from "react";
 import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
@@ -78,9 +79,7 @@ async function readPublicPlacePage(slug: string, page: number, db: PrismaClient)
   const counts = new Map(countRows.map((row) => [row.placeId, row.total]));
   const direct = order.filter((row) => row.placeId === place.id);
 
-  const pages = Math.max(1, Math.ceil(order.length / PLACE_SHOWS_PER_PAGE));
-  const current = Math.min(Math.max(1, page), pages);
-  const shown = order.slice((current - 1) * PLACE_SHOWS_PER_PAGE, current * PLACE_SHOWS_PER_PAGE);
+  const { rows: shown, page: current, pages } = cutPage(order, page, PLACE_SHOWS_PER_PAGE);
   // The shows that need a label: this page, the first and last, and the first and last of each name.
   const latestId = place.names.at(-1)?.id ?? null;
   const wanted = new Set<number>(shown.map((row) => row.showId));

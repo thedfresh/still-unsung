@@ -404,6 +404,19 @@ Not built (left to later work). No rule to keep.
 | 3.8-a | A draft that is out of date shows as a conflict before the review step. | `tests/db/show-editor.test.ts` → "lets the editor change a show that an MCP edit changed, and sees an MCP edit made after the draft began as a conflict" | db |
 | 3.8-b | A draft saved on one device loads on another. | — | |
 
+## 4.0 Lists and the page frame
+
+The list kit (`src/lib/lists/`, `src/components/ui/list/`) and the record-page frame
+(`src/components/ui/record/`). The frame has no rule of its own to test at the unit level: the
+browser smoke rows for the band, person, place and song pages load it.
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 4.0-a | A page past the end shows the last page; an empty list has one page. | `src/lib/lists/lists.test.ts` → "cuts the last page for a page past the end, and gives an empty list one page" | unit |
+| 4.0-b | A default value stays out of a list's address, so the plain view is the list's path. | `src/lib/lists/lists.test.ts` → "leaves every default value out of an address, in the order of the defaults" | unit |
+| 4.0-c | Only a view with no search and no filter is indexed; a sort or a page does not matter. | `src/lib/lists/lists.test.ts` → "indexes a sorted or paged view, never a searched or filtered one" | unit |
+| 4.0-d | A repeated query key gives its first value; a bad value falls back to the default. | `src/lib/lists/lists.test.ts` → "reads the first value of a repeated key, and page 1 for a bad page number" | unit |
+
 ## Browser smoke set
 
 Each page type loads once in a real browser. Most of these tests also run the accessibility scan

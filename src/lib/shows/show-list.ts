@@ -2,6 +2,7 @@
  * Addresses and words of the public show list (HSA-251). Pure: no database, no React. Every
  * filter lives in the address, so a filtered list is a link and works with no JavaScript.
  */
+import { isPlainList, type ListAddress } from "@/lib/lists/address";
 import { parsePeriod, periodPath, periodWords } from "@/lib/shows/period";
 import type { ShowListQuery } from "@/lib/validation/show-list";
 
@@ -48,24 +49,12 @@ export function todayMonthDay(now: Date = new Date()): MonthDay {
 /** The empty query: the whole list, page 1. */
 export const PLAIN_SHOW_LIST: ShowListQuery = { band: [], date: "", on: "", place: "", who: "", song: "", all: false, page: 1 };
 
-/** The address of the show list with these filters. A default value stays out of the address. */
-export function showListHref(query: Partial<ShowListQuery>): string {
-  const params = new URLSearchParams();
-  for (const band of query.band ?? []) params.append("band", band);
-  for (const key of ["date", "on", "place", "who", "song"] as const) {
-    const value = query[key];
-    if (value) params.set(key, value);
-  }
-  if (query.all) params.set("all", "1");
-  if (query.page && query.page > 1) params.set("page", String(query.page));
-  const text = params.toString();
-  return text ? `/shows?${text}` : "/shows";
-}
-
-/** True when the list has no filter: only that list (any page) is indexed. */
-export function isPlainShowList(query: ShowListQuery): boolean {
-  return query.band.length === 0 && !query.date && !query.on && !query.place && !query.who && !query.song && !query.all;
-}
+/** The show list: `/shows`. Every key but the page is a filter; a filtered view is not indexed. */
+export const SHOWS_LIST: ListAddress<ShowListQuery> = {
+  path: "/shows",
+  defaults: PLAIN_SHOW_LIST,
+  filters: ["band", "date", "on", "place", "who", "song", "all"],
+};
 
 /**
  * A typed year, month, date or range with no other filter goes straight to its page (A2.3, D1):
@@ -73,7 +62,7 @@ export function isPlainShowList(query: ShowListQuery): boolean {
  */
 export function periodRedirect(query: ShowListQuery): string | null {
   if (!query.date || query.page > 1) return null;
-  if (!isPlainShowList({ ...query, date: "" })) return null;
+  if (!isPlainList(SHOWS_LIST, { ...query, date: "" })) return null;
   const period = parsePeriod(query.date);
   return period ? periodPath(period) : null;
 }

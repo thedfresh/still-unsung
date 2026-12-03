@@ -1,3 +1,4 @@
+import { cutPage } from "@/lib/lists/pages";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { foldName } from "@/lib/fold-name";
@@ -155,9 +156,8 @@ export async function listPublicShows(query: ShowListQuery, db: PrismaClient = g
     ),
     { value: SAT_IN_CHIP, label: "Bands he sat in with", count: satInCount, chosen: chosen.has(SAT_IN_CHIP) },
   ];
-  const pages = Math.max(1, Math.ceil(shows.length / SHOWS_PER_PAGE));
-  const page = Math.min(Math.max(1, query.page), pages);
-  const ids = shows.slice((page - 1) * SHOWS_PER_PAGE, page * SHOWS_PER_PAGE).map((row) => row.id);
+  const { rows: shown, page, pages } = cutPage(shows, query.page, SHOWS_PER_PAGE);
+  const ids = shown.map((row) => row.id);
   return {
     total: shows.length,
     page,

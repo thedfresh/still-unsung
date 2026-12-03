@@ -1,3 +1,4 @@
+import { pageCount, pageWithin } from "@/lib/lists/pages";
 import { getPrisma } from "@/lib/db";
 import { describeRecord, withType, type Row } from "@/lib/changes/labels";
 import { MODEL } from "@/lib/content-access";
@@ -68,7 +69,7 @@ export async function listChangesets(
   // Applied and undone changes: unapplied previews must not push the log off the page.
   const where = { status: { in: ["APPLIED", "UNDONE"] as Array<"APPLIED" | "UNDONE"> } };
   const total = await getPrisma().changeset.count({ where });
-  const page = Math.min(Math.max(requestedPage, 1), Math.max(1, Math.ceil(total / pageSize)));
+  const page = pageWithin(requestedPage, pageCount(total, pageSize));
   const rows = await getPrisma().changeset.findMany({
     where,
     orderBy: [{ appliedAt: "desc" }, { id: "desc" }],

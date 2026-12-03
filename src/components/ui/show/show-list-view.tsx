@@ -1,26 +1,12 @@
 import Link from "next/link";
 import type { PublicShowList, ShowListMatch } from "@/lib/data/public/show-list-types";
-import { filterWords, showListHref } from "@/lib/shows/show-list";
+import { listHref } from "@/lib/lists/address";
+import { filterWords, SHOWS_LIST } from "@/lib/shows/show-list";
 import type { ShowListQuery } from "@/lib/validation/show-list";
-import { Pager } from "../song/performances";
-import { SMALL_LINK } from "../song/song-sections";
+import { SearchField } from "@/components/ui/list/list-form";
+import { Pager } from "@/components/ui/list/pager";
+import { BUTTON, SMALL_LINK } from "@/components/ui/styles";
 import { ShowCards } from "./show-card";
-
-const CONTROL = "min-h-11 w-full rounded-control border border-line bg-paper px-3 py-2 text-ink";
-const FIELD = "flex min-w-0 flex-col gap-1 text-small font-medium text-ink";
-const HINT = "text-small font-normal text-body";
-
-function TextField({ id, name, label, hint, value }: { id: string; name: string; label: string; hint: string; value: string }) {
-  return (
-    <div className={FIELD}>
-      <label htmlFor={id}>{label}</label>
-      <input id={id} type="search" name={name} defaultValue={value} maxLength={100} aria-describedby={`${id}-hint`} className={CONTROL} />
-      <span id={`${id}-hint`} className={HINT}>
-        {hint}
-      </span>
-    </div>
-  );
-}
 
 /**
  * The filters: a plain GET form, so every filter is part of the address and works with no
@@ -33,7 +19,7 @@ export function ShowListForm({ query, list }: { query: ShowListQuery; list: Publ
         <legend className="mb-1 text-small font-semibold text-ink">Bands</legend>
         <div className="flex flex-wrap gap-2">
           <Link
-            href={showListHref({ ...query, band: [], page: 1 })}
+            href={listHref(SHOWS_LIST, { ...query, band: [], page: 1 })}
             aria-current={query.band.length === 0 ? "true" : undefined}
             className={`inline-flex min-h-11 items-center rounded-control border px-3 ${query.band.length === 0 ? "border-ink bg-band-bg font-semibold text-ink" : "border-line text-gold-darker underline"}`}
           >
@@ -51,10 +37,10 @@ export function ShowListForm({ query, list }: { query: ShowListQuery; list: Publ
         </div>
       </fieldset>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <TextField id="show-date" name="date" label="Date" hint="A year, month or date: 1978, 1978-05, 1978-05-13, or 1978--1980." value={query.date} />
-        <TextField id="show-place" name="place" label="Place" hint="A venue, town, state or country." value={query.place} />
-        <TextField id="show-who" name="who" label="Band or person" hint="A member or a guest." value={query.who} />
-        <TextField id="show-song" name="song" label="Song" hint="A title or another name of the song." value={query.song} />
+        <SearchField wide id="show-date" name="date" label="Date" hint="A year, month or date: 1978, 1978-05, 1978-05-13, or 1978--1980." value={query.date} />
+        <SearchField wide id="show-place" name="place" label="Place" hint="A venue, town, state or country." value={query.place} />
+        <SearchField wide id="show-who" name="who" label="Band or person" hint="A member or a guest." value={query.who} />
+        <SearchField wide id="show-song" name="song" label="Song" hint="A title or another name of the song." value={query.song} />
       </div>
       {query.on && <input type="hidden" name="on" value={query.on} />}
       <label className="flex items-center gap-2 text-ink">
@@ -62,7 +48,7 @@ export function ShowListForm({ query, list }: { query: ShowListQuery; list: Publ
         Also list the shows that do not count: canceled, spurious and studio dates.
       </label>
       <div className="flex flex-wrap items-center gap-4">
-        <button type="submit" className="min-h-11 rounded-control bg-gold-darker px-4 py-2 font-semibold text-paper hover:bg-ink">
+        <button type="submit" className={BUTTON}>
           Find shows
         </button>
         <Link href="/shows" className={SMALL_LINK}>
@@ -127,7 +113,7 @@ export function ShowListView({ query, list }: { query: ShowListQuery; list: Publ
       </p>
       <Matches list={list} />
       <ShowCards cards={list.cards} groupBy="year" />
-      <Pager page={list.page} pages={list.pages} href={(page) => showListHref({ ...query, page })} label="Pages of shows" />
+      <Pager page={list.page} pages={list.pages} href={(page) => listHref(SHOWS_LIST, { ...query, page })} label="Pages of shows" />
     </div>
   );
 }

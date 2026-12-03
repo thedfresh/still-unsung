@@ -1,0 +1,58 @@
+import type { ReactNode } from "react";
+import { HEADING } from "@/components/ui/styles";
+import { pagedHref } from "@/lib/lists/address";
+import { publicHref } from "@/lib/record-links";
+import { PROVISIONAL } from "./list-view";
+import { Pager } from "./pager";
+
+/**
+ * A long list on a record page (the shows of a band, the performances of a song): the heading,
+ * the words for an empty list, an intro, the rows and the pages. The intro ends with the note
+ * that the counts are provisional. The pages link back to this section of the record's page.
+ */
+export function ListSection({
+  id,
+  title,
+  record,
+  total,
+  empty,
+  intro,
+  rows,
+  page,
+  pages,
+  label,
+}: {
+  /** The section's id, also the anchor of its pages: "shows-section". */
+  id: string;
+  title: string;
+  /** The record whose page holds the list: its type ("Band") and slug. */
+  record: { kind: string; slug: string | null };
+  total: number;
+  empty: string;
+  intro: string;
+  rows: ReactNode[];
+  page: number;
+  pages: number;
+  label: string;
+}) {
+  const headingId = `${id}-heading`;
+  const path = publicHref(record.kind, record.slug) ?? "";
+  return (
+    <section aria-labelledby={headingId} id={id} className="flex flex-col gap-2">
+      <h2 id={headingId} className={HEADING}>
+        {title}
+      </h2>
+      {total === 0 ? (
+        <p className="italic text-body">{empty}</p>
+      ) : (
+        <>
+          <p className="text-small text-body">
+            {intro} {PROVISIONAL}
+          </p>
+          <ol role="list">{rows}</ol>
+          <Pager page={page} pages={pages} href={(n) => pagedHref(path, n, id)} label={label} />
+        </>
+      )}
+    </section>
+  );
+}

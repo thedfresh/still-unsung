@@ -1,14 +1,14 @@
-import Link from "next/link";
-import { RecordNotes } from "@/components/ui/record-notes";
-import type { PublicNote } from "@/lib/data/public/show-types";
 import type { ReactNode } from "react";
 import { PublicText } from "@/components/ui/public-text";
+import { ShowsCount } from "@/components/ui/list/count-link";
+import { ListSection } from "@/components/ui/list/list-section";
+import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
+import { RecordName } from "@/components/ui/list/record-name";
+import { ShowDate, ShowLine } from "@/components/ui/list/show-date";
+import { Facts } from "@/components/ui/record/facts";
+import { HEADING } from "@/components/ui/styles";
 import type { PublicPlaceLink, PublicPlaceName, PublicPlacePage, PublicPlaceShow } from "@/lib/data/public/place-types";
-import { kindText, nameUseText, placeText, publicDate } from "@/lib/data/wording";
-import { publicHref } from "@/lib/record-links";
-import { Pager } from "../song/performances";
-import { HEADING, SMALL_LINK } from "../song/song-sections";
-import { PlaceName, ShowsCount } from "./place-list-view";
+import { kindText, nameUseText, placeText, publicDate, showSpanText } from "@/lib/data/wording";
 
 /** The facts about the place: kind, the chain it is inside, and the dates of its first and last show. */
 export function PlaceFacts({ place }: { place: PublicPlacePage }) {
@@ -19,44 +19,13 @@ export function PlaceFacts({ place }: { place: PublicPlacePage }) {
       place.chain.map((one, i) => (
         <span key={one.id}>
           {i > 0 && " › "}
-          <PlaceName name={one.name} slug={one.slug} />
+          <RecordName kind="Place" name={one.name} slug={one.slug} />
         </span>
       )),
     ]);
   }
-  if (place.first && place.last) {
-    const first = publicDate(place.first.date).text;
-    const last = publicDate(place.last.date).text;
-    facts.push(["Shows from", first === last ? first : `${first} to ${last}`]);
-  }
-  return (
-    <section aria-labelledby="about-place">
-      <h2 id="about-place" className={HEADING}>
-        About the place
-      </h2>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-        {facts.map(([label, value]) => (
-          <div key={label} className="contents">
-            <dt className="font-semibold text-ink">{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-}
-
-function ShowDate({ show }: { show: PublicPlaceShow["show"] }) {
-  const date = publicDate(show.date);
-  const href = publicHref("Show", show.slug);
-  const label = date.iso ? <time dateTime={date.iso}>{date.text}</time> : date.text;
-  return href ? (
-    <Link href={href} className={SMALL_LINK}>
-      {label}
-    </Link>
-  ) : (
-    label
-  );
+  if (place.first && place.last) facts.push(["Shows from", showSpanText(publicDate(place.first.date).text, publicDate(place.last.date).text)]);
+  return <Facts id="about-place" title="About the place" facts={facts} />;
 }
 
 function NameLine({ name }: { name: PublicPlaceName }) {
@@ -108,6 +77,21 @@ export function PlaceNames({ names }: { names: PublicPlaceName[] }) {
   );
 }
 
+/** A place with its kind and its count of shows: one line of the place tree. */
+export function PlaceLine({ place, className }: { place: PublicPlaceLink; className: string }) {
+  return (
+    <li className={`flex flex-wrap items-baseline gap-x-3 border-b border-line ${className}`}>
+      <span className="font-medium text-ink">
+        <RecordName kind="Place" name={place.name} slug={place.slug} />
+      </span>
+      <span className="text-small text-body">{kindText(place.kind)}</span>
+      <span className="text-small text-body">
+        <ShowsCount kind="Place" slug={place.slug} shows={place.shows} opens={`the list of shows at ${place.name} and inside it`} />
+      </span>
+    </li>
+  );
+}
+
 /** The places directly inside this one: the next level of the tree, each with its count of shows. */
 export function PlaceChildren({ name, places }: { name: string; places: PublicPlaceLink[] }) {
   if (places.length === 0) return null;
@@ -118,15 +102,7 @@ export function PlaceChildren({ name, places }: { name: string; places: PublicPl
       </h2>
       <ul role="list" className="flex flex-col">
         {places.map((child) => (
-          <li key={child.id} className="flex flex-wrap items-baseline gap-x-3 border-b border-line py-1.5">
-            <span className="font-medium text-ink">
-              <PlaceName name={child.name} slug={child.slug} />
-            </span>
-            <span className="text-small text-body">{kindText(child.kind)}</span>
-            <span className="text-small text-body">
-              <ShowsCount place={child} />
-            </span>
-          </li>
+          <PlaceLine key={child.id} place={child} className="py-1.5" />
         ))}
       </ul>
     </section>
@@ -135,52 +111,32 @@ export function PlaceChildren({ name, places }: { name: string; places: PublicPl
 
 function ShowRow({ row }: { row: PublicPlaceShow }) {
   const place = placeText(row.show.placeName, row.show.placeCertainty);
-  return (
-    <li className="flex flex-wrap items-baseline gap-x-2 border-b border-line py-2">
-      <span className="font-medium text-ink">
-        <ShowDate show={row.show} />
-      </span>
-      {row.inside ? (
-        <span className="text-body">
-          <PlaceName name={row.inside.name} slug={row.inside.slug} small />
-          {place && place !== row.inside.name && <span className="text-small"> (as {place})</span>}
-        </span>
-      ) : (
-        place && <span className="text-body">{place}</span>
-      )}
-    </li>
+  const where = row.inside && (
+    <span className="text-body">
+      <RecordName kind="Place" name={row.inside.name} slug={row.inside.slug} small />
+      {place && place !== row.inside.name && <span className="text-small"> (as {place})</span>}
+    </span>
   );
+  return <ShowLine show={row.show} where={where || undefined} />;
 }
 
 /** Every counted show at the place and inside it, one line each, in date order. */
-export function PlaceShows({ place, pageHref }: { place: PublicPlacePage; pageHref: (page: number) => string }) {
+export function PlaceShows({ place }: { place: PublicPlacePage }) {
+  const inside = place.children.length > 0 || place.directShows !== place.totalShows ? " and inside it" : "";
   return (
-    <section aria-labelledby="place-shows" id="shows-section" className="flex flex-col gap-2">
-      <h2 id="place-shows" className={HEADING}>
-        Shows
-      </h2>
-      {place.totalShows === 0 ? (
-        <p className="italic text-body">The archive records no show here yet.</p>
-      ) : (
-        <>
-          <p className="text-small text-body">
-            {place.totalShows} {place.totalShows === 1 ? "show" : "shows"} at {place.name}
-            {place.children.length > 0 || place.directShows !== place.totalShows ? " and inside it" : ""}. Spurious and canceled shows
-            and studio dates are not counted. The counts are provisional: some counting rules are still open.
-          </p>
-          <ol role="list">
-            {place.shows.rows.map((row) => (
-              <ShowRow key={row.show.id} row={row} />
-            ))}
-          </ol>
-          <Pager page={place.shows.page} pages={place.shows.pages} href={pageHref} label="Pages of shows" />
-        </>
-      )}
-    </section>
+    <ListSection
+      id="shows-section"
+      title="Shows"
+      record={{ kind: "Place", slug: place.slug }}
+      total={place.totalShows}
+      empty="The archive records no show here yet."
+      intro={`${place.totalShows} ${place.totalShows === 1 ? "show" : "shows"} at ${place.name}${inside}. ${UNCOUNTED_SHOWS}`}
+      rows={place.shows.rows.map((row) => (
+        <ShowRow key={row.show.id} row={row} />
+      ))}
+      page={place.shows.page}
+      pages={place.shows.pages}
+      label="Pages of shows"
+    />
   );
-}
-
-/** The public notes on the place. */
-export function PlaceNotes({ notes }: { notes: PublicNote[] }) {
-  return <RecordNotes notes={notes} id="place-notes" />;
 }

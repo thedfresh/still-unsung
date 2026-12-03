@@ -2,10 +2,11 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ShowCard } from "@/components/ui/show/show-card";
-import { SMALL_LINK } from "@/components/ui/song/song-sections";
+import { SMALL_LINK } from "@/components/ui/styles";
+import { listHref } from "@/lib/lists/address";
 import { bandThemeClass } from "@/lib/band-theme";
 import { listPublicShows } from "@/lib/data/public/show-list";
-import { PLAIN_SHOW_LIST, TODAY_TIME_ZONE_WORDS, monthDayText, monthDayWords, showListHref, todayMonthDay } from "@/lib/shows/show-list";
+import { PLAIN_SHOW_LIST, SHOWS_LIST, TODAY_TIME_ZONE_WORDS, monthDayText, monthDayWords, todayMonthDay } from "@/lib/shows/show-list";
 import { NewsletterForm } from "@/components/ui/newsletter-form";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
 
@@ -37,7 +38,7 @@ async function TodayShows() {
             ))}
           </ol>
           <p className="text-small">
-            <Link href={showListHref(query)} className={SMALL_LINK}>
+            <Link href={listHref(SHOWS_LIST, query)} className={SMALL_LINK}>
               {list.total === 1 ? "The show" : `All ${list.total} shows`} on {words}
               <span className="sr-only">, open the show list for this day</span>
             </Link>

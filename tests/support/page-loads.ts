@@ -19,7 +19,8 @@ import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
 import { PLAIN_SHOW_LIST, monthDayText } from "@/lib/shows/show-list";
 import { personListParamsSchema } from "@/lib/validation/people-list";
 import { placeListParamsSchema } from "@/lib/validation/place-list";
-import { parseQuery, songListParamsSchema } from "@/lib/validation/song-list";
+import { parseQuery } from "@/lib/lists/query";
+import { songListParamsSchema } from "@/lib/validation/song-list";
 import { LEAK_MARK } from "./archive-plan";
 import type { RealisticArchive } from "./realistic-seed";
 

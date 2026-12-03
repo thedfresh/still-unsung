@@ -1,3 +1,4 @@
+import { cutPage } from "@/lib/lists/pages";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { orderedShowIds } from "@/lib/data/order";
@@ -105,9 +106,7 @@ export async function listShows(
   const where: Prisma.ShowWhereInput = { AND: [searchWhere(query), await filterWhere(filter, db)] };
   const orderedIds = await orderedShowIds(db, where, sort === "newest" ? "desc" : "asc");
   const total = orderedIds.length;
-  const pageCount = Math.max(1, Math.ceil(total / SHOWS_PER_PAGE));
-  const current = Math.min(Math.max(1, page), pageCount);
-  const pageIds = orderedIds.slice((current - 1) * SHOWS_PER_PAGE, current * SHOWS_PER_PAGE);
+  const { rows: pageIds, page: current, pages: pageCount } = cutPage(orderedIds, page, SHOWS_PER_PAGE);
   const found = await db.show.findMany({
     ...JOIN,
     where: { id: { in: pageIds } },

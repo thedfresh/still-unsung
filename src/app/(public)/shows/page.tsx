@@ -4,7 +4,8 @@ import { Suspense } from "react";
 import { ShowListForm, ShowListView } from "@/components/ui/show/show-list-view";
 import { bandThemeClass } from "@/lib/band-theme";
 import { listPublicShows } from "@/lib/data/public/show-list";
-import { isPlainShowList } from "@/lib/shows/show-list";
+import { isPlainList } from "@/lib/lists/address";
+import { SHOWS_LIST } from "@/lib/shows/show-list";
 import { SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 import { parseShowListQuery } from "@/lib/validation/show-list";
@@ -20,7 +21,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/shows">): P
     title: `Shows – ${SITE_NAME}`,
     description: "Every show in the archive in date order, with its setlist. Filter by band, date, place, person or song.",
     alternates: { canonical: `${siteOriginFromHeaders(await headers())}/shows` },
-    ...(isPlainShowList(query) ? {} : { robots: { index: false, follow: true } }),
+    ...(isPlainList(SHOWS_LIST, query) ? {} : { robots: { index: false, follow: true } }),
   };
 }
 

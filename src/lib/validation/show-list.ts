@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { parseQuery } from "./song-list";
+import { pageParam, parseQuery, searchParam, type SearchParams } from "@/lib/lists/query";
 
 /** The band chip for every band that is not one of Hunter's own: the shows he sat in with. */
 export const SAT_IN_CHIP = "sat-in";
 
-const text = z.string().trim().max(100).catch("");
+const text = searchParam;
 
 /**
  * The query string of the public show list (A2.1 to A2.7, HSA-251). A bad value falls back to the
@@ -23,7 +23,7 @@ export const showListParamsSchema = z.object({
   song: text,
   /** "1": also list the shows that do not count (canceled, spurious, a studio date). */
   all: z.string().catch("").transform((value) => value === "1"),
-  page: z.coerce.number().int().min(1).max(10_000).catch(1),
+  page: pageParam,
 });
 
 export type ShowListQuery = z.infer<typeof showListParamsSchema> & {
@@ -34,7 +34,7 @@ export type ShowListQuery = z.infer<typeof showListParamsSchema> & {
 const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
 
 /** Parse the show list's `searchParams`. Unknown band values drop out; at most 30 are kept. */
-export function parseShowListQuery(params: Record<string, string | string[] | undefined>): ShowListQuery {
+export function parseShowListQuery(params: SearchParams): ShowListQuery {
   const raw = params.band;
   const values = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
   const band = [...new Set(values.map((value) => value.trim()).filter((value) => SLUG.test(value)))].slice(0, 30);

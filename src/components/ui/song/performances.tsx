@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { PublicPerformance, PublicPerformances } from "@/lib/data/public/work-types";
 import { publicHref } from "@/lib/record-links";
 import { gapText, placeText, publicDate } from "@/lib/data/wording";
-import { HEADING, LINK, SMALL_LINK } from "./song-sections";
+import { ListSection } from "@/components/ui/list/list-section";
+import { LINK, SMALL_LINK } from "@/components/ui/styles";
 
 /** The song next to a performance: a link to its page when it has one. */
 function Side({ label, side }: { label: string; side: PublicPerformance["before"] }) {
@@ -49,54 +50,25 @@ function Row({ row }: { row: PublicPerformance }) {
   );
 }
 
-/** Plain links to the other pages of a long list: they work with no JavaScript. */
-export function Pager({ page, pages, href, label }: { page: number; pages: number; href: (page: number) => string; label: string }) {
-  if (pages <= 1) return null;
-  return (
-    <nav aria-label={label} className="flex flex-wrap items-center gap-3 text-small">
-      {page > 1 && (
-        <Link href={href(page - 1)} rel="prev" className={SMALL_LINK}>
-          Previous page
-        </Link>
-      )}
-      <span>
-        Page {page} of {pages}
-      </span>
-      {page < pages && (
-        <Link href={href(page + 1)} rel="next" className={SMALL_LINK}>
-          Next page
-        </Link>
-      )}
-    </nav>
-  );
-}
-
 /**
  * Every time the song was played (A3.3), one row per show in date order, by the counting rules.
  * The gap counts the shows in between; its rule is still open, so the section says so.
  */
-export function Performances({ plays, pageHref }: { plays: PublicPerformances; pageHref: (page: number) => string }) {
+export function Performances({ plays, slug }: { plays: PublicPerformances; slug: string }) {
   return (
-    <section aria-labelledby="performances" id="performances-section" className="flex flex-col gap-2">
-      <h2 id="performances" className={HEADING}>
-        Every time played
-      </h2>
-      {plays.total === 0 ? (
-        <p className="italic text-body">The archive records no performance of this song yet.</p>
-      ) : (
-        <>
-          <p className="text-small text-body">
-            One line per show. Fragments, teases and aborted starts are not counted. A gap is the number of shows in the
-            archive since the song was last played. The counts are provisional: some counting rules are still open.
-          </p>
-          <ol role="list">
-            {plays.rows.map((row) => (
-              <Row key={row.show.id} row={row} />
-            ))}
-          </ol>
-          <Pager page={plays.page} pages={plays.pages} href={pageHref} label="Pages of performances" />
-        </>
-      )}
-    </section>
+    <ListSection
+      id="performances-section"
+      title="Every time played"
+      record={{ kind: "Work", slug }}
+      total={plays.total}
+      empty="The archive records no performance of this song yet."
+      intro={`One line per show. Fragments, teases and aborted starts are not counted. A gap is the number of shows in the archive since the song was last played.`}
+      rows={plays.rows.map((row) => (
+        <Row key={row.show.id} row={row} />
+      ))}
+      page={plays.page}
+      pages={plays.pages}
+      label="Pages of performances"
+    />
   );
 }

@@ -1,3 +1,4 @@
+import { cutPage } from "@/lib/lists/pages";
 import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { neighboursOf } from "@/lib/works/neighbours";
@@ -24,9 +25,7 @@ export async function getPublicWorkPerformances(workId: number, page = 1, db: Pr
     const show = labels.get(play.showId);
     return show ? [{ ...play, show }] : [];
   });
-  const pages = Math.max(1, Math.ceil(dated.length / PERFORMANCES_PER_PAGE));
-  const current = Math.min(Math.max(1, page), pages);
-  const shown = dated.slice((current - 1) * PERFORMANCES_PER_PAGE, current * PERFORMANCES_PER_PAGE);
+  const { rows: shown, page: current, pages } = cutPage(dated, page, PERFORMANCES_PER_PAGE);
   const segments = shown.length > 0 ? await loadShowSegments(db, shown.map((play) => play.showId)) : [];
   const sides = neighboursOf(segments, shown.map((play) => ({ ...play, workId })));
   return {
