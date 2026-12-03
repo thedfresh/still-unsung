@@ -191,13 +191,15 @@ async function restoreLinks(tx: Tx, groups: Group[], written: AppliedItem[]): Pr
 export async function undoItems(tx: Tx, changesetId: number, actor: Actor): Promise<AppliedItem[]> {
   const original = await tx.changeset.findUnique({
     where: { id: changesetId },
-    include: { items: { orderBy: { position: "asc" } }, user: { select: { role: true } } },
+    include: { items: { orderBy: { position: "asc" } } },
   });
   if (!original) throw new AppError("not_found", `Change ${changesetId} does not exist.`);
   if (original.status === "UNDONE") throw new UndoRefused([`Change ${changesetId} was already undone.`]);
   if (original.status !== "APPLIED") throw new UndoRefused([`Change ${changesetId} was never applied, so there is nothing to undo.`]);
-  // An agent undoes only what an agent made. The admin undoes any change.
-  if (actor.role === "AGENT" && original.user.role !== "AGENT") {
+  // Only the admin undoes any change. Any other role undoes only a change made by an agent. The
+  // changeset's own path says that: it is fixed when the change is made, so a later role change
+  // of the author does not move the line.
+  if (actor.role !== "ADMIN" && original.path !== "MCP") {
     throw new UndoRefused([`Change ${changesetId} was not made by an agent. Ask the user to undo it in the admin.`]);
   }
   const groups = groupItems(original.items);

@@ -92,6 +92,17 @@ describe("who may undo", () => {
     expect((await db.subjectKind.findUniqueOrThrow({ where: { id: kind.id } })).name).toBe("toasting");
   });
 
+  it("keeps a change made with path ADMIN out of an agent's reach after its author becomes an agent", async () => {
+    const changeId = await adminSetsSummary("Admin text.");
+    expect((await db.changeset.findUniqueOrThrow({ where: { id: changeId } })).path).toBe("ADMIN");
+    // The role changes later, straight in the database. The stored path does not change.
+    await db.user.update({ where: { id: admin.id }, data: { role: "AGENT" } });
+    const preview = await previewUndo(agent, changeId);
+    expect(preview.token).toBeNull();
+    expect(preview.warnings.join(" ")).toContain("not made by an agent");
+    expect((await db.segment.findUniqueOrThrow({ where: { id: segmentId } })).summary).toBe("Admin text.");
+  });
+
   it("lets an agent undo its own change", async () => {
     const changeId = await agentSetsSummary("Agent text.");
     const preview = await previewUndo(agent, changeId);
