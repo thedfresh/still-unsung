@@ -327,29 +327,35 @@ so that the copy detector finds no new copy.
 | 3 | A delete leaves nothing pointing at the record. | `tests/db/agent-changes.test.ts` → "refuses to delete a segment that still has a reference, and names the reference" | db |
 | 4 | The save names its evidence, or says "own knowledge". | `src/lib/validation/content.test.ts` → "needs exactly one kind of evidence" | unit |
 | 5 | A distinct order on a date: shows on one date with the same time, or with no time, each have an order, and the orders differ. (The editor's default time for a label is not built yet.) | `tests/db/show-times.test.ts` → "refuses a save that leaves two shows on one date and time without distinct orders, and takes one that orders both" | db |
-| 6 | A show's place name is one of its place's names. | — | |
+| 6 | A show with a place uses one of the place's names; a new show takes the latest name. | `tests/db/save-rules.test.ts` → "rule 6: refuses a show with a place and no place name, gives a new show the place's latest name, and lets an undo bring back an old break" | db |
 | 7 | A show has a show type. | `tests/db/constraints.test.ts` → "refuses a show with no show type" | db |
 | 8 | A slug follows its rule, and its old address is kept. | 3.1-g and 2.6-r to 2.6-t | db |
-| 9 | Sets in a show have distinct positions; one main set uses the type "Set". | — | |
-| 10 | An event kind is set only with an event name. | — | |
-| 11 | A set is a flat list: no segment sits inside another. | — (cannot break: a segment has no parent column) | |
-| 12 | A talk segment names at most one speaker. | — | |
-| 13 | What hangs from a segment belongs to its work. | — | |
+| 9 | Sets in a show have distinct positions; one main set uses the type "Set". | `tests/db/save-rules.test.ts` → "rule 9: refuses two sets at one position, and a show's one main set typed other than Set" | db |
+| 10 | An event kind is set only with an event name. | `tests/db/save-rules.test.ts` → "rule 10: refuses an event kind on a show with no event name" | db |
+| 11 | A set is a flat list: its segments have distinct sort keys; none sits inside another (a segment has no parent column). | `tests/db/save-rules.test.ts` → "rule 11: refuses two segments with one sort key in a set" | db |
+| 12 | A talk segment names at most one speaker. | `tests/db/save-rules.test.ts` → "rule 12: refuses a second speaker on a talk segment" | db |
+| 13 | What hangs from a segment belongs to its work; an appearance points at a motif. | `tests/db/save-rules.test.ts` → "rule 13: refuses a portion from another work, and an appearance that is not a motif" | db |
 | 14 | A segment's summary is 300 characters or less. | `src/lib/validation/content.test.ts` → "accepts a segment summary up to 300 characters and the recording-played delivery" | unit |
 | 15a | A lineup entry sits at exactly one level. | `tests/db/constraints.test.ts` → "lineup entry: exactly one of band, show, set, segment" | db |
 | 15b | Member dates are only on a band's entries. | `tests/db/constraints.test.ts` → "lineup entry: member dates only at band level" | db |
 | 16 | A bill row belongs to a show and names exactly one act. | `tests/db/constraints.test.ts` → "bill entry: one of band or person (its show is required, item 145a)" | db |
+| 16b | Positions on a show's bill are distinct. | `tests/db/save-rules.test.ts` → "rule 16: refuses two acts at one position on a show's bill" | db |
 | 17 | A credit on a passage names the passage's own work. | `tests/db/credit-passage.test.ts` → "refuses a passage from a different work" | db |
+| 18b | A match spelling belongs to one work only; a display version is a version of that work. | `tests/db/save-rules.test.ts` → "rule 18: refuses a match spelling on two works, and a display version of another work" | db |
 | 18 | A work's shown other names are among its other names. | `tests/db/work-names.test.ts` → "rejects a create with a shown name that is not an other name" | db |
-| 19 | No place sits inside itself; a place keeps a name. | `tests/db/constraints.test.ts` → "a place cannot be its own parent" (only one level deep) | db |
-| 20 | A note is attached to at least one record. | — | |
+| 19 | No place sits inside itself, at any depth; a place keeps a name. | `tests/db/save-rules.test.ts` → "rule 19: refuses a place inside itself at any depth, and a place with no name" | db |
+| 19-db | The database refuses a place that is its own parent. | `tests/db/constraints.test.ts` → "a place cannot be its own parent" | db |
+| 20 | A note is attached to at least one record. | `tests/db/save-rules.test.ts` → "rule 20: refuses a note attached to no record" | db |
 | 21 | A list value in use cannot be deleted. | `tests/db/admin-lists.test.ts` → "counts the records that use a value, and refuses to delete it with a plain message" | db |
+| 22b | A source linked to Zotero keeps its date. | `tests/db/save-rules.test.ts` → "rule 22: refuses a change to the date of a source linked to Zotero" | db |
 | 22 | A source linked to Zotero keeps its title. | `tests/db/agent-changes.test.ts` → "refuses to change the title of a linked source" | db |
 | 23a | An agent writes only the content tables, and may add a list value. | `src/lib/content-access.test.ts` → "lets the tools create exactly the writable group and the lists" | unit |
 | 23b | An agent cannot change or delete a list value. | `src/lib/content-access.test.ts` → "refuses a change or delete of a list value, and allows a delete of a content record" | unit |
 | 23c | An agent cannot write a field marked `AGENT-READ-ONLY`. | `src/lib/visibility/private-fields.test.ts` → "holds every field the schema marks AGENT-READ-ONLY, and the agent's tools refuse exactly those" | unit |
 | 23d | One agent call holds about 50 edits. | `tests/db/write-roles.test.ts` → "still stops an agent at 50 edits" | db |
 | 23e | The role decides the path: an agent cannot pass as the admin. | `tests/db/write-roles.test.ts` → "does not let an agent pass itself off as the admin" | db |
+| db-words | A rule the database holds (a check constraint, the show's place-name key) reads in plain words in the save. | `tests/db/save-rules.test.ts` → "says a rule the database holds in plain words" | db |
+| report | The whole-database report runs every rule and lists the breaks a save never saw (the import's report and `/admin/rules`). | `tests/db/save-rules.test.ts` → "the report runs every rule over the whole database and lists the breaks a save never saw" | db |
 | db | The database refuses a delete of a record that others point at, and the save says so in words. | `tests/db/constraints.test.ts` → "refuses to delete a record that other records point at" | db |
 | db | A citation names a source, a recording or a contributor. | `tests/db/constraints.test.ts` → "citation: needs a source, a recording or a contributor" | db |
 
@@ -534,7 +540,7 @@ test setup. The ticket says to delete them. I propose to keep them; strike any r
 
 ## Open points
 
-1. **Rules with no test.** 27 rows above show "—". The pruning added no test, so these stay
+1. **Rules with no test.** 19 rows above show "—" (27 after the pruning; the save-rules module filled eight). These stay
    untested.
 2. **Tests of an old rule.** Four import tests asserted what the design has since replaced
    (the errata show, the two show-group tests and the private-show test). They are deleted.

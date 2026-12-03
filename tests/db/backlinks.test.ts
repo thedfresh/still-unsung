@@ -12,6 +12,7 @@ const db = getPrisma();
 let admin: CurrentUser;
 let bandId: number;
 let workId: number;
+let showId: number;
 
 const asAdmin = async (roles: readonly Role[]) => {
   if (!roles.includes(admin.role)) throw new AppError("forbidden");
@@ -32,6 +33,7 @@ beforeEach(async () => {
   const row = await addUser({ email: "admin@example.test", role: "ADMIN" });
   admin = { id: row.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
   const show = await db.entity.create({ data: { kind: "SHOW" } });
+  showId = show.id;
   await db.show.create({ data: { id: show.id, dateYear: 1978, dateMonth: 5, dateDay: 23, showTypeId: await showTypeId() } });
   const band = await db.entity.create({ data: { kind: "BAND" } });
   await db.band.create({ data: { id: band.id, name: "Invented Band" } });
@@ -47,7 +49,10 @@ afterAll(async () => {
 describe("backlinks are written at save (item 52)", () => {
 
   it("rewrites the rows when an edit adds one link and removes another", async () => {
-    await save([{ op: "create", type: "Note", fields: { body: "Start: [[band:Invented Band]]." } }]);
+    await save([
+      { op: "create", type: "Note", ref: "n", fields: { body: "Start: [[band:Invented Band]]." } },
+      { op: "create", type: "NoteAttachment", fields: { noteId: { ref: "n" }, entityId: showId } },
+    ]);
     const note = await db.note.findFirstOrThrow();
     expect((await rowsOf({ fromNoteId: note.id })).map((r) => r.toEntityId)).toEqual([bandId]);
     await save([{ op: "update", type: "Note", id: note.id, rev: note.rev, fields: { body: "Now: [[song:Invented Tune]]." } }]);

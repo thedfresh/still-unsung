@@ -19,6 +19,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: "/admin/lists", label: "Lists", purpose: "Short lists that other records pick from: set types, instruments and more.", group: "Records" },
   { href: "/admin/changes", label: "Changes", purpose: "The log of every saved change, newest first.", group: "Review" },
   { href: "/admin/changes/pending", label: "Open previews", purpose: "Changes an agent proposed and nobody applied yet.", group: "Review" },
+  { href: "/admin/rules", label: "Save rules", purpose: "Every save rule over the whole database, with the records that break it.", group: "Review" },
   { href: "/admin/import-rules", label: "Import rules", purpose: "The rules an agent follows when it imports.", group: "Review" },
   { href: "/admin/users", label: "Users", purpose: "Who can sign in, and with which role.", group: "Settings" },
   { href: "/admin/tokens", label: "Agent tokens", purpose: "The access tokens of the agents.", group: "Settings" },

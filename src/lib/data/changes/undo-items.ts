@@ -216,7 +216,7 @@ export async function undoItems(tx: Tx, changesetId: number, actor: Actor): Prom
     .map((group) => inverseOf(group, current.get(group) ?? null))
     .filter((edit): edit is ParsedEdit => edit !== null);
   try {
-    const written = await writeEdits(tx, edits);
+    const written = await writeEdits(tx, edits, { undo: true });
     await restoreLinks(tx, groups, written);
     return written;
   } catch (err) {

@@ -1,0 +1,84 @@
+import { entityKinds, noteAttached, placeTree } from "./record-rules.ts";
+import { oneSpeaker, segmentParts, segmentSortKeys, setPositions } from "./set-rules.ts";
+import { billPositions, eventKindNeedsName, orderOnDate, showPlaceName, slugsFollowRule } from "./show-rules.ts";
+import type { RuleDb, SaveRule, Scope, Violation } from "./types.ts";
+import { creditPassage, workNames } from "./work-rules.ts";
+
+/**
+ * The 23 rules every save enforces (architecture 3.2), each written once. A rule with a `check`
+ * reads the stored records: the save runs it on the records it touched, before it commits, and
+ * the report runs it on everything. A rule held elsewhere names where (`heldBy`): the edits are
+ * refused before anything is written, or the database refuses the row.
+ */
+export const SAVE_RULES: readonly SaveRule[] = [
+  { number: 1, text: "The record's version is the one the edit read.", reads: [], heldBy: "the save (findConflicts and the version check in writeEdits)" },
+  { number: 2, text: "Every fact record has an entity row of its own kind, and is deleted through it.", reads: [], check: entityKinds, heldBy: "the save writes and deletes the two together" },
+  { number: 3, text: "A delete leaves nothing pointing at the record.", reads: [], heldBy: "the save (findAttached) and the database (every link refuses a delete)" },
+  { number: 4, text: "The save names its evidence, or says own knowledge.", reads: [], heldBy: "the save (parseEvidence) and the database (changesets_evidence_check)" },
+  { number: 5, text: "Two shows with the same date and time each have an order on the date, and the orders differ.", reads: ["Show"], check: orderOnDate },
+  { number: 6, text: "A show with a place uses one of the place's names; a new show takes its latest name.", reads: ["Show"], check: showPlaceName, heldBy: "the database keeps the name the place's own (a compound key)" },
+  { number: 7, text: "A show has a show type.", reads: [], heldBy: "the database (the show type is required)" },
+  { number: 8, text: "A slug follows its rule, and its old address is kept.", reads: [], check: slugsFollowRule, heldBy: "the save sets every slug (followSlug, keepOldPath); an undo brings back the old one" },
+  { number: 9, text: "Sets in a show have distinct positions; a show's one main set has the type Set.", reads: ["Show"], check: setPositions },
+  { number: 10, text: "An event kind is set only on a show that has an event name.", reads: ["Show"], check: eventKindNeedsName },
+  { number: 11, text: "A set is a flat list: its segments have distinct sort keys, and none sits inside another.", reads: ["Set"], check: segmentSortKeys, heldBy: "a segment has no parent column" },
+  { number: 12, text: "A talk segment names at most one speaker.", reads: ["Segment"], check: oneSpeaker },
+  { number: 13, text: "What hangs from a segment belongs to its work; an appearance points at a motif.", reads: ["Segment"], check: segmentParts },
+  { number: 14, text: "A segment's summary is 300 characters or less.", reads: [], heldBy: "the edits (parseEdits) and the database (a 300-character column)" },
+  { number: 15, text: "A lineup entry sits at exactly one level; member dates are only on a band's entries.", reads: [], heldBy: "the database (lineup_entries_one_level_check, lineup_entries_dates_band_only_check)" },
+  { number: 16, text: "A bill row belongs to a show and names exactly one act; positions on a bill are distinct.", reads: ["Show"], check: billPositions, heldBy: "the database (the show is required; bill_entries_one_act_check)" },
+  { number: 17, text: "A credit on a passage names the passage's own work.", reads: ["Credit", "Passage"], check: creditPassage },
+  { number: 18, text: "A work's shown other names are among its other names; a match spelling belongs to one work; a display version is a version of that work.", reads: ["Work"], check: workNames },
+  { number: 19, text: "No place sits inside itself; a place keeps a name; a name a show uses cannot be removed.", reads: ["Place"], check: placeTree, heldBy: "the database refuses to delete a name a show uses" },
+  { number: 20, text: "A note is attached to at least one record.", reads: ["Note"], check: noteAttached },
+  { number: 21, text: "A list value in use cannot be deleted.", reads: [], heldBy: "the save (findAttached) and the database (every link refuses a delete)" },
+  { number: 22, text: "A source linked to Zotero keeps its title and date as Zotero gave them.", reads: [], heldBy: "the save (linkedSourceRefusal); its creators are not written by the save" },
+  { number: 23, text: "An agent cannot change users, tokens, changesets, a read-only field or a list value, cannot merge, and sends about 50 edits a call.", reads: [], heldBy: "the edits (parseEdits, content-access, MAX_EDITS)" },
+];
+
+/** True when the save touched a record of a type the rule reads. */
+function applies(rule: SaveRule, scope: Scope): boolean {
+  return scope === "all" || rule.reads.some((type) => (scope.related.get(type)?.length ?? 0) > 0);
+}
+
+/** Every break of every rule with a check, within the scope. */
+export async function checkRules(db: RuleDb, scope: Scope): Promise<Violation[]> {
+  const out: Violation[] = [];
+  for (const rule of SAVE_RULES) {
+    if (rule.check && applies(rule, scope)) out.push(...(await rule.check(db, scope)));
+  }
+  return out;
+}
+
+/** One rule in the whole-database report. */
+export interface RuleReportRow {
+  number: number;
+  text: string;
+  heldBy: string | null;
+  /** Null when the rule has no check on stored records. */
+  breaks: Violation[] | null;
+}
+
+/** The whole-database report: every rule over every record, with its breaks. */
+export async function ruleReport(db: RuleDb): Promise<RuleReportRow[]> {
+  const rows: RuleReportRow[] = [];
+  for (const rule of SAVE_RULES) {
+    rows.push({ number: rule.number, text: rule.text, heldBy: rule.heldBy ?? null, breaks: rule.check ? await rule.check(db, "all") : null });
+  }
+  return rows;
+}
+
+/** The report as Markdown lines, for the import's report: each rule, its count and the first breaks. */
+export function reportLines(rows: readonly RuleReportRow[], shown = 20): string[] {
+  const lines: string[] = [];
+  for (const row of rows) {
+    if (row.breaks === null) {
+      lines.push(`- Rule ${row.number}: ${row.text} Held by ${row.heldBy}.`);
+      continue;
+    }
+    lines.push(`- Rule ${row.number}: ${row.text} **${row.breaks.length === 0 ? "No breaks" : `${row.breaks.length} breaks`}.**`);
+    for (const broken of row.breaks.slice(0, shown)) lines.push(`  - ${broken.message}`);
+    if (row.breaks.length > shown) lines.push(`  - … ${row.breaks.length - shown} more`);
+  }
+  return lines;
+}
