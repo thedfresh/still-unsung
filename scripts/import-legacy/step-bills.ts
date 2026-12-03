@@ -1,11 +1,11 @@
 import type { Ctx } from "./context.ts";
 import { bulk, newEntities, uniqueKey } from "./context.ts";
 import { actKey, type BillAct, type BillRow } from "./name-fixes.ts";
-import { billedGroupName, normalizeName, num, slugify, str } from "./rules.ts";
+import { billedGroupName, normalizeName, num, slugify, str, type Row } from "./rules.ts";
 
-// Data-model items 82 and 124: who else was on the bill moves out of the old billing text and
-// notes into bill rows; festivals become one show group per edition, with their lineup as the
-// group's bill. Runs after shows, bands and people exist.
+// Data-model items 82, 145a and 147: who else was on the bill moves out of the old billing text
+// and notes into bill rows on the show. A festival edition gives its shows an event name and
+// kind, and its lineup is the bill of its show. Runs after shows, bands and people exist.
 
 export { actKey };
 
@@ -88,9 +88,18 @@ async function actRecord(ctx: Ctx, act: BillAct, made: Map<string, { band?: numb
   return found;
 }
 
+/** The show's own band: its band in the old data, or Robert Hunter's. */
+function ownBandOf(ctx: Ctx, row: Row, hunterBand: number | undefined): number | undefined {
+  return ctx.bandByBand.get(num(row, "primary_band_id") ?? -1) ?? hunterBand;
+}
+
+/** The show's own act on its bill (item 82): its band, or Robert Hunter himself. */
+function ownActOf(ctx: Ctx, ownBand: number | undefined): { band?: number; person?: number } {
+  return ownBand !== undefined ? { band: ownBand } : { person: ctx.fixedPerson.hunter };
+}
+
 interface PendingBillRow {
-  showId?: number;
-  showGroupId?: number;
+  showId: number;
   band?: number;
   person?: number;
   role: BillRow["role"];
@@ -115,8 +124,7 @@ export async function importBills(ctx: Ctx): Promise<void> {
       ctx.line("Bills with an act not on the reviewed list (no bill made)", `events:${oldId}: ${unknown.map((r) => r.act).join(", ")}`);
       continue;
     }
-    // The show's own act: its band, or Robert Hunter.
-    const ownBand = ctx.bandByBand.get(num(row, "primary_band_id") ?? -1) ?? hunterBand;
+    const ownBand = ownBandOf(ctx, row, hunterBand);
     // A set Hunter sat in on with the headliner itself (its notes can repeat "Opened for X" from
     // his own set that night) gets no bill.
     const heads = await Promise.all(bill.filter((r) => r.act !== "show").map((r) => actRecord(ctx, ctx.settings.nameFixes.billActs.get(r.act) as BillAct, made)));
@@ -125,42 +133,20 @@ export async function importBills(ctx: Ctx): Promise<void> {
       continue;
     }
     for (const [index, entry] of bill.entries()) {
-      const act = entry.act === "show" ? (ownBand !== undefined ? { band: ownBand } : { person: ctx.fixedPerson.hunter }) : await actRecord(ctx, ctx.settings.nameFixes.billActs.get(entry.act) as BillAct, made);
+      const act = entry.act === "show" ? ownActOf(ctx, ownBand) : await actRecord(ctx, ctx.settings.nameFixes.billActs.get(entry.act) as BillAct, made);
       rows.push({ showId, ...act, role: entry.role, position: index + 1, certainty: "CONFIRMED" });
     }
     handled.add(showId);
     ctx.line("Bills made from the billing text and notes", `events:${oldId}: ${bill.map((r) => `${r.act} ${r.role.toLowerCase()}`).join(", ")}`);
   }
 
-  // Festivals: one show group per edition, its shows as members, its lineup as the group's bill.
-  const members: Array<{ groupId: number; showId: number }> = [];
-  for (const [name, edition] of ctx.settings.nameFixes.festivalEditions) {
-    const [groupId] = await newEntities(ctx.db, "SHOW_GROUP", [true]);
-    await ctx.db.showGroup.create({ data: { id: groupId, name: edition.name ?? billedGroupName(name), showGroupKindId: ctx.list.showGroupKind.get(edition.kind) as number, slug: slugify(name) } });
-    ctx.line("Festival editions (reviewed list)", `show group ${groupId}: ${name}`);
-    for (const oldId of edition.events) {
-      const showId = ctx.showByEvent.get(oldId);
-      if (showId !== undefined) {
-        members.push({ groupId, showId });
-        handled.add(showId);
-        ctx.useFix("FESTIVAL_EDITIONS", name);
-      }
-    }
-    for (const [index, key] of (edition.bill ?? []).entries()) {
-      const act = await actRecord(ctx, ctx.settings.nameFixes.billActs.get(key) as BillAct, made);
-      rows.push({ showGroupId: groupId, ...act, role: "CO_BILL", position: index + 1, certainty: edition.certainty ?? "CONFIRMED" });
-    }
-  }
+  await importEditions(ctx, { rows, handled, made, hunterBand });
 
-  await bulk(ctx, "SHOW_GROUP_MEMBER", members, async (batch) => {
-    await ctx.db.showGroupMember.createMany({ data: batch.map(({ item, id }) => ({ id, showGroupId: item.groupId, showId: item.showId })) });
-  });
   await bulk(ctx, "BILL_ENTRY", rows, async (batch) => {
     await ctx.db.billEntry.createMany({
       data: batch.map(({ item, id }) => ({
         id,
-        showId: item.showId ?? null,
-        showGroupId: item.showGroupId ?? null,
+        showId: item.showId,
         actBandId: item.band ?? null,
         actPersonId: item.person ?? null,
         role: item.role,
@@ -185,5 +171,55 @@ export async function importBills(ctx: Ctx): Promise<void> {
   if (list) {
     const left = list.filter((r) => !handled.has(Number(r.showId)));
     list.splice(0, list.length, ...left);
+  }
+}
+
+interface BillState {
+  rows: PendingBillRow[];
+  handled: Set<number>;
+  made: Map<string, { band?: number; person?: number }>;
+  hunterBand: number | undefined;
+}
+
+/**
+ * Festival editions (reviewed list; item 147): each edition's name and kind go onto its shows. Its
+ * lineup becomes the bill of its show, with the show's own act as a co-bill too (item 82). A bill
+ * the billing text already made keeps its rows: the edition adds the acts it lacks, after them.
+ * The lineup of an edition with several shows belongs to no one show, so no rows are made.
+ */
+async function importEditions(ctx: Ctx, state: BillState): Promise<void> {
+  for (const [name, edition] of ctx.settings.nameFixes.festivalEditions) {
+    const eventName = edition.name ?? billedGroupName(name);
+    const shows = edition.events.flatMap((oldId) => {
+      const showId = ctx.showByEvent.get(oldId);
+      return showId === undefined ? [] : [{ oldId, showId }];
+    });
+    if (shows.length > 0) ctx.useFix("FESTIVAL_EDITIONS", name);
+    const showIds = shows.map((show) => show.showId);
+    const named = await ctx.db.show.findMany({ where: { id: { in: showIds }, eventName: { not: null } }, select: { id: true, eventName: true } });
+    for (const show of named.filter((one) => one.eventName !== eventName)) {
+      ctx.line("Event names replaced by the reviewed list", `show ${show.id}: "${show.eventName}" becomes "${eventName}"`);
+    }
+    await ctx.db.show.updateMany({ where: { id: { in: showIds } }, data: { eventName, eventKindId: ctx.list.eventKind.get(edition.kind) as number } });
+    ctx.line("Festival editions (reviewed list)", `${name}: "${eventName}" (${edition.kind}) on ${shows.length} show(s)`);
+    if (!edition.bill?.length) continue;
+    if (shows.length !== 1) {
+      ctx.line("Edition bills not placed: the edition has no show or several", `${name}: ${shows.length} show(s)`);
+      continue;
+    }
+    const [{ oldId, showId }] = shows;
+    const ownBand = ownBandOf(ctx, ctx.eventRow.get(oldId) ?? {}, state.hunterBand);
+    const acts = [...(await Promise.all(edition.bill.map((key) => actRecord(ctx, ctx.settings.nameFixes.billActs.get(key) as BillAct, state.made)))), ownActOf(ctx, ownBand)];
+    const fromText = state.rows.filter((row) => row.showId === showId).length;
+    // An act is on a bill once: the text bill's rows and the rows added here are both checked.
+    const has = (act: { band?: number; person?: number }) => state.rows.some((row) => row.showId === showId && row.band === act.band && row.person === act.person);
+    let position = fromText;
+    for (const act of acts) {
+      if (has(act)) continue;
+      position += 1;
+      state.rows.push({ showId, ...act, role: "CO_BILL", position, certainty: edition.certainty ?? "CONFIRMED" });
+    }
+    if (fromText > 0) ctx.line("Edition bills added to a bill from the billing text", `events:${oldId}: ${name}`);
+    state.handled.add(showId);
   }
 }

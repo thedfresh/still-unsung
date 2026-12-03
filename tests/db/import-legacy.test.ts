@@ -77,12 +77,50 @@ describe("legacy import: accounting", () => {
 
 describe("legacy import: shows", () => {
 
-  it("names a festival edition as billed, without its year, and keeps the year in its address (HSA-191)", async () => {
-    const group = await prisma.showGroup.findFirstOrThrow({ where: { slug: "test-rally-1983" }, include: { showGroupKind: true } });
-    expect(group.name).toBe("Test Rally");
-    expect(group.showGroupKind.name).toBe("rally");
-    // A billed name given in the reviewed list wins; the address still comes from the key.
-    expect(await prisma.showGroup.findFirstOrThrow({ where: { slug: "test-reunion-1993" } })).toMatchObject({ name: "Test Reunion: A Family Gathering" });
+  it("puts each event's name, as billed without its year, and its kind on its shows, and makes no show group (item 147)", async () => {
+    const shows = await prisma.show.findMany({ select: { legacyId: true, eventName: true, eventKind: { select: { name: true } } } });
+    const event = (id: string) => {
+      const show = byLegacy(shows, id);
+      return [show.eventName, show.eventKind?.name ?? null];
+    };
+    expect(event("events:10")).toEqual(["Test Rally", "rally"]);
+    // A billed name given in the reviewed list wins; both shows of the edition carry it.
+    expect(event("events:11")).toEqual(["Test Reunion: A Family Gathering", "festival"]);
+    expect(event("events:12")).toEqual(["Test Reunion: A Family Gathering", "festival"]);
+    // From a venue's festival context: one with another kind, one renamed.
+    expect(event("events:19")).toEqual(["Songwriters Hall of Fame", "ceremony"]);
+    expect(event("events:21")).toEqual(["Fête des Leus", "festival"]);
+    expect(event("events:1")).toEqual([null, null]);
+    const [tables] = await prisma.$queryRaw<{ groups: string | null }[]>`SELECT to_regclass('show_groups')::text AS groups`;
+    expect(tables.groups).toBeNull();
+  });
+
+  it("puts an edition's lineup on its one show with the show's own act, after a text bill, never on an edition of several shows (items 82, 145a)", async () => {
+    const shows = await prisma.show.findMany({ select: { id: true, legacyId: true, bandId: true } });
+    const bill = async (id: string) => {
+      const rows = await prisma.billEntry.findMany({
+        where: { showId: byLegacy(shows, id).id },
+        orderBy: { position: "asc" },
+        select: { position: true, role: true, actBandId: true, actBand: { select: { name: true } }, actPerson: { select: { name: true } } },
+      });
+      return rows.map((row) => ({ position: row.position, role: row.role, band: row.actBandId, act: row.actBand?.name ?? row.actPerson?.name }));
+    };
+    const rally = byLegacy(shows, "events:10");
+    expect(await bill("events:10")).toEqual([
+      { position: 1, role: "CO_BILL", band: null, act: "Test Cobill Singer" },
+      { position: 2, role: "CO_BILL", band: rally.bandId, act: "Test Band" },
+    ]);
+    // The billing text made the first two rows; the edition adds only the act they lack.
+    const fair = await bill("events:14");
+    expect(fair.map((row) => [row.position, row.role, row.act])).toEqual([
+      [1, "HEADLINER", "Jerry Garcia Band"],
+      [2, "OPENER", expect.any(String)],
+      [3, "CO_BILL", "Test Cobill Singer"],
+    ]);
+    expect(await bill("events:11")).toEqual([]);
+    expect(await bill("events:12")).toEqual([]);
+    const report = await readFile(path.join(outputDir, "report.md"), "utf8");
+    expect(report).toContain("Test Reunion 1993: 2 show(s)");
   });
 
   it("maps the uncertain flags to certainty", async () => {

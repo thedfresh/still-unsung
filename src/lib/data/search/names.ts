@@ -88,7 +88,10 @@ function nameRows(kinds: readonly NameKind[], viewer: Viewer, scope: NameScope):
     rows.push(Prisma.sql`SELECT 'place', p.id, ${latest}, p.slug, pn.name, 'name' FROM place_names pn JOIN places p ON p.id = pn."placeId" WHERE ${visibleSql("placeName", "pn.id", viewer)}`);
   }
   if (kinds.includes("event")) {
-    rows.push(Prisma.sql`SELECT 'event', g.id, g.name, g.slug, g.name, 'name' FROM show_groups g WHERE ${visibleSql("showGroup", "g.id", viewer)}`);
+    // An event is a name on its shows (item 147), with no record of its own: one hit for each
+    // name that a show the viewer may see holds. Its ID is the first such show's, only to tell
+    // the hits apart; its shows are picked by the name.
+    rows.push(Prisma.sql`SELECT 'event', min(s.id), s."eventName", NULL::text, s."eventName", 'name' FROM shows s WHERE s."eventName" IS NOT NULL AND ${visibleSql("show", "s.id", viewer)} GROUP BY s."eventName"`);
   }
   // Sources and subjects have no public page yet: only the admin and the agent look for them.
   if (viewer === "admin" && kinds.includes("source")) {

@@ -409,12 +409,6 @@ async function seedSources(input: SourcesInput): Promise<{ visible: string[]; se
       `INSERT INTO citations ("entityId", aspect, "sourceId", "contributorId", place, "updatedAt") VALUES ($1, $2::"CitationAspect", $3, $4, $5, now())`,
       [c.entityId, c.aspect, c.sourceId, c.contributorId ?? null, c.place ?? null],
     );
-  const source = async (title: string, isPublic: boolean, kind: string | null) => {
-    const kindId = kind ? await row("source_kinds", ["name"], [kind]) : null;
-    const id = await entity("SOURCE", isPublic);
-    await row("sources", ["id", "key", "title", "sourceKindId", "updatedAt"], [id, `key-${id}`, title, kindId, new Date()]);
-    return id;
-  };
 
   // The notebook citation on Alpha gets a place and a note.
   const place = `page 12 ${tag}`;
@@ -479,6 +473,14 @@ async function lineup(columns: Record<string, unknown>, personId: number, instru
   return id;
 }
 
+/** A source with a kind (made when named), public or private. */
+async function source(title: string, isPublic: boolean, kind: string | null): Promise<number> {
+  const kindId = kind ? await row("source_kinds", ["name"], [kind]) : null;
+  const id = await entity("SOURCE", isPublic);
+  await row("sources", ["id", "key", "title", "sourceKindId", "updatedAt"], [id, `key-${id}`, title, kindId, new Date()]);
+  return id;
+}
+
 interface AroundInput {
   tag: string;
   secret: Record<string, string>;
@@ -489,7 +491,7 @@ interface AroundInput {
 }
 
 /**
- * The records around the setlist: the lineup with a guest, a vocal entry, a tune, a show group,
+ * The records around the setlist: the lineup with a guest, a vocal entry, a tune, an event name,
  * evidence of each kind, a source written about the show and a note that mentions it. Each has a
  * private twin that must stay hidden.
  */
@@ -511,23 +513,12 @@ async function seedAroundTheSetlist(input: AroundInput): Promise<{ visible: stri
   await row("vocal_entries", ["id", "segmentId", "personId", "updatedAt"], [vocalId, alphaId, await person(singer), new Date()]);
   await query(`UPDATE segments SET "cutAtStart" = true, "tuneFromWorkId" = $2 WHERE id = $1`, [alphaId, input.gamma]);
 
-  const kindId = await row("show_group_kinds", ["name"], [`tour ${tag}`]);
-  const group = async (name: string, isPublic: boolean) => {
-    const id = await entity("SHOW_GROUP", isPublic);
-    await row("show_groups", ["id", "name", "showGroupKindId", "updatedAt"], [id, name, kindId, new Date()]);
-    const memberId = await entity("SHOW_GROUP_MEMBER");
-    await row("show_group_members", ["id", "showGroupId", "showId"], [memberId, id, showId]);
-  };
-  const groupName = `Spring Tour ${tag}`;
-  await group(groupName, true);
-  await group(secret.group, false);
+  // The show's event (item 147): its name with the show's year is shown. A private show's event
+  // name stays hidden (set below).
+  const kindId = await row("event_kinds", ["name"], [`fair ${tag}`]);
+  const eventName = `Spring Fair ${tag}`;
+  await query(`UPDATE shows SET "eventName" = $2, "eventKindId" = $3 WHERE id = $1`, [showId, eventName, kindId]);
 
-  const source = async (title: string, isPublic: boolean, kind: string | null) => {
-    const kindId = kind ? await row("source_kinds", ["name"], [kind]) : null;
-    const id = await entity("SOURCE", isPublic);
-    await row("sources", ["id", "key", "title", "sourceKindId", "updatedAt"], [id, `key-${id}`, title, kindId, new Date()]);
-    return id;
-  };
   const posterKind = `poster ${tag}`;
   const cite = (sourceId: number) =>
     query(`INSERT INTO citations ("entityId", "sourceId", "updatedAt") VALUES ($1, $2, now())`, [showId, sourceId]);
@@ -555,12 +546,12 @@ async function seedAroundTheSetlist(input: AroundInput): Promise<{ visible: stri
   };
   await linkNote(`See the 1980 show ${tag}`, true);
   const privateShow = await entity("SHOW", false);
-  await query(`INSERT INTO shows (id, slug, "dateYear", "showTypeId", "updatedAt") VALUES ($1, $2, 1982, $3, now())`, [privateShow, secret.mention, await showTypeId()]);
+  await query(`INSERT INTO shows (id, slug, "dateYear", "showTypeId", "eventName", "updatedAt") VALUES ($1, $2, 1982, $3, $4, now())`, [privateShow, secret.mention, await showTypeId(), secret.group]);
   const privateNote = (await query<{ id: number }>(`INSERT INTO notes (body, "isPublic", "updatedAt") VALUES ('x', true, now()) RETURNING id`))[0].id;
   await query(`INSERT INTO note_attachments ("noteId", "entityId") VALUES ($1, $2)`, [privateNote, privateShow]);
   await query(`INSERT INTO backlinks ("fromNoteId", "toEntityId") VALUES ($1, $2)`, [privateNote, showId]);
 
   return {
-    visible: [member, instrument, guest, songGuest, `Sung by ${singer}.`, groupName, posterKind, aboutTitle, referenceKind, "March 2, 1981"],
+    visible: [member, instrument, guest, songGuest, `Sung by ${singer}.`, `${eventName} 1980`, posterKind, aboutTitle, referenceKind, "March 2, 1981"],
   };
 }

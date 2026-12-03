@@ -259,8 +259,6 @@ enum EntityKind {
   VOCAL_ENTRY
   LINEUP_ENTRY
   BILL_ENTRY
-  SHOW_GROUP
-  SHOW_GROUP_MEMBER
   PERIOD
   RECORDING
   PLACE
@@ -312,8 +310,6 @@ model Entity {
   vocalEntry      VocalEntry?
   lineupEntry     LineupEntry?
   billEntry       BillEntry?
-  showGroup       ShowGroup?
-  showGroupMember ShowGroupMember?
   period          Period?
   recording       Recording?
   place           Place?
@@ -355,7 +351,7 @@ model Entity {
 // SHOWS (proposal section 2, "Shows")
 // =============================================================================
 
-/// A whole performance event. Items 29, 36, 56, 57, 63, 65, 81, 82, 93.
+/// A whole performance event. Items 29, 36, 57, 63, 65, 81, 82, 93, 147.
 /// How fully it is documented is derived from citations (item 29), never typed.
 model Show {
   id     Int    @id
@@ -389,6 +385,13 @@ model Show {
   /// Item 81: what a flyer or advertisement printed, when it differs.
   billedAs       String?
 
+  /// Item 147: the event the show was part of, as billed, with no year ("Furthur Festival").
+  /// Shows with the same event name in the same year are one event; there is no event record.
+  eventName   String?
+  /// Item 147: the kind of the event (festival, benefit, rally …), from the editable list.
+  eventKindId Int?
+  eventKind   EventKind? @relation(fields: [eventKindId], references: [id], onDelete: Restrict)
+
   bandId     Int?
   band       Band?     @relation(fields: [bandId], references: [id], onDelete: Restrict)
   /// Q5: every show has a type. The import gives a show with no old type "Public performance".
@@ -415,7 +418,6 @@ model Show {
   sets       Set[]
   recordings Recording[]
   bill       BillEntry[]
-  groups     ShowGroupMember[]
   lineup     LineupEntry[]
 
   @@index([dateYear, dateMonth, dateDay])
@@ -671,17 +673,15 @@ model LineupInstrument {
   @@map("lineup_instruments")
 }
 
-/// Item 82: one row per act on the bill, Hunter's own act included. A festival's bill belongs
-/// to its show group, not to each show: exactly one of showId, showGroupId is set, and
-/// exactly one of actBandId, actPersonId (SQL checks, end of file).
+/// Item 82: one row per act on the bill, Hunter's own act included. Every row belongs to one
+/// show, a festival's too (items 145a, 147). Exactly one of actBandId, actPersonId is set (SQL
+/// check, end of file).
 model BillEntry {
   id     Int    @id
   entity Entity @relation(fields: [id], references: [id], onDelete: Cascade)
 
-  showId      Int?
-  show        Show?      @relation(fields: [showId], references: [id], onDelete: Restrict)
-  showGroupId Int?
-  showGroup   ShowGroup? @relation(fields: [showGroupId], references: [id], onDelete: Restrict)
+  showId Int
+  show   Show @relation(fields: [showId], references: [id], onDelete: Restrict)
 
   actBandId   Int?
   actBand     Band?   @relation(fields: [actBandId], references: [id], onDelete: Restrict)
@@ -698,7 +698,6 @@ model BillEntry {
   updatedAt DateTime @updatedAt
 
   @@index([showId])
-  @@index([showGroupId])
   @@index([actBandId])
   @@index([actPersonId])
   @@map("bill_entries")
@@ -784,43 +783,6 @@ model PlaceName {
   @@index([name])
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "place_name_name_trgm_idx")
   @@map("place_names")
-}
-
-/// Items 36, 56: a festival, tour, run …; stores no dates of its own.
-model ShowGroup {
-  id     Int    @id
-  entity Entity @relation(fields: [id], references: [id], onDelete: Cascade)
-
-  name            String
-  showGroupKindId Int
-  showGroupKind   ShowGroupKind @relation(fields: [showGroupKindId], references: [id], onDelete: Restrict)
-
-  slug      String?  @unique
-  rev       Int      @default(1)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  members ShowGroupMember[]
-  bill    BillEntry[]
-
-  @@map("show_groups")
-}
-
-/// Item 56: a show can belong to several groups.
-model ShowGroupMember {
-  id     Int    @id
-  entity Entity @relation(fields: [id], references: [id], onDelete: Cascade)
-
-  showGroupId Int
-  showGroup   ShowGroup @relation(fields: [showGroupId], references: [id], onDelete: Restrict)
-  showId      Int
-  show        Show      @relation(fields: [showId], references: [id], onDelete: Restrict)
-
-  rev       Int      @default(1)
-  createdAt DateTime @default(now())
-
-  @@unique([showGroupId, showId])
-  @@map("show_group_members")
 }
 
 /// Item 72: a named date range; shows fall in it by date (arithmetic, not classification).
@@ -1877,16 +1839,16 @@ model ShowType {
   @@map("show_types")
 }
 
-/// Item 56: festival, tour, run, residency, benefit series.
-model ShowGroupKind {
+/// Item 147: the kind of a show's event: festival, benefit, rally, tribute, ceremony.
+model EventKind {
   id       Int    @id @default(autoincrement())
   name     String @unique
   position Int    @default(0)
   rev      Int    @default(1)
 
-  groups ShowGroup[]
+  shows Show[]
 
-  @@map("show_group_kinds")
+  @@map("event_kinds")
 }
 
 /// Item 67: words, music, arrangement, translation …

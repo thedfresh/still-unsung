@@ -51,11 +51,12 @@ beforeAll(async () => {
   ids.festival = await addShow({ slug: "1997-07-04", year: 1997, month: 7, day: 4 });
   ids.yearOnly = await addShow({ slug: "1981-xx-xx", year: 1981 });
 
-  const group = await entity("SHOW_GROUP");
-  await row("show_groups", ["id", "name", "showGroupKindId", "slug"], [group, "Invented Festival", await listValue("show_group_kinds", "name", "festival"), "invented-festival"]);
+  // An event is a name on its shows (item 147). A name that only a private show holds is never found.
+  const festival = await listValue("event_kinds", "name", "festival");
   for (const showId of [ids.festival, ids.canceled]) {
-    await row("show_group_members", ["id", "showGroupId", "showId"], [await entity("SHOW_GROUP_MEMBER"), group, showId], false);
+    await query(`UPDATE shows SET "eventName" = 'Invented Festival', "eventKindId" = $2 WHERE id = $1`, [showId, festival]);
   }
+  await query(`UPDATE shows SET "eventName" = 'Hidden Jamboree' WHERE id = $1`, [ids.secretShow]);
 });
 afterAll(async () => {
   await counting.$disconnect();
@@ -90,6 +91,11 @@ describe("shows found by an event name", () => {
     const shows = found.events[0].shows;
     expect(shows.map((show) => show.id)).toEqual([ids.canceled, ids.festival]);
     expect(shows.map((show) => show.notice)).toEqual(["Canceled", null]);
+  });
+
+  it("never finds an event name that only private shows hold", async () => {
+    expect((await find("hidden jamboree", db)).events).toEqual([]);
+    expect(await labels("jamboree")).toEqual([]);
   });
 });
 

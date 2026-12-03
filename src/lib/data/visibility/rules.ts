@@ -14,8 +14,8 @@
 export type VisibleKind =
   | "set" | "segment" | "portionEntry" | "segmentVariant" | "vocalEntry" | "rendition"
   | "lineupEntry" | "billEntry" | "placeName"
-  | "show" | "work" | "person" | "band" | "place" | "source" | "recording" | "guidePage" | "showGroup"
-  | "showGroupMember" | "reference" | "credit" | "workSinger" | "suitePart" | "version" | "versionPassage"
+  | "show" | "work" | "person" | "band" | "place" | "source" | "recording" | "guidePage"
+  | "reference" | "credit" | "workSinger" | "suitePart" | "version" | "versionPassage"
   | "variant" | "variantPassage" | "passage" | "appearance" | "sourceWork";
 
 /** One parent: the Prisma relation, the column that holds its ID, the kind, and whether it may be empty. */
@@ -53,10 +53,7 @@ export const RULES: Record<VisibleKind, Rule> = {
     table: "lineup_entries",
     parents: [optional("show", "showId", "show"), optional("set", "setId", "set"), optional("segment", "segmentId", "segment")],
   },
-  billEntry: {
-    table: "bill_entries",
-    parents: [optional("show", "showId", "show"), optional("showGroup", "showGroupId", "showGroup")],
-  },
+  billEntry: { table: "bill_entries", parents: [required("show", "showId", "show")] },
   placeName: { table: "place_names", parents: [required("place", "placeId", "place")] },
   // Kinds that follow their own flag only.
   show: own,
@@ -67,8 +64,6 @@ export const RULES: Record<VisibleKind, Rule> = {
   source: own,
   recording: own,
   guidePage: own,
-  showGroup: own,
-  showGroupMember: own,
   reference: own,
   credit: own,
   workSinger: own,

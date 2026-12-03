@@ -8,6 +8,8 @@ import { compareShows, SHOW_ORDER_SELECT, type ShowOrderKey } from "./show-order
 export interface IndexedShow extends ShowOrderKey {
   bandId: number | null;
   placeId: number | null;
+  /** The event the show was part of, as billed (item 147); shows with the same name list each other. */
+  eventName: string | null;
   /** The place of the show in the index: 0 for the first show. Internal: never shown, never stored. */
   position: number;
 }
@@ -69,7 +71,7 @@ export class ShowIndex {
 async function readShowIndex(db: PrismaClient): Promise<ShowIndex> {
   const rows = await db.show.findMany({
     where: visibleWhere("show"),
-    select: { ...SHOW_ORDER_SELECT, bandId: true, placeId: true },
+    select: { ...SHOW_ORDER_SELECT, bandId: true, placeId: true, eventName: true },
   });
   return new ShowIndex(rows.sort(compareShows).map((row, position) => ({ ...row, position })));
 }

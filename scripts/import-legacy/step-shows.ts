@@ -20,7 +20,6 @@ import {
   takeContributorLines,
   type Row,
   type TimingResult,
-  slugify,
 } from "./rules.ts";
 
 // Step 4, first half (plan section 4: Event, Set): shows and sets. Segments are in
@@ -442,36 +441,22 @@ export async function importInterviews(ctx: Ctx): Promise<void> {
   }
 }
 
-/** A festival context becomes a show group of kind festival, with each show at that venue as a member. */
+/**
+ * A festival context gives each show at that venue its event name and kind (item 147): festival,
+ * unless the reviewed list gives another kind (a ceremony) or another name.
+ */
 async function importFestivals(ctx: Ctx): Promise<void> {
-  const groupByName = new Map<string, number>();
-  const members: Array<{ groupId: number; showId: number; legacyId: string }> = [];
   for (const [venueOld, oldName] of ctx.festivalByVenue) {
-    // HSA-191: the reviewed list can rename the group or give it another kind (a ceremony).
+    // HSA-191: the reviewed list can rename the event or give it another kind (a ceremony).
     const fix = ctx.settings.nameFixes.venueGroups.get(oldName);
     const name = fix?.name ?? oldName;
     const kindName = fix?.kind ?? "festival";
-    const shows: Array<{ showId: number; eventOld: number; year: number | null }> = [];
+    const showIds: number[] = [];
     for (const [eventOld, row] of ctx.eventRow) {
       const showId = ctx.showByEvent.get(eventOld);
-      if (showId !== undefined && num(row, "venue_id") === venueOld) shows.push({ showId, eventOld, year: num(row, "year") });
+      if (showId !== undefined && num(row, "venue_id") === venueOld) showIds.push(showId);
     }
-    let groupId = groupByName.get(normalizeName(name));
-    if (groupId === undefined) {
-      // Item 135: an edition keeps an address with its year ("glastonbury-festival-1981").
-      const years = shows.map((s) => s.year).filter((y): y is number => y !== null);
-      const slug = slugify(years.length > 0 ? `${name} ${Math.min(...years)}` : name);
-      const [id] = await newEntities(ctx.db, "SHOW_GROUP", [true]);
-      await ctx.db.showGroup.create({ data: { id, name, slug, showGroupKindId: ctx.list.showGroupKind.get(kindName) as number } });
-      groupByName.set(normalizeName(name), id);
-      groupId = id;
-      ctx.line("Show groups made from venue contexts", `show group ${id} (${kindName}) from venues:${venueOld}:context`);
-    }
-    for (const { showId, eventOld } of shows) members.push({ groupId, showId, legacyId: `events:${eventOld}:venueContext` });
+    await ctx.db.show.updateMany({ where: { id: { in: showIds } }, data: { eventName: name, eventKindId: ctx.list.eventKind.get(kindName) as number } });
+    ctx.line("Event names from venue contexts", `venues:${venueOld}:context: "${name}" (${kindName}) on ${showIds.length} show(s)`);
   }
-  await bulk(ctx, "SHOW_GROUP_MEMBER", members, async (batch) => {
-    await ctx.db.showGroupMember.createMany({
-      data: batch.map(({ item, id }) => ({ id, showGroupId: item.groupId, showId: item.showId })),
-    });
-  });
 }

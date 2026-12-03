@@ -80,7 +80,6 @@ const TARGET_SELECT = {
   band: NAME,
   place: { include: FIRST_PLACE_NAME },
   placeName: NAME,
-  showGroup: NAME,
   period: NAME,
   variant: NAME,
   passage: { select: { label: true } },

@@ -17,8 +17,8 @@ export interface ShowResult {
   band: string | null;
   /** Set for a canceled, spurious or Hunter-absent show (item 149). Null for a show that counts. */
   notice: string | null;
-  /** The event the show was found through, when it was found by an event name. */
-  eventId: number | null;
+  /** The event name the show was found through, when it was found by an event name. */
+  eventName: string | null;
 }
 
 /** The most shows one results page lists. */
@@ -32,11 +32,11 @@ interface ShowRow extends DateRangeParts {
   placeCertainty: PublicCertainty;
   placeName: string | null;
   band: string | null;
-  eventId: number | null;
+  eventName: string | null;
 }
 
-/** What picks the shows: a date (the shows whose whole known date lies inside it) or events (their member shows). */
-export type ShowPick = { date: PartialDateParts } | { eventIds: number[] };
+/** What picks the shows: a date (the shows whose whole known date lies inside it) or event names (the shows that hold them). */
+export type ShowPick = { date: PartialDateParts } | { eventNames: string[] };
 
 /**
  * Public shows for a pick, in the show order (grouped by event for events). Every public show is
@@ -44,22 +44,18 @@ export type ShowPick = { date: PartialDateParts } | { eventIds: number[] };
  * finds them (item 149). Two queries: the rows, then the reason for each show that does not count.
  */
 export async function showResults(db: PrismaClient, pick: ShowPick): Promise<ShowResult[]> {
-  const byEvent = "eventIds" in pick;
-  if (byEvent && pick.eventIds.length === 0) return [];
-  const join = byEvent
-    ? Prisma.sql`JOIN show_group_members m ON m."showId" = s.id AND m."showGroupId" IN (${Prisma.join(pick.eventIds)}) AND ${visibleSql("showGroupMember", "m.id")}`
-    : Prisma.empty;
-  const where = byEvent ? Prisma.sql`TRUE` : withinDatesSql("s", startKey(pick.date), endKey(pick.date));
+  const byEvent = "eventNames" in pick;
+  if (byEvent && pick.eventNames.length === 0) return [];
+  const where = byEvent ? Prisma.sql`s."eventName" IN (${Prisma.join(pick.eventNames)})` : withinDatesSql("s", startKey(pick.date), endKey(pick.date));
   const rows = await db.$queryRaw<ShowRow[]>(Prisma.sql`
     SELECT s.id, s.slug, s."dateYear", s."dateMonth", s."dateDay", s."dateEndYear", s."dateEndMonth", s."dateEndDay",
       s."dateAsWritten", s."dateCertainty", s."placeCertainty", pn.name AS "placeName", b.name AS band,
-      ${byEvent ? Prisma.sql`m."showGroupId"` : Prisma.sql`NULL::int`} AS "eventId"
+      ${byEvent ? Prisma.sql`s."eventName"` : Prisma.sql`NULL::text`} AS "eventName"
     FROM shows s
-    ${join}
     LEFT JOIN place_names pn ON pn.id = s."placeNameId" AND ${visibleSql("placeName", "pn.id")}
     LEFT JOIN bands b ON b.id = s."bandId" AND ${visibleSql("band", "b.id")}
     WHERE ${visibleSql("show", "s.id")} AND ${where}
-    ORDER BY ${byEvent ? Prisma.sql`m."showGroupId", ` : Prisma.empty}${showOrderSql("s")}
+    ORDER BY ${byEvent ? Prisma.sql`s."eventName", ` : Prisma.empty}${showOrderSql("s")}
     LIMIT ${SHOW_LIMIT}`);
   const notices = await uncountedShowFacts(db, [...new Set(rows.map((row) => row.id))]);
   return rows.map((row) => {
@@ -70,7 +66,7 @@ export async function showResults(db: PrismaClient, pick: ShowPick): Promise<Sho
       href: pathFor("Show", row.slug),
       band: row.band,
       notice: facts ? showNotice(facts) : null,
-      eventId: row.eventId === null ? null : Number(row.eventId),
+      eventName: row.eventName,
     };
   });
 }

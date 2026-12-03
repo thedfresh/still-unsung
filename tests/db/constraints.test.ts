@@ -78,7 +78,7 @@ describe("exactly-one and at-least-one rules", () => {
       }),);
   });
 
-  it("bill entry: one of show or group, and one of band or person", async () => {
+  it("bill entry: one of band or person (its show is required, item 145a)", async () => {
     const show = await makeShow();
     const band = await makeBand();
     const person = await makePerson();

@@ -37,7 +37,8 @@ const REFERENCE_KINDS: Array<{ name: string; ruleKey: string | null }> = [
   { name: "main subject", ruleKey: null },
 ];
 const RECORDING_TYPE_NAMES = ["SBD", "FM", "Matrix", "Video", "Aud"];
-const SHOW_GROUP_KINDS = ["festival", "tour", "run", "residency", "benefit series", "benefit", "rally", "tribute", "ceremony"];
+// Item 147: the five event kinds in use. Tours, runs and residencies are a later decision.
+const EVENT_KINDS = ["festival", "benefit", "rally", "tribute", "ceremony"];
 const PLACE_KINDS = ["country", "region", "city", "campus", "park", "venue", "stage"];
 const SOURCE_KINDS = [
   "album", "article", "book", "tape list", "ticket", "poster", "advertisement", "review", "website",
@@ -198,8 +199,8 @@ export async function seedLists(ctx: Ctx): Promise<void> {
     }
   });
 
-  await ensureNames(ctx, SHOW_GROUP_KINDS, (data) => db.showGroupKind.createMany({ data }));
-  for (const row of await db.showGroupKind.findMany()) list.showGroupKind.set(row.name, row.id);
+  await ensureNames(ctx, EVENT_KINDS, (data) => db.eventKind.createMany({ data }));
+  for (const row of await db.eventKind.findMany()) list.eventKind.set(row.name, row.id);
   await ensureNames(ctx, PLACE_KINDS, (data) => db.placeKind.createMany({ data }));
   for (const row of await db.placeKind.findMany()) list.placeKind.set(row.name, row.id);
   await ensureNames(ctx, SOURCE_KINDS, (data) => db.sourceKind.createMany({ data }));

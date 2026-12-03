@@ -67,7 +67,6 @@ export function describeTarget(to: ReferenceRow["to"], pageShowId?: number): { n
     to.subject?.name ??
     to.guidePage?.title ??
     to.version?.name ??
-    to.showGroup?.name ??
     to.period?.name ??
     to.variant?.name ??
     to.passage?.label;

@@ -4,7 +4,7 @@ import { visibleEntityWhere, visibleSql, visibleWhere } from "@/lib/data/visibil
 import { getPrisma } from "@/lib/db";
 import { query } from "../support/auth-fixtures";
 import { resetDatabase } from "../support/reset-database";
-import { addSegment, addSet, addShow, entity, listValue, row, songWorkKind } from "../support/show-builder";
+import { addSegment, addSet, addShow, entity, row, songWorkKind } from "../support/show-builder";
 
 // The one visibility rule (HSA-290): the table in `src/lib/data/visibility/rules.ts`, read by
 // `visibleWhere` (Prisma) and `visibleSql` (raw SQL). A record is public when its own flag is true
@@ -76,23 +76,14 @@ beforeAll(async () => {
   ids.lineupOfPrivateSegment = await lineup({ segmentId: ids.privateSegment });
   ids.lineupPublicSegment = await lineup({ segmentId: ids.publicChild });
 
-  // Bill entries: on a show, or on a show group. Each follows its parent.
-  const group = async (isPublic: boolean) => {
-    const id = await entity("SHOW_GROUP", isPublic);
-    await row("show_groups", ["id", "name", "showGroupKindId"], [id, "Visibility group", await listValue("show_group_kinds", "name", "visibility tour")]);
-    return id;
-  };
-  ids.publicGroup = await group(true);
-  ids.privateGroup = await group(false);
-  const bill = async (parent: { showId: number } | { showGroupId: number }, position: number) => {
+  // Bill entries: every one is on a show (item 145a), and follows it.
+  const bill = async (showId: number, position: number) => {
     const id = await entity("BILL_ENTRY");
-    await row("bill_entries", ["id", ...Object.keys(parent), "actPersonId", "role", "position"], [id, ...Object.values(parent), personId, "OPENER", position]);
+    await row("bill_entries", ["id", "showId", "actPersonId", "role", "position"], [id, showId, personId, "OPENER", position]);
     return id;
   };
-  ids.billPublicShow = await bill({ showId: ids.show }, 1);
-  ids.billPrivateShow = await bill({ showId: ids.privateShow }, 1);
-  ids.billPublicGroup = await bill({ showGroupId: ids.publicGroup }, 1);
-  ids.billPrivateGroup = await bill({ showGroupId: ids.privateGroup }, 1);
+  ids.billPublicShow = await bill(ids.show, 1);
+  ids.billPrivateShow = await bill(ids.privateShow, 1);
   ids.billPrivateOwn = await entity("BILL_ENTRY", false);
   await row("bill_entries", ["id", "showId", "actPersonId", "role", "position"], [ids.billPrivateOwn, ids.show, personId, "OPENER", 2]);
 
@@ -111,7 +102,7 @@ beforeAll(async () => {
 
 const PUBLIC = [
   "show", "set", "top", "publicChild", "renditionPublic", "lineupShow", "lineupPublicSegment", "place", "placeName", "work",
-  "portionPublic", "variantPublic", "vocalPublic", "billPublicShow", "billPublicGroup", "publicGroup",
+  "portionPublic", "variantPublic", "vocalPublic", "billPublicShow",
 ];
 const PRIVATE = [
   "privateShow",
@@ -129,7 +120,7 @@ const PRIVATE = [
   "portionOfPrivate", "portionInPrivateSet", "portionInPrivateShow",
   "variantOfPrivate", "variantInPrivateSet", "variantInPrivateShow",
   "vocalOfPrivate", "vocalInPrivateSet", "vocalInPrivateShow",
-  "billPrivateShow", "billPrivateGroup", "billPrivateOwn", "privateGroup",
+  "billPrivateShow", "billPrivateOwn",
 ];
 
 /** Each kind with the table it reads and the Prisma reader, so the two forms run the same cases. */
@@ -173,13 +164,11 @@ describe("visibleWhere and visibleSql", () => {
     expect(seen(["privateSegment", "inPrivateSet", "inPrivateShow"]).map(([, shown]) => shown)).toEqual([false, false, false]);
   });
 
-  it("makes a bill entry private through its show or its show group", async () => {
+  it("makes a bill entry private through its show or its own flag", async () => {
     const seen = byName(new Set((await db.billEntry.findMany({ where: visibleWhere("billEntry"), select: { id: true } })).map((one) => one.id)));
-    expect(seen(["billPublicShow", "billPrivateShow", "billPublicGroup", "billPrivateGroup", "billPrivateOwn"])).toEqual([
+    expect(seen(["billPublicShow", "billPrivateShow", "billPrivateOwn"])).toEqual([
       ["billPublicShow", true],
       ["billPrivateShow", false],
-      ["billPublicGroup", true],
-      ["billPrivateGroup", false],
       ["billPrivateOwn", false],
     ]);
   });

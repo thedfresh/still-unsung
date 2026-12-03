@@ -68,11 +68,11 @@ export const LIST_CONFIGS: readonly ListConfig[] = [
     fields: [NAME, { name: "includeInStats", label: "Include in stats", kind: "boolean", default: true }],
   },
   {
-    slug: "show-group-kinds",
-    type: "ShowGroupKind",
-    label: "show-group kind",
-    plural: "Show-group kinds",
-    purpose: "The kind of a group of shows: festival, tour, run, residency.",
+    slug: "event-kinds",
+    type: "EventKind",
+    label: "event kind",
+    plural: "Event kinds",
+    purpose: "The kind of the event a show was part of: festival, benefit, rally, tribute, ceremony.",
     fields: [NAME],
   },
   {
