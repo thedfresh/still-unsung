@@ -81,7 +81,7 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
   };
   const workPage = async (index: number) => {
     const work = await getPublicWorkPage(plan.works[index].slug, db);
-    return { work, plays: work ? await getPublicWorkPerformances(work.id, 1, db) : null };
+    return { work, plays: work ? await getPublicWorkPerformances(work.id, {}, db) : null };
   };
 
   // The two reads of HSA-290 on their own: every public band, and the segments of the biggest show.

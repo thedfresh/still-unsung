@@ -18,6 +18,12 @@ test.describe("public song pages", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
     await noSidewaysScroll(page);
+    // The checkbox is a link: the heard rows show, marked, and the page stays accessible.
+    await page.getByRole("link", { name: /Include fragments, quotes, teases and soundchecks/ }).click();
+    await expect(page).toHaveURL(/all=1/);
+    await expect(page.getByText("(fragment)")).toBeVisible();
+    expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
+    await noSidewaysScroll(page);
   });
 
   test("the song list has no WCAG 2.2 AA violations and no sideways scroll", async ({ page }) => {

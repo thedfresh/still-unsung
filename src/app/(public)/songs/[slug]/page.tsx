@@ -3,14 +3,15 @@ import { RecordNotes } from "@/components/ui/record-notes";
 import { OutsideLinks } from "@/components/ui/record/outside-links";
 import { RecordPage, SideBySide, recordMetadata, recordRoute } from "@/components/ui/record/record-page";
 import { WrittenAbout } from "@/components/ui/show/show-foot";
-import { Performances } from "@/components/ui/song/performances";
+import { Performances, PlaySummary } from "@/components/ui/song/performances";
 import { Credits, Releases, SongFacts, SuiteParts, Versions } from "@/components/ui/song/song-sections";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicWorkPage } from "@/lib/data/public/work";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
 import { songSummary } from "@/lib/data/wording";
 import { workJsonLd } from "@/lib/json-ld";
-import { listPage } from "@/lib/lists/query";
+import { parseQuery } from "@/lib/lists/query";
+import { songPageParamsSchema } from "@/lib/validation/song-list";
 
 type Props = PageProps<"/songs/[slug]">;
 
@@ -28,7 +29,8 @@ export async function generateMetadata({ params }: Props) {
 async function SongPage({ params, searchParams }: Props) {
   const work = await getPublicWorkPage((await params).slug);
   if (!work) notFound();
-  const plays = await getPublicWorkPerformances(work.id, await listPage(searchParams));
+  const query = parseQuery(songPageParamsSchema, await searchParams);
+  const plays = await getPublicWorkPerformances(work.id, query);
   const foot = {
     start: (
       <div className="flex flex-col gap-6">
@@ -62,7 +64,8 @@ async function SongPage({ params, searchParams }: Props) {
         <Credits work={work} />
         <SongFacts work={work} />
       </SideBySide>
-      <Performances plays={plays} slug={work.slug} />
+      <PlaySummary plays={plays} />
+      <Performances plays={plays} slug={work.slug} query={query} />
     </RecordPage>
   );
 }

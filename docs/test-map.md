@@ -157,6 +157,8 @@ so that the copy detector finds no new copy.
 | 2.8-i | Lead singer: otherwise Hunter. | `src/lib/membership/singers.test.ts` → "falls back to Hunter when the default singer is not in the lineup" | unit |
 | 2.8-j | A band's members, with dates, instruments and "sings"; never a private person. | `tests/db/public-bands.test.ts` → "lists the public members with their dates, instruments and the sings flag, and leaves out a private person" | db |
 
+| 2.8-k | The song list lists only played songs; its filters find who wrote a song (Hunter alone, with others, others, traditional), who sang it and who performed it. | `tests/db/song-list-filters.test.ts` → "lists only songs that were played, and filters by who wrote, who sang and who performed them" | db |
+
 ## 2.9 records
 
 | # | Rule | Kept test | Level |
@@ -199,6 +201,9 @@ so that the copy detector finds no new copy.
 | 2.11-h | Played and heard marks of each segment. | `tests/db/counting.test.ts` → "says which segments are counted plays and which are only heard" | db |
 | 2.11-i | A public quote in a counting set is heard; a private quote or one in a soundcheck is not. | `tests/db/counting.test.ts` → "a public quote in a counting set is heard; a private quote and a quote in a soundcheck set are not" | db |
 | 2.11-j | Times played: once per show; partials count; fragments, soundchecks, private shows and recordings played do not (item 80). | `tests/db/public-songs.test.ts` → "counts once per show; partials count; fragments, soundchecks, private shows and records on air do not" | db |
+| 2.11-t | The song page's checkbox adds the heard rows by date, each marked, with no gap and no effect on the next gap. | `tests/db/public-songs.test.ts` → "adds the heard rows by date with the checkbox, each marked, with no gap and no effect on the next gap" | db |
+| 2.11-v | The song page sorts by date or by gap, the longest gap first, rows with no gap last. | `src/lib/works/performance-order.test.ts` → "keeps date order for the date sort, and puts the longest gap first for the gap sort, rows with no gap last" | unit |
+| 2.11-u | The play summary gives the layers, the debut and "first heard as a fragment". | `src/lib/data/wording/songs.test.ts` → "gives the layers, the debut, and a first heard line when the song was heard before it was played" | unit |
 | 2.11-k | Debut, last play and gap; the first heard. | `src/lib/counting/play-marks.test.ts` → "finds the gap, the debut, the last play and the first heard" | unit |
 | 2.11-l | A fragment gets no gap and does not change the next gap. | `src/lib/counting/play-marks.test.ts` → "gives a fragment no gap and lets it leave the next gap alone" | unit |
 | 2.11-m | A gap counts only counted shows with a play: a show with no setlist adds nothing. | `tests/db/counting.test.ts` → "a gap ignores a show with no setlist, a show with only talk and a show with only a fragment" | db |

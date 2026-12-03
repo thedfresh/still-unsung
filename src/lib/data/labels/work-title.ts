@@ -32,10 +32,32 @@ function lastNameOf(credit: TitleCredit): string {
  * passes the credits in order.
  */
 export function writerNames(credits: readonly TitleCredit[]): string[] {
+  return [...new Set(writingCredits(credits).map(lastNameOf))];
+}
+
+/** The writing credits: the attributed ones, or the credits as printed when none is attributed. */
+function writingCredits<T extends TitleCredit>(credits: readonly T[]): T[] {
   const writing = credits.filter((credit) => WRITING_ROLES.includes(credit.role));
   const attributed = writing.filter((credit) => credit.kind === "ATTRIBUTED");
-  const chosen = attributed.length > 0 ? attributed : writing;
-  return [...new Set(chosen.map(lastNameOf))];
+  return attributed.length > 0 ? attributed : writing;
+}
+
+/** Who wrote a work, for the song list's "who wrote it" filter. */
+export const WRITER_KINDS = ["hunter", "hunter-and-others", "others", "traditional"] as const;
+export type WriterKind = (typeof WRITER_KINDS)[number];
+
+/**
+ * Who wrote a work, from the same writing credits as `writerNames`: "traditional" when the work is
+ * marked so (item 55), else Hunter alone, Hunter with others, or others only. A work with no
+ * writing credit and no traditional mark has no writer kind (null): no filter value finds it.
+ */
+export function writerKind(work: { traditional: boolean; credits: readonly (TitleCredit & { isHunter: boolean })[] }): WriterKind | null {
+  if (work.traditional) return "traditional";
+  const writers = writingCredits(work.credits);
+  if (writers.length === 0) return null;
+  const hunter = writers.some((credit) => credit.isHunter);
+  const others = writers.some((credit) => !credit.isHunter);
+  return hunter ? (others ? "hunter-and-others" : "hunter") : "others";
 }
 
 /**
