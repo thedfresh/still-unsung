@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { PublicShowList, ShowListMatch } from "@/lib/data/public/show-list-types";
 import { listHref } from "@/lib/lists/address";
-import { filterWords, SHOWS_LIST } from "@/lib/shows/show-list";
+import { ALL_SHOWS_WORDS, filterWords, SHOWS_LIST } from "@/lib/shows/show-list";
 import type { ShowListQuery } from "@/lib/validation/show-list";
 import { SearchField } from "@/components/ui/list/list-form";
 import { Pager } from "@/components/ui/list/pager";
@@ -45,7 +45,7 @@ export function ShowListForm({ query, list }: { query: ShowListQuery; list: Publ
       {query.on && <input type="hidden" name="on" value={query.on} />}
       <label className="flex items-center gap-2 text-ink">
         <input type="checkbox" name="all" value="1" defaultChecked={query.all} className="size-5" />
-        Also list the shows that do not count: canceled, spurious and studio dates.
+        {ALL_SHOWS_WORDS}
       </label>
       <div className="flex flex-wrap items-center gap-4">
         <button type="submit" className={BUTTON}>
