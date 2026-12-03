@@ -35,6 +35,12 @@ export interface PublicVocal {
   scoped: boolean;
 }
 
+/** A lead singer named by the work's default singer, not by a vocal entry. */
+export interface PublicSinger {
+  name: string;
+  personSlug: string | null;
+}
+
 export interface PublicSegment {
   id: number;
   /** The ID of the work, only when the work is public. Counting uses it ("once per show"). */
@@ -68,6 +74,12 @@ export interface PublicSegment {
   deliveredBy: string | null;
   deliveredByCertainty: PublicCertainty;
   vocals: PublicVocal[];
+  /**
+   * The lead singers the one singer rule names when the segment has no vocal entry, apart from
+   * Hunter: the work's default singers who are in the lineup (`singersOf`). Empty when a vocal
+   * entry names the singer, or when Hunter sang.
+   */
+  derivedSingers: PublicSinger[];
   /** Guests and absent members for this segment only. */
   lineup: PublicLineupLine[];
   notes: PublicNote[];

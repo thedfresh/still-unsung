@@ -1,10 +1,10 @@
+import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { showStatusWords } from "@/lib/data/wording";
 import { placeLine, placeNameUsed } from "@/lib/data/labels";
 import { placeChain } from "@/lib/data/labels/place-chain";
-import { buildCitationKinds, buildLineup, buildMentions, buildWrittenAbout } from "./show-more";
-import { loadCitationKinds, loadLineup, loadMentions, loadPublicShowAddresses, loadWrittenAbout } from "./show-more-queries";
+import { buildCitationKinds, buildLineup, buildMentions, buildWrittenAbout, singersOfShow } from "./show-more";import { loadCitationKinds, loadLineup, loadMentions, loadPublicShowAddresses, loadWrittenAbout } from "./show-more-queries";
 import {
   loadPublicNotes,
   loadPublicSegments,
@@ -73,7 +73,7 @@ function statusWordsOf(show: PublicShowRow): string | null {
  * runs a fixed number of queries (fourteen at most, two of them for the place line), whatever the number of sets and segments.
  * Private records never leave this function: it selects public fields of public records only.
  */
-export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()): Promise<PublicShow | null> {
+async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicShow | null> {
   const show = await loadPublicShow(db, slug);
   if (!show || show.slug === null) return null;
   const sets = await loadPublicSets(db, show.id);
@@ -82,11 +82,15 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
   const details = await loadPublicSegments(db, setIds);
   const publicIds = details.map((row) => row.id);
   const bandId = isShown(show.band) ? show.band.id : null;
+  const showBand = { bandId, isHunterBand: isShown(show.band) && show.band.isHunterBand };
+  // The band of each set: its own when it has a public one, else the show's. Membership follows it.
+  const setBands = new Map(sets.map((set) => [set.id, isShown(set.band) ? { bandId: set.band.id, isHunterBand: set.band.isHunterBand } : showBand]));
+  const bandIds = [...new Set([bandId, ...[...setBands.values()].map((band) => band.bandId)].filter((id): id is number => id !== null))];
   const recordingIds = show.recordings.map((rec) => rec.id);
   const [noteRows, linkRows, lineupRows, aboutRows, mentionRows, counted, chain] = await Promise.all([
     loadPublicNotes(db, [show.id, ...setIds, ...publicIds]),
     loadRecordingLinks(db, recordingIds),
-    loadLineup(db, { bandId, showId: show.id, setIds, segmentIds: publicIds }),
+    loadLineup(db, { bandIds, showId: show.id, setIds, segmentIds: publicIds }),
     loadWrittenAbout(db, show.id),
     loadMentions(db, show.id),
     countedIn(db, [show.id]),
@@ -105,9 +109,10 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
   const notes = groupNotes(noteRows);
   const date = dateOf(show);
   const placeName = placeNameUsed(show);
-  const lineup = buildLineup(lineupRows, date);
+  const lineup = buildLineup(lineupRows, date, showBand, setBands);
   const detailById = new Map(details.map((row) => [row.id, row]));
   const structureOf = structureBySet(structure);
+  const singers = singersOfShow(details, lineupRows, { place: { showId: show.id, date }, setBands });
 
   const publicSets = sets.map((set): PublicSet => {
     const bandName = publicName(set.band);
@@ -117,7 +122,7 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
       band: bandName && bandName !== show.band?.name ? bandName : null,
       lineup: lineup.bySet.get(set.id) ?? [],
       notes: notes.get(set.id) ?? [],
-      segments: flatRows(structureOf.get(set.id) ?? [], { details: detailById, notes, lineup: lineup.bySegment, counted }),
+      segments: flatRows(structureOf.get(set.id) ?? [], { details: detailById, notes, lineup: lineup.bySegment, singers, counted }),
     };
   });
 
@@ -146,6 +151,13 @@ export async function getPublicShow(slug: string, db: PrismaClient = getPrisma()
     mentionedIn: buildMentions(mentionRows),
     updatedAt: show.updatedAt,
   };
+}
+
+const showOnce = cache(readPublicShow);
+
+/** The show page's data, read once per request: `generateMetadata` and the page share the one read (HSA-301). */
+export function getPublicShow(slug: string, db: PrismaClient = getPrisma()): Promise<PublicShow | null> {
+  return showOnce(slug, db);
 }
 
 /** True when a public show has this slug: one small query, for the proxy's 404. */

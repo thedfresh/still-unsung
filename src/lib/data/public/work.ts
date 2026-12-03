@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { buildMentions, buildWrittenAbout } from "./show-more";
@@ -116,7 +117,7 @@ function buildPartOf(work: PublicWorkRow, refs: PartOfRow[]): PublicWorkLink[] {
  * Everything the song page needs except the performances, by slug. Null when no public work has
  * the slug. A fixed number of queries (eight), whatever the number of credits, versions or sources.
  */
-export async function getPublicWorkPage(slug: string, db: PrismaClient = getPrisma()): Promise<PublicWorkPage | null> {
+async function readPublicWorkPage(slug: string, db: PrismaClient): Promise<PublicWorkPage | null> {
   const work = await loadPublicWorkRow(db, slug);
   if (!work || work.slug === null) return null;
   const [names, versions, contents, refs, links, notes, aboutRows, mentionRows] = await Promise.all([
@@ -160,6 +161,13 @@ export async function getPublicWorkPage(slug: string, db: PrismaClient = getPris
     partOf: buildPartOf(work, refs),
     updatedAt: work.updatedAt,
   };
+}
+
+const workPageOnce = cache(readPublicWorkPage);
+
+/** The song page, read once per request: `generateMetadata` and the page share the one read (HSA-301). */
+export function getPublicWorkPage(slug: string, db: PrismaClient = getPrisma()): Promise<PublicWorkPage | null> {
+  return workPageOnce(slug, db);
 }
 
 /** True when a public work has this slug, for the proxy's 404. */

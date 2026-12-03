@@ -25,6 +25,6 @@ export async function forShow(showId: number, db: PrismaClient = getPrisma()): P
   const structureOf = structureBySet(structure);
   return sets.map((set) => ({
     id: set.id,
-    rows: flatRows(structureOf.get(set.id) ?? [], { details: detailById, notes: new Map(), lineup: new Map(), counted }),
+    rows: flatRows(structureOf.get(set.id) ?? [], { details: detailById, notes: new Map(), lineup: new Map(), singers: new Map(), counted }),
   }));
 }

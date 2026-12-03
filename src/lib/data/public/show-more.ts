@@ -1,7 +1,10 @@
-import { covers } from "@/lib/people/appearances";
+import { isHunterKey } from "@/lib/people/hunter";
+import { memberCovers, type LineupEntryFact, type LineupPlace } from "@/lib/membership/lineup";
 import { showDateLine, showLabelOf } from "@/lib/data/labels";
+import { singersForSegment, type ShowSingerContext } from "@/lib/data/membership/show-singers";
 import type { CitationKindRow, LineupRow, MentionRow, WrittenAboutRow } from "./show-more-queries";
-import type { PublicCitationKind, PublicDateParts, PublicLineupLine, PublicMention, PublicWrittenAbout } from "./show-types";
+import type { PublicSegmentRow } from "./show-queries";
+import type { PublicCitationKind, PublicDateParts, PublicLineupLine, PublicMention, PublicSinger, PublicWrittenAbout } from "./show-types";
 import { isPublicNote, isShown, publicName } from "@/lib/data/visibility";
 
 function line(row: LineupRow, role: PublicLineupLine["role"], instruments?: string[]): PublicLineupLine {
@@ -15,12 +18,35 @@ function line(row: LineupRow, role: PublicLineupLine["role"], instruments?: stri
   };
 }
 
+/** A lineup row as the membership rules read it. */
+export function factOf(row: LineupRow): LineupEntryFact {
+  const { dateYear, dateMonth, dateDay, dateEndYear, dateEndMonth, dateEndDay } = row;
+  return {
+    personId: row.personId,
+    bandId: row.bandId,
+    showId: row.showId,
+    setId: row.setId,
+    segmentId: row.segmentId,
+    absent: row.absent,
+    isHunter: isHunterKey(row.person.key),
+    dateYear,
+    dateMonth,
+    dateDay,
+    dateEndYear,
+    dateEndMonth,
+    dateEndDay,
+  };
+}
+
 /** An exception entry (show, set or segment): absent, or a member or guest by the hand override or by the members. */
 function exceptionLine(row: LineupRow, memberIds: Set<number>): PublicLineupLine {
   if (row.absent) return line(row, "absent");
   const override = row.memberOverride === "MEMBER" ? "member" : row.memberOverride === "GUEST" ? "guest" : null;
   return line(row, override ?? (memberIds.has(row.personId) ? "member" : "guest"));
 }
+
+/** A band as the lineup rules read it. */
+export type BandOf = Pick<LineupPlace, "bandId" | "isHunterBand">;
 
 export interface ShowLineup {
   show: PublicLineupLine[];
@@ -34,9 +60,14 @@ export interface ShowLineup {
  * on the show marks a member absent, gives their instruments for the night, or adds a guest. Set
  * and segment entries are exceptions, listed where they apply.
  */
-export function buildLineup(rows: LineupRow[], date: PublicDateParts): ShowLineup {
-  const members = rows.filter((row) => row.bandId !== null && !row.absent && covers(row, date));
+export function buildLineup(rows: LineupRow[], date: PublicDateParts, showBand: BandOf, setBands: ReadonlyMap<number, BandOf> = new Map()): ShowLineup {
+  const membersOf = (band: BandOf) =>
+    rows.filter((row) => row.bandId !== null && row.bandId === band.bandId && !row.absent && memberCovers(factOf(row), { isHunterBand: band.isHunterBand, date }));
+  const members = membersOf(showBand);
   const memberIds = new Set(members.map((row) => row.personId));
+  // A set with its own band takes its members from that band, not the show's.
+  const setMembers = new Map<number, LineupRow[]>();
+  for (const [setId, band] of setBands) if (band.bandId !== showBand.bandId) setMembers.set(setId, membersOf(band));
   const own = rows.filter((row) => row.showId !== null);
   const ownByPerson = new Map(own.map((row) => [row.personId, row]));
   const show: PublicLineupLine[] = members.map((member) => {
@@ -51,11 +82,47 @@ export function buildLineup(rows: LineupRow[], date: PublicDateParts): ShowLineu
     const out = new Map<number, PublicLineupLine[]>();
     for (const row of rows) {
       const id = row[key];
-      if (id !== null) out.set(id, [...(out.get(id) ?? []), exceptionLine(row, memberIds)]);
+      if (id === null) continue;
+      const ids = key === "setId" && setMembers.has(id) ? new Set(setMembers.get(id)!.map((member) => member.personId)) : memberIds;
+      out.set(id, [...(out.get(id) ?? []), exceptionLine(row, ids)]);
+    }
+    if (key === "setId") {
+      for (const [setId, band] of setMembers) {
+        const named = new Set(rows.filter((row) => row.setId === setId).map((row) => row.personId));
+        const lines = [...new Map(band.map((member) => [member.personId, member])).values()].filter((member) => !named.has(member.personId)).map((member) => line(member, "member"));
+        out.set(setId, [...lines, ...(out.get(setId) ?? [])]);
+      }
     }
     return out;
   };
   return { show, fromBand: own.length === 0 && members.length > 0, bySet: group("setId"), bySegment: group("segmentId") };
+}
+
+/**
+ * The lead singers that the work's default singer gives (`singersForSegment`), by segment ID. A
+ * segment with a lead vocal entry, or sung by Hunter, has none here. The name of a default singer comes
+ * from the lineup rows: a singer who is in the lineup has an entry in them.
+ */
+export function singersOfShow(segments: PublicSegmentRow[], lineupRows: LineupRow[], context: Omit<ShowSingerContext, "lineup">): Map<number, PublicSinger[]> {
+  // Hunter is the usual singer: the page does not name him (HSA-301).
+  const people = new Map(lineupRows.filter((row) => !isHunterKey(row.person.key)).map((row) => [row.personId, { name: row.person.name, personSlug: isShown(row.person) ? row.person.slug : null }]));
+  const full = { ...context, lineup: lineupRows.map(factOf) };
+  const out = new Map<number, PublicSinger[]>();
+  for (const segment of segments) {
+    const work = isShown(segment.work) ? segment.work : null;
+    const found = singersForSegment(full, {
+      id: segment.id,
+      setId: segment.setId,
+      workId: work?.id ?? null,
+      delivery: segment.delivery,
+      workDefaultDelivery: work?.defaultDelivery ?? null,
+      defaultSingers: work?.defaultSingers.flatMap((singer) => (singer.personId === null ? [] : [singer.personId])) ?? [],
+      vocals: segment.vocals,
+    });
+    if (found.source !== "default") continue;
+    out.set(segment.id, found.people.flatMap((singer) => (singer.personId === null || !people.has(singer.personId) ? [] : [people.get(singer.personId)!])));
+  }
+  return out;
 }
 
 /** The kinds of each citation. A private source or recording counts as no source or recording. */

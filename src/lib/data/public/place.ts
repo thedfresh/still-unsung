@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { isVenueKind } from "@/lib/data/wording";
@@ -59,7 +60,7 @@ function buildNames(
  * shows, in date order, from the places inside as well (the roll-up of HSA-185). A fixed number of
  * queries (eleven at most), whatever the number of shows, names or places inside.
  */
-export async function getPublicPlacePage(slug: string, page = 1, db: PrismaClient = getPrisma()): Promise<PublicPlacePage | null> {
+async function readPublicPlacePage(slug: string, page: number, db: PrismaClient): Promise<PublicPlacePage | null> {
   const place = await loadPublicPlaceRow(db, slug);
   if (!place || place.slug === null) return null;
   const nameIds = place.names.map((name) => name.id);
@@ -125,6 +126,13 @@ export async function getPublicPlacePage(slug: string, page = 1, db: PrismaClien
     links: buildLinks(linkRows),
     updatedAt: place.updatedAt,
   };
+}
+
+const placePageOnce = cache(readPublicPlacePage);
+
+/** The place page, read once per request: `generateMetadata` and the page share the one read (HSA-301). */
+export function getPublicPlacePage(slug: string, page = 1, db: PrismaClient = getPrisma()): Promise<PublicPlacePage | null> {
+  return placePageOnce(slug, page, db);
 }
 
 /** True when a public place has this slug, for the proxy's 404. */

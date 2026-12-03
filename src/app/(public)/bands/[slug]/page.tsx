@@ -17,8 +17,10 @@ import { showsPageParamsSchema } from "@/lib/validation/people-list";
 import { parseQuery } from "@/lib/validation/song-list";
 
 /** Every page of the shows list carries a canonical link to the plain address. */
-export async function generateMetadata({ params }: PageProps<"/bands/[slug]">): Promise<Metadata> {
-  const band = await getPublicBandPage((await params).slug);
+export async function generateMetadata({ params, searchParams }: PageProps<"/bands/[slug]">): Promise<Metadata> {
+  // The same arguments as the page, so the two share one read.
+  const { page } = parseQuery(showsPageParamsSchema, await searchParams);
+  const band = await getPublicBandPage((await params).slug, page);
   if (!band) return { title: "Band not found" };
   const canonical = `${siteOriginFromHeaders(await headers())}${publicHref("Band", band.slug)}`;
   return { title: `${band.name} – bands – ${SITE_NAME}`, alternates: { canonical } };

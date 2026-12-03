@@ -6,12 +6,12 @@ import {
   countedShowIds,
   personAppearances,
   playIndex,
-  sangAt,
   showsAtPlaces,
   showsByBand,
   workPlays,
   workSummary,
 } from "@/lib/data/counting";
+import { sangAt } from "@/lib/data/membership";
 import { showIndex } from "@/lib/data/order";
 import { getPublicShow } from "@/lib/data/public/show";
 import { numberSongs } from "@/lib/data/setlist";
@@ -172,7 +172,7 @@ describe("show and work counts", () => {
 
   it("a person's appearances and what the person sang", async () => {
     expect((await personAppearances(db, ids.singer)).map((one) => [one.showId, one.role])).toEqual([[ids.main, "guest"]]);
-    expect(await sangAt(db, ids.singer)).toEqual([{ workId: ids.songA, title: `Song A ${tag}`, slug: `song a-${tag}`, shows: 1, roles: ["lead"] }]);
+    expect(await sangAt(db, { id: ids.singer, key: `singer-${tag}` })).toEqual([{ workId: ids.songA, title: `Song A ${tag}`, slug: `song a-${tag}`, shows: 1, roles: ["lead"] }]);
   });
 });
 

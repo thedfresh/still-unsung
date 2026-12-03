@@ -1,11 +1,11 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { appearancesOf, showsByBand, type Appearance, type LineupFact } from "@/lib/people/appearances";
-import { allOf, visibleOrNoneSql, visibleSql, visibleWhere } from "@/lib/data/visibility";
+import { HUNTER_KEY } from "@/lib/people/hunter";
+import { visibleOrNoneSql, visibleSql } from "@/lib/data/visibility";
 import { countedShowFacts } from "./shows";
-import { countedPlayWhere } from "./where";
 
 /**
- * The counts of a person (HSA-265, HSA-292): appearances and "sang at", on the counting rules. The lineup
+ * The counts of a person (HSA-265, HSA-292): appearances, on the counting rules ("sang at" is in the membership module). The lineup
  * rules themselves (member on the dates, guest, absent) are pure, in `src/lib/people/appearances.ts`.
  */
 
@@ -19,12 +19,13 @@ type LineupRaw = Omit<LineupFact, "instruments"> & { instruments: string[] | nul
  */
 export async function loadLineupFacts(db: PrismaClient, personId: number | null): Promise<LineupFact[]> {
   const rows = await db.$queryRaw<LineupRaw[]>(Prisma.sql`
-    SELECT le.id, le."personId", le."bandId", le."showId",
+    SELECT le.id, le."personId", le."bandId", le."showId", le."setId", le."segmentId", (p.key = ${HUNTER_KEY}) AS "isHunter",
       COALESCE(le."showId", s1."showId", s2."showId") AS "targetShowId",
       le."dateYear", le."dateMonth", le."dateDay", le."dateEndYear", le."dateEndMonth", le."dateEndDay",
       le.absent, le."memberOverride", le.sings, le.certainty::text AS certainty,
       array_agg(i."displayName" ORDER BY li.id) FILTER (WHERE i.id IS NOT NULL) AS instruments
     FROM lineup_entries le
+    JOIN people p ON p.id = le."personId"
     LEFT JOIN sets s1 ON s1.id = le."setId"
     LEFT JOIN segments sg ON sg.id = le."segmentId"
     LEFT JOIN sets s2 ON s2.id = sg."setId"
@@ -33,7 +34,7 @@ export async function loadLineupFacts(db: PrismaClient, personId: number | null)
     WHERE (${personId}::int IS NULL OR le."personId" = ${personId}::int)
       AND ${visibleSql("lineupEntry", "le.id")} AND ${visibleSql("person", 'le."personId"')}
       AND ${visibleOrNoneSql("band", 'le."bandId"')}
-    GROUP BY le.id, s1."showId", s2."showId"
+    GROUP BY le.id, p.key, s1."showId", s2."showId"
     ORDER BY le.id`);
   return rows.map((row) => ({ ...row, instruments: row.instruments ?? [] }));
 }
@@ -47,35 +48,3 @@ export async function personAppearances(db: PrismaClient, personId: number): Pro
   return appearancesOf(entries, showsByBand(shows), new Set(shows.map((show) => show.id)));
 }
 
-export interface SangAtRow {
-  workId: number;
-  title: string;
-  slug: string | null;
-  /** The counted shows where the person sang the work. */
-  shows: number;
-  /** The parts sung, in lower case, in the order first met: "lead", "harmony", "backing". */
-  roles: string[];
-}
-
-/**
- * Sang at: for each public work, the counted shows where the person has a public vocal entry on a
- * counted play of it (`countedPlayWhere`). Once per show. A fragment, talk or a private segment is
- * not singing the song. One query.
- */
-export async function sangAt(db: PrismaClient, personId: number): Promise<SangAtRow[]> {
-  const rows = await db.vocalEntry.findMany({
-    where: allOf(visibleWhere("vocalEntry"), { personId, segment: allOf(countedPlayWhere(), { work: visibleWhere("work") }) }),
-    orderBy: { id: "asc" },
-    select: { role: true, segment: { select: { work: { select: { id: true, title: true, slug: true } }, set: { select: { showId: true } } } } },
-  });
-  const byWork = new Map<number, { title: string; slug: string | null; shows: Set<number>; roles: Set<string> }>();
-  for (const row of rows) {
-    const work = row.segment.work;
-    if (!work) continue;
-    const entry = byWork.get(work.id) ?? { title: work.title, slug: work.slug, shows: new Set<number>(), roles: new Set<string>() };
-    entry.shows.add(row.segment.set.showId);
-    entry.roles.add(row.role.toLowerCase());
-    byWork.set(work.id, entry);
-  }
-  return [...byWork].map(([workId, entry]) => ({ workId, title: entry.title, slug: entry.slug, shows: entry.shows.size, roles: [...entry.roles] }));
-}

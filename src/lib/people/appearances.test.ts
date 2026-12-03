@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appearancesOf, covers, showsByBand, type LineupFact, type ShowFact } from "./appearances";
+import { appearancesOf, showsByBand, type LineupFact, type ShowFact } from "./appearances";
 
 const NONE = { dateYear: null, dateMonth: null, dateDay: null, dateEndYear: null, dateEndMonth: null, dateEndDay: null };
 
@@ -10,6 +10,9 @@ function entry(over: Partial<LineupFact>): LineupFact {
     bandId: null,
     showId: null,
     targetShowId: null,
+    setId: null,
+    segmentId: null,
+    isHunter: false,
     absent: false,
     memberOverride: null,
     sings: false,
@@ -26,21 +29,7 @@ const show = (id: number, bandId: number | null, year: number | null, month: num
   dateYear: year,
   dateMonth: month,
   dateDay: day,
-});
-
-describe("covers", () => {
-  it("covers a partial show date by overlap, and an open end runs on", () => {
-    const member = { ...NONE, dateYear: 1976, dateEndYear: 1978, dateEndMonth: 6 };
-    expect(covers(member, { dateYear: 1977, dateMonth: null, dateDay: null })).toBe(true);
-    expect(covers(member, { dateYear: 1978, dateMonth: 6, dateDay: 30 })).toBe(true);
-    expect(covers(member, { dateYear: 1978, dateMonth: 7, dateDay: 1 })).toBe(false);
-    expect(covers({ ...NONE, dateYear: 1980 }, { dateYear: 1999, dateMonth: 1, dateDay: 1 })).toBe(true);
-    expect(covers({ ...NONE, dateYear: 1980 }, { dateYear: 1979, dateMonth: 12, dateDay: 31 })).toBe(false);
-  });
-
-  it("matches every member when the show has no known year", () => {
-    expect(covers({ ...NONE, dateYear: 1980 }, { dateYear: null, dateMonth: null, dateDay: null })).toBe(true);
-  });
+  isHunterBand: false,
 });
 
 describe("appearancesOf", () => {
@@ -51,6 +40,16 @@ describe("appearancesOf", () => {
   it("makes a band member of the band's shows inside the member's dates", () => {
     const rows = appearancesOf([entry({ bandId: 5, dateYear: 1977, dateEndYear: 1978, instruments: ["bass"], sings: true })], byBand, counted);
     expect(rows).toEqual([{ showId: 10, role: "member", bandId: 5, instruments: ["bass"], sings: true, certainty: "CONFIRMED" }]);
+  });
+
+  it("makes Hunter a member of every show of his own band, outside his member dates", () => {
+    const own = [{ ...show(10, 5, 1988, 3, 20), isHunterBand: true }, { ...show(11, 6, 1988, 3, 21), isHunterBand: false }];
+    const dated = { bandId: 5, dateYear: 1975, dateEndYear: 1976 };
+    const hunter = appearancesOf([entry({ ...dated, isHunter: true })], showsByBand(own), new Set([10, 11]));
+    expect(hunter).toMatchObject([{ showId: 10, role: "member", bandId: 5 }]);
+    // Another member keeps the dates rule, and Hunter keeps it at a band that is not his.
+    expect(appearancesOf([entry(dated)], showsByBand(own), new Set([10, 11]))).toEqual([]);
+    expect(appearancesOf([entry({ ...dated, bandId: 6, isHunter: true })], showsByBand(own), new Set([10, 11]))).toEqual([]);
   });
 
   it("makes an entry on a show a guest, or a member when the person is in the band", () => {

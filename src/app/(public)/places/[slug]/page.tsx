@@ -17,8 +17,10 @@ import { placePageParamsSchema } from "@/lib/validation/place-list";
 import { parseQuery } from "@/lib/validation/song-list";
 
 /** Every page of the shows list carries a canonical link to the plain address. */
-export async function generateMetadata({ params }: PageProps<"/places/[slug]">): Promise<Metadata> {
-  const place = await getPublicPlacePage((await params).slug);
+export async function generateMetadata({ params, searchParams }: PageProps<"/places/[slug]">): Promise<Metadata> {
+  // The same arguments as the page, so the two share one read.
+  const { page } = parseQuery(placePageParamsSchema, await searchParams);
+  const place = await getPublicPlacePage((await params).slug, page);
   if (!place) return { title: "Place not found" };
   const canonical = `${siteOriginFromHeaders(await headers())}${publicHref("Place", place.slug)}`;
   return { title: `${place.name} – places – ${SITE_NAME}`, alternates: { canonical } };

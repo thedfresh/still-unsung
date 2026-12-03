@@ -125,6 +125,8 @@ function peopleNotes(segment: PublicSegment): string[] {
     if (vocal.role !== "LEAD" || vocal.scoped) continue;
     out.push(vocal.name ? `Sung by ${vocal.name}.` : "Sung by another singer, who is not named.");
   }
+  // The work's default singer in the lineup: the vocal entries are silent, so the page names the singer.
+  for (const singer of segment.derivedSingers) out.push(`Sung by ${singer.name}.`);
   if (segment.deliveredBy) {
     const verb = (deliveryWords(segment.delivery) ?? "performed") === "sung" ? "Sung" : "Performed";
     out.push(`${verb} by ${segment.deliveredBy}${certaintyNote(segment.deliveredByCertainty)}.`);

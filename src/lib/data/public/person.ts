@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { compareNames } from "@/lib/order/names";
@@ -27,7 +28,7 @@ import { loadPublicNotes } from "./show-queries";
 import type { PublicCertainty } from "./show-types";
 import { buildLinks } from "./work";
 import { loadWorkLinks } from "./work-queries";
-import { sangAt, type SangAtRow } from "@/lib/data/counting";
+import { sangAt, type SangAtRow } from "@/lib/data/membership";
 import { showIndex } from "@/lib/data/order";
 import { isShown } from "@/lib/data/visibility";
 
@@ -65,14 +66,16 @@ function buildCredits(rows: PersonCreditRow[]): PublicPersonCredit[] {
  * page of them, in date order. A fixed number of queries (twelve at most), whatever the number of
  * shows. The email is never selected.
  */
-export async function getPublicPersonPage(slug: string, page = 1, db: PrismaClient = getPrisma()): Promise<PublicPersonPage | null> {
+async function readPublicPersonPage(slug: string, page: number, db: PrismaClient): Promise<PublicPersonPage | null> {
   const person = await loadPublicPersonRow(db, slug);
   if (!person || person.slug === null) return null;
+  // The person's lineup entries are read once and shared by the shows, the bands and the "sang" list.
+  const lineupRead = loadLineupFacts(db, person.id);
   const [index, entries, shows, sungRows, creditRows, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
     showIndex(db),
-    loadLineupFacts(db, person.id),
+    lineupRead,
     loadCountedShowFacts(db),
-    sangAt(db, person.id),
+    sangAt(db, person, lineupRead),
     loadPersonCredits(db, person.id),
     loadPublicNotes(db, [person.id]),
     loadWrittenAbout(db, person.id),
@@ -127,6 +130,13 @@ export async function getPublicPersonPage(slug: string, page = 1, db: PrismaClie
     links: buildLinks(linkRows),
     updatedAt: person.updatedAt,
   };
+}
+
+const personPageOnce = cache(readPublicPersonPage);
+
+/** The person page, read once per request: `generateMetadata` and the page share the one read (HSA-301). */
+export function getPublicPersonPage(slug: string, page = 1, db: PrismaClient = getPrisma()): Promise<PublicPersonPage | null> {
+  return personPageOnce(slug, page, db);
 }
 
 /** True when a public person has this slug, for the proxy's 404. */
