@@ -27,8 +27,8 @@ const EXPECTED = [
   "ordered", // 1971-06-10, order 1, label "Late": the stored order wins over the label
   "orderedTwo", // 1971-06-10, order 2
   "orderedTime", // 1971-06-10, no order, a start time
-  "tiedA", // 1971-06-10, no order, no label: ties with tiedB, the lower ID first
-  "tiedB",
+  "tiedB", // 1971-06-10, no order, no label, made first: ties with tiedA, the lower ID first
+  "tiedA",
   "afternoon", // "afternoon", any case
   "early", // "early", mixed case
   "late", // "LATE"
@@ -81,8 +81,8 @@ describe("the one show order", () => {
   it("puts the shows with orders 1 and 2 on one date in that order, and equal orders by ID", () => {
     const at = (key: Key) => EXPECTED_IDS().indexOf(ids[key]);
     expect(at("ordered")).toBeLessThan(at("orderedTwo"));
-    expect(ids.tiedA).toBeLessThan(ids.tiedB);
-    expect(at("tiedA")).toBe(at("tiedB") - 1);
+    expect(ids.tiedB).toBeLessThan(ids.tiedA);
+    expect(at("tiedB")).toBe(at("tiedA") - 1);
   });
 
   it("puts an order without a time before a time without an order", () => {
