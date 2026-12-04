@@ -166,6 +166,18 @@ function inverseOf(group: Group, now: Row | null): ParsedEdit | null {
   return { op: "update", type, id, rev, fields };
 }
 
+/**
+ * A show's place name must be at its place before the show points at that place again (the undo of
+ * a place merge): move the place-name updates in front of the first show update, in place.
+ */
+function placeNamesFirst(edits: ParsedEdit[]): void {
+  const names = edits.filter((edit) => edit.type === "PlaceName" && edit.op === "update");
+  const rest = edits.filter((edit) => !names.includes(edit));
+  const at = rest.findIndex((edit) => edit.type === "Show" && edit.op === "update");
+  if (names.length === 0 || at < 0) return;
+  edits.splice(0, edits.length, ...rest.slice(0, at), ...names, ...rest.slice(at));
+}
+
 /** An edit message in the words of an undo: no edit number, and no advice for an edit call. */
 function undoWords(message: string): string {
   return message.replace(/^Edit \d+: /, "").replace(/ Delete them or move them to another record first, in the same call\.$/, " Undo the later change first, or fix it by hand.");
@@ -215,6 +227,7 @@ export async function undoItems(tx: Tx, changesetId: number, actor: Actor): Prom
     .sort((a, b) => b.first.position - a.first.position)
     .map((group) => inverseOf(group, current.get(group) ?? null))
     .filter((edit): edit is ParsedEdit => edit !== null);
+  placeNamesFirst(edits);
   try {
     const written = await writeEdits(tx, edits, { undo: true });
     await restoreLinks(tx, groups, written);

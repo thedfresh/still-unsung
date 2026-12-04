@@ -122,7 +122,7 @@ function SetHeader({ set, index }: { set: DraftSet; index: number }) {
         <button type="button" disabled={pending || !canMove(doc.sets, set.key, 1, (s) => !!s.removed)} className={BUTTON} onClick={() => update((d) => moveSet(d, set.key, 1))}>
           Move set {index + 1} down
         </button>
-        <button type="button" disabled={pending || !canJoinAbove(doc, set.key)} className={BUTTON} onClick={() => update((d) => joinWithAbove(d, set.key))}>
+        <button type="button" disabled={pending || !canJoinAbove(doc, set.key)} className={BUTTON} onClick={() => update((d) => joinWithAbove(d, set.key, setTypes))}>
           Join set {n} with the set above
         </button>
         <button type="button" disabled={pending} className={BUTTON_CLASS.danger} onClick={() => tools.removeSetAsk(set.key)}>

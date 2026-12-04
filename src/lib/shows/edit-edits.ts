@@ -13,6 +13,8 @@ export interface Edit {
   rev?: number;
   ref?: string;
   fields?: Record<string, unknown>;
+  /** A delete that takes everything that hangs from the record: the save expands it (`expandEdits`). */
+  withParts?: true;
 }
 
 /** The text of the show fields form. */

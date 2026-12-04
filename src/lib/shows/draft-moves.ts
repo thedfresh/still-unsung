@@ -1,8 +1,11 @@
 import { newKey, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
-import { moveSegment, segmentSpots } from "./draft-ops";
+import { liveRows, segmentSpots } from "./draft-ops";
 import type { Placement } from "./edit-edits";
 import type { EditAttached, EditChoice } from "./edit-types";
-import { setNumberOf } from "@/lib/data/rules/set-numbers";
+import { planMove, type Destination as PlanDestination, type SegmentRow } from "@/lib/compound/moves";
+import { nextSetTypeId, planBreak, planJoin } from "@/lib/compound/set-break";
+
+export { nextSetTypeId };
 
 /**
  * What the setlist rows do to the draft when they move, split, are deleted or come back: each
@@ -34,19 +37,41 @@ export function headsOf(doc: DraftDoc, keys: Iterable<string>): Array<{ set: Dra
   return doc.sets.flatMap((set) => set.segments.filter((segment) => wanted.has(segment.key) && live(segment)).map((segment) => ({ set, segment })));
 }
 
-/** Move rows to a place in a set. The moved rows keep their order. Nothing moves when the place is a moved row. */
+/**
+ * Move rows to a place in a set. The moved rows keep their order. Nothing moves when the place is a
+ * moved row. The order comes from the shared move plan (`planMove`), the same one
+ * the server's move uses. A move never changes a segue.
+ */
 export function relocate(doc: DraftDoc, keys: Iterable<string>, to: Destination): DraftDoc {
   const heads = headsOf(doc, keys);
-  if (heads.length === 0 || !doc.sets.some((s) => s.key === to.setKey)) return doc;
+  const toIndex = doc.sets.findIndex((s) => s.key === to.setKey);
+  if (heads.length === 0 || toIndex < 0) return doc;
+  // The stored sort keys of a draft are out of date (new rows have none, moved rows keep their old
+  // key). The plan reads the draft's current order instead: a made-up key (never all zeros, so a row can go first) from each row's place in
+  // its set. Deleted rows stay in the list, so they keep their place. The real keys come from
+  // `assignKeys` when the draft saves.
+  const all = doc.sets.flatMap((set, setId) => set.segments.map((segment, at) => ({ setId, segment, sortKey: String(at + 1).padStart(6, "0") })));
+  const idOf = new Map(all.map((row, id) => [row.segment.key, id]));
+  const rows = all.map((row, id): SegmentRow => ({ id, setId: row.setId, sortKey: row.sortKey }));
+  const sets = new Map(doc.sets.map((_, setId) => [setId, rows.filter((row) => row.setId === setId)]));
+  const place: PlanDestination = to.at.kind === "end" ? { setId: toIndex, at: "end" } : { setId: toIndex, at: to.at.kind, target: idOf.get(to.at.key) ?? -1 };
+  let plan: ReturnType<typeof planMove>;
+  try {
+    plan = planMove(sets, heads.map((h) => idOf.get(h.segment.key)!), place);
+  } catch {
+    return doc;
+  }
   const moving = new Set(heads.map((h) => h.segment.key));
-  if (to.at.kind !== "end" && moving.has(to.at.key)) return doc;
-  const rest = doc.sets.map((set) => ({ ...set, segments: set.segments.filter((s) => !moving.has(s.key)) }));
-  const target = rest.find((s) => s.key === to.setKey)!;
-  const near = to.at.kind === "end" ? undefined : target.segments.findIndex((s) => s.key === (to.at as { key: string }).key);
-  if (near !== undefined && near < 0) return doc;
-  const at = near === undefined ? target.segments.length : to.at.kind === "before" ? near : near + 1;
-  const inserted = heads.map((h) => ({ ...h.segment, moved: true }));
-  return { ...doc, sets: rest.map((set) => (set.key === to.setKey ? { ...set, segments: [...set.segments.slice(0, at), ...inserted, ...set.segments.slice(at)] } : set)) };
+  return {
+    ...doc,
+    sets: doc.sets.map((set, setId) => ({
+      ...set,
+      segments: (plan.order.get(setId) ?? []).map((id) => {
+        const segment = all[id].segment;
+        return moving.has(segment.key) ? { ...segment, moved: true } : segment;
+      }),
+    })),
+  };
 }
 
 /** Whether a row can step one place up or down, within its set or across a setbreak. */
@@ -66,42 +91,46 @@ function neighbourSet(doc: DraftDoc, set: DraftSet, direction: -1 | 1): DraftSet
 }
 
 /** Move a row one place. Past the first or last row of a set it crosses into the next or the previous set. */
-export function stepRow(doc: DraftDoc, key: string, direction: -1 | 1): DraftDoc {
-  const set = setOfRow(doc, key);
-  if (!set || !canStep(doc, key, direction)) return doc;
-  const spots = segmentSpots(set.segments, key);
-  if (direction === -1 ? !spots.first : !spots.last) return moveSegment(doc, set.key, key, direction);
-  const other = neighbourSet(doc, set, direction)!;
-  if (direction === -1) return relocate(doc, [key], { setKey: other.key, at: { kind: "end" } });
-  const first = other.segments.find(live);
-  return relocate(doc, [key], { setKey: other.key, at: first ? { kind: "before", key: first.key } : { kind: "end" } });
-}
+export const stepRow = (doc: DraftDoc, key: string, direction: -1 | 1): DraftDoc => stepRows(doc, [key], direction);
 
 /**
- * Move the ticked rows one place each. A row that cannot move holds back the ticked rows behind
- * it, so the rows keep their order.
+ * Move the ticked rows one place. Ticked rows that touch in a set move as one block with a single
+ * `relocate`, as the server's move does, so a segue inside the block stays. A block at the edge of
+ * a set crosses the setbreak whole. A block that cannot move stays, and the rows behind it
+ * keep their order.
  */
 export function stepRows(doc: DraftDoc, keys: Iterable<string>, direction: -1 | 1): DraftDoc {
-  const heads = headsOf(doc, keys).map((h) => h.segment.key);
-  const order = direction === -1 ? heads : [...heads].reverse();
-  const stuck = new Set<string>();
+  const wanted = new Set(headsOf(doc, keys).map((h) => h.segment.key));
+  const runs: string[][] = [];
+  for (const set of doc.sets) {
+    let run: string[] = [];
+    for (const row of set.segments.filter(live)) {
+      if (wanted.has(row.key)) run.push(row.key);
+      else if (run.length > 0) {
+        runs.push(run);
+        run = [];
+      }
+    }
+    if (run.length > 0) runs.push(run);
+  }
   let next = doc;
-  for (const key of order) {
-    const rows = setOfRow(next, key)?.segments.filter(live) ?? [];
-    const neighbour = rows[rows.findIndex((s) => s.key === key) + direction];
-    if ((neighbour && stuck.has(neighbour.key)) || !canStep(next, key, direction)) {
-      stuck.add(key);
+  for (const run of direction === -1 ? runs : [...runs].reverse()) {
+    const set = setOfRow(next, run[0]);
+    if (!set) continue;
+    const rows = liveRows(set.segments);
+    const first = rows.findIndex((s) => s.key === run[0]);
+    const last = first + run.length - 1;
+    if (direction === -1 ? first > 0 : last < rows.length - 1) {
+      const near = rows[direction === -1 ? first - 1 : last + 1];
+      next = relocate(next, run, { setKey: set.key, at: { kind: direction === -1 ? "before" : "after", key: near.key } });
       continue;
     }
-    next = stepRow(next, key, direction);
+    const other = neighbourSet(next, set, direction);
+    if (!other) continue;
+    const head = other.segments.find(live);
+    next = relocate(next, run, { setKey: other.key, at: direction === -1 || !head ? { kind: "end" } : { kind: "before", key: head.key } });
   }
   return next;
-}
-
-/** The set type that follows a type in the list (First set, then Second set), or the same one at the end. */
-export function nextSetTypeId(setTypes: EditChoice[], current: number | undefined): number {
-  const at = setTypes.findIndex((t) => t.id === current);
-  return (setTypes[at + 1] ?? setTypes[at] ?? setTypes[0])?.id ?? 0;
 }
 
 const newSet = (doc: DraftDoc, setTypeId: number): { set: DraftSet; seq: number } => {
@@ -124,43 +153,21 @@ export function canBreakBefore(doc: DraftDoc, key: string): boolean {
 }
 
 
-/** The type that has number `n`, in the style of `like` ("Set 2" or "Second set"). */
-function typeNumbered(setTypes: EditChoice[], n: number, like: string): EditChoice | undefined {
-  const digits = /\d/.test(like);
-  const found = setTypes.filter((t) => {
-    const number = setNumberOf(t.label);
-    return number !== null && !number.plain && number.n === n;
-  });
-  return found.find((t) => /\d/.test(t.label) === digits) ?? found[0];
-}
-
-const labelOf = (setTypes: EditChoice[], id: number) => setTypes.find((t) => t.id === id)?.label ?? "";
-
 /**
  * A setbreak before a row: a new set follows its set, and this row and the rows after it go into
- * it. The new set has the next numbered type ("Second set" after "First set"). A set with the
- * plain type "Set" becomes "First set". The numbered sets after the new one count up by one, so
- * the numbers stay in order. Encore and the other types stay as they are.
+ * it. The set types come from `planBreak`, which the server's split uses too.
  */
 export function breakBefore(doc: DraftDoc, key: string, setTypes: EditChoice[]): DraftDoc {
   const set = setOfRow(doc, key);
   if (!set || !canBreakBefore(doc, key)) return doc;
-  const here = setNumberOf(labelOf(setTypes, set.setTypeId));
-  const next = here ? typeNumbered(setTypes, here.n + 1, labelOf(setTypes, set.setTypeId)) : undefined;
-  const { set: created, seq } = newSet(doc, next?.id ?? nextSetTypeId(setTypes, set.setTypeId));
+  const shown = liveSets(doc);
+  const plan = planBreak(setTypes, shown.map((s) => s.setTypeId), shown.indexOf(set));
+  const retyped = new Map([...plan.retyped].map(([index, typeId]) => [shown[index].key, typeId]));
+  const { set: created, seq } = newSet(doc, plan.newTypeId);
   const after = set.segments.filter(live);
   const from = after.findIndex((s) => s.key === key);
   const at = doc.sets.indexOf(set) + 1;
-  const first = here?.plain && next ? typeNumbered(setTypes, 1, labelOf(setTypes, set.setTypeId)) : undefined;
-  const sets = doc.sets.map((s, i) => {
-    if (s === set && first) return { ...s, setTypeId: first.id };
-    if (i < at || s.removed || !next) return s;
-    const label = labelOf(setTypes, s.setTypeId);
-    const number = setNumberOf(label);
-    if (!number || number.plain || number.n < here!.n + 1) return s;
-    const shifted = typeNumbered(setTypes, number.n + 1, label);
-    return shifted ? { ...s, setTypeId: shifted.id } : s;
-  });
+  const sets = doc.sets.map((s) => (retyped.has(s.key) ? { ...s, setTypeId: retyped.get(s.key)! } : s));
   return relocate({ ...doc, seq, sets: [...sets.slice(0, at), created, ...sets.slice(at)] }, after.slice(from).map((s) => s.key), { setKey: created.key, at: { kind: "end" } });
 }
 
@@ -198,14 +205,19 @@ export function restoreSet(doc: DraftDoc, setKey: string): DraftDoc {
 
 /**
  * Join a set with the set above it: this setbreak goes. The rows move to the end of the set
- * above, in order, and the set is deleted.
+ * above, in order, and the set is deleted. The set types come from `planJoin`.
  */
-export function joinWithAbove(doc: DraftDoc, setKey: string): DraftDoc {
+export function joinWithAbove(doc: DraftDoc, setKey: string, setTypes: EditChoice[] = []): DraftDoc {
   const set = doc.sets.find((s) => s.key === setKey);
   if (!set || !canJoinAbove(doc, setKey)) return doc;
-  const above = liveSets(doc)[liveSets(doc).indexOf(set) - 1];
-  const moved = relocate(doc, setRowKeys(doc, setKey), { setKey: above.key, at: { kind: "end" } });
-  return removeSet(moved, setKey);
+  const shown = liveSets(doc);
+  const index = shown.indexOf(set);
+  const moved = relocate(doc, setRowKeys(doc, setKey), { setKey: shown[index - 1].key, at: { kind: "end" } });
+  // The setbreak goes: the same rule as the server's join retypes the sets that are left.
+  const plan = planJoin(setTypes, shown.map((s) => s.setTypeId), index);
+  const retyped = new Map([...plan.retyped].map(([at, typeId]) => [shown[at].key, typeId]));
+  const joined = removeSet(moved, setKey);
+  return { ...joined, sets: joined.sets.map((s) => (retyped.has(s.key) ? { ...s, setTypeId: retyped.get(s.key)! } : s)) };
 }
 
 // --- Delete and restore ---

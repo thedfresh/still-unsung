@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { draftOfData, type DraftDoc } from "./draft";
+import { addSegment, patchSegment } from "./draft-ops";
 import { buildChanges } from "./draft-changes";
 import {
   breakBefore,
   canJoinAbove,
   joinWithAbove,
   liveSets,
+  relocate,
+  removeRows,
+  restoreRow,
   stepRow,
+  stepRows,
 } from "./draft-moves";
 import type { EditAttached, EditSegment, ShowEditData } from "./edit-types";
 
@@ -101,5 +106,54 @@ describe("joining and deleting sets", () => {
     const removal = changes.find((c) => c.key === "set-21");
     expect(removal).toMatchObject({ kind: "removed", edits: [{ op: "delete", type: "Set", id: 21, rev: 1 }], needs: ["seg-33", "seg-34"] });
     expect(changes.at(-1)?.key).toBe("set-21");
+  });
+});
+
+describe("moves read the draft's current order, not its stored keys", () => {
+  const runsInto = (d: DraftDoc, key: string) => d.sets.flatMap((s) => s.segments).find((s) => s.key === key)?.values.joinsNext;
+  const joined = (d: DraftDoc, setKey: string, key: string) => patchSegment(d, setKey, key, { values: { ...d.sets.flatMap((s) => s.segments).find((s) => s.key === key)!.values, joinsNext: true } });
+
+  it("keeps an unrelated segue, moves twice in a row, and leaves a deleted row in place", () => {
+    // A move elsewhere does not clear the segue of a row before a new row.
+    const blank = doc().sets[0].segments[0].values;
+    const withNew = addSegment(doc(), "set-20", { kind: "end" }, blank, null);
+    const newKey = withNew.sets[0].segments.at(-1)!.key;
+    const tied = joined(withNew, "set-20", "seg-32");
+    expect(runsInto(relocate(tied, ["seg-34"], { setKey: "set-21", at: { kind: "before", key: "seg-33" } }), "seg-32")).toBe(true);
+    // A second move before the first row works, and so does a move to just before a new row.
+    const twice = relocate(relocate(doc(), ["seg-32"], { setKey: "set-20", at: { kind: "before", key: "seg-30" } }), ["seg-31"], { setKey: "set-20", at: { kind: "before", key: "seg-30" } });
+    expect(keysOf(twice, 0)).toEqual(["seg-32", "seg-31", "seg-30"]);
+    expect(keysOf(relocate(withNew, ["seg-30"], { setKey: "set-20", at: { kind: "before", key: newKey } }), 0)).toEqual(["seg-31", "seg-32", "seg-30", newKey]);
+    // A deleted row stays where it was, so Restore puts it back in its place.
+    const gone = removeRows(doc(), ["seg-30"]);
+    const moved = relocate(gone, ["seg-32"], { setKey: "set-20", at: { kind: "before", key: "seg-31" } });
+    expect(keysOf(restoreRow(moved, "seg-30"), 0)).toEqual(["seg-30", "seg-32", "seg-31"]);
+  });
+
+  it("never changes a segue: a move in a medley, out of it, a split and a join leave every joinsNext as it was", () => {
+    const flags = (d: DraftDoc) => d.sets.flatMap((s) => s.segments).map((s) => [s.key, s.values.joinsNext] as const).sort();
+    // a runs into b, b into c, and b is deleted in the second case.
+    const tied = joined(joined(doc(), "set-20", "seg-30"), "set-20", "seg-31");
+    const before = flags(tied);
+    const within = relocate(tied, ["seg-32"], { setKey: "set-20", at: { kind: "before", key: "seg-31" } });
+    expect(flags(within)).toEqual(before);
+    expect(flags(relocate(tied, ["seg-31"], { setKey: "set-21", at: { kind: "end" } }))).toEqual(before);
+    expect(flags(stepRow(tied, "seg-32", -1))).toEqual(before);
+    expect(flags(stepRows(tied, ["seg-31", "seg-32"], -1))).toEqual(before);
+    expect(flags(breakBefore(tied, "seg-32", setTypes))).toEqual(before);
+    expect(flags(joinWithAbove(tied, "set-21", setTypes))).toEqual(before);
+    const gone = removeRows(tied, ["seg-31"]);
+    expect(flags(relocate(gone, ["seg-33"], { setKey: "set-20", at: { kind: "before", key: "seg-32" } }))).toEqual(flags(gone));
+  });
+
+  it("moves ticked rows as one block and keeps their segue", () => {
+    const tied = joined(doc(), "set-20", "seg-31");
+    const up = stepRows(tied, ["seg-31", "seg-32"], -1);
+    expect(keysOf(up, 0)).toEqual(["seg-31", "seg-32", "seg-30"]);
+    expect(runsInto(up, "seg-31")).toBe(true);
+    // Across a setbreak: the block goes whole to the end of the set above.
+    const across = stepRows(joined(doc(), "set-21", "seg-33"), ["seg-33", "seg-34"], -1);
+    expect(keysOf(across, 0)).toEqual(["seg-30", "seg-31", "seg-32", "seg-33", "seg-34"]);
+    expect(runsInto(across, "seg-33")).toBe(true);
   });
 });

@@ -74,14 +74,27 @@ export function linkedSourceRefusal(type: string, before: Record<string, unknown
 }
 
 /**
+ * Rule 22 for a merge of sources: a merge moves the loser's creators to the survivor, so it adds
+ * creators to the survivor and takes them from the loser. Refused when either source is linked
+ * to Zotero and the loser has creators. Null when the merge may go ahead.
+ */
+export async function linkedMergeRefusal(db: RuleDb, type: string, loserId: number, survivorId: number): Promise<string | null> {
+  if (type !== "Source") return null;
+  if ((await db.sourceCreator.count({ where: { sourceId: loserId } })) === 0) return null;
+  const linked = await db.source.findFirst({ where: { id: { in: [loserId, survivorId] }, zoteroKey: { not: null } }, select: { id: true } });
+  return linked ? `Source ${linked.id} is linked to Zotero, so its creators are read-only. A merge would move the creators of source ${loserId} to source ${survivorId}. Change them in Zotero first.` : null;
+}
+
+/**
  * Rule 22 for a source's creators (item 108): the save never adds, changes or removes a creator of
  * a source linked to Zotero, by the admin or by an agent. A creator has no version number, so a
  * change is a create and a delete: the save checks the values of a create and the stored row of a
- * delete (`rows`). Null when the edit may go ahead.
+ * delete (`rows`). Null when the edit may go ahead. A source the same call deletes, or an undo
+ * brings back (`sameCall`), takes its creators with it: they are no change of a live source.
  */
-export async function linkedCreatorRefusal(db: RuleDb, type: string, rows: Array<Record<string, unknown> | null>): Promise<string | null> {
+export async function linkedCreatorRefusal(db: RuleDb, type: string, rows: Array<Record<string, unknown> | null>, sameCall: ReadonlySet<number> = new Set()): Promise<string | null> {
   if (type !== "SourceCreator") return null;
-  const sourceIds = rows.map((row) => row?.sourceId).filter((id): id is number => typeof id === "number");
+  const sourceIds = rows.map((row) => row?.sourceId).filter((id): id is number => typeof id === "number" && !sameCall.has(id));
   if (sourceIds.length === 0) return null;
   const linked = await db.source.findFirst({ where: { id: { in: sourceIds }, zoteroKey: { not: null } }, select: { id: true } });
   return linked ? `Source ${linked.id} is linked to Zotero, so its creators are read-only. Change them in Zotero.` : null;

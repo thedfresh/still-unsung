@@ -79,20 +79,6 @@ export function addSegment(doc: DraftDoc, setKey: string, where: Placement, valu
 export const patchSegment = (doc: DraftDoc, setKey: string, key: string, patch: Partial<DraftSegment>): DraftDoc =>
   withSegments(doc, setKey, (segments) => replace(segments, key, patch));
 
-/** Move a segment one place up or down past the next live row of its set. */
-export function moveSegment(doc: DraftDoc, setKey: string, key: string, direction: -1 | 1): DraftDoc {
-  return withSegments(doc, setKey, (segments) => {
-    const rows = liveRows(segments);
-    const other = rows[rows.findIndex((s) => s.key === key) + direction];
-    const me = segments.find((s) => s.key === key);
-    if (!me || !other) return segments;
-    const rest = segments.filter((s) => s.key !== key);
-    const otherAt = rest.findIndex((s) => s.key === other.key);
-    const at = direction === -1 ? otherAt : otherAt + 1;
-    return [...rest.slice(0, at), { ...me, moved: true }, ...rest.slice(at)];
-  });
-}
-
 /** Whether a segment is first or last in its set, for the buttons. */
 export function segmentSpots(segments: DraftSegment[], key: string): { first: boolean; last: boolean } {
   const rows = liveRows(segments);

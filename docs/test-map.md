@@ -322,6 +322,19 @@ so that the copy detector finds no new copy.
 | 3.1-l | Joining sets moves the rows to the end of the set above and deletes the set. | `src/lib/shows/draft-moves.test.ts` → "joins a set with the set above: its rows go to the end of that set and the set is deleted" | unit |
 | 3.1-m | No citation is written from the save's evidence (item 109). | — | |
 | 3.1-n | A pasted setlist becomes rows; an unmatched title is flagged. | — | |
+| 3.1-o | Deleting a show with all its parts, then undoing it, leaves every table identical. One action is one changeset. | `tests/db/compound-actions.test.ts` → "deletes a show with every part in one changeset, and an undo brings it all back identical" | db |
+| 3.1-p | A record that other records only point at is not a part: the delete is refused and names them. | `tests/db/compound-actions.test.ts` → "refuses to delete a record that other records only point at, and names them" | db |
+| 3.1-q | An agent's delete with parts counts as one edit. | `tests/db/compound-actions.test.ts` → "counts one delete with parts as one edit for an agent" | db |
+| 3.1-r | A linked source with creators deletes with its creators, and undo restores them; a creator alone is still refused. | `tests/db/compound-actions.test.ts` → "deletes a source linked to Zotero with its creators, and an undo brings the creators back" | db |
+| 3.1-s | A merge repoints every reference and every old address to the survivor, in one hop, and undo reverses it. | `tests/db/compound-actions.test.ts` → "repoints every reference and every address to the survivor, in one hop, and an undo reverses it" | db |
+| 3.1-t | Robert Hunter is never the record merged away; an agent has no merge. | `tests/db/compound-actions.test.ts` → "never merges Robert Hunter away, and an agent has no merge" | db |
+| 3.1-u | Two shows of one night merge: the loser's lineup and notes move and its address forwards. | `tests/db/compound-actions.test.ts` → "merges two shows of one night: the loser's lineup and notes move, and its address forwards" | db |
+| 3.1-v | A merge refuses a record merged into itself or into a record that is not of its kind. | `tests/db/compound-actions.test.ts` → "refuses to merge two records of different kinds or a record into itself" | db |
+| 3.1-w | Moved segments keep their order and get distinct, ordered sort keys; the others keep theirs; one undo reverses the move. | `tests/db/compound-moves.test.ts` → "moves segments between neighbours, keeps their order, and gives every set distinct sort keys" | db |
+| 3.1-x | A move, a step, a split and a join never change a segue (`joinsNext`), in the draft and on the server. | `tests/db/compound-moves.test.ts` → "never changes a segue: a move in a medley, out of it, a split and a join leave every joinsNext as it was"; `src/lib/shows/draft-moves.test.ts` → "never changes a segue: a move in a medley, out of it, a split and a join leave every joinsNext as it was" | db, unit |
+| 3.1-y | A split makes a new set with the set numbers of the editor's setbreak, keeps the sort keys, and one undo reverses it. | `tests/db/compound-moves.test.ts` → "splits a set before a segment into a new set, with the numbering and the keys"; `src/lib/compound/compound.test.ts` → "planBreak" | db, unit |
+| 3.1-z | A join moves the segments to the end of the set above, in order, and deletes the set with its own lineup. | `tests/db/compound-moves.test.ts` → "joins a set with the set above: the segments go to the end in order, and the set goes with its own lineup" | db |
+| 3.1-aa | Every part named in the parts table exists and points at its owner. | `src/lib/compound/compound.test.ts` → "the parts table" | unit |
 
 ## 3.2 The rules every save enforces
 

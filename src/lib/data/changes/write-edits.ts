@@ -1,10 +1,10 @@
 import { AppError } from "@/lib/errors";
 import { withType, type Row } from "@/lib/changes/labels";
 import { countList } from "@/lib/changes/readout";
-import { isList, MODEL, modelInfo, usesEntityPublicFlag } from "@/lib/content-access";
+import { isList, isUpdatable, modelInfo, usesEntityPublicFlag } from "@/lib/content-access";
 import type { FieldValue, ParsedEdit } from "@/lib/validation/content";
 import { baseSlugOf, followSlug } from "@/lib/data/addresses/follow";
-import { keepOldPath } from "@/lib/data/addresses/keep-old";
+import { forwardToSurvivor, keepOldPath } from "@/lib/data/addresses/keep-old";
 import { followsSlugRule } from "@/lib/data/addresses/slugs";
 import { rewriteBacklinks } from "@/lib/data/backlinks";
 import { NamedPlaces } from "@/lib/data/changes/place-slugs";
@@ -16,6 +16,10 @@ import { linkedCreatorRefusal, linkedSourceRefusal } from "@/lib/data/rules/reco
 import { saveScope } from "@/lib/data/rules/save-scope";
 import { fillPlaceName } from "@/lib/data/rules/show-rules";
 import { HUNTER_KEY, isHunterKey } from "@/lib/people/hunter";
+import { repointDetailRows } from "@/lib/data/compound/detail-rows";
+import { checkMerge } from "@/lib/data/compound/merge";
+import { clearDisplayVersions } from "@/lib/data/compound/display-version";
+import { referrersOf } from "@/lib/data/compound/referrers";
 import { delegateOf, labelRow, readRow, type Tx } from "@/lib/data/changes/rows";
 
 export interface AppliedItem {
@@ -142,8 +146,8 @@ function checkHunterKey(index: number, before: Row | null, values: Record<string
   }
 }
 
-async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Record<string, unknown>): Promise<AppliedItem> {
-  const linked = await linkedCreatorRefusal(tx, edit.type, [values]);
+async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Record<string, unknown>, same: SameCall): Promise<AppliedItem> {
+  const linked = await linkedCreatorRefusal(tx, edit.type, [values], same.restoredSources);
   if (linked) throw new AppError("invalid_input", `Edit ${index}: ${linked}`);
   const info = modelInfo(edit.type);
   const entityFlag = usesEntityPublicFlag(edit.type);
@@ -183,9 +187,10 @@ async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
   const columns = entityFlag ? others : values;
   const slugKind = followsSlugRule(edit.type) && !("slug" in values) ? edit.type : null;
   const baseBefore = slugKind ? await baseSlugOf(tx, slugKind, id) : undefined;
+  const versioned = isUpdatable(edit.type);
   const result = await delegateOf(tx, edit.type).updateMany({
-    where: { id, rev: edit.rev },
-    data: { ...columns, rev: { increment: 1 } },
+    where: { id, ...(versioned ? { rev: edit.rev } : {}) },
+    data: versioned ? { ...columns, rev: { increment: 1 } } : columns,
   });
   if (result.count !== 1 || !before) throw new ConflictAbort([{ index, type: edit.type, id, expectedRev: edit.rev as number, current: before, proposed: edit.fields }]);
   if (entityFlag) {
@@ -202,21 +207,6 @@ async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
   await syncBacklinks(tx, edit.type, after);
   await keepOldPath(tx, edit.type, id, before.slug, after.slug);
   return { index, op: "update", type: edit.type, id, expectedRev: edit.rev ?? null, before, after };
-}
-
-/** The fields that point at a record of this type, by model: what can stay attached to it. */
-export function referrersOf(type: string): Map<string, string[]> {
-  const kind = modelInfo(type).entityKind;
-  const out = new Map<string, string[]>();
-  for (const [model, info] of Object.entries(MODEL.models)) {
-    // Backlinks and addresses are derived: the database removes them with the record.
-    if (model === "Backlink" || model === "Address") continue;
-    for (const [field, value] of Object.entries(info.fields)) {
-      if (field === "id" || !value.fk) continue;
-      if (value.fk === type || (kind !== null && value.fk === "Entity")) out.set(model, [...(out.get(model) ?? []), field]);
-    }
-  }
-  return out;
 }
 
 /**
@@ -249,11 +239,12 @@ export function evidenceRefusal(index: number, name: string, count: number): str
   return `Edit ${index}: ${name} is the evidence for ${count} ${count === 1 ? "change" : "changes"} and cannot be deleted.`;
 }
 
-async function deleteRecord(tx: Tx, index: number, edit: ParsedEdit): Promise<AppliedItem> {
+async function deleteRecord(tx: Tx, index: number, edit: ParsedEdit, same: SameCall): Promise<AppliedItem> {
   const id = edit.id as number;
   const before = await readRow(tx, edit.type, id);
   if (!before) throw new AppError("not_found", `Edit ${index}: ${edit.type} ${id} does not exist.`);
-  const linked = await linkedCreatorRefusal(tx, edit.type, [before]);
+  // A linked source's creators go with the source when the same call deletes the source.
+  const linked = await linkedCreatorRefusal(tx, edit.type, [before], same.deletedSources);
   if (linked) throw new AppError("invalid_input", `Edit ${index}: ${linked}`);
   if (edit.rev !== undefined && before.rev !== edit.rev) {
     throw new ConflictAbort([{ index, type: edit.type, id, expectedRev: edit.rev, current: before, proposed: {} }]);
@@ -267,13 +258,38 @@ async function deleteRecord(tx: Tx, index: number, edit: ParsedEdit): Promise<Ap
       `Edit ${index}: ${name} cannot be deleted. It still has ${countList(attached.counts)} attached (${attached.examples.join(", ")}). Delete them or move them to another record first, in the same call.`,
     );
   }
-  // Keep the current path, so the delete turns it into a 410. Read it as derived: an undo points it back.
-  await keepOldPath(tx, edit.type, id, before.slug, null);
-  const derived = modelInfo(edit.type).entityKind ? await readDerived(tx, id) : null;
+  const forwarded = await forwardAddresses(tx, edit, before);
+  // A work's display version was cleared before its versions went: an undo sets it back.
+  const displayVersionId = same.displayVersions.get(id);
+  const derived = displayVersionId === undefined ? forwarded : { addresses: [], backlinkNotes: [], backlinkGuidePages: [], ...forwarded, displayVersionId };
   const result = await delegateOf(tx, edit.type).deleteMany({ where: { id, ...(edit.rev === undefined ? {} : { rev: edit.rev }) } });
   if (result.count !== 1) throw new ConflictAbort([{ index, type: edit.type, id, expectedRev: edit.rev ?? 0, current: await readRow(tx, edit.type, id), proposed: {} }]);
   if (modelInfo(edit.type).entityKind) await tx.entity.deleteMany({ where: { id } });
   return { index, op: "delete", type: edit.type, id, expectedRev: edit.rev ?? null, before, after: null, ...(derived ? { derived } : {}) };
+}
+
+/** What the same call does to sources: their creators may go, or come back, with them. */
+interface SameCall {
+  deletedSources: ReadonlySet<number>;
+  restoredSources: ReadonlySet<number>;
+  /** A deleted work and its display version, which the call cleared first (the versions go before the work). */
+  displayVersions: Map<number, number>;
+}
+
+/**
+ * The addresses of a record that goes. A plain delete keeps its current path, so the path turns
+ * into a 410. A merge points every address, and the current path, at the survivor. Both are read
+ * as derived: an undo points them back.
+ */
+async function forwardAddresses(tx: Tx, edit: ParsedEdit, before: Row): Promise<DerivedLinks | null> {
+  const id = edit.id as number;
+  if (edit.mergeInto === undefined) {
+    await keepOldPath(tx, edit.type, id, before.slug, null);
+    return modelInfo(edit.type).entityKind ? await readDerived(tx, id) : null;
+  }
+  const links = await readDerived(tx, id);
+  const { paths: addresses, made } = await forwardToSurvivor(tx, edit.type, id, before.slug, edit.mergeInto);
+  return { addresses, ...(made ? { madeAddress: made } : {}), backlinkNotes: links?.backlinkNotes ?? [], backlinkGuidePages: links?.backlinkGuidePages ?? [], mergedInto: edit.mergeInto, ...(links?.entityCreatedAt ? { entityCreatedAt: links.entityCreatedAt } : {}) };
 }
 
 type Indexed = Array<[number, ParsedEdit]>;
@@ -313,27 +329,47 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false } =
   const items: AppliedItem[] = [];
   const named = new NamedPlaces();
   const all: Indexed = [...edits.entries()];
+  const idsOf = (op: ParsedEdit["op"]) => new Set(edits.filter((e) => e.op === op && e.type === "Source" && e.id !== undefined).map((e) => e.id as number));
+  // An undo brings a source back with its creators: the creators come after the source is made.
+  const same: SameCall = { deletedSources: idsOf("delete"), restoredSources: undo ? idsOf("create") : new Set(), displayVersions: new Map() };
+  for (const [work, version] of await clearDisplayVersions(tx, edits)) same.displayVersions.set(work, version);
   const order = [...all.filter(([, e]) => e.op !== "delete"), ...(await orderDeletes(tx, all.filter(([, e]) => e.op === "delete")))];
+  // A merge moves the detail rows of the loser before any record is updated: a show that keeps its
+  // place name needs the name row at the survivor first. Each moved row is an item of the change,
+  // listed at the delete, after the updates, so an undo puts the rows back first.
+  const moved = new Map<number, AppliedItem[]>();
+  for (const [index, edit] of all) {
+    if (edit.op !== "delete" || edit.mergeInto === undefined) continue;
+    try {
+      const before = await readRow(tx, edit.type, edit.id as number);
+      if (before) await checkMerge(tx, index, edit, before);
+      moved.set(index, await repointDetailRows(tx, index, edit.type, edit.id as number, edit.mergeInto));
+    } catch (err) {
+      throw mapDbError(err, index, edit);
+    }
+  }
   for (const [index, edit] of order) {
     try {
       if (edit.op === "delete") {
         await named.note(tx, index, edit, {});
-        items.push(await deleteRecord(tx, index, edit));
+        items.push(...(moved.get(index) ?? []));
+        items.push(await deleteRecord(tx, index, edit, same));
         continue;
       }
       const resolved = resolveRefs(edit.type, edit.fields, refIds);
       const placed = edit.placement ? await placeSegment(tx, index, edit.placement, resolved, refIds) : resolved;
       const values = await fillPlaceName(tx, edit.type, edit.op === "update" ? edit.id : undefined, placed);
       await named.note(tx, index, edit, values);
-      const item = edit.op === "create" ? await createRecord(tx, index, edit, values) : await updateRecord(tx, index, edit, values);
+      const item = edit.op === "create" ? await createRecord(tx, index, edit, values, same) : await updateRecord(tx, index, edit, values);
       if (edit.ref !== undefined) refIds.set(edit.ref, item.id);
       items.push(item);
     } catch (err) {
       throw mapDbError(err, index, edit);
     }
   }
-  // Rule 8 for places: a place's slug follows its latest name.
-  await named.follow(tx, items);
+  // Rule 8 for places: a place's slug follows its latest name. An undo restores the slug it stored,
+  // so it never sets one: a place that comes back keeps its own slug and its addresses.
+  if (!undo) await named.follow(tx, items);
   // The rules of architecture 3.2, once, after every edit, on the records the call touched: one
   // call can set the order of each show of a date, or add a place and its first name.
   const restored = new Set(undo ? items.map((item) => `${item.type} ${item.id}`) : []);

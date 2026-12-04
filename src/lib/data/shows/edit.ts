@@ -5,9 +5,8 @@ import { adminHref, publicHref } from "@/lib/record-links";
 import { legacyParts } from "@/lib/shows/legacy-view";
 import { shortDate } from "@/lib/data/wording";
 import { JOIN } from "./review-queries";
-import { isUpdatable } from "@/lib/content-access";
-import { referrersOf } from "@/lib/data/changes/write-edits";
-import { delegateOf, type Tx } from "@/lib/data/changes/rows";
+import type { Tx } from "@/lib/data/changes/rows";
+import { collectParts, rootKey } from "@/lib/data/compound/parts";
 
 type SegmentRow = {
   id: number;
@@ -29,8 +28,8 @@ type SegmentRow = {
   vocals: Array<{ id: number; rev: number; role: string; passageId: number | null; person: { name: string } | null }>;
   lineup: Array<{ id: number; rev: number; absent: boolean; memberOverride: string | null; person: { name: string } }>;
   variants: Array<{ id: number; rev: number }>;
-  /** Citations and notes of the segment: they point at its entity, so a second query reads them. */
-  extra?: EditAttached[];
+  /** What a delete of the segment takes with it (`collectParts`). */
+  attached?: EditAttached[];
 };
 
 /** The lead singer set on the whole segment: a name, "unknown", or null when none is recorded. */
@@ -38,16 +37,6 @@ function leadSingerOf(vocals: SegmentRow["vocals"]): string | null {
   const lead = vocals.find((v) => v.role === "LEAD" && v.passageId === null);
   return lead ? (lead.person?.name ?? "unknown") : null;
 }
-
-const attachedOf = (row: SegmentRow): EditAttached[] => [
-  ...row.portion.map((r): EditAttached => ({ type: "PortionEntry", id: r.id, rev: r.rev })),
-  ...row.appearances.map((r): EditAttached => ({ type: "Appearance", id: r.id, rev: r.rev })),
-  ...row.renditions.map((r): EditAttached => ({ type: "Rendition", id: r.id, rev: r.rev })),
-  ...row.variants.map((r): EditAttached => ({ type: "SegmentVariant", id: r.id, rev: r.rev })),
-  ...row.vocals.map((r): EditAttached => ({ type: "VocalEntry", id: r.id, rev: r.rev })),
-  ...row.lineup.map((r): EditAttached => ({ type: "LineupEntry", id: r.id, rev: r.rev })),
-  ...(row.extra ?? []),
-];
 
 /** The segments of one set in stored order, by sort key (byte order, as the database sorts). */
 export function orderSegments(rows: SegmentRow[]): EditSegment[] {
@@ -75,7 +64,7 @@ export function orderSegments(rows: SegmentRow[]): EditSegment[] {
       motifs: row.appearances.map((a) => a.passage.label),
       newWords: row.renditions.map((r) => r.passage?.label ?? r.description ?? "new words"),
     },
-    attached: attachedOf(row),
+    attached: row.attached ?? [],
   }));
 }
 
@@ -102,94 +91,6 @@ function buildSets(
     incompleteReasonId: set.incompleteReasonId,
     segments: orderSegments(segments.filter((s) => s.setId === set.id)),
   }));
-}
-
-/** The citations and notes of segments, by segment ID. Two queries, whatever the number of segments. */
-async function readSegmentExtras(db: PrismaClient, ids: number[]): Promise<Map<number, EditAttached[]>> {
-  const out = new Map<number, EditAttached[]>();
-  if (ids.length === 0) return out;
-  const [citations, notes, references, externalIds] = await Promise.all([
-    db.citation.findMany({ ...JOIN, where: { entityId: { in: ids } }, orderBy: { id: "asc" }, select: { id: true, rev: true, entityId: true } }),
-    db.noteAttachment.findMany({
-      ...JOIN,
-      where: { entityId: { in: ids } },
-      orderBy: { id: "asc" },
-      select: { id: true, entityId: true, note: { select: { id: true, rev: true, _count: { select: { attachments: true } } } } },
-    }),
-    // A reference points at a record through its entity, from it or to it.
-    db.reference.findMany({ ...JOIN, where: { OR: [{ fromId: { in: ids } }, { toId: { in: ids } }] }, orderBy: { id: "asc" }, select: { id: true, rev: true, fromId: true, toId: true } }),
-    db.externalId.findMany({ ...JOIN, where: { entityId: { in: ids } }, orderBy: { id: "asc" }, select: { id: true, rev: true, entityId: true } }),
-  ]);
-  const add = (id: number, item: EditAttached) => out.set(id, [...(out.get(id) ?? []), item]);
-  const wanted = new Set(ids);
-  for (const r of references) {
-    // The reference hangs from each row at its ends. The save removes it once.
-    for (const end of new Set([r.fromId, r.toId])) if (wanted.has(end)) add(end, { type: "Reference", id: r.id, rev: r.rev });
-  }
-  for (const x of externalIds) add(x.entityId, { type: "ExternalId", id: x.id, rev: x.rev });
-  for (const c of citations) add(c.entityId, { type: "Citation", id: c.id, rev: c.rev });
-  for (const n of notes) {
-    add(n.entityId, { type: "NoteAttachment", id: n.id });
-    // A note that only this segment uses goes too, so no orphan note stays.
-    if (n.note._count.attachments === 1) add(n.entityId, { type: "Note", id: n.note.id, rev: n.note.rev });
-  }
-  return out;
-}
-
-/** Records that need no search below them: a note goes with its attachment. */
-const NO_EXPANSION = new Set(["Note", "NoteAttachment"]);
-
-/**
- * What hangs from the records that hang from a segment, all the way down: for example the
- * instruments of a lineup entry. It follows the model's own list of what points at a record, so
- * no case is missed. Each level costs one query per referring model, whatever the number of
- * segments. Each record comes after the record it hangs from. It adds to `extras`.
- */
-async function readDescendants(db: PrismaClient, roots: Array<{ owner: number; item: EditAttached }>, extras: Map<number, EditAttached[]>): Promise<void> {
-  const tx = db as unknown as Tx;
-  const seen = new Set(roots.map((r) => `${r.item.type}:${r.item.id}`));
-  let level = roots.filter((r) => !NO_EXPANSION.has(r.item.type));
-  while (level.length > 0) {
-    const next: typeof level = [];
-    const byType = new Map<string, typeof level>();
-    for (const r of level) byType.set(r.item.type, [...(byType.get(r.item.type) ?? []), r]);
-    for (const [type, records] of byType) {
-      // A record can hang from several rows (a reference between two rows), so it has a list of owners.
-      const ownerOf = new Map<number, number[]>();
-      for (const r of records) ownerOf.set(r.item.id, [...(ownerOf.get(r.item.id) ?? []), r.owner]);
-      for (const [model, fields] of referrersOf(type)) {
-        if (model === "Changeset" || model === "Segment") continue;
-        const rows = await delegateOf(tx, model).findMany({
-          where: { OR: fields.map((field) => ({ [field]: { in: [...ownerOf.keys()] } })) },
-          orderBy: { id: "asc" },
-        });
-        for (const row of rows) {
-          const key = `${model}:${row.id as number}`;
-          const field = fields.find((f) => typeof row[f] === "number" && ownerOf.has(row[f] as number));
-          if (seen.has(key) || !field) continue;
-          seen.add(key);
-          const item: EditAttached = { type: model, id: row.id as number, ...(isUpdatable(model) ? { rev: row.rev as number } : {}) };
-          for (const owner of ownerOf.get(row[field] as number) as number[]) {
-            extras.set(owner, [...(extras.get(owner) ?? []), item]);
-            next.push({ owner, item });
-          }
-        }
-      }
-    }
-    level = next.filter((r) => !NO_EXPANSION.has(r.item.type));
-  }
-  // A note that only a deleted attachment uses goes too, so no orphan note stays.
-  const attachments = [...extras.entries()].flatMap(([owner, list]) => list.filter((a) => a.type === "NoteAttachment" && !roots.some((r) => r.item.id === a.id && r.item.type === a.type)).map((a) => ({ owner, id: a.id })));
-  if (attachments.length === 0) return;
-  const found = await db.noteAttachment.findMany({
-    where: { id: { in: attachments.map((a) => a.id) } },
-    select: { id: true, note: { select: { id: true, rev: true, _count: { select: { attachments: true } } } } },
-  });
-  for (const f of found) {
-    if (f.note._count.attachments !== 1) continue;
-    const owner = attachments.find((a) => a.id === f.id)!.owner;
-    extras.set(owner, [...(extras.get(owner) ?? []), { type: "Note", id: f.note.id, rev: f.note.rev }]);
-  }
 }
 
 /**
@@ -263,10 +164,9 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
       variants: { orderBy: { id: "asc" }, select: { id: true, rev: true } },
     },
   });
-  const extras = await readSegmentExtras(db, segments.map((row) => row.id));
-  const roots = segments.flatMap((row) => attachedOf({ ...row, extra: extras.get(row.id) ?? [] }).map((item) => ({ owner: row.id, item })));
-  await readDescendants(db, roots, extras);
-  const withExtras = segments.map((row): SegmentRow & { setId: number } => ({ ...row, extra: extras.get(row.id) ?? [] }));
+  // What a delete of each segment takes with it: the shared walk, a fixed number of queries.
+  const parts = await collectParts(db as unknown as Tx, segments.map((row) => ({ type: "Segment", id: row.id })), { alone: true });
+  const withExtras = segments.map((row): SegmentRow & { setId: number } => ({ ...row, attached: parts.get(rootKey("Segment", row.id)) ?? [] }));
   const workKinds = await db.workKind.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } });
   const placeLabel = (names: string[]) => names[0] ?? "Unnamed place";
   return {
