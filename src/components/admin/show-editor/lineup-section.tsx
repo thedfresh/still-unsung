@@ -3,7 +3,8 @@
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { RecordLink } from "@/components/admin/ui/components";
-import { addGuest, entriesAt, entryOfPerson, patchEntry, removeEntry, toggleAbsent, type DraftLineupEntry, type LineupLevel } from "@/lib/shows/draft-lineup";
+import { isNewPerson, newPersonNamed } from "@/lib/people/new-person";
+import { addGuest, entriesAt, entryOfPerson, newPeopleInDraft, patchEntry, removeEntry, toggleAbsent, type DraftLineupEntry, type LineupLevel } from "@/lib/shows/draft-lineup";
 import { adminHref } from "@/lib/record-links";
 import { CERTAINTY, Choices } from "./choice-select";
 import { BUTTON, CHOICE, CHOICE_INPUT, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
@@ -27,7 +28,7 @@ export function GuestCard({ level, entry, noun }: { level: LineupLevel; entry: D
   return (
     <li className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-3`}>
       <p className="font-semibold">
-        <RecordLink href={adminHref("Person", entry.personId)}>{name}</RecordLink>
+        {isNewPerson(entry.personId) ? `${name} (new person)` : <RecordLink href={adminHref("Person", entry.personId)}>{name}</RecordLink>}
       </p>
       <MarkWord kind={mark} />
       <InstrumentChecks legend={`Instruments of ${name}`} choices={instruments} picks={entry.instruments} stored={entry.stored} onChange={(picks) => update((d) => patchEntry(d, level, entry.key, { instruments: picks }))} />
@@ -107,6 +108,11 @@ export function GuestPicker({ level, noun }: { level: LineupLevel; noun: string 
           if (!choice) return;
           if (entryOfPerson(doc, level, choice.id)) return fail(`${choice.label} is already in the lineup of this ${noun}.`);
           update((d) => addGuest(d, level, { id: choice.id, label: choice.label }, choice.instrumentIds ?? []));
+        }}
+        onNew={(name) => {
+          const person = newPersonNamed(name, newPeopleInDraft(doc));
+          if (entryOfPerson(doc, level, person.id)) return fail(`${person.label} is already in the lineup of this ${noun}.`);
+          update((d) => addGuest(d, level, person, []));
         }}
       />
     </div>

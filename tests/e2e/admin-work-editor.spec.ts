@@ -26,6 +26,27 @@ test.describe("work editor", () => {
     await expect(pageText).toHaveValue("A note for readers.");
   });
 
+  test("makes a new person in a credit, with a key from the name, in the same save (HSA-326)", async ({ page }) => {
+    const seeded = await seedShowForReview();
+    const [work] = await query<{ id: number }>(`SELECT id FROM works WHERE title = $1`, [seeded.workTitle]);
+    const name = `Credit Newcomer ${seeded.workTitle.replace(/\W+/g, "").slice(-6)}${Date.now() % 100000}`;
+    await query(`INSERT INTO credit_roles (name) VALUES ($1) ON CONFLICT DO NOTHING`, [`words-326-${Date.now()}`]);
+    await page.goto(`/admin/works/${work.id}`);
+    await page.getByRole("button", { name: "Add a credit" }).click();
+    await page.getByRole("button", { name: "Find person of credit 1" }).click();
+    await page.getByRole("textbox", { name: "Search person of credit 1 by name" }).fill(name);
+    await page.getByRole("button", { name: `+ new person: ${name}` }).click();
+    await expect(page.getByText(`${name} (new person)`)).toBeVisible();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    // The review lists the new person and the credit as two parts of one change.
+    await page.getByRole("button", { name: "Save 2 changes" }).click();
+    // After the save the credit links to the stored person.
+    await expect(page.getByRole("link", { name })).toBeVisible();
+    const [person] = await query<{ id: number; key: string }>(`SELECT id, key FROM people WHERE name = $1`, [name]);
+    expect(person.key).toBe(name.toLowerCase().replace(/\W+/g, "-"));
+    expect(await query(`SELECT 1 FROM credits WHERE "workId" = $1 AND "personId" = $2`, [work.id, person.id])).toHaveLength(1);
+  });
+
   test("says when nothing changed", async ({ page }) => {
     const seeded = await seedShowForReview();
     const [work] = await query<{ id: number }>(`SELECT id FROM works WHERE title = $1`, [seeded.workTitle]);

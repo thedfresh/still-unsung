@@ -53,6 +53,27 @@ describe("the work editor's edits", () => {
     expect(edits).toEqual([{ op: "update", type: "Work", id: 5, rev: 4, fields: { title: "Ripple (live)", pageText: "A song." } }]);
   });
 
+  it("makes a new person of a credit first, once for one name, and points the credits at it (item 152)", () => {
+    const draft = baseDraft();
+    draft.credits = [
+      credit({ key: "credit-new1", id: null, personId: -1, personLabel: "Gus Smith" }),
+      credit({ key: "credit-new2", id: null, personId: -1, personLabel: "Gus Smith", roleId: 2 }),
+      credit({ key: "credit-new3", id: null, personId: -2, personLabel: "Ann Lee" }),
+    ];
+    const { edits, problems } = buildWorkEdits(5, 1, baseDraft(), draft);
+    expect(problems).toEqual([]);
+    expect(edits.map((e) => [e.op, e.type])).toEqual([["create", "Person"], ["create", "Person"], ["create", "Credit"], ["create", "Credit"], ["create", "Credit"]]);
+    expect(edits[0]).toEqual({ op: "create", type: "Person", ref: "new-person-1", fields: { name: "Gus Smith" } });
+    expect(edits[0].fields).not.toHaveProperty("key");
+    expect(edits.slice(2).map((e) => e.fields?.personId)).toEqual([{ ref: "new-person-1" }, { ref: "new-person-1" }, { ref: "new-person-2" }]);
+  });
+
+  it("makes no person of a new credit that was removed", () => {
+    const draft = baseDraft();
+    draft.credits = [credit({ key: "credit-new1", id: null, personId: -1, personLabel: "Gus Smith", removed: true })];
+    expect(buildWorkEdits(5, 1, baseDraft(), draft).edits).toEqual([]);
+  });
+
   it("keeps each shown name among the other names, and spellings apart (item 142)", () => {
     expect(
       nameLists([

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { draftOfData, staleSince, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
-import { addGuest, entryOfPerson, fillLineup, patchEntry, removeEntry, toggleAbsent } from "./draft-lineup";
+import { newPersonNamed } from "@/lib/people/new-person";
+import { addBill } from "./draft-ops";
+import { addGuest, entryOfPerson, fillLineup, newPeopleInDraft, patchEntry, removeEntry, toggleAbsent } from "./draft-lineup";
 import type { ShowEditData } from "./edit-types";
 
 const instruments = [{ id: 1, label: "Guitar" }, { id: 2, label: "Bass" }];
@@ -15,6 +17,37 @@ const show = (over: Partial<ShowEditData> = {}): ShowEditData => ({
 });
 const base = (): DraftDoc => draftOfData(show());
 const build = (work: DraftDoc) => buildChanges(base(), work, [{ id: 1, label: "Set" }], null, [], instruments);
+
+describe("a new person made in the show editor (item 152)", () => {
+  it("is made with a new guest in the same save: the person comes first and the entry needs it", () => {
+    const person = newPersonNamed("Gus Smith", newPeopleInDraft(base()));
+    expect(person).toEqual({ id: -1, label: "Gus Smith" });
+    const changes = build(addGuest(base(), "show", person, []));
+    expect(changes.map((c) => c.key)).toEqual(["np-1", "lu-new1"]);
+    expect(changes[0]).toMatchObject({ kind: "new", edits: [{ op: "create", type: "Person", ref: "new-person-1", fields: { name: "Gus Smith" } }] });
+    expect(changes[1].needs).toEqual(["np-1"]);
+    expect(changes[1].edits[0].fields).toMatchObject({ personId: { ref: "new-person-1" } });
+  });
+
+  it("gives one typed name one person at the show and a set, and drops the person with the last row", () => {
+    let work = addGuest(base(), "show", newPersonNamed("Gus Smith", newPeopleInDraft(base())), []);
+    const again = newPersonNamed("gus  smith", newPeopleInDraft(work));
+    expect(again.id).toBe(-1);
+    const setKey = work.sets[0].key;
+    work = addGuest(work, setKey, again, []);
+    expect(build(work).filter((c) => c.key.startsWith("np-"))).toHaveLength(1);
+    work = removeEntry(removeEntry(work, "show", work.lineup[1].key), setKey, work.sets[0].lineup[0].key);
+    expect(build(work)).toEqual([]);
+  });
+
+  it("is made with a new bill act in the same save", () => {
+    const person = newPersonNamed("Gus Smith", []);
+    const changes = build(addBill(base(), { kind: "person", id: person.id }, person.label, "OPENER", "CONFIRMED"));
+    expect(changes.map((c) => c.key)).toEqual(["np-1", "bill-new1"]);
+    expect(changes[1].needs).toEqual(["np-1"]);
+    expect(changes[1].edits[0].fields).toMatchObject({ actPersonId: { ref: "new-person-1" } });
+  });
+});
 
 describe("the lineup of the draft", () => {
   it("takes a stored absent entry back on a click, and puts it again on the next", () => {

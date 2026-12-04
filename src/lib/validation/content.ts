@@ -86,13 +86,17 @@ function fieldSchema(type: string, name: string, info: FieldInfo, forCreate: boo
   let schema =
     (type === "Source" && !info.list && sourceTextSchema(name, info)) ||
     (longGuideBody && z.string().max(GUIDE_BODY_MAX)) ||
+    // A person needs a real name: the save makes a new person's key from it (item 152).
+    (type === "Person" && name === "name" && z.string().trim().min(1, "Give a name.").max(info.maxLength ?? 20000)) ||
     scalarSchema(name, info);
   if (info.list) schema = z.array(schema).max(100);
   if (info.fk) schema = z.union([schema, refSchema]);
   const nullable = !info.required;
   if (nullable) schema = schema.nullable();
-  // On create, a field with a default or no requirement may be left out.
-  return forCreate && (info.hasDefault || nullable) ? schema.optional() : schema;
+  // On create, a field with a default or no requirement may be left out. A new person's key may be
+  // left out too: the save makes it from the name (item 152).
+  const keyMadeBySave = type === "Person" && name === "key";
+  return forCreate && (info.hasDefault || nullable || keyMadeBySave) ? schema.optional() : schema;
 }
 
 /** The fields an agent may send for a type, with the rules for each. */

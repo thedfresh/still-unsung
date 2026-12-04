@@ -1,5 +1,6 @@
 import { entryCreateEdits, entryDeleteEdits, entryUpdateEdits } from "@/lib/records/lineup-entry-edits";
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
+import { isNewPerson, newPeopleOf, newPersonChangeKey, personValue, type PersonPick } from "@/lib/people/new-person";
 import { newKey, numberSegments, type Change, type DraftDoc, type DraftSegment } from "./draft";
 import type { SegmentPlace } from "./draft-vocals";
 import { diffLines, word, yesNo } from "./draft-words";
@@ -135,6 +136,12 @@ export function segmentPlaces(work: DraftDoc): SegmentPlace {
   return (segment) => (segment.removed || rowState(segment) === "blank" ? null : { number: numbers.get(segment.key)?.number ?? "", needs: segment.id === null ? [segment.key] : [] });
 }
 
+/** The new people the draft holds (lineup and bill), each once. One typed name gives one person. */
+export function newPeopleInDraft(doc: DraftDoc): PersonPick[] {
+  const bill = doc.bill.filter((entry) => entry.id === null && !entry.removed && entry.act?.kind === "person").map((entry) => ({ id: entry.act?.id, label: entry.actName }));
+  return newPeopleOf([...allLineup(doc).filter((entry) => !entry.removed).map((entry) => ({ id: entry.personId, label: entry.personLabel })), ...bill]);
+}
+
 // --- Changes ---
 
 /** The edit columns of an entry. */
@@ -176,7 +183,7 @@ export function lineupChanges(base: DraftDoc, work: DraftDoc, instruments: EditC
           ...(entry.sings ? [{ field: "Sings", before: null, after: "Yes" }] : []),
           ...(entry.certainty !== "CONFIRMED" ? [{ field: "How sure", before: null, after: word(entry.certainty) }] : []),
         ];
-        out.push({ key: entry.key, kind: "new", title, lines, edits: entryCreateEdits(entry.key, { ...parent, personId: entry.personId, ...valuesOf(entry) }, entry.instruments), needs });
+        out.push({ key: entry.key, kind: "new", title, lines, edits: entryCreateEdits(entry.key, { ...parent, personId: personValue(entry.personId), ...valuesOf(entry) }, entry.instruments), needs: isNewPerson(entry.personId) ? [...needs, newPersonChangeKey(entry.personId)] : needs });
         continue;
       }
       if (!old) continue;

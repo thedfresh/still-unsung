@@ -2,6 +2,7 @@
 
 import { PersonField } from "@/components/admin/record-editor/person-field";
 import { AddRow, CARD, CERTAINTIES, choiceOptions, patchRow, RemoveRow, SelectField, Section } from "@/components/admin/record-editor/controls";
+import { newPeopleOf, newPersonNamed } from "@/lib/people/new-person";
 import { coverPatch, coverValue } from "@/lib/works/credit-cover";
 import type { CreditRow, SingerRow } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
@@ -18,9 +19,15 @@ function CreditCard({ row, index, props }: { row: CreditRow; index: number; prop
   const { update, data } = props;
   const set = (patch: Partial<CreditRow>) => update((d) => ({ ...d, credits: patchRow(d.credits, row.key, patch) }));
   const options = coverOptions(data, row);
+  // A person made here (item 152): the same typed name in two credits is one new person.
+  const makeNew = (name: string) =>
+    update((d) => {
+      const person = newPersonNamed(name, newPeopleOf(d.credits.filter((c) => !c.removed).map((c) => ({ id: c.personId, label: c.personLabel }))));
+      return { ...d, credits: patchRow(d.credits, row.key, { personId: person.id, personLabel: person.label }) };
+    });
   return (
     <li className={CARD}>
-      <PersonField label={`Person of credit ${index + 1}`} emptyText="No person yet" clearable={false} personId={row.personId} personLabel={row.personLabel} onChange={set} />
+      <PersonField label={`Person of credit ${index + 1}`} emptyText="No person yet" clearable={false} personId={row.personId} personLabel={row.personLabel} onChange={set} onNew={makeNew} />
       <SelectField label={`Role of credit ${index + 1}`} value={String(row.roleId)} onChange={(v) => set({ roleId: Number(v) })} options={choiceOptions(data.creditRoles)} />
       {options.length > 1 ? <SelectField label={`Credit ${index + 1} covers`} value={coverValue(row)} onChange={(v) => set(coverPatch(v))} options={options} /> : null}
       <SelectField
