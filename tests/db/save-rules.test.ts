@@ -168,6 +168,31 @@ describe("the save rules (architecture 3.2)", () => {
     await refuses([{ op: "delete", type: "SourceCreator", id: stored.id }], words);
   });
 
+  it("rule 24: takes each show-editor citation aspect on its own kind of record, and refuses it on another", async () => {
+    const showId = await addShow({ slug: "1982-06-01", year: 1982, month: 6, day: 1 });
+    const setId = await addSet(showId, await setType("Set"));
+    const segmentId = await addSegment(setId, "a", { workId: null });
+    const record = { show: showId, set: setId, segment: segmentId };
+    const cases: Array<[aspect: string, right: keyof typeof record, wrong: keyof typeof record]> = [
+      ["SHOW_HUNTER_PERFORMED", "show", "segment"],
+      ["SET_TYPE", "set", "show"],
+      ["SET_BAND", "set", "segment"],
+      ["SET_INCOMPLETE_REASON", "set", "show"],
+      ["SEGMENT_JOIN", "segment", "set"],
+      ["SEGMENT_VOCALS", "segment", "show"],
+      ["SEGMENT_DELIVERED_BY", "segment", "set"],
+    ];
+    const cite = (aspect: string, entityId: number) => ({ op: "create", type: "Citation", fields: { entityId, aspect, sourceId } });
+    for (const [aspect, right, wrong] of cases) {
+      await refuses([cite(aspect, record[wrong])], `the aspect ${aspect} cites a ${right}, not a ${wrong}`);
+      await takes([cite(aspect, record[right])]);
+    }
+    // A citation moved to a record of another kind is refused too; an older aspect is not held to a kind.
+    const stored = await db.citation.create({ data: { entityId: showId, aspect: "SHOW_HUNTER_PERFORMED", sourceId } });
+    await refuses([{ op: "update", type: "Citation", id: stored.id, rev: 1, fields: { entityId: setId } }], "cites a show, not a set");
+    await takes([cite("SHOW_SETLIST", setId)]);
+  });
+
   it("says a rule the database holds in plain words", async () => {
     const showId = await addShow({ slug: "1982-01-01", year: 1982, month: 1, day: 1 });
     const bandId = (await db.band.create({ data: { id: await entity("BAND"), name: "Invented Band" } })).id;
@@ -183,7 +208,7 @@ describe("the save rules (architecture 3.2)", () => {
     const clean = await ruleReport(db);
     // The seed's people and source have no slug: only the save and the import's slug step set one.
     expect(clean.filter((row) => row.breaks !== null && row.breaks.length > 0).map((row) => row.number)).toEqual([8]);
-    expect(clean.map((row) => row.number)).toEqual(Array.from({ length: 23 }, (_, i) => i + 1));
+    expect(clean.map((row) => row.number)).toEqual(Array.from({ length: 24 }, (_, i) => i + 1));
     const { id: placeId } = await place(["Invented Club"]);
     const showId = await addShow({ slug: "1983-02-04", year: 1983, month: 2, day: 4, placeId });
     await addShow({ slug: "1983-02-04-2", year: 1983, month: 2, day: 4 });
@@ -191,11 +216,13 @@ describe("the save rules (architecture 3.2)", () => {
     await addSet(showId, await setType("Encore"));
     await db.set.updateMany({ where: { showId }, data: { position: 1 } });
     await db.note.create({ data: { body: "An invented orphan." } });
+    const misplaced = await db.citation.create({ data: { entityId: showId, aspect: "SEGMENT_VOCALS", sourceId } });
     const broken = new Map((await ruleReport(db)).map((row) => [row.number, row.breaks?.map((b) => b.record) ?? null]));
     expect(broken.get(5)).toHaveLength(1);
     expect(broken.get(6)).toEqual([`Show ${showId}`]);
     expect(broken.get(9)).toEqual([`Show ${showId}`]);
     expect(broken.get(20)).toHaveLength(1);
+    expect(broken.get(24)).toEqual([`Citation ${misplaced.id}`]);
     expect(broken.get(1)).toBeNull();
   });
 });

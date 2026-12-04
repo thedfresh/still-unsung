@@ -1,9 +1,13 @@
 // The place module's pure walk; a relative path, because the import runs this under Node.
 // eslint-disable-next-line no-restricted-imports
 import { chainOf } from "../../places/tree.ts";
+// The citation aspects' pure table; a relative path, for the same reason.
+// eslint-disable-next-line no-restricted-imports
+import { ASPECT_KINDS, aspectRefusal } from "../../citations/aspects.ts";
+import type { CitationAspect } from "@/generated/prisma/client";
 import { idsIn, listWords, whereIn, type Check, type RuleDb, type Violation } from "./types.ts";
 
-/** The rules of architecture 3.2 on places, notes, sources and entity rows: 2, 19, 20 and 22. */
+/** The rules of architecture 3.2 on places, notes, sources, entity rows and citations: 2, 19, 20, 22 and 24. */
 
 /** "LINEUP_ENTRY" → "lineupEntry": the entity's relation to its record, and the record's delegate. */
 function relationOf(kind: string): string {
@@ -56,6 +60,19 @@ export const placeTree: Check = async (db, scope) => {
 export const noteAttached: Check = async (db, scope) => {
   const notes = await db.note.findMany({ where: { ...whereIn("id", idsIn(scope, "Note")), attachments: { none: {} } }, select: { id: true } });
   return notes.map((note) => ({ rule: 20, record: `Note ${note.id}`, message: `Note ${note.id} is attached to no record: attach it to one, or delete it.` }));
+};
+
+/** Rule 24 (item 42 a): a citation's aspect fits the kind of record it cites. */
+export const citationAspect: Check = async (db, scope) => {
+  const ids = idsIn(scope, "Citation", "edited");
+  const aspects = Object.keys(ASPECT_KINDS) as CitationAspect[];
+  const rows = await db.citation.findMany({ where: { ...whereIn("id", ids), aspect: { in: aspects } }, select: { id: true, aspect: true, entity: { select: { id: true, kind: true } } } });
+  const out: Violation[] = [];
+  for (const row of rows) {
+    const refusal = aspectRefusal(row.aspect, row.entity.kind);
+    if (refusal) out.push({ rule: 24, record: `Citation ${row.id}`, message: `Citation ${row.id} of record ${row.entity.id}: ${refusal} Choose another aspect or record.` });
+  }
+  return out;
 };
 
 /** The fields of a linked source that Zotero gives (item 108). Its creators are not written by the save. */

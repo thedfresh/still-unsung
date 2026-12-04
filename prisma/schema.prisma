@@ -197,6 +197,12 @@ enum CitationAspect {
   SHOW_SETLIST
   SHOW_LINEUP
   SHOW_BILLING
+  /// HSA-333: whether Hunter performed at the show (item 127: his absent lineup entry says not).
+  SHOW_HUNTER_PERFORMED
+  /// HSA-333: a set's type, its band, and why its setlist is incomplete (item 97).
+  SET_TYPE
+  SET_BAND
+  SET_INCOMPLETE_REASON
   SEGMENT_IDENTIFICATION
   /// Item 126: that the segment was played at all (a taper's report of a song not on the tape).
   SEGMENT_PLAYED
@@ -204,6 +210,12 @@ enum CitationAspect {
   SEGMENT_EXTENT
   SEGMENT_CUT_MARKS
   SEGMENT_VERSION
+  /// HSA-333: how the segment joins the next one (`joinsNext`: stops, runs into, segue).
+  SEGMENT_JOIN
+  /// HSA-333: who sang on the segment (its vocal entries). SHOW_LINEUP is who played.
+  SEGMENT_VOCALS
+  /// HSA-333: who spoke or delivered the segment (`deliveredById`).
+  SEGMENT_DELIVERED_BY
   WORK_CREDIT
   WORK_DATE
   VERSION_WORDING
