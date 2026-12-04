@@ -1,6 +1,8 @@
 import type { VocalRole } from "@/generated/prisma/enums";
 import { bulk, type Ctx } from "./context.ts";
 import type { SoloSegment } from "./step-segments.ts";
+import { mayOverlap, type PartialDateParts } from "../../src/lib/order/date-range.ts";
+import { membershipDates } from "./name-fixes.ts";
 import { bool, dateOf, num, str, vocalRoleOf, type Row } from "./rules.ts";
 
 // Step 4, last part: who sang (VocalEntry, items 33 and 83) and who played (LineupEntry,
@@ -12,8 +14,8 @@ const REPEAT_RULE = "repeats-the-derived-lineup-with-no-notes (item 84)";
 interface Member {
   personId: number;
   instruments: Set<number>;
-  joined: Date | null;
-  left: Date | null;
+  joined: PartialDateParts;
+  left: PartialDateParts;
 }
 
 /** The derived lineup: for each person, the instruments and whether the person sings. */
@@ -30,13 +32,12 @@ function instrumentsByOwner(ctx: Ctx, rows: Row[], ownerField: string): Map<numb
   return out;
 }
 
+/** A member is in the band at a show when the show's date may fall in the member dates, as the app reads them. */
 function activeAt(member: Member, event: Row): boolean {
   const year = num(event, "year");
-  if (year === null) return true;
-  const at = Date.UTC(year, (num(event, "month") ?? 1) - 1, num(event, "day") ?? 1);
-  if (member.joined && member.joined.getTime() > at) return false;
-  if (member.left && member.left.getTime() < at) return false;
-  return true;
+  const month = year === null ? null : num(event, "month");
+  const day = month === null ? null : num(event, "day");
+  return mayOverlap({ year, month, day }, member.joined, member.left);
 }
 
 export async function importLineups(ctx: Ctx, solo: SoloSegment[]): Promise<void> {
@@ -54,7 +55,7 @@ export async function importLineups(ctx: Ctx, solo: SoloSegment[]): Promise<void
     const own = new Set(bandInstr.get(Number(row.id)) ?? []);
     const single = ctx.instrumentByInstrument.get(num(row, "instrument_id") ?? -1);
     if (single !== undefined) own.add(single);
-    list.push({ personId, instruments: own, joined: dateOf(row, "joined_date"), left: dateOf(row, "left_date") });
+    list.push({ personId, instruments: own, ...membershipDates(ctx.settings.nameFixes, row) });
     members.set(bandId, list);
   }
   // Every row is read: keepEntry records the rows under the test show as dropped (item: nothing lost).

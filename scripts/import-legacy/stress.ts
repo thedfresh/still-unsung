@@ -1,6 +1,8 @@
 import { countsAsPerformance } from "../../src/lib/counting/delivery.ts";
 import type { Ctx } from "./context.ts";
-import { bool, dateOf, normalizeName, num, str, type Row } from "./rules.ts";
+import { datePartsOf, endDatePartsOf, mayOverlap } from "../../src/lib/order/date-range.ts";
+import { membershipDates } from "./name-fixes.ts";
+import { bool, normalizeName, num, str, type Row } from "./rules.ts";
 
 // The stress tests of plan section 6. Each one compares the new data with the old rows and
 // lists the differences by id. No banter text, emails or raw entries (plan section 7).
@@ -287,16 +289,12 @@ async function lineups(ctx: Ctx): Promise<StressResult> {
     select: { bandId: true, showId: true, personId: true, absent: true, dateYear: true, dateMonth: true, dateDay: true, dateEndYear: true, dateEndMonth: true, dateEndDay: true },
   });
   const shows = await ctx.db.show.findMany({ select: { id: true, legacyId: true, bandId: true, dateYear: true, dateMonth: true, dateDay: true } });
-  const at = (y: number | null, m: number | null, d: number | null, fallback: number) => (y === null ? fallback : Date.UTC(y, (m ?? 1) - 1, d ?? 1));
+  // Both sides test the member dates with the one partial-date rule, as the app does.
   const derived = (show: (typeof shows)[number]): Set<number> => {
-    const date = at(show.dateYear, show.dateMonth, show.dateDay, 0);
+    const date = datePartsOf(show);
     const out = new Set<number>();
     for (const e of entries) {
-      if (e.bandId !== null && e.bandId === show.bandId) {
-        const start = at(e.dateYear, e.dateMonth, e.dateDay, -Infinity);
-        const end = at(e.dateEndYear, e.dateEndMonth, e.dateEndDay, Infinity);
-        if (show.dateYear === null || (start <= date && date <= end)) out.add(e.personId);
-      }
+      if (e.bandId !== null && e.bandId === show.bandId && mayOverlap(date, datePartsOf(e), endDatePartsOf(e))) out.add(e.personId);
     }
     for (const e of entries) {
       if (e.showId !== show.id) continue;
@@ -317,12 +315,10 @@ async function lineups(ctx: Ctx): Promise<StressResult> {
     const listed = eventMusicians.get(oldId) ?? [];
     // Band members who were in the band on the show date (joined and left dates), plus the
     // musicians the show lists: listed musicians are guests and add to the members.
-    const date = at(show.dateYear, show.dateMonth, show.dateDay, 0);
+    const date = datePartsOf(show);
     const members = (bandMembers.get(num(event, "primary_band_id") ?? -1) ?? []).filter((row) => {
-      if (show.dateYear === null) return true;
-      const joined = dateOf(row, "joined_date");
-      const left = dateOf(row, "left_date");
-      return (joined === null || joined.getTime() <= date) && (left === null || date <= left.getTime());
+      const { joined, left } = membershipDates(ctx.settings.nameFixes, row);
+      return mayOverlap(date, joined, left);
     });
     for (const row of [...members, ...listed]) {
       const person = ctx.personByMusician.get(num(row, "musician_id") ?? -1);
