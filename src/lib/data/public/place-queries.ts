@@ -1,4 +1,4 @@
-import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import type { PrismaClient } from "@/generated/prisma/client";
 import { ENTITY_FLAG, visibleWhere } from "@/lib/data/visibility";
 import { JOIN, loadShowLines } from "./selects";
 
@@ -6,27 +6,10 @@ import { JOIN, loadShowLines } from "./selects";
  * The queries behind the public place pages (HSA-253). Each function is one query. Every select is
  * explicit and lists public fields only.
  *
- * The shows of a place are counted once, in the counting module (`src/lib/data/counting/`): a
- * counted show at a public place, rolled up the place tree (HSA-185). A show at a private place
- * counts nowhere (HSA-269).
+ * The shows of a place are counted once, in the counting module (`src/lib/data/counting/`), and
+ * rolled up the place tree by the places module (`src/lib/data/places/`, HSA-185). A show at a
+ * private place counts nowhere (HSA-269).
  */
-export {
-  countedShowsInPlace as loadPlaceShowOrder,
-  showsAtPlaces as loadPlaceCounts,
-  type PlaceCountRow,
-  type PlaceShowRow as PlaceShowOrderRow,
-} from "@/lib/data/counting";
-
-/** The IDs of a place and of every place it is inside, with each one's parent: the chain, in any order. */
-export function loadPlaceChainIds(db: PrismaClient, placeId: number): Promise<{ id: number; parentId: number | null }[]> {
-  return db.$queryRaw<{ id: number; parentId: number | null }[]>(Prisma.sql`
-    WITH RECURSIVE up(id, "parentId") AS (
-      SELECT p.id, p."parentId" FROM places p WHERE p.id = ${placeId}::int
-      UNION
-      SELECT p.id, p."parentId" FROM places p JOIN up ON p.id = up."parentId"
-    )
-    SELECT id, "parentId" FROM up`);
-}
 
 /** A place with its kind, its flag and its public names, oldest name first (the last is the latest). */
 const PLACE_LINE = {
@@ -45,11 +28,6 @@ export function loadPublicPlaceRow(db: PrismaClient, slug: string) {
     where: { slug, ...visibleWhere("place") },
     select: { ...PLACE_LINE, updatedAt: true },
   });
-}
-
-/** Places by ID (the chain above a place), public or not: the builder drops the private ones. */
-export function loadPlaceLines(db: PrismaClient, ids: number[]) {
-  return db.place.findMany({ ...JOIN, where: { id: { in: ids } }, select: PLACE_LINE });
 }
 
 /** Every place directly inside a place (or every top-level place, with `null`), public or not. */

@@ -1,3 +1,6 @@
+// The place module's pure walk; a relative path, because the import runs this under Node.
+// eslint-disable-next-line no-restricted-imports
+import { chainOf } from "../../places/tree.ts";
 import { idsIn, listWords, whereIn, type Check, type RuleDb, type Violation } from "./types.ts";
 
 /** The rules of architecture 3.2 on places, notes, sources and entity rows: 2, 19, 20 and 22. */
@@ -24,7 +27,10 @@ export const entityKinds: Check = async (db) => {
   return out;
 };
 
-/** The parent of each place, read whole: the tree is small. */
+/**
+ * The parent of each place, read whole through the save's own `db` (the tree is small). Never the
+ * cached tree of the places module: the save must see its own writes.
+ */
 async function parents(db: RuleDb): Promise<Map<number, number | null>> {
   return new Map((await db.place.findMany({ select: { id: true, parentId: true } })).map((place) => [place.id, place.parentId]));
 }
@@ -35,13 +41,10 @@ export const placeTree: Check = async (db, scope) => {
   const up = await parents(db);
   const out: Violation[] = [];
   for (const id of ids === "all" ? up.keys() : ids) {
-    const chain: number[] = [];
-    for (let at = up.get(id) ?? null; at !== null && !chain.includes(at); at = up.get(at) ?? null) {
-      chain.push(at);
-      if (at === id) {
-        out.push({ rule: 19, record: `Place ${id}`, message: `Place ${id} sits inside itself (through places ${listWords(chain)}): choose another place around it.` });
-        break;
-      }
+    // The walk stops at a loop; the place sits inside itself when the loop comes back to it.
+    const chain = chainOf(up, id);
+    if (chain.loop === id) {
+      out.push({ rule: 19, record: `Place ${id}`, message: `Place ${id} sits inside itself (through places ${listWords([...chain.ids, id])}): choose another place around it.` });
     }
   }
   const nameless = await db.place.findMany({ where: { ...whereIn("id", ids), names: { none: {} } }, select: { id: true } });

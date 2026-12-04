@@ -4,18 +4,15 @@ import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { isVenueKind } from "@/lib/data/wording";
 import { compareNames } from "@/lib/order/names";
-import { ancestorsOf, currentName, lineOf } from "./place-lines";
+import { countedShowsAtPlaces, type PlaceShowRow } from "@/lib/data/counting";
+import { insideOf, placeCounts, publicChain, tree } from "@/lib/data/places";
+import { currentName, lineOf, treeLineOf } from "./place-lines";
 import {
   loadChildPlaces,
-  loadPlaceChainIds,
-  loadPlaceCounts,
-  loadPlaceLines,
   loadPlaceShowLabels,
-  loadPlaceShowOrder,
   loadPublicPlaceAddresses,
   loadPublicPlaceRow,
   publicPlaceExists as placeExists,
-  type PlaceShowOrderRow,
   type PublicPlaceRowData,
 } from "./place-queries";
 import type { PublicPlaceName, PublicPlacePage, PublicPlaceShow } from "./place-types";
@@ -37,7 +34,7 @@ export const PLACE_SHOWS_PER_PAGE = 200;
  */
 function buildNames(
   place: PublicPlaceRowData,
-  direct: PlaceShowOrderRow[],
+  direct: PlaceShowRow[],
   labels: Map<number, PublicShowLabel>,
   notes: Map<number, { id: number; body: string }[]>,
 ): PublicPlaceName[] {
@@ -65,18 +62,17 @@ async function readPublicPlacePage(slug: string, page: number, db: PrismaClient)
   const place = await loadPublicPlaceRow(db, slug);
   if (!place || place.slug === null) return null;
   const nameIds = place.names.map((name) => name.id);
-  const [chainIds, children, countRows, order, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
-    loadPlaceChainIds(db, place.id),
+  const [places, children, countRows, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
+    tree(db),
     loadChildPlaces(db, place.id),
-    loadPlaceCounts(db),
-    loadPlaceShowOrder(db, place.id),
+    placeCounts(db),
     loadPublicNotes(db, [place.id, ...nameIds]),
     loadWrittenAbout(db, place.id),
     loadMentions(db, place.id),
     loadWorkLinks(db, place.id),
   ]);
-  const above = await loadPlaceLines(db, chainIds.map((row) => row.id));
-  const counts = new Map(countRows.map((row) => [row.placeId, row.total]));
+  const order = await countedShowsAtPlaces(db, insideOf(places.children, place.id));
+  const counts = new Map([...countRows].map(([id, count]) => [id, count.total]));
   const direct = order.filter((row) => row.placeId === place.id);
 
   const { rows: shown, page: current, pages } = cutPage(order, page, PLACE_SHOWS_PER_PAGE);
@@ -95,7 +91,6 @@ async function readPublicPlacePage(slug: string, page: number, db: PrismaClient)
   const notes = new Map<number, { id: number; body: string }[]>();
   for (const row of noteRows) notes.set(row.entityId, [...(notes.get(row.entityId) ?? []), row.note]);
 
-  const byId = new Map(above.map((row) => [row.id, row]));
   const rows: PublicPlaceShow[] = shown.flatMap((item) => {
     const show = labelByShow.get(item.showId);
     const data = rowByShow.get(item.showId);
@@ -111,7 +106,7 @@ async function readPublicPlacePage(slug: string, page: number, db: PrismaClient)
     name: currentName(place) ?? "Unnamed place",
     kind,
     isVenue: isVenueKind(kind),
-    chain: ancestorsOf(place, byId).reverse().flatMap((row) => lineOf(row, counts) ?? []),
+    chain: publicChain(places, place.id).reverse().map((row) => treeLineOf(row, counts)),
     names: buildNames(place, direct, labelByShow, notes),
     directShows: direct.length,
     totalShows: order.length,

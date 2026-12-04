@@ -1,0 +1,103 @@
+import { cache } from "react";
+import type { PrismaClient } from "@/generated/prisma/client";
+import { getPrisma } from "@/lib/db";
+import { showsAttachedToPlaces, type PlaceShowRule } from "@/lib/data/counting";
+import { ENTITY_FLAG, isShown } from "@/lib/data/visibility";
+import { isTownKind } from "@/lib/data/wording";
+import { chainOf, insideOf, rollUp, treeOf, type PlaceCount, type PlaceTree } from "@/lib/places/tree";
+
+/**
+ * The place module (architecture 2.7): the one read of the place tree, and the answers built on
+ * it. The walks are the pure functions of `src/lib/places/tree.ts`. No recursive SQL anywhere.
+ */
+
+/** One place of the tree. */
+export interface TreePlace {
+  id: number;
+  parentId: number | null;
+  /** The name of the place's kind: "city", "region", "hall" … */
+  kind: string | null;
+  slug: string | null;
+  /** True when the place is public (the visibility rule). */
+  shown: boolean;
+  /** The latest public name (the highest position). Null when the place is private or no name is public. */
+  name: string | null;
+  /** The latest name, public or not: the label the admin reads. Null when the place has no name. */
+  latestName: string | null;
+}
+
+/** Every place in one query: a few hundred rows. */
+async function readTree(db: PrismaClient): Promise<PlaceTree<TreePlace>> {
+  const rows = await db.place.findMany({
+    relationLoadStrategy: "join",
+    select: {
+      id: true,
+      parentId: true,
+      slug: true,
+      placeKind: { select: { name: true } },
+      ...ENTITY_FLAG,
+      names: { orderBy: { position: "asc" }, select: { name: true, ...ENTITY_FLAG } },
+    },
+  });
+  return treeOf(
+    rows.map((row) => {
+      const shown = isShown(row);
+      return {
+        id: row.id,
+        parentId: row.parentId,
+        kind: row.placeKind?.name ?? null,
+        slug: row.slug,
+        shown,
+        name: shown ? (row.names.filter((name) => isShown(name)).at(-1)?.name ?? null) : null,
+        latestName: row.names.at(-1)?.name ?? null,
+      };
+    }),
+  );
+}
+
+const treeOnce = cache(readTree);
+
+/**
+ * The whole place tree, read once per request (React `cache`). The save never reads it: a save
+ * reads the parents through its own transaction (rule 19).
+ */
+export function tree(db: PrismaClient = getPrisma()): Promise<PlaceTree<TreePlace>> {
+  return treeOnce(db);
+}
+
+/** True when a public reader may see the place: public, with a public name. */
+const isPublicPlace = (place: TreePlace | undefined): place is TreePlace & { name: string } => place !== undefined && place.shown && place.name !== null;
+
+/** The public places above a place, nearest first. A private place is skipped; the walk goes on above it. */
+export function publicChain(places: PlaceTree<TreePlace>, id: number): (TreePlace & { name: string })[] {
+  return chainOf(places.parents, id).ids.flatMap((at) => {
+    const place = places.byId.get(at);
+    return isPublicPlace(place) ? [place] : [];
+  });
+}
+
+/** The public places among these places and every place inside them, at any depth: the show list's place filter. */
+export function publicPlacesInside(places: PlaceTree<TreePlace>, rootIds: readonly number[]): Set<number> {
+  const out = new Set<number>();
+  for (const root of rootIds) for (const id of insideOf(places.children, root)) if (places.byId.get(id)?.shown) out.add(id);
+  return out;
+}
+
+type Named = { name: string; slug: string | null };
+
+/** The town and the region of a place: the nearest public city or village above it, and the nearest public region. */
+export function townAndRegion(places: PlaceTree<TreePlace>, id: number): { town: Named | null; region: Named | null } {
+  const above = publicChain(places, id);
+  const named = (place: (TreePlace & { name: string }) | undefined): Named | null => (place ? { name: place.name, slug: place.slug } : null);
+  return { town: named(above.find((place) => isTownKind(place.kind))), region: named(above.find((place) => place.kind === "region")) };
+}
+
+/**
+ * The direct and total counts of every place (HSA-185): the shows the counting rule gives each
+ * place, rolled up the tree. The admin asks for `every` show, the public pages for the `counted`
+ * shows; the tree and the roll-up are the same. Two queries (one when the tree is already read).
+ */
+export async function placeCounts(db: PrismaClient = getPrisma(), rule: PlaceShowRule = "counted"): Promise<Map<number, PlaceCount>> {
+  const [places, attached] = await Promise.all([tree(db), showsAttachedToPlaces(db, rule)]);
+  return rollUp(attached, places);
+}

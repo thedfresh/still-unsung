@@ -1,4 +1,4 @@
-import { isTownKind } from "@/lib/data/wording";
+import type { TreePlace } from "@/lib/data/places";
 import type { PlaceLineRow } from "./place-queries";
 import type { PublicPlaceLink } from "./place-types";
 import { isShown } from "@/lib/data/visibility";
@@ -18,29 +18,7 @@ export function lineOf(row: PlaceLineRow, counts: Map<number, number>): PublicPl
   return { id: row.id, slug: row.slug, name, kind: row.placeKind?.name ?? null, shows: counts.get(row.id) ?? 0 };
 }
 
-/** The public places above a place, nearest first. A private place is skipped; the walk goes on above it. */
-export function ancestorsOf(row: Pick<PlaceLineRow, "id" | "parentId">, byId: Map<number, PlaceLineRow>): PlaceLineRow[] {
-  const out: PlaceLineRow[] = [];
-  const seen = new Set<number>([row.id]);
-  let parentId = row.parentId;
-  while (parentId !== null && !seen.has(parentId)) {
-    seen.add(parentId);
-    const parent = byId.get(parentId);
-    if (!parent) break;
-    if (isShown(parent) && currentName(parent) !== null) out.push(parent);
-    parentId = parent.parentId;
-  }
-  return out;
-}
-
-type Named = { name: string; slug: string | null };
-
-/** The town and the region of a place: the nearest city or village above it, and the nearest region. */
-export function townAndRegion(row: PlaceLineRow, byId: Map<number, PlaceLineRow>): { town: Named | null; region: Named | null } {
-  const above = ancestorsOf(row, byId);
-  const named = (place: PlaceLineRow | undefined): Named | null => (place ? { name: currentName(place) ?? "", slug: place.slug } : null);
-  return {
-    town: named(above.find((place) => isTownKind(place.placeKind?.name ?? null))),
-    region: named(above.find((place) => place.placeKind?.name === "region")),
-  };
+/** A public place of the place tree (`publicChain` gives only those) as a line, the same as `lineOf`. */
+export function treeLineOf(place: TreePlace & { name: string }, counts: Map<number, number>): PublicPlaceLink {
+  return { id: place.id, slug: place.slug, name: place.name, kind: place.kind, shows: counts.get(place.id) ?? 0 };
 }
