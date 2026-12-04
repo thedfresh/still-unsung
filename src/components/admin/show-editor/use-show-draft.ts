@@ -150,6 +150,8 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
       setDocs((d) => ({ ...d, work: change(d.work) }));
     },
     changes,
+    /** Keep the draft on the server now, before the editor leaves the page. */
+    keep: keeper.flush,
     marks,
     ticked,
     toggle: (key: string, on: boolean) => {

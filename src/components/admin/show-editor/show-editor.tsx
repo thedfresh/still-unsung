@@ -15,6 +15,7 @@ import { NotesSection } from "./notes-section";
 import { ReviewPanel } from "./review-panel";
 import { SetsSection } from "./sets-section";
 import { ShowFieldsForm } from "./show-fields-form";
+import { ShowHeader } from "./show-header";
 import { useShowDraft } from "./use-show-draft";
 
 /**
@@ -40,6 +41,7 @@ export function ShowEditor({ show, recent, kept }: { show: ShowEditData; recent:
   return (
     <EditorProvider value={{ doc: draft.doc, update: draft.update, marks: draft.marks, setTypes: show.setTypes, showTypes: show.showTypes, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, pending: draft.busy, fail: draft.fail, focus }}>
       <div className="flex flex-col gap-6">
+        <ShowHeader show={show} count={count} onLeave={draft.keep} />
         {draft.restored && count > 0 ? (
           <Message tone="info">
             <p>

@@ -1,14 +1,16 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import type { EditAttached, EditLineupEntry, EditSegment, EditSet, EditShowFacts, EditVocal, ShowEditData } from "@/lib/shows/edit-types";
+import type { EditAttached, EditBillEntry, EditLineupEntry, EditSegment, EditSet, EditShowFacts, EditVocal, ShowEditData } from "@/lib/shows/edit-types";
 import { instrumentChoices } from "@/lib/data/records/instruments";
 import { readLineups, type ReadLineups } from "./edit-lineup";
 import { adminHref, publicHref } from "@/lib/record-links";
 import { legacyParts } from "@/lib/shows/legacy-view";
-import { clockText, shortDate } from "@/lib/data/wording";
+import { clockText } from "@/lib/data/wording";
+import { adminShowName } from "@/lib/data/labels";
 import { publicMarkOf } from "@/lib/data/visibility/filters";
 import { HUNTER_KEY } from "@/lib/people/hunter";
 import { JOIN } from "./review-queries";
+import { editNeighbours } from "./edit-neighbours";
 import type { Tx } from "@/lib/data/changes/rows";
 import { collectParts, rootKey } from "@/lib/data/compound/parts";
 
@@ -98,6 +100,29 @@ function buildSets(
 
 const placeLabel = (names: string[]) => names[0] ?? "Unnamed place";
 
+/** One act on the bill, as the editor shows it: its name and its admin page. */
+function billEntryOf(entry: {
+  id: number;
+  rev: number;
+  position: number;
+  role: string;
+  certainty: string;
+  actBandId: number | null;
+  actPersonId: number | null;
+  actBand: { name: string } | null;
+  actPerson: { name: string } | null;
+}): EditBillEntry {
+  return {
+    id: entry.id,
+    rev: entry.rev,
+    position: entry.position,
+    role: entry.role,
+    certainty: entry.certainty,
+    actName: entry.actBand?.name ?? entry.actPerson?.name ?? "Unnamed act",
+    actHref: entry.actBandId !== null ? adminHref("Band", entry.actBandId) : entry.actPersonId !== null ? adminHref("Person", entry.actPersonId) : null,
+  };
+}
+
 /** The columns `factsOf` reads; the public mark comes with the entity. */
 const FACTS_SELECT = {
   dateEndYear: true,
@@ -171,7 +196,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     },
   });
   if (!show) return null;
-  const [sets, setTypes, reasons, attachments, showTypes, hunter] = await Promise.all([
+  const [sets, setTypes, reasons, attachments, showTypes, hunter, neighbours] = await Promise.all([
     db.set.findMany({
       ...JOIN,
       where: { showId: id },
@@ -188,6 +213,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     }),
     db.showType.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
     db.person.findFirst({ where: { key: HUNTER_KEY }, select: { id: true, name: true } }),
+    editNeighbours(db, id),
   ]);
   const segments = await db.segment.findMany({
     ...JOIN,
@@ -224,7 +250,10 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
   return {
     id: show.id,
     rev: show.rev,
-    title: `Show ${shortDate(show)}${show.placeName ? `, ${show.placeName.name}` : ""}`,
+    // `place.names` runs oldest first: the latest name is the last.
+    title: adminShowName({ ...show, place: show.place ? { names: show.place.names.slice(-1) } : null }),
+    slug: show.slug,
+    neighbours,
     year: show.dateYear,
     month: show.dateMonth,
     day: show.dateDay,
@@ -239,15 +268,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     billedAs: show.billedAs,
     band: show.band ? { id: show.band.id, label: show.band.name } : null,
     status: show.status,
-    bill: show.bill.map((entry) => ({
-      id: entry.id,
-      rev: entry.rev,
-      position: entry.position,
-      role: entry.role,
-      certainty: entry.certainty,
-      actName: entry.actBand?.name ?? entry.actPerson?.name ?? "Unnamed act",
-      actHref: entry.actBandId !== null ? adminHref("Band", entry.actBandId) : entry.actPersonId !== null ? adminHref("Person", entry.actPersonId) : null,
-    })),
+    bill: show.bill.map(billEntryOf),
     lineup: lineups.show,
     lineupBands: lineups.bands,
     instruments,
