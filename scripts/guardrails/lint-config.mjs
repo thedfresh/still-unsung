@@ -3,8 +3,9 @@
 // Owners are the foundation folders that the foundations work (HSA-267) builds. An owner folder
 // may not exist yet: then every use is an exception until its ticket builds it.
 //
-// Exceptions are today's files (2026-12-02). A ticket that moves a use into its owner folder
-// deletes the file's entry here. Never add an entry: move the code instead.
+// Exceptions are today's files, each with its reason (lint-exceptions.mjs). A ticket that moves a
+// use into its owner folder deletes the file's entry there. Never add an entry: move the code
+// instead.
 import { EXCEPTIONS } from "./lint-exceptions.mjs";
 
 const COUNTING = ["src/lib/counting/", "src/lib/data/counting/"];

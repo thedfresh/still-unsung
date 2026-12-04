@@ -16,7 +16,11 @@ schedules or private material live outside this repo (see *Local and private rul
 | Task status | Jira (key `HSA`); a pull request links its ticket with `Refs: HSA-<n>` |
 
 Read `docs/CONVENTIONS.md` before you change code. The build enforces part of it (type check and
-lint fail `npm run build`); review enforces the rest.
+lint fail `npm run build`); tests and the review checklist (its section 15) enforce the rest.
+
+**Before you write any decision about the data** (what counts, what is public, a record's name,
+an order, how a value reads), find its module in the catalogue in `docs/CONVENTIONS.md`. If none
+exists, create the module and its catalogue row first. Never write a local copy.
 
 ## Working rules
 
