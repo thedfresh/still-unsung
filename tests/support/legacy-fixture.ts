@@ -89,8 +89,10 @@ const DATA: Array<[string, string[], Value[][]]> = [
     [21, "Made-Up Title", null, null, null, null, null, null, null, null, T, F, F, "made-up-title", null],
     [22, "Doubt Test", null, null, "Test Writer?, Test Author", null, null, null, null, null, F, F, F, "doubt-test", null],
     [23, "First Name Test", null, null, null, "Arthur", null, null, null, null, F, F, F, "first-name-test", null],
+    // HSA-330: the reviewed list drops song 24; two performances of it, one re-pointed.
+    [24, "Dropped Test", null, null, null, null, null, null, null, null, F, F, F, "dropped-test", null],
   ]],
-  ["song_vocalists", ["id", "song_id", "musician_id", "vocal_role"], [[1, 2, 3, "lead"], [2, 1, 2, "harmony"], [3, 3, 4, "mystery"]]],
+  ["song_vocalists", ["id", "song_id", "musician_id", "vocal_role"], [[1, 2, 3, "lead"], [2, 1, 2, "harmony"], [3, 3, 4, "mystery"], [4, 24, 4, "lead"]]],
   ["tags", ["id", "name"], [[1, "Terrapin"], [2, "dylan"], [3, "unused"], [4, "amagamalin-suite"], [5, "eagle-mall-suite"]]],
   ["song_tags", ["id", "song_id", "tag_id"], [[1, 4, 1], [2, 1, 2], [3, 5, 4], [4, 6, 5]]],
   ["events", ["id", "year", "month", "day", "display_date", "date_uncertain", "venue_id", "venue_uncertain", "event_type_id", "content_type_id", "primary_band_id", "hunter_participation_uncertain", "billing", "public_notes", "verified", "is_uncertain", "show_timing", "raw_data", "is_public", "etree_show_id", "slug"], [
@@ -174,9 +176,17 @@ const DATA: Array<[string, string[], Value[][]]> = [
     [22, 11, 1, 8, F, F, F, F, "Public note to drop alone", F, null, F, F, F, F, F],
     [23, 11, 1, 9, F, F, F, F, "Verse and chorus only", F, null, F, F, F, F, F],
     [24, 11, 999, 10, F, F, F, F, null, F, null, F, F, F, F, F],
+    // HSA-330: 25 gets references, 26 vocals, 27 lineup entries; 28 and 29 are of the dropped song 24.
+    [25, 11, 1, 11, F, F, F, F, null, F, null, F, F, F, F, F],
+    [26, 11, 1, 12, F, F, F, F, null, F, null, F, F, F, F, F],
+    [27, 11, 1, 13, F, F, F, F, null, F, null, F, F, F, F, F],
+    [28, 11, 24, 14, F, F, F, F, null, F, null, F, F, F, F, F],
+    [29, 11, 24, 15, F, F, F, F, null, F, null, F, F, F, F, F],
   ]],
   ["performance_vocalists", ["id", "performance_id", "musician_id", "vocal_role"], [[1, 1, 3, "Harmony"], [2, 1, 4, "backing"], [3, 2, 4, "scat"], [4, 8, 4, "lead"]]],
-  ["performance_musicians", ["id", "performance_id", "musician_id", "instrument_id", "includes_vocals"], [[1, 1, 2, 1, F], [2, 2, 1, null, F], [3, 7, 2, 1, F], [4, 5, 3, null, F]]],
+  ["performance_musicians", ["id", "performance_id", "musician_id", "instrument_id", "includes_vocals"], [[1, 1, 2, 1, F], [2, 2, 1, null, F], [3, 7, 2, 1, F], [4, 5, 3, null, F],
+    // HSA-330: an old entry (guitar) on performance 27 that a reviewed entry adds bass to.
+    [5, 27, 5, 1, F]]],
   // The real form: the flag is false and a "vocals" instrument row marks the singer (row 4).
   ["performance_musician_instruments", ["id", "performance_musician_id", "instrument_id"], [[1, 2, 2], [2, 4, 3]]],
   ["show_banter", ["id", "performance_id", "banter_text", "is_before_song", "is_verbatim"], [[1, 1, "Banter text one", T, T], [2, 1, "Banter text two", F, F], [3, 7, "Banter in the test show", T, T], [4, 4, "[Tuning] [Shout: Play the test!] Sure, here is the test song.", T, F], [5, 4, "Hunter tells a test story.", F, F], [6, 9, "[Speaker?] A test remark.\n[Admin: see the test page]", F, F], [7, 9, "A guest recites a stanza of [Test Ode](https://example.org/ode) and Hunter sings a line of \"Test Air.\" Hunter then quotes the test proverb.", T, F]]],

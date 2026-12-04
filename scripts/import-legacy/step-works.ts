@@ -1,4 +1,4 @@
-import { HINT_LISTS, bulk, uniqueKey, type Ctx } from "./context.ts";
+import { HINT_LISTS, bulk, uniqueKey, writeReferences, type Ctx } from "./context.ts";
 import { creditFullName } from "./name-fixes.ts";
 import {
   SUITES,
@@ -56,6 +56,14 @@ export async function importWorks(ctx: Ctx): Promise<void> {
     ctx.unknownSongs.set(Number(row.id), title);
     ctx.tally.drop("songs", row.id, "unknown-song-or-instrumental: no work, no placeholder (item 121)");
     return false;
+  }).filter((row) => {
+    // HSA-330: a song the reviewed list drops makes no work. Its segments need SegmentFix.work.
+    const why = ctx.settings.nameFixes.droppedSongs.get(Number(row.id));
+    if (why === undefined) return true;
+    ctx.droppedSongs.set(Number(row.id), why);
+    ctx.tally.drop("songs", row.id, "dropped-song (reviewed list)");
+    ctx.line("Songs not imported (reviewed list)", `songs:${row.id}: ${why}`);
+    return false;
   });
   const songKind = ctx.list.workKind.get("song") as number;
   const usedSlugs = new Set<string>();
@@ -69,7 +77,10 @@ export async function importWorks(ctx: Ctx): Promise<void> {
         const keep = slug !== null && !usedSlugs.has(slug) ? slug : null;
         if (keep) usedSlugs.add(keep);
         const alternate = str(item, "alternate_title");
-        const names = renamed ? renamed.otherNames.filter((n) => n !== renamed.title) : alternate ? [alternate] : [];
+        const old = renamed ? renamed.otherNames.filter((n) => n !== renamed.title) : alternate ? [alternate] : [];
+        // HSA-330: names the reviewed list adds; the old ones stay.
+        const added = (ctx.settings.nameFixes.workOtherNames.get(Number(item.id)) ?? []).filter((n) => !old.includes(n));
+        const names = [...old, ...new Set(added)];
         return {
           id,
           title: capitalizeTitle(renamed?.title ?? str(item, "title") ?? `Song ${item.id}`),
@@ -90,6 +101,9 @@ export async function importWorks(ctx: Ctx): Promise<void> {
     ctx.tally.mapped("songs", id);
     ctx.note(workId, str(row, "public_notes"), true, `songs:${id}:publicNotes`);
     ctx.note(workId, str(row, "private_notes"), false, `songs:${id}:privateNotes`);
+    // HSA-330: a note the reviewed list adds to the work.
+    const given = ctx.settings.nameFixes.workNotes.get(id);
+    if (given) ctx.note(workId, given.body, given.isPublic, `name-fixes:work:${id}`);
     // The review lists also read song notes ("From X's album" sits in them).
     for (const [source, text] of [["publicNotes", str(row, "public_notes")], ["privateNotes", str(row, "private_notes")]] as const) {
       if (!text) continue;
@@ -382,7 +396,23 @@ async function importSingers(ctx: Ctx): Promise<void> {
     if (outcome === "added") ctx.tally.mapped("song_vocalists", row.id);
     else if (outcome === "unknown") ctx.tally.drop("song_vocalists", row.id, "unknown-default-singer-dropped (item 121)");
     else if (ctx.unknownSongs.has(num(row, "song_id") ?? -1)) ctx.tally.drop("song_vocalists", row.id, "its song is unknown and has no work (item 121)");
+    else if (ctx.droppedSongs.has(num(row, "song_id") ?? -1)) ctx.tally.drop("song_vocalists", row.id, "its song is dropped (reviewed list)");
     else ctx.tally.notMapped("song_vocalists", row.id, "song was not migrated");
+  }
+  // HSA-330: default singers the reviewed list adds, deduped with the old ones.
+  for (const [songId, names] of ctx.settings.nameFixes.workSingers) {
+    const workId = ctx.workBySong.get(songId);
+    if (workId === undefined) continue;
+    ctx.useFix("WORK_SINGERS", songId);
+    for (const [index, name] of names.entries()) {
+      const legacyId = `songs:${songId}:singer:${index + 1}`;
+      const personId = await personForName(ctx, name, legacyId);
+      const key = `${workId}:${personId}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      wanted.push({ workId, personId, legacyId });
+      ctx.line("Default singers added (reviewed list)", `${legacyId}: person ${personId}`);
+    }
   }
   await bulk(ctx, "WORK_SINGER", wanted, async (batch) => {
     await ctx.db.workSinger.createMany({
@@ -397,7 +427,6 @@ async function importSuites(ctx: Ctx, songs: Array<Record<string, unknown>>): Pr
   const songTags = await ctx.read("song_tags");
   const suiteWork = new Map<string, number>();
   const workKind = ctx.list.workKind.get("suite") as number;
-  const partOf = ctx.list.referenceKind.get("part of") as number;
   const tagById = new Map(tags.map((row) => [Number(row.id), str(row, "name") ?? ""]));
   const titleBySong = new Map(songs.map((row) => [Number(row.id), str(row, "title") ?? `Song ${row.id}`]));
 
@@ -418,6 +447,7 @@ async function importSuites(ctx: Ctx, songs: Array<Record<string, unknown>>): Pr
       data: { id: entity.id, title: suite.title, workKindId: workKind, suiteStructure: suite.structure, legacyId },
     });
     suiteWork.set(suite.match, entity.id);
+    ctx.suiteWorkByTitle.set(suite.title, entity.id);
     ctx.line("Suites made by the script", `work ${entity.id} (${suite.structure})`);
   }
 
@@ -433,6 +463,8 @@ async function importSuites(ctx: Ctx, songs: Array<Record<string, unknown>>): Pr
       ctx.tally.mapped("song_tags", row.id);
     } else if (suite && ctx.unknownSongs.has(Number(row.song_id))) {
       ctx.tally.drop("song_tags", row.id, "its song is unknown and has no work (item 121)");
+    } else if (suite && ctx.droppedSongs.has(Number(row.song_id))) {
+      ctx.tally.drop("song_tags", row.id, "its song is dropped (reviewed list)");
     } else if (isDroppedTag(tagName)) {
       ctx.tally.drop("song_tags", row.id, "dylan-and-beatles-tags-are-derived-from-credits (item 35)");
     } else {
@@ -496,18 +528,7 @@ async function importSuites(ctx: Ctx, songs: Array<Record<string, unknown>>): Pr
   await bulk(ctx, "SUITE_PART", positions, async (batch) => {
     await ctx.db.suitePart.createMany({ data: batch.map(({ item, id }) => ({ id, ...item })) });
   });
-  await bulk(ctx, "REFERENCE", links, async (batch) => {
-    await ctx.db.reference.createMany({
-      data: batch.map(({ item, id }) => ({
-        id,
-        fromId: item.fromWork,
-        toId: item.toWork,
-        referenceKindId: partOf,
-        saidById: ctx.fixedPerson.curator,
-        legacyId: item.legacyId,
-      })),
-    });
-  });
+  await writeReferences(ctx, links.map((link) => ({ fromId: link.fromWork, toId: link.toWork, kind: "part of", saidById: ctx.fixedPerson.curator, legacyId: link.legacyId })));
 
   const used = new Set(songTags.map((row) => Number(row.tag_id)));
   for (const row of tags) {
@@ -569,12 +590,16 @@ async function importOutsideWorks(ctx: Ctx): Promise<void> {
       })),
     });
   });
-  const credits: Array<{ workId: number; personId: number; legacyId: string }> = [];
+  const credits: Array<{ workId: number; personId: number; position: number; legacyId: string }> = [];
   for (const [index, [key, work]] of entries.entries()) {
     ctx.workByOutsideKey.set(key, ids[index]);
     ctx.useFix("OUTSIDE_WORKS", key);
     ctx.line("Works by others from the reviewed list", `outside-works:${key} (work ${ids[index]})`);
-    if (work.author) credits.push({ workId: ids[index], personId: await personForName(ctx, work.author, `outside-works:${key}`), legacyId: `outside-works:${key}:words` });
+    // `authors` (HSA-330): one credit and one person for each name, in order.
+    const writers = work.authors?.length ? work.authors : work.author ? [work.author] : [];
+    for (const [position, name] of writers.entries()) {
+      credits.push({ workId: ids[index], personId: await personForName(ctx, name, `outside-works:${key}`), position, legacyId: `outside-works:${key}:words` });
+    }
   }
   await bulk(ctx, "CREDIT", credits, async (batch) => {
     await ctx.db.credit.createMany({

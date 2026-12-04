@@ -1,5 +1,5 @@
 import type { Delivery, Extent } from "@/generated/prisma/enums";
-import { HINT_LISTS, bulk, type Ctx } from "./context.ts";
+import { HINT_LISTS, bulk, writeReferences, type Ctx } from "./context.ts";
 import { peekFix, type AddedSegment } from "./name-fixes.ts";
 import { stageTalkSegments, type StageTalkSegment } from "./stage-talk.ts";
 import { SETTLED_HINTS, bool, dateOf, footnoteKinds, matchedText, noteHints, num, sortKeys, str, type Row } from "./rules.ts";
@@ -200,17 +200,7 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
     ctx.line("Stage-talk references to works not migrated", `${r.legacyId}: ${r.target}`);
     return false;
   });
-  await bulk(ctx, "REFERENCE", known, async (batch) => {
-    await ctx.db.reference.createMany({
-      data: batch.map(({ item, id }) => ({
-        id,
-        fromId: item.segmentId,
-        toId: item.toId as number,
-        referenceKindId: ctx.list.referenceKind.get(item.kind) as number,
-        legacyId: item.legacyId,
-      })),
-    });
-  });
+  await writeReferences(ctx, known.map((r) => ({ fromId: r.segmentId, toId: r.toId as number, kind: r.kind, legacyId: r.legacyId })));
 
   // A segment that runs into a next one that does not exist (end of its set).
   const lastOfSet = new Map<number, number>();

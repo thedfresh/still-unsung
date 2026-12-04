@@ -1,5 +1,5 @@
 import type { Ctx } from "./context.ts";
-import { newEntities } from "./context.ts";
+import { newEntities, writeReferences } from "./context.ts";
 import { personForName } from "./step-works.ts";
 
 /** A seeded source's ID by its list key. Stops the import when the reviewed list names no such source. */
@@ -7,6 +7,42 @@ function sourceOf(ctx: Ctx, key: string, where: string): number {
   const id = ctx.list.source.get(key);
   if (id === undefined) throw new Error(`${where}: "${key}" is not a seeded source`);
   return id;
+}
+
+/**
+ * HSA-330: references from a segment to a song's work, an outside work or a suite, written as the
+ * stage-talk references are. A target that has no work is listed, not made.
+ */
+async function importSegmentReferences(ctx: Ctx): Promise<void> {
+  const wanted: Array<{ fromId: number; toId: number; kind: string; legacyId: string }> = [];
+  for (const [performanceId, references] of ctx.settings.nameFixes.segmentReferences) {
+    const segmentId = ctx.segmentByPerformance.get(performanceId);
+    if (segmentId === undefined) continue;
+    ctx.useFix("SEGMENT_REFERENCES", performanceId);
+    for (const [index, reference] of references.entries()) {
+      const legacyId = `performances:${performanceId}:reference:${index + 1}`;
+      let target: string;
+      let toId: number | undefined;
+      if (reference.song !== undefined) {
+        target = `songs:${reference.song}`;
+        toId = ctx.workBySong.get(reference.song);
+      } else if (reference.work !== undefined) {
+        target = `outside-works:${reference.work}`;
+        toId = ctx.workByOutsideKey.get(reference.work);
+      } else {
+        target = `suite:${reference.suite}`;
+        toId = ctx.suiteWorkByTitle.get(reference.suite as string);
+        if (toId === undefined) throw new Error(`SEGMENT_REFERENCES ${performanceId}: "${reference.suite}" is not a suite the import made`);
+      }
+      if (toId === undefined) {
+        ctx.line("Segment references to works not migrated (reviewed list)", `${legacyId}: ${target}`);
+        continue;
+      }
+      wanted.push({ fromId: segmentId, toId, kind: reference.kind, legacyId });
+      ctx.line("Segment references (reviewed list)", `${legacyId}: ${reference.kind} ${target}`);
+    }
+  }
+  await writeReferences(ctx, wanted);
 }
 
 // Segment fixes the user made from the review lists (reviewed list). Runs after segments exist.
@@ -56,6 +92,7 @@ export async function importSegmentFixes(ctx: Ctx): Promise<void> {
       if (target && !alreadyThere) for (const row of here) target.push({ ...row, refiledFrom: name });
     }
   }
+  await importSegmentReferences(ctx);
   // HSA-328: a citation on every credit of a work, to a seeded source (after the credits exist).
   for (const [songId, citation] of ctx.settings.nameFixes.creditCitations) {
     const workId = ctx.workBySong.get(songId);

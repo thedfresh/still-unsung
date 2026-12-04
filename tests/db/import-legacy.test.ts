@@ -217,6 +217,78 @@ describe("legacy import: shows", () => {
     }
   });
 
+  describe("work-level, lineup and credit fixes from the note review (HSA-330)", () => {
+    const person = async (name: string) => prisma.person.findFirstOrThrow({ where: { name } });
+
+    it("OutsideWork.authors: one credit for each writer, in order", async () => {
+      const work = await prisma.work.findFirstOrThrow({ where: { legacyId: "outside-works:duet" } });
+      const credits = await prisma.credit.findMany({ where: { workId: work.id }, include: { person: true }, orderBy: { position: "asc" } });
+      expect(credits.map((c) => c.person.name)).toEqual(["Test Poet", "Second Poet"]);
+    });
+
+    it("SEGMENT_REFERENCES: quotes a song, alludes to an outside work and to a suite", async () => {
+      const segment = byLegacy(await prisma.segment.findMany(), "performances:25");
+      const refs = await prisma.reference.findMany({ where: { fromId: segment.id }, include: { referenceKind: true }, orderBy: { id: "asc" } });
+      const song = await prisma.work.findFirstOrThrow({ where: { legacyId: "songs:1" } });
+      const ode = await prisma.work.findFirstOrThrow({ where: { legacyId: "outside-works:ode" } });
+      const suite = await prisma.work.findFirstOrThrow({ where: { title: "Eagle Mall" } });
+      expect(refs.map((r) => [r.referenceKind.name, r.toId])).toEqual([["quotes", song.id], ["alludes to", ode.id], ["alludes to", suite.id]]);
+    });
+
+    it("WORK_SINGERS: adds a default singer and keeps the old one once", async () => {
+      const work = await prisma.work.findFirstOrThrow({ where: { legacyId: "songs:1" } });
+      const singers = await prisma.workSinger.findMany({ where: { workId: work.id }, include: { person: true } });
+      expect(singers.map((s) => s.person?.name).sort()).toEqual(["Test Bassist", "Test Singer"]);
+    });
+
+    it("SEGMENT_VOCALS: adds entries and dedupes with the old ones", async () => {
+      const vocals = async (id: number) => {
+        const segment = byLegacy(await prisma.segment.findMany(), `performances:${id}`);
+        return (await prisma.vocalEntry.findMany({ where: { segmentId: segment.id }, include: { person: true } })).map((v) => `${v.person?.name}:${v.role}`).sort();
+      };
+      expect(await vocals(8)).toEqual(["Test Bassist:LEAD", "Test Guitarist:HARMONY"]);
+      expect(await vocals(26)).toEqual(["Test Bassist:BACKING", "Test Guitarist:LEAD"]);
+    });
+
+    it("SEGMENT_LINEUP: makes an entry with instruments, and adds instruments to an old entry", async () => {
+      const instrumentsOf = async (id: number, name: string) => {
+        const segment = byLegacy(await prisma.segment.findMany(), `performances:${id}`);
+        const entries = await prisma.lineupEntry.findMany({ where: { segmentId: segment.id, personId: (await person(name)).id }, include: { instruments: { include: { instrument: true } } } });
+        return entries.map((e) => e.instruments.map((i) => i.instrument.name).sort());
+      };
+      expect(await instrumentsOf(27, "Test Bassist")).toEqual([["bass", "guitar"]]);
+      // Performance 27 has one old entry for this person, with guitar: the bass joins it.
+      expect(await instrumentsOf(27, "Jerry Garcia")).toEqual([["bass", "guitar"]]);
+    });
+
+    it("WORK_OTHER_NAMES: adds names to the old ones without repeating one", async () => {
+      const work = await prisma.work.findFirstOrThrow({ where: { legacyId: "songs:2" } });
+      expect(work.otherNames).toEqual(["Beta Alt", "Beta Extra"]);
+    });
+
+    it("WORK_NOTES: puts a note on the work", async () => {
+      const work = await prisma.work.findFirstOrThrow({ where: { legacyId: "songs:3" } });
+      const notes = await prisma.note.findMany({ where: { legacyId: "name-fixes:work:3", attachments: { some: { entityId: work.id } } } });
+      expect(notes.map((n) => [n.body, n.isPublic])).toEqual([["A note from the review.", true]]);
+    });
+
+    it("DROPPED_SONGS: makes no work; a re-pointed segment stays, the other is reported unmapped", async () => {
+      expect(await prisma.work.findFirst({ where: { legacyId: "songs:24" } })).toBeNull();
+      const segments = await prisma.segment.findMany();
+      const beta = await prisma.work.findFirstOrThrow({ where: { legacyId: "songs:2" } });
+      expect(byLegacy(segments, "performances:28").workId).toBe(beta.id);
+      expect(segments.some((s) => s.legacyId === "performances:29")).toBe(false);
+      const report = await readFile(path.join(outputDir, "report.md"), "utf8");
+      expect(report).toContain("its song was not migrated");
+    });
+
+    it("marks each new export used when applied", async () => {
+      const json = JSON.parse(await readFile(path.join(outputDir, "report.json"), "utf8")) as { unmatchedFixes: string[] };
+      const mine = json.unmatchedFixes.filter((e) => /^(SEGMENT_REFERENCES|WORK_SINGERS|SEGMENT_VOCALS|SEGMENT_LINEUP|WORK_OTHER_NAMES|WORK_NOTES|DROPPED_SONGS|OUTSIDE_WORKS|SEGMENT_FIXES 28)/.test(e));
+      expect(mine).toEqual([]);
+    });
+  });
+
   it("moves a contributor line out of the public note and into the show archive (items 119, 120)", async () => {
     const show = byLegacy(await prisma.show.findMany(), "events:1");
     const notes = await prisma.note.findMany({ where: { attachments: { some: { entityId: show.id } } } });
@@ -459,7 +531,7 @@ describe("legacy import: albums and suites (item 121)", () => {
     const positions = await prisma.suitePart.findMany({ where: { suiteWorkId: eagle.id }, orderBy: { position: "asc" } });
     expect(positions.map((p) => p.partWorkId)).toEqual([byLegacy(works, "songs:7").id, newPart.id, byLegacy(works, "songs:6").id]);
     const refs = await prisma.reference.findMany({ where: { toId: eagle.id } });
-    expect(refs.map((r) => r.legacyId).sort()).toEqual(["new-works:test-part:suitePart", "song_tags:4", "songs:7:suitePart"]);
+    expect(refs.map((r) => r.legacyId).sort()).toEqual(["new-works:test-part:suitePart", "performances:25:reference:3", "song_tags:4", "songs:7:suitePart"]);
   });
 
   it("makes a concept album's tracks from its suite order, keeping a track number it has (review list 09)", async () => {
