@@ -4,6 +4,7 @@ import { changesetExists } from "@/lib/data/changes/pending";
 import { resolve } from "@/lib/data/addresses";
 import { entityExists } from "@/lib/data/entity-lists";
 import { showExists } from "@/lib/data/shows/review";
+import { sourceExists } from "@/lib/data/sources/edit";
 import { findCurrentUser } from "@/lib/data/users";
 import { parseId } from "@/lib/ids";
 import { entityKindOf } from "@/lib/entity-lists";
@@ -144,6 +145,11 @@ export async function proxy(request: NextRequest) {
     if (recordId !== null && (await entityExists(catalogue, recordId))) return NextResponse.next();
     return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
   }
+  if (parts[2] === "sources") {
+    const sourceId = parseId(parts[3]);
+    if (sourceId !== null && (await sourceExists(sourceId))) return NextResponse.next();
+    return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
+  }
   const pending = parts[2] === "changes";
   const id = parseId(parts[pending ? 4 : 3]);
   if (id !== null && (await (pending ? changesetExists(id) : showExists(id)))) return NextResponse.next();
@@ -155,7 +161,7 @@ export const config = { matcher: [
     "/admin/shows/:id",
     "/admin/shows/:id/edit",
     "/admin/:kind(works|people|bands|places)/:id",
-    "/admin/:kind(works|people|bands)/:id/edit",
+    "/admin/:kind(works|people|bands|places|sources)/:id/edit",
     "/admin/changes/pending/:id",
     "/admin/lists/:list",
     "/shows/:slug",

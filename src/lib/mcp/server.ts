@@ -7,7 +7,9 @@ import { applyChanges } from "@/lib/data/changes/apply";
 import { previewChanges } from "@/lib/data/changes/preview";
 import { previewUndo } from "@/lib/data/changes/undo";
 import { getImportRules } from "@/lib/data/guide-pages";
-import { getRecord, reportSearch, searchRecords } from "@/lib/data/records";
+import { findRecord, getRecord, reportSearch, searchRecords } from "@/lib/data/records";
+import { changeLineText } from "@/lib/changes/line-text";
+import { MAX_CHANGE_LINES, pendingChanges, recentChanges } from "@/lib/data/changes/recent";
 import { MCP_INSTRUCTIONS } from "@/lib/import-rules";
 import { toErrorBody } from "@/lib/errors";
 import { formatApplyResult } from "@/lib/mcp/format";
@@ -74,7 +76,7 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
   );
 
   server.registerTool(
-    "undo",
+    "preview_undo",
     {
       description:
         "Preview the undo of one applied change (a changeset). Nothing is saved. Show the preview to the user; apply it with apply_changes only after the user approves. An undo reverses the whole change: edited records get their old values, created records are deleted and deleted records come back with the same ID. It is itself a change, so it can be undone. It is refused, with the later change named, when a later change touched any of the same records: undo the later change first. It is refused when a created record now has attachments or links.",
@@ -123,6 +125,39 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
       },
     },
     (input) => run(async () => JSON.stringify(reportSearch(await searchRecords(input)), null, 1)),
+  );
+
+  server.registerTool(
+    "find_work",
+    {
+      description:
+        "Find one work (a song, a poem, an instrumental) by its title, an other name or a match spelling, before you cite, edit or create it. The result says found: one, several or none. When it says several or none, STOP and ask the user which work they mean, or whether to create one. Never pick a hit yourself. A title that two works share shows the writers' last names, or \"traditional\". Use get_record for detail.",
+      inputSchema: { query: z.string().min(1).max(200), limit: z.number().int().min(1).max(25).optional() },
+    },
+    ({ query, limit }) => run(async () => JSON.stringify(await findRecord("Work", query, limit), null, 1)),
+  );
+
+  server.registerTool(
+    "find_source",
+    {
+      description:
+        "Find one source (a book, an article, an album, a tape list) by its title, an other name, its short key (for example gallagher-list) or its Zotero key, before you cite or create it. A key must match whole; a title matches by part. The result says found: one, several or none. When it says several or none, STOP and ask the user which source they mean, or whether to create one. Never pick a hit yourself. Use get_record for detail.",
+      inputSchema: { query: z.string().min(1).max(200), limit: z.number().int().min(1).max(25).optional() },
+    },
+    ({ query, limit }) => run(async () => JSON.stringify(await findRecord("Source", query, limit), null, 1)),
+  );
+
+  server.registerTool(
+    "list_changes",
+    {
+      description: `List changes, newest first, one line each, with the change ID that preview_undo takes. state "applied" (the default) lists the changes that were applied, and the ones that were undone. state "pending" lists the open previews: they wait for the user's yes, and the user may apply or discard them in the admin. At most ${MAX_CHANGE_LINES} lines.`,
+      inputSchema: { state: z.enum(["applied", "pending"]).optional(), limit: z.number().int().min(1).max(MAX_CHANGE_LINES).optional() },
+    },
+    ({ state, limit }) =>
+      run(async () => {
+        const lines = state === "pending" ? await pendingChanges(limit) : await recentChanges(limit);
+        return lines.length === 0 ? `No ${state ?? "applied"} changes.` : lines.map(changeLineText).join("\n");
+      }),
   );
 
   return server;

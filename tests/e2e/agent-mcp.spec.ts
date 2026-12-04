@@ -52,6 +52,11 @@ test.describe("the MCP endpoint", () => {
     });
     expect((await init.json()).result.instructions).toContain("get_import_rules");
 
+    const tools = await (await rpc(request, token, "tools/list", {})).json();
+    const names = (tools.result.tools as Array<{ name: string }>).map((tool) => tool.name);
+    expect(names).toEqual(expect.arrayContaining(["preview_undo", "find_work", "find_source", "list_changes"]));
+    expect(names).not.toContain("undo");
+
     const first = await callTool(request, token, "get_import_rules", {});
     expect(first.isError).toBe(false);
     expect(first.text).toMatch(/^Import rules \(rev \d+\):/);
@@ -65,6 +70,9 @@ test.describe("the MCP endpoint", () => {
     expect(preview.isError).toBe(false);
     const applied = await callTool(request, token, "apply_changes", { token: /Apply token: (suprev_\S+)/.exec(preview.text)![1] });
     expect(applied.isError).toBe(false);
+    const listed = await callTool(request, token, "list_changes", {});
+    expect(listed.isError).toBe(false);
+    expect(listed.text).toMatch(/^Change \d+ \(applied, /);
     const second = await callTool(request, token, "get_import_rules", {});
     expect(second.text).toContain(words);
     expect(second.text).toContain(`rev ${rev + 1}`);

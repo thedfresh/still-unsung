@@ -1,0 +1,64 @@
+import type { Choice, DateText, PanelData, PanelDraft, PanelFields, Stored } from "@/lib/records/edit-types";
+
+/**
+ * What the source editor reads and what its form holds, beyond the shared parts in
+ * `src/lib/records/edit-types.ts`. Plain values: no database, no React.
+ */
+
+export interface SourceFields extends PanelFields {
+  /** The short key ("gallagher-list"). */
+  key: string;
+  /** The ID of the source kind as text; empty for no kind. */
+  sourceKindId: string;
+  /** Zotero gives the title of a linked source. Not saved for a linked source. */
+  title: string;
+  /** The five rights fields (item 53). Empty saves as "not set". */
+  licenseCode: string;
+  licenseUrl: string;
+  rightsHolder: string;
+  creditLine: string;
+  sourceUrl: string;
+}
+
+/** A creator of the source. It has no `rev` and no record of its own: the link to a person is the part an admin edits. */
+export interface CreatorRow extends Stored {
+  name: string;
+  creatorType: string;
+  personId: number | null;
+  personLabel: string;
+  position: number;
+}
+
+/** One work (and version) the source carries, with its place in the source: a track, a page. */
+export interface ContentRow extends Stored {
+  workId: number | null;
+  workLabel: string;
+  /** The version's ID as typed; empty for none. */
+  versionId: string;
+  place: string;
+  /** The order in the source, as typed; empty for none. */
+  position: string;
+}
+
+export interface SourceDraft extends PanelDraft {
+  fields: SourceFields;
+  /** Zotero gives the date of a linked source. Not saved for a linked source. */
+  date: DateText;
+  otherNames: string[];
+  creators: CreatorRow[];
+  contents: ContentRow[];
+}
+
+export interface SourceEditData extends PanelData {
+  id: number;
+  rev: number;
+  /** The title, for the page heading. */
+  name: string;
+  /** True when the source has a Zotero key: its title, date and creators come from Zotero and are read-only. */
+  linked: boolean;
+  zoteroKey: string;
+  draft: SourceDraft;
+  kindChoices: Choice[];
+  /** The records that cite the source, as lines of text. Read-only. */
+  citedBy: string[];
+}

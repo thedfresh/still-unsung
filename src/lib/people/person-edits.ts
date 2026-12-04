@@ -1,4 +1,4 @@
-import { changedFields, orNull, type BuiltEdits } from "@/lib/records/edit-values";
+import { changedFields, cleanNames, orNull, type BuiltEdits } from "@/lib/records/edit-values";
 import { instrumentEdits } from "@/lib/records/instrument-edits";
 import { panelEdits, panelValues } from "@/lib/records/panel-edits";
 import type { Edit } from "@/lib/shows/edit-edits";
@@ -9,11 +9,6 @@ import type { PersonDraft } from "./edit-types";
  * of the shared save (docs/CONVENTIONS.md, section 12). The refusal of a change to Robert Hunter's
  * key is a rule of the shared save, not of this editor. Pure: no database, no React.
  */
-
-/** The other names, trimmed, with no blank and no repeat. */
-export function cleanNames(names: string[]): string[] {
-  return [...new Set(names.map((name) => name.trim()).filter((name) => name !== ""))];
-}
 
 function personValues(draft: PersonDraft, problems: string[]): Record<string, unknown> {
   const { fields } = draft;

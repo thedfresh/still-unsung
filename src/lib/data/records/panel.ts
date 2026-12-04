@@ -11,7 +11,7 @@ import { citationRows, externalIdRows, noteRows, referenceRows } from "@/lib/rec
  * past changes). A fixed number of queries, none per row.
  */
 
-const TABLE_OF: Record<PanelKind, string> = { work: MODEL.models.Work.table, person: MODEL.models.Person.table, band: MODEL.models.Band.table };
+const TABLE_OF: Record<PanelKind, string> = { work: MODEL.models.Work.table, person: MODEL.models.Person.table, band: MODEL.models.Band.table, place: MODEL.models.Place.table, source: MODEL.models.Source.table };
 
 const byPosition = { orderBy: [{ position: "asc" as const }, { id: "asc" as const }], select: { id: true as const, name: true as const } };
 export const choices = (rows: Array<{ id: number; name: string }>): Choice[] => rows.map((row) => ({ id: row.id, label: row.name }));

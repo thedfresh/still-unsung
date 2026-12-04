@@ -386,6 +386,10 @@ so that the copy detector finds no new copy.
 | 3.5-a | The admin and the MCP tools build the same changeset from the same edits. | `tests/db/show-editor.test.ts` → "takes the edits a draft builds in its preview, unchanged" | db |
 | 3.5-b | The import rules page is private and the agent cannot expose, rename or delete it (item 115). | `tests/db/import-rules.test.ts` → "refuses agent edits that expose, rename or delete the page" | db |
 | 3.5-c | Only an agent token opens the MCP tools. | `tests/db/auth.test.ts` → "acts as the agent user and never as an admin" | db |
+| 3.5-d | `find_work` says one, several or none, by title, other name or match spelling (HSA-314). | `tests/db/mcp-find-and-list.test.ts` → "find_work reports one, several or none, by title, other name and match spelling" | db |
+| 3.5-e | `find_source` finds a source by title, other name, key or Zotero key; a key matches whole (item 42). | `tests/db/mcp-find-and-list.test.ts` → "find_source finds a source by title, other name, key and Zotero key, and a key matches whole" | db |
+| 3.5-f | `list_changes` lists applied changes newest first, marks an undone change and an undo, and lists the open previews apart. | `tests/db/mcp-find-and-list.test.ts` → "lists applied changes newest first, marks an undone one and the undo, and lists open previews apart" | db |
+| 3.5-g | The server offers `preview_undo`, `find_work`, `find_source` and `list_changes`, and no tool named `undo`. | `tests/e2e/agent-mcp.spec.ts` → "tells a new client to read the import rules, serves them, and shows an edit at once" | e2e |
 
 ## 3.6 Bulk replay
 
@@ -496,6 +500,34 @@ that the shared save refuses a change to Robert Hunter's key. These rows are the
 | 4.2-m | A member's certainty and instruments change, and a removed member leaves no instrument row. | `tests/db/person-band-editors.test.ts` → "changes a member's certainty and instruments, then removes the member" | db |
 | 4.2-n | Both pages load without accessibility violations or sideways scroll, save, and list the change with Undo. | `tests/e2e/admin-person-band-editors.spec.ts` → "the person editor loads without violations, saves a change, and lists it with an Undo link" and "the band editor loads without violations, saves a change, and lists it with an Undo link" | e2e |
 | 4.2-o | The band form shows a message for a member with no person. | `tests/e2e/admin-person-band-editors.spec.ts` → "a member with no person is refused with a message" | e2e |
+
+## 4.3 Place and source editors, event kinds (HSA-314)
+
+The place editor (`/admin/places/[id]/edit`) and the source editor (`/admin/sources/[id]/edit`):
+plain forms on the one shared save (3.1) and the shared panel. A place that would sit inside itself
+is refused by save rule 19, and a linked source keeps its title and date by rule 22 (both kept in
+section 3.2). These rows are the rules the editors own.
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 4.3-a | The place editor sends only the kind and the parent that changed, with the place's `rev`; no change sends nothing. | `src/lib/places/place-edits.test.ts` → "sends only the kind and the parent that changed, with the place's rev; no change sends nothing" | unit |
+| 4.3-b | A name is renamed with its own `rev` and a new name goes after the latest. | `src/lib/places/place-edits.test.ts` → "renames a name with its own rev, and adds a name after the latest one" | unit |
+| 4.3-c | A removed name is deleted with its `rev`; a place with no name, or a blank name, is refused. | `src/lib/places/place-edits.test.ts` → "deletes a removed name with its rev, and refuses a place with no name or a blank name" | unit |
+| 4.3-d | The source editor sends only the fields that changed, with the source's `rev`. | `src/lib/sources/source-edits.test.ts` → "sends only the fields that changed, with the source's rev; no change sends nothing" | unit |
+| 4.3-e | A source linked to Zotero never sends its title, date or creators. | `src/lib/sources/source-edits.test.ts` → "never sends the title, the date or the creators of a source linked to Zotero" | unit |
+| 4.3-f | A source needs a title and a key; each content needs a work and whole numbers. | `src/lib/sources/source-edits.test.ts` → "asks for a title, a key, and a work and a whole number in each content" | unit |
+| 4.3-g | Content rows are created, updated and deleted, each update with its own `rev`. | `src/lib/sources/source-edits.test.ts` → "creates, updates and deletes content rows, each update with its own rev" | unit |
+| 4.3-h | A changed creator is a create at a new position and a delete, with no `rev`. | `src/lib/sources/source-edits.test.ts` → "changes a creator by a create at a new position and a delete, with no rev, because a creator has none" | unit |
+| 4.3-i | The place's kind, parent and names save in one change, read back the same, and one undo reverses them. | `tests/db/place-source-editors.test.ts` → "saves the kind, the parent and the names in one change, reads them back, and undoes them as one" | db |
+| 4.3-j | A place cannot sit inside itself at any depth: the save refuses it and writes nothing. | `tests/db/place-source-editors.test.ts` → "refuses a place that would sit inside itself, at any depth, and writes nothing" | db |
+| 4.3-k | A name no show uses is removed; a name a show uses is refused. | `tests/db/place-source-editors.test.ts` → "removes a name no show uses, and refuses to remove a name a show uses, in plain words" | db |
+| 4.3-l | A save of a place that changed since the form opened writes nothing. | `tests/db/place-source-editors.test.ts` → "returns both versions when the place changed since the form opened" | db |
+| 4.3-m | Every field of an unlinked source saves in one change, reads back the same, and one undo reverses it. | `tests/db/place-source-editors.test.ts` → "saves every field of a source with no Zotero link in one change, reads it back, and undoes it as one" | db |
+| 4.3-n | A creator changes by a new row at the end, and is removed. | `tests/db/place-source-editors.test.ts` → "changes a creator by a new row at the end, and removes one" | db |
+| 4.3-o | A linked source keeps title, date and creators read-only, saves its other fields, and the save refuses a forced title. | `tests/db/place-source-editors.test.ts` → "keeps the title, the date and the creators of a source linked to Zotero read-only, and saves its other fields" | db |
+| 4.3-p | The place and source pages load without accessibility violations or sideways scroll, save, and list the change with Undo. | `tests/e2e/admin-place-source-editors.spec.ts` → "the place editor loads without violations, saves a name, and lists the change with an Undo link" and "the source editor loads without violations, saves a title and a creator, and lists the change with an Undo link" | e2e |
+| 4.3-q | The place form shows a message for a place with no name; a linked source shows no title box; an unknown source ID is a 404. | `tests/e2e/admin-place-source-editors.spec.ts` → "the place editor refuses a place with no name, with a message", "a source linked to Zotero shows its title and date as read-only", "an unknown source ID is a 404" | e2e |
+| 4.3-r | The list pages offer event kinds and no show-group kinds (item 147). | `src/lib/lists/lists.test.ts` → "has a page for event kinds and none for show-group kinds (item 147)" | unit |
 
 ## Browser smoke set
 
