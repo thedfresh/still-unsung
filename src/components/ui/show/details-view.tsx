@@ -97,6 +97,7 @@ function Song({ row }: { row: DetailsRow }) {
         {row.aside && <span className="text-small text-body"> ({row.aside})</span>}
         <SourceMarks notes={row.sourceNotes} />
         <Segue row={row} />
+        {row.gap && <p className="mt-0.5 text-small text-body">{row.gap}</p>}
         <FactLines row={row} />
         {row.piece && <Reading id={row.id} piece={row.piece} />}
       </div>

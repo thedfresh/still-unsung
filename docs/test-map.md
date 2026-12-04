@@ -228,7 +228,9 @@ so that the copy detector finds no new copy.
 | 2.11-p | One count gives one answer on every page: song list and song page agree. | `tests/db/agreement.test.ts` → "the song list: the same times played, first and last as the song page" | db |
 | 2.11-q | Shows by a band: its own shows, and those where one of its sets played. | `tests/db/public-bands.test.ts` → "counts the shows of a band: its own, and those where one of its sets played" | db |
 | 2.11-r | Shows with a person: from the band's lineup on the date, less the shows the person missed. | `tests/db/public-bands.test.ts` → "counts a member from the band's lineup on the show's date, and drops a show where the member was absent" | db |
-| 2.11-s | Show stats: debut, last play, only play, a return after a gap of 50 or more. | — | |
+| 2.11-s | Show stats: debut, last play, only play, a return after a gap of 50 or more. | — (only the gap and debut are built: 2.11-x) | |
+| 2.11-x | The Details view: each counted song has its gap on its first segment, "first time" for a debut; a split song's later segment, a fragment, a quote, a soundcheck row and a canceled show have none. | `tests/db/show-stats.test.ts` | db |
+| 2.11-y | The Details gap equals the song page's gap for the same show and work. | `tests/db/agreement.test.ts` → "the Details view: the gap of a song at a show equals the song page's gap" | db |
 | 2.11-w | "Shows that weren't" (item 149): every public canceled, spurious and Hunter-absent show, in the show order, with its public notes; never a show of unknown status, a studio session, a private show or a show he sat out one set of. | `tests/db/shows-that-werent.test.ts` → "lists every public canceled, spurious and Hunter-absent show in the show order, with its public notes, and no other show" | db |
 
 ## 2.12 shows

@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { showStats, workPlays } from "@/lib/data/counting";
 import { getPublicShow } from "@/lib/data/public/show";
 import { listPublicShows } from "@/lib/data/public/show-list";
 import type { PublicSegment } from "@/lib/data/public/show-types";
@@ -69,5 +70,16 @@ describe("counting: one answer per count (HSA-292)", () => {
     expect([row?.plays, row?.first?.id, row?.last?.id]).toEqual([4, ...showIds(["yearOnly", "afterGap"])]);
     const later = await listPublicSongs(parseQuery(songListParamsSchema, { q: `Agreement Later ${fixture.tag}` }), db);
     expect(later.rows.find((one) => one.id === fixture.works.later)?.plays).toBe(1);
+  });
+
+  it("the Details view: the gap of a song at a show equals the song page's gap (HSA-266)", async () => {
+    for (const key of ["yearOnly", "early", "late", "afterGap"] as const) {
+      const stat = (await showStats(db, fixture.shows[key])).get(fixture.works.song);
+      const play = (await workPlays(db, fixture.works.song)).find((one) => one.showId === fixture.shows[key]);
+      expect(stat, key).toBeDefined();
+      expect([stat?.segmentId, stat?.gap, stat?.debut], key).toEqual([play?.segmentId, play?.gap, play?.debut]);
+    }
+    const page = await getPublicWorkPerformances(fixture.works.song, {}, db);
+    expect(page.rows.find((row) => row.show.id === fixture.shows.afterGap)?.gap).toBe(3);
   });
 });

@@ -70,6 +70,15 @@ export function gapText(gap: number | null): string {
   return `Gap: ${gap} ${gap === 1 ? "show" : "shows"}`;
 }
 
+/**
+ * The gap line of a row that has one (the Details view). "First time" is keyed on the debut, not on
+ * a null gap: a null gap that is not a debut says nothing. The words are `gapText`'s.
+ */
+export function gapLine(stat: { gap: number | null; debut: boolean }): string | null {
+  if (stat.debut) return gapText(null);
+  return stat.gap === null ? null : gapText(stat.gap);
+}
+
 /** "Played at 42 shows" for a row of the song list. */
 export function playsText(plays: number): string {
   return `Played at ${plays} ${plays === 1 ? "show" : "shows"}`;
