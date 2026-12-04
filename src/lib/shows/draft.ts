@@ -1,6 +1,6 @@
 import { draftOfSegment, draftOfShow, type Edit, type SegmentDraft, type ShowDraft } from "./edit-edits";
 import { allLineup, draftOfLineup, type DraftLineupEntry } from "./draft-lineup";
-import { draftOfVocals, type DraftVocal } from "./draft-vocals";
+import { allVocals, draftOfVocals, type DraftVocal } from "./draft-vocals";
 import type { EditAttached, EditChoice, SegmentLyrics, ShowEditData } from "./edit-types";
 
 /**
@@ -185,6 +185,7 @@ export interface Staleness {
   sets: number;
   segments: number;
   lineup: number;
+  vocals: number;
   notes: number;
 }
 
@@ -206,9 +207,10 @@ export function staleSince(base: DraftDoc, current: DraftDoc): Staleness | null 
     sets: differing(base.sets, current.sets, (s) => s.key, (s) => s.rev),
     segments: differing(segments(base), segments(current), (s) => s.key, (s) => s.rev),
     lineup: differing(allLineup(base), allLineup(current), (e) => e.key, (e) => e.rev),
+    vocals: differing(allVocals(base), allVocals(current), (v) => v.key, (v) => v.rev),
     notes: differing(base.notes, current.notes, (n) => n.key, (n) => n.noteRev),
   };
-  return found.show || found.bill || found.sets || found.segments || found.lineup || found.notes ? found : null;
+  return found.show || found.bill || found.sets || found.segments || found.lineup || found.vocals || found.notes ? found : null;
 }
 
 /** The words for a staleness: "2 segments and the show changed since this draft began". */
@@ -219,6 +221,7 @@ export function describeStaleness(s: Staleness): string {
     ...(s.sets ? [count(s.sets, "set", "sets")] : []),
     ...(s.bill ? [count(s.bill, "bill entry", "bill entries")] : []),
     ...(s.lineup ? [count(s.lineup, "lineup entry", "lineup entries")] : []),
+    ...(s.vocals ? [count(s.vocals, "vocal entry", "vocal entries")] : []),
     ...(s.notes ? [count(s.notes, "note", "notes")] : []),
     ...(s.show ? ["the show"] : []),
   ];

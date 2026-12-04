@@ -32,7 +32,7 @@ export const draftOfVocals = (entries: EditVocal[]): DraftVocal[] =>
   entries.map((entry) => ({ key: `vo-${entry.id}`, id: entry.id, rev: entry.rev, personId: entry.personId, personLabel: entry.personName, role: entry.role, removed: false }));
 
 /** Every vocal entry of the draft, with the segment that holds it. */
-const allVocals = (doc: DraftDoc): DraftVocal[] => doc.sets.flatMap((set) => set.segments.flatMap((segment) => segment.vocals ?? []));
+export const allVocals = (doc: DraftDoc): DraftVocal[] => doc.sets.flatMap((set) => set.segments.flatMap((segment) => segment.vocals ?? []));
 
 /** The entries the user has not taken away. */
 export const liveVocals = (segment: DraftSegment): DraftVocal[] => (segment.vocals ?? []).filter((vocal) => !vocal.removed);
@@ -56,8 +56,13 @@ export function addVocal(doc: DraftDoc, segmentKey: string, person: { id: number
 /** A new entry is dropped. A stored entry stays, marked removed, until the draft saves. */
 export const removeVocal = (doc: DraftDoc, segmentKey: string, key: string, removed = true): DraftDoc => withVocals(doc, segmentKey, (vocals) => dropOrMark(vocals, key, removed));
 
-export const setVocalRole = (doc: DraftDoc, segmentKey: string, key: string, role: string): DraftDoc =>
-  withVocals(doc, segmentKey, (vocals) => vocals.map((vocal) => (vocal.key === key ? { ...vocal, role } : vocal)));
+/** A song has one whole-song lead at most: another entry cannot become a second lead. */
+export function setVocalRole(doc: DraftDoc, segmentKey: string, key: string, role: string): DraftDoc {
+  const segment = doc.sets.flatMap((set) => set.segments).find((s) => s.key === segmentKey);
+  const lead = segment && leadOf(segment);
+  if (role === "LEAD" && lead && lead.key !== key) return doc;
+  return withVocals(doc, segmentKey, (vocals) => vocals.map((vocal) => (vocal.key === key ? { ...vocal, role } : vocal)));
+}
 
 /**
  * The lead vocal. A person: the lead entry gets that person, or a new entry is made. No person:
