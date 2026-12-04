@@ -24,10 +24,21 @@ export function hasFamily(kind: string): kind is AddressKind {
 /** The guide pages that live at a fixed address at the root instead of under `/guides/` (architecture 2.6, P17). */
 export const ROOT_GUIDE_SLUGS: ReadonlySet<string> = new Set(["about", "credits"]);
 
-/** The path of a record, or null when its type has no family or the record has no slug. */
-export function pathFor(kind: string, slug: string | null | undefined): string | null {
+/**
+ * The record types whose public page is built (HSA-43). The one list: a link to any other type
+ * renders as plain text, and the link follows when the type is added here, with no data change.
+ */
+export const BUILT_KINDS: readonly AddressKind[] = ["Show", "Work", "Place", "Band", "Person", "GuidePage"];
+
+/** The address of a record of any type with a path family, built or not; null with no family or no slug. For old paths and redirects only: a link uses `pathFor`. */
+export function addressOf(kind: string, slug: string | null | undefined): string | null {
   if (kind === "GuidePage" && slug && ROOT_GUIDE_SLUGS.has(slug)) return `/${slug}`;
   return hasFamily(kind) && slug ? `${FAMILIES[kind]}/${slug}` : null;
+}
+
+/** The path to link a record at, or null when its page is not built (`BUILT_KINDS`) or the record has no slug. */
+export function pathFor(kind: string, slug: string | null | undefined): string | null {
+  return (BUILT_KINDS as readonly string[]).includes(kind) ? addressOf(kind, slug) : null;
 }
 
 /** The full address of a path: the site's origin (`siteOrigin`, `src/lib/site-url.ts`) and the path. */

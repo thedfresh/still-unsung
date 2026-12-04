@@ -145,6 +145,9 @@ so that the copy detector finds no new copy.
 | 2.7-a | The chain of a place, from the outermost to the nearest. | `tests/db/public-places.test.ts` → "gives the chain from the outermost place to the nearest" | db |
 | 2.7-b | Counts roll up the tree: a venue, and the town, region and country around it. | `tests/db/public-places.test.ts` → "counts a venue's counted shows, and a town, region and country the shows inside them" | db |
 | 2.7-c | A place's names in order, each with its first and last show (item 81). | `tests/db/public-places.test.ts` → "gives each name's count, first and last show; a show with no name of its own uses the latest" | db |
+| 2.7-e | The pure walks: the chain nearest first, everything inside a place, and the walk stops at a loop. | `src/lib/places/tree.test.ts` → "gives the chain nearest first, everything inside a place, and stops at a loop" | unit |
+| 2.7-f | The roll-up adds a place's shows to every place above it, once each, also through a loop. | `src/lib/places/tree.test.ts` → "rolls the counts up: a place counts its own shows and the shows of every place inside it" | unit |
+| 2.7-g | One tree: admin and public counts differ only by the counting rule, on the admin record page and the public place page too. | `tests/db/agreement.test.ts` → "admin and public counts differ only by the counting rule: the canceled show at the venue" | db |
 
 | 2.7-d | A place list, and the place tree, hold only places with counted shows; a place with none still has its page. | `tests/db/bill-lines.test.ts` → "lists a place only when shows were counted at it or inside it, at every level of the tree" | db |
 
@@ -228,7 +231,9 @@ so that the copy detector finds no new copy.
 | 2.11-p | One count gives one answer on every page: song list and song page agree. | `tests/db/agreement.test.ts` → "the song list: the same times played, first and last as the song page" | db |
 | 2.11-q | Shows by a band: its own shows, and those where one of its sets played. | `tests/db/public-bands.test.ts` → "counts the shows of a band: its own, and those where one of its sets played" | db |
 | 2.11-r | Shows with a person: from the band's lineup on the date, less the shows the person missed. | `tests/db/public-bands.test.ts` → "counts a member from the band's lineup on the show's date, and drops a show where the member was absent" | db |
-| 2.11-s | Show stats: debut, last play, only play, a return after a gap of 50 or more. | — | |
+| 2.11-s | Show stats: debut, last play, only play, a return after a gap of 50 or more. | — (only the gap and debut are built: 2.11-x) | |
+| 2.11-x | The Details view: each counted song has its gap on its first segment, "first time" for a debut; a split song's later segment, a fragment, a quote, a soundcheck row and a canceled show have none. | `tests/db/show-stats.test.ts` | db |
+| 2.11-y | The Details gap equals the song page's gap for the same show and work. | `tests/db/agreement.test.ts` → "the Details view: the gap of a song at a show equals the song page's gap" | db |
 | 2.11-w | "Shows that weren't" (item 149): every public canceled, spurious and Hunter-absent show, in the show order, with its public notes; never a show of unknown status, a studio session, a private show or a show he sat out one set of. | `tests/db/shows-that-werent.test.ts` → "lists every public canceled, spurious and Hunter-absent show in the show order, with its public notes, and no other show" | db |
 
 ## 2.12 shows
@@ -356,7 +361,7 @@ so that the copy detector finds no new copy.
 | 17 | A credit on a passage names the passage's own work. | `tests/db/credit-passage.test.ts` → "refuses a passage from a different work" | db |
 | 18b | A match spelling belongs to one work only; a display version is a version of that work. | `tests/db/save-rules.test.ts` → "rule 18: refuses a match spelling on two works, and a display version of another work" | db |
 | 18 | A work's shown other names are among its other names. | `tests/db/work-names.test.ts` → "rejects a create with a shown name that is not an other name" | db |
-| 19 | No place sits inside itself, at any depth; a place keeps a name. | `tests/db/save-rules.test.ts` → "rule 19: refuses a place inside itself at any depth, and a place with no name" | db |
+| 19 | No place sits inside itself, at any depth (the place module's `chainOf`, on parents the save reads itself); a place keeps a name. | `tests/db/save-rules.test.ts` → "rule 19: refuses a place inside itself at any depth, and a place with no name" | db |
 | 19-db | The database refuses a place that is its own parent. | `tests/db/constraints.test.ts` → "a place cannot be its own parent" | db |
 | 20 | A note is attached to at least one record. | `tests/db/save-rules.test.ts` → "rule 20: refuses a note attached to no record" | db |
 | 21 | A list value in use cannot be deleted. | `tests/db/admin-lists.test.ts` → "counts the records that use a value, and refuses to delete it with a plain message" | db |
@@ -477,6 +482,9 @@ browser smoke rows for the band, person, place and song pages load it.
 | 4.0-c | Only a view with no search and no filter is indexed; a sort or a page does not matter. | `src/lib/lists/lists.test.ts` → "indexes a sorted or paged view, never a searched or filtered one" | unit |
 | 4.0-d | A repeated query key gives its first value; a bad value falls back to the default. | `src/lib/lists/lists.test.ts` → "reads the first value of a repeated key, and page 1 for a bad page number" | unit |
 | 4.0-e | Public pages never read the session: no public route, frame or footer imports a session reader (architecture 6.4). | `src/app/(public)/no-session.test.ts` → "never read the session: no public page, frame or footer imports a session reader" | unit |
+| 4.0-f | The menu and the sitemap link a list page only when it has a public record, and a guide page only when it is public with a body. | `tests/db/menu.test.ts` → "links a list page once it has a public record, and not for a private record" and "lists a guide page set public in the menu and the sitemap, and drops it when set private" | db |
+| 4.0-g | The menu and the sitemap read the same check (`pagesWithContent`). | `tests/db/menu.test.ts` → "is the one check that the menu and the sitemap read" | db |
+| 4.0-h | A link to a record type whose page is not built is plain text: `pathFor` gives null. | `src/lib/data/addresses/paths.test.ts` → "gives no link for a type whose page is not built, or a record with no slug" | unit |
 
 ## 4.1 Work editor (HSA-312)
 

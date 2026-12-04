@@ -45,9 +45,7 @@ export const EXCEPTIONS = {
   dateParts: [],
   rawSql: [
     "src/lib/data/health.ts",
-    "src/lib/data/places.ts",
     "src/lib/data/public/band-queries.ts",
-    "src/lib/data/public/place-queries.ts",
     "src/lib/data/public/show.ts",
   ],
   folderBoundaries: [

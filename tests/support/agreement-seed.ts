@@ -24,6 +24,10 @@ import { addSegment, addSet, addShow, entity, listValue, row, songWorkKind, type
  *
  * The later song is first heard before its debut: as a fragment in `fragment`, then quoted (a
  * public "quotes" reference) by the other song in `privateSet`; it debuts in `afterGap`.
+ *
+ * The places: a country › a city › a venue, all public. `early` and `canceled` are at the venue,
+ * `fragment` at the city itself. So the admin, which counts every show, gives the venue 2 and the
+ * city and the country 3; the public pages, which count the counted shows, give 1 and 2.
  */
 export type AgreementCase = "yearOnly" | "early" | "late" | "fragment" | "privateSegment" | "privateSet" | "canceled" | "canceledEmpty" | "afterGap";
 
@@ -49,12 +53,28 @@ export interface AgreementFixture {
   };
   /** The private set. */
   privateSet: number;
+  /** The place tree, by ID, and the slug of the city. */
+  places: { country: number; city: number; venue: number };
+  citySlug: string;
+}
+
+/** A public place with one public name. */
+async function addPlace(kind: string, parentId: number | null, name: string, slug: string): Promise<number> {
+  const id = await entity("PLACE");
+  await row("places", ["id", "placeKindId", "parentId", "slug"], [id, await listValue("place_kinds", "name", kind), parentId, slug]);
+  await row("place_names", ["id", "placeId", "name", "position"], [await entity("PLACE_NAME"), id, name, 1]);
+  return id;
 }
 
 export async function seedAgreement(): Promise<AgreementFixture> {
   const tag = randomBytes(4).toString("hex");
   const workKindId = await songWorkKind();
   const setTypeId = await row("set_types", ["name", "displayName"], [`set ${tag}`, ""], false);
+
+  const citySlug = `agreement-city-${tag}`;
+  const country = await addPlace("country", null, `Agreement Country ${tag}`, `agreement-country-${tag}`);
+  const city = await addPlace("city", country, `Agreement City ${tag}`, citySlug);
+  const venue = await addPlace("hall", city, `Agreement Hall ${tag}`, `agreement-hall-${tag}`);
 
   const workSlugs = { song: `agreement-song-${tag}`, other: `agreement-other-${tag}`, medley: `agreement-medley-${tag}`, later: `agreement-later-${tag}` };
   const work = async (title: string, slug: string) => {
@@ -89,12 +109,12 @@ export async function seedAgreement(): Promise<AgreementFixture> {
   const lateSong = await late.segment({ workId: works.song });
   await late.segment({ workId: works.other });
 
-  const early = await show("early", { date: [1979, 3, 10], timeLabel: "Early" });
+  const early = await show("early", { date: [1979, 3, 10], timeLabel: "Early", placeId: venue });
   const earlyFirst = await early.segment({ workId: works.song });
   await early.segment({ workId: works.other });
   const earlyReprise = await early.segment({ workId: works.song });
 
-  const fragmentShow = await show("fragment", { date: [1979, 4, 2] });
+  const fragmentShow = await show("fragment", { date: [1979, 4, 2], placeId: city });
   await fragmentShow.segment({ workId: works.other });
   const fragment = await fragmentShow.segment({ workId: works.song, extent: "FRAGMENT" });
   const laterFragment = await fragmentShow.segment({ workId: works.later, extent: "FRAGMENT" });
@@ -111,7 +131,7 @@ export async function seedAgreement(): Promise<AgreementFixture> {
   const privateSet = await addSet(privateSetShow.id, setTypeId, 2, false);
   const inPrivateSet = await addSegment(privateSet, "0001", { workId: works.song });
 
-  const canceled = await show("canceled", { date: [1979, 6, 6], status: "CANCELED" });
+  const canceled = await show("canceled", { date: [1979, 6, 6], status: "CANCELED", placeId: venue });
   await canceled.segment({ workId: works.song });
 
   const canceledEmpty = await show("canceledEmpty", { date: [1979, 7, 7], status: "CANCELED", withSet: false });
@@ -138,5 +158,7 @@ export async function seedAgreement(): Promise<AgreementFixture> {
     showSlugs: pick((s) => s.slug),
     segments: { earlyFirst, earlyReprise, lateSong, fragment, private: privateSegment, inPrivateSet, laterFragment, quoting },
     privateSet,
+    places: { country, city, venue },
+    citySlug,
   };
 }

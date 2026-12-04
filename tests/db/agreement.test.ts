@@ -1,4 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { showStats, workPlays } from "@/lib/data/counting";
+import { getEntityDetail } from "@/lib/data/entity-lists";
+import { placeCounts } from "@/lib/data/places";
+import { getPublicPlacePage } from "@/lib/data/public/place";
 import { getPublicShow } from "@/lib/data/public/show";
 import { listPublicShows } from "@/lib/data/public/show-list";
 import type { PublicSegment } from "@/lib/data/public/show-types";
@@ -69,5 +73,36 @@ describe("counting: one answer per count (HSA-292)", () => {
     expect([row?.plays, row?.first?.id, row?.last?.id]).toEqual([4, ...showIds(["yearOnly", "afterGap"])]);
     const later = await listPublicSongs(parseQuery(songListParamsSchema, { q: `Agreement Later ${fixture.tag}` }), db);
     expect(later.rows.find((one) => one.id === fixture.works.later)?.plays).toBe(1);
+  });
+
+  it("the Details view: the gap of a song at a show equals the song page's gap (HSA-266)", async () => {
+    for (const key of ["yearOnly", "early", "late", "afterGap"] as const) {
+      const stat = (await showStats(db, fixture.shows[key])).get(fixture.works.song);
+      const play = (await workPlays(db, fixture.works.song)).find((one) => one.showId === fixture.shows[key]);
+      expect(stat, key).toBeDefined();
+      expect([stat?.segmentId, stat?.gap, stat?.debut], key).toEqual([play?.segmentId, play?.gap, play?.debut]);
+    }
+    const page = await getPublicWorkPerformances(fixture.works.song, {}, db);
+    expect(page.rows.find((row) => row.show.id === fixture.shows.afterGap)?.gap).toBe(3);
+  });
+});
+
+// One place tree (HSA-274, architecture 2.7): the admin and the public pages roll the counts up
+// the same tree; they differ only in which shows the counting rule counts.
+describe("places: one tree, one roll-up (HSA-274)", () => {
+  it("admin and public counts differ only by the counting rule: the canceled show at the venue", async () => {
+    const { country, city, venue } = fixture.places;
+    const totals = (counts: Map<number, { total: number }>) => [venue, city, country].map((id) => counts.get(id)?.total);
+    // Every show: early and canceled at the venue, fragment at the city.
+    expect(totals(await placeCounts(db, "every"))).toEqual([2, 3, 3]);
+    // The counted shows: the canceled show does not count.
+    expect(totals(await placeCounts(db, "counted"))).toEqual([1, 2, 2]);
+
+    // The surfaces read the same answers: the admin record page and the public place page.
+    const admin = await getEntityDetail("places", city, db);
+    expect(admin?.facts.find(([label]) => label === "Shows here and inside")?.[1]).toMatchObject({ text: "3 shows" });
+    const page = await getPublicPlacePage(fixture.citySlug, 1, db);
+    expect([page?.totalShows, page?.directShows]).toEqual([2, 1]);
+    expect(page?.children.map((child) => [child.id, child.shows])).toEqual([[venue, 1]]);
   });
 });

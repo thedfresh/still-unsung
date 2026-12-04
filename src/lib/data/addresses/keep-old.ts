@@ -1,5 +1,5 @@
 import type { Tx } from "@/lib/data/changes/rows";
-import { hasFamily, pathFor } from "./paths";
+import { addressOf, hasFamily } from "./paths";
 
 /**
  * Keep the old path of a renamed record (architecture 2.6, "Old addresses never chain"). Call it
@@ -9,7 +9,7 @@ import { hasFamily, pathFor } from "./paths";
  */
 export async function keepOldPath(tx: Tx, type: string, id: number, oldSlug: unknown, newSlug: unknown): Promise<void> {
   if (!hasFamily(type) || typeof oldSlug !== "string" || oldSlug === newSlug) return;
-  const path = pathFor(type, oldSlug);
+  const path = addressOf(type, oldSlug);
   if (path) await tx.address.upsert({ where: { path }, create: { path, entityId: id }, update: { entityId: id } });
 }
 
@@ -22,7 +22,7 @@ export async function keepOldPath(tx: Tx, type: string, id: number, oldSlug: unk
  */
 export async function forwardToSurvivor(tx: Tx, type: string, loserId: number, loserSlug: unknown, survivorId: number): Promise<{ paths: string[]; made: string | null }> {
   const paths = (await tx.address.findMany({ where: { entityId: loserId }, select: { path: true }, orderBy: { id: "asc" } })).map((row) => row.path);
-  const own = typeof loserSlug === "string" && hasFamily(type) ? pathFor(type, loserSlug) : null;
+  const own = typeof loserSlug === "string" && hasFamily(type) ? addressOf(type, loserSlug) : null;
   const known = own ? await tx.address.findUnique({ where: { path: own }, select: { entityId: true } }) : null;
   // The current path has a row only after a rename: a path with no row is made here, and an undo removes it.
   const made = own && !known ? own : null;

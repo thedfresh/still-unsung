@@ -2,7 +2,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { groupsOfBands, type BandGroup } from "@/lib/band-group";
 import { countedShowIds, loadLineupFacts, setBandPairs, showsWithPlays } from "@/lib/data/counting";
 import { showIndex, type IndexedShow } from "@/lib/data/order";
-import { visiblePlacesInside } from "@/lib/data/places";
+import { publicPlacesInside, tree } from "@/lib/data/places";
 import { fallsOnDay, liesWithin, type PartialDateParts } from "@/lib/order/date-range";
 import { appearancesOf, showsByBand, type ShowFact } from "@/lib/people/appearances";
 import { publicBands, type PublicBand } from "./public-list-find";
@@ -87,7 +87,7 @@ export async function filterShows(db: PrismaClient, filter: ShowListFilter, know
   const base = index.shows.filter((show) => show.hasPage && (counted === null || counted.has(show.id)));
   const bandsOfShow = bandsOfShows(base, sets, bands);
   const [inPlaces, played, ofPeople] = await Promise.all([
-    filter.placeIds ? visiblePlacesInside(filter.placeIds, db) : null,
+    filter.placeIds ? tree(db).then((places) => publicPlacesInside(places, filter.placeIds ?? [])) : null,
     filter.workIds ? showsWithPlays(db, filter.workIds).then((ids) => new Set(ids)) : null,
     filter.who ? showsOfPeople(db, filter.who.personIds, base.map((show) => ({ ...show, isHunterBand: bands.get(show.bandId ?? -1)?.isHunterBand ?? false }))) : null,
   ]);

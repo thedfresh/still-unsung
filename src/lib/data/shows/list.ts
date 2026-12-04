@@ -2,7 +2,7 @@ import { cutPage } from "@/lib/lists/pages";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { orderedShowIds } from "@/lib/data/order";
-import { placeIdsInside } from "@/lib/data/places";
+import { insideOf, tree } from "@/lib/data/places";
 import { publicHref, type ShowsFilter } from "@/lib/record-links";
 import { shortDate } from "@/lib/data/wording";
 import { parseShowSearch } from "@/lib/shows/search";
@@ -72,7 +72,7 @@ export function showsWithWork(workId: number): Prisma.ShowWhereInput {
 async function filterWhere(filter: ShowsFilter, db: PrismaClient): Promise<Prisma.ShowWhereInput> {
   const and: Prisma.ShowWhereInput[] = [];
   if (filter.place !== undefined) {
-    and.push({ placeId: filter.direct ? filter.place : { in: await placeIdsInside(filter.place, db) } });
+    and.push({ placeId: filter.direct ? filter.place : { in: insideOf((await tree(db)).children, filter.place) } });
   }
   if (filter.band !== undefined) and.push({ bandId: filter.band });
   if (filter.work !== undefined) and.push(showsWithWork(filter.work));

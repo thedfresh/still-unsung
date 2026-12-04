@@ -1,4 +1,4 @@
-import { pathFor } from "../../src/lib/data/addresses/paths.ts";
+import { addressOf } from "../../src/lib/data/addresses/paths.ts";
 import { showPlaceFacts, type PlaceStep } from "../../src/lib/data/addresses/show-place.ts";
 import { baseSlug, planTies, slugFor, type ShowSlugFacts, type ShowTie, type SlugFacts, type SlugKind } from "../../src/lib/data/addresses/slugs.ts";
 import { orderedShowIds } from "../../src/lib/data/order/show-order.ts";
@@ -32,7 +32,7 @@ async function assign(kind: SlugKind, records: Pending[], held: Map<string, numb
   for (const record of records) {
     const isTaken = (slug: string) => {
       const holder = held.get(slug);
-      const owner = owners.get(pathFor(kind, slug) as string);
+      const owner = owners.get(addressOf(kind, slug) as string);
       return (holder !== undefined && holder !== record.id) || (owner !== undefined && owner !== record.id);
     };
     const slug = await slugFor(record.facts, isTaken);
@@ -76,12 +76,12 @@ async function showSlugs(ctx: Ctx, owners: Map<string, number>): Promise<void> {
       // A show of the group may take the slug that an old address of a group member holds.
       const isTaken = (slug: string) => {
         const holder = held.get(slug);
-        const owner = owners.get(pathFor("Show", slug) as string);
+        const owner = owners.get(addressOf("Show", slug) as string);
         return (holder !== undefined && holder !== record.id) || (owner !== undefined && owner !== record.id && !group.has(owner));
       };
       const wanted = planned.get(record.id) as string;
       const holderOf = (slug: string) => {
-        const holder = held.get(slug) ?? owners.get(pathFor("Show", slug) as string);
+        const holder = held.get(slug) ?? owners.get(addressOf("Show", slug) as string);
         return holder === undefined ? undefined : ties.get(holder);
       };
       const slug = isTaken(wanted) ? ((await slugFor(record.facts, isTaken, holderOf)) as string) : wanted;
