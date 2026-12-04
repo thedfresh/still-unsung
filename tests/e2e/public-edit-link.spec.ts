@@ -14,6 +14,11 @@ test.describe("the Edit link on a public page", () => {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByRole("link", { name: "Edit", exact: true })).toHaveCount(0);
+    // The role check answers a visitor with 200, never 401: behind staging's password a 401
+    // makes the browser drop the password and ask again on the next page.
+    const viewer = await request.get("/api/viewer");
+    expect(viewer.status()).toBe(200);
+    expect(await viewer.json()).toEqual({ role: null });
 
     // Signed in as admin: the same page shows the link to the band's editor.
     const admin = await seedSignedInUser("ADMIN");

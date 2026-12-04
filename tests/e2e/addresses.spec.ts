@@ -30,6 +30,11 @@ test.describe("addresses", () => {
     const missing = await request.get(`/songs/no-such-song-${tag}`, { maxRedirects: 0 });
     expect(missing.status()).toBe(404);
     expect(await missing.text()).toContain("Page not found");
+    // Behind an https proxy (nginx sends X-Forwarded-Proto) the proxy's rewrites stay inside the
+    // server: a 404 and a year page, not a 500.
+    const https = { "x-forwarded-proto": "https" };
+    expect((await request.get(`/songs/no-such-song-${tag}`, { headers: https, maxRedirects: 0 })).status()).toBe(404);
+    expect((await request.get("/shows/1977", { headers: https, maxRedirects: 0 })).status()).toBe(200);
     // The old site's bare indexes and its numeric show address: one 301 each.
     // A number above 2999 is never a year, and the tag keeps it apart from other runs.
     const oldId = String(3_000_000 + parseInt(tag, 16));
