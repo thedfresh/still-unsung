@@ -288,8 +288,8 @@ async function forwardAddresses(tx: Tx, edit: ParsedEdit, before: Row): Promise<
     return modelInfo(edit.type).entityKind ? await readDerived(tx, id) : null;
   }
   const links = await readDerived(tx, id);
-  const addresses = await forwardToSurvivor(tx, edit.type, id, before.slug, edit.mergeInto);
-  return { addresses, backlinkNotes: links?.backlinkNotes ?? [], backlinkGuidePages: links?.backlinkGuidePages ?? [], mergedInto: edit.mergeInto, ...(links?.entityCreatedAt ? { entityCreatedAt: links.entityCreatedAt } : {}) };
+  const { paths: addresses, made } = await forwardToSurvivor(tx, edit.type, id, before.slug, edit.mergeInto);
+  return { addresses, ...(made ? { madeAddress: made } : {}), backlinkNotes: links?.backlinkNotes ?? [], backlinkGuidePages: links?.backlinkGuidePages ?? [], mergedInto: edit.mergeInto, ...(links?.entityCreatedAt ? { entityCreatedAt: links.entityCreatedAt } : {}) };
 }
 
 type Indexed = Array<[number, ParsedEdit]>;
@@ -367,8 +367,9 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false } =
       throw mapDbError(err, index, edit);
     }
   }
-  // Rule 8 for places: a place's slug follows its latest name.
-  await named.follow(tx, items);
+  // Rule 8 for places: a place's slug follows its latest name. An undo restores the slug it stored,
+  // so it never sets one: a place that comes back keeps its own slug and its addresses.
+  if (!undo) await named.follow(tx, items);
   // The rules of architecture 3.2, once, after every edit, on the records the call touched: one
   // call can set the order of each show of a date, or add a place and its first name.
   const restored = new Set(undo ? items.map((item) => `${item.type} ${item.id}`) : []);

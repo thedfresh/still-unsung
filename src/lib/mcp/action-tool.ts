@@ -37,7 +37,7 @@ export function registerActionTool(server: McpServer, user: CurrentUser, run: (w
           throw new AppError("invalid_input", undefined, Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join(".") || "action", [issue.message]])));
         }
         const edits = await buildActionEdits(parsed.data);
-        const preview = await previewChanges(user, { evidence, edits });
+        const preview = await previewChanges(user, { evidence, edits, counted: 1 });
         return formatPreview(preview, pendingPreviewUrl(preview.changesetId));
       }),
   );

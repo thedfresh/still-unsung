@@ -12,6 +12,8 @@ export interface DerivedLinks {
   /** The notes and guide pages whose text linked to the record. */
   backlinkNotes: number[];
   backlinkGuidePages: number[];
+  /** For a merge: the loser's own path, which had no row until the merge made one. An undo removes it. */
+  madeAddress?: string;
   /** For a merge: the survivor that the addresses now point at. An undo points them back. */
   mergedInto?: number;
   /** When the record's shared `entities` row was made (ISO text). The restore creates a new row; an undo sets this back. */
@@ -41,6 +43,7 @@ export function derivedOf(detail: unknown): DerivedLinks | null {
     backlinkNotes: found.backlinkNotes ?? [],
     backlinkGuidePages: found.backlinkGuidePages ?? [],
     ...(found.mergedInto === undefined ? {} : { mergedInto: found.mergedInto }),
+    ...(found.madeAddress === undefined ? {} : { madeAddress: found.madeAddress }),
     ...(found.entityCreatedAt === undefined ? {} : { entityCreatedAt: found.entityCreatedAt }),
     ...(found.displayVersionId === undefined ? {} : { displayVersionId: found.displayVersionId }),
   };
@@ -66,6 +69,7 @@ export async function restoreDerived(tx: Tx, id: number, derived: DerivedLinks):
     // After a merge the addresses point at the survivor; after a plain delete, at nothing.
     await tx.address.updateMany({ where: { path: { in: derived.addresses }, entityId: derived.mergedInto ?? null }, data: { entityId: id } });
   }
+  if (derived.madeAddress !== undefined) await tx.address.deleteMany({ where: { path: derived.madeAddress, entityId: derived.mergedInto ?? null } });
   // The versions are back by now: the work points at its display version again.
   if (derived.displayVersionId !== undefined) await tx.work.updateMany({ where: { id }, data: { displayVersionId: derived.displayVersionId } });
   await rewriteTexts(tx, derived.backlinkNotes, derived.backlinkGuidePages);

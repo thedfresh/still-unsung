@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { draftOfData, type DraftDoc } from "./draft";
+import { addSegment, patchSegment } from "./draft-ops";
 import { buildChanges } from "./draft-changes";
 import {
   breakBefore,
   canJoinAbove,
   joinWithAbove,
   liveSets,
+  relocate,
+  removeRows,
+  restoreRow,
   stepRow,
 } from "./draft-moves";
 import type { EditAttached, EditSegment, ShowEditData } from "./edit-types";
@@ -103,3 +107,34 @@ describe("joining and deleting sets", () => {
     expect(changes.at(-1)?.key).toBe("set-21");
   });
 });
+
+describe("moves read the draft's current order, not its stored keys", () => {
+  const runsInto = (d: DraftDoc, key: string) => d.sets.flatMap((s) => s.segments).find((s) => s.key === key)?.values.joinsNext;
+  const joined = (d: DraftDoc, setKey: string, key: string) => patchSegment(d, setKey, key, { values: { ...d.sets.flatMap((s) => s.segments).find((s) => s.key === key)!.values, joinsNext: true } });
+
+  it("keeps an unrelated segue, moves twice in a row, and leaves a deleted row in place", () => {
+    // A move elsewhere does not clear the segue of a row before a new row.
+    const blank = doc().sets[0].segments[0].values;
+    const withNew = addSegment(doc(), "set-20", { kind: "end" }, blank, null);
+    const newKey = withNew.sets[0].segments.at(-1)!.key;
+    const tied = joined(withNew, "set-20", "seg-32");
+    expect(runsInto(relocate(tied, ["seg-34"], { setKey: "set-21", at: { kind: "before", key: "seg-33" } }), "seg-32")).toBe(true);
+    // A second move before the first row works, and so does a move to just before a new row.
+    const twice = relocate(relocate(doc(), ["seg-32"], { setKey: "set-20", at: { kind: "before", key: "seg-30" } }), ["seg-31"], { setKey: "set-20", at: { kind: "before", key: "seg-30" } });
+    expect(keysOf(twice, 0)).toEqual(["seg-32", "seg-31", "seg-30"]);
+    expect(keysOf(relocate(withNew, ["seg-30"], { setKey: "set-20", at: { kind: "before", key: newKey } }), 0)).toEqual(["seg-31", "seg-32", "seg-30", newKey]);
+    // A deleted row stays where it was, so Restore puts it back in its place.
+    const gone = removeRows(doc(), ["seg-30"]);
+    const moved = relocate(gone, ["seg-32"], { setKey: "set-20", at: { kind: "before", key: "seg-31" } });
+    expect(keysOf(restoreRow(moved, "seg-30"), 0)).toEqual(["seg-30", "seg-32", "seg-31"]);
+  });
+
+  it("stops a segue when a row steps inside its set, by the same plan", () => {
+    const tied = joined(doc(), "set-20", "seg-31");
+    // b ran into c; c steps up, so b is now last and runs into nothing.
+    const stepped = stepRow(tied, "seg-32", -1);
+    expect(keysOf(stepped, 0)).toEqual(["seg-30", "seg-32", "seg-31"]);
+    expect(runsInto(stepped, "seg-31")).toBe(false);
+  });
+});
+

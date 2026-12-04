@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
+import { previewChanges } from "@/lib/data/changes/preview";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { undoAsAdmin } from "@/lib/data/changes/undo";
 import { buildActionEdits, type CompoundAction } from "@/lib/data/compound/actions";
@@ -183,5 +184,16 @@ describe("split and join sets", () => {
     await db.set.update({ where: { id: t.encoreId }, data: { setTypeId: await typeId("Second set") } });
     await act({ action: "join_sets", setId: t.encoreId });
     expect((await db.set.findUniqueOrThrow({ where: { id: t.mainId }, include: { setType: true } })).setType.name).toBe("Set");
+  });
+
+  it("counts a move, split or join as one edit against the agent's cap", async () => {
+    const t = await build();
+    const row = await addUser({ email: "agent@example.test", role: "AGENT" });
+    const agent: CurrentUser = { id: row.id, email: "agent@example.test", name: null, role: "AGENT", via: "token" };
+    for (let i = 0; i < 60; i += 1) await db.segment.create({ data: { id: await entity("SEGMENT"), setId: t.mainId, sortKey: `m${String(i).padStart(2, "0")}`, delivery: "SPOKEN", summary: `Invented extra ${i}.` } });
+    const edits = await buildActionEdits({ action: "split_set", setId: t.mainId, beforeSegmentId: t.seg.b });
+    expect(edits.length).toBeGreaterThan(50);
+    expect((await previewChanges(agent, { evidence: own, edits })).warnings.join(" ")).toContain("The limit is 50");
+    expect((await previewChanges(agent, { evidence: own, edits, counted: 1 })).warnings).toEqual([]);
   });
 });

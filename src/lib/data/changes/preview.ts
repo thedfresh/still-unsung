@@ -30,6 +30,11 @@ export interface PreviewInput {
   evidence: unknown;
   edits: unknown;
   isPublic?: boolean;
+  /**
+   * How many edits the caller sent, for the agent's cap, when `edits` is a list a compound action
+   * built: one action is one edit, whatever number of edits it makes.
+   */
+  counted?: number;
 }
 
 /** A record that changed since it was read, with its stored values, for a form to show. */
@@ -126,7 +131,7 @@ export async function previewChanges(actor: Actor, input: PreviewInput): Promise
   const userId = actor.id;
   const db = getPrisma();
   // A delete may ask for its parts or a merge: expand it first, so the plan holds the whole list.
-  const sent = Array.isArray(input.edits) ? input.edits.length : 0;
+  const sent = input.counted ?? (Array.isArray(input.edits) ? input.edits.length : 0);
   const plan = await expandEdits(db as unknown as Tx, input.edits, path);
   const edits = parseEdits(plan, path);
   const evidence = parseEvidence(input.evidence);
@@ -138,7 +143,7 @@ export async function previewChanges(actor: Actor, input: PreviewInput): Promise
   let evidenceText = "";
   let warnings: string[] = [];
   let conflicts: PreviewConflict[] = [];
-  // The cap binds agents only, and counts the edits they sent: one delete with its parts is one edit.
+  // The cap binds agents only, and counts the edits they sent: one delete with its parts, or one compound action, is one edit.
   if (path === "MCP" && sent > MAX_EDITS) {
     return { ...base, evidence: "", warnings: [`The call has ${sent} edits. The limit is ${MAX_EDITS}. Split it into smaller calls.`] };
   }

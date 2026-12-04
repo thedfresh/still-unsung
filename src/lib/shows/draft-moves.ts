@@ -1,5 +1,5 @@
 import { newKey, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
-import { moveSegment, segmentSpots } from "./draft-ops";
+import { liveRows, segmentSpots } from "./draft-ops";
 import type { Placement } from "./edit-edits";
 import type { EditAttached, EditChoice } from "./edit-types";
 import { planMove, stoppedSegues, type Destination as PlanDestination, type SegmentRow } from "@/lib/compound/moves";
@@ -47,9 +47,13 @@ export function relocate(doc: DraftDoc, keys: Iterable<string>, to: Destination)
   const heads = headsOf(doc, keys);
   const toIndex = doc.sets.findIndex((s) => s.key === to.setKey);
   if (heads.length === 0 || toIndex < 0) return doc;
-  const all = doc.sets.flatMap((set, setId) => set.segments.filter(live).map((segment) => ({ setId, segment })));
+  // The stored sort keys of a draft are out of date (new rows have none, moved rows keep their old
+  // key). The plan reads the draft's current order instead: a made-up key (never all zeros, so a row can go first) from each row's place in
+  // its set. Deleted rows stay in the list, so they keep their place. The real keys come from
+  // `assignKeys` when the draft saves.
+  const all = doc.sets.flatMap((set, setId) => set.segments.map((segment, at) => ({ setId, segment, sortKey: String(at + 1).padStart(6, "0") })));
   const idOf = new Map(all.map((row, id) => [row.segment.key, id]));
-  const rows = all.map((row, id): SegmentRow => ({ id, setId: row.setId, sortKey: row.segment.sortKey, joinsNext: row.segment.values.joinsNext ? "RUNS_INTO" : "STOPS" }));
+  const rows = all.map((row, id): SegmentRow => ({ id, setId: row.setId, sortKey: row.sortKey, joinsNext: row.segment.values.joinsNext ? "RUNS_INTO" : "STOPS" }));
   const sets = new Map(doc.sets.map((_, setId) => [setId, rows.filter((row) => row.setId === setId)]));
   const place: PlanDestination = to.at.kind === "end" ? { setId: toIndex, at: "end" } : { setId: toIndex, at: to.at.kind, target: idOf.get(to.at.key) ?? -1 };
   let plan: ReturnType<typeof planMove>;
@@ -64,14 +68,11 @@ export function relocate(doc: DraftDoc, keys: Iterable<string>, to: Destination)
     ...doc,
     sets: doc.sets.map((set, setId) => ({
       ...set,
-      segments: [
-        ...(plan.order.get(setId) ?? []).map((id) => {
-          const segment = all[id].segment;
-          const placed = moving.has(segment.key) ? { ...segment, moved: true } : segment;
-          return stopped.has(id) ? { ...placed, values: { ...placed.values, joinsNext: false } } : placed;
-        }),
-        ...set.segments.filter((s) => s.removed),
-      ],
+      segments: (plan.order.get(setId) ?? []).map((id) => {
+        const segment = all[id].segment;
+        const placed = moving.has(segment.key) ? { ...segment, moved: true } : segment;
+        return stopped.has(id) && !segment.removed ? { ...placed, values: { ...placed.values, joinsNext: false } } : placed;
+      }),
     })),
   };
 }
@@ -97,7 +98,12 @@ export function stepRow(doc: DraftDoc, key: string, direction: -1 | 1): DraftDoc
   const set = setOfRow(doc, key);
   if (!set || !canStep(doc, key, direction)) return doc;
   const spots = segmentSpots(set.segments, key);
-  if (direction === -1 ? !spots.first : !spots.last) return moveSegment(doc, set.key, key, direction);
+  if (direction === -1 ? !spots.first : !spots.last) {
+    // Inside the set: past the next live row, by the same plan as every other move.
+    const rows = liveRows(set.segments);
+    const next = rows[rows.findIndex((s) => s.key === key) + direction];
+    return relocate(doc, [key], { setKey: set.key, at: { kind: direction === -1 ? "before" : "after", key: next.key } });
+  }
   const other = neighbourSet(doc, set, direction)!;
   if (direction === -1) return relocate(doc, [key], { setKey: other.key, at: { kind: "end" } });
   const first = other.segments.find(live);

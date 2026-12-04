@@ -22,12 +22,16 @@ export async function mergeEdits(tx: Tx, input: { type: string; loserId: number;
   const edits: RawEdit[] = [];
   // A place's names move first: a show keeps its name row, and the name must be at the survivor before the show points there.
   const referrers = [...referrersOf(type)].sort(([a], [b]) => Number(b === "PlaceName") - Number(a === "PlaceName"));
-  let nextName = type === "Place" ? (((await delegateOf(tx, "PlaceName").findFirst({ where: { placeId: survivorId }, orderBy: { position: "desc" } }))?.position as number | undefined) ?? -1) + 1 : 0;
+  // The loser's names go below the survivor's own, so its latest name, its public name and its slug stay.
+  const lowest = type === "Place" ? (((await delegateOf(tx, "PlaceName").findFirst({ where: { placeId: survivorId }, orderBy: { position: "asc" } }))?.position as number | undefined) ?? null) : null;
+  let nextName = 0;
   for (const [model, fields] of referrers) {
     // The evidence of a change is history: the save refuses the delete and says so.
     // A detail row with no version number is moved by the save itself (`repointDetailRows`).
     if (model === "Changeset" || !isUpdatable(model)) continue;
     const rows = await delegateOf(tx, model).findMany({ where: { OR: fields.map((field) => ({ [field]: loserId })) }, orderBy: model === "PlaceName" ? { position: "asc" } : { id: "asc" } });
+    // The names keep their order, just under the survivor's lowest one.
+    if (model === "PlaceName") nextName = lowest === null ? 0 : lowest - rows.length;
     for (const row of rows) {
       if (model === type && row.id === loserId) continue;
       // The survivor already has this outside ID: the loser's is a twin, and goes.
@@ -42,7 +46,7 @@ export async function mergeEdits(tx: Tx, input: { type: string; loserId: number;
       const keepName = type === "Place" && model === "Show" && row.placeNameId !== null ? { placeNameId: row.placeNameId } : {};
       // The survivor that pointed at the loser (a place inside its twin) takes the loser's own value.
       const values = Object.fromEntries(pointing.map((field) => [field, model === type && row.id === survivorId ? (loser![field] === survivorId ? null : loser![field]) : survivorId]));
-      // A place name takes the next free position of the survivor: the position is unique in a place.
+      // A place name takes a free position below the survivor's names: the position is unique in a place.
       const position = model === "PlaceName" ? { position: nextName++ } : {};
       edits.push({ op: "update", type: model, id: row.id, rev: row.rev, fields: { ...values, ...keepName, ...position } });
     }

@@ -29,8 +29,8 @@ export async function repointDetailRows(tx: Tx, from: number, type: string, lose
       if (refused) throw new AppError("invalid_input", `${model} ${String(row.id)} points at ${type} ${loserId}, and ${refused}`);
       const before = await readRow(tx, model, row.id as number);
       const moved: Record<string, unknown> = Object.fromEntries(fields.filter((field) => row[field] === loserId).map((field) => [field, survivorId]));
-      if (owner) moved.position = next++;
-      const same = Object.fromEntries(Object.entries({ ...row, ...moved }).filter(([name]) => !NOT_COMPARED.has(name)));
+      // The position is where a row stands, not what it is: a twin has the same person and role at any position.
+      const same = Object.fromEntries(Object.entries({ ...row, ...moved }).filter(([name]) => !NOT_COMPARED.has(name) && !(owner && name === "position")));
       const twin = await delegateOf(tx, model).findFirst({ where: { ...same, NOT: { id: row.id } }, select: { id: true } });
       const index = from + items.length;
       if (twin) {
@@ -38,6 +38,7 @@ export async function repointDetailRows(tx: Tx, from: number, type: string, lose
         items.push({ index, op: "delete", type: model, id: row.id as number, expectedRev: null, before, after: null });
         continue;
       }
+      if (owner) moved.position = next++;
       await delegateOf(tx, model).updateMany({ where: { id: row.id }, data: moved });
       items.push({ index, op: "update", type: model, id: row.id as number, expectedRev: null, before, after: await readRow(tx, model, row.id as number) });
     }

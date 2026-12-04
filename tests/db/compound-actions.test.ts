@@ -379,13 +379,26 @@ describe("merge", () => {
     const loser = await makePlace("loser");
     const showId = await entity("SHOW");
     await db.show.create({ data: { id: showId, dateYear: 1980, slug: "1980", showTypeId: await showTypeId(), placeId: loser.id, placeNameId: loser.names[0].id } });
+    // The loser has an old address, as after a rename.
+    await db.address.create({ data: { path: "/places/loser-old", entityId: loser.id } });
+    const places = async () => ({
+      slugs: (await db.place.findMany({ orderBy: { id: "asc" }, select: { id: true, slug: true } })),
+      addresses: await db.address.findMany({ orderBy: { path: "asc" }, select: { path: true, entityId: true } }),
+      names: (await db.placeName.findMany({ orderBy: { id: "asc" }, select: { id: true, placeId: true, position: true } })),
+    });
+    const first = await places();
     const row = await db.place.findUniqueOrThrow({ where: { id: loser.id } });
     const changesetId = await saved([{ op: "delete", type: "Place", id: loser.id, rev: row.rev, mergeInto: survivor.id }]);
     const merged = await db.show.findUniqueOrThrow({ where: { id: showId } });
     expect([merged.placeId, merged.placeNameId]).toEqual([survivor.id, loser.names[0].id]);
+    // The survivor keeps its slug and its latest name: the loser's names sit below its own.
+    expect((await db.place.findUniqueOrThrow({ where: { id: survivor.id } })).slug).toBe("survivor");
+    expect((await db.placeName.findFirstOrThrow({ where: { placeId: survivor.id }, orderBy: { position: "desc" } })).id).toBe(survivor.names[1].id);
     await undone(changesetId);
     const back = await db.show.findUniqueOrThrow({ where: { id: showId } });
     expect([back.placeId, back.placeNameId]).toEqual([loser.id, loser.names[0].id]);
+    // Both slugs, every address and every name position are as they were.
+    expect(await places()).toEqual(first);
   });
 
   it("refuses a source merge that would move the creators of a Zotero-linked source", async () => {
@@ -400,6 +413,24 @@ describe("merge", () => {
     const row = await db.source.findUniqueOrThrow({ where: { id: loser } });
     expect(await refusal([{ op: "delete", type: "Source", id: loser, rev: row.rev, mergeInto: survivor }])).toContain("linked to Zotero");
     expect(await db.source.count()).toBe(2);
+  });
+
+  it("merges a creator that both sources have once, whatever its position", async () => {
+    const make = async (key: string) => {
+      const id = await entity("SOURCE");
+      await db.source.create({ data: { id, key, title: key } });
+      return id;
+    };
+    const survivor = await make("invented-survivor");
+    const loser = await make("invented-loser");
+    await db.sourceCreator.create({ data: { sourceId: survivor, position: 1, name: "Invented Author", creatorType: "author" } });
+    await db.sourceCreator.createMany({ data: [{ sourceId: loser, position: 1, name: "Invented Author", creatorType: "author" }, { sourceId: loser, position: 2, name: "Invented Editor", creatorType: "editor" }] });
+    const row = await db.source.findUniqueOrThrow({ where: { id: loser } });
+    const changesetId = await saved([{ op: "delete", type: "Source", id: loser, rev: row.rev, mergeInto: survivor }]);
+    expect((await db.sourceCreator.findMany({ where: { sourceId: survivor }, orderBy: { position: "asc" } })).map((c) => c.name)).toEqual(["Invented Author", "Invented Editor"]);
+    await undone(changesetId);
+    expect(await db.sourceCreator.count({ where: { sourceId: loser } })).toBe(2);
+    expect(await db.sourceCreator.count({ where: { sourceId: survivor } })).toBe(1);
   });
 
   it("refuses to merge two records of different kinds or a record into itself", async () => {
