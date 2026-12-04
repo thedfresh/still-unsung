@@ -18,6 +18,14 @@ function clockWords(time: Date): string {
   return `${twelve}${minute === 0 ? "" : `:${String(minute).padStart(2, "0")}`} ${hour < 12 ? "AM" : "PM"}`;
 }
 
+/** A stored time as the show editor's box shows it: "20:30", and "24:00" for midnight at the end of the date. */
+export function clockText(time: Date): string {
+  const minutes = Math.round(time.getTime() / 60000);
+  if (minutes === MINUTES_IN_DAY) return "24:00";
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${two(Math.floor(minutes / 60) % 24)}:${two(minutes % 60)}`;
+}
+
 /**
  * The time of a show as a page prints it (item 95): the time only when it is confirmed, else the
  * label as the source states it ("Early"), else nothing. A label's default time is "possible", so

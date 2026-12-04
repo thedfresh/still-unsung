@@ -114,6 +114,18 @@ export function toggleAbsent(doc: DraftDoc, level: LineupLevel, person: { id: nu
   return addEntry(doc, level, person, true, []);
 }
 
+/** True when the draft marks the person absent at this level. The lineup section and "Did Hunter perform" both read it. */
+export const isAbsentAt = (doc: DraftDoc, level: LineupLevel, personId: number): boolean => entriesAt(doc, level).some((entry) => entry.personId === personId && entry.absent && !entry.removed);
+
+/**
+ * Mark the person absent at this level, or take the absence back, through `toggleAbsent`, so it
+ * is the same entry as a click in the lineup section. "Did Hunter perform: no" is Hunter's
+ * show-level absent entry (item 127); "yes" takes it away.
+ */
+export function setAbsent(doc: DraftDoc, level: LineupLevel, person: { id: number; label: string }, absent: boolean): DraftDoc {
+  return isAbsentAt(doc, level, person.id) === absent ? doc : toggleAbsent(doc, level, person);
+}
+
 /** Fill the lineup of a draft kept before the lineup existed, from the stored show. */
 export function fillLineup(doc: Omit<DraftDoc, "lineup"> & { lineup?: DraftLineupEntry[] }, stored: DraftDoc): DraftDoc {
   return {

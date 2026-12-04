@@ -1,54 +1,13 @@
-import { parsePartialDate } from "@/lib/partial-date";
 import type { Change, DraftDoc } from "./draft";
 import { isNewPerson, newPersonChangeKey, newPersonEdit, personValue } from "@/lib/people/new-person";
 import { lineupChanges, newPeopleInDraft, segmentPlaces } from "./draft-lineup";
+import { showChange } from "./draft-show";
 import { vocalChanges } from "./draft-vocals";
 import { positionsOf } from "./draft-positions";
 import { setChanges } from "./draft-segments";
 import { diffLines, word } from "./draft-words";
-import { textOrNull, type Edit, type ShowDraft } from "./edit-edits";
+import type { Edit } from "./edit-edits";
 import type { EditChoice } from "./edit-types";
-
-const dateText = (f: ShowDraft) => [f.year, f.month, f.day].map((p) => p.trim()).filter(Boolean).join("-") || null;
-const nobody = { year: null, month: null, day: null };
-
-/** The show's own fields: one update with the fields that changed. */
-function showChange(base: DraftDoc, work: DraftDoc): Change | null {
-  const [b, w] = [base.show, work.show];
-  const lines = diffLines([
-    ["Date", dateText(b.fields), dateText(w.fields)],
-    ["Date as written", textOrNull(b.fields.dateAsWritten), textOrNull(w.fields.dateAsWritten)],
-    ["Place", b.fields.placeId === null ? null : b.placeLabel, w.fields.placeId === null ? null : w.placeLabel],
-    ["Place name", b.placeNames.find((n) => n.id === b.fields.placeNameId)?.label ?? null, w.placeNames.find((n) => n.id === w.fields.placeNameId)?.label ?? null],
-    ["Billed as", textOrNull(b.fields.billedAs), textOrNull(w.fields.billedAs)],
-    ["Band", b.fields.bandId === null ? null : b.bandLabel, w.fields.bandId === null ? null : w.bandLabel],
-    ["Status", word(b.fields.status), word(w.fields.status)],
-  ]);
-  if (lines.length === 0 && JSON.stringify(b.fields) === JSON.stringify(w.fields)) return null;
-  const change: Change = { key: "show", kind: "changed", title: "The show", lines, edits: [], needs: [] };
-  const parsed = parsePartialDate(w.fields.year, w.fields.month, w.fields.day);
-  if (!parsed.ok) return { ...change, error: parsed.error };
-  if (w.fields.placeId !== b.fields.placeId && w.fields.placeId !== null && w.fields.placeNameId === null) {
-    return { ...change, error: "Pick one of the place's names." };
-  }
-  const baseParsed = parsePartialDate(b.fields.year, b.fields.month, b.fields.day);
-  const values = (f: ShowDraft, date: { year: number | null; month: number | null; day: number | null }): Record<string, unknown> => ({
-    dateYear: date.year,
-    dateMonth: date.month,
-    dateDay: date.day,
-    dateAsWritten: textOrNull(f.dateAsWritten),
-    placeId: f.placeId,
-    placeNameId: f.placeId === null ? null : f.placeNameId,
-    billedAs: textOrNull(f.billedAs),
-    bandId: f.bandId,
-    status: f.status,
-  });
-  const next = values(w.fields, parsed.date);
-  const old = values(b.fields, baseParsed.ok ? baseParsed.date : nobody);
-  const fields = Object.fromEntries(Object.entries(next).filter(([name, value]) => value !== old[name]));
-  if (Object.keys(fields).length === 0) return null;
-  return { ...change, edits: [{ op: "update", type: "Show", id: work.showId, rev: base.showRev, fields }] };
-}
 
 /**
  * The people the draft makes (item 152): one change for each, first in the list, so the lineup

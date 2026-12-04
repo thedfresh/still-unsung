@@ -5,6 +5,7 @@ import { addGuest } from "./draft-lineup";
 import { rebaseAfterSave } from "./draft-rebase";
 import { addVocal, setLead, setVocalRole } from "./draft-vocals";
 import type { EditSegment, ShowEditData } from "./edit-types";
+import { editShowExtras } from "./test-objects";
 
 const segment: EditSegment = {
   id: 30, rev: 1, sortKey: "a", number: "1", workId: 4, workTitle: "Song", delivery: null, extent: "COMPLETE", joinsNext: false, portionNote: null, summary: null,
@@ -15,6 +16,7 @@ const show = (seg: Partial<EditSegment> = {}, lineup: ShowEditData["lineup"] = [
   bill: [], lineup, lineupBands: [], instruments: [],
   sets: [{ id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "Set", band: null, incompleteReasonId: null, lineup: [], segments: [{ ...segment, ...seg }] }],
   notes: [], setTypes: [{ id: 1, label: "Set" }], incompleteReasons: [], defaultWorkKindId: null, publicHref: null, legacy: null,
+  ...editShowExtras(),
 });
 const guest = (id: number, personId: number, personName: string) => ({ id, rev: 1, personId, personName, absent: false, sings: false, certainty: "CONFIRMED", instruments: [] });
 const build = (base: ReturnType<typeof draftOfData>, work: ReturnType<typeof draftOfData>) => buildChanges(base, work, [{ id: 1, label: "Set" }]);

@@ -112,7 +112,7 @@ there. Add the row in the ticket that builds the module.
 | Show time: a label's default time, and the order a date needs where shows tie on time (save rule 5) | `src/lib/data/shows/show-times.ts` (`defaultMinutes`; `orderTies`, pure; `findOrderTies`, called by rule 5 of the save-rules module and by the legacy import). Runs under Node too, for the import | `tests/db/show-times.test.ts`; `scripts/import-legacy/rules.test.ts` |
 | Same event: the other shows with a show's event name, in its year and in other years (item 147; there is no show group or event record) | `src/lib/data/shows/same-event.ts` (`sameEvent`, from the show index, which carries `eventName`; no query of its own; the year test is `liesWithin` of `src/lib/order/date-range.ts`). The event's words are `eventLabel` of the labels module | `tests/db/same-event.test.ts` |
 | Address: the path of a record, what a public path answers (record, one 301, 410, date range, not found), the slug of a record, and the old path kept when a slug changes | `src/lib/data/addresses/` (`pathFor` and `urlFor` in `paths.ts`, no database; `resolve` in `resolve.ts`, on `visibleWhere` and the `Address` table; `slugFor` in `slugs.ts`, the one slug rule, no database, used by the save and by the legacy import's `step-slugs.ts`; `followSlug` in `follow.ts`, which `writeEdits` calls when a show's date or label or a record's name changes, and `place-slugs.ts` for a place's names; `keepOldPath` in `keep-old.ts`, in the same transaction as a slug change). `parseEdits` refuses a typed slug. `pathFor` builds only the types in `BUILT_KINDS` (the one list of built pages); any other type, such as a source, gets null and renders as plain text. `addressOf` builds the address of any type with a family, for old paths and redirects only. `publicHref` in `src/lib/record-links.ts` is `pathFor` under its old name. The proxy (`src/proxy.ts`) answers every record page, old address and placeholder through `resolve`: also the old numeric show address (after the year, so a year stays a year), the bare old indexes (one 301 to the lists), the old beta page (301 home) and design page (410), and a 410 with the removed page as its body. The about and credits guide pages have fixed paths at the root (`ROOT_GUIDE_SLUGS`) | `src/lib/data/addresses/paths.test.ts`, `slugs.test.ts`; `tests/db/addresses.test.ts`, `tests/db/slugs.test.ts`; `tests/db/import-legacy.test.ts` |
-| Wording: how a stored value reads (dates, certainty, delivery, extent, cut marks, counts, summaries, citations, passages) | `src/lib/data/wording/` (`dates.ts`: `dateWords`, `publicDate`, `isoDateText`, `dateInWords`, `shortDate`, `certaintyNote`; `times.ts`: `timeText`, the confirmed time or the label; `shows.ts`, `review.ts`, `citations.ts`, `passages.ts`, `songs.ts`, `places.ts`, `people.ts`; `lists.ts`: `matchCountText`, `membershipText`, `showSpanText`; `show-page.ts`: the Show view's section titles, the Stats labels and the stage-talk lead `talkLead`). Each phrasing is written once. Pure: no database | `src/lib/data/wording/shows.test.ts`, `songs.test.ts`, `passages.test.ts`, `times.test.ts`; lint (rule identifiers: the show-status and extent values only here and in the counting folders and the listed files) |
+| Wording: how a stored value reads (dates, certainty, delivery, extent, cut marks, counts, summaries, citations, passages) | `src/lib/data/wording/` (`dates.ts`: `dateWords`, `publicDate`, `isoDateText`, `dateInWords`, `shortDate`, `certaintyNote`; `times.ts`: `timeText`, the confirmed time or the label, and `clockText`, the stored time in the show editor's box (`20:30`, `24:00`); `shows.ts`, `review.ts`, `citations.ts`, `passages.ts`, `songs.ts`, `places.ts`, `people.ts`; `lists.ts`: `matchCountText`, `membershipText`, `showSpanText`; `show-page.ts`: the Show view's section titles, the Stats labels and the stage-talk lead `talkLead`). Each phrasing is written once. Pure: no database | `src/lib/data/wording/shows.test.ts`, `songs.test.ts`, `passages.test.ts`, `times.test.ts`; lint (rule identifiers: the show-status and extent values only here and in the counting folders and the listed files) |
 | Labels: what a record is called, the name a show used for its place, the place line with its chain, the show title, the record card | `src/lib/data/labels/` (`placeNameUsed`; `placeLine` with `placeChain` in `place-chain.ts`; `showLabelOf`; `showTitle`, `showDateLine`, `eventLabel`; `recordCard`, which links through `pathFor` of the addresses module; `workTitleWithWriters` and `listTitles` in `work-title.ts`: where a song is picked from a list of matches, a title that another work shares adds the writers' last names or "traditional". Only `matchNames` of the search module and the public song list call them; setlists and record pages keep the plain title; `writerKind` in the same file: who wrote a work, for the song list's filter) | `src/lib/data/labels/labels.test.ts`; `tests/db/public-show.test.ts`; `tests/db/same-title.test.ts` |
 | Membership: who is in the lineup, who sang | `src/lib/membership/` (pure: `membersOn` in `members.ts`: the band's members on a date, which the public show page's `buildLineup` and the show editor's `readLineups` both call, and `entryRole`: an entry's role as member, guest or absent; `inheritedLineup` (`inherited.ts`: the people a song inherits from the band, the show and the set, which the show editor's `inheritedAt` calls); `lineupState`, `inLineup` and `memberCovers` for the lineup, in which Hunter is a member of every show of his own bands whatever his member dates say; `singersOf` for who sang: the segment's vocal entries, else the work's default singer when in the lineup, else Hunter). `src/lib/data/membership/` reads what the rules need (`defaultSingersOf`), gives a show page its derived singers (`singersForSegment`) and a person's "sang" list (`sangAt`). `singersByWork` (`work-singers.ts`) gives the song list's "who sang it" filter (default singers and vocal entries). `appearancesOf` (`src/lib/people/appearances.ts`) and the show page's `buildLineup` both call `memberCovers`; `loadLineupFacts` (counting module) reads the lineup entries | `src/lib/membership/lineup.test.ts`, `members.test.ts`, `inherited.test.ts`, `singers.test.ts`; `src/lib/people/appearances.test.ts`; `tests/db/membership.test.ts` |
 | Text: Markdown and wikilinks on public pages. A link to a public record goes to its address today; a private, missing or unknown target is plain words | `src/lib/data/text/` (`renderText` and `resolveLinks` in `render.ts`, on `visibleWhere`, `orderedShowIds` and `pathFor`; `replaceWikilinks` and `wikilinksOf` in `rewrite.ts`, no database). The component `PublicText` (`src/components/ui/public-text.tsx`) is the one way a public page shows a note or page text; `MarkdownBody` with `links` makes a Markdown link live | `src/lib/data/text/rewrite.test.ts`; `tests/db/text.test.ts` |
@@ -253,7 +253,10 @@ forms and list pages, and each copy drifted.
 
 - **Partial dates** (`src/lib/partial-date.ts`): a date may have a year only, a year and month,
   or a full date. One type, one Zod schema and one formatter for display. Never fill a missing
-  month or day with 1 in a stored or displayed date. (review: R7)
+  month or day with 1 in a stored or displayed date. `parseDateText` reads one typed date box
+  (`1980-02-04`, `1980-02`, `1980`, or a range `1980-02-04 to 1980-02-06`, also `to 06`); the end
+  of a range must come after its start (`startKey` of the range rule). `dateTextOf` writes a
+  stored date and end back into the box. (test: `src/lib/partial-date.test.ts`; review: R7)
 - **Show order** (HSA-270, HSA-291). One order for every show, in code
   (`src/lib/data/order/show-order.ts`). No database view holds it and no ordinal exists. A Prisma
   read sorts with `orderedShowIds()`. Rows in memory sort with `compareShows`. Anything that needs
@@ -729,14 +732,33 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   ticked changes, made again when a tick changes. Save applies that preview as one changeset;
   unticked changes stay in the draft (`draft-rebase.ts` brings the
   draft up to date after a partial save). A version conflict shows per change through
-  `SaveProblems` and the draft stays. The parts are the show fields (a partial date from
-  `src/lib/partial-date.ts`, place and place name, band, billed as, status), the bill, the sets
+  `SaveProblems` and the draft stays. The parts are the show fields (see *The show's own facts*
+  below; place and place name, band, billed as, status), the bill, the sets
   (add, set type, reorder), the segments (**one row each, typed from the keyboard**, see below; add at the end or after another segment; edit
   work, delivery, extent including aborted, segue, portion note and summary; move) and the
   show's notes. `src/lib/shows/draft-ops.ts` holds what the editor does to the draft, as pure
   functions. A moved segment changes only its own `sortKey`. A spoken segment hides extent and portion. A work picker shows each work's variants.
   `RecordPicker` searches by name through `searchPickerAction`, which is read-only and ADMIN only.
   (test: `tests/db/show-editor.test.ts` including the MCP preview of a draft's edits)
+- **The show's own facts** (S8, HSA-334). `showChange` (`src/lib/shows/draft-show.ts`) builds the
+  one update of the show from the fields that differ from the stored show, so a value set and set
+  back, or the same date typed another way, is no change. **Date:** one box read by
+  `parseDateText` of the partial-date helper; it writes `dateYear/Month/Day` and
+  `dateEndYear/Month/Day`. `datePreview` shows under the box how the show's page will read the
+  date (`publicDate` of the wording module), or what is wrong. "Date as written" stays. The "date
+  not certain" tick sets `dateCertainty` (off: confirmed; on: probable or possible). **Time**
+  (item 95, amended): the label, the scheduled time with how sure, and the order on the date. The
+  save's rule 5 refuses two shows on one date with the same time, or none, and no distinct orders;
+  the form shows its words. The box takes 00:00 to 23:59: the shared save cannot write 24:00 yet
+  (Prisma stores it as 00:00), so a stored 24:00 stays as it is until the box changes. **Show
+  type**, **status**, and the **public mark** through `publicMarkField` of the visibility module.
+  **Did Hunter perform:** "no" is Hunter's absent show-level `LineupEntry` (item 127), the entry
+  the lineup section marks. `setAbsent` and `isAbsentAt` (`src/lib/shows/draft-lineup.ts`) are the
+  one way both controls read and write it, so they always agree. `getShowEditData` finds Hunter by
+  `HUNTER_KEY`. How sure writes `hunterParticipationCertainty`. A draft kept before the one date box
+  opens with its three boxes as one (`fillShowFields`). (test: `src/lib/partial-date.test.ts`,
+  `src/lib/shows/draft-show.test.ts`, `tests/db/show-editor.test.ts`,
+  `tests/e2e/admin-show-facts.spec.ts`)
 - **Lineup of the show and of a set** (HSA-233, data-model item 84). The editor never types the
   band's members: `readLineups` (`src/lib/data/shows/edit-lineup.ts`, one query) reads them for
   the show's band and each set's band on the show's stored date, through `membersOn` of the

@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import { draftOfData, type DraftDoc } from "./draft";
+import { buildChanges } from "./draft-changes";
+import { isAbsentAt, setAbsent, toggleAbsent } from "./draft-lineup";
+import { datePreview, fillShowFields, parseClock } from "./draft-show";
+import type { ShowDraft } from "./edit-edits";
+import type { EditLineupEntry, EditShowFacts, ShowEditData } from "./edit-types";
+import { editShowExtras } from "./test-objects";
+
+// The show's own facts in the editor (S8). Invented data only.
+
+const HUNTER = { id: 99, label: "Robert Hunter" };
+const show = (facts: Partial<EditShowFacts> = {}, lineup: EditLineupEntry[] = []): ShowEditData => ({
+  id: 1, rev: 4, title: "Show", year: 1980, month: 2, day: 4, dateAsWritten: null, place: null, placeNameId: null, billedAs: null, band: null, status: "TOOK_PLACE",
+  bill: [], lineup, lineupBands: [], instruments: [], sets: [], notes: [], setTypes: [], incompleteReasons: [], defaultWorkKindId: null, publicHref: null, legacy: null,
+  ...editShowExtras(facts),
+});
+const open = (data = show()) => draftOfData(data);
+const edit = (doc: DraftDoc, patch: Partial<ShowDraft>): DraftDoc => ({ ...doc, show: { ...doc.show, fields: { ...doc.show.fields, ...patch } } });
+const changesOf = (base: DraftDoc, work: DraftDoc) => buildChanges(base, work, []);
+const fieldsOf = (base: DraftDoc, work: DraftDoc) => {
+  const [change] = changesOf(base, work);
+  expect(change?.error).toBeUndefined();
+  return change?.edits[0]?.fields;
+};
+
+describe("the one date box", () => {
+  it("starts from the stored date and range, and writes the start and end parts", () => {
+    const stored = open(show({ endYear: 1980, endMonth: 2, endDay: 6 }));
+    expect(stored.show.fields.date).toBe("1980-02-04 to 1980-02-06");
+    expect(fieldsOf(stored, edit(stored, { date: "1980-02" }))).toEqual({ dateDay: null, dateEndYear: null, dateEndMonth: null, dateEndDay: null });
+    const base = open();
+    expect(fieldsOf(base, edit(base, { date: "1980-02-04 to 06" }))).toEqual({ dateEndYear: 1980, dateEndMonth: 2, dateEndDay: 6 });
+    expect(fieldsOf(base, edit(base, { date: "" }))).toEqual({ dateYear: null, dateMonth: null, dateDay: null });
+  });
+
+  it("shows how the date reads on the page, with its doubt, or says what is wrong", () => {
+    const fields = open().show.fields;
+    expect(datePreview(fields)).toEqual({ text: "February 4, 1980" });
+    expect(datePreview({ ...fields, date: "1980-02-04 to 1980-02-06", dateCertainty: "PROBABLE" })).toEqual({ text: "February 4, 1980 to February 6, 1980 (probable)" });
+    expect(datePreview({ ...fields, date: "1980" })).toEqual({ text: "1980" });
+    expect(datePreview({ ...fields, date: "", dateAsWritten: "spring 1980" })).toEqual({ text: "spring 1980 (date as written)" });
+    expect(datePreview({ ...fields, date: "Feb 4" })).toEqual({ error: expect.stringMatching(/Type the date as/) });
+  });
+
+  it("blocks the change with the reason when the box cannot be read", () => {
+    const base = open();
+    const [change] = changesOf(base, edit(base, { date: "1980-02-31" }));
+    expect(change.error).toBe("That day does not exist in that month.");
+  });
+});
+
+describe("the other show facts", () => {
+  it("writes each field that differs, in the shape of the shared save", () => {
+    const base = open();
+    const work = edit(base, {
+      dateCertainty: "POSSIBLE",
+      timeLabel: " Late ",
+      scheduledTime: "9:30",
+      scheduledTimeCertainty: "PROBABLE",
+      orderOnDate: "2",
+      showTypeId: 2,
+      publicMark: false,
+      hunterCertainty: "PROBABLE",
+    });
+    const [change] = changesOf(base, work);
+    expect(change.edits).toEqual([
+      {
+        op: "update",
+        type: "Show",
+        id: 1,
+        rev: 4,
+        fields: {
+          dateCertainty: "POSSIBLE",
+          timeLabel: "Late",
+          scheduledTime: "09:30",
+          scheduledTimeCertainty: "PROBABLE",
+          orderOnDate: 2,
+          showTypeId: 2,
+          isPublic: false,
+          hunterParticipationCertainty: "PROBABLE",
+        },
+      },
+    ]);
+    expect(change.lines.map((line) => line.field)).toEqual(["How sure of the date", "Time label", "Scheduled time", "How sure of the time", "Order on the date", "Who sees it", "How sure of Hunter's part"]);
+  });
+
+  it("counts a change only when the value differs from the stored show", () => {
+    const base = open(show({ timeLabel: "Early", scheduledTime: "20:00", orderOnDate: 1 }));
+    const there = edit(base, { date: "1981", timeLabel: "Late", scheduledTime: "21:00", orderOnDate: "3", publicMark: false, showTypeId: 2, dateCertainty: "PROBABLE", hunterCertainty: "POSSIBLE" });
+    expect(changesOf(base, there)).toHaveLength(1);
+    // Set back by hand, and the same values typed another way: no change at all.
+    const back = edit(there, { date: "1980-2-4", timeLabel: " Early", scheduledTime: "20:00", orderOnDate: "1", publicMark: true, showTypeId: 1, dateCertainty: "CONFIRMED", hunterCertainty: "CONFIRMED" });
+    expect(changesOf(base, back)).toEqual([]);
+  });
+
+  it("refuses a time or an order it cannot store, and leaves a stored 24:00 alone", () => {
+    expect(parseClock("")).toEqual({ ok: true, time: null });
+    expect(parseClock("23:59")).toEqual({ ok: true, time: "23:59" });
+    expect(parseClock("24:00")).toEqual({ ok: false, error: expect.stringMatching(/24:00/) });
+    expect(parseClock("8pm")).toEqual({ ok: false, error: expect.stringMatching(/20:30/) });
+    const base = open();
+    expect(changesOf(base, edit(base, { orderOnDate: "0" }))[0].error).toMatch(/whole number from 1/);
+    const midnight = open(show({ timeLabel: "Midnight", scheduledTime: "24:00", scheduledTimeCertainty: "POSSIBLE" }));
+    expect(fieldsOf(midnight, edit(midnight, { scheduledTimeCertainty: "CONFIRMED" }))).toEqual({ scheduledTimeCertainty: "CONFIRMED" });
+  });
+
+  it("names the show type by its label in the review", () => {
+    const base = open();
+    const work = { ...base, show: { ...base.show, showTypeLabel: "Private party", fields: { ...base.show.fields, showTypeId: 2 } } };
+    expect(changesOf(base, work)[0].lines).toEqual([{ field: "Show type", before: "Public performance", after: "Private party" }]);
+  });
+});
+
+describe("did Hunter perform (item 127)", () => {
+  const stored: EditLineupEntry = { id: 70, rev: 2, personId: HUNTER.id, personName: HUNTER.label, absent: true, sings: false, certainty: "CONFIRMED", instruments: [] };
+
+  it("no is Hunter's absent show-level entry, the same entry the lineup section toggles", () => {
+    const base = open();
+    const no = setAbsent(base, "show", HUNTER, true);
+    expect(isAbsentAt(no, "show", HUNTER.id)).toBe(true);
+    expect(changesOf(base, no).map((c) => [c.key, c.edits[0].fields])).toEqual([["lu-new1", { showId: 1, personId: HUNTER.id, absent: true, sings: false, certainty: "CONFIRMED" }]]);
+    // The lineup section's click on the same person takes it back: yes again, no change.
+    const back = toggleAbsent(no, "show", HUNTER);
+    expect(isAbsentAt(back, "show", HUNTER.id)).toBe(false);
+    expect(changesOf(base, back)).toEqual([]);
+    // Saying no twice is still one entry.
+    expect(setAbsent(no, "show", HUNTER, true)).toBe(no);
+  });
+
+  it("yes removes a stored absent entry, and no again keeps it", () => {
+    const base = open(show({}, [stored]));
+    expect(isAbsentAt(base, "show", HUNTER.id)).toBe(true);
+    const yes = setAbsent(base, "show", HUNTER, false);
+    expect(changesOf(base, yes).map((c) => [c.kind, c.edits[0].op, c.edits[0].type])).toEqual([["removed", "delete", "LineupEntry"]]);
+    expect(changesOf(base, setAbsent(yes, "show", HUNTER, true))).toEqual([]);
+  });
+});
+
+describe("a draft kept before the one date box", () => {
+  it("opens with the three boxes as one, and the other facts from the stored show", () => {
+    const stored = open(show({ endYear: 1980, endMonth: 2, endDay: 6, timeLabel: "Late" }));
+    const fields = { year: "1980", month: "2", day: "4", dateAsWritten: "", placeId: null, placeNameId: null, billedAs: "Billed", bandId: null, status: "TOOK_PLACE" };
+    const old = { ...stored, show: { placeLabel: null, placeNames: [], bandLabel: null, fields } } as unknown as DraftDoc;
+    const filled = fillShowFields(old, stored);
+    expect(filled.show.fields).toEqual({ ...stored.show.fields, billedAs: "Billed" });
+    expect(filled.show.showTypeLabel).toBe("Public performance");
+    expect(fillShowFields(stored, stored)).toBe(stored);
+  });
+});

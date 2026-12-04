@@ -10,6 +10,7 @@ import { describeStaleness, draftOfData, editsOf, marksOf, staleSince, toggleCha
 import { buildChanges } from "@/lib/shows/draft-changes";
 import { fillLineup } from "@/lib/shows/draft-lineup";
 import { rebaseAfterSave } from "@/lib/shows/draft-rebase";
+import { fillShowFields } from "@/lib/shows/draft-show";
 import type { ShowEditData } from "@/lib/shows/edit-types";
 import { recordDraftKey } from "@/lib/validation/drafts";
 
@@ -58,7 +59,9 @@ function useOpened(show: ShowEditData, kept: unknown) {
     const found = keptOf(kept, show.id);
     if (!found) return null;
     const stored = draftOfData(show);
-    return { ...found, base: fillLineup(found.base, stored), work: fillLineup(found.work, stored) };
+    // A draft kept before the one date box opens with its other show facts filled from the stored show.
+    const fill = (doc: DraftDoc) => fillShowFields(fillLineup(doc, stored), stored);
+    return { ...found, base: fill(found.base), work: fill(found.work) };
   });
   const [docs, setDocs] = useState<Docs>(() => start ?? { base: draftOfData(show), work: draftOfData(show) });
   const [choice, setChoice] = useState<EvidenceChoice>(start?.choice ?? OWN_KNOWLEDGE);

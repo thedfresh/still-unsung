@@ -14,6 +14,9 @@ export interface EditorApi {
   /** The kind of change of each record that differs from the stored one, by key. */
   marks: ReadonlyMap<string, ChangeKind>;
   setTypes: EditChoice[];
+  showTypes: EditChoice[];
+  /** Robert Hunter's person record, for "Did Hunter perform"; null when the archive has none. */
+  hunter: EditChoice | null;
   incompleteReasons: EditChoice[];
   /** The bands whose members the lineup section shows, and the instruments an entry can pick. */
   lineupBands: EditLineupBand[];

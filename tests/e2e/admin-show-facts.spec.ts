@@ -1,0 +1,95 @@
+import { randomBytes } from "node:crypto";
+import { expect, test } from "../support/e2e";
+import { expectCleanPage } from "../support/clean-page";
+import { query, seedSignedInUser } from "../support/auth-fixtures";
+import { entity } from "../support/show-builder";
+
+// S8: the show's own facts in the show editor: one date box with a live preview, the time, the
+// order on the date, the show type, the public mark and "Did Hunter perform". Invented data only.
+// The editor is for desktop widths.
+
+/** Robert Hunter's person record, found by his key, made once when the database has none. */
+async function hunter(): Promise<{ id: number; name: string }> {
+  const found = await query<{ id: number; name: string }>(`SELECT id, name FROM people WHERE key = 'robert-hunter'`);
+  if (found.length > 0) return found[0];
+  const id = await entity("PERSON");
+  await query(`INSERT INTO people (id, name, key, "updatedAt") VALUES ($1, 'Robert Hunter', 'robert-hunter', now()) ON CONFLICT (key) DO NOTHING`, [id]);
+  return (await query<{ id: number; name: string }>(`SELECT id, name FROM people WHERE key = 'robert-hunter'`))[0];
+}
+
+async function seedShow() {
+  const tag = randomBytes(4).toString("hex");
+  const type = async (name: string) => (await query<{ id: number }>(`INSERT INTO show_types (name) VALUES ($1) RETURNING id`, [name]))[0].id;
+  const showType = await type(`Concert ${tag}`);
+  const otherType = await type(`Party ${tag}`);
+  const showId = await entity("SHOW");
+  await query(`INSERT INTO shows (id, "dateYear", "dateMonth", "dateDay", "showTypeId", "updatedAt") VALUES ($1, 1980, 11, 14, $2, now())`, [showId, showType]);
+  return { showId, otherType, otherName: `Party ${tag}`, hunter: await hunter() };
+}
+
+test.describe("the show's own facts in the show editor", () => {
+  test.beforeEach(async ({ context, baseURL }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "The show editor is for desktop widths.");
+    const admin = await seedSignedInUser("ADMIN");
+    await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
+  });
+
+  test("sets the date range with a live preview, the time, the type, the public mark and Hunter's absence, and saves them", async ({ page }) => {
+    const seeded = await seedShow();
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    const form = page.getByRole("region", { name: "The show", exact: true });
+
+    // One date box; the preview says how the page will read it, or what is wrong.
+    const date = form.getByRole("textbox", { name: /^Date \(1980-02-04/ });
+    await expect(date).toHaveValue("1980-11-14");
+    await expect(form.getByText("On the page: November 14, 1980")).toBeVisible();
+    await date.fill("1980-13");
+    await expect(form.getByText(/whole number from 1 to 12/)).toBeVisible();
+    await date.fill("1980-11-14 to 16");
+    await form.getByRole("checkbox", { name: "Date not certain" }).check();
+    await form.getByRole("combobox", { name: "How sure is the date" }).selectOption("POSSIBLE");
+    await expect(form.getByText("On the page: November 14, 1980 to November 16, 1980 (possible)")).toBeVisible();
+
+    await form.getByRole("combobox", { name: /^Time label/ }).fill("Late");
+    await form.getByRole("textbox", { name: /^Scheduled time/ }).fill("22:30");
+    await form.getByRole("combobox", { name: "How sure is the time" }).selectOption("PROBABLE");
+    await form.getByRole("textbox", { name: /^Order on the date/ }).fill("2");
+    await form.getByRole("combobox", { name: "Show type" }).selectOption(String(seeded.otherType));
+    await form.getByRole("checkbox", { name: /^Public/ }).uncheck();
+
+    // "No" is Hunter's absent entry in the lineup for the show: the lineup section shows it, and takes it back.
+    const lineup = page.getByRole("region", { name: "Lineup for the show" });
+    await form.getByRole("radio", { name: "No" }).check();
+    await lineup.getByRole("button", { name: `Back at this show: ${seeded.hunter.name}` }).click();
+    await expect(form.getByRole("radio", { name: "Yes" })).toBeChecked();
+    await form.getByRole("radio", { name: "No" }).check();
+    await expect(lineup.getByRole("button", { name: `Back at this show: ${seeded.hunter.name}` })).toBeVisible();
+    await form.getByRole("combobox", { name: "How sure about Hunter's part" }).selectOption("PROBABLE");
+    await expectCleanPage(page);
+
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await page.getByRole("button", { name: "Save 2 changes" }).click();
+    const stored = () =>
+      query<Record<string, unknown>>(
+        `SELECT s."dateEndDay", s."dateCertainty"::text AS "dateCertainty", s."timeLabel", s."scheduledTime"::text AS "scheduledTime",
+                s."scheduledTimeCertainty"::text AS "timeCertainty", s."orderOnDate", s."showTypeId", e."isPublic",
+                s."hunterParticipationCertainty"::text AS "hunterCertainty"
+           FROM shows s JOIN entities e ON e.id = s.id WHERE s.id = $1`,
+        [seeded.showId],
+      );
+    await expect.poll(async () => (await stored())[0].dateEndDay).toBe(16);
+    expect((await stored())[0]).toEqual({
+      dateEndDay: 16,
+      dateCertainty: "POSSIBLE",
+      timeLabel: "Late",
+      scheduledTime: "22:30:00",
+      timeCertainty: "PROBABLE",
+      orderOnDate: 2,
+      showTypeId: seeded.otherType,
+      isPublic: false,
+      hunterCertainty: "PROBABLE",
+    });
+    const absent = await query(`SELECT 1 FROM lineup_entries WHERE "showId" = $1 AND "personId" = $2 AND absent`, [seeded.showId, seeded.hunter.id]);
+    expect(absent).toHaveLength(1);
+  });
+});

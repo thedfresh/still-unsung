@@ -1,8 +1,11 @@
 "use client";
 
 import { RecordPicker } from "@/components/admin/record-picker";
+import { isAbsentAt, setAbsent } from "@/lib/shows/draft-lineup";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
-import { FIELD, INPUT, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
+import { CERTAINTY, Choices } from "./choice-select";
+import { CHOICE, CHOICE_INPUT, FIELD, INPUT, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
+import { DateFields, TimeFields } from "./show-time-fields";
 
 const STATUS = [
   ["TOOK_PLACE", "Took place"],
@@ -11,9 +14,12 @@ const STATUS = [
   ["UNKNOWN", "Not known"],
 ] as const;
 
-/** The show's own fields: date, place and its name, band, billed as, status. They write into the draft. */
+/**
+ * The show's own fields: date and time, place and its name, billed as, band, show type, status,
+ * the public mark and whether Hunter performed. They write into the draft.
+ */
 export function ShowFieldsForm() {
-  const { doc, update, marks } = useEditor();
+  const { doc, update, marks, showTypes } = useEditor();
   const { fields: draft, placeNames: names, placeLabel, bandLabel } = doc.show;
   const mark = marks.get("show");
   const set = (patch: Partial<ShowDraft>) => update((d) => ({ ...d, show: { ...d.show, fields: { ...d.show.fields, ...patch } } }));
@@ -24,27 +30,8 @@ export function ShowFieldsForm() {
         The show
       </h2>
       <MarkWord kind={mark} />
-      <fieldset className="flex flex-col gap-2">
-        <legend className="font-semibold">Date (leave out what is not known)</legend>
-        <div className="flex flex-wrap gap-3">
-          <label className={FIELD}>
-            Year
-            <input inputMode="numeric" value={draft.year} onChange={(e) => set({ year: e.target.value })} className={`${INPUT} max-w-24`} />
-          </label>
-          <label className={FIELD}>
-            Month
-            <input inputMode="numeric" value={draft.month} onChange={(e) => set({ month: e.target.value })} className={`${INPUT} max-w-20`} />
-          </label>
-          <label className={FIELD}>
-            Day
-            <input inputMode="numeric" value={draft.day} onChange={(e) => set({ day: e.target.value })} className={`${INPUT} max-w-20`} />
-          </label>
-        </div>
-        <label className={FIELD}>
-          Date as written (optional)
-          <input value={draft.dateAsWritten} onChange={(e) => set({ dateAsWritten: e.target.value })} className={INPUT} />
-        </label>
-      </fieldset>
+      <DateFields draft={draft} set={set} />
+      <TimeFields draft={draft} set={set} />
       <RecordPicker
         kind="place"
         label="Place"
@@ -91,15 +78,57 @@ export function ShowFieldsForm() {
         onChange={(choice) => update((d) => ({ ...d, show: { ...d.show, bandLabel: choice?.label ?? null, fields: { ...d.show.fields, bandId: choice?.id ?? null } } }))}
       />
       <label className={FIELD}>
-        Status
-        <select value={draft.status} onChange={(e) => set({ status: e.target.value })} className={INPUT}>
-          {STATUS.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
+        Show type
+        <select
+          value={draft.showTypeId}
+          onChange={(e) => {
+            const id = Number(e.target.value);
+            const label = showTypes.find((type) => type.id === id)?.label ?? null;
+            update((d) => ({ ...d, show: { ...d.show, showTypeLabel: label, fields: { ...d.show.fields, showTypeId: id } } }));
+          }}
+          className={INPUT}
+        >
+          {showTypes.map((type) => (
+            <option key={type.id} value={type.id}>
+              {type.label}
             </option>
           ))}
         </select>
       </label>
+      <Choices label="Status" options={STATUS} value={draft.status} onChange={(status) => set({ status })} />
+      <label className={CHOICE}>
+        <input type="checkbox" className={CHOICE_INPUT} checked={draft.publicMark} onChange={(e) => set({ publicMark: e.target.checked })} />
+        Public: readers can see this show on the site
+      </label>
+      <HunterFields draft={draft} set={set} />
     </section>
+  );
+}
+
+/**
+ * "Did Hunter perform": no is Hunter's absent entry in the lineup for the show (item 127), the
+ * same entry the lineup section marks, so the two always agree. How sure writes item 65.
+ */
+function HunterFields({ draft, set }: { draft: ShowDraft; set: (patch: Partial<ShowDraft>) => void }) {
+  const { doc, update, pending, hunter } = useEditor();
+  if (!hunter) return <p>Did Hunter perform: the archive has no person record for Robert Hunter yet.</p>;
+  const absent = isAbsentAt(doc, "show", hunter.id);
+  const choose = (performed: boolean) => update((d) => setAbsent(d, "show", hunter, !performed));
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="font-semibold">Did Hunter perform?</legend>
+      <div className="flex flex-wrap gap-4">
+        <label className={CHOICE}>
+          <input type="radio" name="hunter-performed" className={CHOICE_INPUT} disabled={pending} checked={!absent} onChange={() => choose(true)} />
+          Yes
+        </label>
+        <label className={CHOICE}>
+          <input type="radio" name="hunter-performed" className={CHOICE_INPUT} disabled={pending} checked={absent} onChange={() => choose(false)} />
+          No
+        </label>
+      </div>
+      <p>No marks Hunter absent in the lineup for the show. The show page then says &ldquo;Hunter did not perform at this show&rdquo;, and the show is not counted in the totals.</p>
+      <Choices label="How sure about Hunter's part" options={CERTAINTY} value={draft.hunterCertainty} onChange={(hunterCertainty) => set({ hunterCertainty })} />
+    </fieldset>
   );
 }

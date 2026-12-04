@@ -6,12 +6,35 @@ import type {
   PublicSet,
   PublicShow,
 } from "@/lib/data/public/show-types";
+import type { EditShowFacts, ShowEditData } from "./edit-types";
 
 /**
  * Invented public-layer objects for the unit tests of the show page's rules (`*.test.ts` next to
  * this file). No database, and no page imports it.
  */
 let nextId = 1000;
+
+/** The show editor's facts of an invented show (S8): a single date, public, no time, Hunter's part confirmed. */
+export function editShowExtras(over: Partial<EditShowFacts> = {}): Pick<ShowEditData, "facts" | "showTypes" | "hunter"> {
+  return {
+    facts: {
+      endYear: null,
+      endMonth: null,
+      endDay: null,
+      dateCertainty: "CONFIRMED",
+      timeLabel: null,
+      scheduledTime: null,
+      scheduledTimeCertainty: "CONFIRMED",
+      orderOnDate: null,
+      showTypeId: 1,
+      publicMark: true,
+      hunterCertainty: "CONFIRMED",
+      ...over,
+    },
+    showTypes: [{ id: 1, label: "Public performance" }, { id: 2, label: "Private party" }],
+    hunter: { id: 99, label: "Robert Hunter" },
+  };
+}
 
 export function segment(over: Partial<PublicSegment> = {}): PublicSegment {
   const id = over.id ?? (nextId += 1);

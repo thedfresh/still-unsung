@@ -38,7 +38,7 @@ export function ShowEditor({ show, recent, kept }: { show: ShowEditData; recent:
   }));
   const count = draft.changes.length;
   return (
-    <EditorProvider value={{ doc: draft.doc, update: draft.update, marks: draft.marks, setTypes: show.setTypes, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, pending: draft.busy, fail: draft.fail, focus }}>
+    <EditorProvider value={{ doc: draft.doc, update: draft.update, marks: draft.marks, setTypes: show.setTypes, showTypes: show.showTypes, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, pending: draft.busy, fail: draft.fail, focus }}>
       <div className="flex flex-col gap-6">
         {draft.restored && count > 0 ? (
           <Message tone="info">
