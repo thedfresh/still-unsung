@@ -78,6 +78,19 @@ export function fallsOnDay(row: { dateMonth: number | null; dateDay: number | nu
   return row.dateMonth === month && row.dateDay === day;
 }
 
+/**
+ * The one rule for a record's own date range (`date*` to `dateEnd*`; save rule 25, HSA-338): the
+ * end starts after the whole start is over. "1980-02-04 to 1980-02-06" and "1980 to 1981" are
+ * ranges; "1980-02-06 to 1980-02-04", the one-day "1980-02-04 to 1980-02-04" and "1980 to
+ * 1980-06" are not. True when either side has no year: an end with no year is no end. The show
+ * editor's date box, the other record editors and the save all ask this.
+ */
+export function endFollowsStart(start: PartialDateParts, end: PartialDateParts): boolean {
+  const first = startKey(end);
+  const last = endKey(start);
+  return first === null || last === null || first > last;
+}
+
 /** True when the range from `from` to `to` is empty: it ends before it starts. */
 export function endsBeforeStart(from: PartialDateParts, to: PartialDateParts): boolean {
   const low = startKey(from);

@@ -28,10 +28,12 @@ describe("the one date box", () => {
   it("starts from the stored date and range, and writes the start and end parts", () => {
     const stored = open(show({ endYear: 1980, endMonth: 2, endDay: 6 }));
     expect(stored.show.fields.date).toBe("1980-02-04 to 1980-02-06");
-    expect(fieldsOf(stored, edit(stored, { date: "1980-02" }))).toEqual({ dateDay: null, dateEndYear: null, dateEndMonth: null, dateEndDay: null });
+    // A changed date writes all six parts, so no part of the old date stays.
+    const none = { dateEndYear: null, dateEndMonth: null, dateEndDay: null };
+    expect(fieldsOf(stored, edit(stored, { date: "1980-02" }))).toEqual({ dateYear: 1980, dateMonth: 2, dateDay: null, ...none });
     const base = open();
-    expect(fieldsOf(base, edit(base, { date: "1980-02-04 to 06" }))).toEqual({ dateEndYear: 1980, dateEndMonth: 2, dateEndDay: 6 });
-    expect(fieldsOf(base, edit(base, { date: "" }))).toEqual({ dateYear: null, dateMonth: null, dateDay: null });
+    expect(fieldsOf(base, edit(base, { date: "1980-02-04 to 06" }))).toEqual({ dateYear: 1980, dateMonth: 2, dateDay: 4, dateEndYear: 1980, dateEndMonth: 2, dateEndDay: 6 });
+    expect(fieldsOf(base, edit(base, { date: "" }))).toEqual({ dateYear: null, dateMonth: null, dateDay: null, ...none });
   });
 
   it("shows how the date reads on the page, with its doubt, or says what is wrong", () => {
@@ -50,6 +52,16 @@ describe("the one date box", () => {
     expect(fieldsOf(base, edit(base, { billedAs: "Invented Band" }))).toEqual({ billedAs: "Invented Band" });
     const [change] = changesOf(base, edit(base, { date: "1980-02-04 to 1980-02-03" }));
     expect(change.error).toMatch(/^The end of the range must come after its start/);
+  });
+
+  it("writes every date part, or the order, when a box that held such a value changes", () => {
+    const base = open(show({ endYear: 1980, endMonth: 2, endDay: 4, orderOnDate: 0 }));
+    // The stored end is a real number, not the box's stand-in "none": the fix clears it.
+    expect(fieldsOf(base, edit(base, { date: "1980-02-04" }))).toEqual({ dateYear: 1980, dateMonth: 2, dateDay: 4, dateEndYear: null, dateEndMonth: null, dateEndDay: null });
+    expect(fieldsOf(base, edit(base, { orderOnDate: "" }))).toEqual({ orderOnDate: null });
+    // A readable stored date typed another way is still no change.
+    const plain = open();
+    expect(changesOf(plain, edit(plain, { date: "1980-2-4" }))).toEqual([]);
   });
 
   it("blocks the change with the reason when the box cannot be read", () => {

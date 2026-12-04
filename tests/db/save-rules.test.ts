@@ -1,6 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
+import { MODEL } from "@/lib/content-access";
 import { ruleReport } from "@/lib/data/rules";
+import { DATE_RANGE_TYPES } from "@/lib/data/rules/record-rules";
 import { getPrisma } from "@/lib/db";
 import { applyChanges, previewChanges, previewUndo } from "../support/agent-writes";
 import { resetDatabase } from "../support/reset-database";
@@ -193,6 +195,31 @@ describe("the save rules (architecture 3.2)", () => {
     await takes([cite("SHOW_SETLIST", setId)]);
   });
 
+  it("rule 25: refuses a date range whose end does not come after its whole start, on every record with a range", async () => {
+    // Every type with a range in the schema is in the rule's list.
+    const ranged = Object.entries(MODEL.models).filter(([, info]) => "dateEndYear" in info.fields).map(([type]) => type);
+    expect(Object.keys(DATE_RANGE_TYPES).sort()).toEqual(ranged.sort());
+    const words = "has a date range whose end does not come after its start";
+    const workKindId = await songWorkKind();
+    const range = (start: number[], end: number[]) => ({ dateYear: start[0], dateMonth: start[1] ?? null, dateDay: start[2] ?? null, dateEndYear: end[0], dateEndMonth: end[1] ?? null, dateEndDay: end[2] ?? null });
+    // A work: an end before the start, a one-day range, an end inside a year-only start.
+    for (const [start, end] of [[[1980, 2, 6], [1980, 2, 4]], [[1980, 2, 4], [1980, 2, 4]], [[1980], [1980, 6]]]) {
+      await refuses([{ op: "create", type: "Work", fields: { title: "Invented Song", workKindId, ...range(start, end) } }], words);
+    }
+    await takes([{ op: "create", type: "Work", fields: { title: "Invented Song", workKindId, ...range([1980], [1981]) } }]);
+    // A band membership: a lineup entry at band level.
+    const bandId = (await db.band.create({ data: { id: await entity("BAND"), name: "Invented Band" } })).id;
+    const member = { op: "create", type: "LineupEntry", fields: { bandId, personId: await person("invented-member") } };
+    await refuses([{ ...member, fields: { ...member.fields, ...range([1977, 5, 1], [1977, 5, 1]) } }], words);
+    await takes([{ ...member, fields: { ...member.fields, ...range([1977, 5, 1], [1977, 5, 2]) } }]);
+    // A show: an update that sends only the end is checked against the stored start.
+    const showId = await addShow({ slug: "1984-03-02", year: 1984, month: 3, day: 2 });
+    await refuses([{ op: "update", type: "Show", id: showId, rev: 1, fields: { dateEndYear: 1984, dateEndMonth: 3 } }], `Show ${showId} ${words}`);
+    await takes([{ op: "update", type: "Show", id: showId, rev: 1, fields: { dateEndYear: 1984, dateEndMonth: 3, dateEndDay: 3 } }]);
+    // A source.
+    await refuses([{ op: "create", type: "Source", fields: { title: "An Invented Zine", key: "invented-zine", ...range([1985, 4], [1985, 4]) } }], words);
+  });
+
   it("says a rule the database holds in plain words", async () => {
     const showId = await addShow({ slug: "1982-01-01", year: 1982, month: 1, day: 1 });
     const bandId = (await db.band.create({ data: { id: await entity("BAND"), name: "Invented Band" } })).id;
@@ -208,7 +235,7 @@ describe("the save rules (architecture 3.2)", () => {
     const clean = await ruleReport(db);
     // The seed's people and source have no slug: only the save and the import's slug step set one.
     expect(clean.filter((row) => row.breaks !== null && row.breaks.length > 0).map((row) => row.number)).toEqual([8]);
-    expect(clean.map((row) => row.number)).toEqual(Array.from({ length: 24 }, (_, i) => i + 1));
+    expect(clean.map((row) => row.number)).toEqual(Array.from({ length: 25 }, (_, i) => i + 1));
     const { id: placeId } = await place(["Invented Club"]);
     const showId = await addShow({ slug: "1983-02-04", year: 1983, month: 2, day: 4, placeId });
     await addShow({ slug: "1983-02-04-2", year: 1983, month: 2, day: 4 });
@@ -217,12 +244,16 @@ describe("the save rules (architecture 3.2)", () => {
     await db.set.updateMany({ where: { showId }, data: { position: 1 } });
     await db.note.create({ data: { body: "An invented orphan." } });
     const misplaced = await db.citation.create({ data: { entityId: showId, aspect: "SEGMENT_VOCALS", sourceId } });
+    // A one-day range written past the save, as the old data has one.
+    const oneDay = await addShow({ slug: "1983-03-01", year: 1983, month: 3, day: 1 });
+    await db.show.update({ where: { id: oneDay }, data: { dateEndYear: 1983, dateEndMonth: 3, dateEndDay: 1 } });
     const broken = new Map((await ruleReport(db)).map((row) => [row.number, row.breaks?.map((b) => b.record) ?? null]));
     expect(broken.get(5)).toHaveLength(1);
     expect(broken.get(6)).toEqual([`Show ${showId}`]);
     expect(broken.get(9)).toEqual([`Show ${showId}`]);
     expect(broken.get(20)).toHaveLength(1);
     expect(broken.get(24)).toEqual([`Citation ${misplaced.id}`]);
+    expect(broken.get(25)).toEqual([`Show ${oneDay}`]);
     expect(broken.get(1)).toBeNull();
   });
 });
