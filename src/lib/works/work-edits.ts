@@ -1,6 +1,7 @@
 import { changedFields, dateParts, rowEdits, orNull, type BuiltEdits } from "@/lib/records/edit-values";
 import { panelEdits, panelValues } from "@/lib/records/panel-edits";
 import type { Edit } from "@/lib/shows/edit-edits";
+import { coverColumns } from "./credit-cover";
 import type { CreditRow, NameRow, WorkDraft, WorkFields } from "./edit-types";
 
 /**
@@ -60,7 +61,7 @@ function creditEdits(workId: number, base: WorkDraft, draft: WorkDraft, problems
       if (!row.removed) problems.push("Every credit needs a person.");
       return null;
     }
-    return { workId, personId: row.personId, roleId: row.roleId, kind: row.kind, certainty: row.certainty, position: index };
+    return { ...coverColumns(workId, row), personId: row.personId, roleId: row.roleId, kind: row.kind, certainty: row.certainty, position: index };
   };
   return rowEdits("Credit", draft.credits, base.credits, values, true);
 }

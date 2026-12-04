@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NoteRow } from "@/lib/records/edit-types";
-import type { CreditRow, WorkDraft } from "./edit-types";
+import { coverPatch, coverValue } from "./credit-cover";
+import type { CreditRow,WorkDraft } from "./edit-types";
 import { buildWorkEdits, nameLists } from "./work-edits";
 
 const date = { year: "", month: "", day: "", endYear: "", endMonth: "", endDay: "", asWritten: "", certainty: "CONFIRMED" };
@@ -36,7 +37,7 @@ function baseDraft(): WorkDraft {
   };
 }
 
-const credit = (patch: Partial<CreditRow>): CreditRow => ({ key: "credit-1", id: 1, rev: 3, removed: false, personId: 7, personLabel: "A", roleId: 1, kind: "AS_CREDITED", certainty: "CONFIRMED", ...patch });
+const credit = (patch: Partial<CreditRow>): CreditRow => ({ key: "credit-1", id: 1, rev: 3, removed: false, personId: 7, personLabel: "A", roleId: 1, versionId: null, passageId: null, kind: "AS_CREDITED", certainty: "CONFIRMED", ...patch });
 const note = (patch: Partial<NoteRow>): NoteRow => ({ key: "note-1", id: 9, rev: 2, removed: false, attachmentId: 4, body: "Text", publicMark: false, alsoAttachedTo: 0, ...patch });
 
 describe("the work editor's edits", () => {
@@ -82,6 +83,30 @@ describe("the work editor's edits", () => {
       [2, { position: 0 }],
       [1, { position: 1 }],
     ]);
+  });
+
+  it("writes one shape for each thing a credit covers, and an update when the choice changes", () => {
+    const shape = (patch: Partial<CreditRow>) => {
+      const draft = { ...baseDraft(), credits: [credit({ key: "credit-new-1", id: null, ...patch })] };
+      const edit = buildWorkEdits(5, 1, baseDraft(), draft).edits[0];
+      const { workId, versionId, passageId } = edit.fields as Record<string, unknown>;
+      return { workId, versionId, passageId };
+    };
+    expect(shape({})).toEqual({ workId: 5, versionId: null, passageId: null });
+    expect(shape({ versionId: 8 })).toEqual({ workId: null, versionId: 8, passageId: null });
+    expect(shape({ passageId: 9 })).toEqual({ workId: 5, versionId: null, passageId: 9 });
+
+    const base = { ...baseDraft(), credits: [credit({})] };
+    const toVersion = { ...base, credits: [credit({ versionId: 8 })] };
+    expect(buildWorkEdits(5, 1, base, toVersion).edits).toEqual([{ op: "update", type: "Credit", id: 1, rev: 3, fields: { workId: null, versionId: 8 } }]);
+    const back = { ...base, credits: [credit({})] };
+    expect(buildWorkEdits(5, 1, toVersion, back).edits).toEqual([{ op: "update", type: "Credit", id: 1, rev: 3, fields: { workId: 5, versionId: null } }]);
+  });
+
+  it("reads a cover value and gives its patch back", () => {
+    expect(coverValue({ versionId: null, passageId: null })).toBe("work");
+    expect(coverPatch(coverValue({ versionId: 8, passageId: null }))).toEqual({ versionId: 8, passageId: null });
+    expect(coverPatch(coverValue({ versionId: null, passageId: 9 }))).toEqual({ versionId: null, passageId: 9 });
   });
 
   it("deletes a removed note with its attachment, and keeps a note that another record uses", () => {

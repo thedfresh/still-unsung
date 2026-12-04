@@ -511,6 +511,8 @@ shared save (3.1) and adds no write rule of its own. These rows are the rules th
 | 4.1-e | Every part of a work saves in one change, and the editor reads it back the same; the page text is saved with the shared record. | `tests/db/work-editor.test.ts` → "saves every part of a work in one change, and reads it back the same" | db |
 | 4.1-f | One undo reverses a whole editor save. | `tests/db/work-editor.test.ts` → "undoes the change as one" | db |
 | 4.1-g | A save of a work that changed since the form opened writes nothing. | `tests/db/work-editor.test.ts` → "returns both versions when the work changed since the form opened" | db |
+| 4.1-i | A credit covers the whole work (work only), one version (version only) or one passage (work and passage); a changed choice is an update. | `src/lib/works/work-edits.test.ts` → "writes one shape for each thing a credit covers, and an update when the choice changes" | unit |
+| 4.1-j | A stored version credit and passage credit load in the editor and save back unchanged. | `tests/db/work-editor.test.ts` → "loads and saves back a version credit and a passage credit unchanged" | db |
 | 4.1-h | The page loads without accessibility violations or sideways scroll, saves, and lists the change with Undo. | `tests/e2e/admin-work-editor.spec.ts` → "loads without violations, saves a change, and lists it with an Undo link" | e2e |
 
 ## 4.2 Person and band editors (HSA-313)
