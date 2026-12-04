@@ -26,6 +26,16 @@ export const TEST_NAME_FIXES = nameFixesFrom({
   CONTENT_TYPES: new Map([[18, "Concert"]]),
   SHOW_TYPES: new Map([[18, "Studio Session"]]),
   SHOW_CERTAINTY: new Map([[3, { status: "CONFIRMED", date: "PROBABLE" }]]),
+  // HSA-297: a fixed date (it clears the old written date), a status with a public note, two
+  // labels, an extra old address, a band's display name, and fixes to two sets.
+  SHOW_FIXES: new Map([
+    [22, { dateYear: 1987, dateMonth: 3, dateDay: 4 }],
+    [28, { status: "SPURIOUS", publicNote: "Probably a misdated tape of another show." }],
+  ]),
+  SHOW_LABELS: new Map([[23, "Early"], [24, "Late"]]),
+  OLD_ADDRESSES: new Map([["/shows/e23-old", 23]]),
+  BAND_NAMES: new Map([[2, { displayName: "Test Duo" }]]),
+  SET_FIXES: new Map([[11, { dropNote: "both", setType: "Reading" }], [12, { dropNote: "public" }]]),
   SHOW_GUESTS: new Map([[4, [{ name: "Test Guest Player", certainty: "POSSIBLE" as const }, { name: "Test Author", certainty: "PROBABLE" as const }]]]),
   SEGMENT_FIXES: new Map([[13, { playedCertainty: "PROBABLE", workCertainty: "CONFIRMED" }], [9, { delivery: "PLAYED" }], [11, { noteIsPortion: true }],
     // HSA-205: a fix for a performance the old data does not have; the report lists it.

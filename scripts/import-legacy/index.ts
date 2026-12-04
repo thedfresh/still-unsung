@@ -84,6 +84,9 @@ export async function runImport(options: ImportOptions): Promise<{ unaccounted: 
   // 7 and 8. Notes with their backlinks, then the addresses.
   await flushNotes(ctx);
   ctx.line("Creation dates", `${await applyCreatedDates(ctx)} records carry the old created_at`);
+  // HSA-297: fresh statistics for the planner, now that every table is filled.
+  await options.db.$executeRawUnsafe("ANALYZE");
+  ctx.line("Statistics", "ANALYZE ran on the whole database");
 
   await collectMergeProposals(ctx);
   const proposalFiles = await writeProposals(ctx, options.outputDir);

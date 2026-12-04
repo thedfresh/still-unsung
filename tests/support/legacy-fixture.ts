@@ -58,7 +58,7 @@ const DATA: Array<[string, string[], Value[][]]> = [
   ["set_types", ["id", "name", "display_name", "include_in_stats"], [[1, "Complete Set", "Set", T], [2, "Partial Set", "Partial", T], [3, "Encore 1", "Encore", T], [4, "Soundcheck", "Soundcheck", F], [5, "Weird Type", "Weird", F], [6, "Set 1", "Set 1", T]]],
   ["recording_types", ["id", "name", "description"], [[1, "SBD", "Soundboard recording"], [2, "Unknown", null]]],
   ["link_types", ["id", "name"], [[1, "Wikipedia"], [2, "Blog"], [3, "YouTube"], [4, "Live Music Archive"]]],
-  ["bands", ["id", "name", "display_name", "is_hunter_band", "slug", "private_notes"], [[1, "Test Band", "The Test Band", T, "test-band", "Private band remark"]]],
+  ["bands", ["id", "name", "display_name", "is_hunter_band", "slug", "private_notes"], [[1, "Test Band", "The Test Band", T, "test-band", "Private band remark"], [2, "Test Duo With A Long Name", null, T, "test-duo-old", null]]],
   ["musicians", ["id", "name", "slug", "default_instrument_id"], [[1, "Robert Hunter", "robert-hunter-old", null], [2, "Test Guitarist", "test-guitarist", 1], [3, "Unknown", null, null], [4, "Test Bassist", "test-bassist", null], [5, "Jerry Garcia", "jerry-garcia", null]]],
   ["contributors", ["id", "name", "email", "slug"], [[1, "Test Contributor", "contrib@example.test", "test-contributor"], [2, "Test Guitarist", null, "test-guitarist"]]],
   ["band_musicians", ["id", "band_id", "musician_id", "joined_date", "left_date"], [[1, 1, 2, "1990-01-01", null], [2, 1, 4, "1990-01-01", "1995-12-31"]]],
@@ -117,6 +117,16 @@ const DATA: Array<[string, string[], Value[][]]> = [
     [19, 1984, 1, 1, "1984-01-01", F, 4, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e19"],
     [20, 1985, 1, 1, "1985-01-01", F, 6, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e20"],
     [21, 1986, 1, 1, "1986-01-01", F, 7, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e21"],
+    // HSA-297. 22: a date the reviewed list fixes. 23 and 24: one date, told apart by a reviewed
+    // label. 25: two sets at one position. 26: sets with a reviewed type and dropped notes. 27: an
+    // old "uncertain" flag no reviewed fix covers. 28: a status and a public note from the list.
+    [22, 1987, 3, 3, "Early March 1987", F, 1, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e22"],
+    [23, 1989, 9, 9, "1989-09-09", F, 1, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e23"],
+    [24, 1989, 9, 9, "1989-09-09", F, 1, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e24"],
+    [25, 1988, 1, 1, "1988-01-01", F, 1, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e25"],
+    [26, 1988, 2, 2, "1988-02-02", F, 1, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e26"],
+    [27, 1988, 4, 4, "1988-04-04", F, 1, F, 1, 1, 1, F, null, null, F, T, null, null, T, null, "e27"],
+    [28, 1988, 5, 5, "1988-05-05", F, 1, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e28"],
   ]],
   ["event_musicians", ["id", "event_id", "musician_id", "instrument_id", "includes_vocals", "private_notes"], [
     [1, 1, 2, 1, F, null],
@@ -124,11 +134,15 @@ const DATA: Array<[string, string[], Value[][]]> = [
     [3, 1, 2, 1, T, null],
     [4, 1, 2, 1, F, "Lineup row remark"],
     [5, 5, 2, 1, F, null],
+    // A lineup entry on the private show 7 (HSA-297: it is written public; the show hides it).
+    [6, 7, 5, 1, F, null],
   ]],
   ["event_musician_instruments", ["id", "event_musician_id", "instrument_id"], [[1, 5, 2]]],
   ["set_musicians", ["id", "set_id", "musician_id", "instrument_id", "includes_vocals"], [[1, 5, 2, 1, F], [2, 1, 4, 2, F]]],
-  ["event_contributors", ["id", "event_id", "contributor_id", "description", "private_notes"], [[1, 1, 1, null, "Contributor row remark"], [2, 2, 1, "Provided the tape", null]]],
-  ["sets", ["id", "event_id", "set_type_id", "position", "is_uncertain", "band_id"], [[1, 1, 1, 1, F, null], [2, 1, 3, 2, F, null], [3, 2, 2, 1, F, null], [4, 3, 1, 1, T, null], [5, 5, 1, 1, F, null], [6, 7, 5, 1, F, null], [7, 6, 6, 1, F, null], [8, 16, 1, 1, F, null]]],
+  ["event_contributors", ["id", "event_id", "contributor_id", "description", "private_notes"], [[1, 1, 1, null, "Contributor row remark"], [2, 2, 1, "Provided the tape", null], [3, 4, 2, null, null]]],
+  ["sets", ["id", "event_id", "set_type_id", "position", "is_uncertain", "band_id"], [[1, 1, 1, 1, F, null], [2, 1, 3, 2, F, null], [3, 2, 2, 1, F, null], [4, 3, 1, 1, T, null], [5, 5, 1, 1, F, null], [6, 7, 5, 1, F, null], [7, 6, 6, 1, F, null], [8, 16, 1, 1, F, null],
+    // HSA-297: 9 and 10 share position 1 (the encore has the lower ID); 11 and 12 have reviewed fixes.
+    [9, 25, 3, 1, F, null], [10, 25, 1, 1, F, null], [11, 26, 1, 1, F, null], [12, 26, 3, 2, F, null]]],
   ["performances", ["id", "set_id", "song_id", "performance_order", "segues_into", "is_truncated_start", "has_cuts", "is_partial", "public_notes", "is_uncertain", "lead_vocals_id", "is_lyrical_fragment", "is_medley", "is_musical_fragment", "is_solo_hunter", "is_aborted"], [
     [1, 1, 1, 1, T, F, F, T, "Last verse only", F, 2, F, F, F, F, F],
     [2, 1, 2, 2, F, F, F, F, "Sung a cappella.", T, null, T, T, F, F, F],
@@ -146,7 +160,7 @@ const DATA: Array<[string, string[], Value[][]]> = [
     // HSA-107: marked partial, but the note says it was aborted.
     [14, 3, 1, 4, F, F, F, T, "Aborted after a false start.", F, null, F, F, F, F, F],
   ]],
-  ["performance_vocalists", ["id", "performance_id", "musician_id", "vocal_role"], [[1, 1, 3, "Harmony"], [2, 1, 4, "backing"], [3, 2, 4, "scat"]]],
+  ["performance_vocalists", ["id", "performance_id", "musician_id", "vocal_role"], [[1, 1, 3, "Harmony"], [2, 1, 4, "backing"], [3, 2, 4, "scat"], [4, 8, 4, "lead"]]],
   ["performance_musicians", ["id", "performance_id", "musician_id", "instrument_id", "includes_vocals"], [[1, 1, 2, 1, F], [2, 2, 1, null, F], [3, 7, 2, 1, F], [4, 5, 3, null, F]]],
   // The real form: the flag is false and a "vocals" instrument row marks the singer (row 4).
   ["performance_musician_instruments", ["id", "performance_musician_id", "instrument_id"], [[1, 2, 2], [2, 4, 3]]],
@@ -184,6 +198,11 @@ const EXTRA: Array<[string, number, string, string]> = [
   ["events", 1, "raw_data_gdsets", "gdsets entry text"],
   // A raw entry that holds JSON text: the archive keeps it as parsed JSON.
   ["events", 3, "raw_data", '{"setlist":["Alpha Song","Beta Song"]}'],
+  // HSA-297: set notes. The list drops both of set 11's, and the public one of set 12.
+  ["sets", 11, "public_notes", "Public set remark"],
+  ["sets", 11, "private_notes", "Private set remark"],
+  ["sets", 12, "public_notes", "Public set remark to drop"],
+  ["sets", 12, "private_notes", "Private set remark to keep"],
 ];
 
 const CREATED: Array<[string, number, string]> = [

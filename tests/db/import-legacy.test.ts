@@ -215,7 +215,7 @@ describe("legacy import: shows", () => {
     expect(await prisma.work.count({ where: { legacyId: "events:18:interview" } })).toBe(0);
   });
 
-  it("puts an interview in the show's existing set, and gives its segment the show's private setting", async () => {
+  it("puts an interview in the show's existing set; its segment has no flag of its own, even in a private show (HSA-297)", async () => {
     const show = byLegacy(await prisma.show.findMany(), "events:6");
     expect(await prisma.set.count({ where: { showId: show.id } })).toBe(1);
     const segments = await prisma.segment.findMany({ where: { set: { showId: show.id } }, orderBy: { sortKey: "asc" } });
@@ -223,7 +223,8 @@ describe("legacy import: shows", () => {
     const privateShow = byLegacy(await prisma.show.findMany(), "events:9");
     const privateSegment = await prisma.segment.findFirstOrThrow({ where: { set: { showId: privateShow.id } } });
     const entity = await prisma.entity.findUniqueOrThrow({ where: { id: privateSegment.id } });
-    expect(entity.isPublic).toBe(false);
+    expect(entity.isPublic).toBe(true);
+    expect((await prisma.entity.findUniqueOrThrow({ where: { id: privateShow.id } })).isPublic).toBe(false);
   });
 });
 
@@ -395,5 +396,89 @@ describe("legacy import: albums and suites (item 121)", () => {
       [byLegacy(works, "songs:5").id, 1, "Track 1"],
       [byLegacy(works, "songs:15").id, 2, null],
     ]);
+  });
+});
+
+describe("legacy import: corrections from the design review (HSA-297)", () => {
+  it("writes no privacy flag on the parts of a private show; the show alone is private", async () => {
+    const show = await prisma.show.findFirstOrThrow({ where: { legacyId: "events:7" } });
+    const set = await prisma.set.findFirstOrThrow({ where: { legacyId: "sets:6" } });
+    const segment = await prisma.segment.findFirstOrThrow({ where: { legacyId: "performances:8" } });
+    const lineup = await prisma.lineupEntry.findMany({ where: { legacyId: "event_musicians:6" } });
+    const vocals = await prisma.vocalEntry.findMany({ where: { segmentId: segment.id } });
+    expect(lineup).toHaveLength(1);
+    expect(vocals.length).toBeGreaterThan(0);
+    const parts = [set.id, segment.id, ...lineup.map((row) => row.id), ...vocals.map((row) => row.id)];
+    const flags = await prisma.entity.findMany({ where: { id: { in: parts } }, select: { isPublic: true } });
+    expect(flags).toHaveLength(parts.length);
+    expect(flags.every((row) => row.isPublic)).toBe(true);
+    expect((await prisma.entity.findUniqueOrThrow({ where: { id: show.id } })).isPublic).toBe(false);
+  });
+
+  it("applies a reviewed status and public note, and a reviewed date that clears the written date", async () => {
+    const shows = await prisma.show.findMany();
+    expect(byLegacy(shows, "events:28").status).toBe("SPURIOUS");
+    const notes = await prisma.note.findMany({ where: { legacyId: "name-fixes:show:28" } });
+    expect(notes.map((note) => [note.body, note.isPublic])).toEqual([["Probably a misdated tape of another show.", true]]);
+    expect(byLegacy(shows, "events:22")).toMatchObject({ dateYear: 1987, dateMonth: 3, dateDay: 4, dateAsWritten: null });
+  });
+
+  it("maps the old uncertain flag to date certainty when the reviewed list does not cover the show", async () => {
+    const shows = await prisma.show.findMany();
+    expect(byLegacy(shows, "events:27")).toMatchObject({ statusCertainty: "CONFIRMED", dateCertainty: "POSSIBLE" });
+    // A show the list covers keeps the list's answer (the earlier test).
+    expect(byLegacy(shows, "events:3")).toMatchObject({ statusCertainty: "CONFIRMED", dateCertainty: "PROBABLE" });
+  });
+
+  it("writes the contributors' names, unique and sorted, into the public credits page", async () => {
+    const page = await prisma.guidePage.findUniqueOrThrow({ where: { slug: "credits" }, include: { entity: true } });
+    expect(page.body).toBe("- Test Contributor\n- Test Guitarist");
+    expect(page.entity.isPublic).toBe(true);
+  });
+
+  it("runs ANALYZE at the end and says so in the report", async () => {
+    expect(await readFile(path.join(outputDir, "report.md"), "utf8")).toContain("ANALYZE ran on the whole database");
+  });
+
+  it("gives a show at a town the town's latest name", async () => {
+    // Show 15 is at an unknown venue: it sits at its town.
+    const show = await prisma.show.findFirstOrThrow({ where: { legacyId: "events:15" } });
+    const town = await prisma.place.findFirstOrThrow({ where: { names: { some: { name: "Testville" } } }, include: { names: true } });
+    expect(show.placeId).toBe(town.id);
+    expect(show.placeNameId).toBe(town.names[0].id);
+  });
+
+  it("numbers the sets of a show in the old order when two share a position: main set first, encore last", async () => {
+    const sets = await prisma.set.findMany({ where: { legacyId: { in: ["sets:9", "sets:10"] } }, include: { setType: true } });
+    expect([byLegacy(sets, "sets:10").setType.name, byLegacy(sets, "sets:10").position]).toEqual(["Set", 1]);
+    expect([byLegacy(sets, "sets:9").setType.name, byLegacy(sets, "sets:9").position]).toEqual(["Encore", 2]);
+    // A show with no tie keeps its old positions.
+    expect((await prisma.set.findFirstOrThrow({ where: { legacyId: "sets:2" } })).position).toBe(2);
+  });
+
+  it("sets a show's time label from the reviewed list, and the label shapes the slug", async () => {
+    const shows = await prisma.show.findMany();
+    expect(byLegacy(shows, "events:23")).toMatchObject({ timeLabel: "Early", slug: "1989-09-09-early" });
+    expect(byLegacy(shows, "events:24")).toMatchObject({ timeLabel: "Late", slug: "1989-09-09-late" });
+  });
+
+  it("adds an old address from the reviewed list that forwards in one hop", async () => {
+    expect(await resolve("/shows/e23-old", prisma)).toEqual({ type: "redirect", status: 301, to: "/shows/1989-09-09-early" });
+    // The show's own old address still forwards.
+    expect(await resolve("/shows/e23", prisma)).toEqual({ type: "redirect", status: 301, to: "/shows/1989-09-09-early" });
+  });
+
+  it("sets a band's display name from the reviewed list; its slug follows and the old address forwards", async () => {
+    const band = await prisma.band.findFirstOrThrow({ where: { legacyId: "bands:2" } });
+    expect([band.name, band.displayName, band.slug]).toEqual(["Test Duo With A Long Name", "Test Duo", "test-duo"]);
+    expect(await resolve("/band/test-duo-old", prisma)).toEqual({ type: "redirect", status: 301, to: "/bands/test-duo" });
+  });
+
+  it("drops the named note fields of a set and sets its type by name", async () => {
+    const sets = await prisma.set.findMany({ include: { setType: true } });
+    expect(byLegacy(sets, "sets:11").setType.name).toBe("Reading");
+    const notesOf = async (legacyId: string) => (await prisma.note.findMany({ where: { legacyId: { startsWith: `${legacyId}:` } } })).map((note) => note.legacyId).sort();
+    expect(await notesOf("sets:11")).toEqual([]);
+    expect(await notesOf("sets:12")).toEqual(["sets:12:privateNotes"]);
   });
 });

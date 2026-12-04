@@ -98,6 +98,16 @@ export interface NameFixes {
   showGuests: ReadonlyMap<number, ReadonlyArray<{ name: string; certainty: "PROBABLE" | "POSSIBLE" }>>;
   /** SET_NOTES. Old set ID → a public note, such as for a placeholder set Hunter did not play. */
   setNotes: ReadonlyMap<number, string>;
+  /** SHOW_FIXES. Old event ID → a status, date parts and a public note for the show (HSA-297). */
+  showFixes: ReadonlyMap<number, ShowFix>;
+  /** SHOW_LABELS. Old event ID → the show's time label, such as "Early". The clock time stays. */
+  showLabels: ReadonlyMap<number, string>;
+  /** OLD_ADDRESSES. An address path → the old event ID whose show it forwards to. */
+  oldAddresses: ReadonlyMap<string, number>;
+  /** BAND_NAMES. Old band ID → the band's display name. Its slug follows it. */
+  bandNames: ReadonlyMap<number, { displayName: string }>;
+  /** SET_FIXES. Old set ID → old note fields to drop and the set's type, by name. */
+  setFixes: ReadonlyMap<number, SetFix>;
   /** REVIEWED_ROWS. A review list's name → (legacy ID → why): rows settled with no data change. */
   reviewedRows: ReadonlyMap<string, ReadonlyMap<string, string>>;
 }
@@ -120,6 +130,28 @@ export interface SegmentFix {
 }
 
 type Level = "CONFIRMED" | "PROBABLE" | "POSSIBLE";
+
+/**
+ * A fix to one show. `status` and the date parts replace what the old row says, before timing,
+ * order and slugs are worked out. A date part given as `null` clears it. A fixed date clears the
+ * old "as written" date. `publicNote` is added to the show as a public note.
+ */
+export interface ShowFix {
+  status?: "TOOK_PLACE" | "CANCELED" | "SPURIOUS" | "UNKNOWN";
+  dateYear?: number | null;
+  dateMonth?: number | null;
+  dateDay?: number | null;
+  publicNote?: string;
+}
+
+/**
+ * A fix to one set. `dropNote`: drop the whole old note field, the public one, the private one or
+ * both. `setType`: the set's type by name (for example "Reading").
+ */
+export interface SetFix {
+  dropNote?: "public" | "private" | "both";
+  setType?: string;
+}
 
 /**
  * A show's certainties from review list 15 (data-model item 129). The old site had one "uncertain"
@@ -245,6 +277,11 @@ const EXPORTS: Record<keyof NameFixes, string> = {
   showsWithoutHunter: "SHOWS_WITHOUT_HUNTER",
   showGuests: "SHOW_GUESTS",
   setNotes: "SET_NOTES",
+  showFixes: "SHOW_FIXES",
+  showLabels: "SHOW_LABELS",
+  oldAddresses: "OLD_ADDRESSES",
+  bandNames: "BAND_NAMES",
+  setFixes: "SET_FIXES",
   reviewedRows: "REVIEWED_ROWS",
 };
 
@@ -383,6 +420,21 @@ export function checkNameFixes(fixes: NameFixes): string[] {
       if ((segment.song === undefined) === (segment.work === undefined)) problems.push(`ADDED_SEGMENTS ${id} segment ${index + 1}: needs a song or a work, not both`);
       if (segment.work !== undefined && !fixes.outsideWorks.has(segment.work)) problems.push(`ADDED_SEGMENTS ${id} segment ${index + 1}: "${segment.work}" is not in OUTSIDE_WORKS`);
     });
+  }
+  const statuses = ["TOOK_PLACE", "CANCELED", "SPURIOUS", "UNKNOWN"];
+  for (const [id, fix] of fixes.showFixes) {
+    if (fix.status !== undefined && !statuses.includes(fix.status)) problems.push(`SHOW_FIXES ${id}: "${fix.status}" is not a show status`);
+    if (fix.dateMonth != null && !(fix.dateMonth >= 1 && fix.dateMonth <= 12)) problems.push(`SHOW_FIXES ${id}: month ${fix.dateMonth} is not 1 to 12`);
+    if (fix.dateDay != null && !(fix.dateDay >= 1 && fix.dateDay <= 31)) problems.push(`SHOW_FIXES ${id}: day ${fix.dateDay} is not 1 to 31`);
+    if (fix.dateYear == null && (fix.dateMonth != null || fix.dateDay != null)) problems.push(`SHOW_FIXES ${id}: a month or day needs a year`);
+    if (fix.publicNote !== undefined && fix.publicNote.trim() === "") problems.push(`SHOW_FIXES ${id}: the public note is empty`);
+  }
+  for (const [id, label] of fixes.showLabels) if (label.trim() === "") problems.push(`SHOW_LABELS ${id}: the label is empty`);
+  for (const path of fixes.oldAddresses.keys()) if (!path.startsWith("/")) problems.push(`OLD_ADDRESSES: "${path}" does not start with "/"`);
+  for (const [id, band] of fixes.bandNames) if (band.displayName.trim() === "") problems.push(`BAND_NAMES ${id}: the display name is empty`);
+  for (const [id, fix] of fixes.setFixes) {
+    if (fix.dropNote !== undefined && !["public", "private", "both"].includes(fix.dropNote)) problems.push(`SET_FIXES ${id}: dropNote is "${fix.dropNote}"`);
+    if (fix.setType !== undefined && fix.setType.trim() === "") problems.push(`SET_FIXES ${id}: the set type is empty`);
   }
   for (const [key, work] of fixes.newWorks) {
     if (work.words.length === 0) problems.push(`NEW_WORKS ${key}: needs a words credit`);
