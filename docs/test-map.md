@@ -377,6 +377,7 @@ so that the copy detector finds no new copy.
 | 22c | A source linked to Zotero keeps its creators: the save adds none and deletes none, for the admin and the agent (HSA-310). | `tests/db/save-rules.test.ts` → "rule 22: refuses to add, change or delete a creator of a source linked to Zotero" | db |
 | 23a | An agent writes only the content tables, and may add a list value. | `src/lib/content-access.test.ts` → "lets the tools create exactly the writable group and the lists" | unit |
 | 23b | An agent cannot change or delete a list value. | `src/lib/content-access.test.ts` → "refuses a change or delete of a list value, and allows a delete of a content record" | unit |
+| 24 | A citation's aspect fits the kind of record it cites: the show editor's aspects cite a show, a set or a segment (HSA-333). | `tests/db/save-rules.test.ts` → "rule 24: takes each show-editor citation aspect on its own kind of record, and refuses it on another"; `src/lib/citations/aspects.test.ts` | db, unit |
 | 23c | An agent cannot write a field marked `AGENT-READ-ONLY`. | `src/lib/visibility/private-fields.test.ts` → "holds every field the schema marks AGENT-READ-ONLY, and the agent's tools refuse exactly those" | unit |
 | 23d | One agent call holds about 50 edits. | `tests/db/write-roles.test.ts` → "still stops an agent at 50 edits" | db |
 | 23e | The role decides the path: an agent cannot pass as the admin. | `tests/db/write-roles.test.ts` → "does not let an agent pass itself off as the admin" | db |
