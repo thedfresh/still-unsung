@@ -1,8 +1,10 @@
 import { entryCreateEdits, entryDeleteEdits, entryUpdateEdits } from "@/lib/records/lineup-entry-edits";
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
-import { newKey, type Change, type DraftDoc } from "./draft";
+import { newKey, numberSegments, type Change, type DraftDoc, type DraftSegment } from "./draft";
+import type { SegmentPlace } from "./draft-vocals";
 import { diffLines, word, yesNo } from "./draft-words";
 import type { EditChoice, EditLineupEntry } from "./edit-types";
+import { rowState } from "./setlist-row";
 
 /**
  * The lineup exceptions of the draft: the people absent from the show or a set, and its guests
@@ -10,7 +12,7 @@ import type { EditChoice, EditLineupEntry } from "./edit-types";
  * no React.
  */
 
-/** Where an entry applies: `show`, or the key of a set. */
+/** Where an entry applies: `show`, the key of a set, or the key of a segment. */
 export type LineupLevel = string;
 
 export interface DraftLineupEntry {
@@ -31,6 +33,8 @@ export interface DraftLineupEntry {
   removed: boolean;
   /** For a stored entry: whether it was stored as absent. A click back restores, never deletes, a present one. */
   storedAbsent?: boolean;
+  /** The hand override of member or guest, when one is stored. */
+  memberOverride?: string | null;
 }
 
 export const draftOfLineup = (entries: EditLineupEntry[]): DraftLineupEntry[] =>
@@ -47,16 +51,24 @@ export const draftOfLineup = (entries: EditLineupEntry[]): DraftLineupEntry[] =>
     stored: entry.instruments,
     removed: false,
     storedAbsent: entry.absent,
+    memberOverride: entry.memberOverride ?? null,
   }));
 
-/** Every lineup entry of the draft, show level first, then each set's in order. */
-export const allLineup = (doc: DraftDoc): DraftLineupEntry[] => [...doc.lineup, ...doc.sets.flatMap((set) => set.lineup)];
+/** Every lineup entry of the draft: the show's, then each set's and the set's segments', in order. */
+export const allLineup = (doc: DraftDoc): DraftLineupEntry[] => [...doc.lineup, ...doc.sets.flatMap((set) => [...set.lineup, ...set.segments.flatMap((segment) => segment.lineup ?? [])])];
 
-export const entriesAt = (doc: DraftDoc, level: LineupLevel): DraftLineupEntry[] => (level === "show" ? doc.lineup : (doc.sets.find((set) => set.key === level)?.lineup ?? []));
+export const entriesAt = (doc: DraftDoc, level: LineupLevel): DraftLineupEntry[] => {
+  if (level === "show") return doc.lineup;
+  const set = doc.sets.find((s) => s.key === level);
+  if (set) return set.lineup;
+  return doc.sets.flatMap((s) => s.segments).find((segment) => segment.key === level)?.lineup ?? [];
+};
 
 function withEntries(doc: DraftDoc, level: LineupLevel, change: (entries: DraftLineupEntry[]) => DraftLineupEntry[]): DraftDoc {
   if (level === "show") return { ...doc, lineup: change(doc.lineup) };
-  return { ...doc, sets: doc.sets.map((set) => (set.key === level ? { ...set, lineup: change(set.lineup) } : set)) };
+  if (doc.sets.some((set) => set.key === level)) return { ...doc, sets: doc.sets.map((set) => (set.key === level ? { ...set, lineup: change(set.lineup) } : set)) };
+  const own = (segment: DraftSegment): DraftSegment => (segment.key === level ? { ...segment, lineup: change(segment.lineup ?? []) } : segment);
+  return { ...doc, sets: doc.sets.map((set) => ({ ...set, segments: set.segments.map(own) })) };
 }
 
 const replace = (entries: DraftLineupEntry[], key: string, patch: Partial<DraftLineupEntry>) => entries.map((entry) => (entry.key === key ? { ...entry, ...patch } : entry));
@@ -106,8 +118,21 @@ export function fillLineup(doc: Omit<DraftDoc, "lineup"> & { lineup?: DraftLineu
   return {
     ...doc,
     lineup: doc.lineup ?? stored.lineup,
-    sets: doc.sets.map((set) => ({ ...set, lineup: (set as { lineup?: DraftLineupEntry[] }).lineup ?? stored.sets.find((s) => s.key === set.key)?.lineup ?? [] })),
+    sets: doc.sets.map((set) => {
+      const storedSet = stored.sets.find((s) => s.key === set.key);
+      const segments = set.segments.map((segment) => {
+        const storedSegment = storedSet?.segments.find((s) => s.key === segment.key);
+        return { ...segment, lineup: segment.lineup ?? storedSegment?.lineup ?? [], vocals: segment.vocals ?? storedSegment?.vocals ?? [] };
+      });
+      return { ...set, segments, lineup: (set as { lineup?: DraftLineupEntry[] }).lineup ?? storedSet?.lineup ?? [] };
+    }),
   };
+}
+
+/** Where a segment's own entries save, for `lineupChanges` and `vocalChanges`: a blank or deleted row saves none. */
+export function segmentPlaces(work: DraftDoc): SegmentPlace {
+  const numbers = new Map(work.sets.filter((set) => !set.removed).flatMap((set) => [...numberSegments(set.segments)]));
+  return (segment) => (segment.removed || rowState(segment) === "blank" ? null : { number: numbers.get(segment.key)?.number ?? "", needs: segment.id === null ? [segment.key] : [] });
 }
 
 // --- Changes ---
@@ -121,19 +146,27 @@ export function lineupChanges(base: DraftDoc, work: DraftDoc, instruments: EditC
   const shownSets = work.sets.filter((set) => !set.removed);
   const out: Change[] = [];
   const names = (picks: InstrumentPick[]) => picks.flatMap((pick) => instruments.find((item) => item.id === pick.instrumentId)?.label ?? []).join(", ") || null;
-  const levels: Array<{ level: LineupLevel; where: string; parent: Record<string, unknown>; needs: string[]; entries: DraftLineupEntry[] }> = [
-    { level: "show", where: "the show", parent: { showId: work.showId }, needs: [], entries: work.lineup },
+  const placeOf = segmentPlaces(work);
+  const segmentLevels = shownSets.flatMap((set) =>
+    set.segments.flatMap((segment) => {
+      const place = placeOf(segment);
+      return place ? [{ where: `on segment ${place.number}`, parent: { segmentId: segment.id === null ? { ref: segment.key } : segment.id }, needs: place.needs, entries: segment.lineup ?? [] }] : [];
+    }),
+  );
+  // `where` carries its own word: "at the show", "at set 1", "on segment 2".
+  const levels: Array<{ where: string; parent: Record<string, unknown>; needs: string[]; entries: DraftLineupEntry[] }> = [
+    { where: "at the show", parent: { showId: work.showId }, needs: [], entries: work.lineup },
     ...shownSets.map((set, index) => ({
-      level: set.key,
-      where: `set ${index + 1}`,
+      where: `at set ${index + 1}`,
       parent: { setId: set.id === null ? { ref: set.key } : set.id },
       needs: set.id === null ? [set.key] : [],
       entries: set.lineup,
     })),
+    ...segmentLevels,
   ];
   for (const { where, parent, needs, entries } of levels) {
     for (const entry of entries) {
-      const title = `${entry.absent ? "Not at" : "Also at"} ${where}: ${entry.personLabel}`;
+      const title = `${entry.absent ? "Not" : "Also"} ${where}: ${entry.personLabel}`;
       const old = baseOf.get(entry.key);
       if (entry.id === null) {
         const lines = [

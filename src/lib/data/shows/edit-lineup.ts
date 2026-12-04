@@ -22,6 +22,7 @@ export interface LineupBandRow {
 export interface ReadLineups {
   show: EditLineupEntry[];
   bySet: Map<number, EditLineupEntry[]>;
+  bySegment: Map<number, EditLineupEntry[]>;
   bands: EditLineupBand[];
 }
 
@@ -35,11 +36,12 @@ export async function readLineups(
   show: { id: number; date: Date3; bands: LineupBandRow[] },
   setIds: number[],
   instruments: EditChoice[],
+  segmentIds: number[] = [],
 ): Promise<ReadLineups> {
   const bandIds = show.bands.map((band) => band.id);
   const rows = await db.lineupEntry.findMany({
     ...JOIN,
-    where: { OR: [{ bandId: { in: bandIds } }, { showId: show.id }, { setId: { in: setIds } }] },
+    where: { OR: [{ bandId: { in: bandIds } }, { showId: show.id }, { setId: { in: setIds } }, { segmentId: { in: segmentIds } }] },
     orderBy: { id: "asc" },
     select: {
       id: true,
@@ -50,6 +52,7 @@ export async function readLineups(
       segmentId: true,
       personId: true,
       absent: true,
+      memberOverride: true,
       sings: true,
       certainty: true,
       dateYear: true,
@@ -71,6 +74,7 @@ export async function readLineups(
     personId: row.personId,
     personName: row.person.name,
     absent: row.absent,
+    memberOverride: row.memberOverride,
     sings: row.sings,
     certainty: row.certainty,
     instruments: row.instruments.map((item) => ({ instrumentId: item.instrumentId, id: item.id })),
@@ -88,5 +92,7 @@ export async function readLineups(
   });
   const bySet = new Map<number, EditLineupEntry[]>();
   for (const row of rows) if (row.setId !== null) bySet.set(row.setId, [...(bySet.get(row.setId) ?? []), entryOf(row)]);
-  return { show: rows.filter((row) => row.showId !== null).map(entryOf), bySet, bands };
+  const bySegment = new Map<number, EditLineupEntry[]>();
+  for (const row of rows) if (row.segmentId !== null) bySegment.set(row.segmentId, [...(bySegment.get(row.segmentId) ?? []), entryOf(row)]);
+  return { show: rows.filter((row) => row.showId !== null).map(entryOf), bySet, bySegment, bands };
 }

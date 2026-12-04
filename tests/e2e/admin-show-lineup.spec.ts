@@ -36,6 +36,71 @@ async function seedLineupShow() {
   return { tag, showId, setId, member, guest, memberName: `Mia Member ${tag}`, guestName: `Gus Guest ${tag}`, instrumentName: `Guitar ${tag}` };
 }
 
+/** The same show with one song of unknown work in its set, so its opened row can be tested. */
+async function seedSongShow() {
+  const seeded = await seedLineupShow();
+  const segmentId = await entity("SEGMENT");
+  await query(`INSERT INTO segments (id, "setId", "sortKey", delivery, "updatedAt") VALUES ($1, $2, 'a', 'SUNG', now())`, [segmentId, seeded.setId]);
+  return { ...seeded, segmentId };
+}
+
+test.describe("who played and sang on one song (HSA-234)", () => {
+  test.beforeEach(async ({ context, baseURL }) => {
+    const admin = await seedSignedInUser("ADMIN");
+    await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
+  });
+
+  test("marks a member not on the song, adds a guest and a lead vocal, shows only the exceptions as chips, and saves them in one change", async ({ page }) => {
+    const seeded = await seedSongShow();
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    const row = page.getByRole("article", { name: "segment 1" });
+    // The plain lineup shows no chip.
+    await expect(row.getByRole("list", { name: "Facts of segment 1" })).toHaveCount(0);
+    await page.getByRole("button", { name: "More for segment 1" }).click();
+    await page.getByRole("menuitem", { name: "Details" }).click();
+    const who = page.getByRole("region", { name: "Who played and sang on segment 1" });
+
+    // The inherited member: a click marks, a second click takes it back, a third marks again.
+    await expect(who.getByText(seeded.memberName, { exact: true })).toBeVisible();
+    await who.getByRole("button", { name: `Not on this song: ${seeded.memberName}` }).click();
+    await who.getByRole("button", { name: `Back on this song: ${seeded.memberName}` }).click();
+    await who.getByRole("button", { name: `Not on this song: ${seeded.memberName}` }).click();
+    await expect(who.getByRole("button", { name: `Back on this song: ${seeded.memberName}` })).toBeVisible();
+
+    // A guest of the song, with the person's default instrument, who sings.
+    await who.getByRole("button", { name: "Find person to add to the song" }).click();
+    await who.getByRole("textbox", { name: "Search person to add to the song by name" }).fill(seeded.guestName);
+    await who.getByRole("button", { name: "Search", exact: true }).click();
+    await who.getByRole("button", { name: `Use ${seeded.guestName}` }).click();
+    await expect(who.getByRole("checkbox", { name: seeded.instrumentName })).toBeChecked();
+    await who.getByRole("checkbox", { name: `${seeded.guestName} sings` }).check();
+
+    // The lead vocal.
+    await who.getByRole("button", { name: "Find lead vocal" }).click();
+    await who.getByRole("textbox", { name: "Search lead vocal by name" }).fill(seeded.guestName);
+    await who.getByRole("button", { name: "Search", exact: true }).click();
+    await who.getByRole("button", { name: `Use ${seeded.guestName}` }).click();
+
+    const chips = row.getByRole("list", { name: "Facts of segment 1" });
+    await expect(chips.getByText(`+ ${seeded.guestName}`)).toBeVisible();
+    await expect(chips.getByText(`${seeded.guestName} sings`)).toBeVisible();
+    await expect(chips.getByText(`− ${seeded.memberName}`)).toBeVisible();
+    await expect(chips.getByText(`lead: ${seeded.guestName}`)).toBeVisible();
+    await expectCleanPage(page);
+
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await page.getByRole("button", { name: "Save 3 changes" }).click();
+    await expect.poll(async () => (await query(`SELECT 1 FROM lineup_entries WHERE "segmentId" = $1`, [seeded.segmentId])).length).toBe(2);
+    const vocals = await query<{ personId: number; role: string }>(`SELECT "personId", role::text AS role FROM vocal_entries WHERE "segmentId" = $1`, [seeded.segmentId]);
+    expect(vocals).toEqual([{ personId: seeded.guest, role: "LEAD" }]);
+    const entries = await query<{ personId: number; absent: boolean; sings: boolean }>(`SELECT "personId", absent, sings FROM lineup_entries WHERE "segmentId" = $1 ORDER BY id`, [seeded.segmentId]);
+    expect(entries).toEqual([
+      { personId: seeded.member, absent: true, sings: false },
+      { personId: seeded.guest, absent: false, sings: true },
+    ]);
+  });
+});
+
 test.describe("the lineup in the show editor", () => {
   test.beforeEach(async ({ context, baseURL }) => {
     const admin = await seedSignedInUser("ADMIN");

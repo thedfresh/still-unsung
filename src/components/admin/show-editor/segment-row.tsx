@@ -4,6 +4,7 @@ import { useState } from "react";
 import { RecordLink } from "@/components/admin/ui/components";
 import { BADGE_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import type { DraftDoc, DraftSegment } from "@/lib/shows/draft";
+import { bandMembersAt } from "@/lib/shows/draft-inherited";
 import { patchSegment } from "@/lib/shows/draft-ops";
 import { chooseNewWork, chooseTalk, chooseUnknownSong, toggleSegue } from "@/lib/shows/draft-rows";
 import { adminHref } from "@/lib/record-links";
@@ -13,6 +14,7 @@ import { RowLead, RowTail } from "./row-controls";
 import { DeleteConfirm } from "./row-bars";
 import { useRowTools } from "./row-tools";
 import { SegmentFields } from "./segment-fields";
+import { SegmentWho } from "./segment-who";
 import { newWorkButtonId, TitleField } from "./title-field";
 
 /** The one-line name of a segment, for button names. */
@@ -72,6 +74,7 @@ function OpenedRow({ setKey, segment, name, onDone }: { setKey: string; segment:
         workLabel={segment.workLabel}
         onWorkLabel={(label) => update((d) => patchSegment(d, setKey, segment.key, { workLabel: label }))}
       />
+      <SegmentWho setKey={setKey} segment={segment} name={name} />
       <div className="flex flex-wrap gap-3">
         <button type="submit" className={BUTTON}>
           Done with {name}
@@ -88,7 +91,7 @@ function OpenedRow({ setKey, segment, name, onDone }: { setKey: string; segment:
  * also a place to drop a dragged row: on its top half or its bottom half.
  */
 export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
-  const { update, marks, pending } = useEditor();
+  const { doc, update, marks, pending, lineupBands } = useEditor();
   const tools = useRowTools();
   const [editing, setEditing] = useState(false);
   const [hover, setHover] = useState<"before" | "after" | null>(null);
@@ -96,7 +99,7 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
   const name = segmentName(number, segment.workLabel);
   const values = segment.values;
   const state = rowState(segment);
-  const chips = chipsOf(segment);
+  const chips = chipsOf(segment, new Set(bandMembersAt(doc, lineupBands, setKey).members.map((member) => member.personId)));
   const lyrics = lyricsLine(segment.facts?.lyrics);
   const summary = values.summary.trim();
   return (

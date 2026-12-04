@@ -1,5 +1,6 @@
 import { draftOfSegment, draftOfShow, type Edit, type SegmentDraft, type ShowDraft } from "./edit-edits";
 import { allLineup, draftOfLineup, type DraftLineupEntry } from "./draft-lineup";
+import { draftOfVocals, type DraftVocal } from "./draft-vocals";
 import type { EditAttached, EditChoice, SegmentLyrics, ShowEditData } from "./edit-types";
 
 /**
@@ -53,6 +54,10 @@ export interface DraftSegment {
   workDefaultDelivery?: string | null;
   /** Read-only facts of a stored segment, for the row's chips and the lyrics line. */
   facts?: SegmentFacts;
+  /** Who is not on this song, and the song's guests. A draft kept before this existed has none. */
+  lineup?: DraftLineupEntry[];
+  /** The vocal entries of the whole song. */
+  vocals?: DraftVocal[];
   /** What hangs from a stored segment: a delete of the row deletes these too. */
   attached?: EditAttached[];
   /** A stored row the user deleted. It stays in the list until the draft saves, and can be restored. */
@@ -64,8 +69,6 @@ export interface SegmentFacts {
   cutAtStart: boolean;
   cutAtEnd: boolean;
   hasGaps: boolean;
-  guests: string[];
-  leadSinger: string | null;
   lyrics: SegmentLyrics;
 }
 
@@ -154,10 +157,10 @@ export function draftOfData(data: ShowEditData): DraftDoc {
           cutAtStart: segment.cutAtStart,
           cutAtEnd: segment.cutAtEnd,
           hasGaps: segment.hasGaps,
-          guests: segment.guests,
-          leadSinger: segment.leadSinger,
           lyrics: segment.lyrics,
         },
+        lineup: draftOfLineup(segment.lineup),
+        vocals: draftOfVocals(segment.vocals),
         attached: segment.attached,
       })),
     })),
