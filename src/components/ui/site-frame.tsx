@@ -1,9 +1,17 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { SearchBox } from "@/components/ui/search-box";
 import { SiteNav } from "@/components/ui/site-nav";
 import { SiteFooter } from "@/components/ui/site-footer";
+import { linkedItems, pagesWithContent } from "@/lib/data/menu";
 import { MAIN_NAV, SITE_NAME } from "@/lib/site-config";
+
+/** The main menu: `MAIN_NAV` (labels and order) cut to the pages that have real content. */
+async function MainNav() {
+  await connection();
+  return <SiteNav items={linkedItems(MAIN_NAV, await pagesWithContent())} />;
+}
 
 /** The frame of every public page: skip link, header, main area and footer. */
 export function SiteFrame({ children }: { children: ReactNode }) {
@@ -24,23 +32,9 @@ export function SiteFrame({ children }: { children: ReactNode }) {
           <div className="order-last w-full md:order-none md:w-auto">
             <SearchBox />
           </div>
-          {/* The menu reads the path in the browser. On a page whose address is only known at request time, the plain links show first. */}
-          <Suspense
-            fallback={
-              <nav aria-label="Main">
-                <ul className="flex gap-4">
-                  {MAIN_NAV.map((item) => (
-                    <li key={item.href}>
-                      <Link href={item.href} className="inline-flex min-h-6 items-center font-medium text-ink hover:text-gold-darker">
-                        {item.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            }
-          >
-            <SiteNav items={MAIN_NAV} />
+          {/* The menu lists only pages with real content (`pagesWithContent`), read at request time. Until it loads, the fallback shows no link that might lead to an empty page. */}
+          <Suspense fallback={<nav aria-label="Main" />}>
+            <MainNav />
           </Suspense>
         </div>
       </header>

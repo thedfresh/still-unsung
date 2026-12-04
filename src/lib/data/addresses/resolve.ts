@@ -2,7 +2,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { allOf, visibleWhere } from "@/lib/data/visibility/where";
 import { isSingle, parsePeriod, periodText, type Period } from "@/lib/shows/period";
-import { FAMILIES, pathFor, type AddressKind } from "./paths";
+import { FAMILIES, addressOf, type AddressKind } from "./paths";
 
 /** What a public path answers (architecture 2.6, P23). */
 export type Resolved =
@@ -89,7 +89,7 @@ async function resolveOld(db: PrismaClient, path: string): Promise<Resolved> {
   const kind = KIND_OF_ENTITY[row.entity.kind];
   if (!kind) return NOT_FOUND;
   const record = await findRecord(db, kind, { id: row.entity.id });
-  const target = record && pathFor(kind, record.slug);
+  const target = record && addressOf(kind, record.slug);
   // A path that is the record's own path is never an old one: nothing to forward to.
   if (!target || target === path) return NOT_FOUND;
   return { type: "redirect", status: 301, to: target };
@@ -105,7 +105,7 @@ async function resolveOldId(db: PrismaClient, oldId: string): Promise<Resolved> 
     orderBy: { id: "asc" },
     select: { slug: true },
   });
-  const target = show && pathFor("Show", show.slug);
+  const target = show && addressOf("Show", show.slug);
   return target ? { type: "redirect", status: 301, to: target } : NOT_FOUND;
 }
 
@@ -126,7 +126,7 @@ export async function resolve(path: string, db: PrismaClient = getPrisma()): Pro
   if (kind) {
     const record = await findRecord(db, kind, { slug: parts.slug });
     // A record with a fixed address of its own (the about page) answers its family path with one 301.
-    const own = record && pathFor(kind, record.slug);
+    const own = record && addressOf(kind, record.slug);
     if (record && own && own !== path) return { type: "redirect", status: 301, to: own };
     if (record) return { type: "record", kind, id: record.id, path };
   }
