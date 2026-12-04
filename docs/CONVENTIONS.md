@@ -78,6 +78,12 @@ entry; move the code instead.
   in `speed-check.ts` to make an over-budget page fail. *Song numbers:* on every show, the
   numbered rows are exactly the counted plays of `countedIn`. A new public page adds its load to
   `page-loads.ts`. `npm test` runs it, so CI does. (test)
+- **One render per request** (`tests/db/render-once.test.ts`; the server and its query relay are
+  `tests/support/page-server.ts`). The test serves the production build on the generated archive.
+  A relay in front of the database records the SQL of each query. One request to the largest song
+  page and show page must run each query of the record read as often as the read runs it alone.
+  Keep `partialPrefetching` off in `next.config.ts`: on, it renders every page twice per request.
+  The test needs a build: run `npm run build` before `npm test`. (test)
 - **Shared-modules line.** Every pull request description has a line that starts
   `Shared modules used or created:` and names them, or says "none". The agent's
   `scripts/open-pr.mjs` refuses a description without it. (test: `scripts/pr-body.test.ts`)

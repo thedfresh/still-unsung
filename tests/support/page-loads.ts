@@ -52,6 +52,12 @@ function counts(archive: RealisticArchive) {
   return { shows, works };
 }
 
+/** The slugs of the largest public show and of the most played public work: the speed check's large record pages. */
+export function largestRecords(archive: RealisticArchive): { show: string; work: string } {
+  const { shows, works } = counts(archive);
+  return { show: archive.plan.shows[shows[0][0]].slug, work: archive.plan.works[works[0][0]].slug };
+}
+
 /** The public page loads on the generated archive. */
 export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad[] {
   const { plan } = archive;

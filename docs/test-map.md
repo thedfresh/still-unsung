@@ -650,6 +650,7 @@ test setup. The ticket says to delete them. I propose to keep them; strike any r
 | An unknown error hides its details | `src/lib/errors.test.ts` → "hides the details of an unknown error and logs it" | unit |
 | Structured data cannot close its script tag | `src/lib/data/wording/shows.test.ts` → "escapes < so a value cannot close the script tag" | unit |
 | The CI speed check (architecture 6.6) | `tests/db/realistic-archive.test.ts` → "times every public page data load against the design's budgets" | db |
+| One request renders a record page once: the record read runs once, not once per render pass | `tests/db/render-once.test.ts` → "the song page runs its record read once", "the show page runs its record read once" | db |
 | Tests never touch a database whose name does not end in `_test` | `tests/support/assert-test-database.test.ts` → "refuses the dev, staging and production databases" | unit |
 | The generated content model matches the schema | `scripts/content-model/content-model.test.ts` → "matches the Prisma schema (run `npm run db:content-model` after a schema change)" | unit |
 | The module catalogue names real paths | `scripts/guardrails/catalogue.test.ts` → "names only paths that exist, and every row has a module and a check" | unit |
