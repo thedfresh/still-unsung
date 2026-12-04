@@ -145,6 +145,9 @@ so that the copy detector finds no new copy.
 | 2.7-a | The chain of a place, from the outermost to the nearest. | `tests/db/public-places.test.ts` → "gives the chain from the outermost place to the nearest" | db |
 | 2.7-b | Counts roll up the tree: a venue, and the town, region and country around it. | `tests/db/public-places.test.ts` → "counts a venue's counted shows, and a town, region and country the shows inside them" | db |
 | 2.7-c | A place's names in order, each with its first and last show (item 81). | `tests/db/public-places.test.ts` → "gives each name's count, first and last show; a show with no name of its own uses the latest" | db |
+| 2.7-e | The pure walks: the chain nearest first, everything inside a place, and the walk stops at a loop. | `src/lib/places/tree.test.ts` → "gives the chain nearest first, everything inside a place, and stops at a loop" | unit |
+| 2.7-f | The roll-up adds a place's shows to every place above it, once each, also through a loop. | `src/lib/places/tree.test.ts` → "rolls the counts up: a place counts its own shows and the shows of every place inside it" | unit |
+| 2.7-g | One tree: admin and public counts differ only by the counting rule, on the admin record page and the public place page too. | `tests/db/agreement.test.ts` → "admin and public counts differ only by the counting rule: the canceled show at the venue" | db |
 
 | 2.7-d | A place list, and the place tree, hold only places with counted shows; a place with none still has its page. | `tests/db/bill-lines.test.ts` → "lists a place only when shows were counted at it or inside it, at every level of the tree" | db |
 
@@ -345,7 +348,7 @@ so that the copy detector finds no new copy.
 | 17 | A credit on a passage names the passage's own work. | `tests/db/credit-passage.test.ts` → "refuses a passage from a different work" | db |
 | 18b | A match spelling belongs to one work only; a display version is a version of that work. | `tests/db/save-rules.test.ts` → "rule 18: refuses a match spelling on two works, and a display version of another work" | db |
 | 18 | A work's shown other names are among its other names. | `tests/db/work-names.test.ts` → "rejects a create with a shown name that is not an other name" | db |
-| 19 | No place sits inside itself, at any depth; a place keeps a name. | `tests/db/save-rules.test.ts` → "rule 19: refuses a place inside itself at any depth, and a place with no name" | db |
+| 19 | No place sits inside itself, at any depth (the place module's `chainOf`, on parents the save reads itself); a place keeps a name. | `tests/db/save-rules.test.ts` → "rule 19: refuses a place inside itself at any depth, and a place with no name" | db |
 | 19-db | The database refuses a place that is its own parent. | `tests/db/constraints.test.ts` → "a place cannot be its own parent" | db |
 | 20 | A note is attached to at least one record. | `tests/db/save-rules.test.ts` → "rule 20: refuses a note attached to no record" | db |
 | 21 | A list value in use cannot be deleted. | `tests/db/admin-lists.test.ts` → "counts the records that use a value, and refuses to delete it with a plain message" | db |

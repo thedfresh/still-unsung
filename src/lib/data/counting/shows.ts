@@ -8,8 +8,9 @@ import { countedShowWhere, HUNTER_ABSENT, playedOrHeardWhere, showThatWasNotWher
 
 /**
  * The counts of shows (HSA-292), on the one counted-show rule (`countedShowWhere`). A raw query
- * that needs the counted shows (a place tree, a band's shows and sets) gets their IDs from that
- * rule first and never states the rule again.
+ * that needs the counted shows (a band's shows and sets) gets their IDs from that rule first and
+ * never states the rule again. The place counts are per place here; the places module rolls them
+ * up the tree in memory.
  */
 
 /** Every counted show with its band and date: the base of a person's appearances and of the show list's filters. */
@@ -58,38 +59,18 @@ export function showsThatWereNot(db: PrismaClient): Promise<Map<number, Uncounte
   return showFacts(db, showThatWasNotWhere());
 }
 
-export interface PlaceCountRow {
-  placeId: number;
-  /** Counted shows at the place and at every place inside it. */
-  total: number;
-  /** Counted shows at the place itself. */
-  direct: number;
-}
-
 /**
- * Shows at a place, rolled up the place tree (HSA-185): every place, at each level. A show at a
- * private place counts at no place, not even the places above it. Two queries: the counted shows
- * at each public place, then the tree. `UNION` (not `UNION ALL`) stops a loop if a place were ever
- * made its own ancestor.
+ * Which shows a place count holds: `counted`, the counted shows at public places (the public
+ * pages; a show at a private place counts at no place, not even the places above it), or `every`
+ * show (the admin). The roll-up is the same for both: `placeCounts` of the places module.
  */
-export async function showsAtPlaces(db: PrismaClient): Promise<PlaceCountRow[]> {
-  const counts = await db.show.groupBy({ by: ["placeId"], where: allOf(countedShowWhere(), { place: visibleWhere("place") }), _count: { _all: true } });
-  const placeIds = counts.flatMap((row) => (row.placeId === null ? [] : [row.placeId]));
-  const totals = counts.flatMap((row) => (row.placeId === null ? [] : [row._count._all]));
-  return db.$queryRaw<PlaceCountRow[]>(Prisma.sql`
-    WITH RECURSIVE counted AS (
-      SELECT * FROM unnest(${placeIds}::int[], ${totals}::int[]) AS c(pid, n)
-    ),
-    inside(root, id) AS (
-      SELECT p.id, p.id FROM places p
-      UNION
-      SELECT i.root, c.id FROM inside i JOIN places c ON c."parentId" = i.id
-    )
-    SELECT i.root AS "placeId",
-      COALESCE(sum(c.n), 0)::int AS total,
-      COALESCE(sum(c.n) FILTER (WHERE i.id = i.root), 0)::int AS direct
-    FROM inside i LEFT JOIN counted c ON c.pid = i.id
-    GROUP BY i.root`);
+export type PlaceShowRule = "counted" | "every";
+
+/** The shows attached to each place, not rolled up, by place ID. One query. */
+export async function showsAttachedToPlaces(db: PrismaClient, rule: PlaceShowRule): Promise<Map<number, number>> {
+  const where = rule === "counted" ? allOf(countedShowWhere(), { place: visibleWhere("place") }) : {};
+  const rows = await db.show.groupBy({ by: ["placeId"], where, _count: { _all: true } });
+  return new Map(rows.flatMap((row) => (row.placeId === null ? [] : [[row.placeId, row._count._all] as const])));
 }
 
 export interface PlaceShowRow {
@@ -98,16 +79,12 @@ export interface PlaceShowRow {
   placeNameId: number | null;
 }
 
-/** The counted shows at a public place and at every place inside it, in the show order. Two queries and the show index. */
-export async function countedShowsInPlace(db: PrismaClient, placeId: number): Promise<PlaceShowRow[]> {
-  const tree = await db.$queryRaw<{ id: number }[]>(Prisma.sql`
-    WITH RECURSIVE tree(id) AS (
-      SELECT ${placeId}::int
-      UNION
-      SELECT p.id FROM places p JOIN tree ON p."parentId" = tree.id
-    )
-    SELECT id FROM tree`);
-  const rows = await countedShowsInOrder(db, { placeId: { in: tree.map((row) => row.id) }, place: visibleWhere("place") });
+/**
+ * The counted shows at the public places among `placeIds`, in the show order. The caller gives a
+ * place and every place inside it (`insideOf` of the place tree). One query and the show index.
+ */
+export async function countedShowsAtPlaces(db: PrismaClient, placeIds: readonly number[]): Promise<PlaceShowRow[]> {
+  const rows = await countedShowsInOrder(db, { placeId: { in: [...placeIds] }, place: visibleWhere("place") });
   return rows.map((row) => ({ showId: row.id, placeId: row.placeId as number, placeNameId: row.placeNameId }));
 }
 

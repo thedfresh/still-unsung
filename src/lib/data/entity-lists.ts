@@ -1,7 +1,7 @@
 import { cutPage } from "@/lib/lists/pages";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { countShowsInPlace } from "@/lib/data/places";
+import { chainOf, placeCounts } from "@/lib/data/places";
 import { idsByName } from "@/lib/data/picker";
 import { holdsName } from "@/lib/data/search/fold";
 import { showsWithWork } from "@/lib/data/shows/list";
@@ -73,16 +73,13 @@ const LOADERS: Record<EntityKind, Loader> = {
       },
     });
     const byId = new Map(rows.map((row) => [row.id, row]));
+    const parents = new Map(rows.map((row) => [row.id, row.parentId]));
     const nameOf = (row: (typeof rows)[number]) => row.names[0]?.name ?? `Place ${row.id}`;
-    const ancestors = (row: (typeof rows)[number]): string[] => {
-      const out: string[] = [];
-      const seen = new Set([row.id]);
-      for (let up = row.parentId === null ? undefined : byId.get(row.parentId); up && !seen.has(up.id); up = up.parentId === null ? undefined : byId.get(up.parentId)) {
-        seen.add(up.id);
-        out.push(nameOf(up));
-      }
-      return out;
-    };
+    const ancestors = (row: (typeof rows)[number]): string[] =>
+      chainOf(parents, row.id).ids.flatMap((id) => {
+        const up = byId.get(id);
+        return up ? [nameOf(up)] : [];
+      });
     const wanted = type || DEFAULT_PLACE_TYPE;
     return rows
       .filter((row) => (wanted === "all" ? true : wanted === "none" ? !row.placeKind : row.placeKind?.name.toLowerCase() === wanted))
@@ -215,7 +212,8 @@ export async function getEntityDetail(kind: EntityKind, id: number, db: PrismaCl
     },
   });
   if (!row) return null;
-  const shows = await countShowsInPlace(id, db);
+  // Every show, on the same roll-up as the public pages, which count the counted shows only.
+  const shows = (await placeCounts(db, "every")).get(id) ?? { direct: 0, total: 0 };
   const inside = row.parent ? { text: row.parent.names[0]?.name ?? `Place ${row.parent.id}`, href: adminHref("Place", row.parent.id) ?? "" } : null;
   return {
     title: row.names[0]?.name ?? `Place ${row.id}`,
@@ -225,7 +223,7 @@ export async function getEntityDetail(kind: EntityKind, id: number, db: PrismaCl
       ["Inside", inside],
       // Roll-up (HSA-185): a city or region counts the shows at the places inside it. Each count
       // links to the shows list with the same filter (HSA-186).
-      ["Shows here and inside", { text: countOf(shows.inside, "show"), href: showsListHref({ place: id }), opens: "the list of shows here and inside" }],
+      ["Shows here and inside", { text: countOf(shows.total, "show"), href: showsListHref({ place: id }), opens: "the list of shows here and inside" }],
       ["Shows attached here", { text: countOf(shows.direct, "show"), href: showsListHref({ place: id, direct: true }), opens: "the list of shows attached here" }],
     ],
   };
