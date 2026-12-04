@@ -1,14 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { PersonField } from "@/components/admin/record-editor/person-field";
-import { TextListSection } from "@/components/admin/record-editor/text-list-section";
+import { OtherNamesSection } from "@/components/admin/record-editor/text-list-section";
 import { PanelSections } from "@/components/admin/record-editor/panel-sections";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
-import { EditorForm } from "@/components/admin/record-editor/editor-form";
 import { AddRow, CARD, choiceOptions, DateFields, patchRow, RemoveRow, SelectField, Section, TextField, type Update } from "@/components/admin/record-editor/controls";
-import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { ContentRow, CreatorRow, SourceDraft, SourceEditData, SourceFields } from "@/lib/sources/edit-types";
 import { buildSourceEdits } from "@/lib/sources/source-edits";
 
@@ -130,25 +128,24 @@ function Contents({ draft, update }: Props) {
   );
 }
 
-function Form({ data, recent }: { data: SourceEditData; recent: RecentEvidence[] }) {
-  const [draft, setDraft] = useState<SourceDraft>(data.draft);
-  const props = { draft, update: setDraft, data };
+/** The source editor. */
+export function SourceEditor(props: RecordEditorProps<SourceEditData>) {
+  const { data } = props;
   return (
-    <EditorForm build={() => buildSourceEdits(data.id, data.rev, data.linked, data.draft, draft)} recent={recent}>
-      <Basics {...props} />
-      <TextListSection id="names" title="Other names" noun="other name" items={draft.otherNames} onChange={(otherNames) => setDraft((d) => ({ ...d, otherNames }))} />
-      <Creators {...props} />
-      <Contents {...props} />
-      <Rights {...props} />
-      <PanelSections {...props} />
-      <FactsSection data={data} record="source">
-        <FactList label="Cited by" items={data.citedBy} empty="No record cites this source." />
-      </FactsSection>
-    </EditorForm>
+    <RecordEditor kind="source" {...props} build={(rev, base, work) => buildSourceEdits(data.id, rev, data.linked, base, work)}>
+      {(sections) => (
+        <>
+          <Basics {...sections} />
+          <OtherNamesSection {...sections} />
+          <Creators {...sections} />
+          <Contents {...sections} />
+          <Rights {...sections} />
+          <PanelSections {...sections} />
+          <FactsSection data={data} record="source">
+            <FactList label="Cited by" items={data.citedBy} empty="No record cites this source." />
+          </FactsSection>
+        </>
+      )}
+    </RecordEditor>
   );
-}
-
-/** The source editor. It starts over from the stored source after each save, so the form holds the new `rev` values. */
-export function SourceEditor({ data, recent }: { data: SourceEditData; recent: RecentEvidence[] }) {
-  return <Form key={JSON.stringify(data.draft) + data.rev} data={data} recent={recent} />;
 }

@@ -13,34 +13,37 @@ import { getPersonEditData } from "@/lib/data/people/edit";
 import { getPlaceEditData } from "@/lib/data/places/edit";
 import { getSourceEditData } from "@/lib/data/sources/edit";
 import { getWorkEditData } from "@/lib/data/works/edit";
+import { loadDraft } from "@/lib/data/drafts";
 import { parseId } from "@/lib/ids";
+import { recordDraftKey, type DraftKind } from "@/lib/validation/drafts";
 
 export const metadata = { title: "Edit record" };
 
-const EDITABLE_KINDS = ["works", "people", "bands", "places", "sources"];
+/** Each editable kind of the address, with the kind of its draft. */
+const DRAFT_KIND_OF: Record<string, DraftKind> = { works: "work", people: "person", bands: "band", places: "place", sources: "source" };
 
 type Recent = Awaited<ReturnType<typeof recentEvidence>>;
 
 /** The editor of a kind: its heading and the editor itself, or null when the record does not exist. */
-async function editorOf(kind: string, id: number, recent: Recent): Promise<{ title: string; editor: ReactNode } | null> {
+async function editorOf(kind: string, id: number, recent: Recent, kept: unknown): Promise<{ title: string; editor: ReactNode } | null> {
   if (kind === "works") {
     const work = await getWorkEditData(id);
-    return work && { title: work.title, editor: <WorkEditor data={work} recent={recent} /> };
+    return work && { title: work.title, editor: <WorkEditor data={work} recent={recent} kept={kept} /> };
   }
   if (kind === "people") {
     const person = await getPersonEditData(id);
-    return person && { title: person.name, editor: <PersonEditor data={person} recent={recent} /> };
+    return person && { title: person.name, editor: <PersonEditor data={person} recent={recent} kept={kept} /> };
   }
   if (kind === "places") {
     const place = await getPlaceEditData(id);
-    return place && { title: place.name, editor: <PlaceEditor data={place} recent={recent} /> };
+    return place && { title: place.name, editor: <PlaceEditor data={place} recent={recent} kept={kept} /> };
   }
   if (kind === "sources") {
     const source = await getSourceEditData(id);
-    return source && { title: source.name, editor: <SourceEditor data={source} recent={recent} /> };
+    return source && { title: source.name, editor: <SourceEditor data={source} recent={recent} kept={kept} /> };
   }
   const band = await getBandEditData(id);
-  return band && { title: band.name, editor: <BandEditor data={band} recent={recent} /> };
+  return band && { title: band.name, editor: <BandEditor data={band} recent={recent} kept={kept} /> };
 }
 
 /**
@@ -51,8 +54,10 @@ async function EditRecord({ params }: { params: PageProps<"/admin/[kind]/[id]/ed
   const user = await requireAdminPage();
   const { kind, id: idText } = await params;
   const id = parseId(idText);
-  if (!EDITABLE_KINDS.includes(kind) || id === null) notFound();
-  const found = await editorOf(kind, id, await recentEvidence(user.id));
+  const draftKind = Object.hasOwn(DRAFT_KIND_OF, kind) ? DRAFT_KIND_OF[kind] : null;
+  if (!draftKind || id === null) notFound();
+  const kept = await loadDraft(user, { kind: draftKind, key: recordDraftKey(id) });
+  const found = await editorOf(kind, id, await recentEvidence(user.id), kept);
   if (!found) notFound();
   return (
     <AdminShell title={`Edit ${found.title}`}>

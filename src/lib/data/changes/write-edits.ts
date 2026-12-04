@@ -12,7 +12,7 @@ import { placeSegment } from "@/lib/data/changes/placement";
 import { readDerived, type DerivedLinks } from "@/lib/data/changes/derived";
 import { checkRules } from "@/lib/data/rules";
 import { databaseWords } from "@/lib/data/rules/database-words";
-import { linkedSourceRefusal } from "@/lib/data/rules/record-rules";
+import { linkedCreatorRefusal, linkedSourceRefusal } from "@/lib/data/rules/record-rules";
 import { saveScope } from "@/lib/data/rules/save-scope";
 import { fillPlaceName } from "@/lib/data/rules/show-rules";
 import { HUNTER_KEY, isHunterKey } from "@/lib/people/hunter";
@@ -143,6 +143,8 @@ function checkHunterKey(index: number, before: Row | null, values: Record<string
 }
 
 async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Record<string, unknown>): Promise<AppliedItem> {
+  const linked = await linkedCreatorRefusal(tx, edit.type, [values]);
+  if (linked) throw new AppError("invalid_input", `Edit ${index}: ${linked}`);
   const info = modelInfo(edit.type);
   const entityFlag = usesEntityPublicFlag(edit.type);
   const { isPublic, pageText, ...others } = values;
@@ -251,6 +253,8 @@ async function deleteRecord(tx: Tx, index: number, edit: ParsedEdit): Promise<Ap
   const id = edit.id as number;
   const before = await readRow(tx, edit.type, id);
   if (!before) throw new AppError("not_found", `Edit ${index}: ${edit.type} ${id} does not exist.`);
+  const linked = await linkedCreatorRefusal(tx, edit.type, [before]);
+  if (linked) throw new AppError("invalid_input", `Edit ${index}: ${linked}`);
   if (edit.rev !== undefined && before.rev !== edit.rev) {
     throw new ConflictAbort([{ index, type: edit.type, id, expectedRev: edit.rev, current: before, proposed: {} }]);
   }

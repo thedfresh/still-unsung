@@ -18,9 +18,10 @@ const LIST_LIMIT = 50;
 
 /**
  * What a preview is now. `open`: it can still be applied. `expired`: its token ran out. `used`:
- * its token was claimed but the apply did not finish. `applied`: it was applied (and maybe undone).
+ * its token was claimed but the apply did not finish. `discarded`: the admin discarded it.
+ * `applied`: it was applied (and maybe undone).
  */
-export type PendingState = "open" | "expired" | "used" | "applied";
+export type PendingState = "open" | "expired" | "used" | "discarded" | "applied";
 
 export interface PendingPreview {
   id: number;
@@ -93,6 +94,14 @@ async function withShowIds(items: PreviewItem[]): Promise<PreviewItem[]> {
   return items.map((item, index) => ({ ...item, showId: (links.get(index) as ShowLink[] | undefined)?.[0]?.id ?? null }));
 }
 
+/**
+ * The cards of a preview, as the admin reviews it: an editor's review step and an agent's open
+ * preview both show this, so the admin reads one description of a change before it applies.
+ */
+export async function previewReadout(items: PreviewItem[]): Promise<Readout> {
+  return buildReadout(await withShowIds(items));
+}
+
 /** The page of the Changes log that holds an applied change: the log is newest first. */
 async function pageOfApplied(row: { id: number; appliedAt: Date | null }): Promise<number> {
   if (!row.appliedAt) return 1;
@@ -119,7 +128,9 @@ export async function getPendingPreview(id: number): Promise<PendingPreview | nu
   const state: PendingState =
     row.status !== "PREVIEWED"
       ? "applied"
-      : !row.previewToken || row.plan === null
+      : !row.previewToken && row.plan === null && row.previewExpiresAt !== null
+        ? "discarded"
+        : !row.previewToken || row.plan === null
         ? "used"
         : !row.previewExpiresAt || row.previewExpiresAt.getTime() < now
           ? "expired"
@@ -129,7 +140,7 @@ export async function getPendingPreview(id: number): Promise<PendingPreview | nu
   if (state === "open") {
     const rebuilt = await rebuildItems(row.plan, { id: row.userId, role: row.user.role });
     warnings = rebuilt.warnings;
-    if (rebuilt.items) readout = buildReadout(await withShowIds(rebuilt.items));
+    if (rebuilt.items) readout = await previewReadout(rebuilt.items);
   }
   return {
     id: row.id,

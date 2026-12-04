@@ -8,15 +8,12 @@ import { positionsOf } from "./draft-positions";
 import { rowState, type RowState } from "./setlist-row";
 
 /**
- * The sort keys of one group of siblings, in order. A stored segment keeps its key while the
+ * The sort keys of the live rows of one set, in order. A stored segment keeps its key while the
  * order allows it. A segment the user moved gives way first, so the row that moved is the row
  * that changes. A moved segment that came back to a place where its old key fits keeps it.
  */
 export function assignKeys(group: DraftSegment[], baseOf: Map<string, DraftSegment>): Map<string, string> {
-  const oldKey = (s: DraftSegment) => {
-    const old = baseOf.get(s.key);
-    return old !== undefined && old.parentKey === s.parentKey ? old.sortKey : null;
-  };
+  const oldKey = (s: DraftSegment) => baseOf.get(s.key)?.sortKey ?? null;
   // The segments that keep their key: first the ones nobody moved, then the moved ones that still fit.
   const kept = new Map<number, string>();
   let prev: string | null = null;
@@ -104,7 +101,7 @@ interface Context {
 }
 
 /** A deleted stored row: the records that hang from it go first, then the row, all in one save. */
-function removedChange(found: Owner, set: DraftSet): Change {
+function removedChange(found: Owner): Change {
   const old = found.segment;
   const number = found.numbers.get(old.key)?.number ?? "";
   const title = `Segment ${number}${old.workLabel ? ` ${old.workLabel}` : ""}`;
@@ -117,11 +114,9 @@ function removedChange(found: Owner, set: DraftSet): Change {
     .map(({ a }) => a)
     .map((a) => ({ op: "delete", type: a.type, id: a.id, ...(a.rev === undefined ? {} : { rev: a.rev }) }));
   edits.push({ op: "delete", type: "Segment", id: old.id!, rev: old.rev });
-  const inside = new Set([old.key]);
-  const needs = set.segments.filter((s) => s.removed && s.parentKey !== null && inside.has(s.parentKey) && inside.add(s.key)).map((s) => s.key);
   const also = describeAttached(attached);
   const lines = [{ field: "Segment", before: title, after: null }, ...(also.length > 0 ? [{ field: "Also deleted", before: also.join(", "), after: null }] : [])];
-  return { key: old.key, kind: "removed", title, lines, edits, needs };
+  return { key: old.key, kind: "removed", title, lines, edits, needs: [] };
 }
 
 /** The changes of one set's segments. A stored segment that moved gets a new sort key. */
@@ -129,23 +124,19 @@ function segmentChanges(ctx: Context, oldSet: DraftSet | null, set: DraftSet, se
   // The sort keys of a group come from the same set only: a row that crossed a setbreak gets a new key.
   const baseOf = new Map((oldSet?.segments ?? []).map((s) => [s.key, s]));
   const numbers = numberSegments(set.segments);
-  const groups = new Map<string | null, DraftSegment[]>();
-  for (const segment of set.segments.filter((s) => !s.removed)) groups.set(segment.parentKey, [...(groups.get(segment.parentKey) ?? []), segment]);
-  const sortKeys = new Map<string, string>();
+  let sortKeys = new Map<string, string>();
   let orderError: string | undefined;
-  for (const group of groups.values()) {
-    try {
-      for (const [key, value] of assignKeys(group, baseOf)) sortKeys.set(key, value);
-    } catch {
-      orderError = "The segments of this set have equal or unordered sort keys. Ask for help.";
-    }
+  try {
+    sortKeys = assignKeys(set.segments.filter((s) => !s.removed), baseOf);
+  } catch {
+    orderError = "The segments of this set have equal or unordered sort keys. Ask for help.";
   }
   const out: Change[] = [];
   for (const segment of set.segments) {
     const found = ctx.owner.get(segment.key);
     const old = found?.segment;
     if (segment.removed) {
-      if (found) out.push(removedChange(found, set));
+      if (found) out.push(removedChange(found));
       continue;
     }
     const state = rowState(segment);

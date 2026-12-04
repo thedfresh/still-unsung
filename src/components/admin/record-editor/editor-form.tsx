@@ -2,30 +2,50 @@
 
 import { useState, type ReactNode } from "react";
 import { saveAdminChangesAction } from "@/app/admin/save-action";
+import { ServerReviewPanel } from "@/components/admin/drafts/server-review-panel";
+import { useServerReview } from "@/components/admin/drafts/use-server-review";
 import { EvidencePicker } from "@/components/admin/evidence-picker";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { useAdminSave } from "@/components/admin/use-admin-save";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
-import { evidenceOf, OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
+import { evidenceOf } from "@/lib/evidence-choice";
 import type { BuiltEdits } from "@/lib/records/edit-values";
+import type { RecordDraft } from "./use-record-draft";
+
+const changesWords = (count: number) => `${count} ${count === 1 ? "change" : "changes"}`;
+
+/** The note on a draft that the page opened from an earlier visit, with its Discard button. */
+function KeptNote({ draft, busy }: { draft: RecordDraft<unknown>; busy: boolean }) {
+  if (!draft.restored) return null;
+  return (
+    <Message tone="info">
+      <p>A draft from an earlier visit is open. Nothing is saved until you save it.</p>
+      {draft.stale ? <p>The stored record is newer than the draft. A save will show both versions.</p> : null}
+      <button type="button" disabled={busy} className={`${BUTTON_CLASS.secondary} self-start`} onClick={draft.discard}>
+        Discard the draft
+      </button>
+    </Message>
+  );
+}
 
 /**
  * The frame of every record editor's form: the sections (children), the evidence, the messages and
- * the Save button. `build` gives the edits of the draft the editor holds. The draft lives in this
- * browser only. When server drafts exist (G24), the draft is loaded and stored by the editor, and
- * Save becomes "Review and save" on the server preview. Today Save runs the shared save at once:
- * the preview and the apply happen in one step.
+ * the Save button. The draft is kept on the server (`useRecordDraft`), so it opens again on any
+ * device. `build` gives the edits of the draft. A draft of one edit saves at once. A larger one
+ * opens the review step: the server's preview of the edits, which Save then applies as it is.
  */
-export function EditorForm({ build, recent, children }: { build: () => BuiltEdits; recent: RecentEvidence[]; children: ReactNode }) {
-  const [evidence, setEvidence] = useState<EvidenceChoice>(OWN_KNOWLEDGE);
+export function EditorForm<D>({ draft, build, recent, children }: { draft: RecordDraft<D>; build: () => BuiltEdits; recent: RecentEvidence[]; children: ReactNode }) {
   const [problems, setProblems] = useState<string[]>([]);
+  const [count, setCount] = useState(0);
   const saver = useAdminSave(saveAdminChangesAction);
+  const review = useServerReview();
+  const busy = saver.pending || review.pending;
 
   function save() {
     const built = build();
-    const proof = evidenceOf(evidence);
+    const proof = evidenceOf(draft.evidence);
     const found = [...built.problems, ...("error" in proof ? [proof.error] : [])];
     setProblems(found);
     if (found.length > 0) return;
@@ -33,7 +53,11 @@ export function EditorForm({ build, recent, children }: { build: () => BuiltEdit
       setProblems(["Nothing changed."]);
       return;
     }
-    saver.save({ edits: built.edits, evidence: "evidence" in proof ? proof.evidence : undefined });
+    draft.flush();
+    const input = { edits: built.edits, evidence: "evidence" in proof ? proof.evidence : undefined, draft: draft.ref };
+    setCount(built.edits.length);
+    if (built.edits.length === 1) saver.save(input);
+    else review.open(input);
   }
 
   return (
@@ -44,9 +68,10 @@ export function EditorForm({ build, recent, children }: { build: () => BuiltEdit
         save();
       }}
     >
+      <KeptNote draft={draft as RecordDraft<unknown>} busy={busy} />
       {children}
       <div className="sticky bottom-0 z-10 flex flex-col gap-2 bg-paper p-2 text-ink">
-        <EvidencePicker value={evidence} onChange={setEvidence} recent={recent} />
+        <EvidencePicker value={draft.evidence} onChange={draft.setEvidence} recent={recent} />
         {problems.length > 0 ? (
           <Message tone="error">
             {problems.map((message) => (
@@ -54,10 +79,14 @@ export function EditorForm({ build, recent, children }: { build: () => BuiltEdit
             ))}
           </Message>
         ) : null}
-        <SaveProblems messages={saver.messages} conflicts={saver.conflicts} />
-        <button type="submit" disabled={saver.pending} aria-busy={saver.pending || undefined} className={`${BUTTON_CLASS.save} self-start`}>
-          {saver.pending ? "Saving…" : "Save"}
-        </button>
+        <SaveProblems messages={[...saver.messages, ...review.messages]} conflicts={[...saver.conflicts, ...review.conflicts]} />
+        {review.readout || review.pending ? (
+          <ServerReviewPanel review={review} saveLabel={`Save ${changesWords(count)}`} onSave={() => review.apply()} onBack={review.close} />
+        ) : (
+          <button type="submit" disabled={busy} aria-busy={busy || undefined} className={`${BUTTON_CLASS.save} self-start`}>
+            {busy ? "Saving…" : "Save"}
+          </button>
+        )}
       </div>
     </form>
   );

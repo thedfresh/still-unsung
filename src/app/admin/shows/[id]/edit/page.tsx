@@ -4,8 +4,10 @@ import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
 import { ButtonLink } from "@/components/admin/ui/components";
 import { ShowEditor } from "@/components/admin/show-editor/show-editor";
 import { recentEvidence } from "@/lib/data/changes/admin-save";
+import { loadDraft } from "@/lib/data/drafts";
 import { getShowEditData } from "@/lib/data/shows/edit";
 import { parseId } from "@/lib/ids";
+import { recordDraftKey } from "@/lib/validation/drafts";
 
 export const metadata = { title: "Edit show" };
 
@@ -18,6 +20,7 @@ async function EditShow({ params }: { params: PageProps<"/admin/shows/[id]/edit"
   const show = await getShowEditData(id);
   if (!show) notFound();
   const recent = await recentEvidence(user.id);
+  const kept = await loadDraft(user, { kind: "show", key: recordDraftKey(show.id) });
   return (
     <AdminShell title={`Edit ${show.title}`}>
       <p className="flex flex-wrap gap-2">
@@ -28,8 +31,8 @@ async function EditShow({ params }: { params: PageProps<"/admin/shows/[id]/edit"
           </ButtonLink>
         ) : null}
       </p>
-      <p>Your edits wait in a draft. Nothing saves until you save the draft. One save is one change on the Changes page, with its evidence.</p>
-      <ShowEditor show={show} recent={recent} />
+      <p>Your edits wait in a draft, kept on the server: it opens again on any device. Nothing saves until you save the draft. One save is one change on the Changes page, with its evidence.</p>
+      <ShowEditor show={show} recent={recent} kept={kept} />
     </AdminShell>
   );
 }

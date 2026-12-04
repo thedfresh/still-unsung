@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
 import type { BandDraft, BandEditData, BandFields, MemberRow } from "@/lib/bands/edit-types";
 import { buildBandEdits } from "@/lib/bands/band-edits";
 import { AddRow, CARD, CERTAINTIES, CheckField, DateFields, patchRow, RemoveRow, SelectField, Section, TextField, type Update } from "@/components/admin/record-editor/controls";
@@ -8,9 +8,7 @@ import { PersonField } from "@/components/admin/record-editor/person-field";
 import { PanelSections } from "@/components/admin/record-editor/panel-sections";
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
-import { EditorForm } from "@/components/admin/record-editor/editor-form";
 import { TextLink } from "@/components/admin/ui/components";
-import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import { NO_DATE } from "@/lib/records/edit-values";
 
 interface Props {
@@ -72,25 +70,24 @@ function Members(props: Props) {
   );
 }
 
-function Form({ data, recent }: { data: BandEditData; recent: RecentEvidence[] }) {
-  const [draft, setDraft] = useState<BandDraft>(data.draft);
-  const props = { draft, update: setDraft, data };
+/** The band editor. */
+export function BandEditor(props: RecordEditorProps<BandEditData>) {
+  const { data } = props;
   return (
-    <EditorForm build={() => buildBandEdits(data.id, data.rev, data.draft, draft)} recent={recent}>
-      <Basics {...props} />
-      <Members {...props} />
-      <PanelSections {...props} />
-      <FactsSection data={data} record="band">
-        <p>
-          <TextLink href={data.showsHref}>Shows of this band</TextLink>
-        </p>
-        <FactList label="Works written for the band" items={data.worksWrittenFor} empty="No works were written for the band." />
-      </FactsSection>
-    </EditorForm>
+    <RecordEditor kind="band" {...props} build={(rev, base, work) => buildBandEdits(data.id, rev, base, work)}>
+      {(sections) => (
+        <>
+          <Basics {...sections} />
+          <Members {...sections} />
+          <PanelSections {...sections} />
+          <FactsSection data={data} record="band">
+            <p>
+              <TextLink href={data.showsHref}>Shows of this band</TextLink>
+            </p>
+            <FactList label="Works written for the band" items={data.worksWrittenFor} empty="No works were written for the band." />
+          </FactsSection>
+        </>
+      )}
+    </RecordEditor>
   );
-}
-
-/** The band editor. It starts over from the stored band after each save, so the form holds the new `rev` values. */
-export function BandEditor({ data, recent }: { data: BandEditData; recent: RecentEvidence[] }) {
-  return <Form key={JSON.stringify(data.draft) + data.rev} data={data} recent={recent} />;
 }

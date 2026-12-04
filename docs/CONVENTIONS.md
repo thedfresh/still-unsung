@@ -102,8 +102,9 @@ there. Add the row in the ticket that builds the module.
 | Lists: how a list reads its query, cuts its pages and writes the address of each view; which view is indexed | `src/lib/lists/` (`parseQuery`, `pageParam`, `searchParam`, `pageOnlyParamsSchema` and `listPage` in `query.ts`; `cutPage`, `pageCount` and `pageWithin` in `pages.ts`; `listHref`, `isPlainList` and `pagedHref` in `address.ts`, read through each list's `ListAddress`: `PEOPLE_LIST`, `PLACES_LIST`, `SONGS_LIST` and `SHOWS_LIST`). The components are in `src/components/ui/list/` (`ListView`, `ListRow`, `ListForm`, `SearchField`, `SelectField`, `SortField`, `ListSection` for a long list on a record page, `Pager`, `RecordName`, `CountLink`, `ShowsCount`, `ShowDate`, `ShowLine`); the shared classes are `src/components/ui/styles.ts` | `src/lib/lists/lists.test.ts`; the copy detector |
 | Record page frame: the skeleton of every record page (breadcrumb, header, summary, foot, cite block, JSON-LD, metadata) | `src/components/ui/record/` (`RecordPage`, `recordMetadata`, `recordRoute` and `SideBySide` in `record-page.tsx`; the list page of each kind in `record-kinds.ts`; `Facts`, `NamedLines` and `OutsideLinks` for the sections). A page gives only its own sections | The browser smoke set (`tests/e2e/public-bands.spec.ts`, `public-places.spec.ts`, `public-songs.spec.ts`); the copy detector |
 | Bill lines: how an act on a bill relates to Hunter's act (shared a bill; Hunter opened for them), for a band or person page and the band list's acts group | `src/lib/bills/lines.ts` (`billLinesOf`, `billLinesByBand`, pure) and `src/lib/data/bills/index.ts` (`billLinesFor`, `allBandBillLines`: one query each, on `visibleWhere` and `countedShowWhere`). The words are `billLineText` of the wording module | `src/lib/bills/lines.test.ts`; `tests/db/bill-lines.test.ts` |
-| Save rules: the 23 rules of architecture 3.2, each written once; which records break them | `src/lib/data/rules/` (`SAVE_RULES` and `checkRules` in `index.ts`: each rule's number, words, the record types that make the save run it, and its `check` on stored records, or `heldBy` where the edits, the save or the database hold it; the checks in `show-rules.ts`, `set-rules.ts`, `work-rules.ts` and `record-rules.ts`, which call `findOrderTies` and `baseSlug` and copy neither). `writeEdits` runs `checkRules` once, after every edit, on the records the call wrote and the groups they are in (a set's show, a segment's set, a note's attachments; `saveScope`), never on a record an edit only points at. Preview, apply, undo, the admin and the MCP tools all run them; a break refuses the save in words that name the record. An undo is refused only for a new break: a break on a record it brings back is the old state (architecture 3.4). Before a write, `fillPlaceName` gives a new show with a place, or a show moved to another place, the place's latest name when the edit names none, and `linkedSourceRefusal` refuses a change to a linked source's title or date. `ruleReport` runs every rule over the whole database: the admin page (`src/app/admin/rules/page.tsx`, through `loadRuleReport`) and the legacy import's report call it. `databaseWords` (`database-words.ts`) says a refused check constraint or the show's place-name key in plain words. `setNumberOf` (`set-numbers.ts`, pure) reads a set type's number, for the show editor's set moves, rule 9 (`isMainSetType`) and the legacy import. Rule 18 folds match spellings with `foldName`, as search does, and its words never quote one. Runs under Node too, for the import: no alias import at run time | `tests/db/save-rules.test.ts`; the rows of section 3.2 in `docs/test-map.md` |
+| Save rules: the 23 rules of architecture 3.2, each written once; which records break them | `src/lib/data/rules/` (`SAVE_RULES` and `checkRules` in `index.ts`: each rule's number, words, the record types that make the save run it, and its `check` on stored records, or `heldBy` where the edits, the save or the database hold it; the checks in `show-rules.ts`, `set-rules.ts`, `work-rules.ts` and `record-rules.ts`, which call `findOrderTies` and `baseSlug` and copy neither). `writeEdits` runs `checkRules` once, after every edit, on the records the call wrote and the groups they are in (a set's show, a segment's set, a note's attachments; `saveScope`), never on a record an edit only points at. Preview, apply, undo, the admin and the MCP tools all run them; a break refuses the save in words that name the record. An undo is refused only for a new break: a break on a record it brings back is the old state (architecture 3.4). Before a write, `fillPlaceName` gives a new show with a place, or a show moved to another place, the place's latest name when the edit names none, and `linkedSourceRefusal` refuses a change to a linked source's title or date, and `linkedCreatorRefusal` a new or deleted creator of a linked source. `ruleReport` runs every rule over the whole database: the admin page (`src/app/admin/rules/page.tsx`, through `loadRuleReport`) and the legacy import's report call it. `databaseWords` (`database-words.ts`) says a refused check constraint or the show's place-name key in plain words. `setNumberOf` (`set-numbers.ts`, pure) reads a set type's number, for the show editor's set moves, rule 9 (`isMainSetType`) and the legacy import. Rule 18 folds match spellings with `foldName`, as search does, and its words never quote one. Runs under Node too, for the import: no alias import at run time | `tests/db/save-rules.test.ts`; the rows of section 3.2 in `docs/test-map.md` |
 | Editor panel: the part every record editor shares (page text, public mark, notes, citations, outside IDs, references, old addresses, past changes), how its rows become the edits of the shared save, and how an editor's form is framed | `src/lib/records/` (`panel-edits.ts`: `panelEdits`, `panelValues`; `edit-values.ts`: `rowEdits`, `dateParts`, `changedFields`; `instrument-edits.ts`: `instrumentEdits`; `panel-rows.ts`; `panel-aspects.ts`, no database); `src/lib/data/records/panel.ts` (`readPanel`, a fixed number of queries); `src/components/admin/record-editor/` (`EditorForm`, `PanelSections`, the controls). The work, person, band, place and source editors all call them | `src/lib/works/work-edits.test.ts`, `src/lib/people/person-edits.test.ts`, `src/lib/bands/band-edits.test.ts`, `src/lib/places/place-edits.test.ts`, `src/lib/sources/source-edits.test.ts`; `tests/db/work-editor.test.ts`, `tests/db/person-band-editors.test.ts`, `tests/db/place-source-editors.test.ts`; the copy detector |
+| Server drafts and the review step: where an editor's unsaved work is kept, and what the admin reads before a save | `src/lib/data/drafts/index.ts` (`loadDraft`, `saveDraft`, `discardDraft`; the key in `src/lib/validation/drafts.ts`); `src/components/admin/drafts/` (`useKeptDraft`, the one hook every editor keeps its draft through; `useServerReview` and `ServerReviewPanel`, the review step); `previewAdminChanges` and `applyAdminPreview` in `src/lib/data/changes/admin-save.ts`; `previewReadout` in `src/lib/data/changes/pending.ts`, the cards of an editor's review and of an agent's open preview | `tests/e2e/admin-drafts.spec.ts`; `tests/db/review-step.test.ts`; `tests/db/pending-preview.test.ts` |
 | Change lines: the short list of changes (applied, undone, pending), one line each, for the MCP `list_changes` | `src/lib/data/changes/recent.ts` (`recentChanges`, `pendingChanges`: one query each; the pending list is `listPendingPreviews`) and `src/lib/changes/line-text.ts` (`changeLineText`, pure). The full readout stays in `src/lib/changes/readout.ts` | `tests/db/mcp-find-and-list.test.ts` |
 | Hunter's key: it never changes, and no other person takes it | `checkHunterKey` in `src/lib/data/changes/write-edits.ts`, on `isHunterKey` of `src/lib/people/hunter.ts`. Every write path calls it (admin, agent, undo) | `tests/db/person-band-editors.test.ts` → "refuses to change Robert Hunter's key, and to give his key to another person" |
 | Records: one read per record kind, once per request | `getPublicShow`, `getPublicWorkPage`, `getPublicPlacePage`, `getPublicBandPage` and `getPublicPersonPage` in `src/lib/data/public/`. Each wraps its read in React `cache`, so `generateMetadata` and the page share one read; the two call it with the same arguments | `tests/db/membership.test.ts` (the second call runs no query) |
@@ -551,7 +552,7 @@ Every admin edit screen saves through one path, so an admin edit and an agent ed
 kind of change (data-model items 19, 42, 87, 102, 109).
 
 - **One server function.** `saveAdminChanges` (`src/lib/data/changes/admin-save.ts`) takes
-  `{ edits, evidence, isPublic? }`. The edits have the shape of the MCP tool: `{ op, type, id?,
+  `{ edits, evidence, isPublic?, draft? }`; a good save clears the named draft. The edits have the shape of the MCP tool: `{ op, type, id?,
   rev?, ref?, before?, after?, fields }`. It checks the role `ADMIN`, then runs the same
   `previewChanges` and `applyChanges` as the MCP server, in one step, with path `ADMIN`. One save
   is one changeset. It has no write logic of its own. (test: `tests/db/admin-save.test.ts`)
@@ -607,12 +608,12 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   `src/proxy.ts` gives an unknown record ID a real 404.
 - **The work editor** (`/admin/works/[id]/edit`, HSA-312). A skeleton of plain forms: the page
   reads the work once through `getWorkEditData` (`src/lib/data/works/edit.ts`: a fixed number of
-  queries) and `WorkEditor` (`src/components/admin/work-editor/`) holds one draft in React state.
+  queries) and `WorkEditor` (`src/components/admin/work-editor/`) holds one draft.
   `buildWorkEdits` (`src/lib/works/work-edits.ts`, pure) compares the draft with the stored work and
   returns the edits of the shared save: the fields that changed, and a create, update or delete
-  for each credit, default singer, note, citation, outside ID and reference. Save runs the shared
-  save at once; the server draft and review step (G24) is not built, and the note in
-  `editor-form.tsx` marks where it goes. The page text and the public mark live on the record's
+  for each credit, default singer, note, citation, outside ID and reference. The draft is kept on
+  the server, and a draft of more than one edit saves through the review step (*Server drafts and
+  the review step* below). The page text and the public mark live on the record's
   `entities` row: the save writes them as the virtual fields `pageText` and `isPublic` of any
   shared record, and the readers `readRow` and `editableFields` report them. A form names the
   public mark only through `publicMarkOf` and `publicMarkField` of the visibility module. Suites
@@ -661,16 +662,17 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   values to `ShowEditor` (`src/components/admin/show-editor/`). **The editor saves as a draft,
   then a review.** The page holds one draft, a working copy of the show (`src/lib/shows/draft.ts`),
   and the base it started from. No part saves on its own: each part writes into the draft through
-  `useEditor().update`. The browser keeps the draft in `localStorage` (`draft-storage.ts`), so it
-  comes back on return, with a line and a Discard button. `buildChanges`
+  `useEditor().update`. The server keeps the draft (*Server drafts and the review step* below), so
+  it comes back on return, on any device, with a line and a Discard button. `buildChanges`
   (`src/lib/shows/draft-changes.ts`) compares the working copy with the base. It returns one
   change for each new, changed or removed record, with the edits in the shape of the MCP tools
   (`{op, type, id?, rev?, ref?, fields}`; a new record that hangs from a new record uses `ref`),
   the `rev` from the base, and before and after lines. Rows with a change show a coloured edge and
   a word (New, Changed, Removed). The bar at the bottom shows the change count, the evidence
   (named once for the draft), Discard, and "Save 1 change" for one change or "Review and save".
-  The review lists every change with a tick. Save sends the ticked changes as one changeset
-  through the shared save; unticked changes stay in the draft (`draft-rebase.ts` brings the
+  The review lists every change with a tick, and under the ticks the server's preview of the
+  ticked changes, made again when a tick changes. Save applies that preview as one changeset;
+  unticked changes stay in the draft (`draft-rebase.ts` brings the
   draft up to date after a partial save). A version conflict shows per change through
   `SaveProblems` and the draft stays. The parts are the show fields (a partial date from
   `src/lib/partial-date.ts`, place and place name, band, billed as, status), the bill, the sets
@@ -709,7 +711,8 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   other set, Move to a new set, Insert a row below and Mark as talk. A faint "+"
   in the margin between two rows, and after the last row, inserts a blank row exactly there. What
   the actions do to the draft is pure code in `src/lib/shows/draft-moves.ts`: `relocate` moves
-  rows (each with its children) to a place in any set; `stepRow` and `stepRows` move one place
+  rows to a place in any set (a set is a flat list, item 148; `src/lib/shows/flat-sets.test.ts`
+  keeps the editor free of container code); `stepRow` and `stepRows` move one place
   and cross into the next or the previous set past the first or last row; `breakBefore` makes a
   new set and moves the rows after the break into it; `removeRows` and `restoreRow` delete and
   bring back. Alt+↑ and Alt+↓ in the title field step the row. Drag uses the native browser drag
@@ -719,8 +722,7 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   ticked rows (`row-bars.tsx`) offers Up, Down, Move to, Delete and Clear. A row that moves to
   another set changes its `setId` (and its place) in its change; the sort keys of the new set
   come from the same code as for any move. **Delete:** a new row goes at once. A stored row is
-  marked `removed` and shows as one line with Restore until the draft saves; its children go with
-  it. A delete of rows with nothing attached takes effect at once, with an Undo line that restores
+  marked `removed` and shows as one line with Restore until the draft saves. A delete of rows with nothing attached takes effect at once, with an Undo line that restores
   the whole draft as it was (valid until the next change). A delete of rows with records attached
   asks first and lists them. `getShowEditData` reads what hangs from each segment (lyrics entries
   and variants, vocal entries, lineup entries, citations, notes). The change for a deleted row
@@ -732,10 +734,33 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   credits, the raw entries, old private notes, the original billing text and the etree show ID.
   `LegacyPanel` shows them read-only beside the setlist. A show with none draws no box. Only the
   admin editor reads this; no public read selects it. (unchecked: no kept test)
+- **Server drafts and the review step** (HSA-310; architecture 3.8 and section 5). Every editor
+  (show, work, person, band, place, source) keeps its draft on the server, one per person per
+  record, in the `drafts` table: `loadDraft`, `saveDraft` and `discardDraft`
+  (`src/lib/data/drafts/index.ts`, ADMIN only; the key shape is `draftRefSchema` in
+  `src/lib/validation/drafts.ts`). The page reads the kept draft and hands it to the editor. Each
+  editor keeps its state through the one hook `useKeptDraft`
+  (`src/components/admin/drafts/use-kept-draft.ts`), through the Server Actions in
+  `src/app/admin/draft-action.ts`: it keeps the state a moment after each edit and clears it when
+  the state holds no change. The record editors wrap it in `useRecordDraft`
+  (`src/components/admin/record-editor/use-record-draft.ts`); the show editor in `useShowDraft`. A
+  draft keeps the record as it was read, with its `rev`: when the record is newer, the editor says
+  so, and a save shows both versions. A good save clears the draft on the server (`draft` in
+  `SaveInput`). A draft of one edit (one change in the show editor) saves at once with
+  `saveAdminChanges`. A larger one opens the review step (`useServerReview`,
+  `ServerReviewPanel` in `src/components/admin/drafts/`): `previewAdminChanges` returns the
+  server's preview as cards (`previewReadout` of `src/lib/data/changes/pending.ts`, the same cards
+  as an agent's open preview), including a new address and the old one it forwards from, and Save
+  sends its token to `applyAdminPreview`. A preview the editor leaves is dropped
+  (`discardPreview`). An agent's open preview has Apply and Discard on its page: the admin applies
+  it by its number (`applyPreviewById`) with the agent's limits, and the change stays the agent's.
+  (test: `tests/e2e/admin-drafts.spec.ts`, `tests/db/review-step.test.ts`,
+  `tests/db/pending-preview.test.ts`)
 - **Not built yet:** undo from the admin (the changeset keeps `before`), deletes from most admin
-  screens (the show editor deletes only a bill entry and a note's link), the server drafts and the
-  review step of the record editors (G24), the admin's apply and discard of an agent's pending preview, lineups, vocals, recordings and citations in the show editor, and
-  merging records. The shared save can use the `delete` op later.
+  screens (the show editor deletes only a bill entry and a note's link), drafts of new records
+  (the key shape allows `new-…`, but no editor makes a new record yet), lineups, vocals,
+  recordings and citations in the show editor, and merging records. The shared save can use the
+  `delete` op later.
 
 ## 13. The public read layer
 

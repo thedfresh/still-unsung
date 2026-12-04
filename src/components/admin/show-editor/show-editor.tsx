@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState } from "react";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
@@ -16,8 +16,14 @@ import { SetsSection } from "./sets-section";
 import { ShowFieldsForm } from "./show-fields-form";
 import { useShowDraft } from "./use-show-draft";
 
-function DraftEditor({ show, recent }: { show: ShowEditData; recent: RecentEvidence[] }) {
-  const draft = useShowDraft(show);
+/**
+ * The show editor. Every part writes into one draft that the page holds, and the server keeps it
+ * (architecture 3.8), so a draft started on one device opens on another. Nothing saves on each
+ * action. The bar saves a draft of one change; "Review and save" lists every change with a tick
+ * and shows the server's preview of the ticked ones, which Save applies as one changeset.
+ */
+export function ShowEditor({ show, recent, kept }: { show: ShowEditData; recent: RecentEvidence[]; kept: unknown }) {
+  const draft = useShowDraft(show, kept);
   const wanted = useRef<string | null>(null);
   const [focus] = useState(() => ({
     request: (key: string | null) => {
@@ -54,14 +60,7 @@ function DraftEditor({ show, recent }: { show: ShowEditData; recent: RecentEvide
         <div className="sticky bottom-0 z-10 flex flex-col gap-2 bg-paper text-ink">
           <SaveProblems messages={draft.problems} conflicts={draft.conflicts} />
           {draft.reviewing && count > 0 ? (
-            <ReviewPanel
-              changes={draft.changes}
-              ticked={draft.ticked}
-              onToggle={draft.toggle}
-              onSave={() => draft.save(draft.ticked)}
-              onBack={draft.closeReview}
-              pending={draft.busy}
-            />
+            <ReviewPanel changes={draft.changes} ticked={draft.ticked} onToggle={draft.toggle} review={draft.review} onSave={draft.saveReviewed} onBack={draft.closeReview} />
           ) : null}
           <DraftBar
             count={count}
@@ -71,24 +70,11 @@ function DraftEditor({ show, recent }: { show: ShowEditData; recent: RecentEvide
             pending={draft.busy}
             reviewing={draft.reviewing && count > 0}
             onDiscard={draft.discard}
-            onSaveOne={() => draft.save(draft.ticked)}
+            onSaveOne={draft.saveOne}
             onReview={draft.openReview}
           />
         </div>
       </div>
     </EditorProvider>
   );
-}
-
-const subscribe = () => () => {};
-
-/**
- * The show editor. Every part writes into one draft that the page holds, and the browser keeps
- * it. Nothing saves on each action. The bar saves a draft of one change; "Review and save" lists
- * every change with a tick and saves the ticked ones as one changeset through the shared admin
- * save. The draft lives in the browser, so the editor starts after the page loads.
- */
-export function ShowEditor({ show, recent }: { show: ShowEditData; recent: RecentEvidence[] }) {
-  const inBrowser = useSyncExternalStore(subscribe, () => true, () => false);
-  return inBrowser ? <DraftEditor show={show} recent={recent} /> : <p>Loading the editor…</p>;
 }

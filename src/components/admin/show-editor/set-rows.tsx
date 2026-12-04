@@ -1,7 +1,7 @@
 "use client";
 
 import { newKey, numberSegments, type DraftSegment, type DraftSet } from "@/lib/shows/draft";
-import { isRemovedHead, restoreRow } from "@/lib/shows/draft-moves";
+import { restoreRow } from "@/lib/shows/draft-moves";
 import { addBlankRow } from "@/lib/shows/draft-rows";
 import type { Placement } from "@/lib/shows/edit-edits";
 import { BUTTON, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
@@ -52,11 +52,10 @@ function RemovedRow({ segment }: { segment: DraftSegment }) {
 /** The rows of one set, with a "+" before each row and after the last. */
 export function SetRows({ set }: { set: DraftSet }) {
   const numbers = numberSegments(set.segments);
-  const visible = set.segments.filter((s) => !s.removed || isRemovedHead(set.segments, s));
   const live = set.segments.filter((s) => !s.removed);
   return (
     <ol className="flex flex-col">
-      {visible.map((segment) => {
+      {set.segments.map((segment) => {
         if (segment.removed) return <RemovedRow key={segment.key} segment={segment} />;
         const info = numbers.get(segment.key);
         const at = live.indexOf(segment);
@@ -68,7 +67,6 @@ export function SetRows({ set }: { set: DraftSet }) {
             setKey={set.key}
             segment={segment}
             number={info?.number ?? ""}
-            depth={info?.depth ?? 0}
             inSegue={segment.values.joinsNext || (at > 0 && live[at - 1].values.joinsNext)}
           />,
         ];

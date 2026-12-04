@@ -22,7 +22,7 @@ function assertReadable(type: string): void {
 
 /**
  * The sets of a show in order, and the segments of each set in order. A segment carries its
- * work title, so the agent can read the setlist. Nested segments come after their parent.
+ * work title, so the agent can read the setlist. A set is a flat list (item 148).
  */
 async function readSetlist(showId: number): Promise<Row[]> {
   const db = getPrisma();

@@ -2,19 +2,27 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { saveAdminChangesAction } from "@/app/admin/save-action";
+import { useKeptDraft } from "@/components/admin/drafts/use-kept-draft";
+import { useServerReview } from "@/components/admin/drafts/use-server-review";
 import { useAdminSave } from "@/components/admin/use-admin-save";
 import { evidenceOf, OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
 import { describeStaleness, draftOfData, editsOf, marksOf, staleSince, toggleChange, type Change, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
 import { rebaseAfterSave } from "@/lib/shows/draft-rebase";
 import type { ShowEditData } from "@/lib/shows/edit-types";
-import { clearDraft, readDraft, writeDraft } from "./draft-storage";
+import { recordDraftKey } from "@/lib/validation/drafts";
 
 interface Docs {
   /** The stored show as the draft started from it. Each edit carries the version it read here. */
   base: DraftDoc;
   /** What the page shows: the base plus the draft's changes. */
   work: DraftDoc;
+}
+
+/** What the server keeps of a show draft: the base it started from, the working copy and the evidence. */
+interface KeptShowDraft extends Docs {
+  v: 1;
+  choice: EvidenceChoice;
 }
 
 /** What a save needs to bring the draft up to date once the page reads the stored show again. */
@@ -24,26 +32,46 @@ interface Saved extends Docs {
   showAtSave: ShowEditData;
 }
 
-/**
- * The state of the show editor's draft: the working copy, its changes, the browser's kept copy,
- * the evidence, and the save. Nothing saves except `save`, which sends the ticked changes as one
- * changeset through the shared admin save. Call it only in the browser: it reads the kept draft
- * when it starts.
- */
-export function useShowDraft(show: ShowEditData) {
-  const [kept] = useState(() => readDraft(show.id));
-  const [docs, setDocs] = useState<Docs>(() => {
-    if (kept) return { base: kept.base, work: kept.work };
-    const stored = draftOfData(show);
-    return { base: stored, work: stored };
-  });
-  const [choice, setChoice] = useState<EvidenceChoice>(kept?.choice ?? OWN_KNOWLEDGE);
+/** The kept draft of this show, or null. A draft of another shape counts as no draft. */
+function keptOf(kept: unknown, showId: number): KeptShowDraft | null {
+  if (kept === null || typeof kept !== "object") return null;
+  const value = kept as Partial<KeptShowDraft>;
+  return value.v === 1 && value.work?.showId === showId && value.base?.showId === showId && value.choice ? (value as KeptShowDraft) : null;
+}
+
+/** The edits and evidence of the ticked changes, or the reason they cannot be sent. */
+function chosenEdits(changes: Change[], keys: ReadonlySet<string>, choice: EvidenceChoice) {
+  const chosen = changes.filter((c) => keys.has(c.key));
+  if (chosen.length === 0) return { error: "Tick at least one change." };
+  const bad = chosen.find((c) => c.error);
+  if (bad) return { error: `${bad.title}: ${bad.error}` };
+  const picked = evidenceOf(choice);
+  if ("error" in picked) return { error: picked.error };
+  return { edits: editsOf(changes, keys), evidence: picked.evidence };
+}
+
+/** The draft as the page opened it: the kept one, or a fresh copy of the stored show. */
+function useOpened(show: ShowEditData, kept: unknown) {
+  const [start] = useState(() => keptOf(kept, show.id));
+  const [docs, setDocs] = useState<Docs>(() => start ?? { base: draftOfData(show), work: draftOfData(show) });
+  const [choice, setChoice] = useState<EvidenceChoice>(start?.choice ?? OWN_KNOWLEDGE);
   // What changed in the stored show since the kept draft began. The draft stays as it is.
   const [staleNote] = useState(() => {
-    const stale = kept ? staleSince(kept.base, draftOfData(show)) : null;
+    const stale = start ? staleSince(start.base, draftOfData(show)) : null;
     return stale ? describeStaleness(stale) : null;
   });
-  const [restored, setRestored] = useState(kept !== null);
+  const [restored, setRestored] = useState(start !== null);
+  return { docs, setDocs, choice, setChoice, staleNote, restored, setRestored };
+}
+
+/**
+ * The state of the show editor's draft: the working copy, its changes, the draft kept on the
+ * server, the evidence, the review and the save. Nothing saves except `saveOne` (a draft of one
+ * change) and the review's Save, which applies the server's preview of the ticked changes as one
+ * changeset.
+ */
+export function useShowDraft(show: ShowEditData, kept: unknown) {
+  const { docs, setDocs, choice, setChoice, staleNote, restored, setRestored } = useOpened(show, kept);
   const [reviewing, setReviewing] = useState(false);
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const [formError, setFormError] = useState<string | null>(null);
@@ -51,16 +79,26 @@ export function useShowDraft(show: ShowEditData) {
   const [settling, setSettling] = useState(false);
   const saved = useRef<Saved | null>(null);
   const form = useAdminSave(saveAdminChangesAction);
+  const review = useServerReview();
+  const ref = useMemo(() => ({ kind: "show" as const, key: recordDraftKey(show.id) }), [show.id]);
 
   const changes = useMemo(() => buildChanges(docs.base, docs.work, show.setTypes, show.defaultWorkKindId, show.incompleteReasons), [docs, show.setTypes, show.defaultWorkKindId, show.incompleteReasons]);
   const marks = useMemo(() => marksOf(changes), [changes]);
   const ticked = useMemo(() => new Set(changes.filter((c) => !unticked.has(c.key)).map((c) => c.key)), [changes, unticked]);
+  const body = useMemo(() => ({ v: 1, base: docs.base, work: docs.work, choice }), [docs, choice]);
+  const keeper = useKeptDraft(ref, body, changes.length === 0, kept);
 
-  // Keep the draft in the browser. A draft with no change is not kept.
+  // The review shows the server's preview of the ticked changes, made again when they change.
+  const asked = reviewing ? chosenEdits(changes, ticked, choice) : null;
+  const askError = asked && "error" in asked ? (asked.error ?? null) : null;
+  const askedKey = asked && !askError ? JSON.stringify(asked) : null;
   useEffect(() => {
-    if (changes.length === 0) clearDraft(show.id);
-    else writeDraft(show.id, { v: 1, base: docs.base, work: docs.work, choice });
-  }, [changes.length, docs, choice, show.id]);
+    // With nothing to send (no tick, a row with an error), no preview is shown, so Save cannot send an old one.
+    if (askedKey) review.open({ ...(JSON.parse(askedKey) as { edits: unknown; evidence: unknown }), draft: ref });
+    else review.close();
+    // `review` changes on each render; the ask is the key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askedKey, ref]);
 
   // The page read the stored show again after a save: bring the draft up to date.
   useEffect(() => {
@@ -73,33 +111,15 @@ export function useShowDraft(show: ShowEditData) {
     setUnticked(new Set());
     setReviewing(false);
     setSettling(false);
-  }, [show]);
+  }, [show, setDocs]);
 
-  function save(keys: ReadonlySet<string>) {
-    const chosen = changes.filter((c) => keys.has(c.key));
-    if (chosen.length === 0) return setFormError("Tick at least one change.");
-    const bad = chosen.find((c) => c.error);
-    if (bad) return setFormError(`${bad.title}: ${bad.error}`);
-    const picked = evidenceOf(choice);
-    if ("error" in picked) return setFormError(picked.error);
-    setFormError(null);
+  const afterSave = (keys: ReadonlySet<string>) => {
     const snapshot: Saved = { ...docs, changes, keys: new Set(keys), showAtSave: show };
-    form.save({ edits: editsOf(changes, keys), evidence: picked.evidence }, () => {
+    return () => {
       saved.current = snapshot;
       setSettling(true);
-    });
-  }
-
-  function discard() {
-    const stored = draftOfData(show);
-    setDocs({ base: stored, work: stored });
-    setUnticked(new Set());
-    setReviewing(false);
-    setRestored(false);
-    setFormError(null);
-    form.clear();
-    clearDraft(show.id);
-  }
+    };
+  };
 
   return {
     doc: docs.work,
@@ -119,17 +139,41 @@ export function useShowDraft(show: ShowEditData) {
     restored,
     staleNote,
     reviewing,
+    review,
     openReview: () => {
       form.clear();
       setFormError(null);
+      keeper.flush();
       setReviewing(true);
     },
-    closeReview: () => setReviewing(false),
-    busy: form.pending || settling,
-    problems: [...(formError ? [formError] : []), ...form.messages],
-    conflicts: form.conflicts,
+    closeReview: () => {
+      review.close();
+      setReviewing(false);
+    },
+    busy: form.pending || review.pending || settling,
+    problems: [...(formError ? [formError] : []), ...(askError ? [askError] : []), ...form.messages, ...review.messages],
+    conflicts: [...form.conflicts, ...review.conflicts],
     fail: setFormError,
-    save,
-    discard,
+    /** Save a draft of one change straight from the bar. */
+    saveOne: () => {
+      const sent = chosenEdits(changes, ticked, choice);
+      if ("error" in sent) return setFormError(sent.error ?? null);
+      setFormError(null);
+      keeper.flush();
+      form.save({ ...sent, draft: ref }, afterSave(ticked));
+    },
+    /** Apply the preview the review shows. */
+    saveReviewed: () => review.apply(afterSave(ticked)),
+    discard: () => {
+      const stored = draftOfData(show);
+      setDocs({ base: stored, work: stored });
+      setUnticked(new Set());
+      setReviewing(false);
+      setRestored(false);
+      setFormError(null);
+      form.clear();
+      review.close();
+      keeper.discard();
+    },
   };
 }

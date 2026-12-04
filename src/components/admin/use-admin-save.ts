@@ -5,9 +5,9 @@ import { useState, useTransition } from "react";
 import type { ActionResult } from "@/lib/actions";
 import type { SaveConflict, SaveInput, SaveResult } from "@/lib/data/changes/admin-save";
 
-type SaveAction = (input: SaveInput) => Promise<ActionResult<SaveResult>>;
+type SaveAction<I> = (input: I) => Promise<ActionResult<SaveResult>>;
 
-export interface AdminSave {
+export interface AdminSave<I = SaveInput> {
   /** True while a save runs. Disable the Save button and show "Saving…". */
   pending: boolean;
   /** Plain messages for a `role="alert"` region. Empty when there is no problem. */
@@ -15,16 +15,28 @@ export interface AdminSave {
   /** Both versions of each record that moved on. Empty unless there was a version conflict. */
   conflicts: SaveConflict[];
   /** Start a save. `onSaved` runs after a successful one. The page refreshes first, so the form gets the new `rev`. */
-  save: (input: SaveInput, onSaved?: () => void) => void;
+  save: (input: I, onSaved?: () => void) => void;
+  /** Show the problems of a result that saved nothing (a refused preview, for example). */
+  report: (result: ActionResult<{ status: string }>) => void;
   clear: () => void;
+}
+
+/** The plain messages of a failed action or of a save that wrote nothing. */
+function messagesOf(result: ActionResult<{ status: string; messages?: string[] }>): string[] {
+  if (!result.ok) {
+    const fieldMessages = Object.values(result.error.fields ?? {}).flat();
+    return fieldMessages.length > 0 ? fieldMessages : [result.error.message];
+  }
+  return result.data.messages ?? [];
 }
 
 /**
  * The state of one admin save: pending, messages and conflicts. Every edit form uses it, so no
  * form writes its own save logic. After a save the page refreshes and gives the form the new
- * `rev` (docs/CONVENTIONS.md, section 12).
+ * `rev` (docs/CONVENTIONS.md, section 12). The action is the shared save, or the apply of the
+ * preview that a review step showed.
  */
-export function useAdminSave(action: SaveAction): AdminSave {
+export function useAdminSave<I = SaveInput>(action: SaveAction<I>): AdminSave<I> {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [messages, setMessages] = useState<string[]>([]);
@@ -35,24 +47,24 @@ export function useAdminSave(action: SaveAction): AdminSave {
     setConflicts([]);
   };
 
-  const save: AdminSave["save"] = (input, onSaved) => {
+  const report: AdminSave<I>["report"] = (result) => {
+    setMessages(messagesOf(result));
+    const data = result.ok ? (result.data as Partial<Extract<SaveResult, { status: "conflict" }>>) : null;
+    setConflicts(data?.status === "conflict" && data.conflicts ? data.conflicts : []);
+  };
+
+  const save: AdminSave<I>["save"] = (input, onSaved) => {
     clear();
     startTransition(async () => {
       const result = await action(input);
-      if (!result.ok) {
-        const fieldMessages = Object.values(result.error.fields ?? {}).flat();
-        setMessages(fieldMessages.length > 0 ? fieldMessages : [result.error.message]);
-        return;
-      }
-      if (result.data.status === "saved") {
+      if (result.ok && result.data.status === "saved") {
         router.refresh();
         onSaved?.();
         return;
       }
-      setMessages(result.data.messages);
-      if (result.data.status === "conflict") setConflicts(result.data.conflicts);
+      report(result);
     });
   };
 
-  return { pending, messages, conflicts, save, clear };
+  return { pending, messages, conflicts, save, report, clear };
 }
