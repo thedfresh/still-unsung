@@ -45,7 +45,7 @@ describe("fixes to shows, labels, addresses, bands and sets (HSA-297)", () => {
     expect(nameFixesFrom({}).setFixes.size).toBe(0);
   });
 
-  it("reports a bad status, a month with no year, an empty label and a path with no slash", () => {
+  it("reports a bad status, an empty label and a path with no slash", () => {
     const bad = nameFixesFrom({
       SHOW_FIXES: new Map([[1, { status: "GONE" }], [2, { dateMonth: 5 }], [3, { dateYear: 1980, dateMonth: 13 }], [4, { publicNote: " " }]]),
       SHOW_LABELS: new Map([[5, " "]]),
@@ -55,7 +55,7 @@ describe("fixes to shows, labels, addresses, bands and sets (HSA-297)", () => {
     });
     const problems = checkNameFixes(bad).join("\n");
     expect(problems).toMatch(/SHOW_FIXES 1: "GONE"/);
-    expect(problems).toMatch(/SHOW_FIXES 2: a month or day needs a year/);
+    expect(problems).not.toMatch(/SHOW_FIXES 2/); // a month alone keeps the old year
     expect(problems).toMatch(/SHOW_FIXES 3: month 13/);
     expect(problems).toMatch(/SHOW_FIXES 4: the public note is empty/);
     expect(problems).toMatch(/SHOW_LABELS 5/);
