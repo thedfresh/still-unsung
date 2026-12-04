@@ -1,3 +1,4 @@
+import { typedName } from "@/lib/records/new-records";
 import type { Edit } from "@/lib/shows/edit-edits";
 
 /**
@@ -30,7 +31,7 @@ export interface PersonPick {
  * for one name), else a new placeholder. `existing` are the new people already in the draft.
  */
 export function newPersonNamed(name: string, existing: PersonPick[]): PersonPick {
-  const label = name.trim().replace(/\s+/g, " ");
+  const label = typedName(name);
   const same = existing.find((person) => person.label.toLowerCase() === label.toLowerCase());
   return same ?? { id: Math.min(0, ...existing.map((person) => person.id)) - 1, label };
 }

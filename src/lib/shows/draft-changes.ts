@@ -1,7 +1,7 @@
 import type { Change, DraftDoc } from "./draft";
 import { isNewPerson, newPersonChangeKey, newPersonEdit, personValue } from "@/lib/people/new-person";
 import { lineupChanges, newPeopleInDraft, segmentPlaces } from "./draft-lineup";
-import { showChange } from "./draft-show";
+import { newRecordChanges, showChange } from "./draft-show";
 import { vocalChanges } from "./draft-vocals";
 import { positionsOf } from "./draft-positions";
 import { setChanges } from "./draft-segments";
@@ -125,5 +125,7 @@ export function buildChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoic
   const rest = [...(show ? [show] : []), ...billChanges(base, work), ...setChanges(base, work, setTypes, workKindId, reasons), ...lineupChanges(base, work, instruments), ...vocals, ...noteChanges(base, work)];
   // A new person is made only when a saved row uses them (a blank song row saves no entries).
   const wanted = newPersonChanges(work).filter((person) => rest.some((change) => change.needs.includes(person.key)));
-  return [...wanted, ...rest];
+  // A new place or band comes before the show change that points at it.
+  const records = newRecordChanges(work).filter((record) => show?.needs.includes(record.key));
+  return [...wanted, ...records, ...rest];
 }
