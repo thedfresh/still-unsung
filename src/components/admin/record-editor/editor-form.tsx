@@ -45,8 +45,8 @@ export function EditorForm<D>({ draft, build, recent, children }: { draft: Recor
   // A save that changes an address writes nothing: its preview opens the review.
   const saver = useAdminSave(saveAdminChangesAction, (made) => review.adopt(made, draft.ref));
   const busy = saver.pending || review.pending;
-  // The form is locked while the review is open, so Save applies exactly the preview shown.
-  const locked = review.readout !== null || review.pending;
+  // The form is locked while a save or the review is open, so Save applies exactly what was sent.
+  const locked = review.readout !== null || review.pending || saver.pending;
 
   function save() {
     const built = build();

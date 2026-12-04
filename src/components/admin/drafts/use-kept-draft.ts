@@ -42,10 +42,12 @@ export function useKeptDraft(ref: DraftRef, body: unknown, empty: boolean, kept:
   const next = useRef<() => void>(() => {});
   const [problem, setProblem] = useState<string | null>(null);
   const { kind, key } = ref;
+  // What the server will hold once the keep on its way lands; what it holds now when none is.
+  const target = () => (sending.current !== undefined ? sending.current : held.current);
 
   const write = useCallback(
     (text: string | null, value: unknown) => {
-      if (text === held.current || text === sending.current) return;
+      if (text === target()) return;
       sending.current = text;
       const turn = ++latest.current;
       const sent = text === null ? discardDraftAction({ ref: { kind, key } }) : saveDraftAction({ ref: { kind, key }, body: value });
@@ -65,7 +67,7 @@ export function useKeptDraft(ref: DraftRef, body: unknown, empty: boolean, kept:
   useEffect(() => {
     const text = empty ? null : JSON.stringify(body);
     next.current = () => write(text, body);
-    if (text === held.current) return;
+    if (text === target()) return;
     timer.current = setTimeout(() => {
       timer.current = null;
       next.current();
