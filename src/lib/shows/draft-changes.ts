@@ -1,6 +1,7 @@
 import { parsePartialDate } from "@/lib/partial-date";
 import type { Change, DraftDoc } from "./draft";
-import { lineupChanges, segmentPlaces } from "./draft-lineup";
+import { isNewPerson, newPersonChangeKey, newPersonEdit, personValue } from "@/lib/people/new-person";
+import { lineupChanges, newPeopleInDraft, segmentPlaces } from "./draft-lineup";
 import { vocalChanges } from "./draft-vocals";
 import { positionsOf } from "./draft-positions";
 import { setChanges } from "./draft-segments";
@@ -49,6 +50,21 @@ function showChange(base: DraftDoc, work: DraftDoc): Change | null {
   return { ...change, edits: [{ op: "update", type: "Show", id: work.showId, rev: base.showRev, fields }] };
 }
 
+/**
+ * The people the draft makes (item 152): one change for each, first in the list, so the lineup
+ * entries and bill entries that use them need it. A person whose only row was dropped is gone.
+ */
+function newPersonChanges(work: DraftDoc): Change[] {
+  return newPeopleInDraft(work).map((person) => ({
+    key: newPersonChangeKey(person.id),
+    kind: "new",
+    title: `New person: ${person.label}`,
+    lines: [{ field: "Name", before: null, after: person.label }],
+    edits: [newPersonEdit(person)],
+    needs: [],
+  }));
+}
+
 function billChanges(base: DraftDoc, work: DraftDoc): Change[] {
   const baseOf = new Map(base.bill.map((e) => [e.key, e]));
   const kept = work.bill.filter((e) => !e.removed);
@@ -61,7 +77,8 @@ function billChanges(base: DraftDoc, work: DraftDoc): Change[] {
     const title = `Bill: ${entry.actName || "new act"}`;
     if (entry.id === null) {
       const act = entry.act;
-      const actField = act ? (act.kind === "band" ? { actBandId: act.id } : { actPersonId: act.id }) : {};
+      const actField = act ? (act.kind === "band" ? { actBandId: act.id } : { actPersonId: personValue(act.id) }) : {};
+      const needs = act?.kind === "person" && isNewPerson(act.id) ? [newPersonChangeKey(act.id)] : [];
       const edit: Edit = {
         op: "create",
         type: "BillEntry",
@@ -72,7 +89,7 @@ function billChanges(base: DraftDoc, work: DraftDoc): Change[] {
         { field: "Role", before: null, after: word(entry.role) },
         { field: "Certainty", before: null, after: word(entry.certainty) },
       ];
-      out.push({ key: entry.key, kind: "new", title, lines, edits: [edit], needs: [], ...(act ? {} : { error: "Pick the act: a band or a person." }) });
+      out.push({ key: entry.key, kind: "new", title, lines, edits: [edit], needs, ...(act ? {} : { error: "Pick the act: a band or a person." }) });
       continue;
     }
     if (!old) continue;
@@ -146,5 +163,8 @@ function noteChanges(base: DraftDoc, work: DraftDoc): Change[] {
 export function buildChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoice[], workKindId: number | null = null, reasons: EditChoice[] = [], instruments: EditChoice[] = []): Change[] {
   const show = showChange(base, work);
   const vocals = vocalChanges(base, work, segmentPlaces(work));
-  return [...(show ? [show] : []), ...billChanges(base, work), ...setChanges(base, work, setTypes, workKindId, reasons), ...lineupChanges(base, work, instruments), ...vocals, ...noteChanges(base, work)];
+  const rest = [...(show ? [show] : []), ...billChanges(base, work), ...setChanges(base, work, setTypes, workKindId, reasons), ...lineupChanges(base, work, instruments), ...vocals, ...noteChanges(base, work)];
+  // A new person is made only when a saved row uses them (a blank song row saves no entries).
+  const wanted = newPersonChanges(work).filter((person) => rest.some((change) => change.needs.includes(person.key)));
+  return [...wanted, ...rest];
 }

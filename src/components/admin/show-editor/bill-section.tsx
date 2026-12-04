@@ -4,6 +4,8 @@ import { useState } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { RecordLink } from "@/components/admin/ui/components";
 import type { DraftBillEntry } from "@/lib/shows/draft";
+import { newPersonNamed } from "@/lib/people/new-person";
+import { newPeopleInDraft } from "@/lib/shows/draft-lineup";
 import { addBill, canMove, moveBill, patchBill, removeBill } from "@/lib/shows/draft-ops";
 import { CERTAINTY, Choices } from "./choice-select";
 import { BUTTON, markClass, MarkWord, PRIMARY, SECTION_CARD, useEditor } from "./editor-context";
@@ -116,6 +118,11 @@ export function BillSection() {
           onChange={(choice) => {
             setActLabel(choice?.label ?? "");
             setDraft({ ...draft, act: choice ? { kind: actKind, id: choice.id } : null });
+          }}
+          onNew={(name) => {
+            const person = newPersonNamed(name, newPeopleInDraft(doc));
+            setActLabel(person.label);
+            setDraft({ ...draft, act: { kind: "person", id: person.id } });
           }}
         />
         <Choices label="Role" options={ROLES} value={draft.role} onChange={(role) => setDraft({ ...draft, role })} />

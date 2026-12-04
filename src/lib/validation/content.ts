@@ -91,8 +91,10 @@ function fieldSchema(type: string, name: string, info: FieldInfo, forCreate: boo
   if (info.fk) schema = z.union([schema, refSchema]);
   const nullable = !info.required;
   if (nullable) schema = schema.nullable();
-  // On create, a field with a default or no requirement may be left out.
-  return forCreate && (info.hasDefault || nullable) ? schema.optional() : schema;
+  // On create, a field with a default or no requirement may be left out. A new person's key may be
+  // left out too: the save makes it from the name (item 152).
+  const keyMadeBySave = type === "Person" && name === "key";
+  return forCreate && (info.hasDefault || nullable || keyMadeBySave) ? schema.optional() : schema;
 }
 
 /** The fields an agent may send for a type, with the rules for each. */

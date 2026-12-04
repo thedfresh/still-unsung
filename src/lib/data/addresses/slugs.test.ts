@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseSlug, followsSlugRule, slugFor, type ShowSlugFacts, type ShowTie } from "./slugs";
+import { baseSlug, followsSlugRule, keyFor, slugFor, type ShowSlugFacts, type ShowTie } from "./slugs";
 
 const show = (facts: Partial<ShowSlugFacts>): ShowSlugFacts => ({
   kind: "Show",
@@ -71,6 +71,24 @@ describe("any other record's slug", () => {
   it("follows its name, with -2 for a tie", async () => {
     expect(await slugFor({ kind: "Work", name: "Sugaree" }, takenBy())).toBe("sugaree");
     expect(await slugFor({ kind: "Person", name: "Jane Roe" }, takenBy("jane-roe"))).toBe("jane-roe-2");
+  });
+});
+
+describe("the key of a new person (item 152)", () => {
+  const taken = (...keys: string[]) => (key: string) => keys.includes(key);
+
+  it("follows the name as a slug", async () => {
+    expect(await keyFor("Gus Smith", taken())).toBe("gus-smith");
+    expect(await keyFor("  Zoë  O'Neil ", taken())).toBe("zoe-o-neil");
+  });
+
+  it("adds the first free number to a taken key", async () => {
+    expect(await keyFor("Gus Smith", taken("gus-smith"))).toBe("gus-smith-2");
+    expect(await keyFor("Gus Smith", taken("gus-smith", "gus-smith-2"))).toBe("gus-smith-3");
+  });
+
+  it("never takes Robert Hunter's key", async () => {
+    expect(await keyFor("Robert Hunter", taken("robert-hunter"))).toBe("robert-hunter-2");
   });
 });
 

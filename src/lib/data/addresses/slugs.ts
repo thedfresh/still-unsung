@@ -11,6 +11,9 @@
  *   (the same venue) adds `-2`, `-3` and so on.
  * - A band's slug follows its display name when it has one, else its name.
  * - A slug is never typed by hand.
+ * - A person's key (data-model item 152) is made the same way, from the name, when an editor makes
+ *   the person: `Gus Smith` gives `gus-smith`; if it is taken, the first free number is added
+ *   (`gus-smith-2`). `keyFor` is that rule. It is not a slug: the person editor may change it later.
  */
 
 /** The record types whose slug follows its rule. A guide page keeps its fixed slug (`/about`). */
@@ -122,7 +125,21 @@ export function planTies(base: string, shows: TieShow[]): Map<number, string> {
   return out;
 }
 
-/** A date part with zeros in front, or `xx` (`xxxx` for a year) when it is unknown. */
+/**
+ * The key of a new person (item 152): the name as a slug, made free with the first free number.
+ * `isTaken` says whether a key belongs to another person. The save calls it for a person made
+ * with no key, so the lineup, credits and bill editors all follow one rule.
+ */
+export async function keyFor(name: string, isTaken: (key: string) => boolean | Promise<boolean>): Promise<string> {
+  const base = slugify(name) || "untitled";
+  if (!(await isTaken(base))) return base;
+  for (let n = 2; ; n += 1) {
+    const key = `${base}-${n}`;
+    if (!(await isTaken(key))) return key;
+  }
+}
+
+/** A date part with zeros in front, or `xx`(`xxxx` for a year) when it is unknown. */
 function datePart(value: number | null, width: number): string {
   return value === null ? "x".repeat(width) : String(value).padStart(width, "0");
 }

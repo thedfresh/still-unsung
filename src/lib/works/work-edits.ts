@@ -1,4 +1,5 @@
 import { changedFields, dateParts, rowEdits, orNull, type BuiltEdits } from "@/lib/records/edit-values";
+import { newPeopleOf, newPersonEdit, newPersonRef, personValue } from "@/lib/people/new-person";
 import { panelEdits, panelValues } from "@/lib/records/panel-edits";
 import type { Edit } from "@/lib/shows/edit-edits";
 import { coverColumns } from "./credit-cover";
@@ -61,9 +62,13 @@ function creditEdits(workId: number, base: WorkDraft, draft: WorkDraft, problems
       if (!row.removed) problems.push("Every credit needs a person.");
       return null;
     }
-    return { ...coverColumns(workId, row), personId: row.personId, roleId: row.roleId, kind: row.kind, certainty: row.certainty, position: index };
+    return { ...coverColumns(workId, row), personId: personValue(row.personId), roleId: row.roleId, kind: row.kind, certainty: row.certainty, position: index };
   };
-  return rowEdits("Credit", draft.credits, base.credits, values, true);
+  const credits = rowEdits("Credit", draft.credits, base.credits, values, true);
+  // A person made in the credits is created first, in the same save (item 152), once for each name.
+  const refs = new Set(credits.flatMap((edit) => ((edit.fields?.personId as { ref?: string } | undefined)?.ref ?? [])));
+  const made = newPeopleOf(draft.credits.filter((row) => !row.removed).map((row) => ({ id: row.personId, label: row.personLabel }))).filter((person) => refs.has(newPersonRef(person.id)));
+  return [...made.map(newPersonEdit), ...credits];
 }
 
 /** Every edit of one save. The singers go through the same row helper as the credits. */

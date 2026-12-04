@@ -116,6 +116,40 @@ test.describe("the lineup in the show editor", () => {
     await expectCleanPage(page);
   });
 
+  test("makes a new person in the lineup and on the bill, with a key from the name, in one save (HSA-326)", async ({ page }) => {
+    const seeded = await seedLineupShow();
+    const name = `Newcomer ${seeded.tag}`;
+    // A person already holds the key the name gives: the new key takes the first free number.
+    const key = `newcomer-${seeded.tag}`;
+    await query(`INSERT INTO people (id, name, key, "updatedAt") VALUES ($1, 'Other', $2, now())`, [await entity("PERSON"), key]);
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    const section = page.getByRole("region", { name: "Lineup for the show" });
+    await section.getByRole("button", { name: "Find person to add to the show" }).click();
+    await section.getByRole("textbox", { name: "Search person to add to the show by name" }).fill(name);
+    await section.getByRole("button", { name: `+ new person: ${name}` }).click();
+    await expect(section.getByText(`${name} (new person)`)).toBeVisible();
+
+    // The same name on the bill is the same new person.
+    const bill = page.getByRole("region", { name: "The bill" });
+    await bill.getByRole("combobox", { name: "The act is" }).selectOption("person");
+    await bill.getByRole("button", { name: "Find act" }).click();
+    await bill.getByRole("textbox", { name: "Search act by name" }).fill(name);
+    await bill.getByRole("button", { name: `+ new person: ${name}` }).click();
+    await bill.getByRole("button", { name: "Add to the bill" }).click();
+
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await page.getByRole("button", { name: "Save 3 changes" }).click();
+    const made = () => query<{ id: number; key: string }>(`SELECT id, key FROM people WHERE name = $1`, [name]);
+    await expect.poll(async () => (await made()).length).toBe(1);
+    const [person] = await made();
+    expect(person.key).toBe(`${key}-2`);
+    const used = await query(
+      `SELECT 1 FROM lineup_entries WHERE "showId" = $1 AND "personId" = $2 UNION ALL SELECT 1 FROM bill_entries WHERE "showId" = $1 AND "actPersonId" = $2`,
+      [seeded.showId, person.id],
+    );
+    expect(used).toHaveLength(2);
+  });
+
   test("marks a member absent and adds a guest to the show and to a set, then saves them in one change", async ({ page }) => {
     const seeded = await seedLineupShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
