@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateWords, timeText } from "@/lib/data/wording";
+import { clockText, dateWords, timeText } from "@/lib/data/wording";
 
 /** A time as Prisma reads a `time` column: on 1970-01-01, and 24:00 as the start of the next day. */
 const at = (hours: number, minutes = 0) => new Date(Date.UTC(1970, 0, 1, hours, minutes));
@@ -14,5 +14,12 @@ describe("timeText (item 95, amended)", () => {
     expect(timeText({ timeLabel: null, scheduledTime: null, scheduledTimeCertainty: "CONFIRMED" })).toBeNull();
     // A show on 12/2 at 24:00 is a show of December 2: the date reads from the date parts alone.
     expect(dateWords(1979, 12, 2)).toBe("December 2, 1979");
+  });
+
+  it("gives the editor's box a 24-hour time, and 24:00 for midnight at the end of the date", () => {
+    expect(clockText(at(9, 5))).toBe("09:05");
+    expect(clockText(at(20, 30))).toBe("20:30");
+    expect(clockText(at(0))).toBe("00:00");
+    expect(clockText(at(24))).toBe("24:00");
   });
 });

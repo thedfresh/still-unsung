@@ -11,10 +11,10 @@ import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
 import { draftOfData, editsOf, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
-import { addGuest, patchEntry, removeEntry, toggleAbsent } from "@/lib/shows/draft-lineup";
+import { addGuest, isAbsentAt, patchEntry, removeEntry, setAbsent, toggleAbsent } from "@/lib/shows/draft-lineup";
 import { removeVocal, setLead } from "@/lib/shows/draft-vocals";
 import { addBill, addNote, addSegment, addSet, patchSegment, removeNote } from "@/lib/shows/draft-ops";
-import { BLANK_SEGMENT } from "@/lib/shows/edit-edits";
+import { BLANK_SEGMENT, type ShowDraft } from "@/lib/shows/edit-edits";
 import { resetDatabase } from "../support/reset-database";
 import { showTypeId } from "../support/show-builder";
 
@@ -230,6 +230,72 @@ describe("who played and sang on one song", () => {
     const stored = (await load()).sets[0].segments[0];
     expect(stored.lineup.map((e) => e.personName)).toEqual(["Gus Guest"]);
     expect(stored.vocals.map((v) => v.personName)).toEqual(["Sue Singer"]);
+  });
+});
+
+describe("the show's own facts (S8)", () => {
+  const facts = (doc: DraftDoc, patch: Partial<ShowDraft>, showTypeLabel?: string): DraftDoc => ({
+    ...doc,
+    show: { ...doc.show, ...(showTypeLabel ? { showTypeLabel } : {}), fields: { ...doc.show.fields, ...patch } },
+  });
+
+  it("saves the date range, its doubt, the time, the order, the show type and the public mark, and reads each back", async () => {
+    const other = await db.showType.create({ data: { name: "Invented private party", position: 99 } });
+    const { show } = await change((d) =>
+      facts(
+        d,
+        { date: "1978-05-23 to 25", dateCertainty: "POSSIBLE", timeLabel: "Late", scheduledTime: "22:30", scheduledTimeCertainty: "PROBABLE", orderOnDate: "2", showTypeId: other.id, publicMark: false },
+        other.name,
+      ),
+    );
+    expect([show.year, show.month, show.day]).toEqual([1978, 5, 23]);
+    expect(show.facts).toEqual({
+      endYear: 1978,
+      endMonth: 5,
+      endDay: 25,
+      dateCertainty: "POSSIBLE",
+      timeLabel: "Late",
+      scheduledTime: "22:30",
+      scheduledTimeCertainty: "PROBABLE",
+      orderOnDate: 2,
+      showTypeId: other.id,
+      publicMark: false,
+      hunterCertainty: "CONFIRMED",
+    });
+    expect((await db.entity.findUniqueOrThrow({ where: { id: showId } })).isPublic).toBe(false);
+    // The stored show opens as the same text: no change. Emptied boxes store nothing.
+    const again = draftOfData(show);
+    expect(again.show.fields.date).toBe("1978-05-23 to 1978-05-25");
+    expect(buildChanges(again, again, show.setTypes)).toEqual([]);
+    // A change of the date or label changes the address, so it goes through the review; this one does not.
+    const { show: cleared } = await change((d) => facts(d, { scheduledTime: "", orderOnDate: "", dateCertainty: "CONFIRMED", publicMark: true }));
+    expect([cleared.facts.scheduledTime, cleared.facts.orderOnDate, cleared.facts.dateCertainty, cleared.facts.publicMark]).toEqual([null, null, "CONFIRMED", true]);
+  });
+
+  it("writes 'Hunter did not perform' as his absent show-level lineup entry, with how sure, and 'yes' removes it", async () => {
+    const entity = await db.entity.create({ data: { kind: "PERSON" } });
+    const hunter = await db.person.create({ data: { id: entity.id, name: "Robert Hunter", key: "robert-hunter" } });
+    const data = await load();
+    expect(data.hunter).toEqual({ id: hunter.id, label: "Robert Hunter" });
+    const { show } = await change((d) => setAbsent(facts(d, { hunterCertainty: "PROBABLE" }), "show", data.hunter!, true));
+    expect(show.facts.hunterCertainty).toBe("PROBABLE");
+    expect(show.lineup.map((e) => [e.personId, e.absent])).toEqual([[hunter.id, true]]);
+    // The lineup section reads the same entry.
+    expect(isAbsentAt(draftOfData(show), "show", hunter.id)).toBe(true);
+    const { show: back } = await change((d) => setAbsent(d, "show", data.hunter!, false));
+    expect(back.lineup).toEqual([]);
+    expect(await db.lineupEntry.count({ where: { personId: hunter.id } })).toBe(0);
+  });
+
+  it("refuses two shows on one date with no time and no distinct orders, in plain words, and saves once they are ordered", async () => {
+    const twin = await db.entity.create({ data: { kind: "SHOW" } });
+    await db.show.create({ data: { id: twin.id, dateYear: 1978, dateMonth: 5, dateDay: 24, orderOnDate: 1, showTypeId: await showTypeId() } });
+    const base = await open();
+    const sameDay = facts(base, { date: "1978-05-24" });
+    const edits = editsOf(buildChanges(base, sameDay, await setTypes()), new Set(["show"]));
+    await expect(saveAdminChanges({ edits, evidence: own }, asAdmin)).rejects.toMatchObject({ message: expect.stringContaining("give each one a different order on the date") });
+    const { show } = await change((d) => facts(d, { date: "1978-05-24", orderOnDate: "2" }));
+    expect([show.day, show.facts.orderOnDate]).toEqual([24, 2]);
   });
 });
 

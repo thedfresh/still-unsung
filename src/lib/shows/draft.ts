@@ -17,6 +17,8 @@ export interface DraftShow {
   /** The names of the place now picked. A new place starts with its latest name. */
   placeNames: EditChoice[];
   bandLabel: string | null;
+  /** The name of the show type now picked. */
+  showTypeLabel: string | null;
 }
 
 export interface DraftBillEntry {
@@ -122,6 +124,7 @@ export function draftOfData(data: ShowEditData): DraftDoc {
       placeLabel: data.place?.label ?? null,
       placeNames: data.place?.names ?? [],
       bandLabel: data.band?.label ?? null,
+      showTypeLabel: data.showTypes.find((type) => type.id === data.facts.showTypeId)?.label ?? null,
     },
     bill: data.bill.map((entry) => ({
       key: `bill-${entry.id}`,

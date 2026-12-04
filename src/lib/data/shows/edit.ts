@@ -1,11 +1,13 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import type { EditAttached, EditLineupEntry, EditSegment, EditSet, EditVocal, ShowEditData } from "@/lib/shows/edit-types";
+import type { EditAttached, EditLineupEntry, EditSegment, EditSet, EditShowFacts, EditVocal, ShowEditData } from "@/lib/shows/edit-types";
 import { instrumentChoices } from "@/lib/data/records/instruments";
 import { readLineups, type ReadLineups } from "./edit-lineup";
 import { adminHref, publicHref } from "@/lib/record-links";
 import { legacyParts } from "@/lib/shows/legacy-view";
-import { shortDate } from "@/lib/data/wording";
+import { clockText, shortDate } from "@/lib/data/wording";
+import { publicMarkOf } from "@/lib/data/visibility/filters";
+import { HUNTER_KEY } from "@/lib/people/hunter";
 import { JOIN } from "./review-queries";
 import type { Tx } from "@/lib/data/changes/rows";
 import { collectParts, rootKey } from "@/lib/data/compound/parts";
@@ -94,6 +96,51 @@ function buildSets(
   }));
 }
 
+const placeLabel = (names: string[]) => names[0] ?? "Unnamed place";
+
+/** The columns `factsOf` reads; the public mark comes with the entity. */
+const FACTS_SELECT = {
+  dateEndYear: true,
+  dateEndMonth: true,
+  dateEndDay: true,
+  dateCertainty: true,
+  timeLabel: true,
+  scheduledTime: true,
+  scheduledTimeCertainty: true,
+  orderOnDate: true,
+  showTypeId: true,
+  hunterParticipationCertainty: true,
+} as const;
+
+/** The show's own facts beside the date, place and band (S8), as plain values for the editor. */
+function factsOf(show: {
+  dateEndYear: number | null;
+  dateEndMonth: number | null;
+  dateEndDay: number | null;
+  dateCertainty: string;
+  timeLabel: string | null;
+  scheduledTime: Date | null;
+  scheduledTimeCertainty: string;
+  orderOnDate: number | null;
+  showTypeId: number;
+  hunterParticipationCertainty: string;
+  entity: { isPublic: boolean };
+}): EditShowFacts {
+  return {
+    endYear: show.dateEndYear,
+    endMonth: show.dateEndMonth,
+    endDay: show.dateEndDay,
+    dateCertainty: show.dateCertainty,
+    timeLabel: show.timeLabel,
+    scheduledTime: show.scheduledTime === null ? null : clockText(show.scheduledTime),
+    scheduledTimeCertainty: show.scheduledTimeCertainty,
+    orderOnDate: show.orderOnDate,
+    showTypeId: show.showTypeId,
+    publicMark: publicMarkOf(show.entity),
+    hunterCertainty: show.hunterParticipationCertainty,
+  };
+}
+
 /**
  * Everything the show editor shows, for one show: fields, bill, sets with their segments and
  * the show's notes (public and private). A fixed number of queries, whatever the number of
@@ -110,6 +157,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
       dateMonth: true,
       dateDay: true,
       dateAsWritten: true,
+      ...FACTS_SELECT,
       placeNameId: true,
       billedAs: true, legacyData: true, status: true,
       slug: true, entity: { select: { isPublic: true } },
@@ -123,7 +171,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     },
   });
   if (!show) return null;
-  const [sets, setTypes, reasons, attachments] = await Promise.all([
+  const [sets, setTypes, reasons, attachments, showTypes, hunter] = await Promise.all([
     db.set.findMany({
       ...JOIN,
       where: { showId: id },
@@ -138,6 +186,8 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
       orderBy: { id: "asc" },
       select: { id: true, note: { select: { id: true, rev: true, body: true, isPublic: true, _count: { select: { attachments: true } } } } },
     }),
+    db.showType.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
+    db.person.findFirst({ where: { key: HUNTER_KEY }, select: { id: true, name: true } }),
   ]);
   const segments = await db.segment.findMany({
     ...JOIN,
@@ -171,7 +221,6 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
   const instruments = await instrumentChoices(db);
   const bandRows = new Map([show.band, ...sets.map((set) => set.band)].flatMap((band) => (band ? [[band.id, band] as const] : [])));
   const lineups = await readLineups(db, { id: show.id, date: { dateYear: show.dateYear, dateMonth: show.dateMonth, dateDay: show.dateDay }, bands: [...bandRows.values()] }, sets.map((set) => set.id), instruments, segments.map((row) => row.id));
-  const placeLabel = (names: string[]) => names[0] ?? "Unnamed place";
   return {
     id: show.id,
     rev: show.rev,
@@ -180,6 +229,9 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     month: show.dateMonth,
     day: show.dateDay,
     dateAsWritten: show.dateAsWritten,
+    facts: factsOf(show),
+    showTypes: showTypes.map((type) => ({ id: type.id, label: type.name })),
+    hunter: hunter ? { id: hunter.id, label: hunter.name } : null,
     place: show.place
       ? { id: show.place.id, label: placeLabel(show.place.names.map((n) => n.name)), names: show.place.names.map((n) => ({ id: n.id, label: n.name })) }
       : null,

@@ -4,7 +4,7 @@ import { InstrumentChecks } from "@/components/admin/record-editor/instrument-ch
 import { RecordPicker } from "@/components/admin/record-picker";
 import { RecordLink } from "@/components/admin/ui/components";
 import { isNewPerson, newPersonNamed } from "@/lib/people/new-person";
-import { addGuest, entriesAt, entryOfPerson, newPeopleInDraft, patchEntry, removeEntry, toggleAbsent, type DraftLineupEntry, type LineupLevel } from "@/lib/shows/draft-lineup";
+import { addGuest, entriesAt, entryOfPerson, isAbsentAt, newPeopleInDraft, patchEntry, removeEntry, toggleAbsent, type DraftLineupEntry, type LineupLevel } from "@/lib/shows/draft-lineup";
 import { adminHref } from "@/lib/record-links";
 import { CERTAINTY, Choices } from "./choice-select";
 import { BUTTON, CHOICE, CHOICE_INPUT, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
@@ -69,7 +69,7 @@ function Members({ level, bandId, noun }: { level: LineupLevel; bandId: number |
       {people.length === 0 ? null : (
         <ul className="flex flex-col gap-2">
           {people.map((person) => {
-            const absent = entries.some((e) => e.personId === person.id && e.absent && !e.removed);
+            const absent = isAbsentAt(doc, level, person.id);
             const live = entryOfPerson(doc, level, person.id);
             return (
               <li key={person.id} className={`${SECTION_CARD} flex flex-wrap items-center gap-2`}>

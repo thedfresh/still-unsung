@@ -5,6 +5,7 @@ import { newPersonNamed } from "@/lib/people/new-person";
 import { addBill } from "./draft-ops";
 import { addGuest, entryOfPerson, fillLineup, newPeopleInDraft, patchEntry, removeEntry, toggleAbsent } from "./draft-lineup";
 import type { ShowEditData } from "./edit-types";
+import { editShowExtras } from "./test-objects";
 
 const instruments = [{ id: 1, label: "Guitar" }, { id: 2, label: "Bass" }];
 const stored = { id: 70, rev: 3, personId: 9, personName: "Test Player", absent: true, sings: false, certainty: "CONFIRMED", instruments: [] };
@@ -13,6 +14,7 @@ const show = (over: Partial<ShowEditData> = {}): ShowEditData => ({
   bill: [], lineup: [stored], lineupBands: [], instruments,
   sets: [{ id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "Set", band: null, incompleteReasonId: null, lineup: [], segments: [] }],
   notes: [], setTypes: [{ id: 1, label: "Set" }], incompleteReasons: [], defaultWorkKindId: null, publicHref: null, legacy: null,
+  ...editShowExtras(),
   ...over,
 });
 const base = (): DraftDoc => draftOfData(show());

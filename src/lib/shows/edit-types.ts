@@ -135,6 +135,26 @@ export interface EditPlace {
   names: EditChoice[];
 }
 
+/** The show's own facts that the editor sets beside the date, place and band (S8). */
+export interface EditShowFacts {
+  /** The end of a date range; all null when the date is not a range. */
+  endYear: number | null;
+  endMonth: number | null;
+  endDay: number | null;
+  dateCertainty: string;
+  /** Item 95: the label as the source states it ("Early", "Late"). */
+  timeLabel: string | null;
+  /** Item 95 (amended): "20:30", or "24:00" for midnight at the end of the date; null with none. */
+  scheduledTime: string | null;
+  scheduledTimeCertainty: string;
+  orderOnDate: number | null;
+  showTypeId: number;
+  /** The show's public mark (item 47), read through the visibility module. */
+  publicMark: boolean;
+  /** Item 65: how sure we are of Hunter's participation, whether he performed or not. */
+  hunterCertainty: string;
+}
+
 export interface ShowEditData {
   id: number;
   rev: number;
@@ -143,6 +163,11 @@ export interface ShowEditData {
   month: number | null;
   day: number | null;
   dateAsWritten: string | null;
+  facts: EditShowFacts;
+  /** The show types to pick from. */
+  showTypes: EditChoice[];
+  /** Robert Hunter's person record, found by his key; null when the archive has none. */
+  hunter: EditChoice | null;
   place: EditPlace | null;
   placeNameId: number | null;
   billedAs: string | null;

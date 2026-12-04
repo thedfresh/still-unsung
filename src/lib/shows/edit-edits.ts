@@ -1,3 +1,4 @@
+import { dateTextOf } from "@/lib/partial-date";
 import type { EditSegment, ShowEditData } from "./edit-types";
 
 /**
@@ -19,28 +20,51 @@ export interface Edit {
 
 /** The text of the show fields form. */
 export interface ShowDraft {
-  year: string;
-  month: string;
-  day: string;
+  /** The one date box: `1980-02-04`, `1980-02`, `1980` or a range (`parseDateText`). */
+  date: string;
   dateAsWritten: string;
+  /** CONFIRMED when the "date not certain" tick is off. */
+  dateCertainty: string;
+  timeLabel: string;
+  /** "20:30", or empty for no time. */
+  scheduledTime: string;
+  scheduledTimeCertainty: string;
+  /** A whole number from 1, or empty. */
+  orderOnDate: string;
   placeId: number | null;
   placeNameId: number | null;
   billedAs: string;
   bandId: number | null;
+  showTypeId: number;
   status: string;
+  /** The show's public mark (item 47). */
+  publicMark: boolean;
+  /** How sure we are that Hunter performed, or that he did not (item 65). */
+  hunterCertainty: string;
 }
 
 export function draftOfShow(show: ShowEditData): ShowDraft {
+  const { facts } = show;
+  const span = {
+    start: { year: show.year, month: show.month, day: show.day },
+    end: facts.endYear === null ? null : { year: facts.endYear, month: facts.endMonth, day: facts.endDay },
+  };
   return {
-    year: show.year?.toString() ?? "",
-    month: show.month?.toString() ?? "",
-    day: show.day?.toString() ?? "",
+    date: dateTextOf(span),
     dateAsWritten: show.dateAsWritten ?? "",
+    dateCertainty: facts.dateCertainty,
+    timeLabel: facts.timeLabel ?? "",
+    scheduledTime: facts.scheduledTime ?? "",
+    scheduledTimeCertainty: facts.scheduledTimeCertainty,
+    orderOnDate: facts.orderOnDate?.toString() ?? "",
     placeId: show.place?.id ?? null,
     placeNameId: show.placeNameId,
     billedAs: show.billedAs ?? "",
     bandId: show.band?.id ?? null,
+    showTypeId: facts.showTypeId,
     status: show.status,
+    publicMark: facts.publicMark,
+    hunterCertainty: facts.hunterCertainty,
   };
 }
 

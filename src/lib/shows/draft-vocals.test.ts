@@ -6,6 +6,7 @@ import { addGuest, patchEntry, toggleAbsent } from "./draft-lineup";
 import { addVocal, leadOf, removeVocal, setLead } from "./draft-vocals";
 import type { EditLineupBand, EditSegment, ShowEditData } from "./edit-types";
 import { chipsOf } from "./setlist-row";
+import { editShowExtras } from "./test-objects";
 
 const segment: EditSegment = {
   id: 30, rev: 1, sortKey: "a", number: "1", workId: 4, workTitle: "Song", delivery: null, extent: "COMPLETE", joinsNext: false, portionNote: null, summary: null,
@@ -17,6 +18,7 @@ const show = (over: Partial<EditSegment> = {}, lineup: ShowEditData["lineup"] = 
   bill: [], lineup, lineupBands: bands, instruments: [],
   sets: [{ id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "Set", band: null, incompleteReasonId: null, lineup: [], segments: [{ ...segment, ...over }] }],
   notes: [], setTypes: [{ id: 1, label: "Set" }], incompleteReasons: [], defaultWorkKindId: null, publicHref: null, legacy: null,
+  ...editShowExtras(),
 });
 const build = (base: DraftDoc, work: DraftDoc) => buildChanges(base, work, [{ id: 1, label: "Set" }]);
 const memberIds = new Set([1, 2]);
