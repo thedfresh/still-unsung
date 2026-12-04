@@ -473,7 +473,9 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   source with `title`, `key`, `sourceKindId` and `otherNames`, and change them while it is
   unlinked. They never set `zoteroKey`, `zoteroData` or `syncedAt` (`AGENT_FORBIDDEN_FIELDS`: the
   fields the schema marks `AGENT-READ-ONLY`).
-  They never change the title of a linked source. (test: `tests/db/agent-changes.test.ts`)
+  They never change the title of a linked source. They may propose `extractedText`, which the
+  archive owns (item 150; the schema marks it `PRIVATE` only), through preview and apply, up to
+  `SOURCE_TEXT_MAX` characters. (test: `tests/db/agent-changes.test.ts`)
 - **Private show archive.** `Show.legacyData` holds the old site's archive of a show. Only the
   legacy import writes it. The tools refuse it (`AGENT_FORBIDDEN_FIELDS`), and no public read
   selects it. (test: `src/lib/validation/content.test.ts`, `tests/db/import-legacy.test.ts`)
@@ -679,7 +681,13 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   date. A linked source shows title, date and creators read-only, and the form never sends them (rule
   22 also refuses them in the save). A creator has no `rev`, so the save cannot update one: a changed
   creator is a create at a new position after the stored ones and a delete, which moves it to the end.
-  A new content has no version picker: the version is its ID. The shared parts are the work
+  A new content has no version picker: the version is its ID. A content row moves with ↑ and ↓
+  (`moveContent`, `src/lib/sources/content-order.ts`), which numbers the rows in the new order. The
+  **extracted text** (item 150: Zotero owns the metadata, the archive owns the text) is edited in
+  the "Text (private)" section for every source, a linked one too. Rule 22 leaves it out, the Zotero
+  sync never touches it, and it is capped at `SOURCE_TEXT_MAX` (`src/lib/validation/source-text.ts`),
+  so a draft that keeps it twice fits `MAX_DRAFT_LENGTH`. No public read selects it (the leak test
+  has a source with a `zzleak` text). The shared parts are the work
   editor's: `cleanNames` (`src/lib/records/edit-values.ts`) cleans the other names of a person and a
   source. The list pages (section 12, *Editable lists*) already offer event kinds in place of show-group
   kinds. (test: `src/lib/places/place-edits.test.ts`, `src/lib/sources/source-edits.test.ts`,

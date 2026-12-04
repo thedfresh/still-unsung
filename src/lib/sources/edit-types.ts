@@ -18,6 +18,8 @@ export interface SourceFields extends PanelFields {
   rightsHolder: string;
   creditLine: string;
   sourceUrl: string;
+  /** The extracted text (OCR or a transcript), private (item 150). The archive owns it, so a linked source's text is edited too. Empty saves as "not set". */
+  extractedText: string;
 }
 
 /** A creator of the source. It has no `rev` and no record of its own: the link to a person is the part an admin edits. */

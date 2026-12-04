@@ -11,6 +11,7 @@ import { buildPlaceEdits } from "@/lib/places/place-edits";
 import type { BuiltEdits } from "@/lib/records/edit-values";
 import type { CurrentUser, Role } from "@/lib/roles";
 import type { SourceDraft } from "@/lib/sources/edit-types";
+import { moveContent } from "@/lib/sources/content-order";
 import { buildSourceEdits } from "@/lib/sources/source-edits";
 import { resetDatabase } from "../support/reset-database";
 import { seedAdminSegment } from "../support/seed-basics";
@@ -186,5 +187,30 @@ describe("the source editor", () => {
     // An edit that names the title anyway (not from this form) is refused by the shared save.
     const forced = buildSourceEdits(id, data.rev + 1, false, data.draft, { ...data.draft, fields: { ...data.draft.fields, title: "Forced" } });
     await expect(save(forced)).rejects.toThrow(/linked to Zotero/);
+  });
+
+  it("saves the extracted text of a source linked to Zotero, and an undo brings the old text back (item 150)", async () => {
+    const id = await makeSource(true);
+    await db.source.update({ where: { id }, data: { extractedText: "Old invented text." } });
+    const result = await saveSource(id, (draft) => (draft.fields.extractedText = "New invented text.\nSecond line."));
+    if (result.status !== "saved") throw new Error(JSON.stringify(result));
+    expect((await db.source.findUniqueOrThrow({ where: { id } })).extractedText).toBe("New invented text.\nSecond line.");
+    expect((await getSourceEditData(id))!.draft.fields.extractedText).toBe("New invented text.\nSecond line.");
+    expect((await undoAsAdmin(admin, result.changesetId)).status).toBe("undone");
+    expect((await db.source.findUniqueOrThrow({ where: { id } })).extractedText).toBe("Old invented text.");
+    // An empty text saves as no text.
+    await saveSource(id, (draft) => (draft.fields.extractedText = ""));
+    expect((await db.source.findUniqueOrThrow({ where: { id } })).extractedText).toBeNull();
+  });
+
+  it("orders the contents with the moves of the form", async () => {
+    const id = await makeSource(false);
+    const kind = await songWorkKind();
+    const [a, b] = [await db.work.create({ data: { id: await entity("WORK"), title: "Invented A", workKindId: kind } }), await db.work.create({ data: { id: await entity("WORK"), title: "Invented B", workKindId: kind } })];
+    await db.sourceWork.create({ data: { id: await entity("SOURCE_WORK"), sourceId: id, workId: a.id, position: 1 } });
+    await db.sourceWork.create({ data: { id: await entity("SOURCE_WORK"), sourceId: id, workId: b.id, position: 2 } });
+    await saveSource(id, (draft) => (draft.contents = moveContent(draft.contents, draft.contents[0].key, "down")));
+    const rows = await db.sourceWork.findMany({ where: { sourceId: id }, orderBy: { position: "asc" } });
+    expect(rows.map((row) => row.workId)).toEqual([b.id, a.id]);
   });
 });

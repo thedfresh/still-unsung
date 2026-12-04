@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SOURCE_TEXT_MAX, SOURCE_TEXT_TOO_LONG } from "@/lib/validation/source-text";
 import { AGENT_FORBIDDEN_FIELDS, isUpdatable, MODEL, modelInfo, SYSTEM_FIELDS, writeRefusal } from "@/lib/content-access";
 import { followsSlugRule } from "@/lib/data/addresses/slugs";
 import type { FieldInfo } from "@/lib/content-model-types";
@@ -65,6 +66,7 @@ function scalarSchema(name: string, info: FieldInfo): z.ZodType {
 
 /** Extra rules for single fields: a source needs a real title and a short key like "gallagher-list". */
 function sourceTextSchema(name: string, info: FieldInfo): z.ZodType | null {
+  if (name === "extractedText") return z.string().max(SOURCE_TEXT_MAX, SOURCE_TEXT_TOO_LONG);
   if (name === "title") return z.string().trim().min(1, "Give a title.").max(info.maxLength ?? 20000);
   if (name === "key") {
     return z

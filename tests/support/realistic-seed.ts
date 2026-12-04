@@ -103,6 +103,13 @@ export async function seedRealisticArchive(): Promise<RealisticArchive> {
   const sortedNotes = noteIds.map((r) => r.id).sort((a, b) => a - b);
   await insert("note_attachments", { noteId: "int", entityId: "int" }, plan.notes.map((n, i) => ({ noteId: sortedNotes[i], entityId: showIds[n.show] })), false);
 
+  // One public source whose private extracted text carries the leak mark, cited by every public
+  // show: the Sources view loads it, so the leak test finds the text by value (item 150).
+  const [sourceId] = await entities("SOURCE", [true]);
+  await insert("sources", { id: "int", key: "text", title: "text", extractedText: "text" }, [{ id: sourceId, key: "invented-notebook", title: "Invented notebook", extractedText: `${LEAK_MARK} stored text of the notebook` }]);
+  const citing = plan.shows.flatMap((show, i) => (show.isPublic ? [showIds[i]] : []));
+  await insert("citations", { entityId: "int", sourceId: "int", aspect: '"CitationAspect"' }, citing.map((entityId) => ({ entityId, sourceId, aspect: "SHOW_SETLIST" })));
+
   // The planner needs statistics on the new rows, or a view can pick a slow plan (the CI speed check).
   await query("ANALYZE");
   return { plan, ids: { shows: showIds, works: workIds, people: personIds, bands: bandIds, places: placeIds, sets: setIds, segments: segmentIds } };

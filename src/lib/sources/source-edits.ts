@@ -1,6 +1,7 @@
 import { changedFields, cleanNames, dateParts, orNull, rowEdits, type BuiltEdits } from "@/lib/records/edit-values";
 import { panelEdits, panelValues } from "@/lib/records/panel-edits";
 import type { Edit } from "@/lib/shows/edit-edits";
+import { SOURCE_TEXT_MAX, SOURCE_TEXT_TOO_LONG } from "@/lib/validation/source-text";
 import type { ContentRow, CreatorRow, SourceDraft } from "./edit-types";
 
 /**
@@ -24,6 +25,7 @@ function sourceValues(draft: SourceDraft, linked: boolean, problems: string[]): 
   if (fields.key.trim() === "") problems.push("Enter the key.");
   const own = linked ? {} : { title: fields.title.trim(), ...dateParts(draft.date, problems, "Date of the source") };
   if (!linked && fields.title.trim() === "") problems.push("Enter the title.");
+  if (fields.extractedText.length > SOURCE_TEXT_MAX) problems.push(SOURCE_TEXT_TOO_LONG);
   return {
     key: fields.key.trim(),
     sourceKindId: fields.sourceKindId === "" ? null : Number(fields.sourceKindId),
@@ -33,6 +35,7 @@ function sourceValues(draft: SourceDraft, linked: boolean, problems: string[]): 
     rightsHolder: orNull(fields.rightsHolder),
     creditLine: orNull(fields.creditLine),
     sourceUrl: orNull(fields.sourceUrl),
+    extractedText: fields.extractedText.trim() === "" ? null : fields.extractedText,
     ...own,
     ...panelValues(fields),
   };

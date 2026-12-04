@@ -85,6 +85,7 @@ export async function getSourceEditData(id: number, db: PrismaClient = getPrisma
         rightsHolder: source.rightsHolder ?? "",
         creditLine: source.creditLine ?? "",
         sourceUrl: source.sourceUrl ?? "",
+        extractedText: source.extractedText ?? "",
         ...panelFieldsOf(source.entity),
       },
       date: dateTextOf(source),
