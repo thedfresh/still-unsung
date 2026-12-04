@@ -495,6 +495,7 @@ browser smoke rows for the band, person, place and song pages load it.
 | 4.0-f | The menu and the sitemap link a list page only when it has a public record, and a guide page only when it is public with a body. | `tests/db/menu.test.ts` → "links a list page once it has a public record, and not for a private record" and "lists a guide page set public in the menu and the sitemap, and drops it when set private" | db |
 | 4.0-g | The menu and the sitemap read the same check (`pagesWithContent`). | `tests/db/menu.test.ts` → "is the one check that the menu and the sitemap read" | db |
 | 4.0-h | A link to a record type whose page is not built is plain text: `pathFor` gives null. | `src/lib/data/addresses/paths.test.ts` → "gives no link for a type whose page is not built, or a record with no slug" | unit |
+| 4.0-i | The "Edit" link is not in a public page's server HTML; an admin sees it after load, linking to the record's editor (HSA-44). | `tests/e2e/public-edit-link.spec.ts` → "is not in the server HTML, and an admin sees it after load" | e2e |
 
 ## 4.1 Work editor (HSA-312)
 
