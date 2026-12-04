@@ -14,8 +14,8 @@ export function nameRows(work: { otherNames: string[]; shownOtherNames: string[]
   ];
 }
 
-export const creditRows = (rows: Array<{ id: number; rev: number; personId: number; person: { name: string }; roleId: number; kind: string; certainty: string }>): CreditRow[] =>
-  rows.map((c) => ({ ...storedRow("credit", c), personId: c.personId, personLabel: c.person.name, roleId: c.roleId, kind: c.kind, certainty: c.certainty }));
+export const creditRows = (rows: Array<{ id: number; rev: number; personId: number; person: { name: string }; roleId: number; versionId: number | null; passageId: number | null; kind: string; certainty: string }>): CreditRow[] =>
+  rows.map((c) => ({ ...storedRow("credit", c), personId: c.personId, personLabel: c.person.name, roleId: c.roleId, versionId: c.versionId, passageId: c.passageId, kind: c.kind, certainty: c.certainty }));
 
 export const singerRows = (rows: Array<{ id: number; rev: number; personId: number | null; person: { name: string } | null }>): SingerRow[] =>
   rows.map((s) => ({ ...storedRow("singer", s), personId: s.personId, personLabel: s.person?.name ?? "" }));

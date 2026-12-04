@@ -7,6 +7,7 @@ import { dateTextOf } from "@/lib/records/panel-rows";
 import { sortByName } from "@/lib/order/names";
 import { showsListHref } from "@/lib/record-links";
 import type { WorkEditData, WorkFields } from "@/lib/works/edit-types";
+import { passageWords, versionChoiceLabel } from "@/lib/data/wording/passages";
 import { creditRows, nameRows, singerRows } from "./edit-rows";
 
 /**
@@ -23,11 +24,10 @@ function readWork(db: PrismaClient, id: number) {
       writtenForBand: { select: { name: true } },
       writtenForPerson: { select: { name: true } },
       placeWritten: { select: { id: true, names: { orderBy: { position: "asc" }, take: 1, select: { name: true } } } },
-      credits: { where: { passageId: null, versionId: null }, orderBy: [{ position: "asc" }, { id: "asc" }], include: { person: { select: { name: true } } } },
       defaultSingers: { orderBy: { id: "asc" }, include: { person: { select: { name: true } } } },
       suiteParts: { orderBy: { position: "asc" }, include: { partWork: { select: { id: true, title: true } } } },
       partOfSuites: { include: { suiteWork: { select: { id: true, title: true } } } },
-      versions: { select: { id: true, name: true } },
+      versions: { select: { id: true, name: true, versionOf: true } },
     },
   });
 }
@@ -59,11 +59,18 @@ function fieldsOf(work: Work): WorkFields {
 export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()): Promise<WorkEditData | null> {
   const work = await readWork(db, id);
   if (!work) return null;
-  const [panel, kinds, roles, played] = await Promise.all([
+  const [panel, kinds, roles, played, credits, passages] = await Promise.all([
     readPanel(db, id, "work"),
     db.workKind.findMany(byPosition),
     db.creditRole.findMany(byPosition),
     db.show.count({ where: showsWithWork(id) }),
+    // The work's own credits (whole work or a passage) and the credits of its versions.
+    db.credit.findMany({
+      where: { OR: [{ workId: id }, { version: { workId: id } }] },
+      orderBy: [{ position: "asc" }, { id: "asc" }],
+      include: { person: { select: { name: true } } },
+    }),
+    db.passage.findMany({ where: { workId: id }, orderBy: { id: "asc" }, select: { id: true, label: true, role: true } }),
   ]);
   return {
     ...panel.data,
@@ -74,7 +81,7 @@ export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()
       ...panel.draft,
       fields: fieldsOf(work),
       names: nameRows(work),
-      credits: creditRows(work.credits),
+      credits: creditRows(credits),
       singers: singerRows(work.defaultSingers),
     },
     suiteStructure: work.suiteStructure,
@@ -83,6 +90,8 @@ export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()
     playedAtShows: played,
     playedAtHref: showsListHref({ work: id }),
     versions: sortByName(work.versions.map((v) => ({ id: v.id, label: v.name })), (c) => c.label),
+    creditVersions: sortByName(work.versions.map((v) => ({ id: v.id, label: versionChoiceLabel(v) })), (c) => c.label),
+    creditPassages: passages.map((p) => ({ id: p.id, label: passageWords({ id: p.id, label: p.label, role: p.role, shownWording: null }) })),
     workKinds: choices(kinds),
     creditRoles: choices(roles),
   };

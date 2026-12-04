@@ -2,16 +2,27 @@
 
 import { PersonField } from "@/components/admin/record-editor/person-field";
 import { AddRow, CARD, CERTAINTIES, choiceOptions, patchRow, RemoveRow, SelectField, Section } from "@/components/admin/record-editor/controls";
+import { coverPatch, coverValue } from "@/lib/works/credit-cover";
 import type { CreditRow, SingerRow } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
+
+/** The things a credit may cover: the whole work, and a version or passage when it has them. */
+function coverOptions(data: EditorProps["data"], row: CreditRow): Array<[string, string]> {
+  const options: Array<[string, string]> = [["work", "The whole work"]];
+  for (const v of data.creditVersions) options.push([`version:${v.id}`, `Version: ${v.label}`]);
+  for (const p of data.creditPassages) options.push([`passage:${p.id}`, `Passage: ${p.label}`]);
+  return options.some(([value]) => value === coverValue(row)) ? options : [...options, [coverValue(row), "Another record"]];
+}
 
 function CreditCard({ row, index, props }: { row: CreditRow; index: number; props: EditorProps }) {
   const { update, data } = props;
   const set = (patch: Partial<CreditRow>) => update((d) => ({ ...d, credits: patchRow(d.credits, row.key, patch) }));
+  const options = coverOptions(data, row);
   return (
     <li className={CARD}>
       <PersonField label={`Person of credit ${index + 1}`} emptyText="No person yet" clearable={false} personId={row.personId} personLabel={row.personLabel} onChange={set} />
       <SelectField label={`Role of credit ${index + 1}`} value={String(row.roleId)} onChange={(v) => set({ roleId: Number(v) })} options={choiceOptions(data.creditRoles)} />
+      {options.length > 1 ? <SelectField label={`Credit ${index + 1} covers`} value={coverValue(row)} onChange={(v) => set(coverPatch(v))} options={options} /> : null}
       <SelectField
         label={`Credit ${index + 1} is`}
         value={row.kind}
@@ -40,7 +51,7 @@ export function CreditsSection(props: EditorProps) {
           <CreditCard key={row.key} row={row} index={index} props={props} />
         ))}
       </ul>
-      <AddRow list="credits" label="Add a credit" update={update} row={{ personId: null, personLabel: "", roleId: data.creditRoles[0]?.id ?? 0, kind: "AS_CREDITED", certainty: "CONFIRMED" }} />
+      <AddRow list="credits" label="Add a credit" update={update} row={{ personId: null, personLabel: "", roleId: data.creditRoles[0]?.id ?? 0, versionId: null, passageId: null, kind: "AS_CREDITED", certainty: "CONFIRMED" }} />
     </Section>
   );
 }

@@ -18,6 +18,10 @@ export interface CreditRow extends Stored {
   personId: number | null;
   personLabel: string;
   roleId: number;
+  /** The version the credit covers; null for the whole work or a passage (item 67). */
+  versionId: number | null;
+  /** The passage the credit covers; it also names this work (item 123). */
+  passageId: number | null;
   /** AS_CREDITED or ATTRIBUTED. */
   kind: string;
   certainty: string;
@@ -77,6 +81,10 @@ export interface WorkEditData extends PanelData {
   playedAtShows: number;
   playedAtHref: string;
   versions: Choice[];
+  /** The versions a credit may cover, each named with tune or words. */
+  creditVersions: Choice[];
+  /** The passages of this work a credit may cover, named in words. */
+  creditPassages: Choice[];
   workKinds: Choice[];
   creditRoles: Choice[];
 }

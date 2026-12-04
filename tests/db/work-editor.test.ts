@@ -61,7 +61,7 @@ describe("the work editor", () => {
         { text: "Ripple, Live", mark: "shown" },
         { text: "Rippel", mark: "spelling" },
       ];
-      draft.credits = [{ key: "c-new", id: null, rev: 1, removed: false, personId, personLabel: "Test Writer", roleId, kind: "AS_CREDITED", certainty: "CONFIRMED" }];
+      draft.credits = [{ key: "c-new", id: null, rev: 1, removed: false, personId, personLabel: "Test Writer", roleId, versionId: null, passageId: null, kind: "AS_CREDITED", certainty: "CONFIRMED" }];
       draft.singers = [{ key: "s-new", id: null, rev: 1, removed: false, personId, personLabel: "Test Writer" }];
       draft.notes = [{ key: "n-new", id: null, rev: 1, removed: false, attachmentId: null, body: "Check the tape.", publicMark: false, alsoAttachedTo: 0 }];
     });
@@ -77,6 +77,42 @@ describe("the work editor", () => {
     expect(back.draft.notes[0].body).toBe("Check the tape.");
     expect(await db.changeset.count({ where: { id: changeId } })).toBe(1);
     expect(back.changes[0].changesetId).toBe(changeId);
+  });
+
+  it("loads and saves back a version credit and a passage credit unchanged", async () => {
+    const roleId = (await db.creditRole.findFirstOrThrow()).id;
+    const versionEntity = await db.entity.create({ data: { kind: "VERSION" } });
+    await db.version.create({ data: { id: versionEntity.id, workId, versionOf: "TUNE", name: "Old tune" } });
+    const passageEntity = await db.entity.create({ data: { kind: "PASSAGE" } });
+    await db.passage.create({ data: { id: passageEntity.id, workId, label: "verse 2", role: "VERSE" } });
+    const row = { id: null, rev: 1, removed: false, personId, personLabel: "Test Writer", roleId, kind: "AS_CREDITED", certainty: "CONFIRMED" };
+    await saveDraft((draft) => {
+      draft.credits = [
+        { ...row, key: "c-version", versionId: versionEntity.id, passageId: null },
+        { ...row, key: "c-passage", versionId: null, passageId: passageEntity.id },
+      ];
+    });
+    const back = (await getWorkEditData(workId))!;
+    expect(back.creditVersions).toEqual([{ id: versionEntity.id, label: "Old tune (tune)" }]);
+    expect(back.creditPassages).toEqual([{ id: passageEntity.id, label: "verse 2" }]);
+    expect(back.draft.credits.map((c) => [c.versionId, c.passageId])).toEqual([
+      [versionEntity.id, null],
+      [null, passageEntity.id],
+    ]);
+    expect(await db.credit.findMany({ select: { workId: true, versionId: true, passageId: true }, orderBy: { id: "asc" } })).toEqual([
+      { workId: null, versionId: versionEntity.id, passageId: null },
+      { workId: workId, versionId: null, passageId: passageEntity.id },
+    ]);
+    // Saved back unchanged: no edit at all.
+    expect(buildWorkEdits(back.id, back.rev, back.draft, structuredClone(back.draft)).edits).toEqual([]);
+    // Change the version credit to the whole work: an update.
+    await saveDraft((draft) => {
+      draft.credits[0].versionId = null;
+    });
+    expect((await getWorkEditData(workId))!.draft.credits.map((c) => [c.versionId, c.passageId])).toEqual([
+      [null, null],
+      [null, passageEntity.id],
+    ]);
   });
 
   it("undoes the change as one", async () => {

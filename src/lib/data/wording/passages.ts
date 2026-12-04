@@ -49,3 +49,8 @@ export function isOpeningWords(passage: PublicPassage): boolean {
 export function isRefrain(passage: PublicPassage): boolean {
   return passage.role === "CHORUS" || passage.role === "REFRAIN";
 }
+
+/** A version in a pick list: its name and whether it is the tune or the words (item 67). */
+export function versionChoiceLabel(version: { name: string; versionOf: "WORDS" | "TUNE" }): string {
+  return `${version.name} (${version.versionOf === "TUNE" ? "tune" : "words"})`;
+}
