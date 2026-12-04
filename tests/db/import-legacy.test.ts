@@ -60,6 +60,8 @@ describe("legacy import: accounting", () => {
     // Segment fix 9 applies; 999 names a performance the old data does not have.
     expect(json.unmatchedFixes).toContain("SEGMENT_FIXES 999");
     expect(json.unmatchedFixes).not.toContain("SEGMENT_FIXES 9");
+    // An entry the import walks through counts as used when its record is found (HSA-297).
+    expect(json.unmatchedFixes).not.toContain("OLD_ADDRESSES /shows/e23-old");
     expect(unmatchedFixes).toBe(json.unmatchedFixes.length);
     const report = await readFile(path.join(outputDir, "report.md"), "utf8");
     expect(report).toContain("Reviewed fixes that matched nothing");
@@ -472,6 +474,7 @@ describe("legacy import: corrections from the design review (HSA-297)", () => {
     const band = await prisma.band.findFirstOrThrow({ where: { legacyId: "bands:2" } });
     expect([band.name, band.displayName, band.slug]).toEqual(["Test Duo With A Long Name", "Test Duo", "test-duo"]);
     expect(await resolve("/band/test-duo-old", prisma)).toEqual({ type: "redirect", status: 301, to: "/bands/test-duo" });
+    expect(await resolve("/bands/test-duo-old", prisma)).toEqual({ type: "redirect", status: 301, to: "/bands/test-duo" });
   });
 
   it("drops the named note fields of a set and sets its type by name", async () => {

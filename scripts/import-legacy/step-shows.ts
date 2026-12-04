@@ -45,19 +45,16 @@ function eventDate(ctx: Ctx, row: Row): { year: number | null; month: number | n
   const oldId = Number(row.id);
   const split = splitTimeOfDay(str(row, "display_date"));
   const label = ctx.settings.nameFixes.showLabels.get(oldId) ?? split.label;
-  // The reviewed list can fix the date parts. A fixed date clears the old written date.
-  const fix = ctx.settings.nameFixes.showFixes.get(oldId);
-  if (fix && (fix.dateYear !== undefined || fix.dateMonth !== undefined || fix.dateDay !== undefined)) {
-    return { year: fix.dateYear ?? null, month: fix.dateMonth ?? null, day: fix.dateDay ?? null, display: null, label };
-  }
   const season = isSeasonDate(split.display);
-  return {
-    year: num(row, "year"),
-    month: season ? null : num(row, "month"),
-    day: season ? null : num(row, "day"),
-    display: split.display,
-    label,
-  };
+  const old = { year: num(row, "year"), month: season ? null : num(row, "month"), day: season ? null : num(row, "day") };
+  // The reviewed list can fix the date parts; a part it leaves out keeps the old value. The old
+  // written date stays only while the date is unchanged.
+  const fix = ctx.settings.nameFixes.showFixes.get(oldId);
+  const year = fix?.dateYear !== undefined ? fix.dateYear : old.year;
+  const month = fix?.dateMonth !== undefined ? fix.dateMonth : old.month;
+  const day = fix?.dateDay !== undefined ? fix.dateDay : old.day;
+  const changed = year !== old.year || month !== old.month || day !== old.day;
+  return { year, month, day, display: changed ? null : split.display, label };
 }
 
 /** One old event credit: who it names and what the old row said (items 119, 120). */
@@ -110,7 +107,7 @@ async function readLegacyCredits(ctx: Ctx, shown: Set<number>): Promise<Map<numb
     else if (!shown.has(eventId) || name === undefined || name === null) ctx.tally.notMapped("event_contributors", row.id, "its show or contributor was not migrated");
     else {
       const credit: LegacyCredit = { name };
-      ctx.contributorNames.add(name.trim());
+      if (name.trim() !== "") ctx.contributorNames.add(name.trim());
       const description = str(row, "description");
       const publicNotes = str(row, "public_notes");
       const privateNotes = str(row, "private_notes");
@@ -247,7 +244,10 @@ export async function importShows(ctx: Ctx): Promise<void> {
  * edits the list afterwards. No public page reads `legacyData`.
  */
 async function importCreditsPage(ctx: Ctx): Promise<void> {
-  const names = sortByName([...ctx.contributorNames], (name) => name);
+  // One line per name, whatever its case: the first spelling met stays.
+  const unique = new Map<string, string>();
+  for (const name of ctx.contributorNames) if (!unique.has(name.toLowerCase())) unique.set(name.toLowerCase(), name);
+  const names = sortByName([...unique.values()], (name) => name);
   if (names.length === 0) {
     ctx.line("Credits page", "no contributors in the archived credits: no page made");
     return;
@@ -454,6 +454,9 @@ async function importSets(ctx: Ctx, sets: Row[], events: Row[]): Promise<void> {
   const mainSets = new Map<number, number>();
   for (const row of kept) if (isMainSet(row)) mainSets.set(Number(row.event_id), (mainSets.get(Number(row.event_id)) ?? 0) + 1);
   const typeNameOf = (item: (typeof kept)[number]): string => {
+    // HSA-297: the reviewed list's type wins, so set ties are ordered by the type the set will have.
+    const fixed = ctx.settings.nameFixes.setFixes.get(Number(item.id))?.setType;
+    if (fixed !== undefined) return fixed;
     const oldName = oldTypes.get(num(item, "set_type_id") ?? -1);
     // Item 16: the sets of a Poetry Reading show are readings.
     const reading = normalizeName(ctx.eventContentType.get(Number(item.event_id)) ?? "") === "poetry reading";

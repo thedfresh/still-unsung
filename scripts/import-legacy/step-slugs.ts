@@ -140,6 +140,7 @@ export async function importSlugs(ctx: Ctx): Promise<void> {
   for (const [path, oldEvent] of ctx.settings.nameFixes.oldAddresses) {
     const entityId = ctx.showByEvent.get(oldEvent);
     if (entityId === undefined) continue;
+    ctx.useFix("OLD_ADDRESSES", path);
     extra.push({ path, entityId, slug: null });
     ctx.line("Old addresses added (reviewed list)", `${path} → events:${oldEvent}`);
   }

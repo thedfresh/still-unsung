@@ -166,6 +166,8 @@ export async function importBands(ctx: Ctx): Promise<void> {
     ctx.note(ids[index], str(row, "private_notes"), false, `bands:${row.id}:privateNotes`);
     const slug = str(row, "slug");
     if (slug) ctx.addresses.push({ path: `/band/${slug}`, entityId: ids[index], slug });
+    // HSA-297: a band whose slug follows a new display name keeps its earlier address on this site too.
+    if (slug && ctx.settings.nameFixes.bandNames.has(Number(row.id))) ctx.addresses.push({ path: `/bands/${slug}`, entityId: ids[index], slug: null });
   });
 
   // Band members: a lineup entry at band level, with the dates of joining and leaving.

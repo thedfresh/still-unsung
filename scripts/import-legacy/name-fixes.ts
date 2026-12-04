@@ -133,8 +133,9 @@ type Level = "CONFIRMED" | "PROBABLE" | "POSSIBLE";
 
 /**
  * A fix to one show. `status` and the date parts replace what the old row says, before timing,
- * order and slugs are worked out. A date part given as `null` clears it. A fixed date clears the
- * old "as written" date. `publicNote` is added to the show as a public note.
+ * order and slugs are worked out. A date part given as `null` clears it; a part left out keeps the
+ * old value. A date that changes clears the old "as written" date. `publicNote` is added to the
+ * show as a public note.
  */
 export interface ShowFix {
   status?: "TOOK_PLACE" | "CANCELED" | "SPURIOUS" | "UNKNOWN";
@@ -426,7 +427,6 @@ export function checkNameFixes(fixes: NameFixes): string[] {
     if (fix.status !== undefined && !statuses.includes(fix.status)) problems.push(`SHOW_FIXES ${id}: "${fix.status}" is not a show status`);
     if (fix.dateMonth != null && !(fix.dateMonth >= 1 && fix.dateMonth <= 12)) problems.push(`SHOW_FIXES ${id}: month ${fix.dateMonth} is not 1 to 12`);
     if (fix.dateDay != null && !(fix.dateDay >= 1 && fix.dateDay <= 31)) problems.push(`SHOW_FIXES ${id}: day ${fix.dateDay} is not 1 to 31`);
-    if (fix.dateYear == null && (fix.dateMonth != null || fix.dateDay != null)) problems.push(`SHOW_FIXES ${id}: a month or day needs a year`);
     if (fix.publicNote !== undefined && fix.publicNote.trim() === "") problems.push(`SHOW_FIXES ${id}: the public note is empty`);
   }
   for (const [id, label] of fixes.showLabels) if (label.trim() === "") problems.push(`SHOW_LABELS ${id}: the label is empty`);
