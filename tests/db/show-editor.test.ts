@@ -12,6 +12,7 @@ import type { CurrentUser, Role } from "@/lib/roles";
 import { draftOfData, editsOf, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
 import { addGuest, patchEntry, removeEntry, toggleAbsent } from "@/lib/shows/draft-lineup";
+import { removeVocal, setLead } from "@/lib/shows/draft-vocals";
 import { addBill, addNote, addSegment, addSet, patchSegment, removeNote } from "@/lib/shows/draft-ops";
 import { BLANK_SEGMENT } from "@/lib/shows/edit-edits";
 import { resetDatabase } from "../support/reset-database";
@@ -161,6 +162,74 @@ describe("the lineup of the show and of a set", () => {
     const again = await open();
     await save(again, { ...again, sets: again.sets.map((s) => ({ ...s, removed: true })) });
     expect(await db.lineupEntry.count({ where: { personId: guest } })).toBe(0);
+  });
+});
+
+describe("who played and sang on one song", () => {
+  const person = async (name: string, key: string) => {
+    const entity = await db.entity.create({ data: { kind: "PERSON" } });
+    await db.person.create({ data: { id: entity.id, name, key } });
+    return entity.id;
+  };
+
+  it("saves a 'not on this song', a guest and a lead vocal in one changeset, and leaves a passage-level vocal entry alone", async () => {
+    const [ann, gus, sue, pat] = [await person("Ann Member", "ann-member"), await person("Gus Guest", "gus-guest"), await person("Sue Singer", "sue-singer"), await person("Pat Harmony", "pat-harmony")];
+    const entry = await db.entity.create({ data: { kind: "LINEUP_ENTRY" } });
+    await db.lineupEntry.create({ data: { id: entry.id, bandId, personId: ann, dateYear: 1970 } });
+    await db.show.update({ where: { id: showId }, data: { bandId } });
+    await change((d) => addSegment(addSet(d, 1), "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, summary: "the song", workId }, "Test Song"));
+    const segment = (await load()).sets[0].segments[0];
+    // A vocal entry for one passage: the lyrics screen owns it.
+    const passageEntity = await db.entity.create({ data: { kind: "PASSAGE" } });
+    const passage = await db.passage.create({ data: { id: passageEntity.id, workId, label: "verse 2" } });
+    const vocalEntity = await db.entity.create({ data: { kind: "VOCAL_ENTRY" } });
+    await db.vocalEntry.create({ data: { id: vocalEntity.id, segmentId: segment.id, personId: pat, role: "HARMONY", passageId: passage.id } });
+    const base = await open();
+    expect(base.sets[0].segments[0].vocals).toEqual([]);
+    const key = `seg-${segment.id}`;
+    const work = setLead(addGuest(toggleAbsent(base, key, { id: ann, label: "Ann Member" }), key, { id: gus, label: "Gus Guest" }, []), key, { id: sue, label: "Sue Singer" });
+    const changes = buildChanges(base, work, await setTypes(), null, [], (await load()).instruments);
+    expect(changes.map((c) => c.kind)).toEqual(["new", "new", "new"]);
+    await save(base, work);
+    const stored = (await load()).sets[0].segments[0];
+    expect(stored.lineup.map((e) => [e.personName, e.absent])).toEqual([["Ann Member", true], ["Gus Guest", false]]);
+    expect(stored.vocals.map((v) => [v.personName, v.role])).toEqual([["Sue Singer", "LEAD"]]);
+    expect(await db.lineupEntry.count({ where: { segmentId: segment.id } })).toBe(2);
+    // The passage-level entry is still there, unchanged.
+    expect(await db.vocalEntry.findMany({ where: { passageId: passage.id }, select: { personId: true, role: true } })).toEqual([{ personId: pat, role: "HARMONY" }]);
+    // A second save changes the lead, takes the absence back and removes the guest and the lead.
+    const again = await open();
+    const lead = again.sets[0].segments[0].vocals![0];
+    const gone = removeVocal(setLead(again, key, { id: gus, label: "Gus Guest" }), key, lead.key);
+    expect(buildChanges(again, setLead(again, key, { id: gus, label: "Gus Guest" }), await setTypes(), null, [], []).map((c) => c.kind)).toEqual(["changed"]);
+    const guestKey = again.sets[0].segments[0].lineup![1].key;
+    const absentKey = again.sets[0].segments[0].lineup![0].key;
+    await save(again, removeEntry(removeEntry(gone, key, guestKey), key, absentKey));
+    const empty = (await load()).sets[0].segments[0];
+    expect(empty.lineup).toEqual([]);
+    expect(empty.vocals).toEqual([]);
+    expect(await db.vocalEntry.count({ where: { passageId: passage.id } })).toBe(1);
+    // A delete of the song takes its entries with it.
+    const third = await open();
+    const withGuest = addGuest(third, key, { id: gus, label: "Gus Guest" }, []);
+    await save(third, withGuest);
+    const fourth = await open();
+    await save(fourth, { ...fourth, sets: fourth.sets.map((s) => ({ ...s, segments: s.segments.map((seg) => ({ ...seg, removed: true })) })) });
+    expect(await db.lineupEntry.count({ where: { segmentId: segment.id } })).toBe(0);
+  });
+
+  it("saves the entries of a song made in the same save", async () => {
+    const [gus, sue] = [await person("Gus Guest", "gus-guest"), await person("Sue Singer", "sue-singer")];
+    const base = await open();
+    const withRow = addSegment(addSet(base, 1), "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, summary: "new song", workId }, "Test Song");
+    const key = withRow.sets[0].segments[0].key;
+    const work = setLead(addGuest(withRow, key, { id: gus, label: "Gus Guest" }, []), key, { id: sue, label: "Sue Singer" });
+    const changes = buildChanges(base, work, await setTypes(), null, [], []);
+    expect(changes.filter((c) => c.key.startsWith("lu-") || c.key.startsWith("vo-")).every((c) => c.needs.includes(key))).toBe(true);
+    await save(base, work);
+    const stored = (await load()).sets[0].segments[0];
+    expect(stored.lineup.map((e) => e.personName)).toEqual(["Gus Guest"]);
+    expect(stored.vocals.map((v) => v.personName)).toEqual(["Sue Singer"]);
   });
 });
 

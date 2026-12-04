@@ -487,6 +487,12 @@ Not built (left to later work). No rule to keep.
 | 3.8-m2 | A stored present entry clicked absent and back is unchanged, never deleted; the same instruments in another order are no change (HSA-233). | `src/lib/shows/draft-lineup.test.ts` → "switches a stored present entry to absent and back, with no change and no delete" | unit |
 | 3.8-n | A draft kept before the lineup existed opens with its lineup filled from the stored show (HSA-233). | `src/lib/shows/draft-lineup.test.ts` → "opens a draft kept before the lineup existed, with the lineup filled from the stored show" | unit |
 | 3.8-o | The lineup section works in the browser at phone, tablet and desktop widths: absent, guest with default instruments, set guest, one save (HSA-233). | `tests/e2e/admin-show-lineup.spec.ts` → "marks a member absent and adds a guest to the show and to a set, then saves them in one change" | e2e |
+| 3.8-p | A song inherits the band's members, less the show's absences, plus the guests of the show and of the set (HSA-234). | `src/lib/membership/inherited.test.ts` → "drops a member absent at the show or the set, and adds the guests of both" | unit |
+| 3.8-q | A row's chips show only the exceptions: a guest, a guest who sings, a member not on the song, a lead vocal; the plain lineup shows none (HSA-234). | `src/lib/shows/draft-vocals.test.ts` → "shows only the exceptions: a guest, a guest who sings, a member not on the song, a lead vocal" | unit |
+| 3.8-r | A blank lead makes no vocal entry; a person makes a LEAD entry; harmony and backing are separate entries (HSA-234). | `src/lib/shows/draft-vocals.test.ts` → "changes, then removes, a stored lead; harmony and backing are separate entries" | unit |
+| 3.8-s | A draft saves a "not on this song", a guest and a lead vocal in one changeset, and leaves a passage-level vocal entry alone (HSA-234). | `tests/db/show-editor.test.ts` → "saves a 'not on this song', a guest and a lead vocal in one changeset, and leaves a passage-level vocal entry alone" | db |
+| 3.8-t | The entries of a song made in the same save wait for the song (HSA-234). | `tests/db/show-editor.test.ts` → "saves the entries of a song made in the same save" | db |
+| 3.8-u | "Who played and sang" works in the opened row at phone, tablet and desktop widths: not on this song, guest, lead vocal, chips, one save (HSA-234). | `tests/e2e/admin-show-lineup.spec.ts` → "marks a member not on the song, adds a guest and a lead vocal, shows only the exceptions as chips, and saves them in one change" | e2e |
 
 ## 4.0 Lists and the page frame
 

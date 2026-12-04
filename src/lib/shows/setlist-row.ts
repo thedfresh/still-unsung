@@ -1,3 +1,4 @@
+import { entryRole } from "@/lib/membership/members";
 import type { DraftSegment } from "./draft";
 import type { SegmentLyrics } from "./edit-types";
 
@@ -48,11 +49,29 @@ export const isUnresolved = (segment: DraftSegment) => rowState(segment) === "un
 export const isBlankRow = (segment: DraftSegment) => rowState(segment) === "blank";
 
 /**
+ * The exceptions of who played and sang, from the draft: "+ name" for a guest, "name sings" for a
+ * guest who sings, "− name" for a person not on this song, "lead: name" for a lead vocal. A guest
+ * or a member comes from `entryRole` of the membership module. The plain lineup gives no chip.
+ */
+export function whoChips(segment: DraftSegment, memberIds: ReadonlySet<number>): string[] {
+  const entries = (segment.lineup ?? []).filter((entry) => !entry.removed);
+  const guests = entries.filter((entry) => entryRole({ personId: entry.personId, absent: entry.absent, memberOverride: entry.memberOverride ?? null }, memberIds) === "guest");
+  const lead = (segment.vocals ?? []).filter((vocal) => !vocal.removed && vocal.role === "LEAD");
+  return [
+    ...guests.map((entry) => `+ ${entry.personLabel}`),
+    ...guests.filter((entry) => entry.sings).map((entry) => `${entry.personLabel} sings`),
+    ...entries.filter((entry) => entry.absent).map((entry) => `− ${entry.personLabel}`),
+    ...lead.map((vocal) => `lead: ${vocal.personLabel ?? "unknown"}`),
+  ];
+}
+
+/**
  * The chips of a row: only what differs from the default. A delivery other than the work's
  * default (a work with none is sung), an extent other than complete, a cut at the start or end,
- * gaps, a guest and a lead singer. The rest of the facts are in the opened row.
+ * gaps, and who played and sang when it differs (`whoChips`). The rest of the facts are in the
+ * opened row.
  */
-export function chipsOf(segment: DraftSegment): string[] {
+export function chipsOf(segment: DraftSegment, memberIds: ReadonlySet<number> = new Set()): string[] {
   const state = rowState(segment);
   if (state === "blank" || state === "unresolved") return [];
   const { values, facts } = segment;
@@ -65,8 +84,7 @@ export function chipsOf(segment: DraftSegment): string[] {
   if (facts?.cutAtStart) chips.push("cut at start");
   if (facts?.cutAtEnd) chips.push("cut at end");
   if (facts?.hasGaps) chips.push("gaps");
-  if (facts && facts.guests.length > 0) chips.push(`guest: ${facts.guests.join(", ")}`);
-  if (facts?.leadSinger) chips.push(`lead: ${facts.leadSinger}`);
+  chips.push(...whoChips(segment, memberIds));
   return chips;
 }
 

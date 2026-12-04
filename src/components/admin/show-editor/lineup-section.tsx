@@ -9,7 +9,7 @@ import { CERTAINTY, Choices } from "./choice-select";
 import { BUTTON, CHOICE, CHOICE_INPUT, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
 
 /** One guest of the show or set: instruments, sings, how sure, remove. A removed stored guest can be put back. */
-function GuestCard({ level, entry, noun }: { level: LineupLevel; entry: DraftLineupEntry; noun: string }) {
+export function GuestCard({ level, entry, noun }: { level: LineupLevel; entry: DraftLineupEntry; noun: string }) {
   const { update, marks, pending, instruments } = useEditor();
   const name = entry.personLabel;
   const mark = marks.get(entry.key);
@@ -93,12 +93,32 @@ function Members({ level, bandId, noun }: { level: LineupLevel; bandId: number |
   );
 }
 
+/** A picker that adds a person as a guest of one level (the show, a set or a song). The default instruments are copied in. */
+export function GuestPicker({ level, noun }: { level: LineupLevel; noun: string }) {
+  const { doc, update, fail } = useEditor();
+  return (
+    <div className={`${SECTION_CARD} flex flex-col gap-2`}>
+      <RecordPicker
+        kind="person"
+        label={`Person to add to the ${noun}`}
+        value={null}
+        emptyText="Nobody picked yet"
+        onChange={(choice) => {
+          if (!choice) return;
+          if (entryOfPerson(doc, level, choice.id)) return fail(`${choice.label} is already in the lineup of this ${noun}.`);
+          update((d) => addGuest(d, level, { id: choice.id, label: choice.label }, choice.instrumentIds ?? []));
+        }}
+      />
+    </div>
+  );
+}
+
 /**
  * The lineup controls of one level: the band's members with "not at this show", the guests with
  * their details, and a picker to add a person. Used for the show and for each set.
  */
 function LineupControls({ level, bandId, noun }: { level: LineupLevel; bandId: number | null; noun: "show" | "set" }) {
-  const { doc, update, fail } = useEditor();
+  const { doc } = useEditor();
   const guests = entriesAt(doc, level).filter((e) => !e.absent);
   return (
     <div className="flex flex-col gap-3">
@@ -110,19 +130,7 @@ function LineupControls({ level, bandId, noun }: { level: LineupLevel; bandId: n
           <GuestCard key={entry.key} level={level} entry={entry} noun={noun} />
         ))}
       </ul>
-      <div className={`${SECTION_CARD} flex flex-col gap-2`}>
-        <RecordPicker
-          kind="person"
-          label={`Person to add to the ${noun}`}
-          value={null}
-          emptyText="Nobody picked yet"
-          onChange={(choice) => {
-            if (!choice) return;
-            if (entryOfPerson(doc, level, choice.id)) return fail(`${choice.label} is already in the lineup of this ${noun}.`);
-            update((d) => addGuest(d, level, { id: choice.id, label: choice.label }, choice.instrumentIds ?? []));
-          }}
-        />
-      </div>
+      <GuestPicker level={level} noun={noun} />
     </div>
   );
 }

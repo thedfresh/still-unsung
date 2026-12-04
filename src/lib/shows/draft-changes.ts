@@ -1,6 +1,7 @@
 import { parsePartialDate } from "@/lib/partial-date";
 import type { Change, DraftDoc } from "./draft";
-import { lineupChanges } from "./draft-lineup";
+import { lineupChanges, segmentPlaces } from "./draft-lineup";
+import { vocalChanges } from "./draft-vocals";
 import { positionsOf } from "./draft-positions";
 import { setChanges } from "./draft-segments";
 import { diffLines, word } from "./draft-words";
@@ -144,5 +145,6 @@ function noteChanges(base: DraftDoc, work: DraftDoc): Change[] {
  */
 export function buildChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoice[], workKindId: number | null = null, reasons: EditChoice[] = [], instruments: EditChoice[] = []): Change[] {
   const show = showChange(base, work);
-  return [...(show ? [show] : []), ...billChanges(base, work), ...setChanges(base, work, setTypes, workKindId, reasons), ...lineupChanges(base, work, instruments), ...noteChanges(base, work)];
+  const vocals = vocalChanges(base, work, segmentPlaces(work));
+  return [...(show ? [show] : []), ...billChanges(base, work), ...setChanges(base, work, setTypes, workKindId, reasons), ...lineupChanges(base, work, instruments), ...vocals, ...noteChanges(base, work)];
 }

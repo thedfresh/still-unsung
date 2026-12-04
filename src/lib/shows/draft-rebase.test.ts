@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { draftOfData } from "./draft";
+import { buildChanges } from "./draft-changes";
+import { addGuest } from "./draft-lineup";
+import { rebaseAfterSave } from "./draft-rebase";
+import { addVocal, setLead, setVocalRole } from "./draft-vocals";
+import type { EditSegment, ShowEditData } from "./edit-types";
+
+const segment: EditSegment = {
+  id: 30, rev: 1, sortKey: "a", number: "1", workId: 4, workTitle: "Song", delivery: null, extent: "COMPLETE", joinsNext: false, portionNote: null, summary: null,
+  workDefaultDelivery: null, cutAtStart: false, cutAtEnd: false, hasGaps: false, lineup: [], vocals: [], lyrics: { passages: [], motifs: [], newWords: [] }, attached: [],
+};
+const show = (seg: Partial<EditSegment> = {}, lineup: ShowEditData["lineup"] = []): ShowEditData => ({
+  id: 1, rev: 1, title: "Show", year: 1980, month: 1, day: 2, dateAsWritten: null, place: null, placeNameId: null, billedAs: null, band: null, status: "TOOK_PLACE",
+  bill: [], lineup, lineupBands: [], instruments: [],
+  sets: [{ id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "Set", band: null, incompleteReasonId: null, lineup: [], segments: [{ ...segment, ...seg }] }],
+  notes: [], setTypes: [{ id: 1, label: "Set" }], incompleteReasons: [], defaultWorkKindId: null, publicHref: null, legacy: null,
+});
+const guest = (id: number, personId: number, personName: string) => ({ id, rev: 1, personId, personName, absent: false, sings: false, certainty: "CONFIRMED", instruments: [] });
+const build = (base: ReturnType<typeof draftOfData>, work: ReturnType<typeof draftOfData>) => buildChanges(base, work, [{ id: 1, label: "Set" }]);
+
+describe("the draft after a partial save", () => {
+  it("does not create a song's guest and lead again on the next save", () => {
+    const base = draftOfData(show());
+    let work = addGuest(base, "seg-30", { id: 9, label: "Gus Guest" }, []);
+    work = setLead(work, "seg-30", { id: 8, label: "Sue Singer" });
+    work = addGuest(work, "show", { id: 7, label: "Show Guest" }, []);
+    const changes = build(base, work);
+    expect(changes).toHaveLength(3);
+    const showGuest = changes.find((c) => c.title.includes("Show Guest"))!;
+    const ticked = new Set(changes.filter((c) => c !== showGuest).map((c) => c.key));
+    const fresh = show({ lineup: [guest(80, 9, "Gus Guest")], vocals: [{ id: 90, rev: 1, personId: 8, personName: "Sue Singer", role: "LEAD" }] });
+    const next = rebaseAfterSave(base, work, changes, ticked, fresh)!;
+    expect(next).not.toBeNull();
+    const seg = next.work.sets[0].segments[0];
+    expect(seg.lineup![0]).toMatchObject({ key: "lu-80", id: 80 });
+    expect(seg.vocals![0]).toMatchObject({ key: "vo-90", id: 90 });
+    expect(build(next.base, next.work).map((c) => c.key)).toEqual([showGuest.key]);
+  });
+});
+
+describe("the lead vocal of a song", () => {
+  it("does not let a harmony become a second lead", () => {
+    let doc = setLead(draftOfData(show()), "seg-30", { id: 8, label: "Sue Singer" });
+    doc = addVocal(doc, "seg-30", { id: 6, label: "Hal Harmony" }, "HARMONY");
+    const harmony = doc.sets[0].segments[0].vocals!.find((v) => v.role === "HARMONY")!;
+    const out = setVocalRole(doc, "seg-30", harmony.key, "LEAD");
+    expect(out.sets[0].segments[0].vocals!.filter((v) => v.role === "LEAD")).toHaveLength(1);
+    expect(out.sets[0].segments[0].vocals!.find((v) => v.key === harmony.key)!.role).toBe("HARMONY");
+  });
+});

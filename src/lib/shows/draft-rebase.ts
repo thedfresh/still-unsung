@@ -1,5 +1,6 @@
 import { draftOfData, type Change, type DraftDoc } from "./draft";
 import { allLineup, type DraftLineupEntry } from "./draft-lineup";
+import { allVocals, type DraftVocal } from "./draft-vocals";
 import type { ShowEditData } from "./edit-types";
 
 const allSegments = (doc: DraftDoc) => doc.sets.flatMap((s) => s.segments);
@@ -41,6 +42,7 @@ export function rebaseAfterSave(
     pair(savedNew("set"), createdSince(stored.sets, oldBase.sets)) &&
     pair(savedNew("seg"), createdSince(allSegments(stored), allSegments(oldBase))) &&
     pair(savedNew("lu"), createdSince(allLineup(stored), allLineup(oldBase))) &&
+    pair(savedNew("vo"), createdSince(allVocals(stored), allVocals(oldBase))) &&
     pair(savedNew("note"), newNotes);
   if (!matches) return null;
 
@@ -51,15 +53,18 @@ export function rebaseAfterSave(
   const storedSegments = new Map(allSegments(stored).map((s) => [s.key, s]));
   const storedNotes = new Map(stored.notes.map((n) => [n.key, n]));
   const storedLineup = new Map(allLineup(stored).map((e) => [e.key, e]));
+  const storedVocals = new Map(allVocals(stored).map((v) => [v.key, v]));
   const showTicked = ticked.has("show");
-  // A lineup entry that saved takes the stored key, ID, version and instrument rows.
-  const rebaseLineup = (entries: DraftLineupEntry[]) =>
+  // An entry that saved takes the stored key, ID and version, and what else `take` names.
+  const rebaseEntries = <T extends { key: string }>(entries: T[], storedBy: Map<string, T>, take: (s: T) => Partial<T>) =>
     entries
       .filter((e) => !gone.has(e.key))
       .map((e) => {
-        const s = ticked.has(e.key) ? storedLineup.get(remap(e.key)!) : undefined;
-        return s ? { ...e, key: s.key, id: s.id, rev: s.rev, instruments: s.instruments, stored: s.stored } : e;
+        const s = ticked.has(e.key) ? storedBy.get(remap(e.key)!) : undefined;
+        return s ? { ...e, ...take(s) } : e;
       });
+  const rebaseLineup = (entries: DraftLineupEntry[]) => rebaseEntries(entries, storedLineup, (s) => ({ key: s.key, id: s.id, rev: s.rev, instruments: s.instruments, stored: s.stored }));
+  const rebaseVocals = (entries: DraftVocal[]) => rebaseEntries(entries, storedVocals, (s) => ({ key: s.key, id: s.id, rev: s.rev }));
 
   // A record that saved takes the stored key, ID, version and position. The rest stays as typed.
   const nextWork: DraftDoc = {
@@ -76,7 +81,8 @@ export function rebaseAfterSave(
         const s = ticked.has(g.key) ? storedSegments.get(remap(g.key)!) : undefined;
         // A new work saved with its segment: the segment now points at the stored work.
         const made = s && g.newWork ? { newWork: false, workLabel: s.workLabel, values: { ...g.values, workId: s.values.workId } } : {};
-        return s ? { ...g, ...made, key: s.key, id: s.id, rev: s.rev } : g;
+        const parts = { lineup: rebaseLineup(g.lineup ?? []), vocals: rebaseVocals(g.vocals ?? []) };
+        return s ? { ...g, ...made, ...parts, key: s.key, id: s.id, rev: s.rev } : { ...g, ...parts };
       });
       const s = ticked.has(set.key) ? storedSets.get(remap(set.key)!) : undefined;
       const lineup = rebaseLineup(set.lineup);
@@ -97,8 +103,10 @@ export function rebaseAfterSave(
   const oldSegments = new Map(allSegments(oldBase).map((s) => [s.key, s]));
   const oldNotes = new Map(oldBase.notes.map((n) => [n.key, n]));
   const oldLineup = new Map(allLineup(oldBase).map((e) => [e.key, e]));
+  const oldVocals = new Map(allVocals(oldBase).map((e) => [e.key, e]));
   const unsaved = (key: string) => changes.some((c) => c.key === key && !ticked.has(c.key));
   const baseLineup = (entries: DraftLineupEntry[]) => entries.map((e) => (unsaved(e.key) ? (oldLineup.get(e.key) ?? e) : e));
+  const baseVocals = (entries: DraftVocal[]) => entries.map((e) => (unsaved(e.key) ? (oldVocals.get(e.key) ?? e) : e));
   const nextBase: DraftDoc = {
     ...stored,
     showRev: showTicked ? stored.showRev : oldBase.showRev,
@@ -106,7 +114,7 @@ export function rebaseAfterSave(
     bill: stored.bill.map((e) => (unsaved(e.key) ? oldBill.get(e.key)! : e)),
     sets: stored.sets.map((set) => ({
       ...(unsaved(set.key) ? oldSets.get(set.key)! : set),
-      segments: set.segments.map((s) => (unsaved(s.key) ? oldSegments.get(s.key)! : s)),
+      segments: set.segments.map((s) => ({ ...(unsaved(s.key) ? oldSegments.get(s.key)! : s), lineup: baseLineup(s.lineup ?? []), vocals: baseVocals(s.vocals ?? []) })),
       lineup: baseLineup(set.lineup),
     })),
     lineup: baseLineup(stored.lineup),

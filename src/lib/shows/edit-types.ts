@@ -25,10 +25,10 @@ export interface EditSegment {
   cutAtStart: boolean;
   cutAtEnd: boolean;
   hasGaps: boolean;
-  /** Read-only facts for the row's chips. They are edited elsewhere. */
-  guests: string[];
-  /** The lead singer set on this segment: a name, "unknown", or null when none is recorded. */
-  leadSinger: string | null;
+  /** The segment's own lineup entries: who is not on this song, and its guests. */
+  lineup: EditLineupEntry[];
+  /** The vocal entries of the whole song: no passage and no scope note. Others are not edited here. */
+  vocals: EditVocal[];
   lyrics: SegmentLyrics;
   /** Every record that hangs from the segment. A delete of the segment deletes them too. */
   attached: EditAttached[];
@@ -75,6 +75,18 @@ export interface EditLineupEntry {
   sings: boolean;
   certainty: string;
   instruments: InstrumentPick[];
+  /** The hand override of member or guest, when one is stored. */
+  memberOverride?: string | null;
+}
+
+/** A vocal entry of a whole segment. A null person is a singer who is not known. */
+export interface EditVocal {
+  id: number;
+  rev: number;
+  personId: number | null;
+  personName: string | null;
+  /** LEAD, HARMONY or BACKING. */
+  role: string;
 }
 
 export interface EditSet {

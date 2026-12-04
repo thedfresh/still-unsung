@@ -1,8 +1,8 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import type { EditAttached, EditLineupEntry, EditSegment, EditSet, ShowEditData } from "@/lib/shows/edit-types";
+import type { EditAttached, EditLineupEntry, EditSegment, EditSet, EditVocal, ShowEditData } from "@/lib/shows/edit-types";
 import { instrumentChoices } from "@/lib/data/records/instruments";
-import { readLineups } from "./edit-lineup";
+import { readLineups, type ReadLineups } from "./edit-lineup";
 import { adminHref, publicHref } from "@/lib/record-links";
 import { legacyParts } from "@/lib/shows/legacy-view";
 import { shortDate } from "@/lib/data/wording";
@@ -27,21 +27,18 @@ type SegmentRow = {
   portion: Array<{ id: number; rev: number; passage: { label: string } }>;
   appearances: Array<{ id: number; rev: number; passage: { label: string } }>;
   renditions: Array<{ id: number; rev: number; description: string | null; passage: { label: string } | null }>;
-  vocals: Array<{ id: number; rev: number; role: string; passageId: number | null; person: { name: string } | null }>;
-  lineup: Array<{ id: number; rev: number; absent: boolean; memberOverride: string | null; person: { name: string } }>;
+  vocals: Array<{ id: number; rev: number; role: string; passageId: number | null; scopeNote: string | null; personId: number | null; person: { name: string } | null }>;
   variants: Array<{ id: number; rev: number }>;
   /** What a delete of the segment takes with it (`collectParts`). */
   attached?: EditAttached[];
 };
 
-/** The lead singer set on the whole segment: a name, "unknown", or null when none is recorded. */
-function leadSingerOf(vocals: SegmentRow["vocals"]): string | null {
-  const lead = vocals.find((v) => v.role === "LEAD" && v.passageId === null);
-  return lead ? (lead.person?.name ?? "unknown") : null;
-}
+/** The vocal entries of the whole song (no passage, no scope note). The others belong to the lyrics screen. */
+const wholeSongVocals = (vocals: SegmentRow["vocals"]): EditVocal[] =>
+  vocals.filter((v) => v.passageId === null && v.scopeNote === null).map((v) => ({ id: v.id, rev: v.rev, personId: v.personId, personName: v.person?.name ?? null, role: v.role }));
 
 /** The segments of one set in stored order, by sort key (byte order, as the database sorts). */
-export function orderSegments(rows: SegmentRow[]): EditSegment[] {
+export function orderSegments(rows: SegmentRow[], lineups: ReadonlyMap<number, EditLineupEntry[]> = new Map()): EditSegment[] {
   const list = [...rows].sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : a.id - b.id));
   return list.map((row, index): EditSegment => ({
     id: row.id,
@@ -59,8 +56,8 @@ export function orderSegments(rows: SegmentRow[]): EditSegment[] {
     cutAtStart: row.cutAtStart,
     cutAtEnd: row.cutAtEnd,
     hasGaps: row.hasGaps,
-    guests: row.lineup.filter((l) => !l.absent && l.memberOverride !== "MEMBER").map((l) => l.person.name),
-    leadSinger: leadSingerOf(row.vocals),
+    lineup: lineups.get(row.id) ?? [],
+    vocals: wholeSongVocals(row.vocals),
     lyrics: {
       passages: row.portion.map((p) => p.passage.label),
       motifs: row.appearances.map((a) => a.passage.label),
@@ -82,7 +79,7 @@ function buildSets(
     setType: { name: string; displayName: string };
   }>,
   segments: Array<SegmentRow & { setId: number }>,
-  lineups: ReadonlyMap<number, EditLineupEntry[]>,
+  lineups: ReadLineups,
 ): EditSet[] {
   return sets.map((set) => ({
     id: set.id,
@@ -92,8 +89,8 @@ function buildSets(
     setTypeName: set.setType.displayName || set.setType.name,
     band: set.band ? { id: set.band.id, label: set.band.name } : null,
     incompleteReasonId: set.incompleteReasonId,
-    segments: orderSegments(segments.filter((s) => s.setId === set.id)),
-    lineup: lineups.get(set.id) ?? [],
+    segments: orderSegments(segments.filter((s) => s.setId === set.id), lineups.bySegment),
+    lineup: lineups.bySet.get(set.id) ?? [],
   }));
 }
 
@@ -163,8 +160,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
       portion: { orderBy: { position: "asc" }, select: { id: true, rev: true, passage: { select: { label: true } } } },
       appearances: { orderBy: { id: "asc" }, select: { id: true, rev: true, passage: { select: { label: true } } } },
       renditions: { orderBy: { id: "asc" }, select: { id: true, rev: true, description: true, passage: { select: { label: true } } } },
-      vocals: { orderBy: { id: "asc" }, select: { id: true, rev: true, role: true, passageId: true, person: { select: { name: true } } } },
-      lineup: { orderBy: { id: "asc" }, select: { id: true, rev: true, absent: true, memberOverride: true, person: { select: { name: true } } } },
+      vocals: { orderBy: { id: "asc" }, select: { id: true, rev: true, role: true, passageId: true, scopeNote: true, personId: true, person: { select: { name: true } } } },
       variants: { orderBy: { id: "asc" }, select: { id: true, rev: true } },
     },
   });
@@ -174,7 +170,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
   const workKinds = await db.workKind.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } });
   const instruments = await instrumentChoices(db);
   const bandRows = new Map([show.band, ...sets.map((set) => set.band)].flatMap((band) => (band ? [[band.id, band] as const] : [])));
-  const lineups = await readLineups(db, { id: show.id, date: { dateYear: show.dateYear, dateMonth: show.dateMonth, dateDay: show.dateDay }, bands: [...bandRows.values()] }, sets.map((set) => set.id), instruments);
+  const lineups = await readLineups(db, { id: show.id, date: { dateYear: show.dateYear, dateMonth: show.dateMonth, dateDay: show.dateDay }, bands: [...bandRows.values()] }, sets.map((set) => set.id), instruments, segments.map((row) => row.id));
   const placeLabel = (names: string[]) => names[0] ?? "Unnamed place";
   return {
     id: show.id,
@@ -203,7 +199,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     lineup: lineups.show,
     lineupBands: lineups.bands,
     instruments,
-    sets: buildSets(sets, withExtras, lineups.bySet),
+    sets: buildSets(sets, withExtras, lineups),
     notes: attachments.map((row) => ({
       noteId: row.note.id,
       noteRev: row.note.rev,
