@@ -14,7 +14,7 @@ test.describe("work editor", () => {
   test("loads without violations, saves a change, and lists it with an Undo link", async ({ page }) => {
     const seeded = await seedShowForReview();
     const [work] = await query<{ id: number }>(`SELECT id FROM works WHERE title = $1`, [seeded.workTitle]);
-    await page.goto(`/admin/works/${work.id}/edit`);
+    await page.goto(`/admin/works/${work.id}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(seeded.workTitle);
     expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
@@ -29,7 +29,7 @@ test.describe("work editor", () => {
   test("says when nothing changed", async ({ page }) => {
     const seeded = await seedShowForReview();
     const [work] = await query<{ id: number }>(`SELECT id FROM works WHERE title = $1`, [seeded.workTitle]);
-    await page.goto(`/admin/works/${work.id}/edit`);
+    await page.goto(`/admin/works/${work.id}`);
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Nothing changed." })).toBeVisible();
   });

@@ -89,6 +89,11 @@ export function PlaceEditor(props: RecordEditorProps<PlaceEditData>) {
                 {data.showCount} {data.showCount === 1 ? "show" : "shows"} here and inside, open the list
               </TextLink>
             </p>
+            <p>
+              <TextLink href={data.directHref}>
+                {data.directCount} {data.directCount === 1 ? "show" : "shows"} attached here, open the list
+              </TextLink>
+            </p>
           </FactsSection>
         </>
       )}

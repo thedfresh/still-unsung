@@ -1,10 +1,8 @@
 import type { ReviewSegment } from "@/lib/data/shows/review-types";
-import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import { Attachments, CARD, Facts, linked, Lines, Origin } from "./parts";
-import { SummaryEditor } from "./summary-editor";
 
-/** One segment: its facts, its summary in full, and what hangs under it. */
-export function SegmentCard({ segment, recent }: { segment: ReviewSegment; recent: RecentEvidence[] }) {
+/** One segment: its facts, its summary, and what hangs under it. Read-only. */
+export function SegmentCard({ segment }: { segment: ReviewSegment }) {
   return (
     <li id={`segment-${segment.id}`} className="list-none">
       <article className={`${CARD} flex flex-col gap-2`} aria-labelledby={`segment-${segment.id}-title`}>
@@ -30,13 +28,12 @@ export function SegmentCard({ segment, recent }: { segment: ReviewSegment; recen
             ["Delivered by", linked(segment.deliveredBy, segment.deliveredByHref)],
           ]}
         />
-        <SummaryEditor
-          segmentId={segment.id}
-          label={`segment ${segment.number}`}
-          rev={segment.rev}
-          summary={segment.summary}
-          recent={recent}
-        />
+        {segment.summary ? (
+          <section className="flex flex-col gap-1">
+            <h4 className="font-semibold">Summary</h4>
+            <p className="whitespace-pre-wrap">{segment.summary}</p>
+          </section>
+        ) : null}
         {segment.wordsAsHeard ? (
           <section className="flex flex-col gap-1">
             <h4 className="font-semibold">Words as heard{segment.wordsPublic ? "" : " (private)"}</h4>

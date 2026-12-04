@@ -1,9 +1,8 @@
-import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { ReviewSet, ReviewShow } from "@/lib/data/shows/review-types";
 import { Attachments, CARD, Facts, linked, Lines, Origin } from "./parts";
 import { SegmentCard } from "./segment-card";
 
-function SetSection({ set, recent }: { set: ReviewSet; recent: RecentEvidence[] }) {
+function SetSection({ set }: { set: ReviewSet }) {
   return (
     <section id={`set-${set.id}`} aria-labelledby={`set-${set.id}-title`} className="flex flex-col gap-3">
       <h2 id={`set-${set.id}-title`} className="text-xl font-semibold">
@@ -18,7 +17,7 @@ function SetSection({ set, recent }: { set: ReviewSet; recent: RecentEvidence[] 
       ) : (
         <ol className="flex flex-col gap-3">
           {set.segments.map((segment) => (
-            <SegmentCard key={segment.id} segment={segment} recent={recent} />
+            <SegmentCard key={segment.id} segment={segment} />
           ))}
         </ol>
       )}
@@ -27,10 +26,10 @@ function SetSection({ set, recent }: { set: ReviewSet; recent: RecentEvidence[] 
 }
 
 /**
- * One show on one page: the header, then the sets and their segments in order. Only the
- * segment summary can be edited so far; `recent` feeds the evidence picker.
+ * The read-only part of the show page: the header, then the sets and their segments in order.
+ * The editor above it changes the show.
  */
-export function ShowReviewView({ show, recent }: { show: ReviewShow; recent: RecentEvidence[] }) {
+export function ShowReviewView({ show }: { show: ReviewShow }) {
   return (
     <>
       <section aria-labelledby="show-header" className={`${CARD} flex flex-col gap-2`}>
@@ -55,7 +54,7 @@ export function ShowReviewView({ show, recent }: { show: ReviewShow; recent: Rec
         <Lines title="Recordings" lines={show.recordings} level={3} />
         <Attachments data={show.attachments} level={3} />
       </section>
-      {show.sets.length === 0 ? <p>This show has no sets.</p> : show.sets.map((set) => <SetSection key={set.id} set={set} recent={recent} />)}
+      {show.sets.length === 0 ? <p>This show has no sets.</p> : show.sets.map((set) => <SetSection key={set.id} set={set} />)}
     </>
   );
 }

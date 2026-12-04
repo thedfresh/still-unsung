@@ -1,12 +1,10 @@
 import { cutPage } from "@/lib/lists/pages";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { chainOf, placeCounts } from "@/lib/data/places";
+import { chainOf } from "@/lib/data/places";
 import { idsByName } from "@/lib/data/picker";
 import { holdsName } from "@/lib/data/search/fold";
-import { showsWithWork } from "@/lib/data/shows/list";
 import { DEFAULT_PLACE_TYPE, ENTITIES_PER_PAGE, type EntityKind, type EntitySort } from "@/lib/entity-lists";
-import { adminHref, showsListHref } from "@/lib/record-links";
 import { compareNames } from "@/lib/order/names";
 
 export interface EntityRow {
@@ -136,95 +134,4 @@ export async function placeTypeOptions(db: PrismaClient = getPrisma()): Promise<
 export async function entityExists(kind: EntityKind, id: number, db: PrismaClient = getPrisma()): Promise<boolean> {
   const delegate = db[DELEGATE[kind]] as unknown as { count(args: object): Promise<number> };
   return (await delegate.count({ where: { id } })) > 0;
-}
-
-/** A fact value: plain text, or text that links to a page (HSA-186). */
-export type FactValue = string | { text: string; href: string; /** What the link opens, for a screen reader (WCAG link purpose). */ opens?: string };
-
-export interface EntityDetail {
-  title: string;
-  /** Label and value. A value of null is left out. */
-  facts: Array<[string, FactValue | null]>;
-}
-
-const yesNo = (value: boolean) => (value ? "Yes" : "No");
-const countOf = (n: number, word: string) => `${n} ${n === 1 ? word : `${word}s`}`;
-
-/** A read-only view of one record for its admin page. Admins may see private fields. */
-export async function getEntityDetail(kind: EntityKind, id: number, db: PrismaClient = getPrisma()): Promise<EntityDetail | null> {
-  if (kind === "works") {
-    const row = await db.work.findUnique({
-      where: { id },
-      include: { workKind: { select: { name: true } } },
-    });
-    if (!row) return null;
-    const shows = await db.show.count({ where: showsWithWork(id) });
-    return {
-      title: row.title,
-      facts: [
-        ["Title", row.title],
-        ["Other names, shown on the page", row.otherNames.filter((n) => row.shownOtherNames.includes(n)).join("; ") || null],
-        ["Other names, not shown", row.otherNames.filter((n) => !row.shownOtherNames.includes(n)).join("; ") || null],
-        ["Match spellings (private)", row.matchSpellings.join("; ") || null],
-        ["Kind", row.workKind.name],
-        ["Title status", row.titleStatus === "WORKING_TITLE" ? "Working title" : "Known"],
-        ["Default delivery", row.defaultDelivery?.toLowerCase().replaceAll("_", " ") ?? null],
-        // Counted in shows, not segments: a show with the work twice counts once. The count links
-        // to the shows list with the same filter, so the numbers agree (HSA-186).
-        ["Played in", { text: countOf(shows, "show"), href: showsListHref({ work: id }), opens: "the list of shows with this work" }],
-      ],
-    };
-  }
-  if (kind === "people") {
-    const row = await db.person.findUnique({ where: { id } });
-    if (!row) return null;
-    return {
-      title: row.name,
-      facts: [
-        ["Name", row.name],
-        ["First name", row.firstName],
-        ["Last name", row.lastName],
-        ["Key", row.key],
-        ["Other names", row.otherNames.join("; ") || null],
-        ["Email (private)", row.email],
-      ],
-    };
-  }
-  if (kind === "bands") {
-    const row = await db.band.findUnique({ where: { id }, include: { _count: { select: { shows: true } } } });
-    if (!row) return null;
-    return {
-      title: row.name,
-      facts: [
-        ["Name", row.name],
-        ["Display name", row.displayName],
-        ["Hunter's own band", yesNo(row.isHunterBand)],
-        ["Billed at", { text: countOf(row._count.shows, "show"), href: showsListHref({ band: id }), opens: "the list of shows of this band" }],
-      ],
-    };
-  }
-  const row = await db.place.findUnique({
-    where: { id },
-    include: {
-      names: { orderBy: { position: "asc" }, select: { name: true } },
-      placeKind: { select: { name: true } },
-      parent: { select: { id: true, names: { orderBy: { position: "asc" }, take: 1, select: { name: true } } } },
-    },
-  });
-  if (!row) return null;
-  // Every show, on the same roll-up as the public pages, which count the counted shows only.
-  const shows = (await placeCounts(db, "every")).get(id) ?? { direct: 0, total: 0 };
-  const inside = row.parent ? { text: row.parent.names[0]?.name ?? `Place ${row.parent.id}`, href: adminHref("Place", row.parent.id) ?? "" } : null;
-  return {
-    title: row.names[0]?.name ?? `Place ${row.id}`,
-    facts: [
-      ["Names", row.names.map((n) => n.name).join("; ") || null],
-      ["Kind", row.placeKind?.name ?? null],
-      ["Inside", inside],
-      // Roll-up (HSA-185): a city or region counts the shows at the places inside it. Each count
-      // links to the shows list with the same filter (HSA-186).
-      ["Shows here and inside", { text: countOf(shows.total, "show"), href: showsListHref({ place: id }), opens: "the list of shows here and inside" }],
-      ["Shows attached here", { text: countOf(shows.direct, "show"), href: showsListHref({ place: id, direct: true }), opens: "the list of shows attached here" }],
-    ],
-  };
 }

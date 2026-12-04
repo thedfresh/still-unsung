@@ -92,7 +92,7 @@ async function Shows({ searchParams }: { searchParams: PageProps<"/admin/shows">
                 {show.segmentCount} {show.segmentCount === 1 ? "segment" : "segments"}.
               </p>
               <p className="flex flex-wrap gap-2">
-                <ButtonLink href={`/admin/shows/${show.id}/edit`} aria-label={`Edit show ${show.date}`}>
+                <ButtonLink href={`/admin/shows/${show.id}`} aria-label={`Edit show ${show.date}`}>
                   Edit
                 </ButtonLink>
                 {show.placeId !== null ? (

@@ -64,5 +64,7 @@ export async function getPlaceEditData(id: number, db: PrismaClient = getPrisma(
     namesUsed: used.flatMap((row) => (row.placeNameId === null ? [] : [{ nameId: row.placeNameId, shows: row._count._all }])),
     showCount: counts.get(id)?.total ?? 0,
     showsHref: showsListHref({ place: id }),
+    directCount: counts.get(id)?.direct ?? 0,
+    directHref: showsListHref({ place: id, direct: true }),
   };
 }

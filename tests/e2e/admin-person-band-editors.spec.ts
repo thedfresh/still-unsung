@@ -19,7 +19,7 @@ test.describe("person and band editors", () => {
   test("the person editor loads without violations, saves a change, and lists it with an Undo link", async ({ page }) => {
     const name = `Test Person ${randomBytes(4).toString("hex")}`;
     const id = await seed("PERSON", name);
-    await page.goto(`/admin/people/${id}/edit`);
+    await page.goto(`/admin/people/${id}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(name);
     await expectCleanPage(page);
 
@@ -32,7 +32,7 @@ test.describe("person and band editors", () => {
 
   test("the band editor loads without violations, saves a change, and lists it with an Undo link", async ({ page }) => {
     const id = await seed("BAND", `Test Band ${randomBytes(4).toString("hex")}`);
-    await page.goto(`/admin/bands/${id}/edit`);
+    await page.goto(`/admin/bands/${id}`);
     await expectCleanPage(page);
 
     await page.getByRole("textbox", { name: /^Display name/ }).fill("The Test Band");
@@ -47,7 +47,7 @@ test.describe("person and band editors", () => {
 
   test("a member with no person is refused with a message", async ({ page }) => {
     const id = await seed("BAND", `Test Band ${randomBytes(4).toString("hex")}`);
-    await page.goto(`/admin/bands/${id}/edit`);
+    await page.goto(`/admin/bands/${id}`);
     await page.getByRole("button", { name: "Add a member" }).click();
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Every member needs a person." })).toBeVisible();

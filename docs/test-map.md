@@ -488,7 +488,7 @@ browser smoke rows for the band, person, place and song pages load it.
 
 ## 4.1 Work editor (HSA-312)
 
-The work editor (`/admin/works/[id]/edit`): a skeleton of plain forms. It saves through the one
+The work editor (`/admin/works/[id]`): a skeleton of plain forms. It saves through the one
 shared save (3.1) and adds no write rule of its own. These rows are the rules the editor owns.
 
 | # | Rule | Kept test | Level |
@@ -504,7 +504,7 @@ shared save (3.1) and adds no write rule of its own. These rows are the rules th
 
 ## 4.2 Person and band editors (HSA-313)
 
-The person editor (`/admin/people/[id]/edit`) and the band editor (`/admin/bands/[id]/edit`): plain
+The person editor (`/admin/people/[id]`) and the band editor (`/admin/bands/[id]`): plain
 forms on the one shared save (3.1) and the shared panel. They add no write rule of their own, except
 that the shared save refuses a change to Robert Hunter's key. These rows are the rules they own.
 
@@ -528,7 +528,7 @@ that the shared save refuses a change to Robert Hunter's key. These rows are the
 
 ## 4.3 Place and source editors, event kinds (HSA-314)
 
-The place editor (`/admin/places/[id]/edit`) and the source editor (`/admin/sources/[id]/edit`):
+The place editor (`/admin/places/[id]`) and the source editor (`/admin/sources/[id]`):
 plain forms on the one shared save (3.1) and the shared panel. A place that would sit inside itself
 is refused by save rule 19, and a linked source keeps its title and date by rule 22 (both kept in
 section 3.2). These rows are the rules the editors own.
@@ -553,6 +553,17 @@ section 3.2). These rows are the rules the editors own.
 | 4.3-p | The place and source pages load without accessibility violations or sideways scroll, save, and list the change with Undo. | `tests/e2e/admin-place-source-editors.spec.ts` → "the place editor loads without violations, saves a name, and lists the change with an Undo link" and "the source editor loads without violations, saves a title and a creator, and lists the change with an Undo link" | e2e |
 | 4.3-q | The place form shows a message for a place with no name; a linked source shows no title box; an unknown source ID is a 404. | `tests/e2e/admin-place-source-editors.spec.ts` → "the place editor refuses a place with no name, with a message", "a source linked to Zotero shows its title and date as read-only", "an unknown source ID is a 404" | e2e |
 | 4.3-r | The list pages offer event kinds and no show-group kinds (item 147). | `src/lib/lists/lists.test.ts` → "has a page for event kinds and none for show-group kinds (item 147)" | unit |
+
+## 4.4 The address of a record's editor (HSA-324)
+
+The editor of a record is at `/admin/<kind>/<id>` for works, people, bands, places, sources and
+shows. The old `/edit` address redirects to it. There is no read-only summary page.
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 4.4-a | The old `/edit` address of each kind answers with one permanent redirect to the bare address. | `tests/e2e/admin-record-address.spec.ts` → "the old /edit address redirects permanently to the bare address, for every kind" | e2e |
+| 4.4-b | The show editor loads at the bare address, the old address leads to it, and an unknown ID is a 404. The other kinds load at the bare address in their own specs (4.1-4.3). | `tests/e2e/admin-record-address.spec.ts` → "the show editor loads at the bare address, and an unknown ID is a 404" | e2e |
+| 4.4-c | No admin link points at `/edit`. | `src/app/admin/record-address.test.ts` → "point at the bare address of a record, never at /edit" | unit |
 
 ## Browser smoke set
 
