@@ -63,7 +63,11 @@ export function relocate(doc: DraftDoc, keys: Iterable<string>, to: Destination)
     return doc;
   }
   const moving = new Set(heads.map((h) => h.segment.key));
-  const stopped = new Set(stoppedSegues(rows, plan.order));
+  // Only live rows are neighbours for a segue: a deleted row stays in the order, but it is not
+  // the row that follows. Before and after the move, the plan sees the live rows alone.
+  const isLive = (id: number) => !all[id].segment.removed;
+  const liveAfter = new Map([...plan.order].map(([setId, ids]) => [setId, ids.filter(isLive)]));
+  const stopped = new Set(stoppedSegues(rows.filter((row) => isLive(row.id)), liveAfter));
   return {
     ...doc,
     sets: doc.sets.map((set, setId) => ({
@@ -94,39 +98,44 @@ function neighbourSet(doc: DraftDoc, set: DraftSet, direction: -1 | 1): DraftSet
 }
 
 /** Move a row one place. Past the first or last row of a set it crosses into the next or the previous set. */
-export function stepRow(doc: DraftDoc, key: string, direction: -1 | 1): DraftDoc {
-  const set = setOfRow(doc, key);
-  if (!set || !canStep(doc, key, direction)) return doc;
-  const spots = segmentSpots(set.segments, key);
-  if (direction === -1 ? !spots.first : !spots.last) {
-    // Inside the set: past the next live row, by the same plan as every other move.
-    const rows = liveRows(set.segments);
-    const next = rows[rows.findIndex((s) => s.key === key) + direction];
-    return relocate(doc, [key], { setKey: set.key, at: { kind: direction === -1 ? "before" : "after", key: next.key } });
-  }
-  const other = neighbourSet(doc, set, direction)!;
-  if (direction === -1) return relocate(doc, [key], { setKey: other.key, at: { kind: "end" } });
-  const first = other.segments.find(live);
-  return relocate(doc, [key], { setKey: other.key, at: first ? { kind: "before", key: first.key } : { kind: "end" } });
-}
+export const stepRow = (doc: DraftDoc, key: string, direction: -1 | 1): DraftDoc => stepRows(doc, [key], direction);
 
 /**
- * Move the ticked rows one place each. A row that cannot move holds back the ticked rows behind
- * it, so the rows keep their order.
+ * Move the ticked rows one place. Ticked rows that touch in a set move as one block with a single
+ * `relocate`, as the server's move does, so a segue inside the block stays. A block at the edge of
+ * a set crosses the setbreak whole. A block that cannot move stays, and the rows behind it
+ * keep their order.
  */
 export function stepRows(doc: DraftDoc, keys: Iterable<string>, direction: -1 | 1): DraftDoc {
-  const heads = headsOf(doc, keys).map((h) => h.segment.key);
-  const order = direction === -1 ? heads : [...heads].reverse();
-  const stuck = new Set<string>();
+  const wanted = new Set(headsOf(doc, keys).map((h) => h.segment.key));
+  const runs: string[][] = [];
+  for (const set of doc.sets) {
+    let run: string[] = [];
+    for (const row of set.segments.filter(live)) {
+      if (wanted.has(row.key)) run.push(row.key);
+      else if (run.length > 0) {
+        runs.push(run);
+        run = [];
+      }
+    }
+    if (run.length > 0) runs.push(run);
+  }
   let next = doc;
-  for (const key of order) {
-    const rows = setOfRow(next, key)?.segments.filter(live) ?? [];
-    const neighbour = rows[rows.findIndex((s) => s.key === key) + direction];
-    if ((neighbour && stuck.has(neighbour.key)) || !canStep(next, key, direction)) {
-      stuck.add(key);
+  for (const run of direction === -1 ? runs : [...runs].reverse()) {
+    const set = setOfRow(next, run[0]);
+    if (!set) continue;
+    const rows = liveRows(set.segments);
+    const first = rows.findIndex((s) => s.key === run[0]);
+    const last = first + run.length - 1;
+    if (direction === -1 ? first > 0 : last < rows.length - 1) {
+      const near = rows[direction === -1 ? first - 1 : last + 1];
+      next = relocate(next, run, { setKey: set.key, at: { kind: direction === -1 ? "before" : "after", key: near.key } });
       continue;
     }
-    next = stepRow(next, key, direction);
+    const other = neighbourSet(next, set, direction);
+    if (!other) continue;
+    const head = other.segments.find(live);
+    next = relocate(next, run, { setKey: other.key, at: direction === -1 || !head ? { kind: "end" } : { kind: "before", key: head.key } });
   }
   return next;
 }

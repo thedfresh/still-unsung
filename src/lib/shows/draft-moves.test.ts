@@ -11,6 +11,7 @@ import {
   removeRows,
   restoreRow,
   stepRow,
+  stepRows,
 } from "./draft-moves";
 import type { EditAttached, EditSegment, ShowEditData } from "./edit-types";
 
@@ -136,5 +137,25 @@ describe("moves read the draft's current order, not its stored keys", () => {
     expect(keysOf(stepped, 0)).toEqual(["seg-30", "seg-32", "seg-31"]);
     expect(runsInto(stepped, "seg-31")).toBe(false);
   });
-});
 
+  it("a deleted row is not a neighbour for a segue", () => {
+    // Case A: a runs into b; b is deleted; a row from set 2 goes before c. a must stop.
+    const tied = joined(removeRows(joined(doc(), "set-20", "seg-30"), ["seg-31"]), "set-20", "seg-30");
+    const a = relocate(tied, ["seg-33"], { setKey: "set-20", at: { kind: "before", key: "seg-32" } });
+    expect(runsInto(a, "seg-30")).toBe(false);
+    // Case B: c steps up past the deleted b; a is then last live row and stops.
+    const b = stepRow(tied, "seg-32", -1);
+    expect(runsInto(b, "seg-30")).toBe(false);
+  });
+
+  it("moves ticked rows as one block and keeps their segue", () => {
+    const tied = joined(doc(), "set-20", "seg-31");
+    const up = stepRows(tied, ["seg-31", "seg-32"], -1);
+    expect(keysOf(up, 0)).toEqual(["seg-31", "seg-32", "seg-30"]);
+    expect(runsInto(up, "seg-31")).toBe(true);
+    // Across a setbreak: the block goes whole to the end of the set above.
+    const across = stepRows(joined(doc(), "set-21", "seg-33"), ["seg-33", "seg-34"], -1);
+    expect(keysOf(across, 0)).toEqual(["seg-30", "seg-31", "seg-32", "seg-33", "seg-34"]);
+    expect(runsInto(across, "seg-33")).toBe(true);
+  });
+});
