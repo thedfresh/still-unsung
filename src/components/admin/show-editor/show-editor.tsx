@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
@@ -11,7 +11,7 @@ import { DraftBar } from "./draft-bar";
 import { EditorProvider } from "./editor-context";
 import { LegacyPanel } from "./legacy-panel";
 import { LineupSection } from "./lineup-section";
-import { NotesSection } from "./notes-section";
+import { ShowPanel } from "./show-panel";
 import { ReviewPanel } from "./review-panel";
 import { SetsSection } from "./sets-section";
 import { ShowFieldsForm } from "./show-fields-form";
@@ -38,8 +38,10 @@ export function ShowEditor({ show, recent, kept }: { show: ShowEditData; recent:
     },
   }));
   const count = draft.changes.length;
+  // A save reads the show again, so the recent changes follow it.
+  const panelFacts = useMemo(() => Object.fromEntries(Object.entries(show.panels).map(([key, panel]) => [key, panel.facts])), [show.panels]);
   return (
-    <EditorProvider value={{ doc: draft.doc, update: draft.update, marks: draft.marks, setTypes: show.setTypes, showTypes: show.showTypes, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, pending: draft.busy, fail: draft.fail, focus }}>
+    <EditorProvider value={{ doc: draft.doc, update: draft.update, marks: draft.marks, setTypes: show.setTypes, showTypes: show.showTypes, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, referenceKinds: show.referenceKinds, leave: draft.keep, pending: draft.busy, fail: draft.fail, focus }}>
       <div className="flex flex-col gap-6">
         <ShowHeader show={show} count={count} onLeave={draft.keep} />
         {draft.restored && count > 0 ? (
@@ -58,7 +60,12 @@ export function ShowEditor({ show, recent, kept }: { show: ShowEditData; recent:
         <LineupSection />
         {show.legacy ? <LegacyPanel parts={show.legacy} /> : null}
         <SetsSection />
-        <NotesSection />
+        <section aria-labelledby="show-panel" className="flex flex-col gap-3">
+          <h2 id="show-panel" className="text-xl font-semibold">
+            Notes, mentions and changes of the show
+          </h2>
+          <ShowPanel recordKey="show" name="the show" />
+        </section>
         <div className="sticky bottom-0 z-10 flex flex-col gap-2 bg-paper text-ink">
           {draft.draftProblem ? <Message tone="error">{draft.draftProblem}</Message> : null}
           <SaveProblems messages={draft.problems} conflicts={draft.conflicts} />

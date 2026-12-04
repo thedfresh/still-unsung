@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
+import type { PanelFacts } from "@/lib/records/record-panel";
 import type { ChangeKind, DraftDoc } from "@/lib/shows/draft";
 import type { EditChoice, EditLineupBand } from "@/lib/shows/edit-types";
 
@@ -21,6 +22,12 @@ export interface EditorApi {
   /** The bands whose members the lineup section shows, and the instruments an entry can pick. */
   lineupBands: EditLineupBand[];
   instruments: EditChoice[];
+  /** What each record's panel shows and does not edit (outside links, recent changes), by the record's key. */
+  panelFacts: Record<string, PanelFacts>;
+  /** The kinds a mention can have. */
+  referenceKinds: EditChoice[];
+  /** Keep the draft on the server now, before the editor leaves the page. */
+  leave: () => void;
   /** True while a save runs: disable every control that changes the draft. */
   pending: boolean;
   /** Show a message in the alert region, for a mistake found before the draft changes. */
@@ -51,21 +58,4 @@ export const SAVE = BUTTON_CLASS.save;
 export const FIELD = FIELD_CLASS;
 export const CHOICE = CHOICE_CLASS;
 export const CHOICE_INPUT = CHOICE_INPUT_CLASS;
-
-// Full class names, so Tailwind finds them. A coloured edge, and a word for readers who do not see colour.
-const EDGE: Record<ChangeKind, string> = {
-  new: "border-l-4 border-l-green-dark",
-  changed: "border-l-4 border-l-gold-darker",
-  removed: "border-l-4 border-l-danger",
-};
-const MARK_WORD: Record<ChangeKind, string> = { new: "New", changed: "Changed", removed: "Removed" };
-
-/** The class of a row with a mark: a coloured edge. A removed row is struck through. */
-export const markClass = (kind: ChangeKind | undefined) => (kind ? `${EDGE[kind]}${kind === "removed" ? " line-through" : ""}` : "");
-
-/** The word that names a mark, so colour is not the only sign. */
-export function MarkWord({ kind }: { kind: ChangeKind | undefined }) {
-  if (!kind) return null;
-  const tone = kind === "new" ? "text-green-dark border-green-dark" : kind === "changed" ? "text-gold-darker border-gold-darker" : "text-danger border-danger";
-  return <span className={`inline-flex w-fit items-center rounded-pill border px-2 py-0.5 text-label font-semibold ${tone}`}>{MARK_WORD[kind]}</span>;
-}
+export { markClass, MarkWord } from "@/components/admin/drafts/marks";

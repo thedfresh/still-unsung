@@ -1,6 +1,7 @@
 import { draftOfData, type Change, type DraftDoc } from "./draft";
 import { allLineup, type DraftLineupEntry } from "./draft-lineup";
 import { allVocals, type DraftVocal } from "./draft-vocals";
+import { createdInPanels, rebasePanels } from "./draft-panels";
 import type { ShowEditData } from "./edit-types";
 
 const allSegments = (doc: DraftDoc) => doc.sets.flatMap((s) => s.segments);
@@ -36,14 +37,15 @@ export function rebaseAfterSave(
     keys.forEach((key, i) => map.set(key, found[i].key));
     return true;
   };
-  const newNotes = stored.notes.filter((n) => !oldBase.notes.some((o) => o.attachmentId === n.attachmentId)).sort((a, b) => a.attachmentId! - b.attachmentId!);
+  const created = createdInPanels(stored, oldBase);
   const matches =
     pair(savedNew("bill"), createdSince(stored.bill, oldBase.bill)) &&
     pair(savedNew("set"), createdSince(stored.sets, oldBase.sets)) &&
     pair(savedNew("seg"), createdSince(allSegments(stored), allSegments(oldBase))) &&
     pair(savedNew("lu"), createdSince(allLineup(stored), allLineup(oldBase))) &&
     pair(savedNew("vo"), createdSince(allVocals(stored), allVocals(oldBase))) &&
-    pair(savedNew("note"), newNotes);
+    pair(savedNew("note"), created.notes) &&
+    pair(savedNew("ref"), created.mentions);
   if (!matches) return null;
 
   const remap = (key: string | null) => (key === null ? null : (map.get(key) ?? key));
@@ -51,7 +53,6 @@ export function rebaseAfterSave(
   const storedBill = new Map(stored.bill.map((e) => [e.key, e]));
   const storedSets = new Map(stored.sets.map((s) => [s.key, s]));
   const storedSegments = new Map(allSegments(stored).map((s) => [s.key, s]));
-  const storedNotes = new Map(stored.notes.map((n) => [n.key, n]));
   const storedLineup = new Map(allLineup(stored).map((e) => [e.key, e]));
   const storedVocals = new Map(allVocals(stored).map((v) => [v.key, v]));
   const showTicked = ticked.has("show");
@@ -66,6 +67,12 @@ export function rebaseAfterSave(
   const rebaseLineup = (entries: DraftLineupEntry[]) => rebaseEntries(entries, storedLineup, (s) => ({ key: s.key, id: s.id, rev: s.rev, instruments: s.instruments, stored: s.stored }));
   const rebaseVocals = (entries: DraftVocal[]) => rebaseEntries(entries, storedVocals, (s) => ({ key: s.key, id: s.id, rev: s.rev }));
 
+  const panels = rebasePanels(oldBase, work, stored, {
+    saved: (key) => ticked.has(key),
+    gone: (key) => gone.has(key),
+    unsaved: (key) => changes.some((c) => c.key === key && !ticked.has(c.key)),
+    remap: (key) => remap(key)!,
+  });
   // A record that saved takes the stored key, ID, version and position. The rest stays as typed.
   const nextWork: DraftDoc = {
     ...work,
@@ -89,19 +96,13 @@ export function rebaseAfterSave(
       return s ? { ...set, key: s.key, id: s.id, rev: s.rev, position: s.position, segments, lineup } : { ...set, segments, lineup };
     }),
     lineup: rebaseLineup(work.lineup),
-    notes: work.notes
-      .filter((n) => !gone.has(n.key))
-      .map((n) => {
-        const s = ticked.has(n.key) ? storedNotes.get(remap(n.key)!) : undefined;
-        return s ? { ...n, key: s.key, noteId: s.noteId, noteRev: s.noteRev, attachmentId: s.attachmentId } : n;
-      }),
+    panels: panels.work,
   };
 
   // The base: the stored data for what saved, the old base for what did not.
   const oldBill = new Map(oldBase.bill.map((e) => [e.key, e]));
   const oldSets = new Map(oldBase.sets.map((s) => [s.key, s]));
   const oldSegments = new Map(allSegments(oldBase).map((s) => [s.key, s]));
-  const oldNotes = new Map(oldBase.notes.map((n) => [n.key, n]));
   const oldLineup = new Map(allLineup(oldBase).map((e) => [e.key, e]));
   const oldVocals = new Map(allVocals(oldBase).map((e) => [e.key, e]));
   const unsaved = (key: string) => changes.some((c) => c.key === key && !ticked.has(c.key));
@@ -118,7 +119,7 @@ export function rebaseAfterSave(
       lineup: baseLineup(set.lineup),
     })),
     lineup: baseLineup(stored.lineup),
-    notes: stored.notes.map((n) => (unsaved(n.key) ? oldNotes.get(n.key)! : n)),
+    panels: panels.base,
   };
   return { base: nextBase, work: nextWork };
 }

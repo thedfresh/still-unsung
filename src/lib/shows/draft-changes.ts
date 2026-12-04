@@ -1,6 +1,7 @@
 import type { Change, DraftDoc } from "./draft";
 import { isNewPerson, newPersonChangeKey, newPersonEdit, personValue } from "@/lib/people/new-person";
 import { lineupChanges, newPeopleInDraft, segmentPlaces } from "./draft-lineup";
+import { panelsChanges } from "./draft-panels";
 import { showChange } from "./draft-show";
 import { vocalChanges } from "./draft-vocals";
 import { positionsOf } from "./draft-positions";
@@ -73,56 +74,30 @@ function billChanges(base: DraftDoc, work: DraftDoc): Change[] {
   return out;
 }
 
-const who = (isPublic: boolean) => (isPublic ? "Public" : "Private");
-
-function noteChanges(base: DraftDoc, work: DraftDoc): Change[] {
-  const baseOf = new Map(base.notes.map((n) => [n.key, n]));
-  const out: Change[] = [];
-  work.notes.forEach((note, at) => {
-    const title = `Note ${at + 1}`;
-    const old = baseOf.get(note.key);
-    const problem = note.body.trim() === "" ? { error: "Write the note text." } : {};
-    if (note.noteId === null) {
-      const lines = [
-        { field: "Text", before: null, after: note.body.trim() },
-        { field: "Who sees it", before: null, after: who(note.isPublic) },
-      ];
-      const edits: Edit[] = [
-        { op: "create", type: "Note", ref: note.key, fields: { body: note.body.trim(), isPublic: note.isPublic } },
-        { op: "create", type: "NoteAttachment", fields: { noteId: { ref: note.key }, entityId: work.showId } },
-      ];
-      out.push({ key: note.key, kind: "new", title, lines, edits, needs: [], ...problem });
-      return;
-    }
-    if (!old) return;
-    if (note.removed) {
-      // A note that no other record uses goes too, so no orphan note stays.
-      const edits: Edit[] = [{ op: "delete", type: "NoteAttachment", id: old.attachmentId! }];
-      if (old.alsoAttachedTo === 0) edits.push({ op: "delete", type: "Note", id: old.noteId!, rev: old.noteRev });
-      out.push({ key: note.key, kind: "removed", title, lines: [{ field: "Text", before: old.body, after: null }], edits, needs: [] });
-      return;
-    }
-    const fields: Record<string, unknown> = {};
-    if (note.body.trim() !== old.body) fields.body = note.body.trim();
-    if (note.isPublic !== old.isPublic) fields.isPublic = note.isPublic;
-    if (Object.keys(fields).length === 0) return;
-    const lines = diffLines([
-      ["Text", old.body, note.body.trim()],
-      ["Who sees it", who(old.isPublic), who(note.isPublic)],
-    ]);
-    out.push({ key: note.key, kind: "changed", title, lines, edits: [{ op: "update", type: "Note", id: note.noteId, rev: old.noteRev, fields }], needs: [], ...problem });
-  });
-  return out;
-}
-
 /**
  * Every change the draft makes, in the order the edits must run: the show, the bill, the sets
- * with their segments, the lineup entries, the notes. An empty list means the working copy equals the base.
+ * with their segments, the lineup entries, then the notes and mentions of each record's panel.
+ * An empty list means the working copy equals the base. `referenceKinds` words a mention's kind.
  */
-export function buildChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoice[], workKindId: number | null = null, reasons: EditChoice[] = [], instruments: EditChoice[] = []): Change[] {
+export function buildChanges(
+  base: DraftDoc,
+  work: DraftDoc,
+  setTypes: EditChoice[],
+  workKindId: number | null = null,
+  reasons: EditChoice[] = [],
+  instruments: EditChoice[] = [],
+  referenceKinds: EditChoice[] = [],
+): Change[] {
   const show = showChange(base, work);
   const vocals = vocalChanges(base, work, segmentPlaces(work));
-  const rest = [...(show ? [show] : []), ...billChanges(base, work), ...setChanges(base, work, setTypes, workKindId, reasons), ...lineupChanges(base, work, instruments), ...vocals, ...noteChanges(base, work)];
+  const rest = [
+    ...(show ? [show] : []),
+    ...billChanges(base, work),
+    ...setChanges(base, work, setTypes, workKindId, reasons),
+    ...lineupChanges(base, work, instruments),
+    ...vocals,
+    ...panelsChanges(base, work, referenceKinds),
+  ];
   // A new person is made only when a saved row uses them (a blank song row saves no entries).
   const wanted = newPersonChanges(work).filter((person) => rest.some((change) => change.needs.includes(person.key)));
   return [...wanted, ...rest];

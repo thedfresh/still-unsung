@@ -69,7 +69,8 @@ export function loadSegments(db: PrismaClient, setIds: number[]) {
   });
 }
 
-const TARGET_SELECT = {
+/** What `describeTarget` (review-map.ts) reads of any record to name it. */
+export const TARGET_SELECT = {
   id: true,
   kind: true,
   show: { select: { ...DATE_SELECT, placeNameId: true, placeName: NAME, place: { include: LATEST_PLACE_NAME } } },

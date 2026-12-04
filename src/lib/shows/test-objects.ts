@@ -7,7 +7,7 @@ import type {
   PublicShow,
 } from "@/lib/data/public/show-types";
 import { BLANK_DETAILS } from "./edit-edits";
-import type { EditSegmentDetails, EditShowFacts, ShowEditData } from "./edit-types";
+import type { EditSegment, EditSegmentDetails, EditShowFacts, ShowEditData } from "./edit-types";
 
 /**
  * Invented public-layer objects for the unit tests of the show page's rules (`*.test.ts` next to
@@ -20,11 +20,38 @@ export function editSegmentDetails(over: Partial<EditSegmentDetails> = {}): Edit
   return { ...BLANK_DETAILS, ...over };
 }
 
+/** A stored segment of an invented show, as the show editor reads it: segment 30, the work 4 "Song". */
+export function editSegment(over: Partial<EditSegment> = {}): EditSegment {
+  return {
+    id: 30,
+    rev: 1,
+    sortKey: "a",
+    number: "1",
+    workId: 4,
+    workTitle: "Song",
+    delivery: null,
+    extent: "COMPLETE",
+    joinsNext: false,
+    portionNote: null,
+    summary: null,
+    workDefaultDelivery: null,
+    cutAtStart: false,
+    cutAtEnd: false,
+    hasGaps: false,
+    details: editSegmentDetails(),
+    lineup: [],
+    vocals: [],
+    lyrics: { passages: [], motifs: [], newWords: [] },
+    attached: [],
+    ...over,
+  };
+}
+
 /**
  * The show editor's facts of an invented show (S8): a single date, public, no time, Hunter's part
  * confirmed. No slug and no shows before or after it (S15, S18).
  */
-export function editShowExtras(over: Partial<EditShowFacts> = {}): Pick<ShowEditData, "facts" | "showTypes" | "hunter" | "slug" | "neighbours"> {
+export function editShowExtras(over: Partial<EditShowFacts> = {}): Pick<ShowEditData, "facts" | "showTypes" | "hunter" | "slug" | "neighbours" | "panels" | "referenceKinds"> {
   return {
     slug: null,
     neighbours: { previous: null, next: null },
@@ -44,6 +71,8 @@ export function editShowExtras(over: Partial<EditShowFacts> = {}): Pick<ShowEdit
     },
     showTypes: [{ id: 1, label: "Public performance" }, { id: 2, label: "Private party" }],
     hunter: { id: 99, label: "Robert Hunter" },
+    panels: {},
+    referenceKinds: [{ id: 1, label: "mentions" }],
   };
 }
 

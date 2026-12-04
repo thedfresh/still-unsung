@@ -12,6 +12,7 @@ import { SetLineup } from "./lineup-section";
 import { DeleteConfirm, SelectionBar, UndoLine } from "./row-bars";
 import { RowToolsProvider, useRowTools } from "./row-tools";
 import { SetRows } from "./set-rows";
+import { ShowPanel } from "./show-panel";
 
 /**
  * Start typing rows at the end of a set: a new blank row takes the focus. Rows between rows come
@@ -117,6 +118,10 @@ function SetHeader({ set, index }: { set: DraftSet; index: number }) {
         </div>
       </details>
       <SetLineup setKey={set.key} bandId={set.band?.id ?? doc.show.fields.bandId} />
+      <details className="flex flex-col gap-2">
+        <summary className="min-h-11 cursor-pointer py-2 font-semibold">Notes, mentions and changes (set {n})</summary>
+        <ShowPanel recordKey={set.key} name={`set ${n}`} />
+      </details>
       <DeleteConfirm anchor={set.key} />
     </div>
   );

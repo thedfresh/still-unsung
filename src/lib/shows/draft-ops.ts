@@ -1,4 +1,4 @@
-import { newKey, type DraftBillEntry, type DraftDoc, type DraftNote, type DraftSegment, type DraftSet } from "./draft";
+import { newKey, type DraftBillEntry, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
 import type { Placement, SegmentDraft } from "./edit-edits";
 
 /**
@@ -83,20 +83,4 @@ export const patchSegment = (doc: DraftDoc, setKey: string, key: string, patch: 
 export function segmentSpots(segments: DraftSegment[], key: string): { first: boolean; last: boolean } {
   const rows = liveRows(segments);
   return { first: rows[0]?.key === key, last: rows.at(-1)?.key === key };
-}
-
-// --- Notes ---
-
-export function addNote(doc: DraftDoc, body: string, isPublic: boolean): DraftDoc {
-  const { key, seq } = newKey(doc, "note");
-  const note: DraftNote = { key, noteId: null, noteRev: 0, attachmentId: null, body, isPublic, alsoAttachedTo: 0, removed: false };
-  return { ...doc, seq, notes: [...doc.notes, note] };
-}
-
-export const patchNote = (doc: DraftDoc, key: string, patch: Partial<DraftNote>): DraftDoc => ({ ...doc, notes: replace(doc.notes, key, patch) });
-
-export function removeNote(doc: DraftDoc, key: string, removed = true): DraftDoc {
-  const note = doc.notes.find((n) => n.key === key);
-  if (!note) return doc;
-  return note.noteId === null ? { ...doc, notes: doc.notes.filter((n) => n.key !== key) } : patchNote(doc, key, { removed });
 }

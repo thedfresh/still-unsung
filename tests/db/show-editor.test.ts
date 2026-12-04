@@ -15,7 +15,10 @@ import { patchValues, setSpeaker } from "@/lib/shows/draft-details";
 import { workVersions } from "@/lib/data/picker";
 import { addGuest, isAbsentAt, patchEntry, removeEntry, setAbsent, toggleAbsent } from "@/lib/shows/draft-lineup";
 import { removeVocal, setLead } from "@/lib/shows/draft-vocals";
-import { addBill, addNote, addSegment, addSet, patchSegment, removeNote } from "@/lib/shows/draft-ops";
+import { addBill, addSegment, addSet, patchSegment } from "@/lib/shows/draft-ops";
+import { withPanel } from "@/lib/shows/draft-panels";
+import { addMention, addNote, patchMention, removeMention, removeNote } from "@/lib/records/record-panel";
+import { dryRunUndo } from "@/lib/data/changes/undo";
 import { BLANK_SEGMENT, type ShowDraft } from "@/lib/shows/edit-edits";
 import { resetDatabase } from "../support/reset-database";
 import { showTypeId } from "../support/show-builder";
@@ -80,18 +83,73 @@ afterAll(async () => {
   await db.$disconnect();
 });
 
-describe("bill and notes", () => {
+describe("the record panel (notes and mentions)", () => {
+  const note = (key: string, body: string, publicMark = false) => (d: DraftDoc) => withPanel(d, key, (p, newKey) => addNote(p, newKey("note"), body, publicMark));
 
-  it("keeps a removed note that another record still uses", async () => {
-    await change((d) => addNote(d, "A shared remark.", false));
-    const note = (await load()).notes[0];
-    await db.noteAttachment.create({ data: { noteId: note.noteId, entityId: bandId } });
-    const shared = (await load()).notes[0];
-    expect(shared.alsoAttachedTo).toBe(1);
-    await change((d) => removeNote(d, `note-${shared.attachmentId}`));
-    expect((await load()).notes).toHaveLength(0);
-    expect(await db.note.count({ where: { id: note.noteId } })).toBe(1);
-    expect(await db.noteAttachment.count({ where: { noteId: note.noteId, entityId: bandId } })).toBe(1);
+  it("keeps a removed note that another record still uses, and names where else it is attached", async () => {
+    await change(note("show", "A shared remark."));
+    const stored = (await load()).panels.show.notes[0];
+    await db.noteAttachment.create({ data: { noteId: stored.noteId!, entityId: bandId } });
+    const shared = (await load()).panels.show.notes[0];
+    expect(shared.elsewhere).toEqual(['band "The Test Band"']);
+    await change((d) => withPanel(d, "show", (p) => removeNote(p, shared.key)));
+    expect((await load()).panels.show.notes).toHaveLength(0);
+    expect(await db.note.count({ where: { id: stored.noteId! } })).toBe(1);
+    expect(await db.noteAttachment.count({ where: { noteId: stored.noteId!, entityId: bandId } })).toBe(1);
+  });
+
+  it("adds notes to a set and a segment, public or private, in one save with the rest", async () => {
+    await change((d) => addSegment(addSet(d, 1), "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, workId }, "Test Song"));
+    const set = (await load()).sets[0];
+    const segment = set.segments[0];
+    const { set: changeset, show } = await change((d) => note(`seg-${segment.id}`, "On the song.", true)(note(`set-${set.id}`, "On the set.")(d)));
+    expect(changeset.items.filter((i) => i.tableName === "notes")).toHaveLength(2);
+    expect(show.panels[`set-${set.id}`].notes.map((n) => [n.body, n.publicMark])).toEqual([["On the set.", false]]);
+    expect(show.panels[`seg-${segment.id}`].notes.map((n) => [n.body, n.publicMark])).toEqual([["On the song.", true]]);
+    // The note save does not change the set's own row: the set's newest change is the save that made it.
+    expect(show.panels[`set-${set.id}`].facts.changes[0].changesetId).toBeLessThan(changeset.id);
+  });
+
+  it("adds, changes and removes a mention with its kind, record, who said it and how sure", async () => {
+    const person = await db.entity.create({ data: { kind: "PERSON" } });
+    await db.person.create({ data: { id: person.id, name: "Sam Speaker", key: "sam-speaker" } });
+    const kinds = (await load()).referenceKinds;
+    expect(kinds.length).toBeGreaterThan(1);
+    await change((d) =>
+      withPanel(d, "show", (p, newKey) => {
+        const key = newKey("ref");
+        return patchMention(addMention(p, key, kinds[0].id), key, { targetKind: "work", target: { id: workId, label: "Test Song" }, saidBy: { id: person.id, label: "Sam Speaker" }, certainty: "PROBABLE" });
+      }),
+    );
+    const stored = (await load()).panels.show.mentions[0];
+    expect(stored).toMatchObject({ referenceKindId: kinds[0].id, targetKind: "work", target: { id: workId }, saidBy: { id: person.id, label: "Sam Speaker" }, certainty: "PROBABLE" });
+    await change((d) => withPanel(d, "show", (p) => patchMention(p, stored.key, { referenceKindId: kinds[1].id, saidBy: null, certainty: "CONFIRMED" })));
+    const changed = (await load()).panels.show.mentions[0];
+    expect(changed).toMatchObject({ id: stored.id, referenceKindId: kinds[1].id, saidBy: null, certainty: "CONFIRMED" });
+    await change((d) => withPanel(d, "show", (p) => removeMention(p, changed.key)));
+    expect((await load()).panels.show.mentions).toHaveLength(0);
+    expect(await db.reference.count()).toBe(0);
+  });
+
+  it("refuses a mention with no record before the save", async () => {
+    const base = await open();
+    const work = withPanel(base, "show", (p, newKey) => addMention(p, newKey("ref"), 1));
+    const changes = buildChanges(base, work, await setTypes());
+    expect(changes.map((c) => c.error)).toEqual(["Pick the record it mentions."]);
+  });
+
+  it("lists the outside links and the show's recent changes, which the one undo function can undo", async () => {
+    const system = await db.linkSystem.findFirstOrThrow();
+    await db.externalId.create({ data: { entityId: showId, linkSystemId: system.id, value: "ext-123" } });
+    const { set: changeset } = await change((d) => ({ ...d, show: { ...d.show, fields: { ...d.show.fields, billedAs: "Flyer name" } } }));
+    const panel = (await load()).panels.show;
+    expect(panel.facts.links).toEqual([{ system: system.name, value: "ext-123" }]);
+    expect(panel.facts.changes[0]).toMatchObject({ changesetId: changeset.id, action: "changed" });
+    expect((await dryRunUndo(admin, changeset.id)).messages).toEqual([]);
+    // A later change to the same record: the earlier one is refused, in words that name the later change.
+    const { set: later } = await change((d) => ({ ...d, show: { ...d.show, fields: { ...d.show.fields, billedAs: "Another name" } } }));
+    const refused = (await dryRunUndo(admin, changeset.id)).messages;
+    expect(refused.join(" ")).toContain(String(later.id));
   });
 });
 
@@ -310,7 +368,7 @@ describe("the MCP server and the editor", () => {
     work = addBill(work, { kind: "band", id: bandId }, "The Test Band", "OPENER", "POSSIBLE");
     work = addSegment(addSet(work, await typeId()), "set-new2", { kind: "end" }, { ...BLANK_SEGMENT, summary: "talk", workId }, null);
     work = addSegment(work, "set-new2", { kind: "end" }, { ...BLANK_SEGMENT, summary: "part" }, null);
-    work = addNote(work, "Remark.", true);
+    work = withPanel(work, "show", (p, newKey) => addNote(p, newKey("note"), "Remark.", true));
     const changes = buildChanges(base, work, await setTypes());
     const edits = editsOf(changes, new Set(changes.map((c) => c.key)));
     const preview = await previewChanges(agentActor(admin.id), { evidence: own, edits });
