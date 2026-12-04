@@ -6,13 +6,19 @@ import type {
   PublicSet,
   PublicShow,
 } from "@/lib/data/public/show-types";
-import type { EditShowFacts, ShowEditData } from "./edit-types";
+import { BLANK_DETAILS } from "./edit-edits";
+import type { EditSegmentDetails, EditShowFacts, ShowEditData } from "./edit-types";
 
 /**
  * Invented public-layer objects for the unit tests of the show page's rules (`*.test.ts` next to
  * this file). No database, and no page imports it.
  */
 let nextId = 1000;
+
+/** The opened row's facts of an invented segment (HSA-229): all confirmed, no other works, Hunter speaks, no words. */
+export function editSegmentDetails(over: Partial<EditSegmentDetails> = {}): EditSegmentDetails {
+  return { ...BLANK_DETAILS, ...over };
+}
 
 /**
  * The show editor's facts of an invented show (S8): a single date, public, no time, Hunter's part

@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import type { EditAttached, EditBillEntry, EditLineupEntry, EditSegment, EditSet, EditShowFacts, EditVocal, ShowEditData } from "@/lib/shows/edit-types";
+import type { EditBillEntry, EditSet, EditShowFacts, ShowEditData } from "@/lib/shows/edit-types";
+import { orderSegments, SEGMENT_SELECT, type SegmentRow } from "./edit-segments";
 import { instrumentChoices } from "@/lib/data/records/instruments";
 import { readLineups, type ReadLineups } from "./edit-lineup";
 import { adminHref, publicHref } from "@/lib/record-links";
@@ -13,63 +14,6 @@ import { JOIN } from "./review-queries";
 import { editNeighbours } from "./edit-neighbours";
 import type { Tx } from "@/lib/data/changes/rows";
 import { collectParts, rootKey } from "@/lib/data/compound/parts";
-
-type SegmentRow = {
-  id: number;
-  rev: number;
-  sortKey: string;
-  delivery: string | null;
-  extent: string;
-  joinsNext: string;
-  portionNote: string | null;
-  summary: string | null;
-  workId: number | null;
-  work: { title: string; defaultDelivery: string | null } | null;
-  cutAtStart: boolean;
-  cutAtEnd: boolean;
-  hasGaps: boolean;
-  portion: Array<{ id: number; rev: number; passage: { label: string } }>;
-  appearances: Array<{ id: number; rev: number; passage: { label: string } }>;
-  renditions: Array<{ id: number; rev: number; description: string | null; passage: { label: string } | null }>;
-  vocals: Array<{ id: number; rev: number; role: string; passageId: number | null; scopeNote: string | null; personId: number | null; person: { name: string } | null }>;
-  variants: Array<{ id: number; rev: number }>;
-  /** What a delete of the segment takes with it (`collectParts`). */
-  attached?: EditAttached[];
-};
-
-/** The vocal entries of the whole song (no passage, no scope note). The others belong to the lyrics screen. */
-const wholeSongVocals = (vocals: SegmentRow["vocals"]): EditVocal[] =>
-  vocals.filter((v) => v.passageId === null && v.scopeNote === null).map((v) => ({ id: v.id, rev: v.rev, personId: v.personId, personName: v.person?.name ?? null, role: v.role }));
-
-/** The segments of one set in stored order, by sort key (byte order, as the database sorts). */
-export function orderSegments(rows: SegmentRow[], lineups: ReadonlyMap<number, EditLineupEntry[]> = new Map()): EditSegment[] {
-  const list = [...rows].sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : a.id - b.id));
-  return list.map((row, index): EditSegment => ({
-    id: row.id,
-    rev: row.rev,
-    sortKey: row.sortKey,
-    number: String(index + 1),
-    workId: row.workId,
-    workTitle: row.work?.title ?? null,
-    delivery: row.delivery,
-    extent: row.extent,
-    joinsNext: row.joinsNext === "RUNS_INTO",
-    portionNote: row.portionNote,
-    summary: row.summary,
-    workDefaultDelivery: row.work?.defaultDelivery ?? null,
-    cutAtStart: row.cutAtStart,
-    cutAtEnd: row.cutAtEnd,
-    hasGaps: row.hasGaps,
-    lineup: lineups.get(row.id) ?? [],
-    vocals: wholeSongVocals(row.vocals),
-    lyrics: {
-      passages: row.portion.map((p) => p.passage.label),
-      motifs: row.appearances.map((a) => a.passage.label),
-      newWords: row.renditions.map((r) => r.passage?.label ?? r.description ?? "new words"),
-    },
-    attached: row.attached ?? [],
-  }));
-}
 
 /** The sets in position order, each with its segments in reading order. */
 function buildSets(
@@ -218,27 +162,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
   const segments = await db.segment.findMany({
     ...JOIN,
     where: { setId: { in: sets.map((set) => set.id) } },
-    select: {
-      id: true,
-      rev: true,
-      setId: true,
-      sortKey: true,
-      delivery: true,
-      extent: true,
-      joinsNext: true,
-      portionNote: true,
-      summary: true,
-      workId: true,
-      work: { select: { title: true, defaultDelivery: true } },
-      cutAtStart: true,
-      cutAtEnd: true,
-      hasGaps: true,
-      portion: { orderBy: { position: "asc" }, select: { id: true, rev: true, passage: { select: { label: true } } } },
-      appearances: { orderBy: { id: "asc" }, select: { id: true, rev: true, passage: { select: { label: true } } } },
-      renditions: { orderBy: { id: "asc" }, select: { id: true, rev: true, description: true, passage: { select: { label: true } } } },
-      vocals: { orderBy: { id: "asc" }, select: { id: true, rev: true, role: true, passageId: true, scopeNote: true, personId: true, person: { select: { name: true } } } },
-      variants: { orderBy: { id: "asc" }, select: { id: true, rev: true } },
-    },
+    select: SEGMENT_SELECT,
   });
   // What a delete of each segment takes with it: the shared walk, a fixed number of queries.
   const parts = await collectParts(db as unknown as Tx, segments.map((row) => ({ type: "Segment", id: row.id })), { alone: true });

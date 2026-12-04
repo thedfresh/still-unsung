@@ -1,7 +1,8 @@
 import { planMove, type SegmentRow } from "@/lib/compound/moves";
 import { numberSegments, type Change, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
-import { diffLines, word, yesNo } from "./draft-words";
-import { segmentValues, SUMMARY_LIMIT, textOrNull, type Edit, type SegmentDraft } from "./edit-edits";
+import { diffLines } from "./draft-words";
+import { newSegmentFields, newSegmentLines, segmentRows } from "./draft-segment-lines";
+import { segmentValues, SUMMARY_LIMIT, textOrNull, type Edit } from "./edit-edits";
 import type { EditChoice } from "./edit-types";
 import { describeAttached, summarizeSet } from "./draft-moves";
 import { positionsOf } from "./draft-positions";
@@ -58,18 +59,6 @@ export function assignKeys(group: DraftSegment[], baseOf: Map<string, DraftSegme
   }
   return keys;
 }
-
-const segmentRows = (values: SegmentDraft, label: string | null): Array<[string, string | null]> => {
-  const talk = values.delivery === "SPOKEN";
-  return [
-    ["Work", label],
-    ["Delivery", word(values.delivery)],
-    ["Extent", talk ? null : word(values.extent)],
-    ["Portion note", talk ? null : textOrNull(values.portionNote)],
-    ["Runs into the next segment", yesNo(values.joinsNext)],
-    ["Summary", textOrNull(values.summary)],
-  ];
-};
 
 /** The work of a segment for the review lines: a work to make says so. */
 const workShown = (segment: DraftSegment) => (segment.newWork && segment.workLabel ? `${segment.workLabel} (new work)` : segment.workLabel);
@@ -143,11 +132,10 @@ function segmentChanges(ctx: Context, oldSet: DraftSet | null, set: DraftSet, se
     const workEdits: Edit[] = state === "newWork" && workKindId !== null ? [{ op: "create", type: "Work", ref: `work-${segment.key}`, fields: { title: segment.workLabel, workKindId } }] : [];
     const needs = setNeeds;
     const sortKey = sortKeys.get(segment.key) ?? "";
+    const newWork = !!segment.newWork;
     if (!old) {
-      const values = Object.fromEntries(Object.entries(segmentValues(segment.values)).filter(([, v]) => v !== null && v !== "STOPS" && v !== "COMPLETE"));
-      const lines = segmentRows(segment.values, workShown(segment))
-        .filter(([field, value]) => value !== null && (field !== "Runs into the next segment" || segment.values.joinsNext))
-        .map(([field, after]) => ({ field, before: null, after }));
+      const values = newSegmentFields(segment.values, newWork);
+      const lines = newSegmentLines(segment.values, workShown(segment), newWork);
       const workRef = workEdits.length > 0 ? { workId: { ref: `work-${segment.key}` } } : {};
       out.push({
         key: segment.key,
@@ -160,8 +148,8 @@ function segmentChanges(ctx: Context, oldSet: DraftSet | null, set: DraftSet, se
       });
       continue;
     }
-    const wanted = segmentValues(segment.values);
-    const before = segmentValues(old.values);
+    const wanted = segmentValues(segment.values, newWork);
+    const before = segmentValues(old.values, !!old.newWork);
     const fields = Object.fromEntries(Object.entries(wanted).filter(([name, value]) => value !== before[name]));
     const changedSet = found!.set.key !== set.key;
     const moved = sortKey !== old.sortKey || changedSet;
@@ -169,8 +157,8 @@ function segmentChanges(ctx: Context, oldSet: DraftSet | null, set: DraftSet, se
     if (changedSet) fields.setId = setRef;
     if (workEdits.length > 0) fields.workId = { ref: `work-${segment.key}` };
     if (Object.keys(fields).length === 0) continue;
-    const was = segmentRows(old.values, workShown(old));
-    const now = segmentRows(segment.values, workShown(segment));
+    const was = segmentRows(old.values, workShown(old), !!old.newWork);
+    const now = segmentRows(segment.values, workShown(segment), newWork);
     const oldNumber = found!.numbers.get(old.key)?.number ?? null;
     const lines = diffLines([
       ...was.map(([field, value], i): [string, string | null, string | null] => [field, value, now[i][1]]),

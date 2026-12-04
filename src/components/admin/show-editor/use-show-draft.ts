@@ -8,6 +8,7 @@ import { useAdminSave } from "@/components/admin/use-admin-save";
 import { evidenceOf, OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
 import { describeStaleness, draftOfData, editsOf, marksOf, staleSince, toggleChange, type Change, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
+import { fillSegmentValues } from "@/lib/shows/draft-details";
 import { fillLineup } from "@/lib/shows/draft-lineup";
 import { rebaseAfterSave } from "@/lib/shows/draft-rebase";
 import { fillShowFields } from "@/lib/shows/draft-show";
@@ -60,7 +61,8 @@ function useOpened(show: ShowEditData, kept: unknown) {
     if (!found) return null;
     const stored = draftOfData(show);
     // A draft kept before the one date box opens with its other show facts filled from the stored show.
-    const fill = (doc: DraftDoc) => fillShowFields(fillLineup(doc, stored), stored);
+    // A draft kept before the opened row held every segment field opens with them filled the same way.
+    const fill = (doc: DraftDoc) => fillSegmentValues(fillShowFields(fillLineup(doc, stored), stored), stored);
     return { ...found, base: fill(found.base), work: fill(found.work) };
   });
   const [docs, setDocs] = useState<Docs>(() => start ?? { base: draftOfData(show), work: draftOfData(show) });

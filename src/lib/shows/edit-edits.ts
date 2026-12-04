@@ -1,5 +1,5 @@
 import { dateTextOf } from "@/lib/partial-date";
-import type { EditSegment, ShowEditData } from "./edit-types";
+import type { EditSegment, EditSegmentDetails, ShowEditData } from "./edit-types";
 
 /**
  * The shapes and small helpers the show editor's draft builds on. The edits themselves come
@@ -73,18 +73,30 @@ export const textOrNull = (text: string) => (text.trim() === "" ? null : text.tr
 /** Where a new segment goes: the end of the set, or before or after a segment (a set is a flat list, item 148). */
 export type Placement = { kind: "end" } | { kind: "before"; key: string } | { kind: "after"; key: string };
 
-/** The fields of a segment form. A blank work is an unknown song (or talk). */
-export interface SegmentDraft {
+/**
+ * The fields of a segment form. A blank work is an unknown song (or talk). The opened row sets
+ * all of them (HSA-229); the lineup, mentions and citations are elsewhere.
+ */
+export interface SegmentDraft extends Omit<EditSegmentDetails, "wordsAsHeard"> {
   workId: number | null;
   delivery: string;
   extent: string;
   joinsNext: boolean;
   portionNote: string;
   summary: string;
+  cutAtStart: boolean;
+  cutAtEnd: boolean;
+  hasGaps: boolean;
+  wordsAsHeard: string;
 }
 
-/** A spoken segment has no extent or portion to state, so its form hides them (item 37). */
 export const isSpoken = (delivery: string) => delivery === "SPOKEN";
+
+/**
+ * Talk: a spoken segment with no work. It has no extent or portion to state, so its form hides
+ * them (item 37). A spoken segment with a work is a recitation of it, and keeps its extent.
+ */
+export const isTalk = (draft: Pick<SegmentDraft, "delivery" | "workId">, newWork = false) => isSpoken(draft.delivery) && draft.workId === null && !newWork;
 
 export function draftOfSegment(segment: EditSegment): SegmentDraft {
   return {
@@ -94,21 +106,75 @@ export function draftOfSegment(segment: EditSegment): SegmentDraft {
     joinsNext: segment.joinsNext,
     portionNote: segment.portionNote ?? "",
     summary: segment.summary ?? "",
+    cutAtStart: segment.cutAtStart,
+    cutAtEnd: segment.cutAtEnd,
+    hasGaps: segment.hasGaps,
+    ...segment.details,
+    wordsAsHeard: segment.details.wordsAsHeard ?? "",
   };
 }
 
-export const BLANK_SEGMENT: SegmentDraft = { workId: null, delivery: "", extent: "COMPLETE", joinsNext: false, portionNote: "", summary: "" };
+/** The other facts of a new segment: all confirmed, no other works, Robert Hunter by default, no words. */
+export const BLANK_DETAILS: EditSegmentDetails = {
+  playedCertainty: "CONFIRMED",
+  workCertainty: "CONFIRMED",
+  wordsFrom: null,
+  wordsFromCertainty: "CONFIRMED",
+  tuneFrom: null,
+  tuneFromCertainty: "CONFIRMED",
+  wordsVersion: null,
+  tuneVersion: null,
+  deliveredBy: null,
+  deliveredByCertainty: "CONFIRMED",
+  wordsAsHeard: null,
+  transcribedBy: null,
+  wordsPublic: false,
+};
 
-/** A spoken segment keeps no extent or portion: the form hides them, so the save ignores them. */
-export function segmentValues(draft: SegmentDraft): Record<string, unknown> {
-  const spoken = isSpoken(draft.delivery);
+export const BLANK_SEGMENT: SegmentDraft = {
+  workId: null,
+  delivery: "",
+  extent: "COMPLETE",
+  joinsNext: false,
+  portionNote: "",
+  summary: "",
+  cutAtStart: false,
+  cutAtEnd: false,
+  hasGaps: false,
+  ...BLANK_DETAILS,
+  wordsAsHeard: "",
+};
+
+/**
+ * The stored values of a segment draft. Talk keeps no extent or portion: the form hides them, so
+ * the save ignores them. `newWork`: the save makes the segment's work, so it is not talk.
+ */
+export function segmentValues(draft: SegmentDraft, newWork = false): Record<string, unknown> {
+  const talk = isTalk(draft, newWork);
   return {
     workId: draft.workId,
+    workCertainty: draft.workCertainty,
+    wordsFromWorkId: draft.wordsFrom?.id ?? null,
+    wordsFromCertainty: draft.wordsFromCertainty,
+    tuneFromWorkId: draft.tuneFrom?.id ?? null,
+    tuneFromCertainty: draft.tuneFromCertainty,
+    wordsVersionId: draft.wordsVersion?.id ?? null,
+    tuneVersionId: draft.tuneVersion?.id ?? null,
     delivery: draft.delivery === "" ? null : draft.delivery,
-    extent: spoken ? "COMPLETE" : draft.extent,
+    deliveredById: draft.deliveredBy?.id ?? null,
+    deliveredByCertainty: draft.deliveredByCertainty,
+    playedCertainty: draft.playedCertainty,
+    extent: talk ? "COMPLETE" : draft.extent,
+    cutAtStart: draft.cutAtStart,
+    cutAtEnd: draft.cutAtEnd,
+    hasGaps: draft.hasGaps,
     joinsNext: draft.joinsNext ? "RUNS_INTO" : "STOPS",
-    portionNote: spoken ? null : textOrNull(draft.portionNote),
+    portionNote: talk ? null : textOrNull(draft.portionNote),
     summary: textOrNull(draft.summary),
+    // Verbatim: kept as typed, but only blanks is no words.
+    wordsAsHeard: draft.wordsAsHeard.trim() === "" ? null : draft.wordsAsHeard,
+    transcribedById: draft.transcribedBy?.id ?? null,
+    wordsPublic: draft.wordsPublic,
   };
 }
 

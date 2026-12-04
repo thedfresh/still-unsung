@@ -24,6 +24,9 @@ export interface UndoLine {
 /** What the rows share: the ticked rows, the delete question, the undo line and a drag in progress. */
 export interface RowTools {
   selected: ReadonlySet<string>;
+  /** The one row whose details are open, or null. Opening a row closes any other. */
+  open: string | null;
+  openRow: (key: string | null) => void;
   /** Tick or untick a row. With `range`, tick every row from the last ticked one to this one. */
   toggle: (key: string, range: boolean) => void;
   clear: () => void;
@@ -58,6 +61,7 @@ export function RowToolsProvider({ children }: { children: ReactNode }) {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState<Asking | null>(null);
   const [undone, setUndone] = useState<{ before: DraftDoc; after: DraftDoc; text: string } | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
   // The dragged row is a ref, not state: a render in the drag start event would cancel the drag.
   const drag = useRef<string | null>(null);
   const last = useRef<string | null>(null);
@@ -93,6 +97,8 @@ export function RowToolsProvider({ children }: { children: ReactNode }) {
 
   const tools: RowTools = {
     selected,
+    open: opened !== null && live.has(opened) ? opened : null,
+    openRow: setOpened,
     removeSetAsk: (setKey) => {
       const summary = summarizeSet(doc, setKey);
       if (summary.rows === 0) performSet(setKey);

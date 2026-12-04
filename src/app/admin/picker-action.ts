@@ -2,7 +2,9 @@
 
 import { z } from "zod";
 import { defineAction, type ActionResult } from "@/lib/actions";
-import { PICKER_KINDS, searchPicker, type PickerChoice, type PickerKind } from "@/lib/data/picker";
+import { idSchema } from "@/lib/ids";
+import { PICKER_KINDS, searchPicker, workVersions, type PickerChoice, type PickerKind } from "@/lib/data/picker";
+import type { EditVersion } from "@/lib/shows/edit-types";
 import { searchWorkSuggestions, type WorkSuggestion } from "@/lib/data/work-suggestions";
 
 const search = defineAction({
@@ -14,6 +16,17 @@ const search = defineAction({
 /** The Server Action behind the record pickers of the admin editors. Read-only; ADMIN only. */
 export async function searchPickerAction(input: { kind: PickerKind; q: string }): Promise<ActionResult<PickerChoice[]>> {
   return search(input);
+}
+
+const versions = defineAction({
+  input: z.object({ workIds: z.array(idSchema).max(3) }),
+  roles: ["ADMIN"],
+  run: (input) => workVersions(input.workIds),
+});
+
+/** The versions of a segment's works (its work, and where its words and tune come from). Read-only; ADMIN only. */
+export async function workVersionsAction(input: { workIds: number[] }): Promise<ActionResult<EditVersion[]>> {
+  return versions(input);
 }
 
 const searchWorks = defineAction({
