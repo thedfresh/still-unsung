@@ -47,7 +47,7 @@ export const moveBill = (doc: DraftDoc, key: string, direction: -1 | 1): DraftDo
 
 export function addSet(doc: DraftDoc, setTypeId: number): DraftDoc {
   const { key, seq } = newKey(doc, "set");
-  const set: DraftSet = { key, id: null, rev: 0, position: 0, setTypeId, band: null, incompleteReasonId: null, segments: [] };
+  const set: DraftSet = { key, id: null, rev: 0, position: 0, setTypeId, band: null, incompleteReasonId: null, segments: [], lineup: [] };
   return { ...doc, seq, sets: [...doc.sets, set] };
 }
 

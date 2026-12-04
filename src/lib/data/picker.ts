@@ -15,6 +15,8 @@ export interface PickerChoice {
   hint: string | null;
   /** For a place: its names in position order, so the show can pick one. */
   names?: EditChoice[];
+  /** For a person: the default instruments, by instrument ID. */
+  instrumentIds?: number[];
 }
 
 const LIMIT = 15;
@@ -84,9 +86,11 @@ export async function searchPicker(kind: PickerKind, q: string, db: PrismaClient
       names: row.names.map((n) => ({ id: n.id, label: n.name })),
     }));
   }
-  const rows =
-    kind === "band"
-      ? await db.band.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })
-      : await db.person.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
+  if (kind === "person") {
+    // A person's default instruments, so a lineup entry can start with them.
+    const rows = await db.person.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, defaultInstruments: { orderBy: { id: "asc" }, select: { instrumentId: true } } } });
+    return inIdOrder(ids, rows).map((row) => ({ id: row.id, label: row.name, hint: null, instrumentIds: row.defaultInstruments.map((item) => item.instrumentId) }));
+  }
+  const rows = await db.band.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
   return inIdOrder(ids, rows).map((row) => ({ id: row.id, label: row.name, hint: null }));
 }

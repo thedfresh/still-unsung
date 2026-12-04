@@ -175,6 +175,9 @@ so that the copy detector finds no new copy.
 | 2.8-h | Lead singer: then the work's default singer, when that person is in the lineup. | `src/lib/membership/singers.test.ts` → "names the default singer when that person is in the lineup" | unit |
 | 2.8-i | Lead singer: otherwise Hunter. | `src/lib/membership/singers.test.ts` → "falls back to Hunter when the default singer is not in the lineup" | unit |
 | 2.8-j | A band's members, with dates, instruments and "sings"; never a private person. | `tests/db/public-bands.test.ts` → "lists the public members with their dates, instruments and the sings flag, and leaves out a private person" | db |
+| 2.8-l | The band's members on a date: the rows whose dates cover it, Hunter at his own band, never an absent row. One function for the public show page and the show editor (HSA-233). | `src/lib/membership/members.test.ts` → "keeps the band's members whose dates cover the show, and drops the others" | unit |
+| 2.8-m | An entry's role: absent, else the hand override, else member or guest by the band's members (HSA-233). | `src/lib/membership/members.test.ts` → "lets the hand override decide, then the members" | unit |
+| 2.8-n | One shared set of edits for a lineup entry with its instruments, for the band editor and the show draft (HSA-233). | `src/lib/records/lineup-entry-edits.test.ts` → "updates only the changed columns and the instruments that differ" | unit |
 
 | 2.8-k | The song list lists only played songs; its filters find who wrote a song (Hunter alone, with others, others, traditional), who sang it and who performed it. | `tests/db/song-list-filters.test.ts` → "lists only songs that were played, and filters by who wrote, who sang and who performed them" | db |
 
@@ -478,6 +481,11 @@ Not built (left to later work). No rule to keep.
 | 3.8-h | The admin's refused apply of an agent preview returns its reasons, and the page reads the preview as used (HSA-323). | `tests/db/pending-preview.test.ts` → "gives the reasons when the admin's apply of an agent preview is refused (HSA-323)" | db |
 | 3.8-i | Discarding an agent preview is one conditional write, and refuses a preview that is not open (HSA-323). | `tests/db/pending-preview.test.ts` → "discards an open preview in one write, and refuses to discard one that is not open (HSA-323)" | db |
 | 3.8-j | A save that changes an address returns its preview and writes nothing until the preview is applied (HSA-323). | `tests/db/review-step.test.ts` → "returns the preview of a save that changes an address, and writes nothing until it is applied" | db |
+| 3.8-k | The show editor reads the band's members on the show's date, with their instruments or defaults, and never a member off the dates (HSA-233). | `tests/db/show-editor.test.ts` → "reads the band's members on the show's date, with their instruments or defaults, and not those off the dates" | db |
+| 3.8-l | A draft saves an absence and a guest with instruments in one changeset; a set-level guest on a new set saves with the set (HSA-233). | `tests/db/show-editor.test.ts` → "saves an absence and a guest with instruments in one changeset, and reads them back" | db |
+| 3.8-m | A click marks a member absent, a second click takes it back; a guest gets the default instruments, and can change them (HSA-233). | `src/lib/shows/draft-lineup.test.ts` → "copies the default instruments into a guest, and lets the user change them" | unit |
+| 3.8-n | A draft kept before the lineup existed opens with its lineup filled from the stored show (HSA-233). | `src/lib/shows/draft-lineup.test.ts` → "opens a draft kept before the lineup existed, with the lineup filled from the stored show" | unit |
+| 3.8-o | The lineup section works in the browser at phone, tablet and desktop widths: absent, guest with default instruments, set guest, one save (HSA-233). | `tests/e2e/admin-show-lineup.spec.ts` → "marks a member absent and adds a guest to the show and to a set, then saves them in one change" | e2e |
 
 ## 4.0 Lists and the page frame
 

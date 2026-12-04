@@ -1,4 +1,5 @@
 import { draftOfSegment, draftOfShow, type Edit, type SegmentDraft, type ShowDraft } from "./edit-edits";
+import { allLineup, draftOfLineup, type DraftLineupEntry } from "./draft-lineup";
 import type { EditAttached, EditChoice, SegmentLyrics, ShowEditData } from "./edit-types";
 
 /**
@@ -81,6 +82,8 @@ export interface DraftSet {
   removed?: boolean;
   /** In order: a set is a flat list (item 148). */
   segments: DraftSegment[];
+  /** The people absent from the whole set, and its guests. */
+  lineup: DraftLineupEntry[];
 }
 
 export interface DraftNote {
@@ -99,6 +102,8 @@ export interface DraftDoc {
   showRev: number;
   show: DraftShow;
   bill: DraftBillEntry[];
+  /** The show-level lineup: who is absent from the show, and its guests. */
+  lineup: DraftLineupEntry[];
   sets: DraftSet[];
   notes: DraftNote[];
   /** Counts the new records, so each new key is unique. */
@@ -127,8 +132,10 @@ export function draftOfData(data: ShowEditData): DraftDoc {
       actHref: entry.actHref,
       removed: false,
     })),
+    lineup: draftOfLineup(data.lineup),
     sets: data.sets.map((set) => ({
       key: `set-${set.id}`,
+      lineup: draftOfLineup(set.lineup),
       id: set.id,
       rev: set.rev,
       position: set.position,
@@ -174,6 +181,7 @@ export interface Staleness {
   bill: number;
   sets: number;
   segments: number;
+  lineup: number;
   notes: number;
 }
 
@@ -194,9 +202,10 @@ export function staleSince(base: DraftDoc, current: DraftDoc): Staleness | null 
     bill: differing(base.bill, current.bill, (e) => e.key, (e) => e.rev),
     sets: differing(base.sets, current.sets, (s) => s.key, (s) => s.rev),
     segments: differing(segments(base), segments(current), (s) => s.key, (s) => s.rev),
+    lineup: differing(allLineup(base), allLineup(current), (e) => e.key, (e) => e.rev),
     notes: differing(base.notes, current.notes, (n) => n.key, (n) => n.noteRev),
   };
-  return found.show || found.bill || found.sets || found.segments || found.notes ? found : null;
+  return found.show || found.bill || found.sets || found.segments || found.lineup || found.notes ? found : null;
 }
 
 /** The words for a staleness: "2 segments and the show changed since this draft began". */
@@ -206,6 +215,7 @@ export function describeStaleness(s: Staleness): string {
     ...(s.segments ? [count(s.segments, "segment", "segments")] : []),
     ...(s.sets ? [count(s.sets, "set", "sets")] : []),
     ...(s.bill ? [count(s.bill, "bill entry", "bill entries")] : []),
+    ...(s.lineup ? [count(s.lineup, "lineup entry", "lineup entries")] : []),
     ...(s.notes ? [count(s.notes, "note", "notes")] : []),
     ...(s.show ? ["the show"] : []),
   ];

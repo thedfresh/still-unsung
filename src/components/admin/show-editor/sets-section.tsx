@@ -9,6 +9,7 @@ import { RecordPicker } from "@/components/admin/record-picker";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { canJoinAbove, joinWithAbove, liveSets, restoreSet, setRowKeys } from "@/lib/shows/draft-moves";
 import { BUTTON, FIELD, INPUT, markClass, MarkWord, PRIMARY, SECTION_CARD, useEditor } from "./editor-context";
+import { SetLineup } from "./lineup-section";
 import { DeleteConfirm, SelectionBar, UndoLine } from "./row-bars";
 import { RowToolsProvider, useRowTools } from "./row-tools";
 import { SegmentFields } from "./segment-fields";
@@ -156,6 +157,7 @@ function SetHeader({ set, index }: { set: DraftSet; index: number }) {
           </label>
         </div>
       </details>
+      <SetLineup setKey={set.key} bandId={set.band?.id ?? doc.show.fields.bandId} />
       <DeleteConfirm anchor={set.key} />
     </div>
   );

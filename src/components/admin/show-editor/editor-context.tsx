@@ -3,7 +3,7 @@
 import { createContext, useContext } from "react";
 import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
 import type { ChangeKind, DraftDoc } from "@/lib/shows/draft";
-import type { EditChoice } from "@/lib/shows/edit-types";
+import type { EditChoice, EditLineupBand } from "@/lib/shows/edit-types";
 
 /** What every part of the show editor uses. The root component provides it. Nothing here saves. */
 export interface EditorApi {
@@ -15,6 +15,9 @@ export interface EditorApi {
   marks: ReadonlyMap<string, ChangeKind>;
   setTypes: EditChoice[];
   incompleteReasons: EditChoice[];
+  /** The bands whose members the lineup section shows, and the instruments an entry can pick. */
+  lineupBands: EditLineupBand[];
+  instruments: EditChoice[];
   /** True while a save runs: disable every control that changes the draft. */
   pending: boolean;
   /** Show a message in the alert region, for a mistake found before the draft changes. */

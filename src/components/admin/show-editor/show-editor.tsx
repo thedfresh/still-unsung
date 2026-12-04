@@ -10,6 +10,7 @@ import { BillSection } from "./bill-section";
 import { DraftBar } from "./draft-bar";
 import { EditorProvider } from "./editor-context";
 import { LegacyPanel } from "./legacy-panel";
+import { LineupSection } from "./lineup-section";
 import { NotesSection } from "./notes-section";
 import { ReviewPanel } from "./review-panel";
 import { SetsSection } from "./sets-section";
@@ -37,7 +38,7 @@ export function ShowEditor({ show, recent, kept }: { show: ShowEditData; recent:
   }));
   const count = draft.changes.length;
   return (
-    <EditorProvider value={{ doc: draft.doc, update: draft.update, marks: draft.marks, setTypes: show.setTypes, incompleteReasons: show.incompleteReasons, pending: draft.busy, fail: draft.fail, focus }}>
+    <EditorProvider value={{ doc: draft.doc, update: draft.update, marks: draft.marks, setTypes: show.setTypes, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, pending: draft.busy, fail: draft.fail, focus }}>
       <div className="flex flex-col gap-6">
         {draft.restored && count > 0 ? (
           <Message tone="info">
@@ -52,6 +53,7 @@ export function ShowEditor({ show, recent, kept }: { show: ShowEditData; recent:
         ) : null}
         <ShowFieldsForm />
         <BillSection />
+        <LineupSection />
         <div className={show.legacy ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start" : undefined}>
           <SetsSection />
           {show.legacy ? <LegacyPanel parts={show.legacy} /> : null}

@@ -8,6 +8,7 @@ import { useAdminSave } from "@/components/admin/use-admin-save";
 import { evidenceOf, OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
 import { describeStaleness, draftOfData, editsOf, marksOf, staleSince, toggleChange, type Change, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
+import { fillLineup } from "@/lib/shows/draft-lineup";
 import { rebaseAfterSave } from "@/lib/shows/draft-rebase";
 import type { ShowEditData } from "@/lib/shows/edit-types";
 import { recordDraftKey } from "@/lib/validation/drafts";
@@ -52,7 +53,13 @@ function chosenEdits(changes: Change[], keys: ReadonlySet<string>, choice: Evide
 
 /** The draft as the page opened it: the kept one, or a fresh copy of the stored show. */
 function useOpened(show: ShowEditData, kept: unknown) {
-  const [start] = useState(() => keptOf(kept, show.id));
+  // A draft kept before the lineup existed opens with its lineup filled from the stored show.
+  const [start] = useState(() => {
+    const found = keptOf(kept, show.id);
+    if (!found) return null;
+    const stored = draftOfData(show);
+    return { ...found, base: fillLineup(found.base, stored), work: fillLineup(found.work, stored) };
+  });
   const [docs, setDocs] = useState<Docs>(() => start ?? { base: draftOfData(show), work: draftOfData(show) });
   const [choice, setChoice] = useState<EvidenceChoice>(start?.choice ?? OWN_KNOWLEDGE);
   // What changed in the stored show since the kept draft began. The draft stays as it is.
@@ -86,7 +93,10 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
     setReviewing(true);
   });
 
-  const changes = useMemo(() => buildChanges(docs.base, docs.work, show.setTypes, show.defaultWorkKindId, show.incompleteReasons), [docs, show.setTypes, show.defaultWorkKindId, show.incompleteReasons]);
+  const changes = useMemo(
+    () => buildChanges(docs.base, docs.work, show.setTypes, show.defaultWorkKindId, show.incompleteReasons, show.instruments),
+    [docs, show.setTypes, show.defaultWorkKindId, show.incompleteReasons, show.instruments],
+  );
   const marks = useMemo(() => marksOf(changes), [changes]);
   const ticked = useMemo(() => new Set(changes.filter((c) => !unticked.has(c.key)).map((c) => c.key)), [changes, unticked]);
   const body = useMemo(() => ({ v: 1, base: docs.base, work: docs.work, choice }), [docs, choice]);

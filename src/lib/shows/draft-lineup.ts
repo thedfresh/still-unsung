@@ -1,0 +1,162 @@
+import { entryCreateEdits, entryDeleteEdits, entryUpdateEdits } from "@/lib/records/lineup-entry-edits";
+import type { InstrumentPick } from "@/lib/records/instrument-edits";
+import { newKey, type Change, type DraftDoc } from "./draft";
+import { diffLines, word, yesNo } from "./draft-words";
+import type { EditChoice, EditLineupEntry } from "./edit-types";
+
+/**
+ * The lineup exceptions of the draft: the people absent from the show or a set, and its guests
+ * (data-model item 84). The band's members are read, never typed. Pure functions: no database,
+ * no React.
+ */
+
+/** Where an entry applies: `show`, or the key of a set. */
+export type LineupLevel = string;
+
+export interface DraftLineupEntry {
+  /** `lu-<id>` for a stored entry, `lu-new<n>` for a new one. */
+  key: string;
+  id: number | null;
+  rev: number;
+  personId: number;
+  personLabel: string;
+  absent: boolean;
+  sings: boolean;
+  certainty: string;
+  /** The instruments picked now. */
+  instruments: InstrumentPick[];
+  /** The stored picks, so an unchanged pick keeps its row. */
+  stored: InstrumentPick[];
+  /** A stored entry the user took away. It stays in the list until the draft saves. */
+  removed: boolean;
+}
+
+export const draftOfLineup = (entries: EditLineupEntry[]): DraftLineupEntry[] =>
+  entries.map((entry) => ({
+    key: `lu-${entry.id}`,
+    id: entry.id,
+    rev: entry.rev,
+    personId: entry.personId,
+    personLabel: entry.personName,
+    absent: entry.absent,
+    sings: entry.sings,
+    certainty: entry.certainty,
+    instruments: entry.instruments,
+    stored: entry.instruments,
+    removed: false,
+  }));
+
+/** Every lineup entry of the draft, show level first, then each set's in order. */
+export const allLineup = (doc: DraftDoc): DraftLineupEntry[] => [...doc.lineup, ...doc.sets.flatMap((set) => set.lineup)];
+
+export const entriesAt = (doc: DraftDoc, level: LineupLevel): DraftLineupEntry[] => (level === "show" ? doc.lineup : (doc.sets.find((set) => set.key === level)?.lineup ?? []));
+
+function withEntries(doc: DraftDoc, level: LineupLevel, change: (entries: DraftLineupEntry[]) => DraftLineupEntry[]): DraftDoc {
+  if (level === "show") return { ...doc, lineup: change(doc.lineup) };
+  return { ...doc, sets: doc.sets.map((set) => (set.key === level ? { ...set, lineup: change(set.lineup) } : set)) };
+}
+
+const replace = (entries: DraftLineupEntry[], key: string, patch: Partial<DraftLineupEntry>) => entries.map((entry) => (entry.key === key ? { ...entry, ...patch } : entry));
+
+/** The entry that now stands for a person at this level, if the draft has one. */
+export const entryOfPerson = (doc: DraftDoc, level: LineupLevel, personId: number): DraftLineupEntry | undefined => entriesAt(doc, level).find((entry) => entry.personId === personId && !entry.removed);
+
+function addEntry(doc: DraftDoc, level: LineupLevel, person: { id: number; label: string }, absent: boolean, instrumentIds: number[]): DraftDoc {
+  const { key, seq } = newKey(doc, "lu");
+  const instruments = instrumentIds.map((instrumentId): InstrumentPick => ({ instrumentId, id: null }));
+  const entry: DraftLineupEntry = { key, id: null, rev: 0, personId: person.id, personLabel: person.label, absent, sings: false, certainty: "CONFIRMED", instruments, stored: [], removed: false };
+  return withEntries({ ...doc, seq }, level, (entries) => [...entries, entry]);
+}
+
+/** A guest. The person's default instruments are copied in; the user may change them. */
+export const addGuest = (doc: DraftDoc, level: LineupLevel, person: { id: number; label: string }, defaults: number[]): DraftDoc => addEntry(doc, level, person, false, defaults);
+
+export const patchEntry = (doc: DraftDoc, level: LineupLevel, key: string, patch: Partial<DraftLineupEntry>): DraftDoc => withEntries(doc, level, (entries) => replace(entries, key, patch));
+
+/** A new entry is dropped. A stored entry stays, marked removed, until the draft saves. */
+export function removeEntry(doc: DraftDoc, level: LineupLevel, key: string, removed = true): DraftDoc {
+  const entry = entriesAt(doc, level).find((e) => e.key === key);
+  if (!entry) return doc;
+  return entry.id === null ? withEntries(doc, level, (entries) => entries.filter((e) => e.key !== key)) : patchEntry(doc, level, key, { removed });
+}
+
+/**
+ * A click on a band member. No entry: mark the person absent. An absent entry: take it back. A
+ * guest-like entry for the member: mark it absent. The stored absent entry that was taken back
+ * is restored by a second click on a removed one.
+ */
+export function toggleAbsent(doc: DraftDoc, level: LineupLevel, person: { id: number; label: string }): DraftDoc {
+  const taken = entriesAt(doc, level).find((entry) => entry.personId === person.id && entry.removed && entry.absent);
+  const live = entryOfPerson(doc, level, person.id);
+  if (live?.absent) return removeEntry(doc, level, live.key);
+  if (live) return patchEntry(doc, level, live.key, { absent: true });
+  if (taken) return removeEntry(doc, level, taken.key, false);
+  return addEntry(doc, level, person, true, []);
+}
+
+/** Fill the lineup of a draft kept before the lineup existed, from the stored show. */
+export function fillLineup(doc: Omit<DraftDoc, "lineup"> & { lineup?: DraftLineupEntry[] }, stored: DraftDoc): DraftDoc {
+  return {
+    ...doc,
+    lineup: doc.lineup ?? stored.lineup,
+    sets: doc.sets.map((set) => ({ ...set, lineup: (set as { lineup?: DraftLineupEntry[] }).lineup ?? stored.sets.find((s) => s.key === set.key)?.lineup ?? [] })),
+  };
+}
+
+// --- Changes ---
+
+/** The edit columns of an entry. */
+const valuesOf = (entry: DraftLineupEntry): Record<string, unknown> => ({ absent: entry.absent, sings: entry.sings, certainty: entry.certainty });
+
+/** The words for a person's lineup entry, one change each. A removed set has none: its delete takes its entries. */
+export function lineupChanges(base: DraftDoc, work: DraftDoc, instruments: EditChoice[]): Change[] {
+  const baseOf = new Map(allLineup(base).map((entry) => [entry.key, entry]));
+  const shownSets = work.sets.filter((set) => !set.removed);
+  const out: Change[] = [];
+  const names = (picks: InstrumentPick[]) => picks.flatMap((pick) => instruments.find((item) => item.id === pick.instrumentId)?.label ?? []).join(", ") || null;
+  const levels: Array<{ level: LineupLevel; where: string; parent: Record<string, unknown>; needs: string[]; entries: DraftLineupEntry[] }> = [
+    { level: "show", where: "the show", parent: { showId: work.showId }, needs: [], entries: work.lineup },
+    ...shownSets.map((set, index) => ({
+      level: set.key,
+      where: `set ${index + 1}`,
+      parent: { setId: set.id === null ? { ref: set.key } : set.id },
+      needs: set.id === null ? [set.key] : [],
+      entries: set.lineup,
+    })),
+  ];
+  for (const { where, parent, needs, entries } of levels) {
+    for (const entry of entries) {
+      const title = `${entry.absent ? "Not at" : "Also at"} ${where}: ${entry.personLabel}`;
+      const old = baseOf.get(entry.key);
+      if (entry.id === null) {
+        const lines = [
+          { field: "Person", before: null, after: entry.personLabel },
+          { field: "At", before: null, after: entry.absent ? "Not there" : "There" },
+          ...(entry.instruments.length > 0 ? [{ field: "Instruments", before: null, after: names(entry.instruments) }] : []),
+          ...(entry.sings ? [{ field: "Sings", before: null, after: "Yes" }] : []),
+          ...(entry.certainty !== "CONFIRMED" ? [{ field: "How sure", before: null, after: word(entry.certainty) }] : []),
+        ];
+        out.push({ key: entry.key, kind: "new", title, lines, edits: entryCreateEdits(entry.key, { ...parent, personId: entry.personId, ...valuesOf(entry) }, entry.instruments), needs });
+        continue;
+      }
+      if (!old) continue;
+      if (entry.removed) {
+        out.push({ key: entry.key, kind: "removed", title, lines: [{ field: "Person", before: old.personLabel, after: null }], edits: entryDeleteEdits(entry.id, old.rev, old.instruments), needs: [] });
+        continue;
+      }
+      const now = valuesOf(entry);
+      const was = valuesOf(old);
+      const fields = Object.fromEntries(Object.entries(now).filter(([name, value]) => value !== was[name]));
+      const sameInstruments = names(entry.instruments) === names(old.instruments);
+      if (Object.keys(fields).length === 0 && sameInstruments) continue;
+      const lines = diffLines([
+        ["At", old.absent ? "Not there" : "There", entry.absent ? "Not there" : "There"],
+        ["Instruments", names(old.instruments), names(entry.instruments)],
+        ["Sings", yesNo(old.sings), yesNo(entry.sings)],
+        ["How sure", word(old.certainty), word(entry.certainty)],
+      ]);
+      out.push({ key: entry.key, kind: "changed", title, lines, edits: entryUpdateEdits(entry.id, old.rev, fields, old.instruments, entry.instruments), needs: [] });
+    }
+  }
+  return out;
+}

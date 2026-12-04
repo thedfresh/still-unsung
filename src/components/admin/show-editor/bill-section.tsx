@@ -5,35 +5,14 @@ import { RecordPicker } from "@/components/admin/record-picker";
 import { RecordLink } from "@/components/admin/ui/components";
 import type { DraftBillEntry } from "@/lib/shows/draft";
 import { addBill, canMove, moveBill, patchBill, removeBill } from "@/lib/shows/draft-ops";
-import { BUTTON, FIELD, INPUT, markClass, MarkWord, PRIMARY, SECTION_CARD, useEditor } from "./editor-context";
+import { CERTAINTY, Choices } from "./choice-select";
+import { BUTTON, markClass, MarkWord, PRIMARY, SECTION_CARD, useEditor } from "./editor-context";
 
 const ROLES = [
   ["HEADLINER", "Headliner"],
   ["OPENER", "Opener"],
   ["CO_BILL", "Co-bill"],
 ] as const;
-const CERTAINTY = [
-  ["CONFIRMED", "Confirmed"],
-  ["PROBABLE", "Probable"],
-  ["POSSIBLE", "Possible"],
-  ["UNKNOWN", "Not known"],
-] as const;
-
-function Choices({ options, value, onChange, label }: { options: ReadonlyArray<readonly [string, string]>; value: string; onChange: (v: string) => void; label: string }) {
-  return (
-    <label className={FIELD}>
-      {label}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={INPUT}>
-        {options.map(([v, text]) => (
-          <option key={v} value={v}>
-            {text}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 function BillRow({ entry }: { entry: DraftBillEntry }) {
   const { doc, update, marks, pending } = useEditor();
   const mark = marks.get(entry.key);
