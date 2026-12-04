@@ -195,7 +195,7 @@ describe("a new place or band from the show's pickers (HSA-335)", () => {
       { op: "create", type: "Place", ref: "new-place", fields: {} },
       { op: "create", type: "PlaceName", ref: "new-place-name", fields: { placeId: { ref: "new-place" }, name: "Invented Hall", position: 1 } },
     ]);
-    expect(changes[1].edits).toEqual([{ op: "create", type: "Band", ref: "new-band", fields: { name: "Invented Band" } }]);
+    expect(changes[1].edits).toEqual([{ op: "create", type: "Band", ref: "new-band", fields: { name: "Invented Band", isHunterBand: false } }]);
     expect(changes[2].edits[0].fields).toEqual({ placeId: { ref: "new-place" }, placeNameId: { ref: "new-place-name" }, bandId: { ref: "new-band" } });
     expect(changes[2].needs).toEqual(["new-place", "new-band"]);
     expect(changes[2].lines).toEqual([
