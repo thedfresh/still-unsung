@@ -2,10 +2,10 @@
 
 import { useId } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
-import { isSpoken, SUMMARY_LIMIT, type SegmentDraft } from "@/lib/shows/edit-edits";
+import { isTalk, SUMMARY_LIMIT, type SegmentDraft } from "@/lib/shows/edit-edits";
 import { CHOICE, CHOICE_INPUT, FIELD, INPUT } from "./editor-context";
 
-const DELIVERY = [
+export const DELIVERY = [
   ["", "Default for the work (sung)"],
   ["SUNG", "Sung"],
   ["SUNG_A_CAPPELLA", "Sung a cappella"],
@@ -14,7 +14,7 @@ const DELIVERY = [
   ["RECORDING_PLAYED", "A recording played"],
 ] as const;
 
-const EXTENT = [
+export const EXTENT = [
   ["COMPLETE", "Complete"],
   ["PARTIAL", "Partial"],
   ["FRAGMENT", "Fragment"],
@@ -30,13 +30,14 @@ interface Props {
 }
 
 /**
- * The fields of one segment, for a new segment and for an edit. A spoken segment shows no
- * extent or portion. A segment with no work is an unknown song, or talk.
+ * The fields of a new segment, in the form that adds one. Talk (spoken, with no work) shows no
+ * extent or portion. A segment with no work is an unknown song, or talk. A stored row's fields
+ * are in its opened row (`SegmentDetails`).
  */
 export function SegmentFields({ draft, onChange, workLabel, onWorkLabel }: Props) {
   const id = useId();
   const set = (patch: Partial<SegmentDraft>) => onChange({ ...draft, ...patch });
-  const spoken = isSpoken(draft.delivery);
+  const spoken = isTalk(draft);
   return (
     <div className="flex flex-col gap-3">
       <RecordPicker

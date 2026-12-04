@@ -68,9 +68,6 @@ export interface DraftSegment {
 
 /** What a row shows about a stored segment but does not edit. */
 export interface SegmentFacts {
-  cutAtStart: boolean;
-  cutAtEnd: boolean;
-  hasGaps: boolean;
   lyrics: SegmentLyrics;
 }
 
@@ -156,12 +153,7 @@ export function draftOfData(data: ShowEditData): DraftDoc {
         values: draftOfSegment(segment),
         workLabel: segment.workTitle,
         workDefaultDelivery: segment.workDefaultDelivery,
-        facts: {
-          cutAtStart: segment.cutAtStart,
-          cutAtEnd: segment.cutAtEnd,
-          hasGaps: segment.hasGaps,
-          lyrics: segment.lyrics,
-        },
+        facts: { lyrics: segment.lyrics },
         lineup: draftOfLineup(segment.lineup),
         vocals: draftOfVocals(segment.vocals),
         attached: segment.attached,

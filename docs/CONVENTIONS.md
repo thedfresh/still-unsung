@@ -738,7 +738,7 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   (add, set type, reorder), the segments (**one row each, typed from the keyboard**, see below; add at the end or after another segment; edit
   work, delivery, extent including aborted, segue, portion note and summary; move) and the
   show's notes. `src/lib/shows/draft-ops.ts` holds what the editor does to the draft, as pure
-  functions. A moved segment changes only its own `sortKey`. A spoken segment hides extent and portion. A work picker shows each work's variants.
+  functions. A moved segment changes only its own `sortKey`. Talk (spoken, with no work) hides extent and portion; a spoken segment with a work recites it and keeps its extent. A work picker shows each work's variants.
   `RecordPicker` searches by name through `searchPickerAction`, which is read-only and ADMIN only.
   (test: `tests/db/show-editor.test.ts` including the MCP preview of a draft's edits)
 - **The show's own facts** (S8, HSA-334). `showChange` (`src/lib/shows/draft-show.ts`) builds the
@@ -800,6 +800,23 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   a new person made in the same save are not built yet. (test:
   `src/lib/membership/inherited.test.ts`, `src/lib/shows/draft-vocals.test.ts`,
   `tests/db/show-editor.test.ts`, `tests/e2e/admin-show-lineup.spec.ts`)
+- **The opened row** (HSA-229). "Details" in a row's "⋯" menu, or Enter on the row's number,
+  opens the panel under the row (`segment-details.tsx`, `segment-played.tsx`). One row is open at a
+  time: the open key is in `RowToolsProvider`. The sections sit side by side: *What it is*
+  (delivery; the work with how sure, or talk with "It recites a work…"; words from and tune from,
+  each a catalogue picker with how sure; the version of the words and of the tune, from
+  `workVersions` in `src/lib/data/picker.ts` through `workVersionsAction`), *Spoken by* (any row;
+  blank is Robert Hunter, and picking him stores no person: `setSpeaker`), *How it was played*
+  (extent, cut at the start or end, gaps, the portion note, how sure it was played, and the join to
+  the next row), *The words* (the public summary with its count, the words as heard (private),
+  transcribed by, and the words-public switch) and *Who played and sang*. The draft holds every
+  segment field (`SegmentDraft` in `edit-edits.ts`; `segmentValues` writes the columns), so each
+  change goes into the draft at once and the review counts net differences per segment.
+  `src/lib/shows/draft-details.ts` holds what the panel does to the draft; `draft-segment-lines.ts`
+  writes the review lines and leaves a new segment's defaults to the database. A draft kept before
+  the panel opens with the missing fields from the stored segment (`fillSegmentValues`). (test:
+  `src/lib/shows/draft-details.test.ts`, `tests/db/show-editor.test.ts` → "the opened row",
+  `tests/e2e/admin-show-opened-row.spec.ts`)
 - **Setlist rows** (HSA-225). A segment is one row: its number, a title field, chips, the segue
   button and, when the segment has lyrics, one grey line. The state of a row comes from
   `rowState` (`src/lib/shows/setlist-row.ts`): blank, unresolved (a typed title that no work
@@ -819,7 +836,9 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   goes into the summary when the summary is empty. A blank new row saves nothing; a typed title
   with no choice blocks its change in the review. Chips (`chipsOf`) show only what differs from
   the default: a delivery other than the work's default (a work with none is sung), an extent
-  other than complete, a cut at the start or end, gaps, a guest and a lead singer. The lyrics
+  other than complete (talk has none), a cut at the start or end, gaps, how sure when not
+  confirmed (`certaintyNote` of the wording module), where the words and tune come from, a speaker
+  other than Hunter, a guest and a lead singer. The lyrics
   line (`lyricsLine`) lists passages, motifs and new words, read-only; the "Lyrics ›" link comes
   with the lyrics screen. (test: `src/lib/fold-name.test.ts`)
 - **Row actions** (HSA-226). A row keeps only the frequent controls: a tick box, a drag handle,

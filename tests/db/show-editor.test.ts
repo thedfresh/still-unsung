@@ -11,6 +11,8 @@ import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
 import { draftOfData, editsOf, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
+import { patchValues, setSpeaker } from "@/lib/shows/draft-details";
+import { workVersions } from "@/lib/data/picker";
 import { addGuest, isAbsentAt, patchEntry, removeEntry, setAbsent, toggleAbsent } from "@/lib/shows/draft-lineup";
 import { removeVocal, setLead } from "@/lib/shows/draft-vocals";
 import { addBill, addNote, addSegment, addSet, patchSegment, removeNote } from "@/lib/shows/draft-ops";
@@ -341,5 +343,106 @@ describe("the MCP server and the editor", () => {
     const result = await saveAdminChanges({ edits, evidence: own }, asAdmin);
     expect(result.status).toBe("conflict");
     expect((await load()).sets[0].segments[0].summary).toBe("by the editor");
+  });
+});
+
+describe("the opened row (HSA-229)", () => {
+  const person = async (name: string, key: string) => {
+    const entity = await db.entity.create({ data: { kind: "PERSON" } });
+    await db.person.create({ data: { id: entity.id, name, key } });
+    return entity.id;
+  };
+  const version = async (work: number, name: string, versionOf: "WORDS" | "TUNE", displayName: string | null = null) => {
+    const entity = await db.entity.create({ data: { kind: "VERSION" } });
+    await db.version.create({ data: { id: entity.id, workId: work, name, versionOf, displayName } });
+    return entity.id;
+  };
+
+  it("sets every segment field in one change, reads them back, and a fresh draft of the stored show has no change", async () => {
+    const ballad = await db.entity.create({ data: { kind: "WORK" } });
+    await db.work.create({ data: { id: ballad.id, title: "Old Ballad", workKindId: (await db.workKind.findFirstOrThrow()).id } });
+    const wordsVersion = await version(ballad.id, "1880 broadside", "WORDS");
+    const tuneVersion = await version(workId, "the slow tune", "TUNE", "Slow tune");
+    const [speaker, scribe] = [await person("Pat Speaker", "pat-speaker"), await person("Tess Scribe", "tess-scribe")];
+    await change((d) => addSegment(addSet(d, 1), "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, workId }, "Test Song"));
+    const base = await open();
+    const key = base.sets[0].segments[0].key;
+    const work = patchValues(base, base.sets[0].key, key, {
+      delivery: "SPOKEN",
+      workCertainty: "PROBABLE",
+      wordsFrom: { id: ballad.id, label: "Old Ballad" },
+      wordsFromCertainty: "POSSIBLE",
+      tuneFrom: { id: workId, label: "Test Song" },
+      wordsVersion: { id: wordsVersion, label: "1880 broadside" },
+      tuneVersion: { id: tuneVersion, label: "Slow tune" },
+      deliveredBy: { id: speaker, label: "Pat Speaker" },
+      deliveredByCertainty: "PROBABLE",
+      playedCertainty: "PROBABLE",
+      extent: "FRAGMENT",
+      cutAtStart: true,
+      cutAtEnd: true,
+      hasGaps: true,
+      portionNote: "the last verse",
+      joinsNext: true,
+      summary: "Recites the old ballad.",
+      wordsAsHeard: "  and the words, as heard\n",
+      transcribedBy: { id: scribe, label: "Tess Scribe" },
+      wordsPublic: true,
+    });
+    const changes = buildChanges(base, work, await setTypes(), null, [], (await load()).instruments);
+    expect(changes).toHaveLength(1);
+    await save(base, work);
+    const row = await db.segment.findFirstOrThrow({ where: { set: { showId } } });
+    expect(row).toMatchObject({
+      delivery: "SPOKEN",
+      workId,
+      workCertainty: "PROBABLE",
+      wordsFromWorkId: ballad.id,
+      wordsFromCertainty: "POSSIBLE",
+      tuneFromWorkId: workId,
+      tuneFromCertainty: "CONFIRMED",
+      wordsVersionId: wordsVersion,
+      tuneVersionId: tuneVersion,
+      deliveredById: speaker,
+      deliveredByCertainty: "PROBABLE",
+      playedCertainty: "PROBABLE",
+      // A spoken segment with a work recites it, and keeps its extent.
+      extent: "FRAGMENT",
+      cutAtStart: true,
+      cutAtEnd: true,
+      hasGaps: true,
+      portionNote: "the last verse",
+      joinsNext: "RUNS_INTO",
+      summary: "Recites the old ballad.",
+      wordsAsHeard: "  and the words, as heard\n",
+      transcribedById: scribe,
+      wordsPublic: true,
+    });
+    const details = (await load()).sets[0].segments[0].details;
+    expect(details.wordsVersion).toEqual({ id: wordsVersion, label: "1880 broadside" });
+    expect(details.tuneVersion).toEqual({ id: tuneVersion, label: "Slow tune" });
+    expect(details.deliveredBy).toEqual({ id: speaker, label: "Pat Speaker" });
+    const fresh = await open();
+    expect(buildChanges(fresh, fresh, await setTypes(), null, [], (await load()).instruments)).toEqual([]);
+  });
+
+  it("stores Robert Hunter as the speaker by default: picking him clears the field", async () => {
+    const hunter = await person("Robert Hunter", "robert-hunter");
+    const other = await person("Pat Speaker", "pat-speaker");
+    await change((d) => addSegment(addSet(d, 1), "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, delivery: "SPOKEN", deliveredBy: { id: other, label: "Pat Speaker" } }, null));
+    expect((await db.segment.findFirstOrThrow()).deliveredById).toBe(other);
+    const base = await open();
+    const work = setSpeaker(base, base.sets[0].key, base.sets[0].segments[0].key, { id: hunter, label: "Robert Hunter" }, hunter);
+    await save(base, work);
+    expect((await db.segment.findFirstOrThrow()).deliveredById).toBeNull();
+  });
+
+  it("reads the versions of the row's works, words and tune, in the name sort", async () => {
+    await version(workId, "The second", "WORDS");
+    await version(workId, "A first", "TUNE");
+    await version(workId, "middle", "WORDS", "Middle (shown)");
+    const versions = await workVersions([workId]);
+    expect(versions.map((v) => [v.label, v.versionOf])).toEqual([["A first", "TUNE"], ["Middle (shown)", "WORDS"], ["The second", "WORDS"]]);
+    expect(await workVersions([])).toEqual([]);
   });
 });

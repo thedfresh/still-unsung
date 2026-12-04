@@ -37,8 +37,7 @@ export const EXCEPTIONS = {
   extent: [
     "src/components/admin/show-editor/segment-fields.tsx", // the editor's choice list of extents
     "src/lib/data/public/show-types.ts", // the type of the extent value on a public row
-    "src/lib/shows/draft-segments.ts", // the show draft leaves out the default extent
-    "src/lib/shows/edit-edits.ts", // a new segment starts complete; a spoken one is always complete
+    "src/lib/shows/edit-edits.ts", // a new segment starts complete; talk is always complete
     "src/lib/shows/setlist-row.ts", // the editor's row chip for an extent other than complete
     "src/lib/shows/setlist.ts", // the public setlist's words for a partial, fragment or aborted row
     "src/lib/shows/test-objects.ts", // test rows for the unit tests

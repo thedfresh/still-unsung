@@ -25,6 +25,8 @@ export interface EditSegment {
   cutAtStart: boolean;
   cutAtEnd: boolean;
   hasGaps: boolean;
+  /** The facts the opened row sets beside the work, delivery and extent (HSA-229). */
+  details: EditSegmentDetails;
   /** The segment's own lineup entries: who is not on this song, and its guests. */
   lineup: EditLineupEntry[];
   /** The vocal entries of the whole song: no passage and no scope note. Others are not edited here. */
@@ -32,6 +34,36 @@ export interface EditSegment {
   lyrics: SegmentLyrics;
   /** Every record that hangs from the segment. A delete of the segment deletes them too. */
   attached: EditAttached[];
+}
+
+/**
+ * The segment's other facts: how sure, where its words and tune come from, its versions, who
+ * delivered it, and its words. A null person who delivered it is the default: Robert Hunter.
+ */
+export interface EditSegmentDetails {
+  playedCertainty: string;
+  workCertainty: string;
+  wordsFrom: EditChoice | null;
+  wordsFromCertainty: string;
+  tuneFrom: EditChoice | null;
+  tuneFromCertainty: string;
+  wordsVersion: EditChoice | null;
+  tuneVersion: EditChoice | null;
+  deliveredBy: EditChoice | null;
+  deliveredByCertainty: string;
+  /** PRIVATE: the words as heard, verbatim. */
+  wordsAsHeard: string | null;
+  transcribedBy: EditChoice | null;
+  wordsPublic: boolean;
+}
+
+/** One version of a work, for the opened row's version choices. */
+export interface EditVersion {
+  id: number;
+  workId: number;
+  label: string;
+  /** WORDS or TUNE. */
+  versionOf: string;
 }
 
 /** One record that hangs from a segment: a delete of the segment deletes it in the same save. */

@@ -14,7 +14,7 @@ import {
   stepRows,
 } from "./draft-moves";
 import type { EditAttached, EditSegment, ShowEditData } from "./edit-types";
-import { editShowExtras } from "./test-objects";
+import { editSegmentDetails, editShowExtras } from "./test-objects";
 
 const segment = (id: number, sortKey: string, extra: Partial<EditSegment> = {}): EditSegment => ({
   id,
@@ -32,6 +32,7 @@ const segment = (id: number, sortKey: string, extra: Partial<EditSegment> = {}):
   cutAtStart: false,
   cutAtEnd: false,
   hasGaps: false,
+  details: editSegmentDetails(),
   lineup: [],
   vocals: [],
   lyrics: { passages: [], motifs: [], newWords: [] },

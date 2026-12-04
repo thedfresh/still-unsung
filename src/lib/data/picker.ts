@@ -2,7 +2,8 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { matchNames, type NameHit, type NameKind } from "@/lib/data/search/names";
 import { sortByName } from "@/lib/order/names";
-import type { EditChoice } from "@/lib/shows/edit-types";
+import type { EditChoice, EditVersion } from "@/lib/shows/edit-types";
+import { versionLabel } from "./shows/edit-segments";
 
 export const PICKER_KINDS = ["work", "place", "band", "person"] as const;
 export type PickerKind = (typeof PICKER_KINDS)[number];
@@ -93,4 +94,16 @@ export async function searchPicker(kind: PickerKind, q: string, db: PrismaClient
   }
   const rows = await db.band.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
   return inIdOrder(ids, rows).map((row) => ({ id: row.id, label: row.name, hint: null }));
+}
+
+/**
+ * The versions of some works, for the opened row's version choices (HSA-229): each with its
+ * work, whether it is a version of the words or the tune, and its label (the display name where
+ * it has one). In the one name sort. One query. The caller has already checked the sign-in.
+ */
+export async function workVersions(workIds: number[], db: PrismaClient = getPrisma()): Promise<EditVersion[]> {
+  if (workIds.length === 0) return [];
+  const rows = await db.version.findMany({ where: { workId: { in: workIds } }, select: { id: true, workId: true, versionOf: true, name: true, displayName: true } });
+  const versions = rows.map((row) => ({ id: row.id, workId: row.workId, versionOf: row.versionOf, label: versionLabel(row) }));
+  return sortByName(versions, (version) => version.label);
 }

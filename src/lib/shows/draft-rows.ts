@@ -16,7 +16,8 @@ export interface PickedWork {
   defaultDelivery: string | null;
 }
 
-const findSegment = (doc: DraftDoc, setKey: string, key: string): DraftSegment | undefined =>
+/** A segment of the draft by its set and its key. */
+export const findSegment = (doc: DraftDoc, setKey: string, key: string): DraftSegment | undefined =>
   doc.sets.find((set) => set.key === setKey)?.segments.find((segment) => segment.key === key);
 
 /** A new, blank row at a place in the set. The caller gets its key from `newKey(doc, "seg")`. */

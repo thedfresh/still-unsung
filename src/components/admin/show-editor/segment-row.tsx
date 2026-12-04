@@ -5,7 +5,6 @@ import { RecordLink } from "@/components/admin/ui/components";
 import { BADGE_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import type { DraftDoc, DraftSegment } from "@/lib/shows/draft";
 import { bandMembersAt } from "@/lib/shows/draft-inherited";
-import { patchSegment } from "@/lib/shows/draft-ops";
 import { chooseNewWork, chooseTalk, chooseUnknownSong, toggleSegue } from "@/lib/shows/draft-rows";
 import { adminHref } from "@/lib/record-links";
 import { chipsOf, lyricsLine, rowState } from "@/lib/shows/setlist-row";
@@ -13,8 +12,7 @@ import { BUTTON, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-c
 import { RowLead, RowTail } from "./row-controls";
 import { DeleteConfirm } from "./row-bars";
 import { useRowTools } from "./row-tools";
-import { SegmentFields } from "./segment-fields";
-import { SegmentWho } from "./segment-who";
+import { SegmentDetails } from "./segment-details";
 import { newWorkButtonId, TitleField } from "./title-field";
 
 /** The one-line name of a segment, for button names. */
@@ -51,39 +49,6 @@ function NotInCatalogue({ setKey, segment, name }: { setKey: string; segment: Dr
   );
 }
 
-/** The inline form of an opened row: every field of the segment. */
-function OpenedRow({ setKey, segment, name, onDone }: { setKey: string; segment: DraftSegment; name: string; onDone: () => void }) {
-  const { update } = useEditor();
-  const values = segment.values;
-  return (
-    <form
-      aria-label={`Edit ${name}`}
-      className="flex flex-col gap-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onDone();
-      }}
-    >
-      <SegmentFields
-        draft={values}
-        onChange={(next) => {
-          // A work picked or cleared here, or a spoken delivery, settles the title.
-          const settles = next.workId !== values.workId || (next.delivery === "SPOKEN" && values.delivery !== "SPOKEN");
-          update((d) => patchSegment(d, setKey, segment.key, { values: next, ...(settles ? { typed: undefined, newWork: false, workDefaultDelivery: null } : {}) }));
-        }}
-        workLabel={segment.workLabel}
-        onWorkLabel={(label) => update((d) => patchSegment(d, setKey, segment.key, { workLabel: label }))}
-      />
-      <SegmentWho setKey={setKey} segment={segment} name={name} />
-      <div className="flex flex-wrap gap-3">
-        <button type="submit" className={BUTTON}>
-          Done with {name}
-        </button>
-      </div>
-    </form>
-  );
-}
-
 /**
  * One segment of a set, as one row: its number, the title field, the chips for what differs from
  * the default, the segue button and, under it, the lyrics line. A tick box and a handle start the
@@ -93,7 +58,7 @@ function OpenedRow({ setKey, segment, name, onDone }: { setKey: string; segment:
 export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
   const { doc, update, marks, pending, lineupBands } = useEditor();
   const tools = useRowTools();
-  const [editing, setEditing] = useState(false);
+  const editing = tools.open === segment.key;
   const [hover, setHover] = useState<"before" | "after" | null>(null);
   const mark = marks.get(segment.key);
   const name = segmentName(number, segment.workLabel);
@@ -131,7 +96,15 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <RowLead segment={segment} name={name} />
-            <span className="min-w-8 text-lg font-semibold">{number}.</span>
+            <button
+              type="button"
+              aria-expanded={editing}
+              aria-label={`Details of ${name}`}
+              className="min-h-6 min-w-8 rounded-sm text-left text-lg font-semibold"
+              onClick={() => tools.openRow(editing ? null : segment.key)}
+            >
+              {number}.
+            </button>
             <TitleField setKey={setKey} segment={segment} name={name} />
             <button
               type="button"
@@ -143,7 +116,7 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
             >
               {values.joinsNext ? "Segue ›" : "Segue"}
             </button>
-            <RowTail segment={segment} setKey={setKey} name={name} onDetails={() => setEditing(true)} />
+            <RowTail segment={segment} setKey={setKey} name={name} onDetails={() => tools.openRow(segment.key)} />
           </div>
           <DeleteConfirm anchor={segment.key} />
           <MarkWord kind={mark} />
@@ -165,7 +138,7 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
           {summary ? <p className="whitespace-pre-wrap">{summary}</p> : null}
           {/* The "Lyrics ›" link comes with the lyrics screen. Until then the line stands alone. */}
           {lyrics ? <p className={HINT_CLASS}>{lyrics}</p> : null}
-          {editing ? <OpenedRow setKey={setKey} segment={segment} name={name} onDone={() => setEditing(false)} /> : null}
+          {editing ? <SegmentDetails setKey={setKey} segment={segment} name={name} onClose={() => tools.openRow(null)} /> : null}
         </div>
       </article>
     </li>

@@ -1,5 +1,7 @@
 import { entryRole } from "@/lib/membership/members";
 import type { DraftSegment } from "./draft";
+import { certaintyNote } from "@/lib/data/wording/dates";
+import type { SegmentDraft } from "./edit-edits";
 import type { SegmentLyrics } from "./edit-types";
 
 /**
@@ -65,25 +67,45 @@ export function whoChips(segment: DraftSegment, memberIds: ReadonlySet<number>):
   ];
 }
 
+/** " (probable)" after a fact that is not confirmed; nothing after a confirmed one. */
+const sureness = certaintyNote;
+
+/**
+ * The chips of how sure, where the words and tune come from, and who spoke it (HSA-229). The row
+ * names the speaker only when it is not Robert Hunter, the default (a null `deliveredBy`).
+ */
+function detailChips(values: SegmentDraft, hasWork: boolean): string[] {
+  const chips: string[] = [];
+  if (values.playedCertainty !== "CONFIRMED") chips.push(`played${sureness(values.playedCertainty)}`);
+  if (hasWork && values.workCertainty !== "CONFIRMED") chips.push(`work${sureness(values.workCertainty)}`);
+  if (values.wordsFrom) chips.push(`words from ${values.wordsFrom.label}${sureness(values.wordsFromCertainty)}`);
+  if (values.tuneFrom) chips.push(`tune from ${values.tuneFrom.label}${sureness(values.tuneFromCertainty)}`);
+  const by = values.delivery === "SPOKEN" ? "spoken by" : "by";
+  if (values.deliveredBy) chips.push(`${by} ${values.deliveredBy.label}${sureness(values.deliveredByCertainty)}`);
+  else if (values.deliveredByCertainty !== "CONFIRMED") chips.push(`speaker${sureness(values.deliveredByCertainty)}`);
+  return chips;
+}
+
 /**
  * The chips of a row: only what differs from the default. A delivery other than the work's
- * default (a work with none is sung), an extent other than complete, a cut at the start or end,
- * gaps, and who played and sang when it differs (`whoChips`). The rest of the facts are in the
- * opened row.
+ * default (a work with none is sung), an extent other than complete (talk has none), a cut at the
+ * start or end, gaps, how sure when not confirmed, where the words and tune come from, a speaker
+ * other than Hunter, and who played and sang when it differs (`whoChips`). The rest of the facts
+ * are in the opened row.
  */
 export function chipsOf(segment: DraftSegment, memberIds: ReadonlySet<number> = new Set()): string[] {
   const state = rowState(segment);
   if (state === "blank" || state === "unresolved") return [];
-  const { values, facts } = segment;
-  const spoken = values.delivery === "SPOKEN";
+  const { values } = segment;
   const hasWork = state === "work" || state === "newWork";
   const fallback = hasWork ? (segment.workDefaultDelivery ?? "SUNG") : null;
   const chips: string[] = [];
   if (hasWork && values.delivery !== "" && values.delivery !== fallback) chips.push(DELIVERY_WORDS[values.delivery] ?? values.delivery.toLowerCase());
-  if (!spoken && values.extent !== "COMPLETE") chips.push(values.extent.toLowerCase());
-  if (facts?.cutAtStart) chips.push("cut at start");
-  if (facts?.cutAtEnd) chips.push("cut at end");
-  if (facts?.hasGaps) chips.push("gaps");
+  if (state !== "talk" && values.extent !== "COMPLETE") chips.push(values.extent.toLowerCase());
+  if (values.cutAtStart) chips.push("cut at start");
+  if (values.cutAtEnd) chips.push("cut at end");
+  if (values.hasGaps) chips.push("gaps");
+  chips.push(...detailChips(values, hasWork));
   chips.push(...whoChips(segment, memberIds));
   return chips;
 }
