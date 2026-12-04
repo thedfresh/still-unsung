@@ -54,10 +54,8 @@ export function ShowEditor({ show, recent, kept }: { show: ShowEditData; recent:
         <ShowFieldsForm />
         <BillSection />
         <LineupSection />
-        <div className={show.legacy ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start" : undefined}>
-          <SetsSection />
-          {show.legacy ? <LegacyPanel parts={show.legacy} /> : null}
-        </div>
+        {show.legacy ? <LegacyPanel parts={show.legacy} /> : null}
+        <SetsSection />
         <NotesSection />
         <div className="sticky bottom-0 z-10 flex flex-col gap-2 bg-paper text-ink">
           {draft.draftProblem ? <Message tone="error">{draft.draftProblem}</Message> : null}
