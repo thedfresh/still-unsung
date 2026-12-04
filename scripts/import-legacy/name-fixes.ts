@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { duplicateFixKeys } from "./fix-source.ts";
 import { pathToFileURL } from "node:url";
-import { normalizeName } from "./rules.ts";
+import { dateOf, dateParts, normalizeName, type Row } from "./rules.ts";
+import type { PartialDateParts } from "../../src/lib/order/date-range.ts";
 
 /**
  * The import's reviewed list: fixes the user approved in data grooming, for what the old data
@@ -125,6 +126,11 @@ export interface NameFixes {
   oldAddresses: ReadonlyMap<string, number>;
   /** BAND_NAMES. Old band ID → the band's display name. Its slug follows it. */
   bandNames: ReadonlyMap<number, { displayName: string }>;
+  /**
+   * MEMBERSHIP_MONTHS. Old band ID → why. The old site needed a full date on a band membership, so
+   * these bands' join and leave days are placeholders: the import keeps the year and month only.
+   */
+  membershipMonths: ReadonlyMap<number, string>;
   /** SET_FIXES. Old set ID → old note fields to drop and the set's type, by name. */
   setFixes: ReadonlyMap<number, SetFix>;
   /** REVIEWED_ROWS. A review list's name → (legacy ID → why): rows settled with no data change. */
@@ -367,6 +373,7 @@ const EXPORTS: Record<keyof NameFixes, string> = {
   showLabels: "SHOW_LABELS",
   oldAddresses: "OLD_ADDRESSES",
   bandNames: "BAND_NAMES",
+  membershipMonths: "MEMBERSHIP_MONTHS",
   setFixes: "SET_FIXES",
   reviewedRows: "REVIEWED_ROWS",
   reviewedActions: "REVIEWED_ACTIONS",
@@ -563,6 +570,7 @@ export function checkNameFixes(fixes: NameFixes): string[] {
   for (const [id, label] of fixes.showLabels) if (label.trim() === "") problems.push(`SHOW_LABELS ${id}: the label is empty`);
   for (const path of fixes.oldAddresses.keys()) if (!path.startsWith("/")) problems.push(`OLD_ADDRESSES: "${path}" does not start with "/"`);
   for (const [id, band] of fixes.bandNames) if (band.displayName.trim() === "") problems.push(`BAND_NAMES ${id}: the display name is empty`);
+  for (const [id, why] of fixes.membershipMonths) if (why.trim() === "") problems.push(`MEMBERSHIP_MONTHS ${id}: the reason is empty`);
   for (const [id, fix] of fixes.setFixes) {
     if (fix.dropNote !== undefined && !["public", "private", "both"].includes(fix.dropNote)) problems.push(`SET_FIXES ${id}: dropNote is "${fix.dropNote}"`);
     if (fix.setType !== undefined && fix.setType.trim() === "") problems.push(`SET_FIXES ${id}: the set type is empty`);
@@ -605,4 +613,18 @@ export async function loadNameFixes(file: string): Promise<NameFixes> {
 export function creditFullName(fixes: NameFixes, legacyId: string, word: string): string | undefined {
   const songId = Number(/^songs:(\d+):/.exec(legacyId)?.[1]);
   return fixes.creditFullNames.get(songId)?.get(word);
+}
+
+/**
+ * The join and leave dates of an old band membership (a `band_musicians` row), as date parts. The
+ * one read of these dates: the band members, the derived show lineups and the stress test all call
+ * it. For a band in MEMBERSHIP_MONTHS the day is dropped (year and month kept); a date with no
+ * month stays as it is.
+ */
+export function membershipDates(fixes: NameFixes, row: Row): { joined: PartialDateParts; left: PartialDateParts } {
+  const joined = dateParts(dateOf(row, "joined_date"));
+  const left = dateParts(dateOf(row, "left_date"));
+  if (!fixes.membershipMonths.has(Number(row.band_id))) return { joined, left };
+  const toMonth = (date: PartialDateParts): PartialDateParts => (date.month === null ? date : { ...date, day: null });
+  return { joined: toMonth(joined), left: toMonth(left) };
 }

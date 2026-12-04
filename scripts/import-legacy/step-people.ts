@@ -1,5 +1,6 @@
 import { bulk, newEntities, uniqueKey, type Ctx } from "./context.ts";
-import { bool, countryOf, dateOf, dateParts, isFestivalName, isUnknownName, isUnknownVenue, normalizeName, num, slugify, str, type Row } from "./rules.ts";
+import { membershipDates } from "./name-fixes.ts";
+import { bool, countryOf, dateOf, isFestivalName, isUnknownName, isUnknownVenue, normalizeName, num, slugify, str, type Row } from "./rules.ts";
 
 // Steps 2: people, bands and places (plan section 4: Musician and Contributor, Band and
 // BandMusician, Venue).
@@ -185,8 +186,7 @@ export async function importBands(ctx: Ctx): Promise<void> {
   const lineupIds = await bulk(ctx, "LINEUP_ENTRY", usable, async (batch) => {
     await ctx.db.lineupEntry.createMany({
       data: batch.map(({ item, id }) => {
-        const start = dateParts(dateOf(item, "joined_date"));
-        const end = dateParts(dateOf(item, "left_date"));
+        const { joined: start, left: end } = membershipDates(ctx.settings.nameFixes, item);
         return {
           id,
           bandId: ctx.bandByBand.get(Number(item.band_id)) as number,
