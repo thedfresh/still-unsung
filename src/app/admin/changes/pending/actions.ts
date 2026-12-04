@@ -18,13 +18,23 @@ const pageOf = (formData: FormData) => {
   return typeof id === "string" && /^[1-9][0-9]*$/.test(id) ? `/admin/changes/pending/${id}` : "/admin/changes/pending";
 };
 
+/** What the apply form shows after a refused apply: the reasons, in plain words. */
+export interface ApplyState {
+  messages: string[];
+}
+
+const NEW_PREVIEW = "Nothing was saved. The agent must make a new preview.";
+
 /**
  * Apply an agent's open preview from its page. Success goes to the Changes page, where the change
- * is the newest line; a refusal goes back to the preview's page, which says why.
+ * is the newest line. A refusal stays on the page and returns its reasons, then says the agent must
+ * make a new preview: the apply used the preview's token.
  */
-export async function applyPendingPreviewAction(formData: FormData): Promise<void> {
+export async function applyPendingPreviewAction(_previous: ApplyState, formData: FormData): Promise<ApplyState> {
   const result = await apply(formData);
-  redirect(result.ok && result.data.status === "saved" ? "/admin/changes" : pageOf(formData));
+  if (result.ok && result.data.status === "saved") redirect("/admin/changes");
+  const reasons = !result.ok ? [result.error.message] : "messages" in result.data ? result.data.messages : [];
+  return { messages: [...reasons, NEW_PREVIEW] };
 }
 
 /** Discard an agent's open preview. Nothing is saved; the page then reads it as discarded. */

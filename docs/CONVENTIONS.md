@@ -754,8 +754,13 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   (`src/components/admin/record-editor/use-record-draft.ts`); the show editor in `useShowDraft`. A
   draft keeps the record as it was read, with its `rev`: when the record is newer, the editor says
   so, and a save shows both versions. A good save clears the draft on the server (`draft` in
-  `SaveInput`). A draft of one edit (one change in the show editor) saves at once with
-  `saveAdminChanges`. A larger one opens the review step (`useServerReview`,
+  `SaveInput`), or keeps the `remainder` of the body when only some changes were ticked, so the
+  unticked changes are never lost. `useKeptDraft` marks a draft as held only after the server
+  says so; a failed keep shows one plain message (`problem`) and the next edit tries again. A
+  draft of one edit (one change in the show editor) saves at once with `saveAdminChanges`,
+  unless the preview changes an address (the readout's address line with a `was`): the save then
+  writes nothing and returns `{ status: "preview" }`, and the editor opens the review with it. A
+  record editor's form is locked while its review is open. A larger draft opens the review step (`useServerReview`,
   `ServerReviewPanel` in `src/components/admin/drafts/`): `previewAdminChanges` returns the
   server's preview as cards (`previewReadout` of `src/lib/data/changes/pending.ts`, the same cards
   as an agent's open preview), including a new address and the old one it forwards from, and Save

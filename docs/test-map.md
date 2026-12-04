@@ -468,6 +468,12 @@ Not built (left to later work). No rule to keep.
 | 3.8-b | A draft saved on one device loads on another. | `tests/e2e/admin-drafts.spec.ts` → "a draft started in one browser opens in another, for the same user" | e2e |
 | 3.8-c | The review step shows the server preview, a new address included; the apply writes exactly what it showed, and clears the draft (architecture 5). | `tests/db/review-step.test.ts` → "shows the server preview, a new address included, and the apply writes exactly what it showed" | db |
 | 3.8-d | The show editor keeps no container code: no parent, depth, nesting or container (item 148). | `src/lib/shows/flat-sets.test.ts` → "keeps no container code: no parent, depth, nesting or container in the editor" | unit |
+| 3.8-e | A partial save keeps the draft's remainder on the server; a full save clears the draft (HSA-323). | `tests/db/review-step.test.ts` → "keeps the remainder of a draft when only some changes saved, and clears it when all saved" | db |
+| 3.8-f | A draft that the server could not keep says so, and the next edit keeps it (HSA-323). | `tests/e2e/admin-drafts.spec.ts` → "a draft that the server could not keep says so, and the next edit keeps it" | e2e |
+| 3.8-g | The record editor's form is locked while the review is open, and Back to editing unlocks it (HSA-323). | `tests/e2e/admin-drafts.spec.ts` → "the form is locked while the review is open, and Back to editing unlocks it" | e2e |
+| 3.8-h | The admin's refused apply of an agent preview returns its reasons, and the page reads the preview as used (HSA-323). | `tests/db/pending-preview.test.ts` → "gives the reasons when the admin's apply of an agent preview is refused (HSA-323)" | db |
+| 3.8-i | Discarding an agent preview is one conditional write, and refuses a preview that is not open (HSA-323). | `tests/db/pending-preview.test.ts` → "discards an open preview in one write, and refuses to discard one that is not open (HSA-323)" | db |
+| 3.8-j | A save that changes an address returns its preview and writes nothing until the preview is applied (HSA-323). | `tests/db/review-step.test.ts` → "returns the preview of a save that changes an address, and writes nothing until it is applied" | db |
 
 ## 4.0 Lists and the page frame
 

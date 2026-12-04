@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Readout } from "@/lib/changes/readout";
-import { applyAdminPreview, previewAdminChanges } from "@/lib/data/changes/admin-save";
+import { applyAdminPreview, previewAdminChanges, saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { listChangesets } from "@/lib/data/changes/list";
 import { loadDraft, saveDraft } from "@/lib/data/drafts";
 import { getPrisma } from "@/lib/db";
@@ -47,6 +47,42 @@ describe("the review step (HSA-310)", () => {
     const applied = (await listChangesets()).changes.find((change) => change.id === saved.changesetId);
     expect(applied?.counts).toBe(review.readout.counts);
     expect(cardsOf(applied?.readoutData as Readout)).toEqual(cardsOf(review.readout));
+    expect(await loadDraft(admin, ref)).toBeNull();
+  });
+});
+
+describe("drafts and address changes keep unsaved work (HSA-323)", () => {
+  it("keeps the remainder of a draft when only some changes saved, and clears it when all saved", async () => {
+    const showId = await addShow({ slug: "1980-03-01", year: 1980, month: 3, day: 1 });
+    const ref = { kind: "show" as const, key: String(showId) };
+    await saveDraft(admin, ref, { v: 1, note: "two changes" });
+    const remainder = { v: 1, note: "the unticked change stays" };
+    const edits = [{ op: "update", type: "Show", id: showId, rev: 1, fields: { eventName: "Benefit" } }];
+
+    const first = await previewAdminChanges({ edits, evidence: { ownKnowledge: true }, draft: ref }, async () => admin);
+    if (first.status !== "preview") throw new Error(`no preview: ${JSON.stringify(first)}`);
+    expect((await applyAdminPreview({ token: first.token, draft: ref, remainder }, async () => admin)).status).toBe("saved");
+    expect(await loadDraft(admin, ref)).toEqual(remainder);
+
+    const more = [{ op: "update", type: "Show", id: showId, rev: 2, fields: { eventName: "Benefit night" } }];
+    expect((await saveAdminChanges({ edits: more, evidence: { ownKnowledge: true }, draft: ref }, async () => admin)).status).toBe("saved");
+    expect(await loadDraft(admin, ref)).toBeNull();
+  });
+
+  it("returns the preview of a save that changes an address, and writes nothing until it is applied", async () => {
+    const showId = await addShow({ slug: "1980-04-01", year: 1980, month: 4, day: 1 });
+    const ref = { kind: "show" as const, key: String(showId) };
+    await saveDraft(admin, ref, { v: 1, note: "a date change" });
+    const edits = [{ op: "update", type: "Show", id: showId, rev: 1, fields: { dateDay: 2 } }];
+
+    const result = await saveAdminChanges({ edits, evidence: { ownKnowledge: true }, draft: ref }, async () => admin);
+    if (result.status !== "preview") throw new Error(`no preview: ${JSON.stringify(result)}`);
+    expect(cardsOf(result.readout).flatMap((card) => card.fields).find((field) => field.name === "address")).toMatchObject({ now: expect.stringContaining("1980-04-02") });
+    expect((await db.show.findUniqueOrThrow({ where: { id: showId } })).dateDay).toBe(1);
+    expect(await loadDraft(admin, ref)).not.toBeNull();
+
+    expect((await applyAdminPreview({ token: result.token, draft: ref }, async () => admin)).status).toBe("saved");
+    expect((await db.show.findUniqueOrThrow({ where: { id: showId } })).dateDay).toBe(2);
     expect(await loadDraft(admin, ref)).toBeNull();
   });
 });

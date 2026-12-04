@@ -37,6 +37,8 @@ export interface RecordDraft<D> {
   stale: boolean;
   /** Keep the draft now, before a save. */
   flush: () => void;
+  /** One plain message while the server could not keep the draft; null otherwise. */
+  problem: string | null;
   /** Drop the draft and start again from the stored record. */
   discard: () => void;
 }
@@ -68,6 +70,7 @@ export function useRecordDraft<D>(kind: DraftKind, data: { id: number; rev: numb
     // A part of the record (a name, a member) has its own `rev`: compare the whole read too.
     stale: read.rev !== data.rev || JSON.stringify(read.base) !== JSON.stringify(data.draft),
     flush: keeper.flush,
+    problem: keeper.problem,
     discard: () => {
       keeper.discard();
       setRead({ base: data.draft, rev: data.rev });

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { resolve } from "@/lib/data/addresses";
-import { saveAdminChanges } from "@/lib/data/changes/admin-save";
+import { applyAdminPreview, saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { addUser } from "@/lib/data/users";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
@@ -31,10 +31,12 @@ async function makeShow(slug: string, year: number, month: number, day: number):
 /** Rename a band through the save. Its slug follows the name (HSA-299): "Second Name" gives `second-name`. */
 async function rename(id: number, name: string): Promise<void> {
   const band = await db.band.findUniqueOrThrow({ where: { id } });
-  const result = await saveAdminChanges(
+  let result = await saveAdminChanges(
     { edits: [{ op: "update", type: "Band", id, rev: band.rev, fields: { name } }], evidence: { ownKnowledge: true } },
     asAdmin,
   );
+  // A save that changes an address returns its preview (HSA-323); the editor's Save applies it.
+  if (result.status === "preview") result = await applyAdminPreview({ token: result.token }, asAdmin);
   expect(result.status).toBe("saved");
 }
 

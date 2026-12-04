@@ -1,17 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { discardDraftAction, saveDraftAction } from "@/app/admin/draft-action";
 import type { DraftRef } from "@/lib/validation/drafts";
 
 /** How long the editor waits after the last edit before it keeps the draft, in milliseconds. */
 const KEEP_DELAY = 400;
 
+/** What the editor says when the server could not keep the draft. */
+export const DRAFT_NOT_KEPT = "Your draft could not be kept on the server. Keep this page open. The editor tries again at your next edit.";
+
 export interface KeptDraft {
   /** Keep the latest state now, before a save, so the save's clear comes after it. */
   flush: () => void;
   /** Clear the kept draft now. */
   discard: () => void;
+  /** The server now holds this body (a save kept the remainder). Null when it holds no draft. */
+  held: (body: unknown) => void;
+  /** One plain message while the last keep failed; null otherwise. */
+  problem: string | null;
 }
 
 /**
@@ -21,20 +28,36 @@ export interface KeptDraft {
  * to the editor, so a draft started on one device opens on another. A good save clears it on
  * the server. Server Actions run one at a time, so a flush before a save is kept before the save
  * clears it.
+ *
+ * The draft counts as held only after the server says so. A failed keep leaves it unheld, so the
+ * next edit tries again, and `problem` carries one plain message for the editor to show.
  */
 export function useKeptDraft(ref: DraftRef, body: unknown, empty: boolean, kept: unknown): KeptDraft {
   // What the server holds now, as JSON; null when it holds no draft.
   const held = useRef<string | null>(kept === null || kept === undefined ? null : JSON.stringify(kept));
+  // The text of the keep that is on its way, so the same text is not sent twice.
+  const sending = useRef<string | null | undefined>(undefined);
+  const latest = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const next = useRef<() => void>(() => {});
+  const [problem, setProblem] = useState<string | null>(null);
   const { kind, key } = ref;
 
   const write = useCallback(
     (text: string | null, value: unknown) => {
-      if (text === held.current) return;
-      held.current = text;
-      if (text === null) void discardDraftAction({ ref: { kind, key } });
-      else void saveDraftAction({ ref: { kind, key }, body: value });
+      if (text === held.current || text === sending.current) return;
+      sending.current = text;
+      const turn = ++latest.current;
+      const sent = text === null ? discardDraftAction({ ref: { kind, key } }) : saveDraftAction({ ref: { kind, key }, body: value });
+      void sent
+        .then((result) => result.ok)
+        .catch(() => false)
+        .then((ok) => {
+          if (turn !== latest.current) return;
+          sending.current = undefined;
+          if (ok) held.current = text;
+          setProblem(ok ? null : DRAFT_NOT_KEPT);
+        });
     },
     [kind, key],
   );
@@ -64,5 +87,12 @@ export function useKeptDraft(ref: DraftRef, body: unknown, empty: boolean, kept:
       timer.current = null;
       write(null, null);
     },
+    held: (value) => {
+      latest.current += 1;
+      sending.current = undefined;
+      held.current = value === null || value === undefined ? null : JSON.stringify(value);
+      setProblem(null);
+    },
+    problem,
   };
 }

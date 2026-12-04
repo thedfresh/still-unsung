@@ -58,6 +58,7 @@ export function ShowEditor({ show, recent, kept }: { show: ShowEditData; recent:
         </div>
         <NotesSection />
         <div className="sticky bottom-0 z-10 flex flex-col gap-2 bg-paper text-ink">
+          {draft.draftProblem ? <Message tone="error">{draft.draftProblem}</Message> : null}
           <SaveProblems messages={draft.problems} conflicts={draft.conflicts} />
           {draft.reviewing && count > 0 ? (
             <ReviewPanel changes={draft.changes} ticked={draft.ticked} onToggle={draft.toggle} review={draft.review} onSave={draft.saveReviewed} onBack={draft.closeReview} />

@@ -33,15 +33,20 @@ function KeptNote({ draft, busy }: { draft: RecordDraft<unknown>; busy: boolean 
 /**
  * The frame of every record editor's form: the sections (children), the evidence, the messages and
  * the Save button. The draft is kept on the server (`useRecordDraft`), so it opens again on any
- * device. `build` gives the edits of the draft. A draft of one edit saves at once. A larger one
- * opens the review step: the server's preview of the edits, which Save then applies as it is.
+ * device. `build` gives the edits of the draft. A draft of one edit saves at once, unless it
+ * changes an address: the server then returns its preview. A larger one opens the review step:
+ * the server's preview of the edits, which Save then applies as it is. The form is locked while
+ * the review is open; Back to editing unlocks it.
  */
 export function EditorForm<D>({ draft, build, recent, children }: { draft: RecordDraft<D>; build: () => BuiltEdits; recent: RecentEvidence[]; children: ReactNode }) {
   const [problems, setProblems] = useState<string[]>([]);
   const [count, setCount] = useState(0);
-  const saver = useAdminSave(saveAdminChangesAction);
   const review = useServerReview();
+  // A save that changes an address writes nothing: its preview opens the review.
+  const saver = useAdminSave(saveAdminChangesAction, (made) => review.adopt(made, draft.ref));
   const busy = saver.pending || review.pending;
+  // The form is locked while the review is open, so Save applies exactly the preview shown.
+  const locked = review.readout !== null || review.pending;
 
   function save() {
     const built = build();
@@ -68,10 +73,15 @@ export function EditorForm<D>({ draft, build, recent, children }: { draft: Recor
         save();
       }}
     >
-      <KeptNote draft={draft as RecordDraft<unknown>} busy={busy} />
-      {children}
+      <fieldset disabled={locked} className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0">
+        <KeptNote draft={draft as RecordDraft<unknown>} busy={busy} />
+        {children}
+      </fieldset>
       <div className="sticky bottom-0 z-10 flex flex-col gap-2 bg-paper p-2 text-ink">
-        <EvidencePicker value={draft.evidence} onChange={draft.setEvidence} recent={recent} />
+        <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
+          <EvidencePicker value={draft.evidence} onChange={draft.setEvidence} recent={recent} />
+        </fieldset>
+        {draft.problem ? <Message tone="error">{draft.problem}</Message> : null}
         {problems.length > 0 ? (
           <Message tone="error">
             {problems.map((message) => (

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { formatPreview } from "@/lib/changes/preview-format";
 import { resolve } from "@/lib/data/addresses";
-import { saveAdminChanges } from "@/lib/data/changes/admin-save";
+import { applyAdminPreview, saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
@@ -23,7 +23,9 @@ const asAdmin = async (roles: readonly Role[]) => {
 
 /** Save the edits as the admin and return the changeset ID. */
 async function save(edits: unknown[]): Promise<number> {
-  const result = await saveAdminChanges({ edits, evidence: { ownKnowledge: true } }, asAdmin);
+  let result = await saveAdminChanges({ edits, evidence: { ownKnowledge: true } }, asAdmin);
+  // A save that changes an address returns its preview (HSA-323); the editor's Save applies it.
+  if (result.status === "preview") result = await applyAdminPreview({ token: result.token }, asAdmin);
   if (result.status !== "saved") throw new Error(`not saved: ${JSON.stringify(result)}`);
   return result.changesetId;
 }

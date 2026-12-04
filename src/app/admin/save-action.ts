@@ -12,6 +12,7 @@ const saveInput = z.object({
   evidence: z.unknown(),
   isPublic: z.boolean().optional(),
   draft: draftRefSchema.optional(),
+  remainder: z.unknown().optional(),
 });
 
 const save = defineAction({
@@ -28,7 +29,7 @@ const preview = defineAction({
 });
 
 const apply = defineAction({
-  input: z.object({ token: z.string().min(1).max(200), draft: draftRefSchema.optional() }),
+  input: z.object({ token: z.string().min(1).max(200), draft: draftRefSchema.optional(), remainder: z.unknown().optional() }),
   roles: ["ADMIN"],
   run: (input, user) => applyAdminPreview(input, async () => user),
 });
@@ -50,7 +51,7 @@ export async function previewAdminChangesAction(input: SaveInput): Promise<Actio
 }
 
 /** Apply the preview the review step showed. A good save clears the draft. */
-export async function applyAdminPreviewAction(input: { token: string; draft?: DraftRef }): Promise<ActionResult<SaveResult>> {
+export async function applyAdminPreviewAction(input: { token: string; draft?: DraftRef; remainder?: unknown }): Promise<ActionResult<SaveResult>> {
   return apply(input);
 }
 

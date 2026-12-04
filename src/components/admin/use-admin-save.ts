@@ -34,9 +34,10 @@ function messagesOf(result: ActionResult<{ status: string; messages?: string[] }
  * The state of one admin save: pending, messages and conflicts. Every edit form uses it, so no
  * form writes its own save logic. After a save the page refreshes and gives the form the new
  * `rev` (docs/CONVENTIONS.md, section 12). The action is the shared save, or the apply of the
- * preview that a review step showed.
+ * preview that a review step showed. `onPreview` takes the preview of a save that changes an
+ * address: the save writes nothing and the editor shows the review.
  */
-export function useAdminSave<I = SaveInput>(action: SaveAction<I>): AdminSave<I> {
+export function useAdminSave<I = SaveInput>(action: SaveAction<I>, onPreview?: (made: Extract<SaveResult, { status: "preview" }>) => void): AdminSave<I> {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [messages, setMessages] = useState<string[]>([]);
@@ -62,6 +63,8 @@ export function useAdminSave<I = SaveInput>(action: SaveAction<I>): AdminSave<I>
         onSaved?.();
         return;
       }
+      // A save that changes an address writes nothing: the editor opens the review with this preview.
+      if (result.ok && result.data.status === "preview" && onPreview) return onPreview(result.data);
       report(result);
     });
   };

@@ -76,9 +76,13 @@ const proposerOf = (changeset: Claimed): Actor => ({ id: changeset.userId, role:
  */
 export async function discardPreview(actor: Actor, changesetId: number): Promise<void> {
   if (actor.role !== "ADMIN") throw new AppError("forbidden");
-  const changeset = await claim(actor, { changesetId }, undefined);
-  // The expiry stays, so the page can tell a discard from an apply that did not finish.
-  await getPrisma().changeset.update({ where: { id: changeset.id }, data: { plan: Prisma.DbNull, previewExpiresAt: new Date() } });
+  // One conditional write: the token, the plan and the expiry change together, and only for an open
+  // preview. The expiry stays set, so the page can tell a discard from an apply that did not finish.
+  const dropped = await getPrisma().changeset.updateMany({
+    where: { id: changesetId, status: "PREVIEWED", previewToken: { not: null }, previewExpiresAt: { gte: new Date() } },
+    data: { previewToken: null, plan: Prisma.DbNull, previewExpiresAt: new Date() },
+  });
+  if (dropped.count !== 1) throw new AppError("not_found", GONE);
 }
 
 async function report(conflicts: VersionConflict[]): Promise<ConflictReport[]> {

@@ -78,9 +78,13 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
   // True from a good save until the page reads the stored show again.
   const [settling, setSettling] = useState(false);
   const saved = useRef<Saved | null>(null);
-  const form = useAdminSave(saveAdminChangesAction);
-  const review = useServerReview();
   const ref = useMemo(() => ({ kind: "show" as const, key: recordDraftKey(show.id) }), [show.id]);
+  const review = useServerReview();
+  // A save that changes an address writes nothing: the review opens on its preview.
+  const form = useAdminSave(saveAdminChangesAction, (made) => {
+    review.adopt(made, ref);
+    setReviewing(true);
+  });
 
   const changes = useMemo(() => buildChanges(docs.base, docs.work, show.setTypes, show.defaultWorkKindId, show.incompleteReasons), [docs, show.setTypes, show.defaultWorkKindId, show.incompleteReasons]);
   const marks = useMemo(() => marksOf(changes), [changes]);
@@ -113,10 +117,15 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
     setSettling(false);
   }, [show, setDocs]);
 
+  // The draft body that stays on the server when only some changes are ticked: the unticked
+  // changes are kept at once, before the page reads the stored show and rebases the draft.
+  const remainderOf = () => (changes.every((c) => ticked.has(c.key)) ? undefined : body);
+
   const afterSave = (keys: ReadonlySet<string>) => {
     const snapshot: Saved = { ...docs, changes, keys: new Set(keys), showAtSave: show };
     return () => {
       saved.current = snapshot;
+      if (remainderOf() !== undefined) keeper.held(body);
       setSettling(true);
     };
   };
@@ -160,10 +169,12 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
       if ("error" in sent) return setFormError(sent.error ?? null);
       setFormError(null);
       keeper.flush();
-      form.save({ ...sent, draft: ref }, afterSave(ticked));
+      form.save({ ...sent, draft: ref, remainder: remainderOf() }, afterSave(ticked));
     },
     /** Apply the preview the review shows. */
-    saveReviewed: () => review.apply(afterSave(ticked)),
+    saveReviewed: () => review.apply(afterSave(ticked), remainderOf()),
+    /** One plain message while the server could not keep the draft; null otherwise. */
+    draftProblem: keeper.problem,
     discard: () => {
       const stored = draftOfData(show);
       setDocs({ base: stored, work: stored });
