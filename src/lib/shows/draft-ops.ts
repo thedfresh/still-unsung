@@ -62,26 +62,15 @@ const withSegments = (doc: DraftDoc, setKey: string, change: (segments: DraftSeg
   sets: doc.sets.map((set) => (set.key === setKey ? { ...set, segments: change(set.segments) } : set)),
 });
 
-/** The index after the last descendant of the segment at `index`. */
-export function blockEnd(segments: DraftSegment[], index: number): number {
-  const inside = new Set([segments[index].key]);
-  let end = index + 1;
-  while (end < segments.length && segments[end].parentKey !== null && inside.has(segments[end].parentKey!)) {
-    inside.add(segments[end].key);
-    end += 1;
-  }
-  return end;
-}
-
-const siblingsOf = (segments: DraftSegment[], parentKey: string | null) => segments.filter((s) => s.parentKey === parentKey && !s.removed);
+/** The rows of a set that are not deleted. A set is a flat list (item 148). */
+export const liveRows = (segments: DraftSegment[]) => segments.filter((s) => !s.removed);
 
 export function addSegment(doc: DraftDoc, setKey: string, where: Placement, values: SegmentDraft, workLabel: string | null, extra: Partial<DraftSegment> = {}): DraftDoc {
   const { key, seq } = newKey(doc, "seg");
   const next = withSegments({ ...doc, seq }, setKey, (segments) => {
     const target = where.kind === "end" ? undefined : segments.findIndex((s) => s.key === where.key);
-    const parentKey = where.kind === "end" || target === undefined || target < 0 ? null : segments[target].parentKey;
-    const at = target === undefined || target < 0 ? segments.length : where.kind === "before" ? target : blockEnd(segments, target);
-    const segment: DraftSegment = { key, id: null, rev: 0, parentKey, sortKey: "", values, workLabel, ...extra };
+    const at = target === undefined || target < 0 ? segments.length : where.kind === "before" ? target : target + 1;
+    const segment: DraftSegment = { key, id: null, rev: 0, sortKey: "", values, workLabel, ...extra };
     return [...segments.slice(0, at), segment, ...segments.slice(at)];
   });
   return next;
@@ -90,33 +79,24 @@ export function addSegment(doc: DraftDoc, setKey: string, where: Placement, valu
 export const patchSegment = (doc: DraftDoc, setKey: string, key: string, patch: Partial<DraftSegment>): DraftDoc =>
   withSegments(doc, setKey, (segments) => replace(segments, key, patch));
 
-/** Take a segment with its children out of the list. Returns the block and what is left. */
-function takeBlock(segments: DraftSegment[], key: string) {
-  const at = segments.findIndex((s) => s.key === key);
-  const end = blockEnd(segments, at);
-  return { block: segments.slice(at, end), rest: [...segments.slice(0, at), ...segments.slice(end)] };
-}
-
-/** Move a segment one place up or down among its siblings. Its children go with it. */
+/** Move a segment one place up or down past the next live row of its set. */
 export function moveSegment(doc: DraftDoc, setKey: string, key: string, direction: -1 | 1): DraftDoc {
   return withSegments(doc, setKey, (segments) => {
+    const rows = liveRows(segments);
+    const other = rows[rows.findIndex((s) => s.key === key) + direction];
     const me = segments.find((s) => s.key === key);
-    if (!me) return segments;
-    const siblings = siblingsOf(segments, me.parentKey);
-    const other = siblings[siblings.findIndex((s) => s.key === key) + direction];
-    if (!other) return segments;
-    const { block, rest } = takeBlock(segments, key);
+    if (!me || !other) return segments;
+    const rest = segments.filter((s) => s.key !== key);
     const otherAt = rest.findIndex((s) => s.key === other.key);
-    const at = direction === -1 ? otherAt : blockEnd(rest, otherAt);
-    return [...rest.slice(0, at), { ...block[0], moved: true }, ...block.slice(1), ...rest.slice(at)];
+    const at = direction === -1 ? otherAt : otherAt + 1;
+    return [...rest.slice(0, at), { ...me, moved: true }, ...rest.slice(at)];
   });
 }
 
 /** Whether a segment is first or last in its set, for the buttons. */
 export function segmentSpots(segments: DraftSegment[], key: string): { first: boolean; last: boolean } {
-  const me = segments.find((s) => s.key === key);
-  const siblings = siblingsOf(segments, me?.parentKey ?? null);
-  return { first: siblings[0]?.key === key, last: siblings.at(-1)?.key === key };
+  const rows = liveRows(segments);
+  return { first: rows[0]?.key === key, last: rows.at(-1)?.key === key };
 }
 
 // --- Notes ---

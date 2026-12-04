@@ -62,7 +62,10 @@ test.describe("place and source editors", () => {
     await page.getByRole("button", { name: "Add a creator" }).click();
     await page.getByRole("textbox", { name: "Name of creator 1" }).fill("Test Writer");
     await expectCleanPage(page);
+    // Two edits: Save opens the review step, the server's preview, and its Save applies it.
     await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "What the save will do" })).toBeVisible();
+    await page.getByRole("button", { name: "Save 2 changes" }).click();
     await expect(page.getByRole("link", { name: /Undo/ }).first()).toBeVisible();
     await expect(page.getByRole("textbox", { name: /^Credit line/ })).toHaveValue("Courtesy of the test estate");
     await expect(page.getByRole("textbox", { name: "Name of creator 1" })).toHaveValue("Test Writer");

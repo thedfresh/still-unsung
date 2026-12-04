@@ -4361,6 +4361,58 @@
    },
    "entityKind": null
   },
+  "Draft": {
+   "delegate": "draft",
+   "table": "drafts",
+   "fields": {
+    "id": {
+     "type": "Int",
+     "required": true,
+     "list": false,
+     "hasDefault": true,
+     "isId": true
+    },
+    "userId": {
+     "type": "String",
+     "required": true,
+     "list": false,
+     "hasDefault": false,
+     "fk": "User"
+    },
+    "kind": {
+     "type": "String",
+     "required": true,
+     "list": false,
+     "hasDefault": false
+    },
+    "recordKey": {
+     "type": "String",
+     "required": true,
+     "list": false,
+     "hasDefault": false
+    },
+    "body": {
+     "type": "Json",
+     "required": true,
+     "list": false,
+     "hasDefault": false
+    },
+    "createdAt": {
+     "type": "DateTime",
+     "required": true,
+     "list": false,
+     "hasDefault": true
+    },
+    "updatedAt": {
+     "type": "DateTime",
+     "required": true,
+     "list": false,
+     "hasDefault": false,
+     "isUpdatedAt": true
+    }
+   },
+   "entityKind": null
+  },
   "WorkKind": {
    "delegate": "workKind",
    "table": "work_kinds",

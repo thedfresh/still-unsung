@@ -1,13 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import { AddRow, CARD, choiceOptions, patchRow, RemoveRow, SelectField, Section, TextField, type Update } from "@/components/admin/record-editor/controls";
-import { EditorForm } from "@/components/admin/record-editor/editor-form";
+import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { PanelSections } from "@/components/admin/record-editor/panel-sections";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { TextLink } from "@/components/admin/ui/components";
-import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { PlaceDraft, PlaceEditData, PlaceNameRow } from "@/lib/places/edit-types";
 import { buildPlaceEdits } from "@/lib/places/place-edits";
 
@@ -73,28 +71,27 @@ function Names({ draft, update, data }: Props) {
   );
 }
 
-function Form({ data, recent }: { data: PlaceEditData; recent: RecentEvidence[] }) {
-  const [draft, setDraft] = useState<PlaceDraft>(data.draft);
-  const props = { draft, update: setDraft, data };
+/** The place editor. */
+export function PlaceEditor(props: RecordEditorProps<PlaceEditData>) {
+  const { data } = props;
   return (
-    <EditorForm build={() => buildPlaceEdits(data.id, data.rev, data.draft, draft)} recent={recent}>
-      <Basics {...props} />
-      <Names {...props} />
-      <PanelSections {...props} />
-      <FactsSection data={data} record="place">
-        <FactList label="Places above this one" items={data.chain} empty="No place above this one." />
-        <FactList label="Places inside this one" items={data.inside} empty="No place is inside this one." />
-        <p>
-          <TextLink href={data.showsHref}>
-            {data.showCount} {data.showCount === 1 ? "show" : "shows"} here and inside, open the list
-          </TextLink>
-        </p>
-      </FactsSection>
-    </EditorForm>
+    <RecordEditor kind="place" {...props} build={(rev, base, work) => buildPlaceEdits(data.id, rev, base, work)}>
+      {(sections) => (
+        <>
+          <Basics {...sections} />
+          <Names {...sections} />
+          <PanelSections {...sections} />
+          <FactsSection data={data} record="place">
+            <FactList label="Places above this one" items={data.chain} empty="No place above this one." />
+            <FactList label="Places inside this one" items={data.inside} empty="No place is inside this one." />
+            <p>
+              <TextLink href={data.showsHref}>
+                {data.showCount} {data.showCount === 1 ? "show" : "shows"} here and inside, open the list
+              </TextLink>
+            </p>
+          </FactsSection>
+        </>
+      )}
+    </RecordEditor>
   );
-}
-
-/** The place editor. It starts over from the stored place after each save, so the form holds the new `rev` values. */
-export function PlaceEditor({ data, recent }: { data: PlaceEditData; recent: RecentEvidence[] }) {
-  return <Form key={JSON.stringify(data.draft) + data.rev} data={data} recent={recent} />;
 }

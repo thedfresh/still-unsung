@@ -36,7 +36,6 @@ export interface DraftSegment {
   key: string;
   id: number | null;
   rev: number;
-  parentKey: string | null;
   sortKey: string;
   values: SegmentDraft;
   workLabel: string | null;
@@ -80,7 +79,7 @@ export interface DraftSet {
   incompleteReasonId: number | null;
   /** A stored set the user deleted, with its rows. It stays in the list until the draft saves. */
   removed?: boolean;
-  /** In reading order: a container comes before its children. */
+  /** In order: a set is a flat list (item 148). */
   segments: DraftSegment[];
 }
 
@@ -140,8 +139,6 @@ export function draftOfData(data: ShowEditData): DraftDoc {
         key: `seg-${segment.id}`,
         id: segment.id,
         rev: segment.rev,
-        // A set is a flat list (item 148): no stored segment has a parent.
-        parentKey: null,
         sortKey: segment.sortKey,
         values: draftOfSegment(segment),
         workLabel: segment.workTitle,
@@ -222,20 +219,10 @@ export function newKey(doc: DraftDoc, kind: string): { key: string; seq: number 
   return { key: `${kind}-new${seq}`, seq };
 }
 
-/** The depth and the displayed number ("1", "1.1", "2") of each segment of a set. */
-export function numberSegments(segments: DraftSegment[]): Map<string, { depth: number; number: string }> {
-  const out = new Map<string, { depth: number; number: string }>();
-  const counts = new Map<string | null, number>();
-  const byKey = new Map(segments.map((s) => [s.key, s]));
+/** The displayed number ("1", "2") of each segment of a set. A set is a flat list (item 148). */
+export function numberSegments(segments: DraftSegment[]): Map<string, { number: string }> {
   // A deleted row has no number, and the rows after it close the gap.
-  for (const segment of segments.filter((s) => !s.removed)) {
-    const parent = segment.parentKey !== null && byKey.has(segment.parentKey) ? segment.parentKey : null;
-    const count = (counts.get(parent) ?? 0) + 1;
-    counts.set(parent, count);
-    const above = parent === null ? null : out.get(parent);
-    out.set(segment.key, { depth: above ? above.depth + 1 : 0, number: above ? `${above.number}.${count}` : String(count) });
-  }
-  return out;
+  return new Map(segments.filter((s) => !s.removed).map((segment, index) => [segment.key, { number: String(index + 1) }]));
 }
 
 // --- Changes ---

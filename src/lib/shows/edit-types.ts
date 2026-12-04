@@ -10,9 +10,7 @@ export interface EditSegment {
   id: number;
   rev: number;
   sortKey: string;
-  /** How deep it sits: 0 for a top-level segment. */
-  depth: number;
-  /** The position as shown: "1", "1.1", "2". */
+  /** The position as shown: "1", "2". A set is a flat list (item 148). */
   number: string;
   workId: number | null;
   workTitle: string | null;
@@ -61,7 +59,7 @@ export interface EditSet {
   band: EditChoice | null;
   /** Why the setlist is incomplete, or null when nothing is claimed. */
   incompleteReasonId: number | null;
-  /** In reading order: a container comes before its children. */
+  /** In order. */
   segments: EditSegment[];
 }
 

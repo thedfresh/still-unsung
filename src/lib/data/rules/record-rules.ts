@@ -69,3 +69,17 @@ export function linkedSourceRefusal(type: string, before: Record<string, unknown
   if (changed.length === 0) return null;
   return `this source is linked to Zotero, so its title and date are read-only (${changed.join(", ")}). Change them in Zotero.`;
 }
+
+/**
+ * Rule 22 for a source's creators (item 108): the save never adds, changes or removes a creator of
+ * a source linked to Zotero, by the admin or by an agent. A creator has no version number, so a
+ * change is a create and a delete: the save checks the values of a create and the stored row of a
+ * delete (`rows`). Null when the edit may go ahead.
+ */
+export async function linkedCreatorRefusal(db: RuleDb, type: string, rows: Array<Record<string, unknown> | null>): Promise<string | null> {
+  if (type !== "SourceCreator") return null;
+  const sourceIds = rows.map((row) => row?.sourceId).filter((id): id is number => typeof id === "number");
+  if (sourceIds.length === 0) return null;
+  const linked = await db.source.findFirst({ where: { id: { in: sourceIds }, zoteroKey: { not: null } }, select: { id: true } });
+  return linked ? `Source ${linked.id} is linked to Zotero, so its creators are read-only. Change them in Zotero.` : null;
+}

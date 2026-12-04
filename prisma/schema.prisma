@@ -1717,6 +1717,7 @@ model User {
   authenticators Authenticator[]
   changesets    Changeset[]
   agentTokens   AgentToken[]
+  drafts        Draft[]
 
   @@map("users")
 }
@@ -1797,6 +1798,26 @@ model AgentToken {
 
   @@index([userId])
   @@map("agent_tokens")
+}
+
+/// An editor's unsaved work, kept on the server (architecture 3.8; Q14): one per person per
+/// record, so it follows the curator from one device to another. A save or a discard clears it.
+/// Not content: it has no entity row, makes no changeset, and no reader or agent sees it.
+model Draft {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The editor: show, work, person, band, place or source.
+  kind      String
+  /// The record's id, or a temporary key for a record not yet made.
+  recordKey String
+  /// The editor's state: the records as it read them, each with its `rev`, and the work not yet saved.
+  body      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, kind, recordKey])
+  @@map("drafts")
 }
 
 // =============================================================================

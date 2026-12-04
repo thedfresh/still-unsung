@@ -1,0 +1,78 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useKeptDraft } from "@/components/admin/drafts/use-kept-draft";
+import { OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
+import { recordDraftKey, type DraftKind, type DraftRef } from "@/lib/validation/drafts";
+
+/** What the server keeps of a record editor's draft. */
+interface KeptRecordDraft<D> {
+  v: 1;
+  /** The record as the draft read it: the edits carry its `rev`. */
+  rev: number;
+  base: D;
+  work: D;
+  evidence: EvidenceChoice;
+}
+
+function keptOf<D>(kept: unknown): KeptRecordDraft<D> | null {
+  if (kept === null || typeof kept !== "object") return null;
+  const value = kept as Partial<KeptRecordDraft<D>>;
+  return value.v === 1 && typeof value.rev === "number" && value.base !== undefined && value.work !== undefined && value.evidence ? (value as KeptRecordDraft<D>) : null;
+}
+
+export interface RecordDraft<D> {
+  ref: DraftRef;
+  /** What the form shows. */
+  work: D;
+  setWork: (change: (draft: D) => D) => void;
+  /** The record as the draft read it, and its `rev`: the edits are built against them. */
+  base: D;
+  rev: number;
+  evidence: EvidenceChoice;
+  setEvidence: (choice: EvidenceChoice) => void;
+  /** True when the page opened a kept draft with a change in it. */
+  restored: boolean;
+  /** True when the stored record is newer than the draft. A save then shows both versions. */
+  stale: boolean;
+  /** Keep the draft now, before a save. */
+  flush: () => void;
+  /** Drop the draft and start again from the stored record. */
+  discard: () => void;
+}
+
+/**
+ * The draft of a record editor (work, person, band, place, source), kept on the server through
+ * the one draft hook. A kept draft opens as it was left, against the record as it was read; when
+ * the record changed since, the editor says so before the review (architecture 3.8).
+ */
+export function useRecordDraft<D>(kind: DraftKind, data: { id: number; rev: number; draft: D }, kept: unknown): RecordDraft<D> {
+  const [start] = useState(() => keptOf<D>(kept));
+  const [read, setRead] = useState(() => ({ base: start?.base ?? data.draft, rev: start?.rev ?? data.rev }));
+  const [work, setWork] = useState<D>(start?.work ?? data.draft);
+  const [evidence, setEvidence] = useState<EvidenceChoice>(start?.evidence ?? OWN_KNOWLEDGE);
+  const [restored, setRestored] = useState(start !== null);
+  const ref = useMemo(() => ({ kind, key: recordDraftKey(data.id) }), [kind, data.id]);
+  const body = useMemo<KeptRecordDraft<D>>(() => ({ v: 1, rev: read.rev, base: read.base, work, evidence }), [read, work, evidence]);
+  const empty = JSON.stringify(work) === JSON.stringify(read.base);
+  const keeper = useKeptDraft(ref, body, empty, kept);
+  return {
+    ref,
+    work,
+    setWork,
+    base: read.base,
+    rev: read.rev,
+    evidence,
+    setEvidence,
+    restored: restored && !empty,
+    // A part of the record (a name, a member) has its own `rev`: compare the whole read too.
+    stale: read.rev !== data.rev || JSON.stringify(read.base) !== JSON.stringify(data.draft),
+    flush: keeper.flush,
+    discard: () => {
+      keeper.discard();
+      setRead({ base: data.draft, rev: data.rev });
+      setWork(data.draft);
+      setRestored(false);
+    },
+  };
+}

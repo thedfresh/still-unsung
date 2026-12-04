@@ -1,7 +1,11 @@
 import type { Evidence } from "@/lib/validation/content";
 import { showValue } from "@/lib/changes/labels";
-import { applyChanges } from "@/lib/data/changes/apply";
-import { previewChanges, type PreviewConflict } from "@/lib/data/changes/preview";
+import type { Readout } from "@/lib/changes/readout";
+import { applyChanges, applyPreviewById, type ApplyResult } from "@/lib/data/changes/apply";
+import { previewReadout } from "@/lib/data/changes/pending";
+import { previewChanges, type PreviewConflict, type PreviewResult } from "@/lib/data/changes/preview";
+import { discardDraft } from "@/lib/data/drafts";
+import type { DraftRef } from "@/lib/validation/drafts";
 import { describeChangeEvidence, EVIDENCE_INCLUDE } from "@/lib/data/changes/list";
 import { getPrisma } from "@/lib/db";
 import type { CurrentUser, Role } from "@/lib/roles";
@@ -31,7 +35,12 @@ export interface SaveInput {
   edits: unknown;
   evidence: unknown;
   isPublic?: boolean;
+  /** The editor's draft that a good save clears (architecture 3.8). */
+  draft?: DraftRef;
 }
+
+/** The review step: the server's preview of the draft, ready to apply with its token. */
+export type ReviewResult = { status: "preview"; token: string; changesetId: number; readout: Readout } | Exclude<SaveResult, { status: "saved" }>;
 
 /** Loaded on first use, so database tests need no Next.js or Auth.js runtime. */
 async function requireAdmin(roles: readonly Role[]): Promise<CurrentUser> {
@@ -60,7 +69,7 @@ function conflictMessage(c: SaveConflict): string {
 }
 
 /** `others` are the other problems of the same save, for example a missing list value. */
-function conflictResult(list: PreviewConflict[], others: string[] = []): SaveResult {
+function conflictResult(list: PreviewConflict[], others: string[] = []): Extract<SaveResult, { status: "conflict" }> {
   const conflicts = list.map(describeConflict);
   return { status: "conflict", messages: [...conflicts.map(conflictMessage), ...others], conflicts };
 }
@@ -72,20 +81,64 @@ function conflictResult(list: PreviewConflict[], others: string[] = []): SaveRes
  * nothing and returns both versions. A refusal comes back as plain messages, never as a
  * database error.
  */
-export async function saveAdminChanges(
-  input: SaveInput,
-  /** Who may save. Tests pass a fixed user; the default reads the request. */
-  getUser: (roles: readonly Role[]) => Promise<CurrentUser> = requireAdmin,
-): Promise<SaveResult> {
+export async function saveAdminChanges(input: SaveInput, getUser: GetUser = requireAdmin): Promise<SaveResult> {
+  const made = await adminPreview(input, getUser);
+  if (!("token" in made)) return made;
+  return finishApply(made.user, await applyChanges(made.user, made.token), input.draft);
+}
+
+/** Who may save. Tests pass a fixed user; the default reads the request. */
+type GetUser = (roles: readonly Role[]) => Promise<CurrentUser>;
+
+type Made = { user: CurrentUser; preview: PreviewResult; token: string; changesetId: number };
+
+/** The admin's preview of the edits, with its token; or why it cannot be applied. */
+async function adminPreview(input: SaveInput, getUser: GetUser): Promise<Made | Exclude<SaveResult, { status: "saved" }>> {
   const user = await getUser(["ADMIN"]);
   const preview = await previewChanges(user, input);
+  const problem = previewProblem(preview);
+  if (problem || !preview.token || preview.changesetId === null) return problem ?? { status: "blocked", messages: ["Nothing was saved."] };
+  return { user, preview, token: preview.token, changesetId: preview.changesetId };
+}
+
+/** Why a preview cannot be applied, in words for the form; null when it can. */
+function previewProblem(preview: PreviewResult): Exclude<SaveResult, { status: "saved" }> | null {
   // The preview lists one warning per conflict after the other problems: report every problem at once.
   if (preview.conflicts.length > 0) return conflictResult(preview.conflicts, preview.warnings.slice(0, preview.warnings.length - preview.conflicts.length));
   if (!preview.token) return { status: "blocked", messages: preview.warnings.length > 0 ? preview.warnings : ["Nothing was saved."] };
-  const result = await applyChanges(user, preview.token);
-  if (result.ok) return { status: "saved", changesetId: result.changesetId };
+  return null;
+}
+
+/** The result of an apply in words for the form. A good save clears the editor's draft. */
+async function finishApply(user: CurrentUser, result: ApplyResult, draft: DraftRef | undefined): Promise<SaveResult> {
+  if (result.ok) {
+    if (draft) await discardDraft(user, draft);
+    return { status: "saved", changesetId: result.changesetId };
+  }
   if (result.reason === "blocked") return { status: "blocked", messages: result.messages };
   return conflictResult(result.conflicts.map((c) => ({ record: c.record, expectedRev: c.expectedRev, current: c.current, proposed: c.proposed })));
+}
+
+/**
+ * The review step of an editor (architecture 5): the server's preview of the draft's edits, the
+ * same preview that the apply then commits. Nothing is written but the stored preview.
+ */
+export async function previewAdminChanges(input: SaveInput, getUser: GetUser = requireAdmin): Promise<ReviewResult> {
+  const made = await adminPreview(input, getUser);
+  if (!("token" in made)) return made;
+  return { status: "preview", token: made.token, changesetId: made.changesetId, readout: await previewReadout(made.preview.items) };
+}
+
+/** Apply the preview that the review step showed. */
+export async function applyAdminPreview(input: { token: string; draft?: DraftRef }, getUser: GetUser = requireAdmin): Promise<SaveResult> {
+  const user = await getUser(["ADMIN"]);
+  return finishApply(user, await applyChanges(user, input.token), input.draft);
+}
+
+/** The admin applies an agent's open preview from its page, in place of the agent. */
+export async function applyPendingPreview(changesetId: number, getUser: GetUser = requireAdmin): Promise<SaveResult> {
+  const user = await getUser(["ADMIN"]);
+  return finishApply(user, await applyPreviewById(user, changesetId), undefined);
 }
 
 export interface RecentEvidence {

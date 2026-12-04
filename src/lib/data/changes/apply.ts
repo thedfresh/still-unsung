@@ -34,22 +34,51 @@ export type ApplyResult =
 
 const GONE = "This preview token is unknown, already used or expired. Make a new preview.";
 
-/**
- * Claim a preview token. The claim is committed on its own, so a token works once even when the
- * apply then fails: a stale preview is dead and the agent makes a new one.
- */
-async function claim(userId: string, token: string, isPublic: boolean | undefined) {
+type Claimed = NonNullable<Awaited<ReturnType<ReturnType<typeof getPrisma>["changeset"]["findUnique"]>>>;
+
+/** The open preview, by its token or (for the admin) by its number; null when there is none. */
+async function findOpen(by: { token: string } | { changesetId: number }): Promise<Claimed | null> {
   const db = getPrisma();
-  const hash = hashToken(token);
-  const changeset = await db.changeset.findUnique({ where: { previewToken: hash } });
-  const live = changeset && changeset.userId === userId && changeset.status === "PREVIEWED" && changeset.plan !== null;
-  if (!live || !changeset.previewExpiresAt || changeset.previewExpiresAt.getTime() < Date.now()) throw new AppError("not_found", GONE);
-  const claimed = await db.changeset.updateMany({
-    where: { id: changeset.id, previewToken: hash, status: "PREVIEWED" },
+  const changeset =
+    "token" in by ? await db.changeset.findUnique({ where: { previewToken: hashToken(by.token) } }) : await db.changeset.findUnique({ where: { id: by.changesetId } });
+  const live = changeset && changeset.status === "PREVIEWED" && changeset.previewToken !== null && changeset.plan !== null;
+  if (!live || !changeset.previewExpiresAt || changeset.previewExpiresAt.getTime() < Date.now()) return null;
+  return changeset;
+}
+
+/**
+ * Claim an open preview. The claim is committed on its own, so a preview applies once even when
+ * the apply then fails: a stale preview is dead and its maker makes a new one. A token works only
+ * for its own user; the admin may also claim any open preview by its number (an agent's proposal,
+ * architecture 3.8).
+ */
+async function claim(actor: Actor, by: { token: string } | { changesetId: number }, isPublic: boolean | undefined): Promise<Claimed> {
+  const changeset = await findOpen(by);
+  const allowed = "token" in by ? changeset?.userId === actor.id : actor.role === "ADMIN";
+  if (!changeset || !allowed) throw new AppError("not_found", GONE);
+  const claimed = await getPrisma().changeset.updateMany({
+    where: { id: changeset.id, previewToken: changeset.previewToken, status: "PREVIEWED" },
     data: { previewToken: null, ...(isPublic === undefined ? {} : { isPublic }) },
   });
   if (claimed.count !== 1) throw new AppError("not_found", GONE);
   return changeset;
+}
+
+/**
+ * Who proposed a preview, with the limits of its path: an agent's proposal keeps the agent's
+ * limits when the admin applies it.
+ */
+const proposerOf = (changeset: Claimed): Actor => ({ id: changeset.userId, role: changeset.path === "MCP" ? "AGENT" : "ADMIN" });
+
+/**
+ * Discard an open preview without applying it: the admin's "Discard" on an agent's proposal.
+ * Its token and edits are dropped; the row stays, read as discarded.
+ */
+export async function discardPreview(actor: Actor, changesetId: number): Promise<void> {
+  if (actor.role !== "ADMIN") throw new AppError("forbidden");
+  const changeset = await claim(actor, { changesetId }, undefined);
+  // The expiry stays, so the page can tell a discard from an apply that did not finish.
+  await getPrisma().changeset.update({ where: { id: changeset.id }, data: { plan: Prisma.DbNull, previewExpiresAt: new Date() } });
 }
 
 async function report(conflicts: VersionConflict[]): Promise<ConflictReport[]> {
@@ -61,10 +90,19 @@ async function report(conflicts: VersionConflict[]): Promise<ConflictReport[]> {
  * record changed since the preview, nothing is written and both versions are returned.
  */
 export async function applyChanges(actor: Actor, token: string, isPublic?: boolean): Promise<ApplyResult> {
-  const changeset = await claim(actor.id, token, isPublic);
+  return applyClaimed(await claim(actor, { token }, isPublic));
+}
+
+/** The admin applies an open preview by its number: an agent's proposal, reviewed in the admin. */
+export async function applyPreviewById(actor: Actor, changesetId: number): Promise<ApplyResult> {
+  return applyClaimed(await claim(actor, { changesetId }, undefined));
+}
+
+async function applyClaimed(changeset: Claimed): Promise<ApplyResult> {
+  const proposer = proposerOf(changeset);
   // The plan of an undo names the changeset to undo; any other plan is a list of edits.
   const undoOf = undoTargetOf(changeset.plan);
-  const edits = undoOf === null ? parseEdits(changeset.plan, writePathOf(actor)) : [];
+  const edits = undoOf === null ? parseEdits(changeset.plan, writePathOf(proposer)) : [];
   // A change to the import rules page is never public, even when the apply call says so.
   if (await touchesRulesPage(getPrisma(), edits)) {
     await getPrisma().changeset.update({ where: { id: changeset.id }, data: { isPublic: false } });
@@ -75,7 +113,7 @@ export async function applyChanges(actor: Actor, token: string, isPublic?: boole
     return await getPrisma().$transaction(async (tx) => {
       let items;
       if (undoOf !== null) {
-        items = await undoItems(tx, undoOf, actor);
+        items = await undoItems(tx, undoOf, proposer);
       } else {
         const messages = [...(await findRulesPageRefusals(tx, edits)), ...(await findMissingListValues(tx, edits))];
         if (messages.length > 0) return { ok: false as const, reason: "blocked" as const, messages };

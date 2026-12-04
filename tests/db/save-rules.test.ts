@@ -160,6 +160,14 @@ describe("the save rules (architecture 3.2)", () => {
     await takes([update({ otherNames: ["Invented notebook"] })]);
   });
 
+  // A creator has no version number, so a change is a create and a delete: refusing both refuses every change.
+  it("rule 22: refuses to add, change or delete a creator of a source linked to Zotero", async () => {
+    const stored = await db.sourceCreator.create({ data: { sourceId, position: 1, name: "Invented Writer", creatorType: "author" } });
+    const words = "linked to Zotero, so its creators are read-only";
+    await refuses([{ op: "create", type: "SourceCreator", fields: { sourceId, position: 2, name: "Other Writer", creatorType: "author" } }], words);
+    await refuses([{ op: "delete", type: "SourceCreator", id: stored.id }], words);
+  });
+
   it("says a rule the database holds in plain words", async () => {
     const showId = await addShow({ slug: "1982-01-01", year: 1982, month: 1, day: 1 });
     const bandId = (await db.band.create({ data: { id: await entity("BAND"), name: "Invented Band" } })).id;

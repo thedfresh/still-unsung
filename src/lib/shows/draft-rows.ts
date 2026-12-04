@@ -127,10 +127,10 @@ export function rowBefore(doc: DraftDoc, setKey: string, key: string): string | 
   return at > 0 ? segments[at - 1].key : null;
 }
 
-/** Take out a blank new row. A row with a title, a stored row or a row with children stays. */
+/** Take out a blank new row. A row with a title or a stored row stays. */
 export function removeBlankRow(doc: DraftDoc, setKey: string, key: string): DraftDoc {
   const set = doc.sets.find((s) => s.key === setKey);
   const segment = set?.segments.find((s) => s.key === key);
-  if (!set || !segment || rowState(segment) !== "blank" || set.segments.some((s) => s.parentKey === key)) return doc;
+  if (!set || !segment || rowState(segment) !== "blank") return doc;
   return { ...doc, sets: doc.sets.map((s) => (s.key === setKey ? { ...s, segments: s.segments.filter((x) => x.key !== key) } : s)) };
 }

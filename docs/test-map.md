@@ -349,6 +349,7 @@ so that the copy detector finds no new copy.
 | 21 | A list value in use cannot be deleted. | `tests/db/admin-lists.test.ts` → "counts the records that use a value, and refuses to delete it with a plain message" | db |
 | 22b | A source linked to Zotero keeps its date. | `tests/db/save-rules.test.ts` → "rule 22: refuses a change to the date of a source linked to Zotero" | db |
 | 22 | A source linked to Zotero keeps its title. | `tests/db/agent-changes.test.ts` → "refuses to change the title of a linked source" | db |
+| 22c | A source linked to Zotero keeps its creators: the save adds none and deletes none, for the admin and the agent (HSA-310). | `tests/db/save-rules.test.ts` → "rule 22: refuses to add, change or delete a creator of a source linked to Zotero" | db |
 | 23a | An agent writes only the content tables, and may add a list value. | `src/lib/content-access.test.ts` → "lets the tools create exactly the writable group and the lists" | unit |
 | 23b | An agent cannot change or delete a list value. | `src/lib/content-access.test.ts` → "refuses a change or delete of a list value, and allows a delete of a content record" | unit |
 | 23c | An agent cannot write a field marked `AGENT-READ-ONLY`. | `src/lib/visibility/private-fields.test.ts` → "holds every field the schema marks AGENT-READ-ONLY, and the agent's tools refuse exactly those" | unit |
@@ -365,6 +366,7 @@ so that the copy detector finds no new copy.
 |---|---|---|---|
 | 3.3-a | A preview that is never applied expires; an applied one reads as applied. | `tests/db/pending-preview.test.ts` → "reads an expired preview as expired and an applied one as applied, and lists neither" | db |
 | 3.3-b | Items keep record IDs as plain values, so history outlives a deleted record. | `tests/db/agent-changes.test.ts` → "reads a delete on the Changes page" | db |
+| 3.3-c | The admin applies an agent's open preview, which stays the agent's change, or discards it, which then saves nothing; an agent cannot discard (HSA-310). | `tests/db/pending-preview.test.ts` → "lets the admin apply an agent's open preview, and discard another, which then saves nothing" | db |
 
 ## 3.4 Undo
 
@@ -445,7 +447,9 @@ Not built (left to later work). No rule to keep.
 | # | Rule | Kept test | Level |
 |---|---|---|---|
 | 3.8-a | A draft that is out of date shows as a conflict before the review step. | `tests/db/show-editor.test.ts` → "lets the editor change a show that an MCP edit changed, and sees an MCP edit made after the draft began as a conflict" | db |
-| 3.8-b | A draft saved on one device loads on another. | — | |
+| 3.8-b | A draft saved on one device loads on another. | `tests/e2e/admin-drafts.spec.ts` → "a draft started in one browser opens in another, for the same user" | e2e |
+| 3.8-c | The review step shows the server preview, a new address included; the apply writes exactly what it showed, and clears the draft (architecture 5). | `tests/db/review-step.test.ts` → "shows the server preview, a new address included, and the apply writes exactly what it showed" | db |
+| 3.8-d | The show editor keeps no container code: no parent, depth, nesting or container (item 148). | `src/lib/shows/flat-sets.test.ts` → "keeps no container code: no parent, depth, nesting or container in the editor" | unit |
 
 ## 4.0 Lists and the page frame
 

@@ -14,7 +14,6 @@ const segment = (id: number, sortKey: string, extra: Partial<EditSegment> = {}):
   id,
   rev: 1,
   sortKey,
-  depth: 0,
   number: String(id),
   workId: null,
   workTitle: `Song ${id}`,

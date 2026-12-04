@@ -22,7 +22,6 @@ interface Props {
   setKey: string;
   segment: DraftSegment;
   number: string;
-  depth: number;
   /** The row runs into the next one, or the one before runs into it: the bar on its left shows. */
   inSegue: boolean;
 }
@@ -85,10 +84,10 @@ function OpenedRow({ setKey, segment, name, onDone }: { setKey: string; segment:
 /**
  * One segment of a set, as one row: its number, the title field, the chips for what differs from
  * the default, the segue button and, under it, the lyrics line. A tick box and a handle start the
- * row. Up, down, delete and one menu end it. The opened row (an inline form) is below. Children
- * are indented. A row is also a place to drop a dragged row: on its top half or its bottom half.
+ * row. Up, down, delete and one menu end it. The opened row (an inline form) is below. A row is
+ * also a place to drop a dragged row: on its top half or its bottom half.
  */
-export function SegmentRow({ setKey, segment, number, depth, inSegue }: Props) {
+export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
   const { update, marks, pending } = useEditor();
   const tools = useRowTools();
   const [editing, setEditing] = useState(false);
@@ -101,7 +100,7 @@ export function SegmentRow({ setKey, segment, number, depth, inSegue }: Props) {
   const lyrics = lyricsLine(segment.facts?.lyrics);
   const summary = values.summary.trim();
   return (
-    <li id={`segment-${segment.key}`} style={{ marginInlineStart: `${depth * 1.25}rem` }} className="list-none">
+    <li id={`segment-${segment.key}`} className="list-none">
       <article
         className={`${SECTION_CARD} ${markClass(mark)} flex gap-2 ${hover === "before" ? "border-t-4 border-t-gold-darker" : hover === "after" ? "border-b-4 border-b-gold-darker" : ""}`}
         aria-label={name}

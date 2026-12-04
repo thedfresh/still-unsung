@@ -32,7 +32,7 @@ export const SAVE_RULES: readonly SaveRule[] = [
   { number: 19, text: "No place sits inside itself; a place keeps a name; a name a show uses cannot be removed.", reads: ["Place"], check: placeTree, heldBy: "the database refuses to delete a name a show uses" },
   { number: 20, text: "A note is attached to at least one record.", reads: ["Note"], check: noteAttached },
   { number: 21, text: "A list value in use cannot be deleted.", reads: [], heldBy: "the save (findAttached) and the database (every link refuses a delete)" },
-  { number: 22, text: "A source linked to Zotero keeps its title and date as Zotero gave them.", reads: [], heldBy: "the save (linkedSourceRefusal); its creators are not written by the save" },
+  { number: 22, text: "A source linked to Zotero keeps its title, creators and date as Zotero gave them.", reads: [], heldBy: "the save (linkedSourceRefusal for the title and date, linkedCreatorRefusal for the creators)" },
   { number: 23, text: "An agent cannot change users, tokens, changesets, a read-only field or a list value, cannot merge, and sends about 50 edits a call.", reads: [], heldBy: "the edits (parseEdits, content-access, MAX_EDITS)" },
 ];
 

@@ -56,7 +56,6 @@ export function orderSegments(rows: SegmentRow[]): EditSegment[] {
     id: row.id,
     rev: row.rev,
     sortKey: row.sortKey,
-    depth: 0,
     number: String(index + 1),
     workId: row.workId,
     workTitle: row.work?.title ?? null,

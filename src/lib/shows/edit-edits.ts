@@ -44,7 +44,7 @@ export function draftOfShow(show: ShowEditData): ShowDraft {
 
 export const textOrNull = (text: string) => (text.trim() === "" ? null : text.trim());
 
-/** Where a new segment goes: the end of the set, or before or after a segment (a set has no nesting, item 148). */
+/** Where a new segment goes: the end of the set, or before or after a segment (a set is a flat list, item 148). */
 export type Placement = { kind: "end" } | { kind: "before"; key: string } | { kind: "after"; key: string };
 
 export function parsePlacement(value: string): Placement {
