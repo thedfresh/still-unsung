@@ -4,7 +4,8 @@ import type { Readout } from "@/lib/changes/readout";
 import { applyChanges, applyPreviewById, type ApplyResult } from "@/lib/data/changes/apply";
 import { previewReadout } from "@/lib/data/changes/pending";
 import { previewChanges, type PreviewConflict, type PreviewResult } from "@/lib/data/changes/preview";
-import { discardDraft } from "@/lib/data/drafts";
+import { discardDraft, saveDraft } from "@/lib/data/drafts";
+import { AppError } from "@/lib/errors";
 import type { DraftRef } from "@/lib/validation/drafts";
 import { describeChangeEvidence, EVIDENCE_INCLUDE } from "@/lib/data/changes/list";
 import { getPrisma } from "@/lib/db";
@@ -25,6 +26,8 @@ export interface SaveConflict {
 
 export type SaveResult =
   | { status: "saved"; changesetId: number }
+  /** Nothing was written yet: the save changes an address, so the editor shows the review first (architecture 5). */
+  | { status: "preview"; token: string; changesetId: number; readout: Readout }
   /** Nothing was written because a record changed. `messages` is plain text for the form. */
   | { status: "conflict"; messages: string[]; conflicts: SaveConflict[] }
   /** Nothing was written for another reason, for example a missing list value. */
@@ -37,10 +40,15 @@ export interface SaveInput {
   isPublic?: boolean;
   /** The editor's draft that a good save clears (architecture 3.8). */
   draft?: DraftRef;
+  /**
+   * The draft body that stays when only some changes were saved. A good save keeps it in place
+   * of the draft, so the changes not ticked are never lost. Without it, a good save clears the draft.
+   */
+  remainder?: unknown;
 }
 
 /** The review step: the server's preview of the draft, ready to apply with its token. */
-export type ReviewResult = { status: "preview"; token: string; changesetId: number; readout: Readout } | Exclude<SaveResult, { status: "saved" }>;
+export type ReviewResult = Extract<SaveResult, { status: "preview" }> | Exclude<SaveResult, { status: "saved" | "preview" }>;
 
 /** Loaded on first use, so database tests need no Next.js or Auth.js runtime. */
 async function requireAdmin(roles: readonly Role[]): Promise<CurrentUser> {
@@ -84,7 +92,15 @@ function conflictResult(list: PreviewConflict[], others: string[] = []): Extract
 export async function saveAdminChanges(input: SaveInput, getUser: GetUser = requireAdmin): Promise<SaveResult> {
   const made = await adminPreview(input, getUser);
   if (!("token" in made)) return made;
-  return finishApply(made.user, await applyChanges(made.user, made.token), input.draft);
+  // A change of an address is never applied unseen: return the preview, and the editor opens the review.
+  const readout = await previewReadout(made.preview.items);
+  if (changesAddress(readout)) return { status: "preview", token: made.token, changesetId: made.changesetId, readout };
+  return finishApply(made.user, await applyChanges(made.user, made.token), input.draft, input.remainder);
+}
+
+/** True when a card moves a record from one address to another (the readout's address line, with a `was`). */
+function changesAddress(readout: Readout): boolean {
+  return readout.groups.some((group) => group.cards.some((card) => card.fields.some((field) => field.name === "address" && field.was !== undefined)));
 }
 
 /** Who may save. Tests pass a fixed user; the default reads the request. */
@@ -93,7 +109,7 @@ type GetUser = (roles: readonly Role[]) => Promise<CurrentUser>;
 type Made = { user: CurrentUser; preview: PreviewResult; token: string; changesetId: number };
 
 /** The admin's preview of the edits, with its token; or why it cannot be applied. */
-async function adminPreview(input: SaveInput, getUser: GetUser): Promise<Made | Exclude<SaveResult, { status: "saved" }>> {
+async function adminPreview(input: SaveInput, getUser: GetUser): Promise<Made | Exclude<SaveResult, { status: "saved" | "preview" }>> {
   const user = await getUser(["ADMIN"]);
   const preview = await previewChanges(user, input);
   const problem = previewProblem(preview);
@@ -102,17 +118,31 @@ async function adminPreview(input: SaveInput, getUser: GetUser): Promise<Made | 
 }
 
 /** Why a preview cannot be applied, in words for the form; null when it can. */
-function previewProblem(preview: PreviewResult): Exclude<SaveResult, { status: "saved" }> | null {
+function previewProblem(preview: PreviewResult): Exclude<SaveResult, { status: "saved" | "preview" }> | null {
   // The preview lists one warning per conflict after the other problems: report every problem at once.
   if (preview.conflicts.length > 0) return conflictResult(preview.conflicts, preview.warnings.slice(0, preview.warnings.length - preview.conflicts.length));
   if (!preview.token) return { status: "blocked", messages: preview.warnings.length > 0 ? preview.warnings : ["Nothing was saved."] };
   return null;
 }
 
-/** The result of an apply in words for the form. A good save clears the editor's draft. */
-async function finishApply(user: CurrentUser, result: ApplyResult, draft: DraftRef | undefined): Promise<SaveResult> {
+/**
+ * Clear the editor's draft after a good save, or keep the remainder when only some changes
+ * saved. The apply is committed by now, so a draft that cannot be kept never fails the save:
+ * the old draft stays.
+ */
+async function settleDraft(user: CurrentUser, draft: DraftRef, remainder: unknown): Promise<void> {
+  if (remainder === undefined || remainder === null) return discardDraft(user, draft);
+  try {
+    await saveDraft(user, draft, remainder);
+  } catch (err) {
+    if (!(err instanceof AppError)) throw err;
+  }
+}
+
+/** The result of an apply in words for the form. A good save clears the editor's draft, or keeps the remainder. */
+async function finishApply(user: CurrentUser, result: ApplyResult, draft: DraftRef | undefined, remainder?: unknown): Promise<SaveResult> {
   if (result.ok) {
-    if (draft) await discardDraft(user, draft);
+    if (draft) await settleDraft(user, draft, remainder);
     return { status: "saved", changesetId: result.changesetId };
   }
   if (result.reason === "blocked") return { status: "blocked", messages: result.messages };
@@ -130,9 +160,9 @@ export async function previewAdminChanges(input: SaveInput, getUser: GetUser = r
 }
 
 /** Apply the preview that the review step showed. */
-export async function applyAdminPreview(input: { token: string; draft?: DraftRef }, getUser: GetUser = requireAdmin): Promise<SaveResult> {
+export async function applyAdminPreview(input: { token: string; draft?: DraftRef; remainder?: unknown }, getUser: GetUser = requireAdmin): Promise<SaveResult> {
   const user = await getUser(["ADMIN"]);
-  return finishApply(user, await applyChanges(user, input.token), input.draft);
+  return finishApply(user, await applyChanges(user, input.token), input.draft, input.remainder);
 }
 
 /** The admin applies an agent's open preview from its page, in place of the agent. */

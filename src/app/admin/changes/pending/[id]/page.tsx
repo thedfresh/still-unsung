@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { applyPendingPreviewAction, discardPendingPreviewAction } from "@/app/admin/changes/pending/actions";
+import { discardPendingPreviewAction } from "@/app/admin/changes/pending/actions";
 import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
+import { PendingApplyForm } from "@/components/admin/pending-apply-form";
 import { ReadoutView } from "@/components/admin/readout-view";
 import { Button, Message, TextLink } from "@/components/admin/ui/components";
 import { getPendingPreview, type PendingPreview } from "@/lib/data/changes/pending";
@@ -46,12 +47,7 @@ function Status({ preview }: { preview: PendingPreview }) {
 function Decide({ id, canApply }: { id: number; canApply: boolean }) {
   return (
     <div className="flex flex-wrap gap-2">
-      {canApply ? (
-        <form action={applyPendingPreviewAction}>
-          <input type="hidden" name="changesetId" value={id} />
-          <Button type="submit">Apply this change</Button>
-        </form>
-      ) : null}
+      {canApply ? <PendingApplyForm id={id} /> : null}
       <form action={discardPendingPreviewAction}>
         <input type="hidden" name="changesetId" value={id} />
         <Button type="submit" variant="danger">

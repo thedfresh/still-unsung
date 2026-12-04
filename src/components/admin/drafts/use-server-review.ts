@@ -26,8 +26,13 @@ export interface ServerReview {
   conflicts: ReturnType<typeof useAdminSave>["conflicts"];
   /** Ask the server for the preview of these edits. A newer ask replaces an older one. */
   open: (input: SaveInput) => void;
-  /** Apply the preview shown: exactly what the cards say, as one change. */
-  apply: (onSaved?: () => void) => void;
+  /** Show a preview that a save returned in place of writing (it changes an address). */
+  adopt: (made: { token: string; changesetId: number; readout: Readout }, draft?: DraftRef) => void;
+  /**
+   * Apply the preview shown: exactly what the cards say, as one change. `remainder` is the draft
+   * body that stays when only some changes are ticked.
+   */
+  apply: (onSaved?: () => void, remainder?: unknown) => void;
   close: () => void;
 }
 
@@ -71,11 +76,16 @@ export function useServerReview(): ServerReview {
         if (!made) applier.report(result);
       });
     },
-    apply: (onSaved) => {
+    adopt: (made, draft) => {
+      applier.clear();
+      asked.current += 1;
+      show({ token: made.token, changesetId: made.changesetId, readout: made.readout, draft, spent: false });
+    },
+    apply: (onSaved, remainder) => {
       const sent = current.current;
       if (!sent || sent.spent) return;
       show({ ...sent, spent: true });
-      applier.save({ token: sent.token, draft: sent.draft }, () => {
+      applier.save({ token: sent.token, draft: sent.draft, remainder }, () => {
         show(null);
         onSaved?.();
       });
