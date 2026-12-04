@@ -59,6 +59,7 @@ npx playwright install chromium
 | `npm run dev` | Development server on http://localhost:3000 |
 | `npm run build` | Type check, lint, copy detector, then production build. Any type error, lint warning or new copied code fails it |
 | `npm run copies` | The copy detector alone (jscpd against its baseline; `docs/CONVENTIONS.md`, *Guardrails*) |
+| `npm run icons` | Build the favicon and app icons from the SVG sources in `design/icons/`. Never edit the generated files by hand |
 | `npm run start` | Serve the production build |
 | `npm test` | Unit, component, then database tests. Same as `npm run test:unit`, `npm run test:component` and `npm run test:db` |
 | `npm run test:unit` | Unit tests only. No database needed |
