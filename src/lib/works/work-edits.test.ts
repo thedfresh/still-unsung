@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { CreditRow, NoteRow, WorkDraft } from "./edit-types";
+import type { NoteRow } from "@/lib/records/edit-types";
+import type { CreditRow, WorkDraft } from "./edit-types";
 import { buildWorkEdits, nameLists } from "./work-edits";
 
 const date = { year: "", month: "", day: "", endYear: "", endMonth: "", endDay: "", asWritten: "", certainty: "CONFIRMED" };

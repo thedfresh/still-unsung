@@ -155,7 +155,7 @@ export const config = { matcher: [
     "/admin/shows/:id",
     "/admin/shows/:id/edit",
     "/admin/:kind(works|people|bands|places)/:id",
-    "/admin/works/:id/edit",
+    "/admin/:kind(works|people|bands)/:id/edit",
     "/admin/changes/pending/:id",
     "/admin/lists/:list",
     "/shows/:slug",

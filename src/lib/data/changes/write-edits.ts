@@ -15,6 +15,7 @@ import { databaseWords } from "@/lib/data/rules/database-words";
 import { linkedSourceRefusal } from "@/lib/data/rules/record-rules";
 import { saveScope } from "@/lib/data/rules/save-scope";
 import { fillPlaceName } from "@/lib/data/rules/show-rules";
+import { HUNTER_KEY, isHunterKey } from "@/lib/people/hunter";
 import { delegateOf, labelRow, readRow, type Tx } from "@/lib/data/changes/rows";
 
 export interface AppliedItem {
@@ -127,6 +128,20 @@ async function syncBacklinks(tx: Tx, type: string, row: Row): Promise<void> {
   if (type === "GuidePage") await rewriteBacklinks(tx, { fromGuidePageId: row.id as number }, String(row.body ?? ""));
 }
 
+/**
+ * Robert Hunter's key never changes, and no other person takes it: the counting rules and the
+ * import find him by it (`src/lib/people/hunter.ts`). Every path refuses it: admin, agent and undo.
+ */
+function checkHunterKey(index: number, before: Row | null, values: Record<string, unknown>): void {
+  if (!("key" in values) || before === null) return;
+  const was = String(before.key);
+  const now = String(values.key);
+  if (was === now) return;
+  if (isHunterKey(was) || isHunterKey(now)) {
+    throw new AppError("invalid_input", `Edit ${index}: the key "${HUNTER_KEY}" is Robert Hunter's and cannot change or move to another person. The counting rules and the import find him by it.`);
+  }
+}
+
 async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Record<string, unknown>): Promise<AppliedItem> {
   const info = modelInfo(edit.type);
   const entityFlag = usesEntityPublicFlag(edit.type);
@@ -160,6 +175,7 @@ async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
   const before = await readRow(tx, edit.type, id);
   const linked = linkedSourceRefusal(edit.type, before, values);
   if (linked) throw new AppError("invalid_input", `Edit ${index}: ${linked}`);
+  if (edit.type === "Person") checkHunterKey(index, before, values);
   const entityFlag = usesEntityPublicFlag(edit.type);
   const { isPublic, pageText, ...others } = values;
   const columns = entityFlag ? others : values;

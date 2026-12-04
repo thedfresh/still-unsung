@@ -1,0 +1,95 @@
+/**
+ * What every record editor reads and what its form holds for the parts they share: the choice
+ * lists, the shared panel (page text, public mark, notes, citations, outside IDs, references) and
+ * the partial date. Plain values: no database, no React.
+ */
+
+export interface Choice {
+  id: number;
+  label: string;
+}
+
+/** A row that exists in the database, or is new (`id` null). `removed` marks it for deletion. */
+export interface Stored {
+  key: string;
+  id: number | null;
+  rev: number;
+  removed: boolean;
+}
+
+export interface NoteRow extends Stored {
+  /** The attachment of the note to this record; null for a new note. */
+  attachmentId: number | null;
+  body: string;
+  /** Whether readers see the note. */
+  publicMark: boolean;
+  /** How many other records use the same note. An edit changes it there too. */
+  alsoAttachedTo: number;
+}
+
+export interface CitationRow extends Stored {
+  /** Empty: the whole record. */
+  aspect: string;
+  kind: "source" | "recording" | "contributor";
+  /** The ID of the source, recording or contributor, as typed. */
+  target: string;
+  targetLabel: string;
+  place: string;
+  note: string;
+}
+
+export interface ExternalIdRow extends Stored {
+  linkSystemId: number;
+  value: string;
+}
+
+export interface ReferenceRow extends Stored {
+  /** The `entities` ID the reference points at, as typed. */
+  target: string;
+  targetLabel: string;
+  referenceKindId: number;
+  certainty: string;
+  note: string;
+}
+
+/** A partial date, written, in the shared shape (items 57, 93). */
+export interface DateText {
+  year: string;
+  month: string;
+  day: string;
+  endYear: string;
+  endMonth: string;
+  endDay: string;
+  asWritten: string;
+  certainty: string;
+}
+
+/** The two fields of the record's own `entities` row that the shared panel edits. */
+export interface PanelFields {
+  pageText: string;
+  /** Whether readers see the record. */
+  publicMark: boolean;
+}
+
+/** The part of every editor's draft that the shared panel edits. */
+export interface PanelDraft {
+  fields: PanelFields;
+  notes: NoteRow[];
+  citations: CitationRow[];
+  externalIds: ExternalIdRow[];
+  references: ReferenceRow[];
+}
+
+/** The lists the shared panel picks from, and what it shows and does not change. */
+export interface PanelData {
+  linkSystems: Choice[];
+  referenceKinds: Choice[];
+  /** The aspects a citation of this kind of record may name, as stored value and words. */
+  aspects: Array<[string, string]>;
+  /** The record's old public addresses. Read-only. */
+  oldAddresses: string[];
+  /** Links in notes and guide pages that point at the record, as text. Read-only. */
+  backlinks: string[];
+  /** The changes that touched the record, newest first. Read-only; each may be undone. */
+  changes: Array<{ changesetId: number; summary: string; when: string; action: string }>;
+}

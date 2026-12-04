@@ -53,3 +53,12 @@ export function isPublicNote<T extends { isPublic: boolean }>(note: T | null | u
 export const publicMarkOf = (record: { isPublic: boolean }): boolean => record.isPublic;
 
 export const publicMarkField = (mark: boolean): { isPublic: boolean } => ({ isPublic: mark });
+
+/** Select the mark and the page text of a record's own `entities` row, for an editor's shared panel (HSA-313). */
+export const PANEL_ENTITY_SELECT = { isPublic: true, pageText: true } as const;
+
+/** The panel's two fields, from the row that `PANEL_ENTITY_SELECT` read. */
+export const panelFieldsOf = (entity: { isPublic: boolean; pageText: string | null }): { pageText: string; publicMark: boolean } => ({
+  pageText: entity.pageText ?? "",
+  publicMark: publicMarkOf(entity),
+});
