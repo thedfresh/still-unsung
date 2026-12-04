@@ -1,5 +1,6 @@
 import { isHunterKey } from "@/lib/people/hunter";
-import { memberCovers, type LineupEntryFact, type LineupPlace } from "@/lib/membership/lineup";
+import type { LineupEntryFact } from "@/lib/membership/lineup";
+import { entryRole, membersOn, type BandOf } from "@/lib/membership/members";
 import { recordCard, showDateLine, showLabelOf } from "@/lib/data/labels";
 import { singersForSegment, type ShowSingerContext } from "@/lib/data/membership/show-singers";
 import type { CitationKindRow, LineupRow, MentionRow, WrittenAboutRow } from "./show-more-queries";
@@ -40,13 +41,8 @@ export function factOf(row: LineupRow): LineupEntryFact {
 
 /** An exception entry (show, set or segment): absent, or a member or guest by the hand override or by the members. */
 function exceptionLine(row: LineupRow, memberIds: Set<number>): PublicLineupLine {
-  if (row.absent) return line(row, "absent");
-  const override = row.memberOverride === "MEMBER" ? "member" : row.memberOverride === "GUEST" ? "guest" : null;
-  return line(row, override ?? (memberIds.has(row.personId) ? "member" : "guest"));
+  return line(row, entryRole(row, memberIds));
 }
-
-/** A band as the lineup rules read it. */
-export type BandOf = Pick<LineupPlace, "bandId" | "isHunterBand">;
 
 export interface ShowLineup {
   show: PublicLineupLine[];
@@ -61,8 +57,7 @@ export interface ShowLineup {
  * and segment entries are exceptions, listed where they apply.
  */
 export function buildLineup(rows: LineupRow[], date: PublicDateParts, showBand: BandOf, setBands: ReadonlyMap<number, BandOf> = new Map()): ShowLineup {
-  const membersOf = (band: BandOf) =>
-    rows.filter((row) => row.bandId !== null && row.bandId === band.bandId && !row.absent && memberCovers(factOf(row), { isHunterBand: band.isHunterBand, date }));
+  const membersOf = (band: BandOf) => membersOn(rows, factOf, band, date);
   const members = membersOf(showBand);
   const memberIds = new Set(members.map((row) => row.personId));
   // A set with its own band takes its members from that band, not the show's.

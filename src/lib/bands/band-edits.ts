@@ -1,7 +1,7 @@
 import type { Edit } from "@/lib/shows/edit-edits";
 import { panelEdits, panelValues } from "@/lib/records/panel-edits";
 import { changedFields, dateParts, orNull, type BuiltEdits } from "@/lib/records/edit-values";
-import { instrumentEdits } from "@/lib/records/instrument-edits";
+import { entryCreateEdits, entryDeleteEdits, entryUpdateEdits } from "@/lib/records/lineup-entry-edits";
 import type { BandDraft, MemberRow } from "./edit-types";
 
 /**
@@ -36,15 +36,12 @@ function memberEdits(bandId: number, base: BandDraft, draft: BandDraft, problems
       if (row.removed) return;
       const fields = memberValues(bandId, row, index, problems);
       if (!fields) return;
-      edits.push({ op: "create", type: "LineupEntry", ref: row.key, fields });
-      edits.push(...instrumentEdits("LineupInstrument", "lineupEntryId", { ref: row.key }, [], row.instruments));
+      edits.push(...entryCreateEdits(row.key, fields, row.instruments));
     } else if (old && row.removed) {
-      edits.push(...instrumentEdits("LineupInstrument", "lineupEntryId", row.id, old.instruments, []));
-      edits.push({ op: "delete", type: "LineupEntry", id: row.id, rev: old.rev });
+      edits.push(...entryDeleteEdits(row.id, old.rev, old.instruments));
     } else if (old) {
       const fields = changedFields(memberValues(bandId, row, index, problems) ?? {}, memberValues(bandId, old, index, []) ?? {});
-      if (Object.keys(fields).length > 0) edits.push({ op: "update", type: "LineupEntry", id: row.id, rev: old.rev, fields });
-      edits.push(...instrumentEdits("LineupInstrument", "lineupEntryId", row.id, old.instruments, row.instruments));
+      edits.push(...entryUpdateEdits(row.id, old.rev, fields, old.instruments, row.instruments));
     }
   });
   return edits;

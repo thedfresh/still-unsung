@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { draftOfData, staleSince, type DraftDoc } from "./draft";
+import { buildChanges } from "./draft-changes";
+import { addGuest, entryOfPerson, fillLineup, patchEntry, removeEntry, toggleAbsent } from "./draft-lineup";
+import type { ShowEditData } from "./edit-types";
+
+const instruments = [{ id: 1, label: "Guitar" }, { id: 2, label: "Bass" }];
+const stored = { id: 70, rev: 3, personId: 9, personName: "Test Player", absent: true, sings: false, certainty: "CONFIRMED", instruments: [] };
+const show = (over: Partial<ShowEditData> = {}): ShowEditData => ({
+  id: 1, rev: 1, title: "Show", year: 1980, month: 1, day: 2, dateAsWritten: null, place: null, placeNameId: null, billedAs: null, band: { id: 5, label: "Band" }, status: "TOOK_PLACE",
+  bill: [], lineup: [stored], lineupBands: [], instruments,
+  sets: [{ id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "Set", band: null, incompleteReasonId: null, lineup: [], segments: [] }],
+  notes: [], setTypes: [{ id: 1, label: "Set" }], incompleteReasons: [], defaultWorkKindId: null, publicHref: null, legacy: null,
+  ...over,
+});
+const base = (): DraftDoc => draftOfData(show());
+const build = (work: DraftDoc) => buildChanges(base(), work, [{ id: 1, label: "Set" }], null, [], instruments);
+
+describe("the lineup of the draft", () => {
+  it("takes a stored absent entry back on a click, and puts it again on the next", () => {
+    const person = { id: 9, label: "Test Player" };
+    const taken = toggleAbsent(base(), "show", person);
+    expect(taken.lineup[0].removed).toBe(true);
+    expect(build(taken)[0]).toMatchObject({ kind: "removed", edits: [{ op: "delete", type: "LineupEntry", id: 70, rev: 3 }] });
+    expect(toggleAbsent(taken, "show", person).lineup[0].removed).toBe(false);
+    expect(build(toggleAbsent(taken, "show", person))).toEqual([]);
+  });
+
+  it("switches a stored present entry to absent and back, with no change and no delete", () => {
+    const present = { ...stored, absent: false, sings: true, instruments: [{ instrumentId: 1, id: 500 }, { instrumentId: 2, id: 501 }] };
+    const doc = draftOfData(show({ lineup: [present] }));
+    const person = { id: 9, label: "Test Player" };
+    const out = toggleAbsent(doc, "show", person);
+    expect(out.lineup[0]).toMatchObject({ absent: true, removed: false });
+    const back = toggleAbsent(out, "show", person);
+    expect(back.lineup[0]).toMatchObject({ absent: false, removed: false });
+    expect(buildChanges(doc, back, [{ id: 1, label: "Set" }], null, [], instruments)).toEqual([]);
+    // Instruments compared as a set: the same picks in another order are no change.
+    const turned = patchEntry(doc, "show", doc.lineup[0].key, { instruments: [...doc.lineup[0].instruments].reverse() });
+    expect(buildChanges(doc, turned, [{ id: 1, label: "Set" }], null, [], instruments)).toEqual([]);
+  });
+
+  it("marks a member absent with a new show-level entry, and drops it on a second click", () => {
+    const person = { id: 11, label: "Other Player" };
+    const absent = toggleAbsent(base(), "show", person);
+    const [change] = build(absent);
+    expect(change.kind).toBe("new");
+    expect(change.edits).toEqual([{ op: "create", type: "LineupEntry", ref: "lu-new1", fields: { showId: 1, personId: 11, absent: true, sings: false, certainty: "CONFIRMED" } }]);
+    expect(build(toggleAbsent(absent, "show", person))).toEqual([]);
+  });
+
+  it("copies the default instruments into a guest, and lets the user change them", () => {
+    const guest = addGuest(base(), "show", { id: 12, label: "Guest Player" }, [1]);
+    expect(guest.lineup[1].instruments).toEqual([{ instrumentId: 1, id: null }]);
+    const changed = patchEntry(guest, "show", "lu-new1", { instruments: [{ instrumentId: 2, id: null }], sings: true, certainty: "PROBABLE" });
+    const [change] = build(changed);
+    expect(change.edits).toEqual([
+      { op: "create", type: "LineupEntry", ref: "lu-new1", fields: { showId: 1, personId: 12, absent: false, sings: true, certainty: "PROBABLE" } },
+      { op: "create", type: "LineupInstrument", fields: { lineupEntryId: { ref: "lu-new1" }, instrumentId: 2 } },
+    ]);
+    expect(change.lines.map((line) => line.field)).toEqual(["Person", "At", "Instruments", "Sings", "How sure"]);
+    expect(entryOfPerson(removeEntry(changed, "show", "lu-new1"), "show", 12)).toBeUndefined();
+  });
+
+  it("puts a set-level entry on a new set behind the set's own change", () => {
+    const work = base();
+    const withSet = { ...work, sets: [...work.sets, { key: "set-new1", id: null, rev: 0, position: 0, setTypeId: 1, band: null, incompleteReasonId: null, segments: [], lineup: [] }] };
+    const changes = build(addGuest(withSet, "set-new1", { id: 12, label: "Guest Player" }, []));
+    const entry = changes.find((c) => c.key.startsWith("lu-"))!;
+    expect(entry.needs).toEqual(["set-new1"]);
+    expect(entry.edits[0]).toMatchObject({ fields: { setId: { ref: "set-new1" }, personId: 12 } });
+  });
+
+  it("writes a set-level entry on a stored set with the set's ID", () => {
+    const [change] = build(addGuest(base(), "set-20", { id: 12, label: "Guest Player" }, []));
+    expect(change.title).toBe("Also at set 1: Guest Player");
+    expect(change.edits[0]).toMatchObject({ fields: { setId: 20, personId: 12 } });
+  });
+
+  it("opens a draft kept before the lineup existed, with the lineup filled from the stored show", () => {
+    const old = base() as Partial<DraftDoc> & Omit<DraftDoc, "lineup">;
+    delete old.lineup;
+    const oldSets = old.sets!.map((set) => ({ ...set, lineup: undefined }));
+    const filled = fillLineup({ ...old, sets: oldSets as never }, draftOfData(show({ lineup: [stored] })));
+    expect(filled.lineup).toHaveLength(1);
+    expect(filled.sets[0].lineup).toEqual([]);
+  });
+
+  it("counts a changed lineup entry as a change since the draft began", () => {
+    const later = draftOfData(show({ lineup: [{ ...stored, rev: 4 }] }));
+    expect(staleSince(base(), later)).toMatchObject({ lineup: 1 });
+    expect(staleSince(base(), base())).toBeNull();
+  });
+});

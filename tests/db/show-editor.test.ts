@@ -11,6 +11,7 @@ import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
 import { draftOfData, editsOf, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
+import { addGuest, patchEntry, removeEntry, toggleAbsent } from "@/lib/shows/draft-lineup";
 import { addBill, addNote, addSegment, addSet, patchSegment, removeNote } from "@/lib/shows/draft-ops";
 import { BLANK_SEGMENT } from "@/lib/shows/edit-edits";
 import { resetDatabase } from "../support/reset-database";
@@ -39,7 +40,7 @@ const open = async () => draftOfData(await load());
  * shared admin save. The save must make exactly one changeset.
  */
 async function save(base: DraftDoc, work: DraftDoc, only?: string[]) {
-  const changes = buildChanges(base, work, await setTypes());
+  const changes = buildChanges(base, work, await setTypes(), null, [], (await load()).instruments);
   const keys = new Set(only ?? changes.map((c) => c.key));
   const bad = changes.find((c) => c.error);
   if (bad) throw new Error(bad.error);
@@ -88,6 +89,78 @@ describe("bill and notes", () => {
     expect((await load()).notes).toHaveLength(0);
     expect(await db.note.count({ where: { id: note.noteId } })).toBe(1);
     expect(await db.noteAttachment.count({ where: { noteId: note.noteId, entityId: bandId } })).toBe(1);
+  });
+});
+
+describe("the lineup of the show and of a set", () => {
+  const person = async (name: string, key: string) => {
+    const entity = await db.entity.create({ data: { kind: "PERSON" } });
+    await db.person.create({ data: { id: entity.id, name, key } });
+    return entity.id;
+  };
+  const entryOf = async (data: { bandId?: number; personId: number; dateYear?: number }) => {
+    const entity = await db.entity.create({ data: { kind: "LINEUP_ENTRY" } });
+    return db.lineupEntry.create({ data: { id: entity.id, ...data } });
+  };
+
+  it("reads the band's members on the show's date, with their instruments or defaults, and not those off the dates", async () => {
+    const guitar = await db.instrument.findFirstOrThrow({ orderBy: { id: "asc" } });
+    const bass = await db.instrument.findFirstOrThrow({ orderBy: { id: "desc" } });
+    const [ann, ben, cy] = [await person("Ann Member", "ann-member"), await person("Ben Member", "ben-member"), await person("Cy Gone", "cy-gone")];
+    await db.personInstrument.create({ data: { personId: ben, instrumentId: bass.id } });
+    const annEntry = await entryOf({ bandId, personId: ann, dateYear: 1970 });
+    await db.lineupInstrument.create({ data: { lineupEntryId: annEntry.id, instrumentId: guitar.id } });
+    await entryOf({ bandId, personId: ben, dateYear: 1975 });
+    await entryOf({ bandId, personId: cy, dateYear: 1960 }).then((e) => db.lineupEntry.update({ where: { id: e.id }, data: { dateEndYear: 1965 } }));
+    await db.show.update({ where: { id: showId }, data: { bandId } });
+    const data = await load();
+    const members = data.lineupBands.find((b) => b.id === bandId)!.members;
+    expect(members.map((m) => [m.name, m.instruments])).toEqual([["Ann Member", [guitar.displayName]], ["Ben Member", [bass.displayName]]]);
+    expect(data.lineup).toEqual([]);
+  });
+
+  it("saves an absence and a guest with instruments in one changeset, and reads them back", async () => {
+    const guitar = await db.instrument.findFirstOrThrow({ orderBy: { id: "asc" } });
+    const [ann, guest] = [await person("Ann Member", "ann-member"), await person("Gus Guest", "gus-guest")];
+    await entryOf({ bandId, personId: ann, dateYear: 1970 });
+    await db.show.update({ where: { id: showId }, data: { bandId } });
+    const base = await open();
+    const work = addGuest(toggleAbsent(base, "show", { id: ann, label: "Ann Member" }), "show", { id: guest, label: "Gus Guest" }, [guitar.id]);
+    const instruments = (await load()).instruments;
+    const changes = buildChanges(base, patchEntry(work, "show", "lu-new2", { sings: true, certainty: "PROBABLE" }), await setTypes(), null, [], instruments);
+    expect(changes.map((c) => c.kind)).toEqual(["new", "new"]);
+    const before = await db.changeset.count();
+    const result = await saveAdminChanges({ edits: editsOf(changes, new Set(changes.map((c) => c.key))), evidence: own }, asAdmin);
+    expect(result.status, JSON.stringify(result)).toBe("saved");
+    expect(await db.changeset.count()).toBe(before + 1);
+    const stored = (await load()).lineup;
+    expect(stored.map((e) => [e.personName, e.absent, e.sings, e.certainty, e.instruments.map((i) => i.instrumentId)])).toEqual([
+      ["Ann Member", true, false, "CONFIRMED", []],
+      ["Gus Guest", false, true, "PROBABLE", [guitar.id]],
+    ]);
+    // A second click takes the absence back; removing the guest deletes the entry and its instruments.
+    const again = await open();
+    const back = removeEntry(toggleAbsent(again, "show", { id: ann, label: "Ann Member" }), "show", `lu-${again.lineup[1].id}`);
+    await save(again, back);
+    expect((await load()).lineup).toEqual([]);
+    expect(await db.lineupInstrument.count()).toBe(0);
+  });
+
+  it("saves a guest of a set, and a guest of a set added in the same save", async () => {
+    const guest = await person("Gus Guest", "gus-guest");
+    const base = await open();
+    const withSet = addSet(base, (await load()).setTypes[0].id);
+    const newSet = withSet.sets[0].key;
+    const work = addGuest(withSet, newSet, { id: guest, label: "Gus Guest" }, []);
+    await save(base, work);
+    const stored = await load();
+    expect(stored.sets).toHaveLength(1);
+    expect(stored.sets[0].lineup.map((e) => e.personName)).toEqual(["Gus Guest"]);
+    expect(stored.lineup).toEqual([]);
+    // A delete of the set takes its lineup entries with it.
+    const again = await open();
+    await save(again, { ...again, sets: again.sets.map((s) => ({ ...s, removed: true })) });
+    expect(await db.lineupEntry.count({ where: { personId: guest } })).toBe(0);
   });
 });
 

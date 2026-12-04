@@ -135,7 +135,7 @@ export function stepRows(doc: DraftDoc, keys: Iterable<string>, direction: -1 | 
 
 const newSet = (doc: DraftDoc, setTypeId: number): { set: DraftSet; seq: number } => {
   const { key, seq } = newKey(doc, "set");
-  return { set: { key, id: null, rev: 0, position: 0, setTypeId, band: null, incompleteReasonId: null, segments: [] }, seq };
+  return { set: { key, id: null, rev: 0, position: 0, setTypeId, band: null, incompleteReasonId: null, segments: [], lineup: [] }, seq };
 };
 
 /** Move rows to a new set at the end of the show. */

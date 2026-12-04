@@ -1,4 +1,5 @@
 /** What the show editor page reads, as plain values for the editor. Types only. */
+import type { InstrumentPick } from "@/lib/records/instrument-edits";
 import type { LegacyPart } from "./legacy-view";
 
 export interface EditChoice {
@@ -49,6 +50,33 @@ export interface SegmentLyrics {
   newWords: string[];
 }
 
+/** A member of a band on the show's date, for the lineup section. Read-only: the band editor owns it. */
+export interface EditLineupMember {
+  personId: number;
+  name: string;
+  /** The instruments of the band entry, else the person's defaults. */
+  instruments: string[];
+}
+
+/** A band whose members the editor shows: the show's band and each set's band. */
+export interface EditLineupBand {
+  id: number;
+  label: string;
+  members: EditLineupMember[];
+}
+
+/** An exception entry on a show or a set: a person who is absent, or a guest. */
+export interface EditLineupEntry {
+  id: number;
+  rev: number;
+  personId: number;
+  personName: string;
+  absent: boolean;
+  sings: boolean;
+  certainty: string;
+  instruments: InstrumentPick[];
+}
+
 export interface EditSet {
   id: number;
   rev: number;
@@ -61,6 +89,8 @@ export interface EditSet {
   incompleteReasonId: number | null;
   /** In order. */
   segments: EditSegment[];
+  /** The people absent from the whole set, and its guests. */
+  lineup: EditLineupEntry[];
 }
 
 export interface EditBillEntry {
@@ -107,6 +137,12 @@ export interface ShowEditData {
   band: EditChoice | null;
   status: string;
   bill: EditBillEntry[];
+  /** The show-level lineup entries: who is absent from the show, and its guests. */
+  lineup: EditLineupEntry[];
+  /** The members of the show's band and of each set's band, on the show's stored date. */
+  lineupBands: EditLineupBand[];
+  /** The instruments a lineup entry can pick. */
+  instruments: EditChoice[];
   sets: EditSet[];
   notes: EditNote[];
   setTypes: EditChoice[];
