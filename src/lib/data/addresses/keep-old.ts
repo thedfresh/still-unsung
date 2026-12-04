@@ -1,5 +1,5 @@
 import type { Tx } from "@/lib/data/changes/rows";
-import { hasFamily, pathFor } from "./paths";
+import { addressOf, hasFamily } from "./paths";
 
 /**
  * Keep the old path of a renamed record (architecture 2.6, "Old addresses never chain"). Call it
@@ -9,6 +9,6 @@ import { hasFamily, pathFor } from "./paths";
  */
 export async function keepOldPath(tx: Tx, type: string, id: number, oldSlug: unknown, newSlug: unknown): Promise<void> {
   if (!hasFamily(type) || typeof oldSlug !== "string" || oldSlug === newSlug) return;
-  const path = pathFor(type, oldSlug);
+  const path = addressOf(type, oldSlug);
   if (path) await tx.address.upsert({ where: { path }, create: { path, entityId: id }, update: { entityId: id } });
 }

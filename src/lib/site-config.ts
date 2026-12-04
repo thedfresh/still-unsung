@@ -9,7 +9,10 @@ export const SITE_DESCRIPTION = "The Robert Hunter Performance Archive";
 export const LICENSE_TEXT = "CC BY 4.0, except where noted";
 export const LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/";
 
-/** The main navigation. Each page adds its link here when it exists. */
+/**
+ * The main navigation: labels and order only. A link shows only when its page has real content
+ * (`pagesWithContent`, `src/lib/data/menu/`).
+ */
 export const MAIN_NAV: readonly { href: string; label: string }[] = [
   { href: "/", label: "Home" },
   { href: "/shows", label: "Shows" },

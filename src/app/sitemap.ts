@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
 import { connection } from "next/server";
+import { listPathsWithContent, pagesWithContent } from "@/lib/data/menu";
 import { listPublicBandAddresses } from "@/lib/data/public/band";
 import { listPublicPersonAddresses } from "@/lib/data/public/person";
 import { listPublicPlaceAddresses } from "@/lib/data/public/place";
@@ -13,34 +14,31 @@ import { showViewHref } from "@/lib/shows/show-views";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 
 /**
- * The sitemap: the home page, the song list, the page of every public song (HSA-252), the place list
- * and the page of every public place at each level of the tree (HSA-253), the show list and the
- * page of every year with a counted show (HSA-251), and the plain
- * address of every public show, never a `?view=`
- * address (user, 2026-12-01). It reads at request time: the build has no database
- * (docs/CONVENTIONS.md, section 5).
+ * The sitemap: the home page, each list page, the page of every public song (HSA-252), place
+ * (HSA-253) and show, the page of every year with a counted show (HSA-251), and every public guide
+ * page that has a body. A show gets its plain address, never a `?view=` address (user,
+ * 2026-12-01). A list page and a guide page are listed only when they have real content: the
+ * same check as the main menu (`pagesWithContent`, HSA-43). It reads at request time: the build
+ * has no database (docs/CONVENTIONS.md, section 5).
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
   const origin = siteOriginFromHeaders(await headers());
-  const [shows, works, places, bands, people, years] = await Promise.all([
+  const [shows, works, places, bands, people, years, present] = await Promise.all([
     listPublicShowAddresses(),
     listPublicWorkAddresses(),
     listPublicPlaceAddresses(),
     listPublicBandAddresses(),
     listPublicPersonAddresses(),
     listPublicShowYears(),
+    pagesWithContent(),
   ]);
+  const lists = listPathsWithContent(present).map((path) => ({ url: `${origin}${path}` }));
   return [
     { url: `${origin}/` },
-    { url: `${origin}/shows` },
+    ...lists,
     ...years.map((year) => ({ url: `${origin}${periodPath(yearPeriod(year))}` })),
-    { url: `${origin}/songs` },
-    { url: `${origin}/places` },
-    { url: `${origin}/bands` },
-    { url: `${origin}/people` },
-    { url: `${origin}/about` },
-    { url: `${origin}/credits` },
+    ...present.guides.map((guide) => ({ url: `${origin}${guide.path}`, lastModified: guide.updatedAt })),
     { url: `${origin}/contact` },
     ...bands.map((band) => ({ url: `${origin}${publicHref("Band", band.slug)}`, lastModified: band.updatedAt })),
     ...people.map((person) => ({ url: `${origin}${publicHref("Person", person.slug)}`, lastModified: person.updatedAt })),

@@ -464,6 +464,9 @@ browser smoke rows for the band, person, place and song pages load it.
 | 4.0-c | Only a view with no search and no filter is indexed; a sort or a page does not matter. | `src/lib/lists/lists.test.ts` → "indexes a sorted or paged view, never a searched or filtered one" | unit |
 | 4.0-d | A repeated query key gives its first value; a bad value falls back to the default. | `src/lib/lists/lists.test.ts` → "reads the first value of a repeated key, and page 1 for a bad page number" | unit |
 | 4.0-e | Public pages never read the session: no public route, frame or footer imports a session reader (architecture 6.4). | `src/app/(public)/no-session.test.ts` → "never read the session: no public page, frame or footer imports a session reader" | unit |
+| 4.0-f | The menu and the sitemap link a list page only when it has a public record, and a guide page only when it is public with a body. | `tests/db/menu.test.ts` → "links a list page once it has a public record, and not for a private record" and "lists a guide page set public in the menu and the sitemap, and drops it when set private" | db |
+| 4.0-g | The menu and the sitemap read the same check (`pagesWithContent`). | `tests/db/menu.test.ts` → "is the one check that the menu and the sitemap read" | db |
+| 4.0-h | A link to a record type whose page is not built is plain text: `pathFor` gives null. | `src/lib/data/addresses/paths.test.ts` → "gives no link for a type whose page is not built, or a record with no slug" | unit |
 
 ## 4.1 Work editor (HSA-312)
 

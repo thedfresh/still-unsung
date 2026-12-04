@@ -1,7 +1,7 @@
 import { delegateOf, type Tx } from "@/lib/data/changes/rows";
 import { visibleWhere } from "@/lib/data/visibility/where";
 import { keepOldPath } from "./keep-old";
-import { pathFor } from "./paths";
+import { addressOf } from "./paths";
 import { showPlaceFacts, type PlaceStep } from "./show-place";
 import { baseSlug, slugFor, type ShowTie, type SlugFacts, type SlugKind } from "./slugs";
 
@@ -78,7 +78,7 @@ function takenFor(tx: Tx, kind: SlugKind, id: number) {
   return async (slug: string): Promise<boolean> => {
     const other = await delegateOf(tx, kind).findFirst({ where: { slug, NOT: { id } }, select: { id: true } });
     if (other) return true;
-    const address = await tx.address.findUnique({ where: { path: pathFor(kind, slug) as string }, select: { entityId: true } });
+    const address = await tx.address.findUnique({ where: { path: addressOf(kind, slug) as string }, select: { entityId: true } });
     return address !== null && address.entityId !== id;
   };
 }
@@ -89,7 +89,7 @@ function holderFor(tx: Tx, id: number) {
     const select = { placeId: true, band: { select: { slug: true, name: true } } } as const;
     let show = await tx.show.findFirst({ where: { slug, NOT: { id } }, select });
     if (!show) {
-      const address = await tx.address.findUnique({ where: { path: pathFor("Show", slug) as string }, select: { entityId: true } });
+      const address = await tx.address.findUnique({ where: { path: addressOf("Show", slug) as string }, select: { entityId: true } });
       if (address?.entityId != null) show = await tx.show.findUnique({ where: { id: address.entityId }, select });
     }
     if (!show) return undefined;

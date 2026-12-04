@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pathFor, urlFor } from "./paths";
+import { addressOf, pathFor, urlFor } from "./paths";
 
 describe("pathFor", () => {
   it("builds the path of each family from the slug", () => {
@@ -8,10 +8,17 @@ describe("pathFor", () => {
     expect(pathFor("Place", "olympia-theatre")).toBe("/places/olympia-theatre");
     expect(pathFor("Band", "roadhog")).toBe("/bands/roadhog");
     expect(pathFor("Person", "jane-roe")).toBe("/people/jane-roe");
-    expect(pathFor("Source", "a-book")).toBe("/sources/a-book");
     expect(pathFor("GuidePage", "getting-started")).toBe("/guides/getting-started");
     expect(pathFor("GuidePage", "about")).toBe("/about");
     expect(pathFor("GuidePage", "credits")).toBe("/credits");
+  });
+
+  it("gives no link for a type whose page is not built, or a record with no slug", () => {
+    expect(pathFor("Source", "x")).toBeNull();
+    expect(pathFor("Nonsense", "x")).toBeNull();
+    expect(pathFor("Work", null)).toBeNull();
+    // The bookkeeping address still exists for a type with a family.
+    expect(addressOf("Source", "a-book")).toBe("/sources/a-book");
   });
 });
 
