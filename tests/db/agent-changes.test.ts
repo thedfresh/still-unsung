@@ -4,6 +4,7 @@ import { listChangesets } from "@/lib/data/changes/list";
 import { getRecord } from "@/lib/data/records";
 import { addUser } from "@/lib/data/users";
 import { getPrisma } from "@/lib/db";
+import { SOURCE_TEXT_MAX } from "@/lib/validation/source-text";
 import { formatPreview } from "@/lib/changes/preview-format";
 import { applyChanges, previewChanges } from "../support/agent-writes";
 import { resetDatabase } from "../support/reset-database";
@@ -154,6 +155,17 @@ describe("sources without a Zotero link (item 108)", () => {
       edits: [{ op: "update", type: "Source", id: linked.id, rev: linked.rev, fields: { otherNames: ["notebook"] } }],
     });
     expect(preview.token).toMatch(/^suprev_/);
+  });
+
+  it("lets an agent propose the extracted text of a linked source, and refuses a text that is too long (item 150)", async () => {
+    const linked = await db.source.findUniqueOrThrow({ where: { id: sourceId } });
+    const set = (extractedText: string) => ({ evidence: evidence(), edits: [{ op: "update" as const, type: "Source", id: linked.id, rev: linked.rev, fields: { extractedText } }] });
+    const preview = await previewChanges(agentId, set("Invented OCR text of the notebook."));
+    expect(preview.token).toMatch(/^suprev_/);
+    expect((await db.source.findUniqueOrThrow({ where: { id: sourceId } })).extractedText).toBeNull();
+    await applyChanges(agentId, preview.token as string);
+    expect((await db.source.findUniqueOrThrow({ where: { id: sourceId } })).extractedText).toBe("Invented OCR text of the notebook.");
+    await expect(previewChanges(agentId, set("x".repeat(SOURCE_TEXT_MAX + 1)))).rejects.toMatchObject({ code: "invalid_input" });
   });
 });
 

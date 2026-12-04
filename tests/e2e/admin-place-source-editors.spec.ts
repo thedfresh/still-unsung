@@ -80,6 +80,27 @@ test.describe("place and source editors", () => {
     await expectCleanPage(page);
   });
 
+  test("a source linked to Zotero keeps an editable private text, which saves", async ({ page }) => {
+    const id = await seedSource(`Linked Text Source ${randomBytes(4).toString("hex")}`, true);
+    await page.goto(`/admin/sources/${id}`);
+    await expect(page.getByRole("heading", { name: "Text (private)" })).toBeVisible();
+    await page.getByRole("textbox", { name: /^Stored text/ }).fill("Invented text of the notebook.");
+    await expectCleanPage(page);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    // One edit saves at once, with no review step.
+    await expect(page.getByRole("link", { name: /Undo/ }).first()).toBeVisible();
+    await expect(page.getByRole("textbox", { name: /^Stored text/ })).toHaveValue("Invented text of the notebook.");
+  });
+
+  test("the contents move up and down", async ({ page }) => {
+    const id = await seedSource(`Order Source ${randomBytes(4).toString("hex")}`, false);
+    await page.goto(`/admin/sources/${id}`);
+    await page.getByRole("button", { name: "Add a content" }).click();
+    await expect(page.getByRole("button", { name: "Move content 1 up" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Move content 1 down" })).toBeVisible();
+    await expectCleanPage(page);
+  });
+
   test("an unknown source ID is a 404", async ({ page }) => {
     const response = await page.goto("/admin/sources/999999999");
     expect(response?.status()).toBe(404);

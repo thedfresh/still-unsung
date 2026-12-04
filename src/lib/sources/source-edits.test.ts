@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NO_DATE } from "@/lib/records/edit-values";
 import type { SourceDraft } from "./edit-types";
+import { SOURCE_TEXT_MAX, SOURCE_TEXT_TOO_LONG } from "@/lib/validation/source-text";
 import { buildSourceEdits } from "./source-edits";
 
 function baseDraft(): SourceDraft {
@@ -14,6 +15,7 @@ function baseDraft(): SourceDraft {
       rightsHolder: "",
       creditLine: "",
       sourceUrl: "",
+      extractedText: "",
       pageText: "",
       publicMark: true,
     },
@@ -54,6 +56,13 @@ describe("buildSourceEdits", () => {
       d.fields.creditLine = "Courtesy of the estate";
     });
     expect(built.edits).toEqual([{ op: "update", type: "Source", id: 9, rev: 4, fields: { creditLine: "Courtesy of the estate" } }]);
+  });
+
+  it("sends the extracted text for a linked source too, as it is typed, and refuses a text that is too long", () => {
+    const linked = build(true, (d) => (d.fields.extractedText = "  Line one.\nLine two.\n"));
+    expect(linked.edits).toEqual([{ op: "update", type: "Source", id: 9, rev: 4, fields: { extractedText: "  Line one.\nLine two.\n" } }]);
+    expect(build(true, (d) => (d.fields.extractedText = "   ")).edits).toEqual([]);
+    expect(build(false, (d) => (d.fields.extractedText = "x".repeat(SOURCE_TEXT_MAX + 1))).problems).toEqual([SOURCE_TEXT_TOO_LONG]);
   });
 
   it("asks for a title, a key, and a work and a whole number in each content", () => {

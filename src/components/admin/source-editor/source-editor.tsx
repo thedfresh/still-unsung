@@ -6,9 +6,11 @@ import { PersonField } from "@/components/admin/record-editor/person-field";
 import { OtherNamesSection } from "@/components/admin/record-editor/text-list-section";
 import { PanelSections } from "@/components/admin/record-editor/panel-sections";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
-import { AddRow, CARD, choiceOptions, DateFields, patchRow, RemoveRow, SelectField, Section, TextField, type Update } from "@/components/admin/record-editor/controls";
+import { AddRow, CARD, choiceOptions, DateFields, ListButton, patchRow, RemoveRow, SelectField, Section, TextField, type Update } from "@/components/admin/record-editor/controls";
 import type { ContentRow, CreatorRow, SourceDraft, SourceEditData, SourceFields } from "@/lib/sources/edit-types";
+import { moveContent } from "@/lib/sources/content-order";
 import { buildSourceEdits } from "@/lib/sources/source-edits";
+import { SOURCE_TEXT_MAX } from "@/lib/validation/source-text";
 
 interface Props {
   draft: SourceDraft;
@@ -107,7 +109,11 @@ function ContentCard({ row, index, update }: { row: ContentRow; index: number; u
       <TextField label={`Version ID of content ${index + 1}`} value={row.versionId} inputMode="numeric" onChange={(versionId) => set({ versionId })} hint="Optional. A version of the work, by its ID." />
       <TextField label={`Where in the source, content ${index + 1}`} value={row.place} onChange={(place) => set({ place })} hint="A track, a page or a date." />
       <TextField label={`Order of content ${index + 1}`} value={row.position} inputMode="numeric" onChange={(position) => set({ position })} />
-      <RemoveRow list="contents" rowKey={row.key} label={`Remove content ${index + 1}`} update={update} />
+      <div className="flex flex-wrap gap-3">
+        <ListButton label={`Move content ${index + 1} up`} onClick={() => update((d) => ({ ...d, contents: moveContent(d.contents, row.key, "up") }))} />
+        <ListButton label={`Move content ${index + 1} down`} onClick={() => update((d) => ({ ...d, contents: moveContent(d.contents, row.key, "down") }))} />
+        <RemoveRow list="contents" rowKey={row.key} label={`Remove content ${index + 1}`} update={update} />
+      </div>
     </li>
   );
 }
@@ -128,6 +134,25 @@ function Contents({ draft, update }: Props) {
   );
 }
 
+/** The extracted text (OCR or a transcript). The archive owns it, so every source's text is editable, a linked one too (item 150). Admin only: no public page shows it. */
+function PrivateText({ draft, update }: Props) {
+  const { extractedText } = draft.fields;
+  return (
+    <Section id="text" title="Text (private)">
+      <div className={CARD}>
+        <p>The stored text of the source (OCR or a transcript). Only admins see it. The Zotero sync never changes it.</p>
+        <TextField
+          label="Stored text"
+          value={extractedText}
+          rows={12}
+          onChange={(value) => update((d) => ({ ...d, fields: { ...d.fields, extractedText: value } }))}
+          hint={`${extractedText.length} of ${SOURCE_TEXT_MAX} characters. Leave it empty for no text.`}
+        />
+      </div>
+    </Section>
+  );
+}
+
 /** The source editor. */
 export function SourceEditor(props: RecordEditorProps<SourceEditData>) {
   const { data } = props;
@@ -140,6 +165,7 @@ export function SourceEditor(props: RecordEditorProps<SourceEditData>) {
           <Creators {...sections} />
           <Contents {...sections} />
           <Rights {...sections} />
+          <PrivateText {...sections} />
           <PanelSections {...sections} />
           <FactsSection data={data} record="source">
             <FactList label="Cited by" items={data.citedBy} empty="No record cites this source." />

@@ -1350,8 +1350,9 @@ model Source {
   zoteroData   Json?
   /// AGENT-READ-ONLY. Written by the Zotero sync.
   syncedAt     DateTime?
-  /// PRIVATE. AGENT-READ-ONLY. Extracted text (OCR or a description for visual items). Never
-  /// edited (section 6).
+  /// PRIVATE. Extracted text (OCR or a description for visual items). The archive owns it (item
+  /// 150): an admin edits it for any source, a Zotero-linked one too, and an agent proposes a change
+  /// through preview and apply. The Zotero sync never touches it. Never on a public page or in an export.
   extractedText String?
 
   /// Release or publication date, shared shape (items 57, 141): a year, a month and year, or a

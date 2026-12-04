@@ -3044,8 +3044,7 @@
      "required": false,
      "list": false,
      "hasDefault": false,
-     "private": true,
-     "agentReadOnly": true
+     "private": true
     },
     "dateYear": {
      "type": "Int",
