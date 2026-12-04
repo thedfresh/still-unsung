@@ -61,6 +61,9 @@ const spanFields = (span: DateSpan): Record<string, unknown> => ({
   dateEndDay: span.end?.day ?? null,
 });
 
+/** The six date parts the date box writes. */
+const DATE_FIELDS = Object.keys(spanFields(NO_SPAN));
+
 /** The values the save writes for the show, from text that has been read. */
 function valuesOf(f: ShowDraft, span: DateSpan, time: string | null, order: number | null): Record<string, unknown> {
   return {
@@ -148,7 +151,14 @@ export function showChange(base: DraftDoc, work: DraftDoc): Change | null {
     return { ...change, error: "Pick one of the place's names." };
   }
   const next = valuesOf(w.fields, date.ok ? date.span : NO_SPAN, time.ok ? time.time : null, order.ok ? order.order : null);
-  const fields = Object.fromEntries(Object.entries(next).filter(([name, value]) => value !== old[name]));
+  const differs = (name: string) => next[name] !== old[name];
+  // A stored value the box cannot read stands in as "none", so it is not the stored numbers: a
+  // changed box then writes all six date parts, or the order, so no part of the old value stays.
+  const writeDate = w.fields.date.trim() !== b.fields.date.trim() && (!parseDateText(b.fields.date).ok || DATE_FIELDS.some(differs));
+  const writeOrder = w.fields.orderOnDate.trim() !== b.fields.orderOnDate.trim() && !parseOrder(b.fields.orderOnDate).ok;
+  const fields = Object.fromEntries(
+    Object.entries(next).filter(([name]) => differs(name) || (writeDate && DATE_FIELDS.includes(name)) || (writeOrder && name === "orderOnDate")),
+  );
   if (Object.keys(fields).length === 0) return null;
   return { ...change, edits: [{ op: "update", type: "Show", id: work.showId, rev: base.showRev, fields }] };
 }

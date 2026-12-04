@@ -4,10 +4,14 @@ import { chainOf } from "../../places/tree.ts";
 // The citation aspects' pure table; a relative path, for the same reason.
 // eslint-disable-next-line no-restricted-imports
 import { ASPECT_KINDS, aspectRefusal } from "../../citations/aspects.ts";
+// The partial-date range rule; a relative path, for the same reason.
+// eslint-disable-next-line no-restricted-imports
+import { datePartsOf, endDatePartsOf, endFollowsStart } from "../../order/date-range.ts";
 import type { CitationAspect } from "@/generated/prisma/client";
+import type { DateRangeParts } from "@/lib/people/appearances";
 import { idsIn, listWords, whereIn, type Check, type RuleDb, type Violation } from "./types.ts";
 
-/** The rules of architecture 3.2 on places, notes, sources, entity rows and citations: 2, 19, 20, 22 and 24. */
+/** The rules of architecture 3.2 on places, notes, sources, entity rows, citations and date ranges: 2, 19, 20, 22, 24 and 25. */
 
 /** "LINEUP_ENTRY" → "lineupEntry": the entity's relation to its record, and the record's delegate. */
 function relationOf(kind: string): string {
@@ -71,6 +75,49 @@ export const citationAspect: Check = async (db, scope) => {
   for (const row of rows) {
     const refusal = aspectRefusal(row.aspect, row.entity.kind);
     if (refusal) out.push({ rule: 24, record: `Citation ${row.id}`, message: `Citation ${row.id} of record ${row.entity.id}: ${refusal} Choose another aspect or record.` });
+  }
+  return out;
+};
+
+/**
+ * The record types with their own date range (`date*` to `dateEnd*`), each with its Prisma
+ * delegate. `tests/db/save-rules.test.ts` checks the list against the schema, so a new type with
+ * a range cannot be missed.
+ */
+export const DATE_RANGE_TYPES = {
+  Show: "show",
+  LineupEntry: "lineupEntry",
+  Period: "period",
+  Work: "work",
+  Version: "version",
+  Source: "source",
+  Reference: "reference",
+} as const;
+
+const RANGE_FIELDS = { id: true, dateYear: true, dateMonth: true, dateDay: true, dateEndYear: true, dateEndMonth: true, dateEndDay: true } as const;
+
+type RangeRow = DateRangeParts & { id: number };
+
+/**
+ * Rule 25 (HSA-338): a record's date range ends after its whole start is over (`endFollowsStart`).
+ * A one-day range, an end before the start, or "1980 to 1980-06" is refused; a range with no end
+ * is no range.
+ */
+export const dateRangeOrder: Check = async (db, scope) => {
+  const out: Violation[] = [];
+  for (const [type, delegate] of Object.entries(DATE_RANGE_TYPES)) {
+    const ids = idsIn(scope, type, "edited");
+    if (ids !== "all" && ids.length === 0) continue;
+    const table = db[delegate] as unknown as { findMany(args: object): Promise<RangeRow[]> };
+    const rows = await table.findMany({ where: { ...whereIn("id", ids), dateYear: { not: null }, dateEndYear: { not: null } }, select: RANGE_FIELDS });
+    for (const row of rows) {
+      if (endFollowsStart(datePartsOf(row), endDatePartsOf(row))) continue;
+      out.push({
+        rule: 25,
+        record: `${type} ${row.id}`,
+        message: `${type} ${row.id} has a date range whose end does not come after its start: give an end after the whole start, or clear the end.`,
+      });
+    }
   }
   return out;
 };
