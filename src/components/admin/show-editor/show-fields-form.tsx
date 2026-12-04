@@ -1,6 +1,7 @@
 "use client";
 
 import { RecordPicker } from "@/components/admin/record-picker";
+import { NEW_RECORD_ID, typedName } from "@/lib/records/new-records";
 import { isAbsentAt, setAbsent } from "@/lib/shows/draft-lineup";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
 import { CERTAINTY, Choices } from "./choice-select";
@@ -49,6 +50,12 @@ export function ShowFieldsForm() {
             show: { ...d.show, placeNames: list, placeLabel: choice.label, fields: { ...d.show.fields, placeId: choice.id, placeNameId: list.at(-1)?.id ?? null } },
           }));
         }}
+        onNew={(text) => {
+          // A place the save makes, with the typed name as its one name (HSA-335).
+          const name = typedName(text);
+          const placeNames = [{ id: NEW_RECORD_ID, label: name }];
+          update((d) => ({ ...d, show: { ...d.show, placeNames, placeLabel: name, fields: { ...d.show.fields, placeId: NEW_RECORD_ID, placeNameId: NEW_RECORD_ID } } }));
+        }}
       />
       {draft.placeId !== null ? (
         <label className={FIELD}>
@@ -76,6 +83,8 @@ export function ShowFieldsForm() {
         value={draft.bandId === null ? null : { id: draft.bandId, label: bandLabel ?? "" }}
         emptyText="No band"
         onChange={(choice) => update((d) => ({ ...d, show: { ...d.show, bandLabel: choice?.label ?? null, fields: { ...d.show.fields, bandId: choice?.id ?? null } } }))}
+        // A band the save makes, with the typed name (HSA-335).
+        onNew={(text) => update((d) => ({ ...d, show: { ...d.show, bandLabel: typedName(text), fields: { ...d.show.fields, bandId: NEW_RECORD_ID } } }))}
       />
       <label className={FIELD}>
         Show type

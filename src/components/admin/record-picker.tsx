@@ -5,7 +5,7 @@ import { searchPickerAction } from "@/app/admin/picker-action";
 import { BUTTON_CLASS, ERROR_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS } from "@/components/admin/ui/styles";
 import { RecordLink } from "@/components/admin/ui/components";
 import type { PickerChoice, PickerKind } from "@/lib/data/picker";
-import { isNewPerson } from "@/lib/people/new-person";
+import { isNewRecord } from "@/lib/records/new-records";
 import { adminHref } from "@/lib/record-links";
 
 const INPUT = INPUT_CLASS;
@@ -22,7 +22,10 @@ interface Props {
   emptyText: string;
   /** False when the field must have a value: no Clear button. */
   clearable?: boolean;
-  /** Only for a person (item 152): offers "+ new person: <typed name>". Gets the typed name. */
+  /**
+   * Offers "+ new <kind>: <typed name>" (a person, item 152; the show's place or band, HSA-335).
+   * Gets the typed name. The caller keeps the new record in its draft with a negative ID.
+   */
   onNew?: (name: string) => void;
 }
 
@@ -58,9 +61,9 @@ export function RecordPicker({ kind, label, value, onChange, emptyText, clearabl
     <div className="flex min-w-0 flex-col gap-2">
       <p>
         <span className="font-semibold">{label}:</span>{" "}
-        {value && isNewPerson(value.id) ? (
-          // A person the save will make has no page yet.
-          `${value.label} (new person)`
+        {value && isNewRecord(value.id) ? (
+          // A record the save will make has no page yet.
+          `${value.label} (new ${kind})`
         ) : value ? (
           // The chosen record links to its admin page (HSA-186).
           <RecordLink href={adminHref(kind.replace(/^./, (c) => c.toUpperCase()), value.id)}>{value.label}</RecordLink>
@@ -99,7 +102,7 @@ export function RecordPicker({ kind, label, value, onChange, emptyText, clearabl
           <button type="button" onClick={() => void search()} disabled={busy} aria-busy={busy || undefined} className={`${BUTTON_CLASS.primary} self-start`}>
             {busy ? "Searching…" : "Search"}
           </button>
-          {onNew && kind === "person" && text.trim() !== "" ? (
+          {onNew && text.trim() !== "" ? (
             <button
               type="button"
               onClick={() => {
@@ -110,7 +113,7 @@ export function RecordPicker({ kind, label, value, onChange, emptyText, clearabl
               }}
               className={`${BUTTON} self-start text-left`}
             >
-              + new person: {text.trim()}
+              + new {kind}: {text.trim()}
             </button>
           ) : null}
           {problem ? (

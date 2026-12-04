@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { draftOfData, type DraftDoc } from "./draft";
+import { NEW_RECORD_ID } from "@/lib/records/new-records";
+import { draftOfData, toggleChange, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { isAbsentAt, setAbsent, toggleAbsent } from "./draft-lineup";
-import { datePreview, fillShowFields, parseClock } from "./draft-show";
+import { datePreview, fillShowFields, parseClock, settleNewRecords } from "./draft-show";
 import type { ShowDraft } from "./edit-edits";
 import type { EditLineupEntry, EditShowFacts, ShowEditData } from "./edit-types";
 import { editShowExtras } from "./test-objects";
@@ -167,5 +168,65 @@ describe("a draft kept before the one date box", () => {
     expect(filled.show.fields).toEqual({ ...stored.show.fields, billedAs: "Billed" });
     expect(filled.show.showTypeLabel).toBe("Public performance");
     expect(fillShowFields(stored, stored)).toBe(stored);
+  });
+});
+
+describe("a new place or band from the show's pickers (HSA-335)", () => {
+  // The draft as the pickers' "+ new place" and "+ new band" leave it.
+  const withNew = (doc: DraftDoc, place: string | null, band: string | null): DraftDoc => ({
+    ...doc,
+    show: {
+      ...doc.show,
+      ...(place === null ? {} : { placeLabel: place, placeNames: [{ id: NEW_RECORD_ID, label: place }] }),
+      ...(band === null ? {} : { bandLabel: band }),
+      fields: { ...doc.show.fields, ...(place === null ? {} : { placeId: NEW_RECORD_ID, placeNameId: NEW_RECORD_ID }), ...(band === null ? {} : { bandId: NEW_RECORD_ID }) },
+    },
+  });
+
+  it("makes the place with its one name and the band first, and the show points at them", () => {
+    const base = open();
+    const changes = changesOf(base, withNew(base, "Invented Hall", "Invented Band"));
+    expect(changes.map((c) => [c.key, c.kind, c.title])).toEqual([
+      ["new-place", "new", "New place: Invented Hall"],
+      ["new-band", "new", "New band: Invented Band"],
+      ["show", "changed", "The show"],
+    ]);
+    expect(changes[0].edits).toEqual([
+      { op: "create", type: "Place", ref: "new-place", fields: {} },
+      { op: "create", type: "PlaceName", ref: "new-place-name", fields: { placeId: { ref: "new-place" }, name: "Invented Hall", position: 1 } },
+    ]);
+    expect(changes[1].edits).toEqual([{ op: "create", type: "Band", ref: "new-band", fields: { name: "Invented Band" } }]);
+    expect(changes[2].edits[0].fields).toEqual({ placeId: { ref: "new-place" }, placeNameId: { ref: "new-place-name" }, bandId: { ref: "new-band" } });
+    expect(changes[2].needs).toEqual(["new-place", "new-band"]);
+    expect(changes[2].lines).toEqual([
+      { field: "Place", before: null, after: "Invented Hall" },
+      { field: "Place name", before: null, after: "Invented Hall" },
+      { field: "Band", before: null, after: "Invented Band" },
+    ]);
+  });
+
+  it("ticks and unticks the new records with the show change, so none is made alone", () => {
+    const base = open();
+    const changes = changesOf(base, withNew(base, "Invented Hall", "Invented Band"));
+    expect([...toggleChange(changes, new Set(), "new-band", true)].sort()).toEqual(["new-band", "new-place", "show"]);
+    expect([...toggleChange(changes, new Set(["new-band", "new-place", "show"]), "new-place", false)]).toEqual([]);
+  });
+
+  it("makes nothing for a new record the show no longer uses", () => {
+    const base = open();
+    const dropped = edit(withNew(base, "Invented Hall", "Invented Band"), { placeId: null, placeNameId: null, bandId: null });
+    expect(changesOf(base, dropped)).toEqual([]);
+    const other = edit(withNew(base, "Invented Hall", null), { placeId: 5, placeNameId: 6 });
+    expect(changesOf(base, other).map((c) => c.key)).toEqual(["show"]);
+  });
+
+  it("points the draft at the stored records once the save made them", () => {
+    const base = open();
+    const work = withNew(base, "Invented Hall", "Invented Band");
+    const saved = { ...base.show, placeLabel: "Invented Hall", placeNames: [{ id: 41, label: "Invented Hall" }], bandLabel: "Invented Band", fields: { ...base.show.fields, placeId: 40, placeNameId: 41, bandId: 42 } };
+    const settled = settleNewRecords(work.show, saved);
+    expect(settled.fields).toMatchObject({ placeId: 40, placeNameId: 41, bandId: 42 });
+    expect(settled.placeNames).toEqual([{ id: 41, label: "Invented Hall" }]);
+    expect(settleNewRecords(base.show, saved)).toBe(base.show);
   });
 });
