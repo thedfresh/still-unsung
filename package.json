@@ -22,6 +22,7 @@
     "db:create-admin": "node --env-file=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/create-admin.ts",
     "db:import-legacy": "node --env-file=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/import-legacy/run.ts",
     "recordings:propose": "node --env-file=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/recordings/propose.ts",
+    "icons": "node scripts/icons/generate.mjs",
     "check": "npm run build && npm run test && npm run test:e2e",
     "db:content-model": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/content-model/generate.ts"
   },
@@ -59,6 +60,7 @@
     "jscpd": "5.4.3",
     "jsdom": "^31.0.1",
     "prisma": "^7.10.1",
+    "sharp": "^0.35.5",
     "tailwindcss": "4.3.3",
     "typescript": "^5.9.3",
     "vitest": "^5.1.0"
