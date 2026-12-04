@@ -220,6 +220,18 @@ describe("the save rules (architecture 3.2)", () => {
     await refuses([{ op: "create", type: "Source", fields: { title: "An Invented Zine", key: "invented-zine", ...range([1985, 4], [1985, 4]) } }], words);
   });
 
+  it("rule 25: a stored bad range blocks only a save that writes that record", async () => {
+    // The import can store a one-day membership; saves that leave it alone still go through.
+    const bandId = (await db.band.create({ data: { id: await entity("BAND"), name: "Invented Band" } })).id;
+    const bad = await db.lineupEntry.create({
+      data: { id: await entity("LINEUP_ENTRY"), bandId, personId: await person("invented-one-day"), dateYear: 1977, dateMonth: 5, dateDay: 1, dateEndYear: 1977, dateEndMonth: 5, dateEndDay: 1 },
+    });
+    const other = await db.lineupEntry.create({ data: { id: await entity("LINEUP_ENTRY"), bandId, personId: await person("invented-other") } });
+    await takes([{ op: "update", type: "Band", id: bandId, rev: 1, fields: { name: "Invented Band Renamed" } }]);
+    await takes([{ op: "update", type: "LineupEntry", id: other.id, rev: other.rev, fields: { sings: true } }]);
+    await refuses([{ op: "update", type: "LineupEntry", id: bad.id, rev: bad.rev, fields: { sings: true } }], "has a date range whose end does not come after its start");
+  });
+
   it("says a rule the database holds in plain words", async () => {
     const showId = await addShow({ slug: "1982-01-01", year: 1982, month: 1, day: 1 });
     const bandId = (await db.band.create({ data: { id: await entity("BAND"), name: "Invented Band" } })).id;
