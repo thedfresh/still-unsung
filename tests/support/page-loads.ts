@@ -8,7 +8,7 @@ import { listPublicPeople } from "@/lib/data/public/person-list";
 import { getPublicPlacePage, listPublicPlaceAddresses } from "@/lib/data/public/place";
 import { listPublicPlaceRoots, listPublicPlaces } from "@/lib/data/public/place-list";
 import { getAdjacentPublicShows, getPublicShow, listPublicShowAddresses } from "@/lib/data/public/show";
-import { getPublicSegmentDetails, getPublicTalkWords } from "@/lib/data/public/show-details";
+import { getPublicSegmentDetails, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
 import { listPublicShowIndex, listPublicShowYears, listPublicShows } from "@/lib/data/public/show-list";
 import { listShowsThatWereNot } from "@/lib/data/public/show-werent";
 import { publicBands } from "@/lib/data/shows/public-list-find";
@@ -72,13 +72,14 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
   const showPage = async (slug: string, view: "show" | "details" | "sources") => {
     const show = await getPublicShow(slug, db);
     if (!show) return null;
-    const [adjacent, details, sources, talk] = await Promise.all([
+    const [adjacent, details, gaps, sources, talk] = await Promise.all([
       getAdjacentPublicShows(show.id, db),
       view === "show" ? null : getPublicSegmentDetails(show.sets, db),
+      view === "show" ? null : getPublicShowGaps(show.id, db),
       view === "sources" ? getPublicShowSources(show, db) : null,
       view === "show" ? getPublicTalkWords(show.sets, db) : null,
     ]);
-    return { show, adjacent, details, sources, talk: talk ? [...talk.values()] : null };
+    return { show, adjacent, details, gaps, sources, talk: talk ? [...talk.values()] : null };
   };
   const workPage = async (index: number) => {
     const work = await getPublicWorkPage(plan.works[index].slug, db);

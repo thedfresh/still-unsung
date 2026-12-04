@@ -26,7 +26,7 @@ import type {
 } from "@/lib/data/public/show-types";
 import { improvisedPieces, type ImprovisedPiece } from "@/lib/data/setlist";
 import { isTalk, numberSongs, type SongNumber } from "@/lib/data/setlist/numbers";
-import { certaintyNote, incompleteNote, isOpeningWords, isRefrain, joinWords, passageWords } from "@/lib/data/wording";
+import { certaintyNote, gapLine, incompleteNote, isOpeningWords, isRefrain, joinWords, passageWords } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
 import { asideOf, lineupText, songNotes, titleOf } from "@/lib/shows/setlist";
 
@@ -47,6 +47,8 @@ export interface DetailsRow {
   href: string | null;
   /** Short words after the title, such as "to the tune of …". */
   aside: string | null;
+  /** The gap line of a counted song ("Gap: 4 shows", "First time in the archive"), from the counting module; else null. */
+  gap: string | null;
   /** What the Show view puts in footnotes: partial, cut, who sang, a guest. */
   facts: string[];
   notes: PublicNote[];
@@ -284,6 +286,8 @@ export function buildReadingPiece(piece: ImprovisedPiece, details: Map<number, P
 interface Builder {
   numbers: Map<number, SongNumber>;
   details: Map<number, PublicSegmentDetails>;
+  /** The gap and debut of the one row of each counted song, by segment id (`showStats`). */
+  stats: Map<number, { gap: number | null; debut: boolean }>;
 }
 
 function buildRow(segment: PublicSegment, b: Builder, piece: ImprovisedPiece | null = null): DetailsRow {
@@ -296,6 +300,7 @@ function buildRow(segment: PublicSegment, b: Builder, piece: ImprovisedPiece | n
     title: titleOf(segment),
     href: publicHref("Work", segment.workSlug),
     aside: asideOf(segment),
+    gap: null as string | null,
     notes: segment.notes,
     joinsNext: segment.joinsNext,
     text: null,
@@ -321,7 +326,8 @@ function buildRow(segment: PublicSegment, b: Builder, piece: ImprovisedPiece | n
   }
   const lines = songLines(d);
   if (d.wordsAsHeard) lines.unshift({ label: "Words as heard", items: [d.wordsAsHeard] });
-  return { ...base, kind: "song", facts: songNotes(segment), lines };
+  const stat = b.stats.get(segment.id);
+  return { ...base, kind: "song", gap: stat ? gapLine(stat) : null, facts: songNotes(segment), lines };
 }
 
 /** The rows of one set. An improvised piece takes the place of its rows: one row, the reading view. */
@@ -337,8 +343,12 @@ function buildSetRows(segments: PublicSegment[], b: Builder): DetailsRow[] {
 }
 
 /** The sets of the Details view, every public segment in order. */
-export function buildDetailsRows(sets: PublicSet[], details: Map<number, PublicSegmentDetails>): DetailsSet[] {
-  const b: Builder = { numbers: numberSongs(sets), details };
+export function buildDetailsRows(
+  sets: PublicSet[],
+  details: Map<number, PublicSegmentDetails>,
+  stats: Map<number, { gap: number | null; debut: boolean }> = new Map(),
+): DetailsSet[] {
+  const b: Builder = { numbers: numberSongs(sets), details, stats };
   return sets.map((set) => ({
     id: set.id,
     label: set.label,

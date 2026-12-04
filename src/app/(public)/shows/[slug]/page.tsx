@@ -11,7 +11,7 @@ import { SetlistView, ViewSwitch } from "@/components/ui/show/setlist-view";
 import { RecordNotes } from "@/components/ui/record-notes";
 import { Footnotes, Lineup, Recordings, StageTalk } from "@/components/ui/show/show-sections";
 import { getAdjacentPublicShows, getPublicShow } from "@/lib/data/public/show";
-import { getPublicSegmentDetails, getPublicTalkWords } from "@/lib/data/public/show-details";
+import { getPublicSegmentDetails, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
 import { Claims, Evidence, SourceList } from "@/components/ui/show/sources-view";
 import { buildShowSources, withSourceMarks } from "@/lib/shows/sources";
@@ -55,13 +55,15 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
   const show = await getPublicShow((await params).slug);
   if (!show) notFound();
   const view = showViewOf((await searchParams).view);
-  const [{ prev, next }, event, requestHeaders, details, evidence, talkWords] = await Promise.all([
+  const [{ prev, next }, event, requestHeaders, details, gaps, evidence, talkWords] = await Promise.all([
     getAdjacentPublicShows(show.id),
     // The other shows of the event, from the show index (no query of its own).
     sameEvent(show.id),
     headers(),
     // Only the Details and Sources views read the passages, changes and references.
     view === "show" ? null : getPublicSegmentDetails(show.sets),
+    // The gap of each counted song, from the counting module: the Details and Sources views only.
+    view === "show" ? undefined : getPublicShowGaps(show.id),
     // Only the Sources view reads the citations themselves.
     view === "sources" ? getPublicShowSources(show) : null,
     // Only the Show view has a Stage talk section; it shows the public words of each talk.
@@ -69,7 +71,7 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
   ]);
   const setlist = buildShowSetlist(show.sets, talkWords);
   const sources = evidence ? buildShowSources(show, evidence) : null;
-  const rows = details ? buildDetailsRows(show.sets, details) : null;
+  const rows = details ? buildDetailsRows(show.sets, details, gaps) : null;
   const url = `${siteOriginFromHeaders(requestHeaders)}${showViewHref(show.slug, "show")}`;
 
   return (
