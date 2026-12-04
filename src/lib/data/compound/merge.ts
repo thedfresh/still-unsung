@@ -1,7 +1,8 @@
 import { mergeRefusal } from "@/lib/compound/kinds";
 import { isUpdatable, writeRefusal } from "@/lib/content-access";
 import { AppError } from "@/lib/errors";
-import { delegateOf, type Tx } from "@/lib/data/changes/rows";
+import { delegateOf, readRow, type Tx } from "@/lib/data/changes/rows";
+import { linkedMergeRefusal } from "@/lib/data/rules/record-rules";
 import { referrersOf } from "@/lib/data/compound/referrers";
 import type { RawEdit } from "@/lib/data/compound/delete";
 
@@ -14,25 +15,45 @@ import type { RawEdit } from "@/lib/data/compound/delete";
  */
 export async function mergeEdits(tx: Tx, input: { type: string; loserId: number; loserRev?: number; survivorId: number }): Promise<RawEdit[]> {
   const { type, loserId, survivorId } = input;
-  const [loser, survivor] = await Promise.all([delegateOf(tx, type).findUnique({ where: { id: loserId } }), delegateOf(tx, type).findUnique({ where: { id: survivorId } })]);
-  const refusal = mergeRefusal(type, loser, survivor, loserId, survivorId);
+  // `readRow` carries the public flag, which the merge compares.
+  const [loser, survivor] = await Promise.all([readRow(tx, type, loserId), readRow(tx, type, survivorId)]);
+  const refusal = mergeRefusal(type, loser, survivor, loserId, survivorId) ?? (await linkedMergeRefusal(tx, type, loserId, survivorId));
   if (refusal) throw new AppError("invalid_input", refusal);
   const edits: RawEdit[] = [];
-  for (const [model, fields] of referrersOf(type)) {
+  // A place's names move first: a show keeps its name row, and the name must be at the survivor before the show points there.
+  const referrers = [...referrersOf(type)].sort(([a], [b]) => Number(b === "PlaceName") - Number(a === "PlaceName"));
+  let nextName = type === "Place" ? (((await delegateOf(tx, "PlaceName").findFirst({ where: { placeId: survivorId }, orderBy: { position: "desc" } }))?.position as number | undefined) ?? -1) + 1 : 0;
+  for (const [model, fields] of referrers) {
     // The evidence of a change is history: the save refuses the delete and says so.
     // A detail row with no version number is moved by the save itself (`repointDetailRows`).
     if (model === "Changeset" || !isUpdatable(model)) continue;
-    const rows = await delegateOf(tx, model).findMany({ where: { OR: fields.map((field) => ({ [field]: loserId })) }, orderBy: { id: "asc" } });
+    const rows = await delegateOf(tx, model).findMany({ where: { OR: fields.map((field) => ({ [field]: loserId })) }, orderBy: model === "PlaceName" ? { position: "asc" } : { id: "asc" } });
     for (const row of rows) {
       if (model === type && row.id === loserId) continue;
+      // The survivor already has this outside ID: the loser's is a twin, and goes.
+      if (model === "ExternalId" && (await delegateOf(tx, model).findFirst({ where: { entityId: survivorId, linkSystemId: row.linkSystemId, value: row.value }, select: { id: true } }))) {
+        edits.push({ op: "delete", type: model, id: row.id, rev: row.rev });
+        continue;
+      }
       const refused = writeRefusal(model, "update", "ADMIN");
       if (refused) throw new AppError("invalid_input", `${model} ${String(row.id)} points at ${type} ${loserId}, and ${refused}`);
       const pointing = fields.filter((field) => row[field] === loserId);
+      // A show keeps the very place name it used: the name rows move to the survivor in the same save.
+      const keepName = type === "Place" && model === "Show" && row.placeNameId !== null ? { placeNameId: row.placeNameId } : {};
       // The survivor that pointed at the loser (a place inside its twin) takes the loser's own value.
       const values = Object.fromEntries(pointing.map((field) => [field, model === type && row.id === survivorId ? (loser![field] === survivorId ? null : loser![field]) : survivorId]));
-      edits.push({ op: "update", type: model, id: row.id, rev: row.rev, fields: values });
+      // A place name takes the next free position of the survivor: the position is unique in a place.
+      const position = model === "PlaceName" ? { position: nextName++ } : {};
+      edits.push({ op: "update", type: model, id: row.id, rev: row.rev, fields: { ...values, ...keepName, ...position } });
     }
   }
   edits.push({ op: "delete", type, id: loserId, ...(isUpdatable(type) ? { rev: input.loserRev ?? (loser!.rev as number) } : {}), mergeInto: survivorId });
   return edits;
+}
+
+/** The save's own check of a merge: a survivor of the same kind that exists, public like the loser, never Hunter as the loser. */
+export async function checkMerge(tx: Tx, index: number, edit: { type: string; id?: number; mergeInto?: number }, before: Record<string, unknown>): Promise<void> {
+  const survivor = await readRow(tx, edit.type, edit.mergeInto as number);
+  const refusal = mergeRefusal(edit.type, before, survivor, edit.id as number, edit.mergeInto as number) ?? (await linkedMergeRefusal(tx, edit.type, edit.id as number, edit.mergeInto as number));
+  if (refusal) throw new AppError("invalid_input", `Edit ${index}: ${refusal}`);
 }

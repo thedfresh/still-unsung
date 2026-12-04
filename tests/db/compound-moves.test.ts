@@ -176,4 +176,12 @@ describe("split and join sets", () => {
     expect((await undoAsAdmin(admin, changesetId)).status).toBe("undone");
     expect(await snapshot()).toEqual(before);
   });
+
+  it("retypes the set that is left, so two sets joined into one are the plain Set", async () => {
+    const t = await build();
+    await db.set.update({ where: { id: t.mainId }, data: { setTypeId: await typeId("First set") } });
+    await db.set.update({ where: { id: t.encoreId }, data: { setTypeId: await typeId("Second set") } });
+    await act({ action: "join_sets", setId: t.encoreId });
+    expect((await db.set.findUniqueOrThrow({ where: { id: t.mainId }, include: { setType: true } })).setType.name).toBe("Set");
+  });
 });

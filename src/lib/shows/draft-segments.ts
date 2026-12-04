@@ -1,4 +1,4 @@
-import { keyBetween } from "@/lib/sort-key";
+import { planMove, type SegmentRow } from "@/lib/compound/moves";
 import { numberSegments, type Change, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
 import { diffLines, word, yesNo } from "./draft-words";
 import { segmentValues, SUMMARY_LIMIT, textOrNull, type Edit, type SegmentDraft } from "./edit-edits";
@@ -37,24 +37,23 @@ export function assignKeys(group: DraftSegment[], baseOf: Map<string, DraftSegme
       }
     }
   });
+  // Each run of rows without a kept key gets keys between its kept neighbours: the shared move plan.
   const keys = new Map<string, string>();
-  let before: string | null = null;
+  const keptRows = group.flatMap((s, at): SegmentRow[] => (kept.has(at) ? [{ id: at, setId: 0, sortKey: kept.get(at)!, joinsNext: "STOPS" }] : []));
+  group.forEach((s, at) => {
+    if (kept.has(at)) keys.set(s.key, kept.get(at)!);
+  });
   let i = 0;
   while (i < group.length) {
-    const key = kept.get(i);
-    if (key !== undefined) {
-      keys.set(group[i].key, key);
-      before = key;
+    if (kept.has(i)) {
       i += 1;
       continue;
     }
     let j = i + 1;
     while (j < group.length && !kept.has(j)) j += 1;
-    const upper = j < group.length ? kept.get(j)! : null;
-    for (let k = i; k < j; k += 1) {
-      before = keyBetween(before, upper);
-      keys.set(group[k].key, before);
-    }
+    const run = group.slice(i, j).map((_, k): SegmentRow => ({ id: i + k, setId: 0, sortKey: "", joinsNext: "STOPS" }));
+    const plan = planMove(new Map([[0, [...keptRows, ...run]]]), run.map((r) => r.id), j < group.length ? { setId: 0, at: "before", target: j } : { setId: 0, at: "end" });
+    for (const [id, placed] of plan.placed) keys.set(group[id].key, placed.sortKey);
     i = j;
   }
   return keys;
@@ -214,7 +213,7 @@ export function setChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoice[
       const gone = summarizeSet(base, set.key);
       const also = [`${gone.rows} ${gone.rows === 1 ? "row" : "rows"}`, ...gone.attached];
       const lines = [{ field: "Set", before: `${baseTitle}: ${typeName(old.setTypeId) ?? ""}`, after: null }, ...(gone.rows > 0 ? [{ field: "Also deleted", before: also.join(", "), after: null }] : [])];
-      deleted.push({ key: set.key, kind: "removed", title: baseTitle, lines, edits: [{ op: "delete", type: "Set", id: set.id, rev: old.rev }], needs: old.segments.map((s) => s.key) });
+      deleted.push({ key: set.key, kind: "removed", title: baseTitle, lines, edits: [{ op: "delete", type: "Set", id: set.id, rev: old.rev, withParts: true }], needs: old.segments.map((s) => s.key) });
       return;
     }
     if (set.id === null) {

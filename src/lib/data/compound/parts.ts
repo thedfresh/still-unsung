@@ -9,7 +9,7 @@ import { delegateOf, type Tx } from "@/lib/data/changes/rows";
  * One owner type has several fields; a field names the column that holds the owner's ID.
  */
 export const PARTS: Readonly<Record<string, ReadonlyArray<readonly [model: string, field: string]>>> = {
-  Show: [["Set", "showId"], ["BillEntry", "showId"], ["LineupEntry", "showId"]],
+  Show: [["Set", "showId"], ["BillEntry", "showId"], ["LineupEntry", "showId"], ["Recording", "showId"]],
   Set: [["Segment", "setId"], ["LineupEntry", "setId"]],
   Segment: [
     ["PortionEntry", "segmentId"],
@@ -22,6 +22,8 @@ export const PARTS: Readonly<Record<string, ReadonlyArray<readonly [model: strin
   PortionEntry: [["Rendition", "portionEntryId"]],
   LineupEntry: [["LineupInstrument", "lineupEntryId"]],
   Place: [["PlaceName", "placeId"]],
+  Person: [["PersonInstrument", "personId"]],
+  Band: [["LineupEntry", "bandId"], ["Period", "bandId"]],
   Work: [["Passage", "workId"], ["Version", "workId"], ["WorkSinger", "workId"], ["Credit", "workId"], ["SuitePart", "suiteWorkId"], ["SuitePart", "partWorkId"], ["SourceWork", "workId"]],
   Version: [["VersionBasis", "versionId"], ["VersionBasis", "basedOnId"], ["VersionPassage", "versionId"], ["Variant", "versionId"], ["Credit", "versionId"], ["SourceWork", "versionId"]],
   Variant: [["VariantPassage", "variantId"]],

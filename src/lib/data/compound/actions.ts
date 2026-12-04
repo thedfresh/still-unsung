@@ -2,7 +2,7 @@ import { z } from "zod";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import type { Tx } from "@/lib/data/changes/rows";
-import { deleteEdits, type RawEdit } from "@/lib/data/compound/delete";
+import type { RawEdit } from "@/lib/data/compound/delete";
 import { joinSetsEdits, moveSegmentEdits, splitSetEdits } from "@/lib/data/compound/moves";
 
 /**
@@ -27,7 +27,8 @@ export type CompoundAction = z.infer<typeof actionSchema>;
 export async function buildAction(tx: Tx, action: CompoundAction): Promise<RawEdit[]> {
   switch (action.action) {
     case "delete_with_parts":
-      return deleteEdits(tx, [{ type: action.type, id: action.id, rev: action.rev }]);
+      // One delete that asks for its parts: the preview expands it, and counts it as one edit for the cap.
+      return [{ op: "delete", type: action.type, id: action.id, ...(action.rev === undefined ? {} : { rev: action.rev }), withParts: true }];
     case "move_segments": {
       if (action.before !== undefined && action.after !== undefined) throw new AppError("invalid_input", "Use before or after, not both.");
       const to = action.before !== undefined ? { setId: action.setId, at: "before" as const, target: action.before } : action.after !== undefined ? { setId: action.setId, at: "after" as const, target: action.after } : { setId: action.setId, at: "end" as const };

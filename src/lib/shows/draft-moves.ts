@@ -2,7 +2,8 @@ import { newKey, type DraftDoc, type DraftSegment, type DraftSet } from "./draft
 import { moveSegment, segmentSpots } from "./draft-ops";
 import type { Placement } from "./edit-edits";
 import type { EditAttached, EditChoice } from "./edit-types";
-import { nextSetTypeId, planBreak } from "@/lib/compound/set-break";
+import { planMove, stoppedSegues, type Destination as PlanDestination, type SegmentRow } from "@/lib/compound/moves";
+import { nextSetTypeId, planBreak, planJoin } from "@/lib/compound/set-break";
 
 export { nextSetTypeId };
 
@@ -36,19 +37,43 @@ export function headsOf(doc: DraftDoc, keys: Iterable<string>): Array<{ set: Dra
   return doc.sets.flatMap((set) => set.segments.filter((segment) => wanted.has(segment.key) && live(segment)).map((segment) => ({ set, segment })));
 }
 
-/** Move rows to a place in a set. The moved rows keep their order. Nothing moves when the place is a moved row. */
+/**
+ * Move rows to a place in a set. The moved rows keep their order. Nothing moves when the place is a
+ * moved row. The order and the segues come from the shared move plan (`planMove`,
+ * `stoppedSegues`), the same one the server's move uses: a segue stays only between two rows
+ * that still follow each other.
+ */
 export function relocate(doc: DraftDoc, keys: Iterable<string>, to: Destination): DraftDoc {
   const heads = headsOf(doc, keys);
-  if (heads.length === 0 || !doc.sets.some((s) => s.key === to.setKey)) return doc;
+  const toIndex = doc.sets.findIndex((s) => s.key === to.setKey);
+  if (heads.length === 0 || toIndex < 0) return doc;
+  const all = doc.sets.flatMap((set, setId) => set.segments.filter(live).map((segment) => ({ setId, segment })));
+  const idOf = new Map(all.map((row, id) => [row.segment.key, id]));
+  const rows = all.map((row, id): SegmentRow => ({ id, setId: row.setId, sortKey: row.segment.sortKey, joinsNext: row.segment.values.joinsNext ? "RUNS_INTO" : "STOPS" }));
+  const sets = new Map(doc.sets.map((_, setId) => [setId, rows.filter((row) => row.setId === setId)]));
+  const place: PlanDestination = to.at.kind === "end" ? { setId: toIndex, at: "end" } : { setId: toIndex, at: to.at.kind, target: idOf.get(to.at.key) ?? -1 };
+  let plan: ReturnType<typeof planMove>;
+  try {
+    plan = planMove(sets, heads.map((h) => idOf.get(h.segment.key)!), place);
+  } catch {
+    return doc;
+  }
   const moving = new Set(heads.map((h) => h.segment.key));
-  if (to.at.kind !== "end" && moving.has(to.at.key)) return doc;
-  const rest = doc.sets.map((set) => ({ ...set, segments: set.segments.filter((s) => !moving.has(s.key)) }));
-  const target = rest.find((s) => s.key === to.setKey)!;
-  const near = to.at.kind === "end" ? undefined : target.segments.findIndex((s) => s.key === (to.at as { key: string }).key);
-  if (near !== undefined && near < 0) return doc;
-  const at = near === undefined ? target.segments.length : to.at.kind === "before" ? near : near + 1;
-  const inserted = heads.map((h) => ({ ...h.segment, moved: true }));
-  return { ...doc, sets: rest.map((set) => (set.key === to.setKey ? { ...set, segments: [...set.segments.slice(0, at), ...inserted, ...set.segments.slice(at)] } : set)) };
+  const stopped = new Set(stoppedSegues(rows, plan.order));
+  return {
+    ...doc,
+    sets: doc.sets.map((set, setId) => ({
+      ...set,
+      segments: [
+        ...(plan.order.get(setId) ?? []).map((id) => {
+          const segment = all[id].segment;
+          const placed = moving.has(segment.key) ? { ...segment, moved: true } : segment;
+          return stopped.has(id) ? { ...placed, values: { ...placed.values, joinsNext: false } } : placed;
+        }),
+        ...set.segments.filter((s) => s.removed),
+      ],
+    })),
+  };
 }
 
 /** Whether a row can step one place up or down, within its set or across a setbreak. */
@@ -172,14 +197,19 @@ export function restoreSet(doc: DraftDoc, setKey: string): DraftDoc {
 
 /**
  * Join a set with the set above it: this setbreak goes. The rows move to the end of the set
- * above, in order, and the set is deleted.
+ * above, in order, and the set is deleted. The set types come from `planJoin`.
  */
-export function joinWithAbove(doc: DraftDoc, setKey: string): DraftDoc {
+export function joinWithAbove(doc: DraftDoc, setKey: string, setTypes: EditChoice[] = []): DraftDoc {
   const set = doc.sets.find((s) => s.key === setKey);
   if (!set || !canJoinAbove(doc, setKey)) return doc;
-  const above = liveSets(doc)[liveSets(doc).indexOf(set) - 1];
-  const moved = relocate(doc, setRowKeys(doc, setKey), { setKey: above.key, at: { kind: "end" } });
-  return removeSet(moved, setKey);
+  const shown = liveSets(doc);
+  const index = shown.indexOf(set);
+  const moved = relocate(doc, setRowKeys(doc, setKey), { setKey: shown[index - 1].key, at: { kind: "end" } });
+  // The setbreak goes: the same rule as the server's join retypes the sets that are left.
+  const plan = planJoin(setTypes, shown.map((s) => s.setTypeId), index);
+  const retyped = new Map([...plan.retyped].map(([at, typeId]) => [shown[at].key, typeId]));
+  const joined = removeSet(moved, setKey);
+  return { ...joined, sets: joined.sets.map((s) => (retyped.has(s.key) ? { ...s, setTypeId: retyped.get(s.key)! } : s)) };
 }
 
 // --- Delete and restore ---

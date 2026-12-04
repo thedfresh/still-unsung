@@ -29,7 +29,9 @@ export async function expandEdits(tx: Tx, input: unknown, path: "MCP" | "ADMIN")
     }
   }
   // One walk for every root, so a note two deleted rows share goes once, with the last of them.
-  const walked = roots.length === 0 ? [] : await deleteEdits(tx, roots.map((r) => ({ type: r.type as string, id: r.id as number, rev: r.rev as number | undefined })));
+  // A record that the same call updates (a segment moved out of a set that is deleted) is not a part.
+  const keep = input.filter((edit) => isObject(edit) && edit.op === "update" && typeof edit.type === "string" && Number.isInteger(edit.id)).map((edit) => ({ type: (edit as Record<string, unknown>).type as string, id: (edit as Record<string, unknown>).id as number }));
+  const walked = roots.length === 0 ? [] : await deleteEdits(tx, roots.map((r) => ({ type: r.type as string, id: r.id as number, rev: r.rev as number | undefined })), keep);
   const out: unknown[] = [];
   const emit = (edit: RawEdit) => {
     const key = `${String(edit.type)}:${String(edit.id)}`;

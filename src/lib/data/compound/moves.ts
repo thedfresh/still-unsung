@@ -1,4 +1,4 @@
-import { planBreak } from "@/lib/compound/set-break";
+import { planBreak, planJoin } from "@/lib/compound/set-break";
 import { orderBySet, planMove, stoppedSegues, type Destination, type SegmentRow } from "@/lib/compound/moves";
 import { AppError } from "@/lib/errors";
 import type { Tx } from "@/lib/data/changes/rows";
@@ -114,6 +114,9 @@ export async function joinSetsEdits(tx: Tx, setId: number): Promise<RawEdit[]> {
   const ordered = orderBySet(rows);
   const moving = ordered.get(setId) ?? [];
   const edits: RawEdit[] = [];
+  // The setbreak goes: the later sets count down, and one main set left is the plain "Set" (rule 9).
+  const types = (await tx.setType.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true, displayName: true } })).map((t) => ({ id: t.id, label: t.displayName || t.name }));
+  for (const [i, typeId] of planJoin(types, sets.map((s) => s.setTypeId), at).retyped) edits.push({ op: "update", type: "Set", id: sets[i].id, rev: sets[i].rev, fields: { setTypeId: typeId } });
   if (moving.length > 0) {
     const inShow = new Map([[above.id, ordered.get(above.id) ?? []], [setId, moving]]);
     const plan = planMove(inShow, moving.map((r) => r.id), { setId: above.id, at: "end" });

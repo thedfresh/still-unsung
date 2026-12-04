@@ -16,8 +16,9 @@ import { linkedCreatorRefusal, linkedSourceRefusal } from "@/lib/data/rules/reco
 import { saveScope } from "@/lib/data/rules/save-scope";
 import { fillPlaceName } from "@/lib/data/rules/show-rules";
 import { HUNTER_KEY, isHunterKey } from "@/lib/people/hunter";
-import { mergeRefusal } from "@/lib/compound/kinds";
 import { repointDetailRows } from "@/lib/data/compound/detail-rows";
+import { checkMerge } from "@/lib/data/compound/merge";
+import { clearDisplayVersions } from "@/lib/data/compound/display-version";
 import { referrersOf } from "@/lib/data/compound/referrers";
 import { delegateOf, labelRow, readRow, type Tx } from "@/lib/data/changes/rows";
 
@@ -245,7 +246,6 @@ async function deleteRecord(tx: Tx, index: number, edit: ParsedEdit, same: SameC
   // A linked source's creators go with the source when the same call deletes the source.
   const linked = await linkedCreatorRefusal(tx, edit.type, [before], same.deletedSources);
   if (linked) throw new AppError("invalid_input", `Edit ${index}: ${linked}`);
-  if (edit.mergeInto !== undefined) await checkMerge(tx, index, edit, before);
   if (edit.rev !== undefined && before.rev !== edit.rev) {
     throw new ConflictAbort([{ index, type: edit.type, id, expectedRev: edit.rev, current: before, proposed: {} }]);
   }
@@ -258,7 +258,10 @@ async function deleteRecord(tx: Tx, index: number, edit: ParsedEdit, same: SameC
       `Edit ${index}: ${name} cannot be deleted. It still has ${countList(attached.counts)} attached (${attached.examples.join(", ")}). Delete them or move them to another record first, in the same call.`,
     );
   }
-  const derived = await forwardAddresses(tx, edit, before);
+  const forwarded = await forwardAddresses(tx, edit, before);
+  // A work's display version was cleared before its versions went: an undo sets it back.
+  const displayVersionId = same.displayVersions.get(id);
+  const derived = displayVersionId === undefined ? forwarded : { addresses: [], backlinkNotes: [], backlinkGuidePages: [], ...forwarded, displayVersionId };
   const result = await delegateOf(tx, edit.type).deleteMany({ where: { id, ...(edit.rev === undefined ? {} : { rev: edit.rev }) } });
   if (result.count !== 1) throw new ConflictAbort([{ index, type: edit.type, id, expectedRev: edit.rev ?? 0, current: await readRow(tx, edit.type, id), proposed: {} }]);
   if (modelInfo(edit.type).entityKind) await tx.entity.deleteMany({ where: { id } });
@@ -269,13 +272,8 @@ async function deleteRecord(tx: Tx, index: number, edit: ParsedEdit, same: SameC
 interface SameCall {
   deletedSources: ReadonlySet<number>;
   restoredSources: ReadonlySet<number>;
-}
-
-/** A merge needs a survivor of the same kind that exists, and never merges Hunter away. */
-async function checkMerge(tx: Tx, index: number, edit: ParsedEdit, before: Row): Promise<void> {
-  const survivor = await readRow(tx, edit.type, edit.mergeInto as number);
-  const refusal = mergeRefusal(edit.type, before, survivor, edit.id as number, edit.mergeInto as number);
-  if (refusal) throw new AppError("invalid_input", `Edit ${index}: ${refusal}`);
+  /** A deleted work and its display version, which the call cleared first (the versions go before the work). */
+  displayVersions: Map<number, number>;
 }
 
 /**
@@ -291,7 +289,7 @@ async function forwardAddresses(tx: Tx, edit: ParsedEdit, before: Row): Promise<
   }
   const links = await readDerived(tx, id);
   const addresses = await forwardToSurvivor(tx, edit.type, id, before.slug, edit.mergeInto);
-  return { addresses, backlinkNotes: links?.backlinkNotes ?? [], backlinkGuidePages: links?.backlinkGuidePages ?? [], mergedInto: edit.mergeInto };
+  return { addresses, backlinkNotes: links?.backlinkNotes ?? [], backlinkGuidePages: links?.backlinkGuidePages ?? [], mergedInto: edit.mergeInto, ...(links?.entityCreatedAt ? { entityCreatedAt: links.entityCreatedAt } : {}) };
 }
 
 type Indexed = Array<[number, ParsedEdit]>;
@@ -333,14 +331,28 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false } =
   const all: Indexed = [...edits.entries()];
   const idsOf = (op: ParsedEdit["op"]) => new Set(edits.filter((e) => e.op === op && e.type === "Source" && e.id !== undefined).map((e) => e.id as number));
   // An undo brings a source back with its creators: the creators come after the source is made.
-  const same: SameCall = { deletedSources: idsOf("delete"), restoredSources: undo ? idsOf("create") : new Set() };
+  const same: SameCall = { deletedSources: idsOf("delete"), restoredSources: undo ? idsOf("create") : new Set(), displayVersions: new Map() };
+  for (const [work, version] of await clearDisplayVersions(tx, edits)) same.displayVersions.set(work, version);
   const order = [...all.filter(([, e]) => e.op !== "delete"), ...(await orderDeletes(tx, all.filter(([, e]) => e.op === "delete")))];
+  // A merge moves the detail rows of the loser before any record is updated: a show that keeps its
+  // place name needs the name row at the survivor first. Each moved row is an item of the change,
+  // listed at the delete, after the updates, so an undo puts the rows back first.
+  const moved = new Map<number, AppliedItem[]>();
+  for (const [index, edit] of all) {
+    if (edit.op !== "delete" || edit.mergeInto === undefined) continue;
+    try {
+      const before = await readRow(tx, edit.type, edit.id as number);
+      if (before) await checkMerge(tx, index, edit, before);
+      moved.set(index, await repointDetailRows(tx, index, edit.type, edit.id as number, edit.mergeInto));
+    } catch (err) {
+      throw mapDbError(err, index, edit);
+    }
+  }
   for (const [index, edit] of order) {
     try {
       if (edit.op === "delete") {
         await named.note(tx, index, edit, {});
-        // A merge moves the detail rows of the loser first; each is an item of the change.
-        if (edit.mergeInto !== undefined) items.push(...(await repointDetailRows(tx, index, edit.type, edit.id as number, edit.mergeInto)));
+        items.push(...(moved.get(index) ?? []));
         items.push(await deleteRecord(tx, index, edit, same));
         continue;
       }

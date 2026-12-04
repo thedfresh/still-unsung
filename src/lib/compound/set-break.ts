@@ -53,3 +53,27 @@ export function planBreak(setTypes: SetTypeChoice[], typeIds: number[], index: n
   }
   return { newTypeId: next?.id ?? nextSetTypeId(setTypes, currentId), retyped };
 }
+
+/**
+ * A join of the set at `index` into the set above it: the setbreak that `planBreak` made goes.
+ * The numbered sets after it count down by one, and a show left with one main set has the plain
+ * type "Set" (save rule 9). `retyped` maps the index of a set (in `typeIds`) to its new type. The
+ * set at `index` goes, so it is never in the map.
+ */
+export function planJoin(setTypes: SetTypeChoice[], typeIds: number[], index: number): { retyped: Map<number, number> } {
+  const label = (id: number) => setTypes.find((t) => t.id === id)?.label ?? "";
+  const removed = setNumberOf(label(typeIds[index]));
+  const final = new Map<number, number>();
+  typeIds.forEach((id, i) => {
+    if (i === index) return;
+    const number = setNumberOf(label(id));
+    const shifted = removed && number && !number.plain && i > index && number.n > removed.n ? typeNumbered(setTypes, number.n - 1, label(id)) : undefined;
+    final.set(i, shifted?.id ?? id);
+  });
+  const retyped = new Map<number, number>();
+  const mains = [...final].filter(([, id]) => setNumberOf(label(id)) !== null);
+  const plain = setTypes.find((t) => setNumberOf(t.label)?.plain);
+  if (mains.length === 1 && plain && !setNumberOf(label(mains[0][1]))?.plain) final.set(mains[0][0], plain.id);
+  for (const [i, id] of final) if (id !== typeIds[i]) retyped.set(i, id);
+  return { retyped };
+}

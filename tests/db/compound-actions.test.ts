@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
+import { buildActionEdits } from "@/lib/data/compound/actions";
 import { previewChanges } from "@/lib/data/changes/preview";
 import { undoAsAdmin } from "@/lib/data/changes/undo";
 import { resolve } from "@/lib/data/addresses/resolve";
@@ -73,7 +74,7 @@ async function snapshot() {
     notes: strip(await db.note.findMany({ orderBy: { id: "asc" } })),
     attachments: await db.noteAttachment.findMany({ orderBy: { id: "asc" } }),
     people: strip(await db.person.findMany({ orderBy: { id: "asc" } })),
-    entities: await db.entity.findMany({ orderBy: { id: "asc" }, select: { id: true, kind: true, isPublic: true } }),
+    entities: await db.entity.findMany({ orderBy: { id: "asc" }, select: { id: true, kind: true, isPublic: true, createdAt: true } }),
     addresses: await db.address.findMany({ orderBy: { path: "asc" }, select: { path: true, entityId: true } }),
   };
 }
@@ -176,6 +177,62 @@ describe("delete with parts", () => {
     expect(preview.warnings).toEqual([]);
     expect(preview.items.length).toBeGreaterThan(5);
     expect(preview.token).not.toBeNull();
+  });
+
+  it("takes recordings, a person's instruments, a band's members and periods, and a work with its display version", async () => {
+    const ids = await deepShow();
+    await db.recording.create({ data: { id: await entity("RECORDING"), showId: ids.showId } });
+    const guitar = (await db.instrument.findFirstOrThrow()).id;
+    const bobRow = await db.person.findUniqueOrThrow({ where: { id: ids.bob } });
+    await db.personInstrument.create({ data: { personId: ids.bob, instrumentId: guitar } });
+    const showRow = await db.show.findUniqueOrThrow({ where: { id: ids.showId } });
+    await saved([{ op: "delete", type: "Show", id: ids.showId, rev: showRow.rev, withParts: true }]);
+    expect(await db.recording.count()).toBe(0);
+    await saved([{ op: "delete", type: "Person", id: ids.bob, rev: bobRow.rev, withParts: true }]);
+    expect(await db.personInstrument.count()).toBe(0);
+
+    const bandId = await entity("BAND");
+    await db.band.create({ data: { id: bandId, name: "Invented Band" } });
+    const memberId = await entity("LINEUP_ENTRY");
+    await db.lineupEntry.create({ data: { id: memberId, bandId, personId: await person("Invented Member", "invented-member") } });
+    await db.period.create({ data: { id: await entity("PERIOD"), name: "Invented years", bandId } });
+    const band = await db.band.findUniqueOrThrow({ where: { id: bandId } });
+    await saved([{ op: "delete", type: "Band", id: bandId, rev: band.rev, withParts: true }]);
+    expect(await db.lineupEntry.count({ where: { bandId } })).toBe(0);
+    expect(await db.period.count()).toBe(0);
+
+    // A merge drops the loser's outside ID when the survivor has the same one.
+    const keeper = await person("Invented Keeper", "invented-keeper");
+    const goner = await person("Invented Goner", "invented-goner");
+    const system = (await db.linkSystem.findFirstOrThrow()).id;
+    await db.externalId.createMany({ data: [{ entityId: keeper, linkSystemId: system, value: "same-1" }, { entityId: goner, linkSystemId: system, value: "same-1" }] });
+    const gonerRow = await db.person.findUniqueOrThrow({ where: { id: goner } });
+    const mergeId = await saved([{ op: "delete", type: "Person", id: goner, rev: gonerRow.rev, mergeInto: keeper }]);
+    expect(await db.externalId.findMany({ select: { entityId: true, value: true } })).toEqual([{ entityId: keeper, value: "same-1" }]);
+    await undone(mergeId);
+    expect(await db.externalId.count()).toBe(2);
+
+    const workId = await entity("WORK");
+    await db.work.create({ data: { id: workId, title: "Invented Song", workKindId: (await db.workKind.findFirstOrThrow()).id } });
+    const versionId = await entity("VERSION");
+    await db.version.create({ data: { id: versionId, workId, name: "Invented version" } });
+    await db.work.update({ where: { id: workId }, data: { displayVersionId: versionId } });
+    const work = await db.work.findUniqueOrThrow({ where: { id: workId } });
+    const changesetId = await saved([{ op: "delete", type: "Work", id: workId, rev: work.rev, withParts: true }]);
+    expect(await db.version.count()).toBe(0);
+    await undone(changesetId);
+    expect((await db.work.findUniqueOrThrow({ where: { id: workId } })).displayVersionId).toBe(versionId);
+  });
+
+  it("counts a delete with parts as one edit when the agent's action tool sends it", async () => {
+    const ids = await deepShow();
+    // Far more parts than the cap of 50 edits.
+    await db.lineupEntry.createMany({ data: await Promise.all(Array.from({ length: 60 }, async () => ({ id: await entity("LINEUP_ENTRY"), showId: ids.showId, personId: ids.bob }))) });
+    const edits = await buildActionEdits({ action: "delete_with_parts", type: "Show", id: ids.showId });
+    expect(edits).toHaveLength(1);
+    const preview = await previewChanges(agent, { evidence: own, edits });
+    expect(preview.warnings).toEqual([]);
+    expect(preview.items.length).toBeGreaterThan(60);
   });
 });
 
@@ -296,6 +353,53 @@ describe("merge", () => {
     expect((await db.noteAttachment.findFirstOrThrow({ where: { noteId: note.id } })).entityId).toBe(survivor);
     expect((await db.show.findUniqueOrThrow({ where: { id: survivor } })).slug).toBe("1998-04-11");
     expect(await resolve("/shows/1998-04-11-duplicate")).toEqual({ type: "redirect", status: 301, to: "/shows/1998-04-11" });
+  });
+
+  it("refuses to merge a public record with a private one", async () => {
+    const a = await person("Invented A", "invented-a");
+    const b = await person("Invented B", "invented-b");
+    await db.entity.update({ where: { id: b }, data: { isPublic: false } });
+    const row = await db.person.findUniqueOrThrow({ where: { id: a } });
+    expect(await refusal([{ op: "delete", type: "Person", id: a, rev: row.rev, mergeInto: b }])).toContain("public and the other is private");
+    expect(await db.person.count({ where: { id: { in: [a, b] } } })).toBe(2);
+  });
+
+  it("keeps the very place name each show used when two places merge", async () => {
+    const placeKind = (await db.placeKind.findFirstOrThrow()).id;
+    const makePlace = async (name: string) => {
+      const id = await entity("PLACE");
+      await db.place.create({ data: { id, placeKindId: placeKind, slug: name } });
+      const names = [];
+      for (const [position, label] of [`${name} old`, `${name} new`].entries()) {
+        names.push(await db.placeName.create({ data: { id: await entity("PLACE_NAME"), placeId: id, name: label, position } }));
+      }
+      return { id, names };
+    };
+    const survivor = await makePlace("survivor");
+    const loser = await makePlace("loser");
+    const showId = await entity("SHOW");
+    await db.show.create({ data: { id: showId, dateYear: 1980, slug: "1980", showTypeId: await showTypeId(), placeId: loser.id, placeNameId: loser.names[0].id } });
+    const row = await db.place.findUniqueOrThrow({ where: { id: loser.id } });
+    const changesetId = await saved([{ op: "delete", type: "Place", id: loser.id, rev: row.rev, mergeInto: survivor.id }]);
+    const merged = await db.show.findUniqueOrThrow({ where: { id: showId } });
+    expect([merged.placeId, merged.placeNameId]).toEqual([survivor.id, loser.names[0].id]);
+    await undone(changesetId);
+    const back = await db.show.findUniqueOrThrow({ where: { id: showId } });
+    expect([back.placeId, back.placeNameId]).toEqual([loser.id, loser.names[0].id]);
+  });
+
+  it("refuses a source merge that would move the creators of a Zotero-linked source", async () => {
+    const make = async (key: string, zoteroKey: string | null) => {
+      const id = await entity("SOURCE");
+      await db.source.create({ data: { id, key, title: key, ...(zoteroKey ? { zoteroKey } : {}) } });
+      return id;
+    };
+    const survivor = await make("invented-survivor", "ZOTEROKEY2");
+    const loser = await make("invented-loser", null);
+    await db.sourceCreator.create({ data: { sourceId: loser, position: 1, name: "Invented Author", creatorType: "author" } });
+    const row = await db.source.findUniqueOrThrow({ where: { id: loser } });
+    expect(await refusal([{ op: "delete", type: "Source", id: loser, rev: row.rev, mergeInto: survivor }])).toContain("linked to Zotero");
+    expect(await db.source.count()).toBe(2);
   });
 
   it("refuses to merge two records of different kinds or a record into itself", async () => {
