@@ -1,7 +1,7 @@
 import { describeRecord, segmentLabel, setLabel } from "@/lib/changes/labels";
 import { typeOfKind } from "@/lib/data/changes/describe";
 import { adminHref } from "@/lib/record-links";
-import { chosenPlaceName, type ShowPlaceChoice } from "@/lib/data/labels";
+import { adminShowName } from "@/lib/data/labels";
 import {
   capitalize,
   certaintyNote,
@@ -33,14 +33,10 @@ export function placeNameOf(place: PlaceWithNames): string | null {
   return place?.names[0]?.name ?? null;
 }
 
-function showLabel(show: DateRow & ShowPlaceChoice): string {
-  const where = chosenPlaceName(show);
-  return `Show ${[shortDate(show), where].filter(Boolean).join(", ")}`;
-}
 
 /** The target of a reference by name, with the admin page when it has one. */
 export function describeTarget(to: ReferenceRow["to"], pageShowId?: number): { name: string; href: string | null } {
-  if (to.show) return { name: showLabel(to.show), href: `/admin/shows/${to.id}` };
+  if (to.show) return { name: adminShowName(to.show),href: `/admin/shows/${to.id}` };
   // A set or segment of the page's own show leaves the show's date out: the page header says it.
   const dateIn = (showId: number, show: DateRow) => (showId === pageShowId ? null : shortDate(show));
   if (to.set) {

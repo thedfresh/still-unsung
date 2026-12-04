@@ -191,6 +191,10 @@ export interface ShowEditData {
   id: number;
   rev: number;
   title: string;
+  /** The stored slug, null when the show has none: with the ID, the reference an agent's tools take. */
+  slug: string | null;
+  /** The shows just before and after this one in the one show order, private ones too; null at an end. */
+  neighbours: { previous: EditChoice | null; next: EditChoice | null };
   year: number | null;
   month: number | null;
   day: number | null;

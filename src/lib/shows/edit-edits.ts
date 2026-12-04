@@ -73,13 +73,6 @@ export const textOrNull = (text: string) => (text.trim() === "" ? null : text.tr
 /** Where a new segment goes: the end of the set, or before or after a segment (a set is a flat list, item 148). */
 export type Placement = { kind: "end" } | { kind: "before"; key: string } | { kind: "after"; key: string };
 
-export function parsePlacement(value: string): Placement {
-  const at = value.indexOf(":");
-  const kind = at < 0 ? value : value.slice(0, at);
-  const key = at < 0 ? "" : value.slice(at + 1);
-  return kind === "after" && key !== "" ? { kind, key } : { kind: "end" };
-}
-
 /**
  * The fields of a segment form. A blank work is an unknown song (or talk). The opened row sets
  * all of them (HSA-229); the lineup, mentions and citations are elsewhere.

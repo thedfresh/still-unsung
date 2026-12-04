@@ -1,6 +1,15 @@
-import { placeLineText, placeText, publicDate } from "@/lib/data/wording";
+import { placeLineText, placeText, publicDate, shortDate } from "@/lib/data/wording";
 import type { DateParts } from "@/lib/data/wording";
 import type { PublicCertainty } from "@/lib/data/public/show-types";
+import { chosenPlaceName, type ShowPlaceChoice } from "./place-name";
+
+/**
+ * A show's name in the admin, for any show, public or not: "Show 1980-11-14, Test Radio". The date
+ * as stored, then the name the show uses for its place (`chosenPlaceName`), when it has one.
+ */
+export function adminShowName(show: Parameters<typeof shortDate>[0] & ShowPlaceChoice): string {
+  return `Show ${[shortDate(show), chosenPlaceName(show)].filter(Boolean).join(", ")}`;
+}
 
 /** The performer of a show with no band recorded. */
 const HUNTER = "Robert Hunter";
