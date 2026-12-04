@@ -61,9 +61,11 @@ async function EditRecord({ params }: { params: PageProps<"/admin/[kind]/[id]">[
   if (!found) notFound();
   return (
     <AdminShell title={`Edit ${found.title}`}>
-      <p className="flex flex-wrap gap-2">
-        <ButtonLink href={`/admin/${kind}`}>Back to the list</ButtonLink>
-      </p>
+      {kind === "sources" ? null : (
+        <p className="flex flex-wrap gap-2">
+          <ButtonLink href={`/admin/${kind}`}>Back to the list</ButtonLink>
+        </p>
+      )}
       <p>One save is one change on the Changes page, with its evidence. You can undo it there.</p>
       {found.editor}
     </AdminShell>
