@@ -24,9 +24,9 @@ type VersionRow = { id: number; name: string; displayName: string | null; entity
  * The gap and debut of each counted song of a show, by the id of the one segment that has them
  * (the first counted segment of the work in the show). From the counting module's `showStats`.
  */
-export async function getPublicShowGaps(showId: number, db: PrismaClient = getPrisma()): Promise<Map<number, { gap: number | null; debut: boolean }>> {
+export async function getPublicShowGaps(showId: number, db: PrismaClient = getPrisma()): Promise<Map<number, { gap: number | null; debut: boolean; bustout: boolean }>> {
   const stats = await showStats(db, showId);
-  return new Map([...stats.values()].map((stat) => [stat.segmentId, { gap: stat.gap, debut: stat.debut }]));
+  return new Map([...stats.values()].map((stat) => [stat.segmentId, { gap: stat.gap, debut: stat.debut, bustout: stat.bustout }]));
 }
 
 /** The IDs of every public segment of the sets. */

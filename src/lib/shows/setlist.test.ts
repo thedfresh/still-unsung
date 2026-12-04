@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { set, song } from "@/lib/shows/test-objects";
+import { set, song, talk } from "@/lib/shows/test-objects";
 import { buildShowSetlist, songNotes } from "./setlist";
 
 describe("buildShowSetlist", () => {
@@ -13,6 +13,27 @@ describe("buildShowSetlist", () => {
     const setlist = buildShowSetlist([set([song(1, "A", { extent: "PARTIAL" }), song(2, "B", { extent: "PARTIAL" })])]);
     expect(setlist.footnotes).toHaveLength(1);
     expect(setlist.sets[0].items.map((item) => item.footnotes)).toEqual([[1], [1]]);
+  });
+});
+
+describe("stage talk lines", () => {
+  const lines = (sets: Parameters<typeof buildShowSetlist>[0], words?: Map<number, string>) => buildShowSetlist(sets, words).talk.map((entry) => entry.lead);
+
+  it("names each talk by the songs next to it in its set", () => {
+    const sets = [set([talk("a"), song(1, "A"), talk("b"), song(2, "B"), talk("c")], { label: "Set 1" })];
+    expect(lines(sets)).toEqual(["Before A:", "Between A and B:", "After B:"]);
+  });
+
+  it("looks past another talk to the nearest song, and names the set when it holds no song", () => {
+    expect(lines([set([song(1, "A"), talk("x"), talk("y"), song(2, "B")])])).toEqual(["Between A and B:", "Between A and B:"]);
+    expect(lines([set([talk("only")], { label: "Interview" })])).toEqual(["Interview:"]);
+  });
+
+  it("gives the public words, else the summary", () => {
+    const spoken = talk("A summary");
+    const quiet = talk("Another summary");
+    const entries = buildShowSetlist([set([song(1, "A"), spoken, quiet])], new Map([[spoken.id, "Words as heard"]])).talk;
+    expect(entries.map((entry) => [entry.text, entry.isWords])).toEqual([["Words as heard", true], ["Another summary", false]]);
   });
 });
 

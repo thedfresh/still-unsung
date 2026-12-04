@@ -1,54 +1,31 @@
 import Link from "next/link";
-import { PublicText } from "@/components/ui/public-text";
 import type { PublicLineupLine, PublicRecording } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
-import { lineupText, type Footnote, type StageTalkEntry } from "@/lib/shows/setlist";
+import { SHOW_SECTION_TITLES } from "@/lib/data/wording";
+import { lineupText, type StageTalkEntry } from "@/lib/shows/setlist";
 import type { RecordingSources } from "@/lib/shows/sources";
 import { HEADING } from "@/components/ui/styles";
 import { SourceMarks } from "./source-marks";
 
-/** The notes behind the setlist's markers. */
-export function Footnotes({ footnotes }: { footnotes: Footnote[] }) {
-  if (footnotes.length === 0) return null;
-  return (
-    <section aria-labelledby="setlist-notes">
-      <h2 id="setlist-notes" className={HEADING}>
-        Notes on the setlist
-      </h2>
-      <ol role="list" className="flex flex-col gap-1 text-small">
-        {footnotes.map((note) => (
-          <li key={note.number} id={`footnote-${note.number}`} className="flex gap-2">
-            <span className="min-w-6 font-semibold">{note.number}.</span>
-            <div>{note.markdown ? <PublicText source={note.text} /> : note.text}</div>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
 /**
- * Stage talk and interview segments. A talk shows its words as heard when they are public, with
- * the summary above them when there is one. With no public words it shows the summary alone, and
- * with neither it shows only its label.
+ * Stage talk and interview segments, each named by the songs beside it ("Before A:", "After A:",
+ * "Between A and B:"). A talk shows its words as heard when they are public, else its summary.
+ * The "Talk n" marker in the setlist links to its entry.
  */
 export function StageTalk({ entries }: { entries: StageTalkEntry[] }) {
   if (entries.length === 0) return null;
   return (
     <section aria-labelledby="stage-talk">
       <h2 id="stage-talk" className={HEADING}>
-        Stage talk
+        {SHOW_SECTION_TITLES.stageTalk}
       </h2>
       <ol role="list" className="flex flex-col gap-2">
         {entries.map((entry) => (
           <li key={entry.id} id={`talk-${entry.number}`} className="border-l-4 border-band-border pl-3">
-            <span className="text-small font-semibold text-body">
-              Talk {entry.number}
-              {entry.title ? `, from the interview ${entry.title}` : ""}
-              {entry.setLabel ? ` (${entry.setLabel})` : ""}:
-            </span>{" "}
-            {entry.summary}
-            {entry.words && <p className="mt-1 whitespace-pre-line break-words font-serif italic">{`“${entry.words}”`}</p>}
+            <span className="font-semibold text-ink">{entry.lead}</span>
+            {entry.interview && <span className="text-small text-body"> ({entry.interview})</span>}{" "}
+            {entry.text &&
+              (entry.isWords ? <span className="whitespace-pre-line break-words font-serif italic">{`“${entry.text}”`}</span> : entry.text)}
           </li>
         ))}
       </ol>
@@ -80,7 +57,7 @@ export function Lineup({ lineup, fromBand, notes }: { lineup: PublicLineupLine[]
   return (
     <section aria-labelledby="lineup">
       <h2 id="lineup" className={HEADING}>
-        Who played
+        {SHOW_SECTION_TITLES.whoPlayed}
       </h2>
       <ul role="list" className="flex flex-col gap-1">
         {lineup.map((line) => (

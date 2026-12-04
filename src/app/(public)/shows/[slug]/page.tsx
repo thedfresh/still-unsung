@@ -10,7 +10,8 @@ import { sameEvent } from "@/lib/data/shows/same-event";
 import { DetailsView } from "@/components/ui/show/details-view";
 import { SetlistView, ViewSwitch } from "@/components/ui/show/setlist-view";
 import { RecordNotes } from "@/components/ui/record-notes";
-import { Footnotes, Lineup, Recordings, StageTalk } from "@/components/ui/show/show-sections";
+import { Lineup, Recordings, StageTalk } from "@/components/ui/show/show-sections";
+import { ShowNotes, ShowStats } from "@/components/ui/show/show-view-sections";
 import { getAdjacentPublicShows, getPublicShow } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
@@ -22,6 +23,7 @@ import { publicDate, showSummary } from "@/lib/data/wording";
 import { showTitle } from "@/lib/data/labels";
 import { buildDetailsRows } from "@/lib/shows/details";
 import { buildShowSetlist } from "@/lib/shows/setlist";
+import { buildShowStats } from "@/lib/shows/show-stats";
 import { showViewHref, showViewOf } from "@/lib/shows/show-views";
 import { sourcesLine } from "@/lib/shows/sources-line";
 import { SITE_NAME } from "@/lib/site-config";
@@ -63,8 +65,9 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
     headers(),
     // Only the Details and Sources views read the passages, changes and references.
     view === "show" ? null : getPublicSegmentDetails(show.sets),
-    // The gap of each counted song, from the counting module: the Details and Sources views only.
-    view === "show" ? undefined : getPublicShowGaps(show.id),
+    // The gap, debut and comeback flag of each counted song, from the counting module: the Details
+    // line and the Show view's Stats section.
+    getPublicShowGaps(show.id),
     // Only the Sources view reads the citations themselves.
     view === "sources" ? getPublicShowSources(show) : null,
     // Only the Show view has a Stage talk section; it shows the public words of each talk.
@@ -73,6 +76,7 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
   const setlist = buildShowSetlist(show.sets, talkWords);
   const sources = evidence ? buildShowSources(show, evidence) : null;
   const rows = details ? buildDetailsRows(show.sets, details, gaps) : null;
+  const stats = buildShowStats(setlist.sets, gaps);
   const url = `${siteOriginFromHeaders(requestHeaders)}${showViewHref(show.slug, "show")}`;
 
   return (
@@ -106,30 +110,38 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
                 </h2>
                 <SetlistView setlist={setlist} />
               </section>
-              <Footnotes footnotes={setlist.footnotes} />
+              <ShowNotes notes={show.notes} sets={setlist.sets} footnotes={setlist.footnotes} />
+              <ShowStats stats={stats} />
+              <StageTalk entries={setlist.talk} />
             </>
           )}
         </div>
       </div>
-      <div className="mt-6 grid grid-cols-1 gap-6 px-4 sm:px-0 md:grid-cols-2">
-        <div className="flex flex-col gap-6">
-          {/* In Details the talk sits in its place in the order, so it is not repeated here. */}
-          {!rows && <StageTalk entries={setlist.talk} />}
-          <RecordNotes notes={show.notes} id="show-notes" title="Show notes" />
+      {rows ? (
+        <div className="mt-6 grid grid-cols-1 gap-6 px-4 sm:px-0 md:grid-cols-2">
+          <div className="flex flex-col gap-6">
+            <RecordNotes notes={show.notes} id="show-notes" title="Show notes" />
+          </div>
+          <div className="flex flex-col gap-6">
+            <Lineup lineup={show.lineup} fromBand={show.lineupFromBand} notes={sources?.lineup} />
+            <Recordings recordings={show.recordings} sources={sources?.recordings} />
+            <WrittenAbout writtenAbout={show.writtenAbout} mentionedIn={show.mentionedIn} />
+          </div>
         </div>
-        <div className="flex flex-col gap-6">
-          <Lineup lineup={show.lineup} fromBand={show.lineupFromBand} notes={sources?.lineup} />
-          <Recordings recordings={show.recordings} sources={sources?.recordings} />
+      ) : (
+        <div className="mt-6 flex flex-col gap-6 px-4 sm:px-0">
+          {/* Who played and the sources line sit side by side on wide screens, as on the old site. */}
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <Lineup lineup={show.lineup} fromBand={show.lineupFromBand} />
+            <SourcesLine labels={sourcesLine(show.citations)} href={showViewHref(show.slug, "sources")} />
+          </div>
+          <Recordings recordings={show.recordings} />
           <WrittenAbout writtenAbout={show.writtenAbout} mentionedIn={show.mentionedIn} />
         </div>
-      </div>
+      )}
       <div className="mt-6 flex flex-col gap-4 px-4 sm:px-0">
-        {/* The Sources view gives the full list in place of the one-line summary. */}
-        {sources ? (
-          <SourceList view={sources} />
-        ) : (
-          <SourcesLine labels={sourcesLine(show.citations)} href={showViewHref(show.slug, "sources")} />
-        )}
+        {/* The Sources view gives the full list; the Details view the one-line summary; the Show view has it above. */}
+        {sources ? <SourceList view={sources} /> : rows && <SourcesLine labels={sourcesLine(show.citations)} href={showViewHref(show.slug, "sources")} />}
         <CiteBlock facts={{ url, title: `${showTitle(show)}, ${publicDate(show.date).text}`, updatedAt: show.updatedAt, accessed: new Date() }} />
       </div>
     </article>

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { SetNotes } from "@/components/ui/record-notes";
 import { runs } from "@/lib/data/setlist";
 import { lineupText, type SetlistItem, type ShowSetlist } from "@/lib/shows/setlist";
 import type { ShowView } from "@/lib/shows/show-views";
@@ -67,9 +66,7 @@ function Item({ item, last }: { item: SetlistItem; last: boolean }) {
   // The id lets a song page link to the show at that song (HSA-252).
   return (
     <span id={`segment-${item.id}`}>
-      {item.number !== null && !item.continued && <span className="text-small text-body">{item.number}. </span>}
       <SongTitle title={item.title} href={item.href} />
-      {item.continued && <span className="text-small text-body"> (continued)</span>}
       {item.aside && <span className="text-small text-body"> ({item.aside})</span>}
       <Markers item={item} />
       <Separator joins={item.joinsNext} last={last} />
@@ -88,7 +85,10 @@ function Run({ run, lastRun }: { run: SetlistItem[]; lastRun: boolean }) {
   );
 }
 
-/** The sets of a show, each as one running line of songs. Plain server HTML. */
+/**
+ * The sets of a show, each as one compact block: its label, then the songs as one running line.
+ * No song numbers (HSA-325). The notes of a set are in the Notes section. Plain server HTML.
+ */
 export function SetlistView({ setlist }: { setlist: ShowSetlist }) {
   if (setlist.sets.length === 0) return <p className="text-body italic">No setlist is known.</p>;
   return (
@@ -101,7 +101,6 @@ export function SetlistView({ setlist }: { setlist: ShowSetlist }) {
           </h3>
           {set.lineup.length > 0 && <p className="mb-1 text-small text-body">Lineup for this set: {set.lineup.map(lineupText).join("; ")}</p>}
           {set.incomplete && <p className="mb-1 text-small italic text-body">{set.incomplete}</p>}
-          <SetNotes notes={set.notes} />
           {set.items.length > 0 ? (
             <ol role="list" className="leading-8">
               {runs(set.items).map((run, i, all) => (

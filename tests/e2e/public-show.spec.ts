@@ -19,6 +19,16 @@ test.describe("public show page", () => {
     await noSidewaysScroll(page);
   });
 
+  test("the Show view has no song numbers, and the Details view keeps them", async ({ page }) => {
+    const fixture = await seedPublicShow();
+    await page.goto(`/shows/${fixture.slug}`);
+    const setlist = page.locator('section[aria-labelledby="setlist"]');
+    await expect(setlist).toBeVisible();
+    expect(await setlist.innerText()).not.toMatch(/\b\d+\.\s*\S/);
+    await page.goto(`/shows/${fixture.slug}?view=details`);
+    await expect(page.locator('section[aria-labelledby="setlist"]')).toContainText(/1\.\s*Alpha/);
+  });
+
   test("the Details view has no WCAG 2.2 AA violations and no sideways scroll", async ({ page }) => {
     const fixture = await seedPublicShow();
     await page.goto(`/shows/${fixture.slug}?view=details`);

@@ -8,13 +8,15 @@
  *   note. One text has one footnote, however many songs share it.
  * - Certainty other than "confirmed" shows in words after the title, never only in a footnote.
  * - "To the tune of" shows after the title.
+ * - The Show view has no song numbers (HSA-325); the Details view keeps them (`details.ts`).
  * - Talk and interview segments are not songs: the line marks where each fell, and the Stage
- *   talk section shows the words as heard when they are public, with the summary above them.
+ *   talk section names each by the songs beside it and shows the words as heard when they are
+ *   public, else the summary.
  */
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
-import { isTalk, numberSongs, type SongNumber } from "@/lib/data/setlist/numbers";
-import { certaintyNote, deliveryWords, incompleteNote } from "@/lib/data/wording";
+import { isTalk } from "@/lib/data/setlist/numbers";
+import { certaintyNote, deliveryWords, incompleteNote, interviewNote, talkLead } from "@/lib/data/wording";
 
 export interface SetlistItem {
   id: number;
@@ -28,10 +30,6 @@ export interface SetlistItem {
   /** The number of the Stage talk entry, for a talk item. */
   talkNumber: number | null;
   joinsNext: boolean;
-  /** The song number from the numbering rule; null for talk, a fragment or an uncounted row. */
-  number: number | null;
-  /** A later part of a song that already has its number. */
-  continued: boolean;
 }
 
 export interface SetlistSet {
@@ -55,12 +53,14 @@ export interface Footnote {
 export interface StageTalkEntry {
   number: number;
   id: number;
-  /** The interview's title, for an interview segment. */
-  title: string | null;
-  summary: string | null;
-  /** The words as heard, only when the segment's words are public. */
-  words: string | null;
-  setLabel: string;
+  /** Where the talk fell, named by the songs beside it: "Before A:", "After A:", "Between A and B:". */
+  lead: string;
+  /** The interview's title, for an interview segment, in words. */
+  interview: string | null;
+  /** The words as heard when they are public, else the summary; null with neither. */
+  text: string | null;
+  /** The text is the words as heard (shown as a quotation), not the summary. */
+  isWords: boolean;
 }
 
 export interface ShowSetlist {
@@ -174,15 +174,28 @@ interface Builder {
   talk: StageTalkEntry[];
   talkWords: Map<number, string>;
   setLabel: string;
-  numbers: Map<number, SongNumber>;
+}
+
+/** The title of the nearest song before or after a talk in its set, or null at the edge. */
+function neighbourTitle(segments: PublicSegment[], from: number, step: 1 | -1): string | null {
+  for (let at = from + step; at >= 0 && at < segments.length; at += step) if (!isTalk(segments[at])) return titleOf(segments[at]);
+  return null;
 }
 
 function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
-  return segments.map((segment): SetlistItem => {
+  return segments.map((segment, at): SetlistItem => {
     if (isTalk(segment)) {
       const number = b.talk.length + 1;
-      b.talk.push({ number, id: segment.id, title: segment.workTitle, summary: segment.summary, words: b.talkWords.get(segment.id) ?? null, setLabel: b.setLabel });
-      return { id: segment.id, kind: "talk", title: `Talk ${number}`, href: null, aside: null, footnotes: [], talkNumber: number, joinsNext: segment.joinsNext, number: null, continued: false };
+      const words = b.talkWords.get(segment.id) ?? null;
+      b.talk.push({
+        number,
+        id: segment.id,
+        lead: talkLead(neighbourTitle(segments, at, -1), neighbourTitle(segments, at, 1), b.setLabel),
+        interview: segment.workTitle === null ? null : interviewNote(segment.workTitle),
+        text: words ?? segment.summary,
+        isWords: words !== null,
+      });
+      return { id: segment.id, kind: "talk", title: `Talk ${number}`, href: null, aside: null, footnotes: [], talkNumber: number, joinsNext: segment.joinsNext };
     }
     const footnotes = [
       ...songNotes(segment).map((text) => b.footnotes.number(text, false)),
@@ -197,8 +210,6 @@ function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
       footnotes,
       talkNumber: null,
       joinsNext: segment.joinsNext,
-      number: b.numbers.get(segment.id)?.number ?? null,
-      continued: b.numbers.get(segment.id)?.continued ?? false,
     };
   });
 }
@@ -207,7 +218,6 @@ function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
 export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, string> = new Map()): ShowSetlist {
   const footnotes = new FootnoteList();
   const talk: StageTalkEntry[] = [];
-  const numbers = numberSongs(sets);
   const out = sets.map(
     (set): SetlistSet => ({
       id: set.id,
@@ -216,7 +226,7 @@ export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, strin
       notes: set.notes,
       lineup: set.lineup,
       incomplete: incompleteNote(set.incompleteReason),
-      items: buildItems(set.segments, { footnotes, talk, talkWords, setLabel: set.label, numbers }),
+      items: buildItems(set.segments, { footnotes, talk, talkWords, setLabel: set.label }),
     }),
   );
   return { sets: out, footnotes: footnotes.list, talk };

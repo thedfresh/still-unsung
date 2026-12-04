@@ -1,6 +1,6 @@
 import { cache } from "react";
 import type { Certainty, PrismaClient } from "@/generated/prisma/client";
-import { markPlays } from "@/lib/counting";
+import { isBustout, markPlays } from "@/lib/counting";
 import { getPrisma } from "@/lib/db";
 import { segmentOrderBy, showIndex } from "@/lib/data/order";
 import { allOf, visibleWhere } from "@/lib/data/visibility";
@@ -162,6 +162,8 @@ export interface ShowWorkStat {
   /** The counted shows with a play between this play and the previous one. Null for a debut. */
   gap: number | null;
   debut: boolean;
+  /** A comeback: the gap is `BUSTOUT_GAP` shows or more (HSA-325). */
+  bustout: boolean;
 }
 
 /**
@@ -179,7 +181,7 @@ export async function showStats(db: PrismaClient, showId: number): Promise<Map<n
   if (workIds.length === 0) return out;
   for (const [workId, { plays }] of await readWorks(db, workIds, {})) {
     const play = plays.find((one) => one.showId === showId);
-    if (play) out.set(workId, { segmentId: play.segmentId, gap: play.gap, debut: play.debut });
+    if (play) out.set(workId, { segmentId: play.segmentId, gap: play.gap, debut: play.debut, bustout: isBustout(play.gap) });
   }
   return out;
 }

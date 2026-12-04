@@ -5,6 +5,17 @@
  * database.
  */
 
+/**
+ * A comeback (a "bustout"): a play after a gap of at least this many counted shows (HSA-325). The
+ * one number; the Show view's Stats section reads it through `showStats`.
+ */
+export const BUSTOUT_GAP = 50;
+
+/** Is a play with this gap a comeback? A debut has no gap, so it is never one. */
+export function isBustout(gap: number | null): boolean {
+  return gap !== null && gap >= BUSTOUT_GAP;
+}
+
 /** One row per work per show: is it a counted play, and was the work heard or played there. */
 export interface PlayRow {
   showId: number;
