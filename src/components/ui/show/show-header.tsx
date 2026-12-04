@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EditLink } from "@/components/ui/edit-link";
 import type { PublicShow, PublicShowLink } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import { recordCard } from "@/lib/data/labels";
@@ -53,7 +54,10 @@ export function ShowHeader({ show, prev, next }: { show: PublicShow; prev: Publi
             (show.band?.name ?? "Robert Hunter")
           )}
         </p>
-        <Neighbours prev={prev} next={next} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Neighbours prev={prev} next={next} />
+          <EditLink type="Show" id={show.id} />
+        </div>
       </div>
       <h1 className="flex flex-col text-section font-semibold text-ink sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-3">
         {date.iso ? <time dateTime={date.iso}>{date.text}</time> : <span>{date.text}</span>}

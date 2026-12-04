@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { EditLink } from "@/components/ui/edit-link";
 import { CiteBlock, WrittenAbout } from "@/components/ui/show/show-foot";
 import { LINK } from "@/components/ui/styles";
 import type { PublicMention, PublicWrittenAbout } from "@/lib/data/public/show-types";
@@ -14,6 +15,7 @@ import { RECORD_KINDS, type RecordKind } from "./record-kinds";
 
 /** What the frame reads from every record: its address, its last change and its foot sections. */
 export interface FramedRecord {
+  id: number;
   slug: string;
   updatedAt: Date;
   writtenAbout: PublicWrittenAbout[];
@@ -100,7 +102,10 @@ export async function RecordPage({
       </nav>
       <div className="overflow-hidden border-y border-l-8 border-band-border bg-paper shadow-card sm:rounded-card sm:border-r">
         <header className="flex flex-col gap-1 border-b border-band-border bg-band-bg px-4 py-4 sm:px-5">
-          <p className="font-semibold text-band-ink">{label}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-semibold text-band-ink">{label}</p>
+            <EditLink type={kind} id={record.id} />
+          </div>
           <h1 className="break-words text-section font-semibold text-ink">{name}</h1>
           {header}
         </header>

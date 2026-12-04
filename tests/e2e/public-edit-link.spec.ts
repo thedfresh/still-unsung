@@ -1,0 +1,24 @@
+import { expect, test } from "../support/e2e";
+import { query, seedSignedInUser } from "../support/auth-fixtures";
+import { seedPublicBands } from "../support/public-band-seed";
+
+test.describe("the Edit link on a public page", () => {
+  test("is not in the server HTML, and an admin sees it after load", async ({ page, request, context, baseURL }) => {
+    const fixture = await seedPublicBands();
+    const path = `/bands/${fixture.slugs.bandA}`;
+    const [{ id }] = await query<{ id: number }>("SELECT id FROM bands WHERE slug = $1", [fixture.slugs.bandA]);
+
+    // Signed out: the HTML has no admin address, and the browser shows no link.
+    const html = await (await request.get(path)).text();
+    expect(html).not.toContain(`/admin/bands/${id}`);
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Edit", exact: true })).toHaveCount(0);
+
+    // Signed in as admin: the same page shows the link to the band's editor.
+    const admin = await seedSignedInUser("ADMIN");
+    await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
+    await page.goto(path);
+    await expect(page.getByRole("link", { name: "Edit", exact: true })).toHaveAttribute("href", `/admin/bands/${id}`);
+  });
+});
