@@ -27,7 +27,7 @@ export interface PagesWithContent {
  * - A guide page counts when it is public and has a body. `/about` and `/credits` are guide pages.
  *
  * It reads a few cheap rows through `visibleWhere`, once per request (React `cache`). An empty page
- * is not linked, and its address answers a 302 to the home page.
+ * is not linked; only the fixed placeholders in `resolve.ts` answer a 302 to the home page.
  */
 export const pagesWithContent = cache(async (): Promise<PagesWithContent> => {
   const db = getPrisma();

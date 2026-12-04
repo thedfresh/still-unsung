@@ -1,7 +1,7 @@
 import { modelInfo } from "@/lib/content-access";
 import { withType } from "@/lib/changes/labels";
 import type { LinkInfo, ReadoutField, ReadoutItem } from "@/lib/changes/readout";
-import { pathFor } from "@/lib/data/addresses/paths";
+import { addressOf } from "@/lib/data/addresses/paths";
 import { parseId } from "@/lib/ids";
 import { adminHref } from "@/lib/record-links";
 
@@ -39,8 +39,8 @@ export function fieldLink(item: ReadoutItem, field: string, value: unknown, link
  * old one it leaves, which forwards to it. False, with nothing added, for a type with no address.
  */
 export function pushAddress(fields: ReadoutField[], type: string, from: unknown, to: unknown): boolean {
-  const now = pathFor(type, typeof to === "string" ? to : null);
-  const was = pathFor(type, typeof from === "string" ? from : null);
+  const now = addressOf(type, typeof to === "string" ? to : null);
+  const was = addressOf(type, typeof from === "string" ? from : null);
   if (!now && !was) return false;
   if (!was) fields.push({ name: "address", value: now as string });
   else fields.push({ name: "address", was: `${was} (forwards to the new address)`, now: now ?? "none", overwrite: true });
