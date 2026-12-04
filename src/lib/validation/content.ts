@@ -86,6 +86,8 @@ function fieldSchema(type: string, name: string, info: FieldInfo, forCreate: boo
   let schema =
     (type === "Source" && !info.list && sourceTextSchema(name, info)) ||
     (longGuideBody && z.string().max(GUIDE_BODY_MAX)) ||
+    // A person needs a real name: the save makes a new person's key from it (item 152).
+    (type === "Person" && name === "name" && z.string().trim().min(1, "Give a name.").max(info.maxLength ?? 20000)) ||
     scalarSchema(name, info);
   if (info.list) schema = z.array(schema).max(100);
   if (info.fk) schema = z.union([schema, refSchema]);

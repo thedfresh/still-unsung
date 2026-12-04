@@ -17,6 +17,11 @@ describe("parseEdits", () => {
     expect(parseEdits([{ op: "create", type: "Segment", fields }])[0].fields).toMatchObject({ delivery: "RECORDING_PLAYED" });
     expect(problems([{ op: "create", type: "Segment", fields: { ...fields, summary: "x".repeat(301) } }])).toHaveProperty(["edits.0.fields.summary"]);
   });
+
+  it("lets a new person leave out the key, but not the name (item 152)", () => {
+    expect(parseEdits([{ op: "create", type: "Person", fields: { name: "Gus Smith" } }])[0].fields).toEqual({ name: "Gus Smith" });
+    expect(problems([{ op: "create", type: "Person", fields: { name: "  " } }])).toHaveProperty(["edits.0.fields.name"]);
+  });
 });
 
 describe("parseEvidence", () => {

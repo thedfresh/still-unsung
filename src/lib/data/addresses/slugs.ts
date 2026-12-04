@@ -131,12 +131,10 @@ export function planTies(base: string, shows: TieShow[]): Map<number, string> {
  * with no key, so the lineup, credits and bill editors all follow one rule.
  */
 export async function keyFor(name: string, isTaken: (key: string) => boolean | Promise<boolean>): Promise<string> {
-  const base = slugify(name) || "untitled";
-  if (!(await isTaken(base))) return base;
-  for (let n = 2; ; n += 1) {
-    const key = `${base}-${n}`;
-    if (!(await isTaken(key))) return key;
-  }
+  // The same base and numbering as a person's slug, so the two rules cannot drift apart.
+  const key = await slugFor({ kind: "Person", name }, isTaken);
+  if (key === null) throw new Error("A new person needs a name.");
+  return key;
 }
 
 /** A date part with zeros in front, or `xx`(`xxxx` for a year) when it is unknown. */

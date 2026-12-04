@@ -86,10 +86,6 @@ describe("the key of a new person (item 152)", () => {
     expect(await keyFor("Gus Smith", taken("gus-smith"))).toBe("gus-smith-2");
     expect(await keyFor("Gus Smith", taken("gus-smith", "gus-smith-2"))).toBe("gus-smith-3");
   });
-
-  it("never takes Robert Hunter's key", async () => {
-    expect(await keyFor("Robert Hunter", taken("robert-hunter"))).toBe("robert-hunter-2");
-  });
 });
 
 describe("followsSlugRule", () => {
