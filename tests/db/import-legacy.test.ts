@@ -646,7 +646,7 @@ describe("legacy import: corrections from the design review (HSA-297)", () => {
 describe("legacy import: reviewed actions (HSA-329)", () => {
   it("merges a duplicate show into the kept one after its sets go, and its old addresses forward in one hop", async () => {
     expect(await prisma.show.count({ where: { legacyId: "events:29" } })).toBe(0);
-    expect(await prisma.set.count({ where: { legacyId: "sets:13" } })).toBe(0);
+    expect(await prisma.set.count({ where: { legacyId: { in: ["sets:13", "sets:15"] } } })).toBe(0);
     expect(await prisma.segment.count({ where: { legacyId: "performances:30" } })).toBe(0);
     const kept = await prisma.show.findFirstOrThrow({ where: { legacyId: "events:30" } });
     const to = `/shows/${kept.slug}`;

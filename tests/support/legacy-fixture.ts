@@ -55,7 +55,7 @@ const DATA: Array<[string, string[], Value[][]]> = [
   ["instruments", ["id", "name", "display_name"], [[1, "guitar", "guitar"], [2, "bass", "bass"], [3, "vocals", "vocals"]]],
   ["event_types", ["id", "name", "include_in_stats"], [[1, "Public Performance", T], [2, "Errata", F], [3, "Studio Session", F]]],
   ["content_types", ["id", "name"], [[1, "Concert"], [2, "Interview"], [3, "Poetry Reading"]]],
-  ["set_types", ["id", "name", "display_name", "include_in_stats"], [[1, "Complete Set", "Set", T], [2, "Partial Set", "Partial", T], [3, "Encore 1", "Encore", T], [4, "Soundcheck", "Soundcheck", F], [5, "Weird Type", "Weird", F], [6, "Set 1", "Set 1", T]]],
+  ["set_types", ["id", "name", "display_name", "include_in_stats"], [[1, "Complete Set", "Set", T], [2, "Partial Set", "Partial", T], [3, "Encore 1", "Encore", T], [4, "Soundcheck", "Soundcheck", F], [5, "Weird Type", "Weird", F], [6, "Set 1", "Set 1", T], [7, "Set 2", "Set 2", T]]],
   ["recording_types", ["id", "name", "description"], [[1, "SBD", "Soundboard recording"], [2, "Unknown", null]]],
   ["link_types", ["id", "name"], [[1, "Wikipedia"], [2, "Blog"], [3, "YouTube"], [4, "Live Music Archive"]]],
   ["bands", ["id", "name", "display_name", "is_hunter_band", "slug", "private_notes"], [[1, "Test Band", "The Test Band", T, "test-band", "Private band remark"], [2, "Test Duo With A Long Name", null, T, "test-duo-old", null]]],
@@ -148,8 +148,8 @@ const DATA: Array<[string, string[], Value[][]]> = [
   ["sets", ["id", "event_id", "set_type_id", "position", "is_uncertain", "band_id"], [[1, 1, 1, 1, F, null], [2, 1, 3, 2, F, null], [3, 2, 2, 1, F, null], [4, 3, 1, 1, T, null], [5, 5, 1, 1, F, null], [6, 7, 5, 1, F, null], [7, 6, 6, 1, F, null], [8, 16, 1, 1, F, null],
     // HSA-297: 9 and 10 share position 1 (the encore has the lower ID); 11 and 12 have reviewed fixes.
     [9, 25, 3, 1, F, null], [10, 25, 1, 1, F, null], [11, 26, 1, 1, F, null], [12, 26, 3, 2, F, null],
-    // HSA-329: set 13 belongs to the duplicate show 29; set 14 to show 30.
-    [13, 29, 1, 1, F, null], [14, 30, 1, 1, F, null]]],
+    // HSA-329: sets 13 ("Set 1") and 15 ("Set 2") belong to the duplicate show 29, so deleting one alone leaves a lone "Set 2"; set 14 to show 30.
+    [13, 29, 6, 1, F, null], [15, 29, 7, 2, F, null], [14, 30, 1, 1, F, null]]],
   ["performances", ["id", "set_id", "song_id", "performance_order", "segues_into", "is_truncated_start", "has_cuts", "is_partial", "public_notes", "is_uncertain", "lead_vocals_id", "is_lyrical_fragment", "is_medley", "is_musical_fragment", "is_solo_hunter", "is_aborted"], [
     [1, 1, 1, 1, T, F, F, T, "Last verse only", F, 2, F, F, F, F, F],
     [2, 1, 2, 2, F, F, F, F, "Sung a cappella.", T, null, T, T, F, F, F],

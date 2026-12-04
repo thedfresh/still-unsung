@@ -26,7 +26,7 @@ export async function load(url, context, nextLoad) {
   if (url.endsWith(".json")) return { format: "json", source: await readFile(fileURLToPath(url), "utf8"), shortCircuit: true };
   if (url.endsWith(".ts")) {
     const text = await readFile(fileURLToPath(url), "utf8");
-    const { outputText } = ts.transpileModule(text, { fileName: fileURLToPath(url), compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, verbatimModuleSyntax: true } });
+    const { outputText } = ts.transpileModule(text, { fileName: fileURLToPath(url), compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
     return { format: "module", source: outputText, shortCircuit: true };
   }
   return nextLoad(url, context);
