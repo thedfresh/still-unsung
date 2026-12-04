@@ -9,8 +9,13 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
 const at = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
+// Render the 32-unit drawing at twice the target size (density 72 = 32 px), then scale down,
+// so no icon is ever stretched up from a smaller render.
 const png = (source, size) =>
-  sharp(readFileSync(at(source)), { density: 384 }).resize(size, size).png().toBuffer();
+  sharp(readFileSync(at(source)), { density: Math.ceil((72 * size) / 32) * 2 })
+    .resize(size, size)
+    .png()
+    .toBuffer();
 
 /** One ICO file that holds PNG images (the format since Windows Vista). */
 function ico(images) {
