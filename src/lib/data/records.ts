@@ -259,6 +259,16 @@ export async function searchRecords(input: SearchInput): Promise<SearchHit[]> {
   return hits;
 }
 
+/**
+ * `find_work` and `find_source` (architecture 3.5, item 42): the search of one type with a typed
+ * text, reported as one, several or none. A work's hit carries the writers when another work shares
+ * the title; a source is found by title, other name, key or Zotero key (whole). It adds no match
+ * rule: `searchRecords` runs the search module's name rule.
+ */
+export async function findRecord(type: "Work" | "Source", query: string, limit?: number): Promise<SearchReport> {
+  return reportSearch(await searchRecords({ type, query, limit }));
+}
+
 /** The hits with a plain statement of "one", "several" or "none", for the agent (item 42). */
 export function reportSearch(hits: SearchHit[]): SearchReport {
   if (hits.length === 0) {

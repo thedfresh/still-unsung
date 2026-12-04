@@ -103,7 +103,8 @@ there. Add the row in the ticket that builds the module.
 | Record page frame: the skeleton of every record page (breadcrumb, header, summary, foot, cite block, JSON-LD, metadata) | `src/components/ui/record/` (`RecordPage`, `recordMetadata`, `recordRoute` and `SideBySide` in `record-page.tsx`; the list page of each kind in `record-kinds.ts`; `Facts`, `NamedLines` and `OutsideLinks` for the sections). A page gives only its own sections | The browser smoke set (`tests/e2e/public-bands.spec.ts`, `public-places.spec.ts`, `public-songs.spec.ts`); the copy detector |
 | Bill lines: how an act on a bill relates to Hunter's act (shared a bill; Hunter opened for them), for a band or person page and the band list's acts group | `src/lib/bills/lines.ts` (`billLinesOf`, `billLinesByBand`, pure) and `src/lib/data/bills/index.ts` (`billLinesFor`, `allBandBillLines`: one query each, on `visibleWhere` and `countedShowWhere`). The words are `billLineText` of the wording module | `src/lib/bills/lines.test.ts`; `tests/db/bill-lines.test.ts` |
 | Save rules: the 23 rules of architecture 3.2, each written once; which records break them | `src/lib/data/rules/` (`SAVE_RULES` and `checkRules` in `index.ts`: each rule's number, words, the record types that make the save run it, and its `check` on stored records, or `heldBy` where the edits, the save or the database hold it; the checks in `show-rules.ts`, `set-rules.ts`, `work-rules.ts` and `record-rules.ts`, which call `findOrderTies` and `baseSlug` and copy neither). `writeEdits` runs `checkRules` once, after every edit, on the records the call wrote and the groups they are in (a set's show, a segment's set, a note's attachments; `saveScope`), never on a record an edit only points at. Preview, apply, undo, the admin and the MCP tools all run them; a break refuses the save in words that name the record. An undo is refused only for a new break: a break on a record it brings back is the old state (architecture 3.4). Before a write, `fillPlaceName` gives a new show with a place, or a show moved to another place, the place's latest name when the edit names none, and `linkedSourceRefusal` refuses a change to a linked source's title or date. `ruleReport` runs every rule over the whole database: the admin page (`src/app/admin/rules/page.tsx`, through `loadRuleReport`) and the legacy import's report call it. `databaseWords` (`database-words.ts`) says a refused check constraint or the show's place-name key in plain words. `setNumberOf` (`set-numbers.ts`, pure) reads a set type's number, for the show editor's set moves, rule 9 (`isMainSetType`) and the legacy import. Rule 18 folds match spellings with `foldName`, as search does, and its words never quote one. Runs under Node too, for the import: no alias import at run time | `tests/db/save-rules.test.ts`; the rows of section 3.2 in `docs/test-map.md` |
-| Editor panel: the part every record editor shares (page text, public mark, notes, citations, outside IDs, references, old addresses, past changes), how its rows become the edits of the shared save, and how an editor's form is framed | `src/lib/records/` (`panel-edits.ts`: `panelEdits`, `panelValues`; `edit-values.ts`: `rowEdits`, `dateParts`, `changedFields`; `instrument-edits.ts`: `instrumentEdits`; `panel-rows.ts`; `panel-aspects.ts`, no database); `src/lib/data/records/panel.ts` (`readPanel`, a fixed number of queries); `src/components/admin/record-editor/` (`EditorForm`, `PanelSections`, the controls). The work, person and band editors all call them | `src/lib/works/work-edits.test.ts`, `src/lib/people/person-edits.test.ts`, `src/lib/bands/band-edits.test.ts`; `tests/db/work-editor.test.ts`, `tests/db/person-band-editors.test.ts`; the copy detector |
+| Editor panel: the part every record editor shares (page text, public mark, notes, citations, outside IDs, references, old addresses, past changes), how its rows become the edits of the shared save, and how an editor's form is framed | `src/lib/records/` (`panel-edits.ts`: `panelEdits`, `panelValues`; `edit-values.ts`: `rowEdits`, `dateParts`, `changedFields`; `instrument-edits.ts`: `instrumentEdits`; `panel-rows.ts`; `panel-aspects.ts`, no database); `src/lib/data/records/panel.ts` (`readPanel`, a fixed number of queries); `src/components/admin/record-editor/` (`EditorForm`, `PanelSections`, the controls). The work, person, band, place and source editors all call them | `src/lib/works/work-edits.test.ts`, `src/lib/people/person-edits.test.ts`, `src/lib/bands/band-edits.test.ts`, `src/lib/places/place-edits.test.ts`, `src/lib/sources/source-edits.test.ts`; `tests/db/work-editor.test.ts`, `tests/db/person-band-editors.test.ts`, `tests/db/place-source-editors.test.ts`; the copy detector |
+| Change lines: the short list of changes (applied, undone, pending), one line each, for the MCP `list_changes` | `src/lib/data/changes/recent.ts` (`recentChanges`, `pendingChanges`: one query each; the pending list is `listPendingPreviews`) and `src/lib/changes/line-text.ts` (`changeLineText`, pure). The full readout stays in `src/lib/changes/readout.ts` | `tests/db/mcp-find-and-list.test.ts` |
 | Hunter's key: it never changes, and no other person takes it | `checkHunterKey` in `src/lib/data/changes/write-edits.ts`, on `isHunterKey` of `src/lib/people/hunter.ts`. Every write path calls it (admin, agent, undo) | `tests/db/person-band-editors.test.ts` → "refuses to change Robert Hunter's key, and to give his key to another person" |
 | Records: one read per record kind, once per request | `getPublicShow`, `getPublicWorkPage`, `getPublicPlacePage`, `getPublicBandPage` and `getPublicPersonPage` in `src/lib/data/public/`. Each wraps its read in React `cache`, so `generateMetadata` and the page share one read; the two call it with the same arguments | `tests/db/membership.test.ts` (the second call runs no query) |
 
@@ -410,8 +411,13 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   mark, after `requireAdminPage()`. `MarkdownBody` (`src/components/ui/markdown-body.tsx`)
   renders the markdown in a server component. It never parses raw HTML, and links and images
   show as text. The page is read-only. (test: `tests/e2e/agent-mcp.spec.ts`)
-- **Six tools.** `preview_changes`, `undo` and `apply_changes` write (`undo` only previews; `apply_changes` applies it). `get_record`, `search_records`
-  and `get_import_rules` read. `search_records` finds a record before the agent cites or edits it
+- **Nine tools.** `preview_changes`, `preview_undo` and `apply_changes` write (`preview_undo` only previews; `apply_changes` applies it). `get_record`, `search_records`,
+  `find_work`, `find_source`, `list_changes` and `get_import_rules` read. `find_work` and `find_source` are
+  `search_records` for one type, with a title or key: the same one, several or none answer, through `findRecord` (`src/lib/data/records.ts`) and
+  the search module's name rule, so a title that two works share shows the writers. `list_changes` gives one line for each change, newest first,
+  with the change ID that `preview_undo` takes: `state` `applied` (applied and undone changes: `recentChanges`) or `pending` (the open previews:
+  `pendingChanges`; `src/lib/data/changes/recent.ts`, words in `src/lib/changes/line-text.ts`). The tools add no rule of their own.
+  (test: `tests/db/mcp-find-and-list.test.ts`, `tests/e2e/agent-mcp.spec.ts`) `search_records` finds a record before the agent cites or edits it
   (item 42). It matches names, titles, other names, match spellings and external IDs by part of the text. It matches `key`, Zotero key and `legacyId` by the whole text, ignoring case.
   Each hit has `matchedBy`. The result has `found`: `one`, `several` or `none`. For `several` and
   `none`, the result and the tool description tell the agent to stop and ask the user.
@@ -514,7 +520,7 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   and rewrites those backlinks. A JSON column passes through `writeEdits` unchanged: only an object
   with the single key `ref`, on a relation field, is a ref (`tests/db/undo-restore.test.ts`). Two entry points call it: the Changes page
   (an Undo link, then `/admin/changes/[id]/undo` lists what will change, and a Confirm button
-  applies it) and the MCP `undo` tool (a preview with a token; `apply_changes` applies it).
+  applies it) and the MCP `preview_undo` tool (a preview with a token; `apply_changes` applies it).
   (test: `tests/db/undo.test.ts`, `tests/e2e/agent-mcp.spec.ts`)
 - **Pending preview page.** `/admin/changes/pending/[id]` shows an open preview as cards, with
   the shared `ReadoutView` (`src/components/admin/readout-view.tsx`). `/admin/changes/pending`
@@ -632,6 +638,24 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   never imports another's. (test: `src/lib/people/person-edits.test.ts`,
   `src/lib/bands/band-edits.test.ts`, `tests/db/person-band-editors.test.ts`,
   `tests/e2e/admin-person-band-editors.spec.ts`)
+- **The place and source editors** (`/admin/places/[id]/edit`, `/admin/sources/[id]/edit`, HSA-314).
+  The same skeleton and address pattern. `getPlaceEditData` (`src/lib/data/places/edit.ts`) and
+  `getSourceEditData` (`src/lib/data/sources/edit.ts`) read the record once; `buildPlaceEdits`
+  (`src/lib/places/place-edits.ts`) and `buildSourceEdits` (`src/lib/sources/source-edits.ts`, pure) build
+  the edits of the shared save. A place has its kind, the place it sits inside (a picker) and its names in
+  order: a rename and a removal use the name's own `rev`, a new name goes after the latest, and the
+  database refuses to remove a name a show uses. A place inside itself, at any depth, is refused by
+  save rule 19. Each name's own note and citations, a move of shows to another name, and a reorder of
+  names are not built. A source has its key, kind, other names, contents (work, version ID, place in
+  the source, order), creators, the five rights fields, and, when it has no Zotero link, its title and
+  date. A linked source shows title, date and creators read-only, and the form never sends them (rule
+  22 also refuses them in the save). A creator has no `rev`, so the save cannot update one: a changed
+  creator is a create at a new position after the stored ones and a delete, which moves it to the end.
+  A new content has no version picker: the version is its ID. The shared parts are the work
+  editor's: `cleanNames` (`src/lib/records/edit-values.ts`) cleans the other names of a person and a
+  source. The list pages (section 12, *Editable lists*) already offer event kinds in place of show-group
+  kinds. (test: `src/lib/places/place-edits.test.ts`, `src/lib/sources/source-edits.test.ts`,
+  `tests/db/place-source-editors.test.ts`, `tests/e2e/admin-place-source-editors.spec.ts`)
 - **The show editor** (`/admin/shows/[id]/edit`). The page reads the show once through
   `getShowEditData` (`src/lib/data/shows/edit.ts`: a fixed number of queries) and passes plain
   values to `ShowEditor` (`src/components/admin/show-editor/`). **The editor saves as a draft,
@@ -709,8 +733,8 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   `LegacyPanel` shows them read-only beside the setlist. A show with none draws no box. Only the
   admin editor reads this; no public read selects it. (unchecked: no kept test)
 - **Not built yet:** undo from the admin (the changeset keeps `before`), deletes from most admin
-  screens (the show editor deletes only a bill entry and a note's link), editors for works,
-  people, bands and places, lineups, vocals, recordings and citations in the show editor, and
+  screens (the show editor deletes only a bill entry and a note's link), the server drafts and the
+  review step of the record editors (G24), the admin's apply and discard of an agent's pending preview, lineups, vocals, recordings and citations in the show editor, and
   merging records. The shared save can use the `delete` op later.
 
 ## 13. The public read layer

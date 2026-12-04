@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PersonDraft } from "./edit-types";
-import { buildPersonEdits, cleanNames } from "./person-edits";
+import { cleanNames } from "@/lib/records/edit-values";
+import { buildPersonEdits } from "./person-edits";
 
 function baseDraft(): PersonDraft {
   return {

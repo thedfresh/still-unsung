@@ -4,8 +4,16 @@ import { PEOPLE_LIST } from "@/lib/people/person-list";
 import type { PersonListQuery } from "@/lib/validation/people-list";
 import type { ShowListQuery } from "@/lib/validation/show-list";
 import { isPlainList, listHref, pagedHref } from "./address";
+import { LIST_CONFIGS } from "./config";
 import { cutPage } from "./pages";
 import { pageOnlyParamsSchema, parseQuery } from "./query";
+
+describe("the editable lists", () => {
+  it("has a page for event kinds and none for show-group kinds (item 147)", () => {
+    expect(LIST_CONFIGS.find((config) => config.slug === "event-kinds")).toMatchObject({ type: "EventKind", plural: "Event kinds" });
+    expect(LIST_CONFIGS.filter((config) => /group/i.test(config.slug + config.type + config.label))).toEqual([]);
+  });
+});
 
 describe("the list kit", () => {
   it("cuts the last page for a page past the end, and gives an empty list one page", () => {

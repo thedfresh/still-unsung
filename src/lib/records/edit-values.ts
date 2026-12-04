@@ -9,7 +9,12 @@ import type { DateText } from "./edit-types";
 
 export const orNull = (text: string) => (text.trim() === "" ? null : text.trim());
 
-export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** A list of other names, trimmed, with no blank and no repeat. */
+export function cleanNames(names: string[]): string[] {
+  return [...new Set(names.map((name) => name.trim()).filter((name) => name !== ""))];
+}
+
+export const same =(a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export interface BuiltEdits {
   edits: Edit[];
