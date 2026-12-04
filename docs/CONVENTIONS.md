@@ -3,14 +3,19 @@
 How we write code in this repository. Every change follows these rules; a reviewer may send back
 a change that breaks one. To change a rule, change this file in its own pull request.
 
-Each rule says how it is enforced: **build** (type check or lint fails `npm run build`),
-**test** (a test fails), or **review** (a person or agent checks it in the pull request).
+Each rule names its check (principle 4):
+
+- **build**: the type check or a lint rule fails `npm run build`;
+- **test**: a named test fails;
+- **speed check**: the CI speed check of the realistic archive (*Guardrails* below);
+- **review: R<n>**: the independent reviewer checks the named item of the review checklist
+  (section 15);
+- **unchecked**: no check exists yet. The mark says so plainly.
 
 Sign-in, roles and headers are in section 10. The wider security review (HSA-135) may add more.
 
 The app runs as one process. During a deploy the old and the new process overlap for a few
-seconds, and each has its own cache. A second long-running process would first need a shared
-cache handler.
+seconds. No page is cached (section 5), so the two processes never disagree.
 
 ## Principles
 
@@ -25,15 +30,18 @@ foundations work (HSA-267) moves today's code onto them.
    Extracting it is part of the second ticket, never a follow-up.
 3. **Shared code lives where it can be found:** in a folder named for its job, never in the file
    of its first user. One record type's folder never imports from another type's folder.
-4. **Every rule names its check:** a test, a lint rule, or a named item on the duplication
-   review. Mark a rule with no check as unchecked. Checks are static and fast.
+4. **Every rule names its check:** a test, a lint rule, the CI speed check, or a named item on
+   the independent PR review (section 15). A bare "(review)" is not allowed. Mark a rule with no
+   check as unchecked. Tests and lint stay fast. The speed check runs on a generated archive,
+   never on real data.
 5. **The documents describe what exists.** This file lists only built, checked modules and
    rules. Planned work lives in Jira.
 
 ### Guardrails
 
-These checks enforce the principles. Each exception list holds today's files only: a ticket that
-moves the code deletes its entries. Never add an entry; move the code instead.
+These checks enforce the principles. Each exception list holds today's files only, and each
+entry has a one-line reason. A ticket that moves the code deletes its entries. Never add an
+entry; move the code instead.
 
 - **Copy detector.** `scripts/guardrails/copies.mjs` runs jscpd (pinned) in `npm run build`: on
   `src/` and `scripts/` at 35 tokens and 4 lines, and on the tests at 70 tokens and 8 lines.
@@ -56,14 +64,15 @@ moves the code deletes its entries. Never add an entry; move the code instead.
   (The raw SQL owner folders are `counting`, `visibility`, `order` and `search` under `src/lib/data/`.)
 - **Agreement test** (`tests/db/agreement.test.ts`, fixture `tests/support/agreement-seed.ts`).
   One seeded database with the hard cases. Each foundation adds the assertion that every
-  surface (song page, show list filter, show page, admin) gives the same answer. It is the one
-  accepted exception to "static and fast". (test)
+  surface (song page, show list filter, show page, admin) gives the same answer. It needs a
+  database, so it is slower than lint and the unit tests. (test)
 - **Realistic archive, leak test and speed check** (`tests/db/realistic-archive.test.ts`; the
   generated archive is `tests/support/archive-plan.ts` and `realistic-seed.ts`, the page loads
   are `page-loads.ts`, the timing is `speed-check.ts`). The test seeds 850 shows, about 10,000
   segments, 450 works and 250 people once per run, with private records at every level, then runs
   `ANALYZE`. *Leak test:* every public page data load, and a spread of records, must show no
-  private record (each carries the text `zzleak`) and no field marked `PRIVATE`. *Speed check:*
+  private record (each carries the text `zzleak`) and no field marked `PRIVATE`. *The CI speed
+  check:*
   it prints the median of 5 runs for each page against the budgets (5 ms a record query, 15 ms a
   whole-archive pass, 40 ms and 15 queries a page). It reports only; set `ENFORCE_SPEED_BUDGETS`
   in `speed-check.ts` to make an over-budget page fail. *Song numbers:* on every show, the
@@ -72,8 +81,10 @@ moves the code deletes its entries. Never add an entry; move the code instead.
 - **Shared-modules line.** Every pull request description has a line that starts
   `Shared modules used or created:` and names them, or says "none". The agent's
   `scripts/open-pr.mjs` refuses a description without it. (test: `scripts/pr-body.test.ts`)
-- **Catalogue test.** `scripts/guardrails/catalogue.test.ts` reads the table below and fails
-  when a path in it does not exist. (test)
+- **Catalogue test.** `scripts/guardrails/catalogue.test.ts` reads the table below. It fails
+  when a path in it does not exist, and when a folder under `src/lib/data/` has no row. (test)
+- **Review checklist** (section 15). The independent reviewer reads it before each merge and
+  names an item in each finding. (unchecked: the review step runs outside this repository)
 
 ## Catalogue of shared modules
 
@@ -105,6 +116,8 @@ there. Add the row in the ticket that builds the module.
 | Bill lines: how an act on a bill relates to Hunter's act (shared a bill; Hunter opened for them), for a band or person page and the band list's acts group | `src/lib/bills/lines.ts` (`billLinesOf`, `billLinesByBand`, pure) and `src/lib/data/bills/index.ts` (`billLinesFor`, `allBandBillLines`: one query each, on `visibleWhere` and `countedShowWhere`). The words are `billLineText` of the wording module | `src/lib/bills/lines.test.ts`; `tests/db/bill-lines.test.ts` |
 | Save rules: the 23 rules of architecture 3.2, each written once; which records break them | `src/lib/data/rules/` (`SAVE_RULES` and `checkRules` in `index.ts`: each rule's number, words, the record types that make the save run it, and its `check` on stored records, or `heldBy` where the edits, the save or the database hold it; the checks in `show-rules.ts`, `set-rules.ts`, `work-rules.ts` and `record-rules.ts`, which call `findOrderTies` and `baseSlug` and copy neither). `writeEdits` runs `checkRules` once, after every edit, on the records the call wrote and the groups they are in (a set's show, a segment's set, a note's attachments; `saveScope`), never on a record an edit only points at. Preview, apply, undo, the admin and the MCP tools all run them; a break refuses the save in words that name the record. An undo is refused only for a new break: a break on a record it brings back is the old state (architecture 3.4). Before a write, `fillPlaceName` gives a new show with a place, or a show moved to another place, the place's latest name when the edit names none, and `linkedSourceRefusal` refuses a change to a linked source's title or date, and `linkedCreatorRefusal` a new or deleted creator of a linked source. `ruleReport` runs every rule over the whole database: the admin page (`src/app/admin/rules/page.tsx`, through `loadRuleReport`) and the legacy import's report call it. `databaseWords` (`database-words.ts`) says a refused check constraint or the show's place-name key in plain words. `setNumberOf` (`set-numbers.ts`, pure) reads a set type's number, for the show editor's set moves, rule 9 (`isMainSetType`) and the legacy import. Rule 18 folds match spellings with `foldName`, as search does, and its words never quote one. Runs under Node too, for the import: no alias import at run time | `tests/db/save-rules.test.ts`; the rows of section 3.2 in `docs/test-map.md` |
 | Editor panel: the part every record editor shares (page text, public mark, notes, citations, outside IDs, references, old addresses, past changes), how its rows become the edits of the shared save, and how an editor's form is framed | `src/lib/records/` (`panel-edits.ts`: `panelEdits`, `panelValues`; `edit-values.ts`: `rowEdits`, `dateParts`, `changedFields`; `instrument-edits.ts`: `instrumentEdits`; `panel-rows.ts`; `panel-aspects.ts`, no database); `src/lib/data/records/panel.ts` (`readPanel`, a fixed number of queries); `src/components/admin/record-editor/` (`EditorForm`, `PanelSections`, the controls). The work, person, band, place and source editors all call them | `src/lib/works/work-edits.test.ts`, `src/lib/people/person-edits.test.ts`, `src/lib/bands/band-edits.test.ts`, `src/lib/places/place-edits.test.ts`, `src/lib/sources/source-edits.test.ts`; `tests/db/work-editor.test.ts`, `tests/db/person-band-editors.test.ts`, `tests/db/place-source-editors.test.ts`; the copy detector |
+| Editor reads: one read of a record for its editor, with its `rev`, in a fixed number of queries | `getWorkEditData` (`src/lib/data/works/edit.ts`, rows in `edit-rows.ts`), `getPersonEditData` (`src/lib/data/people/edit.ts`), `getBandEditData` (`src/lib/data/bands/edit.ts`), `getPlaceEditData` (`src/lib/data/places/edit.ts`), `getSourceEditData` (`src/lib/data/sources/edit.ts`): each reads the shared panel through `readPanel`. `getShowEditData` (`src/lib/data/shows/edit.ts`) reads a show and what hangs from each segment (`collectParts` of the compound-actions module) | `tests/db/work-editor.test.ts`, `tests/db/person-band-editors.test.ts`, `tests/db/place-source-editors.test.ts`, `tests/db/show-editor.test.ts` |
+| The shared save: every change from the admin, the MCP tools and undo is one list of edits, previewed, then applied as one changeset | `src/lib/data/changes/` (`previewChanges` in `preview.ts`; `applyChanges` and `applyPreviewById` in `apply.ts`; `writeEdits` in `write-edits.ts`, the one writer, with the version check `findConflicts`; `undoItems` in `undo-items.ts` and `previewUndo` in `undo.ts`; `saveAdminChanges` in `admin-save.ts`, the admin's way in). The actor gives the path and the limits (`writePathOf`, `src/lib/roles.ts`) | `tests/db/admin-save.test.ts`, `tests/db/agent-changes.test.ts`, `tests/db/write-roles.test.ts`, `tests/db/undo.test.ts`, `tests/db/undo-restore.test.ts` |
 | Server drafts and the review step: where an editor's unsaved work is kept, and what the admin reads before a save | `src/lib/data/drafts/index.ts` (`loadDraft`, `saveDraft`, `discardDraft`; the key in `src/lib/validation/drafts.ts`); `src/components/admin/drafts/` (`useKeptDraft`, the one hook every editor keeps its draft through; `useServerReview` and `ServerReviewPanel`, the review step); `previewAdminChanges` and `applyAdminPreview` in `src/lib/data/changes/admin-save.ts`; `previewReadout` in `src/lib/data/changes/pending.ts`, the cards of an editor's review and of an agent's open preview | `tests/e2e/admin-drafts.spec.ts`; `tests/db/review-step.test.ts`; `tests/db/pending-preview.test.ts` |
 | Change lines: the short list of changes (applied, undone, pending), one line each, for the MCP `list_changes` | `src/lib/data/changes/recent.ts` (`recentChanges`, `pendingChanges`: one query each; the pending list is `listPendingPreviews`) and `src/lib/changes/line-text.ts` (`changeLineText`, pure). The full readout stays in `src/lib/changes/readout.ts` | `tests/db/mcp-find-and-list.test.ts` |
 | Hunter's key: it never changes, and no other person takes it | `checkHunterKey` in `src/lib/data/changes/write-edits.ts`, on `isHunterKey` of `src/lib/people/hunter.ts`. Every write path calls it (admin, agent, undo) | `tests/db/person-band-editors.test.ts` → "refuses to change Robert Hunter's key, and to give his key to another person" |
@@ -129,14 +142,15 @@ there. Add the row in the ticket that builds the module.
 - Unit tests sit next to their source as `*.test.ts`. (test: Vitest finds them) Test layers,
   mocks and test data: [TESTING.md](TESTING.md).
 - File names are kebab-case: `show-card.tsx`, `date-range.ts`. Components export PascalCase
-  names. (build: `eslint-plugin-check-file` for file names; review for the exports)
+  names. (build: `eslint-plugin-check-file` for file names; review: R3 for the exports)
 - Import with the `@/` alias, not long relative paths (more than one `../`).
   (build: ESLint `no-restricted-imports`)
 - App code (pages, components, Server Actions, routes) never imports anything from Prisma: not
   the client, not the generated types, not the error classes. It calls the data layer instead.
   Only `src/lib/data/` does, together with `src/lib/db.ts`, the client factory the data layer
   uses. (build: ESLint `no-restricted-imports`)
-- Seeds, `tests/db/` and scripts are not app code and may use Prisma directly.
+- Seeds, `tests/db/` and scripts are not app code and may use Prisma directly. (build: the
+  Prisma import rule applies to `src/` only)
 
 ## 2. Server components, Server Actions and API routes
 
@@ -145,19 +159,19 @@ there. Add the row in the ticket that builds the module.
 | Show data on a page | A server component that calls the data layer. Never `fetch` our own API. |
 | Change data from the admin | A Server Action, through `defineAction` (section 4). |
 | Data for another program (scripts, a future public API, LLM tools) | An API route under `/api/v1/`, through `defineRoute` (section 4). |
-| Operations (health check, cache refresh after a changeset) | An unversioned route under `/api/`, for example `/api/health`. |
+| Operations (the health check) | An unversioned route under `/api/`, for example `/api/health`. |
 
 - Components are server components by default. Add `"use client"` only to the small leaf that
-  needs state, effects or browser APIs. (review)
-- Never pass a whole database row to a client component. Pass only the fields it shows. (review)
-- The admin has no JSON API of its own. Its forms call Server Actions. (review)
+  needs state, effects or browser APIs. (review: R3)
+- Never pass a whole database row to a client component. Pass only the fields it shows. (review: R3)
+- The admin has no JSON API of its own. Its forms call Server Actions. (review: R3)
 
 ### API versioning
 
-- Every API route for other programs lives under `/api/v1/`. (review)
-- Inside a version, make only additive changes: new routes, new optional fields. (review)
+- Every API route for other programs lives under `/api/v1/`. (review: R6)
+- Inside a version, make only additive changes: new routes, new optional fields. (review: R6)
 - A breaking change (a removed or renamed field, a new meaning) goes to `/api/v2/`. Keep `v1`
-  working until nothing calls it. (review)
+  working until nothing calls it. (review: R6)
 - Operations routes have no version. Their response shape is a contract with the deploy, and
   the e2e tests check it. (test)
 
@@ -166,12 +180,12 @@ there. Add the row in the ticket that builds the module.
 ### Validation
 
 - Validate all input with Zod at the edge: route params, query strings, request bodies, form
-  data and Server Action arguments. Code behind the edge receives typed, valid values. (review)
-- Put a schema that a form and an action share in `src/lib/validation/`. (review)
+  data and Server Action arguments. Code behind the edge receives typed, valid values. (review: R4)
+- Put a schema that a form and an action share in `src/lib/validation/`. (review: R4)
 - Parse database IDs with `parseId` or `idSchema` from `src/lib/ids.ts`. Never call `Number()`
-  or `parseInt()` on an ID by hand. (test covers the helper; review)
+  or `parseInt()` on an ID by hand. (review: R4)
 - A bad ID in a URL path is a 404 (`not_found`). A bad ID in a body or form is a 400
-  (`invalid_input`). (review)
+  (`invalid_input`). (review: R4)
 
 ### One error shape
 
@@ -192,18 +206,17 @@ Every API route and Server Action reports errors with the same shape, from `src/
 | `internal` | 500 | Anything else. |
 
 - Throw `AppError(code, message?)` for an expected failure. Its message is fixed, safe text.
-  (review)
+  (test: `src/lib/errors.test.ts` for the shape; review: R5)
 - The data layer maps Prisma errors to `AppError` codes: a unique-constraint error becomes
   `conflict`, a missing record becomes `not_found`. `src/lib/errors.ts` never knows about
   Prisma, and no code outside the data layer sees a Prisma error. (build: the Prisma import
-  rule in section 1; review for the mapping)
+  rule in section 1; review: R5 for the mapping)
 - **Edit conflicts.** `conflict` for "the record changed since the form loaded" has one
-  mechanism. Every editable record has an `updatedAt` column that Prisma sets on each write.
-  The edit form carries the `updatedAt` it loaded, as a hidden field. The data layer writes
-  only if `updatedAt` still matches. If no row changes, it raises `conflict`, and the form says
-  the record changed since it was opened. `defineAction` and the data layer build this in once.
-  (test: a database test with the first editable entity; review until then.) Adding `updatedAt` to every table is also a data-model design requirement (HSA-28,
-  HSA-35).
+  mechanism: the version number `rev` of each editable record. The form sends the `rev` it
+  loaded with each update. The shared save writes only if every `rev` still matches
+  (`findConflicts` in `write-edits.ts`). Otherwise it writes nothing and returns both versions,
+  and the form says the record changed since it was opened (section 12). (test:
+  `tests/db/admin-save.test.ts`, `tests/db/agent-changes.test.ts`)
 - Never send `error.message`, a Prisma error, SQL or a stack trace to the client. `toErrorBody`
   logs unknown errors on the server and returns only "Something went wrong." (test)
 - The health check is the one exception: it keeps the shape the deploy reads. (test)
@@ -213,11 +226,11 @@ Every API route and Server Action reports errors with the same shape, from `src/
 These come from the old app's lessons. There, the same code was copied into dozens of routes,
 forms and list pages, and each copy drifted.
 
-- **`defineAction` (Server Actions)** — built in `src/lib/actions.ts` (HSA-33), except the cache-tag refresh and the `updatedAt` check, which are not built.
-  It takes a Zod schema, the required role, the data-layer call and the cache tags to refresh.
-  It validates, checks the role, runs the call, refreshes the tags and returns
-  `{ ok: true, data }` or `{ ok: false, error }` in the shape from section 3. It also builds in
-  the `updatedAt` edit-conflict check. Every admin mutation goes through it. (review)
+- **`defineAction` (Server Actions)**, in `src/lib/actions.ts`. It takes a Zod schema, the
+  required roles and the data-layer call. It checks the role, validates, runs the call and
+  returns `{ ok: true, data }` or `{ ok: false, error }` in the shape from section 3. The edit
+  conflict check is in the shared save, not here. Every admin mutation goes through it. (test:
+  `src/lib/actions.test.ts`; review: R5)
 - **Place roll-up (HSA-185).** A show is attached to the most specific place known (data-model
   item 36), nearly always a venue. Every count or list of a place's shows, on admin and public
   pages and in filters, includes the places inside it at any depth (venue → city → region →
@@ -227,12 +240,12 @@ forms and list pages, and each copy drifted.
   (test: `src/lib/places/tree.test.ts`; `tests/db/agreement.test.ts`)
 - **`defineRoute` (API routes)** — built in `src/lib/api.ts` (HSA-33), except Zod parsing of input, which the first route with input adds. The same
   steps for route handlers: parse params, query and body with Zod, check the role, set
-  `Cache-Control`, map errors with `toErrorBody`. (review)
+  `Cache-Control`, map errors with `toErrorBody`. (review: R5)
 ### Domain helpers
 
 - **Partial dates** (`src/lib/partial-date.ts`): a date may have a year only, a year and month,
   or a full date. One type, one Zod schema and one formatter for display. Never fill a missing
-  month or day with 1 in a stored or displayed date. (review)
+  month or day with 1 in a stored or displayed date. (review: R7)
 - **Show order** (HSA-270, HSA-291). One order for every show, in code
   (`src/lib/data/order/show-order.ts`). No database view holds it and no ordinal exists. A Prisma
   read sorts with `orderedShowIds()`. Rows in memory sort with `compareShows`. Anything that needs
@@ -262,87 +275,91 @@ forms and list pages, and each copy drifted.
   (`src/lib/order/names.ts`): a leading article ("The", "A", "An") and leading punctuation are
   ignored. Raw SQL that must sort names before a limit uses `nameSortSql`. Prisma never sorts by a
   name. (build: the lint rule; test: `src/lib/order/names.test.ts`)
-- **Slugs** (unchecked until the slug foundation lands). Public pages never compute a slug; they
-  read the stored one. A changed slug keeps a redirect from the old address. (review)
+- **Slugs.** Only `slugFor` of the addresses module makes a slug (catalogue: *Address*). Public
+  pages never compute a slug; they read the stored one. A changed slug keeps the old address,
+  which answers with one 301. (test: `tests/db/slugs.test.ts`, `tests/db/addresses.test.ts`;
+  review: R1 for a slug made elsewhere)
 - **Three-state booleans:** many flags are `true`, `false` or `null`, and `null` means "not
   known". Store them as nullable columns with no default. Validate with
   `z.boolean().nullable()`. Edit them with a three-option control (Yes, No, Not known), never a
   checkbox. Never coerce `null`: no `?? false`, `!!value` or `Boolean(value)` on these fields.
-  (review)
+  (review: R7)
 
-## 5. Caching and revalidation
+## 5. No page caching
 
 The old app showed stale pages after admin edits. The cause was never fully pinned down: a
 proxy cache, missing revalidation calls, or both.
 
-No page is cached yet, and no cache-tag module exists (HSA-277 builds the cache). What holds
-today: the build rule below, the proxy rule, `Cache-Control` on API routes, and the lint rule on
-cache tags.
-
-- The app uses Next.js Cache Components (`cacheComponents: true`). Cache data in the data layer
-  with `"use cache"`, always with a `cacheLife` and a `cacheTag`. (review)
-- Never write a cache tag as a string literal. (build: ESLint `no-restricted-syntax` on
-  `cacheTag`, `updateTag` and `revalidateTag` calls)
+- **No page is cached.** Every page reads the database on each request, inside its speed budget
+  (the CI speed check). An edit shows at once on every page it touches. A data read is never
+  wrapped in `"use cache"`. A slow query is fixed, never cached. (review: R1)
+- **Within one request** a whole-archive pass (the show index, the place tree, the play index)
+  is read once and reused, through React `cache`. That lasts one request, so it cannot be
+  stale. (speed check: the query count of each page load; review: R9)
 - **No database content in the build.** The build runs in CI against an empty database, so
   content baked into the build would be wrong. A page that shows database content calls
-  `await connection()` (or reads request data) before the cached read. The cache then fills at
-  request time. (build: CI runs `npm run build` with a database address that fails on any
-  connection, so a page that reads the database at build time breaks the build)
+  `await connection()` (or reads request data) before it reads. (build: CI runs
+  `npm run build` with a database address that fails on any connection, so a page that reads
+  the database at build time breaks the build)
 - The proxy in front of the app (nginx) does not cache pages or API responses. It may cache
-  `/_next/static/`, whose file names change with every build. (review of the deploy config)
+  `/_next/static/`, whose file names change with every build. (review: R11, on a change to the
+  deploy config)
 - API routes set `Cache-Control` themselves: `no-store` unless a route documents otherwise.
-  (review)
+  (`defineRoute` sets `no-store`; review: R5)
 
 ## 6. Database and migrations
 
 - Change the schema only with Prisma Migrate: `npm run db:migrate` locally, `npm run db:deploy`
-  on staging and prod. Never `prisma db push` outside a laptop experiment. (review; CI applies
-  the migrations from scratch)
+  on staging and prod. Never `prisma db push` outside a laptop experiment. (review: R8; CI
+  applies the migrations from scratch)
 "Cutover" is the day the new app takes live traffic from the old app. Two phases follow from it.
 
-- **Before cutover** there is no live traffic, so a change may be done in one step. (review)
+- **Before cutover** there is no live traffic, so a change may be done in one step. (review: R8)
 - **After cutover** every change is additive, in two steps (expand, then contract). First
   deploy: add the new column or table, and write to both old and new. A later deploy: remove
-  the old one. Old and new code run side by side during the zero-downtime switch. (review)
+  the old one. Old and new code run side by side during the zero-downtime switch. (review: R8)
 - **Renames.** Before cutover, a plain `RENAME` in the migration is allowed. After cutover, a
   rename follows expand/contract: add the new column, deploy code that writes both, backfill,
   then drop the old column in a later deploy. A plain `RENAME` after cutover needs a planned
   maintenance window that the owner approves. Never drop and add in one migration, which loses
-  the data. (review)
+  the data. (review: R8)
 - **Backfills.** Before cutover, a backfill may sit in the migration. After cutover: (1) a
   migration adds the column; (2) a deploy ships code that writes old and new values; (3) a
   separate script backfills existing rows in batches; (4) a later deploy drops the old column.
-  (review)
-- Never edit a migration that is already on `main`. Add a new one. (review)
+  (review: R8)
+- Never edit a migration that is already on `main`. Add a new one. (review: R8)
 - Test data is invented. Never put bulk production data in a migration, seed or test (an old ID
   or a name in a comment or test is fine when the work needs it). The data import (the one-time copy of the old
   database) is a script, not a schema migration. It reads production data at run time and
-  never stores it in the repository. (review)
+  never stores it in the repository. (review: R8)
 
 ## 7. Components, mobile and accessibility
 
 - A file in `src/` has at most 300 lines and a function at most 120, not counting blank lines
   and comments. Split a bigger one into smaller components or helpers. Tests are exempt.
   (build: ESLint `max-lines`, `max-lines-per-function`)
-- One component, one job. A page composes sections; a section composes shared UI. (review)
-- Design every page at phone width first, then widen it. (review)
+- One component, one job. A page composes sections; a section composes shared UI. (review: R3)
+- Design every page at phone width first, then widen it. (test: the e2e tests at phone width;
+  review: R9)
 - Every page meets WCAG 2.2 AA: keyboard use, visible focus, labels on every form field,
   errors in text, contrast, tap targets of at least 24 by 24 CSS pixels, and nothing shown by
-  color alone. (test: axe in the e2e tests; review for the rest)
+  color alone. (test: axe in the e2e tests; review: R9 for the rest)
 - Every new page gets e2e tests for load, axe and no sideways scroll at phone, tablet and
   desktop widths, like the home page. (test)
 
 ## 8. Performance budgets
 
-Targets for public pages, measured on a phone profile. They become automated checks when the
-first public pages exist; a page that misses one needs a reason in its pull request.
+Targets for public pages, measured on a phone profile. A page that misses one needs a reason in
+its pull request. The database budgets of a page (queries and time) are in the CI speed check
+(*Guardrails* above).
 
 - Core Web Vitals "good" at the 75th percentile: LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1.
-- Server response for a cached page ≤ 200 ms on the droplet.
+  (unchecked: no automated measure yet)
+- Server response for a page ≤ 200 ms on the droplet. (unchecked: no automated measure yet)
 - A page makes a fixed number of database queries, not one per row (no "N+1" queries).
-  (review)
-- A list longer than 200 rows paginates or loads in parts. (review)
-- Client JavaScript only where it is needed (section 2). (review)
+  (speed check: the query count of each page load; review: R9)
+- A list longer than 200 rows paginates or loads in parts. (review: R9)
+- Client JavaScript only where it is needed (section 2). (review: R3)
 
 ## 9. Checks before a pull request
 
@@ -369,10 +386,10 @@ same pull request (an `@claude` comment or a rework run).
 
 - **One way to read the user.** `getCurrentUser()` (`src/lib/current-user.ts`) returns the
   signed-in user, with the role, from a session or an agent access token. Never call `auth()`
-  or read the session cookie anywhere else. (review)
+  or read the session cookie anywhere else. (review: R11)
 - **Every admin page, action and route checks a role.** A page calls `AdminShell` (it checks
   `ADMIN`). An action uses `defineAction` with `roles`. A route uses `defineRoute` with `roles`.
-  (review; tests cover the checks)
+  (test: `src/app/admin/admin-pages.test.ts`, `tests/e2e/admin-auth.spec.ts`; review: R11)
 - **Sign in before any data read.** An admin page calls `requireAdminPage()` before it reads
   data, and before it awaits anything that reads data. `AdminShell` checks the role too, but it
   renders after the page has loaded its data, so it is too late to protect the read. The
@@ -389,7 +406,7 @@ same pull request (an `@claude` comment or a rework run).
 - **Security headers** come from `next.config.ts` for every route. A strict `script-src` with a
   per-request nonce is not set yet. (test: e2e)
 - **No secrets in the repository.** Settings such as `AUTH_SECRET` come from the environment.
-  `AUTH_GOOGLE_ISSUER` is for tests only: never set it on staging or prod. (review)
+  `AUTH_GOOGLE_ISSUER` is for tests only: never set it on staging or prod. (review: R11)
 
 ## 11. Agent edits (the MCP server)
 
@@ -426,7 +443,7 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   Each hit has `matchedBy`. The result has `found`: `one`, `several` or `none`. For `several` and
   `none`, the result and the tool description tell the agent to stop and ask the user.
   (test: `tests/db/search-records.test.ts`) One general edit tool covers every content table; add a task-specific tool only when a
-  job proves clumsy. (review)
+  job proves clumsy. (review: R12)
 - **Which tables.** `src/lib/content-access.ts` decides. The agent never writes users, roles,
   tokens, sessions, changesets, the `entities` table, backlinks or addresses. It may create a
   value in an editable list (items 91, 116) with `op: "create"`, and a ref in the same call may
@@ -508,10 +525,12 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   An agent undoes only a changeset that an agent made (`undoItems` refuses any other with "not
   made by an agent"); the admin undoes any. Undo applies no field limits: it restores exactly.
   (test: `tests/db/write-roles.test.ts`)
-- **Every write path makes a changeset** (`src/lib/data/changes/`), linked to the user. The admin
+- **Every write path makes a changeset** (`src/lib/data/changes/`, catalogue: *The shared save*),
+  linked to the user. The admin
   edit screens reuse `writeEdits` and the changeset code with path `ADMIN`. The page
   `/admin/changes` is a log, newest first, 50 to a page: one line for each change (the counts
-  sentence, who made it, its evidence and the time). Opening a line shows the readout.
+  sentence, who made it, its evidence and the time). Opening a line shows the readout. (test:
+  `tests/db/admin-save.test.ts`, `tests/db/agent-changes.test.ts`)
 - **Undo** (item 130, HSA-215). `undoItems` (`src/lib/data/changes/undo-items.ts`) is the one
   function that reverses a changeset, whole, from the `before` and `after` of its items. It
   builds the inverse edits and runs them through `writeEdits`, so every write rule applies. It
@@ -547,8 +566,8 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   row. An external URL gives a row with `url`. (test: `tests/db/backlinks.test.ts`,
   `src/lib/wikilinks.test.ts`)
 - **Compound actions (HSA-311).** A delete may carry `withParts: true`: the save deletes the record with everything that hangs from it (the `PARTS` table of the compound module; a record that only points at it, such as a segment that performs a work, stays and blocks the delete, and the message names it). It counts as one edit for the agent's cap of 50. `mergeInto: <id>` on a delete merges the record into another of its kind, for the admin only: every record that points at it points at the survivor, every old address and its own path point at the survivor in one hop, and the survivor keeps its key and slug. Robert Hunter is never the record that goes (`mergeRefusal`). A merge of a public record with a private one is refused, and so is a merge of sources that would move the creators of a Zotero-linked source (`linkedMergeRefusal`). A place's names move to the survivor first, below its own names, so each show keeps its name row and the survivor keeps its latest name and its slug; an undo sets no slug and removes the path the merge made. A creator that both sources have counts once, at any position. A compound action counts as one edit for the agent's cap (`counted` in `previewChanges`). A work's display version is cleared when the same call deletes its versions, and an undo sets it back. An undo sets back `Entity.createdAt`. `previewChanges` expands both before it checks anything (`expandEdits`), so the stored plan, the preview and the apply hold one list and one undo reverses it. A linked source's creators go with the source when the same call deletes it, and come back when an undo restores it; a creator alone is still refused (rule 22). The MCP tool `preview_action` builds `delete_with_parts`, `move_segments`, `split_set` and `join_sets`. A merge repoints a detail row with no version number (a note attachment, an instrument) in the save itself, as an item of the change, or deletes it when the survivor has the same row. Merging two shows whose sets share a position is refused by rule 9: the curator orders the sets first. (test: `tests/db/compound-actions.test.ts`, `tests/db/compound-moves.test.ts`)
-- **Not built yet:** the call to the cache-refresh route after an apply (no cached page reads
-  content yet; section 5).
+- **No refresh after an apply.** No page is cached (section 5), so an apply shows on every page
+  at once and calls nothing after it. (review: R1)
 
 ## 12. Admin edit forms and the shared save
 
@@ -561,7 +580,7 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   `previewChanges` and `applyChanges` as the MCP server, in one step, with path `ADMIN`. One save
   is one changeset. It has no write logic of its own. (test: `tests/db/admin-save.test.ts`)
 - **One Server Action.** `saveAdminChangesAction` (`src/app/admin/save-action.ts`) wraps it with
-  `defineAction`. A form calls this action, never its own. (review)
+  `defineAction`. A form calls this action, never its own. (review: R5)
 - **Result.** `{ status: "saved" }`, `{ status: "conflict" }` (a record changed: both versions,
   nothing written) or `{ status: "blocked" }` (for example a missing list value). Both refusals
   carry plain `messages`. A bad edit or a wrong role comes back in the error shape of section 3.
@@ -577,13 +596,17 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   4. After a save the hook refreshes the page. The new `rev` arrives as a prop. The form closes
      when its `rev` changes (see `record-editor/editor-form.tsx`).
   5. Count text fields that have a limit, for example "12 of 300 characters".
+
+  (test: the editor specs, such as `tests/e2e/admin-work-editor.spec.ts`; review: R5 for a form
+  that saves another way)
 - **Evidence picker.** `EvidencePicker` (`src/components/admin/evidence-picker.tsx`) is part of
   every edit form. A save always names its evidence once. "My own knowledge" is the default.
   `recentEvidence(userId)` gives the five latest choices of the user, one click each. The
   picker also takes a source, recording or contributor by ID, with a page or time. `evidenceOf`
-  (`src/lib/evidence-choice.ts`) turns the choice into the `evidence` of the save.
+  (`src/lib/evidence-choice.ts`) turns the choice into the `evidence` of the save. (unchecked:
+  no kept test of the picker)
 - **The public mark** keeps the changeset default (`defaultPublicMark`). A form does not set it
-  yet.
+  yet. (unchecked: no kept test)
 - **Editable lists** (`/admin/lists`, `/admin/lists/[list]`, HSA-165). One generic page, driven by
   `LIST_CONFIGS` in `src/lib/lists/config.ts`: the model, the labels and the fields of each list.
   A new list is one new entry. A unit test fails for a list model with no entry and not named in
@@ -604,7 +627,7 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   response holds no record data. (unchecked: no kept test)
 - **Catalogue lists** (works, people, bands, places). One generic page,
   `src/app/admin/[kind]/page.tsx`, driven by `src/lib/entity-lists.ts` and
-  `src/lib/data/entity-lists.ts`: a search box, a sort and 50 rows to a page. Name sorts ignore
+  `src/lib/data/entity-lists.ts` (unchecked: no kept test): a search box, a sort and 50 rows to a page. Name sorts ignore
   leading punctuation and a leading "The", "A" and "An" (`compareNames` in `src/lib/order/names.ts`; the sort runs in code on the
   matching names, because no column holds the folded form; section 4, *Name sort*). Each row links to a read-only record
   page, `src/app/admin/[kind]/[id]/page.tsx`, which may show private fields. The shows list has
@@ -800,7 +823,8 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   `tests/db/agreement.test.ts` checks a private segment and a
   private set count nowhere)
 - **Counts follow it.** A band gets a show from a public set only, and a private band gets none.
-  A show at a private place counts at no place, not even the places above it.
+  A show at a private place counts at no place, not even the places above it. (test:
+  `tests/db/agreement.test.ts` for a private set; unchecked for a private band or place)
 - **Private fields come from the schema.** A doc comment `PRIVATE` in `prisma/schema.prisma`
   marks a field that no public read selects. `npm run db:content-model` copies the mark into
   `content-model.json`; `src/lib/visibility/private-fields.ts` reads it. The readout's
@@ -822,7 +846,7 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   `Segment.wordsAsHeard` and `Rendition.wording` need the segment's `wordsPublic`;
   `VersionPassage.wording` needs the version's `wordingPublic` (item 88). The reads are in
   `show-details-queries.ts`. (test: the same two test files)
-  (review; test: `tests/db/public-show.test.ts` and `tests/e2e/public-show.spec.ts` seed a private
+  (test: `tests/db/public-show.test.ts` and `tests/e2e/public-show.spec.ts` seed a private
   value of each kind and search the result and the HTML)
 - **Words as heard in the Show view** (HSA-262). The Stage talk section shows a talk's words as
   heard when its `wordsPublic` is true, with the summary above them. With no public words it shows
@@ -830,7 +854,8 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   segments only (`getPublicTalkWords`, flag in the `where`). The words of a song stay in the
   Details view. (unchecked: no kept test)
 - **A name of a related record** (band, place, work, person) shows only when that record is public
-  (`publicName`, `isShown`). A private work gives the row "Title not public".
+  (`publicName`, `isShown`). A private work gives the row "Title not public". (test:
+  `tests/db/public-show-list.test.ts`)
 - **A set is a flat list** (item 148). There are no containers: a segment has no parent column.
   The setlist module `src/lib/data/setlist/` reads the rows of a set in stored order
   (`flatRows`, and `forShow` for one show), `runs` finds the stretches joined by "runs into", and
@@ -840,7 +865,8 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   (test: `tests/db/setlist.test.ts`, `src/lib/data/setlist/runs.test.ts`,
   `tests/db/constraints.test.ts`)
 - **Hidden segments keep the structure.** The layer reads a private segment's order and join mark
-  only, so a segue chain stays true across it (`dropWithJoins`).
+  only, so a segue chain stays true across it (`dropWithJoins`). (test:
+  `src/lib/shows/join-chain.test.ts`)
 - **The show page** is `/shows/<slug>`. `src/proxy.ts` gives an unknown or private slug a real 404.
   The plain address is the Show view, the only indexed one; `?view=details` and `?view=sources`
   are the other views (plain links), and each carries a canonical link to the plain address. The
@@ -857,8 +883,9 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   not confirmed, the taper and the claims each recording supports, and the full source list in
   place of the sources line. Its rules live in `src/lib/shows/sources.ts`; its two extra reads
   run only for that view (`show-sources.ts`). It is read-only and never says "verified" (item 29).
-- **Not cached yet.** The page reads fresh on each request, because nothing refreshes a cache after
-  an agent edit (section 5).
+  (test: `tests/db/public-show.test.ts`, `tests/e2e/public-show.spec.ts`,
+  `src/lib/shows/sources.test.ts`)
+- **No page caching.** Every page reads fresh on each request (section 5). (review: R1)
 - **Counting** (HSA-265, HSA-292). Every count is defined once, in code, in the counting module
   `src/lib/data/counting/`. No database view holds a rule. Each rule is a Prisma `where` in
   `where.ts`; every count asks the database for the rows that pass it. New code calls the module
@@ -894,6 +921,12 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
     rolls them up) and `countedShowsAtPlaces` (the places come from the place tree),
     `showsByBand` and `bandShowIds` (as billed and in sets), `personAppearances`. A
     count of a work reads only a public work. "Sang at" is in the membership module.
+  - **Gap.** The gap of a counted play is the number of shows in the play index between it and
+    the work's previous counted play. The play index is the counted shows with at least one
+    counted play of any work (`playIndex`). The debut has no gap. A heard row (a fragment) has
+    no gap and does not move the next one. `markPlays` (`src/lib/counting/play-marks.ts`) is the
+    one place that works it out; `workPlays` and `showStats` call it. (test:
+    `src/lib/counting/play-marks.test.ts`, `tests/db/counting.test.ts`)
   - **The gap rule** (owner, 2026-12-02): a gap counts only the shows in the play index. A show
     with no setlist, only talk or only a fragment counts as a show, but a gap skips it.
   - A raw SQL query that needs the counted shows takes their IDs from `countedShowIds`; it never
@@ -1024,14 +1057,14 @@ The site links to everything it names, on the public pages and in the admin (HSA
 names a record or shows a count of records, it links to it.
 
 - **A record's name is a link to its page.** In the admin it opens the admin page. On the public
-  site it opens the public page. (review)
+  site it opens the public page. (review: R10)
 - **A count of records is a link to the list of those records.** The list is a page with the
   filter set. For example, the number of shows at a place opens the shows list filtered by that
-  place, with the roll-up of section 4. (review)
-- **Plain text only where no page exists yet.** When the page arrives, the link follows. (review)
+  place, with the roll-up of section 4. (review: R10)
+- **Plain text only where no page exists yet.** When the page arrives, the link follows. (review: R10)
 - **Link text says what it opens** (WCAG 2.2, link purpose). A count link whose words are only
   "3 shows" adds a visually hidden phrase, for example ", open the list of shows here and inside".
-  Links keep the styles of the design system (`LINK_CLASS`). (test: axe in the e2e tests; review)
+  Links keep the styles of the design system (`LINK_CLASS`). (test: axe in the e2e tests; review: R10)
 - **One helper gives every address.** `src/lib/record-links.ts` has `adminHref(type, id)`,
   `publicHref(type, slug)`, `recordAddress` and `showsListHref(filter)`. A page never writes a
   record address by hand. A type with no page gives `null`, and `RecordLink`
@@ -1040,7 +1073,7 @@ names a record or shows a count of records, it links to it.
   (unchecked: no kept test)
 - **The shows list filters.** `/admin/shows` takes `place` (with roll-up; `direct=1` keeps only
   the shows attached to the place itself), `band` and `work` (shows with a segment of the work).
-  The page names each filter and links to its record.
+  The page names each filter and links to its record. (unchecked: no kept test)
 - **Counts of plays count shows.** "Played in", "every time played" and similar counts count
   shows, not segments. A show with two segments of a work (a reprise, a medley that comes back to
   it, two fragments) counts once (user, 2026-11-27). `showsWithWork` in
@@ -1057,3 +1090,79 @@ names a record or shows a count of records, it links to it.
   on that page (`#shows-section`). A band or person page links its shows the same way. The show
   list (`/shows`) and the period pages link every show, place, band and song on a card, and each
   year or month heading links to its period page. `showsListHref` still points at the admin list.
+  (test: the public browser specs, such as `tests/e2e/public-show.spec.ts`; review: R10)
+
+## 15. The review checklist
+
+An independent reviewer checks every pull request before it merges. The reviewer is a fresh agent
+in a session, which did not write the change. It reads the diff, this file and the ticket, then
+goes through the items below. Lint and tests are cheap tripwires; this review carries the weight
+(the build and tests must already pass).
+
+- Report each finding with the name of its item, for example "R1: the song list sorts names on
+  its own".
+- A rule above that names `review: R<n>` is checked here, under that item.
+- Skip an item that the change does not touch. Say "no findings" for the rest.
+
+**R1. One decision, one place** (principles 1 to 3). Each decision about the data (what counts,
+what is public, what a record is called, the order, how a value reads) is made in its catalogue
+module. Look for a rule written again in other words, not only a copied block: a filter on a
+flag, a sort, a count, a phrase. A new shared module has its catalogue row. A module of one record
+type imports nothing from another type's folder. No data read is cached across requests.
+
+**R2. Shared before second use.** When a second part of the system needs a decision, this pull
+request moves it to its shared home. A follow-up ticket is not enough.
+
+**R3. Thin pages and components** (sections 2 and 7). Pages and routes call the data layer and
+decide nothing. Components are server components unless a small leaf needs the browser. A client
+component gets only the fields it shows, never a whole row. The admin has no JSON API. One
+component has one job, and components export PascalCase names.
+
+**R4. Input at the edge** (section 3). Zod checks every input at the edge, with a shared schema in
+`src/lib/validation/` when a form and an action share it. IDs go through `parseId` or `idSchema`.
+A bad ID in a path is a 404; in a body or form it is a 400.
+
+**R5. One error shape and one wrapper** (sections 3 and 4). An expected failure throws `AppError`
+with fixed, safe text. Only the data layer sees a Prisma error, and it maps the error to a code.
+Every admin change goes through `defineAction` and the one save action. Every API route goes
+through `defineRoute` and sets `Cache-Control`.
+
+**R6. API versions** (section 2). A route for other programs is under `/api/v1/`. A change inside a
+version only adds. A breaking change goes to a new version.
+
+**R7. Stored values** (section 4). A partial date never gets a made-up month or day. A
+three-state flag keeps `null` as "not known" and is edited with three options. Public code reads
+a stored slug and never makes one.
+
+**R8. Migrations and data** (section 6). The schema changes only through Prisma Migrate. A
+migration on `main` is never edited. The cutover rules for renames and backfills are kept. No bulk
+real data is in a migration, a seed, a test or a document; test data is invented.
+
+**R9. Pages for every reader** (sections 7 and 8). The page works at phone width first. Keyboard
+use, visible focus, labels, errors in words and nothing by colour alone hold beyond what axe
+finds. A page makes a fixed number of queries, never one per row. A list of more than 200 rows
+is cut into pages.
+
+**R10. Links** (section 14). A record's name links to its page, and a count links to its list.
+Plain text appears only where no page exists. Link text says what the link opens.
+
+**R11. Sign-in and secrets** (section 10). The user is read only through `getCurrentUser`. Every
+admin page, action and route checks a role. No secret, token or personal detail is in the
+repository. The proxy config caches nothing but `/_next/static/`.
+
+**R12. Agent tools** (section 11). The MCP server keeps one general edit tool. A task-specific tool
+comes only when a job proves clumsy, and it adds no rule of its own.
+
+**R13. Behaviour and tests.** The change does what its ticket asks, and nothing else. Each new rule
+has a test that fails when the rule changes. A test that only repeats another test is removed.
+
+**R14. Real data before merge.** When the change touches a data module or a page, the reviewer runs
+these on a local copy of the real data, never in CI:
+
+1. Take a snapshot of every count (times played per work, shows per place, band, person and year)
+   before and after the change. Explain every difference in the pull request.
+2. Time each page type against the budgets of the speed check.
+3. Run the save-rule report and the leak scan.
+
+**R15. The documents describe what exists** (principle 5). This file changes in the same pull
+request as the rule it describes. Each new rule names its check. Planned work stays in Jira.
