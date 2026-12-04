@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/current-user";
-import { AppError } from "@/lib/errors";
+import { AppError, errorResponse } from "@/lib/errors";
 
 /**
  * The role of whoever is looking at a public page, for its "Edit" link (`EditLink`). It always
@@ -15,7 +15,7 @@ export async function GET() {
     role = (await getCurrentUser())?.role ?? null;
   } catch (err) {
     // A refusal (a bad token, too many tries) is still "not an admin" for this link.
-    if (!(err instanceof AppError)) throw err;
+    if (!(err instanceof AppError)) return errorResponse(err);
   }
   return Response.json({ role }, { headers: { "Cache-Control": "no-store" } });
 }

@@ -126,6 +126,9 @@ function periodResponse(request: NextRequest): NextResponse | null {
  * to the sign-in page, so a signed-out request learns nothing about which shows exist. The proxy
  * only decides the status: the page still checks the sign-in itself.
  */
+// Build every rewrite and redirect URL from `request.url`, never from `request.nextUrl`: Next.js
+// renames a 127.x host to `localhost` in `nextUrl`, and behind nginx a rewrite to that address
+// looks external and fails with a 500 (HSA-331, `skipProxyUrlNormalize` in next.config.ts).
 export async function proxy(request: NextRequest) {
   const period = periodResponse(request);
   if (period) return period;
