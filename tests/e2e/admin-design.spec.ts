@@ -26,7 +26,6 @@ test.describe("admin look", () => {
       "/admin/lists/set-types",
       "/admin/shows",
       `/admin/shows/${seeded.showId}`,
-      `/admin/shows/${seeded.showId}/edit`,
       "/admin/works",
       "/admin/people",
       "/admin/bands",

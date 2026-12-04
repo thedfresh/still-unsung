@@ -82,7 +82,9 @@ export function BandEditor(props: RecordEditorProps<BandEditData>) {
           <PanelSections {...sections} />
           <FactsSection data={data} record="band">
             <p>
-              <TextLink href={data.showsHref}>Shows of this band</TextLink>
+              <TextLink href={data.showsHref}>
+                Billed at {data.showCount} {data.showCount === 1 ? "show" : "shows"}, open the list
+              </TextLink>
             </p>
             <FactList label="Works written for the band" items={data.worksWrittenFor} empty="No works were written for the band." />
           </FactsSection>

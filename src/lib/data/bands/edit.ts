@@ -21,6 +21,7 @@ function readBand(db: PrismaClient, id: number) {
       entity: { select: PANEL_ENTITY_SELECT },
       members: { orderBy: { id: "asc" }, include: { person: { select: { name: true } }, instruments: { orderBy: { id: "asc" } } } },
       worksFor: { select: { title: true } },
+      _count: { select: { shows: true } },
     },
   });
 }
@@ -55,6 +56,7 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
     },
     instrumentChoices: instruments,
     showsHref: showsListHref({ band: id }),
+    showCount: band._count.shows,
     worksWrittenFor: sortByName(band.worksFor, (w) => w.title).map((w) => w.title),
   };
 }

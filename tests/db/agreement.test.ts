@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { showStats, workPlays } from "@/lib/data/counting";
-import { getEntityDetail } from "@/lib/data/entity-lists";
+import { getPlaceEditData } from "@/lib/data/places/edit";
 import { placeCounts } from "@/lib/data/places";
 import { getPublicPlacePage } from "@/lib/data/public/place";
 import { getPublicShow } from "@/lib/data/public/show";
@@ -99,8 +99,8 @@ describe("places: one tree, one roll-up (HSA-274)", () => {
     expect(totals(await placeCounts(db, "counted"))).toEqual([1, 2, 2]);
 
     // The surfaces read the same answers: the admin record page and the public place page.
-    const admin = await getEntityDetail("places", city, db);
-    expect(admin?.facts.find(([label]) => label === "Shows here and inside")?.[1]).toMatchObject({ text: "3 shows" });
+    const admin = await getPlaceEditData(city, db);
+    expect(admin?.showCount).toBe(3);
     const page = await getPublicPlacePage(fixture.citySlug, 1, db);
     expect([page?.totalShows, page?.directShows]).toEqual([2, 1]);
     expect(page?.children.map((child) => [child.id, child.shows])).toEqual([[venue, 1]]);

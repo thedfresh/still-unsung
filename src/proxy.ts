@@ -118,7 +118,7 @@ function periodResponse(request: NextRequest): NextResponse | null {
 }
 
 /**
- * A real HTTP 404 for a bad or unknown show ID on the admin show page. With Cache Components a
+ * A real HTTP 404 for a bad or unknown ID on the admin editor of a record (`/admin/<kind>/<id>`). With Cache Components a
  * page streams after its prerendered shell, so `notFound()` inside the page can only show the
  * not-found page with status 200. The proxy runs before the page renders, so it can set the status.
  *
@@ -159,9 +159,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = { matcher: [
     "/admin/shows/:id",
-    "/admin/shows/:id/edit",
-    "/admin/:kind(works|people|bands|places)/:id",
-    "/admin/:kind(works|people|bands|places|sources)/:id/edit",
+    "/admin/:kind(works|people|bands|places|sources)/:id",
     "/admin/changes/pending/:id",
     "/admin/lists/:list",
     "/shows/:slug",

@@ -573,7 +573,7 @@ kind of change (data-model items 19, 42, 87, 102, 109).
      `messages` in a `role="alert"` region. Show both versions of a conflict. Keep the draft
      after an error.
   4. After a save the hook refreshes the page. The new `rev` arrives as a prop. The form closes
-     when its `rev` changes (see `summary-editor.tsx`).
+     when its `rev` changes (see `record-editor/editor-form.tsx`).
   5. Count text fields that have a limit, for example "12 of 300 characters".
 - **Evidence picker.** `EvidencePicker` (`src/components/admin/evidence-picker.tsx`) is part of
   every edit form. A save always names its evidence once. "My own knowledge" is the default.
@@ -608,7 +608,7 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   page, `src/app/admin/[kind]/[id]/page.tsx`, which may show private fields. The shows list has
   its own page because it sorts by date, and links the public page when the show has one.
   `src/proxy.ts` gives an unknown record ID a real 404.
-- **The work editor** (`/admin/works/[id]/edit`, HSA-312). A skeleton of plain forms: the page
+- **The work editor** (`/admin/works/[id]`, HSA-312). A skeleton of plain forms: the page
   reads the work once through `getWorkEditData` (`src/lib/data/works/edit.ts`: a fixed number of
   queries) and `WorkEditor` (`src/components/admin/work-editor/`) holds one draft.
   `buildWorkEdits` (`src/lib/works/work-edits.ts`, pure) compares the draft with the stored work and
@@ -622,7 +622,7 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   are shelved: the editor shows a suite's parts in the official order, read-only. (test:
   `src/lib/works/work-edits.test.ts`, `tests/db/work-editor.test.ts`,
   `tests/e2e/admin-work-editor.spec.ts`)
-- **The person and band editors** (`/admin/people/[id]/edit`, `/admin/bands/[id]/edit`, HSA-313).
+- **The person and band editors** (`/admin/people/[id]`, `/admin/bands/[id]`, HSA-313).
   The same skeleton as the work editor, on the same address pattern: `getPersonEditData`
   (`src/lib/data/people/edit.ts`) and `getBandEditData` (`src/lib/data/bands/edit.ts`) read the
   record once; `buildPersonEdits` (`src/lib/people/person-edits.ts`) and `buildBandEdits`
@@ -641,7 +641,7 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   never imports another's. (test: `src/lib/people/person-edits.test.ts`,
   `src/lib/bands/band-edits.test.ts`, `tests/db/person-band-editors.test.ts`,
   `tests/e2e/admin-person-band-editors.spec.ts`)
-- **The place and source editors** (`/admin/places/[id]/edit`, `/admin/sources/[id]/edit`, HSA-314).
+- **The place and source editors** (`/admin/places/[id]`, `/admin/sources/[id]`, HSA-314).
   The same skeleton and address pattern. `getPlaceEditData` (`src/lib/data/places/edit.ts`) and
   `getSourceEditData` (`src/lib/data/sources/edit.ts`) read the record once; `buildPlaceEdits`
   (`src/lib/places/place-edits.ts`) and `buildSourceEdits` (`src/lib/sources/source-edits.ts`, pure) build
@@ -659,7 +659,10 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   source. The list pages (section 12, *Editable lists*) already offer event kinds in place of show-group
   kinds. (test: `src/lib/places/place-edits.test.ts`, `src/lib/sources/source-edits.test.ts`,
   `tests/db/place-source-editors.test.ts`, `tests/e2e/admin-place-source-editors.spec.ts`)
-- **The show editor** (`/admin/shows/[id]/edit`). The page reads the show once through
+- **The show editor** (`/admin/shows/[id]`). **One address per record (HSA-324):** every editor is at
+  `/admin/<kind>/<id>`, there is no read-only summary page, and the old `/edit` address answers
+  with a permanent redirect (`next.config.ts`). A link in the admin never names `/edit`. (test:
+  `src/app/admin/record-address.test.ts`, `tests/e2e/admin-record-address.spec.ts`) The page reads the show once through
   `getShowEditData` (`src/lib/data/shows/edit.ts`: a fixed number of queries) and passes plain
   values to `ShowEditor` (`src/components/admin/show-editor/`). **The editor saves as a draft,
   then a review.** The page holds one draft, a working copy of the show (`src/lib/shows/draft.ts`),

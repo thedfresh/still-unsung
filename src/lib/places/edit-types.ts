@@ -41,4 +41,7 @@ export interface PlaceEditData extends PanelData {
   /** The shows at the place and inside it, and the address of their list. Read-only. */
   showCount: number;
   showsHref: string;
+  /** The shows attached to this place itself, and the address of their list. Read-only. */
+  directCount: number;
+  directHref: string;
 }

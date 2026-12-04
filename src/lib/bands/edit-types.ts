@@ -39,6 +39,8 @@ export interface BandEditData extends PanelData {
   instrumentChoices: Choice[];
   /** The address of the list of the band's shows. */
   showsHref: string;
+  /** How many shows the band is billed at. */
+  showCount: number;
   /** The works written for the band, as titles. Read-only. */
   worksWrittenFor: string[];
 }

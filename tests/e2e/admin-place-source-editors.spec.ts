@@ -33,7 +33,7 @@ test.describe("place and source editors", () => {
   test("the place editor loads without violations, saves a name, and lists the change with an Undo link", async ({ page }) => {
     const name = `Test Hall ${randomBytes(4).toString("hex")}`;
     const id = await seedPlace(name);
-    await page.goto(`/admin/places/${id}/edit`);
+    await page.goto(`/admin/places/${id}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(name);
     await expectCleanPage(page);
 
@@ -47,7 +47,7 @@ test.describe("place and source editors", () => {
 
   test("the place editor refuses a place with no name, with a message", async ({ page }) => {
     const id = await seedPlace(`Test Hall ${randomBytes(4).toString("hex")}`);
-    await page.goto(`/admin/places/${id}/edit`);
+    await page.goto(`/admin/places/${id}`);
     await page.getByRole("button", { name: "Remove name 1" }).click();
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("alert").filter({ hasText: "A place keeps at least one name." })).toBeVisible();
@@ -55,7 +55,7 @@ test.describe("place and source editors", () => {
 
   test("the source editor loads without violations, saves a title and a creator, and lists the change with an Undo link", async ({ page }) => {
     const id = await seedSource(`Test Source ${randomBytes(4).toString("hex")}`, false);
-    await page.goto(`/admin/sources/${id}/edit`);
+    await page.goto(`/admin/sources/${id}`);
     await expectCleanPage(page);
 
     await page.getByRole("textbox", { name: /^Credit line/ }).fill("Courtesy of the test estate");
@@ -74,14 +74,14 @@ test.describe("place and source editors", () => {
   test("a source linked to Zotero shows its title and date as read-only", async ({ page }) => {
     const title = `Linked Source ${randomBytes(4).toString("hex")}`;
     const id = await seedSource(title, true);
-    await page.goto(`/admin/sources/${id}/edit`);
+    await page.goto(`/admin/sources/${id}`);
     await expect(page.getByText(`linked to Zotero`)).toBeVisible();
     await expect(page.getByRole("textbox", { name: /^Title/ })).toHaveCount(0);
     await expectCleanPage(page);
   });
 
   test("an unknown source ID is a 404", async ({ page }) => {
-    const response = await page.goto("/admin/sources/999999999/edit");
+    const response = await page.goto("/admin/sources/999999999");
     expect(response?.status()).toBe(404);
   });
 });
