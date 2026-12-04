@@ -129,7 +129,22 @@ export interface NameFixes {
   setFixes: ReadonlyMap<number, SetFix>;
   /** REVIEWED_ROWS. A review list's name → (legacy ID → why): rows settled with no data change. */
   reviewedRows: ReadonlyMap<string, ReadonlyMap<string, string>>;
+  /**
+   * REVIEWED_ACTIONS (HSA-329). The actions the import applies last, in order, through the shared
+   * save. The file gives a list; each action is keyed by its place in it, from 1.
+   */
+  reviewedActions: ReadonlyMap<number, ReviewedAction>;
 }
+
+/**
+ * An action on the finished data, by old IDs. `merge-show`: delete the loser show's sets with their
+ * parts, then merge the loser into the survivor (every old address of both then forwards to the
+ * survivor). `move-segment`: move one segment inside its set to before or after another segment of
+ * the same show (neither: to the end of its set), and add a private note to it.
+ */
+export type ReviewedAction =
+  | { kind: "merge-show"; loser: number; survivor: number }
+  | { kind: "move-segment"; performance: number; before?: number; after?: number; privateNote?: string };
 
 /**
  * A fix to one segment. `delivery`: how it was delivered. `playedCertainty`: how sure it is that it
@@ -354,6 +369,7 @@ const EXPORTS: Record<keyof NameFixes, string> = {
   bandNames: "BAND_NAMES",
   setFixes: "SET_FIXES",
   reviewedRows: "REVIEWED_ROWS",
+  reviewedActions: "REVIEWED_ACTIONS",
 };
 
 /**
@@ -435,6 +451,11 @@ export function nameFixesFrom(module: Record<string, unknown>, ignored: (names: 
   for (const [key, name] of Object.entries(EXPORTS)) {
     const value = module[name];
     if (value === undefined) continue;
+    if (key === "reviewedActions") {
+      if (!Array.isArray(value)) throw new Error(`The reviewed list's ${name} is not an array.`);
+      fixes[key] = new Map(value.map((action, index) => [index + 1, action]));
+      continue;
+    }
     if (!(value instanceof Map)) throw new Error(`The reviewed list's ${name} is not a Map.`);
     fixes[key] = value;
   }
@@ -548,6 +569,17 @@ export function checkNameFixes(fixes: NameFixes): string[] {
   }
   for (const [key, work] of fixes.newWorks) {
     if (work.words.length === 0) problems.push(`NEW_WORKS ${key}: needs a words credit`);
+  }
+  for (const [index, action] of fixes.reviewedActions) {
+    const at = `REVIEWED_ACTIONS ${index}`;
+    if (action.kind === "merge-show") {
+      if (action.loser === action.survivor) problems.push(`${at}: the loser and the survivor are the same show`);
+    } else if (action.kind === "move-segment") {
+      if (action.before !== undefined && action.after !== undefined) problems.push(`${at}: use before or after, not both`);
+      if (action.privateNote !== undefined && action.privateNote.trim() === "") problems.push(`${at}: the private note is empty`);
+    } else {
+      problems.push(`${at}: kind is "${(action as { kind: string }).kind}"`);
+    }
   }
   for (const [suite, parts] of fixes.suiteParts) {
     if (new Set(parts).size !== parts.length) problems.push(`SUITE_PARTS ${suite}: a part is listed twice`);

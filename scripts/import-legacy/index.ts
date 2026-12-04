@@ -9,6 +9,7 @@ import { collectMergeProposals, writeProposals } from "./proposals.ts";
 import { unmatchedFixes } from "./name-fixes.ts";
 import { writeReport } from "./report.ts";
 import { runStressTests } from "./stress.ts";
+import { applyReviewedActions } from "./step-actions.ts";
 import { importAlbums } from "./step-albums.ts";
 import { importBills } from "./step-bills.ts";
 import { importSegmentFixes } from "./step-fixes.ts";
@@ -84,6 +85,8 @@ export async function runImport(options: ImportOptions): Promise<{ unaccounted: 
   // 7 and 8. Notes with their backlinks, then the addresses.
   await flushNotes(ctx);
   ctx.line("Creation dates", `${await applyCreatedDates(ctx)} records carry the old created_at`);
+  // HSA-329: the reviewed merges and moves, last, through the shared save.
+  await applyReviewedActions(ctx);
   // HSA-297: fresh statistics for the planner, now that every table is filled.
   await options.db.$executeRawUnsafe("ANALYZE");
   ctx.line("Statistics", "ANALYZE ran on the whole database");

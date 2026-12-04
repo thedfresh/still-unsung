@@ -85,6 +85,21 @@ describe("fixes to shows, labels, addresses, bands and sets (HSA-297)", () => {
   });
 });
 
+describe("reviewed actions (HSA-329)", () => {
+  it("reads a list in order, keyed by place, and checks each action", () => {
+    const read = nameFixesFrom({ REVIEWED_ACTIONS: [{ kind: "merge-show", loser: 1, survivor: 2 }, { kind: "move-segment", performance: 3, after: 4 }] });
+    expect([...read.reviewedActions.keys()]).toEqual([1, 2]);
+    expect(checkNameFixes(read)).toEqual([]);
+    expect(() => nameFixesFrom({ REVIEWED_ACTIONS: new Map() })).toThrow(/not an array/);
+    const bad = nameFixesFrom({ REVIEWED_ACTIONS: [{ kind: "merge-show", loser: 5, survivor: 5 }, { kind: "move-segment", performance: 3, before: 1, after: 2, privateNote: " " }, { kind: "swap" }] });
+    const problems = checkNameFixes(bad).join("\n");
+    expect(problems).toMatch(/REVIEWED_ACTIONS 1: the loser and the survivor are the same show/);
+    expect(problems).toMatch(/REVIEWED_ACTIONS 2: use before or after, not both/);
+    expect(problems).toMatch(/REVIEWED_ACTIONS 2: the private note is empty/);
+    expect(problems).toMatch(/REVIEWED_ACTIONS 3: kind is "swap"/);
+  });
+});
+
 describe("fixes that matched nothing (HSA-205)", () => {
   it("counts a lookup that finds an entry, or a use marked by hand, and lists the rest", () => {
     const raw = nameFixesFrom({
