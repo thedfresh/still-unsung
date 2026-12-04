@@ -43,6 +43,15 @@ describe("the one date box", () => {
     expect(datePreview({ ...fields, date: "Feb 4" })).toEqual({ error: expect.stringMatching(/Type the date as/) });
   });
 
+  it("leaves a stored date or order the box cannot write back alone while it is not touched", () => {
+    // An MCP save may store a one-day range or an order of 0; the editor opens such a show clean.
+    const base = open(show({ endYear: 1980, endMonth: 2, endDay: 4, orderOnDate: 0 }));
+    expect(changesOf(base, base)).toEqual([]);
+    expect(fieldsOf(base, edit(base, { billedAs: "Invented Band" }))).toEqual({ billedAs: "Invented Band" });
+    const [change] = changesOf(base, edit(base, { date: "1980-02-04 to 1980-02-03" }));
+    expect(change.error).toMatch(/^The end of the range must come after its start/);
+  });
+
   it("blocks the change with the reason when the box cannot be read", () => {
     const base = open();
     const [change] = changesOf(base, edit(base, { date: "1980-02-31" }));

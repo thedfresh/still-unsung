@@ -83,11 +83,20 @@ function valuesOf(f: ShowDraft, span: DateSpan, time: string | null, order: numb
 }
 
 /** The stored values, read leniently: the base came from the database, so it is valid. */
-function storedValues(f: ShowDraft): Record<string, unknown> {
+/** The stored date as the box reads it; one the box cannot read counts as no date, on both sides. */
+function storedSpan(f: ShowDraft) {
   const date = parseDateText(f.date);
+  return date.ok ? date : ({ ok: true, span: NO_SPAN } as const);
+}
+
+/** The stored order on the date, read the same way. */
+function storedOrder(f: ShowDraft) {
   const order = parseOrder(f.orderOnDate);
-  const time = textOrNull(f.scheduledTime);
-  return valuesOf(f, date.ok ? date.span : NO_SPAN, time, order.ok ? order.order : null);
+  return order.ok ? order : ({ ok: true, order: null } as const);
+}
+
+function storedValues(f: ShowDraft): Record<string, unknown> {
+  return valuesOf(f, storedSpan(f).span, textOrNull(f.scheduledTime), storedOrder(f).order);
 }
 
 const who = (mark: boolean) => (mark ? "Public" : "Private");
@@ -127,8 +136,10 @@ export function showChange(base: DraftDoc, work: DraftDoc): Change | null {
   const [b, w] = [base.show, work.show];
   const change: Change = { key: "show", kind: "changed", title: "The show", lines: showLines(b, w), edits: [], needs: [] };
   const old = storedValues(b.fields);
-  const date = parseDateText(w.fields.date);
-  const order = parseOrder(w.fields.orderOnDate);
+  // A box left as stored is read as stored, so a stored value the box cannot write back (an MCP
+  // save may store one) is no change and no error while it stays as it is.
+  const date = w.fields.date.trim() === b.fields.date.trim() ? storedSpan(b.fields) : parseDateText(w.fields.date);
+  const order = w.fields.orderOnDate.trim() === b.fields.orderOnDate.trim() ? storedOrder(b.fields) : parseOrder(w.fields.orderOnDate);
   // A stored time the box cannot write (24:00) is fine while it stays as it is.
   const time = w.fields.scheduledTime.trim() === b.fields.scheduledTime.trim() ? ({ ok: true, time: textOrNull(b.fields.scheduledTime) } as const) : parseClock(w.fields.scheduledTime);
   const problem = !date.ok ? date.error : !time.ok ? time.error : !order.ok ? order.error : null;

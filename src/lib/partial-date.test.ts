@@ -31,6 +31,7 @@ describe("parseDateText", () => {
     expect(span("1978-07-20 to 22")).toEqual({ start: { year: 1978, month: 7, day: 20 }, end: { year: 1978, month: 7, day: 22 } });
     expect(span("1978-07-30 TO 08-02")).toEqual({ start: { year: 1978, month: 7, day: 30 }, end: { year: 1978, month: 8, day: 2 } });
     expect(span("1980-11 to 1980-12")).toEqual({ start: { year: 1980, month: 11, day: null }, end: { year: 1980, month: 12, day: null } });
+    expect(span("1980-02 to 1980-03-01")).toEqual({ start: { year: 1980, month: 2, day: null }, end: { year: 1980, month: 3, day: 1 } });
     expect(span("1980 to 1981")).toEqual({ start: { year: 1980, month: null, day: null }, end: { year: 1981, month: null, day: null } });
   });
 
@@ -39,8 +40,13 @@ describe("parseDateText", () => {
     expect(errorOf("80-02-04")).toMatch(/Type the date as/);
     expect(errorOf("1980-13")).toMatch(/month/);
     expect(errorOf("1981-02-29")).toBe("That day does not exist in that month.");
-    expect(errorOf("1980-02-06 to 1980-02-04")).toBe("The end of the range must come after its start.");
-    expect(errorOf("1980-02-04 to 1980-02-04")).toBe("The end of the range must come after its start.");
+    expect(errorOf("1980-02-06 to 1980-02-04")).toMatch(/^The end of the range must come after its start/);
+    expect(errorOf("1980-02-04 to 1980-02-04")).toMatch(/^The end of the range must come after its start/);
+    // An end that falls inside the start is no range.
+    expect(errorOf("1980 to 1980-06")).toMatch(/^The end of the range must come after its start/);
+    expect(errorOf("1980-02 to 1980-02-15")).toMatch(/^The end of the range must come after its start/);
+    // A short end cannot cross into the next year: the message says to give it in full.
+    expect(errorOf("1980-12-30 to 01-02")).toMatch(/in full when it falls in another year/);
     expect(errorOf("1980-02 to 06")).toMatch(/end of the range in full/);
     expect(errorOf("1980 to 1981 to 1982")).toMatch(/Type the date as/);
   });
