@@ -162,8 +162,10 @@ function showClaims(show: PublicShow, cited: Map<number, PublicCitation[]>): Cla
   if (show.billedAs || billing.length > 0) {
     claims.push({ label: "Billed as", value: show.billedAs ?? "no billing name is recorded", certainty: "CONFIRMED", citations: billing, what: "the billing" });
   }
-  // A set's citations support the setlist; its lineup entries' citations follow, by name.
-  const setCitations = show.sets.flatMap((set) => (cited.get(set.id) ?? []).map((c) => ({ line: citedLine(c, set.label || "set"), citation: c })));
+  // A set's citations support the setlist, each with its claim (the set type, the band); its lineup entries' citations follow, by name.
+  const setCitations = show.sets.flatMap((set) =>
+    (cited.get(set.id) ?? []).map((c) => ({ line: citedLine(c, [set.label || "set", aspectWords(c.aspect)].filter(Boolean).join(", ")), citation: c })),
+  );
   const setLineup = show.sets.flatMap((set) =>
     set.lineup.flatMap((line) => (cited.get(line.id) ?? []).map((c) => ({ line: citedLine(c, `${set.label || "set"}, ${line.name}`), citation: c }))),
   );

@@ -62,6 +62,36 @@ describe("buildShowSources", () => {
     expect(view.segments.get(beta.id)?.notes).toEqual([]);
   });
 
+  it("names the claim of each show-editor citation aspect: whether Hunter performed, the set's facts, the segment's join, singers and speaker", () => {
+    const alpha = song(1, "Alpha");
+    const s = show({ id: 100, sets: [set([alpha], { id: 200, label: "Set 1" })] });
+    const cite = (entityId: number, aspect: string) => citation(entityId, { aspect, source: notebook });
+    const view = buildShowSources(
+      s,
+      evidence([
+        cite(100, "SHOW_HUNTER_PERFORMED"),
+        cite(200, "SET_TYPE"),
+        cite(200, "SET_BAND"),
+        cite(200, "SET_INCOMPLETE_REASON"),
+        cite(alpha.id, "SEGMENT_JOIN"),
+        cite(alpha.id, "SEGMENT_VOCALS"),
+        cite(alpha.id, "SEGMENT_DELIVERED_BY"),
+      ]),
+    );
+    const linesOf = (claim: string) => view.notes.find((n) => n.claim.startsWith(claim))?.lines;
+    expect(linesOf("The show")).toEqual(["Whether Hunter performed: Test Notebook (journal)."]);
+    expect(linesOf("Setlist")).toEqual([
+      "Set 1, the set type: Test Notebook (journal).",
+      "Set 1, the band of the set: Test Notebook (journal).",
+      "Set 1, why the setlist is incomplete: Test Notebook (journal).",
+    ]);
+    expect(linesOf("Alpha")).toEqual([
+      "How it runs into the next: Test Notebook (journal).",
+      "Who sang: Test Notebook (journal).",
+      "Who spoke or performed it: Test Notebook (journal).",
+    ]);
+  });
+
   it("never uses the word verified", () => {
     const alpha = song(1, "Alpha", { workCertainty: "PROBABLE" });
     const view = buildShowSources(show({ sets: [set([alpha])] }), evidence([citation(alpha.id, { source: notebook })]));
