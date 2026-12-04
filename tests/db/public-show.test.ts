@@ -5,7 +5,7 @@ import { getPublicShowSources } from "@/lib/data/public/show-sources";
 import { buildShowSources, withSourceMarks } from "@/lib/shows/sources";
 import { getPrisma } from "@/lib/db";
 import { buildDetailsRows } from "@/lib/shows/details";
-import { buildShowSetlist } from "@/lib/shows/setlist";
+import { numberSongs } from "@/lib/data/setlist/numbers";
 import { resetDatabase } from "../support/reset-database";
 import { seedPublicShow, type PublicShowFixture } from "../support/public-show-seed";
 
@@ -35,7 +35,7 @@ describe("getPublicShow (the facts of the Show view)", () => {
     expect(show).toMatchObject({ showType: "Radio session", hunterCertainty: "PROBABLE", hunterAbsent: false });
     expect(show.sets[0].incompleteReason).toBe("Inferred from the tape");
     expect(show.sets[1].incompleteReason).toBeNull();
-    const numbers = buildShowSetlist(show.sets).sets.flatMap((set) => set.items.map((item) => item.number));
+    const numbers = [...numberSongs(show.sets).values()].map((one) => one.number);
     expect(numbers.filter((n) => n !== null).length).toBeGreaterThan(0);
   });
 });

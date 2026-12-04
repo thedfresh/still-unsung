@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { BUSTOUT_GAP } from "@/lib/counting";
 import { showStats, workPlays } from "@/lib/data/counting";
 import { getPlaceEditData } from "@/lib/data/places/edit";
 import { placeCounts } from "@/lib/data/places";
@@ -81,6 +82,8 @@ describe("counting: one answer per count (HSA-292)", () => {
       const play = (await workPlays(db, fixture.works.song)).find((one) => one.showId === fixture.shows[key]);
       expect(stat, key).toBeDefined();
       expect([stat?.segmentId, stat?.gap, stat?.debut], key).toEqual([play?.segmentId, play?.gap, play?.debut]);
+      // The Show view's comeback flag is the song page's gap against the one threshold (HSA-325).
+      expect(stat?.bustout, key).toBe(play?.gap != null && play.gap >= BUSTOUT_GAP);
     }
     const page = await getPublicWorkPerformances(fixture.works.song, {}, db);
     expect(page.rows.find((row) => row.show.id === fixture.shows.afterGap)?.gap).toBe(3);
