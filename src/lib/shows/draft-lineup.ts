@@ -29,6 +29,8 @@ export interface DraftLineupEntry {
   stored: InstrumentPick[];
   /** A stored entry the user took away. It stays in the list until the draft saves. */
   removed: boolean;
+  /** For a stored entry: whether it was stored as absent. A click back restores, never deletes, a present one. */
+  storedAbsent?: boolean;
 }
 
 export const draftOfLineup = (entries: EditLineupEntry[]): DraftLineupEntry[] =>
@@ -44,6 +46,7 @@ export const draftOfLineup = (entries: EditLineupEntry[]): DraftLineupEntry[] =>
     instruments: entry.instruments,
     stored: entry.instruments,
     removed: false,
+    storedAbsent: entry.absent,
   }));
 
 /** Every lineup entry of the draft, show level first, then each set's in order. */
@@ -88,7 +91,11 @@ export function removeEntry(doc: DraftDoc, level: LineupLevel, key: string, remo
 export function toggleAbsent(doc: DraftDoc, level: LineupLevel, person: { id: number; label: string }): DraftDoc {
   const taken = entriesAt(doc, level).find((entry) => entry.personId === person.id && entry.removed && entry.absent);
   const live = entryOfPerson(doc, level, person.id);
-  if (live?.absent) return removeEntry(doc, level, live.key);
+  if (live?.absent) {
+    // A stored entry that was there (instruments, sings) is only switched back, never deleted.
+    const storedPresent = live.id !== null && (live.storedAbsent === false || (live.storedAbsent === undefined && (live.instruments.length > 0 || live.sings)));
+    return storedPresent ? patchEntry(doc, level, live.key, { absent: false }) : removeEntry(doc, level, live.key);
+  }
   if (live) return patchEntry(doc, level, live.key, { absent: true });
   if (taken) return removeEntry(doc, level, taken.key, false);
   return addEntry(doc, level, person, true, []);
@@ -147,7 +154,8 @@ export function lineupChanges(base: DraftDoc, work: DraftDoc, instruments: EditC
       const now = valuesOf(entry);
       const was = valuesOf(old);
       const fields = Object.fromEntries(Object.entries(now).filter(([name, value]) => value !== was[name]));
-      const sameInstruments = names(entry.instruments) === names(old.instruments);
+      const idsOf = (picks: InstrumentPick[]) => picks.map((pick) => pick.instrumentId).sort((a, b) => a - b).join(",");
+      const sameInstruments = idsOf(entry.instruments) === idsOf(old.instruments);
       if (Object.keys(fields).length === 0 && sameInstruments) continue;
       const lines = diffLines([
         ["At", old.absent ? "Not there" : "There", entry.absent ? "Not there" : "There"],

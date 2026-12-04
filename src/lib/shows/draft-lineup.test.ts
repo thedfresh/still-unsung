@@ -26,6 +26,20 @@ describe("the lineup of the draft", () => {
     expect(build(toggleAbsent(taken, "show", person))).toEqual([]);
   });
 
+  it("switches a stored present entry to absent and back, with no change and no delete", () => {
+    const present = { ...stored, absent: false, sings: true, instruments: [{ instrumentId: 1, id: 500 }, { instrumentId: 2, id: 501 }] };
+    const doc = draftOfData(show({ lineup: [present] }));
+    const person = { id: 9, label: "Test Player" };
+    const out = toggleAbsent(doc, "show", person);
+    expect(out.lineup[0]).toMatchObject({ absent: true, removed: false });
+    const back = toggleAbsent(out, "show", person);
+    expect(back.lineup[0]).toMatchObject({ absent: false, removed: false });
+    expect(buildChanges(doc, back, [{ id: 1, label: "Set" }], null, [], instruments)).toEqual([]);
+    // Instruments compared as a set: the same picks in another order are no change.
+    const turned = patchEntry(doc, "show", doc.lineup[0].key, { instruments: [...doc.lineup[0].instruments].reverse() });
+    expect(buildChanges(doc, turned, [{ id: 1, label: "Set" }], null, [], instruments)).toEqual([]);
+  });
+
   it("marks a member absent with a new show-level entry, and drops it on a second click", () => {
     const person = { id: 11, label: "Other Player" };
     const absent = toggleAbsent(base(), "show", person);
