@@ -3,6 +3,7 @@ import type { Certainty, ShowStatus } from "@/generated/prisma/enums";
 import { HINT_LISTS, bulk, newEntities, type Ctx } from "./context.ts";
 import { DEFAULT_SHOW_TYPE, seededSetType, seededShowType } from "./lists.ts";
 import { isMainSetType } from "../../src/lib/data/rules/set-rules.ts";
+import { sortByName } from "../../src/lib/order/names.ts";
 import {
   SETTLED_HINTS,
   assignShowTiming,
@@ -40,16 +41,20 @@ function certaintyOf(flag: boolean): Certainty {
  * The date of an old event (item 22). A season ("Summer 1976") clears the month and the day and
  * keeps the written date. A time of day in the written date ("(Afternoon)") becomes a time label.
  */
-function eventDate(row: Row): { year: number | null; month: number | null; day: number | null; display: string | null; label: string | null } {
+function eventDate(ctx: Ctx, row: Row): { year: number | null; month: number | null; day: number | null; display: string | null; label: string | null } {
+  const oldId = Number(row.id);
   const split = splitTimeOfDay(str(row, "display_date"));
+  const label = ctx.settings.nameFixes.showLabels.get(oldId) ?? split.label;
   const season = isSeasonDate(split.display);
-  return {
-    year: num(row, "year"),
-    month: season ? null : num(row, "month"),
-    day: season ? null : num(row, "day"),
-    display: split.display,
-    label: split.label,
-  };
+  const old = { year: num(row, "year"), month: season ? null : num(row, "month"), day: season ? null : num(row, "day") };
+  // The reviewed list can fix the date parts; a part it leaves out keeps the old value. The old
+  // written date stays only while the date is unchanged.
+  const fix = ctx.settings.nameFixes.showFixes.get(oldId);
+  const year = fix?.dateYear !== undefined ? fix.dateYear : old.year;
+  const month = fix?.dateMonth !== undefined ? fix.dateMonth : old.month;
+  const day = fix?.dateDay !== undefined ? fix.dateDay : old.day;
+  const changed = year !== old.year || month !== old.month || day !== old.day;
+  return { year, month, day, display: changed ? null : split.display, label };
 }
 
 /** One old event credit: who it names and what the old row said (items 119, 120). */
@@ -102,6 +107,7 @@ async function readLegacyCredits(ctx: Ctx, shown: Set<number>): Promise<Map<numb
     else if (!shown.has(eventId) || name === undefined || name === null) ctx.tally.notMapped("event_contributors", row.id, "its show or contributor was not migrated");
     else {
       const credit: LegacyCredit = { name };
+      if (name.trim() !== "") ctx.contributorNames.add(name.trim());
       const description = str(row, "description");
       const publicNotes = str(row, "public_notes");
       const privateNotes = str(row, "private_notes");
@@ -141,7 +147,7 @@ export async function importShows(ctx: Ctx): Promise<void> {
   const otherActs = new Set((await ctx.db.band.findMany({ where: { isHunterBand: false }, select: { id: true } })).map((band) => band.id));
   const timing = assignShowTiming(
     kept.map((row) => {
-      const date = eventDate(row);
+      const date = eventDate(ctx, row);
       const bandId = ctx.bandByBand.get(num(row, "primary_band_id") ?? -1);
       return {
         id: Number(row.id),
@@ -185,12 +191,14 @@ export async function importShows(ctx: Ctx): Promise<void> {
     const taken = publicNote
       ? takeContributorLines(publicNote, (name) => {
           lineNames.push(name);
+          if (name.trim() !== "") ctx.contributorNames.add(name.trim());
           return 1;
         })
       : null;
     return {
       row,
-      status: errata ? "SPURIOUS" : "TOOK_PLACE",
+      // The reviewed list can set a show's status outright (HSA-297).
+      status: ctx.settings.nameFixes.showFixes.get(oldId)?.status ?? (errata ? "SPURIOUS" : "TOOK_PLACE"),
       showTypeId: showTypeIdOf(ctx, typeName),
       isInterview,
       publicNote: taken ? taken.remaining : null,
@@ -227,6 +235,27 @@ export async function importShows(ctx: Ctx): Promise<void> {
     ctx.interviewShows.push({ oldId: Number(plan.row.id), displayDate: str(plan.row, "display_date"), showTypeId: plan.showTypeId });
   }
   await importFestivals(ctx);
+  await importCreditsPage(ctx);
+}
+
+/**
+ * HSA-297 (Q6, item 119): the names of all contributors from the archived credits, names only,
+ * unique and sorted, as the one list in the body of the public guide page `credits`. The curator
+ * edits the list afterwards. No public page reads `legacyData`.
+ */
+async function importCreditsPage(ctx: Ctx): Promise<void> {
+  // One line per name, whatever its case: the first spelling met stays.
+  const unique = new Map<string, string>();
+  for (const name of ctx.contributorNames) if (!unique.has(name.toLowerCase())) unique.set(name.toLowerCase(), name);
+  const names = sortByName([...unique.values()], (name) => name);
+  if (names.length === 0) {
+    ctx.line("Credits page", "no contributors in the archived credits: no page made");
+    return;
+  }
+  const body = names.map((name) => `- ${name.replace(/[\\`*_[\]<>#]/g, "\\$&")}`).join("\n");
+  const [id] = await newEntities(ctx.db, "GUIDE_PAGE", [true]);
+  await ctx.db.guidePage.create({ data: { id, slug: "credits", title: "Credits and rights", body } });
+  ctx.line("Credits page", `${names.length} contributor name(s) written to the guide page "credits"`);
 }
 
 /** Q5: every show has a type. A show with no old type (the spurious shows) is a public performance. */
@@ -246,14 +275,20 @@ function showData(
 ) {
   const row = plan.row;
   const oldId = Number(row.id);
-  const { year, month, day, display, label } = eventDate(row);
+  const { year, month, day, display, label } = eventDate(ctx, row);
   const venue = ctx.placeByVenue.get(num(row, "venue_id") ?? -1);
   const billing = str(row, "billing");
   const slot = timing.get(oldId);
   const uncertain = bool(row, "is_uncertain");
   // HSA-173 (user, 2026-11-30): a season ("Summer 1976") is a possible date, not a confirmed one.
+  // HSA-297: the old "uncertain" flag is about the date, not the status, for a show the reviewed
+  // list's SHOW_CERTAINTY does not cover. The status stays confirmed.
+  const covered = ctx.settings.nameFixes.showCertainty.has(oldId);
   const dateUncertain =
-    bool(row, "date_uncertain") || (uncertain && year === 1975 && uncertainSetEvents.has(oldId)) || isSeasonDate(display);
+    bool(row, "date_uncertain") ||
+    (uncertain && !covered) ||
+    (uncertain && year === 1975 && uncertainSetEvents.has(oldId)) ||
+    isSeasonDate(display);
   return {
     id,
     dateYear: year,
@@ -273,7 +308,7 @@ function showData(
     bandId: ctx.bandByBand.get(num(row, "primary_band_id") ?? -1) ?? null,
     showTypeId: plan.showTypeId,
     status: plan.status,
-    statusCertainty: certaintyOf(uncertain),
+    statusCertainty: covered ? certaintyOf(uncertain) : certaintyOf(false),
     hunterParticipationCertainty: certaintyOf(bool(row, "hunter_participation_uncertain")),
     slug: str(row, "slug"),
     legacyId: `events:${oldId}`,
@@ -295,7 +330,8 @@ function afterShow(ctx: Ctx, plan: ShowPlan, showId: number, slot: TimingResult 
   if (plan.legacyData) ctx.fieldDrop("shows.legacyData: filled (credits, raw entries, old private notes, billing, etree show ID)");
   if (plan.lineNames.length > 0) ctx.line("Contributor lines moved from public notes to the show archive", `events:${oldId}: ${plan.lineNames.length} line(s)`);
   if (bool(row, "is_uncertain")) {
-    ctx.propose("15-old-uncertain-flags", { showId, legacyId: `events:${oldId}`, flag: "isUncertain", migratedTo: "statusCertainty POSSIBLE" });
+    const covered = ctx.settings.nameFixes.showCertainty.has(oldId);
+    ctx.propose("15-old-uncertain-flags", { showId, legacyId: `events:${oldId}`, flag: "isUncertain", migratedTo: covered ? "statusCertainty POSSIBLE (the reviewed list may change it)" : "dateCertainty POSSIBLE" });
   }
   if (bool(row, "date_uncertain")) ctx.propose("15-old-uncertain-flags", { showId, legacyId: `events:${oldId}`, flag: "dateUncertain", migratedTo: "dateCertainty POSSIBLE" });
   if (bool(row, "venue_uncertain")) ctx.propose("15-old-uncertain-flags", { showId, legacyId: `events:${oldId}`, flag: "venueUncertain", migratedTo: "placeCertainty POSSIBLE" });
@@ -324,6 +360,9 @@ function afterShow(ctx: Ctx, plan: ShowPlan, showId: number, slot: TimingResult 
   // archive, not in notes or citations. The rest of the public note stays a note.
   const remaining = plan.publicNote;
   ctx.note(showId, remaining, true, `events:${oldId}:publicNotes`);
+  // HSA-297: a public note from the reviewed list's SHOW_FIXES.
+  const fixNote = ctx.settings.nameFixes.showFixes.get(oldId)?.publicNote;
+  if (fixNote) ctx.note(showId, fixNote, true, `name-fixes:show:${oldId}`);
   for (const [field, text] of [["publicNotes", remaining], ["privateNotes (in the show archive)", str(row, "private_notes")]] as const) {
     if (!text) continue;
     const base = { showId, legacyId: `events:${oldId}`, proposal: "check this note", source: field, text };
@@ -354,6 +393,24 @@ async function writeScheduledTimes(
     const time = timing.get(Number(row.id))?.scheduledTime;
     if (time) await ctx.db.$executeRaw`UPDATE shows SET "scheduledTime" = ${time}::time WHERE id = ${ids[index]}`;
   }
+}
+
+/**
+ * HSA-297: the position of each set. Sets keep their old positions. When two sets of one show
+ * share a position, the show's sets are numbered 1, 2, 3 in this order: old position, a main set
+ * before any other type, the encore last, then old ID.
+ */
+export function setPositions(sets: Array<{ id: number; eventId: number; position: number; typeName: string }>): Map<number, number> {
+  const out = new Map<number, number>(sets.map((set) => [set.id, set.position]));
+  const byShow = new Map<number, typeof sets>();
+  for (const set of sets) byShow.set(set.eventId, [...(byShow.get(set.eventId) ?? []), set]);
+  const rank = (typeName: string) => (isMainSetType(typeName) ? 0 : normalizeName(typeName) === "encore" ? 2 : 1);
+  for (const group of byShow.values()) {
+    if (new Set(group.map((set) => set.position)).size === group.length) continue;
+    const ordered = [...group].sort((a, b) => a.position - b.position || rank(a.typeName) - rank(b.typeName) || a.id - b.id);
+    ordered.forEach((set, index) => out.set(set.id, index + 1));
+  }
+  return out;
 }
 
 async function importSets(ctx: Ctx, sets: Row[], events: Row[]): Promise<void> {
@@ -396,6 +453,19 @@ async function importSets(ctx: Ctx, sets: Row[], events: Row[]): Promise<void> {
   };
   const mainSets = new Map<number, number>();
   for (const row of kept) if (isMainSet(row)) mainSets.set(Number(row.event_id), (mainSets.get(Number(row.event_id)) ?? 0) + 1);
+  const typeNameOf = (item: (typeof kept)[number]): string => {
+    // HSA-297: the reviewed list's type wins, so set ties are ordered by the type the set will have.
+    const fixed = ctx.settings.nameFixes.setFixes.get(Number(item.id))?.setType;
+    if (fixed !== undefined) return fixed;
+    const oldName = oldTypes.get(num(item, "set_type_id") ?? -1);
+    // Item 16: the sets of a Poetry Reading show are readings.
+    const reading = normalizeName(ctx.eventContentType.get(Number(item.event_id)) ?? "") === "poetry reading";
+    const lone = mainSets.get(Number(item.event_id)) === 1 && isMainSet(item);
+    return reading ? "Reading" : lone ? "Set" : oldName ? (seededSetType(oldName) ?? oldName) : "Set";
+  };
+  const positions = setPositions(
+    kept.map((item) => ({ id: Number(item.id), eventId: Number(item.event_id), position: num(item, "position") ?? 1, typeName: typeNameOf(item) })),
+  );
   const ids = await bulk(
     ctx,
     "SET",
@@ -403,15 +473,14 @@ async function importSets(ctx: Ctx, sets: Row[], events: Row[]): Promise<void> {
     async (batch) => {
       await ctx.db.set.createMany({
         data: batch.map(({ item, id }) => {
-          const oldName = oldTypes.get(num(item, "set_type_id") ?? -1);
-          // Item 16: the sets of a Poetry Reading show are readings.
-          const reading = normalizeName(ctx.eventContentType.get(Number(item.event_id)) ?? "") === "poetry reading";
-          const lone = mainSets.get(Number(item.event_id)) === 1 && isMainSet(item);
-          const typeName = reading ? "Reading" : lone ? "Set" : oldName ? (seededSetType(oldName) ?? oldName) : "Set";
+          // HSA-297: the reviewed list can set a set's type by name.
+          const fixedType = ctx.settings.nameFixes.setFixes.get(Number(item.id))?.setType;
+          if (fixedType !== undefined && !ctx.list.setType.has(fixedType)) throw new Error(`SET_FIXES sets:${item.id}: set type "${fixedType}" is not in the list`);
+          const typeName = fixedType ?? typeNameOf(item);
           return {
             id,
             showId: ctx.showByEvent.get(Number(item.event_id)) as number,
-            position: num(item, "position") ?? 1,
+            position: positions.get(Number(item.id)) as number,
             setTypeId: (ctx.list.setType.get(typeName) ?? ctx.list.setType.get("Set")) as number,
             bandId: ctx.bandByBand.get(num(item, "band_id") ?? -1) ?? null,
             incompleteReasonId: (() => {
@@ -423,15 +492,19 @@ async function importSets(ctx: Ctx, sets: Row[], events: Row[]): Promise<void> {
         }),
       });
     },
-    (row) => ctx.eventPublic.get(Number(row.event_id)) ?? true,
+    () => true,
     (row) => dateOf(row, "created_at"),
   );
   kept.forEach((row, index) => {
     const oldId = Number(row.id);
     ctx.setBySet.set(oldId, ids[index]);
     ctx.tally.mapped("sets", oldId);
-    ctx.note(ids[index], str(row, "public_notes"), true, `sets:${oldId}:publicNotes`);
-    ctx.note(ids[index], str(row, "private_notes"), false, `sets:${oldId}:privateNotes`);
+    // HSA-297: the reviewed list can drop a set's old note field, the whole field.
+    const drop = ctx.settings.nameFixes.setFixes.get(oldId)?.dropNote;
+    if (drop === "public" || drop === "both") ctx.line("Set notes dropped (reviewed list)", `sets:${oldId}:publicNotes`);
+    else ctx.note(ids[index], str(row, "public_notes"), true, `sets:${oldId}:publicNotes`);
+    if (drop === "private" || drop === "both") ctx.line("Set notes dropped (reviewed list)", `sets:${oldId}:privateNotes`);
+    else ctx.note(ids[index], str(row, "private_notes"), false, `sets:${oldId}:privateNotes`);
     if (bool(row, "is_uncertain")) ctx.line("Sets with an old uncertain flag (not stored)", `sets:${oldId}`);
     const reason = incompleteReason(row);
     if (reason !== null) ctx.line("Incomplete setlists, with their reason (HSA-193, by rule)", `sets:${oldId}: ${reason}`);
@@ -447,11 +520,10 @@ export async function importInterviews(ctx: Ctx): Promise<void> {
   for (const plan of ctx.interviewShows) {
     const oldId = plan.oldId;
     const showId = ctx.showByEvent.get(oldId) as number;
-    const isPublic = ctx.eventPublic.get(oldId) ?? true;
     // Item 96: use the show's existing set. Make one only when the show has none.
     let set = await ctx.db.set.findFirst({ where: { showId }, orderBy: { position: "asc" }, select: { id: true } });
     if (!set) {
-      const [newSetId] = await newEntities(ctx.db, "SET", [isPublic]);
+      const [newSetId] = await newEntities(ctx.db, "SET", [true]);
       set = await ctx.db.set.create({
         data: { id: newSetId, showId, position: 1, setTypeId: ctx.list.setType.get("Set") as number, legacyId: `events:${oldId}:interview` },
         select: { id: true },
@@ -459,7 +531,7 @@ export async function importInterviews(ctx: Ctx): Promise<void> {
     }
     // The new segment goes last in the set: its key sorts after every key already there.
     const last = await ctx.db.segment.findFirst({ where: { setId: set.id }, orderBy: { sortKey: "desc" }, select: { sortKey: true } });
-    const [segmentId] = await newEntities(ctx.db, "SEGMENT", [isPublic]);
+    const [segmentId] = await newEntities(ctx.db, "SEGMENT", [true]);
     await ctx.db.segment.create({
       data: { id: segmentId, setId: set.id, sortKey: last ? `${last.sortKey}V` : "a0", delivery: "SPOKEN", legacyId: `events:${oldId}:interview` },
     });

@@ -213,6 +213,8 @@ export class Ctx {
   readonly eventContentType = new Map<number, string>();
   /** The archive of the old site, by old event id (items 119, 120). Written with the show. */
   readonly legacyShowData = new Map<number, Record<string, unknown>>();
+  /** The names of the contributors in the archived credits (HSA-297): they go to the credits page. */
+  readonly contributorNames = new Set<string>();
   /** By old event id: whether the show is public, its band, and its row. */
   readonly eventPublic = new Map<number, boolean>();
   readonly eventBand = new Map<number, number | null>();
@@ -226,7 +228,7 @@ export class Ctx {
   readonly personByName = new Map<string, number>();
   readonly lineupByBandMusician = new Map<number, number>();
   readonly bandByBand = new Map<number, number>();
-  /** The place of a venue, and the name it used. An unknown venue is its town, with no name. */
+  /** The place of a venue, and the place's latest name. An unknown venue is its town, with the town's name. */
   readonly placeByVenue = new Map<number, { placeId: number; nameId: number | null }>();
   /** Venues whose old context names a festival: old venue id to the festival name (plan, Venue). */
   /** Interview shows (item 96), handled after the segments exist. */

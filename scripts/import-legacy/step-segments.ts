@@ -56,8 +56,6 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
   const performances = await ctx.read("performances");
   const banters = await ctx.read("show_banter");
   const songs = new Map((await ctx.read("songs")).map((row) => [Number(row.id), row]));
-  const sets = await ctx.read("sets");
-  const eventOfSet = new Map(sets.map((row) => [Number(row.id), Number(row.event_id)]));
 
   const bySet = new Map<number, Row[]>();
   for (const row of performances) {
@@ -120,8 +118,7 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
   }
 
   const solo: SoloSegment[] = [];
-  const isPublic = (item: Item) => ctx.eventPublic.get(eventOfSet.get(item.setOld) ?? -1) ?? true;
-  const references: Array<{ segmentId: number; toId: number | undefined; kind: string; target: string; legacyId: string; isPublic: boolean }> = [];
+  const references: Array<{ segmentId: number; toId: number | undefined; kind: string; target: string; legacyId: string }> = [];
   const ids = await bulk(
     ctx,
     "SEGMENT",
@@ -131,7 +128,7 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
         data: batch.map(({ item, id }) => segmentData(ctx, item, id, songs)),
       });
     },
-    isPublic,
+    () => true,
     (item) => dateOf(item.row, "created_at"),
   );
 
@@ -147,11 +144,11 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
       if (part.piece?.publicNote) ctx.note(segmentId, part.piece.publicNote, true, `${part.legacyId}:publicNote`);
       const song = part.piece?.alludesTo;
       if (song !== undefined) {
-        references.push({ segmentId, toId: ctx.workBySong.get(song), kind: "alludes to", target: `songs:${song}`, legacyId: `${part.legacyId}:alludesTo`, isPublic: isPublic(item) });
+        references.push({ segmentId, toId: ctx.workBySong.get(song), kind: "alludes to", target: `songs:${song}`, legacyId: `${part.legacyId}:alludesTo` });
       }
       const quoted = part.piece?.quotes;
       if (quoted !== undefined) {
-        references.push({ segmentId, toId: ctx.workByOutsideKey.get(quoted), kind: "quotes", target: `outside-works:${quoted}`, legacyId: `${part.legacyId}:quotes`, isPublic: isPublic(item) });
+        references.push({ segmentId, toId: ctx.workByOutsideKey.get(quoted), kind: "quotes", target: `outside-works:${quoted}`, legacyId: `${part.legacyId}:quotes` });
       }
       if (part.index > 0) return;
       // The row's own notes and its review-list row go with its first segment.
@@ -197,7 +194,7 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
         legacyId: item.legacyId,
       })),
     });
-  }, (r) => r.isPublic);
+  });
 
   // A segment that runs into a next one that does not exist (end of its set).
   const lastOfSet = new Map<number, number>();

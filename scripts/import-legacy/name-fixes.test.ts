@@ -31,6 +31,40 @@ describe("the reviewed list", () => {
   });
 });
 
+describe("fixes to shows, labels, addresses, bands and sets (HSA-297)", () => {
+  it("reads the new exports, and an absent export is empty", () => {
+    const read = nameFixesFrom({
+      SHOW_FIXES: new Map([[1, { status: "SPURIOUS", dateYear: 1980, publicNote: "A note." }]]),
+      SHOW_LABELS: new Map([[2, "Early"]]),
+      OLD_ADDRESSES: new Map([["/shows/old", 2]]),
+      BAND_NAMES: new Map([[3, { displayName: "Short Name" }]]),
+      SET_FIXES: new Map([[4, { dropNote: "both", setType: "Reading" }]]),
+    });
+    expect(checkNameFixes(read)).toEqual([]);
+    expect(read.showFixes.get(1)?.status).toBe("SPURIOUS");
+    expect(nameFixesFrom({}).setFixes.size).toBe(0);
+  });
+
+  it("reports a bad status, an empty label and a path with no slash", () => {
+    const bad = nameFixesFrom({
+      SHOW_FIXES: new Map([[1, { status: "GONE" }], [2, { dateMonth: 5 }], [3, { dateYear: 1980, dateMonth: 13 }], [4, { publicNote: " " }]]),
+      SHOW_LABELS: new Map([[5, " "]]),
+      OLD_ADDRESSES: new Map([["shows/old", 5]]),
+      BAND_NAMES: new Map([[6, { displayName: "" }]]),
+      SET_FIXES: new Map([[7, { dropNote: "some" }]]),
+    });
+    const problems = checkNameFixes(bad).join("\n");
+    expect(problems).toMatch(/SHOW_FIXES 1: "GONE"/);
+    expect(problems).not.toMatch(/SHOW_FIXES 2/); // a month alone keeps the old year
+    expect(problems).toMatch(/SHOW_FIXES 3: month 13/);
+    expect(problems).toMatch(/SHOW_FIXES 4: the public note is empty/);
+    expect(problems).toMatch(/SHOW_LABELS 5/);
+    expect(problems).toMatch(/OLD_ADDRESSES: "shows\/old"/);
+    expect(problems).toMatch(/BAND_NAMES 6/);
+    expect(problems).toMatch(/SET_FIXES 7/);
+  });
+});
+
 describe("fixes that matched nothing (HSA-205)", () => {
   it("counts a lookup that finds an entry, or a use marked by hand, and lists the rest", () => {
     const raw = nameFixesFrom({

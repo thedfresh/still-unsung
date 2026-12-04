@@ -144,14 +144,19 @@ export async function importBands(ctx: Ctx): Promise<void> {
   const bands = await ctx.read("bands");
   const ids = await bulk(ctx, "BAND", bands, async (batch) => {
     await ctx.db.band.createMany({
-      data: batch.map(({ item, id }) => ({
-        id,
-        name: str(item, "name") ?? `Band ${item.id}`,
-        displayName: str(item, "display_name"),
-        isHunterBand: item.is_hunter_band === undefined ? true : bool(item, "is_hunter_band"),
-        slug: str(item, "slug"),
-        legacyId: `bands:${item.id}`,
-      })),
+      data: batch.map(({ item, id }) => {
+        // HSA-297: the reviewed list can set a band's display name. Its slug then follows the
+        // display name (the slug step makes it); the old slug stays as an old address.
+        const fixed = ctx.settings.nameFixes.bandNames.get(Number(item.id));
+        return {
+          id,
+          name: str(item, "name") ?? `Band ${item.id}`,
+          displayName: fixed?.displayName ?? str(item, "display_name"),
+          isHunterBand: item.is_hunter_band === undefined ? true : bool(item, "is_hunter_band"),
+          slug: fixed ? null : str(item, "slug"),
+          legacyId: `bands:${item.id}`,
+        };
+      }),
     });
   }, () => true, (row) => dateOf(row, "created_at"));
   bands.forEach((row, index) => {
@@ -161,6 +166,8 @@ export async function importBands(ctx: Ctx): Promise<void> {
     ctx.note(ids[index], str(row, "private_notes"), false, `bands:${row.id}:privateNotes`);
     const slug = str(row, "slug");
     if (slug) ctx.addresses.push({ path: `/band/${slug}`, entityId: ids[index], slug });
+    // HSA-297: a band whose slug follows a new display name keeps its earlier address on this site too.
+    if (slug && ctx.settings.nameFixes.bandNames.has(Number(row.id))) ctx.addresses.push({ path: `/bands/${slug}`, entityId: ids[index], slug: null });
   });
 
   // Band members: a lineup entry at band level, with the dates of joining and leaving.
@@ -280,6 +287,8 @@ export async function importPlaces(ctx: Ctx): Promise<void> {
   const usedVenues = new Set((await ctx.read("events")).map((row) => num(row, "venue_id")));
   const shared = new Map<string, number>();
   const usedSlugs = new Set<string>();
+  // HSA-297: a place made from text has one name, its latest. A show placed there takes it too.
+  const nameOfPlace = new Map<number, number>();
 
   const ensure = async (kind: string | null, name: string, parentId: number | null, legacyId: string) => {
     const key = `${kind}|${parentId ?? 0}|${normalizeName(name)}`;
@@ -287,6 +296,7 @@ export async function importPlaces(ctx: Ctx): Promise<void> {
     if (found !== undefined) return found;
     const made = await makePlace(ctx, { kind, name, parentId, slug: null, legacyId });
     shared.set(key, made.placeId);
+    nameOfPlace.set(made.placeId, made.nameId);
     ctx.line("Places made from text", `place ${made.placeId} (${kind ?? "no kind"}) from ${legacyId}`);
     return made.placeId;
   };
@@ -312,7 +322,7 @@ export async function importPlaces(ctx: Ctx): Promise<void> {
     // Item 121: a show at "Unknown Venue" or "Unknown Studio Location" sits at its town. No venue
     // place is made. A row with no town at all leaves its shows with no place.
     if (isUnknownVenue(venueName)) {
-      if (parent !== null) ctx.placeByVenue.set(id, { placeId: parent, nameId: null });
+      if (parent !== null) ctx.placeByVenue.set(id, { placeId: parent, nameId: nameOfPlace.get(parent) ?? null });
       const unknownSlug = str(row, "slug");
       if (unknownSlug && parent !== null) ctx.addresses.push({ path: `/venue/${unknownSlug}`, entityId: parent, slug: unknownSlug });
       ctx.tally.drop("venues", id, "unknown-venue: its shows sit at their town (item 121)");

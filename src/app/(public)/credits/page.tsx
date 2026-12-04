@@ -31,19 +31,18 @@ async function CitationExample() {
 }
 
 /**
- * The plain first text of the credits page. PLACEHOLDER: it shows until a public guide page with
- * the slug `credits` exists; that page's text then holds all of this and the thanks to every
- * contributor by name (Q6).
+ * The fixed text of the credits page: licence, reuse, citing and removal. The guide page with the
+ * slug `credits` holds the contributors' names (Q6); its text shows after this as "Contributors".
  */
-function CreditsPlaceholder() {
+function CreditsText() {
   return (
     <>
       <h1 className="text-section font-semibold text-ink">Credits and rights</h1>
 
       <h2 className={H2}>Credits</h2>
       <p className="text-body">
-        {SITE_NAME} is made and kept by its curator, with help from the people who share tapes, dates and memories. The full list of
-        thanks is still to come.
+        {SITE_NAME} is made and kept by its curator, with help from the people who share tapes, dates and memories. Thank you to all of
+        them.
       </p>
 
       <h2 className={H2}>License</h2>
@@ -102,5 +101,5 @@ function CreditsPlaceholder() {
 
 /** Credits and rights (A6.3, D4, architecture P17): the guide page `credits`, or the plain first text. */
 export default function CreditsPage() {
-  return <GuidePage slug="credits" fallback={<CreditsPlaceholder />} />;
+  return <GuidePage slug="credits" fallback={<CreditsText />} section="Contributors" />;
 }

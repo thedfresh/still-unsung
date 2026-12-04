@@ -101,6 +101,9 @@ database and rebuilds it; the script refuses any target not named `*_dev`, `*_te
 The tests run the whole import against a small invented copy of the old tables
 (`tests/db/import-legacy.test.ts`).
 
+The import runs `ANALYZE` as its last database step, so the planner has fresh statistics. When you
+restore a database dump by hand instead (a copy of staging or prod), run `ANALYZE` after the restore.
+
 ## CI
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`.

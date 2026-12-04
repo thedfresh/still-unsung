@@ -110,7 +110,7 @@ export async function importLineups(ctx: Ctx, solo: SoloSegment[]): Promise<void
       return repeats(bandBaseline(ctx.eventBand.get(Number(row.event_id)) ?? null, event), personId, entryInstruments(row, eventInstr), bool(row, "includes_vocals"));
     }),
   );
-  const showEntryIds = await writeEntries(ctx, showEntries, (row) => ({ showId: ctx.showByEvent.get(Number(row.event_id)) as number }), "event_musicians", eventInstr, ctx.eventPublic, (row) => Number(row.event_id));
+  const showEntryIds = await writeEntries(ctx, showEntries, (row) => ({ showId: ctx.showByEvent.get(Number(row.event_id)) as number }), "event_musicians", eventInstr);
 
   // Set level.
   const setEntries = setMusicians.filter((row) =>
@@ -124,7 +124,7 @@ export async function importLineups(ctx: Ctx, solo: SoloSegment[]): Promise<void
       return repeats(baseline, personId, entryInstruments(row, setInstr), bool(row, "includes_vocals"));
     }),
   );
-  const setEntryIds = await writeEntries(ctx, setEntries, (row) => ({ setId: ctx.setBySet.get(Number(row.set_id)) as number }), "set_musicians", setInstr, ctx.eventPublic, (row) => Number((sets.get(Number(row.set_id)) as Row).event_id));
+  const setEntryIds = await writeEntries(ctx, setEntries, (row) => ({ setId: ctx.setBySet.get(Number(row.set_id)) as number }), "set_musicians", setInstr);
 
   markInstrumentRows(ctx, "event_musician_instruments", "event_musician_id", showEntryIds, await ctx.read("event_musician_instruments"));
   markInstrumentRows(ctx, "set_musician_instruments", "set_musician_id", setEntryIds, await ctx.read("set_musician_instruments"));
@@ -178,8 +178,6 @@ async function writeEntries(
   owner: (row: Row) => { showId?: number; setId?: number; segmentId?: number },
   table: string,
   instruments: Map<number, Set<number>>,
-  eventPublic: Map<number, boolean>,
-  eventOf: (row: Row) => number,
 ): Promise<Map<number, number>> {
   const ids = await bulk(
     ctx,
@@ -196,7 +194,7 @@ async function writeEntries(
         })),
       });
     },
-    (row) => eventPublic.get(eventOf(row)) ?? true,
+    () => true,
     (row) => dateOf(row, "created_at"),
   );
   const map = new Map<number, number>();
@@ -244,7 +242,6 @@ async function importSegmentLineups(ctx: Ctx, input: SegmentLineupInput): Promis
     input.addAll(baseline, input.setMusicians, (r) => Number(r.set_id) === setOld, input.setInstr);
     return baseline;
   };
-  const eventOfPerformance = (row: Row) => Number((input.sets.get(Number((performances.get(Number(row.performance_id)) as Row).set_id)) as Row).event_id);
 
   // Item 121 (14): a row for the "Unknown" musician that sang is a vocal entry with no person. A
   // row that did not sing has no one to place, and stays listed as not mapped.
@@ -276,7 +273,7 @@ async function importSegmentLineups(ctx: Ctx, input: SegmentLineupInput): Promis
         })),
       });
     },
-    (row) => ctx.eventPublic.get(eventOfPerformance(row)) ?? true,
+    () => true,
     (row) => dateOf(row, "created_at"),
   );
   for (const row of unknownSingers) {
@@ -301,8 +298,6 @@ async function importSegmentLineups(ctx: Ctx, input: SegmentLineupInput): Promis
     (row) => ({ segmentId: ctx.segmentByPerformance.get(Number(row.performance_id)) as number }),
     "performance_musicians",
     instruments,
-    ctx.eventPublic,
-    eventOfPerformance,
   );
   markInstrumentRows(ctx, "performance_musician_instruments", "performance_musician_id", entryIds, await ctx.read("performance_musician_instruments"));
 
@@ -332,7 +327,7 @@ async function importSegmentLineups(ctx: Ctx, input: SegmentLineupInput): Promis
         data: batch.map(({ item, id }) => ({ id, segmentId: item.segmentId, personId: item.personId, absent: true, legacyId: `performances:${item.oldId}:isSoloHunter` })),
       });
     },
-    (item) => ctx.eventPublic.get(item.eventOld) ?? true,
+    () => true,
   );
 }
 
@@ -385,7 +380,7 @@ async function importVocals(ctx: Ctx): Promise<void> {
         data: batch.map(({ item, id }) => ({ id, segmentId: item.segmentId, personId: item.personId, role: item.role, legacyId: item.legacyId })),
       });
     },
-    (item) => ctx.eventPublic.get(item.eventOld) ?? true,
+    () => true,
     (item) => item.createdAt,
   );
 }

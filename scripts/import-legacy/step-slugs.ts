@@ -135,6 +135,16 @@ async function fillSlugs(ctx: Ctx, owners: Map<string, number>): Promise<void> {
 
 /** Step 7a: the slugs. Run it after every record exists and before the addresses are written. */
 export async function importSlugs(ctx: Ctx): Promise<void> {
+  // HSA-297: extra old addresses from the reviewed list. They go first, so they win a clash.
+  const extra: Ctx["addresses"] = [];
+  for (const [path, oldEvent] of ctx.settings.nameFixes.oldAddresses) {
+    const entityId = ctx.showByEvent.get(oldEvent);
+    if (entityId === undefined) continue;
+    ctx.useFix("OLD_ADDRESSES", path);
+    extra.push({ path, entityId, slug: null });
+    ctx.line("Old addresses added (reviewed list)", `${path} → events:${oldEvent}`);
+  }
+  ctx.addresses.unshift(...extra);
   const owners = addressOwners(ctx);
   // Bands first: a show's slug may need its band's slug as a tie-breaker.
   await fillSlugs(ctx, owners);
