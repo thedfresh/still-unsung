@@ -67,6 +67,11 @@ export interface NameFixes {
   billedAs: ReadonlyMap<number, string>;
   /** SEGMENT_FIXES. Old performance ID → fixes to its segment from the review lists. */
   segmentFixes: ReadonlyMap<number, SegmentFix>;
+  /**
+   * CREDIT_CITATIONS. Old song ID → a source (by its list key) that backs every credit of that
+   * work, with the page or anchor as `place`. Each credit gets a citation on its `WORK_CREDIT` fact.
+   */
+  creditCitations: ReadonlyMap<number, CreditCitation>;
   /** STAGE_TALK. Old banter ID → what its text is and the segments it becomes (review list 03). */
   stageTalk: ReadonlyMap<number, StageTalkFix>;
   /** OUTSIDE_WORKS. A short key → a work by someone else that stage talk performs or quotes. */
@@ -118,7 +123,12 @@ export interface NameFixes {
  * flag was about something else (item 129). `hunterAbsent`: Hunter did not play on it (item 125).
  * `refile`: move its review-list row to another list, because the note is about something else.
  * `noteIsPortion`: the public note says which part was done, so it is the portion and the segment
- * is partial (review list 04).
+ * is partial (review list 04). `dropNote`: the old note field (public, private or both) makes no
+ * note and no review-list row. `notePublic`: the old private note is written as a public note.
+ * `privateNote`: a private curator note added to the segment. `extent`: replaces the extent the old
+ * flags give. `work`: the segment is of another work (an old song ID, or a key in OUTSIDE_WORKS);
+ * it is checked before the "song was not migrated" test. `playedCitation`: a citation on the
+ * segment's "played" fact, to a seeded source by its list key, with a note.
  */
 export interface SegmentFix {
   delivery?: "SUNG_A_CAPPELLA" | "PLAYED";
@@ -127,6 +137,19 @@ export interface SegmentFix {
   workCertainty?: "CONFIRMED";
   hunterAbsent?: true;
   refile?: "18-quotes-and-teases";
+  dropNote?: "public" | "private" | "both";
+  notePublic?: true;
+  privateNote?: string;
+  extent?: "COMPLETE" | "PARTIAL" | "FRAGMENT" | "ABORTED";
+  work?: { song?: number; work?: string };
+  playedCitation?: { source: string; note: string };
+}
+
+/** A citation for every credit of one work: `source` is a seeded source's list key. */
+export interface CreditCitation {
+  source: string;
+  place?: string;
+  note?: string;
 }
 
 type Level = "CONFIRMED" | "PROBABLE" | "POSSIBLE";
@@ -236,7 +259,9 @@ export interface AddedSegment {
   by?: number;
   playedCertainty?: "PROBABLE";
   /** How much was done; a fragment unless said (a medley's second song is complete). */
-  extent?: "COMPLETE" | "PARTIAL" | "FRAGMENT";
+  extent?: "COMPLETE" | "PARTIAL" | "FRAGMENT" | "ABORTED";
+  /** A public note on the added segment. */
+  publicNote?: string;
   /**
    * The two run together with no break (HSA-190: a medley split in two). Before the performance,
    * the added segment runs into it; after it, the performance runs into the added segment, which
@@ -264,6 +289,7 @@ const EXPORTS: Record<keyof NameFixes, string> = {
   contextPlaces: "CONTEXT_PLACES",
   billedAs: "BILLED_AS",
   segmentFixes: "SEGMENT_FIXES",
+  creditCitations: "CREDIT_CITATIONS",
   stageTalk: "STAGE_TALK",
   outsideWorks: "OUTSIDE_WORKS",
   newWorks: "NEW_WORKS",
@@ -309,6 +335,11 @@ class TrackedMap<K, V> extends Map<K, V> {
     if (found) this.mark(key);
     return found;
   }
+}
+
+/** Read an entry without recording a use. For a lookup that only decides whether a record is made. */
+export function peekFix<K, V>(map: ReadonlyMap<K, V>, key: K): V | undefined {
+  return Map.prototype.get.call(map, key) as V | undefined;
 }
 
 /** The fixes with every export wrapped so that a lookup records a use in `used`. */
@@ -416,10 +447,25 @@ export function checkNameFixes(fixes: NameFixes): string[] {
   for (const [key, work] of fixes.outsideWorks) {
     if (Boolean(work.author) === Boolean(work.traditional)) problems.push(`OUTSIDE_WORKS ${key}: needs an author or "traditional", not both`);
   }
+  for (const [id, fix] of fixes.segmentFixes) {
+    if (fix.dropNote !== undefined && !["public", "private", "both"].includes(fix.dropNote)) problems.push(`SEGMENT_FIXES ${id}: dropNote is "${fix.dropNote}"`);
+    if (fix.extent !== undefined && !["COMPLETE", "PARTIAL", "FRAGMENT", "ABORTED"].includes(fix.extent)) problems.push(`SEGMENT_FIXES ${id}: extent is "${fix.extent}"`);
+    if (fix.privateNote !== undefined && fix.privateNote.trim() === "") problems.push(`SEGMENT_FIXES ${id}: the private note is empty`);
+    if (fix.work !== undefined) {
+      if ((fix.work.song === undefined) === (fix.work.work === undefined)) problems.push(`SEGMENT_FIXES ${id}: work needs a song or a work, not both`);
+      if (fix.work.work !== undefined && !fixes.outsideWorks.has(fix.work.work)) problems.push(`SEGMENT_FIXES ${id}: "${fix.work.work}" is not in OUTSIDE_WORKS`);
+    }
+    if (fix.playedCitation !== undefined && (fix.playedCitation.source.trim() === "" || fix.playedCitation.note.trim() === "")) problems.push(`SEGMENT_FIXES ${id}: playedCitation needs a source and a note`);
+    if (fix.notePublic && (fix.dropNote === "private" || fix.dropNote === "both")) problems.push(`SEGMENT_FIXES ${id}: notePublic with the private note dropped`);
+  }
+  for (const [id, citation] of fixes.creditCitations) {
+    if (citation.source.trim() === "") problems.push(`CREDIT_CITATIONS ${id}: the source is empty`);
+  }
   for (const [id, added] of fixes.addedSegments) {
     added.forEach((segment, index) => {
       if ((segment.song === undefined) === (segment.work === undefined)) problems.push(`ADDED_SEGMENTS ${id} segment ${index + 1}: needs a song or a work, not both`);
       if (segment.work !== undefined && !fixes.outsideWorks.has(segment.work)) problems.push(`ADDED_SEGMENTS ${id} segment ${index + 1}: "${segment.work}" is not in OUTSIDE_WORKS`);
+      if (segment.publicNote !== undefined && segment.publicNote.trim() === "") problems.push(`ADDED_SEGMENTS ${id} segment ${index + 1}: the public note is empty`);
     });
   }
   const statuses = ["TOOK_PLACE", "CANCELED", "SPURIOUS", "UNKNOWN"];

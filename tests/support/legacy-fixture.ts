@@ -159,6 +159,21 @@ const DATA: Array<[string, string[], Value[][]]> = [
     [13, 8, 1, 1, F, F, F, F, "Reported, not on the tape.", T, null, F, F, F, F, F],
     // HSA-107: marked partial, but the note says it was aborted.
     [14, 3, 1, 4, F, F, F, T, "Aborted after a false start.", F, null, F, F, F, F, F],
+    // HSA-328, set 11: 15 has notes the list drops, 16 a private note the list publishes, 17 gets a
+    // private note, 18 a different extent, 19 a work for a song not migrated (999), 20 an outside
+    // work, 21 a citation on its "played" fact.
+    [15, 11, 1, 1, F, F, F, F, "Public note to drop", F, null, F, F, F, F, F],
+    [16, 11, 1, 2, F, F, F, F, null, F, null, F, F, F, F, F],
+    [17, 11, 1, 3, F, F, F, F, null, F, null, F, F, F, F, F],
+    [18, 11, 1, 4, F, F, F, T, null, F, null, F, F, F, F, F],
+    [19, 11, 999, 5, F, F, F, F, null, F, null, F, F, F, F, F],
+    [20, 11, 999, 6, F, F, F, F, null, F, null, F, F, F, F, F],
+    [21, 11, 1, 7, F, F, F, F, null, F, null, F, F, F, F, F],
+    // 22 has a public note the list drops, with an expanded note and a private note it keeps; 23 has
+    // a portion note the list drops; 24 is of a song not migrated, with a fix that makes no segment.
+    [22, 11, 1, 8, F, F, F, F, "Public note to drop alone", F, null, F, F, F, F, F],
+    [23, 11, 1, 9, F, F, F, F, "Verse and chorus only", F, null, F, F, F, F, F],
+    [24, 11, 999, 10, F, F, F, F, null, F, null, F, F, F, F, F],
   ]],
   ["performance_vocalists", ["id", "performance_id", "musician_id", "vocal_role"], [[1, 1, 3, "Harmony"], [2, 1, 4, "backing"], [3, 2, 4, "scat"], [4, 8, 4, "lead"]]],
   ["performance_musicians", ["id", "performance_id", "musician_id", "instrument_id", "includes_vocals"], [[1, 1, 2, 1, F], [2, 2, 1, null, F], [3, 7, 2, 1, F], [4, 5, 3, null, F]]],
@@ -203,6 +218,11 @@ const EXTRA: Array<[string, number, string, string]> = [
   ["sets", 11, "private_notes", "Private set remark"],
   ["sets", 12, "public_notes", "Public set remark to drop"],
   ["sets", 12, "private_notes", "Private set remark to keep"],
+  // HSA-328: performance notes. The list drops 15's, and publishes 16's.
+  ["performances", 15, "private_notes", "Private note to drop"],
+  ["performances", 16, "private_notes", "Private note to publish"],
+  ["performances", 22, "public_notes_expanded", "Expanded note to keep"],
+  ["performances", 22, "private_notes", "Private note to keep"],
 ];
 
 const CREATED: Array<[string, number, string]> = [

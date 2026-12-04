@@ -60,6 +60,10 @@ describe("legacy import: accounting", () => {
     // Segment fix 9 applies; 999 names a performance the old data does not have.
     expect(json.unmatchedFixes).toContain("SEGMENT_FIXES 999");
     expect(json.unmatchedFixes).not.toContain("SEGMENT_FIXES 9");
+    // The HSA-328 entries applied; one whose song was not migrated makes no segment and is reported.
+    for (const id of [15, 16, 17, 18, 19, 20, 21, 22, 23]) expect(json.unmatchedFixes).not.toContain(`SEGMENT_FIXES ${id}`);
+    expect(json.unmatchedFixes).not.toContain("CREDIT_CITATIONS 1");
+    expect(json.unmatchedFixes).toContain("SEGMENT_FIXES 24");
     // An entry the import walks through counts as used when its record is found (HSA-297).
     expect(json.unmatchedFixes).not.toContain("OLD_ADDRESSES /shows/e23-old");
     expect(unmatchedFixes).toBe(json.unmatchedFixes.length);
@@ -147,6 +151,72 @@ describe("legacy import: shows", () => {
     expect(await list15()).not.toContain("performances:13");
   });
 
+  describe("segment fixes from the note review (HSA-328)", () => {
+    const noteRows = async (legacyId: string) =>
+      (await prisma.note.findMany({ where: { attachments: { some: { entityId: byLegacy(await prisma.segment.findMany(), legacyId).id } } }, orderBy: { id: "asc" } })).map((n) => [n.body, n.isPublic]);
+
+    it("dropNote: the named old note fields make no note", async () => {
+      expect(await noteRows("performances:15")).toEqual([]);
+    });
+
+    it("dropNote public: keeps the expanded note and the private note", async () => {
+      expect(await noteRows("performances:22")).toEqual([["Expanded note to keep", true], ["Private note to keep", false]]);
+    });
+
+    it("dropNote public on the portion note: the extent follows the original text, no portion or note is written", async () => {
+      const segment = byLegacy(await prisma.segment.findMany(), "performances:23");
+      expect(segment).toMatchObject({ extent: "PARTIAL", portionNote: null });
+      expect(await noteRows("performances:23")).toEqual([]);
+    });
+
+    it("notePublic: the old private note is written as a public note", async () => {
+      expect(await noteRows("performances:16")).toEqual([["Private note to publish", true]]);
+    });
+
+    it("privateNote: adds a private note to the segment", async () => {
+      expect(await noteRows("performances:17")).toEqual([["Curator remark.", false]]);
+    });
+
+    it("extent: replaces the extent the old flags give", async () => {
+      const segments = await prisma.segment.findMany();
+      expect(byLegacy(segments, "performances:18").extent).toBe("FRAGMENT");
+    });
+
+    it("work: the segment is of another work, even when its song was not migrated", async () => {
+      const segments = await prisma.segment.findMany();
+      const beta = await prisma.work.findFirstOrThrow({ where: { legacyId: "songs:2" } });
+      const air = await prisma.work.findFirstOrThrow({ where: { title: "Test Air" } });
+      expect(byLegacy(segments, "performances:19").workId).toBe(beta.id);
+      expect(byLegacy(segments, "performances:20").workId).toBe(air.id);
+    });
+
+    it("playedCitation: cites a seeded source on the segment's played fact", async () => {
+      const segment = byLegacy(await prisma.segment.findMany(), "performances:21");
+      const citations = await prisma.citation.findMany({ where: { entityId: segment.id }, include: { source: true } });
+      expect(citations).toHaveLength(1);
+      expect(citations[0]).toMatchObject({ aspect: "SEGMENT_PLAYED", note: "Reported by a taper." });
+      expect(citations[0].source?.key).toBe("gdsets");
+    });
+
+    it("AddedSegment: takes a public note and the aborted extent", async () => {
+      const added = byLegacy(await prisma.segment.findMany(), "performances:15:added:1");
+      expect(added.extent).toBe("ABORTED");
+      expect(await noteRows("performances:15:added:1")).toEqual([["Stopped after a bar.", true]]);
+    });
+  });
+
+  it("CREDIT_CITATIONS: every credit of the work cites the source, with its place", async () => {
+    const work = await prisma.work.findFirstOrThrow({ where: { legacyId: "songs:1" } });
+    const credits = await prisma.credit.findMany({ where: { workId: work.id } });
+    expect(credits.length).toBeGreaterThan(0);
+    const citations = await prisma.citation.findMany({ where: { aspect: "WORK_CREDIT", entityId: { in: credits.map((c) => c.id) } }, include: { source: true } });
+    expect(citations).toHaveLength(credits.length);
+    for (const citation of citations) {
+      expect(citation).toMatchObject({ place: "Page 3", note: "Credit as printed." });
+      expect(citation.source?.key).toBe("whitegum");
+    }
+  });
+
   it("moves a contributor line out of the public note and into the show archive (items 119, 120)", async () => {
     const show = byLegacy(await prisma.show.findMany(), "events:1");
     const notes = await prisma.note.findMany({ where: { attachments: { some: { entityId: show.id } } } });
@@ -159,7 +229,8 @@ describe("legacy import: shows", () => {
   });
 
   it("makes no citation and no contributor person (items 119, 120)", async () => {
-    expect(await prisma.citation.count()).toBe(0);
+    // Only the reviewed list's citations exist (HSA-328): on a played fact and on credits.
+    expect(await prisma.citation.count({ where: { OR: [{ aspect: null }, { aspect: { notIn: ["SEGMENT_PLAYED", "WORK_CREDIT"] } }] } })).toBe(0);
     const people = await prisma.person.findMany();
     expect(people.filter((p) => p.legacyId?.startsWith("contributors:"))).toHaveLength(0);
     expect(people.find((p) => p.name === "Test Contributor")).toBeUndefined();

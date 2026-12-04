@@ -8,7 +8,7 @@ export const TEST_NAME_FIXES = nameFixesFrom({
   // Review list 15 (item 129): the old flag on show 3 is about its date; segment 13's is "not on tape".
   // Review list 18: a tease before performance 9, and a quote sung after it by musician 2.
   // HSA-190: performance 13 is a medley split in two; the second song runs on from it.
-  ADDED_SEGMENTS: new Map<number, object[]>([[13, [{ where: "after", song: 2, extent: "COMPLETE", joined: true }]], [9, [{ where: "before", song: 2 }, { where: "after", work: "air", delivery: "SUNG_A_CAPPELLA", by: 2, playedCertainty: "PROBABLE" }]]]),
+  ADDED_SEGMENTS: new Map<number, object[]>([[13, [{ where: "after", song: 2, extent: "COMPLETE", joined: true }]], [15, [{ where: "after", song: 2, extent: "ABORTED", publicNote: "Stopped after a bar." }]], [9, [{ where: "before", song: 2 }, { where: "after", work: "air", delivery: "SUNG_A_CAPPELLA", by: 2, playedCertainty: "PROBABLE" }]]]),
   // HSA-193: set 1 is incomplete by its show's notes (the rule gives the reason); set 6 with a given reason.
   INCOMPLETE_SETS: new Map<number, true | string>([[1, true], [6, "reported"]]),
   // HSA-191: an event from a venue context with another kind, one renamed, and an edition whose
@@ -39,7 +39,21 @@ export const TEST_NAME_FIXES = nameFixesFrom({
   SHOW_GUESTS: new Map([[4, [{ name: "Test Guest Player", certainty: "POSSIBLE" as const }, { name: "Test Author", certainty: "PROBABLE" as const }]]]),
   SEGMENT_FIXES: new Map([[13, { playedCertainty: "PROBABLE", workCertainty: "CONFIRMED" }], [9, { delivery: "PLAYED" }], [11, { noteIsPortion: true }],
     // HSA-205: a fix for a performance the old data does not have; the report lists it.
-    [999, { delivery: "PLAYED" }]]),
+    [999, { delivery: "PLAYED" }],
+    // HSA-328: one fix for each rule.
+    [15, { dropNote: "both" }],
+    [16, { notePublic: true }],
+    [17, { privateNote: "Curator remark." }],
+    [18, { extent: "FRAGMENT" }],
+    [19, { work: { song: 2 } }],
+    [20, { work: { work: "air" } }],
+    [21, { playedCitation: { source: "gdsets", note: "Reported by a taper." } }],
+    [22, { dropNote: "public" }],
+    [23, { dropNote: "public", noteIsPortion: true }],
+    // Its song is not migrated and the fix names no work: no segment is made, so the report lists it.
+    [24, { delivery: "PLAYED" }]]),
+  // HSA-328: every credit of song 1 cites the Whitegum source, with a page.
+  CREDIT_CITATIONS: new Map([[1, { source: "whitegum", place: "Page 3", note: "Credit as printed." }]]),
   // Review list 03: row 4 splits into a tease and three turns, row 5 is a summary, row 6 has
   // another speaker, a missing start, a note and an allusion; row 7 is an account split into three.
   STAGE_TALK: new Map([
