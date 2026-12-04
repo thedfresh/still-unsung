@@ -337,6 +337,11 @@ class TrackedMap<K, V> extends Map<K, V> {
   }
 }
 
+/** Read an entry without recording a use. For a lookup that only decides whether a record is made. */
+export function peekFix<K, V>(map: ReadonlyMap<K, V>, key: K): V | undefined {
+  return Map.prototype.get.call(map, key) as V | undefined;
+}
+
 /** The fixes with every export wrapped so that a lookup records a use in `used`. */
 export function trackFixUse(fixes: NameFixes): { fixes: NameFixes; used: FixUse } {
   const used: FixUse = new Map();

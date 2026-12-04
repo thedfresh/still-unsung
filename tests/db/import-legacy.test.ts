@@ -60,6 +60,10 @@ describe("legacy import: accounting", () => {
     // Segment fix 9 applies; 999 names a performance the old data does not have.
     expect(json.unmatchedFixes).toContain("SEGMENT_FIXES 999");
     expect(json.unmatchedFixes).not.toContain("SEGMENT_FIXES 9");
+    // The HSA-328 entries applied; one whose song was not migrated makes no segment and is reported.
+    for (const id of [15, 16, 17, 18, 19, 20, 21, 22, 23]) expect(json.unmatchedFixes).not.toContain(`SEGMENT_FIXES ${id}`);
+    expect(json.unmatchedFixes).not.toContain("CREDIT_CITATIONS 1");
+    expect(json.unmatchedFixes).toContain("SEGMENT_FIXES 24");
     // An entry the import walks through counts as used when its record is found (HSA-297).
     expect(json.unmatchedFixes).not.toContain("OLD_ADDRESSES /shows/e23-old");
     expect(unmatchedFixes).toBe(json.unmatchedFixes.length);
@@ -153,6 +157,16 @@ describe("legacy import: shows", () => {
 
     it("dropNote: the named old note fields make no note", async () => {
       expect(await noteRows("performances:15")).toEqual([]);
+    });
+
+    it("dropNote public: keeps the expanded note and the private note", async () => {
+      expect(await noteRows("performances:22")).toEqual([["Expanded note to keep", true], ["Private note to keep", false]]);
+    });
+
+    it("dropNote public on the portion note: the extent follows the original text, no portion or note is written", async () => {
+      const segment = byLegacy(await prisma.segment.findMany(), "performances:23");
+      expect(segment).toMatchObject({ extent: "PARTIAL", portionNote: null });
+      expect(await noteRows("performances:23")).toEqual([]);
     });
 
     it("notePublic: the old private note is written as a public note", async () => {

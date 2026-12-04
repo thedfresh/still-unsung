@@ -60,12 +60,14 @@ export async function importSegmentFixes(ctx: Ctx): Promise<void> {
   for (const [songId, citation] of ctx.settings.nameFixes.creditCitations) {
     const workId = ctx.workBySong.get(songId);
     if (workId === undefined) continue;
+    const credits = await ctx.db.credit.findMany({ where: { workId }, orderBy: { id: "asc" }, select: { id: true, legacyId: true } });
+    // A work with no credits leaves the entry unused, so the report lists it.
+    if (credits.length === 0) continue;
     ctx.useFix("CREDIT_CITATIONS", songId);
     const sourceId = sourceOf(ctx, citation.source, `CREDIT_CITATIONS ${songId}`);
-    const credits = await ctx.db.credit.findMany({ where: { workId }, orderBy: { id: "asc" }, select: { id: true } });
     for (const credit of credits) {
       await ctx.db.citation.create({
-        data: { entityId: credit.id, aspect: "WORK_CREDIT", sourceId, place: citation.place ?? null, note: citation.note ?? null, legacyId: `songs:${songId}:creditCitation:${credit.id}` },
+        data: { entityId: credit.id, aspect: "WORK_CREDIT", sourceId, place: citation.place ?? null, note: citation.note ?? null, legacyId: `${credit.legacyId}:citation` },
       });
     }
     ctx.line("Credit citations (reviewed list)", `songs:${songId}: ${credits.length} credits cited to ${citation.source}`);

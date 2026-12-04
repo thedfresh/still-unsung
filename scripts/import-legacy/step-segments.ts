@@ -1,6 +1,6 @@
 import type { Delivery, Extent } from "@/generated/prisma/enums";
 import { HINT_LISTS, bulk, type Ctx } from "./context.ts";
-import type { AddedSegment } from "./name-fixes.ts";
+import { peekFix, type AddedSegment } from "./name-fixes.ts";
 import { stageTalkSegments, type StageTalkSegment } from "./stage-talk.ts";
 import { SETTLED_HINTS, bool, dateOf, footnoteKinds, matchedText, noteHints, num, sortKeys, str, type Row } from "./rules.ts";
 
@@ -31,8 +31,6 @@ export interface SoloSegment {
 function portionOf(ctx: Ctx, row: Row): string | null {
   const text = str(row, "public_notes");
   if (!text) return null;
-  // A dropped public note makes no portion either.
-  if (dropsNote(ctx, row, "public")) return null;
   // A note the reviewed list marks as the portion ("Instrumental verse and chorus").
   if (ctx.settings.nameFixes.segmentFixes.get(Number(row.id))?.noteIsPortion) return text;
   const kinds = footnoteKinds(text);
@@ -45,11 +43,13 @@ function dropsNote(ctx: Ctx, row: Row, field: "public" | "private"): boolean {
   return drop === field || drop === "both";
 }
 
-/** HSA-328: the work the reviewed list gives the performance, when it names one that was migrated. */
+/** HSA-328: the work the reviewed list gives the performance. Stops the import when it was not migrated. */
 function fixedWorkOf(ctx: Ctx, row: Row): number | undefined {
   const fix = ctx.settings.nameFixes.segmentFixes.get(Number(row.id))?.work;
   if (fix === undefined) return undefined;
-  return fix.song !== undefined ? ctx.workBySong.get(fix.song) : ctx.workByOutsideKey.get(fix.work as string);
+  const workId = fix.song !== undefined ? ctx.workBySong.get(fix.song) : ctx.workByOutsideKey.get(fix.work as string);
+  if (workId === undefined) throw new Error(`SEGMENT_FIXES ${row.id}: its work was not migrated`);
+  return workId;
 }
 
 function wasAborted(row: Row): boolean {
@@ -79,7 +79,7 @@ export async function importSegments(ctx: Ctx): Promise<SoloSegment[]> {
     if (ctx.testSets.has(setOld)) {
       ctx.testPerformances.add(id);
       ctx.tally.drop("performances", id, TEST_RULE);
-    } else if (!ctx.setBySet.has(setOld) || !(fixedWorkOf(ctx, row) !== undefined || ctx.workBySong.has(Number(row.song_id)) || ctx.unknownSongs.has(Number(row.song_id)))) {
+    } else if (!ctx.setBySet.has(setOld) || !(peekFix(ctx.settings.nameFixes.segmentFixes, Number(row.id))?.work !== undefined || ctx.workBySong.has(Number(row.song_id)) || ctx.unknownSongs.has(Number(row.song_id)))) {
       ctx.tally.notMapped("performances", id, ctx.setBySet.has(setOld) ? "its song was not migrated" : "its set was not migrated");
     } else {
       bySet.set(setOld, [...(bySet.get(setOld) ?? []), row]);
@@ -238,7 +238,9 @@ function segmentData(ctx: Ctx, item: Item, id: number, songs: Map<number, Row>) 
   // Only the performance's own flag counts (item 105). An uncertain song stays a work (list 02).
   const uncertain = bool(row, "is_uncertain");
   const fix = ctx.settings.nameFixes.segmentFixes.get(Number(row.id));
-  const extent = portionOf(ctx, row) !== null && extentOf(row) === "COMPLETE" ? ("PARTIAL" as const) : extentOf(row);
+  // The extent comes from the original note, also when the reviewed list drops it (HSA-328).
+  const portion = portionOf(ctx, row);
+  const extent = portion !== null && extentOf(row) === "COMPLETE" ? ("PARTIAL" as const) : extentOf(row);
   return {
     id,
     setId,
@@ -255,7 +257,7 @@ function segmentData(ctx: Ctx, item: Item, id: number, songs: Map<number, Row>) 
     workCertainty: uncertain ? ("POSSIBLE" as const) : ("CONFIRMED" as const),
     // HSA-328: a reviewed extent replaces the one the old flags give.
     extent: (fix?.extent ?? extent) as Extent,
-    portionNote: portionOf(ctx, row),
+    portionNote: dropsNote(ctx, row, "public") ? null : portion,
     cutAtStart: bool(row, "is_truncated_start"),
     cutAtEnd: bool(row, "is_truncated_end"),
     hasGaps: bool(row, "has_cuts"),

@@ -47,7 +47,11 @@ export const TEST_NAME_FIXES = nameFixesFrom({
     [18, { extent: "FRAGMENT" }],
     [19, { work: { song: 2 } }],
     [20, { work: { work: "air" } }],
-    [21, { playedCitation: { source: "gdsets", note: "Reported by a taper." } }]]),
+    [21, { playedCitation: { source: "gdsets", note: "Reported by a taper." } }],
+    [22, { dropNote: "public" }],
+    [23, { dropNote: "public", noteIsPortion: true }],
+    // Its song is not migrated and the fix names no work: no segment is made, so the report lists it.
+    [24, { delivery: "PLAYED" }]]),
   // HSA-328: every credit of song 1 cites the Whitegum source, with a page.
   CREDIT_CITATIONS: new Map([[1, { source: "whitegum", place: "Page 3", note: "Credit as printed." }]]),
   // Review list 03: row 4 splits into a tease and three turns, row 5 is a summary, row 6 has

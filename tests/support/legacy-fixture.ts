@@ -169,6 +169,11 @@ const DATA: Array<[string, string[], Value[][]]> = [
     [19, 11, 999, 5, F, F, F, F, null, F, null, F, F, F, F, F],
     [20, 11, 999, 6, F, F, F, F, null, F, null, F, F, F, F, F],
     [21, 11, 1, 7, F, F, F, F, null, F, null, F, F, F, F, F],
+    // 22 has a public note the list drops, with an expanded note and a private note it keeps; 23 has
+    // a portion note the list drops; 24 is of a song not migrated, with a fix that makes no segment.
+    [22, 11, 1, 8, F, F, F, F, "Public note to drop alone", F, null, F, F, F, F, F],
+    [23, 11, 1, 9, F, F, F, F, "Verse and chorus only", F, null, F, F, F, F, F],
+    [24, 11, 999, 10, F, F, F, F, null, F, null, F, F, F, F, F],
   ]],
   ["performance_vocalists", ["id", "performance_id", "musician_id", "vocal_role"], [[1, 1, 3, "Harmony"], [2, 1, 4, "backing"], [3, 2, 4, "scat"], [4, 8, 4, "lead"]]],
   ["performance_musicians", ["id", "performance_id", "musician_id", "instrument_id", "includes_vocals"], [[1, 1, 2, 1, F], [2, 2, 1, null, F], [3, 7, 2, 1, F], [4, 5, 3, null, F]]],
@@ -216,6 +221,8 @@ const EXTRA: Array<[string, number, string, string]> = [
   // HSA-328: performance notes. The list drops 15's, and publishes 16's.
   ["performances", 15, "private_notes", "Private note to drop"],
   ["performances", 16, "private_notes", "Private note to publish"],
+  ["performances", 22, "public_notes_expanded", "Expanded note to keep"],
+  ["performances", 22, "private_notes", "Private note to keep"],
 ];
 
 const CREATED: Array<[string, number, string]> = [
