@@ -12,6 +12,8 @@ export interface DerivedLinks {
   /** The notes and guide pages whose text linked to the record. */
   backlinkNotes: number[];
   backlinkGuidePages: number[];
+  /** For a merge: the survivor that the addresses now point at. An undo points them back. */
+  mergedInto?: number;
 }
 
 /** Read the addresses and backlinks of a record. Call it before the delete. */
@@ -29,7 +31,12 @@ export function derivedOf(detail: unknown): DerivedLinks | null {
   if (detail === null || typeof detail !== "object") return null;
   const found = (detail as { derived?: Partial<DerivedLinks> }).derived;
   if (!found) return null;
-  return { addresses: found.addresses ?? [], backlinkNotes: found.backlinkNotes ?? [], backlinkGuidePages: found.backlinkGuidePages ?? [] };
+  return {
+    addresses: found.addresses ?? [],
+    backlinkNotes: found.backlinkNotes ?? [],
+    backlinkGuidePages: found.backlinkGuidePages ?? [],
+    ...(found.mergedInto === undefined ? {} : { mergedInto: found.mergedInto }),
+  };
 }
 
 /** Rewrite the backlinks of these texts from their current body. A text that is gone is skipped. */
@@ -48,7 +55,8 @@ export async function rewriteTexts(tx: Tx, noteIds: number[], guidePageIds: numb
  */
 export async function restoreDerived(tx: Tx, id: number, derived: DerivedLinks): Promise<void> {
   if (derived.addresses.length > 0) {
-    await tx.address.updateMany({ where: { path: { in: derived.addresses }, entityId: null }, data: { entityId: id } });
+    // After a merge the addresses point at the survivor; after a plain delete, at nothing.
+    await tx.address.updateMany({ where: { path: { in: derived.addresses }, entityId: derived.mergedInto ?? null }, data: { entityId: id } });
   }
   await rewriteTexts(tx, derived.backlinkNotes, derived.backlinkGuidePages);
 }

@@ -10,6 +10,7 @@ import { writePathOf, type Actor } from "@/lib/roles";
 import { hashToken } from "@/lib/tokens";
 import { MAX_EDITS, parseEdits, parseEvidence, type Evidence, type ParsedEdit } from "@/lib/validation/content";
 import { describeItems } from "@/lib/data/changes/describe";
+import { expandEdits } from "@/lib/data/compound/expand";
 import type { Tx } from "@/lib/data/changes/rows";
 import { findRulesPageRefusals, touchesRulesPage } from "@/lib/data/changes/rules-page";
 import { findConflicts, findMissingListValues, writeEdits } from "@/lib/data/changes/write-edits";
@@ -123,9 +124,12 @@ export async function trialRun(tx: Tx, edits: ParsedEdit[]): Promise<{ warnings:
 export async function previewChanges(actor: Actor, input: PreviewInput): Promise<PreviewResult> {
   const path = writePathOf(actor);
   const userId = actor.id;
-  const edits = parseEdits(input.edits, path);
-  const evidence = parseEvidence(input.evidence);
   const db = getPrisma();
+  // A delete may ask for its parts or a merge: expand it first, so the plan holds the whole list.
+  const sent = Array.isArray(input.edits) ? input.edits.length : 0;
+  const plan = await expandEdits(db as unknown as Tx, input.edits, path);
+  const edits = parseEdits(plan, path);
+  const evidence = parseEvidence(input.evidence);
   // A change to the import rules page is always private, whatever the caller passes.
   const isPublic = (await touchesRulesPage(db, edits)) ? false : (input.isPublic ?? defaultPublicMark(edits.map((e) => e.type)));
   const base = { items: [], isPublic, expiresAt: null, token: null, changesetId: null, conflicts: [] as PreviewConflict[] };
@@ -134,9 +138,9 @@ export async function previewChanges(actor: Actor, input: PreviewInput): Promise
   let evidenceText = "";
   let warnings: string[] = [];
   let conflicts: PreviewConflict[] = [];
-  // The cap binds agents only: the admin deletes a show with all its parts in one save.
-  if (path === "MCP" && edits.length > MAX_EDITS) {
-    return { ...base, evidence: "", warnings: [`The call has ${edits.length} edits. The limit is ${MAX_EDITS}. Split it into smaller calls.`] };
+  // The cap binds agents only, and counts the edits they sent: one delete with its parts is one edit.
+  if (path === "MCP" && sent > MAX_EDITS) {
+    return { ...base, evidence: "", warnings: [`The call has ${sent} edits. The limit is ${MAX_EDITS}. Split it into smaller calls.`] };
   }
   let data: Rollback["data"] | null = null;
   try {
@@ -168,7 +172,7 @@ export async function previewChanges(actor: Actor, input: PreviewInput): Promise
       isPublic,
       summary: summarize(data.items),
       previewToken: hashToken(token),
-      plan: input.edits as Prisma.InputJsonValue,
+      plan: plan as Prisma.InputJsonValue,
       previewExpiresAt: expiresAt,
     },
     select: { id: true },

@@ -12,11 +12,12 @@ import { changeLineText } from "@/lib/changes/line-text";
 import { MAX_CHANGE_LINES, pendingChanges, recentChanges } from "@/lib/data/changes/recent";
 import { MCP_INSTRUCTIONS } from "@/lib/import-rules";
 import { toErrorBody } from "@/lib/errors";
+import { registerActionTool } from "@/lib/mcp/action-tool";
 import { formatApplyResult } from "@/lib/mcp/format";
 import { MAX_EDITS } from "@/lib/validation/content";
 import type { CurrentUser } from "@/lib/roles";
 
-type ToolResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
+export type ToolResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
 
 const text = (value: string): ToolResult => ({ content: [{ type: "text", text: value }] });
 
@@ -32,7 +33,7 @@ async function run(work: () => Promise<string>): Promise<ToolResult> {
 
 const EDIT_HELP = `Each edit is { op: "create", type, ref?, fields }, { op: "update", type, id, rev, fields } or { op: "delete", type, id, rev }.
 Give "rev" as you read it.
-A delete removes one record. The version check, the preview and the apply token work as for any edit. The changeset keeps the full deleted row. A record that still has attachments or links (citations, notes, references, external IDs, or children such as the segments of a set) is refused, and the message names what is still attached. Delete the attachments in the same call, or move them with an update, and then delete the record: deletes run after creates and updates in the call, and a delete waits for the deletes of records that point at it, so the order does not matter. A source, recording or person that is the evidence of a change cannot be deleted. A type with no "rev" takes a delete without "rev". There is no merge tool. A field that points at a new record in the same call takes { "ref": "<that record's ref>" }.
+A delete removes one record; "withParts": true in a delete (beside "rev") also deletes everything that hangs from it, all the way down, and counts as one edit. The version check, the preview and the apply token work as for any edit. The changeset keeps the full deleted row. A record that still has attachments or links (citations, notes, references, external IDs, or children such as the segments of a set) is refused, and the message names what is still attached. Delete the attachments in the same call, or move them with an update, and then delete the record: deletes run after creates and updates in the call, and a delete waits for the deletes of records that point at it, so the order does not matter. A source, recording or person that is the evidence of a change cannot be deleted. A type with no "rev" takes a delete without "rev". There is no merge tool. For a record with parts, use delete with "withParts": true, or the preview_action tool. A field that points at a new record in the same call takes { "ref": "<that record's ref>" }.
 A new Segment takes "before": <segment id or { "ref" }> or "after": the same, next to the segment it goes beside. "before" and "after" sit beside "fields" in the edit, never inside it. Example: { "op": "create", "type": "Segment", "after": 4152, "fields": { "workId": 1485 } }. The server makes the sort key and takes the set from that segment. Send "sortKey" and "setId" only for the first segment of an empty set.
 Writable types: ${writableTypes().filter((type) => !isList(type)).join(", ")}.
 Editable lists (${LIST_TABLES.join(", ")}): you may only create a value, with op "create". A new value can be used by a ref in the same call (a new SubjectKind, then a Subject with that kind). Update and delete of a list value are refused: ask the user to change list values in the admin.`;
@@ -146,6 +147,8 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
     },
     ({ query, limit }) => run(async () => JSON.stringify(await findRecord("Source", query, limit), null, 1)),
   );
+
+  registerActionTool(server, user, run);
 
   server.registerTool(
     "list_changes",

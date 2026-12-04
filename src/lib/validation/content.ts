@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AGENT_FORBIDDEN_FIELDS, isUpdatable, MODEL, modelInfo, SYSTEM_FIELDS, writeRefusal } from "@/lib/content-access";
 import { followsSlugRule } from "@/lib/data/addresses/slugs";
 import type { FieldInfo } from "@/lib/content-model-types";
+import { isMergeable } from "@/lib/compound/kinds";
 import { AppError } from "@/lib/errors";
 
 /**
@@ -28,6 +29,8 @@ export interface ParsedEdit {
   rev?: number;
   /** A new segment goes next to an existing or earlier new segment; the server makes its sort key. */
   placement?: { side: "before" | "after"; target: number | RefValue };
+  /** A delete that merges the record into another of its kind: the save forwards its addresses (admin only). */
+  mergeInto?: number;
   fields: Record<string, FieldValue>;
 }
 
@@ -132,7 +135,15 @@ const editShape = {
 const neighbourSchema = z.union([z.number().int().positive(), refSchema]);
 
 const editSchema = z.discriminatedUnion("op", [
-  z.object({ op: z.literal("delete"), type: z.string().min(1).max(60), id: z.number().int().positive(), rev: z.number().int().positive().optional() }).strict(),
+  z.object({
+    op: z.literal("delete"),
+    type: z.string().min(1).max(60),
+    id: z.number().int().positive(),
+    rev: z.number().int().positive().optional(),
+    /** Both are expanded before the parse (`expandEdits`): `withParts` into the deletes of the parts, `mergeInto` into the repointing edits. */
+    withParts: z.literal(true).optional(),
+    mergeInto: z.number().int().positive().optional(),
+  }).strict(),
   z.object({ op: z.literal("create"), ...editShape, before: neighbourSchema.optional(), after: neighbourSchema.optional() }).strict(),
   z.object({
     op: z.literal("update"),
@@ -176,13 +187,18 @@ export function parseEdits(input: unknown, path: "MCP" | "ADMIN" = "MCP"): Parse
     const refusal = writeRefusal(type, edit.data.op, path);
     if (refusal) return void (problems[`${prefix}.type`] = [refusal]);
     if (edit.data.op === "delete") {
-      const { id, rev } = edit.data;
+      const { id, rev, withParts, mergeInto } = edit.data;
+      if (withParts) return void (problems[`${prefix}.withParts`] = ["withParts is expanded by the save before the edits are checked."]);
+      if (mergeInto !== undefined) {
+        if (path !== "ADMIN") return void (problems[`${prefix}.mergeInto`] = ["There is no merge through the MCP tools."]);
+        if (!isMergeable(type)) return void (problems[`${prefix}.type`] = [`A ${type} record cannot be merged.`]);
+      }
       if (!("id" in modelInfo(type).fields)) return void (problems[`${prefix}.type`] = [`A ${type} record cannot be deleted with this tool.`]);
       if (isUpdatable(type) && rev === undefined) return void (problems[`${prefix}.rev`] = ["Give rev as you read it."]);
       if (!isUpdatable(type) && rev !== undefined) return void (problems[`${prefix}.rev`] = [`A ${type} record has no version number: leave out rev.`]);
       if (updated.has(`${type}:${id}`)) return void (problems[`${prefix}.id`] = [`${type} ${id} is changed or deleted twice in one call.`]);
       updated.add(`${type}:${id}`);
-      parsed.push({ op: "delete", type, id, rev, fields: {} });
+      parsed.push({ op: "delete", type, id, rev, ...(mergeInto === undefined ? {} : { mergeInto }), fields: {} });
       return;
     }
     const op = edit.data.op;

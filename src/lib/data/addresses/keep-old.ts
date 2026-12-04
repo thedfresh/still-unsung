@@ -12,3 +12,18 @@ export async function keepOldPath(tx: Tx, type: string, id: number, oldSlug: unk
   const path = pathFor(type, oldSlug);
   if (path) await tx.address.upsert({ where: { path }, create: { path, entityId: id }, update: { entityId: id } });
 }
+
+/**
+ * A merge forwards the loser's addresses to the survivor (architecture 2.6): every row that
+ * pointed at the loser, and the loser's own path, now points at the survivor, so a visitor makes
+ * one hop. Returns those paths, so an undo can point them back. Call it before the loser is deleted,
+ * in the same transaction.
+ */
+export async function forwardToSurvivor(tx: Tx, type: string, loserId: number, loserSlug: unknown, survivorId: number): Promise<string[]> {
+  const paths = (await tx.address.findMany({ where: { entityId: loserId }, select: { path: true }, orderBy: { id: "asc" } })).map((row) => row.path);
+  const own = typeof loserSlug === "string" && hasFamily(type) ? pathFor(type, loserSlug) : null;
+  if (own && !paths.includes(own)) paths.push(own);
+  await tx.address.updateMany({ where: { entityId: loserId }, data: { entityId: survivorId } });
+  if (own) await tx.address.upsert({ where: { path: own }, create: { path: own, entityId: survivorId }, update: { entityId: survivorId } });
+  return paths;
+}

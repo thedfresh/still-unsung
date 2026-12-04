@@ -2,7 +2,9 @@ import { newKey, type DraftDoc, type DraftSegment, type DraftSet } from "./draft
 import { moveSegment, segmentSpots } from "./draft-ops";
 import type { Placement } from "./edit-edits";
 import type { EditAttached, EditChoice } from "./edit-types";
-import { setNumberOf } from "@/lib/data/rules/set-numbers";
+import { nextSetTypeId, planBreak } from "@/lib/compound/set-break";
+
+export { nextSetTypeId };
 
 /**
  * What the setlist rows do to the draft when they move, split, are deleted or come back: each
@@ -98,12 +100,6 @@ export function stepRows(doc: DraftDoc, keys: Iterable<string>, direction: -1 | 
   return next;
 }
 
-/** The set type that follows a type in the list (First set, then Second set), or the same one at the end. */
-export function nextSetTypeId(setTypes: EditChoice[], current: number | undefined): number {
-  const at = setTypes.findIndex((t) => t.id === current);
-  return (setTypes[at + 1] ?? setTypes[at] ?? setTypes[0])?.id ?? 0;
-}
-
 const newSet = (doc: DraftDoc, setTypeId: number): { set: DraftSet; seq: number } => {
   const { key, seq } = newKey(doc, "set");
   return { set: { key, id: null, rev: 0, position: 0, setTypeId, band: null, incompleteReasonId: null, segments: [] }, seq };
@@ -124,43 +120,21 @@ export function canBreakBefore(doc: DraftDoc, key: string): boolean {
 }
 
 
-/** The type that has number `n`, in the style of `like` ("Set 2" or "Second set"). */
-function typeNumbered(setTypes: EditChoice[], n: number, like: string): EditChoice | undefined {
-  const digits = /\d/.test(like);
-  const found = setTypes.filter((t) => {
-    const number = setNumberOf(t.label);
-    return number !== null && !number.plain && number.n === n;
-  });
-  return found.find((t) => /\d/.test(t.label) === digits) ?? found[0];
-}
-
-const labelOf = (setTypes: EditChoice[], id: number) => setTypes.find((t) => t.id === id)?.label ?? "";
-
 /**
  * A setbreak before a row: a new set follows its set, and this row and the rows after it go into
- * it. The new set has the next numbered type ("Second set" after "First set"). A set with the
- * plain type "Set" becomes "First set". The numbered sets after the new one count up by one, so
- * the numbers stay in order. Encore and the other types stay as they are.
+ * it. The set types come from `planBreak`, which the server's split uses too.
  */
 export function breakBefore(doc: DraftDoc, key: string, setTypes: EditChoice[]): DraftDoc {
   const set = setOfRow(doc, key);
   if (!set || !canBreakBefore(doc, key)) return doc;
-  const here = setNumberOf(labelOf(setTypes, set.setTypeId));
-  const next = here ? typeNumbered(setTypes, here.n + 1, labelOf(setTypes, set.setTypeId)) : undefined;
-  const { set: created, seq } = newSet(doc, next?.id ?? nextSetTypeId(setTypes, set.setTypeId));
+  const shown = liveSets(doc);
+  const plan = planBreak(setTypes, shown.map((s) => s.setTypeId), shown.indexOf(set));
+  const retyped = new Map([...plan.retyped].map(([index, typeId]) => [shown[index].key, typeId]));
+  const { set: created, seq } = newSet(doc, plan.newTypeId);
   const after = set.segments.filter(live);
   const from = after.findIndex((s) => s.key === key);
   const at = doc.sets.indexOf(set) + 1;
-  const first = here?.plain && next ? typeNumbered(setTypes, 1, labelOf(setTypes, set.setTypeId)) : undefined;
-  const sets = doc.sets.map((s, i) => {
-    if (s === set && first) return { ...s, setTypeId: first.id };
-    if (i < at || s.removed || !next) return s;
-    const label = labelOf(setTypes, s.setTypeId);
-    const number = setNumberOf(label);
-    if (!number || number.plain || number.n < here!.n + 1) return s;
-    const shifted = typeNumbered(setTypes, number.n + 1, label);
-    return shifted ? { ...s, setTypeId: shifted.id } : s;
-  });
+  const sets = doc.sets.map((s) => (retyped.has(s.key) ? { ...s, setTypeId: retyped.get(s.key)! } : s));
   return relocate({ ...doc, seq, sets: [...sets.slice(0, at), created, ...sets.slice(at)] }, after.slice(from).map((s) => s.key), { setKey: created.key, at: { kind: "end" } });
 }
 

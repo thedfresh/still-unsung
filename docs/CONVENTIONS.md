@@ -107,6 +107,7 @@ there. Add the row in the ticket that builds the module.
 | Server drafts and the review step: where an editor's unsaved work is kept, and what the admin reads before a save | `src/lib/data/drafts/index.ts` (`loadDraft`, `saveDraft`, `discardDraft`; the key in `src/lib/validation/drafts.ts`); `src/components/admin/drafts/` (`useKeptDraft`, the one hook every editor keeps its draft through; `useServerReview` and `ServerReviewPanel`, the review step); `previewAdminChanges` and `applyAdminPreview` in `src/lib/data/changes/admin-save.ts`; `previewReadout` in `src/lib/data/changes/pending.ts`, the cards of an editor's review and of an agent's open preview | `tests/e2e/admin-drafts.spec.ts`; `tests/db/review-step.test.ts`; `tests/db/pending-preview.test.ts` |
 | Change lines: the short list of changes (applied, undone, pending), one line each, for the MCP `list_changes` | `src/lib/data/changes/recent.ts` (`recentChanges`, `pendingChanges`: one query each; the pending list is `listPendingPreviews`) and `src/lib/changes/line-text.ts` (`changeLineText`, pure). The full readout stays in `src/lib/changes/readout.ts` | `tests/db/mcp-find-and-list.test.ts` |
 | Hunter's key: it never changes, and no other person takes it | `checkHunterKey` in `src/lib/data/changes/write-edits.ts`, on `isHunterKey` of `src/lib/people/hunter.ts`. Every write path calls it (admin, agent, undo) | `tests/db/person-band-editors.test.ts` → "refuses to change Robert Hunter's key, and to give his key to another person" |
+| Compound actions: delete with parts, merge, segment moves, set split and join: each builds the edits of one change for the shared save | `src/lib/data/compound/` (`parts.ts`: `PARTS`, what hangs from each record type, and `collectParts`, the one walk, which the show editor's "what a delete takes" list also reads; `delete.ts`: `deleteEdits`; `merge.ts`: `mergeEdits`; `detail-rows.ts`: `repointDetailRows`, the detail rows with no version number that a merge moves; `moves.ts`: `moveSegmentEdits`, `splitSetEdits`, `joinSetsEdits`; `expand.ts`: `expandEdits`, which `previewChanges` runs first, so `withParts: true` and `mergeInto` on a delete become the whole list in the stored plan; `actions.ts`: the input of the MCP `preview_action` tool) and `src/lib/compound/` (pure: `moves.ts`: `planMove`, `stoppedSegues`; `set-break.ts`: `planBreak`, which the draft's setbreak also calls; `kinds.ts`: `MERGEABLE_TYPES`, `mergeRefusal`) | `tests/db/compound-actions.test.ts`, `tests/db/compound-moves.test.ts`, `src/lib/compound/compound.test.ts` |
 | Records: one read per record kind, once per request | `getPublicShow`, `getPublicWorkPage`, `getPublicPlacePage`, `getPublicBandPage` and `getPublicPersonPage` in `src/lib/data/public/`. Each wraps its read in React `cache`, so `generateMetadata` and the page share one read; the two call it with the same arguments | `tests/db/membership.test.ts` (the second call runs no query) |
 
 ## 1. Where code goes
@@ -412,7 +413,7 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   mark, after `requireAdminPage()`. `MarkdownBody` (`src/components/ui/markdown-body.tsx`)
   renders the markdown in a server component. It never parses raw HTML, and links and images
   show as text. The page is read-only. (test: `tests/e2e/agent-mcp.spec.ts`)
-- **Nine tools.** `preview_changes`, `preview_undo` and `apply_changes` write (`preview_undo` only previews; `apply_changes` applies it). `get_record`, `search_records`,
+- **Ten tools.** `preview_changes`, `preview_action`, `preview_undo` and `apply_changes` write (`preview_undo` only previews; `apply_changes` applies it). `get_record`, `search_records`,
   `find_work`, `find_source`, `list_changes` and `get_import_rules` read. `find_work` and `find_source` are
   `search_records` for one type, with a title or key: the same one, several or none answer, through `findRecord` (`src/lib/data/records.ts`) and
   the search module's name rule, so a title that two works share shows the writers. `list_changes` gives one line for each change, newest first,
@@ -543,8 +544,9 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   `venue:`, `guide:` and `segment:` link gives a row when one record matches. Other links give no
   row. An external URL gives a row with `url`. (test: `tests/db/backlinks.test.ts`,
   `src/lib/wikilinks.test.ts`)
+- **Compound actions (HSA-311).** A delete may carry `withParts: true`: the save deletes the record with everything that hangs from it (the `PARTS` table of the compound module; a record that only points at it, such as a segment that performs a work, stays and blocks the delete, and the message names it). It counts as one edit for the agent's cap of 50. `mergeInto: <id>` on a delete merges the record into another of its kind, for the admin only: every record that points at it points at the survivor, every old address and its own path point at the survivor in one hop, and the survivor keeps its key and slug. Robert Hunter is never the record that goes (`mergeRefusal`). `previewChanges` expands both before it checks anything (`expandEdits`), so the stored plan, the preview and the apply hold one list and one undo reverses it. A linked source's creators go with the source when the same call deletes it, and come back when an undo restores it; a creator alone is still refused (rule 22). The MCP tool `preview_action` builds `delete_with_parts`, `move_segments`, `split_set` and `join_sets`. A merge repoints a detail row with no version number (a note attachment, an instrument) in the save itself, as an item of the change, or deletes it when the survivor has the same row. Merging two shows whose sets share a position is refused by rule 9: the curator orders the sets first. (test: `tests/db/compound-actions.test.ts`, `tests/db/compound-moves.test.ts`)
 - **Not built yet:** the call to the cache-refresh route after an apply (no cached page reads
-  content yet; section 5), undo, and merge.
+  content yet; section 5).
 
 ## 12. Admin edit forms and the shared save
 
@@ -724,10 +726,11 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   come from the same code as for any move. **Delete:** a new row goes at once. A stored row is
   marked `removed` and shows as one line with Restore until the draft saves. A delete of rows with nothing attached takes effect at once, with an Undo line that restores
   the whole draft as it was (valid until the next change). A delete of rows with records attached
-  asks first and lists them. `getShowEditData` reads what hangs from each segment (lyrics entries
-  and variants, vocal entries, lineup entries, citations, notes). The change for a deleted row
-  deletes those records first and the row last, so the shared save writes all of it in one
-  changeset. A note that no other record uses goes too. A row's lyrics move and delete with the
+  asks first and lists them. `getShowEditData` reads what hangs from each segment
+  with `collectParts` of the compound-actions module (lyrics entries and variants, vocal entries,
+  lineup entries, citations, notes). The change for a deleted row is one delete with `withParts: true`:
+  the shared save walks the same parts and writes all of it in one changeset. A note that no other
+  record uses goes too. A row's lyrics move and delete with the
   row. (test: `src/lib/shows/draft-moves.test.ts`, `tests/db/row-moves.test.ts`)
 - **Old-site data in the editor** (HSA-261). `getShowEditData` reads `Show.legacyData` and
   `legacyParts` (`src/lib/shows/legacy-view.ts`) turns it into labelled parts: contributor

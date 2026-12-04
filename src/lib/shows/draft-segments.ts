@@ -100,23 +100,18 @@ interface Context {
   baseSetNumber: Map<string, number>;
 }
 
-/** A deleted stored row: the records that hang from it go first, then the row, all in one save. */
+/**
+ * A deleted stored row. The edit asks the save to delete the segment with everything that hangs
+ * from it (`withParts`): the server walks the parts when it checks the save, so the draft holds no
+ * list of them, and the editor, the admin and the MCP tools delete a segment the same way.
+ */
 function removedChange(found: Owner): Change {
   const old = found.segment;
   const number = found.numbers.get(old.key)?.number ?? "";
   const title = `Segment ${number}${old.workLabel ? ` ${old.workLabel}` : ""}`;
-  const attached = old.attached ?? [];
-  // The list holds each record before the records that hang from it, so the children go first.
-  const order = (type: string) => (type === "NoteAttachment" ? 0 : type === "Note" ? 2 : 1);
-  const edits: Edit[] = attached
-    .map((a, index) => ({ a, index }))
-    .sort((x, y) => order(x.a.type) - order(y.a.type) || y.index - x.index)
-    .map(({ a }) => a)
-    .map((a) => ({ op: "delete", type: a.type, id: a.id, ...(a.rev === undefined ? {} : { rev: a.rev }) }));
-  edits.push({ op: "delete", type: "Segment", id: old.id!, rev: old.rev });
-  const also = describeAttached(attached);
+  const also = describeAttached(old.attached ?? []);
   const lines = [{ field: "Segment", before: title, after: null }, ...(also.length > 0 ? [{ field: "Also deleted", before: also.join(", "), after: null }] : [])];
-  return { key: old.key, kind: "removed", title, lines, edits, needs: [] };
+  return { key: old.key, kind: "removed", title, lines, edits: [{ op: "delete", type: "Segment", id: old.id!, rev: old.rev, withParts: true }], needs: [] };
 }
 
 /** The changes of one set's segments. A stored segment that moved gets a new sort key. */

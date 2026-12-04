@@ -1,0 +1,51 @@
+import { AppError } from "@/lib/errors";
+import type { Tx } from "@/lib/data/changes/rows";
+import { deleteEdits, type RawEdit } from "@/lib/data/compound/delete";
+import { mergeEdits } from "@/lib/data/compound/merge";
+
+/**
+ * A delete in the shape of the MCP tool may ask for more than one record. `withParts: true` deletes
+ * the record with everything that hangs from it (`deleteEdits`). `mergeInto: <id>` merges the record
+ * into another of its kind (`mergeEdits`, admin only). The shared save expands these before it
+ * checks anything, so the admin, the show editor and the MCP tools send one short edit, and the
+ * stored plan, the preview and the apply hold the same long list: one change, one changeset.
+ */
+const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+
+/** True for a delete that asks for an expansion. */
+const asksToExpand = (edit: unknown): edit is Record<string, unknown> => isObject(edit) && edit.op === "delete" && (edit.withParts !== undefined || edit.mergeInto !== undefined);
+
+/** Expand every compound delete of a list of edits, in place. Any other edit stays as it is; a bad shape is left for the parser. */
+export async function expandEdits(tx: Tx, input: unknown, path: "MCP" | "ADMIN"): Promise<unknown> {
+  if (!Array.isArray(input) || !input.some(asksToExpand)) return input;
+  const delivered = new Set<string>();
+  const roots = input.filter(asksToExpand).filter((edit) => edit.withParts === true && edit.mergeInto === undefined);
+  for (const edit of input.filter(asksToExpand)) {
+    if (edit.mergeInto !== undefined && path !== "ADMIN") throw new AppError("invalid_input", "There is no merge through the MCP tools. Ask the user to merge the records in the admin.");
+    if (edit.mergeInto !== undefined && edit.withParts !== undefined) throw new AppError("invalid_input", "Use withParts or mergeInto in one delete, not both.");
+    if (edit.withParts !== undefined && edit.withParts !== true) throw new AppError("invalid_input", "withParts is true or left out.");
+    if (typeof edit.type !== "string" || !Number.isInteger(edit.id) || (edit.mergeInto !== undefined && !Number.isInteger(edit.mergeInto))) {
+      throw new AppError("invalid_input", "A delete with withParts or mergeInto names a type and an id, and mergeInto an id.");
+    }
+  }
+  // One walk for every root, so a note two deleted rows share goes once, with the last of them.
+  const walked = roots.length === 0 ? [] : await deleteEdits(tx, roots.map((r) => ({ type: r.type as string, id: r.id as number, rev: r.rev as number | undefined })));
+  const out: unknown[] = [];
+  const emit = (edit: RawEdit) => {
+    const key = `${String(edit.type)}:${String(edit.id)}`;
+    if (edit.op === "delete" && delivered.has(key)) return;
+    delivered.add(key);
+    out.push(edit);
+  };
+  for (const edit of input) {
+    if (!asksToExpand(edit)) {
+      out.push(edit);
+    } else if (edit.mergeInto !== undefined) {
+      (await mergeEdits(tx, { type: edit.type as string, loserId: edit.id as number, loserRev: edit.rev as number | undefined, survivorId: edit.mergeInto as number })).forEach(emit);
+    } else if (edit === roots[0]) {
+      // The walk lists every root with its parts, parts first: put it all where the first root stood.
+      walked.forEach(emit);
+    }
+  }
+  return out;
+}
