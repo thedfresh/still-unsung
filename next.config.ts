@@ -37,7 +37,13 @@ const nextConfig: NextConfig = {
   // 127.0.0.1 behind an https proxy (staging) hands the proxy `https://localhost`, so its rewrites
   // (the year pages, real 404s) look external and fail with a 500.
   skipProxyUrlNormalize: true,
-  partialPrefetching: true,
+  // Off (HSA-332). With Partial Prefetching on, every HTML request to a page that reads request
+  // data also runs a second, "runtime prefetch" render of the whole route for the client cache.
+  // The data reads are not cached (CONVENTIONS section 5), so each request ran every query twice.
+  // `false`, not unset: unset logs a warning when `cacheComponents` is on. Next.js marks `false`
+  // as a migration path and plans to drop it in version 17: before that upgrade, check
+  // `tests/db/render-once.test.ts` still passes.
+  partialPrefetching: false,
   turbopack: {
     rules: {
       "*.css": {

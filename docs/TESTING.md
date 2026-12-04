@@ -16,7 +16,9 @@ default.
 | UI component | A client component: its states and what it shows. Server Actions are passed in as plain functions. | Next to the source, as `*.test.tsx` | Vitest, project `component` (jsdom, Testing Library) | `npm run test:component` |
 
 `npm test` runs the unit, component, then database tests. CI and `npm run check` run it, so they
-keep the same coverage. `npm run test:e2e` runs on its own, after `npm run build`.
+keep the same coverage. `npm run test:e2e` runs on its own, after `npm run build`. One database
+test, `tests/db/render-once.test.ts`, also serves the production build: run `npm run build` first,
+or it checks an old build.
 
 ### Which layer a change needs
 
