@@ -179,22 +179,15 @@ async function writeEntries(
   table: string,
   instruments: Map<number, Set<number>>,
 ): Promise<Map<number, number>> {
-  const ids = await bulk(
+  const ids = await writeLineupEntries(
     ctx,
-    "LINEUP_ENTRY",
     rows,
-    async (batch) => {
-      await ctx.db.lineupEntry.createMany({
-        data: batch.map(({ item, id }) => ({
-          id,
-          ...owner(item),
-          personId: ctx.personByMusician.get(Number(item.musician_id)) as number,
-          sings: bool(item, "includes_vocals"),
-          legacyId: `${table}:${item.id}`,
-        })),
-      });
-    },
-    () => true,
+    (row) => ({
+      ...owner(row),
+      personId: ctx.personByMusician.get(Number(row.musician_id)) as number,
+      sings: bool(row, "includes_vocals"),
+      legacyId: `${table}:${row.id}`,
+    }),
     (row) => dateOf(row, "created_at"),
   );
   const map = new Map<number, number>();
@@ -303,9 +296,14 @@ async function importSegmentLineups(ctx: Ctx, input: SegmentLineupInput): Promis
 
   // Solo Hunter (plan, Performance): everyone else in the lineup is absent on this segment.
   const present = new Set<string>();
+  // The lineup entry of each person on each segment, so a fix adds instruments to it.
+  const entryOf = new Map<string, number>();
   for (const row of kept) {
-    present.add(`${ctx.segmentByPerformance.get(Number(row.performance_id))}:${ctx.personByMusician.get(Number(row.musician_id))}`);
+    const key = `${ctx.segmentByPerformance.get(Number(row.performance_id))}:${ctx.personByMusician.get(Number(row.musician_id))}`;
+    present.add(key);
+    entryOf.set(key, entryIds.get(Number(row.id)) as number);
   }
+  await importSegmentLineupFixes(ctx, entryOf, present);
   const absent: Array<{ segmentId: number; personId: number; eventOld: number; oldId: number }> = [];
   for (const entry of input.solo) {
     const baseline = baselineOf(entry.oldId);
@@ -318,17 +316,69 @@ async function importSegmentLineups(ctx: Ctx, input: SegmentLineupInput): Promis
     }
     ctx.line("Solo Hunter segments", `performances:${entry.oldId}: ${count} other member(s) marked absent${count === 0 ? " (check: the lineup is unknown)" : ""}`);
   }
-  await bulk(
-    ctx,
-    "LINEUP_ENTRY",
-    absent,
-    async (batch) => {
-      await ctx.db.lineupEntry.createMany({
-        data: batch.map(({ item, id }) => ({ id, segmentId: item.segmentId, personId: item.personId, absent: true, legacyId: `performances:${item.oldId}:isSoloHunter` })),
-      });
-    },
-    () => true,
+  await writeLineupEntries(ctx, absent, (item) => ({ segmentId: item.segmentId, personId: item.personId, absent: true, legacyId: `performances:${item.oldId}:isSoloHunter` }));
+}
+
+/** Lineup entries on segments: one record each, in order. Returns the new ids. */
+type EntryData = { showId?: number; setId?: number; segmentId?: number; personId: number; sings?: boolean; absent?: boolean; legacyId: string };
+
+/** One lineup entry record for each item, in order. Returns the new ids. */
+async function writeLineupEntries<T>(ctx: Ctx, items: T[], data: (item: T) => EntryData, createdAt?: (item: T) => Date | null): Promise<number[]> {
+  return bulk(ctx, "LINEUP_ENTRY", items, async (batch) => {
+    await ctx.db.lineupEntry.createMany({ data: batch.map(({ item, id }) => ({ id, ...data(item) })) });
+  }, () => true, createdAt);
+}
+
+/**
+ * HSA-330: segment lineup entries with instruments from the reviewed list. A person who has an
+ * entry on the segment already gets the instruments added to it; no second entry is made.
+ */
+async function importSegmentLineupFixes(ctx: Ctx, entryOf: Map<string, number>, present: Set<string>): Promise<void> {
+  const created: Array<{ segmentId: number; personId: number; legacyId: string; instruments: number[] }> = [];
+  const pairs = new Map<string, { lineupEntryId: number; instrumentId: number }>();
+  const addInstruments = (lineupEntryId: number, instruments: number[]) => {
+    for (const instrumentId of instruments) pairs.set(`${lineupEntryId}:${instrumentId}`, { lineupEntryId, instrumentId });
+  };
+  const pending = new Map<string, (typeof created)[number]>();
+  // Instruments the old entries have already (written before this step).
+  const oldPairs = new Set(
+    (await ctx.db.lineupInstrument.findMany({ where: { lineupEntryId: { in: [...entryOf.values()] } }, select: { lineupEntryId: true, instrumentId: true } }))
+      .map((p) => `${p.lineupEntryId}:${p.instrumentId}`),
   );
+  for (const [performanceId, entries] of ctx.settings.nameFixes.segmentLineup) {
+    const segmentId = ctx.segmentByPerformance.get(performanceId);
+    if (segmentId === undefined) continue;
+    for (const [index, entry] of entries.entries()) {
+      const legacyId = `performances:${performanceId}:lineup:${index + 1}`;
+      const personId = ctx.personByMusician.get(entry.musician);
+      const instruments = entry.instruments.flatMap((old) => ctx.instrumentByInstrument.get(old) ?? []);
+      if (!personId || instruments.length !== entry.instruments.length) {
+        ctx.line("Segment lineup entries not made (reviewed list)", `${legacyId}: ${!personId ? `musician ${entry.musician} is unknown or not migrated` : "an instrument was not migrated"}`);
+        continue;
+      }
+      // The entry counts as used only when one of its items is applied.
+      ctx.useFix("SEGMENT_LINEUP", performanceId);
+      const key = `${segmentId}:${personId}`;
+      const existing = entryOf.get(key);
+      const waiting = pending.get(key);
+      let added = instruments.length;
+      if (existing !== undefined) {
+        added = instruments.filter((instrumentId) => !pairs.has(`${existing}:${instrumentId}`) && !oldPairs.has(`${existing}:${instrumentId}`)).length;
+        addInstruments(existing, instruments);
+      } else if (waiting) waiting.instruments.push(...instruments);
+      else {
+        const made = { segmentId, personId, legacyId, instruments };
+        pending.set(key, made);
+        created.push(made);
+        present.add(key);
+      }
+      if (existing !== undefined && added === 0) ctx.line("Segment lineup entries already there (reviewed list)", `${legacyId}: person ${personId}, the old entry has every instrument`);
+      else ctx.line("Segment lineup entries (reviewed list)", `${legacyId}: person ${personId}, ${added} instrument(s)${existing !== undefined ? ", added to an entry the old data has" : ""}`);
+    }
+  }
+  const ids = await writeLineupEntries(ctx, created, (item) => ({ segmentId: item.segmentId, personId: item.personId, legacyId: item.legacyId }));
+  created.forEach((item, index) => addInstruments(ids[index], item.instruments));
+  await ctx.db.lineupInstrument.createMany({ data: [...pairs.values()], skipDuplicates: true });
 }
 
 async function importVocals(ctx: Ctx): Promise<void> {
@@ -341,17 +391,16 @@ async function importVocals(ctx: Ctx): Promise<void> {
     const performance = performances.find((row) => Number(row.id) === performanceId) as Row;
     return Number((sets.get(Number(performance.set_id)) as Row).event_id);
   };
-  const add = (performanceId: number, musicianId: number | null, role: VocalRole, legacyId: string, createdAt: Date | null): boolean => {
+  const add = (performanceId: number, musicianId: number | null, role: VocalRole, legacyId: string, createdAt: Date | null): "added" | "duplicate" | "skipped" => {
     const segmentId = ctx.segmentByPerformance.get(performanceId);
-    if (segmentId === undefined) return false;
+    if (segmentId === undefined) return "skipped";
     const mapped = musicianId === null ? null : ctx.personByMusician.get(musicianId);
-    if (mapped === undefined) return false;
+    if (mapped === undefined) return "skipped";
     const key = `${segmentId}:${mapped}:${role}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      wanted.push({ segmentId, personId: mapped, role, legacyId, eventOld: eventOfPerformance(performanceId), createdAt });
-    }
-    return true;
+    if (seen.has(key)) return "duplicate";
+    seen.add(key);
+    wanted.push({ segmentId, personId: mapped, role, legacyId, eventOld: eventOfPerformance(performanceId), createdAt });
+    return "added";
   };
   for (const row of performances) {
     const lead = num(row, "lead_vocals_id");
@@ -366,9 +415,22 @@ async function importVocals(ctx: Ctx): Promise<void> {
         // The script does not guess a role: the row is listed, with its role text.
         ctx.tally.notMapped("performance_vocalists", row.id, "the vocal role text names no single role");
         ctx.line("Unknown vocal role text", `performance_vocalists:${row.id}: "${str(row, "vocal_role") ?? ""}"`);
-      } else if (add(performanceId, num(row, "musician_id"), role, `performance_vocalists:${row.id}`, dateOf(row, "created_at"))) {
+      } else if (add(performanceId, num(row, "musician_id"), role, `performance_vocalists:${row.id}`, dateOf(row, "created_at")) !== "skipped") {
         ctx.tally.mapped("performance_vocalists", row.id);
       } else ctx.tally.notMapped("performance_vocalists", row.id, "its performance or musician was not migrated");
+    }
+  }
+  // HSA-330: vocal entries the reviewed list adds; `add` dedupes them with the old ones.
+  for (const [performanceId, entries] of ctx.settings.nameFixes.segmentVocals) {
+    if (!ctx.segmentByPerformance.has(performanceId)) continue;
+    for (const [index, entry] of entries.entries()) {
+      const legacyId = `performances:${performanceId}:vocal:${index + 1}`;
+      const result = add(performanceId, entry.musician, entry.role, legacyId, null);
+      // The entry counts as used when its person and segment exist, even if the old data had the vocal.
+      if (result !== "skipped") ctx.useFix("SEGMENT_VOCALS", performanceId);
+      if (result === "added") ctx.line("Vocal entries added (reviewed list)", `${legacyId}: musician ${entry.musician}, ${entry.role}`);
+      else if (result === "duplicate") ctx.line("Vocal entries already there (reviewed list)", `${legacyId}: musician ${entry.musician}, ${entry.role}`);
+      else ctx.line("Vocal entries not made (reviewed list)", `${legacyId}: musician ${entry.musician} was not migrated`);
     }
   }
   await bulk(

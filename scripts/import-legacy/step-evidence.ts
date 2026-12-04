@@ -224,6 +224,10 @@ function importLink(ctx: Ctx, row: Row, types: Map<number, string | null>): void
     ctx.tally.drop("links", id, "its song is unknown and has no work (item 121)");
     return;
   }
+  if (songId !== null && ctx.droppedSongs.has(songId) && target === undefined) {
+    ctx.tally.drop("links", id, "its song is dropped (reviewed list)");
+    return;
+  }
   if (!url || target === undefined) {
     ctx.tally.notMapped("links", id, !url ? "the link has no url" : "its record was not migrated");
     return;

@@ -32,6 +32,26 @@ describe("the reviewed list", () => {
 });
 
 describe("fixes to shows, labels, addresses, bands and sets (HSA-297)", () => {
+  it("checks the HSA-330 exports: authors, references, roles, instruments, empty text", () => {
+    const bad = nameFixesFrom({
+      OUTSIDE_WORKS: new Map([["a", { title: "A", kind: "poem", author: "X", authors: ["Y"] }], ["b", { title: "B", kind: "poem", authors: ["X", "Y"] }]]),
+      SEGMENT_REFERENCES: new Map([[1, [{ kind: "quotes", song: 1, suite: "S" }, { kind: "alludes to", work: "missing" }]]]),
+      SEGMENT_VOCALS: new Map([[1, [{ musician: 1, role: "SOLO" }]]]),
+      SEGMENT_LINEUP: new Map([[1, [{ musician: 1, instruments: [] }]]]),
+      WORK_NOTES: new Map([[1, { body: " ", isPublic: true }]]),
+      DROPPED_SONGS: new Map([[1, ""]]),
+    });
+    const problems = checkNameFixes(bad).join("\n");
+    expect(problems).toMatch(/OUTSIDE_WORKS a: needs one of/);
+    expect(problems).not.toMatch(/OUTSIDE_WORKS b/);
+    expect(problems).toMatch(/reference 1: needs one of song, work or suite/);
+    expect(problems).toMatch(/reference 2: "missing" is not in OUTSIDE_WORKS/);
+    expect(problems).toMatch(/role is "SOLO"/);
+    expect(problems).toMatch(/musician 1 has no instruments/);
+    expect(problems).toMatch(/WORK_NOTES 1: the note is empty/);
+    expect(problems).toMatch(/DROPPED_SONGS 1: the reason is empty/);
+  });
+
   it("reads the new exports, and an absent export is empty", () => {
     const read = nameFixesFrom({
       SHOW_FIXES: new Map([[1, { status: "SPURIOUS", dateYear: 1980, publicNote: "A note." }]]),

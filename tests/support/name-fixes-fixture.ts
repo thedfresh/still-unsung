@@ -47,6 +47,8 @@ export const TEST_NAME_FIXES = nameFixesFrom({
     [18, { extent: "FRAGMENT" }],
     [19, { work: { song: 2 } }],
     [20, { work: { work: "air" } }],
+    // HSA-330: a segment of a dropped song, re-pointed to another work (performance 29 is not).
+    [28, { work: { song: 2 } }],
     [21, { playedCitation: { source: "gdsets", note: "Reported by a taper." } }],
     [22, { dropNote: "public" }],
     [23, { dropNote: "public", noteIsPortion: true }],
@@ -71,7 +73,27 @@ export const TEST_NAME_FIXES = nameFixesFrom({
     ["ode", { title: "Test Ode", kind: "poem", author: "Test Poet" }],
     ["air", { title: "Test Air", kind: "song", traditional: true }],
     ["proverb", { title: "Test Proverb", kind: "poem", author: "Test Poet" }],
+    // HSA-330: a work with two writers.
+    ["duet", { title: "Test Duet", kind: "poem", authors: ["Test Poet", "Second Poet"] }],
   ]),
+  // HSA-330: one entry for each new rule. Performance 25 gets three references; 8 has an old lead
+  // vocal (musician 4) that the first entry repeats; 26 gets two new vocals; performance 27 has an
+  // old entry for musician 5 (guitar) and none for musician 4. Song 1 has the old singer musician 4; song 24 is dropped.
+  // Entries whose only item is skipped (a target, musician or instrument not migrated): performances 9 and 28 exist.
+  SEGMENT_REFERENCES: new Map([[9, [{ kind: "quotes" as const, song: 24 }]], [25, [{ kind: "quotes" as const, song: 1 }, { kind: "alludes to" as const, work: "ode" }, { kind: "alludes to" as const, suite: "Eagle Mall" }, { kind: "quotes" as const, song: 1 }]]]),
+  WORK_SINGERS: new Map([[1, ["Test Bassist", "Test Singer"]]]),
+  SEGMENT_VOCALS: new Map([
+    [8, [{ musician: 4, role: "LEAD" as const }, { musician: 2, role: "HARMONY" as const }]],
+    [26, [{ musician: 2, role: "LEAD" as const }, { musician: 4, role: "BACKING" as const }]],
+    [28, [{ musician: 999, role: "LEAD" as const }]],
+  ]),
+  SEGMENT_LINEUP: new Map([
+    [27, [{ musician: 4, instruments: [1, 2] }, { musician: 5, instruments: [2] }]],
+    [28, [{ musician: 999, instruments: [1] }]],
+  ]),
+  WORK_OTHER_NAMES: new Map([[2, ["Beta Alt", "Beta Extra"]]]),
+  WORK_NOTES: new Map([[3, { body: "A note from the review.", isPublic: true }]]),
+  DROPPED_SONGS: new Map([[24, "Not a song."]]),
   // Review list 09: Eagle Mall's parts in order. Song 7 has no suite tag; "test-part" has no old song.
   NEW_WORKS: new Map([["test-part", { title: "Test Part", words: ["Hunter"], music: ["Test Composer"] }]]),
   // Amagamalin Street is also an album: song 5 is its track 1 already, the title song is added.

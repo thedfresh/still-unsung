@@ -72,6 +72,20 @@ export interface NameFixes {
    * work, with the page or anchor as `place`. Each credit gets a citation on its `WORK_CREDIT` fact.
    */
   creditCitations: ReadonlyMap<number, CreditCitation>;
+  /** SEGMENT_REFERENCES. Old performance ID → references from the segment, written as stage-talk references are (HSA-330). */
+  segmentReferences: ReadonlyMap<number, readonly SegmentReference[]>;
+  /** WORK_SINGERS. Old song ID → names of default singers, added to what the old data gives (HSA-330). */
+  workSingers: ReadonlyMap<number, readonly string[]>;
+  /** SEGMENT_VOCALS. Old performance ID → vocal entries, deduped with the old ones (HSA-330). */
+  segmentVocals: ReadonlyMap<number, readonly SegmentVocal[]>;
+  /** SEGMENT_LINEUP. Old performance ID → segment lineup entries with instruments (old musician and instrument IDs; HSA-330). */
+  segmentLineup: ReadonlyMap<number, readonly SegmentLineupEntry[]>;
+  /** WORK_OTHER_NAMES. Old song ID → names added to the work's other names, which are for search only (HSA-330). */
+  workOtherNames: ReadonlyMap<number, readonly string[]>;
+  /** WORK_NOTES. Old song ID → a note on the work (HSA-330). */
+  workNotes: ReadonlyMap<number, { body: string; isPublic: boolean }>;
+  /** DROPPED_SONGS. Old song ID → why the song makes no work. A segment of it needs SegmentFix.work (HSA-330). */
+  droppedSongs: ReadonlyMap<number, string>;
   /** STAGE_TALK. Old banter ID → what its text is and the segments it becomes (review list 03). */
   stageTalk: ReadonlyMap<number, StageTalkFix>;
   /** OUTSIDE_WORKS. A short key → a work by someone else that stage talk performs or quotes. */
@@ -152,6 +166,26 @@ export interface CreditCitation {
   note?: string;
 }
 
+/** A reference from a segment. Name one target: `song` (an old song ID), `work` (a key in OUTSIDE_WORKS) or `suite` (a suite's title). */
+export interface SegmentReference {
+  kind: "quotes" | "alludes to";
+  song?: number;
+  work?: string;
+  suite?: string;
+}
+
+/** A vocal entry on a segment, by old musician ID. */
+export interface SegmentVocal {
+  musician: number;
+  role: "LEAD" | "HARMONY" | "BACKING";
+}
+
+/** A lineup entry on a segment, by old musician and instrument IDs. */
+export interface SegmentLineupEntry {
+  musician: number;
+  instruments: readonly number[];
+}
+
 type Level = "CONFIRMED" | "PROBABLE" | "POSSIBLE";
 
 /**
@@ -226,12 +260,15 @@ export interface StageTalkPiece {
 
 /**
  * A work by someone else, made by the import because stage talk performs or quotes it and the old
- * data has no song for it. `author`: the words credit, as written. `traditional`: no author (item 121).
+ * data has no song for it. `author`: the words credit, as written. `authors`: the same for a work
+ * with several writers, one person per name (HSA-330). `traditional`: no author (item 121). Give
+ * one of the three.
  */
 export interface OutsideWork {
   title: string;
   kind: "poem" | "song";
   author?: string;
+  authors?: readonly string[];
   traditional?: true;
 }
 
@@ -290,6 +327,13 @@ const EXPORTS: Record<keyof NameFixes, string> = {
   billedAs: "BILLED_AS",
   segmentFixes: "SEGMENT_FIXES",
   creditCitations: "CREDIT_CITATIONS",
+  segmentReferences: "SEGMENT_REFERENCES",
+  workSingers: "WORK_SINGERS",
+  segmentVocals: "SEGMENT_VOCALS",
+  segmentLineup: "SEGMENT_LINEUP",
+  workOtherNames: "WORK_OTHER_NAMES",
+  workNotes: "WORK_NOTES",
+  droppedSongs: "DROPPED_SONGS",
   stageTalk: "STAGE_TALK",
   outsideWorks: "OUTSIDE_WORKS",
   newWorks: "NEW_WORKS",
@@ -445,8 +489,28 @@ export function checkNameFixes(fixes: NameFixes): string[] {
     });
   }
   for (const [key, work] of fixes.outsideWorks) {
-    if (Boolean(work.author) === Boolean(work.traditional)) problems.push(`OUTSIDE_WORKS ${key}: needs an author or "traditional", not both`);
+    const given = [Boolean(work.author), (work.authors?.length ?? 0) > 0, Boolean(work.traditional)].filter(Boolean).length;
+    if (given !== 1) problems.push(`OUTSIDE_WORKS ${key}: needs one of author, authors or "traditional"`);
+    if (work.authors?.some((name) => name.trim() === "")) problems.push(`OUTSIDE_WORKS ${key}: an author name is empty`);
   }
+  for (const [id, references] of fixes.segmentReferences) {
+    references.forEach((reference, index) => {
+      const at = `SEGMENT_REFERENCES ${id} reference ${index + 1}`;
+      if (!["quotes", "alludes to"].includes(reference.kind)) problems.push(`${at}: kind is "${reference.kind}"`);
+      if ([reference.song, reference.work, reference.suite].filter((value) => value !== undefined).length !== 1) problems.push(`${at}: needs one of song, work or suite`);
+      if (reference.work !== undefined && !fixes.outsideWorks.has(reference.work)) problems.push(`${at}: "${reference.work}" is not in OUTSIDE_WORKS`);
+    });
+  }
+  for (const [id, names] of fixes.workSingers) if (names.some((name) => name.trim() === "")) problems.push(`WORK_SINGERS ${id}: a name is empty`);
+  for (const [id, names] of fixes.workOtherNames) if (names.some((name) => name.trim() === "")) problems.push(`WORK_OTHER_NAMES ${id}: a name is empty`);
+  for (const [id, vocals] of fixes.segmentVocals) {
+    for (const vocal of vocals) if (!["LEAD", "HARMONY", "BACKING"].includes(vocal.role)) problems.push(`SEGMENT_VOCALS ${id}: role is "${vocal.role}"`);
+  }
+  for (const [id, entries] of fixes.segmentLineup) {
+    for (const entry of entries) if (entry.instruments.length === 0) problems.push(`SEGMENT_LINEUP ${id}: musician ${entry.musician} has no instruments`);
+  }
+  for (const [id, note] of fixes.workNotes) if (note.body.trim() === "") problems.push(`WORK_NOTES ${id}: the note is empty`);
+  for (const [id, why] of fixes.droppedSongs) if (why.trim() === "") problems.push(`DROPPED_SONGS ${id}: the reason is empty`);
   for (const [id, fix] of fixes.segmentFixes) {
     if (fix.dropNote !== undefined && !["public", "private", "both"].includes(fix.dropNote)) problems.push(`SEGMENT_FIXES ${id}: dropNote is "${fix.dropNote}"`);
     if (fix.extent !== undefined && !["COMPLETE", "PARTIAL", "FRAGMENT", "ABORTED"].includes(fix.extent)) problems.push(`SEGMENT_FIXES ${id}: extent is "${fix.extent}"`);

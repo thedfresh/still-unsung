@@ -235,6 +235,10 @@ export class Ctx {
   readonly interviewShows: Array<{ oldId: number; displayDate: string | null; showTypeId: number }> = [];
   readonly festivalByVenue = new Map<number, string>();
   readonly workBySong = new Map<number, number>();
+  /** Old songs the reviewed list drops (DROPPED_SONGS): no work. Old id to the reason (HSA-330). */
+  readonly droppedSongs = new Map<number, string>();
+  /** Suite works made by `importSuites`, by suite title (HSA-330). */
+  readonly suiteWorkByTitle = new Map<string, number>();
   /** Works by others from the reviewed list's OUTSIDE_WORKS, by key (review list 03). */
   readonly workByOutsideKey = new Map<string, number>();
   /** NEW_WORKS key → work ID (reviewed list). */
@@ -354,6 +358,18 @@ export async function bulk<T>(
     all.push(...ids);
   }
   return all;
+}
+
+/** Make one reference record for each item. `kind` is a reference kind's name. */
+export async function writeReferences(
+  ctx: Ctx,
+  items: Array<{ fromId: number; toId: number; kind: string; legacyId: string; saidById?: number }>,
+): Promise<void> {
+  await bulk(ctx, "REFERENCE", items, async (batch) => {
+    await ctx.db.reference.createMany({
+      data: batch.map(({ item, id }) => ({ id, fromId: item.fromId, toId: item.toId, referenceKindId: ctx.list.referenceKind.get(item.kind) as number, saidById: item.saidById, legacyId: item.legacyId })),
+    });
+  });
 }
 
 // The table of each entity kind that the import writes (names from `@@map` in the schema).

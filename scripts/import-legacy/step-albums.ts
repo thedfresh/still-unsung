@@ -80,6 +80,7 @@ export async function importAlbums(ctx: Ctx): Promise<void> {
     const workId = ctx.workBySong.get(songId);
     if (books.has(albumId)) ctx.tally.notMapped("song_albums", id, "its album is a book: it waits for the book import (item 121)");
     else if (ctx.unknownSongs.has(songId)) ctx.tally.drop("song_albums", id, "its song is unknown and has no work (item 121)");
+    else if (ctx.droppedSongs.has(songId)) ctx.tally.drop("song_albums", id, "its song is dropped (reviewed list)");
     else if (sourceId === undefined || workId === undefined) ctx.tally.notMapped("song_albums", id, "its album or song was not migrated");
     else {
       const track = num(row, "track_number");
