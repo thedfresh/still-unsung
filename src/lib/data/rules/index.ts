@@ -1,11 +1,11 @@
-import { citationAspect, entityKinds, noteAttached, placeTree } from "./record-rules.ts";
+import { citationAspect, DATE_RANGE_TYPES, dateRangeOrder, entityKinds, noteAttached, placeTree } from "./record-rules.ts";
 import { oneSpeaker, segmentParts, segmentSortKeys, setPositions } from "./set-rules.ts";
 import { billPositions, eventKindNeedsName, orderOnDate, showPlaceName, slugsFollowRule } from "./show-rules.ts";
 import type { RuleDb, SaveRule, Scope, Violation } from "./types.ts";
 import { creditPassage, workNames } from "./work-rules.ts";
 
 /**
- * The 24 rules every save enforces (architecture 3.2, and rule 24 for citation aspects), each written once. A rule with a `check`
+ * The 25 rules every save enforces (architecture 3.2, rule 24 for citation aspects and rule 25 for date ranges), each written once. A rule with a `check`
  * reads the stored records: the save runs it on the records it touched, before it commits, and
  * the report runs it on everything. A rule held elsewhere names where (`heldBy`): the edits are
  * refused before anything is written, or the database refuses the row.
@@ -35,6 +35,7 @@ export const SAVE_RULES: readonly SaveRule[] = [
   { number: 22, text: "A source linked to Zotero keeps its title, creators and date as Zotero gave them.", reads: [], heldBy: "the save (linkedSourceRefusal for the title and date, linkedCreatorRefusal for the creators)" },
   { number: 23, text: "An agent cannot change users, tokens, changesets, a read-only field or a list value, cannot merge, and sends about 50 edits a call.", reads: [], heldBy: "the edits (parseEdits, content-access, MAX_EDITS)" },
   { number: 24, text: "A citation's aspect fits the kind of record it cites: a show, a set or a segment.", reads: ["Citation"], check: citationAspect },
+  { number: 25, text: "A record's date range ends after its whole start: no one-day range, no end before the start.", reads: Object.keys(DATE_RANGE_TYPES), check: dateRangeOrder },
 ];
 
 /** True when the save touched a record of a type the rule reads. */

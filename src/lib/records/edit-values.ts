@@ -33,6 +33,8 @@ export function dateParts(date: DateText, problems: string[], what: string) {
   if (!end.ok) problems.push(`End of ${what.toLowerCase()}: ${end.error}`);
   const none = { year: null, month: null, day: null };
   const [s, e] = [start.ok ? start.date : none, end.ok ? end.date : none];
+  // A range whose end does not start after its whole start is refused by the save (rule 25), not
+  // here: the editors build every row, and a stored bad row must not block a save that leaves it.
   return {
     dateYear: s.year,
     dateMonth: s.month,

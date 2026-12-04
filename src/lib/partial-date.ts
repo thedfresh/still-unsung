@@ -1,5 +1,5 @@
 import { isoDateText } from "@/lib/data/wording/dates";
-import { endKey, startKey } from "@/lib/order/date-range";
+import { endFollowsStart } from "@/lib/order/date-range";
 
 /**
  * A partial date: a year only, a year and month, or a full date (docs/CONVENTIONS.md, section
@@ -69,7 +69,7 @@ function endParts(text: string, start: PartialDate): PartialDateResult {
 /**
  * Read the show editor's one date box (S8): `1980-02-04`, `1980-02`, `1980`, or a range
  * `1980-02-04 to 1980-02-06` (also `to 06`). Empty means the date is not known. The end of a
- * range must come after its start (`startKey` of the partial-date range rule).
+ * range must start after the whole start is over (`endFollowsStart`, the rule the save holds).
  */
 export function parseDateText(text: string): DateTextResult {
   const value = text.trim();
@@ -81,8 +81,7 @@ export function parseDateText(text: string): DateTextResult {
   if (parts.length === 1) return { ok: true, span: { start: start.date, end: null } };
   const end = endParts(parts[1], start.date);
   if (!end.ok) return end;
-  // The end must start after the whole start is over: "1980 to 1980-06" is no range.
-  if ((startKey(end.date) ?? 0) <= (endKey(start.date) ?? 0)) return { ok: false, error: "The end of the range must come after its start. Give the end in full when it falls in another year." };
+  if (!endFollowsStart(start.date, end.date)) return { ok: false, error: "The end of the range must come after its start. Give the end in full when it falls in another year." };
   return { ok: true, span: { start: start.date, end: end.date } };
 }
 
