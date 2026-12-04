@@ -35,6 +35,11 @@ export const TEST_NAME_FIXES = nameFixesFrom({
   SHOW_LABELS: new Map([[23, "Early"], [24, "Late"]]),
   OLD_ADDRESSES: new Map([["/shows/e23-old", 23]]),
   BAND_NAMES: new Map([[2, { displayName: "Test Duo" }]]),
+  // HSA-329: show 29 merges into show 30; then segment 33 moves before segment 31, with a private note.
+  REVIEWED_ACTIONS: [
+    { kind: "merge-show", loser: 29, survivor: 30 },
+    { kind: "move-segment", performance: 33, before: 31, privateNote: "Invented note: the tape runs in this order." },
+  ],
   SET_FIXES: new Map([[11, { dropNote: "both", setType: "Reading" }], [12, { dropNote: "public" }]]),
   SHOW_GUESTS: new Map([[4, [{ name: "Test Guest Player", certainty: "POSSIBLE" as const }, { name: "Test Author", certainty: "PROBABLE" as const }]]]),
   SEGMENT_FIXES: new Map([[13, { playedCertainty: "PROBABLE", workCertainty: "CONFIRMED" }], [9, { delivery: "PLAYED" }], [11, { noteIsPortion: true }],

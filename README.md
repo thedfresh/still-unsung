@@ -102,6 +102,11 @@ database and rebuilds it; the script refuses any target not named `*_dev`, `*_te
 The tests run the whole import against a small invented copy of the old tables
 (`tests/db/import-legacy.test.ts`).
 
+Before `ANALYZE`, the import applies the reviewed list's `REVIEWED_ACTIONS` (merge a show, move a
+segment) through the shared save, as an admin user it makes (`legacy-import@import.invalid`). A
+refused action stops the run. The npm script registers `scripts/import-legacy/register-alias.mjs`,
+so plain Node can load the save.
+
 The import runs `ANALYZE` as its last database step, so the planner has fresh statistics. When you
 restore a database dump by hand instead (a copy of staging or prod), run `ANALYZE` after the restore.
 

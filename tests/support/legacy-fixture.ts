@@ -129,6 +129,9 @@ const DATA: Array<[string, string[], Value[][]]> = [
     [26, 1988, 2, 2, "1988-02-02", F, 1, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e26"],
     [27, 1988, 4, 4, "1988-04-04", F, 1, F, 1, 1, 1, F, null, null, F, T, null, null, T, null, "e27"],
     [28, 1988, 5, 5, "1988-05-05", F, 1, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e28"],
+    // HSA-329: 29 is a duplicate of 30, which the reviewed list merges; 30's set gets a move.
+    [29, 1994, 1, 1, "1994-01-01", F, 1, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e29"],
+    [30, 1994, 1, 2, "1994-01-02", F, 1, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e30"],
   ]],
   ["event_musicians", ["id", "event_id", "musician_id", "instrument_id", "includes_vocals", "private_notes"], [
     [1, 1, 2, 1, F, null],
@@ -144,7 +147,9 @@ const DATA: Array<[string, string[], Value[][]]> = [
   ["event_contributors", ["id", "event_id", "contributor_id", "description", "private_notes"], [[1, 1, 1, null, "Contributor row remark"], [2, 2, 1, "Provided the tape", null], [3, 4, 2, null, null]]],
   ["sets", ["id", "event_id", "set_type_id", "position", "is_uncertain", "band_id"], [[1, 1, 1, 1, F, null], [2, 1, 3, 2, F, null], [3, 2, 2, 1, F, null], [4, 3, 1, 1, T, null], [5, 5, 1, 1, F, null], [6, 7, 5, 1, F, null], [7, 6, 6, 1, F, null], [8, 16, 1, 1, F, null],
     // HSA-297: 9 and 10 share position 1 (the encore has the lower ID); 11 and 12 have reviewed fixes.
-    [9, 25, 3, 1, F, null], [10, 25, 1, 1, F, null], [11, 26, 1, 1, F, null], [12, 26, 3, 2, F, null]]],
+    [9, 25, 3, 1, F, null], [10, 25, 1, 1, F, null], [11, 26, 1, 1, F, null], [12, 26, 3, 2, F, null],
+    // HSA-329: set 13 belongs to the duplicate show 29; set 14 to show 30.
+    [13, 29, 1, 1, F, null], [14, 30, 1, 1, F, null]]],
   ["performances", ["id", "set_id", "song_id", "performance_order", "segues_into", "is_truncated_start", "has_cuts", "is_partial", "public_notes", "is_uncertain", "lead_vocals_id", "is_lyrical_fragment", "is_medley", "is_musical_fragment", "is_solo_hunter", "is_aborted"], [
     [1, 1, 1, 1, T, F, F, T, "Last verse only", F, 2, F, F, F, F, F],
     [2, 1, 2, 2, F, F, F, F, "Sung a cappella.", T, null, T, T, F, F, F],
@@ -182,6 +187,11 @@ const DATA: Array<[string, string[], Value[][]]> = [
     [27, 11, 1, 13, F, F, F, F, null, F, null, F, F, F, F, F],
     [28, 11, 24, 14, F, F, F, F, null, F, null, F, F, F, F, F],
     [29, 11, 24, 15, F, F, F, F, null, F, null, F, F, F, F, F],
+    // HSA-329: 30 is in the duplicate's set; 31 to 33 are in set 14 (33 moves before 31).
+    [30, 13, 1, 1, F, F, F, F, null, F, null, F, F, F, F, F],
+    [31, 14, 1, 1, F, F, F, F, null, F, null, F, F, F, F, F],
+    [32, 14, 2, 2, F, F, F, F, null, F, null, F, F, F, F, F],
+    [33, 14, 1, 3, F, F, F, F, null, F, null, F, F, F, F, F],
   ]],
   ["performance_vocalists", ["id", "performance_id", "musician_id", "vocal_role"], [[1, 1, 3, "Harmony"], [2, 1, 4, "backing"], [3, 2, 4, "scat"], [4, 8, 4, "lead"]]],
   ["performance_musicians", ["id", "performance_id", "musician_id", "instrument_id", "includes_vocals"], [[1, 1, 2, 1, F], [2, 2, 1, null, F], [3, 7, 2, 1, F], [4, 5, 3, null, F],

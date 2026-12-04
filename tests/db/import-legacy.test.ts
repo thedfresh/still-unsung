@@ -642,3 +642,33 @@ describe("legacy import: corrections from the design review (HSA-297)", () => {
     expect(await notesOf("sets:12")).toEqual(["sets:12:privateNotes"]);
   });
 });
+
+describe("legacy import: reviewed actions (HSA-329)", () => {
+  it("merges a duplicate show into the kept one after its sets go, and its old addresses forward in one hop", async () => {
+    expect(await prisma.show.count({ where: { legacyId: "events:29" } })).toBe(0);
+    expect(await prisma.set.count({ where: { legacyId: "sets:13" } })).toBe(0);
+    expect(await prisma.segment.count({ where: { legacyId: "performances:30" } })).toBe(0);
+    const kept = await prisma.show.findFirstOrThrow({ where: { legacyId: "events:30" } });
+    const to = `/shows/${kept.slug}`;
+    for (const old of ["/shows/e29", "/event/e29", "/shows/e30", "/event/e30"]) expect(await resolve(old, prisma)).toEqual({ type: "redirect", status: 301, to });
+    // The kept show keeps its own set; the import made the change as its own admin user.
+    expect(await prisma.set.count({ where: { showId: kept.id } })).toBe(1);
+    const changesets = await prisma.changeset.findMany({ include: { user: true } });
+    expect(changesets.length).toBeGreaterThan(0);
+    expect(new Set(changesets.map((c) => c.user.role))).toEqual(new Set(["ADMIN"]));
+  });
+
+  it("moves a segment inside its set and adds the private note", async () => {
+    const segments = await prisma.segment.findMany({ where: { legacyId: { in: ["performances:31", "performances:32", "performances:33"] } } });
+    const order = [...segments].sort((a, b) => (a.sortKey < b.sortKey ? -1 : 1)).map((s) => s.legacyId);
+    expect(order).toEqual(["performances:33", "performances:31", "performances:32"]);
+    const moved = byLegacy(segments, "performances:33");
+    const attached = await prisma.noteAttachment.findMany({ where: { entityId: moved.id }, include: { note: true } });
+    expect(attached.map((a) => [a.note.body, a.note.isPublic])).toEqual([["Invented note: the tape runs in this order.", false]]);
+  });
+
+  it("counts both actions as used", async () => {
+    const json = JSON.parse(await readFile(path.join(outputDir, "report.json"), "utf8")) as { unmatchedFixes: string[] };
+    expect(json.unmatchedFixes.filter((entry) => entry.startsWith("REVIEWED_ACTIONS"))).toEqual([]);
+  });
+});
