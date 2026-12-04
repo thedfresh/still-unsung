@@ -25,7 +25,6 @@ function sourceValues(draft: SourceDraft, linked: boolean, problems: string[]): 
   if (fields.key.trim() === "") problems.push("Enter the key.");
   const own = linked ? {} : { title: fields.title.trim(), ...dateParts(draft.date, problems, "Date of the source") };
   if (!linked && fields.title.trim() === "") problems.push("Enter the title.");
-  if (fields.extractedText.length > SOURCE_TEXT_MAX) problems.push(SOURCE_TEXT_TOO_LONG);
   return {
     key: fields.key.trim(),
     sourceKindId: fields.sourceKindId === "" ? null : Number(fields.sourceKindId),
@@ -87,6 +86,8 @@ function creatorEdits(sourceId: number, base: SourceDraft, draft: SourceDraft, p
 export function buildSourceEdits(sourceId: number, rev: number, linked: boolean, base: SourceDraft, draft: SourceDraft): BuiltEdits {
   const problems: string[] = [];
   const fields = changedFields(sourceValues(draft, linked, problems), sourceValues(base, linked, []));
+  // Only a changed text is checked, so a stored text over the cap never blocks the source's other saves.
+  if (typeof fields.extractedText === "string" && fields.extractedText.length > SOURCE_TEXT_MAX) problems.push(SOURCE_TEXT_TOO_LONG);
   const source: Edit[] = Object.keys(fields).length === 0 ? [] : [{ op: "update", type: "Source", id: sourceId, rev, fields }];
   const creators = linked ? [] : creatorEdits(sourceId, base, draft, problems);
   const edits = [...source, ...contentEdits(sourceId, base, draft, problems), ...creators, ...panelEdits(sourceId, base, draft, problems)];
