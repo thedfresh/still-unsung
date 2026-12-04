@@ -19,7 +19,7 @@ describe("a new place and a new band made with the show", () => {
     expect(place.names.map((name) => [name.name, name.position])).toEqual([["Invented Hall", 1]]);
     expect(place.slug).toBe("invented-hall");
     const band = await db.band.findFirstOrThrow();
-    expect([band.name, band.slug]).toEqual(["Invented Band", "invented-band"]);
+    expect([band.name, band.slug, band.isHunterBand]).toEqual(["Invented Band", "invented-band", false]);
     const stored = await db.show.findUniqueOrThrow({ where: { id: showId } });
     expect([stored.placeId, stored.placeNameId, stored.bandId]).toEqual([place.id, place.names[0].id, band.id]);
 
