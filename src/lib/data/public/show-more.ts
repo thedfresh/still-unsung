@@ -1,6 +1,6 @@
 import { isHunterKey } from "@/lib/people/hunter";
 import { memberCovers, type LineupEntryFact, type LineupPlace } from "@/lib/membership/lineup";
-import { showDateLine, showLabelOf } from "@/lib/data/labels";
+import { recordCard, showDateLine, showLabelOf } from "@/lib/data/labels";
 import { singersForSegment, type ShowSingerContext } from "@/lib/data/membership/show-singers";
 import type { CitationKindRow, LineupRow, MentionRow, WrittenAboutRow } from "./show-more-queries";
 import type { PublicSegmentRow } from "./show-queries";
@@ -143,13 +143,34 @@ export function buildWrittenAbout(rows: WrittenAboutRow[]): PublicWrittenAbout[]
   );
 }
 
-/** One entry per guide page and per public show whose public note links here, with no repeats. */
+/** The record whose page text links here: its label and path by kind, or null when it has no name or no page. */
+function pageTextMention(row: MentionRow): PublicMention | null {
+  const from = row.fromEntity;
+  if (!from) return null;
+  const card = from.show
+    ? recordCard("Show", { label: showDateLine(showLabelOf(from.show)), slug: from.show.slug })
+    : from.work
+      ? recordCard("Work", { label: from.work.title, slug: from.work.slug })
+      : from.place
+        ? recordCard("Place", { label: from.place.names[0]?.name ?? null, slug: from.place.slug })
+        : from.band
+          ? recordCard("Band", { label: from.band.name, slug: from.band.slug })
+          : from.person
+            ? recordCard("Person", { label: from.person.name, slug: from.person.slug })
+            : null;
+  if (!card?.href) return null;
+  return { key: `page-${from.id}`, label: card.label, showSlug: null, href: card.href };
+}
+
+/** One entry per guide page, per record whose page text links here, and per public show whose public note links here, with no repeats. */
 export function buildMentions(rows: MentionRow[]): PublicMention[] {
   const out = new Map<string, PublicMention>();
   for (const row of rows) {
     if (isShown(row.fromGuidePage)) {
       out.set(`guide-${row.fromGuidePage.id}`, { key: `guide-${row.fromGuidePage.id}`, label: row.fromGuidePage.title, showSlug: null });
     }
+    const page = pageTextMention(row);
+    if (page) out.set(page.key, page);
     if (!isPublicNote(row.fromNote)) continue;
     for (const attachment of row.fromNote.attachments) {
       const show = attachment.entity.show;

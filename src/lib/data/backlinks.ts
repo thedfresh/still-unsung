@@ -6,8 +6,8 @@ import { orderedShowIds } from "./order/show-order.ts";
 /** A Prisma client or a transaction: both give the same reads and writes. */
 export type BacklinkDb = Pick<Prisma.TransactionClient, "show" | "work" | "band" | "person" | "placeName" | "guidePage" | "backlink">;
 
-/** Where a text lives: a note or a guide page. */
-export type BacklinkSource = { fromNoteId: number } | { fromGuidePageId: number };
+/** Where a text lives: a note, a guide page or the page text of a record. */
+export type BacklinkSource = { fromNoteId: number } | { fromGuidePageId: number } | { fromEntityId: number };
 
 export type BacklinkTarget = { toEntityId: number } | { url: string };
 

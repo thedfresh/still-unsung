@@ -120,6 +120,7 @@ async function readPublicBandPage(slug: string, page: number, db: PrismaClient):
     writtenAbout: buildWrittenAbout(aboutRows),
     mentionedIn: buildMentions(mentionRows),
     links: buildLinks(linkRows),
+    pageText: band.entity.pageText,
     updatedAt: band.updatedAt,
   };
 }

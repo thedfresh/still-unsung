@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { PublicText } from "@/components/ui/public-text";
 import { CiteBlock, WrittenAbout } from "@/components/ui/show/show-foot";
 import { LINK } from "@/components/ui/styles";
 import type { PublicMention, PublicWrittenAbout } from "@/lib/data/public/show-types";
@@ -16,6 +17,8 @@ import { RECORD_KINDS, type RecordKind } from "./record-kinds";
 export interface FramedRecord {
   slug: string;
   updatedAt: Date;
+  /** The record's page text, shown at the top of the card (item 144). */
+  pageText: string | null;
   writtenAbout: PublicWrittenAbout[];
   mentionedIn: PublicMention[];
   links: OutsideLink[];
@@ -105,6 +108,7 @@ export async function RecordPage({
           {header}
         </header>
         <div className="flex flex-col gap-4 px-4 py-4 sm:px-5">
+          {record.pageText ? <PublicText source={record.pageText} /> : null}
           <p className="text-body">{summary}</p>
           {children}
         </div>

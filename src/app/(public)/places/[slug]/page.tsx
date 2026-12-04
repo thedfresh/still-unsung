@@ -23,7 +23,7 @@ export async function generateMetadata(props: Props) {
 /**
  * The place page (A4.2, HSA-253), and one level of the place tree: a country, a region, a town or a
  * venue. `src/proxy.ts` gives an unknown or private slug a real 404 before the page renders. The
- * data is not cached yet (CONVENTIONS section 5). The page text (item 144) has no field yet.
+ * data is not cached yet (CONVENTIONS section 5). The page text (item 144) shows at the top.
  */
 async function PlacePage(props: Props) {
   const place = await readPlace(props);

@@ -31,12 +31,12 @@ export function WrittenAbout({ writtenAbout, mentionedIn }: { writtenAbout: Publ
           <h3 className="font-semibold text-ink">Mentioned in</h3>
           <ul role="list" className="flex flex-col gap-1">
             {mentionedIn.map((item) => {
-              const href = item.showSlug ? publicHref("Show", item.showSlug) : null;
+              const href = item.href ?? (item.showSlug ? publicHref("Show", item.showSlug) : null);
               return (
                 <li key={item.key}>
                   {href ? (
                     <Link href={href} className={LINK}>
-                      the notes on the show of {item.label}
+                      {item.href ? <>the page of {item.label}</> : <>the notes on the show of {item.label}</>}
                     </Link>
                   ) : (
                     <>the guide page {item.label}</>

@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { bandShowIds, type BandCountRow } from "@/lib/data/counting";
 import { startDateOrderBy } from "@/lib/data/order";
-import { ENTITY_FLAG, visibleSql, visibleWhere } from "@/lib/data/visibility";
+import { ENTITY_FLAG, PAGE_TEXT, visibleSql, visibleWhere } from "@/lib/data/visibility";
 import { sortByName } from "@/lib/order/names";
 import { DATE_PARTS, INSTRUMENT_NAMES, JOIN, publicRead, SHOW_LINE } from "./selects";
 
@@ -38,7 +38,7 @@ const BAND_LINE = { id: true, slug: true, name: true, isHunterBand: true, ...ENT
 
 /** The band page's own row, by slug. Null when no public band has the slug. */
 export function loadPublicBandRow(db: PrismaClient, slug: string) {
-  return db.band.findFirst({ ...JOIN, where: { slug, ...visibleWhere("band") }, select: { ...BAND_LINE, updatedAt: true } });
+  return db.band.findFirst({ ...JOIN, where: { slug, ...visibleWhere("band") }, select: { ...BAND_LINE, ...PAGE_TEXT, updatedAt: true } });
 }
 
 /** Every band, for the list: the builder drops the private ones. */

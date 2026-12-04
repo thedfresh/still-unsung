@@ -64,6 +64,8 @@ export interface PublicPlacePage {
   /** The places this one is inside, from the outermost (the country) to the nearest. Public places only. */
   chain: PublicPlaceLink[];
   names: PublicPlaceName[];
+  /** The place's page text (Markdown with wikilinks), or null (item 144). */
+  pageText: string | null;
   /** Counted shows at the place itself. */
   directShows: number;
   /** Counted shows at the place and at every place inside it. */

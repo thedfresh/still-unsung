@@ -122,6 +122,7 @@ export function show(over: Partial<PublicShow> = {}): PublicShow {
     citations: [],
     writtenAbout: [],
     mentionedIn: [],
+    pageText: null,
     updatedAt: new Date("2026-11-27T10:00:00Z"),
     ...over,
   };

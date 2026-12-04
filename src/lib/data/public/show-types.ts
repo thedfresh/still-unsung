@@ -160,6 +160,8 @@ export interface PublicMention {
   label: string;
   /** The public show whose note links here. Null for a guide page (no public page yet). */
   showSlug: string | null;
+  /** The path of the record whose page text links here. Absent for the other kinds. */
+  href?: string;
 }
 
 export interface PublicShow {
@@ -200,6 +202,8 @@ export interface PublicShow {
   citations: PublicCitationKind[];
   writtenAbout: PublicWrittenAbout[];
   mentionedIn: PublicMention[];
+  /** The show's page text (Markdown with wikilinks), or null (item 144). */
+  pageText: string | null;
   /** The latest change to the show's own row. */
   updatedAt: Date;
 }

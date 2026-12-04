@@ -159,6 +159,7 @@ async function readPublicWorkPage(slug: string, db: PrismaClient): Promise<Publi
     versions: buildVersions(versions, work.displayVersionId, contents),
     suite: buildSuite(work, refs),
     partOf: buildPartOf(work, refs),
+    pageText: work.entity.pageText,
     updatedAt: work.updatedAt,
   };
 }

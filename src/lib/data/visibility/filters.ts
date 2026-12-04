@@ -17,6 +17,12 @@ export const PUBLIC_ENTITY_ROW = { isPublic: true } as const;
 /** Select whether a pointed-at record is public, to decide in code (`isShown`, `publicName`). */
 export const ENTITY_FLAG = { entity: { select: { isPublic: true } } } as const;
 
+/**
+ * The record's own flag and its page text (item 144), for a page's own row. It replaces
+ * `ENTITY_FLAG` in a select: spread it after. Read it on a row that `visibleWhere` proved public.
+ */
+export const PAGE_TEXT = { entity: { select: { isPublic: true, pageText: true } } } as const;
+
 /** What `ENTITY_FLAG` selects. */
 export interface Shown {
   entity: { isPublic: boolean };

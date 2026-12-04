@@ -23,7 +23,7 @@ export async function generateMetadata(props: Props) {
 /**
  * The person page (A5.4, HSA-254). `src/proxy.ts` gives an unknown or private slug a real 404
  * before the page renders. A person has no band theme of their own, so the page uses Robert
- * Hunter's. The page text (item 144) has no field yet. The email is never read.
+ * Hunter's. The page text (item 144) shows at the top. The email is never read.
  */
 async function PersonPage(props: Props) {
   const person = await readPerson(props);

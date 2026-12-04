@@ -89,13 +89,13 @@ export async function getRecord(type: string, key: { id?: number; legacyId?: str
   const db = getPrisma();
   const row = await delegateOf(db, type).findFirst({ where, ...(include ? { include } : {}) });
   if (!row) throw new AppError("not_found");
-  const { entity, ...rest } = row as Row & { entity?: Row & { isPublic: boolean } };
+  const { entity, ...rest } = row as Row & { entity?: Row & { isPublic: boolean; pageText: string | null } };
   const label = withType(type, await labelRow(db, type, toJson(rest)));
   const whereThisCameFrom = await readProvenance(type, row.id as number);
   if (!entity) return toJson({ label, ...rest, whereThisCameFrom });
   const sets = type === "Show" ? await readSetlist(row.id as number) : undefined;
-  const { citations, notes, externalIds, isPublic } = entity as Row & { isPublic: boolean };
-  return toJson({ label, ...rest, isPublic, ...(sets ? { sets } : {}), attachments: { citations, notes, externalIds }, whereThisCameFrom });
+  const { citations, notes, externalIds, isPublic, pageText } = entity as Row & { isPublic: boolean; pageText: string | null };
+  return toJson({ label, ...rest, isPublic, pageText: pageText ?? null, ...(sets ? { sets } : {}), attachments: { citations, notes, externalIds }, whereThisCameFrom });
 }
 
 export interface SearchInput {

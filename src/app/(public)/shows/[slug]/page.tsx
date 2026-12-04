@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { PublicText } from "@/components/ui/public-text";
 import { CiteBlock, SourcesLine, WrittenAbout } from "@/components/ui/show/show-foot";
 import { ShowHeader } from "@/components/ui/show/show-header";
 import { AlsoAt } from "@/components/ui/show/also-at";
@@ -80,6 +81,7 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
       <div className="overflow-hidden border-y border-l-8 border-band-border bg-paper shadow-card sm:rounded-card sm:border-r">
         <ShowHeader show={show} prev={prev} next={next} />
         <div className="flex flex-col gap-4 px-4 py-4 sm:px-5">
+          {show.pageText ? <PublicText source={show.pageText} /> : null}
           <AlsoAt event={event} year={show.date.dateYear} />
           <p className="text-body">{showSummary(show)}</p>
           <ViewSwitch slug={show.slug} view={view} />

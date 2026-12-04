@@ -159,6 +159,7 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
     citations: buildCitationKinds(citationRows),
     writtenAbout: buildWrittenAbout(aboutRows),
     mentionedIn: buildMentions(mentionRows),
+    pageText: show.entity.pageText,
     updatedAt: show.updatedAt,
   };
 }

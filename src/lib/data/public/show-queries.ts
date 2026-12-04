@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG, PUBLIC_NOTE, visibleWhere, visibleWithin } from "@/lib/data/visibility";
+import { ENTITY_FLAG, PAGE_TEXT, PUBLIC_NOTE, visibleWhere, visibleWithin } from "@/lib/data/visibility";
 import { JOIN, NAMED, SHOW_LINE } from "./selects";
 
 /**
@@ -23,6 +23,7 @@ export function loadPublicShow(db: PrismaClient, slug: string) {
       hunterParticipationCertainty: true,
       showType: { select: { name: true } },
       updatedAt: true,
+      ...PAGE_TEXT,
       band: { select: { id: true, name: true, slug: true, isHunterBand: true, ...ENTITY_FLAG } },
       eventName: true,
       eventKind: { select: { name: true } },
