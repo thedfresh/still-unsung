@@ -62,6 +62,25 @@ describe("the record panel of the show, a set and a segment", () => {
     expect(alone.edits.map((e) => e.type)).toEqual(["NoteAttachment", "Note"]);
   });
 
+  it("counts no change for stored notes whose body has spaces or a newline at its end", () => {
+    const base = draftOfData(show({ show: panel(1, [storedNote(5, "  Padded.\n")]), "set-20": panel(20, [storedNote(6, "Ends with a newline.\n")]), "seg-30": panel(30) }));
+    expect(build(base, base)).toEqual([]);
+    const edited = withPanel(base, "set-20", (p) => patchNote(p, "note-6", { body: "Ends with a newline.\n\n" }));
+    expect(build(base, edited)).toEqual([]);
+  });
+
+  it("deletes a note shared by two records of the show once, when both panels remove it", () => {
+    const shared = (attachmentId: number): PanelNote => ({ ...storedNote(attachmentId, "Shared."), noteId: 200, elsewhere: ["the other one"] });
+    const base = draftOfData(show({ show: panel(1, [shared(5)]), "set-20": panel(20, [shared(6)]), "seg-30": panel(30) }));
+    const both = withPanel(withPanel(base, "show", (p) => removeNote(p, "note-5")), "set-20", (p) => removeNote(p, "note-6"));
+    const edits = build(base, both).flatMap((c) => c.edits);
+    expect(edits.filter((e) => e.type === "NoteAttachment")).toHaveLength(2);
+    expect(edits.filter((e) => e.type === "Note")).toEqual([{ op: "delete", type: "Note", id: 200, rev: 1 }]);
+    // One panel alone leaves the note: the other attachment stays.
+    const one = withPanel(base, "show", (p) => removeNote(p, "note-5"));
+    expect(build(base, one).flatMap((c) => c.edits).map((e) => e.type)).toEqual(["NoteAttachment"]);
+  });
+
   it("asks for a record before a mention saves, and words its kind", () => {
     const base = draftOfData(show());
     let work = withPanel(base, "show", (p, newKey) => addMention(p, newKey("ref"), 2));

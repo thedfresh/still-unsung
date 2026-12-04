@@ -80,6 +80,16 @@ export interface PanelDraft {
   references: ReferenceRow[];
 }
 
+/** One past change of a record, one line: when, what it said, and what it did to the record. */
+export interface ChangeLine {
+  changesetId: number;
+  /** The date it was applied, `1978-05-23`. */
+  when: string;
+  summary: string;
+  /** "created", "changed" or "deleted". */
+  action: string;
+}
+
 /** The lists the shared panel picks from, and what it shows and does not change. */
 export interface PanelData {
   linkSystems: Choice[];
@@ -91,5 +101,5 @@ export interface PanelData {
   /** Links in notes and guide pages that point at the record, as text. Read-only. */
   backlinks: string[];
   /** The changes that touched the record, newest first. Read-only; each may be undone. */
-  changes: Array<{ changesetId: number; summary: string; when: string; action: string }>;
+  changes: ChangeLine[];
 }

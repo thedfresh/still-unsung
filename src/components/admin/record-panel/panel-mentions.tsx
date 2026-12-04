@@ -20,10 +20,10 @@ const TARGET_KINDS: Array<[PickerKind, string]> = [
 
 /** The record a mention names: pick its kind, then search for it. A stored target of another kind shows as text. */
 function MentionTarget({ mention, title, set }: { mention: PanelMention; title: string; set: (patch: Parameters<typeof patchMention>[2]) => void }) {
-  const kinds: Array<[string, string]> = mention.targetKind === null ? [["", "Another kind of record"], ...TARGET_KINDS] : TARGET_KINDS;
+  const kinds: Array<[string, string]> = mention.targetKind === null || mention.otherTarget ? [["", "Another kind of record"], ...TARGET_KINDS] : TARGET_KINDS;
   return (
     <>
-      <SelectField label={`What ${title} names`} value={mention.targetKind ?? ""} options={kinds} onChange={(v) => set({ targetKind: v as PickerKind, target: null })} />
+      <SelectField label={`What ${title} names`} value={mention.targetKind ?? ""} options={kinds} onChange={(v) => (v === "" ? set({ targetKind: null, target: mention.otherTarget ?? null, otherTarget: null }) : set({ targetKind: v as PickerKind, target: null, otherTarget: mention.otherTarget ?? (mention.targetKind === null ? mention.target : null) }))} />
       {mention.targetKind === null ? (
         <p>
           <span className="font-semibold">Record:</span> {mention.target?.label}

@@ -1,5 +1,5 @@
 import { publicMarkOf } from "@/lib/data/visibility/filters";
-import { panelChanges, type DraftPanel, type PanelMention, type PanelNote } from "@/lib/records/record-panel";
+import { panelChanges, type DraftPanel, type OrphanCheck, type PanelMention, type PanelNote } from "@/lib/records/record-panel";
 import { newKey, numberSegments, type Change, type DraftDoc } from "./draft";
 import type { EditChoice, ShowEditData } from "./edit-types";
 
@@ -50,12 +50,31 @@ function livePanels(work: DraftDoc): Map<string, string> {
   return out;
 }
 
+/**
+ * Whether removing a note's attachment leaves its Note with none, decided over the whole draft.
+ * A note shared by two records of the show goes only when every attachment is removed, and the
+ * last removed one carries the delete, so the Note is deleted once and never left behind.
+ */
+function orphanCheck(work: DraftDoc, live: Map<string, string>): OrphanCheck {
+  const removed = new Map<number, string[]>();
+  for (const key of live.keys()) {
+    for (const note of work.panels[key]?.notes ?? []) {
+      if (note.removed && note.noteId !== null) removed.set(note.noteId, [...(removed.get(note.noteId) ?? []), note.key]);
+    }
+  }
+  return (note, stored) => {
+    const gone = removed.get(stored.noteId as number) ?? [];
+    return gone.length === stored.elsewhere.length + 1 && gone[gone.length - 1] === note.key;
+  };
+}
+
 /** The changes of every panel, in the order of the panels. */
 export function panelsChanges(base: DraftDoc, work: DraftDoc, kinds: EditChoice[]): Change[] {
   const live = livePanels(work);
+  const orphan = orphanCheck(work, live);
   return Object.entries(work.panels).flatMap(([key, panel]) => {
     const where = live.get(key);
-    return where === undefined ? [] : panelChanges(base.panels[key], panel, where, kinds);
+    return where === undefined ? [] : panelChanges(base.panels[key], panel, where, kinds, orphan);
   });
 }
 

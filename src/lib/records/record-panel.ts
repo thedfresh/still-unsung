@@ -1,9 +1,9 @@
-import { publicMarkField } from "@/lib/data/visibility/filters";
 import type { PickerKind } from "@/lib/data/picker";
 import type { Change } from "@/lib/shows/draft";
 import { diffLines, word } from "@/lib/shows/draft-words";
-import type { Edit } from "@/lib/shows/edit-edits";
-import type { Choice } from "./edit-types";
+import type { ChangeLine, Choice } from "./edit-types";
+import { rowEdits } from "./edit-values";
+import { noteStepEdits, noteText, type NoteStep } from "./note-edits";
 
 /**
  * The record panel (HSA-337): the notes and mentions of one record, as a draft, and the changes
@@ -37,6 +37,8 @@ export interface PanelMention {
   /** The kind of record the picker searches. Null for a stored target of another kind. */
   targetKind: PickerKind | null;
   target: Choice | null;
+  /** The stored target of another kind, kept while the kind is changed, so the change can be undone. */
+  otherTarget?: Choice | null;
   saidBy: Choice | null;
   certainty: string;
   removed: boolean;
@@ -51,14 +53,7 @@ export interface DraftPanel {
 }
 
 /** One past change of the record, for the panel's list. */
-export interface PanelChangeLine {
-  changesetId: number;
-  /** The date it was applied, `1978-05-23`. */
-  when: string;
-  summary: string;
-  /** "created", "changed" or "deleted". */
-  action: string;
-}
+export type PanelChangeLine = ChangeLine;
 
 /** What the panel shows and does not edit: the outside links and the recent changes. */
 export interface PanelFacts {
@@ -95,43 +90,38 @@ export const removeMention = (panel: DraftPanel, key: string, removed = true): D
 
 const who = (publicMark: boolean) => (publicMark ? "Public" : "Private");
 
-function noteChanges(entityId: number, base: DraftPanel | undefined, work: DraftPanel, where: string): Change[] {
+/** True when removing this note's attachment leaves the Note with none. The default looks at one record. */
+export type OrphanCheck = (note: PanelNote, stored: PanelNote) => boolean;
+const aloneOnRecord: OrphanCheck = (_note, stored) => stored.elsewhere.length === 0;
+
+const noteStep = (n: PanelNote): NoteStep => ({ key: n.key, noteId: n.noteId, noteRev: n.noteRev, attachmentId: n.attachmentId, body: n.body, publicMark: n.publicMark, removed: n.removed });
+
+function noteChanges(entityId: number, base: DraftPanel | undefined, work: DraftPanel, where: string, orphan: OrphanCheck): Change[] {
   const baseOf = new Map((base?.notes ?? []).map((n) => [n.key, n]));
   const out: Change[] = [];
   work.notes.forEach((note, at) => {
     const title = `Note ${at + 1} on ${where}`;
-    const body = note.body.trim();
+    const body = noteText(note);
     const problem = body === "" ? { error: "Write the note text." } : {};
     const old = baseOf.get(note.key);
+    if (note.noteId !== null && !old) return;
+    const edits = noteStepEdits(entityId, old && noteStep(old), noteStep(note), old !== undefined && orphan(note, old));
     if (note.noteId === null) {
+      if (note.removed) return;
       const lines = [
         { field: "Text", before: null, after: body },
         { field: "Who sees it", before: null, after: who(note.publicMark) },
       ];
-      const edits: Edit[] = [
-        { op: "create", type: "Note", ref: note.key, fields: { body, ...publicMarkField(note.publicMark) } },
-        { op: "create", type: "NoteAttachment", fields: { noteId: { ref: note.key }, entityId } },
-      ];
       out.push({ key: note.key, kind: "new", title, lines, edits, needs: [], ...problem });
-      return;
+    } else if (note.removed) {
+      out.push({ key: note.key, kind: "removed", title, lines: [{ field: "Text", before: old!.body, after: null }], edits, needs: [] });
+    } else if (edits.length > 0) {
+      const lines = diffLines([
+        ["Text", noteText(old!), body],
+        ["Who sees it", who(old!.publicMark), who(note.publicMark)],
+      ]);
+      out.push({ key: note.key, kind: "changed", title, lines, edits, needs: [], ...problem });
     }
-    if (!old) return;
-    if (note.removed) {
-      // A note that no other record uses goes too, so no orphan note stays.
-      const edits: Edit[] = [{ op: "delete", type: "NoteAttachment", id: old.attachmentId! }];
-      if (old.elsewhere.length === 0) edits.push({ op: "delete", type: "Note", id: old.noteId!, rev: old.noteRev });
-      out.push({ key: note.key, kind: "removed", title, lines: [{ field: "Text", before: old.body, after: null }], edits, needs: [] });
-      return;
-    }
-    const fields: Record<string, unknown> = {};
-    if (body !== old.body) fields.body = body;
-    if (note.publicMark !== old.publicMark) Object.assign(fields, publicMarkField(note.publicMark));
-    if (Object.keys(fields).length === 0) return;
-    const lines = diffLines([
-      ["Text", old.body, body],
-      ["Who sees it", who(old.publicMark), who(note.publicMark)],
-    ]);
-    out.push({ key: note.key, kind: "changed", title, lines, edits: [{ op: "update", type: "Note", id: note.noteId, rev: old.noteRev, fields }], needs: [], ...problem });
   });
   return out;
 }
@@ -151,34 +141,27 @@ function mentionLines(old: PanelMention | null, m: PanelMention | null, kinds: C
 
 function mentionChanges(entityId: number, base: DraftPanel | undefined, work: DraftPanel, where: string, kinds: Choice[]): Change[] {
   const baseOf = new Map((base?.mentions ?? []).map((m) => [m.key, m]));
+  const values = (m: PanelMention) => (m.target === null ? null : mentionFields(entityId, m));
   const out: Change[] = [];
   work.mentions.forEach((mention, at) => {
     const title = `Mention ${at + 1} on ${where}`;
-    const problem = mention.target === null ? { error: "Pick the record it mentions." } : {};
+    const problem = mention.target === null && !mention.removed ? { error: "Pick the record it mentions." } : {};
     const old = baseOf.get(mention.key);
-    if (mention.id === null) {
-      const edits: Edit[] = [{ op: "create", type: "Reference", fields: mentionFields(entityId, mention) }];
-      out.push({ key: mention.key, kind: "new", title, lines: mentionLines(null, mention, kinds), edits, needs: [], ...problem });
-      return;
-    }
-    if (!old) return;
-    if (mention.removed) {
-      out.push({ key: mention.key, kind: "removed", title, lines: mentionLines(old, null, kinds), edits: [{ op: "delete", type: "Reference", id: mention.id, rev: old.rev }], needs: [] });
-      return;
-    }
-    const before = mentionFields(entityId, old);
-    const after = mentionFields(entityId, mention);
-    const fields = Object.fromEntries(Object.entries(after).filter(([field, value]) => before[field as keyof typeof before] !== value));
-    if (Object.keys(fields).length === 0) return;
-    out.push({ key: mention.key, kind: "changed", title, lines: mentionLines(old, mention, kinds), edits: [{ op: "update", type: "Reference", id: mention.id, rev: old.rev, fields }], needs: [], ...problem });
+    if (mention.id !== null && !old) return;
+    if (mention.id === null && mention.removed) return;
+    const edits = rowEdits("Reference", [mention], old ? [old] : [], values, true);
+    const kind = mention.id === null ? "new" : mention.removed ? "removed" : "changed";
+    if (kind === "changed" && edits.length === 0 && !problem.error) return;
+    out.push({ key: mention.key, kind, title, lines: mentionLines(old ?? null, kind === "removed" ? null : mention, kinds), edits, needs: [], ...problem });
   });
   return out;
 }
 
 /**
  * The changes one panel makes: its notes, then its mentions. `where` names the record in the
- * titles ("the show", "set 2"); `kinds` gives the words of a mention's kind.
+ * titles ("the show", "set 2"); `kinds` gives the words of a mention's kind; `orphan` decides, over the
+ * whole draft, whether a removed note leaves its Note with no attachment.
  */
-export function panelChanges(base: DraftPanel | undefined, work: DraftPanel, where: string, kinds: Choice[]): Change[] {
-  return [...noteChanges(work.entityId, base, work, where), ...mentionChanges(work.entityId, base, work, where, kinds)];
+export function panelChanges(base: DraftPanel | undefined, work: DraftPanel, where: string, kinds: Choice[], orphan: OrphanCheck = aloneOnRecord): Change[] {
+  return [...noteChanges(work.entityId, base, work, where, orphan), ...mentionChanges(work.entityId, base, work, where, kinds)];
 }

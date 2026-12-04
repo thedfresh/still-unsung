@@ -5,7 +5,7 @@ import { useState } from "react";
 import { checkUndoAction } from "@/app/admin/changes/undo-action";
 import { TextLink } from "@/components/admin/ui/components";
 import { UndoRefusal } from "@/components/admin/undo-refusal";
-import { BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import type { DraftPanel, PanelChangeLine, PanelFacts, PanelUpdate } from "@/lib/records/record-panel";
 import type { Choice } from "@/lib/records/edit-types";
 import type { ChangeKind } from "@/lib/shows/draft";
@@ -24,13 +24,15 @@ export interface RecordPanelProps {
   marks: ReadonlyMap<string, ChangeKind>;
   /** True while a save runs. */
   pending: boolean;
+  /** True while the draft has unsaved changes. Undo waits: a stale draft could write the undone value back. */
+  unsaved: boolean;
   update: PanelUpdate;
   /** Keep the draft on the server before the page leaves for the undo. */
   leave: () => void;
 }
 
 /** One past change, with Undo: a trial run first, so a refusal shows here in plain words. */
-function ChangeItem({ line, leave }: { line: PanelChangeLine; leave: () => void }) {
+function ChangeItem({ line, leave, unsaved }: { line: PanelChangeLine; leave: () => void; unsaved: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string[] | null>(null);
@@ -50,9 +52,14 @@ function ChangeItem({ line, leave }: { line: PanelChangeLine; leave: () => void 
           {line.when}: {line.summary} ({line.action})
         </span>
         <TextLink href={`/admin/changes#change-${line.changesetId}`}>Change {line.changesetId}</TextLink>
-        <button type="button" disabled={busy} className={BUTTON_CLASS.secondary} onClick={tryUndo}>
+        <button type="button" disabled={busy || unsaved} aria-describedby={unsaved ? `undo-wait-${line.changesetId}` : undefined} className={BUTTON_CLASS.secondary} onClick={tryUndo}>
           Undo change {line.changesetId}
         </button>
+        {unsaved ? (
+          <span id={`undo-wait-${line.changesetId}`} className={HINT_CLASS}>
+            Save or discard your changes first.
+          </span>
+        ) : null}
       </div>
       {refused ? <UndoRefusal title={`Change ${line.changesetId} cannot be undone now:`} messages={refused} /> : null}
     </li>
@@ -60,7 +67,7 @@ function ChangeItem({ line, leave }: { line: PanelChangeLine; leave: () => void 
 }
 
 /** The record's outside links and recent changes. Read-only; each change can be undone. */
-function PanelFactsView({ facts, leave }: { facts: PanelFacts; leave: () => void }) {
+function PanelFactsView({ facts, leave, unsaved }: { facts: PanelFacts; leave: () => void; unsaved: boolean }) {
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -84,7 +91,7 @@ function PanelFactsView({ facts, leave }: { facts: PanelFacts; leave: () => void
         ) : (
           <ul className="flex flex-col gap-2">
             {facts.changes.map((line) => (
-              <ChangeItem key={line.changesetId} line={line} leave={leave} />
+              <ChangeItem key={line.changesetId} line={line} leave={leave} unsaved={unsaved} />
             ))}
           </ul>
         )}
@@ -99,13 +106,13 @@ function PanelFactsView({ facts, leave }: { facts: PanelFacts; leave: () => void
  * are listed; Undo uses the one undo function.
  */
 export function RecordPanel(props: RecordPanelProps) {
-  const { panel, facts, name, leave } = props;
+  const { panel, facts, name, leave, unsaved } = props;
   if (!panel) return <p>Save {name} first: notes and mentions hang from a saved record.</p>;
   return (
     <div className="flex flex-col gap-4">
       <PanelNotes {...props} panel={panel} />
       <PanelMentions {...props} panel={panel} />
-      {facts ? <PanelFactsView facts={facts} leave={leave} /> : null}
+      {facts ? <PanelFactsView facts={facts} leave={leave} unsaved={unsaved} /> : null}
     </div>
   );
 }

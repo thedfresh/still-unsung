@@ -28,6 +28,8 @@ export interface EditorApi {
   referenceKinds: EditChoice[];
   /** Keep the draft on the server now, before the editor leaves the page. */
   leave: () => void;
+  /** True while the draft has unsaved changes: an undo from a panel waits until they are saved or discarded. */
+  unsaved: boolean;
   /** True while a save runs: disable every control that changes the draft. */
   pending: boolean;
   /** Show a message in the alert region, for a mistake found before the draft changes. */

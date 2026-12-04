@@ -138,6 +138,58 @@ describe("the record panel (notes and mentions)", () => {
     expect(changes.map((c) => c.error)).toEqual(["Pick the record it mentions."]);
   });
 
+  /** A stored note on a record, with the body as given (stored bodies are not trimmed on write). */
+  const storeNote = async (entityId: number, body: string) => {
+    const created = await db.note.create({ data: { body } });
+    await db.noteAttachment.create({ data: { noteId: created.id, entityId } });
+    return created.id;
+  };
+
+  it("opens a show with stored notes and mentions on the show, a set and a row with no change", async () => {
+    await change((d) => addSegment(addSet(d, 1), "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, workId }, "Test Song"));
+    const set = (await load()).sets[0];
+    const segment = set.segments[0];
+    await storeNote(showId, "On the show.");
+    await storeNote(set.id, "  On the set, padded.  ");
+    await storeNote(segment.id, "On the song, ends with a newline.\n");
+    const kind = await db.referenceKind.findFirstOrThrow();
+    for (const fromId of [showId, set.id, segment.id]) {
+      const made = await db.entity.create({ data: { kind: "REFERENCE" } });
+      await db.reference.create({ data: { id: made.id, fromId, toId: workId, referenceKindId: kind.id } });
+    }
+    const data = await load();
+    const base = draftOfData(data);
+    expect(buildChanges(base, base, data.setTypes, null, [], data.instruments, data.referenceKinds)).toEqual([]);
+    expect(Object.values(data.panels).map((p) => [p.notes.length, p.mentions.length])).toEqual([[1, 1], [1, 1], [1, 1]]);
+  });
+
+  it("keeps a note shared by the show and a set while one record still has it, and deletes it with the last", async () => {
+    await change((d) => addSet(d, 1));
+    const set = (await load()).sets[0];
+    const noteId = await storeNote(showId, "Shared between two records.");
+    await db.noteAttachment.create({ data: { noteId, entityId: set.id } });
+    const data = await load();
+    expect(data.panels.show.notes[0].elsewhere).toHaveLength(1);
+    const base = draftOfData(data);
+    await save(base, withPanel(base, "show", (p) => removeNote(p, p.notes[0].key)));
+    expect(await db.note.count({ where: { id: noteId } })).toBe(1);
+    const again = await open();
+    await save(again, withPanel(again, `set-${set.id}`, (p) => removeNote(p, p.notes[0].key)));
+    expect(await db.note.count({ where: { id: noteId } })).toBe(0);
+  });
+
+  it("deletes a note that both panels remove in one save, so no note stays without an attachment", async () => {
+    await change((d) => addSet(d, 1));
+    const set = (await load()).sets[0];
+    const noteId = await storeNote(showId, "Removed from both.");
+    await db.noteAttachment.create({ data: { noteId, entityId: set.id } });
+    const base = await open();
+    const work = withPanel(withPanel(base, "show", (p) => removeNote(p, p.notes[0].key)), `set-${set.id}`, (p) => removeNote(p, p.notes[0].key));
+    await save(base, work);
+    expect(await db.note.count({ where: { id: noteId } })).toBe(0);
+    expect(await db.noteAttachment.count({ where: { noteId } })).toBe(0);
+  });
+
   it("lists the outside links and the show's recent changes, which the one undo function can undo", async () => {
     const system = await db.linkSystem.findFirstOrThrow();
     await db.externalId.create({ data: { entityId: showId, linkSystemId: system.id, value: "ext-123" } });

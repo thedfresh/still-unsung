@@ -1,9 +1,9 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { MODEL } from "@/lib/content-access";
+import { CHANGE_ITEM_SELECT, changeLinesOf } from "@/lib/data/records/change-lines";
 import { byPosition, choices } from "@/lib/data/records/panel";
 import { NOTE_FLAG, publicMarkOf } from "@/lib/data/visibility/filters";
 import type { PickerKind } from "@/lib/data/picker";
-import type { PanelChangeLine } from "@/lib/records/record-panel";
 import type { EditChoice, EditPanel } from "@/lib/shows/edit-types";
 import { describeTarget } from "./review-map";
 import { JOIN, loadReferences, TARGET_SELECT } from "./review-queries";
@@ -13,11 +13,10 @@ import { JOIN, loadReferences, TARGET_SELECT } from "./review-queries";
  * changes of the show, its sets and its segments. Five queries, whatever the number of records.
  */
 
-/** The most recent changes a panel lists for one record. */
+/** The most recent changes the show editor lists for one record. */
 const CHANGES_SHOWN = 5;
 const TABLES = [MODEL.models.Show.table, MODEL.models.Set.table, MODEL.models.Segment.table];
 const PICKED: Record<string, PickerKind> = { PERSON: "person", PLACE: "place", WORK: "work", BAND: "band" };
-const ACTION_WORDS: Record<string, string> = { CREATE: "created", UPDATE: "changed", DELETE: "deleted" };
 
 function readRows(db: PrismaClient, ids: number[]) {
   return Promise.all([
@@ -29,7 +28,7 @@ function readRows(db: PrismaClient, ids: number[]) {
       select: {
         id: true,
         entityId: true,
-        note: { select: { id: true, rev: true, body: true, ...NOTE_FLAG, attachments: { orderBy: { id: "asc" }, select: { entityId: true, entity: { select: TARGET_SELECT } } } } },
+        note: { select: { id: true, rev: true, body: true, ...NOTE_FLAG, attachments: { orderBy: { id: "asc" }, select: { id: true, entity: { select: TARGET_SELECT } } } } },
       },
     }),
     loadReferences(db, ids),
@@ -37,22 +36,9 @@ function readRows(db: PrismaClient, ids: number[]) {
     db.changesetItem.findMany({
       where: { recordId: { in: ids }, tableName: { in: TABLES }, changeset: { status: "APPLIED" } },
       orderBy: [{ changesetId: "desc" }, { id: "asc" }],
-      take: 50 * CHANGES_SHOWN,
-      select: { recordId: true, action: true, changesetId: true, changeset: { select: { summary: true, appliedAt: true } } },
+      select: CHANGE_ITEM_SELECT,
     }),
   ]);
-}
-
-/** The newest changes of each record, one line per change. */
-function changeLines(items: Awaited<ReturnType<typeof readRows>>[4]): Map<number, PanelChangeLine[]> {
-  const out = new Map<number, PanelChangeLine[]>();
-  for (const item of items) {
-    const lines = out.get(item.recordId) ?? [];
-    if (lines.length >= CHANGES_SHOWN || lines.some((line) => line.changesetId === item.changesetId)) continue;
-    lines.push({ changesetId: item.changesetId, when: item.changeset.appliedAt?.toISOString().slice(0, 10) ?? "", summary: item.changeset.summary, action: ACTION_WORDS[item.action] ?? "changed" });
-    out.set(item.recordId, lines);
-  }
-  return out;
 }
 
 /** The panel of every record of a show: the show itself, each set and each segment. */
@@ -60,7 +46,7 @@ export async function readPanels(db: PrismaClient, showId: number, setIds: numbe
   const keyOf = new Map<number, string>([[showId, "show"], ...setIds.map((id) => [id, `set-${id}`] as const), ...segmentIds.map((id) => [id, `seg-${id}`] as const)]);
   const ids = [...keyOf.keys()];
   const [kinds, attachments, references, externalIds, items] = await readRows(db, ids);
-  const changes = changeLines(items);
+  const changes = changeLinesOf(items, CHANGES_SHOWN);
   const panels: Record<string, EditPanel> = Object.fromEntries(ids.map((id) => [keyOf.get(id)!, { entityId: id, notes: [], mentions: [], facts: { links: [], changes: changes.get(id) ?? [] } }]));
   for (const row of attachments) {
     panels[keyOf.get(row.entityId)!].notes.push({
@@ -70,7 +56,7 @@ export async function readPanels(db: PrismaClient, showId: number, setIds: numbe
       attachmentId: row.id,
       body: row.note.body,
       publicMark: publicMarkOf(row.note),
-      elsewhere: row.note.attachments.filter((a) => a.entityId !== row.entityId).map((a) => describeTarget(a.entity, showId).name),
+      elsewhere: row.note.attachments.filter((a) => a.id !== row.id).map((a) => describeTarget(a.entity, showId).name),
       removed: false,
     });
   }

@@ -116,6 +116,13 @@ test.describe("the record panel of the show editor (HSA-337)", () => {
     await expect(panel.getByText(`Change ${first} cannot be undone now:`)).toBeVisible();
     await expectCleanPage(page);
 
+    // While the draft has unsaved changes, Undo waits: a stale draft could write the undone value back.
+    await panel.getByRole("button", { name: `Add a note to ${seeded.row}` }).click();
+    await expect(panel.getByRole("button", { name: `Undo change ${second}` })).toBeDisabled();
+    await expect(panel.getByText("Save or discard your changes first.").first()).toBeVisible();
+    await panel.getByRole("button", { name: `Remove note 1 on ${seeded.row}` }).click();
+    await expect(panel.getByRole("button", { name: `Undo change ${second}` })).toBeEnabled();
+
     // The newest change can be undone: the confirm page of the one undo function opens.
     await panel.getByRole("button", { name: `Undo change ${second}` }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/changes/${second}/undo$`));

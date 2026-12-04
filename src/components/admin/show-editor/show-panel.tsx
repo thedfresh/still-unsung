@@ -6,7 +6,7 @@ import { useEditor } from "./editor-context";
 
 /** The record panel of the show, a set or a segment, by the record's key in the draft. */
 export function ShowPanel({ recordKey, name }: { recordKey: string; name: string }) {
-  const { doc, update, marks, pending, panelFacts, referenceKinds, leave } = useEditor();
+  const { doc, update, marks, pending, unsaved, panelFacts, referenceKinds, leave } = useEditor();
   return (
     <RecordPanel
       name={name}
@@ -15,6 +15,7 @@ export function ShowPanel({ recordKey, name }: { recordKey: string; name: string
       referenceKinds={referenceKinds}
       marks={marks}
       pending={pending}
+      unsaved={unsaved}
       leave={leave}
       update={(change) => update((d) => withPanel(d, recordKey, change))}
     />
