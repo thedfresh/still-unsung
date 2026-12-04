@@ -29,7 +29,8 @@ export default defineConfig({
     ? undefined
     : [
         {
-          command: `npm run start -- --port ${port}`,
+          // Bound to 127.0.0.1 as staging and prod are (behind nginx), so the proxy's rewrites are tested there.
+          command: `npm run start -- -H 127.0.0.1 --port ${port}`,
           url: `${baseURL}/api/health`,
           reuseExistingServer: !process.env.CI,
           timeout: 120_000,

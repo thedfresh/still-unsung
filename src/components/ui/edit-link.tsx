@@ -5,16 +5,17 @@ import { adminHref } from "@/lib/record-links";
 
 /**
  * The "Edit" link of a public page (architecture 6.4). The page never reads the session, so the
- * same HTML goes to everyone and this piece renders nothing. After load it asks `/api/v1/me`,
- * and only an admin sees the link to the record's editor. Signed out, it stays empty.
+ * same HTML goes to everyone and this piece renders nothing. After load it asks `/api/viewer`
+ * (never a 401, so a browser behind staging's password keeps it), and only an admin sees the
+ * link to the record's editor. Signed out, it stays empty.
  */
 export function EditLink({ type, id }: { type: string; id: number }) {
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     let current = true;
-    fetch("/api/v1/me", { cache: "no-store", credentials: "same-origin" })
-      .then(async (response) => (response.ok ? ((await response.json()) as { role?: string }) : null))
+    fetch("/api/viewer", { cache: "no-store", credentials: "same-origin" })
+      .then(async (response) => (response.ok ? ((await response.json()) as { role: string | null }) : null))
       .then((me) => {
         if (current && me?.role === "ADMIN") setIsAdmin(true);
       })

@@ -33,6 +33,10 @@ const nextConfig: NextConfig = {
   },
   /* config options here */
   cacheComponents: true,
+  // `src/proxy.ts` sees the request at the server's own address. Without this, a server bound to
+  // 127.0.0.1 behind an https proxy (staging) hands the proxy `https://localhost`, so its rewrites
+  // (the year pages, real 404s) look external and fail with a 500.
+  skipProxyUrlNormalize: true,
   partialPrefetching: true,
   turbopack: {
     rules: {

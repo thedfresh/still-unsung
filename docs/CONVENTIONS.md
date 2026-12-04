@@ -161,6 +161,7 @@ there. Add the row in the ticket that builds the module.
 | Change data from the admin | A Server Action, through `defineAction` (section 4). |
 | Data for another program (scripts, a future public API, LLM tools) | An API route under `/api/v1/`, through `defineRoute` (section 4). |
 | Operations (the health check) | An unversioned route under `/api/`, for example `/api/health`. |
+| A public page's own small browser read (search suggestions, the Edit link's role check) | An unversioned route under `/api/`, for example `/api/search/suggest`. It never answers 401: behind staging's password a 401 makes the browser ask again. |
 
 - Components are server components by default. Add `"use client"` only to the small leaf that
   needs state, effects or browser APIs. (review: R3)
