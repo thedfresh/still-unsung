@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { newKey, numberSegments, type DraftSet } from "@/lib/shows/draft";
+import { newKey, type DraftSet } from "@/lib/shows/draft";
 import { addBlankRow } from "@/lib/shows/draft-rows";
-import { addSegment, addSet, canMove, moveSet, patchSet } from "@/lib/shows/draft-ops";
-import { BLANK_SEGMENT, parsePlacement, SUMMARY_LIMIT, type SegmentDraft } from "@/lib/shows/edit-edits";
+import { addSet, canMove, moveSet, patchSet } from "@/lib/shows/draft-ops";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { canJoinAbove, joinWithAbove, liveSets, restoreSet, setRowKeys } from "@/lib/shows/draft-moves";
@@ -12,52 +11,12 @@ import { BUTTON, FIELD, INPUT, markClass, MarkWord, PRIMARY, SECTION_CARD, useEd
 import { SetLineup } from "./lineup-section";
 import { DeleteConfirm, SelectionBar, UndoLine } from "./row-bars";
 import { RowToolsProvider, useRowTools } from "./row-tools";
-import { SegmentFields } from "./segment-fields";
-import { segmentName } from "./segment-row";
 import { SetRows } from "./set-rows";
 
-function AddSegmentForm({ set, position }: { set: DraftSet; position: number }) {
-  const { update, pending, fail } = useEditor();
-  const [draft, setDraft] = useState<SegmentDraft>(BLANK_SEGMENT);
-  const [workLabel, setWorkLabel] = useState<string | null>(null);
-  const [where, setWhere] = useState("end");
-  const label = `set ${position}`;
-  const numbers = numberSegments(set.segments);
-  const nameOf = (key: string, work: string | null) => segmentName(numbers.get(key)?.number ?? "", work);
-  return (
-    <form
-      aria-label={`Add a segment to ${label}`}
-      className={`${SECTION_CARD} flex flex-col gap-3`}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (draft.summary.trim().length > SUMMARY_LIMIT) return fail(`The summary may have at most ${SUMMARY_LIMIT} characters.`);
-        update((d) => addSegment(d, set.key, parsePlacement(where), draft, workLabel));
-        setDraft(BLANK_SEGMENT);
-        setWorkLabel(null);
-        setWhere("end");
-      }}
-    >
-      <h4 className="font-semibold">Add a segment to {label}</h4>
-      <label className={FIELD}>
-        Where
-        <select value={where} onChange={(e) => setWhere(e.target.value)} className={INPUT}>
-          <option value="end">At the end of the set</option>
-          {set.segments.map((segment) => (
-            <option key={`after-${segment.key}`} value={`after:${segment.key}`}>
-              After {nameOf(segment.key, segment.workLabel)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <SegmentFields draft={draft} onChange={setDraft} workLabel={workLabel} onWorkLabel={setWorkLabel} />
-      <button type="submit" disabled={pending} className={`${PRIMARY} self-start`}>
-        Add segment to {label}
-      </button>
-    </form>
-  );
-}
-
-/** Start typing rows at the end of a set: a new blank row takes the focus. */
+/**
+ * Start typing rows at the end of a set: a new blank row takes the focus. Rows between rows come
+ * from the "+" between them, or Shift+Enter in a row.
+ */
 function AddRowButton({ set, position }: { set: DraftSet; position: number }) {
   const { doc, update, pending, focus } = useEditor();
   return (
@@ -204,7 +163,6 @@ function SetsBody() {
           <SetHeader set={set} index={index} />
           {set.segments.length === 0 ? <p>No segments in this set.</p> : <SetRows set={set} />}
           <AddRowButton set={set} position={index + 1} />
-          <AddSegmentForm key={`add-${set.key}-${set.segments.length}`} set={set} position={index + 1} />
         </section>
         );
       })}

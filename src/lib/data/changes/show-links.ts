@@ -1,9 +1,8 @@
 import { getPrisma } from "@/lib/db";
 import type { Row } from "@/lib/changes/labels";
 import { MODEL } from "@/lib/content-access";
-import { chosenPlaceName } from "@/lib/data/labels";
-import { JOIN, LATEST_PLACE_NAME } from "@/lib/data/shows/review-queries";
-import { shortDate } from "@/lib/data/wording";
+import { adminShowName } from "@/lib/data/labels";
+import { ADMIN_SHOW_NAME_SELECT, JOIN } from "@/lib/data/shows/review-queries";
 
 export interface ShowLink {
   id: number;
@@ -85,20 +84,11 @@ export async function findShowLinks(items: LinkableItem[]): Promise<Map<number, 
     ? await db.show.findMany({
         ...JOIN,
         where: { id: { in: allShowIds } },
-        select: {
-          id: true,
-          dateYear: true,
-          dateMonth: true,
-          dateDay: true,
-          dateAsWritten: true,
-          placeNameId: true,
-          placeName: { select: { name: true } },
-          place: { select: LATEST_PLACE_NAME },
-        },
+        select: { id: true, ...ADMIN_SHOW_NAME_SELECT },
       })
     : [];
   const labels = new Map(
-    shows.map((show) => [show.id, `Show ${[shortDate(show), chosenPlaceName(show)].filter(Boolean).join(", ")}`]),
+    shows.map((show) => [show.id, adminShowName(show)]),
   );
   const out = new Map<number, ShowLink[]>();
   for (const [changeset, set] of direct) {

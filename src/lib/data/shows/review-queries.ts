@@ -14,6 +14,8 @@ export const DATE_SELECT = { dateYear: true, dateMonth: true, dateDay: true, dat
 const FIRST_PLACE_NAME = { names: { orderBy: { position: "asc" }, take: 1, select: { name: true } } } as const;
 /** The latest name of a place (highest position): the name a show takes when it carries none (item 81). */
 export const LATEST_PLACE_NAME = { names: { orderBy: { position: "desc" }, take: 1, select: { name: true } } } as const;
+/** What `adminShowName` of the labels module reads from a show. */
+export const ADMIN_SHOW_NAME_SELECT = { ...DATE_SELECT, placeNameId: true, placeName: NAME, place: { select: LATEST_PLACE_NAME } } as const;
 
 const PERSON_WITH_INSTRUMENTS = {
   person: NAME,

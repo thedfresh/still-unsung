@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { Prisma } from "@/generated/prisma/client";
-import { compareShows, orderedShowIds, SHOW_ORDER_SELECT, showIndex, showOrderSql, withinDatesSql } from "@/lib/data/order";
+import { compareShows, orderedShowIds, SHOW_ORDER_SELECT, showIndex, showNeighbours, showOrderSql, withinDatesSql } from "@/lib/data/order";
 import { getPrisma } from "@/lib/db";
 import { endKey, liesWithin, startKey, type PartialDateParts } from "@/lib/order/date-range";
 import { sortName } from "@/lib/order/names";
@@ -101,6 +101,17 @@ describe("the one show order", () => {
     expect(index.previous(ids.afternoon, (show) => show.dateYear === 1971 && show.dateMonth === 5 && show.dateDay === null)?.id).toBe(ids.monthOnly);
     expect(index.positionOf(-1)).toBeUndefined();
     expect(index.sort([ids.midnight, ids.noYear, ids.dated], (id) => id)).toEqual([ids.noYear, ids.dated, ids.midnight]);
+  });
+
+  it("gives the shows just before and after a show, none at the ends, and keeps to the shows asked for (S15)", async () => {
+    expect(await showNeighbours(db, ids.afternoon)).toEqual({ previous: ids.dated, next: ids.eightA });
+    expect(await showNeighbours(db, ids.tiedB)).toEqual({ previous: ids.noTimeOne, next: ids.tiedA });
+    expect(await showNeighbours(db, ids.noYear)).toEqual({ previous: null, next: ids.yearOnly });
+    expect(await showNeighbours(db, ids.orderNoTime)).toEqual({ previous: ids.timeNoOrder, next: null });
+    // A narrower walk skips the shows it leaves out; a show outside it has no neighbours.
+    const notDated = { id: { not: ids.dated } };
+    expect(await showNeighbours(db, ids.afternoon, notDated)).toEqual({ previous: ids.monthOnly, next: ids.eightA });
+    expect(await showNeighbours(db, ids.dated, notDated)).toEqual({ previous: null, next: null });
   });
 });
 

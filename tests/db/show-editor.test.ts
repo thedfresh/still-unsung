@@ -343,3 +343,29 @@ describe("the MCP server and the editor", () => {
     expect((await load()).sets[0].segments[0].summary).toBe("by the editor");
   });
 });
+
+describe("the editor's header: previous and next show, and the reference (S15, S18)", () => {
+  /** One more show on a day of May 1978: private ones too, as the admin sees every show. */
+  const addShowOn = async (day: number, extra: { slug?: string; isPublic?: boolean } = {}) => {
+    const entity = await db.entity.create({ data: { kind: "SHOW", isPublic: extra.isPublic ?? true } });
+    await db.show.create({ data: { id: entity.id, slug: extra.slug, dateYear: 1978, dateMonth: 5, dateDay: day, showTypeId: await showTypeId() } });
+    return entity.id;
+  };
+
+  it("names the shows before and after in the show order, a private one too, with the slug and ID", async () => {
+    const before = await addShowOn(22, { isPublic: false });
+    const after = await addShowOn(24, { slug: "1978-05-24" });
+    await addShowOn(30);
+    await db.show.update({ where: { id: showId }, data: { slug: "1978-05-23" } });
+    const show = await load();
+    expect(show.slug).toBe("1978-05-23");
+    expect(show.id).toBe(showId);
+    expect(show.neighbours).toEqual({ previous: { id: before, label: "Show 1978-05-22" }, next: { id: after, label: "Show 1978-05-24" } });
+  });
+
+  it("has no previous or next show at the ends of the archive, and no slug when the show has none", async () => {
+    const show = await load();
+    expect(show.slug).toBeNull();
+    expect(show.neighbours).toEqual({ previous: null, next: null });
+  });
+});

@@ -14,9 +14,14 @@ import type { EditShowFacts, ShowEditData } from "./edit-types";
  */
 let nextId = 1000;
 
-/** The show editor's facts of an invented show (S8): a single date, public, no time, Hunter's part confirmed. */
-export function editShowExtras(over: Partial<EditShowFacts> = {}): Pick<ShowEditData, "facts" | "showTypes" | "hunter"> {
+/**
+ * The show editor's facts of an invented show (S8): a single date, public, no time, Hunter's part
+ * confirmed. No slug and no shows before or after it (S15, S18).
+ */
+export function editShowExtras(over: Partial<EditShowFacts> = {}): Pick<ShowEditData, "facts" | "showTypes" | "hunter" | "slug" | "neighbours"> {
   return {
+    slug: null,
+    neighbours: { previous: null, next: null },
     facts: {
       endYear: null,
       endMonth: null,
