@@ -113,16 +113,19 @@ describe("move segments", () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  it("keeps a segue only between two segments that still follow each other", async () => {
+  it("never changes a segue: a move in a medley, out of it, a split and a join leave every joinsNext as it was", async () => {
     const t = await build();
-    // Take b out of the chain a, b, c. a runs into b: now a is followed by c, so its segue stops.
+    const joins = async () => Object.fromEntries(await Promise.all(Object.entries(t.seg).map(async ([name, id]) => [name, (await db.segment.findUniqueOrThrow({ where: { id } })).joinsNext])));
+    const before = await joins();
+    // a runs into b and b into c: a medley. Move inside it, then out of it.
+    await act({ action: "move_segments", segmentIds: [t.seg.c], setId: t.mainId, before: t.seg.b });
+    expect(await joins()).toEqual(before);
     await act({ action: "move_segments", segmentIds: [t.seg.b], setId: t.mainId, after: t.seg.d });
-    expect(await order(t.mainId, t.seg)).toEqual(["a", "c", "d", "b"]);
-    const joins = Object.fromEntries(await Promise.all(Object.entries(t.seg).map(async ([name, id]) => [name, (await db.segment.findUniqueOrThrow({ where: { id } })).joinsNext])));
-    expect(joins.a).toBe("STOPS");
-    expect(joins.b).toBe("STOPS");
-    // e still runs into f: nothing changed there.
-    expect(joins.e).toBe("RUNS_INTO");
+    expect(await joins()).toEqual(before);
+    await act({ action: "split_set", setId: t.mainId, beforeSegmentId: t.seg.b });
+    expect(await joins()).toEqual(before);
+    await act({ action: "join_sets", setId: t.encoreId });
+    expect(await joins()).toEqual(before);
   });
 
   it("moves a whole set's worth to the end, and refuses a place beside a moved segment", async () => {
@@ -135,7 +138,7 @@ describe("move segments", () => {
 });
 
 describe("split and join sets", () => {
-  it("splits a set before a segment into a new set, with the numbering, the keys and the segues kept right", async () => {
+  it("splits a set before a segment into a new set, with the numbering and the keys", async () => {
     const t = await build();
     const before = await snapshot();
     const changesetId = await act({ action: "split_set", setId: t.mainId, beforeSegmentId: t.seg.c });
@@ -148,9 +151,6 @@ describe("split and join sets", () => {
     expect(await order(created.id, t.seg)).toEqual(["c", "d"]);
     // The moved segments keep their sort keys.
     expect((await db.segment.findUniqueOrThrow({ where: { id: t.seg.c } })).sortKey).toBe("c");
-    // b ran into c across the break: the segue stops.
-    expect((await db.segment.findUniqueOrThrow({ where: { id: t.seg.b } })).joinsNext).toBe("STOPS");
-    expect((await db.segment.findUniqueOrThrow({ where: { id: t.seg.a } })).joinsNext).toBe("RUNS_INTO");
     expect(await keysAreValid()).toBe(true);
 
     // One undo reverses the whole split.

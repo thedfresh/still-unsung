@@ -39,7 +39,7 @@ export function assignKeys(group: DraftSegment[], baseOf: Map<string, DraftSegme
   });
   // Each run of rows without a kept key gets keys between its kept neighbours: the shared move plan.
   const keys = new Map<string, string>();
-  const keptRows = group.flatMap((s, at): SegmentRow[] => (kept.has(at) ? [{ id: at, setId: 0, sortKey: kept.get(at)!, joinsNext: "STOPS" }] : []));
+  const keptRows = group.flatMap((s, at): SegmentRow[] => (kept.has(at) ? [{ id: at, setId: 0, sortKey: kept.get(at)! }] : []));
   group.forEach((s, at) => {
     if (kept.has(at)) keys.set(s.key, kept.get(at)!);
   });
@@ -51,7 +51,7 @@ export function assignKeys(group: DraftSegment[], baseOf: Map<string, DraftSegme
     }
     let j = i + 1;
     while (j < group.length && !kept.has(j)) j += 1;
-    const run = group.slice(i, j).map((_, k): SegmentRow => ({ id: i + k, setId: 0, sortKey: "", joinsNext: "STOPS" }));
+    const run = group.slice(i, j).map((_, k): SegmentRow => ({ id: i + k, setId: 0, sortKey: "" }));
     const plan = planMove(new Map([[0, [...keptRows, ...run]]]), run.map((r) => r.id), j < group.length ? { setId: 0, at: "before", target: j } : { setId: 0, at: "end" });
     for (const [id, placed] of plan.placed) keys.set(group[id].key, placed.sortKey);
     i = j;

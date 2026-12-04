@@ -130,22 +130,20 @@ describe("moves read the draft's current order, not its stored keys", () => {
     expect(keysOf(restoreRow(moved, "seg-30"), 0)).toEqual(["seg-30", "seg-32", "seg-31"]);
   });
 
-  it("stops a segue when a row steps inside its set, by the same plan", () => {
-    const tied = joined(doc(), "set-20", "seg-31");
-    // b ran into c; c steps up, so b is now last and runs into nothing.
-    const stepped = stepRow(tied, "seg-32", -1);
-    expect(keysOf(stepped, 0)).toEqual(["seg-30", "seg-32", "seg-31"]);
-    expect(runsInto(stepped, "seg-31")).toBe(false);
-  });
-
-  it("a deleted row is not a neighbour for a segue", () => {
-    // Case A: a runs into b; b is deleted; a row from set 2 goes before c. a must stop.
-    const tied = joined(removeRows(joined(doc(), "set-20", "seg-30"), ["seg-31"]), "set-20", "seg-30");
-    const a = relocate(tied, ["seg-33"], { setKey: "set-20", at: { kind: "before", key: "seg-32" } });
-    expect(runsInto(a, "seg-30")).toBe(false);
-    // Case B: c steps up past the deleted b; a is then last live row and stops.
-    const b = stepRow(tied, "seg-32", -1);
-    expect(runsInto(b, "seg-30")).toBe(false);
+  it("never changes a segue: a move in a medley, out of it, a split and a join leave every joinsNext as it was", () => {
+    const flags = (d: DraftDoc) => d.sets.flatMap((s) => s.segments).map((s) => [s.key, s.values.joinsNext] as const).sort();
+    // a runs into b, b into c, and b is deleted in the second case.
+    const tied = joined(joined(doc(), "set-20", "seg-30"), "set-20", "seg-31");
+    const before = flags(tied);
+    const within = relocate(tied, ["seg-32"], { setKey: "set-20", at: { kind: "before", key: "seg-31" } });
+    expect(flags(within)).toEqual(before);
+    expect(flags(relocate(tied, ["seg-31"], { setKey: "set-21", at: { kind: "end" } }))).toEqual(before);
+    expect(flags(stepRow(tied, "seg-32", -1))).toEqual(before);
+    expect(flags(stepRows(tied, ["seg-31", "seg-32"], -1))).toEqual(before);
+    expect(flags(breakBefore(tied, "seg-32", setTypes))).toEqual(before);
+    expect(flags(joinWithAbove(tied, "set-21", setTypes))).toEqual(before);
+    const gone = removeRows(tied, ["seg-31"]);
+    expect(flags(relocate(gone, ["seg-33"], { setKey: "set-20", at: { kind: "before", key: "seg-32" } }))).toEqual(flags(gone));
   });
 
   it("moves ticked rows as one block and keeps their segue", () => {

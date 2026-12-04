@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { MODEL } from "@/lib/content-access";
 import { PARTS } from "@/lib/data/compound/parts";
 import { isMergeable, mergeRefusal } from "./kinds";
-import { orderBySet, planMove, stoppedSegues, type SegmentRow } from "./moves";
+import { orderBySet, planMove, type SegmentRow } from "./moves";
 import { nextSetTypeId, planBreak } from "./set-break";
 
-const row = (id: number, setId: number, sortKey: string, joinsNext: SegmentRow["joinsNext"] = "STOPS"): SegmentRow => ({ id, setId, sortKey, joinsNext });
+const row = (id: number, setId: number, sortKey: string): SegmentRow => ({ id, setId, sortKey });
 
 describe("the parts table", () => {
   it("names only fields that exist and point at their owner", () => {
@@ -17,7 +17,7 @@ describe("the parts table", () => {
 });
 
 describe("planMove", () => {
-  const sets = () => orderBySet([row(1, 10, "a", "RUNS_INTO"), row(2, 10, "b"), row(3, 10, "c"), row(4, 20, "a")]);
+  const sets = () => orderBySet([row(1, 10, "a"), row(2, 10, "b"), row(3, 10, "c"), row(4, 20, "a")]);
 
   it("puts the moved rows between their new neighbours and gives them ordered keys, never touching the others", () => {
     const plan = planMove(sets(), [3, 1], { setId: 20, at: "before", target: 4 });
@@ -34,21 +34,6 @@ describe("planMove", () => {
     expect(() => planMove(sets(), [1], { setId: 10, at: "after", target: 1 })).toThrow(/moved/);
     expect(() => planMove(sets(), [1], { setId: 20, at: "after", target: 2 })).toThrow(/not in set/);
     expect(() => planMove(sets(), [9], { setId: 20, at: "end" })).toThrow(/does not exist/);
-  });
-});
-
-describe("stoppedSegues", () => {
-  it("stops a segue whose next segment changed, and leaves the others", () => {
-    const rows = [row(1, 10, "a", "RUNS_INTO"), row(2, 10, "b", "RUNS_INTO"), row(3, 10, "c"), row(4, 20, "a", "RUNS_INTO"), row(5, 20, "b")];
-    // Row 2 leaves the chain: 1 is followed by 3 now. Row 4 still runs into 5.
-    const after = new Map([[10, [1, 3]], [20, [4, 5, 2]]]);
-    expect(stoppedSegues(rows, after).sort()).toEqual([1, 2]);
-  });
-
-  it("stops a segue that would end a set", () => {
-    const rows = [row(1, 10, "a"), row(2, 10, "b", "RUNS_INTO"), row(3, 20, "a")];
-    expect(stoppedSegues(rows, new Map([[10, [1, 2]], [20, [3]]]))).toEqual([]);
-    expect(stoppedSegues([row(1, 10, "a", "RUNS_INTO"), row(2, 10, "b")], new Map([[10, [1]], [20, [2]]]))).toEqual([1]);
   });
 });
 

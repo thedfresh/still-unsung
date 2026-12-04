@@ -2,7 +2,7 @@ import { keyBetween } from "@/lib/sort-key";
 
 /**
  * The pure part of the segment moves (architecture 3.1: `moveSegments`, `splitSet`, `joinSets`):
- * the new order of the sets, the sort keys of the moved segments, and which segues must stop. No
+ * the new order of the sets, the sort keys of the moved segments. A move never changes a segue (`joinsNext`). No
  * database. The server builders read the rows and call these.
  */
 
@@ -10,7 +10,6 @@ export interface SegmentRow {
   id: number;
   setId: number;
   sortKey: string;
-  joinsNext: "STOPS" | "RUNS_INTO";
 }
 
 /** Where moved segments go: the end of a set, or next to a segment that stays. */
@@ -67,24 +66,4 @@ export function planMove(sets: ReadonlyMap<number, SegmentRow[]>, moving: readon
     placed.set(row.id, { setId: to.setId, sortKey: low });
   }
   return { order, placed };
-}
-
-/**
- * The segments whose segue must stop after a change of order. A segment keeps "runs into the next"
- * only when the segment after it is still the same one. The last segment of a set runs into
- * nothing. `after` holds the sets of the new order, by set ID, in order; any ID may stand for a set
- * that is new.
- */
-export function stoppedSegues(rows: readonly SegmentRow[], after: ReadonlyMap<number, readonly number[]>): number[] {
-  const nextBefore = new Map<number, number | null>();
-  for (const list of orderBySet(rows).values()) list.forEach((row, i) => nextBefore.set(row.id, list[i + 1]?.id ?? null));
-  const joins = new Map(rows.map((row) => [row.id, row.joinsNext]));
-  const stopped: number[] = [];
-  for (const ids of after.values()) {
-    ids.forEach((id, i) => {
-      if (joins.get(id) !== "RUNS_INTO") return;
-      if ((ids[i + 1] ?? null) !== nextBefore.get(id)) stopped.push(id);
-    });
-  }
-  return stopped;
 }

@@ -2,7 +2,7 @@ import { newKey, type DraftDoc, type DraftSegment, type DraftSet } from "./draft
 import { liveRows, segmentSpots } from "./draft-ops";
 import type { Placement } from "./edit-edits";
 import type { EditAttached, EditChoice } from "./edit-types";
-import { planMove, stoppedSegues, type Destination as PlanDestination, type SegmentRow } from "@/lib/compound/moves";
+import { planMove, type Destination as PlanDestination, type SegmentRow } from "@/lib/compound/moves";
 import { nextSetTypeId, planBreak, planJoin } from "@/lib/compound/set-break";
 
 export { nextSetTypeId };
@@ -39,9 +39,8 @@ export function headsOf(doc: DraftDoc, keys: Iterable<string>): Array<{ set: Dra
 
 /**
  * Move rows to a place in a set. The moved rows keep their order. Nothing moves when the place is a
- * moved row. The order and the segues come from the shared move plan (`planMove`,
- * `stoppedSegues`), the same one the server's move uses: a segue stays only between two rows
- * that still follow each other.
+ * moved row. The order comes from the shared move plan (`planMove`), the same one
+ * the server's move uses. A move never changes a segue.
  */
 export function relocate(doc: DraftDoc, keys: Iterable<string>, to: Destination): DraftDoc {
   const heads = headsOf(doc, keys);
@@ -53,7 +52,7 @@ export function relocate(doc: DraftDoc, keys: Iterable<string>, to: Destination)
   // `assignKeys` when the draft saves.
   const all = doc.sets.flatMap((set, setId) => set.segments.map((segment, at) => ({ setId, segment, sortKey: String(at + 1).padStart(6, "0") })));
   const idOf = new Map(all.map((row, id) => [row.segment.key, id]));
-  const rows = all.map((row, id): SegmentRow => ({ id, setId: row.setId, sortKey: row.sortKey, joinsNext: row.segment.values.joinsNext ? "RUNS_INTO" : "STOPS" }));
+  const rows = all.map((row, id): SegmentRow => ({ id, setId: row.setId, sortKey: row.sortKey }));
   const sets = new Map(doc.sets.map((_, setId) => [setId, rows.filter((row) => row.setId === setId)]));
   const place: PlanDestination = to.at.kind === "end" ? { setId: toIndex, at: "end" } : { setId: toIndex, at: to.at.kind, target: idOf.get(to.at.key) ?? -1 };
   let plan: ReturnType<typeof planMove>;
@@ -63,19 +62,13 @@ export function relocate(doc: DraftDoc, keys: Iterable<string>, to: Destination)
     return doc;
   }
   const moving = new Set(heads.map((h) => h.segment.key));
-  // Only live rows are neighbours for a segue: a deleted row stays in the order, but it is not
-  // the row that follows. Before and after the move, the plan sees the live rows alone.
-  const isLive = (id: number) => !all[id].segment.removed;
-  const liveAfter = new Map([...plan.order].map(([setId, ids]) => [setId, ids.filter(isLive)]));
-  const stopped = new Set(stoppedSegues(rows.filter((row) => isLive(row.id)), liveAfter));
   return {
     ...doc,
     sets: doc.sets.map((set, setId) => ({
       ...set,
       segments: (plan.order.get(setId) ?? []).map((id) => {
         const segment = all[id].segment;
-        const placed = moving.has(segment.key) ? { ...segment, moved: true } : segment;
-        return stopped.has(id) && !segment.removed ? { ...placed, values: { ...placed.values, joinsNext: false } } : placed;
+        return moving.has(segment.key) ? { ...segment, moved: true } : segment;
       }),
     })),
   };
