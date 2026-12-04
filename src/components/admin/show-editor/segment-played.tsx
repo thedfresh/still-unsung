@@ -23,12 +23,9 @@ export function useSetValues(setKey: string, key: string) {
   return (patch: Partial<SegmentDraft>) => update((d) => patchValues(d, setKey, key, patch));
 }
 
-/** A tick box for a yes-or-no fact of the row: the shared control of the record editors. */
-const Tick = CheckField;
-
 /**
- * Spoken by, on any row: Robert Hunter by default, stored as no person. Picking someone else
- * names them on the row; how sure offers "not sure" (probable, possible, not known).
+ * Spoken by, on any row: Robert Hunter by default (no person, or Hunter named by the import).
+ * Someone else is named on the row; how sure offers "not sure" (probable, possible, not known).
  */
 export function SpokenBy({ setKey, segment, name }: DetailProps) {
   const { update, hunter } = useEditor();
@@ -42,7 +39,7 @@ export function SpokenBy({ setKey, segment, name }: DetailProps) {
         label="Spoken by"
         value={values.deliveredBy}
         emptyText={`${hunter?.label ?? "Robert Hunter"} (the default)`}
-        onChange={(choice) => update((d) => setSpeaker(d, setKey, segment.key, choice ? { id: choice.id, label: choice.label } : null, hunter?.id ?? null))}
+        onChange={(choice) => update((d) => setSpeaker(d, setKey, segment.key, choice ? { id: choice.id, label: choice.label } : null))}
       />
       <Choices label="How sure of who spoke it" options={CERTAINTY} value={values.deliveredByCertainty} onChange={(v) => set({ deliveredByCertainty: v })} />
     </section>
@@ -58,9 +55,9 @@ export function HowItWasPlayed({ setKey, segment, name }: DetailProps) {
     <section aria-label={`How ${name} was played`} className={`${SECTION_CARD} flex flex-col gap-3`}>
       <h3 className="text-lg font-semibold">How it was played</h3>
       {talk ? null : <Choices label="Extent" options={EXTENT} value={values.extent} onChange={(v) => set({ extent: v })} />}
-      <Tick label="Cut at the start" checked={values.cutAtStart} onChange={(on) => set({ cutAtStart: on })} />
-      <Tick label="Cut at the end" checked={values.cutAtEnd} onChange={(on) => set({ cutAtEnd: on })} />
-      <Tick label="The recording has gaps" checked={values.hasGaps} onChange={(on) => set({ hasGaps: on })} />
+      <CheckField label="Cut at the start" checked={values.cutAtStart} onChange={(on) => set({ cutAtStart: on })} />
+      <CheckField label="Cut at the end" checked={values.cutAtEnd} onChange={(on) => set({ cutAtEnd: on })} />
+      <CheckField label="The recording has gaps" checked={values.hasGaps} onChange={(on) => set({ hasGaps: on })} />
       {talk ? null : (
         <label className={FIELD}>
           Portion note (for example, last verse only)
@@ -101,7 +98,7 @@ export function TheWords({ setKey, segment, name }: DetailProps) {
         <textarea value={values.wordsAsHeard} onChange={(e) => set({ wordsAsHeard: e.target.value })} rows={4} className={INPUT} />
       </label>
       <RecordPicker kind="person" label="Transcribed by" value={values.transcribedBy} emptyText="Nobody named" onChange={(choice) => set({ transcribedBy: choice ? { id: choice.id, label: choice.label } : null })} />
-      <Tick label="The words may be shown publicly" checked={values.wordsPublic} onChange={(on) => set({ wordsPublic: on })} />
+      <CheckField label="The words may be shown publicly" checked={values.wordsPublic} onChange={(on) => set({ wordsPublic: on })} />
     </section>
   );
 }

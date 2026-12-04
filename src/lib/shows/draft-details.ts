@@ -10,11 +10,9 @@ import type { EditChoice } from "./edit-types";
  * database, no React.
  */
 
-const segmentOf = findSegment;
-
 /** Change some fields of a segment, read from the draft as it is now. */
 export function patchValues(doc: DraftDoc, setKey: string, key: string, patch: Partial<SegmentDraft>): DraftDoc {
-  const segment = segmentOf(doc, setKey, key);
+  const segment = findSegment(doc, setKey, key);
   return segment ? patchSegment(doc, setKey, key, { values: { ...segment.values, ...patch } }) : doc;
 }
 
@@ -23,7 +21,7 @@ export function patchValues(doc: DraftDoc, setKey: string, key: string, patch: P
  * picks a work stays spoken: it recites the work. A cleared spoken work is talk again.
  */
 export function setWork(doc: DraftDoc, setKey: string, key: string, work: EditChoice | null): DraftDoc {
-  const segment = segmentOf(doc, setKey, key);
+  const segment = findSegment(doc, setKey, key);
   if (!segment) return doc;
   const values = { ...segment.values, workId: work?.id ?? null };
   return patchSegment(doc, setKey, key, { values, workLabel: work?.label ?? null, typed: undefined, newWork: false, workDefaultDelivery: null });
@@ -31,18 +29,18 @@ export function setWork(doc: DraftDoc, setKey: string, key: string, work: EditCh
 
 /** Set the delivery. A spoken delivery settles a typed title: with no work, the row is talk. */
 export function setDelivery(doc: DraftDoc, setKey: string, key: string, delivery: string): DraftDoc {
-  const segment = segmentOf(doc, setKey, key);
+  const segment = findSegment(doc, setKey, key);
   if (!segment) return doc;
   const settles = isSpoken(delivery) && segment.typed !== undefined;
   return patchSegment(doc, setKey, key, { values: { ...segment.values, delivery }, ...(settles ? { typed: undefined, newWork: false } : {}) });
 }
 
 /**
- * Who spoke or delivered it. Robert Hunter is the default, stored as no person: picking him
- * clears the field, so the row names a speaker only when it is someone else.
+ * Who spoke or delivered it, as picked. The import names Robert Hunter on stage talk (items 111,
+ * 114), and no person also reads as Hunter, the default; the row names neither (`chipsOf`).
  */
-export function setSpeaker(doc: DraftDoc, setKey: string, key: string, person: EditChoice | null, hunterId: number | null): DraftDoc {
-  return patchValues(doc, setKey, key, { deliveredBy: person && person.id !== hunterId ? person : null });
+export function setSpeaker(doc: DraftDoc, setKey: string, key: string, person: EditChoice | null): DraftDoc {
+  return patchValues(doc, setKey, key, { deliveredBy: person });
 }
 
 /**

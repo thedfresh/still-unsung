@@ -426,14 +426,18 @@ describe("the opened row (HSA-229)", () => {
     expect(buildChanges(fresh, fresh, await setTypes(), null, [], (await load()).instruments)).toEqual([]);
   });
 
-  it("stores Robert Hunter as the speaker by default: picking him clears the field", async () => {
+  it("stores the speaker as picked, Robert Hunter included, and clearing the pick stores no person", async () => {
     const hunter = await person("Robert Hunter", "robert-hunter");
     const other = await person("Pat Speaker", "pat-speaker");
     await change((d) => addSegment(addSet(d, 1), "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, delivery: "SPOKEN", deliveredBy: { id: other, label: "Pat Speaker" } }, null));
     expect((await db.segment.findFirstOrThrow()).deliveredById).toBe(other);
     const base = await open();
-    const work = setSpeaker(base, base.sets[0].key, base.sets[0].segments[0].key, { id: hunter, label: "Robert Hunter" }, hunter);
-    await save(base, work);
+    const [setKey, key] = [base.sets[0].key, base.sets[0].segments[0].key];
+    await save(base, setSpeaker(base, setKey, key, { id: hunter, label: "Robert Hunter" }));
+    expect((await db.segment.findFirstOrThrow()).deliveredById).toBe(hunter);
+    const named = await open();
+    expect(buildChanges(named, named, await setTypes(), null, [], (await load()).instruments)).toEqual([]);
+    await save(named, setSpeaker(named, setKey, key, null));
     expect((await db.segment.findFirstOrThrow()).deliveredById).toBeNull();
   });
 

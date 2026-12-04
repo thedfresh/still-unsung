@@ -56,7 +56,7 @@ function NotInCatalogue({ setKey, segment, name }: { setKey: string; segment: Dr
  * also a place to drop a dragged row: on its top half or its bottom half.
  */
 export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
-  const { doc, update, marks, pending, lineupBands } = useEditor();
+  const { doc, update, marks, pending, lineupBands, hunter } = useEditor();
   const tools = useRowTools();
   const editing = tools.open === segment.key;
   const [hover, setHover] = useState<"before" | "after" | null>(null);
@@ -64,7 +64,7 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
   const name = segmentName(number, segment.workLabel);
   const values = segment.values;
   const state = rowState(segment);
-  const chips = chipsOf(segment, new Set(bandMembersAt(doc, lineupBands, setKey).members.map((member) => member.personId)));
+  const chips = chipsOf(segment, new Set(bandMembersAt(doc, lineupBands, setKey).members.map((member) => member.personId)), hunter?.id ?? null);
   const lyrics = lyricsLine(segment.facts?.lyrics);
   const summary = values.summary.trim();
   return (

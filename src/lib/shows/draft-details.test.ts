@@ -94,18 +94,20 @@ describe("the row's chips follow the opened row", () => {
       cutAtEnd: true,
     });
     expect(chipsOf(row(work))).toEqual(["cut at end", "played (probable)", "work (not known)", "words from Old Ballad", "tune from Old Air (possible)"]);
-    const spoken = setSpeaker(setDelivery(work, SET, KEY, "SPOKEN"), SET, KEY, { id: 6, label: "Pat Speaker" }, HUNTER);
+    const spoken = setSpeaker(setDelivery(work, SET, KEY, "SPOKEN"), SET, KEY, { id: 6, label: "Pat Speaker" });
     expect(chipsOf(row(spoken))).toContain("spoken by Pat Speaker");
   });
 
-  it("stores Hunter as no speaker, so the row names nobody; a speaker not sure still shows", () => {
+  it("names no speaker for Hunter, whether stored as no person or by name; a speaker not sure still shows", () => {
     const base = draftOfData(show());
-    const hunter = setSpeaker(base, SET, KEY, { id: HUNTER, label: "Robert Hunter" }, HUNTER);
-    expect(row(hunter).values.deliveredBy).toBeNull();
-    expect(chipsOf(row(hunter))).toEqual([]);
-    expect(changesOf(base, hunter)).toEqual([]);
-    const unsure = patchValues(hunter, SET, KEY, { deliveredByCertainty: "PROBABLE" });
-    expect(chipsOf(row(unsure))).toEqual(["speaker (probable)"]);
+    expect(chipsOf(row(base), new Set(), HUNTER)).toEqual([]);
+    // The import names Hunter on stage talk: such a row opens clean and names nobody.
+    const named = patchValues(base, SET, KEY, { deliveredBy: { id: HUNTER, label: "Robert Hunter" } });
+    expect(chipsOf(row(named), new Set(), HUNTER)).toEqual([]);
+    expect(changesOf(named, setSpeaker(named, SET, KEY, { id: HUNTER, label: "Robert Hunter" }))).toEqual([]);
+    const unsure = patchValues(base, SET, KEY, { deliveredByCertainty: "PROBABLE" });
+    expect(chipsOf(row(unsure), new Set(), HUNTER)).toEqual(["speaker (probable)"]);
+    expect(chipsOf(row(patchValues(named, SET, KEY, { deliveredByCertainty: "PROBABLE" })), new Set(), HUNTER)).toEqual(["speaker (probable)"]);
   });
 
   it("keeps the extent of a recitation and drops it for talk", () => {

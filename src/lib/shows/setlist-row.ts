@@ -67,22 +67,20 @@ export function whoChips(segment: DraftSegment, memberIds: ReadonlySet<number>):
   ];
 }
 
-/** " (probable)" after a fact that is not confirmed; nothing after a confirmed one. */
-const sureness = certaintyNote;
-
 /**
  * The chips of how sure, where the words and tune come from, and who spoke it (HSA-229). The row
- * names the speaker only when it is not Robert Hunter, the default (a null `deliveredBy`).
+ * names the speaker only when it is not Robert Hunter, the default: no person, or Hunter named.
  */
-function detailChips(values: SegmentDraft, hasWork: boolean): string[] {
+function detailChips(values: SegmentDraft, hasWork: boolean, hunterId: number | null): string[] {
   const chips: string[] = [];
-  if (values.playedCertainty !== "CONFIRMED") chips.push(`played${sureness(values.playedCertainty)}`);
-  if (hasWork && values.workCertainty !== "CONFIRMED") chips.push(`work${sureness(values.workCertainty)}`);
-  if (values.wordsFrom) chips.push(`words from ${values.wordsFrom.label}${sureness(values.wordsFromCertainty)}`);
-  if (values.tuneFrom) chips.push(`tune from ${values.tuneFrom.label}${sureness(values.tuneFromCertainty)}`);
+  if (values.playedCertainty !== "CONFIRMED") chips.push(`played${certaintyNote(values.playedCertainty)}`);
+  if (hasWork && values.workCertainty !== "CONFIRMED") chips.push(`work${certaintyNote(values.workCertainty)}`);
+  if (values.wordsFrom) chips.push(`words from ${values.wordsFrom.label}${certaintyNote(values.wordsFromCertainty)}`);
+  if (values.tuneFrom) chips.push(`tune from ${values.tuneFrom.label}${certaintyNote(values.tuneFromCertainty)}`);
   const by = values.delivery === "SPOKEN" ? "spoken by" : "by";
-  if (values.deliveredBy) chips.push(`${by} ${values.deliveredBy.label}${sureness(values.deliveredByCertainty)}`);
-  else if (values.deliveredByCertainty !== "CONFIRMED") chips.push(`speaker${sureness(values.deliveredByCertainty)}`);
+  const speaker = values.deliveredBy && values.deliveredBy.id !== hunterId ? values.deliveredBy : null;
+  if (speaker) chips.push(`${by} ${speaker.label}${certaintyNote(values.deliveredByCertainty)}`);
+  else if (values.deliveredByCertainty !== "CONFIRMED") chips.push(`speaker${certaintyNote(values.deliveredByCertainty)}`);
   return chips;
 }
 
@@ -93,7 +91,7 @@ function detailChips(values: SegmentDraft, hasWork: boolean): string[] {
  * other than Hunter, and who played and sang when it differs (`whoChips`). The rest of the facts
  * are in the opened row.
  */
-export function chipsOf(segment: DraftSegment, memberIds: ReadonlySet<number> = new Set()): string[] {
+export function chipsOf(segment: DraftSegment, memberIds: ReadonlySet<number> = new Set(), hunterId: number | null = null): string[] {
   const state = rowState(segment);
   if (state === "blank" || state === "unresolved") return [];
   const { values } = segment;
@@ -105,7 +103,7 @@ export function chipsOf(segment: DraftSegment, memberIds: ReadonlySet<number> = 
   if (values.cutAtStart) chips.push("cut at start");
   if (values.cutAtEnd) chips.push("cut at end");
   if (values.hasGaps) chips.push("gaps");
-  chips.push(...detailChips(values, hasWork));
+  chips.push(...detailChips(values, hasWork, hunterId));
   chips.push(...whoChips(segment, memberIds));
   return chips;
 }

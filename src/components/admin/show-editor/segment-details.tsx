@@ -13,6 +13,7 @@ import { SegmentWho } from "./segment-who";
 import { VersionChoices } from "./version-choices";
 
 /** A catalogue picker for where the words or the tune come from, with how sure once one is picked. */
+/** Where the words or tune come from; clearing it also clears its hidden "how sure". */
 function SourceWork({ label, value, certainty, onPick, onCertainty }: { label: string; value: EditChoice | null; certainty: string; onPick: (work: EditChoice | null) => void; onCertainty: (v: string) => void }) {
   return (
     <div className="flex flex-col gap-2">
@@ -65,8 +66,8 @@ function WhatItIs({ setKey, segment, name }: DetailProps) {
       <h3 className="text-lg font-semibold">What it is</h3>
       <Choices label="Delivery" options={DELIVERY} value={values.delivery} onChange={(v) => update((d) => setDelivery(d, setKey, segment.key, v))} />
       <TheWork setKey={setKey} segment={segment} />
-      <SourceWork label="Words from" value={values.wordsFrom} certainty={values.wordsFromCertainty} onPick={(work) => set({ wordsFrom: work })} onCertainty={(v) => set({ wordsFromCertainty: v })} />
-      <SourceWork label="Tune from" value={values.tuneFrom} certainty={values.tuneFromCertainty} onPick={(work) => set({ tuneFrom: work })} onCertainty={(v) => set({ tuneFromCertainty: v })} />
+      <SourceWork label="Words from" value={values.wordsFrom} certainty={values.wordsFromCertainty} onPick={(work) => set(work ? { wordsFrom: work } : { wordsFrom: null, wordsFromCertainty: "CONFIRMED" })} onCertainty={(v) => set({ wordsFromCertainty: v })} />
+      <SourceWork label="Tune from" value={values.tuneFrom} certainty={values.tuneFromCertainty} onPick={(work) => set(work ? { tuneFrom: work } : { tuneFrom: null, tuneFromCertainty: "CONFIRMED" })} onCertainty={(v) => set({ tuneFromCertainty: v })} />
       <VersionChoices segment={segment} onChange={set} />
     </section>
   );
