@@ -280,6 +280,10 @@ so that the copy detector finds no new copy.
 | 2.15-c | A private or missing target becomes plain words. | `src/lib/data/text/rewrite.test.ts` → "makes a Markdown link when the answer has a path, and plain words when it has none" | unit |
 | 2.15-d | Broken links are listed for the admin. | — | |
 | 2.15-e | A guide page shows its record's title and its text through the text module. | `tests/e2e/public-site-pages.spec.ts` → "a guide page shows its record's title and its text through the text module" | e2e |
+| 2.15-g | A page text writes and rewrites its backlinks at save (item 144). | `tests/db/page-text.test.ts` → "writes and rewrites the backlinks of a page text at save" | db |
+| 2.15-h | A public page shows its record's page text; `getRecord` returns it. | `tests/db/page-text.test.ts` → "shows the record's page text on the page data, and returns it from getRecord" | db |
+| 2.15-i | "Mentioned in" lists a public record whose page text links here, and never a private one. | `tests/db/page-text.test.ts` → "lists a public record in 'mentioned in', and never a private one" | db |
+| 2.15-j | An undo that restores a record writes again the backlinks of the page texts that linked to it. | `tests/db/page-text.test.ts` → "writes the backlinks again when an undo restores a record that page texts linked to" | db |
 | 2.15-f | The public error page shows no error details and no record data (architecture P22, 6.2). | — | |
 
 ## 2.16 search

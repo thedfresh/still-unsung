@@ -6,10 +6,9 @@ import type { FieldValue, ParsedEdit } from "@/lib/validation/content";
 import { baseSlugOf, followSlug } from "@/lib/data/addresses/follow";
 import { forwardToSurvivor, keepOldPath } from "@/lib/data/addresses/keep-old";
 import { followsSlugRule } from "@/lib/data/addresses/slugs";
-import { rewriteBacklinks } from "@/lib/data/backlinks";
 import { NamedPlaces } from "@/lib/data/changes/place-slugs";
 import { placeSegment } from "@/lib/data/changes/placement";
-import { readDerived, type DerivedLinks } from "@/lib/data/changes/derived";
+import { readDerived, syncBacklinks, type DerivedLinks } from "@/lib/data/changes/derived";
 import { checkRules } from "@/lib/data/rules";
 import { databaseWords } from "@/lib/data/rules/database-words";
 import { linkedCreatorRefusal, linkedSourceRefusal } from "@/lib/data/rules/record-rules";
@@ -126,12 +125,6 @@ export async function findConflicts(tx: Tx, edits: ParsedEdit[]): Promise<Versio
   return conflicts;
 }
 
-/** Item 52: a note or guide page keeps its backlinks in step with its text, in the same transaction. */
-async function syncBacklinks(tx: Tx, type: string, row: Row): Promise<void> {
-  if (type === "Note") await rewriteBacklinks(tx, { fromNoteId: row.id as number }, String(row.body ?? ""));
-  if (type === "GuidePage") await rewriteBacklinks(tx, { fromGuidePageId: row.id as number }, String(row.body ?? ""));
-}
-
 /**
  * Robert Hunter's key never changes, and no other person takes it: the counting rules and the
  * import find him by it (`src/lib/people/hunter.ts`). Every path refuses it: admin, agent and undo.
@@ -172,7 +165,7 @@ async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
   // Rule 8: a new record gets its slug by its rule. Only an undo names a slug: it brings the old one back.
   if (followsSlugRule(edit.type) && !("slug" in values)) await followSlug(tx, edit.type, id, undefined);
   const after = (await readRow(tx, edit.type, id)) ?? JSON.parse(JSON.stringify(created));
-  await syncBacklinks(tx, edit.type, after);
+  await syncBacklinks(tx, edit.type, after, "pageText" in values);
   return { index, op: "create", type: edit.type, id, expectedRev: null, before: null, after };
 }
 
@@ -204,7 +197,7 @@ async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
   // Rule 8: the slug follows the date and label, or the name, when they changed.
   if (slugKind) await followSlug(tx, slugKind, id, baseBefore);
   const after = (await readRow(tx, edit.type, id)) as Row;
-  await syncBacklinks(tx, edit.type, after);
+  await syncBacklinks(tx, edit.type, after, "pageText" in values);
   await keepOldPath(tx, edit.type, id, before.slug, after.slug);
   return { index, op: "update", type: edit.type, id, expectedRev: edit.rev ?? null, before, after };
 }
@@ -289,7 +282,7 @@ async function forwardAddresses(tx: Tx, edit: ParsedEdit, before: Row): Promise<
   }
   const links = await readDerived(tx, id);
   const { paths: addresses, made } = await forwardToSurvivor(tx, edit.type, id, before.slug, edit.mergeInto);
-  return { addresses, ...(made ? { madeAddress: made } : {}), backlinkNotes: links?.backlinkNotes ?? [], backlinkGuidePages: links?.backlinkGuidePages ?? [], mergedInto: edit.mergeInto, ...(links?.entityCreatedAt ? { entityCreatedAt: links.entityCreatedAt } : {}) };
+  return { addresses, ...(made ? { madeAddress: made } : {}), backlinkNotes: links?.backlinkNotes ?? [], backlinkGuidePages: links?.backlinkGuidePages ?? [], backlinkEntities: links?.backlinkEntities ?? [], mergedInto: edit.mergeInto, ...(links?.entityCreatedAt ? { entityCreatedAt: links.entityCreatedAt } : {}) };
 }
 
 type Indexed = Array<[number, ParsedEdit]>;

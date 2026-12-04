@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG, PUBLIC_ENTITY_ROW, visibleWhere } from "@/lib/data/visibility";
+import { ENTITY_FLAG, PAGE_TEXT, PUBLIC_ENTITY_ROW, visibleWhere } from "@/lib/data/visibility";
 import { DATE_PARTS, JOIN, NAMED } from "./selects";
 
 /**
@@ -28,6 +28,7 @@ export function loadPublicWorkRow(db: PrismaClient, slug: string) {
       suiteStructure: true,
       displayVersionId: true,
       updatedAt: true,
+      ...PAGE_TEXT,
       ...DATE,
       workKind: { select: { name: true } },
       writtenForCertainty: true,

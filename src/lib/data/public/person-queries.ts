@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { countedShowWhere } from "@/lib/data/counting";
-import { ENTITY_FLAG, visibleWhere } from "@/lib/data/visibility";
+import { ENTITY_FLAG, PAGE_TEXT, visibleWhere } from "@/lib/data/visibility";
 import { INSTRUMENT_NAMES, JOIN } from "./selects";
 
 /**
@@ -25,7 +25,7 @@ const PERSON_LINE = {
 
 /** The person page's own row, by slug. Null when no public person has the slug. */
 export function loadPublicPersonRow(db: PrismaClient, slug: string) {
-  return db.person.findFirst({ ...JOIN, where: { slug, ...visibleWhere("person") }, select: { ...PERSON_LINE, key: true, updatedAt: true } });
+  return db.person.findFirst({ ...JOIN, where: { slug, ...visibleWhere("person") }, select: { ...PERSON_LINE, ...PAGE_TEXT, key: true, updatedAt: true } });
 }
 
 /** Every public person with a page, for the list. */

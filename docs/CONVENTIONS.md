@@ -557,6 +557,15 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   changed, gone or taken), the page shows the message as a warning, not an error. An applied
   change links to the page of the Changes log that lists it. The page does not apply or discard.
   (test: `tests/db/pending-preview.test.ts`, `tests/e2e/agent-mcp.spec.ts`)
+- **Page text** (item 144, HSA-246). A record's one page text lives on `Entity.pageText`, not in a
+  one-to-one table: every record with an `entities` row has it, and the row already carries the
+  public mark. Its backlinks live on `Backlink.fromEntityId` (exactly one of note, guide page and
+  record, by a SQL check). `writeEdits` rewrites them when a create or update carries `pageText`,
+  through the same `rewriteBacklinks` as a note. An undo of a delete rewrites the page texts that
+  linked to the restored record (`derived.backlinkEntities`). "Mentioned in" lists a public record
+  of a built kind whose page text links here (`loadMentions`, on `visibleWhere`, linked by
+  `pathFor`). Every public record page shows the text at the top through `PublicText`. `getRecord`
+  returns it. (test: `tests/db/page-text.test.ts`)
 - **Backlinks** (item 52, HSA-220). `writeEdits` rewrites a note's or guide page's `Backlink` rows
   on every create and update, in the same transaction, so the admin save, the MCP apply and any
   later undo all write them. A delete needs no step: the rows cascade. `readLinks`

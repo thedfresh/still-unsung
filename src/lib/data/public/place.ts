@@ -121,6 +121,7 @@ async function readPublicPlacePage(slug: string, page: number, db: PrismaClient)
     writtenAbout: buildWrittenAbout(aboutRows),
     mentionedIn: buildMentions(mentionRows),
     links: buildLinks(linkRows),
+    pageText: place.entity.pageText,
     updatedAt: place.updatedAt,
   };
 }

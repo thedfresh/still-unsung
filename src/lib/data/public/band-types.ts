@@ -87,6 +87,8 @@ interface PublicRecordTail {
   writtenAbout: PublicWrittenAbout[];
   mentionedIn: PublicMention[];
   links: PublicOuterLink[];
+  /** The record's page text (Markdown with wikilinks), or null (item 144). */
+  pageText: string | null;
   updatedAt: Date;
 }
 

@@ -297,7 +297,7 @@ model Entity {
   isPublic  Boolean    @default(true)
   /// PUBLIC. Item 144: the record's one page text, Markdown with wikilinks, shown at the top of
   /// its public page before the public notes. Empty: the page has none. It is edited later in the
-  /// shared panel of every editor; its backlinks are not written yet.
+  /// shared panel of every editor; its backlinks are written at save (`Backlink.fromEntityId`).
   pageText  String?
   createdAt DateTime   @default(now())
 
@@ -340,7 +340,8 @@ model Entity {
   referencesTo   Reference[]     @relation("ReferenceTo")
   notes          NoteAttachment[]
   externalIds    ExternalId[]
-  backlinks      Backlink[]
+  backlinks      Backlink[] @relation("BacklinkTo")
+  pageBacklinks  Backlink[] @relation("BacklinkFrom")
   addresses      Address[]
 
   @@index([kind])
@@ -1563,7 +1564,7 @@ model GuidePage {
 }
 
 /// Written at save (item 52): one row per wikilink (toEntityId) or external URL (url) in a
-/// note or guide page. Exactly one of fromNoteId, fromGuidePageId; exactly one of
+/// note, guide page or page text. Exactly one of fromNoteId, fromGuidePageId, fromEntityId; exactly one of
 /// toEntityId, url (SQL checks). Derived: cascades.
 model Backlink {
   id              Int        @id @default(autoincrement())
@@ -1571,14 +1572,18 @@ model Backlink {
   fromNote        Note?      @relation(fields: [fromNoteId], references: [id], onDelete: Cascade)
   fromGuidePageId Int?
   fromGuidePage   GuidePage? @relation(fields: [fromGuidePageId], references: [id], onDelete: Cascade)
+  /// The record whose page text holds the link (`Entity.pageText`).
+  fromEntityId    Int?
+  fromEntity      Entity?    @relation("BacklinkFrom", fields: [fromEntityId], references: [id], onDelete: Cascade)
   toEntityId      Int?
-  toEntity        Entity?    @relation(fields: [toEntityId], references: [id], onDelete: Cascade)
+  toEntity        Entity?    @relation("BacklinkTo", fields: [toEntityId], references: [id], onDelete: Cascade)
   /// An external URL, kept for the later link-rot check.
   url             String?
 
   @@index([toEntityId])
   @@index([fromNoteId])
   @@index([fromGuidePageId])
+  @@index([fromEntityId])
   @@map("backlinks")
 }
 

@@ -1,6 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import type { Row } from "@/lib/changes/labels";
-import { MODEL, modelInfo } from "@/lib/content-access";
+import { MODEL, modelInfo, usesEntityPublicFlag } from "@/lib/content-access";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/roles";
 import type { FieldValue, ParsedEdit } from "@/lib/validation/content";
@@ -196,7 +196,9 @@ async function restoreLinks(tx: Tx, groups: Group[], written: AppliedItem[]): Pr
     if (derived) await restoreDerived(tx, group.id, derived);
   }
   const ids = (type: string) => created.filter((item) => item.type === type).map((item) => item.id);
-  await rewriteTexts(tx, ids("Note"), ids("GuidePage"));
+  // A record's page text names records that may come back later in the same undo.
+  const pageTexts = created.filter((item) => usesEntityPublicFlag(item.type)).map((item) => item.id);
+  await rewriteTexts(tx, ids("Note"), ids("GuidePage"), pageTexts);
 }
 
 /**

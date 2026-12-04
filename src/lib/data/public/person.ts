@@ -132,6 +132,7 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
     writtenAbout: buildWrittenAbout(aboutRows),
     mentionedIn: buildMentions(mentionRows),
     links: buildLinks(linkRows),
+    pageText: person.entity.pageText,
     updatedAt: person.updatedAt,
   };
 }

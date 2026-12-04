@@ -100,6 +100,8 @@ export interface PublicWorkPage {
   versions: PublicVersion[];
   suite: PublicSuite | null;
   partOf: PublicWorkLink[];
+  /** The record's page text (Markdown with wikilinks), or null (item 144). */
+  pageText: string | null;
   updatedAt: Date;
 }
 

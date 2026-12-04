@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG, visibleWhere } from "@/lib/data/visibility";
+import { ENTITY_FLAG, PAGE_TEXT, visibleWhere } from "@/lib/data/visibility";
 import { JOIN, loadShowLines } from "./selects";
 
 /**
@@ -26,7 +26,7 @@ export function loadPublicPlaceRow(db: PrismaClient, slug: string) {
   return db.place.findFirst({
     ...JOIN,
     where: { slug, ...visibleWhere("place") },
-    select: { ...PLACE_LINE, updatedAt: true },
+    select: { ...PLACE_LINE, ...PAGE_TEXT, updatedAt: true },
   });
 }
 

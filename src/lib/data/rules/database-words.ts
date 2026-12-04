@@ -13,7 +13,7 @@ const WORDS: Record<string, string> = {
   credits_one_target_check: "a credit is for exactly one of a work or a version.",
   citations_evidence_check: "a citation names a source, a recording or a contributor.",
   changesets_evidence_check: "a change names its evidence, or says it is own knowledge.",
-  backlinks_one_from_check: "a backlink comes from exactly one note or guide page.",
+  backlinks_one_from_check: "a backlink comes from exactly one note, guide page or page text.",
   backlinks_one_to_check: "a backlink goes to exactly one record or address.",
   passages_motif_key_check: "a motif has a motif key, and only a motif has one.",
   places_parent_not_self_check: "a place cannot sit inside itself.",

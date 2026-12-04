@@ -85,18 +85,45 @@ export function loadWrittenAbout(db: PrismaClient, showId: number) {
   });
 }
 
-/** The public texts that link to the show: public guide pages, and public notes on other public shows. */
+/**
+ * The records with a public page whose page text can link here (item 144). Each kind goes through
+ * `visibleWhere`. A kind with no built page is left out, so a mention never names a record with no page.
+ */
+const PAGE_TEXT_AUTHORS = {
+  OR: [
+    { show: visibleWhere("show") },
+    { work: visibleWhere("work") },
+    { place: visibleWhere("place") },
+    { band: visibleWhere("band") },
+    { person: visibleWhere("person") },
+  ],
+};
+
+/** What a mention needs from the record whose page text links here: its name and slug, by kind. */
+const PAGE_TEXT_AUTHOR_LINE = {
+  select: {
+    id: true,
+    show: { select: SHOW_LINE },
+    work: { select: { title: true, slug: true } },
+    place: { select: { slug: true, names: { where: visibleWhere("placeName"), orderBy: { position: "desc" }, take: 1, select: { name: true } } } },
+    band: { select: { name: true, slug: true } },
+    person: { select: { name: true, slug: true } },
+  },
+} as const;
+
+/** The public texts that link to the record: public guide pages, public notes on other public shows, and the page text of public records. */
 export function loadMentions(db: PrismaClient, showId: number) {
   return db.backlink.findMany({
     ...JOIN,
     where: {
       toEntityId: showId,
-      OR: [{ fromNote: PUBLIC_NOTE }, { fromGuidePage: visibleWhere("guidePage") }],
+      OR: [{ fromNote: PUBLIC_NOTE }, { fromGuidePage: visibleWhere("guidePage") }, { fromEntity: { AND: [PAGE_TEXT_AUTHORS, { id: { not: showId } }] } }],
     },
     orderBy: { id: "asc" },
     select: {
       id: true,
       fromGuidePage: { select: { id: true, title: true, ...ENTITY_FLAG } },
+      fromEntity: PAGE_TEXT_AUTHOR_LINE,
       fromNote: {
         select: {
           ...NOTE_FLAG,

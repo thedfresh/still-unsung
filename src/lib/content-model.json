@@ -3707,6 +3707,13 @@
      "hasDefault": false,
      "fk": "GuidePage"
     },
+    "fromEntityId": {
+     "type": "Int",
+     "required": false,
+     "list": false,
+     "hasDefault": false,
+     "fk": "Entity"
+    },
     "toEntityId": {
      "type": "Int",
      "required": false,
