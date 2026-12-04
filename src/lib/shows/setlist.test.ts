@@ -67,4 +67,10 @@ describe("songNotes", () => {
       "Without Gone Member (probable).",
     ]);
   });
+
+  it("prints the closing full stop of a portion note once (HSA-328)", () => {
+    expect(songNotes(song(1, "A", { extent: "PARTIAL", portionNote: "First verse only." }))).toEqual(["Partial: First verse only."]);
+    expect(songNotes(song(1, "A", { extent: "FRAGMENT", portionNote: "A few bars." }))).toEqual(["A fragment or tease: A few bars. It is not counted as a song."]);
+    expect(songNotes(song(1, "A", { extent: "COMPLETE", portionNote: "Second half." }))).toEqual(["Portion: Second half."]);
+  });
 });

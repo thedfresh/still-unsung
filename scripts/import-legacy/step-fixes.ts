@@ -2,6 +2,13 @@ import type { Ctx } from "./context.ts";
 import { newEntities } from "./context.ts";
 import { personForName } from "./step-works.ts";
 
+/** A seeded source's ID by its list key. Stops the import when the reviewed list names no such source. */
+function sourceOf(ctx: Ctx, key: string, where: string): number {
+  const id = ctx.list.source.get(key);
+  if (id === undefined) throw new Error(`${where}: "${key}" is not a seeded source`);
+  return id;
+}
+
 // Segment fixes the user made from the review lists (reviewed list). Runs after segments exist.
 export async function importSegmentFixes(ctx: Ctx): Promise<void> {
   for (const [performanceId, fix] of ctx.settings.nameFixes.segmentFixes) {
@@ -27,6 +34,17 @@ export async function importSegmentFixes(ctx: Ctx): Promise<void> {
       await ctx.db.segment.update({ where: { id: segmentId }, data: { delivery: fix.delivery } });
       ctx.line("Segment fixes from the review lists (reviewed list)", `${legacyId}: delivery ${fix.delivery}`);
     }
+    // HSA-328: a private curator note on the segment.
+    if (fix.privateNote !== undefined) {
+      ctx.note(segmentId, fix.privateNote, false, `${legacyId}:privateNote`);
+      ctx.line("Segment fixes from the review lists (reviewed list)", `${legacyId}: private note added`);
+    }
+    // HSA-328: a citation on the segment's "played" fact (item 126), to a seeded source.
+    if (fix.playedCitation) {
+      const sourceId = sourceOf(ctx, fix.playedCitation.source, `SEGMENT_FIXES ${performanceId}`);
+      await ctx.db.citation.create({ data: { entityId: segmentId, aspect: "SEGMENT_PLAYED", sourceId, note: fix.playedCitation.note, legacyId: `${legacyId}:playedCitation` } });
+      ctx.line("Segment fixes from the review lists (reviewed list)", `${legacyId}: played cited to ${fix.playedCitation.source}`);
+    }
     // The row leaves every list it was on, except the one a refile names (added there if missing).
     const target = fix.refile ? ctx.proposals.get(fix.refile) : undefined;
     const alreadyThere = target?.some((r) => r.legacyId === legacyId) ?? false;
@@ -37,6 +55,20 @@ export async function importSegmentFixes(ctx: Ctx): Promise<void> {
       rows.splice(0, rows.length, ...rows.filter((r) => r.legacyId !== legacyId));
       if (target && !alreadyThere) for (const row of here) target.push({ ...row, refiledFrom: name });
     }
+  }
+  // HSA-328: a citation on every credit of a work, to a seeded source (after the credits exist).
+  for (const [songId, citation] of ctx.settings.nameFixes.creditCitations) {
+    const workId = ctx.workBySong.get(songId);
+    if (workId === undefined) continue;
+    ctx.useFix("CREDIT_CITATIONS", songId);
+    const sourceId = sourceOf(ctx, citation.source, `CREDIT_CITATIONS ${songId}`);
+    const credits = await ctx.db.credit.findMany({ where: { workId }, orderBy: { id: "asc" }, select: { id: true } });
+    for (const credit of credits) {
+      await ctx.db.citation.create({
+        data: { entityId: credit.id, aspect: "WORK_CREDIT", sourceId, place: citation.place ?? null, note: citation.note ?? null, legacyId: `songs:${songId}:creditCitation:${credit.id}` },
+      });
+    }
+    ctx.line("Credit citations (reviewed list)", `songs:${songId}: ${credits.length} credits cited to ${citation.source}`);
   }
   // Show certainties from list 15 (item 129): the doubt moves to the fact its note names.
   for (const [oldEvent, fix] of ctx.settings.nameFixes.showCertainty) {

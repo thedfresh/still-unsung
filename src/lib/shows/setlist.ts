@@ -97,7 +97,9 @@ const PLAYED: Record<string, string> = {
 };
 
 function extentNotes(segment: PublicSegment): string[] {
-  const portion = segment.portionNote ? `: ${segment.portionNote}` : "";
+  // The footnote adds its own full stop, so the portion note's closing one is dropped.
+  const note = segment.portionNote?.replace(/\.$/, "") ?? "";
+  const portion = note ? `: ${note}` : "";
   switch (segment.extent) {
     case "PARTIAL":
       return [`Partial${portion || ": only part of the song"}.`];
@@ -106,7 +108,7 @@ function extentNotes(segment: PublicSegment): string[] {
     case "ABORTED":
       return [`Aborted: started, then stopped${portion}. It is not counted as a song.`];
     default:
-      return segment.portionNote ? [`Portion: ${segment.portionNote}.`] : [];
+      return note ? [`Portion: ${note}.`] : [];
   }
 }
 
