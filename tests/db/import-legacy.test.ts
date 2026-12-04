@@ -278,14 +278,26 @@ describe("legacy import: shows", () => {
       const beta = await prisma.work.findFirstOrThrow({ where: { legacyId: "songs:2" } });
       expect(byLegacy(segments, "performances:28").workId).toBe(beta.id);
       expect(segments.some((s) => s.legacyId === "performances:29")).toBe(false);
-      const report = await readFile(path.join(outputDir, "report.md"), "utf8");
-      expect(report).toContain("its song was not migrated");
+      const json = JSON.parse(await readFile(path.join(outputDir, "report.json"), "utf8")) as {
+        ledger: Record<string, { dropped: Record<string, unknown[]>; unmapped: Record<string, unknown[]> }>;
+      };
+      // Only the dropped song gives these: its own drop reason, and performance 29 as not mapped.
+      expect(json.ledger.songs.dropped["dropped-song (reviewed list)"].map(String)).toEqual(["24"]);
+      expect(json.ledger.performances.unmapped["its song was not migrated"].map(String)).toContain("29");
     });
 
     it("marks each new export used when applied", async () => {
       const json = JSON.parse(await readFile(path.join(outputDir, "report.json"), "utf8")) as { unmatchedFixes: string[] };
       const mine = json.unmatchedFixes.filter((e) => /^(SEGMENT_REFERENCES|WORK_SINGERS|SEGMENT_VOCALS|SEGMENT_LINEUP|WORK_OTHER_NAMES|WORK_NOTES|DROPPED_SONGS|OUTSIDE_WORKS|SEGMENT_FIXES 28)/.test(e));
-      expect(mine).toEqual([]);
+      // The three entries whose only item is skipped are the ones left over.
+      expect(mine.sort()).toEqual(["SEGMENT_LINEUP 28", "SEGMENT_REFERENCES 9", "SEGMENT_VOCALS 28"]);
+    });
+
+    it("an entry whose only item is skipped matches nothing, and is in the report", async () => {
+      const json = JSON.parse(await readFile(path.join(outputDir, "report.json"), "utf8")) as { unmatchedFixes: string[] };
+      for (const key of ["SEGMENT_REFERENCES 9", "SEGMENT_LINEUP 28", "SEGMENT_VOCALS 28"]) expect(json.unmatchedFixes).toContain(key);
+      const report = await readFile(path.join(outputDir, "report.md"), "utf8");
+      expect(report).toContain("Reviewed fixes that matched nothing");
     });
   });
 

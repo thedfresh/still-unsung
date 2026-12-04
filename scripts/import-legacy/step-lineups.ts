@@ -343,7 +343,6 @@ async function importSegmentLineupFixes(ctx: Ctx, entryOf: Map<string, number>, 
   for (const [performanceId, entries] of ctx.settings.nameFixes.segmentLineup) {
     const segmentId = ctx.segmentByPerformance.get(performanceId);
     if (segmentId === undefined) continue;
-    ctx.useFix("SEGMENT_LINEUP", performanceId);
     for (const [index, entry] of entries.entries()) {
       const legacyId = `performances:${performanceId}:lineup:${index + 1}`;
       const personId = ctx.personByMusician.get(entry.musician);
@@ -352,6 +351,8 @@ async function importSegmentLineupFixes(ctx: Ctx, entryOf: Map<string, number>, 
         ctx.line("Segment lineup entries not made (reviewed list)", `${legacyId}: ${!personId ? `musician ${entry.musician} is unknown or not migrated` : "an instrument was not migrated"}`);
         continue;
       }
+      // The entry counts as used only when one of its items is applied.
+      ctx.useFix("SEGMENT_LINEUP", performanceId);
       const key = `${segmentId}:${personId}`;
       const existing = entryOf.get(key);
       const waiting = pending.get(key);
@@ -381,17 +382,16 @@ async function importVocals(ctx: Ctx): Promise<void> {
     const performance = performances.find((row) => Number(row.id) === performanceId) as Row;
     return Number((sets.get(Number(performance.set_id)) as Row).event_id);
   };
-  const add = (performanceId: number, musicianId: number | null, role: VocalRole, legacyId: string, createdAt: Date | null): boolean => {
+  const add = (performanceId: number, musicianId: number | null, role: VocalRole, legacyId: string, createdAt: Date | null): "added" | "duplicate" | "skipped" => {
     const segmentId = ctx.segmentByPerformance.get(performanceId);
-    if (segmentId === undefined) return false;
+    if (segmentId === undefined) return "skipped";
     const mapped = musicianId === null ? null : ctx.personByMusician.get(musicianId);
-    if (mapped === undefined) return false;
+    if (mapped === undefined) return "skipped";
     const key = `${segmentId}:${mapped}:${role}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      wanted.push({ segmentId, personId: mapped, role, legacyId, eventOld: eventOfPerformance(performanceId), createdAt });
-    }
-    return true;
+    if (seen.has(key)) return "duplicate";
+    seen.add(key);
+    wanted.push({ segmentId, personId: mapped, role, legacyId, eventOld: eventOfPerformance(performanceId), createdAt });
+    return "added";
   };
   for (const row of performances) {
     const lead = num(row, "lead_vocals_id");
@@ -406,7 +406,7 @@ async function importVocals(ctx: Ctx): Promise<void> {
         // The script does not guess a role: the row is listed, with its role text.
         ctx.tally.notMapped("performance_vocalists", row.id, "the vocal role text names no single role");
         ctx.line("Unknown vocal role text", `performance_vocalists:${row.id}: "${str(row, "vocal_role") ?? ""}"`);
-      } else if (add(performanceId, num(row, "musician_id"), role, `performance_vocalists:${row.id}`, dateOf(row, "created_at"))) {
+      } else if (add(performanceId, num(row, "musician_id"), role, `performance_vocalists:${row.id}`, dateOf(row, "created_at")) !== "skipped") {
         ctx.tally.mapped("performance_vocalists", row.id);
       } else ctx.tally.notMapped("performance_vocalists", row.id, "its performance or musician was not migrated");
     }
@@ -414,10 +414,13 @@ async function importVocals(ctx: Ctx): Promise<void> {
   // HSA-330: vocal entries the reviewed list adds; `add` dedupes them with the old ones.
   for (const [performanceId, entries] of ctx.settings.nameFixes.segmentVocals) {
     if (!ctx.segmentByPerformance.has(performanceId)) continue;
-    ctx.useFix("SEGMENT_VOCALS", performanceId);
     for (const [index, entry] of entries.entries()) {
       const legacyId = `performances:${performanceId}:vocal:${index + 1}`;
-      if (add(performanceId, entry.musician, entry.role, legacyId, null)) ctx.line("Vocal entries added (reviewed list)", `${legacyId}: musician ${entry.musician}, ${entry.role}`);
+      const result = add(performanceId, entry.musician, entry.role, legacyId, null);
+      // The entry counts as used when its person and segment exist, even if the old data had the vocal.
+      if (result !== "skipped") ctx.useFix("SEGMENT_VOCALS", performanceId);
+      if (result === "added") ctx.line("Vocal entries added (reviewed list)", `${legacyId}: musician ${entry.musician}, ${entry.role}`);
+      else if (result === "duplicate") ctx.line("Vocal entries already there (reviewed list)", `${legacyId}: musician ${entry.musician}, ${entry.role}`);
       else ctx.line("Vocal entries not made (reviewed list)", `${legacyId}: musician ${entry.musician} was not migrated`);
     }
   }

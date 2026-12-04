@@ -18,7 +18,6 @@ async function importSegmentReferences(ctx: Ctx): Promise<void> {
   for (const [performanceId, references] of ctx.settings.nameFixes.segmentReferences) {
     const segmentId = ctx.segmentByPerformance.get(performanceId);
     if (segmentId === undefined) continue;
-    ctx.useFix("SEGMENT_REFERENCES", performanceId);
     for (const [index, reference] of references.entries()) {
       const legacyId = `performances:${performanceId}:reference:${index + 1}`;
       let target: string;
@@ -38,6 +37,8 @@ async function importSegmentReferences(ctx: Ctx): Promise<void> {
         ctx.line("Segment references to works not migrated (reviewed list)", `${legacyId}: ${target}`);
         continue;
       }
+      // The entry counts as used only when one of its references is applied.
+      ctx.useFix("SEGMENT_REFERENCES", performanceId);
       wanted.push({ fromId: segmentId, toId, kind: reference.kind, legacyId });
       ctx.line("Segment references (reviewed list)", `${legacyId}: ${reference.kind} ${target}`);
     }

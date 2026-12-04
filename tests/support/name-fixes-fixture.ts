@@ -79,14 +79,17 @@ export const TEST_NAME_FIXES = nameFixesFrom({
   // HSA-330: one entry for each new rule. Performance 25 gets three references; 8 has an old lead
   // vocal (musician 4) that the first entry repeats; 26 gets two new vocals; performance 27 has an
   // old entry for musician 5 (guitar) and none for musician 4. Song 1 has the old singer musician 4; song 24 is dropped.
-  SEGMENT_REFERENCES: new Map([[25, [{ kind: "quotes" as const, song: 1 }, { kind: "alludes to" as const, work: "ode" }, { kind: "alludes to" as const, suite: "Eagle Mall" }]]]),
+  // Entries whose only item is skipped (a target, musician or instrument not migrated): performances 9 and 28 exist.
+  SEGMENT_REFERENCES: new Map([[9, [{ kind: "quotes" as const, song: 24 }]], [25, [{ kind: "quotes" as const, song: 1 }, { kind: "alludes to" as const, work: "ode" }, { kind: "alludes to" as const, suite: "Eagle Mall" }]]]),
   WORK_SINGERS: new Map([[1, ["Test Bassist", "Test Singer"]]]),
   SEGMENT_VOCALS: new Map([
     [8, [{ musician: 4, role: "LEAD" as const }, { musician: 2, role: "HARMONY" as const }]],
     [26, [{ musician: 2, role: "LEAD" as const }, { musician: 4, role: "BACKING" as const }]],
+    [28, [{ musician: 999, role: "LEAD" as const }]],
   ]),
   SEGMENT_LINEUP: new Map([
     [27, [{ musician: 4, instruments: [1, 2] }, { musician: 5, instruments: [2] }]],
+    [28, [{ musician: 999, instruments: [1] }]],
   ]),
   WORK_OTHER_NAMES: new Map([[2, ["Beta Alt", "Beta Extra"]]]),
   WORK_NOTES: new Map([[3, { body: "A note from the review.", isPublic: true }]]),
