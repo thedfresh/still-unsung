@@ -15,6 +15,13 @@ function sourceOf(ctx: Ctx, key: string, where: string): number {
  */
 async function importSegmentReferences(ctx: Ctx): Promise<void> {
   const wanted: Array<{ fromId: number; toId: number; kind: string; legacyId: string }> = [];
+  // A reference the segment has already (same from, to and kind) is not written again.
+  const kindNames = new Map([...ctx.list.referenceKind].map(([name, id]) => [id, name]));
+  const fromIds = [...ctx.settings.nameFixes.segmentReferences.keys()].flatMap((id) => ctx.segmentByPerformance.get(id) ?? []);
+  const have = new Set(
+    (await ctx.db.reference.findMany({ where: { fromId: { in: fromIds } }, select: { fromId: true, toId: true, referenceKindId: true } }))
+      .map((r) => `${r.fromId}:${r.toId}:${kindNames.get(r.referenceKindId)}`),
+  );
   for (const [performanceId, references] of ctx.settings.nameFixes.segmentReferences) {
     const segmentId = ctx.segmentByPerformance.get(performanceId);
     if (segmentId === undefined) continue;
@@ -37,8 +44,14 @@ async function importSegmentReferences(ctx: Ctx): Promise<void> {
         ctx.line("Segment references to works not migrated (reviewed list)", `${legacyId}: ${target}`);
         continue;
       }
-      // The entry counts as used only when one of its references is applied.
+      // The entry counts as used only when one of its references is applied or is already there.
       ctx.useFix("SEGMENT_REFERENCES", performanceId);
+      const key = `${segmentId}:${toId}:${reference.kind}`;
+      if (have.has(key)) {
+        ctx.line("Segment references already there (reviewed list)", `${legacyId}: ${reference.kind} ${target}`);
+        continue;
+      }
+      have.add(key);
       wanted.push({ fromId: segmentId, toId, kind: reference.kind, legacyId });
       ctx.line("Segment references (reviewed list)", `${legacyId}: ${reference.kind} ${target}`);
     }

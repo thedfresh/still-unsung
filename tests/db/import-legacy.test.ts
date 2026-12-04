@@ -297,7 +297,9 @@ describe("legacy import: shows", () => {
       const json = JSON.parse(await readFile(path.join(outputDir, "report.json"), "utf8")) as { unmatchedFixes: string[] };
       for (const key of ["SEGMENT_REFERENCES 9", "SEGMENT_LINEUP 28", "SEGMENT_VOCALS 28"]) expect(json.unmatchedFixes).toContain(key);
       const report = await readFile(path.join(outputDir, "report.md"), "utf8");
-      expect(report).toContain("Reviewed fixes that matched nothing");
+      for (const key of ["SEGMENT_REFERENCES 9", "SEGMENT_LINEUP 28", "SEGMENT_VOCALS 28"]) expect(report).toContain(`- ${key}`);
+      // The repeated reference is logged, not written again.
+      expect(report).toContain("Segment references already there (reviewed list)");
     });
   });
 

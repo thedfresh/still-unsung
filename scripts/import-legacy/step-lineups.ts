@@ -340,6 +340,11 @@ async function importSegmentLineupFixes(ctx: Ctx, entryOf: Map<string, number>, 
     for (const instrumentId of instruments) pairs.set(`${lineupEntryId}:${instrumentId}`, { lineupEntryId, instrumentId });
   };
   const pending = new Map<string, (typeof created)[number]>();
+  // Instruments the old entries have already (written before this step).
+  const oldPairs = new Set(
+    (await ctx.db.lineupInstrument.findMany({ where: { lineupEntryId: { in: [...entryOf.values()] } }, select: { lineupEntryId: true, instrumentId: true } }))
+      .map((p) => `${p.lineupEntryId}:${p.instrumentId}`),
+  );
   for (const [performanceId, entries] of ctx.settings.nameFixes.segmentLineup) {
     const segmentId = ctx.segmentByPerformance.get(performanceId);
     if (segmentId === undefined) continue;
@@ -356,15 +361,19 @@ async function importSegmentLineupFixes(ctx: Ctx, entryOf: Map<string, number>, 
       const key = `${segmentId}:${personId}`;
       const existing = entryOf.get(key);
       const waiting = pending.get(key);
-      if (existing !== undefined) addInstruments(existing, instruments);
-      else if (waiting) waiting.instruments.push(...instruments);
+      let added = instruments.length;
+      if (existing !== undefined) {
+        added = instruments.filter((instrumentId) => !pairs.has(`${existing}:${instrumentId}`) && !oldPairs.has(`${existing}:${instrumentId}`)).length;
+        addInstruments(existing, instruments);
+      } else if (waiting) waiting.instruments.push(...instruments);
       else {
         const made = { segmentId, personId, legacyId, instruments };
         pending.set(key, made);
         created.push(made);
         present.add(key);
       }
-      ctx.line("Segment lineup entries (reviewed list)", `${legacyId}: person ${personId}, ${instruments.length} instrument(s)${existing !== undefined ? ", added to an entry the old data has" : ""}`);
+      if (existing !== undefined && added === 0) ctx.line("Segment lineup entries already there (reviewed list)", `${legacyId}: person ${personId}, the old entry has every instrument`);
+      else ctx.line("Segment lineup entries (reviewed list)", `${legacyId}: person ${personId}, ${added} instrument(s)${existing !== undefined ? ", added to an entry the old data has" : ""}`);
     }
   }
   const ids = await writeLineupEntries(ctx, created, (item) => ({ segmentId: item.segmentId, personId: item.personId, legacyId: item.legacyId }));

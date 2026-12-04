@@ -80,7 +80,7 @@ export const TEST_NAME_FIXES = nameFixesFrom({
   // vocal (musician 4) that the first entry repeats; 26 gets two new vocals; performance 27 has an
   // old entry for musician 5 (guitar) and none for musician 4. Song 1 has the old singer musician 4; song 24 is dropped.
   // Entries whose only item is skipped (a target, musician or instrument not migrated): performances 9 and 28 exist.
-  SEGMENT_REFERENCES: new Map([[9, [{ kind: "quotes" as const, song: 24 }]], [25, [{ kind: "quotes" as const, song: 1 }, { kind: "alludes to" as const, work: "ode" }, { kind: "alludes to" as const, suite: "Eagle Mall" }]]]),
+  SEGMENT_REFERENCES: new Map([[9, [{ kind: "quotes" as const, song: 24 }]], [25, [{ kind: "quotes" as const, song: 1 }, { kind: "alludes to" as const, work: "ode" }, { kind: "alludes to" as const, suite: "Eagle Mall" }, { kind: "quotes" as const, song: 1 }]]]),
   WORK_SINGERS: new Map([[1, ["Test Bassist", "Test Singer"]]]),
   SEGMENT_VOCALS: new Map([
     [8, [{ musician: 4, role: "LEAD" as const }, { musician: 2, role: "HARMONY" as const }]],
