@@ -1,7 +1,8 @@
 import type { Scope } from "./types";
 
 /** One record a save wrote, as `writeEdits` keeps it. */
-interface Written {
+export interface Written {
+  op: string;
   type: string;
   id: number;
   before: Record<string, unknown> | null;

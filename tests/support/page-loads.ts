@@ -75,15 +75,15 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
   const dated = plan.shows.find((s) => s.isPublic && s.month !== null && s.day !== null)!;
   const today = monthDayText({ month: dated.month!, day: dated.day! });
 
-  const showPage = async (slug: string, view: "show" | "details" | "sources") => {
+  const showPage = async (slug: string, view: "compact" | "complete" | "sources") => {
     const show = await getPublicShow(slug, db);
     if (!show) return null;
     const [adjacent, details, gaps, sources, talk] = await Promise.all([
       getAdjacentPublicShows(show.id, db),
-      view === "show" ? null : getPublicSegmentDetails(show.sets, db),
-      view === "show" ? null : getPublicShowGaps(show.id, db),
+      view === "compact" ? null : getPublicSegmentDetails(show.sets, db),
+      view === "compact" ? null : getPublicShowGaps(show.id, db),
       view === "sources" ? getPublicShowSources(show, db) : null,
-      view === "show" ? getPublicTalkWords(show.sets, db) : null,
+      view === "compact" ? getPublicTalkWords(show.sets, db) : null,
     ]);
     return { show, adjacent, details, gaps, sources, talk: talk ? [...talk.values()] : null };
   };
@@ -120,11 +120,11 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Show list, filtered by a band group", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, band: ["ad-hoc"] }, db) },
     { name: "Show list, filtered by a person", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, who: plan.people[person].name }, db) },
     { name: "Year page (1980)", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, date: "1980" }, db) },
-    { name: `Show page, Show view (${shows[0][1]} segments)`, kind: "record", load: () => showPage(biggestShow.slug, "show") },
-    { name: "Show page, Show view (typical)", kind: "record", load: () => showPage(typicalShow.slug, "show") },
-    { name: "Show page, Details view", kind: "record", load: () => showPage(biggestShow.slug, "details") },
+    { name: `Show page, Compact view (${shows[0][1]} segments)`, kind: "record", load: () => showPage(biggestShow.slug, "compact") },
+    { name: "Show page, Compact view (typical)", kind: "record", load: () => showPage(typicalShow.slug, "compact") },
+    { name: "Show page, Complete view", kind: "record", load: () => showPage(biggestShow.slug, "complete") },
     { name: "Show page, Sources view", kind: "record", load: () => showPage(biggestShow.slug, "sources") },
-    { name: "Show page, year-only show", kind: "record", load: () => showPage(yearOnlyShow.slug, "show") },
+    { name: "Show page, year-only show", kind: "record", load: () => showPage(yearOnlyShow.slug, "compact") },
     { name: "Song list", kind: "pass", load: () => listPublicSongs(songs, db) },
     { name: "Song list, searched for the leak text", kind: "pass", load: () => listPublicSongs(parseQuery(songListParamsSchema, { q: LEAK_MARK }), db) },
     { name: `Song page, most played (${works[0][1]} segments)`, kind: "record", load: () => workPage(busiestWork) },
