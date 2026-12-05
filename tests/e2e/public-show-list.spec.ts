@@ -1,13 +1,6 @@
-import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "../support/e2e";
+import { expect, test } from "../support/e2e";
+import { checkPage } from "../support/public-page";
 import { seedShowList } from "../support/public-show-list-seed";
-
-const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-
-async function noSidewaysScroll(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
-}
 
 // Each test runs at phone, tablet and desktop widths (the projects in playwright.config.ts).
 // Other tests write shows too, so each test filters to its own invented place, names or year.
@@ -26,8 +19,9 @@ test.describe("public show lists", () => {
     await expect(page.getByText(`The archive records 5 shows in ${year}.`)).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: `May ${year}` }).getByRole("link")).toHaveAttribute("href", `/shows/${year}-05`);
     await expect(page.getByRole("link", { name: `‹ ${year - 1}` })).toHaveAttribute("href", `/shows/${year - 1}`);
-    expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
-    await noSidewaysScroll(page);
+    // The breadcrumb leads back to the shows index.
+    await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Shows" })).toHaveAttribute("href", "/shows");
+    await checkPage(page, `/shows/${year}`);
 
     // The band filter is the six groups; a chosen view is not indexed.
     await page.goto(`/shows/${year}?band=guest-appearances`);
@@ -41,8 +35,7 @@ test.describe("public show lists", () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex, follow/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Shows in May ${year}`);
     await expect(page.getByText(`The archive records 2 shows in May ${year}.`)).toBeVisible();
-    expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
-    await noSidewaysScroll(page);
+    await checkPage(page, `/shows/${year}-05`);
 
     // The old addresses answer with one permanent redirect; a typed date on the list goes to its page (A2.3).
     const olds: [string, string][] = [
@@ -69,8 +62,7 @@ test.describe("public show lists", () => {
     await expect(page.getByRole("link", { name: /^Solo \(\d+\)$/ })).toBeVisible();
     await expect(page.getByRole("link", { name: /^Guest Appearances \(\d+\)$/ })).toBeVisible();
     await expect(page.getByRole("link", { name: String(fixture.year), exact: true })).toHaveAttribute("href", `/shows/${fixture.year}`);
-    expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
-    await noSidewaysScroll(page);
+    await checkPage(page, "/shows");
     // With a group chosen the index is a view of it, not indexed; with a text filter it is the filtered list.
     await page.goto("/shows?band=guest-appearances");
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);

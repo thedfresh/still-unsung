@@ -539,6 +539,12 @@ browser smoke rows for the band, person, place and song pages load it.
 | 4.0-k | No file in `src/` uses the default serif utility; headings use `font-display` only (HSA-377). | `src/app/band-colors.test.ts` → "is never used through the default serif utility in src/" | unit |
 | 4.0-l | The heading serif loads from the app's own origin, at 1440 px and 390 px (HSA-377). | `tests/e2e/public-theme.spec.ts` → "loads the heading serif from the app's own origin at ${width} px" | e2e |
 | 4.0-m | Stage talk and words as heard render in the sans (HSA-377). | `tests/e2e/public-theme.spec.ts` → "stage talk and words as heard are in the sans at ${width} px" | e2e |
+| 4.0-n | At 1440 px the header shows the logo (a link home), the menu and the wide search box; every image has its size set, and no image or font comes from another host (HSA-380). | `tests/e2e/public-frame.spec.ts` → "at 1440 px the header shows the logo, the menu and the wide search box; images and fonts are the app's own" | e2e |
+| 4.0-o | Below 1024 px the menu button opens the same links; Escape closes the menu and puts focus back on the button (HSA-380). | `tests/e2e/public-frame.spec.ts` → "at 390 px the menu button opens the same links, and Escape closes the menu and returns focus" | e2e |
+| 4.0-p | The menu marks the page you are on and the pages under it, never a page whose address only starts the same (HSA-380). | `src/components/ui/site-nav.test.tsx` → "marks the page you are on, and a page under it, but not a page that only starts the same" | component |
+| 4.0-q | The header box suggests as you type and Enter opens the results page (HSA-380). | `tests/e2e/search.spec.ts` → "the header box suggests as you type, Escape closes the list, and Enter opens the results page (HSA-380)" | e2e |
+| 4.0-r | Under 640 px a data table's rows become blocks, each cell labelled with its column (HSA-380). | `src/components/ui/shared-parts.test.tsx` → "has a caption, one header per column, and labels each cell for the stacked phone layout" | component |
+| 4.0-s | Public pages pass axe and have no sideways scroll at 1440 px and 390 px (`checkPage`, HSA-380). | `tests/e2e/public-frame.spec.ts` → "the home page, the shows and songs lists and the about page pass checkPage at both widths" | e2e |
 
 ## 4.1 Work editor (HSA-312)
 
