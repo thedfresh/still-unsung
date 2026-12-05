@@ -110,6 +110,16 @@ export function dateInWords(row: DateParts): string {
   return `${first}${rest.length ? ` (${rest.join("; ")})` : ""}${certaintyNote(row.dateCertainty)}`;
 }
 
+/**
+ * A stored `@db.Date` value as a plain `YYYY-MM-DD` date. The value is a Date, or the ISO string
+ * that a stored change keeps (`2026-12-05T00:00:00.000Z`). Null when it is not a date.
+ */
+export function storedDateText(value: unknown): string | null {
+  const date = value instanceof Date ? value : typeof value === "string" ? new Date(value) : null;
+  if (date === null || Number.isNaN(date.getTime())) return null;
+  return isoOf(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
+}
+
 /** A date for a one-line label: the ISO date as far as it is known, or "date not known". */
 export function shortDate(row: Parts & { dateAsWritten: string | null }): string {
   return isoOf(row.dateYear, row.dateMonth, row.dateDay) ?? row.dateAsWritten ?? "date not known";

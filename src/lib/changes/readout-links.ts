@@ -43,7 +43,7 @@ export function pushAddress(fields: ReadoutField[], type: string, from: unknown,
   const was = addressOf(type, typeof from === "string" ? from : null);
   if (!now && !was) return false;
   if (!was) fields.push({ name: "address", value: now as string });
-  else fields.push({ name: "address", was: `${was} (forwards to the new address)`, now: now ?? "none", overwrite: true });
+  else fields.push({ name: "address", value: `${was} (forwards to the new address) → ${now ?? "none"}`, overwrite: true });
   return true;
 }
 

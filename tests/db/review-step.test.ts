@@ -26,7 +26,7 @@ afterAll(async () => {
 /** Every card as the admin reads it: its group, what happens, the record and each field. */
 const cardsOf = (readout: Readout) =>
   readout.groups.flatMap((group) =>
-    group.cards.map((card) => ({ group: group.heading, action: card.action, title: card.title, fields: card.fields.map(({ name, value, was, now }) => ({ name, value, was, now })) })),
+    group.cards.map((card) => ({ group: group.heading, action: card.action, title: card.title, fields: card.fields.map(({ name, value, note }) => ({ name, value, note })) })),
   );
 
 describe("the review step (HSA-310)", () => {
@@ -39,7 +39,7 @@ describe("the review step (HSA-310)", () => {
     const review = await previewAdminChanges({ edits, evidence: { ownKnowledge: true }, draft: ref }, async () => admin);
     if (review.status !== "preview") throw new Error(`no preview: ${JSON.stringify(review)}`);
     const address = cardsOf(review.readout).flatMap((card) => card.fields).find((field) => field.name === "address");
-    expect(address).toMatchObject({ was: expect.stringContaining("1980-02-04"), now: expect.stringContaining("1980-02-05") });
+    expect(address?.value).toMatch(/1980-02-04 \(forwards to the new address\) → .*1980-02-05/);
     expect((await db.show.findUniqueOrThrow({ where: { id: showId } })).dateDay).toBe(4);
 
     const saved = await applyAdminPreview({ token: review.token, draft: ref }, async () => admin);
@@ -48,6 +48,27 @@ describe("the review step (HSA-310)", () => {
     expect(applied?.counts).toBe(review.readout.counts);
     expect(cardsOf(applied?.readoutData as Readout)).toEqual(cardsOf(review.readout));
     expect(await loadDraft(admin, ref)).toBeNull();
+  });
+});
+
+describe("the change log words a show's time (HSA-363)", () => {
+  it("reads an added time as 20:00 and a lowered certainty on one marked line, each said once", async () => {
+    const showId = await addShow({ slug: "1980-05-06", year: 1980, month: 5, day: 6 });
+    const edits = [{ op: "update", type: "Show", id: showId, rev: 1, fields: { scheduledTime: "20:00", scheduledTimeCertainty: "PROBABLE" } }];
+    const saved = await saveAdminChanges({ edits, evidence: { ownKnowledge: true } }, async () => admin);
+    if (saved.status !== "saved") throw new Error(`not saved: ${JSON.stringify(saved)}`);
+
+    const change = (await listChangesets()).changes.find((row) => row.id === saved.changesetId);
+    expect(change?.counts).toBe("Changed 1 show.");
+    expect(change?.readoutData.unusual).toEqual([]);
+    const [group] = change?.readoutData.groups ?? [];
+    expect(group.cards).toHaveLength(1);
+    expect(group.cards[0].title).toBe("");
+    const text = change?.readout ?? "";
+    expect(text).toContain("\n  scheduled time: added 20:00\n");
+    expect(text).toContain("\n  scheduled time certainty: confirmed → probable  (not confirmed)");
+    expect(text).not.toContain("1970-01-01");
+    expect(text.split("Changed 1 show.")).toHaveLength(2);
   });
 });
 
@@ -77,7 +98,7 @@ describe("drafts and address changes keep unsaved work (HSA-323)", () => {
 
     const result = await saveAdminChanges({ edits, evidence: { ownKnowledge: true }, draft: ref }, async () => admin);
     if (result.status !== "preview") throw new Error(`no preview: ${JSON.stringify(result)}`);
-    expect(cardsOf(result.readout).flatMap((card) => card.fields).find((field) => field.name === "address")).toMatchObject({ now: expect.stringContaining("1980-04-02") });
+    expect(cardsOf(result.readout).flatMap((card) => card.fields).find((field) => field.name === "address")?.value).toContain("1980-04-02");
     expect((await db.show.findUniqueOrThrow({ where: { id: showId } })).dateDay).toBe(1);
     expect(await loadDraft(admin, ref)).not.toBeNull();
 

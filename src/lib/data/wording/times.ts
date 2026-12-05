@@ -27,6 +27,15 @@ export function clockText(time: Date): string {
 }
 
 /**
+ * A stored `@db.Time` value as `clockText` words it. The value is a Date, or the ISO string that a
+ * stored change keeps (`1970-01-01T20:00:00.000Z`). Null when it is not a time.
+ */
+export function storedTimeText(value: unknown): string | null {
+  const time = value instanceof Date ? value : typeof value === "string" ? new Date(value) : null;
+  return time === null || Number.isNaN(time.getTime()) ? null : clockText(time);
+}
+
+/**
  * The time of a show as a page prints it (item 95): the time only when it is confirmed, else the
  * label as the source states it ("Early"), else nothing. A label's default time is "possible", so
  * it never shows: it only sorts the show.

@@ -47,7 +47,7 @@ describe("preview and apply", () => {
     });
     expect(preview.warnings).toEqual([]);
     expect(preview.token).toMatch(/^suprev_/);
-    expect(formatPreview(preview)).toContain("time label: “Late”");
+    expect(formatPreview(preview)).toContain("time label: added “Late”");
     expect((await db.show.findUniqueOrThrow({ where: { id: show.id } })).timeLabel).toBeNull();
 
     const result = await applyChanges(agentId, preview.token as string);

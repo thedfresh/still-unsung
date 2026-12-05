@@ -1,4 +1,6 @@
 import { AGENT_FORBIDDEN_FIELDS, modelInfo } from "@/lib/content-access";
+import { storedDateText } from "@/lib/data/wording/dates";
+import { storedTimeText } from "@/lib/data/wording/times";
 import { isPrivateField } from "@/lib/visibility/private-fields";
 
 export type Row = Record<string, unknown>;
@@ -87,6 +89,20 @@ export function showValue(value: unknown, full = false, max = 200): string {
   if (typeof value === "string" && value in PLAIN_VALUES) return PLAIN_VALUES[value];
   if (typeof value === "string") return `“${full ? value : cutText(value, max)}”`;
   return String(value);
+}
+
+/**
+ * The value of one field of a record as plain text: the one wording of a change's value, for the
+ * change log, the review, the MCP preview and undo. The column type in the schema decides: a
+ * `@db.Time` column reads as a clock time (`20:00`), a `@db.Date` column as a date
+ * (`2026-12-05`). An all-capitals enum value reads as words: `CO_BILL` is `co bill`.
+ */
+export function fieldValueText(type: string, field: string, value: unknown, max = 200): string {
+  const dbType = modelInfo(type)?.fields[field]?.dbType;
+  const stored = dbType === "Time" ? storedTimeText(value) : dbType === "Date" ? storedDateText(value) : null;
+  if (stored !== null) return stored;
+  if (typeof value === "string" && !(value in PLAIN_VALUES) && /^[A-Z][A-Z0-9_]+$/.test(value)) return value.toLowerCase().replace(/_/g, " ");
+  return showValue(value, false, max);
 }
 
 /**

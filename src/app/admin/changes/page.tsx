@@ -5,11 +5,15 @@ import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
 import { CARD, ReadoutView } from "@/components/admin/readout-view";
 import { ButtonLink, TextLink } from "@/components/admin/ui/components";
 import { CHANGES_PAGE_SIZE, listChangesets, type ChangesetRow } from "@/lib/data/changes/list";
+import { adminHref } from "@/lib/record-links";
 
 export const metadata = { title: "Changes" };
 
 function Change({ change }: { change: ChangesetRow }) {
   const when = change.appliedAt ? change.appliedAt.toISOString().slice(0, 16).replace("T", " ") : "not applied";
+  // A show that heads a group of the readout links from its heading already: list only the others.
+  const headed = new Set(change.readoutData.groups.map((group) => group.href));
+  const shows = change.shows.filter((show) => !headed.has(adminHref("Show", show.id) ?? undefined));
   return (
     <li id={`change-${change.id}`} className={CARD}>
       <details>
@@ -17,10 +21,10 @@ function Change({ change }: { change: ChangesetRow }) {
           {change.status === "UNDONE" ? "Undone. " : ""}
           {change.counts} By {change.userEmail ?? "unknown"} ({change.userRole}). Evidence: {change.evidence}. {when} UTC.
         </summary>
-        {change.shows.length > 0 ? (
+        {shows.length > 0 ? (
           <p className="mt-3">
             Shows:{" "}
-            {change.shows.map((show, index) => (
+            {shows.map((show, index) => (
               <span key={show.id}>
                 {index > 0 ? ", " : ""}
                 <Link href={`/admin/shows/${show.id}`} className="font-semibold text-gold-darker underline">
@@ -30,7 +34,8 @@ function Change({ change }: { change: ChangesetRow }) {
             ))}
           </p>
         ) : null}
-        <ReadoutView readout={change.readoutData} />
+        {/* The summary line above says the counts: the readout does not say them again. */}
+        <ReadoutView readout={change.readoutData} counts={false} />
         {change.undoesId !== null ? <p className="mt-3">This change undid change {change.undoesId}.</p> : null}
         {change.status === "UNDONE" ? <p className="mt-3">This change was undone.</p> : null}
         {change.status === "APPLIED" ? (

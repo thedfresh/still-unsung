@@ -98,9 +98,9 @@ export async function saveAdminChanges(input: SaveInput, getUser: GetUser = requ
   return finishApply(made.user, await applyChanges(made.user, made.token), input.draft, input.remainder);
 }
 
-/** True when a card moves a record from one address to another (the readout's address line, with a `was`). */
+/** True when a card moves a record from one address to another (the readout's address line, marked as an overwrite). */
 function changesAddress(readout: Readout): boolean {
-  return readout.groups.some((group) => group.cards.some((card) => card.fields.some((field) => field.name === "address" && field.was !== undefined)));
+  return readout.groups.some((group) => group.cards.some((card) => card.fields.some((field) => field.name === "address" && field.overwrite === true)));
 }
 
 /** Who may save. Tests pass a fixed user; the default reads the request. */
