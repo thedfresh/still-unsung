@@ -35,6 +35,10 @@ export interface CitationRow extends Stored {
   target: string;
   targetLabel: string;
   place: string;
+  /** The date it was cited, `YYYY-MM-DD`, or empty (HSA-355). */
+  citedOn: string;
+  /** PRIVATE: a short excerpt, the sentence as written (HSA-355). */
+  excerpt: string;
   note: string;
 }
 

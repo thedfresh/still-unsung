@@ -9,29 +9,53 @@ import type { DateText } from "./edit-types";
 
 export const orNull = (text: string) => (text.trim() === "" ? null : text.trim());
 
-/** What a citation cites: one source, recording or contributor, with its aspect and place. */
+/** What a citation cites: a source, a recording or a contributor, with its aspect, place, date, excerpt and note. */
 export interface CitedValues {
   aspect: string | null;
   sourceId?: number | null;
   recordingId?: number | null;
   contributorId?: number | null;
   place: string;
+  /** The date it was cited, `YYYY-MM-DD`, or empty. */
+  citedOn?: string;
+  /** PRIVATE: a short excerpt, the sentence as written. */
+  excerpt?: string;
   note: string;
 }
 
 /**
- * The stored columns of a new citation of a record, as the shared save names them: the one
- * builder for the record editors and the show editor (calculate once).
+ * Every stored value column of a citation, an empty one as null: what an update of a stored
+ * citation compares (HSA-355). `citedOn` stays `YYYY-MM-DD` text, as the shared save reads a date.
  */
-export const citationFields = (entityId: number, c: CitedValues) => ({
-  entityId,
-  aspect: c.aspect,
-  ...(c.sourceId ? { sourceId: c.sourceId } : {}),
-  ...(c.recordingId ? { recordingId: c.recordingId } : {}),
-  ...(c.contributorId ? { contributorId: c.contributorId } : {}),
+export const citationColumns = (c: CitedValues) => ({
+  sourceId: c.sourceId || null,
+  recordingId: c.recordingId || null,
+  contributorId: c.contributorId || null,
   place: orNull(c.place),
+  citedOn: orNull(c.citedOn ?? ""),
+  excerpt: orNull(c.excerpt ?? ""),
   note: orNull(c.note),
 });
+
+/**
+ * The stored columns of a new citation of a record, as the shared save names them: the one
+ * builder for the record editors and the show editor (calculate once). An empty support, date or
+ * excerpt is left out.
+ */
+export function citationFields(entityId: number, c: CitedValues) {
+  const { sourceId, recordingId, contributorId, place, citedOn, excerpt, note } = citationColumns(c);
+  return {
+    entityId,
+    aspect: c.aspect,
+    ...(sourceId ? { sourceId } : {}),
+    ...(recordingId ? { recordingId } : {}),
+    ...(contributorId ? { contributorId } : {}),
+    place,
+    ...(citedOn ? { citedOn } : {}),
+    ...(excerpt ? { excerpt } : {}),
+    note,
+  };
+}
 
 /** A list of other names, trimmed, with no blank and no repeat. */
 export function cleanNames(names: string[]): string[] {

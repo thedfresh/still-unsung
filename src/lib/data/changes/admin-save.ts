@@ -175,6 +175,8 @@ export interface RecentEvidence {
   evidence: Evidence;
   /** The choice in words, for the button. */
   label: string;
+  /** The source's title and the contributor's name, when the evidence names them: the cite form's "last used" (HSA-355). */
+  names?: { source: string | null; contributor: string | null };
 }
 
 /** The most recent distinct evidence choices of a user, newest first. "Own knowledge" is not listed. */
@@ -197,7 +199,7 @@ export async function recentEvidence(userId: string, limit = 5): Promise<RecentE
     const key = JSON.stringify(evidence);
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ evidence, label: describeChangeEvidence(row) });
+    out.push({ evidence, label: describeChangeEvidence(row), names: { source: row.source?.title ?? null, contributor: row.contributor?.name ?? null } });
     if (out.length === limit) break;
   }
   return out;

@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { citedByLabel } from "@/lib/citations/cite";
+import { storedDateText } from "@/lib/data/wording/dates";
 import { MODEL } from "@/lib/content-access";
 import { changeLinesOf, recentChangeItems } from "@/lib/data/records/change-lines";
 import { byPosition, choices } from "@/lib/data/records/panel";
@@ -57,6 +58,9 @@ function readRows(db: PrismaClient, ids: number[]) {
         recordingId: true,
         contributorId: true,
         place: true,
+        citedOn: true,
+        // PRIVATE: the editor is admin only, and the cite form shows it marked private.
+        excerpt: true,
         note: true,
         source: { select: { title: true } },
         contributor: { select: { name: true } },
@@ -100,7 +104,11 @@ export async function readPanels(
       recordingId: row.recordingId,
       contributorId: row.contributorId,
       label: citedByLabel({ ...row, source: row.source?.title, contributor: row.contributor?.name }),
+      sourceTitle: row.source?.title ?? null,
+      contributorName: row.contributor?.name ?? null,
       place: row.place ?? "",
+      citedOn: storedDateText(row.citedOn) ?? "",
+      excerpt: row.excerpt ?? "",
       note: row.note ?? "",
       removed: false,
     });

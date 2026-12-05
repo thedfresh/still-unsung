@@ -6,3 +6,4 @@ export * from "./show-label";
 export * from "./show-title";
 export * from "./card";
 export * from "./work-title";
+export * from "./agent-reference";
