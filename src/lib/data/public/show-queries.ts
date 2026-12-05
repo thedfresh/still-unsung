@@ -113,7 +113,7 @@ export function loadPublicSegments(db: PrismaClient, setIds: number[]) {
       vocals: {
         where: visibleWithin("vocalEntry", "segment"),
         orderBy: { id: "asc" },
-        select: { id: true, role: true, personId: true, passageId: true, scopeNote: true, person: NAMED },
+        select: { id: true, role: true, personId: true, passageId: true, scopeNote: true, person: NAMED, passage: { select: { id: true, label: true, role: true, ...ENTITY_FLAG } } },
       },
     },
   });

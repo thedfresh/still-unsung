@@ -47,9 +47,9 @@ describe("songNotes", () => {
         hasGaps: true,
         playedCertainty: "PROBABLE",
         vocals: [
-          { id: 1, name: "Jane Doe", role: "LEAD", scoped: false },
-          { id: 2, name: "Scoped Singer", role: "LEAD", scoped: true },
-          { id: 3, name: "Harmony Singer", role: "HARMONY", scoped: false },
+          { id: 1, name: "Jane Doe", role: "LEAD", songLead: true, partWords: null },
+          { id: 2, name: "Scoped Singer", role: "LEAD", songLead: false, partWords: "lead on the bridge" },
+          { id: 3, name: "Harmony Singer", role: "HARMONY", songLead: false, partWords: null },
         ],
         lineup: [
           { id: 4, name: "Guest Player", instruments: ["bass"], role: "guest", certainty: "CONFIRMED" },
@@ -63,6 +63,7 @@ describe("songNotes", () => {
       "The recording starts after the song began.",
       "The recording has a gap in this song.",
       "Sung by Jane Doe.",
+      "lead on the bridge: Scoped Singer.",
       "With Guest Player (bass), guest.",
       "Without Gone Member (probable).",
     ]);

@@ -31,8 +31,10 @@ export interface PublicVocal {
   /** Null when the singer is not known, or not public. */
   name: string | null;
   role: "LEAD" | "HARMONY" | "BACKING";
-  /** True when the entry covers one passage or part only. */
-  scoped: boolean;
+  /** True when the entry is a lead of the whole row (`isSongLead`): the song's singer. */
+  songLead: boolean;
+  /** The part the entry covers, in words ("lead on the bridge"). Null for an entry of the whole row. */
+  partWords: string | null;
 }
 
 /** A lead singer named by the work's default singer, not by a vocal entry. */
