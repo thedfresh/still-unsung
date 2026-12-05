@@ -9,10 +9,10 @@ import { addVocal, leadOf, removeVocal, setLead, setVocalRole, VOCAL_ROLES } fro
 import { Choices } from "./choice-select";
 import { Cite } from "./cite";
 import { BUTTON, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
-import { GuestCard, GuestPicker } from "./lineup-section";
+import { EntryCite, GuestCard, GuestPicker } from "./lineup-section";
 
 /** The people the song inherits from the show and its set. A click marks one "not on this song", and takes it back. */
-function FromTheShow({ setKey, segment }: { setKey: string; segment: DraftSegment }) {
+function FromTheShow({ setKey, segment, name }: { setKey: string; segment: DraftSegment; name: string }) {
   const { doc, update, pending, lineupBands } = useEditor();
   const inherited = inheritedAt(doc, lineupBands, setKey);
   const absent = entriesAt(doc, segment.key).filter((entry) => entry.absent && !entry.removed);
@@ -22,7 +22,8 @@ function FromTheShow({ setKey, segment }: { setKey: string; segment: DraftSegmen
   return (
     <ul className="flex flex-col gap-2">
       {people.map((person) => {
-        const off = absent.some((entry) => entry.personId === person.personId);
+        const offEntry = absent.find((entry) => entry.personId === person.personId);
+        const off = offEntry !== undefined;
         return (
           <li key={person.personId} className={`${SECTION_CARD} flex flex-wrap items-center gap-2`}>
             <span className={off ? "line-through" : "font-semibold"}>{person.name}</span>
@@ -35,6 +36,7 @@ function FromTheShow({ setKey, segment }: { setKey: string; segment: DraftSegmen
             >
               {off ? `Back on this song: ${person.name}` : `Not on this song: ${person.name}`}
             </button>
+            <EntryCite entry={offEntry} where={`on ${name}`} />
           </li>
         );
       })}
@@ -126,12 +128,12 @@ export function SegmentWho({ setKey, segment, name }: { setKey: string; segment:
       <h3 className="text-lg font-semibold">Who played and sang</h3>
       <Cite recordKey={segment.key} name={name} aspect="SHOW_LINEUP" />
       <h4 className="font-semibold">From the show</h4>
-      <FromTheShow setKey={setKey} segment={segment} />
+      <FromTheShow setKey={setKey} segment={segment} name={name} />
       <h4 className="font-semibold">Also on this song</h4>
       {guests.length === 0 ? <p>No one else is recorded on this song.</p> : null}
       <ul className="flex flex-col gap-3">
         {guests.map((entry) => (
-          <GuestCard key={entry.key} level={level} entry={entry} noun="song" />
+          <GuestCard key={entry.key} level={level} entry={entry} noun="song" where={`on ${name}`} />
         ))}
       </ul>
       <GuestPicker level={level} noun="song" />

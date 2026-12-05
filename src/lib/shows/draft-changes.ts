@@ -1,7 +1,7 @@
 import type { Change, DraftDoc } from "./draft";
 import { isNewPerson, newPersonChangeKey, newPersonEdit, personValue } from "@/lib/people/new-person";
 import { lineupChanges, newPeopleInDraft, segmentPlaces } from "./draft-lineup";
-import { panelsChanges } from "./draft-panels";
+import { panelsChanges, rowRemoval } from "./draft-panels";
 import { newRecordChanges, showChange } from "./draft-show";
 import { vocalChanges } from "./draft-vocals";
 import { positionsOf } from "./draft-positions";
@@ -54,8 +54,9 @@ function billChanges(base: DraftDoc, work: DraftDoc): Change[] {
     }
     if (!old) continue;
     if (entry.removed) {
-      const lines = [{ field: "Act", before: entry.actName, after: null }];
-      out.push({ key: entry.key, kind: "removed", title, lines, edits: [{ op: "delete", type: "BillEntry", id: entry.id, rev: old.rev }], needs: [] });
+      // The row's stored citations go with it (HSA-346).
+      const deleteRow: Edit = { op: "delete", type: "BillEntry", id: entry.id, rev: old.rev };
+      out.push(rowRemoval(base, entry.key, title, { field: "Act", before: entry.actName, after: null }, [deleteRow]));
       continue;
     }
     const fields: Record<string, unknown> = {};

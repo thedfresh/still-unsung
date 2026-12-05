@@ -16,7 +16,7 @@ import { patchValues, setSpeaker } from "@/lib/shows/draft-details";
 import { workVersions } from "@/lib/data/picker";
 import { addGuest, isAbsentAt, patchEntry, removeEntry, setAbsent, toggleAbsent } from "@/lib/shows/draft-lineup";
 import { removeVocal, setLead } from "@/lib/shows/draft-vocals";
-import { addBill, addSegment, addSet, patchSegment, patchSet } from "@/lib/shows/draft-ops";
+import { addBill, addSegment, addSet, patchSegment, patchSet, removeBill } from "@/lib/shows/draft-ops";
 import { withPanel } from "@/lib/shows/draft-panels";
 import { addMention, addNote, patchMention, patchNote, removeMention, removeNote } from "@/lib/records/record-panel";
 import { addCitation, citedByOfEvidence, removeCitation, type CitedBy } from "@/lib/citations/cite";
@@ -300,6 +300,49 @@ describe("citing one fact (HSA-230)", () => {
     if ("error" in picked) throw new Error(picked.error);
     const { show } = await change(cite("show", "SHOW_HUNTER_PERFORMED", picked.by, picked.place));
     expect(show.panels.show.citations[0]).toMatchObject({ aspect: "SHOW_HUNTER_PERFORMED", sourceId, place: "track 3" });
+  });
+
+  it("cites a bill row and a lineup entry of the show, a set and a row on their own record, reads them back, and deletes a cited row with its citations (HSA-346)", async () => {
+    const guest = async (name: string) => {
+      const made = await db.entity.create({ data: { kind: "PERSON" } });
+      await db.person.create({ data: { id: made.id, name, key: name.toLowerCase().replaceAll(" ", "-") } });
+      return { id: made.id, label: name };
+    };
+    const [ann, ben, cy] = [await guest("Ann Guest"), await guest("Ben Guest"), await guest("Cy Guest")];
+    await change((d) => addBill(addSegment(addSet(d, 1), "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, workId }, "Test Song"), { kind: "band", id: bandId }, "The Test Band", "OPENER", "CONFIRMED"));
+    const made = await load();
+    const [setKey, segKey] = [`set-${made.sets[0].id}`, `seg-${made.sets[0].segments[0].id}`];
+    await change((d) => addGuest(addGuest(addGuest(d, "show", ann, []), setKey, ben, []), segKey, cy, []));
+    const data = await load();
+    const billId = data.bill[0].id;
+    const [showEntry, setEntry, segEntry] = [data.lineup[0].id, data.sets[0].lineup[0].id, data.sets[0].segments[0].lineup[0].id];
+    // A citation stored by the import or the MCP tools: the editor reads it on the bill row.
+    const sourceId = await addSource("Test Poster");
+    await db.citation.create({ data: { entityId: billId, aspect: "SHOW_BILLING", sourceId } });
+    expect((await load()).panels[`bill-${billId}`].citations).toEqual([expect.objectContaining({ aspect: "SHOW_BILLING", sourceId, removed: false })]);
+
+    const poster: CitedBy = { sourceId, recordingId: null, contributorId: null, label: 'source "Test Poster"' };
+    const { set: changeset } = await change((d) =>
+      cite(`lu-${segEntry}`, "SHOW_LINEUP", poster)(cite(`lu-${setEntry}`, "SHOW_LINEUP", poster)(cite(`lu-${showEntry}`, "SHOW_LINEUP", poster)(cite(`set-${data.sets[0].id}`, "SHOW_LINEUP", poster)(d)))),
+    );
+    expect(changeset.items.filter((i) => i.tableName === "citations")).toHaveLength(4);
+    const stored = await db.citation.findMany({ where: { sourceId }, orderBy: { id: "asc" }, select: { entityId: true, aspect: true } });
+    expect(stored).toEqual([
+      { entityId: billId, aspect: "SHOW_BILLING" },
+      { entityId: data.sets[0].id, aspect: "SHOW_LINEUP" },
+      { entityId: showEntry, aspect: "SHOW_LINEUP" },
+      { entityId: setEntry, aspect: "SHOW_LINEUP" },
+      { entityId: segEntry, aspect: "SHOW_LINEUP" },
+    ]);
+    const back = await load();
+    for (const id of [showEntry, setEntry, segEntry]) expect(back.panels[`lu-${id}`].citations.map((c) => c.aspect)).toEqual(["SHOW_LINEUP"]);
+
+    // Deleting a cited bill row and a cited lineup entry deletes their citations in the same save.
+    await change((d) => removeEntry(removeBill(d, `bill-${billId}`), "show", `lu-${showEntry}`));
+    expect(await db.billEntry.count({ where: { id: billId } })).toBe(0);
+    expect(await db.lineupEntry.count({ where: { id: showEntry } })).toBe(0);
+    expect(await db.citation.count({ where: { entityId: { in: [billId, showEntry] } } })).toBe(0);
+    expect(await db.citation.count({ where: { sourceId } })).toBe(3);
   });
 });
 

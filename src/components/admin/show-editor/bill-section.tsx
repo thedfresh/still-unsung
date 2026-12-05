@@ -25,6 +25,8 @@ function BillRow({ entry }: { entry: DraftBillEntry }) {
       <p className="font-semibold">
         <RecordLink href={entry.actHref}>{name}</RecordLink>
       </p>
+      {/* A stored row cites its own record, where the Sources view reads it (HSA-346). */}
+      {entry.id !== null && !entry.removed ? <Cite recordKey={entry.key} name={`${name} on the bill`} aspect="SHOW_BILLING" /> : null}
       <MarkWord kind={mark} />
       {entry.removed ? (
         <div className="flex flex-wrap gap-2">
@@ -73,7 +75,6 @@ export function BillSection() {
       <h2 id="bill" className="text-xl font-semibold">
         The bill
       </h2>
-      <Cite recordKey="show" name="the show" aspect="SHOW_BILLING" context="the bill" />
       {doc.bill.length === 0 ? (
         <p>No acts on the bill.</p>
       ) : (

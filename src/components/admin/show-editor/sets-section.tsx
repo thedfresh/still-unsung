@@ -129,7 +129,7 @@ function SetHeader({ set, index }: { set: DraftSet; index: number }) {
           <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_INCOMPLETE_REASON" />
         </div>
       </details>
-      <SetLineup setKey={set.key} bandId={set.band?.id ?? doc.show.fields.bandId} />
+      <SetLineup setKey={set.key} n={n} bandId={set.band?.id ?? doc.show.fields.bandId} />
       <details className="flex flex-col gap-2">
         <summary className="min-h-11 cursor-pointer py-2 font-semibold">Notes, mentions and changes (set {n})</summary>
         <ShowPanel recordKey={set.key} name={`set ${n}`} />
