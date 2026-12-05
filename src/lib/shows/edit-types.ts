@@ -32,10 +32,8 @@ export interface EditSegment extends PanelFields {
   details: EditSegmentDetails;
   /** The segment's own lineup entries: who is not on this song, and its guests. */
   lineup: EditLineupEntry[];
-  /** The vocal entries of the whole song: no passage and no scope note. Others are not edited here. */
+  /** Every vocal entry of the song: of the whole row, of one passage, or of a described part (HSA-353). */
   vocals: EditVocal[];
-  /** The vocal entries of part of the song: a passage or a scope note. The lyrics screen edits them; this editor does not. */
-  partVocals: EditVocal[];
   lyrics: SegmentLyrics;
   /** Every record that hangs from the segment. A delete of the segment deletes them too. */
   attached: EditAttached[];
@@ -116,7 +114,7 @@ export interface EditLineupEntry {
   memberOverride?: string | null;
 }
 
-/** A vocal entry of a whole segment. A null person is a singer who is not known. */
+/** A vocal entry of a segment. A null person is a singer who is not known: not Hunter, not known. */
 export interface EditVocal {
   id: number;
   rev: number;
@@ -124,8 +122,16 @@ export interface EditVocal {
   personName: string | null;
   /** LEAD, HARMONY or BACKING. */
   role: string;
-  /** For an entry of part of the song only: the passage label, else the scope note. */
-  scope?: string;
+  /** Item 83: this singer's own delivery; null is the row's delivery. */
+  delivery: string | null;
+  /** The scope: a passage of the work, else a short description; both null for the whole row. */
+  passage: EditChoice | null;
+  scopeNote: string | null;
+}
+
+/** One passage of a work, for a singer's scope (HSA-353). */
+export interface EditPassage extends EditChoice {
+  workId: number;
 }
 
 /** A set as the editor reads it. Its page text and public mark (item 144) are the `PanelFields`. */

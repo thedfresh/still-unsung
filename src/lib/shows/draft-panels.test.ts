@@ -327,7 +327,7 @@ describe("the record panel of the show, a set and a segment", () => {
   describe("notes and mentions on a bill row, a lineup entry and a singer entry (HSA-352)", () => {
     const bill = { id: 40, rev: 1, position: 1, role: "OPENER", certainty: "CONFIRMED", actBandId: 3, actPersonId: null, actName: "Test Opener", actHref: null };
     const entry = { id: 50, rev: 1, personId: 150, personName: "Ann Guest", absent: false, sings: false, certainty: "CONFIRMED", instruments: [] };
-    const vocal = { id: 60, rev: 1, personId: 160, personName: "Dee Singer", role: "HARMONY" };
+    const vocal = { id: 60, rev: 1, personId: 160, personName: "Dee Singer", role: "HARMONY", delivery: null, passage: null, scopeNote: null };
     const entries = (panels: Record<string, EditPanel> = {}) => {
       const data = show({ show: panel(1), "set-20": panel(20), "seg-30": panel(30), "bill-40": panel(40), "lu-50": panel(50), "vo-60": panel(60), ...panels });
       const [set] = data.sets;

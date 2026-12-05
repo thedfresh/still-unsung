@@ -3,14 +3,14 @@ import { draftOfData, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { inheritedAt } from "./draft-inherited";
 import { addGuest, patchEntry, toggleAbsent } from "./draft-lineup";
-import { addVocal, leadOf, removeVocal, setLead, setVocalRole } from "./draft-vocals";
+import { addVocal, hasLead, leadOf, removeVocal, setLead, setVocalDelivery, setVocalRole, setVocalScope } from "./draft-vocals";
 import type { EditLineupBand, EditSegment, ShowEditData } from "./edit-types";
 import { chipsOf } from "./setlist-row";
 import { editSegmentDetails, editShowExtras } from "./test-objects";
 
 const segment: EditSegment = {
   id: 30, rev: 1, sortKey: "a", number: "1", workId: 4, workTitle: "Song", delivery: null, extent: "COMPLETE", joinsNext: false, portionNote: null, summary: null,
-  workDefaultDelivery: null, cutAtStart: false, cutAtEnd: false, hasGaps: false, details: editSegmentDetails(), lineup: [], vocals: [], partVocals: [], lyrics: { passages: [], motifs: [], newWords: [] }, attached: [], pageText: "", publicMark: true,
+  workDefaultDelivery: null, cutAtStart: false, cutAtEnd: false, hasGaps: false, details: editSegmentDetails(), lineup: [], vocals: [], lyrics: { passages: [], motifs: [], newWords: [] }, attached: [], pageText: "", publicMark: true,
 };
 const bands: EditLineupBand[] = [{ id: 5, label: "Band", members: [{ personId: 1, name: "Ann Member", instruments: [] }, { personId: 2, name: "Ben Member", instruments: [] }] }];
 const show = (over: Partial<EditSegment> = {}, lineup: ShowEditData["lineup"] = []): ShowEditData => ({
@@ -20,6 +20,8 @@ const show = (over: Partial<EditSegment> = {}, lineup: ShowEditData["lineup"] = 
   setTypes: [{ id: 1, label: "Set" }], incompleteReasons: [], defaultWorkKindId: null, publicHref: null, legacy: null,
   ...editShowExtras(),
 });
+/** A stored entry of the whole row, with the row's delivery. */
+const WHOLE_ROW = { delivery: null, passage: null, scopeNote: null };
 const build = (base: DraftDoc, work: DraftDoc) => buildChanges(base, work, [{ id: 1, label: "Set" }]);
 const memberIds = new Set([1, 2]);
 const SEG = "seg-30";
@@ -56,7 +58,7 @@ describe("the chips of who played and sang", () => {
   });
 
   it("says 'unknown' for a stored lead singer who is not known", () => {
-    const doc = draftOfData(show({ vocals: [{ id: 5, rev: 1, personId: null, personName: null, role: "LEAD" }] }));
+    const doc = draftOfData(show({ vocals: [{ id: 5, rev: 1, personId: null, personName: null, role: "LEAD", ...WHOLE_ROW }] }));
     expect(chipsOf(doc.sets[0].segments[0], memberIds)).toEqual(["lead: unknown"]);
   });
 });
@@ -72,7 +74,7 @@ describe("the vocal entries of a song in the draft", () => {
   });
 
   it("changes, then removes, a stored lead; harmony and backing are separate entries", () => {
-    const base = draftOfData(show({ vocals: [{ id: 5, rev: 2, personId: 8, personName: "Sue Singer", role: "LEAD" }] }));
+    const base = draftOfData(show({ vocals: [{ id: 5, rev: 2, personId: 8, personName: "Sue Singer", role: "LEAD", ...WHOLE_ROW }] }));
     // Another person: the old entry goes with what hangs from it, and a new entry is made (HSA-352).
     const swapped = build(base, setLead(base, SEG, { id: 9, label: "Gus Guest" }));
     expect(swapped.map((c) => c.kind).sort()).toEqual(["new", "removed"]);
@@ -91,7 +93,7 @@ describe("the vocal entries of a song in the draft", () => {
   });
 
   it("picking another lead and then the stored one again is no change (HSA-352)", () => {
-    const base = draftOfData(show({ vocals: [{ id: 5, rev: 2, personId: 8, personName: "Sue Singer", role: "LEAD" }] }));
+    const base = draftOfData(show({ vocals: [{ id: 5, rev: 2, personId: 8, personName: "Sue Singer", role: "LEAD", ...WHOLE_ROW }] }));
     const [sue, gus, pat] = [{ id: 8, label: "Sue Singer" }, { id: 9, label: "Gus Guest" }, { id: 7, label: "Pat Harmony" }];
     expect(build(base, setLead(setLead(base, SEG, gus), SEG, sue))).toEqual([]);
     expect(build(base, setLead(setLead(setLead(setLead(base, SEG, gus), SEG, pat), SEG, sue), SEG, sue))).toEqual([]);
@@ -102,6 +104,58 @@ describe("the vocal entries of a song in the draft", () => {
     const other = build(base, setLead(setLead(base, SEG, gus), SEG, pat));
     expect(other.map((c) => c.kind).sort()).toEqual(["new", "removed"]);
     expect(other.find((c) => c.kind === "new")).toMatchObject({ edits: [{ fields: { personId: 7 } }] });
+  });
+
+  it("adds a singer who is not known, as any role, and saves the entry with no person (HSA-353)", () => {
+    const base = open();
+    const [created] = build(base, addVocal(base, SEG, null, "BACKING"));
+    expect(created).toMatchObject({ kind: "new", title: "Backing of segment 1: Singer not known", edits: [{ op: "create", type: "VocalEntry", fields: { segmentId: 30, personId: null, role: "BACKING" } }] });
+    expect(created.edits[0]).not.toHaveProperty("fields.passageId");
+    expect(created.lines).toEqual([
+      { field: "Role", before: null, after: "Backing" },
+      { field: "Person", before: null, after: "Singer not known" },
+      { field: "Scope", before: null, after: "whole row" },
+      { field: "Delivery", before: null, after: "as the row" },
+    ]);
+  });
+
+  it("sets, changes and removes a singer's passage, description and delivery (HSA-353)", () => {
+    const base = draftOfData(show({ vocals: [{ id: 6, rev: 3, personId: 7, personName: "Pat Harmony", role: "HARMONY", ...WHOLE_ROW }] }));
+    const chorus = { id: 41, label: "chorus" };
+    let work = setVocalScope(base, SEG, "vo-6", { passage: chorus });
+    work = setVocalDelivery(work, SEG, "vo-6", "SPOKEN");
+    const [changed] = build(base, work);
+    expect(changed).toMatchObject({ kind: "changed", title: "Harmony of segment 1: Pat Harmony (passage: chorus)", edits: [{ op: "update", type: "VocalEntry", id: 6, rev: 3, fields: { passageId: 41, delivery: "SPOKEN" } }] });
+    expect(changed.lines).toEqual([
+      { field: "Scope", before: "whole row", after: "passage: chorus" },
+      { field: "Delivery", before: "as the row", after: "spoken" },
+    ]);
+    // A description clears the passage; the save gets it trimmed.
+    const described = setVocalScope(work, SEG, "vo-6", { note: "  last chorus only " });
+    expect(build(base, described)[0].edits[0]).toMatchObject({ fields: { scopeNote: "last chorus only", delivery: "SPOKEN" } });
+    expect(build(base, described)[0].edits[0]).not.toHaveProperty("fields.passageId");
+    // An empty description, the whole row and the row's delivery again: no change.
+    expect(build(base, setVocalDelivery(setVocalScope(described, SEG, "vo-6", { note: " " }), SEG, "vo-6", null))).toEqual([]);
+    expect(build(base, setVocalDelivery(setVocalScope(described, SEG, "vo-6", null), SEG, "vo-6", null))).toEqual([]);
+
+    // A stored entry of a passage loads as one, and goes back to the whole row.
+    const stored = draftOfData(show({ vocals: [{ id: 6, rev: 3, personId: 7, personName: "Pat Harmony", role: "HARMONY", delivery: "PLAYED", passage: chorus, scopeNote: null }] }));
+    const [whole] = build(stored, setVocalDelivery(setVocalScope(stored, SEG, "vo-6", null), SEG, "vo-6", null));
+    expect(whole.edits[0]).toMatchObject({ fields: { passageId: null, delivery: null } });
+  });
+
+  it("keeps one lead of the whole row; a lead of one passage is not the song's lead (HSA-353)", () => {
+    const base = draftOfData(show({ vocals: [{ id: 5, rev: 1, personId: 8, personName: "Sue Singer", role: "LEAD", ...WHOLE_ROW }] }));
+    expect(hasLead(base, SEG)).toBe(true);
+    let work = addVocal(base, SEG, { id: 9, label: "Gus Guest" }, "HARMONY");
+    // Gus cannot become a second lead of the whole row, but can lead the bridge.
+    expect(setVocalRole(work, SEG, "vo-new1", "LEAD")).toBe(work);
+    work = setVocalScope(work, SEG, "vo-new1", { passage: { id: 42, label: "bridge" } });
+    work = setVocalRole(work, SEG, "vo-new1", "LEAD");
+    expect(leadOf(work.sets[0].segments[0])?.personLabel).toBe("Sue Singer");
+    // Back to the whole row is refused while Sue leads it.
+    expect(setVocalScope(work, SEG, "vo-new1", null)).toBe(work);
+    expect(chipsOf(work.sets[0].segments[0], memberIds)).toEqual(["lead: Sue Singer", "lead: Gus Guest (passage: bridge)"]);
   });
 
   it("writes a segment's own guest with the segment's ID", () => {

@@ -1,16 +1,18 @@
+import { deliveryWords } from "@/lib/data/wording/review";
 import { newKey, type Change, type DraftDoc, type DraftSegment } from "./draft";
 import { rowRemoval } from "./draft-panels";
 import { diffLines, word } from "./draft-words";
-import type { EditVocal } from "./edit-types";
+import type { EditChoice, EditVocal } from "./edit-types";
 
 /**
- * The vocal entries of a whole song in the draft: the lead singer, harmony and backing
- * (data-model items 33 and 83). An entry for one passage, or with a scope note, belongs to the
- * lyrics screen: the draft never holds it, so a save never touches it. Pure functions: no
- * database, no React.
+ * The vocal entries of a song in the draft (data-model items 33 and 83): who sang, in which role,
+ * over which scope (the whole row, one passage of the work, or a short description), and with
+ * which delivery when it differs from the row's (HSA-353). A null person is a singer who is not
+ * known: not Hunter, not known. Pure functions: no database, no React.
  */
 
 export const VOCAL_ROLES = [
+  ["LEAD", "Lead"],
   ["HARMONY", "Harmony"],
   ["BACKING", "Backing"],
 ] as const;
@@ -20,16 +22,35 @@ export interface DraftVocal {
   key: string;
   id: number | null;
   rev: number;
-  /** Null for a lead singer who is not known. */
+  /** Null for a singer who is not known. */
   personId: number | null;
   personLabel: string | null;
   role: string;
+  /** This singer's own delivery; null is the row's delivery. */
+  delivery: string | null;
+  /** The scope: a passage of the work, else a short description (empty while typed); both null for the whole row. */
+  passage: EditChoice | null;
+  scopeNote: string | null;
   /** A stored entry the user took away. It stays in the list until the draft saves. */
   removed: boolean;
 }
 
+/** The scope of an entry: the whole row, a passage, or a short description. */
+export type VocalScope = { passage: EditChoice } | { note: string } | null;
+
 export const draftOfVocals = (entries: EditVocal[]): DraftVocal[] =>
-  entries.map((entry) => ({ key: `vo-${entry.id}`, id: entry.id, rev: entry.rev, personId: entry.personId, personLabel: entry.personName, role: entry.role, removed: false }));
+  entries.map((entry) => ({
+    key: `vo-${entry.id}`,
+    id: entry.id,
+    rev: entry.rev,
+    personId: entry.personId,
+    personLabel: entry.personName,
+    role: entry.role,
+    delivery: entry.delivery,
+    passage: entry.passage,
+    scopeNote: entry.scopeNote,
+    removed: false,
+  }));
 
 /** Every vocal entry of the draft, with the segment that holds it. */
 export const allVocals = (doc: DraftDoc): DraftVocal[] => doc.sets.flatMap((set) => set.segments.flatMap((segment) => segment.vocals ?? []));
@@ -37,64 +58,119 @@ export const allVocals = (doc: DraftDoc): DraftVocal[] => doc.sets.flatMap((set)
 /** The entries the user has not taken away. */
 export const liveVocals = (segment: DraftSegment): DraftVocal[] => (segment.vocals ?? []).filter((vocal) => !vocal.removed);
 
-/** The lead vocal of the song: the first live lead entry. */
-export const leadOf = (segment: DraftSegment): DraftVocal | undefined => liveVocals(segment).find((vocal) => vocal.role === "LEAD");
+/** True when the entry covers the whole row: no passage and no description. */
+export const isWholeRow = (vocal: Pick<DraftVocal, "passage" | "scopeNote">): boolean => vocal.passage === null && vocal.scopeNote === null;
+
+/** The lead vocal of the song: the first live lead entry of the whole row. */
+export const leadOf = (segment: DraftSegment): DraftVocal | undefined => liveVocals(segment).find((vocal) => vocal.role === "LEAD" && isWholeRow(vocal));
+
+const segmentOf = (doc: DraftDoc, segmentKey: string) => doc.sets.flatMap((set) => set.segments).find((s) => s.key === segmentKey);
 
 function withVocals(doc: DraftDoc, segmentKey: string, change: (vocals: DraftVocal[]) => DraftVocal[]): DraftDoc {
   return { ...doc, sets: doc.sets.map((set) => ({ ...set, segments: set.segments.map((segment) => (segment.key === segmentKey ? { ...segment, vocals: change(segment.vocals ?? []) } : segment)) })) };
 }
 
+const patchOne = (doc: DraftDoc, segmentKey: string, key: string, patch: Partial<DraftVocal>) =>
+  withVocals(doc, segmentKey, (vocals) => vocals.map((vocal) => (vocal.key === key ? { ...vocal, ...patch } : vocal)));
+
 const dropOrMark = (vocals: DraftVocal[], key: string, removed: boolean) =>
   vocals.flatMap((vocal) => (vocal.key !== key ? [vocal] : vocal.id === null ? [] : [{ ...vocal, removed }]));
 
+/** True when the entry, with `patch`, would be a second lead of the whole row. A song has one at most. */
+function secondLead(doc: DraftDoc, segmentKey: string, key: string | null, after: Pick<DraftVocal, "role" | "passage" | "scopeNote">): boolean {
+  const segment = segmentOf(doc, segmentKey);
+  const lead = segment && leadOf(segment);
+  return after.role === "LEAD" && isWholeRow(after) && lead !== undefined && lead.key !== key;
+}
+
+/** True when the song already has a lead of the whole row, so a new lead entry is refused. */
+export const hasLead = (doc: DraftDoc, segmentKey: string): boolean => secondLead(doc, segmentKey, null, { role: "LEAD", passage: null, scopeNote: null });
+
+/** A new entry of the whole row, with the row's delivery. No person: a singer who is not known. */
 export function addVocal(doc: DraftDoc, segmentKey: string, person: { id: number; label: string } | null, role: string): DraftDoc {
   const { key, seq } = newKey(doc, "vo");
-  const entry: DraftVocal = { key, id: null, rev: 0, personId: person?.id ?? null, personLabel: person?.label ?? null, role, removed: false };
+  const entry: DraftVocal = { key, id: null, rev: 0, personId: person?.id ?? null, personLabel: person?.label ?? null, role, delivery: null, passage: null, scopeNote: null, removed: false };
   return withVocals({ ...doc, seq }, segmentKey, (vocals) => [...vocals, entry]);
 }
 
 /** A new entry is dropped. A stored entry stays, marked removed, until the draft saves. */
 export const removeVocal = (doc: DraftDoc, segmentKey: string, key: string, removed = true): DraftDoc => withVocals(doc, segmentKey, (vocals) => dropOrMark(vocals, key, removed));
 
-/** A song has one whole-song lead at most: another entry cannot become a second lead. */
+/** A song has one whole-row lead at most: another entry cannot become a second lead. */
 export function setVocalRole(doc: DraftDoc, segmentKey: string, key: string, role: string): DraftDoc {
-  const segment = doc.sets.flatMap((set) => set.segments).find((s) => s.key === segmentKey);
-  const lead = segment && leadOf(segment);
-  if (role === "LEAD" && lead && lead.key !== key) return doc;
-  return withVocals(doc, segmentKey, (vocals) => vocals.map((vocal) => (vocal.key === key ? { ...vocal, role } : vocal)));
+  const vocal = segmentOf(doc, segmentKey)?.vocals?.find((v) => v.key === key);
+  if (!vocal || secondLead(doc, segmentKey, key, { ...vocal, role })) return doc;
+  return patchOne(doc, segmentKey, key, { role });
 }
 
+/** The scope of an entry: a passage clears the description, and a description the passage. A second whole-row lead is refused. */
+export function setVocalScope(doc: DraftDoc, segmentKey: string, key: string, scope: VocalScope): DraftDoc {
+  const vocal = segmentOf(doc, segmentKey)?.vocals?.find((v) => v.key === key);
+  const patch = scope === null ? { passage: null, scopeNote: null } : "passage" in scope ? { passage: scope.passage, scopeNote: null } : { passage: null, scopeNote: scope.note };
+  if (!vocal || secondLead(doc, segmentKey, key, { ...vocal, ...patch })) return doc;
+  return patchOne(doc, segmentKey, key, patch);
+}
+
+/** This singer's own delivery; null is the row's delivery. */
+export const setVocalDelivery = (doc: DraftDoc, segmentKey: string, key: string, delivery: string | null): DraftDoc => patchOne(doc, segmentKey, key, { delivery });
+
 /**
- * The lead vocal. A person: a stored lead entry of another person is removed and a new entry is
- * made, so the old entry's notes, mentions and citations go with it and the review lists them
- * (HSA-352); an entry not yet saved, or of the same person, stays. No person: the lead entry
- * goes, so the work's default singer applies.
+ * The lead vocal of the whole row. A person: a stored lead entry of another person is removed and a
+ * new entry is made, so the old entry's notes, mentions and citations go with it and the review
+ * lists them (HSA-352); an entry not yet saved, or of the same person, stays. No person: the lead
+ * entry goes, so the work's default singer applies.
  */
 export function setLead(doc: DraftDoc, segmentKey: string, person: { id: number; label: string } | null): DraftDoc {
-  const segment = doc.sets.flatMap((set) => set.segments).find((s) => s.key === segmentKey);
+  const segment = segmentOf(doc, segmentKey);
   if (!segment) return doc;
   const lead = leadOf(segment);
   if (!person) return lead ? removeVocal(doc, segmentKey, lead.key) : doc;
   if (lead && lead.personId === person.id) return doc;
   // A stored lead of this person that the user took away, then chose again: it comes back with
   // its notes. Any live lead (a new entry, or another stored one) goes in its place.
-  const taken = (segment.vocals ?? []).find((vocal) => vocal.role === "LEAD" && vocal.removed && vocal.personId === person.id);
+  const taken = (segment.vocals ?? []).find((vocal) => vocal.role === "LEAD" && isWholeRow(vocal) && vocal.removed && vocal.personId === person.id);
   if (taken) {
     const without = lead ? removeVocal(doc, segmentKey, lead.key) : doc;
-    return withVocals(without, segmentKey, (vocals) => vocals.map((vocal) => (vocal.key === taken.key ? { ...vocal, removed: false } : vocal)));
+    return patchOne(without, segmentKey, taken.key, { removed: false });
   }
   if (lead && lead.id !== null) return addVocal(removeVocal(doc, segmentKey, lead.key), segmentKey, person, "LEAD");
-  if (lead) return withVocals(doc, segmentKey, (vocals) => vocals.map((vocal) => (vocal.key === lead.key ? { ...vocal, personId: person.id, personLabel: person.label } : vocal)));
+  if (lead) return patchOne(doc, segmentKey, lead.key, { personId: person.id, personLabel: person.label });
   return addVocal(doc, segmentKey, person, "LEAD");
 }
 
-// --- Changes ---
+// --- Words ---
 
 const ROLE_WORDS: Record<string, string> = { LEAD: "Lead vocal", HARMONY: "Harmony", BACKING: "Backing" };
-const nameOf = (vocal: DraftVocal) => vocal.personLabel ?? "Singer not known";
+export const singerName = (vocal: Pick<DraftVocal, "personLabel">) => vocal.personLabel ?? "Singer not known";
+
+/** The scope as stored: a description is trimmed, and an empty one is none. */
+export const storedScopeNote = (vocal: Pick<DraftVocal, "scopeNote">): string | null => vocal.scopeNote?.trim() || null;
+
+/** The scope in words: "whole row", the passage's label, or the description in quotes. */
+export function scopeWords(vocal: Pick<DraftVocal, "passage" | "scopeNote">): string {
+  if (vocal.passage) return `passage: ${vocal.passage.label}`;
+  const note = storedScopeNote(vocal);
+  return note ? `"${note}"` : "whole row";
+}
+
+/** The delivery in words: "as the row", else the wording module's words. */
+export const vocalDeliveryWords = (delivery: string | null): string => deliveryWords(delivery) ?? "as the row";
+
+// --- Changes ---
 
 /** Where a segment's entries save: its number, and the change a new segment needs first. Null: its entries do not save. */
 export type SegmentPlace = (segment: DraftSegment) => { number: string; needs: string[] } | null;
+
+/** The stored fields of an entry, as the save takes them. */
+const storedFields = (vocal: DraftVocal) => ({ personId: vocal.personId, role: vocal.role, delivery: vocal.delivery, passageId: vocal.passage?.id ?? null, scopeNote: storedScopeNote(vocal) });
+
+/** The lines of the review: role, person, scope and delivery. */
+const lineRows = (vocal: DraftVocal): Array<[string, string]> => [
+  ["Role", ROLE_WORDS[vocal.role] ?? word(vocal.role)],
+  ["Person", singerName(vocal)],
+  ["Scope", scopeWords(vocal)],
+  ["Delivery", vocalDeliveryWords(vocal.delivery)],
+];
 
 /**
  * The changes of the vocal entries, one for each. A song that was deleted, or that has no change of
@@ -109,30 +185,26 @@ export function vocalChanges(base: DraftDoc, work: DraftDoc, placeOf: SegmentPla
     const place = { where: `segment ${found.number}`, needs: found.needs };
     const parent = { segmentId: segment.id === null ? { ref: segment.key } : segment.id };
     for (const vocal of segment.vocals ?? []) {
-      const title = `${ROLE_WORDS[vocal.role] ?? word(vocal.role)} of ${place.where}: ${nameOf(vocal)}`;
+      const scope = isWholeRow(vocal) ? "" : ` (${scopeWords(vocal)})`;
+      const title = `${ROLE_WORDS[vocal.role] ?? word(vocal.role)} of ${place.where}: ${singerName(vocal)}${scope}`;
       const old = baseOf.get(vocal.key);
       if (vocal.id === null) {
-        const lines = [
-          { field: "Role", before: null, after: ROLE_WORDS[vocal.role] ?? word(vocal.role) },
-          { field: "Person", before: null, after: nameOf(vocal) },
-        ];
-        out.push({ key: vocal.key, kind: "new", title, lines, edits: [{ op: "create", type: "VocalEntry", ref: vocal.key, fields: { ...parent, personId: vocal.personId, role: vocal.role } }], needs: place.needs });
+        const lines = lineRows(vocal).map(([field, after]) => ({ field, before: null, after }));
+        const fields = Object.fromEntries(Object.entries(storedFields(vocal)).filter(([field, value]) => value !== null || field === "personId"));
+        out.push({ key: vocal.key, kind: "new", title, lines, edits: [{ op: "create", type: "VocalEntry", ref: vocal.key, fields: { ...parent, ...fields } }], needs: place.needs });
         continue;
       }
       if (!old) continue;
       if (vocal.removed) {
         // The entry's citations, notes and mentions go with it (HSA-352).
-        out.push(rowRemoval(base, vocal.key, title, { field: "Person", before: nameOf(old), after: null }, { type: "VocalEntry", id: vocal.id, rev: old.rev }, work));
+        out.push(rowRemoval(base, vocal.key, title, { field: "Person", before: singerName(old), after: null }, { type: "VocalEntry", id: vocal.id, rev: old.rev }, work));
         continue;
       }
-      const fields: Record<string, unknown> = {};
-      if (vocal.personId !== old.personId) fields.personId = vocal.personId;
-      if (vocal.role !== old.role) fields.role = vocal.role;
+      const [before, after] = [storedFields(old), storedFields(vocal)];
+      const fields = Object.fromEntries(Object.entries(after).filter(([field, value]) => value !== before[field as keyof typeof before]));
       if (Object.keys(fields).length === 0) continue;
-      const lines = diffLines([
-        ["Role", ROLE_WORDS[old.role] ?? word(old.role), ROLE_WORDS[vocal.role] ?? word(vocal.role)],
-        ["Person", nameOf(old), nameOf(vocal)],
-      ]);
+      const was = lineRows(old);
+      const lines = diffLines(lineRows(vocal).map(([field, value], i) => [field, was[i][1], value]));
       out.push({ key: vocal.key, kind: "changed", title, lines, edits: [{ op: "update", type: "VocalEntry", id: vocal.id, rev: old.rev, fields }], needs: [] });
     }
   }
