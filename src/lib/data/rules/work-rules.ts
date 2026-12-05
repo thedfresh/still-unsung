@@ -3,7 +3,7 @@
 import { foldName } from "../../fold-name.ts";
 import { duplicates, idsIn, listWords, whereIn, type Check, type Violation } from "./types.ts";
 
-/** The work rules of architecture 3.2: 17 and 18. */
+/** The work rules of architecture 3.2: 17 and 18; and rule 27, where a version's words are taken from. */
 
 /** Rule 17 (item 123): a credit on a passage also names the work, and the passage is that work's. */
 export const creditPassage: Check = async (db, scope) => {
@@ -63,4 +63,43 @@ export const workNames: Check = async (db, scope) => {
     out.push({ rule: 18, record: `Work ${workIds[0]}`, message: `Works ${listWords(workIds)} share a match spelling: a match spelling belongs to one work only.` });
   }
   return out;
+};
+
+/** The fields of rule 27 on one version. */
+interface WordsFromRow {
+  versionOf: string;
+  wordsFrom: string | null;
+  wordsSourceId: number | null;
+  wordsPlace: string | null;
+}
+
+/**
+ * HSA-366: the problem with where a version's words are taken from, or null. Only a words version
+ * says it. A book names its source (the page is optional). His performances name no source and
+ * no page: recordings support them as VERSION_WORDING citations. A source or a page needs a book.
+ */
+export function wordsFromProblem(row: WordsFromRow): string | null {
+  const hasSource = row.wordsSourceId !== null;
+  const hasPlace = row.wordsPlace !== null;
+  if (row.versionOf !== "WORDS") {
+    return row.wordsFrom !== null || hasSource || hasPlace ? "only a words version says where its words are taken from; a tune version has no book or page." : null;
+  }
+  if (row.wordsFrom === "BOOK") return hasSource ? null : "its words are taken from a book, so it must name the book.";
+  if (row.wordsFrom === "PERFORMANCES") {
+    return hasSource || hasPlace ? "its words are taken from his performances, so it names no book and no page. Cite the recordings instead." : null;
+  }
+  return hasSource || hasPlace ? "a book or a page is given only when its words are taken from a book." : null;
+}
+
+/** Rule 27 (HSA-366): a version's words are taken from a book that it names, or from his performances with no book. */
+export const versionWordsFrom: Check = async (db, scope) => {
+  const ids = idsIn(scope, "Version");
+  const versions = await db.version.findMany({
+    where: { ...whereIn("id", ids), OR: [{ wordsFrom: { not: null } }, { wordsSourceId: { not: null } }, { wordsPlace: { not: null } }] },
+    select: { id: true, versionOf: true, wordsFrom: true, wordsSourceId: true, wordsPlace: true },
+  });
+  return versions.flatMap((version): Violation[] => {
+    const problem = wordsFromProblem(version);
+    return problem ? [{ rule: 27, record: `Version ${version.id}`, message: `Version ${version.id}: ${problem}` }] : [];
+  });
 };
