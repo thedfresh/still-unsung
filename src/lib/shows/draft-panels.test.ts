@@ -120,6 +120,27 @@ describe("the record panel of the show, a set and a segment", () => {
       expect(build(next.base, next.work).flatMap((c) => c.edits)).toEqual([{ op: "update", type: "Note", id: 200, rev: 1, fields: { body: "Mine." } }]);
     });
 
+    it("keeps an edit made while the other copy is removed, when that removal is undone", () => {
+      const base = start();
+      const removed = withPanel(base, "show", (p) => removeNote(p, "note-5"));
+      const edited = withPanel(removed, "set-20", (p) => patchNote(p, "note-6", { body: "Edited." }));
+      const work = withPanel(edited, "show", (p) => removeNote(p, "note-5", false));
+      expect(work.panels.show.notes[0].body).toBe("Edited.");
+      expect(build(base, work).flatMap((c) => c.edits)).toEqual([{ op: "update", type: "Note", id: 200, rev: 1, fields: { body: "Edited." } }]);
+    });
+
+    it("gives an unsaved removal the stored version after the Note's update saved", () => {
+      const base = start();
+      const work = withPanel(withPanel(base, "show", (p) => patchNote(p, "note-5", { body: "New text." })), "set-20", (p) => removeNote(p, "note-6"));
+      const changes = build(base, work);
+      const update = changes.find((c) => c.key === "note-5")!;
+      const fresh = show({ show: panel(1, [shared(5, "New text.", 2)]), "set-20": panel(20, [shared(6, "New text.", 2)]), "seg-30": panel(30) });
+      const next = rebaseAfterSave(base, work, changes, new Set([update.key]), fresh)!;
+      expect(next.base.panels["set-20"].notes[0]).toMatchObject({ body: "New text.", noteRev: 2 });
+      const both = build(next.base, withPanel(next.work, "show", (p) => removeNote(p, "note-5")));
+      expect(both.flatMap((c) => c.edits)).toContainEqual({ op: "delete", type: "Note", id: 200, rev: 2 });
+    });
+
     it("removes from both panels together: one Note delete, and each removal needs the other", () => {
       const base = start();
       const work = withPanel(withPanel(base, "show", (p) => removeNote(p, "note-5")), "set-20", (p) => removeNote(p, "note-6"));

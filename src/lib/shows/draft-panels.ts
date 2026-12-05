@@ -29,7 +29,8 @@ export function withPanel(doc: DraftDoc, recordKey: string, change: (panel: Draf
 
 /**
  * A shared note is one value in the draft: its text and who sees it are the same in every panel
- * that holds it. After an edit in one panel, every other copy of a changed note takes its value.
+ * that holds it. After an edit in one panel, every other copy of a changed note takes its value,
+ * a removed copy too, so a copy that is restored later holds the same text.
  */
 function shareNotes(panels: Record<string, DraftPanel>, recordKey: string, before: DraftPanel): Record<string, DraftPanel> {
   const was = new Map(before.notes.map((n) => [n.key, n]));
@@ -42,7 +43,7 @@ function shareNotes(panels: Record<string, DraftPanel>, recordKey: string, befor
   return Object.fromEntries(
     Object.entries(panels).map(([key, panel]) => [
       key,
-      key === recordKey ? panel : { ...panel, notes: panel.notes.map((n) => (byNote.has(n.noteId) && !n.removed ? { ...n, body: byNote.get(n.noteId)!.body, publicMark: byNote.get(n.noteId)!.publicMark } : n)) },
+      key === recordKey ? panel : { ...panel, notes: panel.notes.map((n) => (byNote.has(n.noteId) ? { ...n, body: byNote.get(n.noteId)!.body, publicMark: byNote.get(n.noteId)!.publicMark } : n)) },
     ]),
   );
 }
@@ -195,7 +196,7 @@ export function rebasePanels(oldBase: DraftDoc, work: DraftDoc, stored: DraftDoc
         const s = r.saved(n.key) ? storedNotes.get(r.remap(n.key)) : undefined;
         const own = s ? { ...n, key: s.key, noteId: s.noteId, noteRev: s.noteRev, attachmentId: s.attachmentId } : n;
         const note = storedByNote.get(own.noteId);
-        const fresh = own.noteId !== null && !own.removed && updated.has(own.noteId) && note ? { body: note.body, publicMark: note.publicMark, noteRev: note.noteRev } : {};
+        const fresh = own.noteId !== null && updated.has(own.noteId) && note ? { body: note.body, publicMark: note.publicMark, noteRev: note.noteRev } : {};
         return { ...own, ...fresh, elsewhere: storedNotes.get(own.key)?.elsewhere ?? own.elsewhere };
       });
     const mentions = panel.mentions
@@ -213,7 +214,8 @@ export function rebasePanels(oldBase: DraftDoc, work: DraftDoc, stored: DraftDoc
         ...panel,
         notes: panel.notes.map((n) => {
           // The text and version of a Note that did not save stay old; the rest of the copy is the stored one.
-          const old = waiting.has(n.noteId) ? oldByNote.get(n.noteId) : r.unsaved(n.key) ? oldNotes.get(n.key) : undefined;
+          // A Note whose update saved takes the stored text and version in every copy, an unsaved removal too.
+          const old = waiting.has(n.noteId) ? oldByNote.get(n.noteId) : r.unsaved(n.key) && !updated.has(n.noteId) ? oldNotes.get(n.key) : undefined;
           return old ? { ...n, body: old.body, publicMark: old.publicMark, noteRev: old.noteRev } : n;
         }),
         mentions: panel.mentions.map((m) => (r.unsaved(m.key) ? (oldMentions.get(m.key) ?? m) : m)),
