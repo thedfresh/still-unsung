@@ -1,31 +1,39 @@
 /**
- * The views of the show page and their addresses (user, 2026-12-01). The plain address is the
- * Show view, the only one search engines index. `?view=details` and `?view=sources` are the
- * other two. The old `?view=complete` redirects to the plain address (`src/proxy.ts`). Pure: no
- * database, no React.
+ * The views of the show page and their addresses (user, 2026-12-01; renamed in round 3, HSA-381).
+ * The plain address is the Compact view, the only one search engines index. `?view=complete` and
+ * `?view=sources` are the other two. The old `?view=details` answers one 301 to `?view=complete`
+ * (`src/proxy.ts`). Pure: no database, no React.
  */
 import { publicHref } from "@/lib/record-links";
 
-export type ShowView = "show" | "details" | "sources";
+export type ShowView = "compact" | "complete" | "sources";
 
-export const SHOW_VIEWS: readonly { view: ShowView; label: string }[] = [
-  { view: "show", label: "Show" },
-  { view: "details", label: "Details" },
-  { view: "sources", label: "Sources" },
+/** The one list of views: their order, labels and what each gives (the hint line of the tabs). */
+export const SHOW_VIEWS: readonly { view: ShowView; label: string; gives: string }[] = [
+  { view: "compact", label: "Compact", gives: "the setlist" },
+  { view: "complete", label: "Complete", gives: "every row" },
+  { view: "sources", label: "Sources", gives: "each claim" },
 ];
 
-/** The view a `?view=` value asks for. Any other value is the Show view. */
+/** The hint line beside the tabs: "Compact: the setlist · Complete: every row · Sources: each claim". */
+export const SHOW_VIEWS_HINT = SHOW_VIEWS.map((item) => `${item.label}: ${item.gives}`).join(" · ");
+
+/** The view a `?view=` value asks for. Any other value is the Compact view. */
 export function showViewOf(value: string | string[] | undefined): ShowView {
-  return value === "details" || value === "sources" ? value : "show";
+  return value === "complete" || value === "sources" ? value : "compact";
 }
 
-/** A `?view=` value that is retired and answers with a redirect to the plain address. */
-export function isRetiredView(value: string | null): boolean {
-  return value === "complete";
+/** The view that a renamed `?view=` value now has (`details` is now `complete`), or null. */
+export function renamedView(value: string | null): ShowView | null {
+  return value === "details" ? "complete" : null;
 }
 
-/** The address of one view of a show page. The Show view is the plain address. */
+/** The address of one view, from the show's plain address. The Compact view is the plain address. */
+export function viewAddress(plain: string, view: ShowView): string {
+  return view === "compact" ? plain : `${plain}?view=${view}`;
+}
+
+/** The address of one view of a show page. */
 export function showViewHref(slug: string, view: ShowView): string {
-  const plain = publicHref("Show", slug) ?? "/";
-  return view === "show" ? plain : `${plain}?view=${view}`;
+  return viewAddress(publicHref("Show", slug) ?? "/", view);
 }

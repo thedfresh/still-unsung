@@ -550,6 +550,12 @@ browser smoke rows for the band, person, place and song pages load it.
 | 4.0-q | The header box suggests as you type and Enter opens the results page (HSA-380). | `tests/e2e/search.spec.ts` → "the header box suggests as you type, Escape closes the list, and Enter opens the results page (HSA-380)" | e2e |
 | 4.0-r | Under 640 px a data table's rows become blocks, each cell labelled with its column (HSA-380). | `src/components/ui/shared-parts.test.tsx` → "has a caption, one header per column, and labels each cell for the stacked phone layout" | component |
 | 4.0-s | Public pages pass axe and have no sideways scroll at 1440 px and 390 px (`checkPage`, HSA-380). | `tests/e2e/public-frame.spec.ts` → "the home page, the shows and songs lists and the about page pass checkPage at both widths" | e2e |
+| 4.0-t | The show page's views are Compact (the plain address), Complete and Sources; any other `?view=` value is Compact (HSA-381). | `src/lib/shows/show-views.test.ts` → "are Compact, Complete and Sources; any other ?view= value is the Compact view" | unit |
+| 4.0-u | The old `?view=details` answers one 301 to `?view=complete`; `complete` and `sources` pass through (HSA-381). | `tests/db/addresses.test.ts` → "answers ?view=details with one 301 to ?view=complete, and lets ?view=complete and ?view=sources through" | db |
+| 4.0-v | A show heading is the ISO date as far as it is known, with a range's end and the doubt in words (HSA-381). | `src/lib/data/wording/shows.test.ts` → "writes the ISO date as far as it is known, with a range's end and the doubt in words" | unit |
+| 4.0-w | The pills under a show's heading give the song count and each incomplete reason, and never "Complete setlist" (HSA-381). | `src/lib/data/wording/shows.test.ts` → "give the count of songs and each incomplete reason once, and never claim a complete setlist" | unit |
+| 4.0-x | Each of the six band themes shows its bar colour in the hero, with the second line inside the bar (HSA-381). | `tests/e2e/public-show.spec.ts` → "each of the six band themes shows its bar colour, and its second line inside the bar" | e2e |
+| 4.0-y | The show heading is the ISO date in the heading serif, the date in words under it, and the venue and town as links (HSA-381). | `tests/e2e/public-show.spec.ts` → "the header: the ISO date in the heading serif, the date in words under it, and the venue and town as links" | e2e |
 
 ## 4.1 Work editor (HSA-312)
 
@@ -649,9 +655,7 @@ and the sideways-scroll check. The leak test stays at the database level (2.2-a)
 | Shows index (P2): years with counts, six groups, indexed; sitemap with year pages only | `tests/e2e/public-show-list.spec.ts` → "the shows index lists the years and the six groups, is indexed, and the sitemap has the year pages only" |
 | Year, month and day lists (P3): year indexed, month and day `noindex, follow`; old addresses redirect; a real 404 | `tests/e2e/public-show-list.spec.ts` → "a year page lists the year by month; month and day lists are not indexed; other addresses are a 404" |
 | Home: "today" is Pacific time; the address of each list | `src/lib/shows/show-list.test.ts` → "is the date in Pacific time, not New York time", "puts a year, month and day page under /shows" |
-| Show page, Show view | `tests/e2e/public-show.spec.ts` → "has no WCAG 2.2 AA violations and no sideways scroll" |
-| Show page, Details view | `tests/e2e/public-show.spec.ts` → "the Details view has no WCAG 2.2 AA violations and no sideways scroll" |
-| Show page, Sources view | `tests/e2e/public-show.spec.ts` → "the Sources view has no WCAG 2.2 AA violations and no sideways scroll" |
+| Show page, Compact, Complete and Sources views | `tests/e2e/public-show.spec.ts` → "the Compact, Complete and Sources views pass checkPage at both widths, each with the canonical link to the plain address" |
 | Song list | `tests/e2e/public-songs.spec.ts` → "the song list has no WCAG 2.2 AA violations and no sideways scroll" |
 | Song page | `tests/e2e/public-songs.spec.ts` → "the song page has no WCAG 2.2 AA violations and no sideways scroll" |
 | Place list | `tests/e2e/public-places.spec.ts` → "the place list has no WCAG 2.2 AA violations and no sideways scroll" |

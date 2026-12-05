@@ -1,14 +1,28 @@
 import { describe, expect, it } from "vitest";
 import type { PublicDateParts, PublicShow } from "@/lib/data/public/show-types";
 import { jsonLdText } from "@/lib/json-ld";
-import { show as baseShow } from "@/lib/shows/test-objects";
-import { hunterAbsentNote, hunterPartNote, incompleteNote, placeLineText, publicDate, showNotice, showSummary, showTypeNote } from "@/lib/data/wording";
+import { show as baseShow, set, song } from "@/lib/shows/test-objects";
+import {
+  headingDate,
+  hunterAbsentNote,
+  hunterPartNote,
+  incompleteNote,
+  placeLineText,
+  publicDate,
+  showBillLine,
+  showFacts,
+  showNotice,
+  showSummary,
+  showTypeNote,
+} from "@/lib/data/wording";
 
 describe("the page's notes on a show", () => {
   it("say the show type, Hunter's part and an incomplete setlist only when they are not the usual", () => {
     expect(hunterAbsentNote(false)).toBeNull();
     expect(hunterAbsentNote(true)).toBe("Hunter did not perform at this show");
     expect(showTypeNote("Public performance")).toBeNull();
+    expect(showTypeNote("Public Performance")).toBeNull();
+    expect(showTypeNote(" public performance ")).toBeNull();
     expect(showTypeNote("Radio session")).toBe("Radio session");
     expect(hunterPartNote("CONFIRMED")).toBeNull();
     expect(hunterPartNote("PROBABLE")).toBe("Hunter's part: probable");
@@ -40,6 +54,34 @@ describe("publicDate", () => {
 
   it("gives no ISO value for a date that is not confirmed, and says so in words", () => {
     expect(publicDate(date({ dateCertainty: "PROBABLE" }))).toEqual({ text: "November 14, 1980 (probable)", iso: null });
+  });
+});
+
+describe("headingDate", () => {
+  it("writes the ISO date as far as it is known, with a range's end and the doubt in words", () => {
+    expect(headingDate(date())).toBe("1980-11-14");
+    expect(headingDate(date({ dateDay: null, dateCertainty: "POSSIBLE" }))).toBe("1980-11 (possible)");
+    expect(headingDate(date({ dateEndYear: 1980, dateEndMonth: 11, dateEndDay: 16 }))).toBe("1980-11-14 to 1980-11-16");
+    expect(headingDate(date({ dateYear: null, dateMonth: null, dateDay: null, dateAsWritten: "Fall" }))).toBe("Fall (date as written)");
+  });
+});
+
+describe("the facts under a show's heading", () => {
+  it("give the count of songs and each incomplete reason once, and never claim a complete setlist", () => {
+    const sets = [set([song(1, "Alpha"), song(2, "Beta")], { incompleteReason: "Tape cuts" }), set([song(3, "Gamma")], { incompleteReason: "Tape cuts" })];
+    expect(showFacts(show({ sets }))).toEqual(["3 songs", "Setlist incomplete: tape cuts"]);
+    expect(showFacts(show())).toEqual([]);
+  });
+
+  it("put the event and the bill on one line, with the doubt of an act", () => {
+    const bill = [
+      { id: 1, role: "opener", name: "Invented Act", certainty: "CONFIRMED" as const },
+      { id: 2, role: "co-bill", name: "Other Act", certainty: "PROBABLE" as const },
+    ];
+    expect(showBillLine(show({ event: { label: "Test Fest 1980", kind: "festival" }, bill }))).toBe(
+      "Test Fest 1980 (festival) · Bill: Invented Act (opener), Other Act (co-bill, probable)",
+    );
+    expect(showBillLine(show())).toBeNull();
   });
 });
 
