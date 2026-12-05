@@ -34,6 +34,7 @@ test.describe("public theme", () => {
       expect(loaded).toBeGreaterThan(0);
       const origin = new URL(page.url()).origin;
       expect(fonts.length).toBeGreaterThan(0);
+      expect(fonts.some((url) => /source_serif_4[^/]*\.woff2/.test(new URL(url).pathname))).toBe(true);
       expect(fonts.filter((url) => new URL(url).origin !== origin)).toEqual([]);
       await expectAccessibleAndFits(page);
     });
@@ -42,7 +43,8 @@ test.describe("public theme", () => {
       await page.setViewportSize({ width, height: 900 });
       const fixture = await seedPublicShow();
       await page.goto(`/shows/${fixture.slug}`);
-      await expectSans(page.locator("#talk-1"));
+      // The old serif was on the inner words span, so check that span, not the list item.
+      await expectSans(page.locator("#stage-talk ~ ol li span").filter({ hasText: fixture.talkWords }));
       await expectAccessibleAndFits(page);
 
       await page.goto(`/shows/${fixture.slug}?view=details`);

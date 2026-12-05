@@ -17,6 +17,8 @@ export interface PublicShowFixture {
   secret: string[];
   /** Text that the Details view adds: it must appear at `?view=details`. */
   detailsVisible: string[];
+  /** The public words as heard of a talk: the Stage talk section shows them. */
+  talkWords: string;
   /** Text that the Sources view adds: it must appear at `?view=sources`. */
   sourcesVisible: string[];
   /** The passage codes in the data: no view may print them. */
@@ -188,6 +190,10 @@ export async function seedPublicShow(): Promise<PublicShowFixture> {
   await segment({ setId: setOne, key: "k", workId: gamma, isPublic: false, summary: secret.child });
 
   await segment({ setId: encore, key: "a", workId: beta });
+  // A talk with public words as heard: the Show view's Stage talk section shows them in a span (HSA-377).
+  const talkWords = `Public talk words ${tag}`;
+  const wordsTalk = await segment({ setId: encore, key: "e", delivery: "SPOKEN", wordsAsHeard: talkWords });
+  await query(`UPDATE segments SET "wordsPublic" = true WHERE id = $1`, [wordsTalk]);
 
   const recording = await entity("RECORDING");
   await row("recordings", ["id", "showId", "recordingTypeId", "lengthMinutes", "updatedAt"], [recording, showId, recordingTypeId, 92, new Date()]);
@@ -206,6 +212,7 @@ export async function seedPublicShow(): Promise<PublicShowFixture> {
 
   return {
     detailsVisible: forDetails.visible,
+    talkWords,
     sourcesVisible: forSources.visible,
     passageCodes: forDetails.codes,
     showId,
