@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { PublicPerformance, PublicPerformances, PublicShowLabel } from "@/lib/data/public/work-types";
 import { publicHref } from "@/lib/record-links";
-import { gapText, isoDateText, placeText, playSummaryLines, publicDate } from "@/lib/data/wording";
+import { gapText, isoDateText, playSummaryLines, publicDate } from "@/lib/data/wording";
 import { ListSection } from "@/components/ui/list/list-section";
+import { VenueLine } from "@/components/ui/list/venue-line";
 import { LINK, SMALL_LINK } from "@/components/ui/styles";
 import type { SongPageQuery } from "@/lib/validation/song-list";
 
@@ -42,7 +43,6 @@ function markOf(row: PublicPerformance): string | null {
 /** One performance: the show (linked at that song), the songs on each side and the gap. */
 function Row({ row }: { row: PublicPerformance }) {
   const date = publicDate(row.show.date);
-  const place = placeText(row.show.placeName, row.show.placeCertainty);
   const show = publicHref("Show", row.show.slug);
   const label = date.iso ? <time dateTime={date.iso}>{date.text}</time> : date.text;
   const mark = markOf(row);
@@ -57,7 +57,8 @@ function Row({ row }: { row: PublicPerformance }) {
         ) : (
           label
         )}
-        {place && <span className="font-normal text-body">, {place}</span>}
+        {row.show.placeLine.length > 0 && ", "}
+        <VenueLine line={row.show.placeLine} certainty={row.show.placeCertainty} className="font-normal text-body" />
         {mark && <span className="font-normal italic text-body"> ({mark})</span>}
       </span>
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-body">

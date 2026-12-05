@@ -12,7 +12,7 @@ import { countedIn } from "@/lib/data/counting";
 import { countByGroup, countByYear, filterShows, showYears, type ShowListFilter } from "@/lib/data/shows/public-list";
 import { findPlaces, findWho, findWorks, type NameMatchRow } from "@/lib/data/shows/public-list-find";
 import { isShown, publicName } from "@/lib/data/visibility";
-import { showLabelOf } from "@/lib/data/labels";
+import { showLabelsFor } from "@/lib/data/labels/place-chain";
 import { loadCardSets, loadCardShows, type CardSetRow, type CardShowRow } from "./show-card-queries";
 import type { PublicShowCard, PublicShowIndex, PublicShowList, ShowListMatch, BandChip } from "./show-list-types";
 import { loadPublicSegments, loadSegmentStructure } from "./show-queries";
@@ -108,10 +108,11 @@ export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()
   if (ids.length === 0) return [];
   const [rows, sets] = await Promise.all([loadCardShows(db, ids), setsByShow(db, ids)]);
   const byId = new Map(rows.map((row) => [row.id, row]));
+  const labels = await showLabelsFor(db, rows);
   return ids.flatMap((id): PublicShowCard[] => {
     const row = byId.get(id);
-    if (!row) return [];
-    const label = showLabelOf(row);
+    const label = labels.get(id);
+    if (!row || !label) return [];
     const band = isShown(row.band) ? { name: row.band.name, slug: row.band.slug } : null;
     const showSets = (sets.get(id) ?? []).map((set) => ({ ...set, band: set.band && set.band !== band?.name ? set.band : null }));
     return [
@@ -121,6 +122,7 @@ export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()
         date: label.date,
         timeText: timeText(row),
         placeName: label.placeName,
+        placeLine: label.placeLine,
         placeSlug: isShown(row.place) ? row.place.slug : null,
         placeCertainty: row.placeCertainty,
         billedAs: row.billedAs,
