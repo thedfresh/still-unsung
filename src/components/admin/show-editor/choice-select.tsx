@@ -39,6 +39,11 @@ export function Choices({ options, value, onChange, label, after, className }: {
   );
 }
 
+/** A select with no label on the screen, for a table cell whose column heading names it. `label` is its name. */
+export function CellChoice(props: { options: ReadonlyArray<readonly [string, string]>; value: string; onChange: (v: string) => void; label: string; className?: string }) {
+  return <Select {...props} />;
+}
+
 /** A label and its select inside a line, for two choices that share one line (the versions). */
 export function InlineChoice({ options, value, onChange, label, className }: { options: ReadonlyArray<readonly [string, string]>; value: string; onChange: (v: string) => void; label: string; className?: string }) {
   const id = useId();

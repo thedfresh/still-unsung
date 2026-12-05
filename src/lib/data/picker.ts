@@ -2,7 +2,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { matchNames, type NameHit, type NameKind } from "@/lib/data/search/names";
 import { sortByName } from "@/lib/order/names";
-import type { EditChoice, EditVersion } from "@/lib/shows/edit-types";
+import type { EditChoice, EditPassage, EditVersion } from "@/lib/shows/edit-types";
 import { versionLabel } from "./shows/edit-segments";
 
 export const PICKER_KINDS = ["work", "place", "band", "person", "source"] as const;
@@ -108,4 +108,14 @@ export async function workVersions(workIds: number[], db: PrismaClient = getPris
   const rows = await db.version.findMany({ where: { workId: { in: workIds } }, select: { id: true, workId: true, versionOf: true, name: true, displayName: true } });
   const versions = rows.map((row) => ({ id: row.id, workId: row.workId, versionOf: row.versionOf, label: versionLabel(row) }));
   return sortByName(versions, (version) => version.label);
+}
+
+/**
+ * The passages of a work, for a singer's scope in the opened row (HSA-353): each by its stored
+ * label, in the one name sort. A motif is not a part of the song a singer
+ * sings, so it is left out. One query. The caller has already checked the sign-in.
+ */
+export async function workPassages(workId: number, db: PrismaClient = getPrisma()): Promise<EditPassage[]> {
+  const rows = await db.passage.findMany({ where: { workId, kind: "FIXED" }, select: { id: true, workId: true, label: true } });
+  return sortByName(rows, (passage) => passage.label);
 }

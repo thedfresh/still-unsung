@@ -58,8 +58,15 @@ export const allPanelNotes = (doc: DraftDoc): PanelNote[] => Object.values(doc.p
 export const allPanelMentions = (doc: DraftDoc): PanelMention[] => Object.values(doc.panels).flatMap((p) => p.mentions);
 export const allPanelCitations = (doc: DraftDoc): PanelCitation[] => Object.values(doc.panels).flatMap((p) => p.citations);
 
-/** A singer entry in words: "Invented Singer, harmony on "Song" (set 1)". The editor's cite mark and menu use it too. */
-export const vocalWords = (vocal: DraftVocal, where: string) => `${vocal.personLabel ?? "Singer not known"}, ${vocal.role.toLowerCase()} on ${where}`;
+/**
+ * A singer entry in words: "Invented Singer, harmony on "Song" (set 1)", with its passage or
+ * description when it is not the whole row (HSA-353). The editor's cite mark and menu use it too.
+ */
+export function vocalWords(vocal: DraftVocal, where: string, line?: string): string {
+  if (line) return `${line} on ${where}`;
+  const part = vocal.passage ? ` (${vocal.passage.label})` : vocal.scopeNote?.trim() ? ` ("${vocal.scopeNote.trim()}")` : "";
+  return `${vocal.personLabel ?? "Unknown singer"}, ${vocal.role.toLowerCase()}${part} on ${where}`;
+}
 
 /**
  * The records whose panel saves, with the words that name each: the show, each set that stays,

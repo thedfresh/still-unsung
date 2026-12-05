@@ -1,5 +1,6 @@
 import { entryRole } from "@/lib/membership/members";
 import type { DraftSegment } from "./draft";
+import { isWholeRow, scopeWords } from "./draft-vocals";
 import { certaintyNote } from "@/lib/data/wording/dates";
 import type { SegmentDraft } from "./edit-edits";
 import type { SegmentLyrics } from "./edit-types";
@@ -52,7 +53,8 @@ export const isBlankRow = (segment: DraftSegment) => rowState(segment) === "blan
 
 /**
  * The exceptions of who played and sang, from the draft: "+ name" for a guest, "name sings" for a
- * guest who sings, "− name" for a person not on this song, "lead: name" for a lead vocal. A guest
+ * guest who sings, "− name" for a person not on this song, "lead: name" for a lead vocal, with its
+ * passage or description when it leads only part of the song ("lead: name (passage: bridge)"). A guest
  * or a member comes from `entryRole` of the membership module. The plain lineup gives no chip.
  */
 export function whoChips(segment: DraftSegment, memberIds: ReadonlySet<number>): string[] {
@@ -63,7 +65,7 @@ export function whoChips(segment: DraftSegment, memberIds: ReadonlySet<number>):
     ...guests.map((entry) => `+ ${entry.personLabel}`),
     ...guests.filter((entry) => entry.sings).map((entry) => `${entry.personLabel} sings`),
     ...entries.filter((entry) => entry.absent).map((entry) => `− ${entry.personLabel}`),
-    ...lead.map((vocal) => `lead: ${vocal.personLabel ?? "unknown"}`),
+    ...lead.map((vocal) => `lead: ${vocal.personLabel ?? "unknown"}${isWholeRow(vocal) ? "" : ` (${scopeWords(vocal)})`}`),
   ];
 }
 

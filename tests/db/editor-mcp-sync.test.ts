@@ -10,7 +10,8 @@ import { buildChanges } from "@/lib/shows/draft-changes";
 import { patchBill, removeBill } from "@/lib/shows/draft-ops";
 import { withPanel } from "@/lib/shows/draft-panels";
 import { removeEntry } from "@/lib/shows/draft-lineup";
-import { removeVocal } from "@/lib/shows/draft-vocals";
+import { addVocal, removeVocal, setVocalDelivery, setVocalScope } from "@/lib/shows/draft-vocals";
+import { workPassages } from "@/lib/data/picker";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
 import { agentActor } from "../support/actors";
 import { applyChanges, previewChanges } from "../support/agent-writes";
@@ -315,6 +316,76 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     await apply(changes.flatMap((c) => c.edits) as unknown as Edit[]);
     expect(await db.citation.count({ where: { entityId: vocalId, aspect: "SEGMENT_VOCALS" } })).toBe(1);
     expect((await getShowEditData(showId))!.panels[key].citations.map((c) => c.aspect)).toEqual(["SEGMENT_VOCALS"]);
+  });
+
+  it("a singer who is not known, a singer's passage or description and a singer's delivery save, reload, change and go (HSA-353)", async () => {
+    const showId = await addShow({ slug: "1984-09-14", year: 1984, month: 9, day: 14 });
+    const setId = await addSet(showId, await setTypeId());
+    const workId = (await db.work.create({ data: { id: await entity("WORK"), title: "Invented Song", workKindId: await songWorkKind() } })).id;
+    const passage = async (label: string) => (await db.passage.create({ data: { id: await entity("PASSAGE"), workId, label } })).id;
+    const [chorus, bridge] = [await passage("invented chorus"), await passage("invented bridge")];
+    const segmentId = await addSegment(setId, "m", { workId });
+    const singer = (await db.person.create({ data: { id: await entity("PERSON"), key: "invented-singer-5", name: "Invented Singer" } })).id;
+    const seg = `seg-${segmentId}`;
+
+    // The picker offers the work's passages, in the name sort, and no motif.
+    await db.passage.create({ data: { id: await entity("PASSAGE"), workId, label: "invented motif", kind: "MOTIF", motifKey: "invented-motif" } });
+    expect((await workPassages(workId)).map((p) => p.label)).toEqual(["invented bridge", "invented chorus"]);
+
+    /** The changes the show editor builds when `change` edits the stored show's draft. */
+    const editorChanges = async (change: (doc: DraftDoc) => DraftDoc) => {
+      const data = (await getShowEditData(showId))!;
+      const base = draftOfData(data);
+      const changes = buildChanges(base, change(base), data.setTypes);
+      expect(changes.map((c) => c.error)).toEqual(changes.map(() => undefined));
+      return changes;
+    };
+    const edits = (changes: Awaited<ReturnType<typeof editorChanges>>) => changes.flatMap((c) => c.edits) as unknown as Edit[];
+    const stored = () => db.vocalEntry.findMany({ where: { segmentId }, orderBy: { id: "asc" }, select: { personId: true, role: true, delivery: true, passageId: true, scopeNote: true } });
+
+    // Set: an unknown singer on a described part, and a person on one passage with their own delivery.
+    const made = await editorChanges((doc) => {
+      let d = addVocal(doc, seg, null, "BACKING");
+      d = setVocalScope(d, seg, "vo-new1", { note: " last chorus only " });
+      d = addVocal(d, seg, { id: singer, label: "Invented Singer" }, "HARMONY");
+      d = setVocalScope(d, seg, "vo-new2", { passage: { id: chorus, label: "invented chorus" } });
+      return setVocalDelivery(d, seg, "vo-new2", "SPOKEN");
+    });
+    // The review lists each fact.
+    expect(made.map((c) => c.lines.find((l) => l.field === "Scope")?.after)).toEqual(['"last chorus only"', "passage: invented chorus"]);
+    expect(made[1].lines).toContainEqual({ field: "Delivery", before: null, after: "spoken" });
+    await apply(edits(made));
+    expect(await stored()).toEqual([
+      { personId: null, role: "BACKING", delivery: null, passageId: null, scopeNote: "last chorus only" },
+      { personId: singer, role: "HARMONY", delivery: "SPOKEN", passageId: chorus, scopeNote: null },
+    ]);
+
+    // Reload: the editor opens with them, and counts no change.
+    const data = (await getShowEditData(showId))!;
+    expect(data.sets[0].segments[0].vocals).toMatchObject([
+      { personId: null, personName: null, role: "BACKING", delivery: null, passage: null, scopeNote: "last chorus only" },
+      { personId: singer, role: "HARMONY", delivery: "SPOKEN", passage: { id: chorus, label: "invented chorus" }, scopeNote: null },
+    ]);
+    const base = draftOfData(data);
+    expect(buildChanges(base, base, data.setTypes)).toEqual([]);
+    const [unknownKey, singerKey] = data.sets[0].segments[0].vocals.map((v) => `vo-${v.id}`);
+
+    // Change: the unknown singer to a passage, the person to the whole row with the row's delivery.
+    await apply(edits(await editorChanges((doc) => setVocalDelivery(setVocalScope(setVocalScope(doc, seg, unknownKey, { passage: { id: bridge, label: "invented bridge" } }), seg, singerKey, null), seg, singerKey, null))));
+    expect(await stored()).toEqual([
+      { personId: null, role: "BACKING", delivery: null, passageId: bridge, scopeNote: null },
+      { personId: singer, role: "HARMONY", delivery: null, passageId: null, scopeNote: null },
+    ]);
+
+    // An agent's scope note is trimmed on its path too.
+    const [unknownId] = (await db.vocalEntry.findMany({ where: { segmentId }, orderBy: { id: "asc" }, select: { id: true } })).map((v) => v.id);
+    const { rev } = await db.vocalEntry.findUniqueOrThrow({ where: { id: unknownId } });
+    await apply([{ op: "update", type: "VocalEntry", id: unknownId, rev, fields: { passageId: null, scopeNote: "  the coda  " } }]);
+    expect((await db.vocalEntry.findUniqueOrThrow({ where: { id: unknownId } })).scopeNote).toBe("the coda");
+
+    // Remove: both entries go.
+    await apply(edits(await editorChanges((doc) => removeVocal(removeVocal(doc, seg, unknownKey), seg, singerKey))));
+    expect(await db.vocalEntry.count({ where: { segmentId } })).toBe(0);
   });
 
   it("deleting an entry unlinks a note it shares with another record, and the note stays (HSA-352)", async () => {

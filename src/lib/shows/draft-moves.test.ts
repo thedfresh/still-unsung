@@ -35,7 +35,6 @@ const segment = (id: number, sortKey: string, extra: Partial<EditSegment> = {}):
   details: editSegmentDetails(),
   lineup: [],
   vocals: [],
-  partVocals: [],
   lyrics: { passages: [], motifs: [], newWords: [] },
   attached: [],
   pageText: "",
