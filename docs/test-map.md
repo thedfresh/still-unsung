@@ -108,6 +108,12 @@ so that the copy detector finds no new copy.
 | 2.5-j | A set label: nothing for a show's one main set (item 97). | — | |
 | 2.5-k | A segment label: the title, "unknown song", or "Robert Hunter, between songs". | — | |
 | 2.5-l | The bill sentence: "Opened for …. Also on the bill: …" (item 124d). | — | |
+| 2.5-m | Every show line has the town: three shows at venues in one town give three lines with the town; a town in the venue name is left out. | `src/lib/data/labels/labels.test.ts` → "gives three shows at venues in one town three lines with the town, and leaves out a town already in the name" | unit |
+| 2.5-n | A show card and a song row carry the place line "Venue, Town, ST", each part linked. | `tests/db/venue-lines.test.ts` → "gives a show card and a song row the venue, the town and the region, each part linked" | db |
+| 2.5-o | On a show line, a private town is skipped and its region shows. | `tests/db/venue-lines.test.ts` → "skips a private town and shows its region" | db |
+| 2.5-p | The place lines of a list come from one read of the place tree, never one query per show. | `tests/db/venue-lines.test.ts` → "reads the place tree once for a list, never once per show" | db |
+| 2.5-q | A year list and a song page show "Venue, Town, ST" at 1440 and 390 px, with axe and no sideways scroll. | `tests/e2e/venue-lines.spec.ts` → "a year list and a song page show the venue, the town and the region" | e2e |
+| 2.5-r | A certainty follows the venue in the place line's text, so a screen reader hears "Hall (probable), Town, ST". | `src/lib/data/wording/shows.test.ts` → "puts the certainty after the venue only, so a screen reader hears 'Hall (probable), Town, ST'" | unit |
 
 ## 2.6 addresses
 
@@ -528,6 +534,10 @@ browser smoke rows for the band, person, place and song pages load it.
 | 4.0-g | The menu and the sitemap read the same check (`pagesWithContent`). | `tests/db/menu.test.ts` → "is the one check that the menu and the sitemap read" | db |
 | 4.0-h | A link to a record type whose page is not built is plain text: `pathFor` gives null. | `src/lib/data/addresses/paths.test.ts` → "gives no link for a type whose page is not built, or a record with no slug" | unit |
 | 4.0-i | The "Edit" link is not in a public page's server HTML; an admin sees it after load, linking to the record's editor (HSA-44). | `tests/e2e/public-edit-link.spec.ts` → "is not in the server HTML, and an admin sees it after load" | e2e |
+| 4.0-j | Every band theme has bg, bar, bar2, border, ink and sing; ink and sing reach 4.5:1 and bar, bar2 and border 3:1, with bg and with white (HSA-377). | `src/app/band-colors.test.ts` → "gives %s every color with enough contrast" | unit |
+| 4.0-k | No file in `src/` uses the default serif utility; headings use `font-display` only (HSA-377). | `src/app/band-colors.test.ts` → "is never used through the default serif utility in src/" | unit |
+| 4.0-l | The heading serif loads from the app's own origin, at 1440 px and 390 px (HSA-377). | `tests/e2e/public-theme.spec.ts` → "loads the heading serif from the app's own origin at ${width} px" | e2e |
+| 4.0-m | Stage talk and words as heard render in the sans (HSA-377). | `tests/e2e/public-theme.spec.ts` → "stage talk and words as heard are in the sans at ${width} px" | e2e |
 
 ## 4.1 Work editor (HSA-312)
 

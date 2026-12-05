@@ -22,8 +22,19 @@
   --color-line: #e0e0e0;
   --color-surface: #fafafa;
   --color-paper: #ffffff;
+  /* The old site's cream header: cream fill, tan edge, sand for hover and rules on it. */
+  --color-cream: #ffffed;
+  --color-tan: #d4c5a9;
+  --color-sand: #ebe6dc;
+  /* Decorative only (separators, dots): 2.5:1 on white, too pale for text or a border. */
+  --color-faint: #9ca3af;
 
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  /* Headings only: dates, venue lines, page and section headings. Never for content.
+     The serif is self-hosted (src/app/display-font.ts) and sets --font-source-serif on <html>. */
+  --font-display: var(--font-source-serif), Georgia, serif;
+  /* No serif for content: this removes Tailwind's default serif utility. */
+  --font-serif: initial;
   --font-mono: "Courier New", ui-monospace, monospace;
 
   /* Type scale (the design system's sizes). */
@@ -53,49 +64,77 @@
 }
 
 /* Band themes: one class per band, keyed by the band's slug (see src/lib/band-theme.ts).
-   bg is the card background, border its edge, ink the band color for text and the side bar.
-   Border has at least 3:1 contrast with bg and with white; ink at least 4.5:1 with bg.
-   Values that changed from the design system, for contrast (HSA-176):
-   Robert Hunter border #b8913d -> #a98538; Roadhog border #d4a017 -> #b28613 and ink
-   #cc6600 -> #af5800; Comfort ink #8b7355 -> #816b4f; Dinosaurs border #00d9ff -> #0098b3. */
+   The values come from the public pages' round 3 design, which takes them from the design system.
+   - bg: the card and header tint.
+   - bar: the 6 px top bar. bar2: the thin second line under it (Dinosaurs' light blue).
+   - border: a card's edge. ink: the band color for text. sing: the title of a song that someone
+     other than Hunter sings.
+   Contrast (src/app/band-colors.test.ts): ink and sing at least 4.5:1 with bg and with white;
+   bar, bar2 and border at least 3:1 with bg and with white.
+   Values that changed from the design system, for contrast (HSA-176, HSA-377):
+   - Robert Hunter: border and bar #b8913d -> #a98538.
+   - Roadhog: border and bar #d4a017 -> #b28613; ink #cc6600 -> #af5800.
+   - Comfort: ink #8b7355 -> #4a6617 (the design system's green-dark).
+   - Dinosaurs: border #00d9ff -> #0098b3; ink #7b2cbf -> #581c87 (sing keeps #7b2cbf). */
 :root,
 .band-robert-hunter {
   --band-bg: #f5f1e8;
+  --band-bar: #a98538;
+  --band-bar2: #a98538;
   --band-border: #a98538;
   --band-ink: #8b6914;
+  --band-sing: #8b6914;
 }
 .band-roadhog {
   --band-bg: #fef5e7;
+  --band-bar: #b28613;
+  --band-bar2: #b28613;
   --band-border: #b28613;
   --band-ink: #af5800;
+  --band-sing: #af5800;
 }
 .band-comfort {
   --band-bg: #eff5e8;
+  --band-bar: #6b8e23;
+  --band-bar2: #5a7a1e;
   --band-border: #6b8e23;
-  --band-ink: #816b4f;
+  --band-ink: #4a6617;
+  --band-sing: #4a6617;
 }
 .band-dinosaurs {
   --band-bg: #e8f4ff;
+  --band-bar: #7b2cbf;
+  --band-bar2: #0098b3;
   --band-border: #0098b3;
-  --band-ink: #7b2cbf;
+  --band-ink: #581c87;
+  --band-sing: #7b2cbf;
 }
 /* Any other Hunter band, or a show with no band: the old site's "Ad Hoc Bands" (HSA-182). */
 .band-ad-hoc {
   --band-bg: #f0e8f0;
+  --band-bar: #7d5a80;
+  --band-bar2: #4a3850;
   --band-border: #7d5a80;
   --band-ink: #4a3850;
+  --band-sing: #7d5a80;
 }
 /* A band that is not Hunter's: the old site's slate "Guest Appearances" (HSA-182). */
 .band-guest-appearances {
   --band-bg: #f8fafc;
+  --band-bar: #475569;
+  --band-bar2: #1e293b;
   --band-border: #475569;
   --band-ink: #1e293b;
+  --band-sing: #475569;
 }
 
 @theme inline {
   --color-band-bg: var(--band-bg);
+  --color-band-bar: var(--band-bar);
+  --color-band-bar2: var(--band-bar2);
   --color-band-border: var(--band-border);
   --color-band-ink: var(--band-ink);
+  --color-band-sing: var(--band-sing);
 }
 
 body {

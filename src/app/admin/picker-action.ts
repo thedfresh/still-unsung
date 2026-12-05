@@ -6,6 +6,8 @@ import { idSchema } from "@/lib/ids";
 import { PICKER_KINDS, searchPicker, workPassages, workVersions, type PickerChoice, type PickerKind } from "@/lib/data/picker";
 import type { EditPassage, EditVersion } from "@/lib/shows/edit-types";
 import { searchWorkSuggestions, type WorkSuggestion } from "@/lib/data/work-suggestions";
+import { findNotes } from "@/lib/data/shows/note-search";
+import type { FoundNote } from "@/lib/records/record-panel";
 
 const search = defineAction({
   input: z.object({ kind: z.enum(PICKER_KINDS), q: z.string().max(100) }),
@@ -38,6 +40,17 @@ const passages = defineAction({
 /** The passages of a row's work, for a singer's scope (HSA-353). Read-only; ADMIN only. */
 export async function workPassagesAction(input: { workId: number }): Promise<ActionResult<EditPassage[]>> {
   return passages(input);
+}
+
+const notes = defineAction({
+  input: z.object({ q: z.string().max(100), showId: idSchema }),
+  roles: ["ADMIN"],
+  run: (input) => findNotes(input.q, input.showId),
+});
+
+/** The stored notes whose text holds the typed text, for "Attach a note from elsewhere" (HSA-358). Read-only; ADMIN only. */
+export async function findNotesAction(input: { q: string; showId: number }): Promise<ActionResult<FoundNote[]>> {
+  return notes(input);
 }
 
 const searchWorks = defineAction({

@@ -59,6 +59,7 @@ function billEntryOf(entry: {
   actPersonId: number | null;
   actBand: { name: string } | null;
   actPerson: { name: string } | null;
+  entity: { isPublic: boolean; pageText: string | null };
 }): EditBillEntry {
   return {
     id: entry.id,
@@ -70,6 +71,8 @@ function billEntryOf(entry: {
     actPersonId: entry.actPersonId,
     actName: entry.actBand?.name ?? entry.actPerson?.name ?? "Unnamed act",
     actHref: entry.actBandId !== null ? adminHref("Band", entry.actBandId) : entry.actPersonId !== null ? adminHref("Person", entry.actPersonId) : null,
+    // The entry's own page text and public mark (HSA-358), for its record footer.
+    ...panelFieldsOf(entry.entity),
   };
 }
 
@@ -155,7 +158,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
       band: { select: { id: true, name: true, isHunterBand: true } },
       bill: {
         orderBy: { position: "asc" },
-        select: { id: true, rev: true, position: true, role: true, certainty: true, actBandId: true, actPersonId: true, actBand: { select: { name: true } }, actPerson: { select: { name: true } } },
+        select: { id: true, rev: true, position: true, role: true, certainty: true, actBandId: true, actPersonId: true, actBand: { select: { name: true } }, actPerson: { select: { name: true } }, entity: { select: PANEL_ENTITY_SELECT } },
       },
     },
   });

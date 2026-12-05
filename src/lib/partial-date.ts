@@ -1,4 +1,4 @@
-import { isoDateText } from "@/lib/data/wording/dates";
+import { isoDateText, publicDate } from "@/lib/data/wording/dates";
 import { partialDateProblem, partWords } from "@/lib/dates/validity";
 import { endFollowsStart } from "@/lib/order/date-range";
 
@@ -83,3 +83,35 @@ export function dateTextOf(span: DateSpan): string {
   const end = span.end ? iso(span.end) : null;
   return end === null ? start : `${start} to ${end}`;
 }
+
+/** A date span as a record's six stored date columns (`date*`, `dateEnd*`), the shared shape. */
+export const spanColumns = (span: DateSpan) => ({
+  dateYear: span.start.year,
+  dateMonth: span.start.month,
+  dateDay: span.start.day,
+  dateEndYear: span.end?.year ?? null,
+  dateEndMonth: span.end?.month ?? null,
+  dateEndDay: span.end?.day ?? null,
+});
+
+/** One date box with its "as written" text and how sure: the show's date, a mention's date (HSA-358). */
+export interface DateBox {
+  /** `1980-02-04`, `1980-02`, `1980` or a range (`parseDateText`); empty when not known. */
+  date: string;
+  dateAsWritten: string;
+  dateCertainty: string;
+}
+
+/** How a date box will read on a page (`publicDate`), or what is wrong with it. */
+export function dateBoxPreview(box: DateBox): { text: string } | { error: string } {
+  const parsed = parseDateText(box.date);
+  if (!parsed.ok) return { error: parsed.error };
+  const asWritten = box.dateAsWritten.trim();
+  return { text: publicDate({ ...spanColumns(parsed.span), dateAsWritten: asWritten === "" ? null : asWritten, dateCertainty: box.dateCertainty }).text };
+}
+
+/** A record's six stored date columns as a span: the inverse of `spanColumns`. */
+export const spanOfColumns = (row: ReturnType<typeof spanColumns>): DateSpan => ({
+  start: { year: row.dateYear, month: row.dateMonth, day: row.dateDay },
+  end: row.dateEndYear === null ? null : { year: row.dateEndYear, month: row.dateEndMonth, day: row.dateEndDay },
+});

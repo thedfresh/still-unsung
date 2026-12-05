@@ -30,11 +30,9 @@ export interface PublicPlaceList {
   pages: number;
 }
 
-/** One show on a place page: the show, and the place it is attached to when that is not this page's place. */
+/** One show on a place page. Its place line names the venue, also for a show at a place inside this one. */
 export interface PublicPlaceShow {
   show: PublicShowLabel;
-  /** Set when the show is at a place inside this one, such as a venue on a city page. */
-  inside: { name: string; slug: string | null } | null;
 }
 
 /**

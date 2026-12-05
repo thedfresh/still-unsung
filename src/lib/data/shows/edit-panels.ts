@@ -4,7 +4,8 @@ import { storedDateText } from "@/lib/data/wording/dates";
 import { MODEL } from "@/lib/content-access";
 import { changeLinesOf, recentChangeItems } from "@/lib/data/records/change-lines";
 import { byPosition, choices } from "@/lib/data/records/panel";
-import { NOTE_FLAG, publicMarkOf } from "@/lib/data/visibility/filters";
+import { NOTE_FLAG, panelFieldsOf, publicMarkOf } from "@/lib/data/visibility/filters";
+import { dateTextOf, spanOfColumns } from "@/lib/partial-date";
 import type { PickerKind } from "@/lib/data/picker";
 import type { EditChoice, EditPanel } from "@/lib/shows/edit-types";
 import { describeTarget } from "./review-map";
@@ -47,7 +48,8 @@ function readRows(db: PrismaClient, ids: number[]) {
     db.externalId.findMany({ where: { entityId: { in: ids } }, orderBy: { id: "asc" }, select: { entityId: true, value: true, linkSystem: { select: { name: true } } } }),
     recentChangeItems(db, ids, TABLES, CHANGES_SHOWN),
     db.citation.findMany({
-      where: { entityId: { in: ids } },
+      // The records' own citations, and those of their mentions' own records (HSA-358).
+      where: { OR: [{ entityId: { in: ids } }, { entity: { reference: { is: { fromId: { in: ids } } } } }] },
       orderBy: { id: "asc" },
       select: {
         id: true,
@@ -94,8 +96,10 @@ export async function readPanels(
   const panels: Record<string, EditPanel> = Object.fromEntries(
     [...keyOf].map(([id, key]) => [key, { entityId: id, notes: [], mentions: [], citations: [], facts: { links: [], changes: changes.get(id) ?? [] } }]),
   );
+  // Each mention's own record has a panel for its citations (HSA-358): `ref-<id>`, the mention's key.
+  for (const row of references) panels[`ref-${row.id}`] = { entityId: row.id, notes: [], mentions: [], citations: [], facts: { links: [], changes: [] } };
   for (const row of citations) {
-    panels[keyOf.get(row.entityId)!].citations.push({
+    panels[keyOf.get(row.entityId) ?? `ref-${row.entityId}`].citations.push({
       key: `cite-${row.id}`,
       id: row.id,
       rev: row.rev,
@@ -135,6 +139,12 @@ export async function readPanels(
       target: { id: row.toId, label: describeTarget(row.to, showId).name },
       saidBy: row.saidById === null ? null : { id: row.saidById, label: row.saidBy?.name ?? `Person ${row.saidById}` },
       certainty: row.certainty,
+      // Its date as the one date box shows it, its note, page text and public mark (HSA-358).
+      date: dateTextOf(spanOfColumns(row)),
+      dateAsWritten: row.dateAsWritten ?? "",
+      dateCertainty: row.dateCertainty,
+      note: row.note ?? "",
+      ...panelFieldsOf(row.entity),
       removed: false,
     });
   }

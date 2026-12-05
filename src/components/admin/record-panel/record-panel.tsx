@@ -1,12 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { checkUndoAction } from "@/app/admin/changes/undo-action";
 import { TextLink } from "@/components/admin/ui/components";
 import { UndoRefusal } from "@/components/admin/undo-refusal";
 import { BUTTON_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
-import type { DraftPanel, PanelChangeLine, PanelFacts, PanelUpdate } from "@/lib/records/record-panel";
+import type { DraftPanel, FoundNote, PanelChangeLine, PanelFacts, PanelMention, PanelUpdate } from "@/lib/records/record-panel";
 import type { Choice } from "@/lib/records/edit-types";
 import type { ChangeKind } from "@/lib/shows/draft";
 import { PanelMentions } from "./panel-mentions";
@@ -31,6 +31,10 @@ export interface RecordPanelProps {
   update: PanelUpdate;
   /** Keep the draft on the server before the page leaves for the undo. */
   leave: () => void;
+  /** The cite mark of a stored mention: it cites the mention's own record (HSA-358). */
+  mentionCite?: (mention: PanelMention, title: string) => ReactNode;
+  /** The stored notes whose text holds `q`, for "Attach a note from elsewhere" (HSA-358); a string is a refusal in words. */
+  findNotes?: (q: string) => Promise<FoundNote[] | string>;
 }
 
 /** One past change, with Undo: a trial run first, so a refusal shows here in plain words. */

@@ -4,7 +4,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { neighboursOf } from "@/lib/works/neighbours";
 import { orderByGap, type PerformanceSort } from "@/lib/works/performance-order";
 import { workPlays, workSummary } from "@/lib/data/counting";
-import { showLabelOf } from "@/lib/data/labels";
+import { showLabelsFor } from "@/lib/data/labels/place-chain";
 import { loadShowLabels, loadShowSegments } from "./work-plays";
 import type { PublicPerformances } from "./work-types";
 
@@ -30,7 +30,7 @@ export async function getPublicWorkPerformances(workId: number, options: Perform
   const { page = 1, all = false, sort = "date" } = options;
   const [plays, summary] = await Promise.all([workPlays(db, workId, { anyKind: true, includeHeard: true }), workSummary(db, workId, { anyKind: true })]);
   const labelRows = await loadShowLabels(db, plays.map((play) => play.showId));
-  const labels = new Map(labelRows.map((row) => [row.id, showLabelOf(row)]));
+  const labels = await showLabelsFor(db, labelRows);
   // The plays come in the show order.
   const dated = plays.flatMap((play) => {
     const show = labels.get(play.showId);

@@ -1,6 +1,5 @@
-import { publicDate } from "@/lib/data/wording/dates";
 import { orderOnDateProblem } from "@/lib/dates/validity";
-import { dateTextOf, parseDateText, parsePartialDate, type DateSpan } from "@/lib/partial-date";
+import { dateBoxPreview, dateTextOf, parseDateText, parsePartialDate, spanColumns, type DateSpan } from "@/lib/partial-date";
 import { isNewRecord, NEW_RECORD_ID, newBandChangeKey, newRecordChangeKey, newRecordEdits, placeNameValue, recordValue, type NewRecordKind } from "@/lib/records/new-records";
 import { panelValues } from "@/lib/records/panel-edits";
 import type { Change, DraftDoc, DraftShow } from "./draft";
@@ -37,32 +36,9 @@ function parseOrder(text: string): { ok: true; order: number | null } | { ok: fa
 }
 
 /** How the date box will read on the show's page (`publicDate`), or what is wrong with it. */
-export function datePreview(fields: ShowDraft): { text: string } | { error: string } {
-  const parsed = parseDateText(fields.date);
-  if (!parsed.ok) return { error: parsed.error };
-  const { start, end } = parsed.span;
-  return {
-    text: publicDate({
-      dateYear: start.year,
-      dateMonth: start.month,
-      dateDay: start.day,
-      dateEndYear: end?.year ?? null,
-      dateEndMonth: end?.month ?? null,
-      dateEndDay: end?.day ?? null,
-      dateAsWritten: textOrNull(fields.dateAsWritten),
-      dateCertainty: fields.dateCertainty,
-    }).text,
-  };
-}
+export const datePreview = (fields: ShowDraft): { text: string } | { error: string } => dateBoxPreview(fields);
 
-const spanFields = (span: DateSpan): Record<string, unknown> => ({
-  dateYear: span.start.year,
-  dateMonth: span.start.month,
-  dateDay: span.start.day,
-  dateEndYear: span.end?.year ?? null,
-  dateEndMonth: span.end?.month ?? null,
-  dateEndDay: span.end?.day ?? null,
-});
+const spanFields = (span: DateSpan): Record<string, unknown> => spanColumns(span);
 
 /** The six date parts the date box writes. */
 const DATE_FIELDS = Object.keys(spanFields(NO_SPAN));

@@ -102,8 +102,11 @@ export interface EditLineupBand {
   members: EditLineupMember[];
 }
 
-/** An exception entry on a show or a set: a person who is absent, or a guest. */
-export interface EditLineupEntry {
+/**
+ * An exception entry on a show or a set: a person who is absent, or a guest. Its page text and
+ * public mark (HSA-358) are the `PanelFields`; the read sets them, an invented test entry may not.
+ */
+export interface EditLineupEntry extends Partial<PanelFields> {
   id: number;
   rev: number;
   personId: number;
@@ -117,7 +120,7 @@ export interface EditLineupEntry {
 }
 
 /** A vocal entry of a segment. A null person is a singer who is not known: not Hunter, not known. */
-export interface EditVocal {
+export interface EditVocal extends Partial<PanelFields> {
   id: number;
   rev: number;
   personId: number | null;
@@ -153,7 +156,8 @@ export interface EditSet extends PanelFields {
   lineup: EditLineupEntry[];
 }
 
-export interface EditBillEntry {
+/** A bill row as the editor reads it, with its page text and public mark (HSA-358). */
+export interface EditBillEntry extends Partial<PanelFields> {
   id: number;
   rev: number;
   position: number;

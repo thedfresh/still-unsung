@@ -1,10 +1,13 @@
 "use client";
 
+import { useId } from "react";
 import { markClass, MarkWord } from "@/components/admin/drafts/marks";
 import { RecordPicker } from "@/components/admin/record-picker";
-import { CERTAINTIES, SelectField } from "@/components/admin/record-editor/controls";
-import { BUTTON_CLASS, HINT_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
+import { CERTAINTIES, SelectField, TextField } from "@/components/admin/record-editor/controls";
+import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, REMOVE_BUTTON_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
 import type { PickerKind } from "@/lib/data/picker";
+import { dateBoxPreview } from "@/lib/partial-date";
+import { RecordFooter } from "./record-footer";
 import { addMention, patchMention, removeMention, setTargetKind, type PanelMention } from "@/lib/records/record-panel";
 import type { RecordPanelProps } from "./record-panel";
 
@@ -42,8 +45,41 @@ function MentionTarget({ mention, title, set, update }: { mention: PanelMention;
   );
 }
 
+/** The "date not certain" tick offers these; a stored "not known" stays offered while it is the value. */
+const DOUBTS = (value: string) => CERTAINTIES.filter(([v]) => v === "PROBABLE" || v === "POSSIBLE" || (v === "UNKNOWN" && value === "UNKNOWN"));
+
+/** The mention's date (HSA-358): one box like the show's date, with its preview, "as written" and "date not certain". */
+function MentionDate({ mention, title, set }: { mention: PanelMention; title: string; set: (patch: Parameters<typeof patchMention>[2]) => void }) {
+  const id = useId();
+  const preview = mention.date.trim() === "" && mention.dateAsWritten.trim() === "" ? null : dateBoxPreview(mention);
+  const uncertain = mention.dateCertainty !== "CONFIRMED";
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="sr-only">Date of {title}</legend>
+      <div className={FIELD_CLASS}>
+        <label htmlFor={`${id}-date`}>Date of {title}</label>
+        <input id={`${id}-date`} value={mention.date} onChange={(e) => set(e.target.value.trim() === "" ? { date: e.target.value, dateCertainty: "CONFIRMED" } : { date: e.target.value })} aria-describedby={`${id}-hint ${id}-preview`} className={INPUT_CLASS} />
+        <span id={`${id}-hint`} className="text-small font-normal text-muted">
+          1980-02-04, 1980-02, 1980, or 1980-02-04 to 1980-02-06; empty when there is none
+        </span>
+        <span id={`${id}-preview`} role="status" className={`text-small font-normal ${preview && "error" in preview ? "text-danger" : "text-body"}`}>
+          {preview === null ? "" : "error" in preview ? preview.error : `On the page: ${preview.text}`}
+        </span>
+      </div>
+      <TextField label={`Date as written, ${title}`} value={mention.dateAsWritten} onChange={(dateAsWritten) => set({ dateAsWritten })} />
+      <div className="flex flex-wrap items-end gap-3">
+        <label className={COMPACT_CHOICE_CLASS}>
+          <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} checked={uncertain} onChange={(e) => set({ dateCertainty: e.target.checked ? "PROBABLE" : "CONFIRMED" })} />
+          Date not certain, {title}
+        </label>
+        {uncertain ? <SelectField label={`How sure is the date of ${title}`} value={mention.dateCertainty} options={DOUBTS(mention.dateCertainty)} onChange={(dateCertainty) => set({ dateCertainty })} /> : null}
+      </div>
+    </fieldset>
+  );
+}
+
 function MentionCard({ mention, index, props }: { mention: PanelMention; index: number; props: RecordPanelProps }) {
-  const { name, update, marks, pending, referenceKinds } = props;
+  const { name, update, marks, pending, referenceKinds, mentionCite } = props;
   const mark = marks.get(mention.key);
   const title = `mention ${index + 1} on ${name}`;
   const set = (patch: Parameters<typeof patchMention>[2]) => update((p) => patchMention(p, mention.key, patch));
@@ -65,9 +101,15 @@ function MentionCard({ mention, index, props }: { mention: PanelMention; index: 
       <MentionTarget mention={mention} title={title} set={set} update={update} />
       <RecordPicker kind="person" label={`Said by, ${title}`} value={mention.saidBy} emptyText="Not stated" onChange={(choice) => set({ saidBy: choice ? { id: choice.id, label: choice.label } : null })} />
       <SelectField label={`How sure is ${title}`} value={mention.certainty} options={CERTAINTIES} onChange={(certainty) => set({ certainty })} />
-      <button type="button" disabled={pending} className={`${BUTTON} self-start`} onClick={() => update((p) => removeMention(p, mention.key))}>
-        Remove {title}
-      </button>
+      <MentionDate mention={mention} title={title} set={set} />
+      <TextField label={`Note of ${title}`} hint="Which line, and why. Short." value={mention.note} onChange={(note) => set({ note })} />
+      {/* A stored mention cites its own record (HSA-358); a new one cites once it is saved. */}
+      {mentionCite && mention.id !== null ? <div>{mentionCite(mention, title)}</div> : null}
+      <RecordFooter name={title} value={mention} pending={pending} onChange={set}>
+        <button type="button" disabled={pending} className={REMOVE_BUTTON_CLASS} aria-label={`Remove the ${title}`} title={`Remove the ${title}`} onClick={() => update((p) => removeMention(p, mention.key))}>
+          <span aria-hidden="true">×</span>
+        </button>
+      </RecordFooter>
     </li>
   );
 }

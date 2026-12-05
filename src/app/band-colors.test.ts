@@ -1,0 +1,46 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { BAND_THEMES } from "@/lib/band-theme";
+import { contrastRatio } from "@/lib/contrast";
+
+const CSS = readFileSync(join(__dirname, "globals.css"), "utf8");
+const WHITE = "#ffffff";
+const TOKENS = ["bg", "bar", "bar2", "border", "ink", "sing"] as const;
+
+/** The `--band-*` colors of one theme class in globals.css. */
+function bandColors(slug: string): Record<string, string> {
+  const block = CSS.match(new RegExp(`\\.band-${slug}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
+  return Object.fromEntries([...block.matchAll(/--band-([a-z0-9]+):\s*(#[0-9a-f]{6});/g)].map((m) => [m[1], m[2]]));
+}
+
+describe("band colors", () => {
+  it.each(BAND_THEMES.map((band) => band.slug))("gives %s every color with enough contrast", (slug) => {
+    const colors = bandColors(slug);
+    expect(Object.keys(colors).sort()).toEqual([...TOKENS].sort());
+    for (const text of [colors.ink, colors.sing]) {
+      expect(contrastRatio(text, colors.bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(text, WHITE)).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const mark of [colors.bar, colors.bar2, colors.border]) {
+      expect(contrastRatio(mark, colors.bg)).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(mark, WHITE)).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
+
+describe("the serif", () => {
+  // Headings use the self-hosted serif through `font-display`; content never uses a serif.
+  const banned = new RegExp(`(?<!-)\\b${"font"}-serif\\b`);
+
+  function sourceFiles(dir: string): string[] {
+    return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory() ? sourceFiles(join(dir, entry.name)) : /\.(tsx?|css)$/.test(entry.name) ? [join(dir, entry.name)] : [],
+    );
+  }
+
+  it("is never used through the default serif utility in src/", () => {
+    const users = sourceFiles(join(__dirname, "..")).filter((file) => banned.test(readFileSync(file, "utf8")));
+    expect(users).toEqual([]);
+  });
+});
