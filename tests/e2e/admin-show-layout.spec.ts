@@ -171,4 +171,49 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await expect(page.getByRole("tab", { name: "Old site" })).toBeInViewport();
     await expect(page.getByRole("button", { name: "Sign out" })).toBeInViewport();
   });
+
+  test("opens a cite form in the flow, inside its column, with its button in view, and opens the Stored facts tab", async ({ page }) => {
+    const seeded = await seedLongShow();
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    const inside = async (form: import("@playwright/test").Locator, column: string) => {
+      const box = (await form.boundingBox())!;
+      const col = (await page.locator(`[data-column='${column}']`).boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(col.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(col.x + col.width + 0.5);
+      expect(box.y).toBeGreaterThanOrEqual(col.y);
+      expect(box.y + box.height).toBeLessThanOrEqual(col.y + col.height);
+    };
+    const add = (form: import("@playwright/test").Locator) => form.getByRole("button", { name: /^Add the citation of / });
+
+    // A left-column cite: the date's form is on its own line inside the 300 px column.
+    await page.getByRole("button", { name: "Cite the date of the show" }).click();
+    const dateForm = page.getByRole("group", { name: "Cite the date of the show" });
+    await expect(dateForm).toBeVisible();
+    await dateForm.scrollIntoViewIfNeeded();
+    await inside(dateForm, "facts");
+    await expect(add(dateForm)).toBeInViewport();
+    await inside(add(dateForm), "facts");
+    await page.keyboard.press("Escape");
+
+    // A row cite, from the row's menu, in the setlist column.
+    const name = `segment 3 Layout song 3 ${seeded.tag}`;
+    await page.getByRole("button", { name: `More for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Cite" }).click();
+    const rowCite = page.getByRole("region", { name: `Citations of ${name}` });
+    await expect(rowCite).toBeVisible();
+    await rowCite.scrollIntoViewIfNeeded();
+    await inside(rowCite, "setlist");
+    await expect(add(rowCite)).toBeInViewport();
+    await inside(add(rowCite), "setlist");
+
+    // The "+" strip no longer covers a row's edge: the button sits in the gutter, left of every row.
+    const plus = (await page.getByRole("button", { name: `Insert a row before segment 5 Layout song 5 ${seeded.tag}` }).boundingBox())!;
+    const rowBox = (await page.getByRole("article", { name: `segment 5 Layout song 5 ${seeded.tag}` }).boundingBox())!;
+    expect(plus.x + plus.width).toBeLessThanOrEqual(rowBox.x);
+
+    // The rail's third tab opens.
+    await page.getByRole("tab", { name: "Stored facts" }).click();
+    await expect(page.getByRole("tab", { name: "Stored facts" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("heading", { name: "Facts kept elsewhere" })).toBeVisible();
+  });
 });

@@ -50,7 +50,7 @@ export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData;
       <div className="show-editor flex flex-col gap-3 xl:min-h-0 xl:flex-1 xl:gap-0">
         <TopBar show={show} draft={draft} recent={recent} />
         <div className={COLUMNS_CLASS}>
-          <div className={`${COLUMN} editor-form-grid`}>
+          <div className={`${COLUMN} editor-form-grid`} data-column="facts">
             <ShowReference show={show} count={count} />
             {draft.restored && count > 0 ? (
               <Message tone="info">

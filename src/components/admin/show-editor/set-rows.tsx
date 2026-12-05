@@ -8,15 +8,14 @@ import { BUTTON, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
 import { SegmentRow, segmentName } from "./segment-row";
 
 /**
- * The "+" between two rows, and after the last row (HSA-349). It takes no height: a thin hit
- * area sits on the boundary, and the "+" sits in the left gutter, clear of every row control.
- * Both show on hover or focus, with a line where the new row will go.
+ * The "+" between two rows, and after the last row (HSA-349). It takes no height: the "+" sits
+ * in the left gutter, on the boundary and clear of every row, so it covers no row edge. It shows
+ * on hover or focus, with a line where the new row will go.
  */
 function InsertGap({ setKey, where, label }: { setKey: string; where: Placement; label: string }) {
   const { doc, update, pending, focus } = useEditor();
   return (
     <li className="group relative z-10 h-0 list-none">
-      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5 -translate-y-1/2" />
       <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-0.5 -translate-y-1/2 bg-gold-darker opacity-0 group-focus-within:opacity-100 group-hover:opacity-100" />
       <button
         type="button"
