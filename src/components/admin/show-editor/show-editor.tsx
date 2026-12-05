@@ -16,8 +16,8 @@ import { ShowReference } from "./show-header";
 import { COLUMNS_CLASS, TopBar } from "./top-bar";
 import { useShowDraft } from "./use-show-draft";
 
-/** Each column scrolls on its own on a wide screen, so the setlist never scrolls the show's facts away. */
-const COLUMN = "flex min-w-0 flex-col gap-6 xl:overflow-x-hidden xl:overflow-y-auto xl:px-1 xl:py-3";
+/** Each column scrolls on its own on a wide screen, so the setlist never scrolls the show's facts away. It is positioned, so an absolute child (the insert "+", hidden text) cannot escape its clip and grow the window. */
+const COLUMN = "flex min-w-0 flex-col gap-6 xl:relative xl:min-h-0 xl:overflow-x-hidden xl:overflow-y-auto xl:px-1 xl:py-3";
 
 /**
  * The show editor. Every part writes into one draft that the page holds, and the server keeps it

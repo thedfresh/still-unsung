@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { query } from "../support/auth-fixtures";
 import { expect, test } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
 import { seedSignedInUser } from "../support/auth-fixtures";
@@ -9,7 +10,7 @@ import { addSetlist, addShow, entity, listValue, row, songWorkKind } from "../su
 
 const ROWS = 32;
 
-async function seedLongShow() {
+async function seedLongShow(longLegacy = false) {
   const tag = randomBytes(4).toString("hex");
   const kind = await songWorkKind();
   const works: number[] = [];
@@ -19,6 +20,10 @@ async function seedLongShow() {
     works.push(id);
   }
   const showId = await addShow({ slug: `layout-${tag}`, year: 1982, month: 5, day: 9 });
+  if (longLegacy) {
+    const raw = Array.from({ length: 120 }, (_, i) => `Line ${i + 1} of the old entry`).join("\n");
+    await query(`UPDATE shows SET "legacyData" = $1 WHERE id = $2`, [JSON.stringify({ rawData: raw }), showId]);
+  }
   const setType = await listValue("set_types", "name", `Set ${tag}`, { displayName: "First set" });
   const { segmentIds } = await addSetlist(showId, setType, works.map((workId) => ({ workId })));
   return { showId, tag, segmentIds };
@@ -127,5 +132,43 @@ test.describe("the show editor's layout (HSA-349)", () => {
       return line.y >= box.y && line.y + line.height <= box.y + box.height;
     }).toBe(true);
     await expectCleanPage(page);
+  });
+
+  test("keeps the window still when the old site's entry is long, on load and after opening a mid-list row", async ({ page }) => {
+    const seeded = await seedLongShow(true);
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    await expect(page.getByRole("article", { name: /^segment \d+ Layout song/ })).toHaveCount(ROWS);
+    await expect(page.getByText("Line 120 of the old entry", { exact: false })).toHaveCount(1);
+    // Nothing scrolls the window or the page frame, and the rail scrolls inside its column.
+    const still = () =>
+      page.evaluate(() => {
+        const main = document.querySelector("main")!;
+        const rail = document.querySelector("[role=tabpanel]")!.parentElement!.parentElement!;
+        return {
+          doc: document.documentElement.scrollHeight - window.innerHeight,
+          y: window.scrollY,
+          main: main.scrollHeight - main.clientHeight,
+          mainTop: main.scrollTop,
+          railScrolls: rail.scrollHeight > rail.clientHeight,
+          railBottom: rail.getBoundingClientRect().bottom,
+          view: window.innerHeight,
+        };
+      });
+    const before = await still();
+    expect(before.doc).toBeLessThanOrEqual(0);
+    expect(before.main).toBeLessThanOrEqual(0);
+    expect(before.railScrolls).toBe(true);
+    expect(before.railBottom).toBeLessThanOrEqual(before.view);
+
+    const mid = `segment 16 Layout song 16 ${seeded.tag}`;
+    await page.getByRole("button", { name: `Details of ${mid}` }).click();
+    await expect(page.getByRole("region", { name: `Details of ${mid}` })).toBeVisible();
+    const after = await still();
+    expect(after.y).toBe(0);
+    expect(after.mainTop).toBe(0);
+    expect(after.doc).toBeLessThanOrEqual(0);
+    expect(after.main).toBeLessThanOrEqual(0);
+    await expect(page.getByRole("tab", { name: "Old site" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeInViewport();
   });
 });
