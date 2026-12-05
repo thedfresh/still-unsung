@@ -73,3 +73,7 @@ export const MESSAGE_CLASS = {
   info: "flex flex-col gap-2 rounded-card border-2 border-gold-darker bg-paper p-3 text-ink",
 } as const;
 export type MessageTone = keyof typeof MESSAGE_CLASS;
+
+/** The × button of a line: 28 px square, in place at all times. Its words are its name and its tooltip. A trash icon, not ×, deletes a record. */
+export const REMOVE_BUTTON_CLASS =
+  "inline-flex size-7 shrink-0 items-center justify-center rounded-control border border-line text-base leading-none text-ink hover:bg-surface focus-visible:border-ink disabled:cursor-not-allowed disabled:opacity-60";

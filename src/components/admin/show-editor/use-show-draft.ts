@@ -102,8 +102,8 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
   });
 
   const changes = useMemo(
-    () => buildChanges(docs.base, docs.work, show.setTypes, show.defaultWorkKindId, show.incompleteReasons, show.instruments, show.referenceKinds),
-    [docs, show.setTypes, show.defaultWorkKindId, show.incompleteReasons, show.instruments, show.referenceKinds],
+    () => buildChanges(docs.base, docs.work, show.setTypes, show.defaultWorkKindId, show.incompleteReasons, show.instruments, show.referenceKinds, show.lineupBands),
+    [docs, show.setTypes, show.defaultWorkKindId, show.incompleteReasons, show.instruments, show.referenceKinds, show.lineupBands],
   );
   const marks = useMemo(() => marksOf(changes), [changes]);
   const ticked = useMemo(() => new Set(changes.filter((c) => !unticked.has(c.key)).map((c) => c.key)), [changes, unticked]);

@@ -1,5 +1,6 @@
 import { draftOfData, type Change, type DraftDoc } from "./draft";
 import { allLineup, type DraftLineupEntry } from "./draft-lineup";
+import { isNewRecord, NEW_RECORD_ID } from "@/lib/records/new-records";
 import { settleNewRecords } from "./draft-show";
 import { allVocals, type DraftVocal } from "./draft-vocals";
 import { createdInPanels, rebasePanels } from "./draft-panels";
@@ -58,6 +59,9 @@ export function rebaseAfterSave(
   const storedLineup = new Map(allLineup(stored).map((e) => [e.key, e]));
   const storedVocals = new Map(allVocals(stored).map((v) => [v.key, v]));
   const showTicked = ticked.has("show");
+  // The show's new band saved with the show: a bill act that names it, still unsaved, now points at the stored band.
+  const savedBand = showTicked && isNewRecord(work.show.fields.bandId) ? stored.show.fields.bandId : null;
+  const settleAct = (act: DraftDoc["bill"][number]["act"]) => (savedBand !== null && act?.kind === "band" && act.id === NEW_RECORD_ID ? { ...act, id: savedBand } : act);
   // An entry that saved takes the stored key, ID and version, and what else `take` names.
   const rebaseEntries = <T extends { key: string }>(entries: T[], storedBy: Map<string, T>, take: (s: T) => Partial<T>) =>
     entries
@@ -85,7 +89,9 @@ export function rebaseAfterSave(
       .filter((e) => !gone.has(e.key))
       .map((e) => {
         const s = ticked.has(e.key) ? storedBill.get(remap(e.key)!) : undefined;
-        return s ? { ...e, key: s.key, id: s.id, rev: s.rev, position: s.position, act: null } : e;
+        if (s) return { ...e, key: s.key, id: s.id, rev: s.rev, position: s.position, act: null };
+        const act = settleAct(e.act);
+        return act === e.act ? e : { ...e, act };
       }),
     sets: work.sets.filter((set) => !gone.has(set.key)).map((set) => {
       const segments = set.segments.filter((g) => !gone.has(g.key)).map((g) => {

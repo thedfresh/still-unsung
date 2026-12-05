@@ -1,7 +1,7 @@
 import { publicDate } from "@/lib/data/wording/dates";
 import { orderOnDateProblem } from "@/lib/dates/validity";
 import { dateTextOf, parseDateText, parsePartialDate, type DateSpan } from "@/lib/partial-date";
-import { isNewRecord, newRecordChangeKey, newRecordEdits, placeNameValue, recordValue, type NewRecordKind } from "@/lib/records/new-records";
+import { isNewRecord, NEW_RECORD_ID, newBandChangeKey, newRecordChangeKey, newRecordEdits, placeNameValue, recordValue, type NewRecordKind } from "@/lib/records/new-records";
 import { panelValues } from "@/lib/records/panel-edits";
 import type { Change, DraftDoc, DraftShow } from "./draft";
 import { diffLines, pageDiff, word } from "./draft-words";
@@ -188,7 +188,7 @@ function newRecordsOf(show: DraftShow): Array<{ kind: NewRecordKind; name: strin
  * at all. A record the show no longer uses is not in the draft, so the save makes nothing.
  */
 export function newRecordChanges(work: DraftDoc): Change[] {
-  return newRecordsOf(work.show).map(({ kind, name }) => ({
+  const ofShow = newRecordsOf(work.show).map(({ kind, name }): Change => ({
     key: newRecordChangeKey(kind),
     kind: "new",
     title: `New ${kind}: ${name}`,
@@ -196,6 +196,32 @@ export function newRecordChanges(work: DraftDoc): Change[] {
     edits: newRecordEdits(kind, name),
     needs: ["show"],
   }));
+  // A new band only the bill names (HSA-354): the bill entry needs it, as a new person.
+  const ofBill = newBandsInDraft(work)
+    .filter((band) => !(band.id === NEW_RECORD_ID && isNewRecord(work.show.fields.bandId)))
+    .map((band): Change => ({
+      key: newBandChangeKey(band.id),
+      kind: "new",
+      title: `New band: ${band.label}`,
+      lines: [{ field: "Name", before: null, after: band.label }],
+      edits: newRecordEdits("band", band.label, band.id),
+      needs: [],
+    }));
+  return [...ofShow, ...ofBill];
+}
+
+/**
+ * The new bands the draft holds, each once: the show's own, then the new acts of the bill. One
+ * typed name gives one band (`newBandNamed`); the bill-section picker calls this.
+ */
+export function newBandsInDraft(doc: DraftDoc): Array<{ id: number; label: string }> {
+  const out = new Map<number, { id: number; label: string }>();
+  if (isNewRecord(doc.show.fields.bandId)) out.set(doc.show.fields.bandId, { id: doc.show.fields.bandId, label: doc.show.bandLabel ?? "" });
+  for (const entry of doc.bill) {
+    const act = entry.act;
+    if (entry.id === null && !entry.removed && act?.kind === "band" && isNewRecord(act.id) && !out.has(act.id)) out.set(act.id, { id: act.id, label: entry.actName });
+  }
+  return [...out.values()];
 }
 
 /**

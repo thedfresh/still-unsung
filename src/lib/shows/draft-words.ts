@@ -24,6 +24,16 @@ const WORDS: Record<string, string> = {
 };
 
 export const word = (value: string | null | undefined): string | null => (value === null || value === undefined || value === "" ? null : (WORDS[value] ?? value));
+/**
+ * How a lineup entry counts (`memberOverride`, HSA-354): the editor's select and the review both
+ * read these words. Null is the default: member or guest by the band's dates.
+ */
+export const COUNTS_AS: ReadonlyArray<readonly [string, string]> = [
+  ["", "By band dates"],
+  ["MEMBER", "Member"],
+  ["GUEST", "Guest"],
+];
+export const countsAsWords = (value: string | null): string => COUNTS_AS.find(([v]) => v === (value ?? ""))?.[1] ?? value ?? "";
 export const yesNo = (value: boolean) => (value ? "Yes" : "No");
 /** Who sees a record, for its public mark: "Public" or "Private". */
 export const whoSees = (publicMark: boolean) => (publicMark ? "Public" : "Private");

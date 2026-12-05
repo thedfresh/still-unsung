@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { NEW_RECORD_ID } from "@/lib/records/new-records";
+import { NEW_RECORD_ID, newBandNamed } from "@/lib/records/new-records";
 import { draftOfData, toggleChange, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { isAbsentAt, setAbsent, toggleAbsent } from "./draft-lineup";
-import { datePreview, fillShowFields, parseClock, settleNewRecords } from "./draft-show";
+import { addBill, removeBill } from "./draft-ops";
+import { datePreview, fillShowFields, newBandsInDraft, parseClock, settleNewRecords } from "./draft-show";
 import type { ShowDraft } from "./edit-edits";
 import type { EditLineupEntry, EditShowFacts, ShowEditData } from "./edit-types";
 import { editShowExtras } from "./test-objects";
@@ -261,5 +262,37 @@ describe("a new place or band from the show's pickers (HSA-335)", () => {
     expect(settled.fields).toMatchObject({ placeId: 40, placeNameId: 41, bandId: 42 });
     expect(settled.placeNames).toEqual([{ id: 41, label: "Invented Hall" }]);
     expect(settleNewRecords(base.show, saved)).toBe(base.show);
+  });
+
+  it("makes a new band a bill act names in the same save; one typed name is one band (HSA-354)", () => {
+    const base = open();
+    const band = newBandNamed(" Invented  Openers ", newBandsInDraft(base));
+    expect(band).toEqual({ id: -2, label: "Invented Openers" });
+    let work = addBill(base, { kind: "band", id: band.id }, band.label, "OPENER", "CONFIRMED");
+    // The same name again is the same band.
+    expect(newBandNamed("invented openers", newBandsInDraft(work)).id).toBe(-2);
+    const changes = changesOf(base, work);
+    expect(changes.map((c) => c.key)).toEqual(["new-band-2", "bill-new1"]);
+    expect(changes[0].edits).toEqual([{ op: "create", type: "Band", ref: "new-band-2", fields: { name: "Invented Openers" } }]);
+    expect(changes[1].edits[0].fields).toMatchObject({ actBandId: { ref: "new-band-2" } });
+    expect(changes[1].needs).toEqual(["new-band-2"]);
+
+    // The show's own new band, named on the bill too, is one band, made once with the show.
+    work = withNew(base, null, "Invented Band");
+    const same = newBandNamed("Invented Band", newBandsInDraft(work));
+    expect(same.id).toBe(NEW_RECORD_ID);
+    const both = changesOf(base, addBill(work, { kind: "band", id: same.id }, same.label, "HEADLINER", "CONFIRMED"));
+    expect(both.map((c) => c.key)).toEqual(["new-band", "show", "bill-new1"]);
+    expect(both[2].edits[0].fields).toMatchObject({ actBandId: { ref: "new-band" } });
+    expect([...toggleChange(both, new Set(), "bill-new1", true)].sort()).toEqual(["bill-new1", "new-band", "show"]);
+
+    // Unticking only the bill entry also unticks the band no ticked change needs: it would save alone.
+    const alone = changesOf(base, addBill(base, { kind: "band", id: -2 }, "Invented Openers", "OPENER", "CONFIRMED"));
+    expect([...toggleChange(alone, new Set(["new-band-2", "bill-new1"]), "bill-new1", false)]).toEqual([]);
+    // The show still needs its own band, so that one stays.
+    expect([...toggleChange(both, new Set(["new-band", "show", "bill-new1"]), "bill-new1", false)].sort()).toEqual(["new-band", "show"]);
+
+    // A removed act makes no band.
+    expect(changesOf(base, removeBill(addBill(base, { kind: "band", id: -2 }, "Invented Openers", "OPENER", "CONFIRMED"), "bill-new1"))).toEqual([]);
   });
 });

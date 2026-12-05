@@ -5,7 +5,9 @@ import { RecordPicker } from "@/components/admin/record-picker";
 import { RecordLink } from "@/components/admin/ui/components";
 import type { DraftBillEntry } from "@/lib/shows/draft";
 import { newPersonNamed } from "@/lib/people/new-person";
+import { isNewRecord, newBandNamed } from "@/lib/records/new-records";
 import { newPeopleInDraft } from "@/lib/shows/draft-lineup";
+import { newBandsInDraft } from "@/lib/shows/draft-show";
 import { addBill, canMove, moveBill, patchBill, removeBill } from "@/lib/shows/draft-ops";
 import { CERTAINTY, Choices } from "./choice-select";
 import { Cite } from "./cite";
@@ -25,7 +27,7 @@ function BillRow({ entry }: { entry: DraftBillEntry }) {
     <li className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-2`}>
       <div className="flex flex-wrap items-center gap-2">
         <p className="font-semibold">
-          <RecordLink href={entry.actHref}>{name}</RecordLink>
+          {entry.act && isNewRecord(entry.act.id) ? `${name} (new ${entry.act.kind})` : <RecordLink href={entry.actHref}>{name}</RecordLink>}
         </p>
         {/* A stored row cites its own record, where the Sources view reads it (HSA-346), and has the entry menu (HSA-352). */}
         {entry.id !== null && !entry.removed ? <Cite recordKey={entry.key} name={`${name} on the bill`} aspect="SHOW_BILLING" /> : null}
@@ -131,16 +133,12 @@ export function BillSection() {
             setActLabel(choice?.label ?? "");
             setDraft({ ...draft, act: choice ? { kind: actKind, id: choice.id } : null });
           }}
-          // A new act is a person only: a new band is made from the show's band field.
-          onNew={
-            actKind === "person"
-              ? (name) => {
-                  const person = newPersonNamed(name, newPeopleInDraft(doc));
-                  setActLabel(person.label);
-                  setDraft({ ...draft, act: { kind: "person", id: person.id } });
-                }
-              : undefined
-          }
+          // A new person or a new band, made in the same save (HSA-354). One typed name is one record.
+          onNew={(name) => {
+            const made = actKind === "person" ? newPersonNamed(name, newPeopleInDraft(doc)) : newBandNamed(name, newBandsInDraft(doc));
+            setActLabel(made.label);
+            setDraft({ ...draft, act: { kind: actKind, id: made.id } });
+          }}
         />
         <Choices label="Role" options={ROLES} value={draft.role} onChange={(role) => setDraft({ ...draft, role })} />
         <Choices label="Certainty" options={CERTAINTY} value={draft.certainty} onChange={(certainty) => setDraft({ ...draft, certainty })} />

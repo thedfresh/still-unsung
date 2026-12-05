@@ -81,8 +81,9 @@ export async function readLineups(
   });
   const names = (ids: number[]) => [...new Set(ids)].flatMap((id) => label.get(id) ?? []);
   const memberOf = (group: Row[]): EditLineupMember => {
-    const own = names(group.flatMap((row) => row.instruments.map((item) => item.instrumentId)));
-    return { personId: group[0].personId, name: group[0].person.name, instruments: own.length > 0 ? own : names(group[0].person.defaultInstruments.map((item) => item.instrumentId)) };
+    const ownIds = [...new Set(group.flatMap((row) => row.instruments.map((item) => item.instrumentId)))];
+    const instrumentIds = ownIds.length > 0 ? ownIds : [...new Set(group[0].person.defaultInstruments.map((item) => item.instrumentId))];
+    return { personId: group[0].personId, name: group[0].person.name, instruments: names(instrumentIds), instrumentIds };
   };
   const bands = show.bands.map((band): EditLineupBand => {
     const covering = membersOn(rows, factOf, { bandId: band.id, isHunterBand: band.isHunterBand }, show.date);
