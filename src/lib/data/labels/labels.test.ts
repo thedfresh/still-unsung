@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { eventLabel, placeLine, recordCard, setReference, showReference, showTitle, type ChainPlace } from "@/lib/data/labels";
 import { placeLinesIn } from "@/lib/data/labels/place-chain";
+import { compareRows, rowLine, type RowFacts } from "@/lib/data/labels/row-line";
 import type { TreePlace } from "@/lib/data/places";
 import { treeOf } from "@/lib/places/tree";
 import { placeLineText } from "@/lib/data/wording";
@@ -83,5 +84,25 @@ describe("the reference an agent's tools take (HSA-355)", () => {
     expect(showReference({ id: 3231, slug: "1983-02-22" })).toBe("Show 1983-02-22 · ID 3231");
     expect(showReference({ id: 3231, slug: null })).toBe("Show ID 3231");
     expect(setReference({ id: 4567, position: 2 }, { id: 3231, slug: "1983-02-22" })).toBe("Set ID 4567 (set 2 of Show 1983-02-22 · ID 3231)");
+  });
+});
+
+describe("rowLine (HSA-367)", () => {
+  const show = (day: number, id = 1) => ({ id, slug: null, dateYear: 1981, dateMonth: 3, dateDay: day, scheduledTime: null, orderOnDate: null, timeLabel: null, dateAsWritten: null });
+  const facts = (over: Partial<RowFacts> = {}): RowFacts => ({ segmentId: 9, show: show(14), band: "Test Band", setPosition: 1, row: 2, song: "Test Song", ...over });
+
+  it("names a row by date, band and song, or by date, band, set and row", () => {
+    expect(rowLine(facts(), "song")).toBe("1981-03-14 · Test Band · Test Song");
+    expect(rowLine(facts(), "place")).toBe("1981-03-14 · Test Band · set 1, row 2");
+    expect(rowLine(facts({ band: null, song: null }), "song")).toBe("1981-03-14 · [spoken]");
+  });
+
+  it("orders rows by the show order, then set and row", () => {
+    const rows = [facts({ show: show(15, 2) }), facts({ row: 1 }), facts({ setPosition: 2, row: 1 })];
+    expect([...rows].sort(compareRows).map((row) => rowLine(row, "place"))).toEqual([
+      "1981-03-14 · Test Band · set 1, row 1",
+      "1981-03-14 · Test Band · set 2, row 1",
+      "1981-03-15 · Test Band · set 1, row 2",
+    ]);
   });
 });

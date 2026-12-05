@@ -1,11 +1,12 @@
 import { citationAspect, DATE_RANGE_TYPES, dateRangeOrder, dateValidity, entityKinds, noteAttached, placeTree } from "./record-rules.ts";
 import { oneSpeaker, segmentParts, segmentSortKeys, setPositions } from "./set-rules.ts";
 import { billPositions, eventKindNeedsName, orderOnDate, showPlaceName, slugsFollowRule } from "./show-rules.ts";
+import { passageWork, renditionDescription, variantTicks } from "./lyrics-rules.ts";
 import type { RuleDb, SaveRule, Scope, Violation } from "./types.ts";
 import { creditPassage, versionWordsFrom, workNames } from "./work-rules.ts";
 
 /**
- * The 27 rules every save enforces (architecture 3.2, rule 24 for citation aspects, rule 25 for date ranges, rule 26 for dates that can be and rule 27 for where a version's words are taken from), each written once. A rule with a `check`
+ * The 32 rules every save enforces (architecture 3.2, rule 24 for citation aspects, rule 25 for date ranges, rule 26 for dates that can be, rule 27 for where a version's words are taken from, and rules 28 to 32 for the lyrics, HSA-367), each written once. A rule with a `check`
  * reads the stored records: the save runs it on the records it touched, before it commits, and
  * the report runs it on everything. A rule held elsewhere names where (`heldBy`): the edits are
  * refused before anything is written, or the database refuses the row.
@@ -38,6 +39,11 @@ export const SAVE_RULES: readonly SaveRule[] = [
   { number: 25, text: "A record's date range ends after its whole start: no one-day range, no end before the start.", reads: Object.keys(DATE_RANGE_TYPES), check: dateRangeOrder },
   { number: 26, text: "A record's date is a real date: a real calendar day, a year from 1, and a show's order on the date from 1.", reads: Object.keys(DATE_RANGE_TYPES), check: dateValidity },
   { number: 27, text: "A version's words are taken from a book that it names, or from his performances with no book or page; only a words version says so.", reads: ["Version"], check: versionWordsFrom },
+  { number: 28, text: "A row ticks only variants of its words version; a row whose words version is not determined ticks none.", reads: ["Segment", "Variant"], check: variantTicks },
+  { number: 29, text: "A variant changes version only while no row ticks it.", reads: [], heldBy: "the save (variantMoves, after every edit, on each variant whose version changed)" },
+  { number: 30, text: "A rendition has a description.", reads: ["Rendition"], check: renditionDescription },
+  { number: 31, text: "The passage at a place of a version, and a passage a variant changes, belong to the version's work.", reads: ["VersionPassage", "VariantPassage", "Version", "Variant", "Passage"], check: passageWork },
+  { number: 32, text: "A passage that a row uses cannot be deleted; the refusal lists each row.", reads: [], heldBy: "the save (findAttached, through rowsUsingPassage) and the database (every link refuses a delete)" },
 ];
 
 /** True when the save touched a record of a type the rule reads. */
