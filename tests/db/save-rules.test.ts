@@ -1,9 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
 import { MODEL } from "@/lib/content-access";
+import { dryRunUndo } from "@/lib/data/changes/undo";
 import { ruleReport } from "@/lib/data/rules";
 import { DATE_RANGE_TYPES } from "@/lib/data/rules/record-rules";
 import { getPrisma } from "@/lib/db";
+import { agentActor } from "../support/actors";
 import { applyChanges, previewChanges, previewUndo } from "../support/agent-writes";
 import { resetDatabase } from "../support/reset-database";
 import { seedAgentSource } from "../support/seed-basics";
@@ -355,6 +357,31 @@ describe("the save rules (architecture 3.2)", () => {
     const motif = (await db.passage.create({ data: { id: await entity("PASSAGE"), workId, label: "lantern", kind: "MOTIF", motifKey: "lantern" } })).id;
     await db.appearance.create({ data: { id: await entity("APPEARANCE"), segmentId, passageId: motif } });
     await refuses([{ op: "delete", type: "Passage", id: motif, rev: 1 }], "1 row uses it:\n1981-03-14 · Test Band · Test Song");
+  });
+
+  it("undo: a tick added after a words version change still blocks the undo of that change (rule 28, HSA-367)", async () => {
+    const { second, secondVariant, segmentId } = await lyricsRow();
+    // Change 1 moves the row to the second words version (no ticks yet). Change 2 ticks a variant of it.
+    const moved = await applyChanges(agentId, await takes([{ op: "update", type: "Segment", id: segmentId, rev: 1, fields: { wordsVersionId: second } }]));
+    if (!moved.ok) throw new Error("the change was not applied");
+    await applyChanges(agentId, await takes([tick(segmentId, secondVariant)]));
+    // The undo would put the row back on the first version, which leaves the tick on the wrong version.
+    const { messages } = await dryRunUndo(agentActor(agentId), moved.changesetId);
+    expect(messages.join(" ")).toContain('ticks the variant "short ending", but a row ticks only variants of its own words version');
+  });
+
+  it("undo: an exact restore of a deleted passage is taken, with its place and the variant's change (rules 31 and 32, HSA-367)", async () => {
+    const { workId, first, firstVariant } = await lyricsRow();
+    const verse = await passage(workId, "verse 1");
+    await db.versionPassage.create({ data: { id: await entity("VERSION_PASSAGE"), versionId: first, position: 1, passageId: verse } });
+    await db.variantPassage.create({ data: { id: await entity("VARIANT_PASSAGE"), variantId: firstVariant, passageId: verse, change: "CHANGED" } });
+    const deleted = await applyChanges(agentId, await takes([{ op: "delete", type: "Passage", id: verse, rev: 1, withParts: true }]));
+    if (!deleted.ok) throw new Error("the delete was not applied");
+    expect((await dryRunUndo(agentActor(agentId), deleted.changesetId)).messages).toEqual([]);
+    expect((await applyChanges(agentId, (await previewUndo(agentId, deleted.changesetId)).token as string)).ok).toBe(true);
+    expect(await db.passage.count({ where: { id: verse } })).toBe(1);
+    expect(await db.versionPassage.count({ where: { passageId: verse } })).toBe(1);
+    expect(await db.variantPassage.count({ where: { passageId: verse } })).toBe(1);
   });
 
   it("says a rule the database holds in plain words", async () => {

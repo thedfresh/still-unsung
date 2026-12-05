@@ -1,5 +1,6 @@
 import { rowFactsOf, rowLine, rowLinesOf } from "../labels/row-line.ts";
-import { idsIn, listWords, type Check, type RuleDb, type Scope, type Violation } from "./types.ts";
+import type { Written } from "./save-scope.ts";
+import { idsIn, type Check, type RuleDb, type Scope, type Violation } from "./types.ts";
 
 /**
  * The lyrics rules (HSA-367): 28 to 32. A row (a segment) ticks only variants of its own words
@@ -19,6 +20,9 @@ async function placeLines(db: RuleDb, segmentIds: readonly number[]): Promise<Ma
   return new Map((await rowFactsOf(db, segmentIds)).map((facts) => [facts.segmentId, rowLine(facts, "place")]));
 }
 
+/** What rule 28 reads of a segment: its words version and its ticks (the tick's ID, its variant). */
+const TICKS = { id: true, wordsVersionId: true, variants: { select: { id: true, variant: { select: { id: true, name: true, versionId: true } } } } } as const;
+
 /**
  * Rule 28: a row ticks only variants of its words version (item 60). A row whose words version
  * is not determined ticks none. Runs on the rows the save wrote, their ticks, and the rows that
@@ -27,7 +31,7 @@ async function placeLines(db: RuleDb, segmentIds: readonly number[]): Promise<Ma
 export const variantTicks: Check = async (db, scope) => {
   const segments = await db.segment.findMany({
     where: { variants: { some: {} }, ...anyOf(scope, [["id", idsIn(scope, "Segment")]]) },
-    select: { id: true, wordsVersionId: true, variants: { select: { variant: { select: { id: true, name: true, versionId: true } } } } },
+    select: TICKS,
   });
   if (scope !== "all") {
     const variantIds = idsIn(scope, "Variant");
@@ -35,31 +39,20 @@ export const variantTicks: Check = async (db, scope) => {
       const known = new Set(segments.map((s) => s.id));
       const more = await db.segment.findMany({
         where: { variants: { some: { variantId: { in: variantIds } } } },
-        select: { id: true, wordsVersionId: true, variants: { select: { variant: { select: { id: true, name: true, versionId: true } } } } },
+        select: TICKS,
       });
       segments.push(...more.filter((s) => !known.has(s.id)));
     }
   }
-  const broken = segments
-    .map((s) => ({ s, wrong: s.variants.map((tick) => tick.variant).filter((variant) => variant.versionId !== s.wordsVersionId) }))
-    .filter(({ wrong }) => wrong.length > 0);
+  const broken = segments.flatMap((s) => s.variants.filter((tick) => tick.variant.versionId !== s.wordsVersionId).map((tick) => ({ s, tick })));
   if (broken.length === 0) return [];
   const lines = await placeLines(db, broken.map(({ s }) => s.id));
-  return broken.map(({ s, wrong }): Violation => {
-    const names = listWords(wrong.map((variant) => `"${variant.name}"`));
+  // One violation per tick, on the tick's own record: an undo that restores the segment must not hide a tick added later.
+  return broken.map(({ s, tick }): Violation => {
     const why = s.wordsVersionId === null ? "its words version is not determined, so it ticks no variant" : "a row ticks only variants of its own words version";
-    return { rule: 28, record: `Segment ${s.id}`, message: `Segment ${s.id} (${lines.get(s.id)}) ticks the ${wrong.length === 1 ? "variant" : "variants"} ${names}, but ${why}. Untick ${wrong.length === 1 ? "it" : "them"} or change the words version.` };
+    return { rule: 28, record: `SegmentVariant ${tick.id}`, message: `Segment ${s.id} (${lines.get(s.id)}) ticks the variant "${tick.variant.name}", but ${why}. Untick it or change the words version.` };
   });
 };
-
-/** One record a save wrote, as `writeEdits` keeps it. */
-interface Written {
-  op: string;
-  type: string;
-  id: number;
-  before: Record<string, unknown> | null;
-  after: Record<string, unknown> | null;
-}
 
 /**
  * Rule 29: a variant changes version only while no row ticks it. Runs after every edit of the

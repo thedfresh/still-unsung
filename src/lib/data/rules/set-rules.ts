@@ -70,8 +70,8 @@ const HANGERS = {
 /**
  * Rule 13: what hangs from a segment belongs to its work (the work, or the work its words or tune
  * come from): its versions, the passages of its portion, its renditions and its vocal scopes. Its
- * variants are rule 28's: each is a variant of its words version, so of that version's work. A rendition's place in the portion is in the same segment. An appearance points
- * at a motif.
+ * variants are rule 28's: each is a variant of its words version, so of that version's work. A
+ * rendition's place in the portion is in the same segment. An appearance points at a motif.
  */
 export const segmentParts: Check = async (db, scope) => {
   const segments = await db.segment.findMany({ where: whereIn("id", idsIn(scope, "Segment")), select: HANGERS });
