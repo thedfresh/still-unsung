@@ -2,6 +2,7 @@
  * The shape of a public work (a song page) and of the song list, as the public read layer returns
  * them (HSA-252). Every value is safe to show: no match spelling, no wording, no lyrics.
  */
+import type { PlaceLinePart } from "@/lib/data/labels/place-line";
 import type { PublicCertainty, PublicDateParts, PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
 
 /** A show named in a line: its date, its place and its address. */
@@ -10,6 +11,8 @@ export interface PublicShowLabel {
   slug: string | null;
   date: PublicDateParts;
   placeName: string | null;
+  /** "Venue, Town, ST" (`placeLine`): the name used, then the public places above it. Empty when the place is not public. */
+  placeLine: PlaceLinePart[];
   placeCertainty: PublicCertainty;
 }
 

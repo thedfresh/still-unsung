@@ -22,8 +22,7 @@ import { loadPublicNotes } from "./show-queries";
 import { buildLinks } from "./work";
 import { loadWorkLinks } from "./work-queries";
 import type { PublicShowLabel } from "./work-types";
-import { isShown } from "@/lib/data/visibility";
-import { showLabelOf } from "@/lib/data/labels";
+import { showLabelsFor } from "@/lib/data/labels/place-chain";
 
 /** A list longer than 200 rows is split into pages (CONVENTIONS section 8). */
 export const PLACE_SHOWS_PER_PAGE = 200;
@@ -85,19 +84,15 @@ async function readPublicPlacePage(slug: string, page: number, db: PrismaClient)
     for (const row of [used[0], used.at(-1)]) if (row) wanted.add(row.showId);
   }
   const labelRows = await loadPlaceShowLabels(db, [...wanted]);
-  const labelByShow = new Map(labelRows.map((row) => [row.id, showLabelOf(row)]));
-  const rowByShow = new Map(labelRows.map((row) => [row.id, row]));
+  const labelByShow = await showLabelsFor(db, labelRows);
 
   const notes = new Map<number, { id: number; body: string }[]>();
   for (const row of noteRows) notes.set(row.entityId, [...(notes.get(row.entityId) ?? []), row.note]);
 
+  // The place line names the venue of a show inside this place, so a city page reads "Venue, City, ST".
   const rows: PublicPlaceShow[] = shown.flatMap((item) => {
     const show = labelByShow.get(item.showId);
-    const data = rowByShow.get(item.showId);
-    if (!show || !data) return [];
-    const there = item.placeId === place.id ? null : data.place;
-    const inside = isShown(there) && there.names[0] ? { name: there.names[0].name, slug: there.slug } : null;
-    return [{ show, inside }];
+    return show ? [{ show }] : [];
   });
   const kind = place.placeKind?.name ?? null;
   return {

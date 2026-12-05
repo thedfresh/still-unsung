@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PublicDateParts, PublicShow } from "@/lib/data/public/show-types";
 import { jsonLdText } from "@/lib/json-ld";
 import { show as baseShow } from "@/lib/shows/test-objects";
-import { hunterAbsentNote, hunterPartNote, incompleteNote, publicDate, showNotice, showSummary, showTypeNote } from "@/lib/data/wording";
+import { hunterAbsentNote, hunterPartNote, incompleteNote, placeLineText, publicDate, showNotice, showSummary, showTypeNote } from "@/lib/data/wording";
 
 describe("the page's notes on a show", () => {
   it("say the show type, Hunter's part and an incomplete setlist only when they are not the usual", () => {
@@ -64,5 +64,15 @@ describe("showNotice", () => {
     expect(showNotice({ status: "SPURIOUS", hunterAbsent: false })).toMatch(/did not take place/);
     expect(showNotice({ status: "TOOK_PLACE", hunterAbsent: true })).toBe("Hunter did not perform at this show");
     expect(showNotice({ status: "TOOK_PLACE", hunterAbsent: false })).toBeNull();
+  });
+});
+
+describe("placeLineText", () => {
+  it("puts the certainty after the venue only, so a screen reader hears 'Hall (probable), Town, ST'", () => {
+    const line = [{ name: "Invented Hall" }, { name: "Testburg" }, { name: "ZZ" }];
+    expect(placeLineText(line, "PROBABLE")).toBe("Invented Hall (probable), Testburg, ZZ");
+    expect(placeLineText(line, "CONFIRMED")).toBe("Invented Hall, Testburg, ZZ");
+    expect(placeLineText(line)).toBe("Invented Hall, Testburg, ZZ");
+    expect(placeLineText([], "PROBABLE")).toBe("");
   });
 });

@@ -7,6 +7,8 @@
  */
 
 /** The kinds of place that are areas, not venues: the levels above a venue. */
+import { certaintyNote } from "./dates";
+
 const AREA_KINDS = new Set(["country", "region", "city", "village"]);
 const TOWN_KINDS = new Set(["city", "village"]);
 
@@ -24,9 +26,13 @@ export function showsText(count: number): string {
   return `${count} ${count === 1 ? "show" : "shows"}`;
 }
 
-/** A place line as one text: "Lupo's Heartbreak Hotel, Providence, RI". Empty when the line has no part. */
-export function placeLineText(parts: readonly { name: string }[]): string {
-  return parts.map((part) => part.name).join(", ");
+/**
+ * A place line as one text: "Lupo's Heartbreak Hotel, Providence, RI". Empty when the line has no
+ * part. A certainty follows the venue, the first part: "Hall (probable), Town, ST".
+ */
+export function placeLineText(parts: readonly { name: string }[], certainty?: string | null): string {
+  const note = certaintyNote(certainty);
+  return parts.map((part, index) => (index === 0 ? `${part.name}${note}` : part.name)).join(", ");
 }
 
 /** The kind of a place in a heading, in sentence case: "Hall", "City". "Place" when it has no kind. */
