@@ -34,6 +34,18 @@ export function incompleteNote(reason: string | null): string | null {
   return reason ? `Setlist incomplete: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}` : null;
 }
 
+/**
+ * The bill line of one show (`showBillOf`, bills module): "Opened for A", "With A and B", or
+ * "Opened for A; with B". Null when no other act shares the bill.
+ */
+export function showBillText(bill: { openedFor: readonly string[]; with: readonly string[] } | null): string | null {
+  if (!bill) return null;
+  const parts: string[] = [];
+  if (bill.openedFor.length > 0) parts.push(`Opened for ${joinWords([...bill.openedFor])}`);
+  if (bill.with.length > 0) parts.push(`${parts.length > 0 ? "with" : "With"} ${joinWords([...bill.with])}`);
+  return parts.length > 0 ? parts.join("; ") : null;
+}
+
 /** The place and its certainty: "Fillmore West (probable)". */
 export function placeText(name: string | null, certainty: PublicCertainty): string | null {
   return name ? `${name}${certaintyNote(certainty)}` : null;
@@ -53,6 +65,12 @@ export function showSummary(show: PublicShow): string {
   const setlist = show.sets.length === 0 ? `${first}. The archive holds no setlist for it yet.` : count ? `${first}: ${count}.` : `${first}.`;
   const n = show.recordings.length;
   return n > 0 ? `${setlist} The archive lists ${n} ${n === 1 ? "recording" : "recordings"} of it.` : setlist;
+}
+
+/** The count as a sentence for a card: "3 songs and a fragment of Heart Of Glass." Null when there is nothing to count. */
+export function countSentence(count: SongCount): string | null {
+  const words = countWords(count);
+  return words ? `${words.charAt(0).toUpperCase()}${words.slice(1)}.` : null;
 }
 
 /** "a, b and c". */

@@ -67,3 +67,35 @@ export function billLinesByBand(shows: BillShow[]): Map<number, BillLines> {
   }
   return out;
 }
+
+/** One act on a show's own bill, by its public name. */
+export interface NamedBillAct {
+  role: BillRole;
+  /** True for one of Hunter's own bands, or for Hunter himself. */
+  isHunter: boolean;
+  /** The act's public name; null when the act is private. */
+  name: string | null;
+}
+
+/** The other acts on one show's bill: the acts Hunter opened for, and the rest, each in bill order. */
+export interface ShowBill {
+  openedFor: string[];
+  with: string[];
+}
+
+/**
+ * The bill line of one of Hunter's shows (the year list's card, HSA-385). The show is Hunter's
+ * own, so every public act that is not his shares the bill. Hunter opened for an act when his
+ * entry is an opener and the act's entry is a headliner, as in `billLinesOf`. Null when the bill
+ * holds no other public act.
+ */
+export function showBillOf(acts: readonly NamedBillAct[]): ShowBill | null {
+  const hunterOpened = acts.some((act) => act.isHunter && act.role === "OPENER");
+  const out: ShowBill = { openedFor: [], with: [] };
+  for (const act of acts) {
+    if (act.isHunter || act.name === null) continue;
+    if (hunterOpened && act.role === "HEADLINER") out.openedFor.push(act.name);
+    else out.with.push(act.name);
+  }
+  return out.openedFor.length + out.with.length === 0 ? null : out;
+}

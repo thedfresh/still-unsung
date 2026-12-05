@@ -17,6 +17,9 @@ import { loadCardSets, loadCardShows, type CardSetRow, type CardShowRow } from "
 import type { PublicShowCard, PublicShowIndex, PublicShowList, ShowListMatch, BandChip } from "./show-list-types";
 import { loadPublicSegments, loadSegmentStructure } from "./show-queries";
 import { compactSetlist, flatRows, structureBySet } from "@/lib/data/setlist";
+import { countSongs } from "@/lib/data/setlist/numbers";
+import { showBillFrom } from "@/lib/data/bills";
+import { noteLead } from "@/lib/data/text";
 import type { PublicSet } from "./show-types";
 
 /** Shows per page. Each card carries a setlist, so a page holds fewer rows than a plain list. */
@@ -92,7 +95,7 @@ async function setsByShow(db: PrismaClient, showIds: number[]): Promise<Map<numb
       band: publicName(set.band),
       lineup: [],
       notes: [],
-      incompleteReason: null,
+      incompleteReason: set.incompleteReason?.name ?? null,
       segments: flatRows(structureOf.get(set.id) ?? [], { details: detailById, notes: new Map(), lineup: new Map(), singers: new Map(), counted }),
     };
   };
@@ -100,9 +103,15 @@ async function setsByShow(db: PrismaClient, showIds: number[]): Promise<Map<numb
   return out;
 }
 
+/** Each reason once, in set order. */
+function incompleteReasonsOf(sets: readonly PublicSet[]): string[] {
+  return [...new Set(sets.flatMap((set) => (set.incompleteReason ? [set.incompleteReason] : [])))];
+}
+
 /**
- * The show cards of these shows, in the order given. A fixed number of queries (four), whatever
- * the number of shows. A show that is not public drops out.
+ * The show cards of these shows, in the order given. A fixed number of queries, whatever the
+ * number of shows: one for the shows with their bill and first note, one for the sets, two for
+ * the segments, plus the counting marks and the place tree. A show that is not public drops out.
  */
 export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()): Promise<PublicShowCard[]> {
   if (ids.length === 0) return [];
@@ -113,8 +122,9 @@ export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()
     const row = byId.get(id);
     const label = labels.get(id);
     if (!row || !label) return [];
-    const band = isShown(row.band) ? { name: row.band.name, slug: row.band.slug } : null;
+    const band = isShown(row.band) ? { name: row.band.name, slug: row.band.slug, isHunterBand: row.band.isHunterBand } : null;
     const showSets = (sets.get(id) ?? []).map((set) => ({ ...set, band: set.band && set.band !== band?.name ? set.band : null }));
+    const note = row.entity.notes[0]?.note.body;
     return [
       {
         id: row.id,
@@ -129,6 +139,10 @@ export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()
         band,
         statusWords: statusWordsOf(row),
         setlist: compactSetlist(showSets),
+        count: countSongs(showSets),
+        noteLead: note ? noteLead(note) : null,
+        incompleteReasons: incompleteReasonsOf(showSets),
+        bill: showBillFrom(row.bill),
       },
     ];
   });

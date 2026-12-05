@@ -46,6 +46,14 @@ function escapeLabel(text: string): string {
   return text.replace(/[\\[\]`*_<>]/g, (char) => `\\${char}`);
 }
 
+/** The text with each wikilink as the author's words: its link text, else its target. No record is read. */
+export function plainWikilinks(text: string): string {
+  return text.replace(WIKILINK, (raw, inner: string) => {
+    const link = parseWikilink(raw, inner);
+    return link.text ?? link.target;
+  });
+}
+
 /** The text with each wikilink replaced: `[label](path)` when the answer has a path, else the plain label. */
 export function replaceWikilinks(markdown: string, answerFor: (link: Wikilink) => Resolution | null): string {
   return markdown.replace(WIKILINK, (raw, inner: string) => {

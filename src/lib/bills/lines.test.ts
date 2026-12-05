@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billLinesByBand, billLinesOf, type BillAct, type BillShow } from "./lines";
+import { billLinesByBand, billLinesOf, showBillOf, type BillAct, type BillShow } from "./lines";
 
 const hunter = (role: BillAct["role"]): BillAct => ({ role, bandId: 1, personId: null, isHunter: true });
 const band = (bandId: number, role: BillAct["role"]): BillAct => ({ role, bandId, personId: null, isHunter: false });
@@ -27,5 +27,26 @@ describe("bill lines", () => {
     const all = billLinesByBand(shows);
     expect([...all.keys()].sort()).toEqual([7, 8]);
     expect(all.get(8)?.openedFor).toBe(1);
+  });
+});
+
+describe("the bill line of one show", () => {
+  const act = (role: BillAct["role"], name: string | null, isHunter = false) => ({ role, name, isHunter });
+
+  it("splits the acts Hunter opened for from the others, in bill order", () => {
+    expect(showBillOf([act("OPENER", "Hunter's band", true), act("HEADLINER", "Big Band"), act("CO_BILL", "Third Band")])).toEqual({
+      openedFor: ["Big Band"],
+      with: ["Third Band"],
+    });
+  });
+
+  it("puts every other act under 'with' when Hunter did not open, also with no entry for Hunter", () => {
+    expect(showBillOf([act("HEADLINER", "Hunter's band", true), act("OPENER", "Small Band")])).toEqual({ openedFor: [], with: ["Small Band"] });
+    expect(showBillOf([act("HEADLINER", "Big Band")])).toEqual({ openedFor: [], with: ["Big Band"] });
+  });
+
+  it("gives no line for a bill of Hunter's acts and private acts only", () => {
+    expect(showBillOf([act("HEADLINER", "Hunter's band", true), act("OPENER", null)])).toBeNull();
+    expect(showBillOf([])).toBeNull();
   });
 });

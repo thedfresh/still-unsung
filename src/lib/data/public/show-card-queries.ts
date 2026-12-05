@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { ENTITY_FLAG, visibleWhere } from "@/lib/data/visibility";
+import { SHOW_BILL_SELECT } from "@/lib/data/bills";
+import { ENTITY_FLAG, PUBLIC_NOTE, visibleWhere } from "@/lib/data/visibility";
 import { JOIN, publicRead, SHOW_LINE } from "./selects";
 import { SET_LINE } from "./show-queries";
 
@@ -9,7 +10,10 @@ import { SET_LINE } from "./show-queries";
  * (`src/lib/data/shows/public-list.ts`).
  */
 
-/** What a show card needs from a show. Public fields only; never `legacyData`. */
+/**
+ * What a show card needs from a show, in one query (HSA-385): the show line, the band, the public
+ * bill and the show's first public note. Public fields only; never `legacyData`.
+ */
 export function loadCardShows(db: PrismaClient, ids: number[]) {
   return db.show.findMany({
     ...publicRead("show", ids),
@@ -21,18 +25,21 @@ export function loadCardShows(db: PrismaClient, ids: number[]) {
       scheduledTimeCertainty: true,
       status: true,
       statusCertainty: true,
-      band: { select: { name: true, slug: true, ...ENTITY_FLAG } },
+      band: { select: { name: true, slug: true, isHunterBand: true, ...ENTITY_FLAG } },
+      bill: SHOW_BILL_SELECT,
+      // The first public note of the show itself, in the order the notes were attached.
+      entity: { select: { notes: { where: { note: PUBLIC_NOTE }, orderBy: { id: "asc" }, take: 1, select: { note: { select: { body: true } } } } } },
     },
   });
 }
 
-/** The public sets of the shows, in order. */
+/** The public sets of the shows, in order, with why a set's setlist is incomplete. */
 export function loadCardSets(db: PrismaClient, showIds: number[]) {
   return db.set.findMany({
     ...JOIN,
     where: { showId: { in: showIds }, ...visibleWhere("set") },
     orderBy: [{ showId: "asc" }, { position: "asc" }],
-    select: { id: true, showId: true, ...SET_LINE },
+    select: { id: true, showId: true, ...SET_LINE, incompleteReason: { select: { name: true } } },
   });
 }
 

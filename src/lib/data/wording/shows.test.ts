@@ -2,7 +2,18 @@ import { describe, expect, it } from "vitest";
 import type { PublicDateParts, PublicShow } from "@/lib/data/public/show-types";
 import { jsonLdText } from "@/lib/json-ld";
 import { show as baseShow } from "@/lib/shows/test-objects";
-import { hunterAbsentNote, hunterPartNote, incompleteNote, placeLineText, publicDate, showNotice, showSummary, showTypeNote } from "@/lib/data/wording";
+import {
+  hunterAbsentNote,
+  hunterPartNote,
+  incompleteNote,
+  partialDateNote,
+  placeLineText,
+  publicDate,
+  showBillText,
+  showNotice,
+  showSummary,
+  showTypeNote,
+} from "@/lib/data/wording";
 
 describe("the page's notes on a show", () => {
   it("say the show type, Hunter's part and an incomplete setlist only when they are not the usual", () => {
@@ -74,5 +85,21 @@ describe("placeLineText", () => {
     expect(placeLineText(line, "CONFIRMED")).toBe("Invented Hall, Testburg, ZZ");
     expect(placeLineText(line)).toBe("Invented Hall, Testburg, ZZ");
     expect(placeLineText([], "PROBABLE")).toBe("");
+  });
+});
+
+describe("the year list's card words", () => {
+  it("says a show's bill: who Hunter opened for, then who else was on it", () => {
+    expect(showBillText({ openedFor: ["Big Band"], with: [] })).toBe("Opened for Big Band");
+    expect(showBillText({ openedFor: [], with: ["Band A", "Band B"] })).toBe("With Band A and Band B");
+    expect(showBillText({ openedFor: ["Big Band"], with: ["Band C"] })).toBe("Opened for Big Band; with Band C");
+    expect(showBillText(null)).toBeNull();
+  });
+
+  it("marks a year-only or month-only date as not known exactly", () => {
+    expect(partialDateNote({ dateYear: 1980, dateMonth: null, dateDay: null })).toBe("date not known exactly");
+    expect(partialDateNote({ dateYear: 1980, dateMonth: 3, dateDay: null })).toBe("date not known exactly");
+    expect(partialDateNote({ dateYear: 1980, dateMonth: 3, dateDay: 4 })).toBeNull();
+    expect(partialDateNote({ dateYear: null, dateMonth: null, dateDay: null })).toBeNull();
   });
 });

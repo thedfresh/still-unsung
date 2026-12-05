@@ -5,13 +5,14 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { BandChips } from "@/components/ui/show/band-chips";
-import { ShowCards } from "@/components/ui/show/show-card";
+import { ShowTimeline } from "@/components/ui/show/show-timeline";
+import { YearStrip } from "@/components/ui/show/year-strip";
 import { Pager } from "@/components/ui/list/pager";
 import { SMALL_LINK } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
-import { listPublicShows } from "@/lib/data/public/show-list";
+import { listPublicShowIndex, listPublicShows } from "@/lib/data/public/show-list";
 import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
-import { isSingle, parsePeriod, periodPath, periodText, periodWords, stepPeriod, type Period } from "@/lib/shows/period";
+import { isSingle, parsePeriod, periodPath, periodText, periodWords, stepPeriod, yearPeriod, type Period } from "@/lib/shows/period";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
 import { SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
@@ -76,7 +77,8 @@ async function PeriodPage({ params, searchParams }: Pick<PageProps<"/years/[peri
   if (!period) notFound();
   const chosen = parseShowListQuery(rawQuery);
   const query = { ...PLAIN_SHOW_LIST, date: periodText(period), band: chosen.band, page: chosen.page };
-  const list = await listPublicShows(query);
+  // Two reads side by side: the period's cards, and every year with its count for the strip.
+  const [list, index] = await Promise.all([listPublicShows(query), listPublicShowIndex({ band: query.band })]);
   const words = periodWords(period);
   const origin = siteOriginFromHeaders(requestHeaders);
   const path = periodPath(period);
@@ -89,14 +91,20 @@ async function PeriodPage({ params, searchParams }: Pick<PageProps<"/years/[peri
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(crumbs) }} />
       <Breadcrumbs steps={[{ name: "Shows", path: "/shows" }]} current={words} />
-      <h1 className="text-section font-semibold text-ink">Shows in {words}</h1>
+      <h1 className="font-display text-title font-semibold text-ink">Shows in {words}</h1>
       <p className="text-body">
         {list.total === 0 ? `The archive records no show in ${words}.` : `The archive records ${count} in ${words}.`} Spurious, canceled and studio
         shows, and shows Hunter did not play, are not counted. The counts are provisional: some counting rules are still open.
       </p>
-      <BandChips chips={list.chips} allCount={list.allBands} path={path} />
+      <YearStrip
+        years={index.years}
+        current={period.from.year}
+        currentIsPage={period.from.month === null}
+        href={(year) => listHref(addressOf(yearPeriod(year)), { band: query.band })}
+      />
       <Steps period={period} query={query} />
-      <ShowCards cards={list.cards} groupBy={period.from.month === null ? "month" : "year"} />
+      <BandChips chips={list.chips} allCount={list.allBands} path={path} />
+      <ShowTimeline cards={list.cards} />
       <Pager page={list.page} pages={list.pages} href={(n) => listHref(addressOf(period), { band: query.band, page: n })} label="Pages of shows" />
     </>
   );

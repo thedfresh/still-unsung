@@ -120,6 +120,11 @@ export function storedDateText(value: unknown): string | null {
   return isoOf(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
 }
 
+/** The word beside a date with a known year but no day (a year-only or month-only show); null for a full date or no year. */
+export function partialDateNote(row: Parts): string | null {
+  return row.dateYear !== null && row.dateDay === null ? "date not known exactly" : null;
+}
+
 /** A date for a one-line label: the ISO date as far as it is known, or "date not known". */
 export function shortDate(row: Parts & { dateAsWritten: string | null }): string {
   return isoOf(row.dateYear, row.dateMonth, row.dateDay) ?? row.dateAsWritten ?? "date not known";

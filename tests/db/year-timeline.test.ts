@@ -1,0 +1,84 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { getShowCards, listPublicShows } from "@/lib/data/public/show-list";
+import { getPrisma } from "@/lib/db";
+import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
+import { query } from "../support/auth-fixtures";
+import { queryCounter } from "../support/query-counter";
+import { resetDatabase } from "../support/reset-database";
+import { addTimelineFacts, seedShowList, type ShowListFixture, type TimelineFacts } from "../support/public-show-list-seed";
+
+/**
+ * The year list's timeline (HSA-385) on an invented year: a year-only show, a month-only show,
+ * an incomplete set, a shared bill and a show note. Each card carries what the page shows, from
+ * the shared modules, in the show order.
+ */
+const db = getPrisma();
+let fixture: ShowListFixture;
+let facts: TimelineFacts;
+const SHOWS = [1, 2, 3, 4, 5] as const;
+
+const yearCards = async () => (await listPublicShows({ ...PLAIN_SHOW_LIST, date: "1981" }, db)).cards;
+
+beforeAll(async () => {
+  await resetDatabase(db);
+  fixture = await seedShowList({ year: 1981 });
+  facts = await addTimelineFacts(fixture);
+});
+
+afterAll(async () => {
+  await resetDatabase(db);
+});
+
+describe("the year list's cards", () => {
+  it("lists the year in show order: the year-only show first, the month-only show first in its month", async () => {
+    const cards = await yearCards();
+    expect(cards.map((card) => card.slug)).toEqual(SHOWS.map((n) => fixture.shows[n]));
+    expect(cards.map((card) => [card.date.dateMonth, card.date.dateDay])).toEqual([
+      [null, null],
+      [3, 1],
+      [5, 13],
+      [5, 20],
+      [7, null],
+    ]);
+  });
+
+  it("gives a shared bill: the act Hunter opened for, then the others; never a private act", async () => {
+    const cards = await yearCards();
+    const three = cards.find((card) => card.slug === fixture.shows[3]);
+    expect(three?.bill).toEqual({ openedFor: [facts.headliner], with: [facts.partner] });
+    expect(cards.filter((card) => card !== three).every((card) => card.bill === null)).toBe(true);
+    expect(JSON.stringify(cards)).not.toContain(facts.secretAct);
+  });
+
+  it("gives the incomplete reason, the first line of the public note, cut short, and the count", async () => {
+    const cards = await yearCards();
+    const two = cards.find((card) => card.slug === fixture.shows[2]);
+    expect(two?.incompleteReasons).toEqual([facts.reason]);
+    expect(two?.noteLead?.startsWith("First line of the show note with a song in it, and more words")).toBe(true);
+    expect(two?.noteLead?.endsWith("…")).toBe(true);
+    expect(two?.noteLead).not.toContain("Second line");
+    // Alpha › Beta, a fragment of Gamma, a private segment and a private work: three songs and the fragment.
+    expect(two?.count).toEqual({ songs: 3, fragments: [{ title: fixture.names.gamma, aborted: false }] });
+    expect(JSON.stringify(cards)).not.toContain(facts.secretNote);
+    // A show with no note, no reason and no setlist has none of them.
+    expect([cards[0]?.noteLead, cards[0]?.incompleteReasons, cards[0]?.count.songs]).toEqual([null, [], 0]);
+  });
+
+  it("reads the cards in a fixed number of queries, whatever the number of shows", async () => {
+    const counter = queryCounter();
+    try {
+      const ids = await Promise.all(SHOWS.map(async (n) => (await query<{ id: number }>(`SELECT id FROM shows WHERE slug = $1`, [fixture.shows[n]]))[0].id));
+      // Show 2 alone: it has a place and a setlist, so every read runs (a show with no place skips the place tree).
+      counter.reset();
+      await getShowCards(ids.slice(1, 2), counter.client);
+      const one = counter.count();
+      counter.reset();
+      await getShowCards(ids, counter.client);
+      expect(counter.count()).toBe(one);
+      // The shows, with their bill and first note, are one query.
+      expect(counter.queries().filter((sql) => sql.includes('FROM "public"."shows"') && sql.includes("bill_entries"))).toHaveLength(1);
+    } finally {
+      await counter.client.$disconnect();
+    }
+  });
+});
