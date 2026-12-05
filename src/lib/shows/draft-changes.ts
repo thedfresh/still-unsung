@@ -9,7 +9,7 @@ import { positionsOf } from "./draft-positions";
 import { setChanges } from "./draft-segments";
 import { diffLines, word } from "./draft-words";
 import type { Edit } from "./edit-edits";
-import type { EditChoice } from "./edit-types";
+import type { EditChoice, EditLineupBand } from "./edit-types";
 
 /**
  * The people the draft makes (item 152): one change for each, first in the list, so the lineup
@@ -89,6 +89,7 @@ export function buildChanges(
   reasons: EditChoice[] = [],
   instruments: EditChoice[] = [],
   referenceKinds: EditChoice[] = [],
+  bands: readonly EditLineupBand[] = [],
 ): Change[] {
   const show = showChange(base, work);
   const vocals = vocalChanges(base, work, segmentPlaces(work));
@@ -96,7 +97,7 @@ export function buildChanges(
     ...(show ? [show] : []),
     ...billChanges(base, work),
     ...setChanges(base, work, setTypes, workKindId, reasons),
-    ...lineupChanges(base, work, instruments),
+    ...lineupChanges(base, work, instruments, bands),
     ...vocals,
     ...panelsChanges(base, work, referenceKinds),
   ];

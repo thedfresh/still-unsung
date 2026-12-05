@@ -5,7 +5,8 @@ import { newKey, numberSegments, type Change, type DraftDoc, type DraftSegment }
 import { rowRemoval } from "./draft-panels";
 import type { SegmentPlace } from "./draft-vocals";
 import { countsAsWords, diffLines, word, yesNo } from "./draft-words";
-import type { EditChoice, EditLineupEntry } from "./edit-types";
+import { instrumentsAbove } from "./draft-inherited";
+import type { EditChoice, EditLineupBand, EditLineupEntry } from "./edit-types";
 import { rowState } from "./setlist-row";
 
 /**
@@ -38,8 +39,11 @@ export interface DraftLineupEntry {
   storedAbsent?: boolean;
   /** The hand override of member or guest, when one is stored. */
   memberOverride?: string | null;
-  /** For a new entry a member's line made: the curator picked the instruments. Until then they follow the defaults above. */
-  instrumentsSet?: boolean;
+  /**
+   * For a new entry a member's line made: it has no instruments of its own and shows, and saves,
+   * the current defaults above it (`instrumentsAbove`). Picking instruments ends it.
+   */
+  follows?: boolean;
 }
 
 export const draftOfLineup = (entries: EditLineupEntry[]): DraftLineupEntry[] =>
@@ -125,18 +129,19 @@ const sameIds = (picks: InstrumentPick[], ids: number[]) => picks.map((pick) => 
 
 /** A present entry that says nothing the line does not already show. */
 const plain = (entry: DraftLineupEntry, defaults: number[]) =>
-  !entry.absent && !entry.sings && entry.certainty === "CONFIRMED" && (entry.memberOverride ?? null) === null && sameIds(entry.instruments, defaults);
+  !entry.absent && !entry.sings && entry.certainty === "CONFIRMED" && (entry.memberOverride ?? null) === null && (entry.follows === true || sameIds(entry.instruments, defaults));
 
 /** A new present entry that says nothing the line does not already show: it need not exist. */
 const saysNothing = (entry: DraftLineupEntry, defaults: number[]) => entry.id === null && plain(entry, defaults);
 
-const picksOf = (ids: number[]): InstrumentPick[] => ids.map((instrumentId) => ({ instrumentId, id: null }));
+export const picksOf = (ids: number[]): InstrumentPick[] => ids.map((instrumentId) => ({ instrumentId, id: null }));
 
 /**
  * Set a fact of a person at this level who may have no entry yet: a band member, or someone a
  * song inherits (HSA-354). The entry has the shape a guest's has, so it saves the same way. With
- * no entry, a new present entry starts from `defaults`, the instruments the line shows. Until the
- * user picks instruments, a new entry follows the current `defaults`, so a copy never goes stale.
+ * no entry, a new present entry starts from `defaults`, the instruments the line shows. A new
+ * entry has no instruments of its own until the user picks some (`follows`): it shows and saves
+ * the current defaults, resolved when read, so it never goes stale.
  * A stored entry the user took away comes back, present. A new entry that comes back to the
  * defaults is dropped, and a stored absent entry that comes back to nothing is put back as it was
  * taken away, so setting a fact and clearing it again is no change.
@@ -147,14 +152,14 @@ export function setFacts(doc: DraftDoc, level: LineupLevel, person: { id: number
   const picked = facts.instruments !== undefined;
   let next: DraftDoc;
   if (live) {
-    const follows = live.id === null && !live.instrumentsSet && !picked;
-    next = patchEntry(doc, level, live.key, { ...(follows ? { instruments: picksOf(defaults) } : {}), ...facts, ...(picked ? { instrumentsSet: true } : {}) });
+    next = patchEntry(doc, level, live.key, { ...facts, ...(picked ? { follows: false } : {}) });
   } else if (taken) {
     // A stored absent entry that comes back starts from the line's instruments.
     const fromAbsent = taken.absent && taken.storedAbsent !== false;
     next = patchEntry(doc, level, taken.key, { ...(fromAbsent && !picked ? { instruments: picksOf(defaults) } : {}), ...facts, removed: false, absent: false });
   } else {
-    next = patchEntry(addEntry(doc, level, person, false, defaults), level, newKey(doc, "lu").key, { ...facts, ...(picked ? { instrumentsSet: true } : {}) });
+    // No instruments of its own: the entry follows the defaults until the user picks some.
+    next = patchEntry(addEntry(doc, level, person, false, []), level, newKey(doc, "lu").key, { ...facts, follows: !picked });
   }
   const entry = entryOfPerson(next, level, person.id);
   if (!entry) return next;
@@ -225,7 +230,7 @@ const createValues = (entry: DraftLineupEntry): Record<string, unknown> => {
 };
 
 /** The words for a person's lineup entry, one change each. A removed set has none: its delete takes its entries. */
-export function lineupChanges(base: DraftDoc, work: DraftDoc, instruments: EditChoice[]): Change[] {
+export function lineupChanges(base: DraftDoc, work: DraftDoc, instruments: EditChoice[], bands: readonly EditLineupBand[] = []): Change[] {
   const baseOf = new Map(allLineup(base).map((entry) => [entry.key, entry]));
   const shownSets = work.sets.filter((set) => !set.removed);
   const out: Change[] = [];
@@ -234,13 +239,14 @@ export function lineupChanges(base: DraftDoc, work: DraftDoc, instruments: EditC
   const segmentLevels = shownSets.flatMap((set) =>
     set.segments.flatMap((segment) => {
       const place = placeOf(segment);
-      return place ? [{ where: `on segment ${place.number}`, parent: { segmentId: segment.id === null ? { ref: segment.key } : segment.id }, needs: place.needs, entries: segment.lineup ?? [] }] : [];
+      return place ? [{ level: segment.key, where: `on segment ${place.number}`, parent: { segmentId: segment.id === null ? { ref: segment.key } : segment.id }, needs: place.needs, entries: segment.lineup ?? [] }] : [];
     }),
   );
   // `where` carries its own word: "at the show", "at set 1", "on segment 2".
-  const levels: Array<{ where: string; parent: Record<string, unknown>; needs: string[]; entries: DraftLineupEntry[] }> = [
-    { where: "at the show", parent: { showId: work.showId }, needs: [], entries: work.lineup },
+  const levels: Array<{ level: string; where: string; parent: Record<string, unknown>; needs: string[]; entries: DraftLineupEntry[] }> = [
+    { level: "show", where: "at the show", parent: { showId: work.showId }, needs: [], entries: work.lineup },
     ...shownSets.map((set, index) => ({
+      level: set.key,
       where: `at set ${index + 1}`,
       parent: { setId: set.id === null ? { ref: set.key } : set.id },
       needs: set.id === null ? [set.key] : [],
@@ -248,8 +254,10 @@ export function lineupChanges(base: DraftDoc, work: DraftDoc, instruments: EditC
     })),
     ...segmentLevels,
   ];
-  for (const { where, parent, needs, entries } of levels) {
-    for (const entry of entries) {
+  for (const { level, where, parent, needs, entries } of levels) {
+    for (const stored of entries) {
+      // An entry that follows its defaults saves what the line shows now.
+      const entry = stored.follows && !stored.absent ? { ...stored, instruments: picksOf(instrumentsAbove(work, bands, level, stored.personId)) } : stored;
       const title = `${entry.absent ? "Not" : "Also"} ${where}: ${entry.personLabel}`;
       const old = baseOf.get(entry.key);
       if (entry.id === null) {

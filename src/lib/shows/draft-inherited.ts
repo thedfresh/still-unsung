@@ -40,15 +40,18 @@ const factOf = (entry: DraftLineupEntry, level: { showId: number | null; setId: 
 
 /**
  * The instruments a person plays at this level when the level has no entry of its own (HSA-354):
- * the nearest present entry above (the set's, then the show's), else the band member's. A song
+ * the nearest present entry above (the set's, then the show's), else the band member's. An entry that follows these (`follows`) is read through, so a copy never goes stale. A song
  * reads its set; a set reads the show; the show reads only the band. The lineup line starts a
  * new entry from these.
  */
 export function instrumentsAbove(doc: DraftDoc, bands: readonly EditLineupBand[], level: string, personId: number): number[] {
   const set = level === "show" ? undefined : (doc.sets.find((s) => s.key === level) ?? doc.sets.find((s) => s.segments.some((g) => g.key === level)));
-  const own = (entries: DraftLineupEntry[]) => entries.find((entry) => entry.personId === personId && !entry.removed && !entry.absent);
-  const above = [...(set && set.key !== level ? [own(set.lineup)] : []), ...(level === "show" ? [] : [own(doc.lineup)])].find((entry) => entry !== undefined);
-  if (above) return above.instruments.map((pick) => pick.instrumentId);
+  const above = [...(set && set.key !== level ? [{ key: set.key, entries: set.lineup }] : []), ...(level === "show" ? [] : [{ key: "show", entries: doc.lineup }])];
+  for (const { key, entries } of above) {
+    const entry = entries.find((e) => e.personId === personId && !e.removed && !e.absent);
+    // An entry that follows its defaults has no instruments of its own: read what it shows.
+    if (entry) return entry.follows ? instrumentsAbove(doc, bands, key, personId) : entry.instruments.map((pick) => pick.instrumentId);
+  }
   const bandId = set?.band?.id ?? doc.show.fields.bandId;
   return bands.find((band) => band.id === bandId)?.members.find((member) => member.personId === personId)?.instrumentIds ?? [];
 }

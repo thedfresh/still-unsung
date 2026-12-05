@@ -6,7 +6,7 @@ import { addBill } from "./draft-ops";
 import { instrumentsAbove } from "./draft-inherited";
 import { addGuest, entryOfPerson, fillLineup, newPeopleInDraft, patchEntry, removeEntry, setFacts, toggleAbsent } from "./draft-lineup";
 import type { ShowEditData } from "./edit-types";
-import { editShowExtras } from "./test-objects";
+import { editSegment, editShowExtras } from "./test-objects";
 
 const instruments = [{ id: 1, label: "Guitar" }, { id: 2, label: "Bass" }];
 const stored = { id: 70, rev: 3, personId: 9, personName: "Test Player", absent: true, sings: false, certainty: "CONFIRMED", instruments: [] };
@@ -19,7 +19,8 @@ const show = (over: Partial<ShowEditData> = {}): ShowEditData => ({
   ...over,
 });
 const base = (): DraftDoc => draftOfData(show());
-const build = (work: DraftDoc) => buildChanges(base(), work, [{ id: 1, label: "Set" }], null, [], instruments);
+const bands = [{ id: 5, label: "Band", members: [{ personId: 11, name: "Band Member", instruments: ["Guitar"], instrumentIds: [1] }] }];
+const build = (work: DraftDoc) => buildChanges(base(), work, [{ id: 1, label: "Set" }], null, [], instruments, [], bands);
 
 describe("a new person made in the show editor (item 152)", () => {
   it("is made with a new guest in the same save: the person comes first and the entry needs it", () => {
@@ -147,7 +148,6 @@ describe("the lineup of the draft", () => {
   });
 
   it("starts a member's line from the nearest entry above, else the band's instruments (HSA-354)", () => {
-    const bands = [{ id: 5, label: "Band", members: [{ personId: 11, name: "Band Member", instruments: ["Guitar"], instrumentIds: [1] }] }];
     const doc = { ...base(), show: { ...base().show, fields: { ...base().show.fields, bandId: 5 } } };
     expect(instrumentsAbove(doc, bands, "show", 11)).toEqual([1]);
     const bassAtShow = setFacts(doc, "show", { id: 11, label: "Band Member" }, [1], { instruments: [{ instrumentId: 2, id: null }] });
@@ -179,16 +179,31 @@ describe("the lineup of the draft", () => {
     expect(buildChanges(present, kept, [{ id: 1, label: "Set" }], null, [], instruments)).toEqual([]);
   });
 
-  it("follows the current defaults until the curator picks instruments (HSA-354)", () => {
+  it("follows the current defaults until the curator picks instruments, on a set and on a song under it (HSA-354)", () => {
     const member = { id: 11, label: "Band Member" };
-    // A set entry made while the show says guitar. The show then says bass; the set fact is cleared.
-    const sings = setFacts(base(), "set-20", member, [1], { sings: true });
-    expect(build(setFacts(sings, "set-20", member, [2], { sings: false }))).toEqual([]);
-    // Another fact refreshes the copy to the current defaults.
-    const later = setFacts(sings, "set-20", member, [2], { certainty: "PROBABLE" });
-    expect(later.sets[0].lineup[0].instruments).toEqual([{ instrumentId: 2, id: null }]);
+    const withSong = draftOfData(show({ sets: [{ ...show().sets[0], segments: [editSegment()] }], lineupBands: bands }));
+    const doc = { ...withSong, show: { ...withSong.show, fields: { ...withSong.show.fields, bandId: 5 } } };
+    const song = doc.sets[0].segments[0].key;
+    const instrumentsOf = (d: DraftDoc, level: string) => instrumentsAbove(d, bands, level, 11);
+    // Sings on the set and on the song under it: the entries hold no instruments of their own.
+    const sings = setFacts(setFacts(doc, "set-20", member, [1], { sings: true }), song, member, [1], { sings: true });
+    expect(entryOfPerson(sings, "set-20", 11)).toMatchObject({ instruments: [], follows: true });
+    expect(entryOfPerson(sings, song, 11)).toMatchObject({ instruments: [], follows: true });
+    const built = (d: DraftDoc) => buildChanges(doc, d, [{ id: 1, label: "Set" }], null, [], instruments, [], bands);
+    const instrumentIds = (d: DraftDoc) => built(d).flatMap((c) => c.edits).filter((e) => e.type === "LineupInstrument").map((e) => e.fields?.instrumentId);
+    expect(instrumentIds(sings)).toEqual([1, 1]);
+    // The show's instruments change to bass: the set and the song follow, on screen and in the save.
+    const bass = setFacts(sings, "show", member, [1], { instruments: [{ instrumentId: 2, id: null }] });
+    expect(instrumentsOf(bass, "set-20")).toEqual([2]);
+    expect(instrumentsOf(bass, song)).toEqual([2]);
+    expect(instrumentIds(bass)).toEqual([2, 2, 2]);
+    const lines = built(bass).filter((c) => c.title.includes("set 1") || c.title.includes("segment"));
+    expect(lines.every((c) => c.lines.some((l) => l.field === "Instruments" && l.after === "Bass"))).toBe(true);
+    // Clearing the set fact leaves nothing when the instruments are still the defaults.
+    expect(entryOfPerson(setFacts(sings, "set-20", member, [1], { sings: false }), "set-20", 11)).toBeUndefined();
     // Picked instruments stay as picked.
     const picked = setFacts(sings, "set-20", member, [1], { instruments: [{ instrumentId: 2, id: null }] });
+    expect(entryOfPerson(picked, "set-20", 11)).toMatchObject({ follows: false });
     expect(setFacts(picked, "set-20", member, [1], { sings: false }).sets[0].lineup).toHaveLength(1);
   });
 
@@ -209,7 +224,7 @@ describe("the lineup of the draft", () => {
     const withSong = { ...work, sets: [{ ...work.sets[0], segments: [{ key: "seg-30", id: 30, rev: 1, lineup: [], vocals: [] } as never] }] };
     const member = { id: 11, label: "Band Member" };
     const sings = setFacts(withSong, "seg-30", member, [1], { sings: true });
-    expect(entryOfPerson(sings, "seg-30", 11)).toMatchObject({ sings: true, instruments: [{ instrumentId: 1, id: null }] });
+    expect(entryOfPerson(sings, "seg-30", 11)).toMatchObject({ sings: true, follows: true, instruments: [] });
     expect(entryOfPerson(setFacts(sings, "seg-30", member, [1], { sings: false }), "seg-30", 11)).toBeUndefined();
   });
 

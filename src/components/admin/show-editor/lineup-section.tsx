@@ -22,6 +22,7 @@ import {
   type DraftLineupEntry,
   type LineupFacts,
   type LineupLevel,
+  picksOf,
 } from "@/lib/shows/draft-lineup";
 import { COUNTS_AS } from "@/lib/shows/draft-words";
 import { adminHref } from "@/lib/record-links";
@@ -125,7 +126,8 @@ export function PersonLine({ level, person, noun, where }: { level: LineupLevel;
   const who = { id: person.id, label: person.name };
   const set = (facts: LineupFacts) => update((d) => setFacts(d, level, who, defaults, facts));
   const mark = marks.get(entry?.key ?? taken?.key ?? "");
-  const picks = entry?.instruments ?? defaults.map((instrumentId): InstrumentPick => ({ instrumentId, id: null }));
+  // An entry that follows the defaults has no instruments of its own: the line shows the current ones.
+  const picks = entry && !entry.follows ? entry.instruments : picksOf(defaults);
   return (
     <li className={`${LINE} ${markClass(mark === "removed" ? undefined : mark)} pl-1`}>
       <PersonName id={person.id} name={person.name} struck={absent} />
@@ -186,7 +188,16 @@ export const guestsAt = (entries: DraftLineupEntry[], brought: ReadonlyArray<{ i
   entries.filter((entry) => !entry.absent && !brought.some((person) => person.id === entry.personId));
 
 /** The band's members, one line each. Someone marked absent here who is no longer a member is still listed, so the mark can come off. */
-function Members({ level, band, bandId, people, noun, where }: { level: LineupLevel; band: ReturnType<typeof useEditor>["lineupBands"][number] | null; bandId: number | null; people: Array<{ id: number; name: string }>; noun: Noun; where: string }) {
+interface MembersProps {
+  level: LineupLevel;
+  band: ReturnType<typeof useEditor>["lineupBands"][number] | null;
+  bandId: number | null;
+  people: Array<{ id: number; name: string }>;
+  noun: Noun;
+  where: string;
+}
+
+function Members({ level, band, bandId, people, noun, where }: MembersProps) {
   return (
     <div className="flex flex-col gap-2">
       <p>
