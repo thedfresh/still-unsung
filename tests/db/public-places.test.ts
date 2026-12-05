@@ -67,7 +67,7 @@ describe("what else a place page holds", () => {
   it("gives 'written about in' from public sources and outside links from verified IDs", async () => {
     const hall = await pageOf(fixture.slugs.hall);
     expect(hall.writtenAbout.map((item) => item.title)).toEqual([`Hall History ${fixture.tag}`]);
-    expect(hall.links).toEqual([{ label: `Place Wiki ${fixture.tag}`, url: `https://example.test/place/hall-${fixture.tag}`, identifies: true }]);
+    expect(hall.links).toEqual([{ label: `Place Wiki ${fixture.tag}`, url: `https://example.test/place/hall-${fixture.tag}`, identifies: true, forReading: false }]);
     expect(placeJsonLd(hall, "https://example.test/x")).toMatchObject({
       "@type": "MusicVenue",
       containedInPlace: { name: fixture.names.city },

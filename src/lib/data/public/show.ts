@@ -2,7 +2,7 @@ import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { showStatusWords, timeText } from "@/lib/data/wording";
-import { eventLabel, placeLine, placeNameUsed } from "@/lib/data/labels";
+import { bandOfSet, eventLabel, placeLine, placeNameUsed, setLabelOf } from "@/lib/data/labels";
 import { placeChain } from "@/lib/data/labels/place-chain";
 import { buildCitationKinds, buildLineup, buildMentions, buildWrittenAbout, singersOfShow } from "./show-more";import { loadCitationKinds, loadLineup, loadMentions, loadPublicShowAddresses, loadWrittenAbout } from "./show-more-queries";
 import {
@@ -89,7 +89,12 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
   const bandId = isShown(show.band) ? show.band.id : null;
   const showBand = { bandId, isHunterBand: isShown(show.band) && show.band.isHunterBand };
   // The band of each set: its own when it has a public one, else the show's. Membership follows it.
-  const setBands = new Map(sets.map((set) => [set.id, isShown(set.band) ? { bandId: set.band.id, isHunterBand: set.band.isHunterBand } : showBand]));
+  const setBands = new Map(
+    sets.map((set) => {
+      const band = bandOfSet(set.band, show.band);
+      return [set.id, band ? { bandId: band.id, isHunterBand: band.isHunterBand } : showBand];
+    }),
+  );
   const bandIds = [...new Set([bandId, ...[...setBands.values()].map((band) => band.bandId)].filter((id): id is number => id !== null))];
   const recordingIds = show.recordings.map((rec) => rec.id);
   const [noteRows, linkRows, lineupRows, aboutRows, mentionRows, counted, chain, uncounted] = await Promise.all([
@@ -124,7 +129,7 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
     const bandName = publicName(set.band);
     return {
       id: set.id,
-      label: set.setType.displayName || set.setType.name,
+      label: setLabelOf(set.setType),
       band: bandName && bandName !== show.band?.name ? bandName : null,
       lineup: lineup.bySet.get(set.id) ?? [],
       notes: notes.get(set.id) ?? [],

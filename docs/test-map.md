@@ -246,6 +246,8 @@ so that the copy detector finds no new copy.
 | 2.11-z3 | A fragment never moves the marks. | `src/lib/counting/play-marks.test.ts` → "never lets a fragment move the marks" | unit |
 | 2.11-z4 | A final play after a gap of 50 or more is also a comeback; an only play never is. | `src/lib/counting/play-marks.test.ts` → "marks a final play after a gap of 50 or more as a comeback too; an only play is never one" | unit |
 | 2.11-z5 | The show page and the song page give the same mark. | `tests/db/agreement.test.ts` → "the show page and the song page give the same mark: only, first or final (HSA-378)" | db |
+| 2.11-z6 | The longest gap of a song: the largest gap of a counted play, with the show of the play that ends it; the earliest wins a tie; none with fewer than two plays. | `src/lib/counting/play-marks.test.ts` → "finds the longest gap and the show that ends it; the earliest wins a tie" | unit |
+| 2.11-z7 | The song page's table marks a song played once as Only and gives it no longest gap; a song with a gap gets the right longest gap (P10). | `tests/db/public-songs.test.ts` → "marks a song played once as Only, never First or Final, and gives it no longest gap", "gives the longest gap and the show that ends it, marks the first and the final play, and names each row's set" | db |
 | 2.11-x | The Details view: each counted song has its gap on its first segment, "first time" for a debut; a split song's later segment, a fragment, a quote, a soundcheck row and a canceled show have none. | `tests/db/show-stats.test.ts` | db |
 | 2.11-y | The Details gap equals the song page's gap for the same show and work. | `tests/db/agreement.test.ts` → "the Details view: the gap of a song at a show equals the song page's gap" | db |
 | 2.11-w | "Shows that weren't" (item 149): every public canceled, spurious and Hunter-absent show, in the show order, with its public notes; never a show of unknown status, a studio session, a private show or a show he sat out one set of. | `tests/db/shows-that-werent.test.ts` → "lists every public canceled, spurious and Hunter-absent show in the show order, with its public notes, and no other show" | db |
@@ -649,6 +651,8 @@ and the sideways-scroll check. The leak test stays at the database level (2.2-a)
 | Show page, Sources view | `tests/e2e/public-show.spec.ts` → "the Sources view has no WCAG 2.2 AA violations and no sideways scroll" |
 | Song list | `tests/e2e/public-songs.spec.ts` → "the song list has no WCAG 2.2 AA violations and no sideways scroll" |
 | Song page | `tests/e2e/public-songs.spec.ts` → "the song page has no WCAG 2.2 AA violations and no sideways scroll" |
+| Song page (P10): the four facts, the credits and the lyrics link under the title; the link's name says it opens another site | `tests/e2e/public-songs.spec.ts` → "the four facts, the credits and the lyrics link sit under the title; the link says it opens another site" |
+| Song page (P10): the performance table full width at 1440 px, rows as blocks at 390 px | `tests/e2e/public-songs.spec.ts` → "the performance table is full width at 1440 px, and its rows are blocks at 390 px with no sideways scroll" |
 | Place list | `tests/e2e/public-places.spec.ts` → "the place list has no WCAG 2.2 AA violations and no sideways scroll" |
 | Place pages | `tests/e2e/public-places.spec.ts` → "the place pages have no WCAG 2.2 AA violations and no sideways scroll" |
 | Band list | `tests/e2e/public-bands.spec.ts` → "the band list has Hunter's own bands and the bands he sat in with, with counts" |

@@ -1,10 +1,13 @@
 import Link from "next/link";
 import type { PublicPerformance, PublicPerformances, PublicShowLabel } from "@/lib/data/public/work-types";
 import { publicHref } from "@/lib/record-links";
-import { gapText, isoDateText, playSummaryLines, publicDate } from "@/lib/data/wording";
+import { PERFORMANCE_COLUMNS, SONG_FACT_LABELS, gapCellText, isoDateText, performanceNotes, playSummaryLines, publicDate, showsText } from "@/lib/data/wording";
+import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { ListSection } from "@/components/ui/list/list-section";
+import { RecordName } from "@/components/ui/list/record-name";
 import { VenueLine } from "@/components/ui/list/venue-line";
-import { LINK, SMALL_LINK } from "@/components/ui/styles";
+import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
+import { SMALL_LINK, TITLE_LINK } from "@/components/ui/styles";
 import type { SongPageQuery } from "@/lib/validation/song-list";
 
 /** The address of a view of a song page: the checkbox, the sort and the page, in the address. */
@@ -17,72 +20,53 @@ function viewHref(slug: string, query: Pick<SongPageQuery, "all" | "sort">, page
   return `${publicHref("Work", slug) ?? ""}${text ? `?${text}` : ""}#performances-section`;
 }
 
-/** The song next to a performance: a link to its page when it has one. */
-function Side({ label, side }: { label: string; side: PublicPerformance["before"] }) {
-  if (!side) return null;
-  return (
-    <span>
-      {label}{" "}
-      {side.href ? (
-        <Link href={side.href} className={SMALL_LINK}>
-          {side.title}
-        </Link>
-      ) : (
-        side.title
-      )}
-    </span>
-  );
-}
-
-/** The word that marks a row that is not a plain play: heard only, or probably played. */
-function markOf(row: PublicPerformance): string | null {
-  if (row.kind !== "played") return row.kind === "aborted" ? "aborted start" : row.kind;
-  return row.probable ? "probably played" : null;
-}
-
-/** One performance: the show (linked at that song), the songs on each side and the gap. */
-function Row({ row }: { row: PublicPerformance }) {
-  const date = publicDate(row.show.date);
-  const show = publicHref("Show", row.show.slug);
-  const label = date.iso ? <time dateTime={date.iso}>{date.text}</time> : date.text;
-  const mark = markOf(row);
-  return (
-    <li className="flex flex-col gap-0.5 border-b border-line py-2 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-4">
-      <span className="font-medium text-ink">
-        {show ? (
-          <Link href={`${show}#segment-${row.segmentId}`} className={LINK}>
-            {label}
-            <span className="sr-only">, open the show at this song</span>
-          </Link>
-        ) : (
-          label
-        )}
-        {row.show.placeLine.length > 0 && ", "}
-        <VenueLine line={row.show.placeLine} certainty={row.show.placeCertainty} className="font-normal text-body" />
-        {mark && <span className="font-normal italic text-body"> ({mark})</span>}
-      </span>
-      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-body">
-        <Side label="After" side={row.before} />
-        <Side label="Before" side={row.after} />
-        {row.kind === "played" && <span>{gapText(row.gap)}</span>}
-      </span>
-    </li>
-  );
-}
-
-/** A show's date for the summary lines: the quotable `YYYY-MM-DD` form, else the date in words. */
+/** A show's date: the quotable `YYYY-MM-DD` form, else the date in words. */
 const dateOf = (show: PublicShowLabel) => isoDateText(show.date) ?? publicDate(show.date).text;
 
-/** The summary lines (P8): the layers in one line, the debut and last play, and the first time it was heard. */
+/** A show's date as a link to the show, at the song when `segmentId` is given. Plain text when the show has no page. */
+function ShowDateLink({ show, segmentId }: { show: PublicShowLabel; segmentId?: number }) {
+  const href = publicHref("Show", show.slug);
+  const iso = publicDate(show.date).iso;
+  const label = iso ? <time dateTime={iso}>{dateOf(show)}</time> : dateOf(show);
+  if (!href) return label;
+  return (
+    <Link href={segmentId ? `${href}#segment-${segmentId}` : href} className={`${TITLE_LINK} inline-flex min-h-6 items-center`}>
+      {label}
+      {segmentId !== undefined && <span className="sr-only">, open the show at this song</span>}
+    </Link>
+  );
+}
+
+/**
+ * The four key facts of the song page (P10), from the counting module: times played, the first and
+ * the last play, and the longest gap. A song played once has one "only" tile in place of first and
+ * last, and no gap. A song never played has no tiles.
+ */
+export function SongTiles({ plays }: { plays: PublicPerformances }) {
+  if (plays.total === 0 || !plays.first || !plays.last) return null;
+  const tiles: FactTile[] = [{ label: SONG_FACT_LABELS.played, value: showsText(plays.total) }];
+  if (plays.total === 1) tiles.push({ label: SONG_FACT_LABELS.only, value: <ShowDateLink show={plays.first} /> });
+  else tiles.push({ label: SONG_FACT_LABELS.first, value: <ShowDateLink show={plays.first} /> }, { label: SONG_FACT_LABELS.last, value: <ShowDateLink show={plays.last} /> });
+  if (plays.longestGap) {
+    const ends = <ShowDateLink show={plays.longestGap.show} />;
+    tiles.push({ label: SONG_FACT_LABELS.gap, value: showsText(plays.longestGap.gap), note: <>{SONG_FACT_LABELS.gapEnds} {ends}</> });
+  }
+  return <FactTiles tiles={tiles} />;
+}
+
+/** The summary lines (P8) that the tiles do not hold: the segments, the heard rows, the first time heard. */
 export function PlaySummary({ plays }: { plays: PublicPerformances }) {
-  const lines = playSummaryLines({
-    timesPlayed: plays.total,
-    segmentCount: plays.segmentCount,
-    heardCount: plays.heardCount,
-    debut: plays.first && dateOf(plays.first),
-    last: plays.last && dateOf(plays.last),
-    firstHeard: plays.firstHeard && { date: dateOf(plays.firstHeard.show), how: plays.firstHeard.how },
-  });
+  const lines = playSummaryLines(
+    {
+      timesPlayed: plays.total,
+      segmentCount: plays.segmentCount,
+      heardCount: plays.heardCount,
+      debut: plays.first && dateOf(plays.first),
+      last: plays.last && dateOf(plays.last),
+      firstHeard: plays.firstHeard && { date: dateOf(plays.firstHeard.show), how: plays.firstHeard.how },
+    },
+    { dates: false },
+  );
   if (lines.length === 0) return null;
   return (
     <div className="flex flex-col gap-1 text-body" id="play-summary">
@@ -93,39 +77,76 @@ export function PlaySummary({ plays }: { plays: PublicPerformances }) {
   );
 }
 
+/** The song next to a performance: a link to its page when it has one, else its title, else a dash. */
+function Side({ side }: { side: PublicPerformance["before"] }) {
+  if (!side) return "—";
+  return side.href ? (
+    <Link href={side.href} className={TITLE_LINK}>
+      {side.title}
+    </Link>
+  ) : (
+    side.title
+  );
+}
+
+const COLUMNS: DataColumn[] = [
+  { key: "date", label: PERFORMANCE_COLUMNS.date, className: "whitespace-nowrap" },
+  { key: "band", label: PERFORMANCE_COLUMNS.band },
+  { key: "venue", label: PERFORMANCE_COLUMNS.venue },
+  { key: "set", label: PERFORMANCE_COLUMNS.set },
+  { key: "before", label: PERFORMANCE_COLUMNS.before },
+  { key: "after", label: PERFORMANCE_COLUMNS.after },
+  { key: "gap", label: PERFORMANCE_COLUMNS.gap, align: "end" },
+  { key: "notes", label: PERFORMANCE_COLUMNS.notes },
+];
+
+/** One performance as the cells of a table row. */
+function cellsOf(row: PublicPerformance) {
+  return {
+    date: <ShowDateLink show={row.show} segmentId={row.segmentId} />,
+    band: row.band ? <RecordName kind="Band" name={row.band.name} slug={row.band.slug} small /> : "—",
+    venue: <VenueLine line={row.show.placeLine} certainty={row.show.placeCertainty} />,
+    set: row.set ?? "—",
+    before: <Side side={row.before} />,
+    after: <Side side={row.after} />,
+    gap: gapCellText(row.gap),
+    notes: performanceNotes(row).join("; "),
+  };
+}
+
 /**
- * Every time the song was played (P8), one row per show, by the counting rules. The checkbox is a
- * link to the view with the heard rows (fragments, quotes, teases, soundchecks): each marked, with
- * no gap. The sort is a link too, so both work with no JavaScript.
+ * Every time the song was played (P8, P10), one row per show, by the counting rules, in a
+ * full-width table. Under 640 px each row is a block (`DataTable`). The checkbox is a link to the
+ * view with the heard rows (fragments, quotes, teases, soundchecks): each marked, with no gap. The
+ * sort is a link too, so both work with no JavaScript.
  */
 export function Performances({ plays, slug, query }: { plays: PublicPerformances; slug: string; query: Pick<SongPageQuery, "all" | "sort"> }) {
   const toggled = { ...query, all: !query.all };
   const resorted = { ...query, sort: query.sort === "gap" ? ("date" as const) : ("gap" as const) };
+  const title = query.all ? "Every time played or heard" : "Every time played";
   return (
-    <div className="flex flex-col gap-2">
-      <p className="flex flex-wrap gap-x-6 gap-y-1 text-small">
-        <Link href={viewHref(slug, toggled)} className={SMALL_LINK}>
-          {query.all ? "☑" : "☐"} Include fragments, quotes, teases and soundchecks
-        </Link>
-        <Link href={viewHref(slug, resorted)} className={SMALL_LINK}>
-          {query.sort === "gap" ? "Sort by date" : "Sort by gap"}
-        </Link>
-      </p>
-      <ListSection
-        id="performances-section"
-        title={query.all ? "Every time played or heard" : "Every time played"}
-        record={{ kind: "Work", slug }}
-        total={plays.rowCount}
-        empty="The archive records no performance of this song yet."
-        intro={`One line per show. ${query.all ? "A heard row is marked and has no gap. " : "Fragments, teases and aborted starts are not counted. "}A gap is the number of shows in the archive since the song was last played.`}
-        rows={plays.rows.map((row) => (
-          <Row key={`${row.show.id}-${row.segmentId}`} row={row} />
-        ))}
-        page={plays.page}
-        pages={plays.pages}
-        label="Pages of performances"
-        pageHref={(n) => viewHref(slug, query, n)}
-      />
-    </div>
+    <ListSection
+      id="performances-section"
+      title={title}
+      record={{ kind: "Work", slug }}
+      total={plays.rowCount}
+      empty="The archive records no performance of this song yet."
+      intro={`One line per show. ${query.all ? "A heard row is marked and has no gap. " : "Fragments, teases and aborted starts are not counted. "}Gap: the number of shows in the archive since the song was last played.`}
+      controls={
+        <p className="flex flex-wrap gap-x-6 gap-y-1 text-small">
+          <Link href={viewHref(slug, toggled)} className={SMALL_LINK}>
+            {query.all ? "☑" : "☐"} Include fragments, quotes, teases and soundchecks
+          </Link>
+          <Link href={viewHref(slug, resorted)} className={SMALL_LINK}>
+            {query.sort === "gap" ? "Sort by date" : "Sort by gap"}
+          </Link>
+        </p>
+      }
+      table={<DataTable caption={title} columns={COLUMNS} rows={plays.rows.map((row) => ({ key: `${row.show.id}-${row.segmentId}`, cells: cellsOf(row) }))} />}
+      page={plays.page}
+      pages={plays.pages}
+      label="Pages of performances"
+      pageHref={(n) => viewHref(slug, query, n)}
+    />
   );
 }

@@ -13,6 +13,7 @@ import { countByGroup, countByYear, filterShows, showYears, type ShowListFilter 
 import { findPlaces, findWho, findWorks, type NameMatchRow } from "@/lib/data/shows/public-list-find";
 import { isShown, publicName } from "@/lib/data/visibility";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
+import { setLabelOf } from "@/lib/data/labels";
 import { loadCardSets, loadCardShows, type CardSetRow, type CardShowRow } from "./show-card-queries";
 import type { PublicShowCard, PublicShowIndex, PublicShowList, ShowListMatch, BandChip } from "./show-list-types";
 import { loadPublicSegments, loadSegmentStructure } from "./show-queries";
@@ -88,7 +89,7 @@ async function setsByShow(db: PrismaClient, showIds: number[]): Promise<Map<numb
   const built = (set: CardSetRow): PublicSet => {
     return {
       id: set.id,
-      label: set.setType.displayName || set.setType.name,
+      label: setLabelOf(set.setType),
       band: publicName(set.band),
       lineup: [],
       notes: [],
