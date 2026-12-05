@@ -10,6 +10,8 @@ interface Props extends Omit<CiteProps, "aspects"> {
   aspect: string;
   /** Words that tell two marks of the same fact apart: "the bill", "billed as". */
   context?: string;
+  /** The form opens in the flow, on a line of its own, at no more than the width of the column (the default); the sources float, narrower than a column. `false` floats both under the mark. */
+  inline?: boolean;
 }
 
 /**
@@ -18,7 +20,7 @@ interface Props extends Omit<CiteProps, "aspects"> {
  * the count, and hovering or focusing it lists the sources. A click opens the cite form under it.
  * Escape closes the form and returns to the mark.
  */
-export function CiteMark({ aspect, context, ...props }: Props) {
+export function CiteMark({ aspect, context, inline = true, ...props }: Props) {
   const [open, setOpen] = useState(false);
   const tipId = useId();
   const formId = useId();
@@ -29,17 +31,20 @@ export function CiteMark({ aspect, context, ...props }: Props) {
 
   useCloseOutside(wrap, open, setOpen);
 
-  return (
-    <span
-      ref={wrap}
-      className="group relative inline-flex items-center self-start align-middle font-normal"
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || !open) return;
-        event.preventDefault();
-        setOpen(false);
-        button.current?.focus();
-      }}
-    >
+  // The sources float under the mark: in the flow they would shift the layout while the mark has focus.
+  // In the flow of a column (inline) they stay narrower than the narrowest column, so no edge clips them.
+  const tip =
+    cited.length > 0 ? (
+      <span
+        id={tipId}
+        role="tooltip"
+        className={`absolute top-full left-0 z-30 mt-1 hidden w-max rounded-control border-2 border-ink bg-paper p-2 text-small text-body shadow-card group-hover/mark:block group-has-[button:focus-visible]/mark:block ${inline ? "max-w-56" : "max-w-sm"}`}
+      >
+        {`Sources of ${what}: ${cited.map(citationLine).join("; ")}`}
+      </span>
+    ) : null;
+  const mark = (
+    <>
       <button
         ref={button}
         type="button"
@@ -56,13 +61,24 @@ export function CiteMark({ aspect, context, ...props }: Props) {
       >
         {cited.length > 0 ? `Cited ${cited.length}` : "Cite"}
       </button>
-      {cited.length > 0 ? (
-        <span id={tipId} role="tooltip" className="absolute top-full left-0 z-30 mt-1 hidden w-max max-w-sm rounded-control border-2 border-ink bg-paper p-2 text-small text-body shadow-card group-hover:block group-has-[button:focus-visible]:block">
-          {`Sources of ${what}: ${cited.map(citationLine).join("; ")}`}
-        </span>
-      ) : null}
+      {tip}
+    </>
+  );
+  const FRAME = "group/mark relative inline-flex items-center self-start align-middle font-normal";
+  return (
+    <span
+      ref={wrap}
+      className={inline ? "contents" : FRAME}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !open) return;
+        event.preventDefault();
+        setOpen(false);
+        button.current?.focus();
+      }}
+    >
+      {inline ? <span className={FRAME}>{mark}</span> : mark}
       {open ? (
-        <span id={formId} className="absolute top-full left-0 z-40 mt-1 block w-[28rem] max-w-[90vw] rounded-card border-2 border-ink bg-paper p-3 text-base shadow-card">
+        <span id={formId} className={inline ? "block w-full max-w-full basis-full rounded-card border-2 border-ink bg-paper p-3 text-base" : "absolute top-full left-0 z-40 mt-1 block w-[28rem] max-w-[90vw] rounded-card border-2 border-ink bg-paper p-3 text-base shadow-card"}>
           <CiteForm {...props} aspects={[aspect]} />
         </span>
       ) : null}

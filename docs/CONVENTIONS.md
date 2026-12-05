@@ -132,7 +132,7 @@ there. Add the row in the ticket that builds the module.
 | A new person, place or band made inside another editor (HSA-326, item 152; HSA-335): the key from the name, the `ref` that ties the person to the row that uses them, and the "+ new person" control | `keyFor` in `src/lib/data/addresses/slugs.ts` (beside the slug rule: the name as a slug, a taken key gets the first free number) and `fillPersonKey` in `src/lib/data/addresses/person-key.ts` (the save calls it for a person created with no key, inside its transaction, so Hunter's key is never taken). The draft side is `src/lib/people/new-person.ts`: a new person is a negative `personId` with the typed name as the label; `personValue`, `newPersonEdit` and `newPeopleOf` turn it into a `create` with a `ref` and a row that points at it. The lineup, bill (`buildChanges`) and credits (`buildWorkEdits`) call them, and `RecordPicker` / `PersonField` take `onNew` for the one control ("+ new person", "+ new place", "+ new band"). A caller never makes a key or sends one. **A new place or band made inside the show editor (HSA-335)** is `src/lib/records/new-records.ts`: what each needs to exist (a band: its name; a place: a `Place` with one `PlaceName` at position 1), the placeholder ID and the `ref` the show points at (`recordValue`, `placeNameValue`, `newRecordEdits`), and `typedName`, the typed name as every new record keeps it. The show draft (`showChange`, `newRecordChanges`, `settleNewRecords` in `src/lib/shows/draft-show.ts`) makes them in the same save, before the show change, only while the show uses them; the save gives them their slugs | `src/lib/data/addresses/slugs.test.ts` → "the key of a new person"; `tests/db/new-person.test.ts`; `tests/db/new-place-band.test.ts`; `src/lib/shows/draft-lineup.test.ts`; `src/lib/shows/draft-show.test.ts` → "a new place or band"; `src/lib/works/work-edits.test.ts`; `tests/e2e/admin-show-facts.spec.ts` |
 | Compound actions: delete with parts, merge, segment moves, set split and join: each builds the edits of one change for the shared save | `src/lib/data/compound/` (`parts.ts`: `PARTS`, what hangs from each record type, and `collectParts`, the one walk, which the show editor's "what a delete takes" list also reads; `delete.ts`: `deleteEdits`; `merge.ts`: `mergeEdits`; `detail-rows.ts`: `repointDetailRows`, the detail rows with no version number that a merge moves; `moves.ts`: `moveSegmentEdits`, `splitSetEdits`, `joinSetsEdits`; `expand.ts`: `expandEdits`, which `previewChanges` runs first, so `withParts: true` and `mergeInto` on a delete become the whole list in the stored plan; `actions.ts`: the input of the MCP `preview_action` tool) and `src/lib/compound/` (pure: `moves.ts`: `planMove`, which never changes a segue: `joinsNext` stays as it was in every move, step, split and join; `set-break.ts`: `planBreak` and `planJoin`, which the draft's setbreak and join also call; the draft's moves call `planMove`, and its sort keys come from `planMove`; `kinds.ts`: `MERGEABLE_TYPES`, `mergeRefusal`). The legacy import's last step (`scripts/import-legacy/step-actions.ts`, from the reviewed list's `REVIEWED_ACTIONS`) merges a show and moves a segment through these builders and `saveAdminChanges`, as its own admin user, and has no write code of its own | `tests/db/compound-actions.test.ts`, `tests/db/compound-moves.test.ts`, `src/lib/compound/compound.test.ts`, `tests/db/import-legacy.test.ts` |
 | Citation aspects: which kind of record an aspect may cite (a show, a set or a segment for the show editor's aspects) | `src/lib/citations/aspects.ts` (`ASPECT_KINDS`, `aspectRefusal`; pure, no imports). Save rule 24 (`citationAspect` in `src/lib/data/rules/record-rules.ts`) calls it, so the admin, the MCP tools and undo refuse a citation on the wrong kind of record. The older aspects are not yet held to a kind. An aspect's words are `aspectWords` of the wording module | `src/lib/citations/aspects.test.ts`; `tests/db/save-rules.test.ts` → "rule 24" |
-| Citing one fact in the show editor (HSA-230): which facts a mark can cite on a show, a set and a row; a citation in the draft; the draft's evidence as a citation's support; the changes a citation makes | `src/lib/citations/cite.ts` (pure: `CITED_FACTS`, the aspects of each kind of record, in the editor's order; `PanelCitation`, kept in each record panel of the show draft; `addCitation`, `removeCitation`, `citationsOf`; `citedByOfEvidence`, the draft's evidence as the support, never own knowledge; `citationChanges`, a create or a delete for the shared save, with its columns from `citationFields` (`src/lib/records/edit-values.ts`, the one builder the record editors use too), so a citation added and removed again is no change; the words are `factWords` (`aspectWords`) and `citedByLabel` (`evidenceWords`, the one phrasing of a change's evidence, `src/lib/data/wording/evidence.ts`)). `panelChanges` of the record panel calls `citationChanges`; `readPanels` reads each record's citations. A bill row and a lineup entry (show, set or segment level) cite their own record, with the aspect the Sources view reads (`SHOW_BILLING`, `SHOW_LINEUP`; HSA-346): each has a panel for its citations only (`bill-<id>`, `lu-<id>`), and `rowRemoval` (`src/lib/shows/draft-panels.ts`) deletes a deleted row's stored citations in the row's change. One mark and one form for every fact: `src/components/admin/citations/` (`CiteMark`: the mark, filled with a count and a hover list once cited; `CiteForm`: the fact's citations with Remove, then a new one from the draft's evidence or a source found by title). The show editor ties them to its draft once (`src/components/admin/show-editor/cite.tsx`: `Cite` for a mark, `RowCite` for "Cite" in a row's menu). A source is found through the picker's `source` kind (`searchPicker`, on `matchNames`) | `src/lib/citations/cite.test.ts`; `src/lib/shows/draft-panels.test.ts` → "citations of one fact"; `tests/db/show-editor.test.ts` → "citing one fact"; `tests/e2e/admin-show-cite.spec.ts` |
+| Citing one fact in the show editor (HSA-230): which facts a mark can cite on a show, a set and a row; a citation in the draft; the draft's evidence as a citation's support; the changes a citation makes | `src/lib/citations/cite.ts` (pure: `CITED_FACTS`, the aspects of each kind of record, in the editor's order; `PanelCitation`, kept in each record panel of the show draft; `addCitation`, `removeCitation`, `citationsOf`; `citationCount`, a record's citations that stay, the count on a setlist row's line; `citedByOfEvidence`, the draft's evidence as the support, never own knowledge; `citationChanges`, a create or a delete for the shared save, with its columns from `citationFields` (`src/lib/records/edit-values.ts`, the one builder the record editors use too), so a citation added and removed again is no change; the words are `factWords` (`aspectWords`) and `citedByLabel` (`evidenceWords`, the one phrasing of a change's evidence, `src/lib/data/wording/evidence.ts`)). `panelChanges` of the record panel calls `citationChanges`; `readPanels` reads each record's citations. A bill row and a lineup entry (show, set or segment level) cite their own record, with the aspect the Sources view reads (`SHOW_BILLING`, `SHOW_LINEUP`; HSA-346): each has a panel for its citations only (`bill-<id>`, `lu-<id>`), and `rowRemoval` (`src/lib/shows/draft-panels.ts`) deletes a deleted row's stored citations in the row's change. One mark and one form for every fact: `src/components/admin/citations/` (`CiteMark`: the mark, filled with a count and a hover list once cited; the form opens in the flow, on a line of its own, never wider than the column, and the list floats under the mark, narrower than a column; `CiteForm`: the fact's citations with Remove, then a new one from the draft's evidence or a source found by title). The show editor ties them to its draft once (`src/components/admin/show-editor/cite.tsx`: `Cite` for a mark, `RowCite` for "Cite" in a row's menu). A source is found through the picker's `source` kind (`searchPicker`, on `matchNames`) | `src/lib/citations/cite.test.ts`; `src/lib/shows/draft-panels.test.ts` → "citations of one fact"; `tests/db/show-editor.test.ts` → "citing one fact"; `tests/e2e/admin-show-cite.spec.ts` |
 | Pages with real content: which pages the main menu and the sitemap link (a list page with a public record; a public guide page with a body) | `src/lib/data/menu/index.ts` (`pagesWithContent`, a few cheap reads on `visibleWhere`, once per request; `linkedItems` cuts `MAIN_NAV`, which keeps only labels and order; `listPathsWithContent` for the sitemap). `SiteFrame` and `src/app/sitemap.ts` both read it | `tests/db/menu.test.ts` |
 | Records: one read per record kind, once per request | `getPublicShow`, `getPublicWorkPage`, `getPublicPlacePage`, `getPublicBandPage` and `getPublicPersonPage` in `src/lib/data/public/`. Each wraps its read in React `cache`, so `generateMetadata` and the page share one read; the two call it with the same arguments | `tests/db/membership.test.ts` (the second call runs no query) |
 
@@ -741,8 +741,9 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   change for each new, changed or removed record, with the edits in the shape of the MCP tools
   (`{op, type, id?, rev?, ref?, fields}`; a new record that hangs from a new record uses `ref`),
   the `rev` from the base, and before and after lines. Rows with a change show a coloured edge and
-  a word (New, Changed, Removed). The bar at the bottom shows the change count, the evidence
-  (named once for the draft), Discard, and "Save 1 change" for one change or "Review and save".
+  a word (New, Changed, Removed). The top bar (`top-bar.tsx`, with `DraftBar`) shows the change
+  count, the evidence (named once for the draft), Discard, and "Save 1 change" for one change or
+  "Review and save". Problems, conflicts and the review open in a drawer under the top bar.
   The review lists every change with a tick, and under the ticks the server's preview of the
   ticked changes, made again when a tick changes. Save applies that preview as one changeset;
   unticked changes stay in the draft (`draft-rebase.ts` brings the
@@ -756,12 +757,26 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   functions. A moved segment changes only its own `sortKey`. Talk (spoken, with no work) hides extent and portion; a spoken segment with a work recites it and keeps its extent. A work picker shows each work's variants.
   `RecordPicker` searches by name through `searchPickerAction`, which is read-only and ADMIN only.
   (test: `tests/db/show-editor.test.ts` including the MCP preview of a draft's edits)
-- **The show editor's header** (S15, S18, HSA-336). `ShowHeader` (`show-header.tsx`) links the
-  shows just before and after this one in the one show order (`editNeighbours` in
+- **The show editor's layout** (HSA-349). The page uses the whole screen width (`AdminShell` with
+  `wide`: a header of one line, and the page draws its own h1). At 1280 px and wider the editor is
+  a sticky top bar of one line, then three columns, each its own scroll area: the show's facts on
+  the left (300 px; a field's label sits left of its control through `.editor-form-grid` in
+  `globals.css`; a field's hint is small text under its control), the setlist in the centre, and a
+  rail on the right (300 px, `editor-rail.tsx`) with the tabs *Old site*, *Public page* and
+  *Stored facts* (the read-only review of the show). The window itself does not scroll at 1280 px
+  and wider: the columns fill the height under the admin header and the top bar. Narrower screens
+  stack the columns in that order. A set's header is one line (name, row count, set type, cite
+  mark, small set controls) and one line of disclosure links. The drawer under the top bar has a
+  maximum height and its own scroll at every width.
+  The top bar holds the breadcrumb, the show's title (`adminShowName` of the labels module) and
+  band, the previous and next show, the public page (a new tab) and the draft's controls.
+  (test: `tests/e2e/admin-show-layout.spec.ts`)
+- **The show editor's header** (S15, S18, HSA-336). `ShowNeighbours` (`show-header.tsx`, on the
+  top bar) links the shows just before and after this one in the one show order (`editNeighbours` in
   `src/lib/data/shows/edit-neighbours.ts`, on `showNeighbours` of the order module), private
   shows too; at an end of the archive it says there is none. A link keeps the draft on the server
-  before it opens the other show (`keep` of `useShowDraft`), and its hover says so. The header
-  also shows the show's slug and ID, each with a copy button (`CopyButton`,
+  before it opens the other show (`keep` of `useShowDraft`), and its hover says so. `ShowReference`,
+  at the top of the left column, shows the show's slug and ID, each with a copy button (`CopyButton`,
   `src/components/admin/copy-button.tsx`): the reference an agent's tools take. (test:
   `tests/db/show-order.test.ts`, `tests/db/show-editor.test.ts`,
   `tests/e2e/admin-show-header.spec.ts`)
@@ -826,16 +841,20 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   a new person made in the same save are not built yet. (test:
   `src/lib/membership/inherited.test.ts`, `src/lib/shows/draft-vocals.test.ts`,
   `tests/db/show-editor.test.ts`, `tests/e2e/admin-show-lineup.spec.ts`)
-- **The opened row** (HSA-229). "Details" in a row's "⋯" menu, or Enter on the row's number,
-  opens the panel under the row (`segment-details.tsx`, `segment-played.tsx`). One row is open at a
-  time: the open key is in `RowToolsProvider`. The sections sit side by side: *What it is*
-  (delivery; the work with how sure, or talk with "It recites a work…"; words from and tune from,
+- **The opened row** (HSA-229, HSA-349). The chevron at the end of a row's line, or "Details" in
+  its "⋯" menu, opens the panel under the line, at the full width of the setlist
+  (`segment-details.tsx`, `segment-played.tsx`). One row is open at a time: the open key is in
+  `RowToolsProvider`. The opened row comes fully into view; on a wide screen its details scroll in
+  their own box, so the line stays above them and nothing slides under it. It lists all the row's
+  chips first, then four bands, each with a small label on the left: *What* (the work with how
+  sure, or talk with "It recites a work…"; the work's page; words from and tune from,
   each a catalogue picker with how sure; the version of the words and of the tune, from
-  `workVersions` in `src/lib/data/picker.ts` through `workVersionsAction`), *Spoken by* (any row;
-  blank is Robert Hunter, and picking him stores no person: `setSpeaker`), *How it was played*
-  (extent, cut at the start or end, gaps, the portion note, how sure it was played, and the join to
-  the next row), *The words* (the public summary with its count, the words as heard (private),
-  transcribed by, and the words-public switch) and *Who played and sang*. The draft holds every
+  `workVersions` in `src/lib/data/picker.ts` through `workVersionsAction`), *How* (delivery,
+  extent, cut at the start or end, gaps, the portion note, how sure it was played, and the join to
+  the next row), *Who* (spoken by, on any row: blank is Robert Hunter, and picking him stores no
+  person: `setSpeaker`; then who played and sang) and *Words & notes* (the lyrics line, the public
+  summary with its count, the words as heard (private), transcribed by, the words-public switch,
+  and the row's record panel). The draft holds every
   segment field (`SegmentDraft` in `edit-edits.ts`; `segmentValues` writes the columns), so each
   change goes into the draft at once and the review counts net differences per segment.
   `src/lib/shows/draft-details.ts` holds what the panel does to the draft; `draft-segment-lines.ts`
@@ -843,8 +862,12 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   the panel opens with the missing fields from the stored segment (`fillSegmentValues`). (test:
   `src/lib/shows/draft-details.test.ts`, `tests/db/show-editor.test.ts` → "the opened row",
   `tests/e2e/admin-show-opened-row.spec.ts`)
-- **Setlist rows** (HSA-225). A segment is one row: its number, a title field, chips, the segue
-  button and, when the segment has lyrics, one grey line. The state of a row comes from
+- **Setlist rows** (HSA-225, HSA-349). A closed segment is one line 36 px tall: the drag handle,
+  the tick, the number, the title field, the chips (the first three, then "+n"), the count of its
+  citations (`citationCount`), the segue button, ↑, ↓, ×, "⋯" and the chevron. The line's
+  controls (`ROW_CONTROL` in `editor-context.tsx`) are muted at rest and at full strength while
+  the row is hovered or holds the focus; they never move. Only a title that no work takes adds
+  a second line, with its three choices. The state of a row comes from
   `rowState` (`src/lib/shows/setlist-row.ts`): blank, unresolved (a typed title that no work
   takes), work, new work, talk or unknown song. `src/lib/shows/draft-rows.ts` holds what a row
   does to the draft, as pure functions. The title field (`title-field.tsx`) asks
@@ -865,14 +888,16 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   other than complete (talk has none), a cut at the start or end, gaps, how sure when not
   confirmed (`certaintyNote` of the wording module), where the words and tune come from, a speaker
   other than Hunter, a guest and a lead singer. The lyrics
-  line (`lyricsLine`) lists passages, motifs and new words, read-only; the "Lyrics ›" link comes
-  with the lyrics screen. (test: `src/lib/fold-name.test.ts`)
-- **Row actions** (HSA-226). A row keeps only the frequent controls: a tick box, a drag handle,
+  line (`lyricsLine`, in the opened row) lists passages, motifs and new words, read-only; the
+  "Lyrics ›" link comes with the lyrics screen. (test: `src/lib/fold-name.test.ts`,
+  `tests/e2e/admin-show-layout.spec.ts`)
+- **Row actions** (HSA-226). A row keeps only the frequent controls: a drag handle, a tick box,
   the segue button, ↑, ↓ and × (delete, `row-controls.tsx`). One "⋯" menu holds the rest
   (`row-menu.tsx`, a real menu button: Enter, Space and ↓ open it, ↑ ↓ Home End move, Escape
   returns to the button): Details, Setbreak before this row (not on the first row), Move to each
-  other set, Move to a new set, Insert a row below and Mark as talk. A faint "+"
-  in the margin between two rows, and after the last row, inserts a blank row exactly there. What
+  other set, Move to a new set, Insert a row below and Mark as talk. A "+"
+  between two rows, and after the last row, inserts a blank row exactly there. It takes no
+  height: a button in the left gutter, on the boundary and clear of every row, shown on hover or focus. What
   the actions do to the draft is pure code in `src/lib/shows/draft-moves.ts`: `relocate` moves
   rows to a place in any set (a set is a flat list, item 148; `src/lib/shows/flat-sets.test.ts`
   keeps the editor free of container code); `stepRow` and `stepRows` move one place
@@ -896,7 +921,8 @@ kind of change (data-model items 19, 42, 87, 102, 109).
 - **Old-site data in the editor** (HSA-261). `getShowEditData` reads `Show.legacyData` and
   `legacyParts` (`src/lib/shows/legacy-view.ts`) turns it into labelled parts: contributor
   credits, the raw entries, old private notes, the original billing text and the etree show ID.
-  `LegacyPanel` shows them read-only beside the setlist. A show with none draws no box. Only the
+  `LegacyPanel` shows them read-only in the rail's *Old site* tab, beside the setlist. A show with
+  none says so there. Only the
   admin editor reads this; no public read selects it. (unchecked: no kept test)
 - **Server drafts and the review step** (HSA-310; architecture 3.8 and section 5). Every editor
   (show, work, person, band, place, source) keeps its draft on the server, one per person per

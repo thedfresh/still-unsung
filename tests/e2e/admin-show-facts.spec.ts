@@ -40,7 +40,7 @@ test.describe("the show's own facts in the show editor", () => {
     const form = page.getByRole("region", { name: "The show", exact: true });
 
     // One date box; the preview says how the page will read it, or what is wrong.
-    const date = form.getByRole("textbox", { name: /^Date \(1980-02-04/ });
+    const date = form.getByRole("textbox", { name: "Date", exact: true });
     await expect(date).toHaveValue("1980-11-14");
     await expect(form.getByText("On the page: November 14, 1980")).toBeVisible();
     await date.fill("1980-13");

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import model from "@/lib/content-model.json";
 import { aspectRefusal } from "./aspects";
-import { citationChanges, citationLine, citedByLabel, citedByOfEvidence, CITED_FACTS, factWords, type PanelCitation } from "./cite";
+import { citationChanges, citationCount, citationLine, citedByLabel, citedByOfEvidence, CITED_FACTS, factWords, type PanelCitation } from "./cite";
 
 // Invented data only.
 
@@ -40,5 +40,12 @@ describe("citing one fact", () => {
   it("refuses a new citation with no support before the save", () => {
     const blank: PanelCitation = { key: "cite-new1", id: null, rev: 0, aspect: "SHOW_DATE", sourceId: null, recordingId: null, contributorId: null, label: "", place: "", note: "", removed: false };
     expect(citationChanges(1, [], [blank], "the show")[0].error).toBe("Pick a source, a recording or a contributor.");
+  });
+
+  it("counts a record's citations on every fact, without the removed ones", () => {
+    const one: PanelCitation = { key: "cite-1", id: 1, rev: 1, aspect: "SEGMENT_EXTENT", sourceId: 9, recordingId: null, contributorId: null, label: "A source", place: "", note: "", removed: false };
+    const citations = [one, { ...one, key: "cite-2", aspect: null }, { ...one, key: "cite-3", removed: true }];
+    expect(citationCount(citations)).toBe(2);
+    expect(citationCount(undefined)).toBe(0);
   });
 });

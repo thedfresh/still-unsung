@@ -23,15 +23,28 @@ interface Props {
 }
 
 /**
- * The bar at the bottom of the editor: how many changes wait, the evidence for the whole draft,
+ * The draft's part of the top bar: how many changes wait, the evidence for the whole draft,
  * Discard, and the way to save. A draft of one change saves from here. Others go through review.
+ * The evidence opens under the bar.
  */
 export function DraftBar({ count, choice, onChoice, recent, pending, reviewing, onDiscard, onSaveOne, onReview }: Props) {
   const [confirming, setConfirming] = useState(false);
   return (
-    <div role="region" aria-label="Unsaved changes" className="flex flex-col gap-2 border-t border-line bg-paper py-2">
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="font-semibold">{count === 0 ? "No unsaved changes" : `${count} unsaved ${count === 1 ? "change" : "changes"}`}</p>
+    <div role="region" aria-label="Unsaved changes" className="flex flex-wrap items-center gap-2 xl:flex-nowrap">
+      <details className="relative">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-1 rounded-control px-2 text-small">
+          <span className="font-semibold">Evidence for the draft:</span>
+          <span className="max-w-40 truncate" title={choiceWords(choice)}>
+            {choiceWords(choice)}
+          </span>
+        </summary>
+        <div className="absolute right-0 z-40 mt-1 flex w-96 max-w-[90vw] flex-col gap-2 rounded-card border-2 border-ink bg-paper p-3 shadow-raised">
+          <p>The draft names its evidence once. The choice stays until you change it.</p>
+          <EvidencePicker value={choice} onChange={onChoice} recent={recent} />
+        </div>
+      </details>
+      <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap xl:[&>*]:shrink-0">
+        <p className="whitespace-nowrap font-semibold">{count === 0 ? "No unsaved changes" : `${count} unsaved ${count === 1 ? "change" : "changes"}`}</p>
         {confirming ? (
           <>
             <button type="button" disabled={pending} className={BUTTON_CLASS.danger} onClick={() => (setConfirming(false), onDiscard())}>
@@ -56,13 +69,6 @@ export function DraftBar({ count, choice, onChoice, recent, pending, reviewing, 
           </button>
         )}
       </div>
-      <details className="rounded-card border border-line bg-surface p-2">
-        <summary className="min-h-11 cursor-pointer py-2 font-semibold">Evidence for the draft: {choiceWords(choice)}</summary>
-        <div className="mt-2 flex flex-col gap-2">
-          <p>The draft names its evidence once. The choice stays until you change it.</p>
-          <EvidencePicker value={choice} onChange={onChoice} recent={recent} />
-        </div>
-      </details>
     </div>
   );
 }

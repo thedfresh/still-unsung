@@ -125,7 +125,7 @@ export function SegmentWho({ setKey, segment, name }: { setKey: string; segment:
   const guests = (segment.lineup ?? []).filter((entry) => !entry.absent);
   return (
     <section aria-label={`Who played and sang on ${name}`} className="flex flex-col gap-3">
-      <h3 className="text-lg font-semibold">Who played and sang</h3>
+      <h4 className="font-semibold">Who played and sang</h4>
       <Cite recordKey={segment.key} name={name} aspect="SHOW_LINEUP" />
       <h4 className="font-semibold">From the show</h4>
       <FromTheShow setKey={setKey} segment={segment} name={name} />
