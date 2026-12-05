@@ -373,6 +373,10 @@ proxy cache, missing revalidation calls, or both.
   `Pill` and `PillList`, `BandHero` (the band-tinted page top), `Breadcrumbs`, `DataTable` (one
   block a row under 640 px), `SectionHeading`, and `TITLE_LINK` in `styles.ts` for a record's
   title as a link. (test: `src/components/ui/shared-parts.test.tsx`; the copy detector)
+  `TITLE_LINK` and `DataTable` need a browser (axe) check on the first page that uses them: jsdom
+  cannot check link contrast or the stacked layout.
+- `public/images/title-wide.png` and `hunter-1980s.png` are for the homepage ticket. Nothing uses
+  them yet.
 
 ## 8. Performance budgets
 

@@ -14,12 +14,20 @@ export async function expectCleanHere(page: Page, where = page.url()): Promise<v
 }
 
 /**
- * Open `path` at 1440 px and at 390 px, and check each time: axe (the WCAG tags) and no sideways
- * scroll. The page keeps its own size afterwards, so a test can go on at its project's width.
+ * Open `path` at the project's own size (phone, tablet or desktop), then at 1440 px and 390 px,
+ * and check each time: axe (the WCAG tags) and no sideways scroll. A width already checked is
+ * not checked twice. The page keeps its own size afterwards.
  */
 export async function checkPage(page: Page, path: string): Promise<void> {
   const own = page.viewportSize();
+  const done = new Set<number>();
+  if (own) {
+    await page.goto(path);
+    await expectCleanHere(page, `${path} at ${own.width} px`);
+    done.add(own.width);
+  }
   for (const width of PAGE_WIDTHS) {
+    if (done.has(width)) continue;
     await page.setViewportSize({ width, height: 900 });
     await page.goto(path);
     await expectCleanHere(page, `${path} at ${width} px`);

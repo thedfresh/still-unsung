@@ -45,7 +45,7 @@ describe("Pill and PillList", () => {
     );
     const items = within(getByRole("list", { name: "Facts" })).getAllByRole("listitem");
     expect(items.map((item) => item.textContent)).toEqual(["Invented fact one", "Invented fact two"]);
-    expect(items[0].firstElementChild!.classList).toContain("rounded-full");
+    expect(items[0].firstElementChild!.classList).toContain("rounded-pill");
     expect(items[0].firstElementChild!.classList).toContain("border-line");
     expect(items[1].firstElementChild!.classList).toContain("border-band-bar");
   });
@@ -120,7 +120,11 @@ describe("DataTable", () => {
     expect(cells.map((td) => td.getAttribute("data-label"))).toEqual(["Date", "Gap", "Date", "Gap"]);
     // Under 640 px the rows and cells become blocks and the header row leaves the screen only.
     expect(cells[0].className).toContain("max-sm:block");
-    expect(cells[0].className).toContain("max-sm:before:content-[attr(data-label)_':']");
+    expect(cells[0].className).toContain("max-sm:before:content-[attr(data-label)_':_'_/_'']");
+    // Explicit roles keep the table semantics when the parts are display:block.
+    expect(table.getAttribute("role")).toBe("table");
+    expect(within(table).getAllByRole("rowgroup")).toHaveLength(2);
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
     expect(table.querySelector("thead")!.className).toContain("max-sm:sr-only");
     expect(cells[1].className).toContain("sm:text-right");
   });
