@@ -7,9 +7,12 @@ import { getShowEditData } from "@/lib/data/shows/edit";
 import { addMention, addNote, patchMention, patchNote, removeMention, removeNote } from "@/lib/records/record-panel";
 import { draftOfData, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
-import { patchBill, removeBill } from "@/lib/shows/draft-ops";
+import { addBill, patchBill, removeBill } from "@/lib/shows/draft-ops";
 import { withPanel } from "@/lib/shows/draft-panels";
-import { removeEntry } from "@/lib/shows/draft-lineup";
+import { instrumentsAbove } from "@/lib/shows/draft-inherited";
+import { entryOfPerson, patchEntry, removeEntry, setFacts, toggleAbsent } from "@/lib/shows/draft-lineup";
+import { newBandNamed } from "@/lib/records/new-records";
+import type { ShowEditData } from "@/lib/shows/edit-types";
 import { addVocal, removeVocal, setVocalDelivery, setVocalScope } from "@/lib/shows/draft-vocals";
 import { workPassages } from "@/lib/data/picker";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
@@ -386,6 +389,89 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     // Remove: both entries go.
     await apply(edits(await editorChanges((doc) => removeVocal(removeVocal(doc, seg, unknownKey), seg, singerKey))));
     expect(await db.vocalEntry.count({ where: { segmentId } })).toBe(0);
+  });
+
+  it("a member's instruments, sings, counts as and how sure save, reload and clear at the show, a set and a song; a new band on the bill saves in the same changeset (HSA-354)", async () => {
+    const bandId = (await db.band.create({ data: { id: await entity("BAND"), name: "Invented Band" } })).id;
+    const showId = await addShow({ slug: "1984-10-15", year: 1984, month: 10, day: 15, bandId });
+    const setId = await addSet(showId, await setTypeId());
+    const workId = (await db.work.create({ data: { id: await entity("WORK"), title: "Invented Song", workKindId: await songWorkKind() } })).id;
+    const segmentId = await addSegment(setId, "m", { workId });
+    const [guitar, organ] = [await db.instrument.create({ data: { name: "invented-guitar", displayName: "Invented guitar" } }), await db.instrument.create({ data: { name: "invented-organ", displayName: "Invented organ" } })];
+    const memberId = (await db.person.create({ data: { id: await entity("PERSON"), key: "invented-member-6", name: "Invented Member" } })).id;
+    const bandEntry = await db.lineupEntry.create({ data: { id: await entity("LINEUP_ENTRY"), bandId, personId: memberId, dateYear: 1980 } });
+    await db.lineupInstrument.create({ data: { lineupEntryId: bandEntry.id, instrumentId: guitar.id } });
+    const member = { id: memberId, label: "Invented Member" };
+    const levels = ["show", `set-${setId}`, `seg-${segmentId}`];
+    const parent = [{ showId }, { setId }, { segmentId }];
+
+    const editorChanges = async (change: (doc: DraftDoc, data: ShowEditData) => DraftDoc) => {
+      const data = (await getShowEditData(showId))!;
+      const base = draftOfData(data);
+      const changes = buildChanges(base, change(base, data), data.setTypes, null, [], data.instruments);
+      expect(changes.map((c) => c.error)).toEqual(changes.map(() => undefined));
+      return changes;
+    };
+    const edits = (changes: Awaited<ReturnType<typeof editorChanges>>) => changes.flatMap((c) => c.edits) as unknown as Edit[];
+    const stored = async () =>
+      (
+        await db.lineupEntry.findMany({
+          where: { personId: memberId, bandId: null },
+          orderBy: { id: "asc" },
+          select: { showId: true, setId: true, segmentId: true, absent: true, sings: true, certainty: true, memberOverride: true, instruments: { select: { instrumentId: true } } },
+        })
+      ).map(({ instruments, ...entry }): Record<string, unknown> => ({ ...Object.fromEntries(Object.entries(entry).filter(([, v]) => v !== null)), instruments: instruments.map((i) => i.instrumentId) }));
+
+    // The editor reads the member's instrument from the band, by ID too.
+    expect((await getShowEditData(showId))!.lineupBands[0].members).toEqual([{ personId: memberId, name: "Invented Member", instruments: ["Invented guitar"], instrumentIds: [guitar.id] }]);
+
+    // Set: at each level the member plays the organ, sings, counts as a guest and is probable.
+    await apply(
+      edits(
+        await editorChanges((doc, data) =>
+          levels.reduce(
+            (d, level) => setFacts(d, level, member, instrumentsAbove(d, data.lineupBands, level, memberId), { instruments: [{ instrumentId: organ.id, id: null }], sings: true, memberOverride: "GUEST", certainty: "PROBABLE" }),
+            doc,
+          ),
+        ),
+      ),
+    );
+    const facts = { absent: false, sings: true, certainty: "PROBABLE", memberOverride: "GUEST", instruments: [organ.id] };
+    expect(await stored()).toEqual(parent.map((p) => ({ ...p, ...facts })));
+
+    // Reload: the editor opens with them at each level, and counts no change.
+    const data = (await getShowEditData(showId))!;
+    const reloaded = [data.lineup, data.sets[0].lineup, data.sets[0].segments[0].lineup];
+    expect(reloaded.map((entries) => entries.map((e) => [e.sings, e.certainty, e.memberOverride, e.instruments.map((i) => i.instrumentId)]))).toEqual(levels.map(() => [[true, "PROBABLE", "GUEST", [organ.id]]]));
+    const base = draftOfData(data);
+    expect(buildChanges(base, base, data.setTypes, null, [], data.instruments)).toEqual([]);
+
+    // Clear: each fact back to the default, at each level. The entries stay, plain.
+    await apply(
+      edits(
+        await editorChanges((doc) =>
+          levels.reduce((d, level) => setFacts(d, level, member, [], { instruments: [{ instrumentId: guitar.id, id: null }], sings: false, memberOverride: null, certainty: "CONFIRMED" }), doc),
+        ),
+      ),
+    );
+    expect(await stored()).toEqual(parent.map((p) => ({ ...p, absent: false, sings: false, certainty: "CONFIRMED", instruments: [guitar.id] })));
+
+    // Absent, with how sure; then the entries go.
+    await apply(edits(await editorChanges((doc) => levels.reduce((d, level) => patchEntry(toggleAbsent(d, level, member), level, entryOfPerson(d, level, memberId)!.key, { certainty: "POSSIBLE" }), doc))));
+    expect((await stored()).map((e) => [e.absent, e.certainty])).toEqual(levels.map(() => [true, "POSSIBLE"]));
+    await apply(edits(await editorChanges((doc) => levels.reduce((d, level) => removeEntry(d, level, entryOfPerson(d, level, memberId)!.key), doc))));
+    expect(await stored()).toEqual([]);
+
+    // A new band on the bill: the band and the bill entry save in one changeset.
+    const band = newBandNamed("Invented Openers", []);
+    const made = await editorChanges((doc) => addBill(doc, { kind: "band", id: band.id }, band.label, "OPENER", "CONFIRMED"));
+    expect(made.map((c) => c.title)).toEqual(["New band: Invented Openers", "Bill: Invented Openers"]);
+    const before = await db.changeset.count();
+    await apply(edits(made));
+    expect(await db.changeset.count()).toBe(before + 1);
+    const opener = await db.band.findFirstOrThrow({ where: { name: "Invented Openers" } });
+    expect(await db.billEntry.findMany({ where: { showId }, select: { actBandId: true, role: true } })).toEqual([{ actBandId: opener.id, role: "OPENER" }]);
+    expect(opener.isHunterBand).toBe(false);
   });
 
   it("deleting an entry unlinks a note it shares with another record, and the note stays (HSA-352)", async () => {

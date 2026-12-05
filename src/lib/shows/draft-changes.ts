@@ -1,5 +1,6 @@
 import type { Change, DraftDoc } from "./draft";
 import { isNewPerson, newPersonChangeKey, newPersonEdit, personValue } from "@/lib/people/new-person";
+import { isNewRecord, newBandChangeKey, recordValue } from "@/lib/records/new-records";
 import { lineupChanges, newPeopleInDraft, segmentPlaces } from "./draft-lineup";
 import { panelsChanges, rowRemoval } from "./draft-panels";
 import { newRecordChanges, showChange } from "./draft-show";
@@ -37,8 +38,9 @@ function billChanges(base: DraftDoc, work: DraftDoc): Change[] {
     const title = `Bill: ${entry.actName || "new act"}`;
     if (entry.id === null) {
       const act = entry.act;
-      const actField = act ? (act.kind === "band" ? { actBandId: act.id } : { actPersonId: personValue(act.id) }) : {};
-      const needs = act?.kind === "person" && isNewPerson(act.id) ? [newPersonChangeKey(act.id)] : [];
+      const actField = act ? (act.kind === "band" ? { actBandId: recordValue("band", act.id) } : { actPersonId: personValue(act.id) }) : {};
+      // A new person or a new band (HSA-354) saves in the same changeset, first.
+      const needs = !act ? [] : act.kind === "person" ? (isNewPerson(act.id) ? [newPersonChangeKey(act.id)] : []) : isNewRecord(act.id) ? [newBandChangeKey(act.id)] : [];
       const edit: Edit = {
         op: "create",
         type: "BillEntry",
@@ -100,7 +102,7 @@ export function buildChanges(
   ];
   // A new person is made only when a saved row uses them (a blank song row saves no entries).
   const wanted = newPersonChanges(work).filter((person) => rest.some((change) => change.needs.includes(person.key)));
-  // A new place or band comes before the show change that points at it.
-  const records = newRecordChanges(work).filter((record) => show?.needs.includes(record.key));
+  // A new place or band comes before the show change or the bill entry that points at it.
+  const records = newRecordChanges(work).filter((record) => rest.some((change) => change.needs.includes(record.key)));
   return [...wanted, ...records, ...rest];
 }

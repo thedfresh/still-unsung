@@ -3,7 +3,8 @@ import { draftOfData, staleSince, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { newPersonNamed } from "@/lib/people/new-person";
 import { addBill } from "./draft-ops";
-import { addGuest, entryOfPerson, fillLineup, newPeopleInDraft, patchEntry, removeEntry, toggleAbsent } from "./draft-lineup";
+import { instrumentsAbove } from "./draft-inherited";
+import { addGuest, entryOfPerson, fillLineup, newPeopleInDraft, patchEntry, removeEntry, setFacts, toggleAbsent } from "./draft-lineup";
 import type { ShowEditData } from "./edit-types";
 import { editShowExtras } from "./test-objects";
 
@@ -119,6 +120,55 @@ describe("the lineup of the draft", () => {
     const filled = fillLineup({ ...old, sets: oldSets as never }, draftOfData(show({ lineup: [stored] })));
     expect(filled.lineup).toHaveLength(1);
     expect(filled.sets[0].lineup).toEqual([]);
+  });
+
+  it("sets a member's own facts with a new entry from the member's instruments, and drops it when they are cleared (HSA-354)", () => {
+    const member = { id: 11, label: "Band Member" };
+    for (const level of ["show", "set-20"]) {
+      // Sings: a present entry with the member's instruments.
+      const sings = setFacts(base(), level, member, [1], { sings: true });
+      const [change] = build(sings);
+      expect(change.edits).toEqual([
+        { op: "create", type: "LineupEntry", ref: "lu-new1", fields: { ...(level === "show" ? { showId: 1 } : { setId: 20 }), personId: 11, absent: false, sings: true, certainty: "CONFIRMED" } },
+        { op: "create", type: "LineupInstrument", fields: { lineupEntryId: { ref: "lu-new1" }, instrumentId: 1 } },
+      ]);
+      expect(build(setFacts(sings, level, member, [1], { sings: false }))).toEqual([]);
+      // Instruments for this show only, then back to the band's.
+      const bass = setFacts(base(), level, member, [1], { instruments: [{ instrumentId: 2, id: null }] });
+      expect(build(bass)[0].lines).toContainEqual({ field: "Instruments", before: null, after: "Bass" });
+      expect(build(setFacts(bass, level, member, [1], { instruments: [{ instrumentId: 1, id: null }] }))).toEqual([]);
+      // Counts as and how sure.
+      const counted = setFacts(setFacts(base(), level, member, [], { memberOverride: "GUEST" }), level, member, [], { certainty: "PROBABLE" });
+      const [made] = build(counted);
+      expect(made.edits[0].fields).toMatchObject({ memberOverride: "GUEST", certainty: "PROBABLE" });
+      expect(made.lines).toContainEqual({ field: "Counts as", before: null, after: "Guest" });
+      expect(build(setFacts(setFacts(counted, level, member, [], { memberOverride: null }), level, member, [], { certainty: "CONFIRMED" }))).toEqual([]);
+    }
+  });
+
+  it("starts a member's line from the nearest entry above, else the band's instruments (HSA-354)", () => {
+    const bands = [{ id: 5, label: "Band", members: [{ personId: 11, name: "Band Member", instruments: ["Guitar"], instrumentIds: [1] }] }];
+    const doc = { ...base(), show: { ...base().show, fields: { ...base().show.fields, bandId: 5 } } };
+    expect(instrumentsAbove(doc, bands, "show", 11)).toEqual([1]);
+    const bassAtShow = setFacts(doc, "show", { id: 11, label: "Band Member" }, [1], { instruments: [{ instrumentId: 2, id: null }] });
+    expect(instrumentsAbove(bassAtShow, bands, "set-20", 11)).toEqual([2]);
+    expect(instrumentsAbove(bassAtShow, bands, "show", 11)).toEqual([1]);
+  });
+
+  it("changes and clears counts as, sings and how sure on a stored entry, absent or present (HSA-354)", () => {
+    // The stored entry is absent: how sure and sings change on it.
+    const unsure = patchEntry(base(), "show", "lu-70", { certainty: "POSSIBLE", sings: true });
+    expect(build(unsure)[0].edits).toEqual([{ op: "update", type: "LineupEntry", id: 70, rev: 3, fields: { sings: true, certainty: "POSSIBLE" } }]);
+    // Counts as: set, then cleared back to "by band dates".
+    const present = draftOfData(show({ lineup: [{ ...stored, absent: false, memberOverride: "MEMBER" }] }));
+    const cleared = setFacts(present, "show", { id: 9, label: "Test Player" }, [], { memberOverride: null });
+    const [change] = buildChanges(present, cleared, [{ id: 1, label: "Set" }], null, [], instruments);
+    expect(change.edits).toEqual([{ op: "update", type: "LineupEntry", id: 70, rev: 3, fields: { memberOverride: null } }]);
+    expect(change.lines).toEqual([{ field: "Counts as", before: "Member", after: "By band dates" }]);
+    // A stored entry the user took away comes back, present, on the next fact.
+    const back = setFacts(removeEntry(present, "show", "lu-70"), "show", { id: 9, label: "Test Player" }, [], { sings: true });
+    expect(back.lineup).toHaveLength(1);
+    expect(back.lineup[0]).toMatchObject({ removed: false, absent: false, sings: true });
   });
 
   it("counts a changed lineup entry as a change since the draft began", () => {

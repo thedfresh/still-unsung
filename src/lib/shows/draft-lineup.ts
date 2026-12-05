@@ -4,14 +4,15 @@ import { isNewPerson, newPeopleOf, newPersonChangeKey, personValue, type PersonP
 import { newKey, numberSegments, type Change, type DraftDoc, type DraftSegment } from "./draft";
 import { rowRemoval } from "./draft-panels";
 import type { SegmentPlace } from "./draft-vocals";
-import { diffLines, word, yesNo } from "./draft-words";
+import { countsAsWords, diffLines, word, yesNo } from "./draft-words";
 import type { EditChoice, EditLineupEntry } from "./edit-types";
 import { rowState } from "./setlist-row";
 
 /**
  * The lineup exceptions of the draft: the people absent from the show or a set, and its guests
- * (data-model item 84). The band's members are read, never typed. Pure functions: no database,
- * no React.
+ * (data-model item 84). The band's members are read, never typed. A member's own facts at one
+ * show, set or song (instruments, sings, how they count, how sure) are an entry of the same
+ * shape (`setFacts`, HSA-354). Pure functions: no database, no React.
  */
 
 /** Where an entry applies: `show`, the key of a set, or the key of a segment. */
@@ -115,6 +116,33 @@ export function toggleAbsent(doc: DraftDoc, level: LineupLevel, person: { id: nu
   return addEntry(doc, level, person, true, []);
 }
 
+/** The facts a lineup line sets on a person (HSA-354): what they play, whether they sing, how they count, how sure. */
+export type LineupFacts = Partial<Pick<DraftLineupEntry, "instruments" | "sings" | "certainty" | "memberOverride">>;
+
+const sameIds = (picks: InstrumentPick[], ids: number[]) => picks.map((pick) => pick.instrumentId).sort((a, b) => a - b).join(",") === [...ids].sort((a, b) => a - b).join(",");
+
+/** A new present entry that says nothing the line does not already show: it need not exist. */
+const saysNothing = (entry: DraftLineupEntry, defaults: number[]) =>
+  entry.id === null && !entry.absent && !entry.sings && entry.certainty === "CONFIRMED" && (entry.memberOverride ?? null) === null && sameIds(entry.instruments, defaults);
+
+/**
+ * Set a fact of a person at this level who may have no entry yet: a band member, or someone a
+ * song inherits (HSA-354). The entry has the shape a guest's has, so it saves the same way. With
+ * no entry, a new present entry starts from `defaults`, the instruments the line shows; a stored
+ * entry the user took away comes back, present. A new entry that comes back to the defaults is
+ * dropped, so setting a fact and clearing it again is no change.
+ */
+export function setFacts(doc: DraftDoc, level: LineupLevel, person: { id: number; label: string }, defaults: number[], facts: LineupFacts): DraftDoc {
+  const live = entryOfPerson(doc, level, person.id);
+  const taken = entriesAt(doc, level).find((entry) => entry.personId === person.id && entry.removed);
+  let next: DraftDoc;
+  if (live) next = patchEntry(doc, level, live.key, facts);
+  else if (taken) next = patchEntry(doc, level, taken.key, { ...facts, removed: false, absent: false });
+  else next = patchEntry(addEntry(doc, level, person, false, defaults), level, newKey(doc, "lu").key, facts);
+  const entry = entryOfPerson(next, level, person.id);
+  return entry && saysNothing(entry, defaults) ? removeEntry(next, level, entry.key) : next;
+}
+
 /** True when the draft marks the person absent at this level. The lineup section and "Did Hunter perform" both read it. */
 export const isAbsentAt = (doc: DraftDoc, level: LineupLevel, personId: number): boolean => entriesAt(doc, level).some((entry) => entry.personId === personId && entry.absent && !entry.removed);
 
@@ -158,7 +186,13 @@ export function newPeopleInDraft(doc: DraftDoc): PersonPick[] {
 // --- Changes ---
 
 /** The edit columns of an entry. */
-const valuesOf = (entry: DraftLineupEntry): Record<string, unknown> => ({ absent: entry.absent, sings: entry.sings, certainty: entry.certainty });
+const valuesOf = (entry: DraftLineupEntry): Record<string, unknown> => ({ absent: entry.absent, sings: entry.sings, certainty: entry.certainty, memberOverride: entry.memberOverride ?? null });
+
+/** The columns a new entry sends: "by band dates", the default, is left out. */
+const createValues = (entry: DraftLineupEntry): Record<string, unknown> => {
+  const { memberOverride, ...rest } = valuesOf(entry);
+  return memberOverride === null ? rest : { ...rest, memberOverride };
+};
 
 /** The words for a person's lineup entry, one change each. A removed set has none: its delete takes its entries. */
 export function lineupChanges(base: DraftDoc, work: DraftDoc, instruments: EditChoice[]): Change[] {
@@ -195,8 +229,9 @@ export function lineupChanges(base: DraftDoc, work: DraftDoc, instruments: EditC
           ...(entry.instruments.length > 0 ? [{ field: "Instruments", before: null, after: names(entry.instruments) }] : []),
           ...(entry.sings ? [{ field: "Sings", before: null, after: "Yes" }] : []),
           ...(entry.certainty !== "CONFIRMED" ? [{ field: "How sure", before: null, after: word(entry.certainty) }] : []),
+          ...(entry.memberOverride ? [{ field: "Counts as", before: null, after: countsAsWords(entry.memberOverride) }] : []),
         ];
-        out.push({ key: entry.key, kind: "new", title, lines, edits: entryCreateEdits(entry.key, { ...parent, personId: personValue(entry.personId), ...valuesOf(entry) }, entry.instruments), needs: isNewPerson(entry.personId) ? [...needs, newPersonChangeKey(entry.personId)] : needs });
+        out.push({ key: entry.key, kind: "new", title, lines, edits: entryCreateEdits(entry.key, { ...parent, personId: personValue(entry.personId), ...createValues(entry) }, entry.instruments), needs: isNewPerson(entry.personId) ? [...needs, newPersonChangeKey(entry.personId)] : needs });
         continue;
       }
       if (!old) continue;
@@ -215,6 +250,7 @@ export function lineupChanges(base: DraftDoc, work: DraftDoc, instruments: EditC
         ["Instruments", names(old.instruments), names(entry.instruments)],
         ["Sings", yesNo(old.sings), yesNo(entry.sings)],
         ["How sure", word(old.certainty), word(entry.certainty)],
+        ["Counts as", countsAsWords(old.memberOverride ?? null), countsAsWords(entry.memberOverride ?? null)],
       ]);
       out.push({ key: entry.key, kind: "changed", title, lines, edits: entryUpdateEdits(entry.id, old.rev, fields, old.instruments, entry.instruments), needs: [] });
     }

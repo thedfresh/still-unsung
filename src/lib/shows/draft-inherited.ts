@@ -38,6 +38,21 @@ const factOf = (entry: DraftLineupEntry, level: { showId: number | null; setId: 
   dateEndDay: null,
 });
 
+/**
+ * The instruments a person plays at this level when the level has no entry of its own (HSA-354):
+ * the nearest present entry above (the set's, then the show's), else the band member's. A song
+ * reads its set; a set reads the show; the show reads only the band. The lineup line starts a
+ * new entry from these.
+ */
+export function instrumentsAbove(doc: DraftDoc, bands: readonly EditLineupBand[], level: string, personId: number): number[] {
+  const set = level === "show" ? undefined : (doc.sets.find((s) => s.key === level) ?? doc.sets.find((s) => s.segments.some((g) => g.key === level)));
+  const own = (entries: DraftLineupEntry[]) => entries.find((entry) => entry.personId === personId && !entry.removed && !entry.absent);
+  const above = [...(set && set.key !== level ? [own(set.lineup)] : []), ...(level === "show" ? [] : [own(doc.lineup)])].find((entry) => entry !== undefined);
+  if (above) return above.instruments.map((pick) => pick.instrumentId);
+  const bandId = set?.band?.id ?? doc.show.fields.bandId;
+  return bands.find((band) => band.id === bandId)?.members.find((member) => member.personId === personId)?.instrumentIds ?? [];
+}
+
 /** The people a song in this set inherits, in order: members, then the guests of the show and of the set. */
 export function inheritedAt(doc: DraftDoc, bands: readonly EditLineupBand[], setKey: string): InheritedPerson[] {
   const { bandId, members } = bandMembersAt(doc, bands, setKey);

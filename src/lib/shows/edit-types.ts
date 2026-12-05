@@ -91,6 +91,8 @@ export interface EditLineupMember {
   name: string;
   /** The instruments of the band entry, else the person's defaults. */
   instruments: string[];
+  /** The same instruments by ID: what a member's own entry at a show starts from (HSA-354). */
+  instrumentIds: number[];
 }
 
 /** A band whose members the editor shows: the show's band and each set's band. */

@@ -1,14 +1,32 @@
 "use client";
 
+import { useState } from "react";
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { RecordLink } from "@/components/admin/ui/components";
+import { COMPACT_CHOICE_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { isNewPerson, newPersonNamed } from "@/lib/people/new-person";
-import { addGuest, entriesAt, entryOfPerson, isAbsentAt, newPeopleInDraft, patchEntry, removeEntry, toggleAbsent, type DraftLineupEntry, type LineupLevel } from "@/lib/shows/draft-lineup";
+import type { InstrumentPick } from "@/lib/records/instrument-edits";
+import { instrumentsAbove } from "@/lib/shows/draft-inherited";
+import {
+  addGuest,
+  entriesAt,
+  entryOfPerson,
+  isAbsentAt,
+  newPeopleInDraft,
+  patchEntry,
+  removeEntry,
+  setFacts,
+  toggleAbsent,
+  type DraftLineupEntry,
+  type LineupFacts,
+  type LineupLevel,
+} from "@/lib/shows/draft-lineup";
+import { COUNTS_AS } from "@/lib/shows/draft-words";
 import { adminHref } from "@/lib/record-links";
-import { CERTAINTY, Choices } from "./choice-select";
+import { CellChoice, HowSure } from "./choice-select";
 import { Cite } from "./cite";
-import { BUTTON, CHOICE, CHOICE_INPUT, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
+import { markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
 import { EntryMenu } from "./entry-menu";
 
 /**
@@ -27,59 +45,148 @@ export function EntryCite({ entry, where }: { entry: DraftLineupEntry | undefine
   );
 }
 
-/** One guest of the show or set: instruments, sings, how sure, remove. A removed stored guest can be put back. */
-export function GuestCard({ level, entry, noun, where }: { level: LineupLevel; entry: DraftLineupEntry; noun: string; where: string }) {
-  const { update, marks, pending, instruments } = useEditor();
+/** "show", "set" or "song": the level a line is on, for its words. */
+type Noun = "show" | "set" | "song";
+
+/** The words of the present/absent button: "Not at this show", "Back on this song". */
+const absentWords = (noun: Noun, absent: boolean) => `${absent ? "Back" : "Not"} ${noun === "song" ? "on" : "at"} this ${noun}`;
+
+/** One line of a lineup: a list item whose controls wrap at narrow widths. */
+const LINE = "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small";
+
+/**
+ * What a person plays here, as words; a click opens the check boxes. `startOpen`: a guest just
+ * added shows the check boxes at once, with the person's defaults ticked.
+ */
+function Plays({ name, picks, stored, startOpen, onChange }: { name: string; picks: InstrumentPick[]; stored: InstrumentPick[]; startOpen: boolean; onChange: (picks: InstrumentPick[]) => void }) {
+  const { instruments, pending } = useEditor();
+  const [open, setOpen] = useState(startOpen);
+  const words = picks.flatMap((pick) => instruments.find((item) => item.id === pick.instrumentId)?.label ?? []).join(", ") || "no instruments";
+  return (
+    <>
+      <button type="button" disabled={pending} aria-expanded={open} aria-label={`${name} plays ${words}`} className={TEXT_BUTTON_CLASS} onClick={() => setOpen(!open)}>
+        plays {words}
+      </button>
+      {open ? (
+        <div className="basis-full">
+          <InstrumentChecks legend={`Instruments of ${name}`} choices={instruments} picks={picks} stored={stored} onChange={onChange} />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** Sings, counts as and how sure: the facts every line has, member, guest or absent (HSA-354). */
+function Facts({ name, sings, memberOverride, certainty, set }: { name: string; sings: boolean; memberOverride: string | null; certainty: string; set: (facts: LineupFacts) => void }) {
+  const { pending } = useEditor();
+  return (
+    <>
+      <label className={COMPACT_CHOICE_CLASS}>
+        <input type="checkbox" disabled={pending} checked={sings} onChange={(e) => set({ sings: e.target.checked })} />
+        {name} sings
+      </label>
+      <span className="inline-flex items-center gap-1">
+        <span aria-hidden="true">counts as</span>
+        <CellChoice label={`${name} counts as`} options={COUNTS_AS} value={memberOverride ?? ""} onChange={(v) => set({ memberOverride: v === "" ? null : v })} />
+      </span>
+      <HowSure label={`How sure about ${name}`} value={certainty} onChange={(value) => set({ certainty: value })} />
+    </>
+  );
+}
+
+/** The person's name: a link to the person, or "(new person)" for one the save makes. */
+function PersonName({ id, name, struck }: { id: number; name: string; struck: boolean }) {
+  if (isNewPerson(id)) return <span className="font-semibold">{name} (new person)</span>;
+  return <span className={struck ? "line-through" : "font-semibold"}>{struck ? name : <RecordLink href={adminHref("Person", id)}>{name}</RecordLink>}</span>;
+}
+
+/**
+ * One person the level brings without typing them: a band member, or someone a song inherits
+ * from the show or its set. One line: the person, what they play, sings, counts as, how sure,
+ * present or absent, and the entry's cite mark and menu once stored (HSA-354). A first change of
+ * a fact makes an entry of the same shape a guest has; "Clear" takes the entry away.
+ */
+export function PersonLine({ level, person, noun, where }: { level: LineupLevel; person: { id: number; name: string }; noun: Noun; where: string }) {
+  const { doc, update, pending, marks, lineupBands } = useEditor();
+  const entry = entryOfPerson(doc, level, person.id);
+  const taken = entriesAt(doc, level).find((e) => e.personId === person.id && e.removed);
+  const absent = isAbsentAt(doc, level, person.id);
+  const defaults = instrumentsAbove(doc, lineupBands, level, person.id);
+  const who = { id: person.id, label: person.name };
+  const set = (facts: LineupFacts) => update((d) => setFacts(d, level, who, defaults, facts));
+  const mark = marks.get(entry?.key ?? taken?.key ?? "");
+  const picks = entry?.instruments ?? defaults.map((instrumentId): InstrumentPick => ({ instrumentId, id: null }));
+  return (
+    <li className={`${LINE} ${markClass(mark === "removed" ? undefined : mark)} pl-1`}>
+      <PersonName id={person.id} name={person.name} struck={absent} />
+      {absent ? <span>{absentWords(noun, false).toLowerCase()}</span> : <Plays name={person.name} picks={picks} stored={entry?.stored ?? []} startOpen={false} onChange={(instruments) => set({ instruments })} />}
+      <Facts
+        name={person.name}
+        sings={entry?.sings ?? false}
+        memberOverride={entry?.memberOverride ?? null}
+        certainty={entry?.certainty ?? "CONFIRMED"}
+        set={(facts) => (entry?.absent ? update((d) => patchEntry(d, level, entry.key, facts)) : set(facts))}
+      />
+      <button type="button" disabled={pending} aria-pressed={absent} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => toggleAbsent(d, level, who))}>
+        {`${absentWords(noun, absent)}: ${person.name}`}
+      </button>
+      {entry && !entry.absent ? (
+        <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => removeEntry(d, level, entry.key))}>
+          {`Clear what is set for ${person.name} here`}
+        </button>
+      ) : null}
+      <EntryCite entry={entry} where={where} />
+      <MarkWord kind={mark} />
+    </li>
+  );
+}
+
+/** One guest of the show, a set or a song: the same line, with Remove. A removed stored guest can be put back. */
+export function GuestLine({ level, entry, noun, where }: { level: LineupLevel; entry: DraftLineupEntry; noun: Noun; where: string }) {
+  const { update, marks, pending } = useEditor();
   const name = entry.personLabel;
   const mark = marks.get(entry.key);
   if (entry.removed) {
     return (
-      <li className={`${SECTION_CARD} ${markClass(mark ?? "removed")} flex flex-wrap items-center gap-2`}>
-        <MarkWord kind={mark ?? "removed"} />
+      <li className={`${LINE} ${markClass(mark ?? "removed")} pl-1`}>
         <span className="line-through">{name}</span>
-        <button type="button" disabled={pending} className={BUTTON} onClick={() => update((d) => removeEntry(d, level, entry.key, false))}>
+        <MarkWord kind={mark ?? "removed"} />
+        <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => removeEntry(d, level, entry.key, false))}>
           Keep {name} at this {noun}
         </button>
       </li>
     );
   }
+  const set = (facts: LineupFacts) => update((d) => patchEntry(d, level, entry.key, facts));
   return (
-    <li className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-3`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="font-semibold">
-          {isNewPerson(entry.personId) ? `${name} (new person)` : <RecordLink href={adminHref("Person", entry.personId)}>{name}</RecordLink>}
-        </p>
-        <EntryCite entry={entry} where={where} />
-      </div>
-      <MarkWord kind={mark} />
-      <InstrumentChecks legend={`Instruments of ${name}`} choices={instruments} picks={entry.instruments} stored={entry.stored} onChange={(picks) => update((d) => patchEntry(d, level, entry.key, { instruments: picks }))} />
-      <label className={CHOICE}>
-        <input type="checkbox" className={CHOICE_INPUT} checked={entry.sings} onChange={(e) => update((d) => patchEntry(d, level, entry.key, { sings: e.target.checked }))} />
-        {name} sings
-      </label>
-      <Choices label={`How sure about ${name}`} options={CERTAINTY} value={entry.certainty} onChange={(certainty) => update((d) => patchEntry(d, level, entry.key, { certainty }))} />
-      <button type="button" disabled={pending} className={`${BUTTON} self-start`} onClick={() => update((d) => removeEntry(d, level, entry.key))}>
+    <li className={`${LINE} ${markClass(mark)} pl-1`}>
+      <PersonName id={entry.personId} name={name} struck={false} />
+      <Plays name={name} picks={entry.instruments} stored={entry.stored} startOpen={entry.id === null} onChange={(instruments) => set({ instruments })} />
+      <Facts name={name} sings={entry.sings} memberOverride={entry.memberOverride ?? null} certainty={entry.certainty} set={set} />
+      <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => removeEntry(d, level, entry.key))}>
         Remove {name}
       </button>
+      <EntryCite entry={entry} where={where} />
+      <MarkWord kind={mark} />
     </li>
   );
 }
 
-/** The band's members, each with a button that marks the person absent here, and takes it back. */
-function Members({ level, bandId, noun, where }: { level: LineupLevel; bandId: number | null; noun: string; where: string }) {
-  const { doc, update, pending, lineupBands } = useEditor();
+/** The guests of a level: its present entries for people the level does not bring. */
+export const guestsAt = (entries: DraftLineupEntry[], brought: ReadonlyArray<{ id: number }>): DraftLineupEntry[] =>
+  entries.filter((entry) => !entry.absent && !brought.some((person) => person.id === entry.personId));
+
+/** The band's members, one line each. Someone marked absent here who is no longer a member is still listed, so the mark can come off. */
+function Members({ level, bandId, noun, where }: { level: LineupLevel; bandId: number | null; noun: Noun; where: string }) {
+  const { doc, lineupBands } = useEditor();
   const band = lineupBands.find((b) => b.id === bandId) ?? null;
-  const entries = entriesAt(doc, level);
-  const people = [
-    ...(band?.members ?? []).map((m) => ({ id: m.personId, name: m.name, instruments: m.instruments })),
-    ...entries.filter((e) => e.absent && !band?.members.some((m) => m.personId === e.personId)).map((e) => ({ id: e.personId, name: e.personLabel, instruments: [] as string[] })),
-  ];
+  const people = membersAt(doc, level, band);
   return (
     <div className="flex flex-col gap-2">
       <p>
         {band ? (
           <>
-            The band: <RecordLink href={adminHref("Band", band.id)}>{band.label}</RecordLink>. The band editor owns its members and their dates.
+            The band: <RecordLink href={adminHref("Band", band.id)}>{band.label}</RecordLink>. The band editor owns its members and their dates. Change a member&apos;s facts here for this {noun} only.
           </>
         ) : bandId === null ? (
           "This " + noun + " has no band, so it has no members to show."
@@ -89,31 +196,20 @@ function Members({ level, bandId, noun, where }: { level: LineupLevel; bandId: n
       </p>
       {people.length === 0 ? null : (
         <ul className="flex flex-col gap-2">
-          {people.map((person) => {
-            const absent = isAbsentAt(doc, level, person.id);
-            const live = entryOfPerson(doc, level, person.id);
-            return (
-              <li key={person.id} className={`${SECTION_CARD} flex flex-wrap items-center gap-2`}>
-                <span className={absent ? "line-through" : "font-semibold"}>{person.name}</span>
-                <span>{absent ? "Not at this " + noun : person.instruments.join(", ")}</span>
-                <button
-                  type="button"
-                  disabled={pending}
-                  aria-pressed={absent}
-                  className={BUTTON}
-                  onClick={() => update((d) => toggleAbsent(d, level, { id: person.id, label: person.name }))}
-                >
-                  {absent ? `Back at this ${noun}: ${person.name}` : `Not at this ${noun}: ${person.name}`}
-                </button>
-                {live && !live.absent ? <span>(also has a guest entry below)</span> : null}
-                {live?.absent ? <EntryCite entry={live} where={where} /> : null}
-              </li>
-            );
-          })}
+          {people.map((person) => (
+            <PersonLine key={person.id} level={level} person={person} noun={noun} where={where} />
+          ))}
         </ul>
       )}
     </div>
   );
+}
+
+/** The members a level lists: the band's, then anyone marked absent here who is not one. */
+function membersAt(doc: ReturnType<typeof useEditor>["doc"], level: LineupLevel, band: { members: Array<{ personId: number; name: string }> } | null) {
+  const members = (band?.members ?? []).map((m) => ({ id: m.personId, name: m.name }));
+  const absent = entriesAt(doc, level).filter((e) => e.absent && !e.removed && !members.some((m) => m.id === e.personId));
+  return [...members, ...absent.map((e) => ({ id: e.personId, name: e.personLabel }))];
 }
 
 /** A picker that adds a person as a guest of one level (the show, a set or a song). The default instruments are copied in. `compact`: one line, no card (the opened row, HSA-361). */
@@ -143,20 +239,21 @@ export function GuestPicker({ level, noun, compact = false }: { level: LineupLev
 }
 
 /**
- * The lineup controls of one level: the band's members with "not at this show", the guests with
- * their details, and a picker to add a person. Used for the show and for each set.
+ * The lineup controls of one level: one line for each of the band's members, then one for each
+ * guest, and a picker to add a person. Used for the show and for each set.
  */
 function LineupControls({ level, bandId, noun, where }: { level: LineupLevel; bandId: number | null; noun: "show" | "set"; where: string }) {
-  const { doc } = useEditor();
-  const guests = entriesAt(doc, level).filter((e) => !e.absent);
+  const { doc, lineupBands } = useEditor();
+  const band = lineupBands.find((b) => b.id === bandId) ?? null;
+  const guests = guestsAt(entriesAt(doc, level), membersAt(doc, level, band));
   return (
     <div className="flex flex-col gap-3">
       <Members level={level} bandId={bandId} noun={noun} where={where} />
       <h4 className="font-semibold">Also at this {noun}</h4>
       {guests.length === 0 ? <p>No one else is recorded at this {noun}.</p> : null}
-      <ul className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-2">
         {guests.map((entry) => (
-          <GuestCard key={entry.key} level={level} entry={entry} noun={noun} where={where} />
+          <GuestLine key={entry.key} level={level} entry={entry} noun={noun} where={where} />
         ))}
       </ul>
       <GuestPicker level={level} noun={noun} />

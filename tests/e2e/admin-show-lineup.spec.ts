@@ -199,4 +199,45 @@ test.describe("the lineup in the show editor", () => {
       { personId: seeded.guest, absent: false, sings: false, certainty: "CONFIRMED", showId: null, setId: seeded.setId, instruments: 1 },
     ]);
   });
+
+  test("sets a member's instruments, sings, counts as and how sure for the show, and adds a new band to the bill, in one save (HSA-354)", async ({ page }) => {
+    const seeded = await seedLineupShow();
+    const bandName = `Invented Openers ${seeded.tag}`;
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    const section = page.getByRole("region", { name: "Lineup for the show" });
+
+    // One line for the member: what they play opens the check boxes.
+    await section.getByRole("button", { name: `${seeded.memberName} plays no instruments` }).click();
+    await section.getByRole("checkbox", { name: seeded.instrumentName }).check();
+    await section.getByRole("checkbox", { name: `${seeded.memberName} sings` }).check();
+    await section.getByRole("combobox", { name: `${seeded.memberName} counts as` }).selectOption("GUEST");
+    await section.getByRole("combobox", { name: `How sure about ${seeded.memberName}` }).selectOption("PROBABLE");
+    await expectCleanPage(page);
+
+    // A band the archive does not have yet, made on the bill.
+    const bill = page.getByRole("region", { name: "The bill" });
+    await bill.getByRole("button", { name: "Find act" }).click();
+    await bill.getByRole("textbox", { name: "Search act by name" }).fill(bandName);
+    await bill.getByRole("button", { name: `+ new band: ${bandName}` }).click();
+    await bill.getByRole("button", { name: "Add to the bill" }).click();
+    await expect(bill.getByText(`${bandName} (new band)`)).toBeVisible();
+
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await page.getByRole("button", { name: "Save 3 changes" }).click();
+    const entries = () =>
+      query<{ absent: boolean; sings: boolean; certainty: string; memberOverride: string | null; instruments: number }>(
+        `SELECT l.absent, l.sings, l.certainty::text AS certainty, l."memberOverride"::text AS "memberOverride",
+                (SELECT count(*)::int FROM lineup_instruments i WHERE i."lineupEntryId" = l.id) AS instruments
+           FROM lineup_entries l WHERE l."showId" = $1 AND l."personId" = $2`,
+        [seeded.showId, seeded.member],
+      );
+    await expect.poll(async () => (await entries()).length).toBe(1);
+    expect(await entries()).toEqual([{ absent: false, sings: true, certainty: "PROBABLE", memberOverride: "GUEST", instruments: 1 }]);
+    const acts = await query(`SELECT 1 FROM bill_entries e JOIN bands b ON b.id = e."actBandId" WHERE e."showId" = $1 AND b.name = $2`, [seeded.showId, bandName]);
+    expect(acts).toHaveLength(1);
+
+    // On reload, the member's line shows the instrument picked for this show.
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Lineup for the show" }).getByRole("button", { name: `${seeded.memberName} plays ${seeded.instrumentName}` })).toBeVisible();
+  });
 });

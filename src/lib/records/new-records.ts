@@ -7,6 +7,10 @@ import type { Edit } from "@/lib/shows/edit-edits";
  * uses it: a `create` with a `ref`, and the show points at that `ref`. One change and one undo
  * cover both. A show has one place and one band, so one placeholder ID is enough for each.
  *
+ * A bill act can be a new band too (HSA-354). The show's own new band is `NEW_RECORD_ID`; an act
+ * typed with the same name is that band. The bill's other new bands count down from -2, each with
+ * its own `ref`, as new people do (`newBandNamed`).
+ *
  * What a new record needs to exist: a band needs its name only. It is not one of Hunter's own bands
  * (the user, 2026-12-04: a new Hunter band is next to impossible); that is the column default on
  * every write path (HSA-344), so the edit does not send it. A place has no name of its own,
@@ -28,18 +32,35 @@ export const newRecordChangeKey = (kind: NewRecordKind): string => `new-${kind}`
 /** The `ref` of each create edit. */
 const REFS = { place: "new-place", placeName: "new-place-name", band: "new-band" } as const;
 
+/** The `ref` of a new band: the show's own new band has the plain one. */
+const bandRef = (id: number): string => (id === NEW_RECORD_ID ? REFS.band : `${REFS.band}-${-id}`);
+
+/** The key of the change that makes a new band: the same words as its `ref`. */
+export const newBandChangeKey = (id: number): string => bandRef(id);
+
 /** The typed name as the record keeps it: trimmed, with single spaces. */
 export const typedName = (text: string): string => text.trim().replace(/\s+/g, " ");
 
+/**
+ * The band for a name typed on the bill: the draft's new band with that name (one band for one
+ * name), else a new placeholder below all others. `existing` are the draft's new bands.
+ */
+export function newBandNamed(name: string, existing: Array<{ id: number; label: string }>): { id: number; label: string } {
+  const label = typedName(name);
+  const same = existing.find((band) => band.label.toLowerCase() === label.toLowerCase());
+  return same ?? { id: Math.min(NEW_RECORD_ID, ...existing.map((band) => band.id)) - 1, label };
+}
+
 /** What the show sends for a record: the ID of a stored one, or the `ref` of the one the save makes. */
-export const recordValue = (kind: NewRecordKind, id: number | null): number | null | { ref: string } => (isNewRecord(id) ? { ref: REFS[kind] } : id);
+export const recordValue = (kind: NewRecordKind, id: number | null): number | null | { ref: string } =>
+  isNewRecord(id) ? { ref: kind === "band" ? bandRef(id) : REFS[kind] } : id;
 
 /** What the show sends for its place name: the new place's one name is a `ref` too. */
 export const placeNameValue = (id: number | null): number | null | { ref: string } => (isNewRecord(id) ? { ref: REFS.placeName } : id);
 
-/** The create edits of a new record with this name. */
-export function newRecordEdits(kind: NewRecordKind, name: string): Edit[] {
-  if (kind === "band") return [{ op: "create", type: "Band", ref: REFS.band, fields: { name } }];
+/** The create edits of a new record with this name. `id` tells a bill's new band from the show's. */
+export function newRecordEdits(kind: NewRecordKind, name: string, id: number = NEW_RECORD_ID): Edit[] {
+  if (kind === "band") return [{ op: "create", type: "Band", ref: bandRef(id), fields: { name } }];
   return [
     { op: "create", type: "Place", ref: REFS.place, fields: {} },
     { op: "create", type: "PlaceName", ref: REFS.placeName, fields: { placeId: { ref: REFS.place }, name, position: 1 } },
