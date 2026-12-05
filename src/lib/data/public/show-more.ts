@@ -95,7 +95,7 @@ export function buildLineup(rows: LineupRow[], date: PublicDateParts, showBand: 
 
 /**
  * The lead singers that the work's default singer gives (`singersForSegment`), by segment ID. A
- * segment with a lead vocal entry, or sung by Hunter, has none here. The name of a default singer comes
+ * segment with a lead vocal entry of the whole row, or sung by Hunter, has none here. The name of a default singer comes
  * from the lineup rows: a singer who is in the lineup has an entry in them.
  */
 export function singersOfShow(segments: PublicSegmentRow[], lineupRows: LineupRow[], context: Omit<ShowSingerContext, "lineup">): Map<number, PublicSinger[]> {

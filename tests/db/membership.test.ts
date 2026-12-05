@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { sangAt } from "@/lib/data/membership";
+import { sangAt, singersByWork } from "@/lib/data/membership";
 import { getPublicShow } from "@/lib/data/public/show";
+import { songNotes } from "@/lib/shows/setlist";
 import { getPrisma } from "@/lib/db";
 import { HUNTER_KEY } from "@/lib/people/hunter";
 import { query } from "../support/auth-fixtures";
@@ -63,7 +64,7 @@ beforeAll(async () => {
   await resetDatabase(db);
   const main = await listValue("set_types", "name", `set ${tag}`, { displayName: "" });
   ids.hunter = await person("Robert Hunter", HUNTER_KEY);
-  ids.melton = await person("Barry Melton", `melton-${tag}`);
+  ids.melton = await person("Mel Singer", `melton-${tag}`);
   ids.gus = await person("Gus Guest", `gus-${tag}`);
   ids.bandH = await band("Hunter Band", true);
   ids.bandOther = await band("Other Band", false);
@@ -105,5 +106,45 @@ describe("review fixes", () => {
     expect(page!.sets[0].lineup.map((line) => line.name)).toEqual(["Cal Comfort"]);
     expect((await sangAt(db, { id: cal, key: `cal-${tag}` })).map((s) => s.title)).toEqual([`Song G ${tag}`]);
     expect((await sangAt(db, { id: ids.hunter, key: HUNTER_KEY })).map((s) => s.title)).not.toContain(`Song G ${tag}`);
+  });
+});
+
+describe("a lead of one part (HSA-365)", () => {
+  async function vocal(segmentId: number, personId: number | null, scope: { passageId?: number; scopeNote?: string }) {
+    await query(`INSERT INTO vocal_entries (id, "segmentId", "personId", role, "passageId", "scopeNote", "updatedAt") VALUES ($1, $2, $3, 'LEAD', $4, $5, now())`, [
+      await entity("VOCAL_ENTRY"),
+      segmentId,
+      personId,
+      scope.passageId ?? null,
+      scope.scopeNote ?? null,
+    ]);
+  }
+
+  it("keeps the default singer on the show page and in the counts", async () => {
+    const dana = await person("Dana Part", `dana-${tag}`);
+    const song = await work("Song P");
+    await row("work_singers", ["id", "workId", "personId"], [await entity("WORK_SINGER"), song, ids.melton]);
+    const bridge = await entity("PASSAGE");
+    await row("passages", ["id", "workId", "label"], [bridge, song, "bridge"]);
+    const slug = `1985-07-04-${tag}`;
+    const show = await addShow({ slug, year: 1985, month: 7, day: 4, bandId: ids.bandH });
+    const set = await addSet(show, await listValue("set_types", "name", `set ${tag}`, { displayName: "" }));
+    // A known singer leads the bridge; an unknown singer leads the last chorus of the next play.
+    await vocal(await addSegment(set, "a", { workId: song }), dana, { passageId: bridge });
+    await vocal(await addSegment(set, "b", { workId: song }), null, { scopeNote: "last chorus" });
+
+    const page = await getPublicShow(slug, db);
+    const melton = { name: "Mel Singer", personSlug: `melton-${tag}-${tag}` };
+    expect(page!.sets[0].segments.map((segment) => segment.derivedSingers)).toEqual([[melton], [melton]]);
+
+    // Melton is counted as the singer of both plays; Dana sang a part beside him.
+    expect((await sangAt(db, { id: ids.melton, key: `melton-${tag}` })).find((s) => s.workId === song)).toMatchObject({ shows: 1, roles: ["lead"] });
+    // Dana's own list marks the entry as a part, not a lead of the whole song.
+    expect((await sangAt(db, { id: dana, key: `dana-${tag}` })).find((s) => s.workId === song)).toMatchObject({ shows: 1, roles: ["lead on the bridge"] });
+    // The setlist row lists the known part-only lead as an extra; the unknown one adds nothing.
+    const [known, unknown] = page!.sets[0].segments;
+    expect(songNotes(known)).toEqual(["Sung by Mel Singer.", "lead on the bridge: Dana Part."]);
+    expect(songNotes(unknown)).toEqual(["Sung by Mel Singer."]);
+    expect([...((await singersByWork(db)).get(song) ?? [])].sort()).toEqual([ids.melton, dana].sort());
   });
 });
