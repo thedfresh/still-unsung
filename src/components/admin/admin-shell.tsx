@@ -32,7 +32,7 @@ export async function requireAdminPage(): Promise<CurrentUser> {
 export async function AdminShell({ title, wide = false, children }: { title: string; wide?: boolean; children: ReactNode }) {
   const user = await requireAdminPage();
   return (
-    <main className={wide ? "flex w-full flex-1 flex-col gap-3 px-4 py-3 sm:px-6" : "mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8"}>
+    <main className={wide ? "flex w-full flex-1 flex-col gap-3 px-4 py-3 sm:px-6 xl:h-dvh xl:flex-none xl:overflow-hidden" : "mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8"}>
       <header className={wide ? "flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b-2 border-line pb-1" : "flex flex-col gap-3 border-b-2 border-line pb-4"}>
         <nav aria-label="Admin" className="flex flex-wrap gap-x-4 gap-y-0">
           <Link href="/admin" className={NAV_LINK}>

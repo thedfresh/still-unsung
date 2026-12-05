@@ -14,7 +14,7 @@ export const metadata = { title: "Show" };
 
 /**
  * The show editor, at `/admin/shows/<id>`: the one address of the show. The read-only facts that
- * the editor does not hold follow it. The HTTP 404 for a bad or unknown ID comes from
+ * the editor does not hold are its "Stored facts" tab. The HTTP 404 for a bad or unknown ID comes from
  * `src/proxy.ts`, which runs before the page renders.
  */
 async function ShowEditorBody({ params }: { params: PageProps<"/admin/shows/[id]">["params"] }) {
@@ -30,14 +30,17 @@ async function ShowEditorBody({ params }: { params: PageProps<"/admin/shows/[id]
   const kept = await loadDraft(user, { kind: "show", key: recordDraftKey(show.id) });
   return (
     <AdminShell title={`Edit ${show.title}`} wide>
-      <ShowEditor show={show} recent={recent} kept={kept} />
-      <section aria-labelledby="read-only-heading" className="flex flex-col gap-3">
-        <h2 id="read-only-heading" className="text-xl font-semibold">
-          Facts kept elsewhere
-        </h2>
-        <p>Read-only: the show as stored, in reading order, with where each part came from. Parts marked (private) are for admins only.</p>
-        <ShowReviewView show={review} />
-      </section>
+      <ShowEditor
+        show={show}
+        recent={recent}
+        kept={kept}
+        stored={
+          <>
+            <p className="text-small">Read-only: the show as stored, in reading order, with where each part came from. Parts marked (private) are for admins only.</p>
+            <ShowReviewView show={review} />
+          </>
+        }
+      />
     </AdminShell>
   );
 }

@@ -761,8 +761,13 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   `wide`: a header of one line, and the page draws its own h1). At 1280 px and wider the editor is
   a sticky top bar of one line, then three columns, each its own scroll area: the show's facts on
   the left (300 px; a field's label sits left of its control through `.editor-form-grid` in
-  `globals.css`), the setlist in the centre, and a rail on the right (300 px, `editor-rail.tsx`)
-  with the tabs *Old site* and *Public page*. Narrower screens stack the columns in that order.
+  `globals.css`; a field's hint is small text under its control), the setlist in the centre, and a
+  rail on the right (300 px, `editor-rail.tsx`) with the tabs *Old site*, *Public page* and
+  *Stored facts* (the read-only review of the show). The window itself does not scroll at 1280 px
+  and wider: the columns fill the height under the admin header and the top bar. Narrower screens
+  stack the columns in that order. A set's header is one line (name, row count, set type, cite
+  mark, small set controls) and one line of disclosure links. The drawer under the top bar has a
+  maximum height and its own scroll at every width.
   The top bar holds the breadcrumb, the show's title (`adminShowName` of the labels module) and
   band, the previous and next show, the public page (a new tab) and the draft's controls.
   (test: `tests/e2e/admin-show-layout.spec.ts`)
@@ -890,8 +895,9 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   the segue button, ↑, ↓ and × (delete, `row-controls.tsx`). One "⋯" menu holds the rest
   (`row-menu.tsx`, a real menu button: Enter, Space and ↓ open it, ↑ ↓ Home End move, Escape
   returns to the button): Details, Setbreak before this row (not on the first row), Move to each
-  other set, Move to a new set, Insert a row below and Mark as talk. A faint "+"
-  in the margin between two rows, and after the last row, inserts a blank row exactly there. What
+  other set, Move to a new set, Insert a row below and Mark as talk. A "+"
+  between two rows, and after the last row, inserts a blank row exactly there. It takes no
+  height: a thin hit area on the boundary and a button in the left gutter, shown on hover or focus. What
   the actions do to the draft is pure code in `src/lib/shows/draft-moves.ts`: `relocate` moves
   rows to a place in any set (a set is a flat list, item 148; `src/lib/shows/flat-sets.test.ts`
   keeps the editor free of container code); `stepRow` and `stepRows` move one place

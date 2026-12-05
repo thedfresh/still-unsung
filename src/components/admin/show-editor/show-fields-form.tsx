@@ -7,7 +7,7 @@ import type { ShowDraft } from "@/lib/shows/edit-edits";
 import { CERTAINTY, Choices } from "./choice-select";
 import { CHOICE, CHOICE_INPUT, FIELD, INPUT, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
 import { Cite } from "./cite";
-import { DateFields, TimeFields } from "./show-time-fields";
+import { DateFields, FieldHint, TimeFields } from "./show-time-fields";
 
 const STATUS = [
   ["TOOK_PLACE", "Took place"],
@@ -76,9 +76,10 @@ export function ShowFieldsForm() {
       ) : null}
       <Cite recordKey="show" name="the show" aspect="SHOW_PLACE" />
       <label className={FIELD}>
-        Billed as (what a flyer printed, if it differs)
-        <input value={draft.billedAs} onChange={(e) => set({ billedAs: e.target.value })} className={INPUT} />
+        Billed as
+        <input value={draft.billedAs} aria-describedby="show-billed-hint" onChange={(e) => set({ billedAs: e.target.value })} className={INPUT} />
       </label>
+      <FieldHint id="show-billed-hint">What a flyer printed, if it differs</FieldHint>
       <Cite recordKey="show" name="the show" aspect="SHOW_BILLING" context="billed as" />
       <RecordPicker
         kind="band"

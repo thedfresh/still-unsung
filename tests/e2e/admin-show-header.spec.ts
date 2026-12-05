@@ -40,7 +40,7 @@ test.describe("the show editor's header and rows (S15, S18)", () => {
     await page.goto(`/admin/shows/${seeded.middle}`);
     const nav = page.getByRole("navigation", { name: "Shows in date order" });
     await expect(nav.getByRole("link", { name: `← Previous show: Show ${seeded.year}-01-01` })).toHaveAttribute("href", `/admin/shows/${seeded.before}`);
-    await expect(nav.getByRole("link", { name: `Next show: Show ${seeded.year}-01-03 →` })).toHaveAttribute("href", `/admin/shows/${seeded.after}`);
+    await expect(nav.getByRole("link", { name: `Next → show: Show ${seeded.year}-01-03` })).toHaveAttribute("href", `/admin/shows/${seeded.after}`);
 
     // The reference: the slug and the ID, each with a copy button.
     const reference = page.getByRole("group", { name: "Reference for an agent" });
@@ -65,7 +65,7 @@ test.describe("the show editor's header and rows (S15, S18)", () => {
     await expectCleanPage(page);
 
     // The link keeps the draft on the server at once: a fresh load of the show finds it.
-    await nav.getByRole("link", { name: /^Next show/ }).click();
+    await nav.getByRole("link", { name: /^Next → show/ }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/shows/${seeded.after}$`));
     await expect(page.getByRole("navigation", { name: "Shows in date order" }).getByRole("link", { name: /^← Previous show/ })).toBeVisible();
     await page.goto(`/admin/shows/${seeded.middle}`);

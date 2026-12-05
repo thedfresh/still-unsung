@@ -172,12 +172,12 @@ export function LineupSection() {
  * The same controls in a set's header: someone for this whole set. The set's own band, else the
  * show's. The set's own lineup has a cite mark too, as the show's and a song's have (HSA-346).
  */
-export function SetLineup({ setKey, n, bandId }: { setKey: string; n: number; bandId: number | null }) {
+export function SetLineup({ setKey, n, bandId, className = "", linkClass = "min-h-11 cursor-pointer font-semibold" }: { setKey: string; n: number; bandId: number | null; className?: string; linkClass?: string }) {
   const { doc } = useEditor();
   const count = entriesAt(doc, setKey).filter((e) => !e.removed).length;
   return (
-    <details className={`${SECTION_CARD}`}>
-      <summary className="min-h-11 cursor-pointer font-semibold">Someone for this whole set{count > 0 ? ` (${count})` : ""}</summary>
+    <details className={className}>
+      <summary className={linkClass}>Someone for this whole set{count > 0 ? ` (${count})` : ""}</summary>
       <div className="mt-3 flex flex-col gap-3">
         <Cite recordKey={setKey} name={`set ${n}`} aspect="SHOW_LINEUP" />
         <LineupControls level={setKey} bandId={bandId} noun="set" where={`at set ${n}`} />

@@ -5,7 +5,6 @@ import { newKey, type DraftSet } from "@/lib/shows/draft";
 import { addBlankRow } from "@/lib/shows/draft-rows";
 import { addSet, canMove, moveSet, patchSet } from "@/lib/shows/draft-ops";
 import { RecordPicker } from "@/components/admin/record-picker";
-import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { canJoinAbove, joinWithAbove, liveSets, restoreSet, setRowKeys } from "@/lib/shows/draft-moves";
 import { BUTTON, FIELD, INPUT, markClass, MarkWord, PRIMARY, SECTION_CARD, useEditor } from "./editor-context";
 import { Cite } from "./cite";
@@ -37,12 +36,12 @@ function AddRowButton({ set, position }: { set: DraftSet; position: number }) {
 }
 
 /** The list of set types, for a set's header and for a new set. */
-function SetTypeSelect({ label, value, onChange }: { label: string; value: number; onChange: (setTypeId: number) => void }) {
+function SetTypeSelect({ label, value, onChange, inline = false }: { label: string; value: number; onChange: (setTypeId: number) => void; inline?: boolean }) {
   const { setTypes } = useEditor();
   return (
-    <label className={FIELD}>
+    <label className={inline ? "flex items-center gap-2 text-small font-semibold text-body" : FIELD}>
       {label}
-      <select value={value} onChange={(e) => onChange(Number(e.target.value))} className={INPUT}>
+      <select value={value} onChange={(e) => onChange(Number(e.target.value))} className={inline ? `${INPUT} w-auto` : INPUT}>
         {setTypes.map((type) => (
           <option key={type.id} value={type.id}>
             {type.label}
@@ -68,6 +67,17 @@ function RemovedSet({ set }: { set: DraftSet }) {
   );
 }
 
+/** A small muted control on a set's one line. Its visible text is short; its name says the whole action. */
+const SET_CONTROL =
+  "inline-flex h-7 min-w-7 items-center justify-center rounded-control border border-transparent px-1.5 text-small text-muted hover:border-line hover:text-ink focus-visible:border-ink focus-visible:text-ink disabled:cursor-not-allowed disabled:opacity-60";
+/** A disclosure link under the set's line. Opened, it takes the full width, below the others. */
+const DISCLOSURE = "open:order-last open:w-full";
+const DISCLOSURE_LINK = "inline-flex min-h-7 cursor-pointer items-center text-small font-semibold text-gold-darker underline underline-offset-2 hover:text-ink";
+
+/**
+ * A set's header: one line with the name and row count, the set type, its cite mark and the small
+ * set controls, then one line of disclosure links (HSA-349).
+ */
 function SetHeader({ set, index }: { set: DraftSet; index: number }) {
   const { doc, update, marks, setTypes, incompleteReasons, pending } = useEditor();
   const tools = useRowTools();
@@ -76,64 +86,70 @@ function SetHeader({ set, index }: { set: DraftSet; index: number }) {
   const rows = setRowKeys(doc, set.key).length;
   const n = index + 1;
   return (
-    <div className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-2`}>
-      <h3 id={`set-${set.key}-title`} className="text-lg font-semibold">
-        Set {n}: {typeName}
-      </h3>
-      <MarkWord kind={mark} />
-      <p>
-        {rows} {rows === 1 ? "row" : "rows"}
-      </p>
-      <div className="flex flex-wrap items-end gap-2">
-        <SetTypeSelect label={`Set type of set ${n}`} value={set.setTypeId} onChange={(setTypeId) => update((d) => patchSet(d, set.key, { setTypeId }))} />
-        <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_TYPE" />
-        <button type="button" disabled={pending || !canMove(doc.sets, set.key, -1, (s) => !!s.removed)} className={BUTTON} onClick={() => update((d) => moveSet(d, set.key, -1))}>
-          Move set {index + 1} up
-        </button>
-        <button type="button" disabled={pending || !canMove(doc.sets, set.key, 1, (s) => !!s.removed)} className={BUTTON} onClick={() => update((d) => moveSet(d, set.key, 1))}>
-          Move set {index + 1} down
-        </button>
-        <button type="button" disabled={pending || !canJoinAbove(doc, set.key)} className={BUTTON} onClick={() => update((d) => joinWithAbove(d, set.key, setTypes))}>
-          Join set {n} with the set above
-        </button>
-        <button type="button" disabled={pending} className={BUTTON_CLASS.danger} onClick={() => tools.removeSetAsk(set.key)}>
-          Delete set {n}
-        </button>
+    <div className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-1`}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h3 id={`set-${set.key}-title`} className="text-base font-semibold">
+          Set {n}: {typeName}
+        </h3>
+        <MarkWord kind={mark} />
+        <p className="text-small text-muted">
+          {rows} {rows === 1 ? "row" : "rows"}
+        </p>
+        <SetTypeSelect inline label={`Set type of set ${n}`} value={set.setTypeId} onChange={(setTypeId) => update((d) => patchSet(d, set.key, { setTypeId }))} />
+        <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_TYPE" inline />
+        <span className="ml-auto flex items-center gap-0.5">
+          <button type="button" disabled={pending || !canMove(doc.sets, set.key, -1, (s) => !!s.removed)} className={SET_CONTROL} aria-label={`Move set ${n} up`} onClick={() => update((d) => moveSet(d, set.key, -1))}>
+            <span aria-hidden="true">↑</span>
+          </button>
+          <button type="button" disabled={pending || !canMove(doc.sets, set.key, 1, (s) => !!s.removed)} className={SET_CONTROL} aria-label={`Move set ${n} down`} onClick={() => update((d) => moveSet(d, set.key, 1))}>
+            <span aria-hidden="true">↓</span>
+          </button>
+          <button type="button" disabled={pending || !canJoinAbove(doc, set.key)} className={SET_CONTROL} aria-label={`Join set ${n} with the set above`} onClick={() => update((d) => joinWithAbove(d, set.key, setTypes))}>
+            <span aria-hidden="true">Join</span>
+          </button>
+          <button type="button" disabled={pending} className={`${SET_CONTROL} hover:text-danger`} aria-label={`Delete set ${n}`} onClick={() => tools.removeSetAsk(set.key)}>
+            <span aria-hidden="true">×</span>
+          </button>
+        </span>
       </div>
-      <details className="flex flex-col gap-2">
-        <summary className="min-h-11 cursor-pointer py-2 font-semibold">Band and why incomplete (set {n})</summary>
-        <div className="flex flex-col gap-3">
-          <RecordPicker
-            kind="band"
-            label={`Band of set ${n}`}
-            value={set.band ? { id: set.band.id, label: set.band.label } : null}
-            emptyText="Same as the show"
-            onChange={(choice) => update((d) => patchSet(d, set.key, { band: choice ? { id: choice.id, label: choice.label } : null }))}
-          />
-          <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_BAND" />
-          <label className={FIELD}>
-            Why set {n} is incomplete
-            <select
-              value={set.incompleteReasonId ?? ""}
-              onChange={(e) => update((d) => patchSet(d, set.key, { incompleteReasonId: e.target.value === "" ? null : Number(e.target.value) }))}
-              className={INPUT}
-            >
-              <option value="">Not stated</option>
-              {incompleteReasons.map((reason) => (
-                <option key={reason.id} value={reason.id}>
-                  {reason.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_INCOMPLETE_REASON" />
-        </div>
-      </details>
-      <SetLineup setKey={set.key} n={n} bandId={set.band?.id ?? doc.show.fields.bandId} />
-      <details className="flex flex-col gap-2">
-        <summary className="min-h-11 cursor-pointer py-2 font-semibold">Notes, mentions and changes (set {n})</summary>
-        <ShowPanel recordKey={set.key} name={`set ${n}`} />
-      </details>
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
+        <details className={DISCLOSURE}>
+          <summary className={DISCLOSURE_LINK}>Band and why incomplete (set {n})</summary>
+          <div className="mt-2 flex flex-col gap-3">
+            <RecordPicker
+              kind="band"
+              label={`Band of set ${n}`}
+              value={set.band ? { id: set.band.id, label: set.band.label } : null}
+              emptyText="Same as the show"
+              onChange={(choice) => update((d) => patchSet(d, set.key, { band: choice ? { id: choice.id, label: choice.label } : null }))}
+            />
+            <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_BAND" />
+            <label className={FIELD}>
+              Why set {n} is incomplete
+              <select
+                value={set.incompleteReasonId ?? ""}
+                onChange={(e) => update((d) => patchSet(d, set.key, { incompleteReasonId: e.target.value === "" ? null : Number(e.target.value) }))}
+                className={INPUT}
+              >
+                <option value="">Not stated</option>
+                {incompleteReasons.map((reason) => (
+                  <option key={reason.id} value={reason.id}>
+                    {reason.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_INCOMPLETE_REASON" />
+          </div>
+        </details>
+        <SetLineup setKey={set.key} n={n} bandId={set.band?.id ?? doc.show.fields.bandId} className={DISCLOSURE} linkClass={DISCLOSURE_LINK} />
+        <details className={DISCLOSURE}>
+          <summary className={DISCLOSURE_LINK}>Notes, mentions and changes (set {n})</summary>
+          <div className="mt-2">
+            <ShowPanel recordKey={set.key} name={`set ${n}`} />
+          </div>
+        </details>
+      </div>
       <DeleteConfirm anchor={set.key} />
     </div>
   );

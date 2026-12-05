@@ -105,7 +105,7 @@ function Band({ label, children }: { label: string; children: ReactNode }) {
 export function SegmentDetails({ setKey, segment, name, chips, onClose }: DetailProps & { chips: string[]; onClose: () => void }) {
   const lyrics = lyricsLine(segment.facts?.lyrics);
   return (
-    <section aria-label={`Details of ${name}`} className="flex flex-col gap-3 border-t border-line p-3 xl:max-h-[calc(100dvh-8rem)] xl:overflow-y-auto">
+    <section aria-label={`Details of ${name}`} className="flex flex-col gap-3 border-t border-line p-3 xl:max-h-[calc(100dvh-14rem)] xl:overflow-y-auto">
       <RowChips name={name} chips={chips} all />
       <Band label="What">
         <WhatItIs setKey={setKey} segment={segment} name={name} />

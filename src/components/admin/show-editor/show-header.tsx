@@ -22,7 +22,7 @@ function NeighbourLink({ show, word, onLeave }: { show: EditChoice | null; word:
       </span>
     );
   }
-  const name = word === "Previous" ? `← Previous show: ${show.label}` : `Next show: ${show.label} →`;
+  const name = word === "Previous" ? `← Previous show: ${show.label}` : `Next → show: ${show.label}`;
   return (
     <ButtonLink href={adminHref("Show", show.id) ?? `/admin/shows/${show.id}`} aria-label={name} title={`${show.label}. ${DRAFT_STAYS}`} onClick={onLeave}>
       <span aria-hidden="true">{word === "Previous" ? "← Previous" : "Next →"}</span>

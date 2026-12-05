@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
@@ -17,7 +17,7 @@ import { COLUMNS_CLASS, TopBar } from "./top-bar";
 import { useShowDraft } from "./use-show-draft";
 
 /** Each column scrolls on its own on a wide screen, so the setlist never scrolls the show's facts away. */
-const COLUMN = "flex min-w-0 flex-col gap-6 xl:overflow-y-auto xl:px-1 xl:py-3";
+const COLUMN = "flex min-w-0 flex-col gap-6 xl:overflow-x-hidden xl:overflow-y-auto xl:px-1 xl:py-3";
 
 /**
  * The show editor. Every part writes into one draft that the page holds, and the server keeps it
@@ -29,7 +29,7 @@ const COLUMN = "flex min-w-0 flex-col gap-6 xl:overflow-y-auto xl:px-1 xl:py-3";
  * are on the left, the setlist in the centre, the old site and the public page on the right.
  * Narrower screens stack them in that order.
  */
-export function ShowEditor({ show, recent, kept }: { show: ShowEditData; recent: RecentEvidence[]; kept: unknown }) {
+export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData; recent: RecentEvidence[]; kept: unknown; stored: ReactNode }) {
   const draft = useShowDraft(show, kept);
   const wanted = useRef<string | null>(null);
   const [focus] = useState(() => ({
@@ -47,7 +47,7 @@ export function ShowEditor({ show, recent, kept }: { show: ShowEditData; recent:
   const panelFacts = useMemo(() => Object.fromEntries(Object.entries(show.panels).map(([key, panel]) => [key, panel.facts])), [show.panels]);
   return (
     <EditorProvider value={{ doc: draft.doc, update: draft.update, marks: draft.marks, setTypes: show.setTypes, showTypes: show.showTypes, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, fail: draft.fail, focus }}>
-      <div className="flex flex-col gap-3 xl:gap-0">
+      <div className="show-editor flex flex-col gap-3 xl:min-h-0 xl:flex-1 xl:gap-0">
         <TopBar show={show} draft={draft} recent={recent} />
         <div className={COLUMNS_CLASS}>
           <div className={`${COLUMN} editor-form-grid`}>
@@ -73,11 +73,11 @@ export function ShowEditor({ show, recent, kept }: { show: ShowEditData; recent:
               <ShowPanel recordKey="show" name="the show" />
             </section>
           </div>
-          <div className={COLUMN}>
+          <div className={COLUMN} data-column="setlist">
             <SetsSection />
           </div>
           <div className={COLUMN}>
-            <EditorRail legacy={show.legacy} publicHref={show.publicHref} />
+            <EditorRail legacy={show.legacy} publicHref={show.publicHref} stored={stored} />
           </div>
         </div>
       </div>

@@ -21,8 +21,8 @@ function useCite(recordKey: string, name: string): Omit<CiteProps, "aspects"> {
 }
 
 /** The cite mark of one fact of a record of the show. */
-export function Cite({ recordKey, name, aspect, context }: { recordKey: string; name: string; aspect: string; context?: string }) {
-  return <CiteMark {...useCite(recordKey, name)} aspect={aspect} context={context} />;
+export function Cite({ recordKey, name, aspect, context, inline }: { recordKey: string; name: string; aspect: string; context?: string; inline?: boolean }) {
+  return <CiteMark {...useCite(recordKey, name)} aspect={aspect} context={context} inline={inline} />;
 }
 
 /** "Cite" from a row's menu: the cite form of the row, with each of the row's facts to choose from. */

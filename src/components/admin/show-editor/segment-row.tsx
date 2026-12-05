@@ -71,9 +71,11 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
   const editing = tools.open === segment.key;
   const [hover, setHover] = useState<"before" | "after" | null>(null);
   const article = useRef<HTMLElement>(null);
-  // An opened row comes fully into view: its line and its details box fit in the setlist column.
+  // An opened row's line goes to the top of the setlist column, with its details box below it. Where the window scrolls instead (under 1280 px), the row only comes into view.
   useEffect(() => {
-    if (editing) article.current?.scrollIntoView({ block: "nearest" });
+    if (!editing) return;
+    const column = window.matchMedia("(min-width: 80rem)").matches;
+    article.current?.scrollIntoView({ block: column ? "start" : "nearest" });
   }, [editing]);
   // "Cite" from the row's menu: the row's cite form, under the row, without opening it.
   const [citing, setCiting] = useState(false);

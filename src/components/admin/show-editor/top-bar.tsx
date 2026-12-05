@@ -12,8 +12,8 @@ import { ShowNeighbours } from "./show-header";
 import type { useShowDraft } from "./use-show-draft";
 
 /** The editor's three columns at 1280 px and wider: the left and right ones are 300 px. The drawer under the top bar lines up with the centre one. */
-export const COLUMNS_CLASS = "flex flex-col gap-6 xl:grid xl:h-[calc(100dvh-3.5rem)] xl:grid-cols-[18.75rem_minmax(0,1fr)_18.75rem] xl:gap-4";
-const DRAWER_CLASS = "flex flex-col gap-2 bg-paper py-2 xl:absolute xl:top-full xl:right-[19.75rem] xl:left-[19.75rem] xl:z-40 xl:max-h-[70dvh] xl:overflow-y-auto xl:rounded-card xl:border-2 xl:border-ink xl:p-3 xl:shadow-raised";
+export const COLUMNS_CLASS = "flex flex-col gap-6 xl:grid xl:min-h-0 xl:flex-1 xl:grid-cols-[18.75rem_minmax(0,1fr)_18.75rem] xl:gap-4";
+const DRAWER_CLASS = "flex max-h-[60dvh] flex-col gap-2 overflow-y-auto bg-paper py-2 xl:absolute xl:top-full xl:right-[19.75rem] xl:left-[19.75rem] xl:z-40 xl:max-h-[70dvh] xl:rounded-card xl:border-2 xl:border-ink xl:p-3 xl:shadow-raised";
 
 interface Props {
   show: Pick<ShowEditData, "title" | "neighbours" | "publicHref">;

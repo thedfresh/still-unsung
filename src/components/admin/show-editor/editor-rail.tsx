@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { LINK_CLASS } from "@/components/admin/ui/styles";
 import type { LegacyPart } from "@/lib/shows/legacy-view";
 import { LegacyPanel } from "./legacy-panel";
@@ -8,6 +8,7 @@ import { LegacyPanel } from "./legacy-panel";
 const TABS = [
   { key: "old", label: "Old site" },
   { key: "public", label: "Public page" },
+  { key: "stored", label: "Stored facts" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -29,11 +30,21 @@ function PublicTab({ href }: { href: string | null }) {
   );
 }
 
+/** The "Stored facts" tab: the read-only review of the show as stored. */
+function StoredTab({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <h2 className="text-lg font-semibold">Facts kept elsewhere</h2>
+      {children}
+    </div>
+  );
+}
+
 /**
  * The right rail of the show editor: tabs for the old site's data (read-only) and the public
  * page. ← and → move between the tabs.
  */
-export function EditorRail({ legacy, publicHref }: { legacy: LegacyPart[] | null; publicHref: string | null }) {
+export function EditorRail({ legacy, publicHref, stored }: { legacy: LegacyPart[] | null; publicHref: string | null; stored: ReactNode }) {
   const [tab, setTab] = useState<Tab>("old");
   const id = useId();
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
@@ -68,7 +79,7 @@ export function EditorRail({ legacy, publicHref }: { legacy: LegacyPart[] | null
         ))}
       </div>
       <div role="tabpanel" id={`${id}-${tab}-panel`} aria-labelledby={`${id}-${tab}-tab`} tabIndex={0}>
-        {tab === "old" ? <LegacyPanel parts={legacy} /> : <PublicTab href={publicHref} />}
+        {tab === "old" ? <LegacyPanel parts={legacy} /> : tab === "public" ? <PublicTab href={publicHref} /> : <StoredTab>{stored}</StoredTab>}
       </div>
     </div>
   );

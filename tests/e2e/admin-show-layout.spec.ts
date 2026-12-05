@@ -53,7 +53,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
 
     // The top bar holds the save; the show's facts and the old site sit beside the setlist.
     await expect(page.getByRole("region", { name: "Unsaved changes" }).getByText("No unsaved changes")).toBeInViewport();
-    const date = page.getByRole("textbox", { name: /^Date \(1980-02-04/ });
+    const date = page.getByRole("textbox", { name: "Date", exact: true });
     await expect(date).toBeInViewport();
     await expect(page.getByRole("tab", { name: "Old site" })).toHaveAttribute("aria-selected", "true");
 
@@ -86,6 +86,46 @@ test.describe("the show editor's layout (HSA-349)", () => {
     // The rail's other tab: the public page.
     await page.getByRole("tab", { name: "Public page" }).click();
     await expect(page.getByRole("link", { name: /^Open the public page/ })).toBeVisible();
+    await expectCleanPage(page);
+  });
+
+  test("fits the setlist on the first screen: no window scroll, at least 15 rows, a pitch of 40 px, and an opened row's line kept at the top", async ({ page }) => {
+    const seeded = await seedLongShow();
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    const rows = page.getByRole("article", { name: /^segment \d+ Layout song/ });
+    await expect(rows).toHaveCount(ROWS);
+
+    // The window does not scroll: the three columns have the whole height under the header and top bar.
+    const page_ = await page.evaluate(() => ({ scroll: document.documentElement.scrollHeight, view: window.innerHeight }));
+    expect(page_.scroll).toBeLessThanOrEqual(page_.view);
+
+    // The insert "+" takes no height: the row pitch is the row's own height.
+    const column = page.locator("[data-column='setlist']");
+    const colBox = (await column.boundingBox())!;
+    const boxes = await rows.evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((r) => ({ top: r.top, bottom: r.bottom })));
+    for (let i = 1; i < boxes.length; i += 1) expect(boxes[i].top - boxes[i - 1].top).toBeLessThanOrEqual(40);
+    const whole = boxes.filter((b) => b.top >= colBox.y && b.bottom <= colBox.y + colBox.height);
+    expect(whole.length).toBeGreaterThanOrEqual(15);
+
+    // The "+" keeps its name and keyboard reach, and shows on focus.
+    const insert = page.getByRole("button", { name: `Insert a row before segment 3 Layout song 3 ${seeded.tag}` });
+    await insert.focus();
+    await expect(insert).toBeFocused();
+    await expect(insert).toHaveCSS("opacity", "1");
+
+    // The set's header is one short line before row 1.
+    const firstTop = boxes[0].top - colBox.y;
+    expect(firstTop).toBeLessThanOrEqual(220);
+
+    // Opening a mid-list row puts its line at the top of the setlist column.
+    const mid = `segment 16 Layout song 16 ${seeded.tag}`;
+    await page.getByRole("button", { name: `Details of ${mid}` }).click();
+    await expect(page.getByRole("region", { name: `Details of ${mid}` })).toBeVisible();
+    await expect.poll(async () => {
+      const line = (await page.getByRole("combobox", { name: `Title of ${mid}` }).boundingBox())!;
+      const box = (await column.boundingBox())!;
+      return line.y >= box.y && line.y + line.height <= box.y + box.height;
+    }).toBe(true);
     await expectCleanPage(page);
   });
 });

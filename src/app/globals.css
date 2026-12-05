@@ -112,6 +112,20 @@ body {
   }
 }
 
+/* Below 1280 px the top bar is sticky and the window scrolls: anchors and focus stop under it. */
+@media (max-width: 79.99rem) {
+  html:has(.show-editor) {
+    scroll-padding-top: 8rem;
+  }
+}
+
+/* A hint under a field's control, set in the field column (HSA-349). */
+@media (min-width: 80rem) {
+  .editor-form-grid .editor-hint {
+    margin-left: 7.5rem;
+  }
+}
+
 /* A visible focus ring on everything that takes focus. Gold-darker has 5:1 with white. */
 :focus-visible {
   outline: 2px solid var(--color-gold-darker);
