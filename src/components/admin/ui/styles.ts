@@ -30,6 +30,24 @@ export const ERROR_CLASS = "text-small font-semibold text-danger";
 export const CHOICE_CLASS = "flex min-h-11 items-center gap-3 text-base";
 export const CHOICE_INPUT_CLASS = "size-5 shrink-0 accent-gold-darker";
 
+// Compact controls (HSA-361), for dense editors on a wide screen: 32 px tall, sized to their
+// content, never under the 24 px target of WCAG 2.2. The 44 px controls above stay the default.
+
+/** A compact text input or select: 32 px tall, as wide as its content or its own width class. */
+export const COMPACT_INPUT_CLASS =
+  "h-8 min-w-0 max-w-full rounded-control border border-muted bg-paper px-2 py-0 text-small font-normal text-ink placeholder:text-muted focus-visible:border-gold-darker disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted aria-invalid:border-danger";
+/** A compact textarea: the input's look, with its own height from `rows`. */
+export const COMPACT_TEXTAREA_CLASS =
+  "w-full min-w-0 rounded-control border border-muted bg-paper px-2 py-1 text-small font-normal text-ink placeholder:text-muted focus-visible:border-gold-darker disabled:cursor-not-allowed disabled:bg-surface aria-invalid:border-danger";
+/** A small text button ("Find work", "Clear work"): underlined words, 24 px tall. */
+export const TEXT_BUTTON_CLASS =
+  "inline-flex min-h-6 items-center rounded-control px-1 text-small font-semibold text-gold-darker underline underline-offset-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60";
+/** A compact check box or radio with its label, 24 px tall. */
+export const COMPACT_CHOICE_CLASS = "inline-flex min-h-6 items-center gap-1.5 text-small text-body";
+export const COMPACT_CHOICE_INPUT_CLASS = "size-4 shrink-0 accent-gold-darker";
+/** The label column of a compact line: 120 px, beside the control from 640 px wide. */
+export const LINE_LABEL_CLASS = "flex min-h-8 items-center text-small font-semibold text-body";
+
 export const CARD_CLASS = "min-w-0 break-words rounded-card border border-line bg-paper p-4 shadow-card";
 /** A row of a list: the table style for narrow screens. */
 export const ROW_CLASS = "min-w-0 break-words rounded-card border border-line bg-paper p-3 shadow-card";

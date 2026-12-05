@@ -53,15 +53,17 @@ test.describe("the opened row of a setlist (HSA-229)", () => {
 
     // Partial, then fragment, is one change; back to complete is none.
     const played = details.getByRole("region", { name: `How ${one} was played` });
-    await played.getByRole("combobox", { name: "Extent" }).selectOption("PARTIAL");
-    await played.getByRole("combobox", { name: "Extent" }).selectOption("FRAGMENT");
+    // Extent is a row of buttons: a radio group (HSA-361).
+    const extent = played.getByRole("radiogroup", { name: "Extent" });
+    await extent.getByRole("radio", { name: "Partial" }).check();
+    await extent.getByRole("radio", { name: "Fragment" }).check();
     await expect(chips.getByText("fragment", { exact: true })).toBeVisible();
     await expect(bar.getByText("1 unsaved change")).toBeVisible();
-    await played.getByRole("combobox", { name: "Extent" }).selectOption("COMPLETE");
+    await extent.getByRole("radio", { name: "Complete" }).check();
     await expect(bar.getByText("No unsaved changes")).toBeVisible();
     await expect(chips).toHaveCount(0);
 
-    await played.getByRole("combobox", { name: "Extent" }).selectOption("FRAGMENT");
+    await extent.getByRole("radio", { name: "Fragment" }).check();
     await played.getByRole("checkbox", { name: "Cut at the start" }).check();
     await played.getByRole("combobox", { name: "How sure it was played" }).selectOption("PROBABLE");
 
@@ -122,7 +124,7 @@ test.describe("the opened row of a setlist (HSA-229)", () => {
     const one = "segment 1";
     await page.getByRole("button", { name: `Details of ${one}` }).click();
     const details = page.getByRole("region", { name: `Details of ${one}` });
-    await expect(details.getByRole("combobox", { name: "Extent" })).toHaveCount(0);
+    await expect(details.getByRole("radiogroup", { name: "Extent" })).toHaveCount(0);
     await details.getByRole("button", { name: "It recites a work…" }).click();
     await details.getByRole("button", { name: "Find work it recites" }).click();
     await details.getByRole("textbox", { name: "Search work it recites by name" }).fill(seeded.balladTitle);
@@ -130,7 +132,7 @@ test.describe("the opened row of a setlist (HSA-229)", () => {
     await details.getByRole("button", { name: `Use ${seeded.balladTitle}` }).click();
     // The row's name now carries the work, so the details region is found again by it.
     const reciting = page.getByRole("region", { name: `Details of ${one} ${seeded.balladTitle}` });
-    await reciting.getByRole("combobox", { name: "Extent" }).selectOption("FRAGMENT");
+    await reciting.getByRole("radiogroup", { name: "Extent" }).getByRole("radio", { name: "Fragment" }).check();
     await page.getByRole("region", { name: "Unsaved changes" }).getByRole("button", { name: "Save 1 change" }).click();
     await expect
       .poll(async () => (await query<{ workId: number; delivery: string; extent: string }>(`SELECT "workId", delivery::text AS delivery, extent::text AS extent FROM segments WHERE id = $1`, [seeded.segmentId]))[0])

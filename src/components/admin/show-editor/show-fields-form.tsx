@@ -1,13 +1,15 @@
 "use client";
 
 import { RecordPicker } from "@/components/admin/record-picker";
+import { Line, LineHint } from "@/components/admin/ui/compact";
+import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS } from "@/components/admin/ui/styles";
 import { NEW_RECORD_ID, typedName } from "@/lib/records/new-records";
 import { isAbsentAt, setAbsent } from "@/lib/shows/draft-lineup";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
-import { CERTAINTY, Choices } from "./choice-select";
-import { CHOICE, CHOICE_INPUT, FIELD, INPUT, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
+import { Choices, HowSure } from "./choice-select";
+import { markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
 import { Cite } from "./cite";
-import { DateFields, FieldHint, TimeFields } from "./show-time-fields";
+import { DateFields, TimeFields } from "./show-time-fields";
 
 const STATUS = [
   ["TOOK_PLACE", "Took place"],
@@ -18,7 +20,8 @@ const STATUS = [
 
 /**
  * The show's own fields: date and time, place and its name, billed as, band, show type, status,
- * the public mark and whether Hunter performed. They write into the draft.
+ * the public mark and whether Hunter performed. They write into the draft. Each is one compact
+ * line (HSA-361): the label on the left, the control, how sure and the cite mark after it.
  */
 export function ShowFieldsForm() {
   const { doc, update, marks, showTypes } = useEditor();
@@ -27,8 +30,8 @@ export function ShowFieldsForm() {
   const set = (patch: Partial<ShowDraft>) => update((d) => ({ ...d, show: { ...d.show, fields: { ...d.show.fields, ...patch } } }));
 
   return (
-    <section aria-labelledby="show-fields" className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-3`}>
-      <h2 id="show-fields" className="text-xl font-semibold">
+    <section aria-labelledby="show-fields" className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-1 xl:px-2`}>
+      <h2 id="show-fields" className="text-lead font-semibold">
         The show
       </h2>
       <MarkWord kind={mark} />
@@ -39,6 +42,8 @@ export function ShowFieldsForm() {
         label="Place"
         value={draft.placeId === null ? null : { id: draft.placeId, label: placeLabel ?? "" }}
         emptyText="No place"
+        compact
+        after={<Cite recordKey="show" name="the show" aspect="SHOW_PLACE" />}
         onChange={(choice) => {
           if (!choice) {
             update((d) => ({ ...d, show: { ...d.show, placeNames: [], placeLabel: null, fields: { ...d.show.fields, placeId: null, placeNameId: null } } }));
@@ -59,12 +64,12 @@ export function ShowFieldsForm() {
         }}
       />
       {draft.placeId !== null ? (
-        <label className={FIELD}>
-          Place name used by this show
+        <Line label="Place name used by this show" htmlFor="show-place-name">
           <select
+            id="show-place-name"
             value={draft.placeNameId ?? ""}
             onChange={(e) => set({ placeNameId: e.target.value === "" ? null : Number(e.target.value) })}
-            className={INPUT}
+            className={COMPACT_INPUT_CLASS}
           >
             {names.map((name) => (
               <option key={name.id} value={name.id}>
@@ -72,34 +77,32 @@ export function ShowFieldsForm() {
               </option>
             ))}
           </select>
-        </label>
+        </Line>
       ) : null}
-      <Cite recordKey="show" name="the show" aspect="SHOW_PLACE" />
-      <label className={FIELD}>
-        Billed as
-        <input value={draft.billedAs} aria-describedby="show-billed-hint" onChange={(e) => set({ billedAs: e.target.value })} className={INPUT} />
-      </label>
-      <FieldHint id="show-billed-hint">What a flyer printed, if it differs</FieldHint>
-      <Cite recordKey="show" name="the show" aspect="SHOW_BILLING" context="billed as" />
+      <Line label="Billed as" htmlFor="show-billed-as" wideHint hint={<LineHint id="show-billed-hint">What a flyer printed, if it differs</LineHint>}>
+        <input id="show-billed-as" value={draft.billedAs} aria-describedby="show-billed-hint" onChange={(e) => set({ billedAs: e.target.value })} className={`${COMPACT_INPUT_CLASS} w-0 min-w-24 flex-1`} />
+        <Cite recordKey="show" name="the show" aspect="SHOW_BILLING" context="billed as" />
+      </Line>
       <RecordPicker
         kind="band"
         label="Band"
         value={draft.bandId === null ? null : { id: draft.bandId, label: bandLabel ?? "" }}
         emptyText="No band"
+        compact
         onChange={(choice) => update((d) => ({ ...d, show: { ...d.show, bandLabel: choice?.label ?? null, fields: { ...d.show.fields, bandId: choice?.id ?? null } } }))}
         // A band the save makes, with the typed name (HSA-335).
         onNew={(text) => update((d) => ({ ...d, show: { ...d.show, bandLabel: typedName(text), fields: { ...d.show.fields, bandId: NEW_RECORD_ID } } }))}
       />
-      <label className={FIELD}>
-        Show type
+      <Line label="Show type" htmlFor="show-type">
         <select
+          id="show-type"
           value={draft.showTypeId}
           onChange={(e) => {
             const id = Number(e.target.value);
             const label = showTypes.find((type) => type.id === id)?.label ?? null;
             update((d) => ({ ...d, show: { ...d.show, showTypeLabel: label, fields: { ...d.show.fields, showTypeId: id } } }));
           }}
-          className={INPUT}
+          className={COMPACT_INPUT_CLASS}
         >
           {showTypes.map((type) => (
             <option key={type.id} value={type.id}>
@@ -107,13 +110,14 @@ export function ShowFieldsForm() {
             </option>
           ))}
         </select>
-      </label>
-      <Choices label="Status" options={STATUS} value={draft.status} onChange={(status) => set({ status })} />
-      <Cite recordKey="show" name="the show" aspect="SHOW_STATUS" />
-      <label className={CHOICE}>
-        <input type="checkbox" className={CHOICE_INPUT} checked={draft.publicMark} onChange={(e) => set({ publicMark: e.target.checked })} />
-        Public: readers can see this show on the site
-      </label>
+      </Line>
+      <Choices label="Status" options={STATUS} value={draft.status} onChange={(status) => set({ status })} after={<Cite recordKey="show" name="the show" aspect="SHOW_STATUS" />} />
+      <Line label="">
+        <label className={COMPACT_CHOICE_CLASS}>
+          <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} checked={draft.publicMark} onChange={(e) => set({ publicMark: e.target.checked })} />
+          Public: readers can see this show on the site
+        </label>
+      </Line>
       <HunterFields draft={draft} set={set} />
     </section>
   );
@@ -128,22 +132,26 @@ function HunterFields({ draft, set }: { draft: ShowDraft; set: (patch: Partial<S
   if (!hunter) return <p>Did Hunter perform: the archive has no person record for Robert Hunter yet.</p>;
   const absent = isAbsentAt(doc, "show", hunter.id);
   const choose = (performed: boolean) => update((d) => setAbsent(d, "show", hunter, !performed));
+  const answers = [
+    { text: "Yes", checked: !absent, performed: true },
+    { text: "No", checked: absent, performed: false },
+  ];
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="font-semibold">Did Hunter perform?</legend>
-      <Cite recordKey="show" name="the show" aspect="SHOW_HUNTER_PERFORMED" />
-      <div className="flex flex-wrap gap-4">
-        <label className={CHOICE}>
-          <input type="radio" name="hunter-performed" className={CHOICE_INPUT} disabled={pending} checked={!absent} onChange={() => choose(true)} />
-          Yes
-        </label>
-        <label className={CHOICE}>
-          <input type="radio" name="hunter-performed" className={CHOICE_INPUT} disabled={pending} checked={absent} onChange={() => choose(false)} />
-          No
-        </label>
-      </div>
-      <p>No marks Hunter absent in the lineup for the show. The show page then says &ldquo;Hunter did not perform at this show&rdquo;, and the show is not counted in the totals.</p>
-      <Choices label="How sure about Hunter's part" options={CERTAINTY} value={draft.hunterCertainty} onChange={(hunterCertainty) => set({ hunterCertainty })} />
-    </fieldset>
+    <div role="group" aria-labelledby="hunter-performed">
+      <Line
+        label="Did Hunter perform?"
+        labelId="hunter-performed"
+        wideHint hint={<LineHint>No marks Hunter absent in the lineup for the show. The show page then says &ldquo;Hunter did not perform at this show&rdquo;, and the show is not counted in the totals.</LineHint>}
+      >
+        {answers.map((answer) => (
+          <label key={answer.text} className={COMPACT_CHOICE_CLASS}>
+            <input type="radio" name="hunter-performed" className={COMPACT_CHOICE_INPUT_CLASS} disabled={pending} checked={answer.checked} onChange={() => choose(answer.performed)} />
+            {answer.text}
+          </label>
+        ))}
+        <HowSure label="How sure about Hunter's part" value={draft.hunterCertainty} onChange={(hunterCertainty) => set({ hunterCertainty })} />
+        <Cite recordKey="show" name="the show" aspect="SHOW_HUNTER_PERFORMED" />
+      </Line>
+    </div>
   );
 }

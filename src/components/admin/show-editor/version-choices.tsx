@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { workVersionsAction } from "@/app/admin/picker-action";
 import type { DraftSegment } from "@/lib/shows/draft";
 import type { SegmentDraft } from "@/lib/shows/edit-edits";
 import type { EditChoice, EditVersion } from "@/lib/shows/edit-types";
-import { Choices } from "./choice-select";
+import { InlineChoice } from "./choice-select";
 
 /** The works whose versions the row may name: its work, and where its words and tune come from (save rule 13). */
 function worksOf(segment: DraftSegment): EditChoice[] {
@@ -23,11 +23,15 @@ function optionsOf(versions: EditVersion[], of: string, picked: EditChoice | nul
   return [["", "Not determined"], ...options];
 }
 
+/** A version select: sized to its content, at most about 220 px. */
+const VERSION_SELECT = "max-w-[13.75rem]";
+
 /**
- * The version of the words and of the tune (items 26, 60): blank means not determined. The
- * choices are the versions of the row's works, read when the works change.
+ * The version of the words and of the tune (items 26, 60), on one line: blank means not
+ * determined. The choices are the versions of the row's works, read when the works change.
+ * `after` ends the line (the cite mark).
  */
-export function VersionChoices({ segment, onChange }: { segment: DraftSegment; onChange: (patch: Partial<SegmentDraft>) => void }) {
+export function VersionChoices({ segment, onChange, after }: { segment: DraftSegment; onChange: (patch: Partial<SegmentDraft>) => void; after?: ReactNode }) {
   const works = worksOf(segment);
   const ids = works.map((work) => work.id);
   const idsKey = ids.join(",");
@@ -51,9 +55,10 @@ export function VersionChoices({ segment, onChange }: { segment: DraftSegment; o
   // A version picked before stays a choice, so the list never drops the stored value.
   const known = [...versions, ...[wordsVersion, tuneVersion].flatMap((v) => (v ? [{ id: v.id, workId: 0, label: v.label, versionOf: "" }] : []))];
   return (
-    <>
-      <Choices label="Version of the words" options={optionsOf(versions, "WORDS", wordsVersion, works)} value={wordsVersion ? String(wordsVersion.id) : ""} onChange={(v) => onChange({ wordsVersion: pick(known, v) })} />
-      <Choices label="Version of the tune" options={optionsOf(versions, "TUNE", tuneVersion, works)} value={tuneVersion ? String(tuneVersion.id) : ""} onChange={(v) => onChange({ tuneVersion: pick(known, v) })} />
-    </>
+    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+      <InlineChoice label="Version of the words" className={VERSION_SELECT} options={optionsOf(versions, "WORDS", wordsVersion, works)} value={wordsVersion ? String(wordsVersion.id) : ""} onChange={(v) => onChange({ wordsVersion: pick(known, v) })} />
+      <InlineChoice label="Version of the tune" className={VERSION_SELECT} options={optionsOf(versions, "TUNE", tuneVersion, works)} value={tuneVersion ? String(tuneVersion.id) : ""} onChange={(v) => onChange({ tuneVersion: pick(known, v) })} />
+      {after}
+    </div>
   );
 }

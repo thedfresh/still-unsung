@@ -1,8 +1,10 @@
 "use client";
 
-import { useId, useState } from "react";
+import Link from "next/link";
+import { useId, useState, type ReactNode } from "react";
 import { searchPickerAction } from "@/app/admin/picker-action";
-import { BUTTON_CLASS, ERROR_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS } from "@/components/admin/ui/styles";
+import { Line } from "@/components/admin/ui/compact";
+import { BUTTON_CLASS, ERROR_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { RecordLink } from "@/components/admin/ui/components";
 import type { PickerChoice, PickerKind } from "@/lib/data/picker";
 import { isNewRecord } from "@/lib/records/new-records";
@@ -10,6 +12,8 @@ import { adminHref } from "@/lib/record-links";
 
 const INPUT = INPUT_CLASS;
 const BUTTON = BUTTON_CLASS.secondary;
+/** The chosen record's link on a compact line: the line's text size, 24 px tall. */
+const COMPACT_LINK = "inline-flex min-h-6 items-center font-semibold text-gold-darker underline underline-offset-2 hover:text-ink";
 
 interface Props {
   kind: PickerKind;
@@ -27,15 +31,19 @@ interface Props {
    * Gets the typed name. The caller keeps the new record in its draft with a negative ID.
    */
   onNew?: (name: string) => void;
+  /**
+   * The compact look (HSA-361): one line with the label, the chosen record as its link, the small
+   * text buttons, then `after` (how sure, a cite mark). `"inline"` puts the label just before the
+   * value, not in the 120 px label column. The search opens under the line, as before.
+   */
+  compact?: boolean | "inline";
+  /** What follows the picker's controls: on the same line when compact. */
+  after?: ReactNode;
 }
 
-/**
- * Pick one record by searching its name. The search is explicit (a button or Enter), so it works
- * at phone width and with a keyboard. Each result shows its hint: a work shows its variants.
- */
-export function RecordPicker({ kind, label, value, onChange, emptyText, clearable = true, onNew }: Props) {
+/** The search box and its results. It closes (and forgets the search) through `onPick` or `onNew`. */
+function SearchPanel({ kind, label, onPick, onNew }: { kind: PickerKind; label: string; onPick: (choice: PickerChoice) => void; onNew?: (name: string) => void }) {
   const id = useId();
-  const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [results, setResults] = useState<PickerChoice[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -50,92 +58,143 @@ export function RecordPicker({ kind, label, value, onChange, emptyText, clearabl
     else setProblem(result.error.message);
   }
 
-  function pick(choice: PickerChoice | null) {
-    onChange(choice);
+  return (
+    <div className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
+      <label htmlFor={id} className={FIELD_CLASS}>
+        <span className={LABEL_CLASS}>Search {label.toLowerCase()} by name</span>
+        <input
+          id={id}
+          value={text}
+          maxLength={100}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void search();
+            }
+          }}
+          className={INPUT}
+        />
+      </label>
+      <button type="button" onClick={() => void search()} disabled={busy} aria-busy={busy || undefined} className={`${BUTTON_CLASS.primary} self-start`}>
+        {busy ? "Searching…" : "Search"}
+      </button>
+      {onNew && text.trim() !== "" ? (
+        <button type="button" onClick={() => onNew(text)} className={`${BUTTON} self-start text-left`}>
+          + new {kind}: {text.trim()}
+        </button>
+      ) : null}
+      {problem ? (
+        <p role="alert" className={ERROR_CLASS}>
+          {problem}
+        </p>
+      ) : null}
+      {results && results.length === 0 ? <p role="status">No match.</p> : null}
+      {results && results.length > 0 ? (
+        <ul className="flex flex-col gap-2">
+          {results.map((choice) => (
+            <li key={choice.id} className="min-w-0 break-words">
+              <button type="button" onClick={() => onPick(choice)} className={`${BUTTON} text-left`}>
+                Use {choice.label}
+              </button>
+              {choice.hint ? <p className={HINT_CLASS}>{choice.hint}</p> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Pick one record by searching its name. The search is explicit (a button or Enter), so it works
+ * at phone width and with a keyboard. Each result shows its hint: a work shows its variants.
+ */
+export function RecordPicker({ kind, label, value, onChange, emptyText, clearable = true, onNew, compact = false, after }: Props) {
+  const [open, setOpen] = useState(false);
+  const [round, setRound] = useState(0);
+
+  function close() {
     setOpen(false);
-    setResults(null);
-    setText("");
+    setRound((n) => n + 1);
   }
 
-  return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <p>
-        <span className="font-semibold">{label}:</span>{" "}
-        {value && isNewRecord(value.id) ? (
-          // A record the save will make has no page yet.
-          `${value.label} (new ${kind})`
-        ) : value ? (
-          // The chosen record links to its admin page (HSA-186).
-          <RecordLink href={adminHref(kind.replace(/^./, (c) => c.toUpperCase()), value.id)}>{value.label}</RecordLink>
-        ) : (
-          emptyText
-        )}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={BUTTON}>
-          {open ? `Close ${label.toLowerCase()} search` : `Find ${label.toLowerCase()}`}
+  function pick(choice: PickerChoice | null) {
+    onChange(choice);
+    close();
+  }
+
+  const href = value ? adminHref(kind.replace(/^./, (c) => c.toUpperCase()), value.id) : null;
+  const chosen =
+    value && isNewRecord(value.id) ? (
+      // A record the save will make has no page yet.
+      `${value.label} (new ${kind})`
+    ) : value && compact && href ? (
+      <Link href={href} className={COMPACT_LINK}>
+        {value.label}
+      </Link>
+    ) : value ? (
+      // The chosen record links to its admin page (HSA-186).
+      <RecordLink href={href}>{value.label}</RecordLink>
+    ) : (
+      emptyText
+    );
+  const buttonClass = compact ? TEXT_BUTTON_CLASS : BUTTON;
+  const buttons = (
+    <>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={buttonClass}>
+        {open ? `Close ${label.toLowerCase()} search` : `Find ${label.toLowerCase()}`}
+      </button>
+      {value && clearable ? (
+        <button type="button" onClick={() => pick(null)} className={buttonClass}>
+          Clear {label.toLowerCase()}
         </button>
-        {value && clearable ? (
-          <button type="button" onClick={() => pick(null)} className={BUTTON}>
-            Clear {label.toLowerCase()}
-          </button>
-        ) : null}
-      </div>
-      {open ? (
-        <div className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
-          <label htmlFor={id} className={FIELD_CLASS}>
-            <span className={LABEL_CLASS}>Search {label.toLowerCase()} by name</span>
-            <input
-              id={id}
-              value={text}
-              maxLength={100}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void search();
-                }
-              }}
-              className={INPUT}
-            />
-          </label>
-          <button type="button" onClick={() => void search()} disabled={busy} aria-busy={busy || undefined} className={`${BUTTON_CLASS.primary} self-start`}>
-            {busy ? "Searching…" : "Search"}
-          </button>
-          {onNew && text.trim() !== "" ? (
-            <button
-              type="button"
-              onClick={() => {
-                onNew(text);
-                setOpen(false);
-                setResults(null);
-                setText("");
-              }}
-              className={`${BUTTON} self-start text-left`}
-            >
-              + new {kind}: {text.trim()}
-            </button>
-          ) : null}
-          {problem ? (
-            <p role="alert" className={ERROR_CLASS}>
-              {problem}
-            </p>
-          ) : null}
-          {results && results.length === 0 ? <p role="status">No match.</p> : null}
-          {results && results.length > 0 ? (
-            <ul className="flex flex-col gap-2">
-              {results.map((choice) => (
-                <li key={choice.id} className="min-w-0 break-words">
-                  <button type="button" onClick={() => pick(choice)} className={`${BUTTON} text-left`}>
-                    Use {choice.label}
-                  </button>
-                  {choice.hint ? <p className={HINT_CLASS}>{choice.hint}</p> : null}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
       ) : null}
+    </>
+  );
+  const shown = <span className="min-w-0 break-words text-small">{chosen}</span>;
+
+  return (
+    <div className={`flex min-w-0 flex-col ${compact ? "gap-1" : "gap-2"}`}>
+      {compact === "inline" ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-small font-semibold text-body">{label}:</span>
+          {shown}
+          {buttons}
+          {after}
+        </div>
+      ) : compact ? (
+        <Line label={label}>
+          {shown}
+          {buttons}
+          {after}
+        </Line>
+      ) : (
+        <>
+          <p>
+            <span className="font-semibold">{label}:</span> {chosen}
+          </p>
+          <div className="flex flex-wrap gap-2">{buttons}</div>
+          {after}
+        </>
+      )}
+      {/* Closed with its button, the search keeps what was typed; a pick starts a fresh one. */}
+      <div hidden={!open}>
+        <SearchPanel
+          key={round}
+          kind={kind}
+          label={label}
+          onPick={pick}
+          onNew={
+            onNew
+              ? (text) => {
+                  onNew(text);
+                  close();
+                }
+              : undefined
+          }
+        />
+      </div>
     </div>
   );
 }

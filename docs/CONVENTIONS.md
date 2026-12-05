@@ -771,12 +771,22 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   The top bar holds the breadcrumb, the show's title (`adminShowName` of the labels module) and
   band, the previous and next show, the public page (a new tab) and the draft's controls.
   (test: `tests/e2e/admin-show-layout.spec.ts`)
+- **Compact controls in the show editor** (HSA-361). The show's facts and the opened row use the
+  compact parts of `src/components/admin/ui/compact.tsx` and the `COMPACT_*` classes of
+  `styles.ts`: 32 px controls sized to their content, never under the 24 px target. One fact is
+  one `Line`: the label in a column of 120 px (96 px in the left column, through `--line-label`),
+  then the control, its "how sure" (`HowSure`, a small select, muted when "Confirmed") and its
+  cite mark (dotted "cite" text). A hint is small text under the control; in the left column it
+  runs under the whole line. A record picker with `compact` is one line: its record's name is the
+  link, and "Find" and "Clear" are small text buttons. A choice of up to six options is
+  `Segmented`: a row of buttons that is a group of native radios. The other editors keep the 44 px
+  controls. (test: `tests/e2e/admin-show-layout.spec.ts`; review: R9 for the rest)
 - **The show editor's header** (S15, S18, HSA-336). `ShowNeighbours` (`show-header.tsx`, on the
   top bar) links the shows just before and after this one in the one show order (`editNeighbours` in
   `src/lib/data/shows/edit-neighbours.ts`, on `showNeighbours` of the order module), private
   shows too; at an end of the archive it says there is none. A link keeps the draft on the server
   before it opens the other show (`keep` of `useShowDraft`), and its hover says so. `ShowReference`,
-  at the top of the left column, shows the show's slug and ID, each with a copy button (`CopyButton`,
+  at the foot of the left column (HSA-361), shows the show's slug and ID, each with a copy button (`CopyButton`,
   `src/components/admin/copy-button.tsx`): the reference an agent's tools take. (test:
   `tests/db/show-order.test.ts`, `tests/db/show-editor.test.ts`,
   `tests/e2e/admin-show-header.spec.ts`)

@@ -50,8 +50,8 @@ export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData;
       <div className="show-editor flex flex-col gap-3 xl:min-h-0 xl:flex-1 xl:gap-0">
         <TopBar show={show} draft={draft} recent={recent} />
         <div className={COLUMNS_CLASS}>
-          <div className={`${COLUMN} editor-form-grid`} data-column="facts">
-            <ShowReference show={show} count={count} />
+          {/* The 300 px column has a 96 px label column and a 100 px "how sure", so a value and its how sure share a line. */}
+          <div className={`${COLUMN} editor-form-grid xl:[--how-sure:6.25rem] xl:[--line-label:6rem]`} data-column="facts">
             {draft.restored && count > 0 ? (
               <Message tone="info">
                 <p>
@@ -72,6 +72,8 @@ export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData;
               </h2>
               <ShowPanel recordKey="show" name="the show" />
             </section>
+            {/* The reference for an agent and the draft's note close the column, so the show's facts come first (HSA-361). */}
+            <ShowReference show={show} count={count} />
           </div>
           <div className={COLUMN} data-column="setlist">
             <SetsSection />

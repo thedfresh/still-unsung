@@ -106,16 +106,17 @@ function Members({ level, bandId, noun, where }: { level: LineupLevel; bandId: n
   );
 }
 
-/** A picker that adds a person as a guest of one level (the show, a set or a song). The default instruments are copied in. */
-export function GuestPicker({ level, noun }: { level: LineupLevel; noun: string }) {
+/** A picker that adds a person as a guest of one level (the show, a set or a song). The default instruments are copied in. `compact`: one line, no card (the opened row, HSA-361). */
+export function GuestPicker({ level, noun, compact = false }: { level: LineupLevel; noun: string; compact?: boolean }) {
   const { doc, update, fail } = useEditor();
   return (
-    <div className={`${SECTION_CARD} flex flex-col gap-2`}>
+    <div className={compact ? "flex flex-col" : `${SECTION_CARD} flex flex-col gap-2`}>
       <RecordPicker
         kind="person"
         label={`Person to add to the ${noun}`}
         value={null}
         emptyText="Nobody picked yet"
+        compact={compact ? "inline" : false}
         onChange={(choice) => {
           if (!choice) return;
           if (entryOfPerson(doc, level, choice.id)) return fail(`${choice.label} is already in the lineup of this ${noun}.`);

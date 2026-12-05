@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS } from "@/components/admin/ui/styles";
 import type { Choice, DateText } from "@/lib/records/edit-types";
 
 /** The plain controls of the record editors: a label above a text box, a list or a check box. */
@@ -41,10 +41,11 @@ export function SelectField({ label, value, onChange, options }: { label: string
 
 export const choiceOptions = (choices: Choice[]): Array<[string, string]> => choices.map((c) => [String(c.id), c.label]);
 
-export function CheckField({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+/** A check box with its label. `compact` is the 24 px look of a dense editor (HSA-361). */
+export function CheckField({ label, checked, onChange, compact = false }: { label: string; checked: boolean; onChange: (checked: boolean) => void; compact?: boolean }) {
   return (
-    <label className={CHOICE_CLASS}>
-      <input type="checkbox" className={CHOICE_INPUT_CLASS} checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <label className={compact ? COMPACT_CHOICE_CLASS : CHOICE_CLASS}>
+      <input type="checkbox" className={compact ? COMPACT_CHOICE_INPUT_CLASS : CHOICE_INPUT_CLASS} checked={checked} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
   );
