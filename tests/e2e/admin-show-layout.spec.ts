@@ -172,6 +172,78 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await expect(page.getByRole("button", { name: "Sign out" })).toBeInViewport();
   });
 
+  test("keeps an opened row and the show's facts compact: one line per fact, small controls, the first screen (HSA-361)", async ({ page }) => {
+    const seeded = await seedLongShow();
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    await expect(page.getByRole("article", { name: /^segment \d+ Layout song/ })).toHaveCount(ROWS);
+
+    // The show's facts down to Status are on the first screen, with no scroll.
+    const facts = page.getByRole("region", { name: "The show", exact: true });
+    const status = facts.getByRole("combobox", { name: "Status" });
+    await expect(status).toBeInViewport();
+    const statusBox = (await status.boundingBox())!;
+    expect(statusBox.y + statusBox.height).toBeLessThanOrEqual(900);
+    // How sure sits on its value's line, and a cite mark at the end of its fact's line.
+    const sameLine = async (a: import("@playwright/test").Locator, b: import("@playwright/test").Locator) => {
+      const [x, y] = [(await a.boundingBox())!, (await b.boundingBox())!];
+      expect(Math.abs(x.y + x.height / 2 - (y.y + y.height / 2))).toBeLessThanOrEqual(6);
+    };
+    await sameLine(facts.getByRole("textbox", { name: "Date", exact: true }), facts.getByRole("button", { name: "Cite the date of the show" }));
+    const time = facts.getByRole("textbox", { name: /^Scheduled time/ });
+    await time.fill("20:30");
+    await sameLine(time, facts.getByRole("combobox", { name: "How sure is the time" }));
+    await time.fill("");
+
+    // The opened row: its line, the work, the versions and a default "how" fit in 420 px.
+    const name = `segment 2 Layout song 2 ${seeded.tag}`;
+    await page.getByRole("button", { name: `Details of ${name}` }).click();
+    const details = page.getByRole("region", { name: `Details of ${name}` });
+    const how = details.getByRole("group", { name: "How", exact: true });
+    await expect(how).toBeVisible();
+    const top = (await page.getByRole("article", { name }).boundingBox())!.y;
+    const howBox = (await how.boundingBox())!;
+    expect(howBox.y + howBox.height - top).toBeLessThanOrEqual(420);
+
+    // The work's title is its link; Find work, how sure and the cite mark share its line.
+    const what = details.getByRole("region", { name: `What ${name} is` });
+    const workLink = what.getByRole("link", { name: `Layout song 2 ${seeded.tag}` });
+    await sameLine(workLink, what.getByRole("button", { name: "Find work" }));
+    await sameLine(workLink, what.getByRole("combobox", { name: "How sure of the work" }));
+    await sameLine(workLink, what.getByRole("button", { name: /^Cite which song it is/ }));
+    await sameLine(what.getByRole("button", { name: "Find words from" }), what.getByRole("button", { name: "Find tune from" }));
+    await sameLine(what.getByRole("combobox", { name: "Version of the words" }), what.getByRole("combobox", { name: "Version of the tune" }));
+
+    // Compact controls: 32 px tall and sized to their content, never under the 24 px target.
+    const sure = (await what.getByRole("combobox", { name: "How sure of the work" }).boundingBox())!;
+    expect(Math.abs(sure.height - 32)).toBeLessThanOrEqual(2);
+    expect(sure.width).toBeLessThanOrEqual(130);
+    const version = (await what.getByRole("combobox", { name: "Version of the words" }).boundingBox())!;
+    expect(version.width).toBeLessThanOrEqual(222);
+    for (const target of [what.getByRole("button", { name: "Find work" }), what.getByRole("button", { name: /^Cite which song it is/ })]) {
+      const box = (await target.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(24);
+    }
+
+    // Each choice group is a row of 32 px buttons, still a radio group with its name. Extent and
+    // the join fit one line; the six long delivery labels take two at this width.
+    const played = details.getByRole("region", { name: `How ${name} was played` });
+    for (const group of ["Delivery", "Extent", "After this row"]) {
+      const radios = played.getByRole("radiogroup", { name: group }).getByRole("radio");
+      await expect(radios.first()).toBeChecked();
+      const boxes = await radios.evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), height: r.height })));
+      for (const box of boxes) expect(Math.abs(box.height - 32)).toBeLessThanOrEqual(2);
+      if (group !== "Delivery") expect(new Set(boxes.map((box) => box.top)).size, `${group} on one line`).toBe(1);
+    }
+    // Keyboard: an arrow key moves the choice, and the focus is visible on the button.
+    const extent = played.getByRole("radiogroup", { name: "Extent" });
+    await extent.getByRole("radio", { name: "Complete" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(extent.getByRole("radio", { name: "Partial" })).toBeChecked();
+    const ring = await extent.getByRole("radio", { name: "Partial" }).evaluate((el) => getComputedStyle(el.parentElement!).outlineStyle);
+    expect(ring).toBe("solid");
+    await expectCleanPage(page);
+  });
+
   test("opens a cite form in the flow, inside its column, with its button in view, and opens the Stored facts tab", async ({ page }) => {
     const seeded = await seedLongShow();
     await page.goto(`/admin/shows/${seeded.showId}`);

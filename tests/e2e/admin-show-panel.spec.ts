@@ -96,7 +96,7 @@ test.describe("the record panel of the show editor (HSA-337)", () => {
     const bar = page.getByRole("region", { name: "Unsaved changes" });
     const extent = async (value: string) => {
       await page.getByRole("button", { name: `Details of ${seeded.row}` }).click();
-      await page.getByRole("region", { name: `How ${seeded.row} was played` }).getByRole("combobox", { name: "Extent" }).selectOption(value);
+      await page.getByRole("region", { name: `How ${seeded.row} was played` }).getByRole("radiogroup", { name: "Extent" }).locator(`input[value="${value}"]`).check();
       await bar.getByRole("button", { name: "Save 1 change" }).click();
       await expect(bar.getByText("No unsaved changes")).toBeVisible();
     };

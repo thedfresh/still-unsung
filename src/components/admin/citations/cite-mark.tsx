@@ -15,9 +15,9 @@ interface Props extends Omit<CiteProps, "aspects"> {
 }
 
 /**
- * The small "Cite" mark beside one fact (HSA-230). It is a quiet dashed outline that firms up on
- * hover or focus (a fainter mark fails the contrast check); a cited fact shows a filled mark with
- * the count, and hovering or focusing it lists the sources. A click opens the cite form under it.
+ * The small "cite" mark at the end of one fact's line (HSA-230, HSA-361). It is muted text with a
+ * dotted underline that firms up on hover or focus; a cited fact shows "cited" and the count in
+ * gold, and hovering or focusing it lists the sources. A click opens the cite form under it.
  * Escape closes the form and returns to the mark.
  */
 export function CiteMark({ aspect, context, inline = true, ...props }: Props) {
@@ -54,8 +54,8 @@ export function CiteMark({ aspect, context, inline = true, ...props }: Props) {
         aria-controls={open ? formId : undefined}
         aria-describedby={cited.length > 0 ? tipId : undefined}
         data-cited={cited.length > 0 || undefined}
-        className={`inline-flex min-h-8 items-center rounded-pill border-2 px-2 text-label font-semibold ${
-          cited.length > 0 ? "border-ink bg-ink text-paper" : "border-dashed border-muted bg-paper text-muted hover:border-solid hover:border-ink hover:text-ink focus-visible:border-solid"
+        className={`inline-flex min-h-6 items-center rounded-control px-1 text-small lowercase underline underline-offset-4 ${
+          cited.length > 0 ? "font-semibold text-gold-darker decoration-solid hover:text-ink" : "text-muted decoration-dotted decoration-2 hover:text-ink hover:decoration-solid focus-visible:text-ink"
         }`}
         onClick={() => setOpen((o) => !o)}
       >
@@ -64,7 +64,8 @@ export function CiteMark({ aspect, context, inline = true, ...props }: Props) {
       {tip}
     </>
   );
-  const FRAME = "group/mark relative inline-flex items-center self-start align-middle font-normal";
+  // 32 px tall, as a compact control, so the mark lines up at the end of its fact's line.
+  const FRAME = "group/mark relative inline-flex min-h-8 items-center self-start align-middle font-normal";
   return (
     <span
       ref={wrap}

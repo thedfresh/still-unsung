@@ -1,10 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Line, LineHint } from "@/components/admin/ui/compact";
+import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS } from "@/components/admin/ui/styles";
 import { datePreview } from "@/lib/shows/draft-show";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
-import { CERTAINTY, Choices } from "./choice-select";
-import { CHOICE, CHOICE_INPUT, FIELD, INPUT } from "./editor-context";
+import { CERTAINTY, HowSure } from "./choice-select";
 
 // When the show was: its date and its time. They write into the draft through `set`.
 
@@ -14,77 +15,84 @@ const doubtsFor = (value: string) => (value === "UNKNOWN" ? CERTAINTY.filter(([v
 
 type Patch = (patch: Partial<ShowDraft>) => void;
 
-/** The hint of a field, set in small text under its control and read with it. */
-export function FieldHint({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <p id={id} className="editor-hint text-small font-normal text-muted">
-      {children}
-    </p>
-  );
-}
+/** An input that fills what its line leaves, so the cite mark after it stays on the line. */
+const GROW = `${COMPACT_INPUT_CLASS} w-0 min-w-24 flex-1`;
 
-/** The one date box, its live preview, "as written" and the "date not certain" tick (S8). */
+/** The one date box with its cite mark, its live preview, "as written" and the "date not certain" tick with how sure (S8). */
 export function DateFields({ draft, set, cite }: { draft: ShowDraft; set: Patch; cite: ReactNode }) {
   const preview = datePreview(draft);
   const uncertain = draft.dateCertainty !== "CONFIRMED";
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="font-semibold">Date</legend>
-      {cite}
-      <label className={FIELD}>
-        Date
-        <input value={draft.date} onChange={(e) => set({ date: e.target.value })} aria-describedby="show-date-hint show-date-preview" className={`${INPUT} max-w-sm`} />
-      </label>
-      <FieldHint id="show-date-hint">1980-02-04, 1980-02, 1980, or 1980-02-04 to 1980-02-06; empty when not known</FieldHint>
-      <p id="show-date-preview" role="status" className={"error" in preview ? "text-danger" : ""}>
-        {"error" in preview ? preview.error : `On the page: ${preview.text}`}
-      </p>
-      <label className={FIELD}>
-        Date as written (optional)
-        <input value={draft.dateAsWritten} onChange={(e) => set({ dateAsWritten: e.target.value })} className={INPUT} />
-      </label>
-      <label className={CHOICE}>
-        <input type="checkbox" className={CHOICE_INPUT} checked={uncertain} onChange={(e) => set({ dateCertainty: e.target.checked ? "PROBABLE" : "CONFIRMED" })} />
-        Date not certain
-      </label>
-      {uncertain ? <Choices label="How sure is the date" options={doubtsFor(draft.dateCertainty)} value={draft.dateCertainty} onChange={(dateCertainty) => set({ dateCertainty })} /> : null}
+    <fieldset className="flex flex-col gap-1">
+      <legend className="sr-only">Date</legend>
+      <Line
+        label="Date"
+        htmlFor="show-date-box"
+        wideHint hint={
+          <>
+            <LineHint id="show-date-hint">1980-02-04, 1980-02, 1980, or 1980-02-04 to 1980-02-06; empty when not known</LineHint>
+            <p id="show-date-preview" role="status" className={`text-small ${"error" in preview ? "text-danger" : "text-body"}`}>
+              {"error" in preview ? preview.error : `On the page: ${preview.text}`}
+            </p>
+          </>
+        }
+      >
+        <input id="show-date-box"value={draft.date} onChange={(e) => set({ date: e.target.value })} aria-describedby="show-date-hint show-date-preview" className={GROW} />
+        {cite}
+      </Line>
+      <Line label="Date as written (optional)" htmlFor="show-date-written">
+        <input id="show-date-written" value={draft.dateAsWritten} onChange={(e) => set({ dateAsWritten: e.target.value })} className={`${COMPACT_INPUT_CLASS} w-full`} />
+      </Line>
+      <Line label="">
+        <label className={COMPACT_CHOICE_CLASS}>
+          <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} checked={uncertain} onChange={(e) => set({ dateCertainty: e.target.checked ? "PROBABLE" : "CONFIRMED" })} />
+          Date not certain
+        </label>
+        {uncertain ? <HowSure label="How sure is the date" options={doubtsFor(draft.dateCertainty)} value={draft.dateCertainty} onChange={(dateCertainty) => set({ dateCertainty })} /> : null}
+      </Line>
     </fieldset>
   );
 }
 
-/** The time label, the scheduled time with how sure, and the order on the date (item 95, amended). */
+/** The time label with its cite mark, the scheduled time with how sure, and the order on the date (item 95, amended). */
 export function TimeFields({ draft, set, cite }: { draft: ShowDraft; set: Patch; cite: ReactNode }) {
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="font-semibold">Time</legend>
-      {cite}
-      <label className={FIELD}>
-        Time label
-        <input value={draft.timeLabel} list="show-time-labels" aria-describedby="show-time-label-hint" onChange={(e) => set({ timeLabel: e.target.value })} className={`${INPUT} max-w-sm`} />
+    <fieldset className="flex flex-col gap-1">
+      <legend className="sr-only">Time</legend>
+      <Line label="Time label" htmlFor="show-time-label" wideHint hint={<LineHint id="show-time-label-hint">As the source states it: Afternoon, Early, Late, Midnight, or other words</LineHint>}>
+        <input id="show-time-label" value={draft.timeLabel} list="show-time-labels" aria-describedby="show-time-label-hint" onChange={(e) => set({ timeLabel: e.target.value })} className={GROW} />
         <datalist id="show-time-labels">
           {["Afternoon", "Early", "Late", "Midnight"].map((label) => (
             <option key={label} value={label} />
           ))}
         </datalist>
-      </label>
-      <FieldHint id="show-time-label-hint">As the source states it: Afternoon, Early, Late, Midnight, or other words</FieldHint>
-      <div className="flex flex-wrap gap-3">
-        <label className={FIELD}>
-          Scheduled time
-          <input value={draft.scheduledTime} inputMode="numeric" aria-describedby="show-time-hint" onChange={(e) => set({ scheduledTime: e.target.value })} className={`${INPUT} max-w-32`} />
-        </label>
-        {draft.scheduledTime.trim() !== "" ? (
-          <Choices label="How sure is the time" options={CERTAINTY} value={draft.scheduledTimeCertainty} onChange={(scheduledTimeCertainty) => set({ scheduledTimeCertainty })} />
-        ) : null}
-      </div>
-      <FieldHint id="show-time-hint">20:30; empty when not known</FieldHint>
-      <p>A page shows the time only when it is confirmed. A possible time only puts the show in order on its date.</p>
-      <label className={FIELD}>
-        Order on the date
-        <input value={draft.orderOnDate} inputMode="numeric" aria-describedby="show-order-hint" onChange={(e) => set({ orderOnDate: e.target.value })} className={`${INPUT} max-w-24`} />
-      </label>
-      <FieldHint id="show-order-hint">1, 2, 3; empty when not needed</FieldHint>
-      <p>Needed when another show on the same date has the same time, or no time. Then each show on that date needs a different number.</p>
+        {cite}
+      </Line>
+      <Line
+        label="Scheduled time"
+        htmlFor="show-time"
+        wideHint hint={
+          <>
+            <LineHint id="show-time-hint">20:30; empty when not known</LineHint>
+            <LineHint>A page shows the time only when it is confirmed. A possible time only puts the show in order on its date.</LineHint>
+          </>
+        }
+      >
+        <input id="show-time" value={draft.scheduledTime} inputMode="numeric" aria-describedby="show-time-hint" onChange={(e) => set({ scheduledTime: e.target.value })} className={`${COMPACT_INPUT_CLASS} w-14`} />
+        {draft.scheduledTime.trim() !== "" ? <HowSure label="How sure is the time" value={draft.scheduledTimeCertainty} onChange={(scheduledTimeCertainty) => set({ scheduledTimeCertainty })} /> : null}
+      </Line>
+      <Line
+        label="Order on the date"
+        htmlFor="show-order"
+        wideHint hint={
+          <>
+            <LineHint id="show-order-hint">1, 2, 3; empty when not needed</LineHint>
+            <LineHint>Needed when another show on the same date has the same time, or no time. Then each show on that date needs a different number.</LineHint>
+          </>
+        }
+      >
+        <input id="show-order" value={draft.orderOnDate} inputMode="numeric" aria-describedby="show-order-hint" onChange={(e) => set({ orderOnDate: e.target.value })} className={`${COMPACT_INPUT_CLASS} w-12`} />
+      </Line>
     </fieldset>
   );
 }
