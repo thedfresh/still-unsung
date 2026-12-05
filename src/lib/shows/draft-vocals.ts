@@ -76,12 +76,16 @@ export function setLead(doc: DraftDoc, segmentKey: string, person: { id: number;
   const lead = leadOf(segment);
   if (!person) return lead ? removeVocal(doc, segmentKey, lead.key) : doc;
   if (lead && lead.personId === person.id) return doc;
+  // A stored lead of this person that the user took away, then chose again: it comes back with
+  // its notes. Any live lead (a new entry, or another stored one) goes in its place.
+  const taken = (segment.vocals ?? []).find((vocal) => vocal.role === "LEAD" && vocal.removed && vocal.personId === person.id);
+  if (taken) {
+    const without = lead ? removeVocal(doc, segmentKey, lead.key) : doc;
+    return withVocals(without, segmentKey, (vocals) => vocals.map((vocal) => (vocal.key === taken.key ? { ...vocal, removed: false } : vocal)));
+  }
   if (lead && lead.id !== null) return addVocal(removeVocal(doc, segmentKey, lead.key), segmentKey, person, "LEAD");
   if (lead) return withVocals(doc, segmentKey, (vocals) => vocals.map((vocal) => (vocal.key === lead.key ? { ...vocal, personId: person.id, personLabel: person.label } : vocal)));
-  // A stored lead the user took away, then chose again: the entry comes back with its notes.
-  const taken = (segment.vocals ?? []).find((vocal) => vocal.role === "LEAD" && vocal.removed && vocal.personId === person.id);
-  if (!taken) return addVocal(doc, segmentKey, person, "LEAD");
-  return withVocals(doc, segmentKey, (vocals) => vocals.map((vocal) => (vocal.key === taken.key ? { ...vocal, removed: false } : vocal)));
+  return addVocal(doc, segmentKey, person, "LEAD");
 }
 
 // --- Changes ---
@@ -118,7 +122,7 @@ export function vocalChanges(base: DraftDoc, work: DraftDoc, placeOf: SegmentPla
       if (!old) continue;
       if (vocal.removed) {
         // The entry's citations, notes and mentions go with it (HSA-352).
-        out.push(rowRemoval(base, vocal.key, title, { field: "Person", before: nameOf(old), after: null }, { type: "VocalEntry", id: vocal.id, rev: old.rev }));
+        out.push(rowRemoval(base, vocal.key, title, { field: "Person", before: nameOf(old), after: null }, { type: "VocalEntry", id: vocal.id, rev: old.rev }, work));
         continue;
       }
       const fields: Record<string, unknown> = {};

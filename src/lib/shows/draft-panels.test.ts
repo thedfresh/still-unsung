@@ -361,6 +361,22 @@ describe("the record panel of the show, a set and a segment", () => {
       expect(change.lines).toContainEqual({ field: "Also deleted", before: "1 note", after: null });
     });
 
+    it("says 'Also unlinked' for a note shared with another record, and does not delete the note", () => {
+      const shared: PanelNote = { ...storedNote(8, "Shared."), noteId: 300, elsewhere: ["the show"] };
+      const base = entries({ "vo-60": { ...panel(60, [shared, storedNote(9, "Own.")]), mentions: [] } });
+      const [change] = build(base, removeVocal(base, "seg-30", "vo-60"));
+      expect(change.lines).toContainEqual({ field: "Also deleted", before: "1 note", after: null });
+      expect(change.lines).toContainEqual({ field: "Also unlinked", before: "1 note, shared with another record", after: null });
+      expect(change.edits).toEqual([{ op: "delete", type: "VocalEntry", id: 60, rev: 1, withParts: true }]);
+    });
+
+    it("says that a note added in the draft to a removed entry is not saved", () => {
+      const base = entries();
+      const work = removeVocal(withNote(base, "vo-60", "Draft remark."), "seg-30", "vo-60");
+      const [change] = build(base, work);
+      expect(change.lines).toContainEqual({ field: "Not saved", before: "1 note added in this draft", after: null });
+    });
+
     it("a note the show shares with a deleted entry goes once, with both changes saved together", () => {
       const shared = (attachmentId: number): PanelNote => ({ ...storedNote(attachmentId, "Shared."), noteId: 300, elsewhere: ["the other one"] });
       const base = entries({ show: panel(1, [shared(5)]), "lu-50": panel(50, [shared(6)]) });

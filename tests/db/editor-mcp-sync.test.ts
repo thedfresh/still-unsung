@@ -317,6 +317,27 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     expect((await getShowEditData(showId))!.panels[key].citations.map((c) => c.aspect)).toEqual(["SEGMENT_VOCALS"]);
   });
 
+  it("deleting an entry unlinks a note it shares with another record, and the note stays (HSA-352)", async () => {
+    const showId = await addShow({ slug: "1984-08-13", year: 1984, month: 8, day: 13 });
+    const guest = (await db.person.create({ data: { id: await entity("PERSON"), key: "invented-guest-4", name: "Invented Guest" } })).id;
+    const lineupId = (await db.lineupEntry.create({ data: { id: await entity("LINEUP_ENTRY"), showId, personId: guest } })).id;
+    await apply([
+      { op: "create", type: "Note", ref: "n", fields: { body: "A shared remark." } },
+      { op: "create", type: "NoteAttachment", fields: { noteId: { ref: "n" }, entityId: lineupId } },
+      { op: "create", type: "NoteAttachment", fields: { noteId: { ref: "n" }, entityId: showId } },
+    ]);
+    const data = (await getShowEditData(showId))!;
+    const doc = draftOfData(data);
+    const [removal] = buildChanges(doc, removeEntry(doc, "show", `lu-${lineupId}`), data.setTypes);
+    expect(removal.lines).toContainEqual({ field: "Also unlinked", before: "1 note, shared with another record", after: null });
+    expect(removal.lines.some((l) => l.field === "Also deleted")).toBe(false);
+    await apply(removal.edits as unknown as Edit[]);
+    expect(await db.lineupEntry.count({ where: { id: lineupId } })).toBe(0);
+    expect(await db.noteAttachment.count({ where: { entityId: lineupId } })).toBe(0);
+    expect(await db.note.count({ where: { body: "A shared remark." } })).toBe(1);
+    expect(await db.noteAttachment.count({ where: { entityId: showId } })).toBe(1);
+  });
+
   it("trims names, titles, note text and a portion note; a blank display name is none", async () => {
     await apply([
       { op: "create", type: "Band", fields: { name: "  Invented Band  ", displayName: "   " } },

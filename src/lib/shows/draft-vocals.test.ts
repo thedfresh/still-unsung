@@ -90,6 +90,20 @@ describe("the vocal entries of a song in the draft", () => {
     expect(build(base, removeVocal(backing, SEG, "vo-new1"))).toEqual([]);
   });
 
+  it("picking another lead and then the stored one again is no change (HSA-352)", () => {
+    const base = draftOfData(show({ vocals: [{ id: 5, rev: 2, personId: 8, personName: "Sue Singer", role: "LEAD" }] }));
+    const [sue, gus, pat] = [{ id: 8, label: "Sue Singer" }, { id: 9, label: "Gus Guest" }, { id: 7, label: "Pat Harmony" }];
+    expect(build(base, setLead(setLead(base, SEG, gus), SEG, sue))).toEqual([]);
+    expect(build(base, setLead(setLead(setLead(setLead(base, SEG, gus), SEG, pat), SEG, sue), SEG, sue))).toEqual([]);
+    const back = setLead(setLead(setLead(base, SEG, gus), SEG, pat), SEG, sue);
+    expect(build(base, back)).toEqual([]);
+    expect(back.sets[0].segments[0].vocals).toHaveLength(1);
+    // Another person at the end: still one removal and one creation.
+    const other = build(base, setLead(setLead(base, SEG, gus), SEG, pat));
+    expect(other.map((c) => c.kind).sort()).toEqual(["new", "removed"]);
+    expect(other.find((c) => c.kind === "new")).toMatchObject({ edits: [{ fields: { personId: 7 } }] });
+  });
+
   it("writes a segment's own guest with the segment's ID", () => {
     const base = open();
     const [entry] = build(base, addGuest(base, SEG, { id: 9, label: "Gus Guest" }, []));

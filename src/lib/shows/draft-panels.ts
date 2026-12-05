@@ -100,14 +100,18 @@ const counted = (n: number, one: string, many: string) => (n === 0 ? [] : [`${n}
  * record. The base panel holds every stored row, also one the draft removed: "Also deleted" counts
  * them. `line` names the entry; `remove` is the entry's delete.
  */
-export function rowRemoval(base: DraftDoc, key: string, title: string, line: Change["lines"][number], remove: { type: string; id: number; rev: number }): Change {
+export function rowRemoval(base: DraftDoc, key: string, title: string, line: Change["lines"][number], remove: { type: string; id: number; rev: number }, work?: DraftDoc): Change {
   const panel = base.panels[key];
+  // Notes, mentions and citations the user added in the draft, to an entry that now goes: not saved.
+  const draft = work?.panels[key];
+  const dropped = draft ? [...counted(draft.notes.filter((n) => n.noteId === null && !n.removed).length, "note", "notes"), ...counted(draft.mentions.filter((m) => m.id === null && !m.removed).length, "mention", "mentions"), ...counted(draft.citations.filter((c) => c.id === null && !c.removed).length, "citation", "citations")] : [];
   // A note shared with another record is not deleted: only its link to this entry goes.
   const shared = panel?.notes.filter((n) => n.elsewhere.length > 0).length ?? 0;
   const parts = panel ? [...counted(panel.citations.length, "citation", "citations"), ...counted(panel.notes.length - shared, "note", "notes"), ...counted(panel.mentions.length, "mention", "mentions")] : [];
   const also = [
     ...(parts.length === 0 ? [] : [{ field: "Also deleted", before: parts.join(", "), after: null }]),
     ...(shared === 0 ? [] : [{ field: "Also unlinked", before: `${counted(shared, "note", "notes")[0]}, shared with another record`, after: null }]),
+    ...(dropped.length === 0 ? [] : [{ field: "Not saved", before: `${dropped.join(", ")} added in this draft`, after: null }]),
   ];
   const edit: Edit = { op: "delete", ...remove, withParts: true };
   return { key, kind: "removed", title, lines: [line, ...also], edits: [edit], needs: [] };
