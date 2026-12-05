@@ -32,6 +32,8 @@ export interface EditSegment {
   lineup: EditLineupEntry[];
   /** The vocal entries of the whole song: no passage and no scope note. Others are not edited here. */
   vocals: EditVocal[];
+  /** The vocal entries of part of the song: a passage or a scope note. The lyrics screen edits them; this editor does not. */
+  partVocals: EditVocal[];
   lyrics: SegmentLyrics;
   /** Every record that hangs from the segment. A delete of the segment deletes them too. */
   attached: EditAttached[];
@@ -120,6 +122,8 @@ export interface EditVocal {
   personName: string | null;
   /** LEAD, HARMONY or BACKING. */
   role: string;
+  /** For an entry of part of the song only: the passage label, else the scope note. */
+  scope?: string;
 }
 
 export interface EditSet {
@@ -144,6 +148,9 @@ export interface EditBillEntry {
   position: number;
   role: string;
   certainty: string;
+  /** The act: a band or a person, by ID. */
+  actBandId: number | null;
+  actPersonId: number | null;
   /** The act's name. */
   actName: string;
   /** The admin page of the act (a band or a person), or null. */

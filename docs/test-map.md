@@ -419,6 +419,7 @@ so that the copy detector finds no new copy.
 | 3.5-e | `find_source` finds a source by title, other name, key or Zotero key; a key matches whole (item 42). | `tests/db/mcp-find-and-list.test.ts` → "find_source finds a source by title, other name, key and Zotero key, and a key matches whole" | db |
 | 3.5-f | `list_changes` lists applied changes newest first, marks an undone change and an undo, and lists the open previews apart. | `tests/db/mcp-find-and-list.test.ts` → "lists applied changes newest first, marks an undone one and the undo, and lists open previews apart" | db |
 | 3.5-g | The server offers `preview_undo`, `find_work`, `find_source` and `list_changes`, and no tool named `undo`. | `tests/e2e/agent-mcp.spec.ts` → "tells a new client to read the import rules, serves them, and shows an edit at once" | e2e |
+| 3.5-h | `get_record` on a show gives its bill, its lineup entries, its vocal entries and its mentions, each with the `id` and `rev` an update or delete takes, read through the show editor's read (HSA-345). | `tests/db/mcp-show-parts.test.ts` → "reads a show's bill, lineup, vocals and mentions, and updates and deletes one of each through the apply" | db |
 
 ## 3.6 Bulk replay
 

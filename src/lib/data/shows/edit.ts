@@ -63,6 +63,8 @@ function billEntryOf(entry: {
     position: entry.position,
     role: entry.role,
     certainty: entry.certainty,
+    actBandId: entry.actBandId,
+    actPersonId: entry.actPersonId,
     actName: entry.actBand?.name ?? entry.actPerson?.name ?? "Unnamed act",
     actHref: entry.actBandId !== null ? adminHref("Band", entry.actBandId) : entry.actPersonId !== null ? adminHref("Person", entry.actPersonId) : null,
   };
