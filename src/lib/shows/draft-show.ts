@@ -1,5 +1,6 @@
 import { publicMarkField } from "@/lib/data/visibility/filters";
 import { publicDate } from "@/lib/data/wording/dates";
+import { orderOnDateProblem } from "@/lib/dates/validity";
 import { dateTextOf, parseDateText, parsePartialDate, type DateSpan } from "@/lib/partial-date";
 import { isNewRecord, newRecordChangeKey, newRecordEdits, placeNameValue, recordValue, type NewRecordKind } from "@/lib/records/new-records";
 import type { Change, DraftDoc, DraftShow } from "./draft";
@@ -30,8 +31,9 @@ export function parseClock(text: string): { ok: true; time: string | null } | { 
 function parseOrder(text: string): { ok: true; order: number | null } | { ok: false; error: string } {
   const value = text.trim();
   if (value === "") return { ok: true, order: null };
-  if (!/^\d{1,4}$/.test(value) || Number(value) < 1) return { ok: false, error: "Give the order on the date as a whole number from 1, or leave it empty." };
-  return { ok: true, order: Number(value) };
+  // The save holds the same check (rule 26): one function decides for both.
+  const problem = orderOnDateProblem(/^\d+$/.test(value) ? Number(value) : NaN);
+  return problem === null ? { ok: true, order: Number(value) } : { ok: false, error: problem };
 }
 
 /** How the date box will read on the show's page (`publicDate`), or what is wrong with it. */

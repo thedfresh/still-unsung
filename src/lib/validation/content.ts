@@ -4,6 +4,7 @@ import { AGENT_FORBIDDEN_FIELDS, isUpdatable, MODEL, modelInfo, SYSTEM_FIELDS, w
 import { followsSlugRule } from "@/lib/data/addresses/slugs";
 import type { FieldInfo } from "@/lib/content-model-types";
 import { isMergeable } from "@/lib/compound/kinds";
+import { isTrimmedText } from "@/lib/records/stored-text";
 import { AppError } from "@/lib/errors";
 
 /**
@@ -78,6 +79,13 @@ function sourceTextSchema(name: string, info: FieldInfo): z.ZodType | null {
   return null;
 }
 
+/** A name, title or note text, trimmed (`isTrimmedText`); a blank that may be empty is none. */
+function trimmedText(info: FieldInfo): z.ZodType {
+  const text = z.string().trim().max(info.maxLength ?? 20000);
+  // A required name, title or note text is never stored blank: "   " is refused, not kept as "".
+  return info.required ? text.min(1, "This cannot be blank.") : text.transform((value) => (value === "" ? null : value));
+}
+
 /** A guide page body may hold long text: the import rules page needs more than the default cap. */
 const GUIDE_BODY_MAX = 100_000;
 
@@ -88,6 +96,7 @@ function fieldSchema(type: string, name: string, info: FieldInfo, forCreate: boo
     (longGuideBody && z.string().max(GUIDE_BODY_MAX)) ||
     // A person needs a real name: the save makes a new person's key from it (item 152).
     (type === "Person" && name === "name" && z.string().trim().min(1, "Give a name.").max(info.maxLength ?? 20000)) ||
+    (info.type === "String" && !info.list && isTrimmedText(type, name) && trimmedText(info)) ||
     scalarSchema(name, info);
   if (info.list) schema = z.array(schema).max(100);
   if (info.fk) schema = z.union([schema, refSchema]);

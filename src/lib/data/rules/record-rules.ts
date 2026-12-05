@@ -7,11 +7,14 @@ import { ASPECT_KINDS, aspectRefusal } from "../../citations/aspects.ts";
 // The partial-date range rule; a relative path, for the same reason.
 // eslint-disable-next-line no-restricted-imports
 import { datePartsOf, endDatePartsOf, endFollowsStart } from "../../order/date-range.ts";
+// The date validity check the editors' date boxes use; a relative path, for the same reason.
+// eslint-disable-next-line no-restricted-imports
+import { dateSpanProblem, orderOnDateProblem } from "../../dates/validity.ts";
 import type { CitationAspect } from "@/generated/prisma/client";
 import type { DateRangeParts } from "@/lib/people/appearances";
-import { idsIn, listWords, whereIn, type Check, type RuleDb, type Violation } from "./types.ts";
+import { idsIn, listWords, whereIn, type Check, type RuleDb, type Scope, type Violation } from "./types.ts";
 
-/** The rules of architecture 3.2 on places, notes, sources, entity rows, citations and date ranges: 2, 19, 20, 22, 24 and 25. */
+/** The rules of architecture 3.2 on places, notes, sources, entity rows, citations and dates: 2, 19, 20, 22, 24, 25 and 26. */
 
 /** "LINEUP_ENTRY" → "lineupEntry": the entity's relation to its record, and the record's delegate. */
 function relationOf(kind: string): string {
@@ -96,7 +99,23 @@ export const DATE_RANGE_TYPES = {
 
 const RANGE_FIELDS = { id: true, dateYear: true, dateMonth: true, dateDay: true, dateEndYear: true, dateEndMonth: true, dateEndDay: true } as const;
 
-type RangeRow = DateRangeParts & { id: number };
+type RangeRow = DateRangeParts & { id: number; orderOnDate?: number | null };
+
+/**
+ * The dated records a rule reads, type by type: the records the save wrote (never one an edit
+ * only points at, so a stored oddity blocks only a save that writes it), or every one for the
+ * report. `where` narrows the rows of each type; `extra` adds fields of one type to the read.
+ */
+async function datedRows(db: RuleDb, scope: Scope, where: (type: string) => object, extra: Partial<Record<string, object>> = {}): Promise<Array<[string, RangeRow[]]>> {
+  const out: Array<[string, RangeRow[]]> = [];
+  for (const [type, delegate] of Object.entries(DATE_RANGE_TYPES)) {
+    const ids = idsIn(scope, type, "edited");
+    if (ids !== "all" && ids.length === 0) continue;
+    const table = db[delegate] as unknown as { findMany(args: object): Promise<RangeRow[]> };
+    out.push([type, await table.findMany({ where: { ...whereIn("id", ids), ...where(type) }, select: { ...RANGE_FIELDS, ...extra[type] } })]);
+  }
+  return out;
+}
 
 /**
  * Rule 25 (HSA-338): a record's date range ends after its whole start is over (`endFollowsStart`).
@@ -105,11 +124,7 @@ type RangeRow = DateRangeParts & { id: number };
  */
 export const dateRangeOrder: Check = async (db, scope) => {
   const out: Violation[] = [];
-  for (const [type, delegate] of Object.entries(DATE_RANGE_TYPES)) {
-    const ids = idsIn(scope, type, "edited");
-    if (ids !== "all" && ids.length === 0) continue;
-    const table = db[delegate] as unknown as { findMany(args: object): Promise<RangeRow[]> };
-    const rows = await table.findMany({ where: { ...whereIn("id", ids), dateYear: { not: null }, dateEndYear: { not: null } }, select: RANGE_FIELDS });
+  for (const [type, rows] of await datedRows(db, scope, () => ({ dateYear: { not: null }, dateEndYear: { not: null } }))) {
     for (const row of rows) {
       if (endFollowsStart(datePartsOf(row), endDatePartsOf(row))) continue;
       out.push({
@@ -117,6 +132,35 @@ export const dateRangeOrder: Check = async (db, scope) => {
         record: `${type} ${row.id}`,
         message: `${type} ${row.id} has a date range whose end does not come after its start: give an end after the whole start, or clear the end.`,
       });
+    }
+  }
+  return out;
+};
+
+/**
+ * The report reads only rows with a date part set, or a show's order on the date: a row with
+ * neither has nothing to check. A save reads every record it wrote.
+ */
+function hasDate(type: string): object {
+  const fields = ["dateYear", "dateMonth", "dateDay", "dateEndYear", "dateEndMonth", "dateEndDay", ...(type === "Show" ? ["orderOnDate"] : [])];
+  return { OR: fields.map((field) => ({ [field]: { not: null } })) };
+}
+
+/**
+ * Rule 26 (HSA-344): a record's date is a real date, as the editors' date boxes check it
+ * (`dateSpanProblem`, `orderOnDateProblem`): a real calendar day, a month only with a year, a day
+ * only with a month, a year from 1, and a show's order on the date from 1. An end with no start is allowed.
+ */
+export const dateValidity: Check = async (db, scope) => {
+  const out: Violation[] = [];
+  const dated = await datedRows(db, scope, (type) => (scope === "all" ? hasDate(type) : {}), { Show: { orderOnDate: true } });
+  for (const [type, rows] of dated) {
+    for (const row of rows) {
+      const record = `${type} ${row.id}`;
+      const date = dateSpanProblem(datePartsOf(row), endDatePartsOf(row));
+      if (date) out.push({ rule: 26, record, message: `${record} has ${date.side === "start" ? "a date" : "a range end"} that does not exist. ${date.words}` });
+      const order = orderOnDateProblem(row.orderOnDate ?? null);
+      if (order) out.push({ rule: 26, record, message: `${record} has an order on the date that is not allowed. ${order}` });
     }
   }
   return out;

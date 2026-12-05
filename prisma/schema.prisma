@@ -839,7 +839,8 @@ model Band {
 
   name         String
   displayName  String?
-  isHunterBand Boolean @default(true)
+  /// A new band is not one of Hunter's own bands unless it says so (HSA-344): show counting reads it.
+  isHunterBand Boolean @default(false)
 
   slug      String?  @unique
   legacyId  String?
