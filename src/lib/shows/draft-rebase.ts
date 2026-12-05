@@ -46,7 +46,8 @@ export function rebaseAfterSave(
     pair(savedNew("lu"), createdSince(allLineup(stored), allLineup(oldBase))) &&
     pair(savedNew("vo"), createdSince(allVocals(stored), allVocals(oldBase))) &&
     pair(savedNew("note"), created.notes) &&
-    pair(savedNew("ref"), created.mentions);
+    pair(savedNew("ref"), created.mentions) &&
+    pair(savedNew("cite"), created.citations);
   if (!matches) return null;
 
   const remap = (key: string | null) => (key === null ? null : (map.get(key) ?? key));

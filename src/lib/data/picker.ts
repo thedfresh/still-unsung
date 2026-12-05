@@ -5,7 +5,7 @@ import { sortByName } from "@/lib/order/names";
 import type { EditChoice, EditVersion } from "@/lib/shows/edit-types";
 import { versionLabel } from "./shows/edit-segments";
 
-export const PICKER_KINDS = ["work", "place", "band", "person"] as const;
+export const PICKER_KINDS = ["work", "place", "band", "person", "source"] as const;
 export type PickerKind = (typeof PICKER_KINDS)[number];
 
 /** One result of a record search, for a picker. */
@@ -52,11 +52,13 @@ function hitsByName(db: PrismaClient, kind: NameKind, text: string, limit: numbe
 
 /**
  * Search records by name for a picker (works by title or other name; places by any name; bands
- * and people by name). At most 15 results, the first in the one name sort. The caller has already
+ * and people by name; sources by title or other name). At most 15 results, the first in the one name sort. The caller has already
  * checked the sign-in.
  */
 export async function searchPicker(kind: PickerKind, q: string, db: PrismaClient = getPrisma()): Promise<PickerChoice[]> {
   const hits = await hitsByName(db, kind, q, LIMIT);
+  // A source's label is its title, as the search reads it (HSA-230: the cite form finds a source).
+  if (kind === "source") return hits.map((hit) => ({ id: hit.id, label: hit.label, hint: null }));
   const ids = hits.map((hit) => hit.id);
   if (kind === "work") {
     const titles = new Map(hits.map((hit) => [hit.id, hit.label]));

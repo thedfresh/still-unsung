@@ -2,6 +2,8 @@
 
 import { createContext, useContext } from "react";
 import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
+import type { RecentEvidence } from "@/lib/data/changes/admin-save";
+import type { EvidenceChoice } from "@/lib/evidence-choice";
 import type { PanelFacts } from "@/lib/records/record-panel";
 import type { ChangeKind, DraftDoc } from "@/lib/shows/draft";
 import type { EditChoice, EditLineupBand } from "@/lib/shows/edit-types";
@@ -26,6 +28,10 @@ export interface EditorApi {
   panelFacts: Record<string, PanelFacts>;
   /** The kinds a mention can have. */
   referenceKinds: EditChoice[];
+  /** The evidence the draft names: a new citation's default support (HSA-230). */
+  evidence: EvidenceChoice;
+  /** The user's recent evidence choices, so a recent choice can be named in words. */
+  recentEvidence: RecentEvidence[];
   /** Keep the draft on the server now, before the editor leaves the page. */
   leave: () => void;
   /** True while the draft has unsaved changes: an undo from a panel waits until they are saved or discarded. */

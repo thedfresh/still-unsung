@@ -8,6 +8,7 @@ import { newPersonNamed } from "@/lib/people/new-person";
 import { newPeopleInDraft } from "@/lib/shows/draft-lineup";
 import { addBill, canMove, moveBill, patchBill, removeBill } from "@/lib/shows/draft-ops";
 import { CERTAINTY, Choices } from "./choice-select";
+import { Cite } from "./cite";
 import { BUTTON, markClass, MarkWord, PRIMARY, SECTION_CARD, useEditor } from "./editor-context";
 
 const ROLES = [
@@ -72,6 +73,7 @@ export function BillSection() {
       <h2 id="bill" className="text-xl font-semibold">
         The bill
       </h2>
+      <Cite recordKey="show" name="the show" aspect="SHOW_BILLING" context="the bill" />
       {doc.bill.length === 0 ? (
         <p>No acts on the bill.</p>
       ) : (

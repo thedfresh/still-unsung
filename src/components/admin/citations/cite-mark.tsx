@@ -1,0 +1,71 @@
+"use client";
+
+import { useId, useRef, useState } from "react";
+import { useCloseOutside } from "@/components/admin/ui/use-close-outside";
+import { citationLine, citationsOf, factWords } from "@/lib/citations/cite";
+import { CiteForm, type CiteProps } from "./cite-form";
+
+interface Props extends Omit<CiteProps, "aspects"> {
+  /** The fact the mark cites. */
+  aspect: string;
+  /** Words that tell two marks of the same fact apart: "the bill", "billed as". */
+  context?: string;
+}
+
+/**
+ * The small "Cite" mark beside one fact (HSA-230). It is a quiet dashed outline that firms up on
+ * hover or focus (a fainter mark fails the contrast check); a cited fact shows a filled mark with
+ * the count, and hovering or focusing it lists the sources. A click opens the cite form under it.
+ * Escape closes the form and returns to the mark.
+ */
+export function CiteMark({ aspect, context, ...props }: Props) {
+  const [open, setOpen] = useState(false);
+  const tipId = useId();
+  const formId = useId();
+  const wrap = useRef<HTMLSpanElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const cited = citationsOf(props.citations ?? [], aspect);
+  const what = `${factWords(aspect)} of ${props.name}${context ? ` (${context})` : ""}`;
+
+  useCloseOutside(wrap, open, setOpen);
+
+  return (
+    <span
+      ref={wrap}
+      className="group relative inline-flex items-center self-start align-middle font-normal"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !open) return;
+        event.preventDefault();
+        setOpen(false);
+        button.current?.focus();
+      }}
+    >
+      <button
+        ref={button}
+        type="button"
+        // The name starts with the visible text: "Cite the date of the show", "Cited 2: the date of the show".
+        aria-label={cited.length > 0 ? `Cited ${cited.length}: ${what}` : `Cite ${what}`}
+        aria-expanded={open}
+        aria-controls={open ? formId : undefined}
+        aria-describedby={cited.length > 0 ? tipId : undefined}
+        data-cited={cited.length > 0 || undefined}
+        className={`inline-flex min-h-8 items-center rounded-pill border-2 px-2 text-label font-semibold ${
+          cited.length > 0 ? "border-ink bg-ink text-paper" : "border-dashed border-muted bg-paper text-muted hover:border-solid hover:border-ink hover:text-ink focus-visible:border-solid"
+        }`}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {cited.length > 0 ? `Cited ${cited.length}` : "Cite"}
+      </button>
+      {cited.length > 0 ? (
+        <span id={tipId} role="tooltip" className="absolute top-full left-0 z-30 mt-1 hidden w-max max-w-sm rounded-control border-2 border-ink bg-paper p-2 text-small text-body shadow-card group-hover:block group-has-[button:focus-visible]:block">
+          {`Sources of ${what}: ${cited.map(citationLine).join("; ")}`}
+        </span>
+      ) : null}
+      {open ? (
+        <span id={formId} className="absolute top-full left-0 z-40 mt-1 block w-[28rem] max-w-[90vw] rounded-card border-2 border-ink bg-paper p-3 text-base shadow-card">
+          <CiteForm {...props} aspects={[aspect]} />
+        </span>
+      ) : null}
+    </span>
+  );
+}
