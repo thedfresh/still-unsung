@@ -84,6 +84,18 @@ export function publicDate(date: DateParts): PublicDate {
   return { text, iso: confirmed && !end ? isoOf(date.dateYear, date.dateMonth, date.dateDay) : null };
 }
 
+/**
+ * A show date for a heading (round 3): the ISO form as far as it is known, with a range's end and
+ * the doubt in words, as `publicDate` gives them: "1983-02-22", "1983-02 (possible)",
+ * "1983-02-20 to 1983-02-22". With no year, the words of `publicDate`.
+ */
+export function headingDate(date: DateParts): string {
+  const start = isoOf(date.dateYear, date.dateMonth, date.dateDay);
+  if (start === null) return publicDate(date).text;
+  const end = isoOf(date.dateEndYear, date.dateEndMonth, date.dateEndDay);
+  return `${end ? `${start} to ${end}` : start}${certaintyNote(date.dateCertainty)}`;
+}
+
 /** The date in the quotable `YYYY-MM-DD` form, as far as it is known. */
 export function isoDateText(date: Parts): string | null {
   return isoOf(date.dateYear, date.dateMonth, date.dateDay);

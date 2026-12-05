@@ -1,4 +1,6 @@
+import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it } from "vitest";
+import { proxy } from "@/proxy";
 import { resolve } from "@/lib/data/addresses";
 import { applyAdminPreview, saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { addUser } from "@/lib/data/users";
@@ -102,6 +104,20 @@ describe("resolve: the old site's other addresses", () => {
     for (const [path, to] of Object.entries(lists)) expect(await resolve(path, db), path).toEqual({ type: "redirect", status: 301, to });
     expect(await resolve("/beta", db)).toEqual({ type: "redirect", status: 301, to: "/" });
     expect(await resolve("/design", db)).toEqual({ type: "gone" });
+  });
+});
+
+describe("the proxy: the show page's views (HSA-381)", () => {
+  it("answers ?view=details with one 301 to ?view=complete, and lets ?view=complete and ?view=sources through", async () => {
+    await makeShow("1981-03-04-test", 1981, 3, 4);
+    const details = await proxy(new NextRequest("http://localhost/shows/1981-03-04-test?view=details"));
+    expect(details.status).toBe(301);
+    expect(details.headers.get("location")).toBe("http://localhost/shows/1981-03-04-test?view=complete");
+    for (const view of ["complete", "sources"]) {
+      const answer = await proxy(new NextRequest(`http://localhost/shows/1981-03-04-test?view=${view}`));
+      expect(answer.headers.get("location"), view).toBeNull();
+      expect(answer.headers.get("x-middleware-next"), view).toBe("1");
+    }
   });
 });
 

@@ -44,6 +44,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...people.map((person) => ({ url: `${origin}${publicHref("Person", person.slug)}`, lastModified: person.updatedAt })),
     ...places.map((place) => ({ url: `${origin}${publicHref("Place", place.slug)}`, lastModified: place.updatedAt })),
     ...works.map((work) => ({ url: `${origin}${publicHref("Work", work.slug)}`, lastModified: work.updatedAt })),
-    ...shows.map((show) => ({ url: `${origin}${showViewHref(show.slug, "show")}`, lastModified: show.updatedAt })),
+    ...shows.map((show) => ({ url: `${origin}${showViewHref(show.slug, "compact")}`, lastModified: show.updatedAt })),
   ];
 }

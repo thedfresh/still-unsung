@@ -66,11 +66,10 @@ describe("BandHero", () => {
     const hero = container.firstElementChild!;
     expect(hero.classList).toContain("band-dinosaurs");
     expect(hero.classList).toContain("bg-band-bg");
-    const [bar, bar2] = Array.from(hero.children);
-    expect(bar.classList).toContain("bg-band-bar");
-    expect(bar.classList).toContain("h-1.5");
-    expect(bar2.classList).toContain("bg-band-bar2");
-    expect(bar.getAttribute("aria-hidden")).toBe("true");
+    // The bar is the top border; the second line is an inset shadow inside it, not a strip of its own.
+    expect(hero.classList).toContain("border-t-6");
+    expect(hero.classList).toContain("border-band-bar");
+    expect(hero.className).toContain("shadow-[inset_0_2px_0_var(--band-bar2)]");
     expect(getByText("Invented Band").classList).toContain("text-band-ink");
     expect(getByText("Concert")).toBeTruthy();
     expect(getByRole("heading", { level: 1 }).textContent).toBe("2001-02-03");

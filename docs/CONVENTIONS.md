@@ -1123,10 +1123,14 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   only, so a segue chain stays true across it (`dropWithJoins`). (test:
   `src/lib/shows/join-chain.test.ts`)
 - **The show page** is `/shows/<slug>`. `src/proxy.ts` gives an unknown or private slug a real 404.
-  The plain address is the Show view, the only indexed one; `?view=details` and `?view=sources`
-  are the other views (plain links), and each carries a canonical link to the plain address. The
-  old `?view=complete` gets a 301 to the plain address in the proxy. The sitemap
-  (`src/app/sitemap.ts`) lists only plain addresses. Addresses: `src/lib/shows/show-views.ts`.
+  The views are Compact, Complete and Sources (round 3, HSA-381). The plain address is the
+  Compact view, the only indexed one; `?view=complete` and `?view=sources` are the other views
+  (plain links in the band hero's tab row), and each carries a canonical link to the plain
+  address. The old `?view=details` gets one 301 to `?view=complete` in the proxy. The sitemap
+  (`src/app/sitemap.ts`) lists only plain addresses. The views, their labels and addresses:
+  `src/lib/shows/show-views.ts` (one list). The header is `ShowHeader` on `BandHero`: the ISO
+  date is `headingDate`, the pills `showFacts`, the bill and event line `showBillLine` (wording).
+  Older comments that say "Show view" and "Details view" mean Compact and Complete.
   The Show view's setlist rules live in `src/lib/shows/setlist.ts`; the song numbers in the
   setlist module (`src/lib/data/setlist/numbers.ts`), from the counting module's marks. Only a
   public work keys a song number: each segment of a private work is its own song. The song

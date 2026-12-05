@@ -58,6 +58,14 @@
 
   /* Widest page content. */
   --container-site: 87.5rem;
+  /* The column of a record page under its band hero (round 3's 1200 px). */
+  --container-page: 75rem;
+
+  /* The ISO date in a show's heading (round 3: 56 px; 40 px on a phone). */
+  --text-hero: 3.5rem;
+  --text-hero--line-height: 1.05;
+  --text-hero-phone: 2.5rem;
+  --text-hero-phone--line-height: 1.05;
 
   /* The show editor's columns start here (900 px): tablet landscape, HSA-362. */
   --breakpoint-split: 56.25rem;
@@ -66,7 +74,8 @@
 /* Band themes: one class per band, keyed by the band's slug (see src/lib/band-theme.ts).
    The values come from the public pages' round 3 design, which takes them from the design system.
    - bg: the card and header tint.
-   - bar: the 6 px top bar. bar2: the thin second line under it (Dinosaurs' light blue).
+   - bar: the 6 px top bar. bar2: a 2 px line drawn just inside the top of the band hero, as an
+     inset shadow under the bar (Dinosaurs' light blue; every other band's bar2 equals its bar).
    - border: a card's edge. ink: the band color for text. sing: the title of a song that someone
      other than Hunter sings.
    Contrast (src/app/band-colors.test.ts): ink and sing at least 4.5:1 with bg and with white;

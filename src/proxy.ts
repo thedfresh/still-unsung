@@ -11,7 +11,7 @@ import { entityKindOf } from "@/lib/entity-lists";
 import { listConfigBySlug } from "@/lib/lists/config";
 import { isSingle, parsePeriod, periodPath, periodText } from "@/lib/shows/period";
 import { periodRedirect } from "@/lib/shows/show-list";
-import { isRetiredView } from "@/lib/shows/show-views";
+import { renamedView, viewAddress } from "@/lib/shows/show-views";
 import { parseShowListQuery } from "@/lib/validation/show-list";
 
 /** The Auth.js session cookie: the secure name is used over HTTPS. */
@@ -85,10 +85,9 @@ async function addressResponse(request: NextRequest): Promise<NextResponse | nul
     case "not-found":
       return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
     case "record": {
-      // The retired view answers with a permanent redirect to the plain address, the Show view.
-      if (answer.kind === "Show" && isRetiredView(request.nextUrl.searchParams.get("view"))) {
-        return NextResponse.redirect(new URL(answer.path, request.url), 301);
-      }
+      // A renamed view (`?view=details`) answers one permanent redirect to its new address.
+      const renamed = answer.kind === "Show" ? renamedView(request.nextUrl.searchParams.get("view")) : null;
+      if (renamed) return NextResponse.redirect(new URL(viewAddress(answer.path, renamed), request.url), 301);
       return NextResponse.next();
     }
   }

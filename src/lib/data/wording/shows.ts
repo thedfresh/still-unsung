@@ -34,6 +34,30 @@ export function incompleteNote(reason: string | null): string | null {
   return reason ? `Setlist incomplete: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}` : null;
 }
 
+/**
+ * The facts under a show's heading (round 3 pills): the count of songs in words, then each set's
+ * "Setlist incomplete" reason, once each. Never a "Complete setlist" claim: the data holds only
+ * the incomplete reason (user, 2026-12-05).
+ */
+export function showFacts(show: Pick<PublicShow, "sets">): string[] {
+  const facts = [countWords(countSongs(show.sets)), ...show.sets.map((set) => incompleteNote(set.incompleteReason))];
+  return [...new Set(facts.filter((fact): fact is string => Boolean(fact)))];
+}
+
+/**
+ * The event and the bill on one line: "Test Fest 1990 (festival) · Bill: Act (opener), Other
+ * (co-bill, probable)". Null when the show has neither.
+ */
+export function showBillLine(show: Pick<PublicShow, "event" | "bill">): string | null {
+  const parts: string[] = [];
+  if (show.event) parts.push(`${show.event.label}${show.event.kind ? ` (${show.event.kind})` : ""}`);
+  if (show.bill.length > 0) {
+    const acts = show.bill.map((entry) => `${entry.name} (${entry.role}${entry.certainty === "CONFIRMED" ? "" : `, ${entry.certainty.toLowerCase()}`})`);
+    parts.push(`Bill: ${acts.join(", ")}`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
 /** The place and its certainty: "Fillmore West (probable)". */
 export function placeText(name: string | null, certainty: PublicCertainty): string | null {
   return name ? `${name}${certaintyNote(certainty)}` : null;
