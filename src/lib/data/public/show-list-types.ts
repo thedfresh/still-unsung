@@ -1,3 +1,4 @@
+import type { PlaceLinePart } from "@/lib/data/labels/place-line";
 import type { CompactSetlist } from "@/lib/data/setlist/compact";
 import type { PublicCertainty, PublicDateParts } from "./show-types";
 
@@ -9,6 +10,8 @@ export interface PublicShowCard {
   /** The time as the page prints it (`timeText`): "8 PM" when confirmed, else the label ("Early"). */
   timeText: string | null;
   placeName: string | null;
+  /** "Venue, Town, ST" (`placeLine`): the name used, then the public places above it. Empty when the place is not public. */
+  placeLine: PlaceLinePart[];
   /** The place page, when the place is public and has a slug. */
   placeSlug: string | null;
   placeCertainty: PublicCertainty;

@@ -1,5 +1,6 @@
 import { randomBytes, randomInt } from "node:crypto";
-import { addSetlist, addShow, entity, row } from "./show-builder";
+import { query } from "./auth-fixtures";
+import { addSetlist, addShow, entity, listValue, row } from "./show-builder";
 
 /**
  * Invented shows for the show list tests (HSA-251), written with plain SQL so the database tests
@@ -139,4 +140,20 @@ export async function seedShowList(options: { year?: number; on?: { month: numbe
   await row("lineup_entries", ["id", "personId", "showId"], [await entity("LINEUP_ENTRY"), gus, ids[4]]);
 
   return { tag, year, on: `${String(on.month).padStart(2, "0")}-${String(on.day).padStart(2, "0")}`, names, slugs, shows, matchSpelling: secret.match, hiddenName: secret.hiddenName, secret: Object.values(secret) };
+}
+
+/**
+ * Put Testville in an invented region, so the Hall's place line reads "Test Hall …, Testville …, TS"
+ * (HSA-379). With `townPublic` false, Testville is private: the line skips it and the region shows.
+ */
+export async function addRegionAboveTestville(fixture: ShowListFixture, options: { region?: string; townPublic?: boolean } = {}): Promise<{ region: string }> {
+  const region = options.region ?? "TS";
+  const regionId = await entity("PLACE");
+  const kindId = await listValue("place_kinds", "name", "region");
+  await row("places", ["id", "placeKindId", "parentId", "slug"], [regionId, kindId, null, `ts-region-${fixture.tag}`]);
+  await row("place_names", ["id", "placeId", "name", "position"], [await entity("PLACE_NAME"), regionId, region, 1]);
+  const [town] = await query<{ id: number }>(`SELECT id FROM places WHERE slug = $1`, [`testville-${fixture.tag}`]);
+  await query(`UPDATE places SET "parentId" = $1 WHERE id = $2`, [regionId, town.id]);
+  if (options.townPublic === false) await query(`UPDATE entities SET "isPublic" = false WHERE id = $1`, [town.id]);
+  return { region };
 }

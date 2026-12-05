@@ -22,7 +22,7 @@ import {
   publicPersonExists as personExists,
   type PersonCreditRow,
 } from "./person-queries";
-import { showLabelOf } from "@/lib/data/labels";
+import { showLabelsFor } from "@/lib/data/labels/place-chain";
 import { buildMentions, buildWrittenAbout } from "./show-more";
 import { loadMentions, loadWrittenAbout } from "./show-more-queries";
 import { loadPublicNotes } from "./show-queries";
@@ -96,7 +96,7 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
   for (const row of [appearances[0], appearances.at(-1)]) if (row) wanted.add(row.showId);
   for (const id of billLines.sharedShowIds) wanted.add(id);
   const labelRows = await loadBandShowLabels(db, [...wanted]);
-  const labels = new Map(labelRows.map((row) => [row.id, showLabelOf(row)]));
+  const labels = await showLabelsFor(db, labelRows);
   const rowFor = (row: Appearance): PublicPersonShow[] => {
     const show = labels.get(row.showId);
     if (!show) return [];

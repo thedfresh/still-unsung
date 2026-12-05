@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { eventLabel, placeLine, recordCard, showTitle, type ChainPlace } from "@/lib/data/labels";
+import { placeLinesIn } from "@/lib/data/labels/place-chain";
+import type { TreePlace } from "@/lib/data/places";
+import { treeOf } from "@/lib/places/tree";
 import { placeLineText } from "@/lib/data/wording";
 
 const chain = (...places: [string, string | null][]): ChainPlace[] => places.map(([name, kind]) => ({ name, slug: name.toLowerCase(), kind }));
@@ -12,6 +15,45 @@ describe("placeLine", () => {
 
   it("leaves out a town already named in an earlier part (item 136)", () => {
     expect(text("Laher Hall", chain(["SUNY Oswego", "campus"], ["Oswego", "city"], ["NY", "region"], ["USA", "country"]))).toBe("Laher Hall, SUNY Oswego, NY");
+  });
+});
+
+describe("placeLinesIn", () => {
+  // An invented tree: a country, a region, a town and three venues in it. One venue name holds the town.
+  const place = (id: number, parentId: number | null, name: string, kind: string, shown = true): TreePlace => ({
+    id,
+    parentId,
+    kind,
+    slug: name.toLowerCase().replaceAll(" ", "-"),
+    shown,
+    name: shown ? name : null,
+    latestName: name,
+  });
+  const places = treeOf([
+    place(1, null, "USA", "country"),
+    place(2, 1, "ZZ", "region"),
+    place(3, 2, "Testburg", "city"),
+    place(10, 3, "Invented Hall", "hall"),
+    place(11, 3, "Sample Club", "club"),
+    place(12, 3, "Testburg Arena", "arena"),
+  ]);
+  const show = (id: number, placeId: number, placeName: string) => ({ id, placeId, placeName, placeSlug: `p${placeId}` });
+
+  it("gives three shows at venues in one town three lines with the town, and leaves out a town already in the name", () => {
+    const lines = placeLinesIn(places, [show(1, 10, "Invented Hall"), show(2, 11, "Sample Club"), show(3, 12, "Testburg Arena")]);
+    expect([1, 2, 3].map((id) => placeLineText(lines.get(id) ?? []))).toEqual(["Invented Hall, Testburg, ZZ", "Sample Club, Testburg, ZZ", "Testburg Arena, ZZ"]);
+    expect(lines.get(1)).toEqual([
+      { name: "Invented Hall", slug: "p10" },
+      { name: "Testburg", slug: "testburg" },
+      { name: "ZZ", slug: "zz" },
+    ]);
+  });
+
+  it("skips a private town and shows its region; a show with no public place has no line", () => {
+    const hidden = treeOf([place(1, null, "USA", "country"), place(2, 1, "ZZ", "region"), place(3, 2, "Secret Town", "city", false), place(10, 3, "Invented Hall", "hall")]);
+    const lines = placeLinesIn(hidden, [show(1, 10, "Invented Hall"), { id: 2, placeId: null, placeName: null, placeSlug: null }]);
+    expect(placeLineText(lines.get(1) ?? [])).toBe("Invented Hall, ZZ");
+    expect(lines.get(2)).toEqual([]);
   });
 });
 

@@ -108,6 +108,11 @@ so that the copy detector finds no new copy.
 | 2.5-j | A set label: nothing for a show's one main set (item 97). | — | |
 | 2.5-k | A segment label: the title, "unknown song", or "Robert Hunter, between songs". | — | |
 | 2.5-l | The bill sentence: "Opened for …. Also on the bill: …" (item 124d). | — | |
+| 2.5-m | Every show line has the town: three shows at venues in one town give three lines with the town; a town in the venue name is left out. | `src/lib/data/labels/labels.test.ts` → "gives three shows at venues in one town three lines with the town, and leaves out a town already in the name" | unit |
+| 2.5-n | A show card and a song row carry the place line "Venue, Town, ST", each part linked. | `tests/db/venue-lines.test.ts` → "gives a show card and a song row the venue, the town and the region, each part linked" | db |
+| 2.5-o | On a show line, a private town is skipped and its region shows. | `tests/db/venue-lines.test.ts` → "skips a private town and shows its region" | db |
+| 2.5-p | The place lines of a list come from one read of the place tree, never one query per show. | `tests/db/venue-lines.test.ts` → "reads the place tree once for a list, never once per show" | db |
+| 2.5-q | A year list and a song page show "Venue, Town, ST" at 1440 and 390 px, with axe and no sideways scroll. | `tests/e2e/venue-lines.spec.ts` → "a year list and a song page show the venue, the town and the region" | e2e |
 
 ## 2.6 addresses
 

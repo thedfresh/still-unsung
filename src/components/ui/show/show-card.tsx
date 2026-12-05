@@ -4,8 +4,9 @@ import type { PublicShowCard } from "@/lib/data/public/show-list-types";
 import { publicHref } from "@/lib/record-links";
 import type { CompactSet } from "@/lib/data/setlist/compact";
 import { monthPeriod, periodPath, yearPeriod } from "@/lib/shows/period";
-import { countWords, dateWords, placeText, publicDate } from "@/lib/data/wording";
+import { countWords, dateWords, placeLineText, publicDate } from "@/lib/data/wording";
 import { LINK, SMALL_LINK } from "@/components/ui/styles";
+import { VenueLine } from "@/components/ui/list/venue-line";
 
 /** A record's name as a link to its page, or plain text when it has none. */
 function Named({ name, href }: { name: string; href: string | null }) {
@@ -46,7 +47,7 @@ export function ShowCard({ card, headingLevel = 3, children }: { card: PublicSho
   const href = publicHref("Show", card.slug);
   const label = date.iso ? <time dateTime={date.iso}>{date.text}</time> : date.text;
   const Heading = headingLevel === 2 ? "h2" : "h3";
-  const place = placeText(card.placeName, card.placeCertainty);
+  const place = placeLineText(card.placeLine);
   const sets = card.setlist.sets;
   const fragments = countWords({ songs: 0, fragments: card.setlist.fragments });
   return (
@@ -63,7 +64,7 @@ export function ShowCard({ card, headingLevel = 3, children }: { card: PublicSho
         )}
       </Heading>
       <p className="flex flex-wrap gap-x-3 text-small text-body">
-        {place && <Named name={place} href={publicHref("Place", card.placeSlug)} />}
+        <VenueLine line={card.placeLine} certainty={card.placeCertainty} />
         {card.band && <Named name={card.band.name} href={publicHref("Band", card.band.slug)} />}
         {card.billedAs && <span className="italic">billed as {card.billedAs}</span>}
         {card.statusWords && <span className="font-semibold text-ink">{card.statusWords}</span>}

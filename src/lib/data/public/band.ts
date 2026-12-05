@@ -17,7 +17,7 @@ import {
   type BandLineRow,
 } from "./band-queries";
 import type { PublicBandList, PublicBandPage, PublicBandRow } from "./band-types";
-import { showLabelOf } from "@/lib/data/labels";
+import { showLabelsFor } from "@/lib/data/labels/place-chain";
 import { buildMentions, buildWrittenAbout } from "./show-more";
 import { loadMentions, loadWrittenAbout } from "./show-more-queries";
 import { loadPublicNotes } from "./show-queries";
@@ -86,10 +86,8 @@ async function readPublicBandPage(slug: string, page: number, db: PrismaClient):
   for (const id of billLines.sharedShowIds) wanted.add(id);
   const labelRows = await loadBandShowLabels(db, [...wanted]);
   const byShow = new Map(labelRows.map((row) => [row.id, row]));
-  const labelOf1 = (id: number | undefined) => {
-    const row = byShow.get(id ?? -1);
-    return row ? showLabelOf(row) : null;
-  };
+  const labels = await showLabelsFor(db, labelRows);
+  const labelOf1 = (id: number | undefined) => labels.get(id ?? -1) ?? null;
   return {
     id: band.id,
     slug: band.slug,
@@ -109,7 +107,8 @@ async function readPublicBandPage(slug: string, page: number, db: PrismaClient):
     shows: {
       rows: shown.flatMap((item) => {
         const row = byShow.get(item.showId);
-        return row ? [{ show: showLabelOf(row), billedAs: row.billedAs }] : [];
+        const show = labels.get(item.showId);
+        return row && show ? [{ show, billedAs: row.billedAs }] : [];
       }),
       page: current,
       pages,

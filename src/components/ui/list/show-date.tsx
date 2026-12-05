@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { SMALL_LINK } from "@/components/ui/styles";
-import { placeText, publicDate } from "@/lib/data/wording";
+import { publicDate } from "@/lib/data/wording";
 import type { ReactNode } from "react";
+import type { PlaceLinePart } from "@/lib/data/labels";
+import type { PublicCertainty } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
+import { VenueLine } from "./venue-line";
 
 type ShowDateFacts = { slug: string | null; date: Parameters<typeof publicDate>[0] };
 
@@ -21,27 +24,24 @@ export function ShowDate({ show }: { show: ShowDateFacts }) {
 }
 
 /**
- * One show in a record page's list of shows: the date, the place and what else the row says.
- * `where` replaces the place line; `details` is a second, small line.
+ * One show in a record page's list of shows: the date, the place line ("Venue, Town, ST") and what
+ * else the row says. `details` is a second, small line.
  */
 export function ShowLine({
   show,
-  where,
   extra,
   details,
 }: {
-  show: ShowDateFacts & { placeName: string | null; placeCertainty: Parameters<typeof placeText>[1] };
-  where?: ReactNode;
+  show: ShowDateFacts & { placeLine: readonly PlaceLinePart[]; placeCertainty: PublicCertainty };
   extra?: ReactNode;
   details?: ReactNode;
 }) {
-  const place = placeText(show.placeName, show.placeCertainty);
   const line = (
     <>
       <span className="font-medium text-ink">
         <ShowDate show={show} />
       </span>
-      {where ?? (place && <span className="text-body">{place}</span>)}
+      <VenueLine line={show.placeLine} certainty={show.placeCertainty} className="text-body" />
       {extra}
     </>
   );

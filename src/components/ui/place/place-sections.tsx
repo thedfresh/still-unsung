@@ -7,8 +7,8 @@ import { RecordName } from "@/components/ui/list/record-name";
 import { ShowDate, ShowLine } from "@/components/ui/list/show-date";
 import { Facts } from "@/components/ui/record/facts";
 import { HEADING } from "@/components/ui/styles";
-import type { PublicPlaceLink, PublicPlaceName, PublicPlacePage, PublicPlaceShow } from "@/lib/data/public/place-types";
-import { kindText, nameUseText, placeText, publicDate, showSpanText } from "@/lib/data/wording";
+import type { PublicPlaceLink, PublicPlaceName, PublicPlacePage } from "@/lib/data/public/place-types";
+import { kindText, nameUseText, publicDate, showSpanText } from "@/lib/data/wording";
 
 /** The facts about the place: kind, the chain it is inside, and the dates of its first and last show. */
 export function PlaceFacts({ place }: { place: PublicPlacePage }) {
@@ -109,17 +109,6 @@ export function PlaceChildren({ name, places }: { name: string; places: PublicPl
   );
 }
 
-function ShowRow({ row }: { row: PublicPlaceShow }) {
-  const place = placeText(row.show.placeName, row.show.placeCertainty);
-  const where = row.inside && (
-    <span className="text-body">
-      <RecordName kind="Place" name={row.inside.name} slug={row.inside.slug} small />
-      {place && place !== row.inside.name && <span className="text-small"> (as {place})</span>}
-    </span>
-  );
-  return <ShowLine show={row.show} where={where || undefined} />;
-}
-
 /** Every counted show at the place and inside it, one line each, in date order. */
 export function PlaceShows({ place }: { place: PublicPlacePage }) {
   const inside = place.children.length > 0 || place.directShows !== place.totalShows ? " and inside it" : "";
@@ -132,7 +121,7 @@ export function PlaceShows({ place }: { place: PublicPlacePage }) {
       empty="The archive records no show here yet."
       intro={`${place.totalShows} ${place.totalShows === 1 ? "show" : "shows"} at ${place.name}${inside}. ${UNCOUNTED_SHOWS}`}
       rows={place.shows.rows.map((row) => (
-        <ShowRow key={row.show.id} row={row} />
+        <ShowLine key={row.show.id} show={row.show} />
       ))}
       page={place.shows.page}
       pages={place.shows.pages}
