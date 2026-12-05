@@ -46,7 +46,7 @@ export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData;
   // A save reads the show again, so the recent changes follow it.
   const panelFacts = useMemo(() => Object.fromEntries(Object.entries(show.panels).map(([key, panel]) => [key, panel.facts])), [show.panels]);
   return (
-    <EditorProvider value={{ doc: draft.doc, update: draft.update, marks: draft.marks, setTypes: show.setTypes, showTypes: show.showTypes, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, fail: draft.fail, focus }}>
+    <EditorProvider value={{ doc: draft.doc, update: draft.update, marks: draft.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, fail: draft.fail, focus }}>
       <div className="show-editor flex flex-col gap-3 xl:min-h-0 xl:flex-1 xl:gap-0">
         <TopBar show={show} draft={draft} recent={recent} />
         <div className={COLUMNS_CLASS}>

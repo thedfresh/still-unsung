@@ -52,7 +52,7 @@ export function editSegment(over: Partial<EditSegment> = {}): EditSegment {
  * The show editor's facts of an invented show (S8): a single date, public, no time, Hunter's part
  * confirmed. No slug and no shows before or after it (S15, S18).
  */
-export function editShowExtras(over: Partial<EditShowFacts> = {}): Pick<ShowEditData, "facts" | "showTypes" | "hunter" | "slug" | "neighbours" | "panels" | "referenceKinds"> {
+export function editShowExtras(over: Partial<EditShowFacts> = {}): Pick<ShowEditData, "facts" | "showTypes" | "eventKinds" | "hunter" | "slug" | "neighbours" | "panels" | "referenceKinds"> {
   return {
     slug: null,
     neighbours: { previous: null, next: null },
@@ -68,9 +68,14 @@ export function editShowExtras(over: Partial<EditShowFacts> = {}): Pick<ShowEdit
       showTypeId: 1,
       publicMark: true,
       hunterCertainty: "CONFIRMED",
+      placeCertainty: "CONFIRMED",
+      statusCertainty: "CONFIRMED",
+      eventName: null,
+      eventKindId: null,
       ...over,
     },
     showTypes: [{ id: 1, label: "Public performance" }, { id: 2, label: "Private party" }],
+    eventKinds: [{ id: 1, label: "festival" }, { id: 2, label: "benefit" }],
     hunter: { id: 99, label: "Robert Hunter" },
     panels: {},
     referenceKinds: [{ id: 1, label: "mentions" }],

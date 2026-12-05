@@ -514,6 +514,10 @@ describe("the show's own facts (S8)", () => {
       showTypeId: other.id,
       publicMark: false,
       hunterCertainty: "CONFIRMED",
+      placeCertainty: "CONFIRMED",
+      statusCertainty: "CONFIRMED",
+      eventName: null,
+      eventKindId: null,
     });
     expect((await db.entity.findUniqueOrThrow({ where: { id: showId } })).isPublic).toBe(false);
     // The stored show opens as the same text: no change. Emptied boxes store nothing.

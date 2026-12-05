@@ -37,7 +37,7 @@ export function DateFields({ draft, set, cite }: { draft: ShowDraft; set: Patch;
           </>
         }
       >
-        <input id="show-date-box"value={draft.date} onChange={(e) => set({ date: e.target.value })} aria-describedby="show-date-hint show-date-preview" className={GROW} />
+        <input id="show-date-box" value={draft.date} onChange={(e) => set({ date: e.target.value })} aria-describedby="show-date-hint show-date-preview" className={GROW} />
         {cite}
       </Line>
       <Line label="Date as written (optional)" htmlFor="show-date-written">

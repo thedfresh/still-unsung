@@ -11,7 +11,7 @@ import { isTalk, SUMMARY_LIMIT, type SegmentDraft } from "@/lib/shows/edit-edits
 import { CERTAINTY, HowSure, InlineChoice } from "./choice-select";
 import { Cite } from "./cite";
 import { useEditor } from "./editor-context";
-import { DELIVERY, EXTENT } from "./segment-fields";
+import { deliveryChoices, EXTENT } from "./segment-fields";
 
 /** What each section of the opened row takes. */
 export interface DetailProps {
@@ -70,16 +70,17 @@ const JOIN = [
  * or portion.
  */
 export function HowItWasPlayed({ setKey, segment, name }: DetailProps) {
-  const { update } = useEditor();
+  const { update, pending } = useEditor();
   const values = segment.values;
   const set = useSetValues(setKey, segment.key);
   const talk = isTalk(values, segment.newWork);
   const cutsId = useId();
   return (
     <section aria-label={`How ${name} was played`} className="flex flex-col gap-1">
-      <Segmented label="Delivery" options={DELIVERY} value={values.delivery} onChange={(v) => update((d) => setDelivery(d, setKey, segment.key, v))} />
-      {talk ? null : <Segmented label="Extent" options={EXTENT} value={values.extent} onChange={(v) => set({ extent: v })} after={<Cite recordKey={segment.key} name={name} aspect="SEGMENT_EXTENT" />} />}
+      <Segmented label="Delivery" options={deliveryChoices(segment.workDefaultDelivery)} value={values.delivery} disabled={pending} onChange={(v) => update((d) => setDelivery(d, setKey, segment.key, v))} />
+      {talk ? null : <Segmented label="Extent" options={EXTENT} value={values.extent} disabled={pending} onChange={(v) => set({ extent: v })} after={<Cite recordKey={segment.key} name={name} aspect="SEGMENT_EXTENT" />} />}
       <Segmented
+        disabled={pending}
         label="After this row"
         options={JOIN}
         value={values.joinsNext ? "RUNS_INTO" : "STOPS"}

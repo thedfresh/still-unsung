@@ -1,6 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
 import { getPrisma } from "@/lib/db";
+import { getShowEditData } from "@/lib/data/shows/edit";
+import { draftOfData } from "@/lib/shows/draft";
+import { buildChanges } from "@/lib/shows/draft-changes";
+import type { ShowDraft } from "@/lib/shows/edit-edits";
 import { applyChanges, previewChanges } from "../support/agent-writes";
 import { resetDatabase } from "../support/reset-database";
 import { seedAgentSource } from "../support/seed-basics";
@@ -85,6 +89,31 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     // A recitation (spoken, with a work) keeps its extent.
     await apply([{ op: "create", type: "Segment", fields: { setId, sortKey: "t", workId, delivery: "SPOKEN", extent: "PARTIAL" } }]);
     expect((await db.segment.findFirstOrThrow({ where: { setId, sortKey: "t" } })).extent).toBe("PARTIAL");
+  });
+
+  it("the editor's event and how sure the place and status are save through the agent's path (HSA-350)", async () => {
+    const showId = await addShow({ slug: "1984-05-08", year: 1984 });
+    const kindId = async (name: string) => (await db.eventKind.findUniqueOrThrow({ where: { name } })).id;
+    const [festival, benefit] = [await kindId("festival"), await kindId("benefit")];
+    /** The edits the show editor builds from the stored show and a patch of its fields. */
+    const editorEdits = async (patch: Partial<ShowDraft>): Promise<Edit[]> => {
+      const data = (await getShowEditData(showId))!;
+      const base = draftOfData(data);
+      const work = { ...base, show: { ...base.show, fields: { ...base.show.fields, ...patch } } };
+      return buildChanges(base, work, data.setTypes).flatMap((change) => change.edits) as unknown as Edit[];
+    };
+    const stored = () => db.show.findUniqueOrThrow({ where: { id: showId }, select: { eventName: true, eventKindId: true, placeCertainty: true, statusCertainty: true } });
+
+    await apply(await editorEdits({ eventName: " Invented Festival ", eventKindId: festival, placeCertainty: "PROBABLE", statusCertainty: "POSSIBLE" }));
+    expect(await stored()).toEqual({ eventName: "Invented Festival", eventKindId: festival, placeCertainty: "PROBABLE", statusCertainty: "POSSIBLE" });
+    // The editor opens with what the save stored.
+    expect((await getShowEditData(showId))!.facts).toMatchObject({ eventName: "Invented Festival", eventKindId: festival, placeCertainty: "PROBABLE", statusCertainty: "POSSIBLE" });
+    await apply(await editorEdits({ eventKindId: benefit, statusCertainty: "UNKNOWN" }));
+    expect(await stored()).toMatchObject({ eventKindId: benefit, statusCertainty: "UNKNOWN" });
+    // Rule 10 holds on this path too: a kind with no name is refused.
+    await refuses(await editorEdits({ eventName: "" }), "event kind");
+    await apply(await editorEdits({ eventName: "", eventKindId: null, placeCertainty: "CONFIRMED", statusCertainty: "CONFIRMED" }));
+    expect(await stored()).toEqual({ eventName: null, eventKindId: null, placeCertainty: "CONFIRMED", statusCertainty: "CONFIRMED" });
   });
 
   it("trims names, titles, note text and a portion note; a blank display name is none", async () => {

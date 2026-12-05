@@ -82,6 +82,10 @@ const FACTS_SELECT = {
   orderOnDate: true,
   showTypeId: true,
   hunterParticipationCertainty: true,
+  placeCertainty: true,
+  statusCertainty: true,
+  eventName: true,
+  eventKindId: true,
 } as const;
 
 /** The show's own facts beside the date, place and band (S8), as plain values for the editor. */
@@ -96,6 +100,10 @@ function factsOf(show: {
   orderOnDate: number | null;
   showTypeId: number;
   hunterParticipationCertainty: string;
+  placeCertainty: string;
+  statusCertainty: string;
+  eventName: string | null;
+  eventKindId: number | null;
   entity: { isPublic: boolean };
 }): EditShowFacts {
   return {
@@ -110,6 +118,10 @@ function factsOf(show: {
     showTypeId: show.showTypeId,
     publicMark: publicMarkOf(show.entity),
     hunterCertainty: show.hunterParticipationCertainty,
+    placeCertainty: show.placeCertainty,
+    statusCertainty: show.statusCertainty,
+    eventName: show.eventName,
+    eventKindId: show.eventKindId,
   };
 }
 
@@ -143,7 +155,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     },
   });
   if (!show) return null;
-  const [sets, setTypes, reasons, showTypes, hunter, neighbours] = await Promise.all([
+  const [sets, setTypes, reasons, showTypes, eventKinds, hunter, neighbours] = await Promise.all([
     db.set.findMany({
       ...JOIN,
       where: { showId: id },
@@ -153,6 +165,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     db.setType.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true, displayName: true } }),
     db.incompleteReason.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
     db.showType.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
+    db.eventKind.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
     db.person.findFirst({ where: { key: HUNTER_KEY }, select: { id: true, name: true } }),
     editNeighbours(db, id),
   ]);
@@ -184,6 +197,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     dateAsWritten: show.dateAsWritten,
     facts: factsOf(show),
     showTypes: showTypes.map((type) => ({ id: type.id, label: type.name })),
+    eventKinds: eventKinds.map((kind) => ({ id: kind.id, label: kind.name })),
     hunter: hunter ? { id: hunter.id, label: hunter.name } : null,
     place: show.place
       ? { id: show.place.id, label: placeLabel(show.place.names.map((n) => n.name)), names: show.place.names.map((n) => ({ id: n.id, label: n.name })) }

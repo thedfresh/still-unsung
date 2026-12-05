@@ -18,6 +18,8 @@ export interface EditorApi {
   marks: ReadonlyMap<string, ChangeKind>;
   setTypes: EditChoice[];
   showTypes: EditChoice[];
+  /** The kinds an event can have (festival, benefit …). */
+  eventKinds: EditChoice[];
   /** Robert Hunter's person record, for "Did Hunter perform"; null when the archive has none. */
   hunter: EditChoice | null;
   incompleteReasons: EditChoice[];

@@ -21,6 +21,8 @@ export interface DraftShow {
   bandLabel: string | null;
   /** The name of the show type now picked. */
   showTypeLabel: string | null;
+  /** The name of the event kind now picked; null for none. */
+  eventKindLabel: string | null;
 }
 
 export interface DraftBillEntry {
@@ -114,6 +116,7 @@ export function draftOfData(data: ShowEditData): DraftDoc {
       placeNames: data.place?.names ?? [],
       bandLabel: data.band?.label ?? null,
       showTypeLabel: data.showTypes.find((type) => type.id === data.facts.showTypeId)?.label ?? null,
+      eventKindLabel: data.eventKinds.find((kind) => kind.id === data.facts.eventKindId)?.label ?? null,
     },
     bill: data.bill.map((entry) => ({
       key: `bill-${entry.id}`,

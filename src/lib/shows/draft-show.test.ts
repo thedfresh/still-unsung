@@ -127,6 +127,29 @@ describe("the other show facts", () => {
     expect(fieldsOf(midnight, edit(midnight, { scheduledTimeCertainty: "CONFIRMED" }))).toEqual({ scheduledTimeCertainty: "CONFIRMED" });
   });
 
+  it("sets, changes and clears the event and how sure the place and status are, with review lines (HSA-350)", () => {
+    const base = open();
+    const kind = (doc: DraftDoc, id: number | null, label: string | null): DraftDoc => ({ ...doc, show: { ...doc.show, eventKindLabel: label, fields: { ...doc.show.fields, eventKindId: id } } });
+    const set = kind(edit(base, { eventName: " Test Folk Festival ", placeCertainty: "PROBABLE", statusCertainty: "POSSIBLE" }), 1, "festival");
+    const [change] = changesOf(base, set);
+    expect(change.edits[0].fields).toEqual({ placeCertainty: "PROBABLE", eventName: "Test Folk Festival", eventKindId: 1, statusCertainty: "POSSIBLE" });
+    expect(change.lines).toEqual([
+      { field: "How sure of the place", before: "Confirmed", after: "Probable" },
+      { field: "Event", before: null, after: "Test Folk Festival" },
+      { field: "Event kind", before: null, after: "festival" },
+      { field: "How sure of the status", before: "Confirmed", after: "Possible" },
+    ]);
+    // A stored event: the draft opens with it, a change writes only what differs, and a clear writes none.
+    const stored = open(show({ eventName: "Test Folk Festival", eventKindId: 1, placeCertainty: "POSSIBLE", statusCertainty: "UNKNOWN" }));
+    expect(stored.show.fields).toMatchObject({ eventName: "Test Folk Festival", eventKindId: 1, placeCertainty: "POSSIBLE", statusCertainty: "UNKNOWN" });
+    expect(stored.show.eventKindLabel).toBe("festival");
+    expect(changesOf(stored, stored)).toEqual([]);
+    expect(fieldsOf(stored, kind(stored, 2, "benefit"))).toEqual({ eventKindId: 2 });
+    const cleared = kind(edit(stored, { eventName: "  ", placeCertainty: "CONFIRMED", statusCertainty: "CONFIRMED" }), null, null);
+    expect(fieldsOf(stored, cleared)).toEqual({ placeCertainty: "CONFIRMED", eventName: null, eventKindId: null, statusCertainty: "CONFIRMED" });
+    expect(changesOf(stored, cleared)[0].lines.find((line) => line.field === "Event kind")).toEqual({ field: "Event kind", before: "festival", after: null });
+  });
+
   it("names the show type by its label in the review", () => {
     const base = open();
     const work = { ...base, show: { ...base.show, showTypeLabel: "Private party", fields: { ...base.show.fields, showTypeId: 2 } } };
@@ -168,6 +191,16 @@ describe("a draft kept before the one date box", () => {
     expect(filled.show.fields).toEqual({ ...stored.show.fields, billedAs: "Billed" });
     expect(filled.show.showTypeLabel).toBe("Public performance");
     expect(fillShowFields(stored, stored)).toBe(stored);
+  });
+
+  it("opens a draft kept before the event and the place and status certainty with the stored values", () => {
+    const stored = open(show({ eventName: "Test Folk Festival", eventKindId: 1, statusCertainty: "PROBABLE" }));
+    const without = <T extends object>(value: T, names: string[]) => Object.fromEntries(Object.entries(value).filter(([name]) => !names.includes(name)));
+    const fields = without({ ...stored.show.fields, billedAs: "Billed" }, ["eventName", "eventKindId", "placeCertainty", "statusCertainty"]);
+    const old = { ...stored, show: { ...without(stored.show, ["eventKindLabel"]), fields } } as unknown as DraftDoc;
+    const filled = fillShowFields(old, stored);
+    expect(filled.show.fields).toEqual({ ...stored.show.fields, billedAs: "Billed" });
+    expect(filled.show.eventKindLabel).toBe("festival");
   });
 });
 

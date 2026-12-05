@@ -5,14 +5,22 @@ import { RecordPicker } from "@/components/admin/record-picker";
 import { isTalk, SUMMARY_LIMIT, type SegmentDraft } from "@/lib/shows/edit-edits";
 import { CHOICE, CHOICE_INPUT, FIELD, INPUT } from "./editor-context";
 
+/** The editor's delivery choices: short labels, so the row of buttons fits one line (HSA-350). Empty is the work's default. */
 export const DELIVERY = [
-  ["", "Default for the work (sung)"],
+  ["", "Work default (sung)"],
   ["SUNG", "Sung"],
-  ["SUNG_A_CAPPELLA", "Sung a cappella"],
-  ["PLAYED", "Played, no words"],
+  ["SUNG_A_CAPPELLA", "A cappella"],
+  ["PLAYED", "Played"],
   ["SPOKEN", "Spoken"],
-  ["RECORDING_PLAYED", "A recording played"],
+  ["RECORDING_PLAYED", "Recording played"],
 ] as const;
+
+/** The delivery choices for a work: the first names the work's own default, "Work default (spoken)". */
+export function deliveryChoices(workDefault: string | null | undefined): ReadonlyArray<readonly [string, string]> {
+  const own = DELIVERY.find(([value]) => value !== "" && value === workDefault);
+  if (!own) return DELIVERY;
+  return [["", `Work default (${own[1].toLowerCase()})`], ...DELIVERY.slice(1)];
+}
 
 export const EXTENT = [
   ["COMPLETE", "Complete"],
