@@ -28,6 +28,7 @@ import { improvisedPieces, type ImprovisedPiece } from "@/lib/data/setlist";
 import { isTalk, numberSongs, type SongNumber } from "@/lib/data/setlist/numbers";
 import { certaintyNote, gapLine, incompleteNote, isOpeningWords, isRefrain, joinWords, passageWords } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
+import { isWholeRow } from "@/lib/membership/singers";
 
 import { asideOf, lineupText, songNotes, titleOf } from "@/lib/shows/setlist";
 
@@ -184,9 +185,10 @@ function namedInTalk(ref: PublicReference): string {
 }
 
 function vocalLines(d: PublicSegmentDetails): string[] {
-  // A lead singer for the whole song is already a fact ("Sung by …"); the rest are shared or scoped.
+  // A lead singer for the whole song is already a fact ("Sung by …"); the rest are extras: shared,
+  // or of one part only, such as a lead on the bridge. The membership module decides which is which.
   return d.vocals
-    .filter((v) => v.role !== "LEAD" || v.passage !== null || Boolean(v.scopeNote))
+    .filter((v) => v.role !== "LEAD" || !isWholeRow({ passageId: v.passage?.id ?? null, scopeNote: v.scopeNote }))
     .map((v) => {
       const scope = v.passage ? passageWords(v.passage) : v.scopeNote;
       return `${v.name ?? "a singer who is not named"}, ${v.role.toLowerCase()}${scope ? ` (${scope})` : ""}`;

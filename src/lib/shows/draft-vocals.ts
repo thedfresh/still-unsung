@@ -5,6 +5,7 @@ import { diffLines, word } from "./draft-words";
 import { pageUpdate } from "./draft-entry-page";
 import type { PanelFields } from "@/lib/records/edit-types";
 import type { EditChoice, EditVocal } from "./edit-types";
+import { isWholeRow as entryIsWholeRow } from "@/lib/membership/singers";
 
 /**
  * The vocal entries of a song in the draft (data-model items 33 and 83): who sang, in which role,
@@ -67,7 +68,7 @@ export const liveVocals = (segment: DraftSegment): DraftVocal[] => (segment.voca
 export const storedScopeNote = (vocal: Pick<DraftVocal, "scopeNote">): string | null => vocal.scopeNote?.trim() || null;
 
 /** True when the entry covers the whole row as saved: no passage and no description (a blank one saves as none). */
-export const isWholeRow = (vocal: Pick<DraftVocal, "passage" | "scopeNote">): boolean => vocal.passage === null && storedScopeNote(vocal) === null;
+export const isWholeRow = (vocal: Pick<DraftVocal, "passage" | "scopeNote">): boolean => entryIsWholeRow({ passageId: vocal.passage?.id ?? null, scopeNote: vocal.scopeNote });
 
 /** The lead vocal of the song: the first live lead entry of the whole row. */
 export const leadOf = (segment: DraftSegment): DraftVocal | undefined => liveVocals(segment).find((vocal) => vocal.role === "LEAD" && isWholeRow(vocal));
