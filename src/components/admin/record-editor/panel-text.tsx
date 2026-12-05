@@ -1,8 +1,36 @@
 "use client";
 
+import { useState } from "react";
+import { HINT_CLASS } from "@/components/admin/ui/styles";
+import { MarkdownBody } from "@/components/ui/markdown-body";
 import type { NoteRow, PanelDraft } from "@/lib/records/edit-types";
-import { AddRow, CARD, CheckField, patchRow, RemoveRow, Section, TextField, type Update } from "./controls";
+import { AddRow, BUTTON, CARD, CheckField, patchRow, RemoveRow, Section, TextField, type Update } from "./controls";
 import type { PanelProps } from "./panel-props";
+
+const PAGE_TEXT_HINT = "Markdown with wikilinks. It shows at the top of the public page. Leave it empty for none.";
+
+/**
+ * A record's page text (item 144): the Markdown box, or its preview. Every editor that edits a
+ * page text uses this one control: the shared panel and the show editor's record footer.
+ */
+export function PageTextField({ label, value, onChange, rows = 8 }: { label: string; value: string; onChange: (value: string) => void; rows?: number }) {
+  const [preview, setPreview] = useState(false);
+  const lower = label.charAt(0).toLowerCase() + label.slice(1);
+  return (
+    <div className="flex flex-col gap-2">
+      {preview ? (
+        <div role="region" aria-label={`Preview of ${lower}`} className="flex flex-col gap-2 rounded-card border border-line p-3">
+          {value.trim() === "" ? <p className={HINT_CLASS}>The page text is empty.</p> : <MarkdownBody source={value} />}
+        </div>
+      ) : (
+        <TextField label={label} rows={rows} value={value} onChange={onChange} hint={PAGE_TEXT_HINT} />
+      )}
+      <button type="button" className={`${BUTTON} self-start`} aria-pressed={preview} onClick={() => setPreview(!preview)}>
+        {preview ? `Write ${lower}` : `Preview ${lower}`}
+      </button>
+    </div>
+  );
+}
 
 /** The shared panel's words: the page text, the public flag and the notes. */
 export function PageTextSection<D extends PanelDraft>({ draft, update }: PanelProps<D>) {
@@ -10,13 +38,7 @@ export function PageTextSection<D extends PanelDraft>({ draft, update }: PanelPr
   return (
     <Section id="page-text" title="Page text and visibility">
       <div className={CARD}>
-        <TextField
-          label="Page text"
-          rows={8}
-          value={draft.fields.pageText}
-          onChange={(pageText) => setField({ pageText } as Partial<D["fields"]>)}
-          hint="Markdown with wikilinks. It shows at the top of the public page. Leave it empty for none."
-        />
+        <PageTextField label="Page text" value={draft.fields.pageText} onChange={(pageText) => setField({ pageText } as Partial<D["fields"]>)} />
         <CheckField label="The record is public" checked={draft.fields.publicMark} onChange={(publicMark) => setField({ publicMark } as Partial<D["fields"]>)} />
       </div>
     </Section>

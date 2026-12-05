@@ -44,6 +44,8 @@ export function editSegment(over: Partial<EditSegment> = {}): EditSegment {
     partVocals: [],
     lyrics: { passages: [], motifs: [], newWords: [] },
     attached: [],
+    pageText: "",
+    publicMark: true,
     ...over,
   };
 }
@@ -67,6 +69,7 @@ export function editShowExtras(over: Partial<EditShowFacts> = {}): Pick<ShowEdit
       orderOnDate: null,
       showTypeId: 1,
       publicMark: true,
+      pageText: "",
       hunterCertainty: "CONFIRMED",
       placeCertainty: "CONFIRMED",
       statusCertainty: "CONFIRMED",

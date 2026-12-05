@@ -3,6 +3,7 @@ import { allLineup, draftOfLineup, type DraftLineupEntry } from "./draft-lineup"
 import { allVocals, draftOfVocals, type DraftVocal } from "./draft-vocals";
 import { allPanelCitations, allPanelMentions, allPanelNotes, panelsOfData } from "./draft-panels";
 import type { DraftPanel } from "@/lib/records/record-panel";
+import type { PanelFields } from "@/lib/records/edit-types";
 import type { EditAttached, EditChoice, SegmentLyrics, ShowEditData } from "./edit-types";
 
 /**
@@ -75,7 +76,8 @@ export interface SegmentFacts {
   lyrics: SegmentLyrics;
 }
 
-export interface DraftSet {
+/** A set of the draft. Its page text and public mark (`PanelFields`) are in the set's record footer. */
+export interface DraftSet extends PanelFields {
   key: string;
   id: number | null;
   rev: number;
@@ -140,6 +142,8 @@ export function draftOfData(data: ShowEditData): DraftDoc {
       setTypeId: set.setTypeId,
       band: set.band,
       incompleteReasonId: set.incompleteReasonId,
+      pageText: set.pageText,
+      publicMark: set.publicMark,
       segments: set.segments.map((segment) => ({
         key: `seg-${segment.id}`,
         id: segment.id,

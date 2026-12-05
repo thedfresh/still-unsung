@@ -8,7 +8,7 @@ import { adminHref, publicHref } from "@/lib/record-links";
 import { legacyParts } from "@/lib/shows/legacy-view";
 import { clockText } from "@/lib/data/wording";
 import { adminShowName } from "@/lib/data/labels";
-import { publicMarkOf } from "@/lib/data/visibility/filters";
+import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { HUNTER_KEY } from "@/lib/people/hunter";
 import { JOIN } from "./review-queries";
 import { editNeighbours } from "./edit-neighbours";
@@ -26,6 +26,7 @@ function buildSets(
     incompleteReasonId: number | null;
     band: { id: number; name: string } | null;
     setType: { name: string; displayName: string };
+    entity: { isPublic: boolean; pageText: string | null };
   }>,
   segments: Array<SegmentRow & { setId: number }>,
   lineups: ReadLineups,
@@ -40,6 +41,7 @@ function buildSets(
     incompleteReasonId: set.incompleteReasonId,
     segments: orderSegments(segments.filter((s) => s.setId === set.id), lineups.bySegment),
     lineup: lineups.bySet.get(set.id) ?? [],
+    ...panelFieldsOf(set.entity),
   }));
 }
 
@@ -104,8 +106,9 @@ function factsOf(show: {
   statusCertainty: string;
   eventName: string | null;
   eventKindId: number | null;
-  entity: { isPublic: boolean };
+  entity: { isPublic: boolean; pageText: string | null };
 }): EditShowFacts {
+  const { publicMark, pageText } = panelFieldsOf(show.entity);
   return {
     endYear: show.dateEndYear,
     endMonth: show.dateEndMonth,
@@ -116,7 +119,8 @@ function factsOf(show: {
     scheduledTimeCertainty: show.scheduledTimeCertainty,
     orderOnDate: show.orderOnDate,
     showTypeId: show.showTypeId,
-    publicMark: publicMarkOf(show.entity),
+    publicMark,
+    pageText,
     hunterCertainty: show.hunterParticipationCertainty,
     placeCertainty: show.placeCertainty,
     statusCertainty: show.statusCertainty,
@@ -144,7 +148,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
       ...FACTS_SELECT,
       placeNameId: true,
       billedAs: true, legacyData: true, status: true,
-      slug: true, entity: { select: { isPublic: true } },
+      slug: true, entity: { select: PANEL_ENTITY_SELECT },
       place: { select: { id: true, names: { orderBy: { position: "asc" }, select: { id: true, name: true } } } },
       placeName: { select: { name: true } },
       band: { select: { id: true, name: true, isHunterBand: true } },
@@ -160,7 +164,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
       ...JOIN,
       where: { showId: id },
       orderBy: [{ position: "asc" }, { id: "asc" }],
-      select: { id: true, rev: true, position: true, setTypeId: true, incompleteReasonId: true, band: { select: { id: true, name: true, isHunterBand: true } }, setType: { select: { name: true, displayName: true } } },
+      select: { id: true, rev: true, position: true, setTypeId: true, incompleteReasonId: true, band: { select: { id: true, name: true, isHunterBand: true } }, setType: { select: { name: true, displayName: true } }, entity: { select: PANEL_ENTITY_SELECT } },
     }),
     db.setType.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true, displayName: true } }),
     db.incompleteReason.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } }),

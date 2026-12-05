@@ -35,7 +35,7 @@ const show = (panels: Record<string, EditPanel> = { show: panel(1), "set-20": pa
   lineup: [],
   lineupBands: [],
   instruments: [],
-  sets: [{ id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "Set", band: null, incompleteReasonId: null, lineup: [], segments: [editSegment()] }],
+  sets: [{ id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "Set", band: null, incompleteReasonId: null, pageText: "", publicMark: true, lineup: [], segments: [editSegment()] }],
   setTypes: [{ id: 1, label: "Set" }],
   incompleteReasons: [],
   defaultWorkKindId: null,

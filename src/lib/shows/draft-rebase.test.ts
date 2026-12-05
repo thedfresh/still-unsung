@@ -9,12 +9,12 @@ import { editSegmentDetails, editShowExtras } from "./test-objects";
 
 const segment: EditSegment = {
   id: 30, rev: 1, sortKey: "a", number: "1", workId: 4, workTitle: "Song", delivery: null, extent: "COMPLETE", joinsNext: false, portionNote: null, summary: null,
-  workDefaultDelivery: null, cutAtStart: false, cutAtEnd: false, hasGaps: false, details: editSegmentDetails(), lineup: [], vocals: [], partVocals: [], lyrics: { passages: [], motifs: [], newWords: [] }, attached: [],
+  workDefaultDelivery: null, cutAtStart: false, cutAtEnd: false, hasGaps: false, details: editSegmentDetails(), lineup: [], vocals: [], partVocals: [], lyrics: { passages: [], motifs: [], newWords: [] }, attached: [], pageText: "", publicMark: true,
 };
 const show = (seg: Partial<EditSegment> = {}, lineup: ShowEditData["lineup"] = []): ShowEditData => ({
   id: 1, rev: 1, title: "Show", year: 1980, month: 1, day: 2, dateAsWritten: null, place: null, placeNameId: null, billedAs: null, band: null, status: "TOOK_PLACE",
   bill: [], lineup, lineupBands: [], instruments: [],
-  sets: [{ id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "Set", band: null, incompleteReasonId: null, lineup: [], segments: [{ ...segment, ...seg }] }],
+  sets: [{ id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "Set", band: null, incompleteReasonId: null, pageText: "", publicMark: true, lineup: [], segments: [{ ...segment, ...seg }] }],
   setTypes: [{ id: 1, label: "Set" }], incompleteReasons: [], defaultWorkKindId: null, publicHref: null, legacy: null,
   ...editShowExtras(),
 });

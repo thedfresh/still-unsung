@@ -38,6 +38,8 @@ const segment = (id: number, sortKey: string, extra: Partial<EditSegment> = {}):
   partVocals: [],
   lyrics: { passages: [], motifs: [], newWords: [] },
   attached: [],
+  pageText: "",
+  publicMark: true,
   ...extra,
 });
 
@@ -65,8 +67,8 @@ const makeShow = (attached: EditAttached[] = []): ShowEditData => ({
   lineupBands: [],
   instruments: [],
   sets: [
-    { id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "First set", band: null, incompleteReasonId: null, lineup: [], segments: [segment(30, "a"), segment(31, "b", { attached }), segment(32, "c")] },
-    { id: 21, rev: 1, position: 2, setTypeId: 2, setTypeName: "Second set", band: null, incompleteReasonId: null, lineup: [], segments: [segment(33, "a"), segment(34, "b")] },
+    { id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "First set", band: null, incompleteReasonId: null, pageText: "", publicMark: true, lineup: [], segments: [segment(30, "a"), segment(31, "b", { attached }), segment(32, "c")] },
+    { id: 21, rev: 1, position: 2, setTypeId: 2, setTypeName: "Second set", band: null, incompleteReasonId: null, pageText: "", publicMark: true, lineup: [], segments: [segment(33, "a"), segment(34, "b")] },
   ],
   setTypes,
   incompleteReasons: [],

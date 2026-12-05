@@ -1,3 +1,4 @@
+import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import type { EditAttached, EditChoice, EditLineupEntry, EditSegment, EditSegmentDetails, EditVocal } from "@/lib/shows/edit-types";
 
 /** The columns of a segment that the show editor reads: one query for every segment of the show. */
@@ -34,6 +35,7 @@ export const SEGMENT_SELECT = {
   renditions: { orderBy: { id: "asc" }, select: { id: true, rev: true, description: true, passage: { select: { label: true } } } },
   vocals: { orderBy: { id: "asc" }, select: { id: true, rev: true, role: true, passageId: true, scopeNote: true, passage: { select: { label: true } }, personId: true, person: { select: { name: true } } } },
   variants: { orderBy: { id: "asc" }, select: { id: true, rev: true } },
+  entity: { select: PANEL_ENTITY_SELECT },
 } as const;
 
 type Named = { id: number; name: string } | null;
@@ -72,6 +74,8 @@ export type SegmentRow = {
   renditions: Array<{ id: number; rev: number; description: string | null; passage: { label: string } | null }>;
   vocals: Array<{ id: number; rev: number; role: string; passageId: number | null; scopeNote: string | null; passage?: { label: string } | null; personId: number | null; person: { name: string } | null }>;
   variants: Array<{ id: number; rev: number }>;
+  /** The segment's own `entities` row: its public mark and page text. */
+  entity: Parameters<typeof panelFieldsOf>[0];
   /** What a delete of the segment takes with it (`collectParts`). */
   attached?: EditAttached[];
 };
@@ -141,5 +145,6 @@ export function orderSegments(rows: SegmentRow[], lineups: ReadonlyMap<number, E
       newWords: row.renditions.map((r) => r.passage?.label ?? r.description ?? "new words"),
     },
     attached: row.attached ?? [],
+    ...panelFieldsOf(row.entity),
   }));
 }

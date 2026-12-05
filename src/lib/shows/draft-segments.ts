@@ -1,6 +1,9 @@
 import { planMove, type SegmentRow } from "@/lib/compound/moves";
 import { numberSegments, type Change, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
-import { diffLines } from "./draft-words";
+import { diffLines, pageDiff } from "./draft-words";
+import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
+import { panelValues } from "@/lib/records/panel-edits";
+import type { PanelFields } from "@/lib/records/edit-types";
 import { newSegmentFields, newSegmentLines, segmentRows } from "./draft-segment-lines";
 import { segmentValues, SUMMARY_LIMIT, textOrNull, type Edit } from "./edit-edits";
 import type { EditChoice } from "./edit-types";
@@ -58,6 +61,12 @@ export function assignKeys(group: DraftSegment[], baseOf: Map<string, DraftSegme
     i = j;
   }
   return keys;
+}
+
+/** The page text and public mark of a set that differ from `before`, as the shared save names them. */
+function changedPanelValues(before: PanelFields, after: PanelFields): Record<string, unknown> {
+  const [was, now] = [panelValues(before), panelValues(after)];
+  return Object.fromEntries(Object.entries(now).filter(([name, value]) => value !== was[name as keyof typeof was]));
 }
 
 /** The work of a segment for the review lines: a work to make says so. */
@@ -208,6 +217,8 @@ export function setChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoice[
       const fields: Record<string, unknown> = { showId: work.showId, position: positions.get(set.key), setTypeId: set.setTypeId };
       if (set.band) fields.bandId = set.band.id;
       if (set.incompleteReasonId !== null) fields.incompleteReasonId = set.incompleteReasonId;
+      // The page text and the public mark go only when they differ from a new record's.
+      Object.assign(fields, changedPanelValues(NEW_RECORD_PANEL_FIELDS, set));
       sets.push({
         key: set.key,
         kind: "new",
@@ -216,6 +227,7 @@ export function setChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoice[
           { field: "Set type", before: null, after: typeName(set.setTypeId) },
           ...(set.band ? [{ field: "Band", before: null, after: set.band.label }] : []),
           ...(set.incompleteReasonId === null ? [] : [{ field: "Why incomplete", before: null, after: reasonName(set.incompleteReasonId) }]),
+          ...diffLines(pageDiff(NEW_RECORD_PANEL_FIELDS, set)).map((line) => ({ ...line, before: null })),
         ],
         edits: [{ op: "create", type: "Set", ref: set.key, fields }],
         needs: [],
@@ -226,6 +238,7 @@ export function setChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoice[
       if ((set.band?.id ?? null) !== (old.band?.id ?? null)) fields.bandId = set.band?.id ?? null;
       // A draft kept by an older page has no band or reason: read it as none.
       if ((set.incompleteReasonId ?? null) !== (old.incompleteReasonId ?? null)) fields.incompleteReasonId = set.incompleteReasonId ?? null;
+      Object.assign(fields, changedPanelValues(old, set));
       const position = positions.get(set.key)!;
       if (position !== old.position) fields.position = position;
       if (Object.keys(fields).length > 0) {
@@ -233,6 +246,7 @@ export function setChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoice[
           ["Set type", typeName(old.setTypeId), typeName(set.setTypeId)],
           ["Band", old.band?.label ?? null, set.band?.label ?? null],
           ["Why incomplete", reasonName(old.incompleteReasonId), reasonName(set.incompleteReasonId)],
+          ...pageDiff(old, set),
           ["Place in the show", `Set ${base.sets.findIndex((s) => s.key === set.key) + 1}`, title],
         ]);
         sets.push({ key: set.key, kind: "changed", title, lines, edits: [{ op: "update", type: "Set", id: set.id, rev: old.rev, fields }], needs: [] });

@@ -513,6 +513,7 @@ describe("the show's own facts (S8)", () => {
       orderOnDate: 2,
       showTypeId: other.id,
       publicMark: false,
+      pageText: "",
       hunterCertainty: "CONFIRMED",
       placeCertainty: "CONFIRMED",
       statusCertainty: "CONFIRMED",

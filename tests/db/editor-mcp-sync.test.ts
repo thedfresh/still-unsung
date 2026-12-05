@@ -116,6 +116,59 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     expect(await stored()).toEqual({ eventName: null, eventKindId: null, placeCertainty: "CONFIRMED", statusCertainty: "CONFIRMED" });
   });
 
+  it("the record footer's page text and public mark save through the agent's path, on the show, a set and a segment (HSA-351)", async () => {
+    const showId = await addShow({ slug: "1984-05-09", year: 1984, month: 5, day: 9 });
+    const setId = await addSet(showId, await setTypeId());
+    const workId = (await db.work.create({ data: { id: await entity("WORK"), title: "Invented Song", workKindId: await songWorkKind() } })).id;
+    const segmentId = await addSegment(setId, "m", { workId });
+    type Page = { pageText: string; publicMark: boolean };
+    /** The edits the show editor builds when its three record footers change. */
+    const editorEdits = async (show: Page, set: Page, segment: Page): Promise<Edit[]> => {
+      const data = (await getShowEditData(showId))!;
+      const base = draftOfData(data);
+      const work = {
+        ...base,
+        show: { ...base.show, fields: { ...base.show.fields, ...show } },
+        sets: base.sets.map((s) => ({ ...s, ...set, segments: s.segments.map((g) => ({ ...g, values: { ...g.values, ...segment } })) })),
+      };
+      const changes = buildChanges(base, work, data.setTypes);
+      expect(changes.map((change) => change.error)).toEqual([undefined, undefined, undefined]);
+      return changes.flatMap((change) => change.edits) as unknown as Edit[];
+    };
+    const stored = async () => {
+      const rows = await db.entity.findMany({ where: { id: { in: [showId, setId, segmentId] } }, select: { id: true, pageText: true, isPublic: true } });
+      const of = (id: number) => rows.find((r) => r.id === id)!;
+      return [of(showId), of(setId), of(segmentId)].map(({ pageText, isPublic }) => ({ pageText, isPublic }));
+    };
+
+    await apply(
+      await editorEdits(
+        { pageText: " The show's *own* words. ", publicMark: false },
+        { pageText: "Words for the set.", publicMark: false },
+        { pageText: "Words for the row.", publicMark: false },
+      ),
+    );
+    expect(await stored()).toEqual([
+      { pageText: "The show's *own* words.", isPublic: false },
+      { pageText: "Words for the set.", isPublic: false },
+      { pageText: "Words for the row.", isPublic: false },
+    ]);
+    // The editor opens with what the save stored.
+    const data = (await getShowEditData(showId))!;
+    expect(data.facts).toMatchObject({ pageText: "The show's *own* words.", publicMark: false });
+    expect(data.sets[0]).toMatchObject({ pageText: "Words for the set.", publicMark: false });
+    expect(data.sets[0].segments[0]).toMatchObject({ pageText: "Words for the row.", publicMark: false });
+
+    // Cleared and public again: the page text is none.
+    const cleared = { pageText: "", publicMark: true };
+    await apply(await editorEdits(cleared, cleared, cleared));
+    expect(await stored()).toEqual([
+      { pageText: null, isPublic: true },
+      { pageText: null, isPublic: true },
+      { pageText: null, isPublic: true },
+    ]);
+  });
+
   it("trims names, titles, note text and a portion note; a blank display name is none", async () => {
     await apply([
       { op: "create", type: "Band", fields: { name: "  Invented Band  ", displayName: "   " } },

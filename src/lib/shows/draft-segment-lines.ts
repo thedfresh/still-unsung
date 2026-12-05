@@ -1,5 +1,5 @@
 import type { ChangeLine } from "./draft";
-import { word, yesNo } from "./draft-words";
+import { pageRows, word, yesNo } from "./draft-words";
 import { BLANK_SEGMENT, isTalk, segmentValues, textOrNull, type SegmentDraft } from "./edit-edits";
 
 /**
@@ -38,6 +38,7 @@ export function segmentRows(values: SegmentDraft, label: string | null, newWork 
     ["Words as heard (private)", textOrNull(values.wordsAsHeard)],
     ["Transcribed by", values.transcribedBy?.label ?? null],
     ["Words may be shown publicly", yesNo(values.wordsPublic)],
+    ...pageRows(values),
   ];
 }
 

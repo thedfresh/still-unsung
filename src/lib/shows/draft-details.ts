@@ -1,4 +1,5 @@
-import type { DraftDoc, DraftSegment } from "./draft";
+import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
+import type { DraftDoc, DraftSegment, DraftSet } from "./draft";
 import { patchSegment } from "./draft-ops";
 import { findSegment } from "./draft-rows";
 import { BLANK_SEGMENT, isSpoken, type SegmentDraft } from "./edit-edits";
@@ -52,8 +53,23 @@ export function fillSegmentValues(doc: DraftDoc, stored: DraftDoc): DraftDoc {
   const fill = (segment: DraftSegment): DraftSegment => {
     // An old draft's values have only some of the fields today's type promises.
     const kept: Partial<SegmentDraft> = segment.values;
-    if (kept.playedCertainty !== undefined) return segment;
+    if (Object.keys(BLANK_SEGMENT).every((name) => name in kept)) return segment;
     return { ...segment, values: { ...(storedValues.get(segment.key) ?? BLANK_SEGMENT), ...kept } };
   };
   return { ...doc, sets: doc.sets.map((set) => ({ ...set, segments: set.segments.map(fill) })) };
+}
+
+/**
+ * A draft kept before a set held its page text and public mark (HSA-351). Each set without them
+ * takes the stored set's values, or a new record's for a new set, so neither reads as changed.
+ */
+export function fillSetFields(doc: DraftDoc, stored: DraftDoc): DraftDoc {
+  const storedSets = new Map(stored.sets.map((set) => [set.key, set]));
+  const fill = (set: DraftSet): DraftSet => {
+    const kept: Partial<DraftSet> = set;
+    if (kept.pageText !== undefined && kept.publicMark !== undefined) return set;
+    const from = storedSets.get(set.key) ?? NEW_RECORD_PANEL_FIELDS;
+    return { ...set, pageText: kept.pageText ?? from.pageText, publicMark: kept.publicMark ?? from.publicMark };
+  };
+  return { ...doc, sets: doc.sets.map(fill) };
 }

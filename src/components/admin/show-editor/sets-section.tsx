@@ -9,6 +9,7 @@ import { canJoinAbove, joinWithAbove, liveSets, restoreSet, setRowKeys } from "@
 import { BUTTON, FIELD, INPUT, markClass, MarkWord, PRIMARY, SECTION_CARD, useEditor } from "./editor-context";
 import { Cite } from "./cite";
 import { SetLineup } from "./lineup-section";
+import { RecordFooter } from "./record-footer";
 import { DeleteConfirm, SelectionBar, UndoLine } from "./row-bars";
 import { RowToolsProvider, useRowTools } from "./row-tools";
 import { SetRows } from "./set-rows";
@@ -140,6 +141,7 @@ function SetHeader({ set, index }: { set: DraftSet; index: number }) {
               </select>
             </label>
             <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_INCOMPLETE_REASON" />
+            <RecordFooter name={`set ${n}`} value={set} onChange={(patch) => update((d) => patchSet(d, set.key, patch))} />
           </div>
         </details>
         <SetLineup setKey={set.key} n={n} bandId={set.band?.id ?? doc.show.fields.bandId} className={DISCLOSURE} linkClass={DISCLOSURE_LINK} />

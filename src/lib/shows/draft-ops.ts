@@ -1,3 +1,4 @@
+import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { newKey, type DraftBillEntry, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
 import type { Placement, SegmentDraft } from "./edit-edits";
 
@@ -47,7 +48,7 @@ export const moveBill = (doc: DraftDoc, key: string, direction: -1 | 1): DraftDo
 
 export function addSet(doc: DraftDoc, setTypeId: number): DraftDoc {
   const { key, seq } = newKey(doc, "set");
-  const set: DraftSet = { key, id: null, rev: 0, position: 0, setTypeId, band: null, incompleteReasonId: null, segments: [], lineup: [] };
+  const set: DraftSet = { key, id: null, rev: 0, position: 0, setTypeId, band: null, incompleteReasonId: null, ...NEW_RECORD_PANEL_FIELDS, segments: [], lineup: [] };
   return { ...doc, seq, sets: [...doc.sets, set] };
 }
 

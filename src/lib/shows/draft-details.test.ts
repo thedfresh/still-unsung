@@ -13,14 +13,14 @@ import { editSegmentDetails, editShowExtras } from "./test-objects";
 const HUNTER = 99;
 const segment = (over: Partial<EditSegment> = {}): EditSegment => ({
   id: 30, rev: 1, sortKey: "a", number: "1", workId: 4, workTitle: "Song", delivery: null, extent: "COMPLETE", joinsNext: false, portionNote: null, summary: null,
-  workDefaultDelivery: null, cutAtStart: false, cutAtEnd: false, hasGaps: false, details: editSegmentDetails(), lineup: [], vocals: [], partVocals: [], lyrics: { passages: [], motifs: [], newWords: [] }, attached: [],
+  workDefaultDelivery: null, cutAtStart: false, cutAtEnd: false, hasGaps: false, details: editSegmentDetails(), lineup: [], vocals: [], partVocals: [], lyrics: { passages: [], motifs: [], newWords: [] }, attached: [], pageText: "", publicMark: true,
   ...over,
 });
 const show = (over: Partial<EditSegment> = {}): ShowEditData => ({
   id: 1, rev: 1, title: "Show", year: 1980, month: 1, day: 2, dateAsWritten: null, place: null, placeNameId: null, billedAs: null, band: null, status: "TOOK_PLACE",
   bill: [], lineup: [], lineupBands: [], instruments: [], setTypes: [{ id: 1, label: "Set" }], incompleteReasons: [], defaultWorkKindId: 1, publicHref: null, legacy: null,
   ...editShowExtras(),
-  sets: [{ id: 10, rev: 1, position: 1, setTypeId: 1, setTypeName: "Set", band: null, incompleteReasonId: null, lineup: [], segments: [segment(over)] }],
+  sets: [{ id: 10, rev: 1, position: 1, setTypeId: 1, setTypeName: "Set", band: null, incompleteReasonId: null, pageText: "", publicMark: true, lineup: [], segments: [segment(over)] }],
 });
 const KEY = "seg-30";
 const SET = "set-10";
