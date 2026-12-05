@@ -6,6 +6,8 @@ import { rowRemoval } from "./draft-panels";
 import type { SegmentPlace } from "./draft-vocals";
 import { countsAsWords, diffLines, word, yesNo } from "./draft-words";
 import { instrumentsAbove } from "./draft-inherited";
+import { pageUpdate } from "./draft-entry-page";
+import type { PanelFields } from "@/lib/records/edit-types";
 import type { EditChoice, EditLineupBand, EditLineupEntry } from "./edit-types";
 import { rowState } from "./setlist-row";
 
@@ -19,7 +21,8 @@ import { rowState } from "./setlist-row";
 /** Where an entry applies: `show`, the key of a set, or the key of a segment. */
 export type LineupLevel = string;
 
-export interface DraftLineupEntry {
+/** A lineup entry of the draft. Its page text and public mark (HSA-358) are in the record footer of its ⋯ panel. */
+export interface DraftLineupEntry extends Partial<PanelFields> {
   /** `lu-<id>` for a stored entry, `lu-new<n>` for a new one. */
   key: string;
   id: number | null;
@@ -61,6 +64,8 @@ export const draftOfLineup = (entries: EditLineupEntry[]): DraftLineupEntry[] =>
     removed: false,
     storedAbsent: entry.absent,
     memberOverride: entry.memberOverride ?? null,
+    pageText: entry.pageText,
+    publicMark: entry.publicMark,
   }));
 
 /** Every lineup entry of the draft: the show's, then each set's and the set's segments', in order. */
@@ -279,17 +284,22 @@ export function lineupChanges(base: DraftDoc, work: DraftDoc, instruments: EditC
       }
       const now = valuesOf(entry);
       const was = valuesOf(old);
-      const fields = Object.fromEntries(Object.entries(now).filter(([name, value]) => value !== was[name]));
+      // The page text and public mark of the entry's record footer (HSA-358) save in the same update.
+      const page = pageUpdate(old, entry);
+      const fields = { ...Object.fromEntries(Object.entries(now).filter(([name, value]) => value !== was[name])), ...page.fields };
       const idsOf = (picks: InstrumentPick[]) => picks.map((pick) => pick.instrumentId).sort((a, b) => a - b).join(",");
       const sameInstruments = idsOf(entry.instruments) === idsOf(old.instruments);
       if (Object.keys(fields).length === 0 && sameInstruments) continue;
-      const lines = diffLines([
-        ["At", old.absent ? "Not there" : "There", entry.absent ? "Not there" : "There"],
-        ["Instruments", names(old.instruments), names(entry.instruments)],
-        ["Sings", yesNo(old.sings), yesNo(entry.sings)],
-        ["How sure", word(old.certainty), word(entry.certainty)],
-        ["Counts as", countsAsWords(old.memberOverride ?? null), countsAsWords(entry.memberOverride ?? null)],
-      ]);
+      const lines = [
+        ...diffLines([
+          ["At", old.absent ? "Not there" : "There", entry.absent ? "Not there" : "There"],
+          ["Instruments", names(old.instruments), names(entry.instruments)],
+          ["Sings", yesNo(old.sings), yesNo(entry.sings)],
+          ["How sure", word(old.certainty), word(entry.certainty)],
+          ["Counts as", countsAsWords(old.memberOverride ?? null), countsAsWords(entry.memberOverride ?? null)],
+        ]),
+        ...page.lines,
+      ];
       out.push({ key: entry.key, kind: "changed", title, lines, edits: entryUpdateEdits(entry.id, old.rev, fields, old.instruments, entry.instruments), needs: [] });
     }
   }

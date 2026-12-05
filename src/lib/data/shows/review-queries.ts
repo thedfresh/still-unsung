@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { PANEL_ENTITY_SELECT } from "@/lib/data/visibility/filters";
 
 /**
  * The queries behind the show review page. Each `load…` function is one database query, and the
@@ -98,7 +99,8 @@ export function loadReferences(db: PrismaClient, fromIds: number[]) {
     ...JOIN,
     where: { fromId: { in: fromIds } },
     orderBy: { id: "asc" },
-    include: { referenceKind: NAME, saidBy: NAME, to: { select: TARGET_SELECT } },
+    // The mention's own page text and public mark (HSA-358), for the record panel's footer.
+    include: { referenceKind: NAME, saidBy: NAME, to: { select: TARGET_SELECT }, entity: { select: PANEL_ENTITY_SELECT } },
   });
 }
 

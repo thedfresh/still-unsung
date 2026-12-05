@@ -4,7 +4,9 @@ import { getPrisma } from "@/lib/db";
 import { addCitation, editCitation, removeCitation, valuesOf, type CitationValues, type CitedBy } from "@/lib/citations/cite";
 import { dryRunUndo } from "@/lib/data/changes/undo";
 import { getShowEditData } from "@/lib/data/shows/edit";
-import { addMention, addNote, patchMention, patchNote, removeMention, removeNote } from "@/lib/records/record-panel";
+import { addMention, addNote, attachNote, patchMention, patchNote, removeMention, removeNote } from "@/lib/records/record-panel";
+import { findNotes } from "@/lib/data/shows/note-search";
+import { patchEntryPage } from "@/lib/shows/draft-entry-page";
 import { draftOfData, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
 import { addBill, patchBill, removeBill } from "@/lib/shows/draft-ops";
@@ -44,6 +46,22 @@ async function refuses(edits: Edit[], words: string): Promise<void> {
 }
 
 const setTypeId = async () => (await db.setType.findUniqueOrThrow({ where: { name: "Set" } })).id;
+
+/**
+ * A set with one song row on the show, and the show's three kinds of entry: a bill row, a lineup
+ * entry and a singer entry of the row, each of a new invented person (`suffix` keeps keys apart).
+ */
+async function seedEntries(showId: number, suffix: string) {
+  const setId = await addSet(showId, await setTypeId());
+  const workId = (await db.work.create({ data: { id: await entity("WORK"), title: "Invented Song", workKindId: await songWorkKind() } })).id;
+  const segmentId = await addSegment(setId, "m", { workId });
+  const person = async (name: string) => (await db.person.create({ data: { id: await entity("PERSON"), key: `invented-${name}${suffix}`, name: `Invented ${name[0].toUpperCase()}${name.slice(1)}` } })).id;
+  const [act, guest, singer] = [await person("act"), await person("guest"), await person("singer")];
+  const billId = (await db.billEntry.create({ data: { id: await entity("BILL_ENTRY"), showId, actPersonId: act, role: "OPENER", position: 1 } })).id;
+  const lineupId = (await db.lineupEntry.create({ data: { id: await entity("LINEUP_ENTRY"), showId, personId: guest } })).id;
+  const vocalId = (await db.vocalEntry.create({ data: { id: await entity("VOCAL_ENTRY"), segmentId, personId: singer, role: "HARMONY" } })).id;
+  return { workId, segmentId, billId, lineupId, vocalId, keys: [`bill-${billId}`, `lu-${lineupId}`, `vo-${vocalId}`], ids: [billId, lineupId, vocalId] };
+}
 
 beforeEach(async () => {
   await resetDatabase(db);
@@ -183,16 +201,8 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
 
   it("notes and mentions on a bill row, a lineup entry and a singer entry save, reload and go with the entry (HSA-352)", async () => {
     const showId = await addShow({ slug: "1984-05-10", year: 1984, month: 5, day: 10 });
-    const setId = await addSet(showId, await setTypeId());
-    const workId = (await db.work.create({ data: { id: await entity("WORK"), title: "Invented Song", workKindId: await songWorkKind() } })).id;
-    const segmentId = await addSegment(setId, "m", { workId });
-    const person = async (key: string, name: string) => (await db.person.create({ data: { id: await entity("PERSON"), key, name } })).id;
-    const [act, guest, singer, named] = [await person("invented-act", "Invented Act"), await person("invented-guest", "Invented Guest"), await person("invented-singer", "Invented Singer"), await person("invented-named", "Invented Named")];
-    const billId = (await db.billEntry.create({ data: { id: await entity("BILL_ENTRY"), showId, actPersonId: act, role: "OPENER", position: 1 } })).id;
-    const lineupId = (await db.lineupEntry.create({ data: { id: await entity("LINEUP_ENTRY"), showId, personId: guest } })).id;
-    const vocalId = (await db.vocalEntry.create({ data: { id: await entity("VOCAL_ENTRY"), segmentId, personId: singer, role: "HARMONY" } })).id;
-    const keys = [`bill-${billId}`, `lu-${lineupId}`, `vo-${vocalId}`];
-    const ids = [billId, lineupId, vocalId];
+    const { segmentId, billId, lineupId, vocalId, keys, ids } = await seedEntries(showId, "");
+    const named = (await db.person.create({ data: { id: await entity("PERSON"), key: "invented-named", name: "Invented Named" } })).id;
     const kindId = (await db.referenceKind.findFirstOrThrow({ orderBy: { id: "asc" } })).id;
 
     /** The edits the show editor builds when `change` edits the stored show's draft. */
@@ -551,6 +561,115 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     expect(await db.noteAttachment.count({ where: { entityId: lineupId } })).toBe(0);
     expect(await db.note.count({ where: { body: "A shared remark." } })).toBe(1);
     expect(await db.noteAttachment.count({ where: { entityId: showId } })).toBe(1);
+  });
+
+  it("an entry's page text and public mark, and a mention's date, note, page text, public mark and cite save, reload and clear (HSA-358)", async () => {
+    const showId = await addShow({ slug: "1984-11-21", year: 1984, month: 11, day: 21 });
+    const { workId, keys, ids } = await seedEntries(showId, "-5");
+    const kindId = (await db.referenceKind.findFirstOrThrow({ orderBy: { id: "asc" } })).id;
+    const { id: sourceId } = await db.source.findFirstOrThrow();
+    /** The show editor's changes when `change` edits the stored show's draft; none has an error. */
+    const editor = async (change: (doc: DraftDoc) => DraftDoc) => {
+      const data = (await getShowEditData(showId))!;
+      const base = draftOfData(data);
+      const changes = buildChanges(base, change(base), data.setTypes, null, [], data.instruments, data.referenceKinds);
+      expect(changes.map((c) => c.error)).toEqual(changes.map(() => undefined));
+      return changes;
+    };
+    const save = async (change: (doc: DraftDoc) => DraftDoc) => apply((await editor(change)).flatMap((c) => c.edits) as unknown as Edit[]);
+    const pages = async () => (await db.entity.findMany({ where: { id: { in: ids } }, orderBy: { id: "asc" }, select: { pageText: true, isPublic: true } }));
+
+    // Each entry's record footer, and a new mention with every field.
+    const filled = (doc: DraftDoc) => {
+      const entries = keys.reduce((d, key, i) => patchEntryPage(d, key, { pageText: ` Invented entry text ${i}. `, publicMark: false }), doc);
+      return withPanel(entries, "show", (p, newKey) => {
+        const made = addMention(p, newKey("ref"), kindId);
+        const fields = { target: { id: workId, label: "Invented Song" }, date: "1984-11", dateAsWritten: "Nov. '84", dateCertainty: "PROBABLE", note: " Second verse. ", pageText: "Mention words.", publicMark: false };
+        return patchMention(made, made.mentions[0].key, fields);
+      });
+    };
+    // The review lists each field.
+    const review = await editor(filled);
+    expect(review.filter((c) => keys.includes(c.key)).map((c) => c.lines.map((l) => l.field))).toEqual(keys.map(() => ["Page text", "Who sees it"]));
+    expect(review.find((c) => c.title === "Mention 1 on the show")!.lines.map((l) => [l.field, l.after])).toEqual([
+      ["Kind", expect.any(String)],
+      ["Record", "Invented Song"],
+      ["How sure", "Confirmed"],
+      ["Date", "1984-11"],
+      ["Date as written", "Nov. '84"],
+      ["How sure of the date", "Probable"],
+      ["Note", "Second verse."],
+      ["Page text", "Mention words."],
+      ["Who sees it", "Private"],
+    ]);
+    await save(filled);
+    expect(await pages()).toEqual(ids.map((_, i) => ({ pageText: `Invented entry text ${i}.`, isPublic: false })));
+    const reference = await db.reference.findFirstOrThrow({ where: { fromId: showId }, include: { entity: true } });
+    expect(reference).toMatchObject({ dateYear: 1984, dateMonth: 11, dateDay: null, dateAsWritten: "Nov. '84", dateCertainty: "PROBABLE", note: "Second verse.", entity: { pageText: "Mention words.", isPublic: false } });
+    // The editor reloads what saved, and counts no change.
+    let data = (await getShowEditData(showId))!;
+    expect(data.panels.show.mentions[0]).toMatchObject({ date: "1984-11", dateAsWritten: "Nov. '84", dateCertainty: "PROBABLE", note: "Second verse.", pageText: "Mention words.", publicMark: false });
+    expect(data.bill[0]).toMatchObject({ pageText: "Invented entry text 0.", publicMark: false });
+    expect(await editor((doc) => doc)).toEqual([]);
+
+    // The mention's cite mark cites its own record.
+    const refKey = `ref-${reference.id}`;
+    const by = { sourceId, recordingId: null, contributorId: null, label: "an invented source" };
+    await save((doc) => withPanel(doc, refKey, (p, newKey) => ({ ...p, citations: addCitation(p.citations, newKey("cite"), null, { by, place: "p. 3", citedOn: "", excerpt: "", note: "" }) })));
+    expect(await db.citation.count({ where: { entityId: reference.id } })).toBe(1);
+    expect((await getShowEditData(showId))!.panels[refKey].citations.map((c) => c.place)).toEqual(["p. 3"]);
+
+    // Each field clears.
+    const cleared = { date: "", dateAsWritten: "", dateCertainty: "CONFIRMED", note: "", pageText: "", publicMark: true };
+    await save((doc) => withPanel(keys.reduce((d, key) => patchEntryPage(d, key, { pageText: "", publicMark: true }), doc), "show", (p) => patchMention(p, p.mentions[0].key, cleared)));
+    expect(await pages()).toEqual(ids.map(() => ({ pageText: null, isPublic: true })));
+    expect(await db.reference.findUniqueOrThrow({ where: { id: reference.id }, include: { entity: true } })).toMatchObject({ dateYear: null, dateMonth: null, dateAsWritten: null, dateCertainty: "CONFIRMED", note: null, entity: { pageText: null, isPublic: true } });
+
+    // A removed mention takes its citation with it.
+    const [removal] = await editor((doc) => withPanel(doc, "show", (p) => removeMention(p, p.mentions[0].key)));
+    expect(removal.lines).toContainEqual({ field: "Also deleted", before: "1 citation", after: null });
+    await apply(removal.edits as unknown as Edit[]);
+    expect(await db.reference.count({ where: { id: reference.id } })).toBe(0);
+    expect(await db.citation.count({ where: { entityId: reference.id } })).toBe(0);
+    data = (await getShowEditData(showId))!;
+    expect(data.panels[refKey]).toBeUndefined();
+  });
+
+  it("a note attached from elsewhere saves as a second attachment; both records show it (HSA-358)", async () => {
+    const showId = await addShow({ slug: "1984-11-22", year: 1984, month: 11, day: 22 });
+    const setId = await addSet(showId, await setTypeId());
+    await apply([
+      { op: "create", type: "Note", ref: "n", fields: { body: "An invented remark about the encore." } },
+      { op: "create", type: "NoteAttachment", fields: { noteId: { ref: "n" }, entityId: showId } },
+    ]);
+    // The search finds the note by a part of its text, any case, with where it is attached.
+    expect(await findNotes("ab", showId)).toEqual([]);
+    const [found] = await findNotes("REMARK about", showId);
+    expect(found).toMatchObject({ body: "An invented remark about the encore.", publicMark: false });
+    expect(found.attachedTo).toHaveLength(1);
+
+    const data = (await getShowEditData(showId))!;
+    const base = draftOfData(data);
+    const work = withPanel(base, `set-${setId}`, (p, newKey) => attachNote(p, newKey("note"), found));
+    // Attaching the same note twice does nothing.
+    expect(withPanel(work, `set-${setId}`, (p, newKey) => attachNote(p, newKey("note"), found)).panels[`set-${setId}`].notes).toHaveLength(1);
+    const changes = buildChanges(base, work, data.setTypes);
+    expect(changes.map((c) => [c.kind, c.title, c.lines])).toEqual([["new", "Note 1 on set 1", [{ field: "Attached note", before: null, after: "An invented remark about the encore." }]]]);
+    await apply(changes.flatMap((c) => c.edits) as unknown as Edit[]);
+    expect(await db.note.count()).toBe(1);
+    expect(await db.noteAttachment.count()).toBe(2);
+
+    // Each record shows the note, and the other record it is attached to.
+    const panels = (await getShowEditData(showId))!.panels;
+    expect(panels.show.notes.map((n) => n.elsewhere)).toEqual([["set 1"]]);
+    expect(panels[`set-${setId}`].notes.map((n) => n.body)).toEqual(["An invented remark about the encore."]);
+    expect(panels[`set-${setId}`].notes[0].elsewhere).toHaveLength(1);
+    // Detach stays as today: the set's copy goes, the note stays on the show.
+    const again = draftOfData((await getShowEditData(showId))!);
+    const detach = buildChanges(again, withPanel(again, `set-${setId}`, (p) => removeNote(p, p.notes[0].key)), data.setTypes);
+    await apply(detach.flatMap((c) => c.edits) as unknown as Edit[]);
+    expect(await db.note.count()).toBe(1);
+    expect(await db.noteAttachment.count()).toBe(1);
   });
 
   it("trims names, titles, note text and a portion note; a blank display name is none", async () => {

@@ -163,7 +163,10 @@ describe("the record panel (notes and mentions)", () => {
     const data = await load();
     const base = draftOfData(data);
     expect(buildChanges(base, base, data.setTypes, null, [], data.instruments, data.referenceKinds)).toEqual([]);
-    expect(Object.values(data.panels).map((p) => [p.notes.length, p.mentions.length])).toEqual([[1, 1], [1, 1], [1, 1]]);
+    const records = Object.entries(data.panels).filter(([key]) => !key.startsWith("ref-"));
+    expect(records.map(([, p]) => [p.notes.length, p.mentions.length])).toEqual([[1, 1], [1, 1], [1, 1]]);
+    // Each mention has a panel of its own record, for its citations (HSA-358).
+    expect(records.flatMap(([, p]) => p.mentions).every((m) => data.panels[`ref-${m.id}`]?.entityId === m.id)).toBe(true);
   });
 
   it("keeps a note shared by the show and a set while one record still has it, and deletes it with the last", async () => {

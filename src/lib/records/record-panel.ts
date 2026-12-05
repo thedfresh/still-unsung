@@ -1,10 +1,13 @@
 import { citationChanges, type PanelCitation } from "@/lib/citations/cite";
 import type { PickerKind } from "@/lib/data/picker";
+import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
+import { dateTextOf, parseDateText, spanColumns, type DateBox, type DateSpan } from "@/lib/partial-date";
 import type { Change } from "@/lib/shows/draft";
-import { diffLines, word } from "@/lib/shows/draft-words";
-import type { ChangeLine, Choice } from "./edit-types";
-import { rowEdits } from "./edit-values";
+import { diffLines, pageRows, word } from "@/lib/shows/draft-words";
+import type { ChangeLine, Choice, PanelFields } from "./edit-types";
+import { changedFields, orNull, rowEdits } from "./edit-values";
 import { noteStepEdits, noteText, type NoteStep } from "./note-edits";
+import { panelValues } from "./panel-edits";
 
 /**
  * The record panel (HSA-337): the notes and mentions of one record, as a draft, and the changes
@@ -28,8 +31,12 @@ export interface PanelNote {
   removed: boolean;
 }
 
-/** A mention (a `Reference` from the record): a kind, the record it names, who said it, how sure. */
-export interface PanelMention {
+/**
+ * A mention (a `Reference` from the record): a kind, the record it names, who said it, how sure;
+ * its date (one date box, as the show's), a note, and its own page text and public mark (HSA-358).
+ * A stored mention cites its own record: its citations are in the panel `ref-<id>`.
+ */
+export interface PanelMention extends DateBox, PanelFields {
   /** `ref-<id>` for a stored mention, `ref-new<n>` for a new one. */
   key: string;
   id: number | null;
@@ -42,8 +49,13 @@ export interface PanelMention {
   otherTarget?: Choice | null;
   saidBy: Choice | null;
   certainty: string;
+  /** Which line, why: the mention's own short note, not an attached note. */
+  note: string;
   removed: boolean;
 }
+
+/** The fields of a new mention beside its kind and record: no date, no note, a new record's page text and public mark. */
+export const NEW_MENTION_FIELDS: DateBox & PanelFields & { note: string } = { date: "", dateAsWritten: "", dateCertainty: "CONFIRMED", note: "", ...NEW_RECORD_PANEL_FIELDS };
 
 /** The part of a record that the panel edits. Only a stored record has one. */
 export interface DraftPanel {
@@ -83,11 +95,40 @@ export const addNote = (panel: DraftPanel, key: string, body: string, publicMark
 
 export const patchNote = (panel: DraftPanel, key: string, patch: Partial<Pick<PanelNote, "body" | "publicMark">>): DraftPanel => ({ ...panel, notes: replace<PanelNote>(panel.notes, key, patch) });
 
-export const removeNote = (panel: DraftPanel, key: string, removed = true): DraftPanel => ({ ...panel, notes: dropRow(panel.notes, key, (n) => n.noteId === null, removed) });
+/** A new note, or a stored note attached here in the draft, leaves the list; a stored attachment stays, marked removed. */
+export const removeNote = (panel: DraftPanel, key: string, removed = true): DraftPanel => ({ ...panel, notes: dropRow(panel.notes, key, (n) => n.attachmentId === null, removed) });
+
+/** The shortest text the note search runs on (HSA-358). */
+export const NOTE_SEARCH_MIN = 3;
+
+/** A stored note found by its text, to attach to the record (HSA-358). */
+export interface FoundNote {
+  noteId: number;
+  noteRev: number;
+  body: string;
+  publicMark: boolean;
+  /** The records it is attached to now, by name. */
+  attachedTo: string[];
+}
+
+/**
+ * "Attach a note from elsewhere" (HSA-358): the record gets a new attachment of a stored Note. Its
+ * text stays the Note's; the save makes only the attachment. A Note the record already has is not
+ * attached twice: a removed copy of it is kept again instead.
+ */
+export function attachNote(panel: DraftPanel, key: string, found: FoundNote): DraftPanel {
+  const had = panel.notes.find((n) => n.noteId === found.noteId);
+  if (had) return had.removed ? removeNote(panel, had.key, false) : panel;
+  const note: PanelNote = { key, noteId: found.noteId, noteRev: found.noteRev, attachmentId: null, body: found.body, publicMark: found.publicMark, elsewhere: found.attachedTo, removed: false };
+  return { ...panel, notes: [...panel.notes, note] };
+}
+
+/** True for a stored Note attached to the record in the draft, not saved yet. */
+export const isAttaching = (note: PanelNote): boolean => note.noteId !== null && note.attachmentId === null;
 
 export const addMention = (panel: DraftPanel, key: string, referenceKindId: number): DraftPanel => ({
   ...panel,
-  mentions: [...panel.mentions, { key, id: null, rev: 0, referenceKindId, targetKind: "person", target: null, saidBy: null, certainty: "CONFIRMED", removed: false }],
+  mentions: [...panel.mentions, { key, id: null, rev: 0, referenceKindId, targetKind: "person", target: null, saidBy: null, certainty: "CONFIRMED", ...NEW_MENTION_FIELDS, removed: false }],
 });
 
 export const patchMention = (panel: DraftPanel, key: string, patch: Partial<Omit<PanelMention, "key" | "id" | "rev">>): DraftPanel => ({ ...panel, mentions: replace<PanelMention>(panel.mentions, key, patch) });
@@ -133,6 +174,13 @@ function noteChanges(entityId: number, base: DraftPanel | undefined, work: Draft
     const body = noteText(note);
     const problem = body === "" ? { error: "Write the note text." } : {};
     const old = baseOf.get(note.key);
+    // A stored Note attached here in the draft (HSA-358): the save makes only the attachment.
+    if (isAttaching(note)) {
+      if (note.removed || old) return;
+      const lines = [{ field: "Attached note", before: null, after: body }];
+      out.push({ key: note.key, kind: "new", title, lines, edits: [{ op: "create", type: "NoteAttachment", fields: { noteId: note.noteId, entityId } }], needs: [] });
+      return;
+    }
     if (note.noteId !== null && !old) return;
     // The text of a shared note is one value: one copy makes its update, the other copies make none.
     if (note.noteId !== null && !note.removed && !rules.speaks(note)) return;
@@ -157,33 +205,81 @@ function noteChanges(entityId: number, base: DraftPanel | undefined, work: Draft
   return out;
 }
 
-/** The stored fields of a mention, as the shared save names them. */
-const mentionFields = (entityId: number, m: PanelMention) => ({ fromId: entityId, toId: m.target?.id ?? null, referenceKindId: m.referenceKindId, saidById: m.saidBy?.id ?? null, certainty: m.certainty });
+/** The date box of a mention as a span: one the box cannot read counts as no date, so a stored odd value is no change while it stays. */
+const mentionSpan = (m: PanelMention): DateSpan => {
+  const parsed = parseDateText(m.date);
+  return parsed.ok ? parsed.span : { start: { year: null, month: null, day: null }, end: null };
+};
 
-function mentionLines(old: PanelMention | null, m: PanelMention | null, kinds: Choice[]) {
-  const kind = (x: PanelMention | null) => (x ? (kinds.find((k) => k.id === x.referenceKindId)?.label ?? `Kind ${x.referenceKindId}`) : null);
-  return diffLines([
-    ["Kind", kind(old), kind(m)],
-    ["Record", old?.target?.label ?? null, m?.target?.label ?? null],
-    ["Said by", old?.saidBy?.label ?? null, m?.saidBy?.label ?? null],
-    ["How sure", word(old?.certainty), word(m?.certainty)],
-  ]);
+/**
+ * The stored fields of a mention, as the shared save names them (HSA-358: with its date, note,
+ * page text and public mark). A new mention leaves out the fields that keep a new record's value.
+ */
+function mentionFields(entityId: number, m: PanelMention): Record<string, unknown> {
+  const fields = { fromId: entityId, toId: m.target?.id ?? null, referenceKindId: m.referenceKindId, saidById: m.saidBy?.id ?? null, certainty: m.certainty };
+  const more: Record<string, unknown> = { ...spanColumns(mentionSpan(m)), dateAsWritten: orNull(m.dateAsWritten), dateCertainty: m.dateCertainty, note: orNull(m.note), ...panelValues(m) };
+  if (m.id !== null) return { ...fields, ...more };
+  const blank: Record<string, unknown> = { ...spanColumns(mentionSpan(NEW_MENTION_FIELDS as PanelMention)), dateAsWritten: null, dateCertainty: "CONFIRMED", note: null, ...panelValues(NEW_RECORD_PANEL_FIELDS) };
+  return { ...fields, ...changedFields(more, blank) };
 }
 
-function mentionChanges(entityId: number, base: DraftPanel | undefined, work: DraftPanel, where: string, kinds: Choice[]): Change[] {
+/** A mention's date in words for the review: the box as it will be stored, else the text typed. */
+const mentionDate = (m: PanelMention): string | null => {
+  const parsed = parseDateText(m.date);
+  return orNull(parsed.ok ? dateTextOf(parsed.span) : m.date);
+};
+
+/** The review rows of a mention: kind, record, said by, how sure, then (HSA-358) its date, note, page text and who sees it. */
+function mentionRows(m: PanelMention, kinds: Choice[]): Array<[string, string | null]> {
+  return [
+    ["Kind", kinds.find((k) => k.id === m.referenceKindId)?.label ?? `Kind ${m.referenceKindId}`],
+    ["Record", m.target?.label ?? null],
+    ["Said by", m.saidBy?.label ?? null],
+    ["How sure", word(m.certainty)],
+    ["Date", mentionDate(m)],
+    ["Date as written", orNull(m.dateAsWritten)],
+    ["How sure of the date", word(m.dateCertainty)],
+    ["Note", orNull(m.note)],
+    ...pageRows(m),
+  ];
+}
+
+/** The rows a new mention lists: its first four, and each later one that differs from a new mention's. */
+const MENTION_HEAD = 4;
+
+function mentionLines(old: PanelMention | null, m: PanelMention | null, kinds: Choice[]) {
+  const now = m ? mentionRows(m, kinds) : null;
+  const was = old ? mentionRows(old, kinds) : null;
+  if (was && now) return diffLines(was.map(([field, before], i) => [field, before, now[i][1]]));
+  if (was) return diffLines(was.slice(0, MENTION_HEAD).map(([field, before]) => [field, before, null]));
+  const blank = mentionRows({ ...m!, ...NEW_MENTION_FIELDS }, kinds);
+  return diffLines(now!.map(([field, after], i) => [field, null, i < MENTION_HEAD || after !== blank[i][1] ? after : null]));
+}
+
+/** What the panel knows of the other records: how many stored citations a mention's own record has (its panel `ref-<id>`). */
+export type CitedCount = (mention: PanelMention) => number;
+
+function mentionChanges(entityId: number, base: DraftPanel | undefined, work: DraftPanel, where: string, kinds: Choice[], cited: CitedCount): Change[] {
   const baseOf = new Map((base?.mentions ?? []).map((m) => [m.key, m]));
   const values = (m: PanelMention) => (m.target === null ? null : mentionFields(entityId, m));
   const out: Change[] = [];
   work.mentions.forEach((mention, at) => {
     const title = `Mention ${at + 1} on ${where}`;
-    const problem = mention.target === null && !mention.removed ? { error: "Pick the record it mentions." } : {};
     const old = baseOf.get(mention.key);
+    const date = parseDateText(mention.date);
+    // A date box left as stored is read as stored.
+    const dateProblem = !date.ok && !mention.removed && mention.date.trim() !== (old?.date ?? "").trim() ? `Date: ${date.error}` : null;
+    const error = mention.target === null && !mention.removed ? "Pick the record it mentions." : dateProblem;
+    const problem = error ? { error } : {};
     if (mention.id !== null && !old) return;
     if (mention.id === null && mention.removed) return;
-    const edits = rowEdits("Reference", [mention], old ? [old] : [], values, true);
     const kind = mention.id === null ? "new" : mention.removed ? "removed" : "changed";
+    // A removed mention goes with what hangs from its own record: its citations.
+    const edits = rowEdits("Reference", [mention], old ? [old] : [], values, true).map((edit) => (edit.op === "delete" ? { ...edit, withParts: true as const } : edit));
     if (kind === "changed" && edits.length === 0 && !problem.error) return;
-    out.push({ key: mention.key, kind, title, lines: mentionLines(old ?? null, kind === "removed" ? null : mention, kinds), edits, needs: [], ...problem });
+    const count = kind === "removed" ? cited(mention) : 0;
+    const also = count === 0 ? [] : [{ field: "Also deleted", before: `${count} ${count === 1 ? "citation" : "citations"}`, after: null }];
+    out.push({ key: mention.key, kind, title, lines: [...mentionLines(old ?? null, kind === "removed" ? null : mention, kinds), ...also], edits, needs: [], ...problem });
   });
   return out;
 }
@@ -191,12 +287,12 @@ function mentionChanges(entityId: number, base: DraftPanel | undefined, work: Dr
 /**
  * The changes one panel makes: its notes, its mentions, then its citations. `where` names the record in the
  * titles ("the show", "set 2"); `kinds` gives the words of a mention's kind; `rules` decides, over the
- * whole draft, what a shared note does.
+ * whole draft, what a shared note does; `cited` counts the stored citations a removed mention takes.
  */
-export function panelChanges(base: DraftPanel | undefined, work: DraftPanel, where: string, kinds: Choice[], rules: NoteRules = ALONE): Change[] {
+export function panelChanges(base: DraftPanel | undefined, work: DraftPanel, where: string, kinds: Choice[], rules: NoteRules = ALONE, cited: CitedCount = () => 0): Change[] {
   return [
     ...noteChanges(work.entityId, base, work, where, rules),
-    ...mentionChanges(work.entityId, base, work, where, kinds),
+    ...mentionChanges(work.entityId, base, work, where, kinds, cited),
     ...citationChanges(work.entityId, base?.citations ?? [], work.citations, where),
   ];
 }

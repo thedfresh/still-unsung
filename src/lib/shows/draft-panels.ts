@@ -1,6 +1,6 @@
 import { publicMarkOf } from "@/lib/data/visibility/filters";
 import type { PanelCitation } from "@/lib/citations/cite";
-import { panelChanges, type DraftPanel, type NoteRules, type PanelKeyKind, type PanelMention, type PanelNote } from "@/lib/records/record-panel";
+import { isAttaching, NEW_MENTION_FIELDS, panelChanges, type DraftPanel, type NoteRules, type PanelKeyKind, type PanelMention, type PanelNote } from "@/lib/records/record-panel";
 import { newKey, numberSegments, type Change, type DraftDoc } from "./draft";
 import type { DraftLineupEntry } from "./draft-lineup";
 import type { DraftVocal } from "./draft-vocals";
@@ -111,7 +111,7 @@ export function rowRemoval(base: DraftDoc, key: string, title: string, line: Cha
   const panel = base.panels[key];
   // Notes, mentions and citations the user added in the draft, to an entry that now goes: not saved.
   const draft = work?.panels[key];
-  const dropped = draft ? [...counted(draft.notes.filter((n) => n.noteId === null && !n.removed).length, "note", "notes"), ...counted(draft.mentions.filter((m) => m.id === null && !m.removed).length, "mention", "mentions"), ...counted(draft.citations.filter((c) => c.id === null && !c.removed).length, "citation", "citations")] : [];
+  const dropped = draft ? [...counted(draft.notes.filter((n) => n.attachmentId === null && !n.removed).length, "note", "notes"), ...counted(draft.mentions.filter((m) => m.id === null && !m.removed).length, "mention", "mentions"), ...counted(draft.citations.filter((c) => c.id === null && !c.removed).length, "citation", "citations")] : [];
   // A note shared with another record is not deleted: only its link to this entry goes.
   const shared = panel?.notes.filter((n) => n.elsewhere.length > 0).length ?? 0;
   const parts = panel ? [...counted(panel.citations.length, "citation", "citations"), ...counted(panel.notes.length - shared, "note", "notes"), ...counted(panel.mentions.length, "mention", "mentions")] : [];
@@ -134,9 +134,12 @@ export function rowRemoval(base: DraftDoc, key: string, title: string, line: Cha
 function noteRules(work: DraftDoc, live: Map<string, string>): NoteRules {
   const copies = new Map<number, PanelNote[]>();
   const removed = new Map<number, PanelNote[]>();
+  // The stored Notes the draft attaches to another record (HSA-358): such a Note stays.
+  const attaching = new Set<number>();
   for (const key of live.keys()) {
     for (const note of work.panels[key]?.notes ?? []) {
-      if (note.noteId === null) continue;
+      if (isAttaching(note) && !note.removed) attaching.add(note.noteId as number);
+      if (note.noteId === null || isAttaching(note)) continue;
       const into = note.removed ? removed : copies;
       into.set(note.noteId, [...(into.get(note.noteId) ?? []), note]);
     }
@@ -168,7 +171,7 @@ function noteRules(work: DraftDoc, live: Map<string, string>): NoteRules {
   /** The Note goes when a live removal exists and every attachment of it is removed or taken. */
   const goes = (note: PanelNote) => {
     const own = removed.get(note.noteId as number) ?? [];
-    return own.length > 0 && own.length + (taken.get(note.noteId as number)?.size ?? 0) === attachments(note);
+    return own.length > 0 && !attaching.has(note.noteId as number) && own.length + (taken.get(note.noteId as number)?.size ?? 0) === attachments(note);
   };
   return {
     orphan: (note, stored) => goes(stored) && removed.get(note.noteId as number)!.at(-1)!.key === note.key,
@@ -181,15 +184,35 @@ function noteRules(work: DraftDoc, live: Map<string, string>): NoteRules {
   };
 }
 
+/** The panel of a stored mention's own record (HSA-358): it holds the mention's citations. */
+export const mentionPanelKey = (mention: Pick<PanelMention, "id">): string => `ref-${mention.id}`;
+
+/** The panels of the stored mentions that stay on a live record, with the words that name each: "mention 1 on set 2". */
+function mentionPanels(work: DraftDoc, live: Map<string, string>): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const [key, where] of live) {
+    work.panels[key]?.mentions.forEach((mention, at) => {
+      if (mention.id !== null && !mention.removed && work.panels[mentionPanelKey(mention)]) out.set(mentionPanelKey(mention), `mention ${at + 1} on ${where}`);
+    });
+  }
+  return out;
+}
+
 /** The changes of every panel, in the order of the panels. */
 export function panelsChanges(base: DraftDoc, work: DraftDoc, kinds: EditChoice[]): Change[] {
   const live = livePanels(work);
   const rules = noteRules(work, live);
+  const all = new Map([...live, ...mentionPanels(work, live)]);
+  // A removed mention takes its stored citations with it.
+  const cited = (mention: PanelMention) => (mention.id === null ? 0 : (base.panels[mentionPanelKey(mention)]?.citations.length ?? 0));
   return Object.entries(work.panels).flatMap(([key, panel]) => {
-    const where = live.get(key);
-    return where === undefined ? [] : panelChanges(base.panels[key], panel, where, kinds, rules);
+    const where = all.get(key);
+    return where === undefined ? [] : panelChanges(base.panels[key], panel, where, kinds, rules, cited);
   });
 }
+
+/** The fields a mention holds since HSA-358. */
+const pickMentionFields = (m: typeof NEW_MENTION_FIELDS) => ({ date: m.date, dateAsWritten: m.dateAsWritten, dateCertainty: m.dateCertainty, note: m.note, pageText: m.pageText, publicMark: m.publicMark });
 
 /**
  * A draft kept before the panels existed opens with the stored panels. Its show notes, kept as
@@ -197,9 +220,15 @@ export function panelsChanges(base: DraftDoc, work: DraftDoc, kinds: EditChoice[
  */
 export function fillPanels(doc: DraftDoc, stored: DraftDoc): DraftDoc {
   // A draft kept before the citations existed opens with each panel's stored citations.
-  const cited = (key: string, panel: DraftPanel): DraftPanel => (panel.citations ? panel : { ...panel, citations: stored.panels[key]?.citations ?? [] });
-  // A draft kept before the bill rows, lineup entries and singer entries had panels opens with their stored panels.
-  const rowPanels = Object.entries(stored.panels).filter(([key]) => /^(bill|lu|vo)-\d+$/.test(key));
+  // A draft kept before a mention held its date, note, page text and public mark (HSA-358) opens with the stored ones.
+  const storedMentions = new Map(allPanelMentions(stored).map((m) => [m.key, m]));
+  const mentioned = (panel: DraftPanel): DraftPanel =>
+    panel.mentions.every((m) => m.date !== undefined)
+      ? panel
+      : { ...panel, mentions: panel.mentions.map((m) => (m.date !== undefined ? m : { ...m, ...pickMentionFields(storedMentions.get(m.key) ?? NEW_MENTION_FIELDS) })) };
+  const cited = (key: string, panel: DraftPanel): DraftPanel => mentioned(panel.citations ? panel : { ...panel, citations: stored.panels[key]?.citations ?? [] });
+  // A draft kept before the bill rows, lineup entries, singer entries and mentions had panels opens with their stored panels.
+  const rowPanels = Object.entries(stored.panels).filter(([key]) => /^(bill|lu|vo|ref)-\d+$/.test(key));
   if (doc.panels) return { ...doc, panels: { ...Object.fromEntries(rowPanels), ...Object.fromEntries(Object.entries(doc.panels).map(([key, panel]) => [key, cited(key, panel)])) } };
   type OldNote = Parameters<typeof publicMarkOf>[0] & { key: string; noteId: number | null; noteRev: number; attachmentId: number | null; body: string; removed: boolean };
   const old = (doc as { notes?: OldNote[] }).notes;

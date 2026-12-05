@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { membersOn } from "@/lib/membership/members";
 import type { LineupEntryFact } from "@/lib/membership/lineup";
 import { isHunterKey } from "@/lib/people/hunter";
@@ -63,6 +64,7 @@ export async function readLineups(
       dateEndDay: true,
       person: { select: { name: true, key: true, defaultInstruments: { orderBy: { id: "asc" }, select: { instrumentId: true } } } },
       instruments: { orderBy: { id: "asc" }, select: { id: true, instrumentId: true } },
+      entity: { select: PANEL_ENTITY_SELECT },
     },
   });
   type Row = (typeof rows)[number];
@@ -78,6 +80,8 @@ export async function readLineups(
     sings: row.sings,
     certainty: row.certainty,
     instruments: row.instruments.map((item) => ({ instrumentId: item.instrumentId, id: item.id })),
+    // The entry's own page text and public mark (HSA-358), for its record footer.
+    ...panelFieldsOf(row.entity),
   });
   const names = (ids: number[]) => [...new Set(ids)].flatMap((id) => label.get(id) ?? []);
   const memberOf = (group: Row[]): EditLineupMember => {
