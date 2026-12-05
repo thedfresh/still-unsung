@@ -1,7 +1,7 @@
 /**
  * The one check that a stored date can be (HSA-344): each part in its range, a day only with a
- * month, a month only with a year, a real calendar day, an end only with a start, and an order on
- * the date from 1. The editors' date boxes (`parsePartialDate`, the show editor's order box) and
+ * month, a month only with a year, a real calendar day, and an order on the date from 1. An end
+ * with no start is allowed (the user, 2026-12-04: a membership may have only a leave date). The editors' date boxes (`parsePartialDate`, the show editor's order box) and
  * save rule 26 call it, so the admin and the MCP tools get the same answer. Whether a range's end
  * comes after its start is rule 25 (`endFollowsStart`). Pure, with no imports: the save rules run
  * under plain Node too, for the import.
@@ -60,12 +60,11 @@ export interface DateSpanProblem {
 
 const isEmpty = (date: DateParts) => date.year === null && date.month === null && date.day === null;
 
-/** Null when a record's date and the end of its range can be: each a real date, and an end only with a start. */
+/** Null when a record's date and the end of its range are each a real date. Either may be empty. */
 export function dateSpanProblem(start: DateParts, end: DateParts): DateSpanProblem | null {
   const first = partialDateProblem(start);
   if (first !== null) return { side: "start", words: first };
   if (isEmpty(end)) return null;
-  if (start.year === null) return { side: "end", words: "An end needs a start: give the start date too, or clear the end." };
   const last = partialDateProblem(end);
   return last === null ? null : { side: "end", words: last };
 }

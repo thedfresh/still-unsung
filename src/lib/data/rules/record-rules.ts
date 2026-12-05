@@ -147,9 +147,9 @@ function hasDate(type: string): object {
 }
 
 /**
- * Rule 26 (HSA-344): a record's date can be, as the editors' date boxes check it
+ * Rule 26 (HSA-344): a record's date is a real date, as the editors' date boxes check it
  * (`dateSpanProblem`, `orderOnDateProblem`): a real calendar day, a month only with a year, a day
- * only with a month, an end only with a start, a year from 1, and a show's order on the date from 1.
+ * only with a month, a year from 1, and a show's order on the date from 1. An end with no start is allowed.
  */
 export const dateValidity: Check = async (db, scope) => {
   const out: Violation[] = [];
@@ -158,9 +158,9 @@ export const dateValidity: Check = async (db, scope) => {
     for (const row of rows) {
       const record = `${type} ${row.id}`;
       const date = dateSpanProblem(datePartsOf(row), endDatePartsOf(row));
-      if (date) out.push({ rule: 26, record, message: `${record} has ${date.side === "start" ? "a date" : "a range end"} that cannot be. ${date.words}` });
+      if (date) out.push({ rule: 26, record, message: `${record} has ${date.side === "start" ? "a date" : "a range end"} that does not exist. ${date.words}` });
       const order = orderOnDateProblem(row.orderOnDate ?? null);
-      if (order) out.push({ rule: 26, record, message: `${record} has an order on the date that cannot be. ${order}` });
+      if (order) out.push({ rule: 26, record, message: `${record} has an order on the date that is not allowed. ${order}` });
     }
   }
   return out;

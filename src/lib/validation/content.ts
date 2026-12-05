@@ -82,7 +82,8 @@ function sourceTextSchema(name: string, info: FieldInfo): z.ZodType | null {
 /** A name, title or note text, trimmed (`isTrimmedText`); a blank that may be empty is none. */
 function trimmedText(info: FieldInfo): z.ZodType {
   const text = z.string().trim().max(info.maxLength ?? 20000);
-  return info.required ? text : text.transform((value) => (value === "" ? null : value));
+  // A required name, title or note text is never stored blank: "   " is refused, not kept as "".
+  return info.required ? text.min(1, "This cannot be blank.") : text.transform((value) => (value === "" ? null : value));
 }
 
 /** A guide page body may hold long text: the import rules page needs more than the default cap. */

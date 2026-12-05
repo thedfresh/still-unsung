@@ -19,10 +19,11 @@ describe("a date that can be (HSA-344)", () => {
     expect(partialDateProblem(date(1978, null, 5))).toMatch(/Enter the month too/);
   });
 
-  it("says which side of a range is wrong, and refuses an end with no start", () => {
+  it("says which side of a range is wrong, and takes an end with no start", () => {
     expect(dateSpanProblem(date(1978), NONE)).toBeNull();
     expect(dateSpanProblem(date(1978), date(1979))).toBeNull();
-    expect(dateSpanProblem(NONE, date(1979))).toEqual({ side: "end", words: expect.stringMatching(/An end needs a start/) });
+    expect(dateSpanProblem(NONE, date(1979))).toBeNull();
+    expect(dateSpanProblem(NONE, date(1979, 2, 30))).toEqual({ side: "end", words: "That day does not exist in that month." });
     expect(dateSpanProblem(date(1978, 2, 30), NONE)).toEqual({ side: "start", words: "That day does not exist in that month." });
     expect(dateSpanProblem(date(1978), date(1978, 4, 31))).toEqual({ side: "end", words: "That day does not exist in that month." });
   });

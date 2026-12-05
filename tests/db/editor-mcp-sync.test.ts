@@ -44,14 +44,13 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     expect((await db.band.findFirstOrThrow()).isHunterBand).toBe(false);
   });
 
-  it("rule 26: refuses a day that does not exist, an end with no start, year 0 and an order on the date below 1", async () => {
+  it("rule 26: refuses a day that does not exist, year 0 and an order on the date below 1", async () => {
     const showTypeId = (await db.showType.findFirstOrThrow()).id;
     const show = (fields: Edit) => [{ op: "create", type: "Show", fields: { showTypeId, ...fields } }];
-    await refuses(show({ dateYear: 1978, dateMonth: 2, dateDay: 30 }), "has a date that cannot be. That day does not exist in that month.");
-    await refuses(show({ dateEndYear: 1978 }), "has a range end that cannot be. An end needs a start");
+    await refuses(show({ dateYear: 1978, dateMonth: 2, dateDay: 30 }), "has a date that does not exist. That day does not exist in that month.");
     await refuses(show({ dateYear: 0 }), "the year as a whole number from 1 to 9999");
-    await refuses(show({ dateYear: 1978, orderOnDate: 0 }), "has an order on the date that cannot be");
-    await refuses(show({ dateYear: 1978, orderOnDate: -2 }), "has an order on the date that cannot be");
+    await refuses(show({ dateYear: 1978, orderOnDate: 0 }), "has an order on the date that is not allowed");
+    await refuses(show({ dateYear: 1978, orderOnDate: -2 }), "has an order on the date that is not allowed");
     // Every record type with a date: a work with an end date that does not exist.
     const workKindId = await songWorkKind();
     await refuses([{ op: "create", type: "Work", fields: { title: "Invented Song", workKindId, dateYear: 1978, dateEndYear: 1978, dateEndMonth: 4, dateEndDay: 31 } }], "Work");
@@ -60,13 +59,16 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
   });
 
   it("rule 26: a stored bad date blocks only a save that writes that record", async () => {
-    // The import can store an end with no start (a membership with only a leave date).
+    // A membership with only a leave date is allowed; one whose leave date does not exist is not.
     const bandId = (await db.band.create({ data: { id: await entity("BAND"), name: "Invented Band" } })).id;
     const personId = (await db.person.create({ data: { id: await entity("PERSON"), key: "invented-member", name: "Invented Member" } })).id;
-    const bad = await db.lineupEntry.create({ data: { id: await entity("LINEUP_ENTRY"), bandId, personId, dateEndYear: 1980 } });
+    const leaveOnly = await db.lineupEntry.create({ data: { id: await entity("LINEUP_ENTRY"), bandId, personId, dateEndYear: 1980 } });
+    await apply([{ op: "update", type: "LineupEntry", id: leaveOnly.id, rev: leaveOnly.rev, fields: { sings: true } }]);
+    const other = (await db.person.create({ data: { id: await entity("PERSON"), key: "invented-other", name: "Invented Other" } })).id;
+    const bad = await db.lineupEntry.create({ data: { id: await entity("LINEUP_ENTRY"), bandId, personId: other, dateEndYear: 1980, dateEndMonth: 2, dateEndDay: 30 } });
     await apply([{ op: "update", type: "Band", id: bandId, rev: 1, fields: { name: "Invented Band Renamed" } }]);
-    await refuses([{ op: "update", type: "LineupEntry", id: bad.id, rev: bad.rev, fields: { sings: true } }], `LineupEntry ${bad.id} has a range end that cannot be`);
-    await apply([{ op: "update", type: "LineupEntry", id: bad.id, rev: bad.rev, fields: { dateYear: 1977 } }]);
+    await refuses([{ op: "update", type: "LineupEntry", id: bad.id, rev: bad.rev, fields: { sings: true } }], `LineupEntry ${bad.id} has a range end that does not exist`);
+    await apply([{ op: "update", type: "LineupEntry", id: bad.id, rev: bad.rev, fields: { dateEndDay: 29 } }]);
   });
 
   it("clears the extent and portion note of a talk segment, on a create and on an update", async () => {

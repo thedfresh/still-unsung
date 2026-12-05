@@ -36,7 +36,7 @@ export const SAVE_RULES: readonly SaveRule[] = [
   { number: 23, text: "An agent cannot change users, tokens, changesets, a read-only field or a list value, cannot merge, and sends about 50 edits a call.", reads: [], heldBy: "the edits (parseEdits, content-access, MAX_EDITS)" },
   { number: 24, text: "A citation's aspect fits the kind of record it cites: a show, a set or a segment.", reads: ["Citation"], check: citationAspect },
   { number: 25, text: "A record's date range ends after its whole start: no one-day range, no end before the start.", reads: Object.keys(DATE_RANGE_TYPES), check: dateRangeOrder },
-  { number: 26, text: "A record's date can be: a real calendar day, a year from 1, an end only with a start, and a show's order on the date from 1.", reads: Object.keys(DATE_RANGE_TYPES), check: dateValidity },
+  { number: 26, text: "A record's date is a real date: a real calendar day, a year from 1, and a show's order on the date from 1.", reads: Object.keys(DATE_RANGE_TYPES), check: dateValidity },
 ];
 
 /** True when the save touched a record of a type the rule reads. */
