@@ -113,6 +113,8 @@ describe("the proxy: the show page's views (HSA-381)", () => {
     const details = await proxy(new NextRequest("http://localhost/shows/1981-03-04-test?view=details"));
     expect(details.status).toBe(301);
     expect(details.headers.get("location")).toBe("http://localhost/shows/1981-03-04-test?view=complete");
+    const tagged = await proxy(new NextRequest("http://localhost/shows/1981-03-04-test?view=details&utm_source=x"));
+    expect(tagged.headers.get("location")).toBe("http://localhost/shows/1981-03-04-test?view=complete&utm_source=x");
     for (const view of ["complete", "sources"]) {
       const answer = await proxy(new NextRequest(`http://localhost/shows/1981-03-04-test?view=${view}`));
       expect(answer.headers.get("location"), view).toBeNull();

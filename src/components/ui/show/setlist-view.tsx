@@ -21,7 +21,7 @@ export function ViewSwitch({ slug, view }: { slug: string; view: ShowView }) {
           aria-current={item.view === view ? "page" : undefined}
           scroll={false}
           className={`flex-1 rounded-t-card px-2 py-3 text-center font-semibold sm:flex-none sm:px-4.5 ${
-            item.view === view ? "bg-paper text-ink shadow-[inset_0_3px_0_var(--band-bar)]" : "text-body hover:bg-paper hover:text-ink"
+            item.view === view ? "bg-paper text-ink shadow-[inset_0_3px_0_var(--band-bar)]" : "text-body hover:bg-paper-tint hover:text-ink"
           }`}
         >
           {item.label}

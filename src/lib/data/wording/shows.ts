@@ -19,9 +19,13 @@ export function hunterAbsentNote(hunterAbsent: boolean): string | null {
   return hunterAbsent ? showNotice({ status: "", hunterAbsent }) : null;
 }
 
-/** The show type, said only when the show is not a public performance (item 133). */
+/**
+ * The show type, said only when the show is not the usual one, a public performance (item 133).
+ * The name is compared without regard to case: the list holds "Public performance", and the
+ * import stored "Public Performance" on ordinary shows.
+ */
 export function showTypeNote(typeName: string): string | null {
-  return typeName === "Public performance" ? null : typeName;
+  return typeName.trim().toLowerCase() === "public performance" ? null : typeName;
 }
 
 /** Hunter's part, said only when it is not confirmed (item 65): "Hunter's part: probable". */

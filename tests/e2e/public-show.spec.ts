@@ -21,15 +21,12 @@ const THEMES = [
 
 /** A public band with this slug: the one that exists, or a new invented one. A null slug makes a band with a random slug. */
 async function themedBand(slug: string | null, hunter: boolean, tag: string): Promise<number> {
-  const id = await entity("BAND");
   const own = slug ?? `test-theme-band-${tag}`;
-  await query(`INSERT INTO bands (id, name, slug, "isHunterBand", "updatedAt") VALUES ($1, $2, $3, $4, now()) ON CONFLICT (slug) DO NOTHING`, [
-    id,
-    `Test Theme Band ${tag}`,
-    own,
-    hunter,
-  ]);
-  return (await query<{ id: number }>(`SELECT id FROM bands WHERE slug = $1`, [own]))[0].id;
+  const found = await query<{ id: number }>(`SELECT id FROM bands WHERE slug = $1`, [own]);
+  if (found.length > 0) return found[0].id;
+  const id = await entity("BAND");
+  await query(`INSERT INTO bands (id, name, slug, "isHunterBand", "updatedAt") VALUES ($1, $2, $3, $4, now())`, [id, `Test Theme Band ${tag}`, own, hunter]);
+  return id;
 }
 
 test.describe("public show page", () => {

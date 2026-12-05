@@ -22,6 +22,8 @@
   --color-line: #e0e0e0;
   --color-surface: #fafafa;
   --color-paper: #ffffff;
+  /* The faint tint of a tab under the pointer: not white, so it never looks like the current tab. */
+  --color-paper-tint: #fefdfb;
   /* The old site's cream header: cream fill, tan edge, sand for hover and rules on it. */
   --color-cream: #ffffed;
   --color-tan: #d4c5a9;

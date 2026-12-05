@@ -5,8 +5,9 @@ import { SongTitle } from "./song-title";
 import { SourceMarks } from "./source-marks";
 
 /**
- * The Complete view of a show (`?view=complete`; it was the Details view): every segment in order, one row each, with what
- * the read layer knows about it. Plain server HTML. The rows come from `src/lib/shows/details.ts`.
+ * The Complete view of a show (`?view=complete`; it was the Details view): every segment in
+ * order, one row each, with what the read layer knows about it. Plain server HTML. The rows come
+ * from `src/lib/shows/details.ts`.
  */
 
 function Lines({ lines }: { lines: DetailLine[] }) {

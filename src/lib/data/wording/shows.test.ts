@@ -21,6 +21,8 @@ describe("the page's notes on a show", () => {
     expect(hunterAbsentNote(false)).toBeNull();
     expect(hunterAbsentNote(true)).toBe("Hunter did not perform at this show");
     expect(showTypeNote("Public performance")).toBeNull();
+    expect(showTypeNote("Public Performance")).toBeNull();
+    expect(showTypeNote(" public performance ")).toBeNull();
     expect(showTypeNote("Radio session")).toBe("Radio session");
     expect(hunterPartNote("CONFIRMED")).toBeNull();
     expect(hunterPartNote("PROBABLE")).toBe("Hunter's part: probable");
