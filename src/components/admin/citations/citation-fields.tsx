@@ -1,0 +1,145 @@
+"use client";
+
+import { useId, useState, type KeyboardEvent } from "react";
+import { RecordPicker } from "@/components/admin/record-picker";
+import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS } from "@/components/admin/ui/styles";
+import { citedByLabel, citedOnProblem, lastUsedSources, supportIds, type CitationValues, type CitedBy } from "@/lib/citations/cite";
+import type { RecentEvidence } from "@/lib/data/changes/admin-save";
+
+/** A record to pick, by its ID and its words. */
+export interface Choice {
+  id: number;
+  label: string;
+}
+
+type Kind = "source" | "recording" | "contributor";
+
+const KINDS: Array<[Kind, string]> = [
+  ["source", "Source"],
+  ["recording", "Recording"],
+  ["contributor", "Contributor only"],
+];
+
+const kindOf = (by: CitedBy): Kind => (by.sourceId ? "source" : by.recordingId ? "recording" : by.contributorId ? "contributor" : "source");
+
+/**
+ * The fields of one citation: what supports it (Source · Recording · Contributor only), then
+ * place, cited on, contributor, the private excerpt and how strong it is. `done` names the button
+ * that adds or saves it.
+ */
+export function CitationFields({ what, start, recent, recordings, pending, done, onDone, onCancel, onReset }: { what: string; start: CitationValues; recent: readonly RecentEvidence[]; recordings: readonly Choice[]; pending: boolean; done: string; onDone: (values: CitationValues) => void; onCancel?: () => void; onReset?: () => void }) {
+  const id = useId();
+  const by = start.by;
+  const [kind, setKind] = useState<Kind>(kindOf(by));
+  const [source, setSource] = useState<{ id: number; label: string | null } | null>(by.sourceId ? { id: by.sourceId, label: by.sourceTitle ?? null } : null);
+  const [recordingId, setRecordingId] = useState<number | null>(by.recordingId);
+  const [contributor, setContributor] = useState<{ id: number; label: string | null } | null>(by.contributorId ? { id: by.contributorId, label: by.contributorName ?? null } : null);
+  const [place, setPlace] = useState(start.place);
+  const [citedOn, setCitedOn] = useState(start.citedOn);
+  const [excerpt, setExcerpt] = useState(start.excerpt);
+  const [note, setNote] = useState(start.note);
+  const used = lastUsedSources(recent).filter((s) => s.id !== source?.id);
+  const ids = supportIds(kind, by, { sourceId: source?.id ?? null, recordingId, contributorId: contributor?.id ?? null });
+  const complete = kind === "source" ? ids.sourceId !== null : kind === "recording" ? ids.recordingId !== null : ids.contributorId !== null;
+  // The support the form started with keeps its words; a new one is worded from what is picked.
+  const sameSupport = ids.sourceId === by.sourceId && ids.recordingId === by.recordingId && ids.contributorId === by.contributorId;
+  const label = sameSupport && by.label ? by.label : citedByLabel({ ...ids, source: source?.label, contributor: contributor?.label });
+  const dateProblem = citedOnProblem(citedOn);
+  const recordingChoices = recordingId !== null && !recordings.some((r) => r.id === recordingId) ? [...recordings, { id: recordingId, label: `recording #${recordingId}` }] : recordings;
+  const pickerValue = (pick: { id: number; label: string | null } | null, word: string) => (pick ? { id: pick.id, label: pick.label ?? `${word} #${pick.id}` } : null);
+  const dirty = !sameSupport || place !== start.place || citedOn !== start.citedOn || excerpt !== start.excerpt || note !== start.note;
+  // Escape ends the open edit, or clears an add that has unsaved fields; the form closes on the next Escape.
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    const end = onCancel ?? (dirty ? onReset : undefined);
+    if (!end) return;
+    event.preventDefault();
+    end();
+  };
+  return (
+    <div className="flex flex-col gap-3" onKeyDown={onKeyDown}>
+      <fieldset className="flex flex-col gap-2">
+        <legend className={LABEL_CLASS}>Supported by</legend>
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {KINDS.map(([value, words]) => (
+            <label key={value} className={CHOICE_CLASS}>
+              <input type="radio" name={`${id}-kind`} className={CHOICE_INPUT_CLASS} checked={kind === value} onChange={() => setKind(value)} />
+              {words}
+            </label>
+          ))}
+        </div>
+        {kind === "source" ? (
+          <>
+            {used.length > 0 ? (
+              <div role="group" aria-label="Sources last used" className="flex flex-wrap items-center gap-2">
+                <span className={HINT_CLASS}>Last used:</span>
+                {used.map((s) => (
+                  <button key={s.id} type="button" className={BUTTON_CLASS.quiet} aria-label={`Use the source last used: ${s.label}`} onClick={() => setSource(s)}>
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <RecordPicker kind="source" label="Source" value={pickerValue(source, "source")} emptyText="No source picked yet" onChange={(choice) => setSource(choice ? { id: choice.id, label: choice.label } : null)} />
+          </>
+        ) : null}
+        {kind === "recording" ? (
+          recordingChoices.length === 0 ? (
+            <p className={HINT_CLASS}>This show has no recordings yet. Cite a source or a contributor.</p>
+          ) : (
+            <label className={FIELD_CLASS}>
+              Recording of this show
+              <select value={recordingId ?? ""} onChange={(e) => setRecordingId(e.target.value === "" ? null : Number(e.target.value))} className={INPUT_CLASS}>
+                <option value="">Pick a recording</option>
+                {recordingChoices.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )
+        ) : null}
+      </fieldset>
+      <RecordPicker
+        kind="person"
+        label="Contributor"
+        value={pickerValue(contributor, "contributor")}
+        emptyText={kind === "contributor" ? "No contributor picked yet" : "No contributor (optional with a source or a recording)"}
+        onChange={(choice) => setContributor(choice ? { id: choice.id, label: choice.label } : null)}
+      />
+      <label className={FIELD_CLASS}>
+        Where in it: page, track or time (optional)
+        <input value={place} onChange={(e) => setPlace(e.target.value)} className={INPUT_CLASS} />
+      </label>
+      <label className={FIELD_CLASS}>
+        Cited on (optional)
+        <input type="date" value={citedOn} onChange={(e) => setCitedOn(e.target.value)} aria-invalid={dateProblem !== null || undefined} className={INPUT_CLASS} />
+        {dateProblem ? <span className={HINT_CLASS}>{dateProblem}</span> : null}
+      </label>
+      <label className={FIELD_CLASS}>
+        Excerpt, private: the sentence as written (optional)
+        <textarea value={excerpt} rows={2} onChange={(e) => setExcerpt(e.target.value)} className={INPUT_CLASS} />
+      </label>
+      <label className={FIELD_CLASS}>
+        How strong is it? A note (optional)
+        <input value={note} onChange={(e) => setNote(e.target.value)} className={INPUT_CLASS} />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={pending || !complete || dateProblem !== null}
+          className={BUTTON_CLASS.primary}
+          onClick={() => onDone({ by: { ...ids, label, sourceTitle: ids.sourceId ? (source?.label ?? null) : null, contributorName: contributor?.label ?? null }, place, citedOn, excerpt, note })}
+        >
+          {done} {what}
+        </button>
+        {onCancel ? (
+          <button type="button" className={BUTTON_CLASS.secondary} onClick={onCancel}>
+            Cancel the edit of the citation of {what}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}

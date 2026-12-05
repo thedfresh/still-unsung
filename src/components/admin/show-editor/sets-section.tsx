@@ -133,7 +133,7 @@ function SetHeader({ set, index }: { set: DraftSet; index: number }) {
           {rows} {rows === 1 ? "row" : "rows"}
         </p>
         <SetTypeSelect inline label={`Set type of set ${n}`} value={set.setTypeId} onChange={(setTypeId) => update((d) => patchSet(d, set.key, { setTypeId }))} />
-        <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_TYPE" inline />
+        <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_TYPE" />
         <SetMenu set={set} n={n} onCite={openCite} onChanges={openChanges} buttonRef={menuButton} />
         {citing ? <RecordCite recordKey={set.key} name={`set ${n}`} aspects={CITED_FACTS.set} onClose={closeCite} /> : null}
       </div>

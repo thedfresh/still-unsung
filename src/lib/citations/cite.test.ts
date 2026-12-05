@@ -16,6 +16,8 @@ import {
   factWords,
   lastUsedSources,
   removeCitation,
+  supportIds,
+  valuesOf,
   type CitationValues,
   type PanelCitation,
 } from "./cite";
@@ -126,5 +128,30 @@ describe("citing one fact", () => {
       { id: 3, label: "Test Flyer" },
       { id: 4, label: "Test Diary" },
     ]);
+  });
+
+  it("keeps the source title and the contributor name when only the contributor is edited", () => {
+    const titled: PanelCitation = { ...stored, sourceTitle: "Test Flyer", contributorName: null };
+    const values = valuesOf(titled);
+    expect(values.by).toMatchObject({ sourceTitle: "Test Flyer", contributorName: null });
+    // What the form does: the support changes (a contributor is added), so the label is built again from the titles.
+    const label = citedByLabel({ sourceId: 9, recordingId: null, contributorId: 5, source: values.by.sourceTitle, contributor: "Test Person" });
+    expect(label).toContain("Test Flyer");
+    expect(label).toContain("Test Person");
+    const edited = editCitation([titled], "cite-1", { ...values, by: { ...values.by, contributorId: 5, contributorName: "Test Person", label } });
+    expect(edited[0]).toMatchObject({ sourceTitle: "Test Flyer", contributorName: "Test Person" });
+  });
+
+  it("keeps the recording of a citation that names a source and a recording, until the source or the kind changes", () => {
+    const both: PanelCitation = { ...stored, recordingId: 12, label: "source and recording" };
+    const start = valuesOf(both).by;
+    const same = { sourceId: 9, recordingId: 12, contributorId: null };
+    expect(supportIds("source", start, same)).toEqual({ sourceId: 9, recordingId: 12, contributorId: null });
+    // An edit of the place alone sends no support change.
+    const edited = editCitation([both], "cite-1", { ...valuesOf(both), by: { ...start, ...supportIds("source", start, same) }, place: "p. 2" });
+    expect(citationChanges(30, [both], edited, "segment 1")[0].edits).toEqual([{ op: "update", type: "Citation", id: 1, rev: 2, fields: { place: "p. 2" } }]);
+    // Another source, or the Recording kind, is the curator's choice.
+    expect(supportIds("source", start, { ...same, sourceId: 4 }).recordingId).toBeNull();
+    expect(supportIds("recording", start, { ...same, recordingId: 13 })).toEqual({ sourceId: null, recordingId: 13, contributorId: null });
   });
 });

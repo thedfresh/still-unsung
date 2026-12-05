@@ -21,6 +21,9 @@ export interface CitedBy {
   contributorId: number | null;
   /** The support in words, for the mark's list and the review. */
   label: string;
+  /** The source's title and the contributor's name, when known: the cite form's pickers show them. */
+  sourceTitle?: string | null;
+  contributorName?: string | null;
 }
 
 /** What the cite form sets on a citation: its support, place, date, excerpt and strength. */
@@ -150,9 +153,23 @@ export function citedOnProblem(text: string): string | null {
 /** A citation's values, trimmed, as the panel keeps them. */
 const kept = ({ by, place, citedOn, excerpt, note }: CitationValues) => ({ ...by, place: place.trim(), citedOn: citedOn.trim(), excerpt: excerpt.trim(), note: note.trim() });
 
+/**
+ * The IDs a cite form saves for the support the curator picked. A stored citation can name a
+ * source and a recording both: the recording stays while the form is on "source" and the source is
+ * the one it started with, so an edit of another value never drops it.
+ */
+export function supportIds(kind: "source" | "recording" | "contributor", start: CitedBy, picked: { sourceId: number | null; recordingId: number | null; contributorId: number | null }) {
+  const keptRecording = kind === "source" && picked.sourceId !== null && picked.sourceId === start.sourceId ? start.recordingId : null;
+  return {
+    sourceId: kind === "source" ? picked.sourceId : null,
+    recordingId: kind === "recording" ? picked.recordingId : keptRecording,
+    contributorId: picked.contributorId,
+  };
+}
+
 /** The values of a citation, to fill the form that edits it. */
 export const valuesOf = (c: PanelCitation): CitationValues => ({
-  by: { sourceId: c.sourceId, recordingId: c.recordingId, contributorId: c.contributorId, label: c.label },
+  by: { sourceId: c.sourceId, recordingId: c.recordingId, contributorId: c.contributorId, label: c.label, sourceTitle: c.sourceTitle, contributorName: c.contributorName },
   place: c.place,
   citedOn: c.citedOn,
   excerpt: c.excerpt,

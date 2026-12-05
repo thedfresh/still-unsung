@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS, REMOVE_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { Choice, DateText } from "@/lib/records/edit-types";
 
 /** The plain controls of the record editors: a label above a text box, a list or a check box. */
@@ -80,7 +80,11 @@ export function AddRow<D, L extends keyof D>({ list, label, row, update }: { lis
 
 /** Remove a row: a stored row is marked for deletion, a new row leaves the list. */
 export function RemoveRow<D, L extends keyof D>({ list, rowKey, label, update }: { list: L; rowKey: string; label: string; update: Update<D> }) {
-  return <ListButton label={label} onClick={() => update((d) => ({ ...d, [list]: dropRow(d[list] as unknown as RowKey[], rowKey) }))} />;
+  return (
+    <button type="button" className={`${REMOVE_BUTTON_CLASS} self-start`} aria-label={label} title={label} onClick={() => update((d) => ({ ...d, [list]: dropRow(d[list] as unknown as RowKey[], rowKey) }))}>
+      ×
+    </button>
+  );
 }
 
 export function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {

@@ -255,6 +255,14 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await expect(extent.getByRole("radio", { name: "Partial" })).toBeChecked();
     const ring = await extent.getByRole("radio", { name: "Partial" }).evaluate((el) => getComputedStyle(el.parentElement!).outlineStyle);
     expect(ring).toBe("solid");
+    // HSA-355: a cite form opens in the flow, below its field, never over it.
+    await played.getByRole("button", { name: /^Cite how much was played/ }).click();
+    const extentForm = page.getByRole("group", { name: /^Cite how much was played/ });
+    await expect(extentForm).toBeVisible();
+    const fieldBox = (await extent.boundingBox())!;
+    const formBox = (await extentForm.boundingBox())!;
+    expect(formBox.y).toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height);
+    await page.keyboard.press("Escape");
     await expectCleanPage(page);
   });
 

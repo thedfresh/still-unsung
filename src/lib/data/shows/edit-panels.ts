@@ -104,6 +104,8 @@ export async function readPanels(
       recordingId: row.recordingId,
       contributorId: row.contributorId,
       label: citedByLabel({ ...row, source: row.source?.title, contributor: row.contributor?.name }),
+      sourceTitle: row.source?.title ?? null,
+      contributorName: row.contributor?.name ?? null,
       place: row.place ?? "",
       citedOn: storedDateText(row.citedOn) ?? "",
       excerpt: row.excerpt ?? "",
