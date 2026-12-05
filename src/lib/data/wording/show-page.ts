@@ -11,11 +11,17 @@ export const SHOW_SECTION_TITLES = {
   whoPlayed: "Who played",
 } as const;
 
-/** The label of the songs that have their first counted play at this show. */
-export const DEBUT_LABEL = "First documented performance";
+/** The label of the songs that have their first counted play at this show, and are played again. */
+export const FIRST_LABEL = "First documented performance";
 
 /** The label of the songs that return after a gap of `BUSTOUT_GAP` shows or more. */
 export const COMEBACK_LABEL = "Comeback";
+
+/** The label of the songs whose one counted play is at this show: never "first" or "final". */
+export const ONLY_LABEL = "Only documented performance";
+
+/** The label of the songs that have their last counted play at this show, after earlier plays. */
+export const FINAL_LABEL = "Final documented performance";
 
 /** "(after 62 shows)" after the title of a comeback. */
 export function comebackGapText(gap: number): string {

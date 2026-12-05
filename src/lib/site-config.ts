@@ -9,26 +9,32 @@ export const SITE_DESCRIPTION = "The Robert Hunter Performance Archive";
 export const LICENSE_TEXT = "CC BY 4.0, except where noted";
 export const LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/";
 
+/** The second sentence of the footer's license line. */
+export const COUNTS_NOTE = "The counts are provisional.";
+
 /**
- * The main navigation: labels and order only. A link shows only when its page has real content
- * (`pagesWithContent`, `src/lib/data/menu/`).
+ * The main navigation: labels and order only (round 3). The logo is the link home. A link shows
+ * only when its page has real content (`pagesWithContent`, `src/lib/data/menu/`), so "Guides"
+ * stays hidden until a guide list page exists at `/guides`.
  */
 export const MAIN_NAV: readonly { href: string; label: string }[] = [
-  { href: "/", label: "Home" },
   { href: "/shows", label: "Shows" },
   { href: "/songs", label: "Songs" },
   { href: "/places", label: "Places" },
   { href: "/bands", label: "Bands" },
   { href: "/people", label: "People" },
+  { href: "/guides", label: "Guides" },
   { href: "/about", label: "About" },
 ];
 
-/** The footer's own links: pages that exist but do not belong in the main menu. */
+/** The footer's links (round 3), in order. */
 export const FOOTER_NAV: readonly { href: string; label: string }[] = [
+  { href: "/about", label: "About" },
   { href: "/credits", label: "Credits and rights" },
   { href: "/credits#citing", label: "Citing the archive" },
-  { href: "/contact", label: "Contact" },
   { href: "/shows-that-werent", label: "Shows that weren't" },
+  { href: "/rss.xml", label: "RSS feed" },
+  { href: "/contact", label: "Contact" },
 ];
 
 /**

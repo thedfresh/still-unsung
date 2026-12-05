@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PublicText } from "@/components/ui/public-text";
 import { HEADING, LINK } from "@/components/ui/styles";
 import type { PublicNote } from "@/lib/data/public/show-types";
-import { COMEBACK_LABEL, DEBUT_LABEL, SHOW_SECTION_TITLES, comebackGapText, footnoteMark, setNoteLead } from "@/lib/data/wording";
+import { COMEBACK_LABEL, FINAL_LABEL, FIRST_LABEL, ONLY_LABEL, SHOW_SECTION_TITLES, comebackGapText, footnoteMark, setNoteLead } from "@/lib/data/wording";
 import type { Footnote, SetlistSet } from "@/lib/shows/setlist";
 import { hasShowStats, type ShowStatLines, type StatSong } from "@/lib/shows/show-stats";
 
@@ -53,7 +53,26 @@ function SongLink({ song }: { song: StatSong }) {
   );
 }
 
-/** Stats (Show view): debuts and comebacks, from the counting module. Nothing when the show has none. */
+/** One line of the Stats section: a label, then its songs, comma-separated. Nothing when there are none. */
+function StatLine<T extends StatSong>({ label, songs, suffix, separator = ", " }: { label: string; songs: T[]; suffix?: (song: T) => string; separator?: string }) {
+  if (songs.length === 0) return null;
+  return (
+    <div>
+      <dt className="font-semibold text-ink">{label}</dt>
+      <dd>
+        {songs.map((song, i) => (
+          <span key={song.id}>
+            {i > 0 && separator}
+            <SongLink song={song} />
+            {suffix && <span className="text-small text-body"> ({suffix(song)})</span>}
+          </span>
+        ))}
+      </dd>
+    </div>
+  );
+}
+
+/** Stats (Show view): firsts, comebacks, onlys and finals, from the counting module. Nothing when the show has none. */
 export function ShowStats({ stats }: { stats: ShowStatLines }) {
   if (!hasShowStats(stats)) return null;
   return (
@@ -62,32 +81,10 @@ export function ShowStats({ stats }: { stats: ShowStatLines }) {
         {SHOW_SECTION_TITLES.stats}
       </h2>
       <dl className="flex flex-col gap-2">
-        {stats.debuts.length > 0 && (
-          <div>
-            <dt className="font-semibold text-ink">{DEBUT_LABEL}</dt>
-            <dd>
-              {stats.debuts.map((song, i) => (
-                <span key={song.id}>
-                  {i > 0 && ", "}
-                  <SongLink song={song} />
-                </span>
-              ))}
-            </dd>
-          </div>
-        )}
-        {stats.comebacks.length > 0 && (
-          <div>
-            <dt className="font-semibold text-ink">{COMEBACK_LABEL}</dt>
-            <dd>
-              {stats.comebacks.map((song, i) => (
-                <span key={song.id}>
-                  {i > 0 && "; "}
-                  <SongLink song={song} /> <span className="text-small text-body">({comebackGapText(song.gap)})</span>
-                </span>
-              ))}
-            </dd>
-          </div>
-        )}
+        <StatLine label={FIRST_LABEL} songs={stats.firsts} />
+        <StatLine label={COMEBACK_LABEL} songs={stats.comebacks} suffix={(song) => comebackGapText(song.gap)} separator="; " />
+        <StatLine label={ONLY_LABEL} songs={stats.onlys} />
+        <StatLine label={FINAL_LABEL} songs={stats.finals} />
       </dl>
     </section>
   );

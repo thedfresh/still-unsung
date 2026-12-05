@@ -1,15 +1,9 @@
 import { randomBytes } from "node:crypto";
-import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "../support/e2e";
+import { expect, test } from "../support/e2e";
+import { checkPage, expectCleanHere } from "../support/public-page";
 import { entity, row } from "../support/show-builder";
 
-const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const PAGES = ["/", "/about", "/contact", "/credits", "/shows-that-werent", "/gone", "/no-such-page"];
-
-async function noSidewaysScroll(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
-}
 
 test.describe("guide pages", () => {
   test("a guide page shows its record's title and its text through the text module", async ({ page }) => {
@@ -23,7 +17,7 @@ test.describe("guide pages", () => {
     // The wikilink to a missing page is plain words, never a link.
     await expect(page.getByText("a page that does not exist")).toBeVisible();
     await expect(page.getByRole("link", { name: "a page that does not exist" })).toHaveCount(0);
-    expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
+    await expectCleanHere(page);
   });
 });
 
@@ -32,8 +26,7 @@ test.describe("site pages", () => {
     test(`${path} has one h1, no violations and no sideways scroll`, async ({ page }) => {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-      expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
-      await noSidewaysScroll(page);
+      await checkPage(page, path);
     });
   }
 });

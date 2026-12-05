@@ -54,3 +54,17 @@ export function isRefrain(passage: PublicPassage): boolean {
 export function versionChoiceLabel(version: { name: string; versionOf: "WORDS" | "TUNE" }): string {
   return `${version.name} (${version.versionOf === "TUNE" ? "tune" : "words"})`;
 }
+
+/** The part a vocal entry covers, in words: its passage, else its description. Null for the whole row. */
+export function vocalScopeWords(vocal: { passage: PublicPassage | null; scopeNote: string | null }): string | null {
+  if (vocal.passage) return passageWords(vocal.passage);
+  return vocal.scopeNote?.trim() || null;
+}
+
+/** A part-only vocal in words, for a reader: "lead on the bridge". The opening words of a passage show in quotes. */
+export function partVocalWords(vocal: { role: string; passage: PublicPassage | null; scopeNote: string | null }): string {
+  const role = vocal.role.toLowerCase();
+  const scope = vocalScopeWords(vocal);
+  if (scope === null) return role;
+  return vocal.passage && isOpeningWords(vocal.passage) ? `${role} on “${scope}”` : `${role} on the ${scope}`;
+}

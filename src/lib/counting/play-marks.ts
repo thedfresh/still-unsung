@@ -3,6 +3,17 @@
  * and the first heard. The counting rules (`src/lib/data/counting/where.ts`) say which rows are
  * counted plays; these four marks are found here, once, from the rows in the show order. Pure: no
  * database.
+ *
+ * The mark of a play (HSA-378; the user, 2026-12-05) comes from its debut and last play (`playMark`):
+ *
+ * - **Only**: the work's one counted play, both the debut and the last play. A song played once is
+ *   "only", never "first" or "final".
+ * - **First**: the debut of a work played more than once.
+ * - **Final**: the last play of a work played more than once.
+ * - Any other play has no mark.
+ *
+ * A comeback (`isBustout`) is a separate flag. A final play can also be a comeback; an only play
+ * never is, because a debut has no gap. A fragment is never a play, so it never moves the marks.
  */
 
 /**
@@ -14,6 +25,17 @@ export const BUSTOUT_GAP = 50;
 /** Is a play with this gap a comeback? A debut has no gap, so it is never one. */
 export function isBustout(gap: number | null): boolean {
   return gap !== null && gap >= BUSTOUT_GAP;
+}
+
+/** The mark of a counted play: its place among the work's plays. Null for a play between the first and the last. */
+export type PlayMark = "only" | "first" | "final" | null;
+
+/** The mark of a row from its debut and last play: the one place the rule lives. */
+export function playMark(row: { debut: boolean; lastPlay: boolean }): PlayMark {
+  if (row.debut && row.lastPlay) return "only";
+  if (row.debut) return "first";
+  if (row.lastPlay) return "final";
+  return null;
 }
 
 /** One row per work per show: is it a counted play, and was the work heard or played there. */
@@ -30,6 +52,8 @@ export type Marked<T extends PlayRow> = T & {
   gap: number | null;
   debut: boolean;
   lastPlay: boolean;
+  /** Only, first or final (`playMark`); null for a row that is not a counted play. */
+  mark: PlayMark;
   /** The first counted hearing: a fragment years before the debut is one. */
   firstHeard: boolean;
 };
@@ -54,6 +78,7 @@ export function markPlays<T extends PlayRow>(rows: readonly T[], gapPlace: Reado
       seenPlay = true;
       previous = place ?? previous;
     }
-    return { ...row, gap, debut, lastPlay: row.countedPlay && at === lastAt, firstHeard: at === firstHeardAt };
+    const lastPlay = row.countedPlay && at === lastAt;
+    return { ...row, gap, debut, lastPlay, mark: playMark({ debut, lastPlay }), firstHeard: at === firstHeardAt };
   });
 }

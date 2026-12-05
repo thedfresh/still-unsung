@@ -31,7 +31,7 @@ describe("passagesSung", () => {
 describe("buildDetailsRows", () => {
 
   it("shows the version and variants when not the usual ones, quotes, motifs and scoped vocals", () => {
-    const a = song(1, "Alpha", { vocals: [{ id: 5, name: "Sam Singer", role: "LEAD", scoped: false }] });
+    const a = song(1, "Alpha", { vocals: [{ id: 5, name: "Sam Singer", role: "LEAD", songLead: true, partWords: null }] });
     const d = details(a.id, {
       wordsVersion: "the 1983 words",
       variants: [{ id: 1, name: "the long ending", description: "two more lines" }],

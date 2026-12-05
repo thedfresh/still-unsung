@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
 import { EditLink } from "@/components/ui/edit-link";
 import { PublicText } from "@/components/ui/public-text";
 import { CiteBlock, WrittenAbout } from "@/components/ui/show/show-foot";
-import { LINK } from "@/components/ui/styles";
 import type { PublicMention, PublicWrittenAbout } from "@/lib/data/public/show-types";
 import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
 import { publicHref } from "@/lib/record-links";
@@ -24,12 +23,6 @@ export interface FramedRecord {
   writtenAbout: PublicWrittenAbout[];
   mentionedIn: PublicMention[];
   links: OutsideLink[];
-}
-
-/** A step of the breadcrumb between the list page and the record. A step with no page is plain text. */
-export interface Crumb {
-  name: string;
-  path: string | null;
 }
 
 /**
@@ -86,23 +79,7 @@ export async function RecordPage({
     <article className={`${theme} mx-auto w-full max-w-site px-0 py-4 sm:px-6 sm:py-6`}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(jsonLd(url)) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(crumbs) }} />
-      <nav aria-label="Breadcrumb" className="mb-3 px-4 text-small sm:px-0">
-        <ol className="flex flex-wrap gap-1">
-          {steps.map((step, i) => (
-            <li key={`${step.name}-${i}`}>
-              {step.path ? (
-                <Link href={step.path} className={LINK}>
-                  {step.name}
-                </Link>
-              ) : (
-                step.name
-              )}
-              <span aria-hidden="true"> ›</span>
-            </li>
-          ))}
-          <li aria-current="page">{name}</li>
-        </ol>
-      </nav>
+      <Breadcrumbs steps={steps} current={name} className="mb-3 px-4 sm:px-0" />
       <div className="overflow-hidden border-y border-l-8 border-band-border bg-paper shadow-card sm:rounded-card sm:border-r">
         <header className="flex flex-col gap-1 border-b border-band-border bg-band-bg px-4 py-4 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-2">

@@ -9,6 +9,13 @@ export const LINK = "text-gold-darker underline";
 /** A link in a short line of facts: at least 24 pixels high, so it is a large enough tap target. */
 export const SMALL_LINK = `${LINK} inline-flex min-h-6 items-center`;
 
+/**
+ * A record's title as a link (a song, a show, a person): plain ink, underlined on hover and on
+ * keyboard focus. The medium weight sets it apart from the text around it without colour, so it
+ * passes axe `link-in-text-block`; the text around it must stay at the normal weight.
+ */
+export const TITLE_LINK = "font-medium text-ink underline-offset-3 hover:underline focus-visible:underline";
+
 /** A text box or a select in a list's form: at least 44 pixels high. */
 export const CONTROL = "min-h-11 rounded-control border border-line bg-paper px-3 py-2 text-ink";
 /** A label and its control in a list's form. */

@@ -3,6 +3,8 @@ import type { PublicNoteRow, PublicSegmentRow, SegmentStructureRow } from "@/lib
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSinger, PublicVocal } from "@/lib/data/public/show-types";
 import type { CountingMark } from "@/lib/data/counting";
 import { isShown, publicName } from "@/lib/data/visibility";
+import { isSongLead } from "@/lib/membership/singers";
+import { partWordsOfVocal } from "@/lib/data/membership/part-words";
 
 export function groupNotes(rows: PublicNoteRow[]): Map<number, PublicNote[]> {
   const out = new Map<number, PublicNote[]>();
@@ -33,7 +35,8 @@ function vocalsOf(row: PublicSegmentRow): PublicVocal[] {
     id: vocal.id,
     name: publicName(vocal.person),
     role: vocal.role,
-    scoped: vocal.passageId !== null || Boolean(vocal.scopeNote),
+    songLead: isSongLead(vocal),
+    partWords: partWordsOfVocal(vocal),
   }));
 }
 

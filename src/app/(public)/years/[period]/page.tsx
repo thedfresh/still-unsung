@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { BandChips } from "@/components/ui/show/band-chips";
 import { ShowCards } from "@/components/ui/show/show-card";
 import { Pager } from "@/components/ui/list/pager";
@@ -87,17 +88,7 @@ async function PeriodPage({ params, searchParams }: Pick<PageProps<"/years/[peri
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(crumbs) }} />
-      <nav aria-label="Breadcrumb" className="text-small">
-        <ol className="flex flex-wrap gap-1">
-          <li>
-            <Link href="/shows" className={SMALL_LINK}>
-              Shows
-            </Link>
-            <span aria-hidden="true"> ›</span>
-          </li>
-          <li aria-current="page">{words}</li>
-        </ol>
-      </nav>
+      <Breadcrumbs steps={[{ name: "Shows", path: "/shows" }]} current={words} />
       <h1 className="text-section font-semibold text-ink">Shows in {words}</h1>
       <p className="text-body">
         {list.total === 0 ? `The archive records no show in ${words}.` : `The archive records ${count} in ${words}.`} Spurious, canceled and studio

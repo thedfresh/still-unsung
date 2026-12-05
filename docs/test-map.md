@@ -240,7 +240,12 @@ so that the copy detector finds no new copy.
 | 2.11-p | One count gives one answer on every page: song list and song page agree. | `tests/db/agreement.test.ts` → "the song list: the same times played, first and last as the song page" | db |
 | 2.11-q | Shows by a band: its own shows, and those where one of its sets played. | `tests/db/public-bands.test.ts` → "counts the shows of a band: its own, and those where one of its sets played" | db |
 | 2.11-r | Shows with a person: from the band's lineup on the date, less the shows the person missed. | `tests/db/public-bands.test.ts` → "counts a member from the band's lineup on the show's date, and drops a show where the member was absent" | db |
-| 2.11-s | Show stats: debut, last play, only play, a return after a gap of 50 or more. | — (only the gap and debut are built: 2.11-x) | |
+| 2.11-s | Show stats: the firsts, the comebacks (a gap of 50 or more), the onlys and the finals, grouped from the counting module's marks; a once-played song is in the onlys only. | `tests/db/show-stats.test.ts` → "marks each play only, first or final, and the Stats lists group them: a once-played song is in onlys only" | db |
+| 2.11-z1 | The mark of a play: a song played once is only, never first or final. | `src/lib/counting/play-marks.test.ts` → "marks a song played once as only, never first or final" | unit |
+| 2.11-z2 | A song played twice is first, then final; a play between them has no mark. | `src/lib/counting/play-marks.test.ts` → "marks a song played twice first, then final, and a play between them with no mark" | unit |
+| 2.11-z3 | A fragment never moves the marks. | `src/lib/counting/play-marks.test.ts` → "never lets a fragment move the marks" | unit |
+| 2.11-z4 | A final play after a gap of 50 or more is also a comeback; an only play never is. | `src/lib/counting/play-marks.test.ts` → "marks a final play after a gap of 50 or more as a comeback too; an only play is never one" | unit |
+| 2.11-z5 | The show page and the song page give the same mark. | `tests/db/agreement.test.ts` → "the show page and the song page give the same mark: only, first or final (HSA-378)" | db |
 | 2.11-x | The Details view: each counted song has its gap on its first segment, "first time" for a debut; a split song's later segment, a fragment, a quote, a soundcheck row and a canceled show have none. | `tests/db/show-stats.test.ts` | db |
 | 2.11-y | The Details gap equals the song page's gap for the same show and work. | `tests/db/agreement.test.ts` → "the Details view: the gap of a song at a show equals the song page's gap" | db |
 | 2.11-w | "Shows that weren't" (item 149): every public canceled, spurious and Hunter-absent show, in the show order, with its public notes; never a show of unknown status, a studio session, a private show or a show he sat out one set of. | `tests/db/shows-that-werent.test.ts` → "lists every public canceled, spurious and Hunter-absent show in the show order, with its public notes, and no other show" | db |
@@ -539,6 +544,12 @@ browser smoke rows for the band, person, place and song pages load it.
 | 4.0-k | No file in `src/` uses the default serif utility; headings use `font-display` only (HSA-377). | `src/app/band-colors.test.ts` → "is never used through the default serif utility in src/" | unit |
 | 4.0-l | The heading serif loads from the app's own origin, at 1440 px and 390 px (HSA-377). | `tests/e2e/public-theme.spec.ts` → "loads the heading serif from the app's own origin at ${width} px" | e2e |
 | 4.0-m | Stage talk and words as heard render in the sans (HSA-377). | `tests/e2e/public-theme.spec.ts` → "stage talk and words as heard are in the sans at ${width} px" | e2e |
+| 4.0-n | At 1440 px the header shows the logo (a link home), the menu and the wide search box; every image has its size set, and no image or font comes from another host (HSA-380). | `tests/e2e/public-frame.spec.ts` → "at 1440 px the header shows the logo, the menu and the wide search box; images and fonts are the app's own" | e2e |
+| 4.0-o | Below 1024 px the menu button opens the same links; Escape closes the menu and puts focus back on the button (HSA-380). | `tests/e2e/public-frame.spec.ts` → "at 390 px the menu button opens the same links, and Escape closes the menu and returns focus" | e2e |
+| 4.0-p | The menu marks the page you are on and the pages under it, never a page whose address only starts the same (HSA-380). | `src/components/ui/site-nav.test.tsx` → "marks the page you are on, and a page under it, but not a page that only starts the same" | component |
+| 4.0-q | The header box suggests as you type and Enter opens the results page (HSA-380). | `tests/e2e/search.spec.ts` → "the header box suggests as you type, Escape closes the list, and Enter opens the results page (HSA-380)" | e2e |
+| 4.0-r | Under 640 px a data table's rows become blocks, each cell labelled with its column (HSA-380). | `src/components/ui/shared-parts.test.tsx` → "has a caption, one header per column, and labels each cell for the stacked phone layout" | component |
+| 4.0-s | Public pages pass axe and have no sideways scroll at 1440 px and 390 px (`checkPage`, HSA-380). | `tests/e2e/public-frame.spec.ts` → "the home page, the shows and songs lists and the about page pass checkPage at both widths" | e2e |
 
 ## 4.1 Work editor (HSA-312)
 

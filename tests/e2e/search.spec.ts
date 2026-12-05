@@ -1,5 +1,5 @@
 import { expect, test } from "../support/e2e";
-import { expectAccessibleAndFits } from "../support/page-checks";
+import { expectCleanHere } from "../support/public-page";
 import { seedShowList } from "../support/public-show-list-seed";
 
 // Each test runs at phone, tablet and desktop widths (the projects in playwright.config.ts).
@@ -10,7 +10,33 @@ test.describe("search (HSA-303)", () => {
     for (const path of ["/search", `/search?q=${encodeURIComponent(fixture.names.alpha)}`, `/search?q=${fixture.year}-08-01`]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1, name: "Search" })).toBeVisible();
-      await expectAccessibleAndFits(page);
+      await expectCleanHere(page);
     }
+  });
+
+  test("the header box suggests as you type, Escape closes the list, and Enter opens the results page (HSA-380)", async ({ page }) => {
+    const fixture = await seedShowList();
+    await page.goto("/");
+    const box = page.getByRole("banner").getByRole("searchbox", { name: "Search the archive" });
+    await expect(box).toBeVisible();
+    await expect(box).toHaveAttribute("placeholder", "Search dates (YYYY-MM-DD), venues, bands, songs or people…");
+
+    // A name: the song's own page is a suggestion.
+    await box.fill(fixture.names.alpha);
+    const suggestions = page.getByRole("list", { name: "Suggestions" });
+    await expect(suggestions.locator(`a[href="/songs/${fixture.slugs.alpha}"]`).first()).toBeVisible();
+    await box.press("Escape");
+    await expect(suggestions).toHaveCount(0);
+
+    // A date: the day's list, with no query.
+    await box.fill(`${fixture.year}-${fixture.on}`);
+    await expect(suggestions.locator(`a[href="/shows/${fixture.year}-${fixture.on}"]`)).toBeVisible();
+
+    // Enter submits the plain form to the results page.
+    await box.fill(fixture.names.alpha);
+    await box.press("Enter");
+    await expect(page).toHaveURL(/\/search\?q=/);
+    await expect(page.getByRole("heading", { level: 1, name: "Search" })).toBeVisible();
+    expect(new URL(page.url()).searchParams.get("q")).toBe(fixture.names.alpha);
   });
 });

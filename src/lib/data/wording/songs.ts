@@ -5,6 +5,8 @@
 import type { PublicCredit, PublicPerformances, PublicWorkPage } from "@/lib/data/public/work-types";
 import { certaintyNote, publicDate } from "./dates";
 import { joinWords } from "./shows";
+import { ONLY_LABEL } from "./show-page";
+import type { PlayMark } from "@/lib/counting";
 
 /** One line of credits: a role and the people in it, "Words: Robert Hunter and Jane Doe (probable)". */
 export interface CreditLine {
@@ -71,10 +73,12 @@ export function gapText(gap: number | null): string {
 }
 
 /**
- * The gap line of a row that has one (the Details view). "First time" is keyed on the debut, not on
- * a null gap: a null gap that is not a debut says nothing. The words are `gapText`'s.
+ * The gap line of a row that has one (the Details view). An only play (the counting module's
+ * `playMark`) says `ONLY_LABEL`. "First time" is keyed on the debut, not on a null gap: a null gap
+ * that is not a debut says nothing. The other words are `gapText`'s.
  */
-export function gapLine(stat: { gap: number | null; debut: boolean }): string | null {
+export function gapLine(stat: { gap: number | null; debut: boolean; mark: PlayMark }): string | null {
+  if (stat.mark === "only") return ONLY_LABEL;
   if (stat.debut) return gapText(null);
   return stat.gap === null ? null : gapText(stat.gap);
 }
@@ -110,7 +114,8 @@ export function playSummaryLines(facts: PlaySummaryFacts): string[] {
   const layers = [`at ${times(facts.timesPlayed, "show", "shows")}`];
   if (facts.segmentCount > facts.timesPlayed) layers.push(`in ${times(facts.segmentCount, "segment", "segments")}`);
   const heard = facts.heardCount > 0 ? `, and ${facts.heardCount === 1 ? "once" : `${facts.heardCount} times`} more heard only (a fragment, quote, tease or soundcheck)` : "";
-  const lines = [`Played ${layers.join(", ")}${heard}.`, `Debut: ${facts.debut}. Last played: ${facts.last}.`];
+  const dates = facts.timesPlayed === 1 ? `${ONLY_LABEL}: ${facts.debut}.` : `Debut: ${facts.debut}. Last played: ${facts.last}.`;
+  const lines = [`Played ${layers.join(", ")}${heard}.`, dates];
   if (facts.firstHeard && facts.firstHeard.how !== "played") lines.push(`First heard as ${aHeard(facts.firstHeard.how)}, ${facts.firstHeard.date}.`);
   return lines;
 }
