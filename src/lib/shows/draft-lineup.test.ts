@@ -171,6 +171,48 @@ describe("the lineup of the draft", () => {
     expect(back.lineup[0]).toMatchObject({ removed: false, absent: false, sings: true });
   });
 
+  it("clears a stored member entry and keeps it again: no change (HSA-354)", () => {
+    const present = draftOfData(show({ lineup: [{ ...stored, absent: false, sings: true }] }));
+    const cleared = removeEntry(present, "show", "lu-70");
+    expect(buildChanges(present, cleared, [{ id: 1, label: "Set" }], null, [], instruments)[0]).toMatchObject({ kind: "removed" });
+    const kept = removeEntry(cleared, "show", "lu-70", false);
+    expect(buildChanges(present, kept, [{ id: 1, label: "Set" }], null, [], instruments)).toEqual([]);
+  });
+
+  it("follows the current defaults until the curator picks instruments (HSA-354)", () => {
+    const member = { id: 11, label: "Band Member" };
+    // A set entry made while the show says guitar. The show then says bass; the set fact is cleared.
+    const sings = setFacts(base(), "set-20", member, [1], { sings: true });
+    expect(build(setFacts(sings, "set-20", member, [2], { sings: false }))).toEqual([]);
+    // Another fact refreshes the copy to the current defaults.
+    const later = setFacts(sings, "set-20", member, [2], { certainty: "PROBABLE" });
+    expect(later.sets[0].lineup[0].instruments).toEqual([{ instrumentId: 2, id: null }]);
+    // Picked instruments stay as picked.
+    const picked = setFacts(sings, "set-20", member, [1], { instruments: [{ instrumentId: 2, id: null }] });
+    expect(setFacts(picked, "set-20", member, [1], { sings: false }).sets[0].lineup).toHaveLength(1);
+  });
+
+  it("returns a stored absent entry to removed when its facts are set back (HSA-354)", () => {
+    const person = { id: 9, label: "Test Player" };
+    const taken = toggleAbsent(base(), "show", person);
+    expect(taken.lineup[0]).toMatchObject({ removed: true, absent: true });
+    const sings = setFacts(taken, "show", person, [1], { sings: true });
+    expect(sings.lineup[0]).toMatchObject({ removed: false, absent: false, sings: true });
+    expect(build(sings)[0].edits[0]).toMatchObject({ op: "update", id: 70 });
+    const undone = setFacts(sings, "show", person, [1], { sings: false });
+    expect(undone.lineup[0]).toMatchObject({ removed: true, absent: true, instruments: [] });
+    expect(build(undone)).toEqual(build(taken));
+  });
+
+  it("sets a fact on a song and clears it again: no entry (HSA-354)", () => {
+    const work = base();
+    const withSong = { ...work, sets: [{ ...work.sets[0], segments: [{ key: "seg-30", id: 30, rev: 1, lineup: [], vocals: [] } as never] }] };
+    const member = { id: 11, label: "Band Member" };
+    const sings = setFacts(withSong, "seg-30", member, [1], { sings: true });
+    expect(entryOfPerson(sings, "seg-30", 11)).toMatchObject({ sings: true, instruments: [{ instrumentId: 1, id: null }] });
+    expect(entryOfPerson(setFacts(sings, "seg-30", member, [1], { sings: false }), "seg-30", 11)).toBeUndefined();
+  });
+
   it("counts a changed lineup entry as a change since the draft began", () => {
     const later = draftOfData(show({ lineup: [{ ...stored, rev: 4 }] }));
     expect(staleSince(base(), later)).toMatchObject({ lineup: 1 });

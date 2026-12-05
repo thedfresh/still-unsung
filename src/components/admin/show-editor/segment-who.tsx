@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import type { DraftSegment } from "@/lib/shows/draft";
 import { inheritedAt } from "@/lib/shows/draft-inherited";
-import { entriesAt } from "@/lib/shows/draft-lineup";
+import { peopleAt } from "@/lib/shows/draft-lineup";
 import { Cite } from "./cite";
 import { useEditor } from "./editor-context";
 import { GuestLine, GuestPicker, guestsAt, PersonLine } from "./lineup-section";
@@ -19,13 +19,6 @@ function SubHeading({ children, after }: { children: string; after?: ReactNode }
   );
 }
 
-/** The people the song inherits from the show and its set, and anyone marked "not on this song" whom the show no longer brings, so the mark can come off. */
-function broughtTo(doc: ReturnType<typeof useEditor>["doc"], bands: ReturnType<typeof useEditor>["lineupBands"], setKey: string, segment: DraftSegment) {
-  const inherited = inheritedAt(doc, bands, setKey).map((p) => ({ id: p.personId, name: p.name }));
-  const absent = entriesAt(doc, segment.key).filter((entry) => entry.absent && !entry.removed && !inherited.some((p) => p.id === entry.personId));
-  return [...inherited, ...absent.map((entry) => ({ id: entry.personId, name: entry.personLabel }))];
-}
-
 /**
  * "Who played and sang" in the opened row (HSA-234): one line for each person the song inherits,
  * with what they play, sings, counts as, how sure and "not on this song" (HSA-354); the song's
@@ -36,7 +29,7 @@ export function SegmentWho({ setKey, segment, name }: { setKey: string; segment:
   const { doc, lineupBands } = useEditor();
   const level = segment.key;
   const where = `on ${name}`;
-  const people = broughtTo(doc, lineupBands, setKey, segment);
+  const people = peopleAt(doc, level, inheritedAt(doc, lineupBands, setKey).map((p) => ({ id: p.personId, name: p.name })));
   const guests = guestsAt(segment.lineup ?? [], people);
   return (
     <section aria-label={`Who played and sang on ${name}`} className="flex min-w-0 flex-col gap-1">

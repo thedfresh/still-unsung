@@ -4,7 +4,7 @@ import { useState } from "react";
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { RecordLink } from "@/components/admin/ui/components";
-import { COMPACT_CHOICE_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { COMPACT_CHOICE_CLASS, REMOVE_BUTTON_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { isNewPerson, newPersonNamed } from "@/lib/people/new-person";
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
 import { instrumentsAbove } from "@/lib/shows/draft-inherited";
@@ -15,6 +15,7 @@ import {
   isAbsentAt,
   newPeopleInDraft,
   patchEntry,
+  peopleAt,
   removeEntry,
   setFacts,
   toggleAbsent,
@@ -50,6 +51,15 @@ type Noun = "show" | "set" | "song";
 
 /** The words of the present/absent button: "Not at this show", "Back on this song". */
 const absentWords = (noun: Noun, absent: boolean) => `${absent ? "Back" : "Not"} ${noun === "song" ? "on" : "at"} this ${noun}`;
+
+/** A × button: the full words are its accessible name and its tooltip. */
+function IconRemove({ words, disabled, onClick }: { words: string; disabled: boolean; onClick: () => void }) {
+  return (
+    <button type="button" disabled={disabled} className={REMOVE_BUTTON_CLASS} aria-label={words} title={words} onClick={onClick}>
+      <span aria-hidden="true">×</span>
+    </button>
+  );
+}
 
 /** One line of a lineup: a list item whose controls wrap at narrow widths. */
 const LINE = "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small";
@@ -130,9 +140,10 @@ export function PersonLine({ level, person, noun, where }: { level: LineupLevel;
       <button type="button" disabled={pending} aria-pressed={absent} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => toggleAbsent(d, level, who))}>
         {`${absentWords(noun, absent)}: ${person.name}`}
       </button>
-      {entry && !entry.absent ? (
-        <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => removeEntry(d, level, entry.key))}>
-          {`Clear what is set for ${person.name} here`}
+      {entry && !entry.absent ? <IconRemove words={`Clear what is set for ${person.name} here`} disabled={pending} onClick={() => update((d) => removeEntry(d, level, entry.key))} /> : null}
+      {!entry && taken && !taken.absent ? (
+        <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => removeEntry(d, level, taken.key, false))}>
+          Keep {person.name} at this {noun}
         </button>
       ) : null}
       <EntryCite entry={entry} where={where} />
@@ -163,9 +174,7 @@ export function GuestLine({ level, entry, noun, where }: { level: LineupLevel; e
       <PersonName id={entry.personId} name={name} struck={false} />
       <Plays name={name} picks={entry.instruments} stored={entry.stored} startOpen={entry.id === null} onChange={(instruments) => set({ instruments })} />
       <Facts name={name} sings={entry.sings} memberOverride={entry.memberOverride ?? null} certainty={entry.certainty} set={set} />
-      <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => removeEntry(d, level, entry.key))}>
-        Remove {name}
-      </button>
+      <IconRemove words={`Remove ${name}`} disabled={pending} onClick={() => update((d) => removeEntry(d, level, entry.key))} />
       <EntryCite entry={entry} where={where} />
       <MarkWord kind={mark} />
     </li>
@@ -177,10 +186,7 @@ export const guestsAt = (entries: DraftLineupEntry[], brought: ReadonlyArray<{ i
   entries.filter((entry) => !entry.absent && !brought.some((person) => person.id === entry.personId));
 
 /** The band's members, one line each. Someone marked absent here who is no longer a member is still listed, so the mark can come off. */
-function Members({ level, bandId, noun, where }: { level: LineupLevel; bandId: number | null; noun: Noun; where: string }) {
-  const { doc, lineupBands } = useEditor();
-  const band = lineupBands.find((b) => b.id === bandId) ?? null;
-  const people = membersAt(doc, level, band);
+function Members({ level, band, bandId, people, noun, where }: { level: LineupLevel; band: ReturnType<typeof useEditor>["lineupBands"][number] | null; bandId: number | null; people: Array<{ id: number; name: string }>; noun: Noun; where: string }) {
   return (
     <div className="flex flex-col gap-2">
       <p>
@@ -206,11 +212,8 @@ function Members({ level, bandId, noun, where }: { level: LineupLevel; bandId: n
 }
 
 /** The members a level lists: the band's, then anyone marked absent here who is not one. */
-function membersAt(doc: ReturnType<typeof useEditor>["doc"], level: LineupLevel, band: { members: Array<{ personId: number; name: string }> } | null) {
-  const members = (band?.members ?? []).map((m) => ({ id: m.personId, name: m.name }));
-  const absent = entriesAt(doc, level).filter((e) => e.absent && !e.removed && !members.some((m) => m.id === e.personId));
-  return [...members, ...absent.map((e) => ({ id: e.personId, name: e.personLabel }))];
-}
+const membersAt = (doc: ReturnType<typeof useEditor>["doc"], level: LineupLevel, band: { members: Array<{ personId: number; name: string }> } | null) =>
+  peopleAt(doc, level, (band?.members ?? []).map((m) => ({ id: m.personId, name: m.name })));
 
 /** A picker that adds a person as a guest of one level (the show, a set or a song). The default instruments are copied in. `compact`: one line, no card (the opened row, HSA-361). */
 export function GuestPicker({ level, noun, compact = false }: { level: LineupLevel; noun: string; compact?: boolean }) {
@@ -245,10 +248,11 @@ export function GuestPicker({ level, noun, compact = false }: { level: LineupLev
 function LineupControls({ level, bandId, noun, where }: { level: LineupLevel; bandId: number | null; noun: "show" | "set"; where: string }) {
   const { doc, lineupBands } = useEditor();
   const band = lineupBands.find((b) => b.id === bandId) ?? null;
-  const guests = guestsAt(entriesAt(doc, level), membersAt(doc, level, band));
+  const people = membersAt(doc, level, band);
+  const guests = guestsAt(entriesAt(doc, level), people);
   return (
     <div className="flex flex-col gap-3">
-      <Members level={level} bandId={bandId} noun={noun} where={where} />
+      <Members level={level} band={band} bandId={bandId} people={people} noun={noun} where={where} />
       <h4 className="font-semibold">Also at this {noun}</h4>
       {guests.length === 0 ? <p>No one else is recorded at this {noun}.</p> : null}
       <ul className="flex flex-col gap-2">

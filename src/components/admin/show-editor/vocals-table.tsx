@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { workPassagesAction } from "@/app/admin/picker-action";
 import { RecordPicker } from "@/components/admin/record-picker";
-import { COMPACT_INPUT_CLASS, TABLE_CLASS, TABLE_WRAP_CLASS, TD_CLASS, TEXT_BUTTON_CLASS, TH_CLASS } from "@/components/admin/ui/styles";
+import { COMPACT_INPUT_CLASS, REMOVE_BUTTON_CLASS, TABLE_CLASS, TABLE_WRAP_CLASS, TD_CLASS, TEXT_BUTTON_CLASS, TH_CLASS } from "@/components/admin/ui/styles";
 import type { DraftSegment } from "@/lib/shows/draft";
 import { vocalWords } from "@/lib/shows/draft-panels";
 import { addSinger, clashesAsSaved, hasLead, removeVocal, setVocalDelivery, setVocalRole, setVocalScope, singerName, VOCAL_ROLES, type DraftVocal, type VocalScope } from "@/lib/shows/draft-vocals";
@@ -16,10 +16,6 @@ import { DELIVERY } from "./segment-fields";
 
 /** A singer's delivery: the row's (blank), or one of the row's delivery choices. */
 const VOCAL_DELIVERY = [["", "As row"], ...DELIVERY.slice(1)] as const;
-
-/** The × button of a line: 28 px square, in place at all times. Its words are its name and its tooltip. */
-const REMOVE_BUTTON =
-  "inline-flex size-7 shrink-0 items-center justify-center rounded-control border border-line text-base leading-none text-ink hover:bg-surface focus-visible:border-ink disabled:cursor-not-allowed disabled:opacity-60";
 
 const WHOLE = "whole";
 const NOTE = "note";
@@ -164,7 +160,7 @@ function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSeg
           <td className={TD_CLASS}>
             <div className="flex flex-wrap items-center gap-1">
               <VocalMarks vocal={vocal} where={name} line={line} />
-              <button type="button" disabled={pending} className={REMOVE_BUTTON} aria-label={`Remove ${on} from the vocals`} title={`Remove ${on} from the vocals`} onClick={() => update((d) => removeVocal(d, segment.key, vocal.key))}>
+              <button type="button" disabled={pending} className={REMOVE_BUTTON_CLASS} aria-label={`Remove ${on} from the vocals`} title={`Remove ${on} from the vocals`} onClick={() => update((d) => removeVocal(d, segment.key, vocal.key))}>
                 <span aria-hidden="true">×</span>
               </button>
             </div>

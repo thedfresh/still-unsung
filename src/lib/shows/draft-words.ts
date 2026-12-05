@@ -34,7 +34,7 @@ export const COUNTS_AS: ReadonlyArray<readonly [string, string]> = [
   ["GUEST", "Guest"],
 ];
 export const countsAsWords = (value: string | null): string => COUNTS_AS.find(([v]) => v === (value ?? ""))?.[1] ?? value ?? "";
-export const yesNo =(value: boolean) => (value ? "Yes" : "No");
+export const yesNo = (value: boolean) => (value ? "Yes" : "No");
 /** Who sees a record, for its public mark: "Public" or "Private". */
 export const whoSees = (publicMark: boolean) => (publicMark ? "Public" : "Private");
 /** The review lines of a record's page text and public mark, in the order of its record footer. */

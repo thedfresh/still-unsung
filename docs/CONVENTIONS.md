@@ -842,9 +842,14 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   members and guests alike (`PersonLine`, `GuestLine`). A member's first changed fact makes an
   entry of the guest's shape through `setFacts`, starting from the instruments the line shows
   (`instrumentsAbove` in `draft-inherited.ts`: the nearest entry above, else the band's,
-  `EditLineupMember.instrumentIds`); a new entry set back to those defaults is dropped. The draft holds the entries
-  (`src/lib/shows/draft-lineup.ts`: `toggleAbsent`, `addGuest`, `lineupChanges`); the review shows
-  one change for each, and a set-level entry on a new set waits for the set. The edits are built
+  `EditLineupMember.instrumentIds`). Until the curator picks instruments, a new entry follows
+  these defaults (`instrumentsSet`), so a copy never goes stale. A new entry set back to the
+  defaults is dropped. A stored absent entry that "Back at this show" took away returns to
+  removed when the facts are set back. A cleared member entry has a "Keep" button. The remove
+  and clear actions of a line are × icon buttons (`REMOVE_BUTTON_CLASS`); the full words are the
+  accessible name and the tooltip. A trash icon, not ×, deletes a record. The draft holds the
+  entries (`src/lib/shows/draft-lineup.ts`: `toggleAbsent`, `addGuest`, `lineupChanges`); the
+  review shows one change for each, and a set-level entry on a new set waits for the set. The edits are built
   by `entryCreateEdits`, `entryUpdateEdits` and `entryDeleteEdits` of the editor panel module,
   which the band editor calls too. A draft kept before the lineup existed opens with its lineup
   filled from the stored show (`fillLineup`). Marking Hunter absent makes the show Hunter-absent

@@ -286,6 +286,12 @@ describe("a new place or band from the show's pickers (HSA-335)", () => {
     expect(both[2].edits[0].fields).toMatchObject({ actBandId: { ref: "new-band" } });
     expect([...toggleChange(both, new Set(), "bill-new1", true)].sort()).toEqual(["bill-new1", "new-band", "show"]);
 
+    // Unticking only the bill entry also unticks the band no ticked change needs: it would save alone.
+    const alone = changesOf(base, addBill(base, { kind: "band", id: -2 }, "Invented Openers", "OPENER", "CONFIRMED"));
+    expect([...toggleChange(alone, new Set(["new-band-2", "bill-new1"]), "bill-new1", false)]).toEqual([]);
+    // The show still needs its own band, so that one stays.
+    expect([...toggleChange(both, new Set(["new-band", "show", "bill-new1"]), "bill-new1", false)].sort()).toEqual(["new-band", "show"]);
+
     // A removed act makes no band.
     expect(changesOf(base, removeBill(addBill(base, { kind: "band", id: -2 }, "Invented Openers", "OPENER", "CONFIRMED"), "bill-new1"))).toEqual([]);
   });

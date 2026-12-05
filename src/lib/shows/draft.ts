@@ -270,6 +270,9 @@ export function editsOf(changes: Change[], keys: ReadonlySet<string>): Edit[] {
     });
 }
 
+/** The keys of the changes that make a new person (`np-1`), band (`new-band`, `new-band-2`) or place. */
+const NEW_RECORD_KEY = /^(np-\d+|new-(place|band)(-\d+)?)$/;
+
 /** Tick or untick one change. A change brings what it needs; an untick drops what needs it. */
 export function toggleChange(changes: Change[], ticked: ReadonlySet<string>, key: string, on: boolean): Set<string> {
   const next = new Set(ticked);
@@ -279,12 +282,18 @@ export function toggleChange(changes: Change[], ticked: ReadonlySet<string>, key
     next.add(k);
     for (const need of byKey.get(k)!.needs) add(need);
   };
+  const freed = new Set<string>();
   const drop = (k: string) => {
     if (!next.delete(k)) return;
+    for (const need of byKey.get(k)?.needs ?? []) freed.add(need);
     for (const change of changes) if (change.needs.includes(k)) drop(change.key);
   };
   if (on) add(key);
-  else drop(key);
+  else {
+    drop(key);
+    // A new person, band or place that no ticked change needs any more would save on its own, and a later save would make it twice.
+    for (const k of freed) if (NEW_RECORD_KEY.test(k) && !changes.some((c) => next.has(c.key) && c.needs.includes(k))) next.delete(k);
+  }
   return next;
 }
 

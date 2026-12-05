@@ -38,6 +38,8 @@ export interface DraftLineupEntry {
   storedAbsent?: boolean;
   /** The hand override of member or guest, when one is stored. */
   memberOverride?: string | null;
+  /** For a new entry a member's line made: the curator picked the instruments. Until then they follow the defaults above. */
+  instrumentsSet?: boolean;
 }
 
 export const draftOfLineup = (entries: EditLineupEntry[]): DraftLineupEntry[] =>
@@ -121,26 +123,45 @@ export type LineupFacts = Partial<Pick<DraftLineupEntry, "instruments" | "sings"
 
 const sameIds = (picks: InstrumentPick[], ids: number[]) => picks.map((pick) => pick.instrumentId).sort((a, b) => a - b).join(",") === [...ids].sort((a, b) => a - b).join(",");
 
+/** A present entry that says nothing the line does not already show. */
+const plain = (entry: DraftLineupEntry, defaults: number[]) =>
+  !entry.absent && !entry.sings && entry.certainty === "CONFIRMED" && (entry.memberOverride ?? null) === null && sameIds(entry.instruments, defaults);
+
 /** A new present entry that says nothing the line does not already show: it need not exist. */
-const saysNothing = (entry: DraftLineupEntry, defaults: number[]) =>
-  entry.id === null && !entry.absent && !entry.sings && entry.certainty === "CONFIRMED" && (entry.memberOverride ?? null) === null && sameIds(entry.instruments, defaults);
+const saysNothing = (entry: DraftLineupEntry, defaults: number[]) => entry.id === null && plain(entry, defaults);
+
+const picksOf = (ids: number[]): InstrumentPick[] => ids.map((instrumentId) => ({ instrumentId, id: null }));
 
 /**
  * Set a fact of a person at this level who may have no entry yet: a band member, or someone a
  * song inherits (HSA-354). The entry has the shape a guest's has, so it saves the same way. With
- * no entry, a new present entry starts from `defaults`, the instruments the line shows; a stored
- * entry the user took away comes back, present. A new entry that comes back to the defaults is
- * dropped, so setting a fact and clearing it again is no change.
+ * no entry, a new present entry starts from `defaults`, the instruments the line shows. Until the
+ * user picks instruments, a new entry follows the current `defaults`, so a copy never goes stale.
+ * A stored entry the user took away comes back, present. A new entry that comes back to the
+ * defaults is dropped, and a stored absent entry that comes back to nothing is put back as it was
+ * taken away, so setting a fact and clearing it again is no change.
  */
 export function setFacts(doc: DraftDoc, level: LineupLevel, person: { id: number; label: string }, defaults: number[], facts: LineupFacts): DraftDoc {
   const live = entryOfPerson(doc, level, person.id);
   const taken = entriesAt(doc, level).find((entry) => entry.personId === person.id && entry.removed);
+  const picked = facts.instruments !== undefined;
   let next: DraftDoc;
-  if (live) next = patchEntry(doc, level, live.key, facts);
-  else if (taken) next = patchEntry(doc, level, taken.key, { ...facts, removed: false, absent: false });
-  else next = patchEntry(addEntry(doc, level, person, false, defaults), level, newKey(doc, "lu").key, facts);
+  if (live) {
+    const follows = live.id === null && !live.instrumentsSet && !picked;
+    next = patchEntry(doc, level, live.key, { ...(follows ? { instruments: picksOf(defaults) } : {}), ...facts, ...(picked ? { instrumentsSet: true } : {}) });
+  } else if (taken) {
+    // A stored absent entry that comes back starts from the line's instruments.
+    const fromAbsent = taken.absent && taken.storedAbsent !== false;
+    next = patchEntry(doc, level, taken.key, { ...(fromAbsent && !picked ? { instruments: picksOf(defaults) } : {}), ...facts, removed: false, absent: false });
+  } else {
+    next = patchEntry(addEntry(doc, level, person, false, defaults), level, newKey(doc, "lu").key, { ...facts, ...(picked ? { instrumentsSet: true } : {}) });
+  }
   const entry = entryOfPerson(next, level, person.id);
-  return entry && saysNothing(entry, defaults) ? removeEntry(next, level, entry.key) : next;
+  if (!entry) return next;
+  if (saysNothing(entry, defaults)) return removeEntry(next, level, entry.key);
+  // A stored absent entry that "Back at this show" took away, brought back by a fact: with no fact left, it is taken away again.
+  if (entry.id !== null && entry.storedAbsent === true && plain(entry, defaults)) return patchEntry(next, level, entry.key, { removed: true, absent: true, instruments: entry.stored });
+  return next;
 }
 
 /** True when the draft marks the person absent at this level. The lineup section and "Did Hunter perform" both read it. */
@@ -175,6 +196,15 @@ export function fillLineup(doc: Omit<DraftDoc, "lineup"> & { lineup?: DraftLineu
 export function segmentPlaces(work: DraftDoc): SegmentPlace {
   const numbers = new Map(work.sets.filter((set) => !set.removed).flatMap((set) => [...numberSegments(set.segments)]));
   return (segment) => (segment.removed || rowState(segment) === "blank" ? null : { number: numbers.get(segment.key)?.number ?? "", needs: segment.id === null ? [segment.key] : [] });
+}
+
+/**
+ * The people a level lists: those it brings (the band's members, or what a song inherits), then
+ * anyone marked absent here who is no longer brought, so the mark can come off.
+ */
+export function peopleAt(doc: DraftDoc, level: LineupLevel, brought: ReadonlyArray<{ id: number; name: string }>): Array<{ id: number; name: string }> {
+  const absent = entriesAt(doc, level).filter((entry) => entry.absent && !entry.removed && !brought.some((person) => person.id === entry.personId));
+  return [...brought, ...absent.map((entry) => ({ id: entry.personId, name: entry.personLabel }))];
 }
 
 /** The new people the draft holds (lineup and bill), each once. One typed name gives one person. */
