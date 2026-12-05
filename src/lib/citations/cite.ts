@@ -4,6 +4,7 @@ import type { EvidenceChoice } from "@/lib/evidence-choice";
 import type { Change } from "@/lib/shows/draft";
 import { diffLines } from "@/lib/shows/draft-words";
 import type { Edit } from "@/lib/shows/edit-edits";
+import { citationFields, orNull } from "@/lib/records/edit-values";
 
 /**
  * Citing one fact in the show editor (HSA-230). A fact is a record and an aspect
@@ -100,19 +101,6 @@ export function addCitation(citations: PanelCitation[], key: string, aspect: str
 export function removeCitation(citations: PanelCitation[], key: string, removed = true): PanelCitation[] {
   return citations.flatMap((c) => (c.key !== key ? [c] : c.id === null ? [] : [{ ...c, removed }]));
 }
-
-const orNull = (text: string) => (text.trim() === "" ? null : text.trim());
-
-/** The stored columns of a new citation of the record, as the shared save names them. */
-const citationFields = (entityId: number, c: PanelCitation) => ({
-  entityId,
-  aspect: c.aspect,
-  ...(c.sourceId ? { sourceId: c.sourceId } : {}),
-  ...(c.recordingId ? { recordingId: c.recordingId } : {}),
-  ...(c.contributorId ? { contributorId: c.contributorId } : {}),
-  place: orNull(c.place),
-  note: orNull(c.note),
-});
 
 /**
  * The changes of one record's citations: a new one is a create, a removed stored one a delete.
