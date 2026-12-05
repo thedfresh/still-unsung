@@ -459,6 +459,16 @@ describe("legacy import: segments", () => {
     expect(list15.rows.some((r: { legacyId: string }) => r.legacyId === "performances:2")).toBe(true);
   });
 
+  it("keeps a listed band's member dates to the month, and another band's to the day (HSA-341)", async () => {
+    const months = await prisma.lineupEntry.findFirstOrThrow({ where: { legacyId: "band_musicians:3" } });
+    expect([months.dateYear, months.dateMonth, months.dateDay, months.dateEndYear, months.dateEndMonth, months.dateEndDay]).toEqual([1992, 3, null, 1993, 8, null]);
+    const days = await prisma.lineupEntry.findFirstOrThrow({ where: { legacyId: "band_musicians:2" } });
+    expect([days.dateYear, days.dateMonth, days.dateDay, days.dateEndYear, days.dateEndMonth, days.dateEndDay]).toEqual([1990, 1, 1, 1995, 12, 31]);
+    const json = JSON.parse(await readFile(path.join(outputDir, "report.json"), "utf8")) as { unmatchedFixes: string[] };
+    expect(json.unmatchedFixes).toContain("MEMBERSHIP_MONTHS 98");
+    expect(json.unmatchedFixes).not.toContain("MEMBERSHIP_MONTHS 2");
+  });
+
   it("drops a lineup row that repeats the band, keeps an exception, and marks the others absent for solo Hunter", async () => {
     const entries = await prisma.lineupEntry.findMany();
     expect(entries.filter((e) => e.legacyId === "event_musicians:1")).toHaveLength(0);

@@ -1,39 +1,12 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { saveAdminChanges } from "@/lib/data/changes/admin-save";
-import { undoAsAdmin } from "@/lib/data/changes/undo";
-import { getPrisma } from "@/lib/db";
-import type { CurrentUser } from "@/lib/roles";
-import { seedActors } from "../support/actors";
-import { resetDatabase } from "../support/reset-database";
-import { showTypeId } from "../support/show-builder";
+import { describe, expect, it } from "vitest";
+import { madeInSave } from "../support/made-in-save";
 
 // Item 152 (HSA-326): a person made inside another editor's save gets a key from the name, in the
 // same save as the record that uses them, and one undo removes both. Invented data only.
 
-const db = getPrisma();
-let admin: CurrentUser;
-
-const save = async (edits: unknown[]) => {
-  const result = await saveAdminChanges({ edits, evidence: { ownKnowledge: true } }, async () => admin);
-  if (result.status !== "saved") throw new Error(`not saved: ${JSON.stringify(result)}`);
-  return result.changesetId;
-};
-
-async function makeShow(): Promise<number> {
-  const { id } = await db.entity.create({ data: { kind: "SHOW" } });
-  await db.show.create({ data: { id, dateYear: 1980, dateMonth: 2, dateDay: 28, showTypeId: await showTypeId() } });
-  return id;
-}
+const { db, save, undo, makeShow } = madeInSave();
 
 const person = (ref: string, name: string) => ({ op: "create", type: "Person", ref, fields: { name } });
-
-beforeEach(async () => {
-  await resetDatabase(db);
-  ({ admin } = await seedActors());
-});
-afterAll(async () => {
-  await db.$disconnect();
-});
 
 describe("a new person made in the lineup, the credits and the bill", () => {
   it("makes the person and the lineup entry in one change, and one undo removes both", async () => {
@@ -43,7 +16,7 @@ describe("a new person made in the lineup, the credits and the bill", () => {
     expect(made.key).toBe("gus-smith");
     expect(made.slug).toBe("gus-smith");
     expect(await db.lineupEntry.count({ where: { showId, personId: made.id } })).toBe(1);
-    const result = await undoAsAdmin(admin, changesetId);
+    const result = await undo(changesetId);
     expect(result.status).toBe("undone");
     expect(await db.person.count()).toBe(0);
     expect(await db.lineupEntry.count()).toBe(0);
@@ -54,7 +27,7 @@ describe("a new person made in the lineup, the credits and the bill", () => {
     const changesetId = await save([person("p1", "Gus Smith"), { op: "create", type: "BillEntry", fields: { showId, position: 1, role: "OPENER", certainty: "CONFIRMED", actPersonId: { ref: "p1" } } }]);
     const made = await db.person.findFirstOrThrow({ where: { name: "Gus Smith" } });
     expect(await db.billEntry.count({ where: { actPersonId: made.id } })).toBe(1);
-    expect((await undoAsAdmin(admin, changesetId)).status).toBe("undone");
+    expect((await undo(changesetId)).status).toBe("undone");
     expect(await db.person.count()).toBe(0);
     expect(await db.billEntry.count()).toBe(0);
   });
@@ -69,7 +42,7 @@ describe("a new person made in the lineup, the credits and the bill", () => {
     ]);
     const made = await db.person.findFirstOrThrow({ where: { name: "Gus Smith" } });
     expect(await db.credit.count({ where: { personId: made.id } })).toBe(1);
-    expect((await undoAsAdmin(admin, changesetId)).status).toBe("undone");
+    expect((await undo(changesetId)).status).toBe("undone");
     expect(await db.person.count()).toBe(0);
     expect(await db.credit.count()).toBe(0);
   });

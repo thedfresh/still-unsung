@@ -1,6 +1,7 @@
 import { publicMarkField } from "@/lib/data/visibility/filters";
 import { publicDate } from "@/lib/data/wording/dates";
 import { dateTextOf, parseDateText, parsePartialDate, type DateSpan } from "@/lib/partial-date";
+import { isNewRecord, newRecordChangeKey, newRecordEdits, placeNameValue, recordValue, type NewRecordKind } from "@/lib/records/new-records";
 import type { Change, DraftDoc, DraftShow } from "./draft";
 import { diffLines, word } from "./draft-words";
 import { textOrNull, type ShowDraft } from "./edit-edits";
@@ -74,10 +75,10 @@ function valuesOf(f: ShowDraft, span: DateSpan, time: string | null, order: numb
     scheduledTime: time,
     scheduledTimeCertainty: f.scheduledTimeCertainty,
     orderOnDate: order,
-    placeId: f.placeId,
-    placeNameId: f.placeId === null ? null : f.placeNameId,
+    placeId: recordValue("place", f.placeId),
+    placeNameId: f.placeId === null ? null : placeNameValue(f.placeNameId),
     billedAs: textOrNull(f.billedAs),
-    bandId: f.bandId,
+    bandId: recordValue("band", f.bandId),
     showTypeId: f.showTypeId,
     status: f.status,
     ...publicMarkField(f.publicMark),
@@ -160,7 +161,46 @@ export function showChange(base: DraftDoc, work: DraftDoc): Change | null {
     Object.entries(next).filter(([name]) => differs(name) || (writeDate && DATE_FIELDS.includes(name)) || (writeOrder && name === "orderOnDate")),
   );
   if (Object.keys(fields).length === 0) return null;
-  return { ...change, edits: [{ op: "update", type: "Show", id: work.showId, rev: base.showRev, fields }] };
+  const needs = newRecordsOf(w).map((record) => newRecordChangeKey(record.kind));
+  return { ...change, edits: [{ op: "update", type: "Show", id: work.showId, rev: base.showRev, fields }], needs };
+}
+
+/** The new place and the new band the show uses, with the name typed in the picker. */
+function newRecordsOf(show: DraftShow): Array<{ kind: NewRecordKind; name: string }> {
+  const out: Array<{ kind: NewRecordKind; name: string }> = [];
+  if (isNewRecord(show.fields.placeId)) out.push({ kind: "place", name: show.placeLabel ?? "" });
+  if (isNewRecord(show.fields.bandId)) out.push({ kind: "band", name: show.bandLabel ?? "" });
+  return out;
+}
+
+/**
+ * The records the show change makes first (HSA-335): one change for a new place, one for a new
+ * band. The show change needs each, and each needs the show change, so they save together or not
+ * at all. A record the show no longer uses is not in the draft, so the save makes nothing.
+ */
+export function newRecordChanges(work: DraftDoc): Change[] {
+  return newRecordsOf(work.show).map(({ kind, name }) => ({
+    key: newRecordChangeKey(kind),
+    kind: "new",
+    title: `New ${kind}: ${name}`,
+    lines: [{ field: "Name", before: null, after: name }],
+    edits: newRecordEdits(kind, name),
+    needs: ["show"],
+  }));
+}
+
+/**
+ * The show part of the working copy after its change saved: a new place or band that the save
+ * made is now the stored one, so the draft points at it and does not make it again.
+ */
+export function settleNewRecords(work: DraftShow, stored: DraftShow): DraftShow {
+  let show = work;
+  if (isNewRecord(show.fields.placeId)) {
+    const { placeId, placeNameId } = stored.fields;
+    show = { ...show, placeNames: stored.placeNames, placeLabel: stored.placeLabel, fields: { ...show.fields, placeId, placeNameId } };
+  }
+  if (isNewRecord(show.fields.bandId)) show = { ...show, bandLabel: stored.bandLabel, fields: { ...show.fields, bandId: stored.fields.bandId } };
+  return show;
 }
 
 /** The show fields of a draft kept before S8: the three date boxes become the one box. */

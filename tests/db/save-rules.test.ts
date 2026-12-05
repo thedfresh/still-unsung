@@ -212,12 +212,14 @@ describe("the save rules (architecture 3.2)", () => {
     const member = { op: "create", type: "LineupEntry", fields: { bandId, personId: await person("invented-member") } };
     await refuses([{ ...member, fields: { ...member.fields, ...range([1977, 5, 1], [1977, 5, 1]) } }], words);
     await takes([{ ...member, fields: { ...member.fields, ...range([1977, 5, 1], [1977, 5, 2]) } }]);
+    // HSA-343: a membership kept to the month may start and end in the same month.
+    await takes([{ ...member, fields: { ...member.fields, ...range([1977, 5], [1977, 5]) } }]);
     // A show: an update that sends only the end is checked against the stored start.
     const showId = await addShow({ slug: "1984-03-02", year: 1984, month: 3, day: 2 });
     await refuses([{ op: "update", type: "Show", id: showId, rev: 1, fields: { dateEndYear: 1984, dateEndMonth: 3 } }], `Show ${showId} ${words}`);
     await takes([{ op: "update", type: "Show", id: showId, rev: 1, fields: { dateEndYear: 1984, dateEndMonth: 3, dateEndDay: 3 } }]);
     // A source.
-    await refuses([{ op: "create", type: "Source", fields: { title: "An Invented Zine", key: "invented-zine", ...range([1985, 4], [1985, 4]) } }], words);
+    await refuses([{ op: "create", type: "Source", fields: { title: "An Invented Zine", key: "invented-zine", ...range([1985, 4], [1985, 3]) } }], words);
   });
 
   it("rule 25: a stored bad range blocks only a save that writes that record", async () => {

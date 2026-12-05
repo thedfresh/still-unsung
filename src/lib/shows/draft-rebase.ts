@@ -1,5 +1,6 @@
 import { draftOfData, type Change, type DraftDoc } from "./draft";
 import { allLineup, type DraftLineupEntry } from "./draft-lineup";
+import { settleNewRecords } from "./draft-show";
 import { allVocals, type DraftVocal } from "./draft-vocals";
 import { createdInPanels, rebasePanels } from "./draft-panels";
 import type { ShowEditData } from "./edit-types";
@@ -77,6 +78,8 @@ export function rebaseAfterSave(
   const nextWork: DraftDoc = {
     ...work,
     showRev: showTicked ? stored.showRev : work.showRev,
+    // A new place or band saved with the show: the draft now points at the stored one.
+    show: showTicked ? settleNewRecords(work.show, stored.show) : work.show,
     bill: work.bill
       .filter((e) => !gone.has(e.key))
       .map((e) => {

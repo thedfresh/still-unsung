@@ -119,11 +119,16 @@ export function BillSection() {
             setActLabel(choice?.label ?? "");
             setDraft({ ...draft, act: choice ? { kind: actKind, id: choice.id } : null });
           }}
-          onNew={(name) => {
-            const person = newPersonNamed(name, newPeopleInDraft(doc));
-            setActLabel(person.label);
-            setDraft({ ...draft, act: { kind: "person", id: person.id } });
-          }}
+          // A new act is a person only: a new band is made from the show's band field.
+          onNew={
+            actKind === "person"
+              ? (name) => {
+                  const person = newPersonNamed(name, newPeopleInDraft(doc));
+                  setActLabel(person.label);
+                  setDraft({ ...draft, act: { kind: "person", id: person.id } });
+                }
+              : undefined
+          }
         />
         <Choices label="Role" options={ROLES} value={draft.role} onChange={(role) => setDraft({ ...draft, role })} />
         <Choices label="Certainty" options={CERTAINTY} value={draft.certainty} onChange={(certainty) => setDraft({ ...draft, certainty })} />

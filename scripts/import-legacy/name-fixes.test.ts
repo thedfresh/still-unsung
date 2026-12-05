@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkNameFixes, creditFullName, markFixUsed, nameFixesFrom, trackFixUse, unmatchedFixes } from "./name-fixes.ts";
+import { checkNameFixes, creditFullName, markFixUsed, membershipDates, nameFixesFrom, trackFixUse, unmatchedFixes } from "./name-fixes.ts";
 import { SUMMARY_LIMIT, stageTalkSegments } from "./stage-talk.ts";
 
 // Invented entries only: the real reviewed list is private.
@@ -112,6 +112,25 @@ describe("fixes that matched nothing (HSA-205)", () => {
     expect(fixes.billedAs.get(99)).toBeUndefined();
     markFixUsed(used, "REVIEWED_ROWS", "01-bill events:4");
     expect(unmatchedFixes(raw, used)).toEqual(["BILLED_AS 2", "SET_NOTES 3", "REVIEWED_ROWS 01-bill events:5"]);
+  });
+});
+
+describe("membership dates kept to the month (HSA-341)", () => {
+  const raw = nameFixesFrom({ MEMBERSHIP_MONTHS: new Map([[7, "Placeholder days."], [99, "A band the data does not have."]]) });
+
+  it("drops the day for a listed band, and keeps it for any other band", () => {
+    const row = { band_id: 7, joined_date: "1980-03-01", left_date: "1982-11-30" };
+    expect(membershipDates(raw, row)).toEqual({ joined: { year: 1980, month: 3, day: null }, left: { year: 1982, month: 11, day: null } });
+    expect(membershipDates(raw, { ...row, band_id: 8 })).toEqual({ joined: { year: 1980, month: 3, day: 1 }, left: { year: 1982, month: 11, day: 30 } });
+    expect(membershipDates(raw, { band_id: 7, joined_date: null, left_date: null }).left).toEqual({ year: null, month: null, day: null });
+  });
+
+  it("is empty when absent, reports an entry that matches no band, and an empty reason", () => {
+    expect(nameFixesFrom({}).membershipMonths.size).toBe(0);
+    const { fixes, used } = trackFixUse(raw);
+    membershipDates(fixes, { band_id: 7, joined_date: "1980-03-01" });
+    expect(unmatchedFixes(raw, used)).toEqual(["MEMBERSHIP_MONTHS 99"]);
+    expect(checkNameFixes(nameFixesFrom({ MEMBERSHIP_MONTHS: new Map([[7, " "]]) }))).toEqual(["MEMBERSHIP_MONTHS 7: the reason is empty"]);
   });
 });
 

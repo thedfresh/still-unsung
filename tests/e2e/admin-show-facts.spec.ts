@@ -92,4 +92,47 @@ test.describe("the show's own facts in the show editor", () => {
     const absent = await query(`SELECT 1 FROM lineup_entries WHERE "showId" = $1 AND "personId" = $2 AND absent`, [seeded.showId, seeded.hunter.id]);
     expect(absent).toHaveLength(1);
   });
+
+  test("makes a new place and a new band in the same save as the show, and nothing for one dropped before (HSA-335)", async ({ page }) => {
+    const seeded = await seedShow();
+    const tag = seeded.otherName.split(" ")[1];
+    const [placeName, bandName, droppedName] = [`Invented Hall ${tag}`, `Invented Band ${tag}`, `Dropped Band ${tag}`];
+    // A year only: other tests' shows on the full date have no time, and the save would ask for an order on the date.
+    await query(`UPDATE shows SET "dateMonth" = NULL, "dateDay" = NULL WHERE id = $1`, [seeded.showId]);
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    const form = page.getByRole("region", { name: "The show", exact: true });
+    const makeNew = async (label: string, name: string) => {
+      await form.getByRole("button", { name: `Find ${label}` }).click();
+      await form.getByRole("textbox", { name: `Search ${label} by name` }).fill(name);
+      await form.getByRole("button", { name: `+ new ${label}: ${name}` }).click();
+      await expect(form.getByText(`${name} (new ${label})`)).toBeVisible();
+    };
+
+    await makeNew("place", placeName);
+    await expect(form.getByRole("combobox", { name: "Place name used by this show" })).toHaveValue("-1");
+    // A new band dropped from the show before the save is not made.
+    await makeNew("band", droppedName);
+    await form.getByRole("button", { name: "Clear band" }).click();
+    await makeNew("band", bandName);
+    await expectCleanPage(page);
+
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await expect(page.getByText(`New place: ${placeName}`)).toBeVisible();
+    await expect(page.getByText(`New band: ${bandName}`)).toBeVisible();
+    await expect(page.getByText(`New band: ${droppedName}`)).toHaveCount(0);
+    await page.getByRole("button", { name: "Save 3 changes" }).click();
+
+    const stored = () =>
+      query<{ placeName: string | null; bandName: string | null; sameName: boolean }>(
+        `SELECT pn.name AS "placeName", b.name AS "bandName", pn."placeId" = s."placeId" AS "sameName"
+           FROM shows s LEFT JOIN place_names pn ON pn.id = s."placeNameId" LEFT JOIN bands b ON b.id = s."bandId" WHERE s.id = $1`,
+        [seeded.showId],
+      );
+    await expect.poll(async () => (await stored())[0].bandName).toBe(bandName);
+    expect((await stored())[0]).toEqual({ placeName, bandName, sameName: true });
+    expect(await query(`SELECT 1 FROM bands WHERE name = $1`, [droppedName])).toHaveLength(0);
+    // After the save the draft points at the stored records: the place now links to its page.
+    await expect(form.getByRole("link", { name: placeName }).first()).toBeVisible();
+    await expect(form.getByText(`${placeName} (new place)`)).toHaveCount(0);
+  });
 });

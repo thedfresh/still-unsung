@@ -35,6 +35,8 @@ export const TEST_NAME_FIXES = nameFixesFrom({
   SHOW_LABELS: new Map([[23, "Early"], [24, "Late"]]),
   OLD_ADDRESSES: new Map([["/shows/e23-old", 23]]),
   BAND_NAMES: new Map([[2, { displayName: "Test Duo" }]]),
+  // HSA-341: band 2's membership days are placeholders; band 98 is not in the old data.
+  MEMBERSHIP_MONTHS: new Map([[2, "Invented placeholder days."], [98, "Invented band that does not exist."]]),
   // HSA-329: show 29 merges into show 30; then segment 33 moves before segment 31, with a private note.
   REVIEWED_ACTIONS: [
     { kind: "merge-show", loser: 29, survivor: 30 },
