@@ -5,7 +5,7 @@ import { RecordPicker } from "@/components/admin/record-picker";
 import { CERTAINTIES, SelectField } from "@/components/admin/record-editor/controls";
 import { BUTTON_CLASS, HINT_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
 import type { PickerKind } from "@/lib/data/picker";
-import { addMention, patchMention, removeMention, type PanelMention } from "@/lib/records/record-panel";
+import { addMention, patchMention, removeMention, setTargetKind, type PanelMention } from "@/lib/records/record-panel";
 import type { RecordPanelProps } from "./record-panel";
 
 const BUTTON = BUTTON_CLASS.secondary;
@@ -19,11 +19,11 @@ const TARGET_KINDS: Array<[PickerKind, string]> = [
 
 
 /** The record a mention names: pick its kind, then search for it. A stored target of another kind shows as text. */
-function MentionTarget({ mention, title, set }: { mention: PanelMention; title: string; set: (patch: Parameters<typeof patchMention>[2]) => void }) {
+function MentionTarget({ mention, title, set, update }: { mention: PanelMention; title: string; set: (patch: Parameters<typeof patchMention>[2]) => void; update: RecordPanelProps["update"] }) {
   const kinds: Array<[string, string]> = mention.targetKind === null || mention.otherTarget ? [["", "Another kind of record"], ...TARGET_KINDS] : TARGET_KINDS;
   return (
     <>
-      <SelectField label={`What ${title} names`} value={mention.targetKind ?? ""} options={kinds} onChange={(v) => (v === "" ? set({ targetKind: null, target: mention.otherTarget ?? null, otherTarget: null }) : set({ targetKind: v as PickerKind, target: null, otherTarget: mention.otherTarget ?? (mention.targetKind === null ? mention.target : null) }))} />
+      <SelectField label={`What ${title} names`} value={mention.targetKind ?? ""} options={kinds} onChange={(v) => update((p) => setTargetKind(p, mention.key, v === "" ? null : (v as PickerKind)))} />
       {mention.targetKind === null ? (
         <p>
           <span className="font-semibold">Record:</span> {mention.target?.label}
@@ -62,7 +62,7 @@ function MentionCard({ mention, index, props }: { mention: PanelMention; index: 
     <li className={`${ROW_CLASS} ${markClass(mark)} flex flex-col gap-2`}>
       <MarkWord kind={mark} />
       <SelectField label={`Kind of ${title}`} value={String(mention.referenceKindId)} options={referenceKinds.map((k) => [String(k.id), k.label])} onChange={(v) => set({ referenceKindId: Number(v) })} />
-      <MentionTarget mention={mention} title={title} set={set} />
+      <MentionTarget mention={mention} title={title} set={set} update={update} />
       <RecordPicker kind="person" label={`Said by, ${title}`} value={mention.saidBy} emptyText="Not stated" onChange={(choice) => set({ saidBy: choice ? { id: choice.id, label: choice.label } : null })} />
       <SelectField label={`How sure is ${title}`} value={mention.certainty} options={CERTAINTIES} onChange={(certainty) => set({ certainty })} />
       <button type="button" disabled={pending} className={`${BUTTON} self-start`} onClick={() => update((p) => removeMention(p, mention.key))}>

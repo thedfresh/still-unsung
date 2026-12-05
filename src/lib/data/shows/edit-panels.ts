@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { MODEL } from "@/lib/content-access";
-import { CHANGE_ITEM_SELECT, changeLinesOf } from "@/lib/data/records/change-lines";
+import { changeLinesOf, recentChangeItems } from "@/lib/data/records/change-lines";
 import { byPosition, choices } from "@/lib/data/records/panel";
 import { NOTE_FLAG, publicMarkOf } from "@/lib/data/visibility/filters";
 import type { PickerKind } from "@/lib/data/picker";
@@ -10,7 +10,7 @@ import { JOIN, loadReferences, TARGET_SELECT } from "./review-queries";
 
 /**
  * The record panels of the show editor (HSA-337): the notes, mentions, outside links and recent
- * changes of the show, its sets and its segments. Five queries, whatever the number of records.
+ * changes of the show, its sets and its segments. A fixed number of queries (at most ten), whatever the number of records or changes.
  */
 
 /** The most recent changes the show editor lists for one record. */
@@ -33,11 +33,7 @@ function readRows(db: PrismaClient, ids: number[]) {
     }),
     loadReferences(db, ids),
     db.externalId.findMany({ where: { entityId: { in: ids } }, orderBy: { id: "asc" }, select: { entityId: true, value: true, linkSystem: { select: { name: true } } } }),
-    db.changesetItem.findMany({
-      where: { recordId: { in: ids }, tableName: { in: TABLES }, changeset: { status: "APPLIED" } },
-      orderBy: [{ changesetId: "desc" }, { id: "asc" }],
-      select: CHANGE_ITEM_SELECT,
-    }),
+    recentChangeItems(db, ids, TABLES, CHANGES_SHOWN),
   ]);
 }
 

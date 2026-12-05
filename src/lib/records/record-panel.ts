@@ -86,17 +86,40 @@ export const addMention = (panel: DraftPanel, key: string, referenceKindId: numb
 
 export const patchMention = (panel: DraftPanel, key: string, patch: Partial<Omit<PanelMention, "key" | "id" | "rev">>): DraftPanel => ({ ...panel, mentions: replace<PanelMention>(panel.mentions, key, patch) });
 
+/**
+ * Change the kind of record a mention names. A stored target of another kind (`targetKind` null)
+ * is kept in `otherTarget`, so choosing "another kind" again brings it back.
+ */
+export function setTargetKind(panel: DraftPanel, key: string, kind: PickerKind | null): DraftPanel {
+  const mention = panel.mentions.find((m) => m.key === key);
+  if (!mention) return panel;
+  if (kind === null) return patchMention(panel, key, { targetKind: null, target: mention.otherTarget ?? mention.target, otherTarget: null });
+  return patchMention(panel, key, { targetKind: kind, target: null, otherTarget: mention.otherTarget ?? (mention.targetKind === null ? mention.target : null) });
+}
+
 export const removeMention = (panel: DraftPanel, key: string, removed = true): DraftPanel => ({ ...panel, mentions: dropRow(panel.mentions, key, (m) => m.id === null, removed) });
 
 const who = (publicMark: boolean) => (publicMark ? "Public" : "Private");
 
-/** True when removing this note's attachment leaves the Note with none. The default looks at one record. */
-export type OrphanCheck = (note: PanelNote, stored: PanelNote) => boolean;
-const aloneOnRecord: OrphanCheck = (_note, stored) => stored.elsewhere.length === 0;
+/**
+ * What the whole draft decides about a note that other records share. A shared note is one Note:
+ * its text and who sees it are one value, so one copy makes the update; a removal that leaves the
+ * Note with no attachment is carried by one removed copy, and the removals save together.
+ */
+export interface NoteRules {
+  /** True when removing this copy's attachment also deletes the Note (it is the last attachment to go). */
+  orphan: (note: PanelNote, stored: PanelNote) => boolean;
+  /** The keys of the changes this removal needs: the other removals of the same Note. */
+  needs: (note: PanelNote) => string[];
+  /** True when this copy makes the one update of the Note's text and public mark. */
+  speaks: (note: PanelNote) => boolean;
+}
+/** The rules when a panel stands alone: the Note goes when no other record has it. */
+const ALONE: NoteRules = { orphan: (_note, stored) => stored.elsewhere.length === 0, needs: () => [], speaks: () => true };
 
 const noteStep = (n: PanelNote): NoteStep => ({ key: n.key, noteId: n.noteId, noteRev: n.noteRev, attachmentId: n.attachmentId, body: n.body, publicMark: n.publicMark, removed: n.removed });
 
-function noteChanges(entityId: number, base: DraftPanel | undefined, work: DraftPanel, where: string, orphan: OrphanCheck): Change[] {
+function noteChanges(entityId: number, base: DraftPanel | undefined, work: DraftPanel, where: string, rules: NoteRules): Change[] {
   const baseOf = new Map((base?.notes ?? []).map((n) => [n.key, n]));
   const out: Change[] = [];
   work.notes.forEach((note, at) => {
@@ -105,7 +128,9 @@ function noteChanges(entityId: number, base: DraftPanel | undefined, work: Draft
     const problem = body === "" ? { error: "Write the note text." } : {};
     const old = baseOf.get(note.key);
     if (note.noteId !== null && !old) return;
-    const edits = noteStepEdits(entityId, old && noteStep(old), noteStep(note), old !== undefined && orphan(note, old));
+    // The text of a shared note is one value: one copy makes its update, the other copies make none.
+    if (note.noteId !== null && !note.removed && !rules.speaks(note)) return;
+    const edits = noteStepEdits(entityId, old && noteStep(old), noteStep(note), old !== undefined && rules.orphan(note, old));
     if (note.noteId === null) {
       if (note.removed) return;
       const lines = [
@@ -114,7 +139,7 @@ function noteChanges(entityId: number, base: DraftPanel | undefined, work: Draft
       ];
       out.push({ key: note.key, kind: "new", title, lines, edits, needs: [], ...problem });
     } else if (note.removed) {
-      out.push({ key: note.key, kind: "removed", title, lines: [{ field: "Text", before: old!.body, after: null }], edits, needs: [] });
+      out.push({ key: note.key, kind: "removed", title, lines: [{ field: "Text", before: old!.body, after: null }], edits, needs: rules.needs(note) });
     } else if (edits.length > 0) {
       const lines = diffLines([
         ["Text", noteText(old!), body],
@@ -159,9 +184,9 @@ function mentionChanges(entityId: number, base: DraftPanel | undefined, work: Dr
 
 /**
  * The changes one panel makes: its notes, then its mentions. `where` names the record in the
- * titles ("the show", "set 2"); `kinds` gives the words of a mention's kind; `orphan` decides, over the
- * whole draft, whether a removed note leaves its Note with no attachment.
+ * titles ("the show", "set 2"); `kinds` gives the words of a mention's kind; `rules` decides, over the
+ * whole draft, what a shared note does.
  */
-export function panelChanges(base: DraftPanel | undefined, work: DraftPanel, where: string, kinds: Choice[], orphan: OrphanCheck = aloneOnRecord): Change[] {
-  return [...noteChanges(work.entityId, base, work, where, orphan), ...mentionChanges(work.entityId, base, work, where, kinds)];
+export function panelChanges(base: DraftPanel | undefined, work: DraftPanel, where: string, kinds: Choice[], rules: NoteRules = ALONE): Change[] {
+  return [...noteChanges(work.entityId, base, work, where, rules), ...mentionChanges(work.entityId, base, work, where, kinds)];
 }

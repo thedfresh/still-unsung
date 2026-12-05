@@ -9,15 +9,16 @@ import { addUser } from "@/lib/data/users";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
-import { draftOfData, editsOf, type DraftDoc } from "@/lib/shows/draft";
+import { draftOfData, editsOf, toggleChange, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
+import { rebaseAfterSave } from "@/lib/shows/draft-rebase";
 import { patchValues, setSpeaker } from "@/lib/shows/draft-details";
 import { workVersions } from "@/lib/data/picker";
 import { addGuest, isAbsentAt, patchEntry, removeEntry, setAbsent, toggleAbsent } from "@/lib/shows/draft-lineup";
 import { removeVocal, setLead } from "@/lib/shows/draft-vocals";
-import { addBill, addSegment, addSet, patchSegment } from "@/lib/shows/draft-ops";
+import { addBill, addSegment, addSet, patchSegment, patchSet } from "@/lib/shows/draft-ops";
 import { withPanel } from "@/lib/shows/draft-panels";
-import { addMention, addNote, patchMention, removeMention, removeNote } from "@/lib/records/record-panel";
+import { addMention, addNote, patchMention, patchNote, removeMention, removeNote } from "@/lib/records/record-panel";
 import { dryRunUndo } from "@/lib/data/changes/undo";
 import { BLANK_SEGMENT, type ShowDraft } from "@/lib/shows/edit-edits";
 import { resetDatabase } from "../support/reset-database";
@@ -188,6 +189,60 @@ describe("the record panel (notes and mentions)", () => {
     await save(base, work);
     expect(await db.note.count({ where: { id: noteId } })).toBe(0);
     expect(await db.noteAttachment.count({ where: { noteId } })).toBe(0);
+  });
+
+  /** A note shared by the show and one new set. */
+  const sharedNote = async (body: string) => {
+    await change((d) => addSet(d, 1));
+    const set = (await load()).sets[0];
+    const noteId = await storeNote(showId, body);
+    await db.noteAttachment.create({ data: { noteId, entityId: set.id } });
+    return { set, noteId };
+  };
+
+  it("keeps the new text of a shared note after a save of only that change, then a save of all", async () => {
+    const { noteId } = await sharedNote("Billed as the band.");
+    const base = await open();
+    const work = withPanel({ ...base, show: { ...base.show, fields: { ...base.show.fields, billedAs: "Flyer name" } } }, "show", (p) => patchNote(p, p.notes[0].key, { body: "Billed as the quartet." }));
+    const data = await load();
+    const changes = buildChanges(base, work, data.setTypes, null, [], data.instruments, data.referenceKinds);
+    const noteChange = changes.find((c) => c.edits.some((e) => e.type === "Note"))!;
+    expect(changes.filter((c) => c.edits.some((e) => e.type === "Note"))).toHaveLength(1);
+    await save(base, work, [noteChange.key]);
+    const next = rebaseAfterSave(base, work, changes, new Set([noteChange.key]), await load())!;
+    const rest = buildChanges(next.base, next.work, data.setTypes, null, [], data.instruments, data.referenceKinds);
+    expect(rest.flatMap((c) => c.edits).some((e) => e.type === "Note")).toBe(false);
+    await save(next.base, next.work);
+    expect((await db.note.findUniqueOrThrow({ where: { id: noteId } })).body).toBe("Billed as the quartet.");
+  });
+
+  it("saves the two removals of a shared note together, so no note is left without an attachment", async () => {
+    const { set, noteId } = await sharedNote("Removed from both.");
+    const base = await open();
+    const work = withPanel(withPanel(base, "show", (p) => removeNote(p, p.notes[0].key)), `set-${set.id}`, (p) => removeNote(p, p.notes[0].key));
+    const data = await load();
+    const changes = buildChanges(base, work, data.setTypes, null, [], data.instruments, data.referenceKinds);
+    const ticked = toggleChange(changes, new Set(), changes[0].key, true);
+    expect([...ticked].sort()).toEqual(changes.map((c) => c.key).sort());
+    await save(base, work, [...ticked]);
+    expect(await db.note.count({ where: { id: noteId } })).toBe(0);
+  });
+
+  it("deletes a set and removes its shared note from the show in one save, with no orphan note", async () => {
+    const { set, noteId } = await sharedNote("On the show and the set.");
+    const base = await open();
+    const work = withPanel(patchSet(base, `set-${set.id}`, { removed: true }), "show", (p) => removeNote(p, p.notes[0].key));
+    await save(base, work);
+    expect(await db.set.count({ where: { id: set.id } })).toBe(0);
+    expect(await db.note.count({ where: { id: noteId } })).toBe(0);
+    expect(await db.noteAttachment.count()).toBe(0);
+  });
+
+  it("reads at most the newest 5 changes of each record, however many the show has", async () => {
+    for (let i = 1; i <= 7; i++) await change((d) => ({ ...d, show: { ...d.show, fields: { ...d.show.fields, billedAs: `Name ${i}` } } }));
+    const changes = (await load()).panels.show.facts.changes;
+    expect(changes).toHaveLength(5);
+    expect(changes.map((c) => c.changesetId)).toEqual([...changes.map((c) => c.changesetId)].sort((a, b) => b - a));
   });
 
   it("lists the outside links and the show's recent changes, which the one undo function can undo", async () => {

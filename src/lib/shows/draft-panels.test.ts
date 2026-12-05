@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { addMention, addNote, patchMention, patchNote, removeNote, type PanelNote } from "@/lib/records/record-panel";
-import { draftOfData, staleSince, type DraftDoc } from "./draft";
+import { addMention, addNote, patchMention, patchNote, removeNote, setTargetKind, type PanelNote } from "@/lib/records/record-panel";
+import { publicMarkField } from "@/lib/data/visibility/filters";
+import { draftOfData, staleSince, toggleChange, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { patchSet } from "./draft-ops";
 import { fillPanels, withPanel } from "./draft-panels";
@@ -79,6 +80,87 @@ describe("the record panel of the show, a set and a segment", () => {
     // One panel alone leaves the note: the other attachment stays.
     const one = withPanel(base, "show", (p) => removeNote(p, "note-5"));
     expect(build(base, one).flatMap((c) => c.edits).map((e) => e.type)).toEqual(["NoteAttachment"]);
+  });
+
+  describe("a note shared by the show and set 1", () => {
+    const shared = (attachmentId: number, body = "Shared.", noteRev = 1): PanelNote => ({ ...storedNote(attachmentId, body), noteId: 200, noteRev, elsewhere: ["the other one"] });
+    const stored = (body = "Shared.", noteRev = 1) => show({ show: panel(1, [shared(5, body, noteRev)]), "set-20": panel(20, [shared(6, body, noteRev)]), "seg-30": panel(30) });
+    const start = () => draftOfData(stored());
+
+    it("is one value in the draft: an edit in one panel edits every copy, with one update", () => {
+      const base = start();
+      const work = withPanel(base, "set-20", (p) => patchNote(p, "note-6", { body: "Billed as the band.", publicMark: true }));
+      expect(work.panels.show.notes[0]).toMatchObject({ body: "Billed as the band.", publicMark: true });
+      const changes = build(base, work);
+      expect(changes).toHaveLength(1);
+      expect(changes[0].edits).toEqual([{ op: "update", type: "Note", id: 200, rev: 1, fields: { body: "Billed as the band.", ...publicMarkField(true) } }]);
+      // Edited in both panels one after the other: still one update.
+      const twice = withPanel(work, "show", (p) => patchNote(p, "note-5", { body: "Billed as the band, again." }));
+      expect(build(base, twice).flatMap((c) => c.edits)).toHaveLength(1);
+    });
+
+    it("keeps the new text after a save of only the note change, and its next change list is empty", () => {
+      const base = start();
+      const work = withPanel(withNote(base, "show", "Not yet."), "show", (p) => patchNote(p, "note-5", { body: "New text." }));
+      const changes = build(base, work);
+      const update = changes.find((c) => c.key === "note-5")!;
+      const fresh = show({ show: panel(1, [shared(5, "New text.", 2)]), "set-20": panel(20, [shared(6, "New text.", 2)]), "seg-30": panel(30) });
+      const next = rebaseAfterSave(base, work, changes, new Set([update.key]), fresh)!;
+      expect(next.work.panels["set-20"].notes[0]).toMatchObject({ body: "New text.", noteRev: 2 });
+      expect(build(next.base, next.work).map((c) => c.title)).toEqual(["Note 2 on the show"]);
+    });
+
+    it("keeps the old base of a note whose update did not save, so a later save still sees its version", () => {
+      const base = start();
+      const work = withNote(withPanel(base, "show", (p) => patchNote(p, "note-5", { body: "Mine." })), "set-20", "Other.");
+      const changes = build(base, work);
+      const other = changes.find((c) => c.kind === "new")!;
+      const fresh = show({ show: panel(1, [shared(5)]), "set-20": panel(20, [shared(6), storedNote(60, "Other.")]), "seg-30": panel(30) });
+      const next = rebaseAfterSave(base, work, changes, new Set([other.key]), fresh)!;
+      expect(build(next.base, next.work).flatMap((c) => c.edits)).toEqual([{ op: "update", type: "Note", id: 200, rev: 1, fields: { body: "Mine." } }]);
+    });
+
+    it("removes from both panels together: one Note delete, and each removal needs the other", () => {
+      const base = start();
+      const work = withPanel(withPanel(base, "show", (p) => removeNote(p, "note-5")), "set-20", (p) => removeNote(p, "note-6"));
+      const [first, second] = build(base, work);
+      expect(first.needs).toEqual(["note-6"]);
+      expect(second.needs).toEqual(["note-5"]);
+      expect(second.edits.map((e) => e.type)).toEqual(["NoteAttachment", "Note"]);
+      expect(toggleChange([first, second], new Set(["note-5", "note-6"]), "note-5", false).size).toBe(0);
+    });
+
+    it("tells the other copy where the note is attached after a save of one removal", () => {
+      const base = start();
+      const work = withPanel(base, "show", (p) => removeNote(p, "note-5"));
+      const changes = build(base, work);
+      const fresh = show({ show: panel(1), "set-20": panel(20, [{ ...shared(6), elsewhere: [] }]), "seg-30": panel(30) });
+      const next = rebaseAfterSave(base, work, changes, new Set(["note-5"]), fresh)!;
+      expect(next.work.panels["set-20"].notes[0].elsewhere).toEqual([]);
+      expect(next.base.panels["set-20"].notes[0].elsewhere).toEqual([]);
+      const removed = build(next.base, withPanel(next.work, "set-20", (p) => removeNote(p, "note-6")));
+      expect(removed[0].edits.map((e) => e.type)).toEqual(["NoteAttachment", "Note"]);
+    });
+
+    it("counts the attachments a deleted set takes: the show's removal deletes the Note, and needs the set delete", () => {
+      const base = start();
+      const work = withPanel(patchSet(base, "set-20", { removed: true }), "show", (p) => removeNote(p, "note-5"));
+      const changes = build(base, work);
+      const removal = changes.find((c) => c.key === "note-5")!;
+      expect(removal.edits.map((e) => e.type)).toEqual(["NoteAttachment", "Note"]);
+      expect(removal.needs).toEqual(["set-20"]);
+      // Without the show's removal, the set delete alone leaves the note on the show.
+      expect(build(base, patchSet(base, "set-20", { removed: true })).some((c) => c.key === "note-5")).toBe(false);
+    });
+  });
+
+  it("switches a stored mention of another kind of record to a kind and back", () => {
+    const base = panel(1);
+    const mention = { key: "ref-9", id: 9, rev: 1, referenceKindId: 1, targetKind: null, target: { id: 4, label: "A thing" }, saidBy: null, certainty: "CONFIRMED", removed: false };
+    const first = setTargetKind({ ...base, mentions: [mention] } as never, "ref-9", "work");
+    expect(first.mentions[0]).toMatchObject({ targetKind: "work", target: null, otherTarget: { id: 4 } });
+    const second = setTargetKind(setTargetKind(first, "ref-9", "band"), "ref-9", null);
+    expect(second.mentions[0]).toMatchObject({ targetKind: null, target: { id: 4 }, otherTarget: null });
   });
 
   it("asks for a record before a mention saves, and words its kind", () => {
