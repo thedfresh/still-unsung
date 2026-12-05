@@ -9,6 +9,30 @@ import type { DateText } from "./edit-types";
 
 export const orNull = (text: string) => (text.trim() === "" ? null : text.trim());
 
+/** What a citation cites: one source, recording or contributor, with its aspect and place. */
+export interface CitedValues {
+  aspect: string | null;
+  sourceId?: number | null;
+  recordingId?: number | null;
+  contributorId?: number | null;
+  place: string;
+  note: string;
+}
+
+/**
+ * The stored columns of a new citation of a record, as the shared save names them: the one
+ * builder for the record editors and the show editor (calculate once).
+ */
+export const citationFields = (entityId: number, c: CitedValues) => ({
+  entityId,
+  aspect: c.aspect,
+  ...(c.sourceId ? { sourceId: c.sourceId } : {}),
+  ...(c.recordingId ? { recordingId: c.recordingId } : {}),
+  ...(c.contributorId ? { contributorId: c.contributorId } : {}),
+  place: orNull(c.place),
+  note: orNull(c.note),
+});
+
 /** A list of other names, trimmed, with no blank and no repeat. */
 export function cleanNames(names: string[]): string[] {
   return [...new Set(names.map((name) => name.trim()).filter((name) => name !== ""))];

@@ -1,3 +1,4 @@
+import { citationChanges, type PanelCitation } from "@/lib/citations/cite";
 import type { PickerKind } from "@/lib/data/picker";
 import type { Change } from "@/lib/shows/draft";
 import { diffLines, word } from "@/lib/shows/draft-words";
@@ -50,6 +51,8 @@ export interface DraftPanel {
   entityId: number;
   notes: PanelNote[];
   mentions: PanelMention[];
+  /** The citations of the record's facts (HSA-230). */
+  citations: PanelCitation[];
 }
 
 /** One past change of the record, for the panel's list. */
@@ -61,8 +64,11 @@ export interface PanelFacts {
   changes: PanelChangeLine[];
 }
 
-/** A change to one panel: the next keys come from `newKey` ("note" or "ref"). */
-export type PanelUpdate = (change: (panel: DraftPanel, newKey: (kind: "note" | "ref") => string) => DraftPanel) => void;
+/** The kinds of new row a panel makes, each with its own keys. */
+export type PanelKeyKind = "note" | "ref" | "cite";
+
+/** A change to one panel: the next keys come from `newKey` ("note", "ref" or "cite"). */
+export type PanelUpdate = (change: (panel: DraftPanel, newKey: (kind: PanelKeyKind) => string) => DraftPanel) => void;
 
 const replace = <T extends { key: string }>(list: T[], key: string, patch: Partial<T>): T[] => list.map((item) => (item.key === key ? { ...item, ...patch } : item));
 
@@ -183,10 +189,14 @@ function mentionChanges(entityId: number, base: DraftPanel | undefined, work: Dr
 }
 
 /**
- * The changes one panel makes: its notes, then its mentions. `where` names the record in the
+ * The changes one panel makes: its notes, its mentions, then its citations. `where` names the record in the
  * titles ("the show", "set 2"); `kinds` gives the words of a mention's kind; `rules` decides, over the
  * whole draft, what a shared note does.
  */
 export function panelChanges(base: DraftPanel | undefined, work: DraftPanel, where: string, kinds: Choice[], rules: NoteRules = ALONE): Change[] {
-  return [...noteChanges(work.entityId, base, work, where, rules), ...mentionChanges(work.entityId, base, work, where, kinds)];
+  return [
+    ...noteChanges(work.entityId, base, work, where, rules),
+    ...mentionChanges(work.entityId, base, work, where, kinds),
+    ...citationChanges(work.entityId, base?.citations ?? [], work.citations, where),
+  ];
 }

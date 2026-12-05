@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addMention, addNote, patchMention, patchNote, removeNote, setTargetKind, type PanelNote } from "@/lib/records/record-panel";
 import { publicMarkField } from "@/lib/data/visibility/filters";
+import { addCitation, citationsOf, removeCitation, type CitedBy, type PanelCitation } from "@/lib/citations/cite";
 import { draftOfData, staleSince, toggleChange, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { patchSet } from "./draft-ops";
@@ -11,7 +12,7 @@ import { editSegment, editShowExtras } from "./test-objects";
 
 // Invented data only: one show (1) with one set (20) and one song row (30).
 
-const panel = (entityId: number, notes: PanelNote[] = []): EditPanel => ({ entityId, notes, mentions: [], facts: { links: [], changes: [] } });
+const panel = (entityId: number, notes: PanelNote[] = []): EditPanel => ({ entityId, notes, mentions: [], citations: [], facts: { links: [], changes: [] } });
 const storedNote = (attachmentId: number, body: string, elsewhere: string[] = []): PanelNote => ({
   key: `note-${attachmentId}`, noteId: attachmentId + 100, noteRev: 1, attachmentId, body, publicMark: false, elsewhere, removed: false,
 });
@@ -218,6 +219,65 @@ describe("the record panel of the show, a set and a segment", () => {
     expect(staleSince(base, now)).toMatchObject({ notes: 1 });
     const edited = withPanel(base, "show", (p) => patchNote(p, "note-5", { body: "Mine." }));
     expect(build(base, edited)[0]).toMatchObject({ kind: "changed", edits: [{ op: "update", type: "Note", id: 105, rev: 1, fields: { body: "Mine." } }] });
+  });
+
+  describe("citations of one fact (HSA-230)", () => {
+    const source: CitedBy = { sourceId: 7, recordingId: null, contributorId: null, label: 'source "Test Flyer"' };
+    const cite = (doc: DraftDoc, key: string, aspect: string, place = "") => withPanel(doc, key, (p, newKey) => ({ ...p, citations: addCitation(p.citations, newKey("cite"), aspect, source, place, "") }));
+    const storedCitation = (id: number, aspect: string): PanelCitation => ({ key: `cite-${id}`, id, rev: 1, aspect, ...source, place: "", note: "", removed: false });
+
+    it("writes a citation of the right aspect on the right record, and names the fact in the title", () => {
+      const base = draftOfData(show());
+      const work = cite(cite(cite(base, "show", "SHOW_DATE", " p. 4 "), "set-20", "SET_TYPE"), "seg-30", "SEGMENT_JOIN");
+      const changes = build(base, work);
+      expect(changes.map((c) => c.title)).toEqual(["Citation of the date of the show", "Citation of the set type of set 1", 'Citation of how it runs into the next of "Song" (set 1)']);
+      expect(changes.map((c) => c.edits)).toEqual([
+        [{ op: "create", type: "Citation", fields: { entityId: 1, aspect: "SHOW_DATE", sourceId: 7, place: "p. 4", note: null } }],
+        [{ op: "create", type: "Citation", fields: { entityId: 20, aspect: "SET_TYPE", sourceId: 7, place: null, note: null } }],
+        [{ op: "create", type: "Citation", fields: { entityId: 30, aspect: "SEGMENT_JOIN", sourceId: 7, place: null, note: null } }],
+      ]);
+      expect(changes[0].lines).toEqual([
+        { field: "Supported by", before: null, after: 'source "Test Flyer"' },
+        { field: "Where in it", before: null, after: "p. 4" },
+      ]);
+    });
+
+    it("counts net differences: a new citation removed again, or a stored one removed and kept, is no change", () => {
+      const base = draftOfData(show({ show: { ...panel(1), citations: [storedCitation(9, "SHOW_PLACE")] }, "set-20": panel(20), "seg-30": panel(30) }));
+      expect(build(base, base)).toEqual([]);
+      const added = cite(base, "show", "SHOW_DATE");
+      const dropped = withPanel(added, "show", (p) => ({ ...p, citations: removeCitation(p.citations, p.citations[1].key) }));
+      expect(dropped.panels.show.citations).toHaveLength(1);
+      expect(build(base, dropped)).toEqual([]);
+      const removed = withPanel(base, "show", (p) => ({ ...p, citations: removeCitation(p.citations, "cite-9") }));
+      expect(build(base, removed).map((c) => c.edits)).toEqual([[{ op: "delete", type: "Citation", id: 9, rev: 1 }]]);
+      expect(build(base, withPanel(removed, "show", (p) => ({ ...p, citations: removeCitation(p.citations, "cite-9", false) })))).toEqual([]);
+      expect(citationsOf(removed.panels.show.citations, "SHOW_PLACE")).toEqual([]);
+    });
+
+    it("gives a saved citation its stored key after a partial save, and keeps the unsaved one", () => {
+      const base = draftOfData(show());
+      const work = cite(cite(base, "show", "SHOW_DATE"), "set-20", "SET_BAND");
+      const changes = build(base, work);
+      const fresh = show({ show: { ...panel(1), citations: [storedCitation(70, "SHOW_DATE")] }, "set-20": panel(20), "seg-30": panel(30) });
+      const next = rebaseAfterSave(base, work, changes, new Set([changes[0].key]), fresh)!;
+      expect(next.work.panels.show.citations[0]).toMatchObject({ key: "cite-70", id: 70 });
+      expect(build(next.base, next.work).map((c) => c.title)).toEqual(["Citation of the band of the set of set 1"]);
+    });
+
+    it("opens a draft kept before the citations with each panel's stored citations", () => {
+      const stored = draftOfData(show({ show: { ...panel(1), citations: [storedCitation(9, "SHOW_DATE")] }, "set-20": panel(20), "seg-30": panel(30) }));
+      const old = { ...stored, panels: Object.fromEntries(Object.entries(stored.panels).map(([key, { citations: _c, ...rest }]) => (void _c, [key, rest]))) } as unknown as DraftDoc;
+      const filled = fillPanels(old, stored);
+      expect(filled.panels.show.citations).toEqual(stored.panels.show.citations);
+      expect(build(stored, filled)).toEqual([]);
+    });
+
+    it("drops the citations of a deleted set: the delete takes them", () => {
+      const base = draftOfData(show());
+      const work = patchSet(cite(base, "set-20", "SET_TYPE"), "set-20", { removed: true });
+      expect(build(base, work).some((c) => c.title.startsWith("Citation"))).toBe(false);
+    });
   });
 
   it("opens a draft kept before the panels with its show notes in the show's panel", () => {

@@ -13,3 +13,4 @@ export * from "./places";
 export * from "./people";
 export * from "./lists";
 export * from "./show-page";
+export * from "./evidence";

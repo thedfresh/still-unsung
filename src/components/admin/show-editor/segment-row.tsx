@@ -8,6 +8,7 @@ import { bandMembersAt } from "@/lib/shows/draft-inherited";
 import { chooseNewWork, chooseTalk, chooseUnknownSong, toggleSegue } from "@/lib/shows/draft-rows";
 import { adminHref } from "@/lib/record-links";
 import { chipsOf, lyricsLine, rowState } from "@/lib/shows/setlist-row";
+import { RowCite } from "./cite";
 import { BUTTON, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
 import { RowLead, RowTail } from "./row-controls";
 import { DeleteConfirm } from "./row-bars";
@@ -60,6 +61,8 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
   const tools = useRowTools();
   const editing = tools.open === segment.key;
   const [hover, setHover] = useState<"before" | "after" | null>(null);
+  // "Cite" from the row's menu: the row's cite form, under the row, without opening it.
+  const [citing, setCiting] = useState(false);
   const mark = marks.get(segment.key);
   const name = segmentName(number, segment.workLabel);
   const values = segment.values;
@@ -116,9 +119,10 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
             >
               {values.joinsNext ? "Segue ›" : "Segue"}
             </button>
-            <RowTail segment={segment} setKey={setKey} name={name} onDetails={() => tools.openRow(segment.key)} />
+            <RowTail segment={segment} setKey={setKey} name={name} onDetails={() => tools.openRow(segment.key)} onCite={() => setCiting(true)} />
           </div>
           <DeleteConfirm anchor={segment.key} />
+          {citing ? <RowCite recordKey={segment.key} name={name} onClose={() => setCiting(false)} /> : null}
           <MarkWord kind={mark} />
           {state === "unresolved" ? <NotInCatalogue setKey={setKey} segment={segment} name={name} /> : null}
           {chips.length > 0 ? (

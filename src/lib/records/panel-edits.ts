@@ -1,7 +1,7 @@
 import { publicMarkField } from "@/lib/data/visibility/filters";
 import type { Edit } from "@/lib/shows/edit-edits";
 import type { CitationRow, NoteRow, PanelDraft } from "./edit-types";
-import { orNull, rowEdits } from "./edit-values";
+import { citationFields, orNull, rowEdits } from "./edit-values";
 import { noteStepEdits, noteText, type NoteStep } from "./note-edits";
 
 /**
@@ -34,7 +34,7 @@ function citationEdits(recordId: number, base: PanelDraft, draft: PanelDraft, pr
       problems.push(`Citation: enter the ${row.kind} ID as a whole number.`);
       return null;
     }
-    return { entityId: recordId, aspect: orNull(row.aspect), [TARGET_FIELD[row.kind]]: target, place: orNull(row.place), note: orNull(row.note) };
+    return citationFields(recordId, { aspect: orNull(row.aspect), [TARGET_FIELD[row.kind]]: target, place: row.place, note: row.note });
   };
   return rowEdits("Citation", draft.citations, base.citations, values, false);
 }

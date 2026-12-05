@@ -1,5 +1,6 @@
 import { publicMarkOf } from "@/lib/data/visibility/filters";
-import { panelChanges, type DraftPanel, type NoteRules, type PanelMention, type PanelNote } from "@/lib/records/record-panel";
+import type { PanelCitation } from "@/lib/citations/cite";
+import { panelChanges, type DraftPanel, type NoteRules, type PanelKeyKind, type PanelMention, type PanelNote } from "@/lib/records/record-panel";
 import { newKey, numberSegments, type Change, type DraftDoc } from "./draft";
 import type { EditChoice, ShowEditData } from "./edit-types";
 
@@ -11,11 +12,11 @@ import type { EditChoice, ShowEditData } from "./edit-types";
 
 /** The panels as the stored show has them. */
 export function panelsOfData(data: ShowEditData): Record<string, DraftPanel> {
-  return Object.fromEntries(Object.entries(data.panels).map(([key, panel]) => [key, { entityId: panel.entityId, notes: panel.notes, mentions: panel.mentions }]));
+  return Object.fromEntries(Object.entries(data.panels).map(([key, panel]) => [key, { entityId: panel.entityId, notes: panel.notes, mentions: panel.mentions, citations: panel.citations }]));
 }
 
 /** Change the panel of one record. `newKey` gives each new note or mention a key unique in the draft. */
-export function withPanel(doc: DraftDoc, recordKey: string, change: (panel: DraftPanel, newKey: (kind: "note" | "ref") => string) => DraftPanel): DraftDoc {
+export function withPanel(doc: DraftDoc, recordKey: string, change: (panel: DraftPanel, newKey: (kind: PanelKeyKind) => string) => DraftPanel): DraftDoc {
   const panel = doc.panels[recordKey];
   if (!panel) return doc;
   let seq = doc.seq;
@@ -51,6 +52,7 @@ function shareNotes(panels: Record<string, DraftPanel>, recordKey: string, befor
 /** Every note of every panel, in the order of the panels. */
 export const allPanelNotes = (doc: DraftDoc): PanelNote[] => Object.values(doc.panels).flatMap((p) => p.notes);
 export const allPanelMentions = (doc: DraftDoc): PanelMention[] => Object.values(doc.panels).flatMap((p) => p.mentions);
+export const allPanelCitations = (doc: DraftDoc): PanelCitation[] => Object.values(doc.panels).flatMap((p) => p.citations);
 
 /**
  * The records whose panel saves, with the words that name each: the show, each set that stays
@@ -131,7 +133,9 @@ export function panelsChanges(base: DraftDoc, work: DraftDoc, kinds: EditChoice[
  * `notes`, become the notes of the show's panel.
  */
 export function fillPanels(doc: DraftDoc, stored: DraftDoc): DraftDoc {
-  if (doc.panels) return doc;
+  // A draft kept before the citations existed opens with each panel's stored citations.
+  const cited = (key: string, panel: DraftPanel): DraftPanel => (panel.citations ? panel : { ...panel, citations: stored.panels[key]?.citations ?? [] });
+  if (doc.panels) return { ...doc, panels: Object.fromEntries(Object.entries(doc.panels).map(([key, panel]) => [key, cited(key, panel)])) };
   type OldNote = Parameters<typeof publicMarkOf>[0] & { key: string; noteId: number | null; noteRev: number; attachmentId: number | null; body: string; removed: boolean };
   const old = (doc as { notes?: OldNote[] }).notes;
   const show = stored.panels.show;
@@ -149,13 +153,15 @@ export function fillPanels(doc: DraftDoc, stored: DraftDoc): DraftDoc {
   return { ...doc, panels: { ...stored.panels, show: { ...show, notes } } };
 }
 
-/** The notes and mentions the stored show has and the old base had not, oldest first: what a save created. */
-export function createdInPanels(stored: DraftDoc, oldBase: DraftDoc): { notes: PanelNote[]; mentions: PanelMention[] } {
+/** The notes, mentions and citations the stored show has and the old base had not, oldest first: what a save created. */
+export function createdInPanels(stored: DraftDoc, oldBase: DraftDoc): { notes: PanelNote[]; mentions: PanelMention[]; citations: PanelCitation[] } {
   const oldNotes = new Set(allPanelNotes(oldBase).map((n) => n.attachmentId));
   const oldMentions = new Set(allPanelMentions(oldBase).map((m) => m.id));
+  const oldCitations = new Set(allPanelCitations(oldBase).map((c) => c.id));
   return {
     notes: allPanelNotes(stored).filter((n) => !oldNotes.has(n.attachmentId)).sort((a, b) => a.attachmentId! - b.attachmentId!),
     mentions: allPanelMentions(stored).filter((m) => !oldMentions.has(m.id)).sort((a, b) => a.id! - b.id!),
+    citations: allPanelCitations(stored).filter((c) => !oldCitations.has(c.id)).sort((a, b) => a.id! - b.id!),
   };
 }
 
@@ -183,6 +189,8 @@ export function rebasePanels(oldBase: DraftDoc, work: DraftDoc, stored: DraftDoc
   const oldNotes = new Map(allPanelNotes(oldBase).map((n) => [n.key, n]));
   const oldByNote = new Map(allPanelNotes(oldBase).map((n) => [n.noteId, n]));
   const oldMentions = new Map(allPanelMentions(oldBase).map((m) => [m.key, m]));
+  const storedCitations = new Map(allPanelCitations(stored).map((c) => [c.key, c]));
+  const oldCitations = new Map(allPanelCitations(oldBase).map((c) => [c.key, c]));
   const workNotes = allPanelNotes(work).filter((n) => n.noteId !== null && !n.removed);
   // The Notes whose update saved, and the Notes whose update did not.
   const updated = new Set(workNotes.filter((n) => r.saved(n.key)).map((n) => n.noteId));
@@ -205,7 +213,13 @@ export function rebasePanels(oldBase: DraftDoc, work: DraftDoc, stored: DraftDoc
         const s = r.saved(m.key) ? storedMentions.get(r.remap(m.key)) : undefined;
         return s ? { ...m, key: s.key, id: s.id, rev: s.rev } : m;
       });
-    nextWork[key] = { ...panel, notes, mentions };
+    const citations = panel.citations
+      .filter((c) => !r.gone(c.key))
+      .map((c) => {
+        const s = r.saved(c.key) ? storedCitations.get(r.remap(c.key)) : undefined;
+        return s ? { ...c, key: s.key, id: s.id, rev: s.rev, label: s.label } : c;
+      });
+    nextWork[key] = { ...panel, notes, mentions, citations };
   }
   const nextBase = Object.fromEntries(
     Object.entries(stored.panels).map(([key, panel]) => [
@@ -219,6 +233,7 @@ export function rebasePanels(oldBase: DraftDoc, work: DraftDoc, stored: DraftDoc
           return old ? { ...n, body: old.body, publicMark: old.publicMark, noteRev: old.noteRev } : n;
         }),
         mentions: panel.mentions.map((m) => (r.unsaved(m.key) ? (oldMentions.get(m.key) ?? m) : m)),
+        citations: panel.citations.map((c) => (r.unsaved(c.key) ? (oldCitations.get(c.key) ?? c) : c)),
       },
     ]),
   );
