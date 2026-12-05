@@ -114,7 +114,7 @@ export async function seedSample(db: Db): Promise<void> {
   const sam = await person("sample-sam-ortega", "Sam Ortega");
 
   const bandId = await createEntity(db, "BAND");
-  const band = await db.band.create({ data: { id: bandId, name: "The Sample Band", slug: "sample-band" } });
+  const band = await db.band.create({ data: { id: bandId, name: "The Sample Band", slug: "sample-band", isHunterBand: true } });
   const memberId = await createEntity(db, "LINEUP_ENTRY");
   const member = await db.lineupEntry.create({
     data: { id: memberId, bandId: band.id, personId: sam.id, dateYear: 1990, dateMonth: 3, sings: true },

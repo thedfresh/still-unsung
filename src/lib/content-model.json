@@ -1628,7 +1628,7 @@
      "required": true,
      "list": false,
      "hasDefault": true,
-     "default": true
+     "default": false
     },
     "slug": {
      "type": "String",

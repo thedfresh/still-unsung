@@ -9,6 +9,7 @@ import { fillPersonKey } from "@/lib/data/addresses/person-key";
 import { followsSlugRule } from "@/lib/data/addresses/slugs";
 import { NamedPlaces } from "@/lib/data/changes/place-slugs";
 import { placeSegment } from "@/lib/data/changes/placement";
+import { clearTalkParts } from "@/lib/data/changes/talk-parts";
 import { readDerived, syncBacklinks, type DerivedLinks } from "@/lib/data/changes/derived";
 import { checkRules } from "@/lib/data/rules";
 import { databaseWords } from "@/lib/data/rules/database-words";
@@ -353,7 +354,9 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false } =
       const resolved = resolveRefs(edit.type, edit.fields, refIds);
       const placed = edit.placement ? await placeSegment(tx, index, edit.placement, resolved, refIds) : resolved;
       const filled = await fillPlaceName(tx, edit.type, edit.op === "update" ? edit.id : undefined, placed);
-      const values = edit.op === "create" ? await fillPersonKey(tx, edit.type, filled) : filled;
+      // A talk segment keeps no extent or portion note; an undo restores exactly.
+      const talk = undo ? filled : await clearTalkParts(tx, edit, filled);
+      const values = edit.op === "create" ? await fillPersonKey(tx, edit.type, talk) : talk;
       await named.note(tx, index, edit, values);
       const item = edit.op === "create" ? await createRecord(tx, index, edit, values, same) : await updateRecord(tx, index, edit, values);
       if (edit.ref !== undefined) refIds.set(edit.ref, item.id);

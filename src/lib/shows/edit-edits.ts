@@ -1,3 +1,4 @@
+import { isTalkSegment, TALK_VALUES } from "@/lib/counting/talk";
 import { dateTextOf } from "@/lib/partial-date";
 import type { EditSegment, EditSegmentDetails, ShowEditData } from "./edit-types";
 
@@ -93,10 +94,10 @@ export interface SegmentDraft extends Omit<EditSegmentDetails, "wordsAsHeard"> {
 export const isSpoken = (delivery: string) => delivery === "SPOKEN";
 
 /**
- * Talk: a spoken segment with no work. It has no extent or portion to state, so its form hides
- * them (item 37). A spoken segment with a work is a recitation of it, and keeps its extent.
+ * Talk: a spoken segment with no work (`isTalkSegment`, item 37). Its form hides the extent and
+ * portion. `newWork`: the save makes the segment's work, so it is not talk.
  */
-export const isTalk = (draft: Pick<SegmentDraft, "delivery" | "workId">, newWork = false) => isSpoken(draft.delivery) && draft.workId === null && !newWork;
+export const isTalk = (draft: Pick<SegmentDraft, "delivery" | "workId">, newWork = false) => !newWork && isTalkSegment(draft);
 
 export function draftOfSegment(segment: EditSegment): SegmentDraft {
   return {
@@ -164,12 +165,12 @@ export function segmentValues(draft: SegmentDraft, newWork = false): Record<stri
     deliveredById: draft.deliveredBy?.id ?? null,
     deliveredByCertainty: draft.deliveredByCertainty,
     playedCertainty: draft.playedCertainty,
-    extent: talk ? "COMPLETE" : draft.extent,
+    extent: talk ? TALK_VALUES.extent : draft.extent,
     cutAtStart: draft.cutAtStart,
     cutAtEnd: draft.cutAtEnd,
     hasGaps: draft.hasGaps,
     joinsNext: draft.joinsNext ? "RUNS_INTO" : "STOPS",
-    portionNote: talk ? null : textOrNull(draft.portionNote),
+    portionNote: talk ? TALK_VALUES.portionNote : textOrNull(draft.portionNote),
     summary: textOrNull(draft.summary),
     // Verbatim: kept as typed, but only blanks is no words.
     wordsAsHeard: draft.wordsAsHeard.trim() === "" ? null : draft.wordsAsHeard,

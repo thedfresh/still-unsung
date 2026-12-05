@@ -7,8 +7,9 @@ import type { Edit } from "@/lib/shows/edit-edits";
  * uses it: a `create` with a `ref`, and the show points at that `ref`. One change and one undo
  * cover both. A show has one place and one band, so one placeholder ID is enough for each.
  *
- * What a new record needs to exist: a band needs its name only, and is not one of Hunter's own bands
- * (the user, 2026-12-04: a new Hunter band is next to impossible); a place has no name of its own,
+ * What a new record needs to exist: a band needs its name only. It is not one of Hunter's own bands
+ * (the user, 2026-12-04: a new Hunter band is next to impossible); that is the column default on
+ * every write path (HSA-344), so the edit does not send it. A place has no name of its own,
  * so it is a `Place` with one `PlaceName` (item 81). The save gives both their slugs. Pure: no
  * database, no React.
  */
@@ -38,7 +39,7 @@ export const placeNameValue = (id: number | null): number | null | { ref: string
 
 /** The create edits of a new record with this name. */
 export function newRecordEdits(kind: NewRecordKind, name: string): Edit[] {
-  if (kind === "band") return [{ op: "create", type: "Band", ref: REFS.band, fields: { name, isHunterBand: false } }];
+  if (kind === "band") return [{ op: "create", type: "Band", ref: REFS.band, fields: { name } }];
   return [
     { op: "create", type: "Place", ref: REFS.place, fields: {} },
     { op: "create", type: "PlaceName", ref: REFS.placeName, fields: { placeId: { ref: REFS.place }, name, position: 1 } },
