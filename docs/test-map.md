@@ -359,7 +359,7 @@ so that the copy detector finds no new copy.
 | 10 | An event kind is set only with an event name. | `tests/db/save-rules.test.ts` → "rule 10: refuses an event kind on a show with no event name" | db |
 | 11 | A set is a flat list: its segments have distinct sort keys; none sits inside another (a segment has no parent column). | `tests/db/save-rules.test.ts` → "rule 11: refuses two segments with one sort key in a set" | db |
 | 12 | A talk segment names at most one speaker. | `tests/db/save-rules.test.ts` → "rule 12: refuses a second speaker on a talk segment" | db |
-| 13 | What hangs from a segment belongs to its work; an appearance points at a motif. | `tests/db/save-rules.test.ts` → "rule 13: refuses a portion from another work, and an appearance that is not a motif" | db |
+| 13 | What hangs from a segment belongs to its work; an appearance points at a motif. | `tests/db/save-rules.test.ts` → "rule 13: refuses a portion from another work, and an appearance that is not a motif", "rule 13: refuses a singer's passage from another work (HSA-353)" | db |
 | 14 | A segment's summary is 300 characters or less. | `src/lib/validation/content.test.ts` → "accepts a segment summary up to 300 characters and the recording-played delivery" | unit |
 | 15a | A lineup entry sits at exactly one level. | `tests/db/constraints.test.ts` → "lineup entry: exactly one of band, show, set, segment" | db |
 | 15b | Member dates are only on a band's entries. | `tests/db/constraints.test.ts` → "lineup entry: member dates only at band level" | db |
@@ -504,6 +504,7 @@ Not built (left to later work). No rule to keep.
 | 3.8-x | "Sung by" adds a singer who is not known, sets, changes and clears a singer's passage, description and delivery, and keeps one lead of the whole row (HSA-353). | `src/lib/shows/draft-vocals.test.ts` → "adds a singer who is not known…", "sets, changes and removes a singer's passage, description and delivery", "keeps one lead of the whole row…" | unit |
 | 3.8-y | A singer's scope and delivery, and an unknown singer, save through the agent's path, reload, change and go; a scope note is trimmed on every path (HSA-353). | `tests/db/editor-mcp-sync.test.ts` → "a singer who is not known, a singer's passage or description and a singer's delivery save, reload, change and go" | db |
 | 3.8-z | The "Sung by" table in the opened row: unknown singer, passage, description, delivery, review, save, reload, change and remove (HSA-353). | `tests/e2e/admin-show-singers.spec.ts` → "adds an unknown singer and a person with a passage, a description and a delivery; saves, reloads, changes and removes them" | e2e |
+| 3.8-aa | Remove, add another lead, remove it and add the first again is no change; keeping or adding a removed lead is refused while another lead of the whole row stands; a blank description counts as the whole row, as the save does (HSA-353). | `src/lib/shows/draft-vocals.test.ts` → "removing the lead, adding another…", "refuses a second lead of the whole row when a removed lead…", "counts a description left empty as the whole row…" | unit |
 
 ## 4.0 Lists and the page frame
 

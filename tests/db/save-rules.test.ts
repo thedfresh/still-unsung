@@ -120,6 +120,18 @@ describe("the save rules (architecture 3.2)", () => {
     await takes([{ ...entry, fields: { ...entry.fields, passageId: ownVerse } }]);
   });
 
+  it("rule 13: refuses a singer's passage from another work (HSA-353)", async () => {
+    const own = await work("Invented Song");
+    const ownBridge = await passage(own, "bridge");
+    const otherBridge = await passage(await work("Other Invented Song"), "bridge");
+    const setId = await addSet(await addShow({ slug: "1979-01-02", year: 1979, month: 1, day: 2 }), await setType("Set"));
+    const segmentId = await addSegment(setId, "a", { workId: own });
+    const singer = await person("invented-singer");
+    const vocal = { op: "create", type: "VocalEntry", fields: { segmentId, personId: singer, role: "HARMONY", passageId: otherBridge } };
+    await refuses([vocal], "belong to another work");
+    await takes([{ ...vocal, fields: { ...vocal.fields, passageId: ownBridge } }]);
+  });
+
   it("rule 16: refuses two acts at one position on a show's bill", async () => {
     const showId = await addShow({ slug: "1979-06-01", year: 1979, month: 6, day: 1 });
     const actPersonId = await person("invented-opener");

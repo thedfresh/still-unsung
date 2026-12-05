@@ -58,8 +58,11 @@ export const allVocals = (doc: DraftDoc): DraftVocal[] => doc.sets.flatMap((set)
 /** The entries the user has not taken away. */
 export const liveVocals = (segment: DraftSegment): DraftVocal[] => (segment.vocals ?? []).filter((vocal) => !vocal.removed);
 
-/** True when the entry covers the whole row: no passage and no description. */
-export const isWholeRow = (vocal: Pick<DraftVocal, "passage" | "scopeNote">): boolean => vocal.passage === null && vocal.scopeNote === null;
+/** The scope note as stored: a description is trimmed, and an empty one is none. */
+export const storedScopeNote = (vocal: Pick<DraftVocal, "scopeNote">): string | null => vocal.scopeNote?.trim() || null;
+
+/** True when the entry covers the whole row as saved: no passage and no description (a blank one saves as none). */
+export const isWholeRow = (vocal: Pick<DraftVocal, "passage" | "scopeNote">): boolean => vocal.passage === null && storedScopeNote(vocal) === null;
 
 /** The lead vocal of the song: the first live lead entry of the whole row. */
 export const leadOf = (segment: DraftSegment): DraftVocal | undefined => liveVocals(segment).find((vocal) => vocal.role === "LEAD" && isWholeRow(vocal));
@@ -93,8 +96,33 @@ export function addVocal(doc: DraftDoc, segmentKey: string, person: { id: number
   return withVocals({ ...doc, seq }, segmentKey, (vocals) => [...vocals, entry]);
 }
 
-/** A new entry is dropped. A stored entry stays, marked removed, until the draft saves. */
-export const removeVocal = (doc: DraftDoc, segmentKey: string, key: string, removed = true): DraftDoc => withVocals(doc, segmentKey, (vocals) => dropOrMark(vocals, key, removed));
+/**
+ * A new entry is dropped. A stored entry stays, marked removed, until the draft saves.
+ * `removed = false` keeps a stored entry again; the draft is returned unchanged when that would
+ * make a second lead of the whole row.
+ */
+export function removeVocal(doc: DraftDoc, segmentKey: string, key: string, removed = true): DraftDoc {
+  const vocal = segmentOf(doc, segmentKey)?.vocals?.find((v) => v.key === key);
+  if (!removed && vocal && secondLead(doc, segmentKey, key, vocal)) return doc;
+  return withVocals(doc, segmentKey, (vocals) => dropOrMark(vocals, key, removed));
+}
+
+/** The result of adding a singer: the new draft, or why the draft cannot take the singer. */
+export type AddedSinger = { doc: DraftDoc } | { refusal: string };
+
+/**
+ * Adds a singer of the whole row in a role. A song has one lead of the whole row, and one entry for a
+ * person in a role. A stored entry the user took away, of the same person (or none), role and
+ * scope, comes back instead of a new entry, so its notes, mentions and citations stay (HSA-352).
+ */
+export function addSinger(doc: DraftDoc, segmentKey: string, person: { id: number; label: string } | null, role: string): AddedSinger {
+  if (role === "LEAD" && hasLead(doc, segmentKey)) return { refusal: "This song already has a lead singer of the whole row. Add this singer as harmony or backing." };
+  const vocals = segmentOf(doc, segmentKey)?.vocals ?? [];
+  const same = (vocal: DraftVocal) => vocal.personId === (person?.id ?? null) && vocal.role === role && isWholeRow(vocal);
+  if (person && vocals.some((vocal) => !vocal.removed && same(vocal))) return { refusal: `${person.label} is already in the vocals of this song.` };
+  const taken = vocals.find((vocal) => vocal.removed && same(vocal));
+  return { doc: taken ? patchOne(doc, segmentKey, taken.key, { removed: false }) : addVocal(doc, segmentKey, person, role) };
+}
 
 /** A song has one whole-row lead at most: another entry cannot become a second lead. */
 export function setVocalRole(doc: DraftDoc, segmentKey: string, key: string, role: string): DraftDoc {
@@ -114,37 +142,10 @@ export function setVocalScope(doc: DraftDoc, segmentKey: string, key: string, sc
 /** This singer's own delivery; null is the row's delivery. */
 export const setVocalDelivery = (doc: DraftDoc, segmentKey: string, key: string, delivery: string | null): DraftDoc => patchOne(doc, segmentKey, key, { delivery });
 
-/**
- * The lead vocal of the whole row. A person: a stored lead entry of another person is removed and a
- * new entry is made, so the old entry's notes, mentions and citations go with it and the review
- * lists them (HSA-352); an entry not yet saved, or of the same person, stays. No person: the lead
- * entry goes, so the work's default singer applies.
- */
-export function setLead(doc: DraftDoc, segmentKey: string, person: { id: number; label: string } | null): DraftDoc {
-  const segment = segmentOf(doc, segmentKey);
-  if (!segment) return doc;
-  const lead = leadOf(segment);
-  if (!person) return lead ? removeVocal(doc, segmentKey, lead.key) : doc;
-  if (lead && lead.personId === person.id) return doc;
-  // A stored lead of this person that the user took away, then chose again: it comes back with
-  // its notes. Any live lead (a new entry, or another stored one) goes in its place.
-  const taken = (segment.vocals ?? []).find((vocal) => vocal.role === "LEAD" && isWholeRow(vocal) && vocal.removed && vocal.personId === person.id);
-  if (taken) {
-    const without = lead ? removeVocal(doc, segmentKey, lead.key) : doc;
-    return patchOne(without, segmentKey, taken.key, { removed: false });
-  }
-  if (lead && lead.id !== null) return addVocal(removeVocal(doc, segmentKey, lead.key), segmentKey, person, "LEAD");
-  if (lead) return patchOne(doc, segmentKey, lead.key, { personId: person.id, personLabel: person.label });
-  return addVocal(doc, segmentKey, person, "LEAD");
-}
-
 // --- Words ---
 
 const ROLE_WORDS: Record<string, string> = { LEAD: "Lead vocal", HARMONY: "Harmony", BACKING: "Backing" };
-export const singerName = (vocal: Pick<DraftVocal, "personLabel">) => vocal.personLabel ?? "Singer not known";
-
-/** The scope as stored: a description is trimmed, and an empty one is none. */
-export const storedScopeNote = (vocal: Pick<DraftVocal, "scopeNote">): string | null => vocal.scopeNote?.trim() || null;
+export const singerName = (vocal: Pick<DraftVocal, "personLabel">) => vocal.personLabel ?? "Unknown singer";
 
 /** The scope in words: "whole row", the passage's label, or the description in quotes. */
 export function scopeWords(vocal: Pick<DraftVocal, "passage" | "scopeNote">): string {

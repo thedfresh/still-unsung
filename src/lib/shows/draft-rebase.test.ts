@@ -3,9 +3,9 @@ import { draftOfData } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { addGuest } from "./draft-lineup";
 import { rebaseAfterSave } from "./draft-rebase";
-import { addVocal, setLead, setVocalRole } from "./draft-vocals";
+import { addVocal, setVocalRole } from "./draft-vocals";
 import type { EditSegment, ShowEditData } from "./edit-types";
-import { editSegmentDetails, editShowExtras } from "./test-objects";
+import { editSegmentDetails, editShowExtras, leadAs } from "./test-objects";
 
 const segment: EditSegment = {
   id: 30, rev: 1, sortKey: "a", number: "1", workId: 4, workTitle: "Song", delivery: null, extent: "COMPLETE", joinsNext: false, portionNote: null, summary: null,
@@ -25,7 +25,7 @@ describe("the draft after a partial save", () => {
   it("does not create a song's guest and lead again on the next save", () => {
     const base = draftOfData(show());
     let work = addGuest(base, "seg-30", { id: 9, label: "Gus Guest" }, []);
-    work = setLead(work, "seg-30", { id: 8, label: "Sue Singer" });
+    work = leadAs(work, "seg-30", { id: 8, label: "Sue Singer" });
     work = addGuest(work, "show", { id: 7, label: "Show Guest" }, []);
     const changes = build(base, work);
     expect(changes).toHaveLength(3);
@@ -43,7 +43,7 @@ describe("the draft after a partial save", () => {
 
 describe("the lead vocal of a song", () => {
   it("does not let a harmony become a second lead", () => {
-    let doc = setLead(draftOfData(show()), "seg-30", { id: 8, label: "Sue Singer" });
+    let doc = leadAs(draftOfData(show()), "seg-30", { id: 8, label: "Sue Singer" });
     doc = addVocal(doc, "seg-30", { id: 6, label: "Hal Harmony" }, "HARMONY");
     const harmony = doc.sets[0].segments[0].vocals!.find((v) => v.role === "HARMONY")!;
     const out = setVocalRole(doc, "seg-30", harmony.key, "LEAD");

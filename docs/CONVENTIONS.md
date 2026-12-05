@@ -857,17 +857,21 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   (HSA-353, `vocals-table.tsx`) is a table with one line per `VocalEntry`: the person or an
   unknown singer (`personId` null: not Hunter, not known; "+ Unknown singer"), the role (lead,
   harmony, backing), the scope (the whole row, a passage of the row's work from
-  `workPassagesAction`, or a short description in `scopeNote`) and the singer's own delivery
+  `workPassagesAction`, which leaves out motifs; or a short description in `scopeNote`) and the
+  singer's own delivery
   (blank: as the row). No entry means the work's default singer applies. A song has one lead of
-  the whole row at most; a lead of one passage is not the song's lead (`leadOf`). A singer has no
-  "how sure": the model has none (`src/lib/shows/draft-vocals.ts`: `addVocal`, `setVocalRole`,
+  the whole row at most; a lead of one passage is not the song's lead (`leadOf`). "Whole row"
+  means what the save stores: a blank description is none (`isWholeRow` reads `storedScopeNote`).
+  `addSinger` adds a singer, or brings back a removed stored entry of the same person, role and
+  scope, so remove, add and add again is no change; keeping a removed lead runs the same second-lead
+  check. A stored passage of another work shows as "(another work)", and save rule 13 refuses it. A singer has no
+  "how sure": the model has none (`src/lib/shows/draft-vocals.ts`: `addSinger`, `setVocalRole`,
   `setVocalScope`, `setVocalDelivery`, `vocalChanges`). The draft holds every vocal entry of the
   segment, of part of the song too. The entries hang from the segment, so
   a moved row keeps them and a deleted row takes them (`withParts`); a song made in the same save
   has its entries wait for it. `chipsOf` (`src/lib/shows/setlist-row.ts`) shows only the
   exceptions, from the draft: "+ name" for a guest (guest or member comes from `entryRole`),
-  "name sings", "− name" for a person not on the song, "lead: name", with the passage or description of a lead of part of the song. A citation for one fact and
-  a new person made in the same save are not built yet. (test:
+  "name sings", "− name" for a person not on the song, "lead: name", with the passage or description of a lead of part of the song. A new person made in the same save is not built yet. (test:
   `src/lib/membership/inherited.test.ts`, `src/lib/shows/draft-vocals.test.ts`,
   `tests/db/show-editor.test.ts`, `tests/db/editor-mcp-sync.test.ts`,
   `tests/e2e/admin-show-lineup.spec.ts`, `tests/e2e/admin-show-singers.spec.ts`)

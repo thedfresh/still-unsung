@@ -6,6 +6,8 @@ import type {
   PublicSet,
   PublicShow,
 } from "@/lib/data/public/show-types";
+import type { DraftDoc } from "./draft";
+import { addSinger, leadOf, removeVocal } from "./draft-vocals";
 import { BLANK_DETAILS } from "./edit-edits";
 import type { EditSegment, EditSegmentDetails, EditShowFacts, ShowEditData } from "./edit-types";
 
@@ -197,4 +199,20 @@ export function show(over: Partial<PublicShow> = {}): PublicShow {
     updatedAt: new Date("2026-11-27T10:00:00Z"),
     ...over,
   };
+}
+
+/**
+ * A song's lead of the whole row, set the way the show editor's "Sung by" table sets it: the
+ * lead entry is removed, then the person is added as lead (a removed stored entry of that person
+ * comes back). No person: the lead goes. The same person again changes nothing.
+ */
+export function leadAs(doc: DraftDoc, segmentKey: string, person: { id: number; label: string } | null): DraftDoc {
+  const segment = doc.sets.flatMap((set) => set.segments).find((s) => s.key === segmentKey);
+  const lead = segment && leadOf(segment);
+  if (lead && person && lead.personId === person.id) return doc;
+  const cleared = lead ? removeVocal(doc, segmentKey, lead.key) : doc;
+  if (!person) return cleared;
+  const added = addSinger(cleared, segmentKey, person, "LEAD");
+  if ("refusal" in added) throw new Error(added.refusal);
+  return added.doc;
 }

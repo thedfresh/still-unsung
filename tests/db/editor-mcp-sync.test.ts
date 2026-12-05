@@ -328,7 +328,8 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     const singer = (await db.person.create({ data: { id: await entity("PERSON"), key: "invented-singer-5", name: "Invented Singer" } })).id;
     const seg = `seg-${segmentId}`;
 
-    // The picker offers the work's passages, in the name sort.
+    // The picker offers the work's passages, in the name sort, and no motif.
+    await db.passage.create({ data: { id: await entity("PASSAGE"), workId, label: "invented motif", kind: "MOTIF", motifKey: "invented-motif" } });
     expect((await workPassages(workId)).map((p) => p.label)).toEqual(["invented bridge", "invented chorus"]);
 
     /** The changes the show editor builds when `change` edits the stored show's draft. */

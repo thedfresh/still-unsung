@@ -112,9 +112,10 @@ export async function workVersions(workIds: number[], db: PrismaClient = getPris
 
 /**
  * The passages of a work, for a singer's scope in the opened row (HSA-353): each by its stored
- * label, in the one name sort. One query. The caller has already checked the sign-in.
+ * label, in the one name sort. A motif is not a part of the song a singer
+ * sings, so it is left out. One query. The caller has already checked the sign-in.
  */
 export async function workPassages(workId: number, db: PrismaClient = getPrisma()): Promise<EditPassage[]> {
-  const rows = await db.passage.findMany({ where: { workId }, select: { id: true, workId: true, label: true } });
+  const rows = await db.passage.findMany({ where: { workId, kind: "FIXED" }, select: { id: true, workId: true, label: true } });
   return sortByName(rows, (passage) => passage.label);
 }

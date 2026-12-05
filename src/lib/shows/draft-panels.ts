@@ -64,7 +64,7 @@ export const allPanelCitations = (doc: DraftDoc): PanelCitation[] => Object.valu
  */
 export function vocalWords(vocal: DraftVocal, where: string): string {
   const part = vocal.passage ? ` (${vocal.passage.label})` : vocal.scopeNote?.trim() ? ` ("${vocal.scopeNote.trim()}")` : "";
-  return `${vocal.personLabel ?? "Singer not known"}, ${vocal.role.toLowerCase()}${part} on ${where}`;
+  return `${vocal.personLabel ?? "Unknown singer"}, ${vocal.role.toLowerCase()}${part} on ${where}`;
 }
 
 /**

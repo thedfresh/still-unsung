@@ -6,7 +6,7 @@ import { RecordPicker } from "@/components/admin/record-picker";
 import { COMPACT_INPUT_CLASS, TABLE_CLASS, TABLE_WRAP_CLASS, TD_CLASS, TEXT_BUTTON_CLASS, TH_CLASS } from "@/components/admin/ui/styles";
 import type { DraftSegment } from "@/lib/shows/draft";
 import { vocalWords } from "@/lib/shows/draft-panels";
-import { addVocal, hasLead, isWholeRow, removeVocal, setVocalDelivery, setVocalRole, setVocalScope, singerName, VOCAL_ROLES, type DraftVocal, type VocalScope } from "@/lib/shows/draft-vocals";
+import { addSinger, hasLead, removeVocal, setVocalDelivery, setVocalRole, setVocalScope, singerName, VOCAL_ROLES, type DraftVocal, type VocalScope } from "@/lib/shows/draft-vocals";
 import type { EditChoice, EditPassage } from "@/lib/shows/edit-types";
 import { CellChoice, InlineChoice } from "./choice-select";
 import { Cite } from "./cite";
@@ -17,12 +17,16 @@ import { DELIVERY } from "./segment-fields";
 /** A singer's delivery: the row's (blank), or one of the row's delivery choices. */
 const VOCAL_DELIVERY = [["", "As row"], ...DELIVERY.slice(1)] as const;
 
+/** The × button of a line: 28 px square, in place at all times. Its words are its name and its tooltip. */
+const REMOVE_BUTTON =
+  "inline-flex size-7 shrink-0 items-center justify-center rounded-control border border-line text-base leading-none text-ink hover:bg-surface focus-visible:border-ink disabled:cursor-not-allowed disabled:opacity-60";
+
 const WHOLE = "whole";
 const NOTE = "note";
 const passageValue = (passage: EditChoice) => `p-${passage.id}`;
 
-/** The passages of the row's work, read when the work changes. None while the row has no work. */
-function usePassages(workId: number | null): EditPassage[] {
+/** The passages of the row's work, read when the work changes. Null while they are being read; none for a row with no work. */
+function usePassages(workId: number | null): EditPassage[] | null {
   const [found, setFound] = useState<{ workId: number | null; passages: EditPassage[] }>({ workId: null, passages: [] });
   useEffect(() => {
     if (workId === null) return;
@@ -34,14 +38,44 @@ function usePassages(workId: number | null): EditPassage[] {
       live = false;
     };
   }, [workId]);
-  return found.workId === workId ? found.passages : [];
+  return found.workId === workId ? found.passages : workId === null ? [] : null;
 }
 
-/** The scope choices: the whole row, each passage of the work, the passage picked now, and a description. */
-function scopeOptions(passages: EditChoice[], vocal: DraftVocal): Array<[string, string]> {
-  const listed = [...passages];
-  if (vocal.passage && !listed.some((p) => p.id === vocal.passage?.id)) listed.push(vocal.passage);
-  return [[WHOLE, "Whole row"], ...listed.map((p): [string, string] => [passageValue(p), `Passage: ${p.label}`]), [NOTE, "A description"]];
+/**
+ * The scope choices: the whole row, each passage of the work, a description, and the stored
+ * passage when it is not one of the work's (marked "another work": the save refuses it, rule 13).
+ * While the passages are being read, a stored passage is not marked.
+ */
+function scopeOptions(passages: EditChoice[] | null, vocal: DraftVocal): Array<[string, string]> {
+  const listed = passages ?? [];
+  const options = listed.map((p): [string, string] => [passageValue(p), `Passage: ${p.label}`]);
+  const stored = vocal.passage;
+  if (stored && !listed.some((p) => p.id === stored.id)) options.push([passageValue(stored), `Passage: ${stored.label}${passages === null ? "" : " (another work)"}`]);
+  return [[WHOLE, "Whole row"], ...options, [NOTE, "A description"]];
+}
+
+/**
+ * The name of each line's controls: the singer and the role ("Jerry Garcia (lead)"). The part
+ * is not in it, so a name does not change while the description is typed. Two lines that read
+ * alike get a number, so every name is unique.
+ */
+function lineNames(vocals: DraftVocal[]): Map<string, string> {
+  const base = (vocal: DraftVocal) => `${singerName(vocal)} (${vocal.role.toLowerCase()})`;
+  const seen = new Map<string, number>();
+  const names = new Map<string, string>();
+  for (const vocal of vocals) {
+    const text = base(vocal);
+    seen.set(text, (seen.get(text) ?? 0) + 1);
+    names.set(vocal.key, text);
+  }
+  const index = new Map<string, number>();
+  for (const vocal of vocals) {
+    const text = names.get(vocal.key) ?? "";
+    if ((seen.get(text) ?? 0) < 2) continue;
+    index.set(text, (index.get(text) ?? 0) + 1);
+    names.set(vocal.key, `${text} no. ${index.get(text)}`);
+  }
+  return names;
 }
 
 const scopeValue = (vocal: DraftVocal) => (vocal.passage ? passageValue(vocal.passage) : vocal.scopeNote !== null ? NOTE : WHOLE);
@@ -59,17 +93,26 @@ function VocalMarks({ vocal, where }: { vocal: DraftVocal; where: string }) {
 }
 
 /** One singer's line: who, role, scope, delivery, then the cite mark, the ⋯ menu and Remove. */
-function SingerRow({ segment, vocal, passages, name }: { segment: DraftSegment; vocal: DraftVocal; passages: EditChoice[]; name: string }) {
+function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSegment; vocal: DraftVocal; passages: EditChoice[] | null; name: string; line: string }) {
   const { doc, update, marks, pending, fail } = useEditor();
   const who = singerName(vocal);
+  const on = `${line} on ${name}`;
   const mark = marks.get(vocal.key) ?? (vocal.removed ? "removed" : undefined);
   const leadRefused = () => fail("This song already has a lead singer of the whole row. Give this singer another role or a part of the song.");
   const role = (next: string) => {
     if (setVocalRole(doc, segment.key, vocal.key, next) === doc && next !== vocal.role) return leadRefused();
     update((d) => setVocalRole(d, segment.key, vocal.key, next));
   };
+  const keep = () => {
+    if (removeVocal(doc, segment.key, vocal.key, false) === doc) return leadRefused();
+    update((d) => removeVocal(d, segment.key, vocal.key, false));
+  };
+  const describe = (note: string) => {
+    if (setVocalScope(doc, segment.key, vocal.key, { note }) === doc) return leadRefused();
+    update((d) => setVocalScope(d, segment.key, vocal.key, { note }));
+  };
   const scope = (value: string) => {
-    const passage = [...passages, ...(vocal.passage ? [vocal.passage] : [])].find((p) => passageValue(p) === value);
+    const passage = [...(passages ?? []), ...(vocal.passage ? [vocal.passage] : [])].find((p) => passageValue(p) === value);
     const next: VocalScope = value === NOTE ? { note: vocal.scopeNote ?? "" } : passage ? { passage: { id: passage.id, label: passage.label } } : null;
     if (setVocalScope(doc, segment.key, vocal.key, next) === doc && value !== scopeValue(vocal)) return leadRefused();
     update((d) => setVocalScope(d, segment.key, vocal.key, next));
@@ -88,42 +131,39 @@ function SingerRow({ segment, vocal, passages, name }: { segment: DraftSegment; 
       </td>
       {vocal.removed ? (
         <td className={TD_CLASS} colSpan={4}>
-          <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => removeVocal(d, segment.key, vocal.key, false))}>
+          <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} aria-label={`Keep ${who} as ${vocal.role.toLowerCase()} on ${name}`} onClick={keep}>
             Keep {who} as {vocal.role.toLowerCase()}
           </button>
         </td>
       ) : (
         <>
           <td className={TD_CLASS}>
-            <CellChoice label={`Role of ${who}`} options={VOCAL_ROLES} value={vocal.role} onChange={role} />
+            <CellChoice label={`Role of ${on}`} options={VOCAL_ROLES} value={vocal.role} onChange={role} />
           </td>
           <td className={TD_CLASS}>
             <div className="flex min-w-0 flex-wrap items-center gap-1">
-              <CellChoice label={`Scope of ${who}`} className="max-w-[13.75rem]" options={scopeOptions(passages, vocal)} value={scopeValue(vocal)} onChange={scope} />
+              <CellChoice label={`Scope of ${on}`} className="max-w-[13.75rem]" options={scopeOptions(passages, vocal)} value={scopeValue(vocal)} onChange={scope} />
               {vocal.passage === null && vocal.scopeNote !== null ? (
                 <input
                   type="text"
-                  aria-label={`The part ${who} sang`}
+                  aria-label={`Description of the scope of ${on}`}
                   placeholder="last chorus only"
                   maxLength={200}
                   className={`${COMPACT_INPUT_CLASS} min-w-0 flex-1`}
                   value={vocal.scopeNote}
-                  onChange={(e) => {
-                    const note = e.target.value;
-                    update((d) => setVocalScope(d, segment.key, vocal.key, { note }));
-                  }}
+                  onChange={(e) => describe(e.target.value)}
                 />
               ) : null}
             </div>
           </td>
           <td className={TD_CLASS}>
-            <CellChoice label={`Delivery of ${who}`} options={VOCAL_DELIVERY} value={vocal.delivery ?? ""} className={vocal.delivery === null ? "text-muted" : ""} onChange={(v) => update((d) => setVocalDelivery(d, segment.key, vocal.key, v || null))} />
+            <CellChoice label={`Delivery of ${on}`} options={VOCAL_DELIVERY} value={vocal.delivery ?? ""} className={vocal.delivery === null ? "text-muted" : ""} onChange={(v) => update((d) => setVocalDelivery(d, segment.key, vocal.key, v || null))} />
           </td>
           <td className={TD_CLASS}>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1">
               <VocalMarks vocal={vocal} where={name} />
-              <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => removeVocal(d, segment.key, vocal.key))}>
-                Remove {who} from the vocals
+              <button type="button" disabled={pending} className={REMOVE_BUTTON} aria-label={`Remove ${on} from the vocals`} title={`Remove ${on} from the vocals`} onClick={() => update((d) => removeVocal(d, segment.key, vocal.key))}>
+                <span aria-hidden="true">×</span>
               </button>
             </div>
           </td>
@@ -146,12 +186,15 @@ export function VocalsTable({ segment, name }: { segment: DraftSegment; name: st
   const [picked, setRole] = useState<string | null>(null);
   const role = picked ?? (hasLead(doc, segment.key) ? "HARMONY" : "LEAD");
   const vocals = segment.vocals ?? [];
-  /** Adds the singer in the chosen role, unless the song has that lead, or this person in this role, already. */
+  const names = lineNames(vocals);
+  /** Adds the singer in the chosen role. A removed stored entry of the same singer, role and scope comes back instead. */
   const add = (person: { id: number; label: string } | null) => {
-    if (role === "LEAD" && hasLead(doc, segment.key)) return fail("This song already has a lead singer of the whole row. Add this singer as harmony or backing.");
-    const there = doc.sets.flatMap((s) => s.segments).find((s) => s.key === segment.key);
-    if (person && (there?.vocals ?? []).some((vocal) => !vocal.removed && isWholeRow(vocal) && vocal.personId === person.id && vocal.role === role)) return fail(`${person.label} is already in the vocals of this song.`);
-    update((d) => addVocal(d, segment.key, person, role));
+    const added = addSinger(doc, segment.key, person, role);
+    if ("refusal" in added) return fail(added.refusal);
+    update((d) => {
+      const again = addSinger(d, segment.key, person, role);
+      return "doc" in again ? again.doc : d;
+    });
   };
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -186,7 +229,7 @@ export function VocalsTable({ segment, name }: { segment: DraftSegment; name: st
             </thead>
             <tbody>
               {vocals.map((vocal) => (
-                <SingerRow key={vocal.key} segment={segment} vocal={vocal} passages={passages} name={name} />
+                <SingerRow key={vocal.key} segment={segment} vocal={vocal} passages={passages} name={name} line={names.get(vocal.key) ?? singerName(vocal)} />
               ))}
             </tbody>
           </table>

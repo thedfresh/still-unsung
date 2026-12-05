@@ -46,7 +46,7 @@ test.describe("the singers of a song in the show editor (HSA-353)", () => {
     await who.getByRole("button", { name: "+ Unknown singer" }).click();
     const table = who.getByRole("table", { name: `Sung by on ${seeded.row}` });
     await expect(table.getByText("Unknown singer")).toBeVisible();
-    await expect(table.getByRole("combobox", { name: "Role of Singer not known" })).toHaveValue("LEAD");
+    await expect(table.getByRole("combobox", { name: `Role of Unknown singer (lead) on ${seeded.row}` })).toHaveValue("LEAD");
     // A second lead of the whole row is refused.
     await who.getByRole("combobox", { name: "Add the next singer as" }).selectOption("LEAD");
     await who.getByRole("button", { name: "+ Unknown singer" }).click();
@@ -54,8 +54,8 @@ test.describe("the singers of a song in the show editor (HSA-353)", () => {
     await expect(table.getByRole("row")).toHaveCount(2);
 
     // The unknown singer sang a described part.
-    await table.getByRole("combobox", { name: "Scope of Singer not known" }).selectOption({ label: "A description" });
-    await table.getByRole("textbox", { name: "The part Singer not known sang" }).fill("last chorus only");
+    await table.getByRole("combobox", { name: `Scope of Unknown singer (lead) on ${seeded.row}` }).selectOption({ label: "A description" });
+    await table.getByRole("textbox", { name: `Description of the scope of Unknown singer (lead) on ${seeded.row}` }).fill("last chorus only");
 
     // A person in harmony, on the work's chorus, spoken.
     await who.getByRole("combobox", { name: "Add the next singer as" }).selectOption("HARMONY");
@@ -63,8 +63,8 @@ test.describe("the singers of a song in the show editor (HSA-353)", () => {
     await who.getByRole("textbox", { name: "Search singer to add by name" }).fill(singerName);
     await who.getByRole("button", { name: "Search", exact: true }).click();
     await who.getByRole("button", { name: `Use ${singerName}` }).click();
-    await table.getByRole("combobox", { name: `Scope of ${singerName}` }).selectOption({ label: `Passage: chorus ${seeded.tag}` });
-    await table.getByRole("combobox", { name: `Delivery of ${singerName}` }).selectOption({ label: "Spoken" });
+    await table.getByRole("combobox", { name: `Scope of ${singerName} (harmony) on ${seeded.row}` }).selectOption({ label: `Passage: chorus ${seeded.tag}` });
+    await table.getByRole("combobox", { name: `Delivery of ${singerName} (harmony) on ${seeded.row}` }).selectOption({ label: "Spoken" });
     await expectCleanPage(page);
 
     // The review lists the scope and the delivery.
@@ -82,14 +82,14 @@ test.describe("the singers of a song in the show editor (HSA-353)", () => {
     // On reload, the table shows what saved.
     await page.reload();
     await page.getByRole("button", { name: `Details of ${seeded.row}` }).click();
-    await expect(table.getByRole("textbox", { name: "The part Singer not known sang" })).toHaveValue("last chorus only");
-    await expect(table.getByRole("combobox", { name: `Scope of ${singerName}` })).toHaveValue(`p-${seeded.chorus}`);
-    await expect(table.getByRole("combobox", { name: `Delivery of ${singerName}` })).toHaveValue("SPOKEN");
+    await expect(table.getByRole("textbox", { name: `Description of the scope of Unknown singer (lead) on ${seeded.row}` })).toHaveValue("last chorus only");
+    await expect(table.getByRole("combobox", { name: `Scope of ${singerName} (harmony) on ${seeded.row}` })).toHaveValue(`p-${seeded.chorus}`);
+    await expect(table.getByRole("combobox", { name: `Delivery of ${singerName} (harmony) on ${seeded.row}` })).toHaveValue("SPOKEN");
 
     // Change the person back to the whole row and the row's delivery; remove the unknown singer.
-    await table.getByRole("combobox", { name: `Scope of ${singerName}` }).selectOption({ label: "Whole row" });
-    await table.getByRole("combobox", { name: `Delivery of ${singerName}` }).selectOption({ label: "As row" });
-    await table.getByRole("button", { name: "Remove Singer not known from the vocals" }).click();
+    await table.getByRole("combobox", { name: `Scope of ${singerName} (harmony) on ${seeded.row}` }).selectOption({ label: "Whole row" });
+    await table.getByRole("combobox", { name: `Delivery of ${singerName} (harmony) on ${seeded.row}` }).selectOption({ label: "As row" });
+    await table.getByRole("button", { name: `Remove Unknown singer (lead) on ${seeded.row} from the vocals` }).click();
     await bar.getByRole("button", { name: "Review and save" }).click();
     await page.getByRole("button", { name: "Save 2 changes" }).click();
     await expect.poll(async () => (await storedOf(seeded.segmentId)).length).toBe(1);
