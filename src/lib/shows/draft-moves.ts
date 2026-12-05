@@ -1,3 +1,4 @@
+import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { newKey, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
 import { liveRows, segmentSpots } from "./draft-ops";
 import type { Placement } from "./edit-edits";
@@ -135,7 +136,7 @@ export function stepRows(doc: DraftDoc, keys: Iterable<string>, direction: -1 | 
 
 const newSet = (doc: DraftDoc, setTypeId: number): { set: DraftSet; seq: number } => {
   const { key, seq } = newKey(doc, "set");
-  return { set: { key, id: null, rev: 0, position: 0, setTypeId, band: null, incompleteReasonId: null, segments: [], lineup: [] }, seq };
+  return { set: { key, id: null, rev: 0, position: 0, setTypeId, band: null, incompleteReasonId: null, ...NEW_RECORD_PANEL_FIELDS, segments: [], lineup: [] }, seq };
 };
 
 /** Move rows to a new set at the end of the show. */

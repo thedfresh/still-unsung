@@ -1,4 +1,5 @@
 /** What the show editor page reads, as plain values for the editor. Types only. */
+import type { PanelFields } from "@/lib/records/edit-types";
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
 import type { DraftPanel, PanelFacts } from "@/lib/records/record-panel";
 import type { LegacyPart } from "./legacy-view";
@@ -8,7 +9,8 @@ export interface EditChoice {
   label: string;
 }
 
-export interface EditSegment {
+/** A segment as the editor reads it. Its page text and public mark (item 144) are the `PanelFields`. */
+export interface EditSegment extends PanelFields {
   id: number;
   rev: number;
   sortKey: string;
@@ -126,7 +128,8 @@ export interface EditVocal {
   scope?: string;
 }
 
-export interface EditSet {
+/** A set as the editor reads it. Its page text and public mark (item 144) are the `PanelFields`. */
+export interface EditSet extends PanelFields {
   id: number;
   rev: number;
   position: number;
@@ -185,6 +188,8 @@ export interface EditShowFacts {
   showTypeId: number;
   /** The show's public mark (item 47), read through the visibility module. */
   publicMark: boolean;
+  /** The show's page text (item 144): Markdown, empty for none. */
+  pageText: string;
   /** Item 65: how sure we are of Hunter's participation, whether he performed or not. */
   hunterCertainty: string;
   /** How sure we are of the place, and of the status. */

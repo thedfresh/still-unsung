@@ -12,7 +12,7 @@ const stored = { id: 70, rev: 3, personId: 9, personName: "Test Player", absent:
 const show = (over: Partial<ShowEditData> = {}): ShowEditData => ({
   id: 1, rev: 1, title: "Show", year: 1980, month: 1, day: 2, dateAsWritten: null, place: null, placeNameId: null, billedAs: null, band: { id: 5, label: "Band" }, status: "TOOK_PLACE",
   bill: [], lineup: [stored], lineupBands: [], instruments,
-  sets: [{ id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "Set", band: null, incompleteReasonId: null, lineup: [], segments: [] }],
+  sets: [{ id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "Set", band: null, incompleteReasonId: null, pageText: "", publicMark: true, lineup: [], segments: [] }],
   setTypes: [{ id: 1, label: "Set" }], incompleteReasons: [], defaultWorkKindId: null, publicHref: null, legacy: null,
   ...editShowExtras(),
   ...over,
@@ -99,7 +99,7 @@ describe("the lineup of the draft", () => {
 
   it("puts a set-level entry on a new set behind the set's own change", () => {
     const work = base();
-    const withSet = { ...work, sets: [...work.sets, { key: "set-new1", id: null, rev: 0, position: 0, setTypeId: 1, band: null, incompleteReasonId: null, segments: [], lineup: [] }] };
+    const withSet = { ...work, sets: [...work.sets, { key: "set-new1", id: null, rev: 0, position: 0, setTypeId: 1, band: null, incompleteReasonId: null, pageText: "", publicMark: true, segments: [], lineup: [] }] };
     const changes = build(addGuest(withSet, "set-new1", { id: 12, label: "Guest Player" }, []));
     const entry = changes.find((c) => c.key.startsWith("lu-"))!;
     expect(entry.needs).toEqual(["set-new1"]);

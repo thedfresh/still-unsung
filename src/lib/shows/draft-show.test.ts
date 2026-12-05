@@ -104,7 +104,7 @@ describe("the other show facts", () => {
         },
       },
     ]);
-    expect(change.lines.map((line) => line.field)).toEqual(["How sure of the date", "Time label", "Scheduled time", "How sure of the time", "Order on the date", "Who sees it", "How sure of Hunter's part"]);
+    expect(change.lines.map((line) => line.field)).toEqual(["How sure of the date", "Time label", "Scheduled time", "How sure of the time", "Order on the date", "How sure of Hunter's part", "Who sees it"]);
   });
 
   it("counts a change only when the value differs from the stored show", () => {

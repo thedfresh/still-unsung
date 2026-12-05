@@ -1,5 +1,8 @@
 import { isTalkSegment, TALK_VALUES } from "@/lib/counting/talk";
+import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { dateTextOf } from "@/lib/partial-date";
+import { panelValues } from "@/lib/records/panel-edits";
+import type { PanelFields } from "@/lib/records/edit-types";
 import type { EditSegment, EditSegmentDetails, ShowEditData } from "./edit-types";
 
 /**
@@ -40,6 +43,8 @@ export interface ShowDraft {
   status: string;
   /** The show's public mark (item 47). */
   publicMark: boolean;
+  /** The show's page text (item 144): Markdown, empty for none. */
+  pageText: string;
   /** How sure we are that Hunter performed, or that he did not (item 65). */
   hunterCertainty: string;
   placeCertainty: string;
@@ -71,6 +76,7 @@ export function draftOfShow(show: ShowEditData): ShowDraft {
     showTypeId: facts.showTypeId,
     status: show.status,
     publicMark: facts.publicMark,
+    pageText: facts.pageText,
     hunterCertainty: facts.hunterCertainty,
     placeCertainty: facts.placeCertainty,
     statusCertainty: facts.statusCertainty,
@@ -86,9 +92,10 @@ export type Placement = { kind: "end" } | { kind: "before"; key: string } | { ki
 
 /**
  * The fields of a segment form. A blank work is an unknown song (or talk). The opened row sets
- * all of them (HSA-229); the lineup, mentions and citations are elsewhere.
+ * all of them (HSA-229); the lineup, mentions and citations are elsewhere. The page text and the
+ * public mark (`PanelFields`) are in the row's record footer.
  */
-export interface SegmentDraft extends Omit<EditSegmentDetails, "wordsAsHeard"> {
+export interface SegmentDraft extends Omit<EditSegmentDetails, "wordsAsHeard">, PanelFields {
   workId: number | null;
   delivery: string;
   extent: string;
@@ -122,6 +129,8 @@ export function draftOfSegment(segment: EditSegment): SegmentDraft {
     hasGaps: segment.hasGaps,
     ...segment.details,
     wordsAsHeard: segment.details.wordsAsHeard ?? "",
+    pageText: segment.pageText,
+    publicMark: segment.publicMark,
   };
 }
 
@@ -154,6 +163,7 @@ export const BLANK_SEGMENT: SegmentDraft = {
   hasGaps: false,
   ...BLANK_DETAILS,
   wordsAsHeard: "",
+  ...NEW_RECORD_PANEL_FIELDS,
 };
 
 /**
@@ -186,6 +196,8 @@ export function segmentValues(draft: SegmentDraft, newWork = false): Record<stri
     wordsAsHeard: draft.wordsAsHeard.trim() === "" ? null : draft.wordsAsHeard,
     transcribedById: draft.transcribedBy?.id ?? null,
     wordsPublic: draft.wordsPublic,
+    // The page text and the public mark, named as the shared panel names them.
+    ...panelValues(draft),
   };
 }
 

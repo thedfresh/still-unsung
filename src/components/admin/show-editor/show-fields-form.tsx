@@ -9,6 +9,7 @@ import type { ShowDraft } from "@/lib/shows/edit-edits";
 import { Choices, HowSure } from "./choice-select";
 import { markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
 import { Cite } from "./cite";
+import { RecordFooter } from "./record-footer";
 import { DateFields, TimeFields } from "./show-time-fields";
 
 const STATUS = [
@@ -20,8 +21,9 @@ const STATUS = [
 
 /**
  * The show's own fields: date and time, place and its name, billed as, the event, band, show type, status,
- * the public mark and whether Hunter performed. They write into the draft. Each is one compact
- * line (HSA-361): the label on the left, the control, how sure and the cite mark after it.
+ * and whether Hunter performed. They write into the draft. Each is one compact line (HSA-361):
+ * the label on the left, the control, how sure and the cite mark after it. The record footer
+ * (HSA-351) closes the section: the public mark and the page text.
  */
 export function ShowFieldsForm() {
   const { doc, update, marks, showTypes } = useEditor();
@@ -129,13 +131,8 @@ export function ShowFieldsForm() {
           </>
         }
       />
-      <Line label="">
-        <label className={COMPACT_CHOICE_CLASS}>
-          <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} checked={draft.publicMark} onChange={(e) => set({ publicMark: e.target.checked })} />
-          Public: readers can see this show on the site
-        </label>
-      </Line>
       <HunterFields draft={draft} set={set} />
+      <RecordFooter name="the show" value={draft} onChange={set} />
     </section>
   );
 }

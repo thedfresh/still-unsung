@@ -60,7 +60,8 @@ const dropSide = (event: DragEvent<HTMLElement>) => {
 
 /**
  * One segment of a set. Closed, it is one line 36 px tall (HSA-349): the handle, the tick, the
- * number, the title field, the chips for what differs from the default, the citation count, the
+ * number, the title field, the chips for what differs from the default, "private" when readers
+ * cannot see the row (HSA-351), the citation count, the
  * segue button, up, down, delete, the menu and the chevron that opens it. The opened row is under
  * the line; on a wide screen its details scroll in their own box, so the line stays above them. A
  * row is also a place to drop a dragged row: on its top half or its bottom half.
@@ -113,6 +114,11 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
           <span className="w-8 shrink-0 text-right text-small font-semibold tabular-nums">{number}.</span>
           <TitleField setKey={setKey} segment={segment} name={name} />
           {editing ? null : <RowChips name={name} chips={chips} />}
+          {editing || values.publicMark ? null : (
+            <span title="Readers cannot see this row" className={`${BADGE_CLASS.private} shrink-0`}>
+              private
+            </span>
+          )}
           <MarkWord kind={mark} />
           <CiteCount recordKey={segment.key} />
           <button

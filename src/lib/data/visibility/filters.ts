@@ -63,6 +63,13 @@ export const publicMarkField = (mark: boolean): { isPublic: boolean } => ({ isPu
 /** Select the mark and the page text of a record's own `entities` row, for an editor's shared panel (HSA-313). */
 export const PANEL_ENTITY_SELECT = { isPublic: true, pageText: true } as const;
 
+/**
+ * The two panel fields of a record that the save makes: no page text, and public, as the schema's
+ * default (`Entity.isPublic`). A new set or segment in the show editor starts with them, and the
+ * save writes either field only when the editor changed it.
+ */
+export const NEW_RECORD_PANEL_FIELDS: { pageText: string; publicMark: boolean } = { pageText: "", publicMark: true };
+
 /** The panel's two fields, from the row that `PANEL_ENTITY_SELECT` read. */
 export const panelFieldsOf = (entity: { isPublic: boolean; pageText: string | null }): { pageText: string; publicMark: boolean } => ({
   pageText: entity.pageText ?? "",

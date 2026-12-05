@@ -10,6 +10,7 @@ import { lyricsLine, rowState } from "@/lib/shows/setlist-row";
 import { HowSure } from "./choice-select";
 import { Cite } from "./cite";
 import { BUTTON, useEditor } from "./editor-context";
+import { RecordFooter } from "./record-footer";
 import { RowChips } from "./row-chips";
 import { HowItWasPlayed, SpokenBy, TheWords, useSetValues, type DetailProps } from "./segment-played";
 import { SegmentWho } from "./segment-who";
@@ -107,7 +108,8 @@ function Band({ label, children }: { label: string; children: ReactNode }) {
 /**
  * The opened row (HSA-229, HSA-349): the chevron, "Details" in the row's menu, or Enter on the
  * chevron opens it under the row's line, at the full width of the setlist, and one row is open at
- * a time. Four bands: What, How, Who, and Words & notes, of compact lines (HSA-361). Every change
+ * a time. Four bands: What, How, Who, and Words & notes, of compact lines (HSA-361), then the
+ * record footer (HSA-351): the row's public mark and page text, with Close on its line. Every change
  * goes into the draft at once, so the row's chips, listed at the top, follow it. On a wide screen
  * the details are never taller than the setlist column: they scroll in their own box, and the
  * row's line stays above them. Nothing slides under the line, so a control that takes the focus
@@ -115,6 +117,7 @@ function Band({ label, children }: { label: string; children: ReactNode }) {
  */
 export function SegmentDetails({ setKey, segment, name, chips, onClose }: DetailProps & { chips: string[]; onClose: () => void }) {
   const lyrics = lyricsLine(segment.facts?.lyrics);
+  const set = useSetValues(setKey, segment.key);
   return (
     <section aria-label={`Details of ${name}`} className="flex flex-col gap-2 border-t border-line px-3 py-2 split:max-h-[calc(100dvh-14rem)] split:overflow-y-auto [--line-label:6.25rem]">
       <RowChips name={name} chips={chips} all />
@@ -137,9 +140,12 @@ export function SegmentDetails({ setKey, segment, name, chips, onClose }: Detail
           <ShowPanel recordKey={segment.key} name={name} />
         </section>
       </Band>
-      <button type="button" className={`${BUTTON} self-start`} onClick={onClose}>
-        Close the details of {name}
-      </button>
+      {/* The record footer, at the foot of the opened row; Close is on its line. */}
+      <RecordFooter name={name} value={segment.values} onChange={set}>
+        <button type="button" className={`${BUTTON} ml-auto`} onClick={onClose}>
+          Close the details of {name}
+        </button>
+      </RecordFooter>
     </section>
   );
 }

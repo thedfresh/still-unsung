@@ -1,16 +1,16 @@
-import { publicMarkField } from "@/lib/data/visibility/filters";
 import { publicDate } from "@/lib/data/wording/dates";
 import { orderOnDateProblem } from "@/lib/dates/validity";
 import { dateTextOf, parseDateText, parsePartialDate, type DateSpan } from "@/lib/partial-date";
 import { isNewRecord, newRecordChangeKey, newRecordEdits, placeNameValue, recordValue, type NewRecordKind } from "@/lib/records/new-records";
+import { panelValues } from "@/lib/records/panel-edits";
 import type { Change, DraftDoc, DraftShow } from "./draft";
-import { diffLines, word } from "./draft-words";
+import { diffLines, pageDiff, word } from "./draft-words";
 import { textOrNull, type ShowDraft } from "./edit-edits";
 
 /**
  * The show's own facts in the draft (S8): the one date box and its preview, how sure the date
  * is, the time, the order on the date, place, band, show type, status, the public mark and how
- * sure Hunter's part is. Whether Hunter performed is his show-level absent lineup entry
+ * sure Hunter's part is, and the page text. Whether Hunter performed is his show-level absent lineup entry
  * (`setAbsent` of draft-lineup.ts), so the lineup section and this part never disagree. Pure
  * functions: no database, no React.
  */
@@ -87,7 +87,8 @@ function valuesOf(f: ShowDraft, span: DateSpan, time: string | null, order: numb
     showTypeId: f.showTypeId,
     status: f.status,
     statusCertainty: f.statusCertainty,
-    ...publicMarkField(f.publicMark),
+    // The public mark and the page text, named as the shared panel names them.
+    ...panelValues(f),
     hunterParticipationCertainty: f.hunterCertainty,
   };
 }
@@ -108,8 +109,6 @@ function storedOrder(f: ShowDraft) {
 function storedValues(f: ShowDraft): Record<string, unknown> {
   return valuesOf(f, storedSpan(f).span, textOrNull(f.scheduledTime), storedOrder(f).order);
 }
-
-const who = (mark: boolean) => (mark ? "Public" : "Private");
 
 /** The review lines of the show: one for each field whose words differ. */
 function showLines(b: DraftShow, w: DraftShow) {
@@ -137,8 +136,8 @@ function showLines(b: DraftShow, w: DraftShow) {
     ["Show type", b.showTypeLabel, w.showTypeLabel],
     ["Status", word(bf.status), word(wf.status)],
     ["How sure of the status", word(bf.statusCertainty), word(wf.statusCertainty)],
-    ["Who sees it", who(bf.publicMark), who(wf.publicMark)],
     ["How sure of Hunter's part", word(bf.hunterCertainty), word(wf.hunterCertainty)],
+    ...pageDiff(bf, wf),
   ]);
 }
 
