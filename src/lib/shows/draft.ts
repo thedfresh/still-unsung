@@ -1,6 +1,8 @@
 import { draftOfSegment, draftOfShow, type Edit, type SegmentDraft, type ShowDraft } from "./edit-edits";
 import { allLineup, draftOfLineup, type DraftLineupEntry } from "./draft-lineup";
 import { allVocals, draftOfVocals, type DraftVocal } from "./draft-vocals";
+import { allPanelMentions, allPanelNotes, panelsOfData } from "./draft-panels";
+import type { DraftPanel } from "@/lib/records/record-panel";
 import type { EditAttached, EditChoice, SegmentLyrics, ShowEditData } from "./edit-types";
 
 /**
@@ -88,17 +90,6 @@ export interface DraftSet {
   lineup: DraftLineupEntry[];
 }
 
-export interface DraftNote {
-  key: string;
-  noteId: number | null;
-  noteRev: number;
-  attachmentId: number | null;
-  body: string;
-  isPublic: boolean;
-  alsoAttachedTo: number;
-  removed: boolean;
-}
-
 export interface DraftDoc {
   showId: number;
   showRev: number;
@@ -107,7 +98,8 @@ export interface DraftDoc {
   /** The show-level lineup: who is absent from the show, and its guests. */
   lineup: DraftLineupEntry[];
   sets: DraftSet[];
-  notes: DraftNote[];
+  /** The record panel of the show and of each stored set and segment, by the record's key (draft-panels.ts). */
+  panels: Record<string, DraftPanel>;
   /** Counts the new records, so each new key is unique. */
   seq: number;
 }
@@ -159,16 +151,7 @@ export function draftOfData(data: ShowEditData): DraftDoc {
         attached: segment.attached,
       })),
     })),
-    notes: data.notes.map((note) => ({
-      key: `note-${note.attachmentId}`,
-      noteId: note.noteId,
-      noteRev: note.noteRev,
-      attachmentId: note.attachmentId,
-      body: note.body,
-      isPublic: note.isPublic,
-      alsoAttachedTo: note.alsoAttachedTo,
-      removed: false,
-    })),
+    panels: panelsOfData(data),
     seq: 0,
   };
 }
@@ -182,6 +165,7 @@ export interface Staleness {
   lineup: number;
   vocals: number;
   notes: number;
+  mentions: number;
 }
 
 function differing<T>(was: T[], now: T[], keyOf: (x: T) => string, revOf: (x: T) => number): number {
@@ -203,9 +187,10 @@ export function staleSince(base: DraftDoc, current: DraftDoc): Staleness | null 
     segments: differing(segments(base), segments(current), (s) => s.key, (s) => s.rev),
     lineup: differing(allLineup(base), allLineup(current), (e) => e.key, (e) => e.rev),
     vocals: differing(allVocals(base), allVocals(current), (v) => v.key, (v) => v.rev),
-    notes: differing(base.notes, current.notes, (n) => n.key, (n) => n.noteRev),
+    notes: differing(allPanelNotes(base), allPanelNotes(current), (n) => n.key, (n) => n.noteRev),
+    mentions: differing(allPanelMentions(base), allPanelMentions(current), (m) => m.key, (m) => m.rev),
   };
-  return found.show || found.bill || found.sets || found.segments || found.lineup || found.vocals || found.notes ? found : null;
+  return found.show || found.bill || found.sets || found.segments || found.lineup || found.vocals || found.notes || found.mentions ? found : null;
 }
 
 /** The words for a staleness: "2 segments and the show changed since this draft began". */
@@ -218,13 +203,14 @@ export function describeStaleness(s: Staleness): string {
     ...(s.lineup ? [count(s.lineup, "lineup entry", "lineup entries")] : []),
     ...(s.vocals ? [count(s.vocals, "vocal entry", "vocal entries")] : []),
     ...(s.notes ? [count(s.notes, "note", "notes")] : []),
+    ...(s.mentions ? [count(s.mentions, "mention", "mentions")] : []),
     ...(s.show ? ["the show"] : []),
   ];
   const text = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
   return `${text} changed since this draft began`;
 }
 
-/** A key for the next new record of a kind ("bill", "set", "seg" or "note"). */
+/** A key for the next new record of a kind ("bill", "set", "seg", "note" or "ref"). */
 export function newKey(doc: DraftDoc, kind: string): { key: string; seq: number } {
   const seq = doc.seq + 1;
   return { key: `${kind}-new${seq}`, seq };

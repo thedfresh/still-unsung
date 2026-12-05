@@ -10,6 +10,7 @@ import { BUTTON, SECTION_CARD, useEditor } from "./editor-context";
 import { DELIVERY } from "./segment-fields";
 import { HowItWasPlayed, SpokenBy, TheWords, useSetValues, type DetailProps } from "./segment-played";
 import { SegmentWho } from "./segment-who";
+import { ShowPanel } from "./show-panel";
 import { VersionChoices } from "./version-choices";
 
 /** A catalogue picker for where the words or the tune come from, with how sure once one is picked. */
@@ -76,7 +77,8 @@ function WhatItIs({ setKey, segment, name }: DetailProps) {
 /**
  * The opened row (HSA-229): "Details" in the row's menu, or Enter on its number, opens it under
  * the row, and one row is open at a time. Its sections sit side by side. Every change goes into
- * the draft at once, so the row's chips follow it. The lineup and who sang are the last section.
+ * the draft at once, so the row's chips follow it. The lineup and who sang come next; the record panel (notes, mentions, outside links
+ * and recent changes) is last.
  */
 export function SegmentDetails({ setKey, segment, name, onClose }: DetailProps & { onClose: () => void }) {
   return (
@@ -89,6 +91,10 @@ export function SegmentDetails({ setKey, segment, name, onClose }: DetailProps &
         <div className={SECTION_CARD}>
           <SegmentWho setKey={setKey} segment={segment} name={name} />
         </div>
+        <section aria-label={`Notes, mentions and changes of ${name}`} className={`${SECTION_CARD} flex flex-col gap-3 lg:col-span-2 2xl:col-span-3`}>
+          <h3 className="text-lg font-semibold">Notes, mentions and changes</h3>
+          <ShowPanel recordKey={segment.key} name={name} />
+        </section>
       </div>
       <button type="button" className={`${BUTTON} self-start`} onClick={onClose}>
         Close the details of {name}

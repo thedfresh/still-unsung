@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
 import { ReadoutView } from "@/components/admin/readout-view";
-import { Button, Message, TextLink } from "@/components/admin/ui/components";
+import { Button, TextLink } from "@/components/admin/ui/components";
+import { UndoRefusal } from "@/components/admin/undo-refusal";
 import { changesetExists } from "@/lib/data/changes/pending";
 import { dryRunUndo } from "@/lib/data/changes/undo";
 import { parseId } from "@/lib/ids";
@@ -19,14 +20,7 @@ async function UndoView({ params }: { params: PageProps<"/admin/changes/[id]/und
   return (
     <AdminShell title={`Undo change ${id}`}>
       {messages.length > 0 ? (
-        <Message tone="error">
-          <p>This change cannot be undone now:</p>
-          <ul className="list-disc pl-6">
-            {messages.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
-        </Message>
+        <UndoRefusal title="This change cannot be undone now:" messages={messages} />
       ) : (
         <>
           <p>The undo reverses the whole change. It changes the records below. Nothing is saved until you confirm.</p>

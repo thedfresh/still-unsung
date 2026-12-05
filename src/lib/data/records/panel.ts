@@ -3,6 +3,7 @@ import { MODEL } from "@/lib/content-access";
 import { CITATION_ASPECTS, type PanelKind } from "@/lib/records/panel-aspects";
 import type { Choice, PanelData, PanelDraft } from "@/lib/records/edit-types";
 import { citationRows, externalIdRows, noteRows, referenceRows } from "@/lib/records/panel-rows";
+import { CHANGE_ITEM_SELECT, changeLinesOf } from "./change-lines";
 
 /**
  * What the shared panel of every record editor reads, for one record (`id` is its `entities` ID):
@@ -12,6 +13,9 @@ import { citationRows, externalIdRows, noteRows, referenceRows } from "@/lib/rec
  */
 
 const TABLE_OF: Record<PanelKind, string> = { work: MODEL.models.Work.table, person: MODEL.models.Person.table, band: MODEL.models.Band.table, place: MODEL.models.Place.table, source: MODEL.models.Source.table };
+
+/** The most recent changes a panel lists for one record. */
+export const CHANGES_SHOWN = 20;
 
 const byPosition = { orderBy: [{ position: "asc" as const }, { id: "asc" as const }], select: { id: true as const, name: true as const } };
 export const choices = (rows: Array<{ id: number; name: string }>): Choice[] => rows.map((row) => ({ id: row.id, label: row.name }));
@@ -35,8 +39,8 @@ function readFacts(db: PrismaClient, id: number, kind: PanelKind) {
     db.changesetItem.findMany({
       where: { tableName: TABLE_OF[kind], recordId: id, changeset: { status: "APPLIED" } },
       orderBy: { changesetId: "desc" },
-      take: 20,
-      select: { action: true, changesetId: true, changeset: { select: { summary: true, appliedAt: true } } },
+      take: CHANGES_SHOWN,
+      select: CHANGE_ITEM_SELECT,
     }),
   ]);
 }
@@ -52,12 +56,7 @@ export async function readPanel(db: PrismaClient, id: number, kind: PanelKind): 
       aspects: CITATION_ASPECTS[kind],
       oldAddresses: addresses.map((a) => a.path),
       backlinks: backlinks.map((b) => (b.fromGuidePage ? `Guide page: ${b.fromGuidePage.title}` : `Note: ${(b.fromNote?.body ?? "").slice(0, 80)}`)),
-      changes: items.map((i) => ({
-        changesetId: i.changesetId,
-        summary: i.changeset.summary,
-        when: i.changeset.appliedAt?.toISOString().slice(0, 10) ?? "",
-        action: i.action === "CREATE" ? "created" : i.action === "DELETE" ? "deleted" : "changed",
-      })),
+      changes: changeLinesOf(items, CHANGES_SHOWN).get(id) ?? [],
     },
   };
 }

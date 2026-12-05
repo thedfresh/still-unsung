@@ -13,7 +13,7 @@ import { editShowExtras } from "./test-objects";
 const HUNTER = { id: 99, label: "Robert Hunter" };
 const show = (facts: Partial<EditShowFacts> = {}, lineup: EditLineupEntry[] = []): ShowEditData => ({
   id: 1, rev: 4, title: "Show", year: 1980, month: 2, day: 4, dateAsWritten: null, place: null, placeNameId: null, billedAs: null, band: null, status: "TOOK_PLACE",
-  bill: [], lineup, lineupBands: [], instruments: [], sets: [], notes: [], setTypes: [], incompleteReasons: [], defaultWorkKindId: null, publicHref: null, legacy: null,
+  bill: [], lineup, lineupBands: [], instruments: [], sets: [], setTypes: [], incompleteReasons: [], defaultWorkKindId: null, publicHref: null, legacy: null,
   ...editShowExtras(facts),
 });
 const open = (data = show()) => draftOfData(data);

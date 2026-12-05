@@ -12,6 +12,7 @@ import { publicMarkOf } from "@/lib/data/visibility/filters";
 import { HUNTER_KEY } from "@/lib/people/hunter";
 import { JOIN } from "./review-queries";
 import { editNeighbours } from "./edit-neighbours";
+import { readPanels } from "./edit-panels";
 import type { Tx } from "@/lib/data/changes/rows";
 import { collectParts, rootKey } from "@/lib/data/compound/parts";
 
@@ -112,7 +113,7 @@ function factsOf(show: {
 
 /**
  * Everything the show editor shows, for one show: fields, bill, sets with their segments and
- * the show's notes (public and private). A fixed number of queries, whatever the number of
+ * the record panel of the show, each set and each segment (`readPanels`). A fixed number of queries, whatever the number of
  * segments. Returns null when the show does not exist. The caller has already checked the sign-in.
  */
 export async function getShowEditData(id: number, db: PrismaClient = getPrisma()): Promise<ShowEditData | null> {
@@ -140,7 +141,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     },
   });
   if (!show) return null;
-  const [sets, setTypes, reasons, attachments, showTypes, hunter, neighbours] = await Promise.all([
+  const [sets, setTypes, reasons, showTypes, hunter, neighbours] = await Promise.all([
     db.set.findMany({
       ...JOIN,
       where: { showId: id },
@@ -149,12 +150,6 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     }),
     db.setType.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true, displayName: true } }),
     db.incompleteReason.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
-    db.noteAttachment.findMany({
-      ...JOIN,
-      where: { entityId: id },
-      orderBy: { id: "asc" },
-      select: { id: true, note: { select: { id: true, rev: true, body: true, isPublic: true, _count: { select: { attachments: true } } } } },
-    }),
     db.showType.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
     db.person.findFirst({ where: { key: HUNTER_KEY }, select: { id: true, name: true } }),
     editNeighbours(db, id),
@@ -170,6 +165,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
   const workKinds = await db.workKind.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } });
   const instruments = await instrumentChoices(db);
   const bandRows = new Map([show.band, ...sets.map((set) => set.band)].flatMap((band) => (band ? [[band.id, band] as const] : [])));
+  const { panels, referenceKinds } = await readPanels(db, show.id, sets.map((set) => set.id), segments.map((row) => row.id));
   const lineups = await readLineups(db, { id: show.id, date: { dateYear: show.dateYear, dateMonth: show.dateMonth, dateDay: show.dateDay }, bands: [...bandRows.values()] }, sets.map((set) => set.id), instruments, segments.map((row) => row.id));
   return {
     id: show.id,
@@ -197,14 +193,8 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     lineupBands: lineups.bands,
     instruments,
     sets: buildSets(sets, withExtras, lineups),
-    notes: attachments.map((row) => ({
-      noteId: row.note.id,
-      noteRev: row.note.rev,
-      attachmentId: row.id,
-      body: row.note.body,
-      isPublic: row.note.isPublic,
-      alsoAttachedTo: row.note._count.attachments - 1,
-    })),
+    panels,
+    referenceKinds,
     setTypes: setTypes.map((type) => ({ id: type.id, label: type.displayName || type.name })),
     incompleteReasons: reasons.map((reason) => ({ id: reason.id, label: reason.name })),
     defaultWorkKindId: (workKinds.find((kind) => kind.name.toLowerCase() === "song") ?? workKinds[0])?.id ?? null,

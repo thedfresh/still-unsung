@@ -10,6 +10,7 @@ import { describeStaleness, draftOfData, editsOf, marksOf, staleSince, toggleCha
 import { buildChanges } from "@/lib/shows/draft-changes";
 import { fillSegmentValues } from "@/lib/shows/draft-details";
 import { fillLineup } from "@/lib/shows/draft-lineup";
+import { fillPanels } from "@/lib/shows/draft-panels";
 import { rebaseAfterSave } from "@/lib/shows/draft-rebase";
 import { fillShowFields } from "@/lib/shows/draft-show";
 import type { ShowEditData } from "@/lib/shows/edit-types";
@@ -62,7 +63,8 @@ function useOpened(show: ShowEditData, kept: unknown) {
     const stored = draftOfData(show);
     // A draft kept before the one date box opens with its other show facts filled from the stored show.
     // A draft kept before the opened row held every segment field opens with them filled the same way.
-    const fill = (doc: DraftDoc) => fillSegmentValues(fillShowFields(fillLineup(doc, stored), stored), stored);
+    // A draft kept before the record panels opens with the stored panels and its show notes in the show's panel.
+    const fill = (doc: DraftDoc) => fillPanels(fillSegmentValues(fillShowFields(fillLineup(doc, stored), stored), stored), stored);
     return { ...found, base: fill(found.base), work: fill(found.work) };
   });
   const [docs, setDocs] = useState<Docs>(() => start ?? { base: draftOfData(show), work: draftOfData(show) });
@@ -99,8 +101,8 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
   });
 
   const changes = useMemo(
-    () => buildChanges(docs.base, docs.work, show.setTypes, show.defaultWorkKindId, show.incompleteReasons, show.instruments),
-    [docs, show.setTypes, show.defaultWorkKindId, show.incompleteReasons, show.instruments],
+    () => buildChanges(docs.base, docs.work, show.setTypes, show.defaultWorkKindId, show.incompleteReasons, show.instruments, show.referenceKinds),
+    [docs, show.setTypes, show.defaultWorkKindId, show.incompleteReasons, show.instruments, show.referenceKinds],
   );
   const marks = useMemo(() => marksOf(changes), [changes]);
   const ticked = useMemo(() => new Set(changes.filter((c) => !unticked.has(c.key)).map((c) => c.key)), [changes, unticked]);

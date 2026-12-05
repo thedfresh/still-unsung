@@ -67,7 +67,6 @@ const makeShow = (attached: EditAttached[] = []): ShowEditData => ({
     { id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "First set", band: null, incompleteReasonId: null, lineup: [], segments: [segment(30, "a"), segment(31, "b", { attached }), segment(32, "c")] },
     { id: 21, rev: 1, position: 2, setTypeId: 2, setTypeName: "Second set", band: null, incompleteReasonId: null, lineup: [], segments: [segment(33, "a"), segment(34, "b")] },
   ],
-  notes: [],
   setTypes,
   incompleteReasons: [],
   publicHref: null,

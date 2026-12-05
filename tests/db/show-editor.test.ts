@@ -9,13 +9,17 @@ import { addUser } from "@/lib/data/users";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
-import { draftOfData, editsOf, type DraftDoc } from "@/lib/shows/draft";
+import { draftOfData, editsOf, toggleChange, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
+import { rebaseAfterSave } from "@/lib/shows/draft-rebase";
 import { patchValues, setSpeaker } from "@/lib/shows/draft-details";
 import { workVersions } from "@/lib/data/picker";
 import { addGuest, isAbsentAt, patchEntry, removeEntry, setAbsent, toggleAbsent } from "@/lib/shows/draft-lineup";
 import { removeVocal, setLead } from "@/lib/shows/draft-vocals";
-import { addBill, addNote, addSegment, addSet, patchSegment, removeNote } from "@/lib/shows/draft-ops";
+import { addBill, addSegment, addSet, patchSegment, patchSet } from "@/lib/shows/draft-ops";
+import { withPanel } from "@/lib/shows/draft-panels";
+import { addMention, addNote, patchMention, patchNote, removeMention, removeNote } from "@/lib/records/record-panel";
+import { dryRunUndo } from "@/lib/data/changes/undo";
 import { BLANK_SEGMENT, type ShowDraft } from "@/lib/shows/edit-edits";
 import { resetDatabase } from "../support/reset-database";
 import { showTypeId } from "../support/show-builder";
@@ -80,18 +84,179 @@ afterAll(async () => {
   await db.$disconnect();
 });
 
-describe("bill and notes", () => {
+describe("the record panel (notes and mentions)", () => {
+  const note = (key: string, body: string, publicMark = false) => (d: DraftDoc) => withPanel(d, key, (p, newKey) => addNote(p, newKey("note"), body, publicMark));
 
-  it("keeps a removed note that another record still uses", async () => {
-    await change((d) => addNote(d, "A shared remark.", false));
-    const note = (await load()).notes[0];
-    await db.noteAttachment.create({ data: { noteId: note.noteId, entityId: bandId } });
-    const shared = (await load()).notes[0];
-    expect(shared.alsoAttachedTo).toBe(1);
-    await change((d) => removeNote(d, `note-${shared.attachmentId}`));
-    expect((await load()).notes).toHaveLength(0);
-    expect(await db.note.count({ where: { id: note.noteId } })).toBe(1);
-    expect(await db.noteAttachment.count({ where: { noteId: note.noteId, entityId: bandId } })).toBe(1);
+  it("keeps a removed note that another record still uses, and names where else it is attached", async () => {
+    await change(note("show", "A shared remark."));
+    const stored = (await load()).panels.show.notes[0];
+    await db.noteAttachment.create({ data: { noteId: stored.noteId!, entityId: bandId } });
+    const shared = (await load()).panels.show.notes[0];
+    expect(shared.elsewhere).toEqual(['band "The Test Band"']);
+    await change((d) => withPanel(d, "show", (p) => removeNote(p, shared.key)));
+    expect((await load()).panels.show.notes).toHaveLength(0);
+    expect(await db.note.count({ where: { id: stored.noteId! } })).toBe(1);
+    expect(await db.noteAttachment.count({ where: { noteId: stored.noteId!, entityId: bandId } })).toBe(1);
+  });
+
+  it("adds notes to a set and a segment, public or private, in one save with the rest", async () => {
+    await change((d) => addSegment(addSet(d, 1), "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, workId }, "Test Song"));
+    const set = (await load()).sets[0];
+    const segment = set.segments[0];
+    const { set: changeset, show } = await change((d) => note(`seg-${segment.id}`, "On the song.", true)(note(`set-${set.id}`, "On the set.")(d)));
+    expect(changeset.items.filter((i) => i.tableName === "notes")).toHaveLength(2);
+    expect(show.panels[`set-${set.id}`].notes.map((n) => [n.body, n.publicMark])).toEqual([["On the set.", false]]);
+    expect(show.panels[`seg-${segment.id}`].notes.map((n) => [n.body, n.publicMark])).toEqual([["On the song.", true]]);
+    // The note save does not change the set's own row: the set's newest change is the save that made it.
+    expect(show.panels[`set-${set.id}`].facts.changes[0].changesetId).toBeLessThan(changeset.id);
+  });
+
+  it("adds, changes and removes a mention with its kind, record, who said it and how sure", async () => {
+    const person = await db.entity.create({ data: { kind: "PERSON" } });
+    await db.person.create({ data: { id: person.id, name: "Sam Speaker", key: "sam-speaker" } });
+    const kinds = (await load()).referenceKinds;
+    expect(kinds.length).toBeGreaterThan(1);
+    await change((d) =>
+      withPanel(d, "show", (p, newKey) => {
+        const key = newKey("ref");
+        return patchMention(addMention(p, key, kinds[0].id), key, { targetKind: "work", target: { id: workId, label: "Test Song" }, saidBy: { id: person.id, label: "Sam Speaker" }, certainty: "PROBABLE" });
+      }),
+    );
+    const stored = (await load()).panels.show.mentions[0];
+    expect(stored).toMatchObject({ referenceKindId: kinds[0].id, targetKind: "work", target: { id: workId }, saidBy: { id: person.id, label: "Sam Speaker" }, certainty: "PROBABLE" });
+    await change((d) => withPanel(d, "show", (p) => patchMention(p, stored.key, { referenceKindId: kinds[1].id, saidBy: null, certainty: "CONFIRMED" })));
+    const changed = (await load()).panels.show.mentions[0];
+    expect(changed).toMatchObject({ id: stored.id, referenceKindId: kinds[1].id, saidBy: null, certainty: "CONFIRMED" });
+    await change((d) => withPanel(d, "show", (p) => removeMention(p, changed.key)));
+    expect((await load()).panels.show.mentions).toHaveLength(0);
+    expect(await db.reference.count()).toBe(0);
+  });
+
+  it("refuses a mention with no record before the save", async () => {
+    const base = await open();
+    const work = withPanel(base, "show", (p, newKey) => addMention(p, newKey("ref"), 1));
+    const changes = buildChanges(base, work, await setTypes());
+    expect(changes.map((c) => c.error)).toEqual(["Pick the record it mentions."]);
+  });
+
+  /** A stored note on a record, with the body as given (stored bodies are not trimmed on write). */
+  const storeNote = async (entityId: number, body: string) => {
+    const created = await db.note.create({ data: { body } });
+    await db.noteAttachment.create({ data: { noteId: created.id, entityId } });
+    return created.id;
+  };
+
+  it("opens a show with stored notes and mentions on the show, a set and a row with no change", async () => {
+    await change((d) => addSegment(addSet(d, 1), "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, workId }, "Test Song"));
+    const set = (await load()).sets[0];
+    const segment = set.segments[0];
+    await storeNote(showId, "On the show.");
+    await storeNote(set.id, "  On the set, padded.  ");
+    await storeNote(segment.id, "On the song, ends with a newline.\n");
+    const kind = await db.referenceKind.findFirstOrThrow();
+    for (const fromId of [showId, set.id, segment.id]) {
+      const made = await db.entity.create({ data: { kind: "REFERENCE" } });
+      await db.reference.create({ data: { id: made.id, fromId, toId: workId, referenceKindId: kind.id } });
+    }
+    const data = await load();
+    const base = draftOfData(data);
+    expect(buildChanges(base, base, data.setTypes, null, [], data.instruments, data.referenceKinds)).toEqual([]);
+    expect(Object.values(data.panels).map((p) => [p.notes.length, p.mentions.length])).toEqual([[1, 1], [1, 1], [1, 1]]);
+  });
+
+  it("keeps a note shared by the show and a set while one record still has it, and deletes it with the last", async () => {
+    await change((d) => addSet(d, 1));
+    const set = (await load()).sets[0];
+    const noteId = await storeNote(showId, "Shared between two records.");
+    await db.noteAttachment.create({ data: { noteId, entityId: set.id } });
+    const data = await load();
+    expect(data.panels.show.notes[0].elsewhere).toHaveLength(1);
+    const base = draftOfData(data);
+    await save(base, withPanel(base, "show", (p) => removeNote(p, p.notes[0].key)));
+    expect(await db.note.count({ where: { id: noteId } })).toBe(1);
+    const again = await open();
+    await save(again, withPanel(again, `set-${set.id}`, (p) => removeNote(p, p.notes[0].key)));
+    expect(await db.note.count({ where: { id: noteId } })).toBe(0);
+  });
+
+  it("deletes a note that both panels remove in one save, so no note stays without an attachment", async () => {
+    await change((d) => addSet(d, 1));
+    const set = (await load()).sets[0];
+    const noteId = await storeNote(showId, "Removed from both.");
+    await db.noteAttachment.create({ data: { noteId, entityId: set.id } });
+    const base = await open();
+    const work = withPanel(withPanel(base, "show", (p) => removeNote(p, p.notes[0].key)), `set-${set.id}`, (p) => removeNote(p, p.notes[0].key));
+    await save(base, work);
+    expect(await db.note.count({ where: { id: noteId } })).toBe(0);
+    expect(await db.noteAttachment.count({ where: { noteId } })).toBe(0);
+  });
+
+  /** A note shared by the show and one new set. */
+  const sharedNote = async (body: string) => {
+    await change((d) => addSet(d, 1));
+    const set = (await load()).sets[0];
+    const noteId = await storeNote(showId, body);
+    await db.noteAttachment.create({ data: { noteId, entityId: set.id } });
+    return { set, noteId };
+  };
+
+  it("keeps the new text of a shared note after a save of only that change, then a save of all", async () => {
+    const { noteId } = await sharedNote("Billed as the band.");
+    const base = await open();
+    const work = withPanel({ ...base, show: { ...base.show, fields: { ...base.show.fields, billedAs: "Flyer name" } } }, "show", (p) => patchNote(p, p.notes[0].key, { body: "Billed as the quartet." }));
+    const data = await load();
+    const changes = buildChanges(base, work, data.setTypes, null, [], data.instruments, data.referenceKinds);
+    const noteChange = changes.find((c) => c.edits.some((e) => e.type === "Note"))!;
+    expect(changes.filter((c) => c.edits.some((e) => e.type === "Note"))).toHaveLength(1);
+    await save(base, work, [noteChange.key]);
+    const next = rebaseAfterSave(base, work, changes, new Set([noteChange.key]), await load())!;
+    const rest = buildChanges(next.base, next.work, data.setTypes, null, [], data.instruments, data.referenceKinds);
+    expect(rest.flatMap((c) => c.edits).some((e) => e.type === "Note")).toBe(false);
+    await save(next.base, next.work);
+    expect((await db.note.findUniqueOrThrow({ where: { id: noteId } })).body).toBe("Billed as the quartet.");
+  });
+
+  it("saves the two removals of a shared note together, so no note is left without an attachment", async () => {
+    const { set, noteId } = await sharedNote("Removed from both.");
+    const base = await open();
+    const work = withPanel(withPanel(base, "show", (p) => removeNote(p, p.notes[0].key)), `set-${set.id}`, (p) => removeNote(p, p.notes[0].key));
+    const data = await load();
+    const changes = buildChanges(base, work, data.setTypes, null, [], data.instruments, data.referenceKinds);
+    const ticked = toggleChange(changes, new Set(), changes[0].key, true);
+    expect([...ticked].sort()).toEqual(changes.map((c) => c.key).sort());
+    await save(base, work, [...ticked]);
+    expect(await db.note.count({ where: { id: noteId } })).toBe(0);
+  });
+
+  it("deletes a set and removes its shared note from the show in one save, with no orphan note", async () => {
+    const { set, noteId } = await sharedNote("On the show and the set.");
+    const base = await open();
+    const work = withPanel(patchSet(base, `set-${set.id}`, { removed: true }), "show", (p) => removeNote(p, p.notes[0].key));
+    await save(base, work);
+    expect(await db.set.count({ where: { id: set.id } })).toBe(0);
+    expect(await db.note.count({ where: { id: noteId } })).toBe(0);
+    expect(await db.noteAttachment.count()).toBe(0);
+  });
+
+  it("reads at most the newest 5 changes of each record, however many the show has", async () => {
+    for (let i = 1; i <= 7; i++) await change((d) => ({ ...d, show: { ...d.show, fields: { ...d.show.fields, billedAs: `Name ${i}` } } }));
+    const changes = (await load()).panels.show.facts.changes;
+    expect(changes).toHaveLength(5);
+    expect(changes.map((c) => c.changesetId)).toEqual([...changes.map((c) => c.changesetId)].sort((a, b) => b - a));
+  });
+
+  it("lists the outside links and the show's recent changes, which the one undo function can undo", async () => {
+    const system = await db.linkSystem.findFirstOrThrow();
+    await db.externalId.create({ data: { entityId: showId, linkSystemId: system.id, value: "ext-123" } });
+    const { set: changeset } = await change((d) => ({ ...d, show: { ...d.show, fields: { ...d.show.fields, billedAs: "Flyer name" } } }));
+    const panel = (await load()).panels.show;
+    expect(panel.facts.links).toEqual([{ system: system.name, value: "ext-123" }]);
+    expect(panel.facts.changes[0]).toMatchObject({ changesetId: changeset.id, action: "changed" });
+    expect((await dryRunUndo(admin, changeset.id)).messages).toEqual([]);
+    // A later change to the same record: the earlier one is refused, in words that name the later change.
+    const { set: later } = await change((d) => ({ ...d, show: { ...d.show, fields: { ...d.show.fields, billedAs: "Another name" } } }));
+    const refused = (await dryRunUndo(admin, changeset.id)).messages;
+    expect(refused.join(" ")).toContain(String(later.id));
   });
 });
 
@@ -310,7 +475,7 @@ describe("the MCP server and the editor", () => {
     work = addBill(work, { kind: "band", id: bandId }, "The Test Band", "OPENER", "POSSIBLE");
     work = addSegment(addSet(work, await typeId()), "set-new2", { kind: "end" }, { ...BLANK_SEGMENT, summary: "talk", workId }, null);
     work = addSegment(work, "set-new2", { kind: "end" }, { ...BLANK_SEGMENT, summary: "part" }, null);
-    work = addNote(work, "Remark.", true);
+    work = withPanel(work, "show", (p, newKey) => addNote(p, newKey("note"), "Remark.", true));
     const changes = buildChanges(base, work, await setTypes());
     const edits = editsOf(changes, new Set(changes.map((c) => c.key)));
     const preview = await previewChanges(agentActor(admin.id), { evidence: own, edits });

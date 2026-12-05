@@ -1,7 +1,8 @@
 import { publicMarkField } from "@/lib/data/visibility/filters";
 import type { Edit } from "@/lib/shows/edit-edits";
-import type { CitationRow, PanelDraft } from "./edit-types";
+import type { CitationRow, NoteRow, PanelDraft } from "./edit-types";
 import { orNull, rowEdits } from "./edit-values";
+import { noteStepEdits, noteText, type NoteStep } from "./note-edits";
 
 /**
  * The edits of the shared panel: notes, citations, outside IDs and references of one record
@@ -13,29 +14,15 @@ import { orNull, rowEdits } from "./edit-values";
 export const panelValues = (fields: PanelDraft["fields"]) => ({ pageText: orNull(fields.pageText), ...publicMarkField(fields.publicMark) });
 
 /** A note is attached by its own row. A note that no other record uses is deleted with its attachment. */
+const noteStep = (note: NoteRow): NoteStep => ({ key: note.key, noteId: note.id, noteRev: note.rev, attachmentId: note.attachmentId, body: note.body, publicMark: note.publicMark, removed: note.removed });
+
 function noteEdits(recordId: number, base: PanelDraft, draft: PanelDraft, problems: string[]): Edit[] {
   const baseOf = new Map(base.notes.map((note) => [note.key, note]));
-  const edits: Edit[] = [];
-  for (const note of draft.notes) {
+  return draft.notes.flatMap((note) => {
     const old = baseOf.get(note.key);
-    const body = note.body.trim();
-    if (!old) {
-      if (note.removed) continue;
-      if (body === "") problems.push("Write the note text.");
-      edits.push({ op: "create", type: "Note", ref: note.key, fields: { body, ...publicMarkField(note.publicMark) } });
-      edits.push({ op: "create", type: "NoteAttachment", fields: { noteId: { ref: note.key }, entityId: recordId } });
-    } else if (note.removed) {
-      edits.push({ op: "delete", type: "NoteAttachment", id: old.attachmentId as number });
-      if (old.alsoAttachedTo === 0) edits.push({ op: "delete", type: "Note", id: old.id as number, rev: old.rev });
-    } else {
-      if (body === "") problems.push("Write the note text.");
-      const fields: Record<string, unknown> = {};
-      if (body !== old.body) fields.body = body;
-      if (note.publicMark !== old.publicMark) Object.assign(fields, publicMarkField(note.publicMark));
-      if (Object.keys(fields).length > 0) edits.push({ op: "update", type: "Note", id: old.id as number, rev: old.rev, fields });
-    }
-  }
-  return edits;
+    if (!note.removed && noteText(note) === "") problems.push("Write the note text.");
+    return noteStepEdits(recordId, old && noteStep(old), noteStep(note), old?.alsoAttachedTo === 0);
+  });
 }
 
 const TARGET_FIELD = { source: "sourceId", recording: "recordingId", contributor: "contributorId" } as const;

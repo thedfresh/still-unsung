@@ -1,5 +1,6 @@
 /** What the show editor page reads, as plain values for the editor. Types only. */
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
+import type { DraftPanel, PanelFacts } from "@/lib/records/record-panel";
 import type { LegacyPart } from "./legacy-view";
 
 export interface EditChoice {
@@ -149,15 +150,9 @@ export interface EditBillEntry {
   actHref: string | null;
 }
 
-export interface EditNote {
-  /** The note and its link to this show. */
-  noteId: number;
-  noteRev: number;
-  attachmentId: number;
-  body: string;
-  isPublic: boolean;
-  /** How many other records the note is attached to. */
-  alsoAttachedTo: number;
+/** The record panel of the show, a set or a segment: what the draft edits, and what it only shows. */
+export interface EditPanel extends DraftPanel {
+  facts: PanelFacts;
 }
 
 export interface EditPlace {
@@ -217,7 +212,10 @@ export interface ShowEditData {
   /** The instruments a lineup entry can pick. */
   instruments: EditChoice[];
   sets: EditSet[];
-  notes: EditNote[];
+  /** The record panel of the show (`show`), of each set (`set-<id>`) and of each segment (`seg-<id>`). */
+  panels: Record<string, EditPanel>;
+  /** The kinds a mention can have ("mentions", "quotes"…). */
+  referenceKinds: EditChoice[];
   setTypes: EditChoice[];
   incompleteReasons: EditChoice[];
   /** The kind a new work starts with: "Song" when the list has it, else the first kind. */

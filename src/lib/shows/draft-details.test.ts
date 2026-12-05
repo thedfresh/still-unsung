@@ -18,7 +18,7 @@ const segment = (over: Partial<EditSegment> = {}): EditSegment => ({
 });
 const show = (over: Partial<EditSegment> = {}): ShowEditData => ({
   id: 1, rev: 1, title: "Show", year: 1980, month: 1, day: 2, dateAsWritten: null, place: null, placeNameId: null, billedAs: null, band: null, status: "TOOK_PLACE",
-  bill: [], lineup: [], lineupBands: [], instruments: [], notes: [], setTypes: [{ id: 1, label: "Set" }], incompleteReasons: [], defaultWorkKindId: 1, publicHref: null, legacy: null,
+  bill: [], lineup: [], lineupBands: [], instruments: [], setTypes: [{ id: 1, label: "Set" }], incompleteReasons: [], defaultWorkKindId: 1, publicHref: null, legacy: null,
   ...editShowExtras(),
   sets: [{ id: 10, rev: 1, position: 1, setTypeId: 1, setTypeName: "Set", band: null, incompleteReasonId: null, lineup: [], segments: [segment(over)] }],
 });

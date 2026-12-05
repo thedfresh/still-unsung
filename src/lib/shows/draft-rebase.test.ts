@@ -15,7 +15,7 @@ const show = (seg: Partial<EditSegment> = {}, lineup: ShowEditData["lineup"] = [
   id: 1, rev: 1, title: "Show", year: 1980, month: 1, day: 2, dateAsWritten: null, place: null, placeNameId: null, billedAs: null, band: null, status: "TOOK_PLACE",
   bill: [], lineup, lineupBands: [], instruments: [],
   sets: [{ id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "Set", band: null, incompleteReasonId: null, lineup: [], segments: [{ ...segment, ...seg }] }],
-  notes: [], setTypes: [{ id: 1, label: "Set" }], incompleteReasons: [], defaultWorkKindId: null, publicHref: null, legacy: null,
+  setTypes: [{ id: 1, label: "Set" }], incompleteReasons: [], defaultWorkKindId: null, publicHref: null, legacy: null,
   ...editShowExtras(),
 });
 const guest = (id: number, personId: number, personName: string) => ({ id, rev: 1, personId, personName, absent: false, sings: false, certainty: "CONFIRMED", instruments: [] });

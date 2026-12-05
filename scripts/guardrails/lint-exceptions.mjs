@@ -3,7 +3,6 @@
 export const EXCEPTIONS = {
   visibility: [
     "src/app/admin/save-action.ts", // the changeset's own "listed in recent changes" mark, not a record's
-    "src/components/admin/show-editor/notes-section.tsx", // the editor sets a note's public flag
     "src/components/admin/show-review/parts.tsx", // the admin review marks a private note
     "src/lib/changes/labels.ts", // the admin readout marks a private note in its label
     "src/lib/changes/preview-format.ts", // the changeset's own "listed in recent changes" mark
@@ -16,15 +15,11 @@ export const EXCEPTIONS = {
     "src/lib/data/changes/undo.ts", // the changeset's own "listed in recent changes" mark
     "src/lib/data/changes/write-edits.ts", // the one writer stores the flag on the entities row
     "src/lib/data/records.ts", // the agent's get_record returns the stored flag as a field
-    "src/lib/data/shows/edit.ts", // the show editor reads a note's and a show's stored flag
+    "src/lib/data/shows/edit.ts", // the show editor reads a show's stored flag
     "src/lib/data/shows/list.ts", // the admin show list links the public page of a public show
     "src/lib/data/shows/review-map.ts", // the admin review reads a note's stored flag
     "src/lib/data/shows/review-types.ts", // the admin review's type of a note's stored flag
     "src/lib/mcp/server.ts", // the changeset's own "listed in recent changes" mark
-    "src/lib/shows/draft-changes.ts", // the show draft words a note's flag as Public or Private
-    "src/lib/shows/draft-ops.ts", // the show draft sets a note's flag
-    "src/lib/shows/draft.ts", // the show draft holds a note's flag
-    "src/lib/shows/edit-types.ts", // the show editor's type of a note's flag
     "src/lib/validation/content.ts", // the edit checks declare the flag as a field of every record
   ],
   stats: [],
