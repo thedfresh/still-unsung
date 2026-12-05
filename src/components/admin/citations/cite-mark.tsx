@@ -6,8 +6,8 @@ import { citationLine, citationsOf, factOf } from "@/lib/citations/cite";
 import { CiteForm, type CiteProps } from "./cite-form";
 
 interface Props extends Omit<CiteProps, "aspects"> {
-  /** The fact the mark cites. */
-  aspect: string;
+  /** The fact the mark cites; null is the whole record (a mention's mark, HSA-358). */
+  aspect: string | null;
   /** Words that tell two marks of the same fact apart: "the bill", "billed as". */
   context?: string;
 }

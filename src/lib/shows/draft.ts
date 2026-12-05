@@ -26,7 +26,8 @@ export interface DraftShow {
   eventKindLabel: string | null;
 }
 
-export interface DraftBillEntry {
+/** A bill row of the draft. Its page text and public mark (HSA-358) are in the record footer of its ⋯ panel. */
+export interface DraftBillEntry extends Partial<PanelFields> {
   /** `bill-<id>` for a stored entry, `bill-new<n>` for a new one. */
   key: string;
   id: number | null;
@@ -130,6 +131,8 @@ export function draftOfData(data: ShowEditData): DraftDoc {
       act: null,
       actName: entry.actName,
       actHref: entry.actHref,
+      pageText: entry.pageText,
+      publicMark: entry.publicMark,
       removed: false,
     })),
     lineup: draftOfLineup(data.lineup),

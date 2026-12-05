@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { markClass, MarkWord } from "@/components/admin/drafts/marks";
-import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
+import { IconRemove } from "@/components/admin/ui/icon-remove";
+import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, ROW_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { MarkdownBody } from "@/components/ui/markdown-body";
-import { addNote, patchNote, removeNote, type PanelNote } from "@/lib/records/record-panel";
+import { addNote, attachNote, isAttaching, NOTE_SEARCH_MIN, patchNote, removeNote, type FoundNote, type PanelNote } from "@/lib/records/record-panel";
 import type { RecordPanelProps } from "./record-panel";
 
 const BUTTON = BUTTON_CLASS.secondary;
@@ -32,7 +33,14 @@ function NoteCard({ note, index, props }: { note: PanelNote; index: number; prop
     <li className={`${ROW_CLASS} ${markClass(mark)} flex flex-col gap-2`}>
       <MarkWord kind={mark} />
       {note.elsewhere.length > 0 ? <p>This note is also attached to {note.elsewhere.join("; ")}. An edit changes it there too.</p> : null}
-      {note.removed ? (
+      {isAttaching(note) && !note.removed ? (
+        // A stored note attached in the draft: its text is edited where it is stored, once the attachment saves.
+        <>
+          <p className="whitespace-pre-wrap">{note.body}</p>
+          <p className={HINT_CLASS}>Attached from elsewhere when you save. {note.publicMark ? "Public." : "Private."}</p>
+          <IconRemove words={`Remove ${title}`} disabled={pending} className="self-start" onClick={() => update((p) => removeNote(p, note.key))} />
+        </>
+      ) : note.removed ? (
         <>
           <p className="whitespace-pre-wrap">{note.body}</p>
           <button type="button" disabled={pending} className={`${BUTTON} self-start`} onClick={() => update((p) => removeNote(p, note.key, false))}>
@@ -57,9 +65,7 @@ function NoteCard({ note, index, props }: { note: PanelNote; index: number; prop
             <button type="button" className={BUTTON} aria-pressed={preview} onClick={() => setPreview(!preview)}>
               {preview ? `Write ${title}` : `Preview ${title}`}
             </button>
-            <button type="button" disabled={pending} className={BUTTON} onClick={() => update((p) => removeNote(p, note.key))}>
-              Remove {title}
-            </button>
+            <IconRemove words={`Remove ${title}`} disabled={pending} onClick={() => update((p) => removeNote(p, note.key))} />
           </div>
         </>
       )}
@@ -79,9 +85,82 @@ export function PanelNotes(props: RecordPanelProps & { panel: NonNullable<Record
           <NoteCard key={note.key} note={note} index={index} props={props} />
         ))}
       </ul>
-      <button type="button" disabled={pending} className={`${BUTTON} self-start`} onClick={() => update((p, newKey) => addNote(p, newKey("note"), "", false))}>
-        Add a note to {name}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={pending} className={BUTTON} onClick={() => update((p, newKey) => addNote(p, newKey("note"), "", false))}>
+          Add a note to {name}
+        </button>
+      </div>
+      {props.findNotes ? <AttachNote {...props} findNotes={props.findNotes} panel={panel} /> : null}
+    </div>
+  );
+}
+
+/**
+ * "+ Attach a note from elsewhere" (HSA-358): find a stored note by its text, at most a few at a
+ * time, and attach it to the record. The search runs on a click, so typing sends no request.
+ */
+function AttachNote({ panel, name, update, pending, findNotes }: RecordPanelProps & { panel: NonNullable<RecordPanelProps["panel"]>; findNotes: NonNullable<RecordPanelProps["findNotes"]> }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<FoundNote[] | string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!open) {
+    return (
+      <button type="button" disabled={pending} className={`${TEXT_BUTTON_CLASS} self-start`} aria-label={`Attach a note from elsewhere to ${name}`} onClick={() => setOpen(true)}>
+        + Attach a note from elsewhere
       </button>
+    );
+  }
+  const search = async () => {
+    setBusy(true);
+    setFound(await findNotes(q));
+    setBusy(false);
+  };
+  const here = new Set(panel.notes.filter((n) => !n.removed).map((n) => n.noteId));
+  return (
+    <div role="group" aria-label={`Attach a note from elsewhere to ${name}`} className="flex flex-col gap-2 rounded-card border border-line p-3">
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void search();
+        }}
+      >
+        <label className={FIELD_CLASS}>
+          Text in the note
+          <input value={q} onChange={(e) => setQ(e.target.value)} className={INPUT_CLASS} />
+        </label>
+        <button type="submit" disabled={busy || q.trim().length < NOTE_SEARCH_MIN} className={BUTTON}>
+          Find notes
+        </button>
+        <button type="button" className={BUTTON} onClick={() => setOpen(false)}>
+          Close the note search
+        </button>
+      </form>
+      {typeof found === "string" ? <p className="text-danger">{found}</p> : null}
+      {Array.isArray(found) ? (
+        found.length === 0 ? (
+          <p>No note holds that text.</p>
+        ) : (
+          <ul aria-label="Notes found" className="flex flex-col gap-2">
+            {found.map((note) => (
+              <li key={note.noteId} className={`${ROW_CLASS} flex flex-col gap-1`}>
+                <p className="line-clamp-3 whitespace-pre-wrap">{note.body}</p>
+                <p className={HINT_CLASS}>
+                  {note.publicMark ? "Public" : "Private"}. {note.attachedTo.length > 0 ? `Attached to ${note.attachedTo.join("; ")}.` : "Attached to no record."}
+                </p>
+                {here.has(note.noteId) ? (
+                  <p className={HINT_CLASS}>Already on {name}.</p>
+                ) : (
+                  <button type="button" disabled={pending} className={`${BUTTON} self-start`} onClick={() => update((p, newKey) => attachNote(p, newKey("note"), note))}>
+                    Attach note {note.noteId} to {name}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )
+      ) : null}
     </div>
   );
 }

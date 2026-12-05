@@ -2,6 +2,8 @@ import { deliveryWords } from "@/lib/data/wording/review";
 import { newKey, type Change, type DraftDoc, type DraftSegment } from "./draft";
 import { rowRemoval } from "./draft-panels";
 import { diffLines, word } from "./draft-words";
+import { pageUpdate } from "./draft-entry-page";
+import type { PanelFields } from "@/lib/records/edit-types";
 import type { EditChoice, EditVocal } from "./edit-types";
 
 /**
@@ -17,7 +19,8 @@ export const VOCAL_ROLES = [
   ["BACKING", "Backing"],
 ] as const;
 
-export interface DraftVocal {
+/** A singer entry of the draft. Its page text and public mark (HSA-358) are in the record footer of its ⋯ panel. */
+export interface DraftVocal extends Partial<PanelFields> {
   /** `vo-<id>` for a stored entry, `vo-new<n>` for a new one. */
   key: string;
   id: number | null;
@@ -49,6 +52,8 @@ export const draftOfVocals = (entries: EditVocal[]): DraftVocal[] =>
     delivery: entry.delivery,
     passage: entry.passage,
     scopeNote: entry.scopeNote,
+    pageText: entry.pageText,
+    publicMark: entry.publicMark,
     removed: false,
   }));
 
@@ -213,10 +218,12 @@ export function vocalChanges(base: DraftDoc, work: DraftDoc, placeOf: SegmentPla
         continue;
       }
       const [before, after] = [storedFields(old), storedFields(vocal)];
-      const fields = Object.fromEntries(Object.entries(after).filter(([field, value]) => value !== before[field as keyof typeof before]));
+      // The page text and public mark of the entry's record footer (HSA-358) save in the same update.
+      const page = pageUpdate(old, vocal);
+      const fields = { ...Object.fromEntries(Object.entries(after).filter(([field, value]) => value !== before[field as keyof typeof before])), ...page.fields };
       if (Object.keys(fields).length === 0) continue;
       const was = lineRows(old);
-      const lines = diffLines(lineRows(vocal).map(([field, value], i) => [field, was[i][1], value]));
+      const lines = [...diffLines(lineRows(vocal).map(([field, value], i) => [field, was[i][1], value])), ...page.lines];
       out.push({ key: vocal.key, kind: "changed", title, lines, edits: [{ op: "update", type: "VocalEntry", id: vocal.id, rev: old.rev, fields }], needs: [] });
     }
   }

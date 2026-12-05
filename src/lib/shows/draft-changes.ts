@@ -8,6 +8,7 @@ import { vocalChanges } from "./draft-vocals";
 import { positionsOf } from "./draft-positions";
 import { setChanges } from "./draft-segments";
 import { diffLines, word } from "./draft-words";
+import { pageUpdate } from "./draft-entry-page";
 import type { Edit } from "./edit-edits";
 import type { EditChoice, EditLineupBand } from "./edit-types";
 
@@ -60,17 +61,22 @@ function billChanges(base: DraftDoc, work: DraftDoc): Change[] {
       continue;
     }
     if (!old) continue;
-    const fields: Record<string, unknown> = {};
+    // The page text and public mark of the row's record footer (HSA-358) save in the same update.
+    const page = pageUpdate(old, entry);
+    const fields: Record<string, unknown> = { ...page.fields };
     if (entry.role !== old.role) fields.role = entry.role;
     if (entry.certainty !== old.certainty) fields.certainty = entry.certainty;
     const position = positions.get(entry.key)!;
     if (position !== old.position) fields.position = position;
     if (Object.keys(fields).length === 0) continue;
-    const lines = diffLines([
-      ["Role", word(old.role), word(entry.role)],
-      ["Certainty", word(old.certainty), word(entry.certainty)],
-      ["Place on the bill", String(baseIndex.get(entry.key)), String(index.get(entry.key))],
-    ]);
+    const lines = [
+      ...diffLines([
+        ["Role", word(old.role), word(entry.role)],
+        ["Certainty", word(old.certainty), word(entry.certainty)],
+        ["Place on the bill", String(baseIndex.get(entry.key)), String(index.get(entry.key))],
+      ]),
+      ...page.lines,
+    ];
     out.push({ key: entry.key, kind: "changed", title, lines, edits: [{ op: "update", type: "BillEntry", id: entry.id, rev: old.rev, fields }], needs: [] });
   }
   return out;

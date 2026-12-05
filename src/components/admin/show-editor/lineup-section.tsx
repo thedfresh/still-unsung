@@ -4,7 +4,8 @@ import { useState } from "react";
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { RecordLink } from "@/components/admin/ui/components";
-import { COMPACT_CHOICE_CLASS, REMOVE_BUTTON_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { IconRemove } from "@/components/admin/ui/icon-remove";
+import { COMPACT_CHOICE_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { isNewPerson, newPersonNamed } from "@/lib/people/new-person";
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
 import { instrumentsAbove } from "@/lib/shows/draft-inherited";
@@ -52,15 +53,6 @@ type Noun = "show" | "set" | "song";
 
 /** The words of the present/absent button: "Not at this show", "Back on this song". */
 const absentWords = (noun: Noun, absent: boolean) => `${absent ? "Back" : "Not"} ${noun === "song" ? "on" : "at"} this ${noun}`;
-
-/** A × button: the full words are its accessible name and its tooltip. */
-function IconRemove({ words, disabled, onClick }: { words: string; disabled: boolean; onClick: () => void }) {
-  return (
-    <button type="button" disabled={disabled} className={REMOVE_BUTTON_CLASS} aria-label={words} title={words} onClick={onClick}>
-      <span aria-hidden="true">×</span>
-    </button>
-  );
-}
 
 /** One line of a lineup: a list item whose controls wrap at narrow widths. */
 const LINE = "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small";

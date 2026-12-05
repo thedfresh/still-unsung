@@ -10,6 +10,7 @@ import { describeStaleness, draftOfData, editsOf, marksOf, staleSince, toggleCha
 import { buildChanges } from "@/lib/shows/draft-changes";
 import { fillSegmentValues, fillSetFields } from "@/lib/shows/draft-details";
 import { fillLineup } from "@/lib/shows/draft-lineup";
+import { fillEntryPages } from "@/lib/shows/draft-entry-page";
 import { fillPanels } from "@/lib/shows/draft-panels";
 import { rebaseAfterSave } from "@/lib/shows/draft-rebase";
 import { fillShowFields } from "@/lib/shows/draft-show";
@@ -65,7 +66,8 @@ function useOpened(show: ShowEditData, kept: unknown) {
     // A draft kept before the opened row held every segment field opens with them filled the same way.
     // A draft kept before the record panels opens with the stored panels and its show notes in the show's panel.
     // A draft kept before a set held its page text and public mark opens with the stored ones.
-    const fill = (doc: DraftDoc) => fillPanels(fillSetFields(fillSegmentValues(fillShowFields(fillLineup(doc, stored), stored), stored), stored), stored);
+    // A draft kept before the entries held their page text and public mark (HSA-358) opens with the stored ones.
+    const fill = (doc: DraftDoc) => fillPanels(fillEntryPages(fillSetFields(fillSegmentValues(fillShowFields(fillLineup(doc, stored), stored), stored), stored), stored), stored);
     return { ...found, base: fill(found.base), work: fill(found.work) };
   });
   const [docs, setDocs] = useState<Docs>(() => start ?? { base: draftOfData(show), work: draftOfData(show) });

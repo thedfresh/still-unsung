@@ -33,7 +33,7 @@ export const SEGMENT_SELECT = {
   portion: { orderBy: { position: "asc" }, select: { id: true, rev: true, passage: { select: { label: true } } } },
   appearances: { orderBy: { id: "asc" }, select: { id: true, rev: true, passage: { select: { label: true } } } },
   renditions: { orderBy: { id: "asc" }, select: { id: true, rev: true, description: true, passage: { select: { label: true } } } },
-  vocals: { orderBy: { id: "asc" }, select: { id: true, rev: true, role: true, delivery: true, passageId: true, scopeNote: true, passage: { select: { label: true } }, personId: true, person: { select: { name: true } } } },
+  vocals: { orderBy: { id: "asc" }, select: { id: true, rev: true, role: true, delivery: true, passageId: true, scopeNote: true, passage: { select: { label: true } }, personId: true, person: { select: { name: true } }, entity: { select: PANEL_ENTITY_SELECT } } },
   variants: { orderBy: { id: "asc" }, select: { id: true, rev: true } },
   entity: { select: PANEL_ENTITY_SELECT },
 } as const;
@@ -72,7 +72,7 @@ export type SegmentRow = {
   portion: Array<{ id: number; rev: number; passage: { label: string } }>;
   appearances: Array<{ id: number; rev: number; passage: { label: string } }>;
   renditions: Array<{ id: number; rev: number; description: string | null; passage: { label: string } | null }>;
-  vocals: Array<{ id: number; rev: number; role: string; delivery: string | null; passageId: number | null; scopeNote: string | null; passage?: { label: string } | null; personId: number | null; person: { name: string } | null }>;
+  vocals: Array<{ id: number; rev: number; role: string; delivery: string | null; passageId: number | null; scopeNote: string | null; passage?: { label: string } | null; personId: number | null; person: { name: string } | null; entity?: Parameters<typeof panelFieldsOf>[0] }>;
   variants: Array<{ id: number; rev: number }>;
   /** The segment's own `entities` row: its public mark and page text. */
   entity: Parameters<typeof panelFieldsOf>[0];
@@ -92,6 +92,8 @@ const vocalOf = (v: VocalRow): EditVocal => ({
   delivery: v.delivery,
   passage: v.passageId === null ? null : { id: v.passageId, label: v.passage?.label ?? `Passage ${String(v.passageId)}` },
   scopeNote: v.scopeNote,
+  // The entry's own page text and public mark (HSA-358), for its record footer.
+  ...(v.entity ? panelFieldsOf(v.entity) : {}),
 });
 
 const named = (row: Named): EditChoice | null => (row ? { id: row.id, label: row.name } : null);
