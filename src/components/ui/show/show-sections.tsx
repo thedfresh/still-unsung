@@ -25,7 +25,7 @@ export function StageTalk({ entries }: { entries: StageTalkEntry[] }) {
             <span className="font-semibold text-ink">{entry.lead}</span>
             {entry.interview && <span className="text-small text-body"> ({entry.interview})</span>}{" "}
             {entry.text &&
-              (entry.isWords ? <span className="whitespace-pre-line break-words font-serif italic">{`“${entry.text}”`}</span> : entry.text)}
+              (entry.isWords ? <span className="whitespace-pre-line break-words italic">{`“${entry.text}”`}</span> : entry.text)}
           </li>
         ))}
       </ol>

@@ -523,6 +523,10 @@ browser smoke rows for the band, person, place and song pages load it.
 | 4.0-g | The menu and the sitemap read the same check (`pagesWithContent`). | `tests/db/menu.test.ts` → "is the one check that the menu and the sitemap read" | db |
 | 4.0-h | A link to a record type whose page is not built is plain text: `pathFor` gives null. | `src/lib/data/addresses/paths.test.ts` → "gives no link for a type whose page is not built, or a record with no slug" | unit |
 | 4.0-i | The "Edit" link is not in a public page's server HTML; an admin sees it after load, linking to the record's editor (HSA-44). | `tests/e2e/public-edit-link.spec.ts` → "is not in the server HTML, and an admin sees it after load" | e2e |
+| 4.0-j | Every band theme has bg, bar, bar2, border, ink and sing; ink and sing reach 4.5:1 and bar, bar2 and border 3:1, with bg and with white (HSA-377). | `src/app/band-colors.test.ts` → "gives %s every color with enough contrast" | unit |
+| 4.0-k | No file in `src/` uses the default serif utility; headings use `font-display` only (HSA-377). | `src/app/band-colors.test.ts` → "is never used through the default serif utility in src/" | unit |
+| 4.0-l | The heading serif loads from the app's own origin, at 1440 px and 390 px (HSA-377). | `tests/e2e/public-theme.spec.ts` → "loads the heading serif from the app's own origin at ${width} px" | e2e |
+| 4.0-m | Stage talk and words as heard render in the sans (HSA-377). | `tests/e2e/public-theme.spec.ts` → "stage talk and words as heard are in the sans at ${width} px" | e2e |
 
 ## 4.1 Work editor (HSA-312)
 
