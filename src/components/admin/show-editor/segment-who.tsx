@@ -6,10 +6,11 @@ import { TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { DraftSegment } from "@/lib/shows/draft";
 import { inheritedAt } from "@/lib/shows/draft-inherited";
 import { entriesAt, toggleAbsent } from "@/lib/shows/draft-lineup";
-import { addVocal, leadOf, removeVocal, setLead, setVocalRole, VOCAL_ROLES } from "@/lib/shows/draft-vocals";
+import { addVocal, leadOf, removeVocal, setLead, setVocalRole, VOCAL_ROLES, type DraftVocal } from "@/lib/shows/draft-vocals";
 import { InlineChoice } from "./choice-select";
 import { Cite } from "./cite";
 import { markClass, MarkWord, useEditor } from "./editor-context";
+import { EntryMenu } from "./entry-menu";
 import { EntryCite, GuestCard, GuestPicker } from "./lineup-section";
 
 /** A small heading inside a band, with what follows it on its line (a cite mark). */
@@ -58,8 +59,23 @@ function FromTheShow({ setKey, segment, name }: { setKey: string; segment: Draft
   );
 }
 
+/**
+ * The cite mark and the entry menu of one stored singer entry (HSA-352). The mark cites who sang
+ * (`SEGMENT_VOCALS`) on the entry's own record, as a lineup entry's does (HSA-346).
+ */
+function VocalMarks({ vocal, where }: { vocal: DraftVocal; where: string }) {
+  if (vocal.id === null || vocal.removed) return null;
+  const name = `${vocal.personLabel ?? "Singer not known"}, ${vocal.role.toLowerCase()} on ${where}`;
+  return (
+    <>
+      <Cite recordKey={vocal.key} name={name} aspect="SEGMENT_VOCALS" />
+      <EntryMenu entry={vocal} name={name} />
+    </>
+  );
+}
+
 /** Other vocal entries of the whole song: harmony, backing, and any lead after the first. */
-function OtherVocals({ segment }: { segment: DraftSegment }) {
+function OtherVocals({ segment, name }: { segment: DraftSegment; name: string }) {
   const { update, marks, pending } = useEditor();
   const lead = leadOf(segment);
   const others = (segment.vocals ?? []).filter((vocal) => vocal.key !== lead?.key);
@@ -79,6 +95,7 @@ function OtherVocals({ segment }: { segment: DraftSegment }) {
               </button>
             ) : (
               <>
+                <VocalMarks vocal={vocal} where={name} />
                 <InlineChoice label={`Role of ${who}`} options={[["LEAD", "Lead"], ...VOCAL_ROLES]} value={vocal.role} onChange={(role) => update((d) => setVocalRole(d, segment.key, vocal.key, role))} />
                 <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => removeVocal(d, segment.key, vocal.key))}>
                   Remove {who} from the vocals
@@ -93,7 +110,7 @@ function OtherVocals({ segment }: { segment: DraftSegment }) {
 }
 
 /** The lead vocal (blank: the work's default singer), and a person to add as harmony or backing. */
-function Vocals({ segment, cite }: { segment: DraftSegment; cite: ReactNode }) {
+function Vocals({ segment, name, cite }: { segment: DraftSegment; name: string; cite: ReactNode }) {
   const { update, doc, fail } = useEditor();
   const [role, setRole] = useState<string>("HARMONY");
   const lead = leadOf(segment);
@@ -109,8 +126,15 @@ function Vocals({ segment, cite }: { segment: DraftSegment; cite: ReactNode }) {
         compact
         onChange={(choice) => update((d) => setLead(d, segment.key, choice ? { id: choice.id, label: choice.label } : null))}
       />
+      {/* The stored lead entry's own line: its cite mark and its entry menu (HSA-352). */}
+      {lead && lead.id !== null ? (
+        <div className={ITEM}>
+          <span>Lead vocal entry: {lead.personLabel ?? "Singer not known"}</span>
+          <VocalMarks vocal={lead} where={name} />
+        </div>
+      ) : null}
       <SubHeading>Harmony and backing</SubHeading>
-      <OtherVocals segment={segment} />
+      <OtherVocals segment={segment} name={name} />
       <div className={ITEM}>
         <InlineChoice label="Add the next person as" options={VOCAL_ROLES} value={role} onChange={setRole} />
         <RecordPicker
@@ -152,7 +176,7 @@ export function SegmentWho({ setKey, segment, name }: { setKey: string; segment:
         ))}
       </ul>
       <GuestPicker level={level} noun="song" compact />
-      <Vocals segment={segment} cite={<Cite recordKey={segment.key} name={name} aspect="SEGMENT_VOCALS" />} />
+      <Vocals segment={segment} name={name} cite={<Cite recordKey={segment.key} name={name} aspect="SEGMENT_VOCALS" />} />
     </section>
   );
 }

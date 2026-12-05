@@ -5,7 +5,7 @@ import { newKey } from "@/lib/shows/draft";
 import { breakBefore, canBreakBefore, canStep, liveSets, moveToNewSet, nextSetTypeId, relocate, setOfRow, stepRow } from "@/lib/shows/draft-moves";
 import { addBlankRow, chooseTalk } from "@/lib/shows/draft-rows";
 import { ROW_CONTROL, useEditor } from "./editor-context";
-import { RowMenu, type MenuItem } from "./row-menu";
+import { MoreMenu, type MenuItem } from "./row-menu";
 import { useRowTools } from "./row-tools";
 
 /**
@@ -96,9 +96,7 @@ export function RowTail({ segment, setKey, name, onDetails, onCite }: { segment:
       <button type="button" className={ROW_CONTROL} disabled={pending} aria-label={`Delete ${name}`} onClick={() => tools.remove([segment.key], segment.key)}>
         <span aria-hidden="true">×</span>
       </button>
-      <RowMenu label={`More for ${name}`} items={items} disabled={pending} buttonClass={ROW_CONTROL}>
-        <span aria-hidden="true">⋯</span>
-      </RowMenu>
+      <MoreMenu name={name} items={items} disabled={pending} />
     </>
   );
 }

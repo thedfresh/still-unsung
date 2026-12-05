@@ -1,6 +1,6 @@
 import { newKey, type Change, type DraftDoc, type DraftSegment } from "./draft";
+import { rowRemoval } from "./draft-panels";
 import { diffLines, word } from "./draft-words";
-import type { Edit } from "./edit-edits";
 import type { EditVocal } from "./edit-types";
 
 /**
@@ -85,7 +85,6 @@ export function setLead(doc: DraftDoc, segmentKey: string, person: { id: number;
 
 const ROLE_WORDS: Record<string, string> = { LEAD: "Lead vocal", HARMONY: "Harmony", BACKING: "Backing" };
 const nameOf = (vocal: DraftVocal) => vocal.personLabel ?? "Singer not known";
-const changeHead = (key: string, kind: Change["kind"], title: string) => ({ key, kind, title, needs: [] as string[] });
 
 /** Where a segment's entries save: its number, and the change a new segment needs first. Null: its entries do not save. */
 export type SegmentPlace = (segment: DraftSegment) => { number: string; needs: string[] } | null;
@@ -115,8 +114,8 @@ export function vocalChanges(base: DraftDoc, work: DraftDoc, placeOf: SegmentPla
       }
       if (!old) continue;
       if (vocal.removed) {
-        const drop: Edit = { op: "delete", type: "VocalEntry", id: vocal.id, rev: old.rev };
-        out.push({ ...changeHead(vocal.key, "removed", title), lines: [{ field: "Person", before: nameOf(old), after: null }], edits: [drop] });
+        // The entry's citations, notes and mentions go with it (HSA-352).
+        out.push(rowRemoval(base, vocal.key, title, { field: "Person", before: nameOf(old), after: null }, { type: "VocalEntry", id: vocal.id, rev: old.rev }));
         continue;
       }
       const fields: Record<string, unknown> = {};

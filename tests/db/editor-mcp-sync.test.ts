@@ -2,8 +2,12 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
 import { getPrisma } from "@/lib/db";
 import { getShowEditData } from "@/lib/data/shows/edit";
-import { draftOfData } from "@/lib/shows/draft";
+import { addMention, addNote, patchMention, patchNote, removeMention, removeNote } from "@/lib/records/record-panel";
+import { draftOfData, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
+import { patchBill, removeBill } from "@/lib/shows/draft-ops";
+import { withPanel } from "@/lib/shows/draft-panels";
+import { removeVocal } from "@/lib/shows/draft-vocals";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
 import { applyChanges, previewChanges } from "../support/agent-writes";
 import { resetDatabase } from "../support/reset-database";
@@ -167,6 +171,81 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
       { pageText: null, isPublic: true },
       { pageText: null, isPublic: true },
     ]);
+  });
+
+  it("notes and mentions on a bill row, a lineup entry and a singer entry save, reload and go with the entry (HSA-352)", async () => {
+    const showId = await addShow({ slug: "1984-05-10", year: 1984, month: 5, day: 10 });
+    const setId = await addSet(showId, await setTypeId());
+    const workId = (await db.work.create({ data: { id: await entity("WORK"), title: "Invented Song", workKindId: await songWorkKind() } })).id;
+    const segmentId = await addSegment(setId, "m", { workId });
+    const person = async (key: string, name: string) => (await db.person.create({ data: { id: await entity("PERSON"), key, name } })).id;
+    const [act, guest, singer, named] = [await person("invented-act", "Invented Act"), await person("invented-guest", "Invented Guest"), await person("invented-singer", "Invented Singer"), await person("invented-named", "Invented Named")];
+    const billId = (await db.billEntry.create({ data: { id: await entity("BILL_ENTRY"), showId, actPersonId: act, role: "OPENER", position: 1 } })).id;
+    const lineupId = (await db.lineupEntry.create({ data: { id: await entity("LINEUP_ENTRY"), showId, personId: guest } })).id;
+    const vocalId = (await db.vocalEntry.create({ data: { id: await entity("VOCAL_ENTRY"), segmentId, personId: singer, role: "HARMONY" } })).id;
+    const keys = [`bill-${billId}`, `lu-${lineupId}`, `vo-${vocalId}`];
+    const ids = [billId, lineupId, vocalId];
+    const kindId = (await db.referenceKind.findFirstOrThrow({ orderBy: { id: "asc" } })).id;
+
+    /** The edits the show editor builds when `change` edits the stored show's draft. */
+    const editorEdits = async (change: (doc: DraftDoc) => DraftDoc): Promise<Edit[]> => {
+      const data = (await getShowEditData(showId))!;
+      const base = draftOfData(data);
+      const changes = buildChanges(base, change(base), data.setTypes);
+      expect(changes.map((c) => c.error)).toEqual(changes.map(() => undefined));
+      return changes.flatMap((c) => c.edits) as unknown as Edit[];
+    };
+    const panels = async () => (await getShowEditData(showId))!.panels;
+
+    // A note and a mention on each entry.
+    await apply(
+      await editorEdits((doc) =>
+        keys.reduce(
+          (d, key, i) =>
+            withPanel(d, key, (p, newKey) => {
+              const made = addMention(addNote(p, newKey("note"), ` Invented note ${i}. `, true), newKey("ref"), kindId);
+              return patchMention(made, made.mentions[0].key, { target: { id: named, label: "Invented Named" } });
+            }),
+          doc,
+        ),
+      ),
+    );
+    let stored = await panels();
+    expect(keys.map((key) => stored[key].notes.map((n) => n.body))).toEqual([["Invented note 0."], ["Invented note 1."], ["Invented note 2."]]);
+    expect(keys.map((key) => stored[key].mentions.map((m) => m.target?.id))).toEqual([[named], [named], [named]]);
+    expect(await db.noteAttachment.count({ where: { entityId: { in: ids } } })).toBe(3);
+
+    // Edit each note; remove the mention of the bill row.
+    await apply(
+      await editorEdits((doc) => {
+        const edited = keys.reduce((d, key) => withPanel(d, key, (p) => patchNote(p, p.notes[0].key, { body: "Edited." })), doc);
+        return withPanel(edited, keys[0], (p) => removeMention(p, p.mentions[0].key));
+      }),
+    );
+    stored = await panels();
+    expect(keys.map((key) => stored[key].notes.map((n) => n.body))).toEqual([["Edited."], ["Edited."], ["Edited."]]);
+    expect(keys.map((key) => stored[key].mentions.length)).toEqual([0, 1, 1]);
+
+    // The entry's own change lists in its panel, with its change number for Undo.
+    await apply(await editorEdits((doc) => patchBill(doc, keys[0], { role: "HEADLINER" })));
+    const changes = (await getShowEditData(showId))!.panels[keys[0]].facts.changes;
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ action: "changed", changesetId: expect.any(Number) });
+
+    // Remove the note of the lineup entry: its Note goes too.
+    await apply(await editorEdits((doc) => withPanel(doc, keys[1], (p) => removeNote(p, p.notes[0].key))));
+    expect((await panels())[keys[1]].notes).toEqual([]);
+
+    // Deleting the bill row and the singer entry takes their notes and mentions in the same save.
+    const notesBefore = await db.note.count();
+    await apply(await editorEdits((doc) => removeVocal(removeBill(doc, keys[0]), `seg-${segmentId}`, keys[2])));
+    expect(await db.billEntry.count({ where: { id: billId } })).toBe(0);
+    expect(await db.vocalEntry.count({ where: { id: vocalId } })).toBe(0);
+    expect(await db.noteAttachment.count({ where: { entityId: { in: ids } } })).toBe(0);
+    // The lineup entry stays, with its mention.
+    expect(await db.reference.count({ where: { fromId: { in: ids } } })).toBe(1);
+    expect(await db.reference.count({ where: { fromId: lineupId } })).toBe(1);
+    expect(await db.note.count()).toBe(notesBefore - 2);
   });
 
   it("trims names, titles, note text and a portion note; a blank display name is none", async () => {

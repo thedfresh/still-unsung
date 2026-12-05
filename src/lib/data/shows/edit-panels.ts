@@ -10,25 +10,26 @@ import { describeTarget } from "./review-map";
 import { JOIN, loadReferences, TARGET_SELECT } from "./review-queries";
 
 /**
- * The record panels of the show editor (HSA-337): the notes, mentions, outside links and recent
- * changes of the show, its sets and its segments, and the citations of their facts (HSA-230). A
- * bill row and a lineup entry have a panel for their citations only (HSA-346): the Sources view
- * reads their citations on their own record. A fixed number of queries (at most eleven), whatever
- * the number of records or changes.
+ * The record panels of the show editor (HSA-337): the notes, mentions, outside links, recent
+ * changes and citations (HSA-230) of the show, its sets and its segments. Each bill row, lineup
+ * entry and singer entry has a full panel too (HSA-352); its citations are on its own record,
+ * where the Sources view reads them (HSA-346). One read per table for all the records together:
+ * a fixed number of queries (at most eleven), whatever the number of records or changes.
  */
 
 /** The most recent changes the show editor lists for one record. */
 const CHANGES_SHOWN = 5;
-const TABLES = [MODEL.models.Show.table, MODEL.models.Set.table, MODEL.models.Segment.table];
+const TABLES = [MODEL.models.Show, MODEL.models.Set, MODEL.models.Segment, MODEL.models.BillEntry, MODEL.models.LineupEntry, MODEL.models.VocalEntry].map((model) => model.table);
 const PICKED: Record<string, PickerKind> = { PERSON: "person", PLACE: "place", WORK: "work", BAND: "band" };
 
-/** The bill rows and the lineup entries (show, set and segment level) of the show, by ID: their panels hold citations only. */
-export interface CitedRows {
+/** The entries of the show, by ID: its bill rows, its lineup entries (show, set and segment level) and its singer entries of a whole song. */
+export interface EntryRows {
   bill: number[];
   lineup: number[];
+  vocals: number[];
 }
 
-function readRows(db: PrismaClient, ids: number[], citedIds: number[]) {
+function readRows(db: PrismaClient, ids: number[]) {
   return Promise.all([
     db.referenceKind.findMany(byPosition),
     db.noteAttachment.findMany({
@@ -45,7 +46,7 @@ function readRows(db: PrismaClient, ids: number[], citedIds: number[]) {
     db.externalId.findMany({ where: { entityId: { in: ids } }, orderBy: { id: "asc" }, select: { entityId: true, value: true, linkSystem: { select: { name: true } } } }),
     recentChangeItems(db, ids, TABLES, CHANGES_SHOWN),
     db.citation.findMany({
-      where: { entityId: { in: [...ids, ...citedIds] } },
+      where: { entityId: { in: ids } },
       orderBy: { id: "asc" },
       select: {
         id: true,
@@ -65,16 +66,16 @@ function readRows(db: PrismaClient, ids: number[], citedIds: number[]) {
 }
 
 /**
- * The panel of every record of a show: the show itself, each set and each segment. Each bill row
- * (`bill-<id>`) and each lineup entry (`lu-<id>`) gets a panel for its citations, under the key
- * of its row in the draft.
+ * The panel of every record of a show: the show itself, each set, each segment, and each entry
+ * under the key of its row in the draft: a bill row (`bill-<id>`), a lineup entry (`lu-<id>`)
+ * and a singer entry (`vo-<id>`).
  */
 export async function readPanels(
   db: PrismaClient,
   showId: number,
   setIds: number[],
   segmentIds: number[],
-  rows: CitedRows = { bill: [], lineup: [] },
+  rows: EntryRows = { bill: [], lineup: [], vocals: [] },
 ): Promise<{ panels: Record<string, EditPanel>; referenceKinds: EditChoice[] }> {
   const keyOf = new Map<number, string>([
     [showId, "show"],
@@ -82,9 +83,9 @@ export async function readPanels(
     ...segmentIds.map((id) => [id, `seg-${id}`] as const),
     ...rows.bill.map((id) => [id, `bill-${id}`] as const),
     ...rows.lineup.map((id) => [id, `lu-${id}`] as const),
+    ...rows.vocals.map((id) => [id, `vo-${id}`] as const),
   ]);
-  const ids = [showId, ...setIds, ...segmentIds];
-  const [kinds, attachments, references, externalIds, items, citations] = await readRows(db, ids, [...rows.bill, ...rows.lineup]);
+  const [kinds, attachments, references, externalIds, items, citations] = await readRows(db, [...keyOf.keys()]);
   const changes = changeLinesOf(items, CHANGES_SHOWN);
   const panels: Record<string, EditPanel> = Object.fromEntries(
     [...keyOf].map(([id, key]) => [key, { entityId: id, notes: [], mentions: [], citations: [], facts: { links: [], changes: changes.get(id) ?? [] } }]),

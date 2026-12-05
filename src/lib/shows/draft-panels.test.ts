@@ -5,7 +5,9 @@ import { addCitation, citationsOf, removeCitation, type CitedBy, type PanelCitat
 import { draftOfData, staleSince, toggleChange, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { patchSet, removeBill } from "./draft-ops";
+import { removeEntry } from "./draft-lineup";
 import { fillPanels, withPanel } from "./draft-panels";
+import { removeVocal } from "./draft-vocals";
 import { rebaseAfterSave } from "./draft-rebase";
 import type { EditPanel, ShowEditData } from "./edit-types";
 import { editSegment, editShowExtras } from "./test-objects";
@@ -302,16 +304,13 @@ describe("the record panel of the show, a set and a segment", () => {
         expect(changes.map((c) => c.edits[0].fields?.aspect)).toEqual(["SHOW_BILLING", "SHOW_LINEUP", "SHOW_LINEUP", "SHOW_LINEUP"]);
       });
 
-      it("deletes a deleted row's stored citations first, in the row's change, and drops a new one", () => {
+      it("deletes a deleted row with its stored citations, in the row's change, and drops a new one", () => {
         const base = rows([storedCitation(9, "SHOW_BILLING")]);
-        // A citation the draft removed before it removed the row is still stored: the row's change deletes it.
+        // A citation the draft removed before it removed the row is still stored: the row's delete takes it (HSA-352).
         const work = removeBill(cite(withPanel(base, "bill-40", (p) => ({ ...p, citations: removeCitation(p.citations, "cite-9") })), "bill-40", "SHOW_BILLING"), "bill-40");
         const changes = build(base, work);
         expect(changes).toHaveLength(1);
-        expect(changes[0].edits).toEqual([
-          { op: "delete", type: "Citation", id: 9, rev: 1 },
-          { op: "delete", type: "BillEntry", id: 40, rev: 1 },
-        ]);
+        expect(changes[0].edits).toEqual([{ op: "delete", type: "BillEntry", id: 40, rev: 1, withParts: true }]);
         expect(changes[0].lines).toContainEqual({ field: "Also deleted", before: "1 citation", after: null });
       });
 
@@ -322,6 +321,55 @@ describe("the record panel of the show, a set and a segment", () => {
         expect(filled.panels["bill-40"].citations).toEqual(stored.panels["bill-40"].citations);
         expect(build(stored, filled)).toEqual([]);
       });
+    });
+  });
+
+  describe("notes and mentions on a bill row, a lineup entry and a singer entry (HSA-352)", () => {
+    const bill = { id: 40, rev: 1, position: 1, role: "OPENER", certainty: "CONFIRMED", actBandId: 3, actPersonId: null, actName: "Test Opener", actHref: null };
+    const entry = { id: 50, rev: 1, personId: 150, personName: "Ann Guest", absent: false, sings: false, certainty: "CONFIRMED", instruments: [] };
+    const vocal = { id: 60, rev: 1, personId: 160, personName: "Dee Singer", role: "HARMONY" };
+    const entries = (panels: Record<string, EditPanel> = {}) => {
+      const data = show({ show: panel(1), "set-20": panel(20), "seg-30": panel(30), "bill-40": panel(40), "lu-50": panel(50), "vo-60": panel(60), ...panels });
+      const [set] = data.sets;
+      return draftOfData({ ...data, bill: [bill], lineup: [entry], sets: [{ ...set, segments: [{ ...set.segments[0], vocals: [vocal] }] }] });
+    };
+
+    it("attaches a note and a mention to each entry's own record, and names the entry", () => {
+      const base = entries();
+      const mention = (doc: DraftDoc, key: string) =>
+        withPanel(doc, key, (p, newKey) => {
+          const made = addMention(p, newKey("ref"), 1);
+          return patchMention(made, made.mentions[0].key, { target: { id: 7, label: "Test Person" } });
+        });
+      const work = mention(withNote(withNote(withNote(base, "bill-40", "On the act."), "lu-50", "On the guest."), "vo-60", "On the singer."), "vo-60");
+      const changes = build(base, work);
+      expect(changes.map((c) => c.title)).toEqual([
+        "Note 1 on Test Opener on the bill",
+        "Note 1 on Ann Guest at the show",
+        'Note 1 on Dee Singer, harmony on "Song" (set 1)',
+        expect.stringContaining('Dee Singer, harmony on "Song" (set 1)'),
+      ]);
+      expect(changes.slice(0, 3).map((c) => c.edits[1])).toEqual([40, 50, 60].map((entityId) => expect.objectContaining({ op: "create", type: "NoteAttachment", fields: expect.objectContaining({ entityId }) })));
+      expect(changes[3].edits[0]).toMatchObject({ op: "create", type: "Reference", fields: { fromId: 60, toId: 7 } });
+    });
+
+    it("deletes a removed singer entry with what hangs from it, and counts it", () => {
+      const base = entries({ "vo-60": { ...panel(60, [storedNote(8, "On the singer.")]), mentions: [] } });
+      const work = removeVocal(base, "seg-30", "vo-60");
+      const [change] = build(base, work);
+      expect(change.edits).toEqual([{ op: "delete", type: "VocalEntry", id: 60, rev: 1, withParts: true }]);
+      expect(change.lines).toContainEqual({ field: "Also deleted", before: "1 note", after: null });
+    });
+
+    it("a note the show shares with a deleted entry goes once, with both changes saved together", () => {
+      const shared = (attachmentId: number): PanelNote => ({ ...storedNote(attachmentId, "Shared."), noteId: 300, elsewhere: ["the other one"] });
+      const base = entries({ show: panel(1, [shared(5)]), "lu-50": panel(50, [shared(6)]) });
+      const work = removeEntry(withPanel(base, "show", (p) => removeNote(p, "note-5")), "show", "lu-50");
+      const changes = build(base, work);
+      const note = changes.find((c) => c.key === "note-5")!;
+      expect(note.edits).toContainEqual({ op: "delete", type: "Note", id: 300, rev: 1 });
+      expect(note.needs).toContain("lu-50");
+      expect(changes.find((c) => c.key === "lu-50")!.edits).toEqual([{ op: "delete", type: "LineupEntry", id: 50, rev: 1, withParts: true }]);
     });
   });
 

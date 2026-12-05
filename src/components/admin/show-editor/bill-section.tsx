@@ -10,6 +10,7 @@ import { addBill, canMove, moveBill, patchBill, removeBill } from "@/lib/shows/d
 import { CERTAINTY, Choices } from "./choice-select";
 import { Cite } from "./cite";
 import { BUTTON, markClass, MarkWord, PRIMARY, SECTION_CARD, useEditor } from "./editor-context";
+import { EntryMenu } from "./entry-menu";
 
 const ROLES = [
   ["HEADLINER", "Headliner"],
@@ -22,11 +23,15 @@ function BillRow({ entry }: { entry: DraftBillEntry }) {
   const name = entry.actName;
   return (
     <li className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-2`}>
-      <p className="font-semibold">
-        <RecordLink href={entry.actHref}>{name}</RecordLink>
-      </p>
-      {/* A stored row cites its own record, where the Sources view reads it (HSA-346). */}
-      {entry.id !== null && !entry.removed ? <Cite recordKey={entry.key} name={`${name} on the bill`} aspect="SHOW_BILLING" /> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="font-semibold">
+          <RecordLink href={entry.actHref}>{name}</RecordLink>
+        </p>
+        {/* A stored row cites its own record, where the Sources view reads it (HSA-346), and has the entry menu (HSA-352). */}
+        {entry.id !== null && !entry.removed ? <Cite recordKey={entry.key} name={`${name} on the bill`} aspect="SHOW_BILLING" /> : null}
+        <span className="ml-auto" />
+        <EntryMenu entry={entry} name={`${name} on the bill`} />
+      </div>
       <MarkWord kind={mark} />
       {entry.removed ? (
         <div className="flex flex-wrap gap-2">

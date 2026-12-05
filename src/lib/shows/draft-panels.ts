@@ -1,16 +1,17 @@
 import { publicMarkOf } from "@/lib/data/visibility/filters";
-import { citationChanges, type PanelCitation } from "@/lib/citations/cite";
+import type { PanelCitation } from "@/lib/citations/cite";
 import { panelChanges, type DraftPanel, type NoteRules, type PanelKeyKind, type PanelMention, type PanelNote } from "@/lib/records/record-panel";
 import { newKey, numberSegments, type Change, type DraftDoc } from "./draft";
 import type { DraftLineupEntry } from "./draft-lineup";
+import type { DraftVocal } from "./draft-vocals";
 import type { Edit } from "./edit-edits";
 import type { EditChoice, ShowEditData } from "./edit-types";
 
 /**
  * The record panels of the show draft (HSA-337): one for the show (key `show`), one for each
  * stored set (`set-<id>`) and one for each stored segment (`seg-<id>`). Each stored bill row
- * (`bill-<id>`) and lineup entry (`lu-<id>`) has one for its citations only (HSA-346). A new
- * record has no panel until it is saved. Pure: no database, no React.
+ * (`bill-<id>`), lineup entry (`lu-<id>`) and singer entry (`vo-<id>`) has one too (HSA-346,
+ * HSA-352). A new record has no panel until it is saved. Pure: no database, no React.
  */
 
 /** The panels as the stored show has them. */
@@ -57,11 +58,14 @@ export const allPanelNotes = (doc: DraftDoc): PanelNote[] => Object.values(doc.p
 export const allPanelMentions = (doc: DraftDoc): PanelMention[] => Object.values(doc.panels).flatMap((p) => p.mentions);
 export const allPanelCitations = (doc: DraftDoc): PanelCitation[] => Object.values(doc.panels).flatMap((p) => p.citations);
 
+/** A singer entry in words: "Invented Singer, harmony on "Song" (set 1)". */
+const vocalWords = (vocal: DraftVocal, where: string) => `${vocal.personLabel ?? "Singer not known"}, ${vocal.role.toLowerCase()} on ${where}`;
+
 /**
  * The records whose panel saves, with the words that name each: the show, each set that stays,
- * each row that stays, and each bill row and lineup entry that stays (HSA-346). A deleted set or
- * row takes its notes, mentions and citations with it; a deleted bill row or lineup entry takes
- * its citations (`rowRemoval`).
+ * each row that stays, and each bill row, lineup entry and singer entry that stays (HSA-346,
+ * HSA-352). A deleted record takes its notes, mentions and citations with it: a set or row with
+ * its entries, an entry alone (`rowRemoval`).
  */
 function livePanels(work: DraftDoc): Map<string, string> {
   const out = new Map<string, string>([["show", "the show"]]);
@@ -81,23 +85,27 @@ function livePanels(work: DraftDoc): Map<string, string> {
         const words = segment.workLabel ? `"${segment.workLabel}" (set ${index + 1})` : `row ${numbers.get(segment.key)?.number ?? ""} of set ${index + 1}`;
         out.set(segment.key, words);
         lineup(segment.lineup, `on ${words}`);
+        for (const vocal of segment.vocals ?? []) if (!vocal.removed) out.set(vocal.key, vocalWords(vocal, words));
       }
     });
   return out;
 }
 
+const counted = (n: number, one: string, many: string) => (n === 0 ? [] : [`${n} ${n === 1 ? one : many}`]);
+
 /**
- * The removal of a stored bill row or lineup entry (`key`), with the deletes of its stored
- * citations (HSA-346). They run before the row's own deletes, in the same change, so no citation
- * is left without its record. The base panel holds every stored citation, also one the draft
- * removed. `line` names the row; `edits` delete it.
+ * The removal of a stored bill row, lineup entry or singer entry (`key`). The delete takes what
+ * hangs from the entry (`withParts`): a lineup entry's instruments, and the entry's citations,
+ * notes and mentions (HSA-346, HSA-352). The save walks them, so no row is left without its
+ * record. The base panel holds every stored row, also one the draft removed: "Also deleted" counts
+ * them. `line` names the entry; `remove` is the entry's delete.
  */
-export function rowRemoval(base: DraftDoc, key: string, title: string, line: Change["lines"][number], edits: Edit[]): Change {
+export function rowRemoval(base: DraftDoc, key: string, title: string, line: Change["lines"][number], remove: { type: string; id: number; rev: number }): Change {
   const panel = base.panels[key];
-  const cites = panel ? citationChanges(panel.entityId, panel.citations, panel.citations.map((c) => ({ ...c, removed: true })), "").flatMap((change) => change.edits) : [];
-  const n = cites.length;
-  const also = n === 0 ? [] : [{ field: "Also deleted", before: `${n} ${n === 1 ? "citation" : "citations"}`, after: null }];
-  return { key, kind: "removed", title, lines: [line, ...also], edits: [...cites, ...edits], needs: [] };
+  const parts = panel ? [...counted(panel.citations.length, "citation", "citations"), ...counted(panel.notes.length, "note", "notes"), ...counted(panel.mentions.length, "mention", "mentions")] : [];
+  const also = parts.length === 0 ? [] : [{ field: "Also deleted", before: parts.join(", "), after: null }];
+  const edit: Edit = { op: "delete", ...remove, withParts: true };
+  return { key, kind: "removed", title, lines: [line, ...also], edits: [edit], needs: [] };
 }
 
 /**
@@ -124,9 +132,21 @@ function noteRules(work: DraftDoc, live: Map<string, string>): NoteRules {
       if (note.noteId !== null && note.attachmentId !== null) taken.set(note.noteId, (taken.get(note.noteId) ?? new Map()).set(note.attachmentId, deleter));
     }
   };
+  // A deleted entry takes its own attachments; a deleted set or row takes those of its entries too.
+  const takeEntries = (entries: Array<{ key: string; removed?: boolean }> | undefined, owner: string | null) => {
+    for (const entry of entries ?? []) if (owner !== null || entry.removed) take(entry.key, owner ?? entry.key);
+  };
+  takeEntries(work.bill, null);
+  takeEntries(work.lineup, null);
   for (const set of work.sets) {
     if (set.removed) take(set.key, set.key);
-    for (const segment of set.segments) if (set.removed || segment.removed) take(segment.key, set.removed ? set.key : segment.key);
+    takeEntries(set.lineup, set.removed ? set.key : null);
+    for (const segment of set.segments) {
+      const owner = set.removed ? set.key : segment.removed ? segment.key : null;
+      if (owner !== null) take(segment.key, owner);
+      takeEntries(segment.lineup, owner);
+      takeEntries(segment.vocals, owner);
+    }
   }
   const attachments = (note: PanelNote) => note.elsewhere.length + 1;
   /** The Note goes when a live removal exists and every attachment of it is removed or taken. */
@@ -162,8 +182,8 @@ export function panelsChanges(base: DraftDoc, work: DraftDoc, kinds: EditChoice[
 export function fillPanels(doc: DraftDoc, stored: DraftDoc): DraftDoc {
   // A draft kept before the citations existed opens with each panel's stored citations.
   const cited = (key: string, panel: DraftPanel): DraftPanel => (panel.citations ? panel : { ...panel, citations: stored.panels[key]?.citations ?? [] });
-  // A draft kept before the bill rows and lineup entries had panels opens with their stored panels.
-  const rowPanels = Object.entries(stored.panels).filter(([key]) => /^(bill|lu)-\d+$/.test(key));
+  // A draft kept before the bill rows, lineup entries and singer entries had panels opens with their stored panels.
+  const rowPanels = Object.entries(stored.panels).filter(([key]) => /^(bill|lu|vo)-\d+$/.test(key));
   if (doc.panels) return { ...doc, panels: { ...Object.fromEntries(rowPanels), ...Object.fromEntries(Object.entries(doc.panels).map(([key, panel]) => [key, cited(key, panel)])) } };
   type OldNote = Parameters<typeof publicMarkOf>[0] & { key: string; noteId: number | null; noteRev: number; attachmentId: number | null; body: string; removed: boolean };
   const old = (doc as { notes?: OldNote[] }).notes;

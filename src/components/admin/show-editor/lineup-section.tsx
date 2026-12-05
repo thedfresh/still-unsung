@@ -9,14 +9,22 @@ import { adminHref } from "@/lib/record-links";
 import { CERTAINTY, Choices } from "./choice-select";
 import { Cite } from "./cite";
 import { BUTTON, CHOICE, CHOICE_INPUT, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
+import { EntryMenu } from "./entry-menu";
 
 /**
- * The cite mark of one stored lineup entry: it cites the entry's own record, where the Sources
- * view reads it (HSA-346). `where` tells two entries of one person apart: "at set 2", "on Song".
+ * The cite mark and the entry menu of one stored lineup entry. The mark cites the entry's own
+ * record, where the Sources view reads it (HSA-346); the menu opens the entry's notes, mentions
+ * and changes (HSA-352). `where` tells two entries of one person apart: "at set 2", "on Song".
  */
 export function EntryCite({ entry, where }: { entry: DraftLineupEntry | undefined; where: string }) {
   if (!entry || entry.id === null || entry.removed) return null;
-  return <Cite recordKey={entry.key} name={`${entry.personLabel} ${where}`} aspect="SHOW_LINEUP" />;
+  const name = `${entry.personLabel} ${where}`;
+  return (
+    <>
+      <Cite recordKey={entry.key} name={name} aspect="SHOW_LINEUP" />
+      <EntryMenu entry={entry} name={name} />
+    </>
+  );
 }
 
 /** One guest of the show or set: instruments, sings, how sure, remove. A removed stored guest can be put back. */
@@ -37,10 +45,12 @@ export function GuestCard({ level, entry, noun, where }: { level: LineupLevel; e
   }
   return (
     <li className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-3`}>
-      <p className="font-semibold">
-        {isNewPerson(entry.personId) ? `${name} (new person)` : <RecordLink href={adminHref("Person", entry.personId)}>{name}</RecordLink>}
-      </p>
-      <EntryCite entry={entry} where={where} />
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="font-semibold">
+          {isNewPerson(entry.personId) ? `${name} (new person)` : <RecordLink href={adminHref("Person", entry.personId)}>{name}</RecordLink>}
+        </p>
+        <EntryCite entry={entry} where={where} />
+      </div>
       <MarkWord kind={mark} />
       <InstrumentChecks legend={`Instruments of ${name}`} choices={instruments} picks={entry.instruments} stored={entry.stored} onChange={(picks) => update((d) => patchEntry(d, level, entry.key, { instruments: picks }))} />
       <label className={CHOICE}>

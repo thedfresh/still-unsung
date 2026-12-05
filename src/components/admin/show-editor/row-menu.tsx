@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useCloseOutside } from "@/components/admin/ui/use-close-outside";
-import { BUTTON } from "./editor-context";
+import { BUTTON, ROW_CONTROL } from "./editor-context";
 
 export interface MenuItem {
   label: string;
@@ -18,6 +18,15 @@ interface Props {
   disabled?: boolean;
   /** The menu button's class; a full-size button by default. */
   buttonClass?: string;
+}
+
+/** The compact ⋯ menu at the end of a line: "More for <name>". A setlist row and an entry of the show (HSA-352) use it. */
+export function MoreMenu({ name, items, disabled }: { name: string; items: MenuItem[]; disabled?: boolean }) {
+  return (
+    <RowMenu label={`More for ${name}`} items={items} disabled={disabled} buttonClass={ROW_CONTROL}>
+      <span aria-hidden="true">⋯</span>
+    </RowMenu>
+  );
 }
 
 /**

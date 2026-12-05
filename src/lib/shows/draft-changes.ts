@@ -52,13 +52,12 @@ function billChanges(base: DraftDoc, work: DraftDoc): Change[] {
       out.push({ key: entry.key, kind: "new", title, lines, edits: [edit], needs, ...(act ? {} : { error: "Pick the act: a band or a person." }) });
       continue;
     }
-    if (!old) continue;
+    // A removed row goes with its citations, notes and mentions (HSA-346, HSA-352).
     if (entry.removed) {
-      // The row's stored citations go with it (HSA-346).
-      const deleteRow: Edit = { op: "delete", type: "BillEntry", id: entry.id, rev: old.rev };
-      out.push(rowRemoval(base, entry.key, title, { field: "Act", before: entry.actName, after: null }, [deleteRow]));
+      if (old) out.push(rowRemoval(base, entry.key, title, { field: "Act", before: entry.actName, after: null }, { type: "BillEntry", id: entry.id, rev: old.rev }));
       continue;
     }
+    if (!old) continue;
     const fields: Record<string, unknown> = {};
     if (entry.role !== old.role) fields.role = entry.role;
     if (entry.certainty !== old.certainty) fields.certainty = entry.certainty;
