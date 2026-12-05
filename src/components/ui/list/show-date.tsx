@@ -31,17 +31,20 @@ export function ShowLine({
   show,
   extra,
   details,
+  currentPlaceSlug,
 }: {
   show: ShowDateFacts & { placeLine: readonly PlaceLinePart[]; placeCertainty: PublicCertainty };
   extra?: ReactNode;
   details?: ReactNode;
+  /** The place page the list is on: its part of the line is plain text. */
+  currentPlaceSlug?: string;
 }) {
   const line = (
     <>
       <span className="font-medium text-ink">
         <ShowDate show={show} />
       </span>
-      <VenueLine line={show.placeLine} certainty={show.placeCertainty} className="text-body" />
+      <VenueLine line={show.placeLine} certainty={show.placeCertainty} className="text-body" currentSlug={currentPlaceSlug} />
       {extra}
     </>
   );

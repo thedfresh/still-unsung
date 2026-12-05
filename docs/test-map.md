@@ -113,6 +113,7 @@ so that the copy detector finds no new copy.
 | 2.5-o | On a show line, a private town is skipped and its region shows. | `tests/db/venue-lines.test.ts` → "skips a private town and shows its region" | db |
 | 2.5-p | The place lines of a list come from one read of the place tree, never one query per show. | `tests/db/venue-lines.test.ts` → "reads the place tree once for a list, never once per show" | db |
 | 2.5-q | A year list and a song page show "Venue, Town, ST" at 1440 and 390 px, with axe and no sideways scroll. | `tests/e2e/venue-lines.spec.ts` → "a year list and a song page show the venue, the town and the region" | e2e |
+| 2.5-r | A certainty follows the venue in the place line's text, so a screen reader hears "Hall (probable), Town, ST". | `src/lib/data/wording/shows.test.ts` → "puts the certainty after the venue only, so a screen reader hears 'Hall (probable), Town, ST'" | unit |
 
 ## 2.6 addresses
 

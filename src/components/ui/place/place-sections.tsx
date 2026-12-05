@@ -121,7 +121,7 @@ export function PlaceShows({ place }: { place: PublicPlacePage }) {
       empty="The archive records no show here yet."
       intro={`${place.totalShows} ${place.totalShows === 1 ? "show" : "shows"} at ${place.name}${inside}. ${UNCOUNTED_SHOWS}`}
       rows={place.shows.rows.map((row) => (
-        <ShowLine key={row.show.id} show={row.show} />
+        <ShowLine key={row.show.id} show={row.show} currentPlaceSlug={place.slug} />
       ))}
       page={place.shows.page}
       pages={place.shows.pages}

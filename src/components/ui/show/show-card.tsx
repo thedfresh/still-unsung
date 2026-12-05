@@ -47,7 +47,7 @@ export function ShowCard({ card, headingLevel = 3, children }: { card: PublicSho
   const href = publicHref("Show", card.slug);
   const label = date.iso ? <time dateTime={date.iso}>{date.text}</time> : date.text;
   const Heading = headingLevel === 2 ? "h2" : "h3";
-  const place = placeLineText(card.placeLine);
+  const place = placeLineText(card.placeLine, card.placeCertainty);
   const sets = card.setlist.sets;
   const fragments = countWords({ songs: 0, fragments: card.setlist.fragments });
   return (

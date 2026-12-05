@@ -14,11 +14,14 @@ export function VenueLine({
   certainty,
   display = false,
   className = "",
+  currentSlug,
 }: {
   line: readonly PlaceLinePart[];
   certainty?: string | null;
   display?: boolean;
   className?: string;
+  /** The slug of the place page this line is on: that part is plain text, not a link to the same page. */
+  currentSlug?: string;
 }) {
   if (line.length === 0) return null;
   const note = certaintyNote(certainty);
@@ -29,7 +32,7 @@ export function VenueLine({
         return (
           <Fragment key={`${index}-${part.name}`}>
             {index > 0 && ", "}
-            {card.href ? (
+            {card.href && part.slug !== currentSlug ? (
               <Link href={card.href} className={SMALL_LINK}>
                 {card.label}
               </Link>

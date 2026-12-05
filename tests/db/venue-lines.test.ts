@@ -50,6 +50,20 @@ describe("the place line on show lines", () => {
     const line = `${fixture.names.hall}, TS`;
     expect(await cardLine()).toBe(line);
     expect(await songLine()).toBe(line);
+    // The private town appears nowhere in the line: not its name, its slug or a link to it.
+    const town = `testville-${fixture.tag}`;
+    const showId = (await db.show.findFirstOrThrow({ where: { slug: fixture.shows[2] } })).id;
+    const [card] = await getShowCards([showId], db);
+    const alpha = await db.work.findFirstOrThrow({ where: { slug: fixture.slugs.alpha }, select: { id: true } });
+    const row = (await getPublicWorkPerformances(alpha.id, {}, db)).rows.find((one) => one.show.slug === fixture.shows[2]);
+    for (const placeLine of [card.placeLine, row?.show.placeLine ?? []]) {
+      expect(placeLine.length).toBeGreaterThan(0);
+      const everything = JSON.stringify(placeLine);
+      expect(everything).not.toContain(town);
+      expect(everything).not.toContain(fixture.names.testville);
+      expect(placeLine.map((part) => part.slug)).not.toContain(town);
+      expect(placeLine.map((part) => part.name)).not.toContain(fixture.names.testville);
+    }
   });
 
   it("reads the place tree once for a list, never once per show", async () => {
