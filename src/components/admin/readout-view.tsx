@@ -31,19 +31,12 @@ function LinkedValue({ text, links }: { text: string; links?: ReadoutLink[] }): 
   );
 }
 
+/** One field on one line: `scheduled time: added 20:00`, with its mark after it, if any. */
 function Field({ field }: { field: ReadoutField }) {
-  if (field.was === undefined) {
-    return (
-      <li>
-        <strong>{field.name}</strong>: <LinkedValue text={field.value ?? ""} links={field.links} />
-      </li>
-    );
-  }
   return (
     <li>
-      <strong>{field.name}</strong>
-      <div className="ml-4">was: {field.was}</div>
-      <div className="ml-4">now: {field.now}</div>
+      <strong>{field.name}</strong>: <LinkedValue text={field.value} links={field.links} />
+      {field.note ? <em> ({field.note})</em> : null}
     </li>
   );
 }
@@ -67,9 +60,9 @@ function CardTitle({ card }: { card: ReadoutCard }) {
 function Card({ card }: { card: ReadoutCard }) {
   return (
     <li className={CARD}>
-      <CardTitle card={card} />
+      {card.title ? <CardTitle card={card} /> : null}
       {card.fields.length > 0 && (
-        <ul className="mt-1 flex list-none flex-col gap-1 pl-3">
+        <ul className={`flex list-none flex-col gap-1 ${card.title ? "mt-1 pl-3" : "p-0"}`}>
           {card.fields.map((field, index) => (
             <Field key={`${field.name}-${index}`} field={field} />
           ))}
@@ -86,11 +79,14 @@ function Card({ card }: { card: ReadoutCard }) {
   );
 }
 
-/** A set of changes as cards: the counts, "Look at these first", then the records under their parent. */
-export function ReadoutView({ readout }: { readout: Readout }) {
+/**
+ * A set of changes as cards: the counts, "Look at these first", then the records under their
+ * parent. `counts` is false where the page already says the counts, as the Changes page does.
+ */
+export function ReadoutView({ readout, counts = true }: { readout: Readout; counts?: boolean }) {
   return (
     <div className="mt-3 flex flex-col gap-4">
-      <p>{readout.counts}</p>
+      {counts ? <p>{readout.counts}</p> : null}
       {readout.unusual.length > 0 && (
         <section>
           <h3 className="font-semibold">Look at these first</h3>

@@ -1,5 +1,5 @@
 import { LIST_TABLES, modelInfo } from "@/lib/content-access";
-import { bareLabel, changedFields, filledFields, isPrivateText, notKeyFields, showValue, withType, type Row } from "@/lib/changes/labels";
+import { bareLabel, changedFields, fieldValueText, filledFields, isPrivateText, notKeyFields, withType, type Row } from "@/lib/changes/labels";
 import { fieldLink, groupHref, hrefPart, linksOf, pushAddress, recordHref, targetType, type ReadoutLink } from "@/lib/changes/readout-links";
 import { compareNames } from "@/lib/order/names";
 
@@ -55,14 +55,17 @@ export interface ReadoutItem {
   stored?: boolean;
 }
 
-/** One line of a card: a value, or a before and after pair. */
+/**
+ * One line of a card. In a new record, `value` is the value. In a changed record it says what
+ * happened, in one of three forms: `added 20:00`, `removed (was 20:00)` or `19:00 → 20:00`.
+ */
 export interface ReadoutField {
   name: string;
-  value?: string;
-  was?: string;
-  now?: string;
-  /** True when the field changed from one value to another, not only filled in. */
+  value: string;
+  /** True when the field had a value before: it is changed or removed, not only filled in. */
   overwrite?: boolean;
+  /** A mark after the value, for example `not confirmed` for a certainty that is not CONFIRMED. */
+  note?: string;
   /** The records that `value` names, in order of appearance, when they have an admin page. */
   links?: ReadoutLink[];
 }
@@ -71,6 +74,7 @@ export interface ReadoutField {
 export interface ReadoutCard {
   /** `New`, `Changed`, `Moved` or `Deleted`. Empty for a "look at these first" card that is one sentence. */
   action: string;
+  /** Empty for a change of the group's own record: the group heading names it already. */
   title: string;
   fields: ReadoutField[];
   /** The show whose page the card links to, when there is one. */
@@ -127,10 +131,14 @@ function tally(types: string[]): Map<string, number> {
 
 const isEmpty = (value: unknown) => value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
 
-/** A value as plain text. An all-capitals enum value reads as words: `CO_BILL` is `co bill`. */
-function plainValue(value: unknown): string {
-  if (typeof value === "string" && /^[A-Z][A-Z0-9_]+$/.test(value)) return value.toLowerCase().replace(/_/g, " ");
-  return showValue(value, false, TEXT_MAX);
+/** A field value as plain text: the labels module's one wording, cut at `TEXT_MAX`. */
+function plainValue(type: string, field: string, value: unknown): string {
+  return fieldValueText(type, field, value, TEXT_MAX);
+}
+
+/** The mark of a certainty that is not CONFIRMED: the user should see that the value is in doubt. */
+function doubtNote(field: string, value: unknown): { note?: string } {
+  return /certainty$/i.test(field) && !isEmpty(value) && value !== "CONFIRMED" ? { note: "not confirmed" } : {};
 }
 
 /** The field name in words: `workId` reads `work`, `timeLabel` reads `time label`. */
@@ -151,7 +159,7 @@ function showField(type: string, field: string, value: unknown, link: LinkInfo |
     return targetType(type, field) === "Entity" ? withType(link.type, link.label) : link.name;
   }
   if (typeof value === "number" && targetType(type, field)) return `(record ${value}, name not found)`;
-  return plainValue(value);
+  return plainValue(type, field, value);
 }
 
 /** Who can see a record, in words. Null when the type has no public flag, or the row has no value for it. */
@@ -182,7 +190,7 @@ function fillFields(item: ReadoutItem, skip: Set<string>): ReadoutField[] {
     if (SKIPPED_FIELDS.has(field) || skip.has(field) || value === bareLabel(item.type, item.label)) continue;
     if (field === "slug" && pushAddress(fields, item.type, null, value)) continue;
     const link = item.links.after[field];
-    fields.push({ name: privateName(item, field, fieldName(field)), value: showField(item.type, field, value, link), ...linksOf(fieldLink(item, field, value, link)) });
+    fields.push({ name: privateName(item, field, fieldName(field)), value: showField(item.type, field, value, link), ...doubtNote(field, value), ...linksOf(fieldLink(item, field, value, link)) });
   }
   const seen = visibility(item.type, item.after);
   // A public record is the usual case: only a note and a segment always say who sees them.
@@ -195,14 +203,10 @@ function privateName(item: ReadoutItem, field: string, name: string): string {
   return isPrivateText(item.type, field, item.after) ? `${name} (private)` : name;
 }
 
-/** A changed text field: the old and the new value on two lines, each cut at about 100 characters. */
-function textChange(item: ReadoutItem, field: string, from: unknown, to: unknown): ReadoutField {
-  const name = privateName(item, field, fieldName(field));
-  if (isEmpty(from)) return { name, value: plainValue(to) };
-  return { name, was: plainValue(from), now: plainValue(to), overwrite: true };
-}
-
-/** The fields of a changed record, as before → after. */
+/**
+ * The fields of a changed record, one line each: a value set on an empty field reads `added …`,
+ * a cleared one `removed (was …)`, and a changed one `was → now`. A link reads in names.
+ */
 function changeFields(item: ReadoutItem): ReadoutField[] {
   const before = item.before ?? {};
   const fields: ReadoutField[] = [];
@@ -210,22 +214,12 @@ function changeFields(item: ReadoutItem): ReadoutField[] {
     if (SKIPPED_FIELDS.has(field)) continue;
     if (field === "slug" && pushAddress(fields, item.type, from, to)) continue;
     const name = privateName(item, field, fieldName(field));
-    const isText = (typeof from === "string" || typeof to === "string") && !/^[A-Z][A-Z0-9_]+$/.test(String(to));
-    const longText = isText && (String(from ?? "").length > 40 || String(to ?? "").length > 40 || isPrivateText(item.type, field, item.after));
-    if (longText) {
-      fields.push(textChange(item, field, from, to));
-    } else if (isEmpty(from)) {
-      const link = item.links.after[field];
-      fields.push({ name, value: showField(item.type, field, to, link), ...linksOf(fieldLink(item, field, to, link)) });
-    } else if (targetType(item.type, field)) {
-      // A moved link reads on one line, in names.
-      const was = showField(item.type, field, from, item.links.before[field]);
-      const now = showField(item.type, field, to, item.links.after[field]);
-      const links = linksOf(fieldLink(item, field, from, item.links.before[field]), fieldLink(item, field, to, item.links.after[field]));
-      fields.push({ name, value: `${was} → ${now}`, overwrite: true, ...links });
-    } else {
-      fields.push({ name, was: plainValue(from), now: plainValue(to), overwrite: true });
-    }
+    const was = showField(item.type, field, from, item.links.before[field]);
+    const now = showField(item.type, field, to, item.links.after[field]);
+    const wasLink = isEmpty(from) ? null : fieldLink(item, field, from, item.links.before[field]);
+    const nowLink = isEmpty(to) ? null : fieldLink(item, field, to, item.links.after[field]);
+    const value = isEmpty(from) ? `added ${now}` : isEmpty(to) ? `removed (was ${was})` : `${was} → ${now}`;
+    fields.push({ name, value, ...(isEmpty(from) ? {} : { overwrite: true }), ...doubtNote(field, to), ...linksOf(wasLink, nowLink) });
   }
   const was = visibility(item.type, item.before);
   const now = visibility(item.type, item.after);
@@ -249,7 +243,7 @@ function referenceHead(item: ReadoutItem): { head: string; skip: Set<string> } |
 function billHead(item: ReadoutItem): { head: string; skip: Set<string> } | null {
   const act = item.links.after.actBandId ?? item.links.after.actPersonId;
   if (item.type !== "BillEntry" || !act || typeof item.after.role !== "string") return null;
-  return { head: `${act.name} (${plainValue(item.after.role)})`, skip: new Set(["actBandId", "actPersonId", "role"]) };
+  return { head: `${act.name} (${plainValue(item.type, "role", item.after.role)})`, skip: new Set(["actBandId", "actPersonId", "role"]) };
 }
 
 /** The record's name for a card title: a reference reads as its sentence, a bill entry as its act. */
@@ -264,7 +258,13 @@ function recordTitle(item: ReadoutItem): { title: string; skip: Set<string> } {
 /** The key fields of a deleted record, as it was before: the same lines as a new record, with the old links. */
 function deletedFields(item: ReadoutItem, skip: Set<string>): ReadoutField[] {
   const was = item.before ?? item.after;
-  return fillFields({ ...item, after: was, links: { ...item.links, after: item.links.before } }, new Set([...skip, ...notKeyFields(item.type)]));
+  const fields = fillFields({ ...item, after: was, links: { ...item.links, after: item.links.before } }, new Set([...skip, ...notKeyFields(item.type)]));
+  // The record is gone: a doubt about one of its values needs no mark.
+  return fields.map((field) => {
+    const plain = { ...field };
+    delete plain.note;
+    return plain;
+  });
 }
 
 /** One card for one record. */
@@ -287,31 +287,18 @@ function recordCardBody(item: ReadoutItem): ReadoutCard {
   return { action: moved ? "Moved" : "Changed", title, fields };
 }
 
-/** The sentence a "not confirmed" line is about: a reference as its sentence, else the record. */
-function aboutRecord(item: ReadoutItem): string {
-  return referenceHead(item)?.head ?? withType(item.type, item.label);
-}
-
-/** The cards worth the user's eye: new shared records, overwritten values, doubtful certainty, deletes. */
+/**
+ * The cards worth the user's eye before the list: new shared records (a possible duplicate) and
+ * deletes, one line each. The record's own card below shows its fields in full: a changed value
+ * and a doubtful certainty are marked there, never repeated here.
+ */
 function unusualCards(items: ReadoutItem[]): ReadoutCard[] {
   const cards: ReadoutCard[] = [];
   for (const item of items) {
-    const name = withType(item.type, item.label);
     if (item.op === "create" && NEW_RECORD_TYPES.has(item.type)) {
       cards.push({ action: "", title: `New ${words(item.type)}: ${bareLabel(item.type, item.label)}`, fields: [], ...hrefPart(item) });
     }
-    if (item.op === "delete") {
-      const { title, skip } = recordTitle(item);
-      cards.push({ action: "", title: `Deleted · ${title}`, fields: deletedFields(item, skip) });
-    }
-    const overwritten = item.op === "update" ? changeFields(item).filter((f) => f.overwrite) : [];
-    if (overwritten.length > 0) cards.push({ action: "", title: `Changed value in ${name}`, fields: overwritten, ...hrefPart(item) });
-    if (item.op === "delete") continue;
-    const before = item.before ?? {};
-    for (const [field, value] of inModelOrder(item.type, Object.entries(item.after))) {
-      if (!/certainty$/i.test(field) || isEmpty(value) || value === "CONFIRMED" || before[field] === value) continue;
-      cards.push({ action: "", title: `Not confirmed: ${aboutRecord(item)} · ${fieldName(field)}: ${plainValue(value)}`, fields: [] });
-    }
+    if (item.op === "delete") cards.push({ action: "", title: `Deleted · ${recordTitle(item).title}`, fields: [] });
   }
   return cards;
 }
@@ -341,16 +328,30 @@ export function countsSentence(items: ReadoutItem[]): string {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }
 
+const recordKey = (item: ReadoutItem) => `${item.type}:${String(item.after.id)}`;
+
+/**
+ * The card of an item in its group. A change of the group's own record (the show, under its
+ * show heading) has no title: the heading names the record, so its fields sit right under it.
+ */
+function groupCard(item: ReadoutItem, key: string): ReadoutCard {
+  const card = recordCard(item);
+  if (card.action !== "Changed" || key !== recordKey(item)) return card;
+  const plain: ReadoutCard = { ...card, action: "", title: "" };
+  delete plain.href;
+  return plain;
+}
+
 /** The items grouped under one heading per parent, in the order each parent first appears. */
-function groupItems(items: ReadoutItem[]): Array<{ heading: string; href?: string; items: ReadoutItem[] }> {
-  const groups = new Map<string, { heading: string; href?: string; items: ReadoutItem[] }>();
-  const madeHere = new Set(items.filter((i) => i.op === "delete" || (i.op === "create" && !i.stored)).map((i) => `${i.type}:${String(i.after.id)}`));
+function groupItems(items: ReadoutItem[]): Array<{ key: string; heading: string; href?: string; items: ReadoutItem[] }> {
+  const groups = new Map<string, { key: string; heading: string; href?: string; items: ReadoutItem[] }>();
+  const madeHere = new Set(items.filter((i) => i.op === "delete" || (i.op === "create" && !i.stored)).map(recordKey));
   for (const item of items) {
-    const key = item.parent?.key ?? `${item.type}:${String(item.after.id)}`;
+    const key = item.parent?.key ?? recordKey(item);
     const heading = item.parent ? withType(item.parent.type, item.parent.label) : withType(item.type, item.label);
     // The heading links to its record when the record exists: not a record that only a preview makes (HSA-186).
     const href = groupHref(key, madeHere);
-    const group = groups.get(key) ?? { heading, ...(href ? { href } : {}), items: [] };
+    const group = groups.get(key) ?? { key, heading, ...(href ? { href } : {}), items: [] };
     group.items.push(item);
     groups.set(key, group);
   }
@@ -364,18 +365,20 @@ export function buildReadout(items: ReadoutItem[]): Readout {
     counts: countsSentence(items),
     unusual: unusual.slice(0, MAX_UNUSUAL),
     unusualMore: Math.max(0, unusual.length - MAX_UNUSUAL),
-    groups: groupItems(items).map((group) => ({ heading: group.heading, ...(group.href ? { href: group.href } : {}), cards: group.items.map(recordCard) })),
+    groups: groupItems(items).map((group) => ({ heading: group.heading, ...(group.href ? { href: group.href } : {}), cards: group.items.map((item) => groupCard(item, group.key)) })),
   };
 }
 
-/** The text of one card: the title line, then each field indented by two spaces. */
+/** One field as one line: `scheduled time certainty: confirmed → probable  (not confirmed)`. */
+export function fieldLine(field: ReadoutField): string {
+  return `${field.name}: ${field.value}${field.note ? `  (${field.note})` : ""}`;
+}
+
+/** The text of one card: the title line, then each field indented by two spaces. A card with no title is its fields alone. */
 function cardLines(card: ReadoutCard): string[] {
-  const lines = [card.action ? `${card.action} ${card.title}` : card.title];
-  for (const field of card.fields) {
-    if (field.was !== undefined) lines.push(`  ${field.name}`, `    was: ${field.was}`, `    now: ${field.now}`);
-    else lines.push(`  ${field.name}: ${field.value}`);
-  }
-  return lines;
+  const title = card.action ? `${card.action} ${card.title}` : card.title;
+  if (!title) return card.fields.map(fieldLine);
+  return [title, ...card.fields.map((field) => `  ${fieldLine(field)}`)];
 }
 
 /**

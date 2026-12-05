@@ -44,6 +44,47 @@ describe("formatReadout", () => {
   });
 });
 
+/** A show changed in its own group, as the change log stores it: times as ISO strings. */
+function showChange(before: Record<string, unknown>, after: Record<string, unknown>): ReadoutItem {
+  return { op: "update", type: "Show", label: show.label, before: { id: 1, rev: 1, ...before }, after: { id: 1, rev: 2, ...after }, links: none, parent: show };
+}
+
+describe("formatReadout: times and dates (HSA-363)", () => {
+  const at = (iso: string) => `1970-01-${iso}.000Z`;
+
+  it("words a show's time as the editor's box does: 20:00, 24:00 and 00:00", () => {
+    expect(formatReadout([showChange({ scheduledTime: null }, { scheduledTime: at("01T20:00:00") })])).toContain("\n  scheduled time: added 20:00");
+    expect(formatReadout([showChange({ scheduledTime: at("01T20:00:00") }, { scheduledTime: at("02T00:00:00") })])).toContain("scheduled time: 20:00 → 24:00");
+    expect(formatReadout([showChange({ scheduledTime: at("01T00:00:00") }, { scheduledTime: null })])).toContain("scheduled time: removed (was 00:00)");
+    // The same time as a Date, as a preview holds it before the change is stored.
+    expect(formatReadout([showChange({ scheduledTime: null }, { scheduledTime: new Date(at("01T22:30:00")) })])).toContain("scheduled time: added 22:30");
+  });
+
+  it("words a citation's date as a plain date", () => {
+    const cited = (citedOn: unknown): ReadoutItem => ({ op: "update", type: "Citation", label: "Citation #9", before: { id: 9, rev: 1, citedOn: null }, after: { id: 9, rev: 2, citedOn }, links: none, parent: show });
+    expect(formatReadout([cited("2026-12-05T00:00:00.000Z")])).toContain("cited on: added 2026-12-05");
+    expect(formatReadout([cited(new Date("2026-12-05T00:00:00.000Z"))])).toContain("cited on: added 2026-12-05");
+  });
+
+  it("words a time and a date in a deleted record's card", () => {
+    const gone = (type: string, label: string, before: Record<string, unknown>): ReadoutItem => ({ op: "delete", type, label, before, after: before, links: none, parent: null });
+    const text = formatReadout([
+      gone("Show", "Show 1980-11-14", { id: 3, rev: 1, dateYear: 1980, dateMonth: 11, dateDay: 14, scheduledTime: at("02T00:00:00") }),
+      gone("Citation", "Citation #9", { id: 9, rev: 1, place: "p. 4", citedOn: "1981-02-03T00:00:00.000Z" }),
+    ]);
+    expect(text).toContain("scheduled time: 24:00");
+    expect(text).toContain("cited on: 1981-02-03");
+    expect(text).not.toContain("T00:00:00");
+  });
+
+  it("says a changed show once: no repeat in 'look at these first', and the certainty on one marked line", () => {
+    const text = formatReadout([showChange({ scheduledTime: null, scheduledTimeCertainty: "CONFIRMED" }, { scheduledTime: at("01T20:00:00"), scheduledTimeCertainty: "PROBABLE" })]);
+    expect(text).toBe(
+      ["Changed 1 show.", "", "Nothing unusual.", "", show.label, "  scheduled time: added 20:00", "  scheduled time certainty: confirmed → probable  (not confirmed)"].join("\n"),
+    );
+  });
+});
+
 describe("storedReadoutItem", () => {
   it("builds the same text from a stored item as from the preview item", () => {
     const [item] = mixed();
