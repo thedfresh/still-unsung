@@ -34,6 +34,8 @@ export const SHOW_BILL_SELECT = {
   orderBy: { position: "asc" },
   select: {
     role: true,
+    certainty: true,
+    actBandId: true,
     actBand: { select: { name: true, isHunterBand: true, ...ENTITY_FLAG } },
     actPerson: { select: { name: true, key: true, ...ENTITY_FLAG } },
   },
@@ -41,13 +43,27 @@ export const SHOW_BILL_SELECT = {
 
 type BillEntryRow = {
   role: BillRole;
+  certainty: string;
+  actBandId: number | null;
   actBand: ({ name: string; isHunterBand: boolean } & Shown) | null;
   actPerson: ({ name: string; key: string } & Shown) | null;
 };
 
-/** The bill line of one show from the rows `SHOW_BILL_SELECT` read (`showBillOf`). A private act is left out. */
-export function showBillFrom(rows: readonly BillEntryRow[]): ShowBill | null {
-  return showBillOf(rows.map((row) => ({ role: row.role, isHunter: isHunterAct(row), name: publicName(row.actBand) ?? publicName(row.actPerson) })));
+/**
+ * The bill line of one show from the rows `SHOW_BILL_SELECT` read (`showBillOf`). A private act is
+ * left out, and so is the show's own band (`ownBandId`).
+ */
+export function showBillFrom(rows: readonly BillEntryRow[], ownBandId: number | null = null): ShowBill | null {
+  return showBillOf(
+    rows.map((row) => ({
+      role: row.role,
+      isHunter: isHunterAct(row),
+      bandId: row.actBandId,
+      name: publicName(row.actBand) ?? publicName(row.actPerson),
+      certainty: row.certainty,
+    })),
+    ownBandId,
+  );
 }
 
 async function loadBills(db: PrismaClient, act: ActRef | null): Promise<BillShow[]> {

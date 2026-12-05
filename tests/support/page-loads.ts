@@ -122,7 +122,7 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     {
       name: "Year page (1980; the timeline's cards and the year strip)",
       kind: "pass",
-      load: () => Promise.all([listPublicShows({ ...PLAIN_SHOW_LIST, date: "1980" }, db), listPublicShowIndex({ band: [] }, db)]),
+      load: () => listPublicShows({ ...PLAIN_SHOW_LIST, date: "1980" }, db),
     },
     { name: `Show page, Show view (${shows[0][1]} segments)`, kind: "record", load: () => showPage(biggestShow.slug, "show") },
     { name: "Show page, Show view (typical)", kind: "record", load: () => showPage(typicalShow.slug, "show") },

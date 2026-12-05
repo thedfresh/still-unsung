@@ -20,6 +20,10 @@ describe("noteLead", () => {
     expect(lead.length).toBeLessThanOrEqual(LEAD_LENGTH + 1);
   });
 
+  it("keeps underscores inside words and skips lines with no letter or digit", () => {
+    expect(noteLead("---\n| --- | --- |\nSee snake_case_name and _this_ one.")).toBe("See snake_case_name and this one.");
+  });
+
   it("gives null for a note with no words", () => {
     expect(noteLead("  \n \n")).toBeNull();
   });

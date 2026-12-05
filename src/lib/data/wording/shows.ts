@@ -67,7 +67,7 @@ export function showSummary(show: PublicShow): string {
   return n > 0 ? `${setlist} The archive lists ${n} ${n === 1 ? "recording" : "recordings"} of it.` : setlist;
 }
 
-/** The count as a sentence for a card: "3 songs and a fragment of Heart Of Glass." Null when there is nothing to count. */
+/** The count as a sentence for a card: "3 songs and a fragment of Test Song." Null when there is nothing to count. */
 export function countSentence(count: SongCount): string | null {
   const words = countWords(count);
   return words ? `${words.charAt(0).toUpperCase()}${words.slice(1)}.` : null;
@@ -79,7 +79,7 @@ export function joinWords(parts: string[]): string {
 }
 
 /**
- * The count in words, by the counting rules: "23 songs and a fragment of Heart Of Glass". More
+ * The count in words, by the counting rules: "23 songs and a fragment of Test Song". More
  * than three fragments are given as a number. Empty when the setlist has no song and no fragment.
  */
 export function countWords(count: SongCount): string {

@@ -19,6 +19,7 @@ export function loadCardShows(db: PrismaClient, ids: number[]) {
     ...publicRead("show", ids),
     select: {
       ...SHOW_LINE,
+      bandId: true,
       billedAs: true,
       timeLabel: true,
       scheduledTime: true,

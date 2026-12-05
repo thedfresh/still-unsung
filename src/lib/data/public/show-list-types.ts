@@ -67,6 +67,8 @@ export interface PublicShowList {
   page: number;
   pages: number;
   cards: PublicShowCard[];
+  /** Every year with its count of shows under the band choice, whatever the date filter: the year strip. */
+  years: { year: number; count: number }[];
   chips: BandChip[];
   /** The shows under every filter but the chips: the "All bands" count. */
   allBands: number;

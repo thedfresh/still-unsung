@@ -5,6 +5,7 @@ import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
 import { query } from "../support/auth-fixtures";
 import { queryCounter } from "../support/query-counter";
 import { resetDatabase } from "../support/reset-database";
+import { addShow } from "../support/show-builder";
 import { addTimelineFacts, seedShowList, type ShowListFixture, type TimelineFacts } from "../support/public-show-list-seed";
 
 /**
@@ -80,5 +81,15 @@ describe("the year list's cards", () => {
     } finally {
       await counter.client.$disconnect();
     }
+  });
+
+  // Last: it adds a show to the year.
+  it("puts the month-only show before a full-dated show of the same month", async () => {
+    const five = (await query<{ bandId: number }>(`SELECT "bandId" FROM shows WHERE slug = $1`, [fixture.shows[5]]))[0];
+    const slug = `${fixture.shows[5]}-dated`;
+    await addShow({ slug, year: 1981, month: 7, day: 2, bandId: five.bandId });
+    const cards = await yearCards();
+    const july = cards.filter((card) => card.date.dateMonth === 7).map((card) => card.slug);
+    expect(july).toEqual([fixture.shows[5], slug]);
   });
 });

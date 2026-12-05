@@ -45,6 +45,20 @@ describe("the bill line of one show", () => {
     expect(showBillOf([act("HEADLINER", "Big Band")])).toEqual({ openedFor: [], with: ["Big Band"] });
   });
 
+  it("adds the certainty note after a name that is not confirmed", () => {
+    const probable = { ...act("HEADLINER", "Big Band"), certainty: "PROBABLE" };
+    const sure = { ...act("CO_BILL", "Third Band"), certainty: "CONFIRMED" };
+    expect(showBillOf([act("OPENER", "Hunter's band", true), probable, sure])).toEqual({ openedFor: ["Big Band (probable)"], with: ["Third Band"] });
+  });
+
+  it("leaves out the show's own band, as a guest appearance's card is that band's", () => {
+    const own = { ...act("HEADLINER", "Host Band"), bandId: 5 };
+    const other = { ...act("CO_BILL", "Other Band"), bandId: 6 };
+    expect(showBillOf([own, other], 5)).toEqual({ openedFor: [], with: ["Other Band"] });
+    expect(showBillOf([own], 5)).toBeNull();
+    expect(showBillOf([own, other])).toEqual({ openedFor: [], with: ["Host Band", "Other Band"] });
+  });
+
   it("gives no line for a bill of Hunter's acts and private acts only", () => {
     expect(showBillOf([act("HEADLINER", "Hunter's band", true), act("OPENER", null)])).toBeNull();
     expect(showBillOf([])).toBeNull();

@@ -10,7 +10,7 @@ import { YearStrip } from "@/components/ui/show/year-strip";
 import { Pager } from "@/components/ui/list/pager";
 import { SMALL_LINK } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
-import { listPublicShowIndex, listPublicShows } from "@/lib/data/public/show-list";
+import { listPublicShows } from "@/lib/data/public/show-list";
 import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
 import { isSingle, parsePeriod, periodPath, periodText, periodWords, stepPeriod, yearPeriod, type Period } from "@/lib/shows/period";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
@@ -77,8 +77,7 @@ async function PeriodPage({ params, searchParams }: Pick<PageProps<"/years/[peri
   if (!period) notFound();
   const chosen = parseShowListQuery(rawQuery);
   const query = { ...PLAIN_SHOW_LIST, date: periodText(period), band: chosen.band, page: chosen.page };
-  // Two reads side by side: the period's cards, and every year with its count for the strip.
-  const [list, index] = await Promise.all([listPublicShows(query), listPublicShowIndex({ band: query.band })]);
+  const list = await listPublicShows(query);
   const words = periodWords(period);
   const origin = siteOriginFromHeaders(requestHeaders);
   const path = periodPath(period);
@@ -97,7 +96,7 @@ async function PeriodPage({ params, searchParams }: Pick<PageProps<"/years/[peri
         shows, and shows Hunter did not play, are not counted. The counts are provisional: some counting rules are still open.
       </p>
       <YearStrip
-        years={index.years}
+        years={list.years}
         current={period.from.year}
         currentIsPage={period.from.month === null}
         href={(year) => listHref(addressOf(yearPeriod(year)), { band: query.band })}

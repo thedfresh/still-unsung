@@ -53,6 +53,9 @@ test.describe("the year list's timeline", () => {
         .map((el) => (el.hasAttribute("data-year-strip") ? "year strip" : `${el.tagName} ${el.className}`)),
     );
     expect(scrollers.filter((one) => one !== "year strip")).toEqual([]);
+    // The strip opens scrolled so the year on view is in the window.
+    const here = page.getByRole("navigation", { name: "Years with shows" }).locator('[aria-current="page"]');
+    await expect(here).toBeInViewport({ ratio: 1 });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });

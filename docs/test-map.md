@@ -265,11 +265,11 @@ so that the copy detector finds no new copy.
 | 2.12-h | Filter by song: a fragment is not a play. | `tests/db/public-show-list.test.ts` → "filters by song, by title or shown other name; a fragment is not a play (A2.6)" | db |
 | 2.12-i | A show with no band is in the Ad Hoc group, as its theme is. | `tests/db/public-show-list.test.ts` → "lists a show with no band under Ad Hoc, as its theme is" | db |
 | 2.12-j | The shows index counts each year as its page lists it, for a chosen group. | `tests/db/public-show-list.test.ts` → "gives the shows index each year with its count, matching the year page, for a chosen group" | db |
-| 2.12-k | A year list's card carries its bill line, the incomplete reason, the first line of its public note and its song count; a private act or note never shows (HSA-385). | `tests/db/year-timeline.test.ts` → "gives the incomplete reason, the first line of the public note, cut short, and the count" | db |
-| 2.12-l | The cards of a list read in a fixed number of queries; the shows with their bill and note are one query. | `tests/db/year-timeline.test.ts` → "reads the cards in a fixed number of queries, whatever the number of shows" | db |
-| 2.12-m | The year strip marks the year on view; at 390 px only the strip scrolls sideways. | `tests/e2e/public-year-timeline.spec.ts` → "at 390 px nothing scrolls sideways but the year strip; axe passes at both widths" | e2e |
 | 2.12-i | The other shows with the same event name (item 147). | `tests/db/same-event.test.ts` → "lists the other visible shows of the name in the same year, and in other years, in the show order" | db |
 | 2.12-j | A show with no event name, or a private show, has no other shows of its event. | `tests/db/same-event.test.ts` → "gives nothing for a show with no event name or a private show" | db |
+| 2.12-k | A year list's card carries its bill line (with certainty, never its own band), the incomplete reason, the first line of its public note and its song count; a private act or note never shows (HSA-385). | `tests/db/year-timeline.test.ts` → "gives the incomplete reason, the first line of the public note, cut short, and the count"; `src/lib/bills/lines.test.ts` → "leaves out the show's own band, as a guest appearance's card is that band's" | db, unit |
+| 2.12-l | The cards of a list read in a fixed number of queries; the shows with their bill and note are one query. | `tests/db/year-timeline.test.ts` → "reads the cards in a fixed number of queries, whatever the number of shows" | db |
+| 2.12-m | The year strip marks the year on view and opens scrolled to it; at 390 px only the strip scrolls sideways. | `tests/e2e/public-year-timeline.spec.ts` → "the year strip marks the year; month headings and cards carry the bill, the note and the incomplete reason"; "at 390 px nothing scrolls sideways but the year strip; axe passes at both widths" | e2e |
 
 ## 2.13 evidence
 
@@ -297,12 +297,12 @@ so that the copy detector finds no new copy.
 | 2.15-b | A wikilink links to the record's address today. | `tests/db/text.test.ts` → "links a wikilink to a public record, at its address today" | db |
 | 2.15-c | A private or missing target becomes plain words. | `src/lib/data/text/rewrite.test.ts` → "makes a Markdown link when the answer has a path, and plain words when it has none" | unit |
 | 2.15-d | Broken links are listed for the admin. | — | |
-| 2.15-k | A note's lead is its first line as plain words, cut short; a wikilink gives the author's words, never a record's name (HSA-385). | `src/lib/data/text/lead.test.ts` → "gives a wikilink the author's words, never a record's name" | unit |
 | 2.15-e | A guide page shows its record's title and its text through the text module. | `tests/e2e/public-site-pages.spec.ts` → "a guide page shows its record's title and its text through the text module" | e2e |
 | 2.15-g | A page text writes and rewrites its backlinks at save (item 144). | `tests/db/page-text.test.ts` → "writes and rewrites the backlinks of a page text at save" | db |
 | 2.15-h | A public page shows its record's page text; `getRecord` returns it. | `tests/db/page-text.test.ts` → "shows the record's page text on the page data, and returns it from getRecord" | db |
 | 2.15-i | "Mentioned in" lists a public record whose page text links here, and never a private one. | `tests/db/page-text.test.ts` → "lists a public record in 'mentioned in', and never a private one" | db |
 | 2.15-j | An undo that restores a record writes again the backlinks of the page texts that linked to it. | `tests/db/page-text.test.ts` → "writes the backlinks again when an undo restores a record that page texts linked to" | db |
+| 2.15-k | A note's lead is its first line as plain words, cut short; a wikilink gives the author's words, never a record's name (HSA-385). | `src/lib/data/text/lead.test.ts` → "gives a wikilink the author's words, never a record's name" | unit |
 | 2.15-f | The public error page shows no error details and no record data (architecture P22, 6.2). | — | |
 
 ## 2.16 search

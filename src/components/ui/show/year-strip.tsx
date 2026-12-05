@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { showsText } from "@/lib/data/wording";
+import { ScrollRow } from "./scroll-row";
 
 /**
  * The year strip at the top of a year list (HSA-385): every year with shows, with its count, each
  * a link to its year page. The year on view is marked with `aria-current` and a dark fill, never
  * by colour alone. On a phone the strip is one row that scrolls sideways; on wider screens it
- * wraps. Nothing else on the page scrolls sideways.
+ * wraps. The row opens scrolled to the year on view. Nothing else on the page scrolls sideways.
  */
 export function YearStrip({
   years,
@@ -24,7 +25,7 @@ export function YearStrip({
     // `contain: inline-size`: the strip takes the page's width and never widens the page to fit its row.
     <nav aria-label="Years with shows" className="w-full min-w-0 [contain:inline-size]">
       {/* `relative`: the screen-reader text of each year stays inside the scrolling row, so it never widens the page. */}
-      <ol role="list" data-year-strip className="relative flex gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-visible">
+      <ScrollRow className="relative flex gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-visible">
         {years.map(({ year, count }) => {
           const here = year === current;
           return (
@@ -45,7 +46,7 @@ export function YearStrip({
             </li>
           );
         })}
-      </ol>
+      </ScrollRow>
     </nav>
   );
 }

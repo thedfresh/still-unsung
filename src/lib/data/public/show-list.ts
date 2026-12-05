@@ -142,7 +142,7 @@ export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()
         count: countSongs(showSets),
         noteLead: note ? noteLead(note) : null,
         incompleteReasons: incompleteReasonsOf(showSets),
-        bill: showBillFrom(row.bill),
+        bill: showBillFrom(row.bill, row.bandId),
       },
     ];
   });
@@ -181,7 +181,7 @@ export async function listPublicShowIndex(query: Pick<ShowListQuery, "band">, db
  */
 export async function listPublicShows(query: ShowListQuery, db: PrismaClient = getPrisma()): Promise<PublicShowList> {
   const { filter, matches, unmatched } = await resolve(query, db);
-  const { shows, beforeBands, bandsOfShow, bands } = await filterShows(db, filter);
+  const { shows, beforeBands, years, bandsOfShow, bands } = await filterShows(db, filter);
   const chipList = bandChips(countByGroup(beforeBands, bandsOfShow, bands), query.band);
   const { rows: shown, page, pages } = cutPage(shows, query.page, SHOWS_PER_PAGE);
   const ids = shown.map((row) => row.id);
@@ -190,6 +190,7 @@ export async function listPublicShows(query: ShowListQuery, db: PrismaClient = g
     page,
     pages,
     cards: await getShowCards(ids, db),
+    years,
     chips: chipList,
     allBands: beforeBands.length,
     matches,
