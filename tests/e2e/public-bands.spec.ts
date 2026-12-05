@@ -1,13 +1,6 @@
-import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "../support/e2e";
+import { expect, test } from "../support/e2e";
 import { seedPublicBands } from "../support/public-band-seed";
-
-const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-
-async function noSidewaysScroll(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
-}
+import { checkPage } from "../support/public-page";
 
 // Each test runs at phone, tablet and desktop widths (the projects in playwright.config.ts).
 test.describe("public band and people pages", () => {
@@ -17,8 +10,7 @@ test.describe("public band and people pages", () => {
     for (const path of [`/bands/${fixture.slugs.bandA}`, `/people/${fixture.slugs.jane}`, `/people/${fixture.slugs.gus}`]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
-      await noSidewaysScroll(page);
+      await checkPage(page, path);
     }
   });
 
@@ -35,8 +27,7 @@ test.describe("public band and people pages", () => {
     await expect(row.getByRole("link", { name: /^5 shows/ })).toHaveAttribute("href", `/bands/${fixture.slugs.bandA}#shows-section`);
     const sitIn = page.getByRole("region", { name: "Bands he sat in with" });
     await expect(sitIn.getByRole("link", { name: fixture.names.bandB, exact: true })).toBeVisible();
-    expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
-    await noSidewaysScroll(page);
+    await checkPage(page, "/bands");
   });
 
   test("the people list searches and sorts in the address, and has no WCAG violations", async ({ page, request }) => {
@@ -52,8 +43,7 @@ test.describe("public band and people pages", () => {
     await expect(items.first().getByRole("link", { name: fixture.names.bandA, exact: true })).toHaveAttribute("href", `/bands/${fixture.slugs.bandA}`);
     await expect(items.first().getByRole("link", { name: /^2 shows/ })).toHaveAttribute("href", `/people/${fixture.slugs.jane}#shows-section`);
     await expect(page.getByRole("link", { name: fixture.names.tim, exact: true })).toHaveCount(0);
-    expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
-    await noSidewaysScroll(page);
+    await checkPage(page, `/people?q=${fixture.tag}&sort=shows`);
 
     // The form is a plain GET form: the search and the group become part of the address.
     await page.getByLabel("Show", { exact: true }).selectOption("all");

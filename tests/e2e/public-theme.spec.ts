@@ -1,6 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { expect, test } from "../support/e2e";
-import { expectAccessibleAndFits } from "../support/page-checks";
+import { expectCleanHere } from "../support/public-page";
 import { seedPublicShow } from "../support/public-show-seed";
 
 // HSA-377: the heading serif is self-hosted, and content stays in the sans, at 1440 px and 390 px.
@@ -36,7 +36,7 @@ test.describe("public theme", () => {
       expect(fonts.length).toBeGreaterThan(0);
       expect(fonts.some((url) => /source_serif_4[^/]*\.woff2/.test(new URL(url).pathname))).toBe(true);
       expect(fonts.filter((url) => new URL(url).origin !== origin)).toEqual([]);
-      await expectAccessibleAndFits(page);
+      await expectCleanHere(page);
     });
 
     test(`stage talk and words as heard are in the sans at ${width} px`, async ({ page }) => {
@@ -45,13 +45,13 @@ test.describe("public theme", () => {
       await page.goto(`/shows/${fixture.slug}`);
       // The old serif was on the inner words span, so check that span, not the list item.
       await expectSans(page.locator("#stage-talk ~ ol li span").filter({ hasText: fixture.talkWords }));
-      await expectAccessibleAndFits(page);
+      await expectCleanHere(page);
 
       await page.goto(`/shows/${fixture.slug}?view=details`);
       const words = fixture.detailsVisible.find((text) => text.startsWith("Public stretch words"));
       expect(words).toBeDefined();
       await expectSans(page.getByText(words!).first());
-      await expectAccessibleAndFits(page);
+      await expectCleanHere(page);
     });
   }
 });

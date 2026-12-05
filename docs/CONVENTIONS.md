@@ -367,7 +367,12 @@ proxy cache, missing revalidation calls, or both.
   headings. Content stays in the sans. (test: `src/app/band-colors.test.ts`,
   `tests/e2e/public-theme.spec.ts`)
 - Every new page gets e2e tests for load, axe and no sideways scroll at phone, tablet and
-  desktop widths, like the home page. (test)
+  desktop widths, like the home page. A public page also runs `checkPage(page, path)`
+  (`tests/support/public-page.ts`): axe and no sideways scroll at 1440 px and 390 px. (test)
+- Public pages compose the shared parts in `src/components/ui/` and draw no copy of them: `Card`,
+  `Pill` and `PillList`, `BandHero` (the band-tinted page top), `Breadcrumbs`, `DataTable` (one
+  block a row under 640 px), `SectionHeading`, and `TITLE_LINK` in `styles.ts` for a record's
+  title as a link. (test: `src/components/ui/shared-parts.test.tsx`; the copy detector)
 
 ## 8. Performance budgets
 

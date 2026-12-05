@@ -28,8 +28,8 @@ async function makeBand(slug: string, isPublic: boolean): Promise<void> {
 const hrefs = async () => linkedItems(MAIN_NAV, await pagesWithContent()).map((item) => item.href);
 
 describe("pages with real content (HSA-43)", () => {
-  it("links only the home page when the archive has no public record and no guide page", async () => {
-    expect(await hrefs()).toEqual(["/"]);
+  it("links no page when the archive has no public record and no guide page (the logo links home)", async () => {
+    expect(await hrefs()).toEqual([]);
     expect(listPathsWithContent(await pagesWithContent())).toEqual([]);
   });
 
@@ -37,7 +37,7 @@ describe("pages with real content (HSA-43)", () => {
     await makeBand("hidden", false);
     expect(await hrefs()).not.toContain("/bands");
     await makeBand("shown", true);
-    expect(await hrefs()).toEqual(["/", "/bands"]);
+    expect(await hrefs()).toEqual(["/bands"]);
     expect(listPathsWithContent(await pagesWithContent())).toEqual(["/bands"]);
   });
 
@@ -54,6 +54,8 @@ describe("pages with real content (HSA-43)", () => {
     present = await pagesWithContent();
     expect(await hrefs()).toContain("/about");
     expect(present.guides.map((guide) => guide.path)).toEqual(["/about", "/guides/getting-started"]);
+    // "Guides" waits for a guide list page: a guide page alone does not link `/guides`.
+    expect(await hrefs()).not.toContain("/guides");
 
     await db.entity.update({ where: { id }, data: { isPublic: false } });
     present = await pagesWithContent();

@@ -11,10 +11,14 @@ interface Suggestions {
 /** Wait this long after the last key before asking for suggestions. */
 const WAIT_MS = 150;
 
+/** What the header box says it accepts, before you type. */
+export const SEARCH_PLACEHOLDER = "Search dates (YYYY-MM-DD), venues, bands, songs or people…";
+
 /**
- * The header search box. It is a plain GET form to `/search`, so Enter always works, with or
- * without JavaScript. As you type, the suggestions of the same search appear in a list of links
- * under the box. The list is ordinary links, in the tab order; Escape closes it.
+ * The header search box: a wide pill with a search icon (round 3). It is a plain GET form to
+ * `/search`, so Enter always works, with or without JavaScript. As you type, the suggestions of
+ * the same search appear in a list of links under the box. The list is ordinary links, in the tab
+ * order; Escape closes it.
  */
 export function SearchBox() {
   const id = useId();
@@ -50,7 +54,7 @@ export function SearchBox() {
       method="get"
       role="search"
       aria-label="Site"
-      className="relative w-full md:w-72"
+      className="relative w-full"
       onKeyDown={(event) => {
         if (event.key === "Escape") setOpen(false);
       }}
@@ -59,28 +63,27 @@ export function SearchBox() {
       }}
     >
       <label htmlFor={id} className="sr-only">
-        Search songs, people, bands, places, events and dates
+        Search the archive
       </label>
-      <div className="flex gap-2">
-        <input
-          id={id}
-          type="search"
-          name="q"
-          value={text}
-          maxLength={100}
-          autoComplete="off"
-          placeholder="Search"
-          onChange={(event) => {
-            setText(event.target.value);
-            setOpen(true);
-          }}
-          onFocus={() => setOpen(true)}
-          className="min-h-11 min-w-0 flex-1 rounded-control border border-line bg-paper px-3 py-2 text-ink"
-        />
-        <button type="submit" className="min-h-11 rounded-control border border-line bg-paper px-3 font-medium text-ink hover:text-gold-darker">
-          Search
-        </button>
-      </div>
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="pointer-events-none absolute left-4 top-3 size-4 text-muted" fill="none" stroke="currentColor">
+        <circle cx="11" cy="11" r="7" strokeWidth="2" />
+        <path d="M20 20l-4-4" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+      <input
+        id={id}
+        type="search"
+        name="q"
+        value={text}
+        maxLength={100}
+        autoComplete="off"
+        placeholder={SEARCH_PLACEHOLDER}
+        onChange={(event) => {
+          setText(event.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        className="h-10 w-full min-w-0 text-ellipsis rounded-full border border-tan bg-paper pl-10 pr-4 text-small text-ink placeholder:text-muted"
+      />
       {rows.length > 0 && (
         <ul aria-label="Suggestions" className="absolute left-0 right-0 top-full z-10 mt-1 flex flex-col rounded-card border border-line bg-paper p-1 shadow-raised">
           {rows.map((row) => (
