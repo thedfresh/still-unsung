@@ -32,7 +32,7 @@ export const SEGMENT_SELECT = {
   portion: { orderBy: { position: "asc" }, select: { id: true, rev: true, passage: { select: { label: true } } } },
   appearances: { orderBy: { id: "asc" }, select: { id: true, rev: true, passage: { select: { label: true } } } },
   renditions: { orderBy: { id: "asc" }, select: { id: true, rev: true, description: true, passage: { select: { label: true } } } },
-  vocals: { orderBy: { id: "asc" }, select: { id: true, rev: true, role: true, passageId: true, scopeNote: true, personId: true, person: { select: { name: true } } } },
+  vocals: { orderBy: { id: "asc" }, select: { id: true, rev: true, role: true, passageId: true, scopeNote: true, passage: { select: { label: true } }, personId: true, person: { select: { name: true } } } },
   variants: { orderBy: { id: "asc" }, select: { id: true, rev: true } },
 } as const;
 
@@ -70,15 +70,22 @@ export type SegmentRow = {
   portion: Array<{ id: number; rev: number; passage: { label: string } }>;
   appearances: Array<{ id: number; rev: number; passage: { label: string } }>;
   renditions: Array<{ id: number; rev: number; description: string | null; passage: { label: string } | null }>;
-  vocals: Array<{ id: number; rev: number; role: string; passageId: number | null; scopeNote: string | null; personId: number | null; person: { name: string } | null }>;
+  vocals: Array<{ id: number; rev: number; role: string; passageId: number | null; scopeNote: string | null; passage?: { label: string } | null; personId: number | null; person: { name: string } | null }>;
   variants: Array<{ id: number; rev: number }>;
   /** What a delete of the segment takes with it (`collectParts`). */
   attached?: EditAttached[];
 };
 
+type VocalRow = SegmentRow["vocals"][number];
+const isWholeSong = (v: VocalRow) => v.passageId === null && v.scopeNote === null;
+const vocalOf = (v: VocalRow): EditVocal => ({ id: v.id, rev: v.rev, personId: v.personId, personName: v.person?.name ?? null, role: v.role });
+
 /** The vocal entries of the whole song (no passage, no scope note). The others belong to the lyrics screen. */
-const wholeSongVocals = (vocals: SegmentRow["vocals"]): EditVocal[] =>
-  vocals.filter((v) => v.passageId === null && v.scopeNote === null).map((v) => ({ id: v.id, rev: v.rev, personId: v.personId, personName: v.person?.name ?? null, role: v.role }));
+const wholeSongVocals = (vocals: VocalRow[]): EditVocal[] => vocals.filter(isWholeSong).map(vocalOf);
+
+/** The vocal entries of part of the song, each with its scope: the passage label, else the scope note. */
+const partVocals = (vocals: VocalRow[]): EditVocal[] =>
+  vocals.filter((v) => !isWholeSong(v)).map((v) => ({ ...vocalOf(v), scope: v.passage?.label ?? v.scopeNote ?? `passage ${String(v.passageId)}` }));
 
 const named = (row: Named): EditChoice | null => (row ? { id: row.id, label: row.name } : null);
 const titled = (row: Titled): EditChoice | null => (row ? { id: row.id, label: row.title } : null);
@@ -127,6 +134,7 @@ export function orderSegments(rows: SegmentRow[], lineups: ReadonlyMap<number, E
     details: detailsOf(row),
     lineup: lineups.get(row.id) ?? [],
     vocals: wholeSongVocals(row.vocals),
+    partVocals: partVocals(row.vocals),
     lyrics: {
       passages: row.portion.map((p) => p.passage.label),
       motifs: row.appearances.map((a) => a.passage.label),

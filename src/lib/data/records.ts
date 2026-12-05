@@ -6,6 +6,7 @@ import { AppError } from "@/lib/errors";
 import { withType, type Row } from "@/lib/changes/labels";
 import { describeChangeEvidence, EVIDENCE_INCLUDE } from "@/lib/data/changes/list";
 import { delegateOf, labelRow, toJson } from "@/lib/data/changes/rows";
+import { showPartsForAgent } from "@/lib/data/shows/agent-parts";
 
 const NAME_FIELDS = ["name", "title", "displayName", "label", "slug", "value", "body", "key", "zoteroKey", "legacyId"];
 /** IDs and keys match the whole text, ignoring case: `events:12` must not find `events:120`. */
@@ -22,19 +23,36 @@ function assertReadable(type: string): void {
 
 /**
  * The sets of a show in order, and the segments of each set in order. A segment carries its
- * work title, so the agent can read the setlist. A set is a flat list (item 148).
+ * work title, so the agent can read the setlist. A set is a flat list (item 148). The bill, the
+ * lineup entries, the vocal entries and the mentions come from the show editor's read
+ * (`showPartsForAgent`): each set and segment gets its own, by ID.
  */
-async function readSetlist(showId: number): Promise<Row[]> {
+async function readShowParts(showId: number): Promise<Row> {
   const db = getPrisma();
-  const sets = await db.set.findMany({
-    where: { showId },
-    orderBy: [{ position: "asc" }, { id: "asc" }],
-    include: { segments: { orderBy: [{ sortKey: "asc" }, { id: "asc" }], include: { work: { select: { title: true } } } } },
-  });
-  return sets.map(({ segments, ...set }) => ({
-    ...set,
-    segments: segments.map(({ work, ...segment }) => ({ ...segment, workTitle: work?.title ?? null })),
-  }));
+  const [sets, parts] = await Promise.all([
+    db.set.findMany({
+      where: { showId },
+      orderBy: [{ position: "asc" }, { id: "asc" }],
+      include: { segments: { orderBy: [{ sortKey: "asc" }, { id: "asc" }], include: { work: { select: { title: true } } } } },
+    }),
+    showPartsForAgent(showId, db),
+  ]);
+  const setParts = new Map((parts?.sets ?? []).map((set) => [set.id, set]));
+  const segmentParts = new Map((parts?.sets ?? []).flatMap((set) => set.segments.map((segment) => [segment.id, segment] as const)));
+  return {
+    bill: parts?.bill ?? [],
+    lineup: parts?.lineup ?? [],
+    mentions: parts?.mentions ?? [],
+    sets: sets.map(({ segments, ...set }) => ({
+      ...set,
+      lineup: setParts.get(set.id)?.lineup ?? [],
+      mentions: setParts.get(set.id)?.mentions ?? [],
+      segments: segments.map(({ work, ...segment }) => {
+        const own = segmentParts.get(segment.id);
+        return { ...segment, workTitle: work?.title ?? null, lineup: own?.lineup ?? [], vocals: own?.vocals ?? [], mentions: own?.mentions ?? [] };
+      }),
+    })),
+  };
 }
 
 /** The most changesets "where this came from" lists for one record. */
@@ -93,9 +111,9 @@ export async function getRecord(type: string, key: { id?: number; legacyId?: str
   const label = withType(type, await labelRow(db, type, toJson(rest)));
   const whereThisCameFrom = await readProvenance(type, row.id as number);
   if (!entity) return toJson({ label, ...rest, whereThisCameFrom });
-  const sets = type === "Show" ? await readSetlist(row.id as number) : undefined;
+  const showParts = type === "Show" ? await readShowParts(row.id as number) : {};
   const { citations, notes, externalIds, isPublic, pageText } = entity as Row & { isPublic: boolean; pageText: string | null };
-  return toJson({ label, ...rest, isPublic, pageText: pageText ?? null, ...(sets ? { sets } : {}), attachments: { citations, notes, externalIds }, whereThisCameFrom });
+  return toJson({ label, ...rest, isPublic, pageText: pageText ?? null, ...showParts, attachments: { citations, notes, externalIds }, whereThisCameFrom });
 }
 
 export interface SearchInput {

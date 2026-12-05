@@ -107,7 +107,7 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
   server.registerTool(
     "get_record",
     {
-      description: `Read one record by ID or legacy ID, with its citations, notes and external IDs, and "whereThisCameFrom": the evidence of the changes that made and changed it, newest first. A show also comes with its sets in order and the segments of each set in order, with their sortKey. Private fields are included. Types: ${readableTypes().join(", ")}.`,
+      description: `Read one record by ID or legacy ID, with its citations, notes and external IDs, and "whereThisCameFrom": the evidence of the changes that made and changed it, newest first. A show also comes with its sets in order and the segments of each set in order, with their sortKey. A show also comes with its bill (BillEntry), its lineup entries (LineupEntry, with their LineupInstrument rows), its mentions (Reference) and, on each set, the set's lineup entries and mentions, and on each segment its lineup entries, vocal entries (VocalEntry; scope null is the whole song) and mentions. Each has the id and rev an update or delete takes, with names next to the IDs. Private records and fields are included. Types: ${readableTypes().join(", ")}.`,
       inputSchema: { type: z.string(), id: z.number().int().positive().optional(), legacyId: z.string().max(200).optional() },
     },
     ({ type, id, legacyId }) => run(async () => JSON.stringify(await getRecord(type, { id, legacyId }), null, 1)),
@@ -116,7 +116,7 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
   server.registerTool(
     "search_records",
     {
-      description: "Find records of one type before you cite, edit or create one. The query matches names, titles, other names, external IDs (Live Music Archive, YouTube, Zotero) and old IDs such as events:584 (an old ID or key must match whole). For shows, also give a date (1978, 1978-05 or 1978-05-23) and a place name. Each hit says how it matched (matchedBy). The result says found: one, several or none. When it says several or none, STOP and ask the user which record they mean, or whether to create one. Never pick a hit yourself. Use get_record for detail.",
+      description: "Find records of one type before you cite, edit or create one. The query matches names, titles, other names, external IDs (Live Music Archive, YouTube, Zotero) and old IDs such as events:584 (an old ID or key must match whole). For shows, also give a date (1978, 1978-05 or 1978-05-23) and a place name. Each hit says how it matched (matchedBy). The result says found: one, several or none. When it says several or none, STOP and ask the user which record they mean, or whether to create one. Never pick a hit yourself. Use get_record for detail. To find a show's bill entries, lineup entries, vocal entries or mentions, find the show and read it with get_record.",
       inputSchema: {
         type: z.string(),
         query: z.string().max(200).optional(),

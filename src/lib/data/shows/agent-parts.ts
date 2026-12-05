@@ -1,0 +1,133 @@
+import type { PrismaClient } from "@/generated/prisma/client";
+import { getPrisma } from "@/lib/db";
+import type { EditBillEntry, EditChoice, EditLineupEntry, EditPanel, EditVocal } from "@/lib/shows/edit-types";
+import { getShowEditData } from "./edit";
+
+/**
+ * What hangs from a show that the MCP `get_record` gives the agent (HSA-345): the bill, the
+ * lineup entries of the show, each set and each segment, each segment's vocal entries, and the
+ * mentions (references) of the show, each set and each segment. Each comes with the `id` and
+ * `rev` an update or a delete takes, and plain names next to the IDs. It reads through the show
+ * editor's read (`getShowEditData`), so the editor and the agent see the same records.
+ * Private records are included, as in every MCP read.
+ */
+
+export interface AgentLineupEntry {
+  id: number;
+  rev: number;
+  personId: number;
+  person: string;
+  absent: boolean;
+  sings: boolean;
+  certainty: string;
+  memberOverride: string | null;
+  /** `LineupInstrument` rows: no `rev`; a delete takes the `id` only. */
+  instruments: Array<{ id: number | null; instrumentId: number; instrument: string }>;
+}
+
+export interface AgentVocal {
+  id: number;
+  rev: number;
+  personId: number | null;
+  /** Null: a singer who is not known. */
+  person: string | null;
+  role: string;
+  /** Null for the whole song; else the passage label or the scope note. */
+  scope: string | null;
+}
+
+export interface AgentMention {
+  id: number;
+  rev: number;
+  referenceKindId: number;
+  kind: string;
+  toId: number;
+  to: string;
+  saidById: number | null;
+  saidBy: string | null;
+  certainty: string;
+}
+
+export interface AgentSegmentParts {
+  id: number;
+  lineup: AgentLineupEntry[];
+  vocals: AgentVocal[];
+  mentions: AgentMention[];
+}
+
+export interface AgentSetParts {
+  id: number;
+  lineup: AgentLineupEntry[];
+  mentions: AgentMention[];
+  segments: AgentSegmentParts[];
+}
+
+export interface AgentShowParts {
+  /** As the editor reads it: the act's IDs, its name (`actName`) and its admin page. */
+  bill: EditBillEntry[];
+  lineup: AgentLineupEntry[];
+  mentions: AgentMention[];
+  sets: AgentSetParts[];
+}
+
+const labelsOf = (choices: EditChoice[]) => new Map(choices.map((choice) => [choice.id, choice.label]));
+
+function lineupOf(entries: EditLineupEntry[], instruments: Map<number, string>): AgentLineupEntry[] {
+  return entries.map((entry) => ({
+    id: entry.id,
+    rev: entry.rev,
+    personId: entry.personId,
+    person: entry.personName,
+    absent: entry.absent,
+    sings: entry.sings,
+    certainty: entry.certainty,
+    memberOverride: entry.memberOverride ?? null,
+    instruments: entry.instruments.map((pick) => ({ id: pick.id, instrumentId: pick.instrumentId, instrument: instruments.get(pick.instrumentId) ?? `Instrument ${pick.instrumentId}` })),
+  }));
+}
+
+const vocalOf = (vocal: EditVocal): AgentVocal => ({ id: vocal.id, rev: vocal.rev, personId: vocal.personId, person: vocal.personName, role: vocal.role, scope: vocal.scope ?? null });
+
+function mentionsOf(panel: EditPanel | undefined, kinds: Map<number, string>): AgentMention[] {
+  return (panel?.mentions ?? []).flatMap((mention) =>
+    mention.id === null || mention.target === null
+      ? []
+      : [
+          {
+            id: mention.id,
+            rev: mention.rev,
+            referenceKindId: mention.referenceKindId,
+            kind: kinds.get(mention.referenceKindId) ?? `Kind ${mention.referenceKindId}`,
+            toId: mention.target.id,
+            to: mention.target.label,
+            saidById: mention.saidBy?.id ?? null,
+            saidBy: mention.saidBy?.label ?? null,
+            certainty: mention.certainty,
+          },
+        ],
+  );
+}
+
+/** The parts of one show for the agent, or null when the show does not exist. */
+export async function showPartsForAgent(id: number, db: PrismaClient = getPrisma()): Promise<AgentShowParts | null> {
+  const data = await getShowEditData(id, db);
+  if (!data) return null;
+  const instruments = labelsOf(data.instruments);
+  const kinds = labelsOf(data.referenceKinds);
+  return {
+    bill: data.bill,
+    lineup: lineupOf(data.lineup, instruments),
+    mentions: mentionsOf(data.panels.show, kinds),
+    sets: data.sets.map((set) => ({
+      id: set.id,
+      lineup: lineupOf(set.lineup, instruments),
+      mentions: mentionsOf(data.panels[`set-${set.id}`], kinds),
+      segments: set.segments.map((segment) => ({
+        id: segment.id,
+        lineup: lineupOf(segment.lineup, instruments),
+        vocals: [...segment.vocals, ...segment.partVocals].sort((a, b) => a.id - b.id).map(vocalOf),
+        mentions: mentionsOf(data.panels[`seg-${segment.id}`], kinds),
+      })),
+    })),
+  };
+}
