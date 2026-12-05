@@ -64,15 +64,14 @@ const HANGERS = {
   portion: { select: { id: true, passage: { select: { workId: true } } } },
   renditions: { select: { id: true, passage: { select: { workId: true } }, portionEntry: { select: { segmentId: true } } } },
   vocals: { select: { id: true, passage: { select: { workId: true } } } },
-  variants: { select: { id: true, variant: { select: { version: { select: { workId: true } } } } } },
   appearances: { select: { id: true, passage: { select: { kind: true } } } },
 } as const;
 
 /**
  * Rule 13: what hangs from a segment belongs to its work (the work, or the work its words or tune
- * come from): its versions, its variants, the passages of its portion, its renditions and its
- * vocal scopes. A rendition's place in the portion is in the same segment. An appearance points
- * at a motif.
+ * come from): its versions, the passages of its portion, its renditions and its vocal scopes. Its
+ * variants are rule 28's: each is a variant of its words version, so of that version's work. A
+ * rendition's place in the portion is in the same segment. An appearance points at a motif.
  */
 export const segmentParts: Check = async (db, scope) => {
   const segments = await db.segment.findMany({ where: whereIn("id", idsIn(scope, "Segment")), select: HANGERS });
@@ -91,7 +90,6 @@ export const segmentParts: Check = async (db, scope) => {
       if (rendition.portionEntry && rendition.portionEntry.segmentId !== s.id) wrong.push(`rendition ${rendition.id} (its portion entry)`);
     }
     for (const vocal of s.vocals) check(`vocal entry ${vocal.id}`, vocal.passage?.workId);
-    for (const variant of s.variants) check(`variant link ${variant.id}`, variant.variant.version.workId);
     if (wrong.length > 0) out.push({ rule: 13, record: `Segment ${s.id}`, message: `Segment ${s.id}: ${listWords(wrong)} belong to another work. Choose parts of the segment's own work.` });
     const notMotif = s.appearances.filter((appearance) => appearance.passage.kind !== "MOTIF");
     if (notMotif.length > 0) {

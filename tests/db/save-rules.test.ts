@@ -1,9 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
 import { MODEL } from "@/lib/content-access";
+import { dryRunUndo } from "@/lib/data/changes/undo";
 import { ruleReport } from "@/lib/data/rules";
 import { DATE_RANGE_TYPES } from "@/lib/data/rules/record-rules";
 import { getPrisma } from "@/lib/db";
+import { agentActor } from "../support/actors";
 import { applyChanges, previewChanges, previewUndo } from "../support/agent-writes";
 import { resetDatabase } from "../support/reset-database";
 import { seedAgentSource } from "../support/seed-basics";
@@ -265,6 +267,121 @@ describe("the save rules (architecture 3.2)", () => {
     await takes([update(words, { wordsFrom: "BOOK", wordsSourceId: sourceId })]);
     // A blank page is no page.
     await takes([update(words, { wordsFrom: "PERFORMANCES", wordsPlace: "  " })]);
+    // A stored words version that says where its words are taken from cannot turn into a tune version.
+    const stored = await version();
+    await db.version.update({ where: { id: stored }, data: { wordsFrom: "PERFORMANCES" } });
+    await refuses([update(stored, { versionOf: "TUNE" })], "only a words version says where its words are taken from");
+  });
+
+  /** HSA-367: a song with two words versions and a variant of each, and one row of it on 1981-03-14 by "Test Band". */
+  async function lyricsRow() {
+    const workId = await work("Test Song");
+    const version = async (name: string) => (await db.version.create({ data: { id: await entity("VERSION"), workId, name } })).id;
+    const variant = async (versionId: number, name: string) => (await db.variant.create({ data: { id: await entity("VARIANT"), versionId, name } })).id;
+    const [first, second] = [await version("first"), await version("second")];
+    const bandId = (await db.band.create({ data: { id: await entity("BAND"), name: "Test Band" } })).id;
+    const showId = await addShow({ slug: "1981-03-14", year: 1981, month: 3, day: 14, bandId });
+    const setId = await addSet(showId, await setType("Set"));
+    await addSegment(setId, "a", { workId: null, delivery: "SPOKEN" });
+    const segmentId = await addSegment(setId, "b", { workId });
+    await db.segment.update({ where: { id: segmentId }, data: { wordsVersionId: first } });
+    return { workId, first, second, firstVariant: await variant(first, "long ending"), secondVariant: await variant(second, "short ending"), showId, setId, segmentId };
+  }
+
+  const tick = (segmentId: number, variantId: number) => ({ op: "create", type: "SegmentVariant", fields: { segmentId, variantId } });
+
+  it("rule 28: a row ticks only variants of its words version, and none while its words version is not determined (HSA-367)", async () => {
+    const { second, firstVariant, secondVariant, segmentId } = await lyricsRow();
+    await refuses([tick(segmentId, secondVariant)], `Segment ${segmentId} (1981-03-14 · Test Band · set 1, row 2) ticks the variant "short ending", but a row ticks only variants of its own words version`);
+    await takes([tick(segmentId, firstVariant)]);
+    // A stored tick: the row's words version cannot change under it, nor be cleared.
+    await db.segmentVariant.create({ data: { id: await entity("SEGMENT_VARIANT"), segmentId, variantId: firstVariant } });
+    await refuses([{ op: "update", type: "Segment", id: segmentId, rev: 1, fields: { wordsVersionId: second } }], "a row ticks only variants of its own words version");
+    await refuses([{ op: "update", type: "Segment", id: segmentId, rev: 1, fields: { wordsVersionId: null } }], "its words version is not determined, so it ticks no variant");
+    // The tick goes in the same call as the change: the save takes it.
+    const stored = await db.segmentVariant.findFirstOrThrow({ where: { segmentId } });
+    await takes([{ op: "update", type: "Segment", id: segmentId, rev: 1, fields: { wordsVersionId: second } }, { op: "delete", type: "SegmentVariant", id: stored.id, rev: 1 }, tick(segmentId, secondVariant)]);
+  });
+
+  it("rule 29: a variant changes version only while no row ticks it; the refusal names each row (HSA-367)", async () => {
+    const { second, firstVariant, segmentId } = await lyricsRow();
+    const move = { op: "update", type: "Variant", id: firstVariant, rev: 1, fields: { versionId: second } };
+    // With no row ticking it, the variant moves.
+    await takes([move]);
+    const stored = await db.segmentVariant.create({ data: { id: await entity("SEGMENT_VARIANT"), segmentId, variantId: firstVariant } });
+    await refuses([move], `Variant ${firstVariant} cannot move to another version: 1 row ticks it.\n1981-03-14 · Test Band · set 1, row 2\nUntick it on those rows first.`);
+    // Untick and move in one call.
+    await takes([move, { op: "delete", type: "SegmentVariant", id: stored.id, rev: 1 }]);
+  });
+
+  it("rule 30: a rendition needs a description; a blank one is none (HSA-367)", async () => {
+    const { segmentId } = await lyricsRow();
+    const rendition = (description: string | null) => ({ op: "create", type: "Rendition", fields: { segmentId, description } });
+    await refuses([rendition(null)], "(1981-03-14 · Test Band · set 1, row 2) has no description");
+    await refuses([rendition("   ")], "has no description");
+    await takes([rendition(" sings line one of verse one twice ")]);
+  });
+
+  it("rule 31: the passage of a place, and the passage a variant changes, belong to the version's work (HSA-367)", async () => {
+    const { workId, first, firstVariant } = await lyricsRow();
+    const own = await passage(workId, "verse 1");
+    const other = await passage(await work("Other Test Song"), "verse 1");
+    const place = (passageId: number) => ({ op: "create", type: "VersionPassage", fields: { versionId: first, position: 1, passageId } });
+    const change = (passageId: number) => ({ op: "create", type: "VariantPassage", fields: { variantId: firstVariant, passageId, change: "CHANGED" } });
+    await refuses([place(other)], `Version ${first}, place 1: passage ${other} belongs to another work`);
+    await refuses([change(other)], `Variant ${firstVariant} changes passage ${other}, which belongs to another work`);
+    await takes([place(own), change(own)]);
+    // A stored place: its version cannot move to another work.
+    await db.versionPassage.create({ data: { id: await entity("VERSION_PASSAGE"), versionId: first, position: 1, passageId: own } });
+    await refuses([{ op: "update", type: "Version", id: first, rev: 1, fields: { workId: (await db.passage.findUniqueOrThrow({ where: { id: other } })).workId } }], "belongs to another work");
+  });
+
+  it("rule 32: a passage that a row uses cannot be deleted; places and variant passages go with a delete with parts (HSA-367)", async () => {
+    const { workId, first, firstVariant, segmentId } = await lyricsRow();
+    const verse = await passage(workId, "verse 1");
+    await db.versionPassage.create({ data: { id: await entity("VERSION_PASSAGE"), versionId: first, position: 1, passageId: verse } });
+    await db.variantPassage.create({ data: { id: await entity("VARIANT_PASSAGE"), variantId: firstVariant, passageId: verse, change: "CHANGED" } });
+    // Places and variant passages alone: the delete with parts takes them.
+    await takes([{ op: "delete", type: "Passage", id: verse, rev: 1, withParts: true }]);
+    // Each kind of use by a row blocks it. Deleting the use's entity deletes the use.
+    const uses: Array<() => Promise<{ id: number }>> = [
+      async () => db.portionEntry.create({ data: { id: await entity("PORTION_ENTRY"), segmentId, position: 1, passageId: verse } }),
+      async () => db.rendition.create({ data: { id: await entity("RENDITION"), segmentId, passageId: verse, description: "sings line one of verse one twice" } }),
+      async () => db.vocalEntry.create({ data: { id: await entity("VOCAL_ENTRY"), segmentId, role: "HARMONY", passageId: verse } }),
+    ];
+    for (const use of uses) {
+      const { id } = await use();
+      await refuses([{ op: "delete", type: "Passage", id: verse, rev: 1, withParts: true }], 'Passage "verse 1" cannot be deleted. 1 row uses it:\n1981-03-14 · Test Band · Test Song\nTake it off those rows first');
+      await db.entity.delete({ where: { id } });
+    }
+    const motif = (await db.passage.create({ data: { id: await entity("PASSAGE"), workId, label: "lantern", kind: "MOTIF", motifKey: "lantern" } })).id;
+    await db.appearance.create({ data: { id: await entity("APPEARANCE"), segmentId, passageId: motif } });
+    await refuses([{ op: "delete", type: "Passage", id: motif, rev: 1 }], "1 row uses it:\n1981-03-14 · Test Band · Test Song");
+  });
+
+  it("undo: a tick added after a words version change still blocks the undo of that change (rule 28, HSA-367)", async () => {
+    const { second, secondVariant, segmentId } = await lyricsRow();
+    // Change 1 moves the row to the second words version (no ticks yet). Change 2 ticks a variant of it.
+    const moved = await applyChanges(agentId, await takes([{ op: "update", type: "Segment", id: segmentId, rev: 1, fields: { wordsVersionId: second } }]));
+    if (!moved.ok) throw new Error("the change was not applied");
+    await applyChanges(agentId, await takes([tick(segmentId, secondVariant)]));
+    // The undo would put the row back on the first version, which leaves the tick on the wrong version.
+    const { messages } = await dryRunUndo(agentActor(agentId), moved.changesetId);
+    expect(messages.join(" ")).toContain('ticks the variant "short ending", but a row ticks only variants of its own words version');
+  });
+
+  it("undo: an exact restore of a deleted passage is taken, with its place and the variant's change (rules 31 and 32, HSA-367)", async () => {
+    const { workId, first, firstVariant } = await lyricsRow();
+    const verse = await passage(workId, "verse 1");
+    await db.versionPassage.create({ data: { id: await entity("VERSION_PASSAGE"), versionId: first, position: 1, passageId: verse } });
+    await db.variantPassage.create({ data: { id: await entity("VARIANT_PASSAGE"), variantId: firstVariant, passageId: verse, change: "CHANGED" } });
+    const deleted = await applyChanges(agentId, await takes([{ op: "delete", type: "Passage", id: verse, rev: 1, withParts: true }]));
+    if (!deleted.ok) throw new Error("the delete was not applied");
+    expect((await dryRunUndo(agentActor(agentId), deleted.changesetId)).messages).toEqual([]);
+    expect((await applyChanges(agentId, (await previewUndo(agentId, deleted.changesetId)).token as string)).ok).toBe(true);
+    expect(await db.passage.count({ where: { id: verse } })).toBe(1);
+    expect(await db.versionPassage.count({ where: { passageId: verse } })).toBe(1);
+    expect(await db.variantPassage.count({ where: { passageId: verse } })).toBe(1);
   });
 
   it("says a rule the database holds in plain words", async () => {
@@ -282,13 +399,15 @@ describe("the save rules (architecture 3.2)", () => {
     const clean = await ruleReport(db);
     // The seed's people and source have no slug: only the save and the import's slug step set one.
     expect(clean.filter((row) => row.breaks !== null && row.breaks.length > 0).map((row) => row.number)).toEqual([8]);
-    expect(clean.map((row) => row.number)).toEqual(Array.from({ length: 27 }, (_, i) => i + 1));
+    expect(clean.map((row) => row.number)).toEqual(Array.from({ length: 32 }, (_, i) => i + 1));
     const { id: placeId } = await place(["Invented Club"]);
     const showId = await addShow({ slug: "1983-02-04", year: 1983, month: 2, day: 4, placeId });
     await addShow({ slug: "1983-02-04-2", year: 1983, month: 2, day: 4 });
-    await addSet(showId, await setType("Set"));
+    const mainSet = await addSet(showId, await setType("Set"));
     await addSet(showId, await setType("Encore"));
     await db.set.updateMany({ where: { showId }, data: { position: 1 } });
+    // HSA-367: a rendition written past the save with no description.
+    const bare = await db.rendition.create({ data: { id: await entity("RENDITION"), segmentId: await addSegment(mainSet, "a", { workId: null }) } });
     await db.note.create({ data: { body: "An invented orphan." } });
     const misplaced = await db.citation.create({ data: { entityId: showId, aspect: "SEGMENT_VOCALS", sourceId } });
     // A one-day range written past the save, as the old data has one.
@@ -301,6 +420,8 @@ describe("the save rules (architecture 3.2)", () => {
     expect(broken.get(20)).toHaveLength(1);
     expect(broken.get(24)).toEqual([`Citation ${misplaced.id}`]);
     expect(broken.get(25)).toEqual([`Show ${oneDay}`]);
+    expect(broken.get(30)).toEqual([`Rendition ${bare.id}`]);
+    expect(broken.get(32)).toBeNull();
     expect(broken.get(1)).toBeNull();
   });
 });

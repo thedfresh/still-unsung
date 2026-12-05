@@ -154,8 +154,9 @@ enum VersionOf {
 }
 
 /// HSA-366: where a words version's words are taken from: a book, at a page (`wordsSourceId`,
-/// `wordsPlace`), or Hunter's own performances, cited as VERSION_WORDING citations of recordings
-/// with "set n, row n" as the place. Save rule 27 holds the pairs.
+/// `wordsPlace`), or Hunter's own performances, cited as VERSION_WORDING citations of recordings.
+/// By convention, such a citation gives the set and row as its place ("set 1, row 2"); nothing
+/// checks it. Save rule 27 holds the pairs.
 enum WordsFrom {
   BOOK
   PERFORMANCES

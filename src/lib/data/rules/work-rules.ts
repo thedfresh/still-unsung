@@ -84,6 +84,7 @@ export function wordsFromProblem(row: WordsFromRow): string | null {
   if (row.versionOf !== "WORDS") {
     return row.wordsFrom !== null || hasSource || hasPlace ? "only a words version says where its words are taken from; a tune version has no book or page." : null;
   }
+  // The kind of the named source is deliberately left unchecked: any source can be the book.
   if (row.wordsFrom === "BOOK") return hasSource ? null : "its words are taken from a book, so it must name the book.";
   if (row.wordsFrom === "PERFORMANCES") {
     return hasSource || hasPlace ? "its words are taken from his performances, so it names no book and no page. Cite the recordings instead." : null;

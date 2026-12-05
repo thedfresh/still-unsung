@@ -2,7 +2,10 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
 import { getPrisma } from "@/lib/db";
 import { addCitation, editCitation, removeCitation, valuesOf, type CitationValues, type CitedBy } from "@/lib/citations/cite";
+import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { dryRunUndo } from "@/lib/data/changes/undo";
+import { addUser } from "@/lib/data/users";
+import type { CurrentUser } from "@/lib/roles";
 import { getRecord } from "@/lib/data/records";
 import { getShowEditData } from "@/lib/data/shows/edit";
 import { addMention, addNote, attachNote, patchMention, patchNote, removeMention, removeNote } from "@/lib/records/record-panel";
@@ -709,7 +712,8 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
       { op: "create", type: "Work", ref: "work", fields: { title: "Test Song", workKindId: await songWorkKind() } },
       { op: "create", type: "Version", fields: { workId: { ref: "work" }, name: "Book text", wordsFrom: "BOOK", wordsSourceId: sourceId, wordsPlace: " p. 12 " } },
     ]);
-    const { id } = await db.version.findFirstOrThrow();
+    const { id: workId } = await db.work.findFirstOrThrow({ where: { title: "Test Song" } });
+    const { id } = await db.version.findFirstOrThrow({ where: { workId } });
     const reload = async () => {
       const row = await getRecord("Version", { id });
       return { wordsFrom: row.wordsFrom, wordsSourceId: row.wordsSourceId, wordsPlace: row.wordsPlace, rev: row.rev as number };
@@ -724,5 +728,23 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     expect(await reload()).toEqual({ wordsFrom: "PERFORMANCES", wordsSourceId: null, wordsPlace: null, rev: 2 });
     await apply([{ op: "update", type: "Version", id, rev: 2, fields: { wordsFrom: null } }]);
     expect(await reload()).toEqual({ wordsFrom: null, wordsSourceId: null, wordsPlace: null, rev: 3 });
+  });
+
+  it("a passage that two rows use cannot be deleted; both routes list the rows by date, band and song (HSA-367)", async () => {
+    const workId = (await db.work.create({ data: { id: await entity("WORK"), title: "Test Song", workKindId: await songWorkKind() } })).id;
+    const verse = (await db.passage.create({ data: { id: await entity("PASSAGE"), workId, label: "verse 1" } })).id;
+    const bandId = (await db.band.create({ data: { id: await entity("BAND"), name: "Test Band" } })).id;
+    // The later show is made first: the refusal lists the rows in show order.
+    for (const day of [15, 14]) {
+      const setId = await addSet(await addShow({ slug: `1981-03-${day}`, year: 1981, month: 3, day, bandId }), await setTypeId());
+      const segmentId = await addSegment(setId, "m", { workId });
+      await db.portionEntry.create({ data: { id: await entity("PORTION_ENTRY"), segmentId, position: 1, passageId: verse } });
+    }
+    const edits = [{ op: "delete", type: "Passage", id: verse, rev: 1, withParts: true }];
+    const words = 'Passage "verse 1" cannot be deleted. 2 rows use it:\n1981-03-14 · Test Band · Test Song\n1981-03-15 · Test Band · Test Song\nTake it off those rows first';
+    await refuses(edits, words);
+    const adminRow = await addUser({ email: "admin@example.test", role: "ADMIN" });
+    const admin: CurrentUser = { id: adminRow.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
+    await expect(saveAdminChanges({ edits, evidence }, async () => admin)).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining(words) });
   });
 });
