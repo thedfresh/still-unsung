@@ -4,7 +4,7 @@ import { useId } from "react";
 import { markClass, MarkWord } from "@/components/admin/drafts/marks";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { CERTAINTIES, SelectField, TextField } from "@/components/admin/record-editor/controls";
-import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, REMOVE_BUTTON_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
 import type { PickerKind } from "@/lib/data/picker";
 import { dateBoxPreview } from "@/lib/partial-date";
 import { RecordFooter } from "./record-footer";
@@ -58,7 +58,7 @@ function MentionDate({ mention, title, set }: { mention: PanelMention; title: st
       <legend className="sr-only">Date of {title}</legend>
       <div className={FIELD_CLASS}>
         <label htmlFor={`${id}-date`}>Date of {title}</label>
-        <input id={`${id}-date`} value={mention.date} onChange={(e) => set({ date: e.target.value })} aria-describedby={`${id}-hint ${id}-preview`} className={INPUT_CLASS} />
+        <input id={`${id}-date`} value={mention.date} onChange={(e) => set(e.target.value.trim() === "" ? { date: e.target.value, dateCertainty: "CONFIRMED" } : { date: e.target.value })} aria-describedby={`${id}-hint ${id}-preview`} className={INPUT_CLASS} />
         <span id={`${id}-hint`} className="text-small font-normal text-muted">
           1980-02-04, 1980-02, 1980, or 1980-02-04 to 1980-02-06; empty when there is none
         </span>
@@ -106,8 +106,8 @@ function MentionCard({ mention, index, props }: { mention: PanelMention; index: 
       {/* A stored mention cites its own record (HSA-358); a new one cites once it is saved. */}
       {mentionCite && mention.id !== null ? <div>{mentionCite(mention, title)}</div> : null}
       <RecordFooter name={title} value={mention} pending={pending} onChange={set}>
-        <button type="button" disabled={pending} className={BUTTON} onClick={() => update((p) => removeMention(p, mention.key))}>
-          Remove {title}
+        <button type="button" disabled={pending} className={REMOVE_BUTTON_CLASS} aria-label={`Remove the ${title}`} title={`Remove the ${title}`} onClick={() => update((p) => removeMention(p, mention.key))}>
+          <span aria-hidden="true">×</span>
         </button>
       </RecordFooter>
     </li>

@@ -5,7 +5,7 @@ import { addCitation, editCitation, removeCitation, valuesOf, type CitationValue
 import { dryRunUndo } from "@/lib/data/changes/undo";
 import { getShowEditData } from "@/lib/data/shows/edit";
 import { addMention, addNote, attachNote, patchMention, patchNote, removeMention, removeNote } from "@/lib/records/record-panel";
-import { findNotes } from "@/lib/data/shows/note-search";
+import { findNotes, NOTE_SEARCH_LIMIT } from "@/lib/data/shows/note-search";
 import { patchEntryPage } from "@/lib/shows/draft-entry-page";
 import { draftOfData, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
@@ -633,6 +633,20 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     expect(await db.citation.count({ where: { entityId: reference.id } })).toBe(0);
     data = (await getShowEditData(showId))!;
     expect(data.panels[refKey]).toBeUndefined();
+  });
+
+  it("the note search stops at its limit and reads % and _ as plain text (HSA-358)", async () => {
+    const showId = await addShow({ slug: "1984-11-23", year: 1984, month: 11, day: 23 });
+    await apply(
+      Array.from({ length: NOTE_SEARCH_LIMIT + 2 }, (_, i) => [
+        { op: "create", type: "Note", ref: `n${i}`, fields: { body: `Invented limit note ${i}` } },
+        { op: "create", type: "NoteAttachment", fields: { noteId: { ref: `n${i}` }, entityId: showId } },
+      ]).flat() as unknown as Edit[],
+    );
+    expect(await findNotes("limit note", showId)).toHaveLength(NOTE_SEARCH_LIMIT);
+    // "%" and "_" are not wildcards: "li_it" and "100%" match nothing here.
+    expect(await findNotes("li_it note", showId)).toEqual([]);
+    expect(await findNotes("%%%", showId)).toEqual([]);
   });
 
   it("a note attached from elsewhere saves as a second attachment; both records show it (HSA-358)", async () => {

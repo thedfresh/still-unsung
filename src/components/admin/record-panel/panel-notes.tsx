@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { markClass, MarkWord } from "@/components/admin/drafts/marks";
+import { IconRemove } from "@/components/admin/ui/icon-remove";
 import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, ROW_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { MarkdownBody } from "@/components/ui/markdown-body";
 import { addNote, attachNote, isAttaching, NOTE_SEARCH_MIN, patchNote, removeNote, type FoundNote, type PanelNote } from "@/lib/records/record-panel";
@@ -37,9 +38,7 @@ function NoteCard({ note, index, props }: { note: PanelNote; index: number; prop
         <>
           <p className="whitespace-pre-wrap">{note.body}</p>
           <p className={HINT_CLASS}>Attached from elsewhere when you save. {note.publicMark ? "Public." : "Private."}</p>
-          <button type="button" disabled={pending} className={`${BUTTON} self-start`} onClick={() => update((p) => removeNote(p, note.key))}>
-            Remove {title}
-          </button>
+          <IconRemove words={`Remove ${title}`} disabled={pending} className="self-start" onClick={() => update((p) => removeNote(p, note.key))} />
         </>
       ) : note.removed ? (
         <>
@@ -66,9 +65,7 @@ function NoteCard({ note, index, props }: { note: PanelNote; index: number; prop
             <button type="button" className={BUTTON} aria-pressed={preview} onClick={() => setPreview(!preview)}>
               {preview ? `Write ${title}` : `Preview ${title}`}
             </button>
-            <button type="button" disabled={pending} className={BUTTON} onClick={() => update((p) => removeNote(p, note.key))}>
-              Remove {title}
-            </button>
+            <IconRemove words={`Remove ${title}`} disabled={pending} onClick={() => update((p) => removeNote(p, note.key))} />
           </div>
         </>
       )}
