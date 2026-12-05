@@ -57,7 +57,7 @@ export function LineHint({ id, children }: { id?: string; children: ReactNode })
 }
 
 const SEGMENT =
-  "relative -ml-px inline-flex min-h-8 cursor-pointer items-center border border-muted bg-paper px-2 text-small text-body first:ml-0 first:rounded-l-control last:rounded-r-control hover:bg-surface has-[:checked]:z-[1] has-[:checked]:border-gold-darker has-[:checked]:bg-gold-darker has-[:checked]:font-semibold has-[:checked]:text-paper has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:z-[2] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gold-darker";
+  "relative -ml-px inline-flex min-h-8 cursor-pointer items-center border border-muted bg-paper px-1 text-small text-body first:ml-0 first:rounded-l-control last:rounded-r-control hover:bg-surface has-[:checked]:z-[1] has-[:checked]:border-gold-darker has-[:checked]:bg-gold-darker has-[:checked]:font-semibold has-[:checked]:text-paper has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:z-[2] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gold-darker";
 
 interface SegmentedProps {
   /** The group's name, on the line's label. */

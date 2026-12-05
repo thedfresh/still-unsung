@@ -179,7 +179,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
 
     // The show's facts down to Status are on the first screen, with no scroll.
     const facts = page.getByRole("region", { name: "The show", exact: true });
-    const status = facts.getByRole("combobox", { name: "Status" });
+    const status = facts.getByRole("combobox", { name: "Status", exact: true });
     await expect(status).toBeInViewport();
     const statusBox = (await status.boundingBox())!;
     expect(statusBox.y + statusBox.height).toBeLessThanOrEqual(900);
@@ -224,15 +224,15 @@ test.describe("the show editor's layout (HSA-349)", () => {
       expect(box.height).toBeGreaterThanOrEqual(24);
     }
 
-    // Each choice group is a row of 32 px buttons, still a radio group with its name. Extent and
-    // the join fit one line; the six long delivery labels take two at this width.
+    // Each choice group is a row of 32 px buttons, still a radio group with its name. Each fits
+    // one line at 1440 px: the delivery labels are short (HSA-350).
     const played = details.getByRole("region", { name: `How ${name} was played` });
+    await expect(played.getByRole("radiogroup", { name: "Delivery" }).getByRole("radio", { name: "Work default (sung)" })).toBeChecked();
     for (const group of ["Delivery", "Extent", "After this row"]) {
       const radios = played.getByRole("radiogroup", { name: group }).getByRole("radio");
       await expect(radios.first()).toBeChecked();
-      const boxes = await radios.evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), height: r.height })));
-      for (const box of boxes) expect(Math.abs(box.height - 32)).toBeLessThanOrEqual(2);
-      if (group !== "Delivery") expect(new Set(boxes.map((box) => box.top)).size, `${group} on one line`).toBe(1);
+      const boxes = await radios.evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), height: r.height })));      for (const box of boxes) expect(Math.abs(box.height - 32)).toBeLessThanOrEqual(2);
+      expect(new Set(boxes.map((box) => box.top)).size, `${group} on one line`).toBe(1);
     }
     // Keyboard: an arrow key moves the choice, and the focus is visible on the button.
     const extent = played.getByRole("radiogroup", { name: "Extent" });

@@ -19,7 +19,7 @@ const STATUS = [
 ] as const;
 
 /**
- * The show's own fields: date and time, place and its name, billed as, band, show type, status,
+ * The show's own fields: date and time, place and its name, billed as, the event, band, show type, status,
  * the public mark and whether Hunter performed. They write into the draft. Each is one compact
  * line (HSA-361): the label on the left, the control, how sure and the cite mark after it.
  */
@@ -43,7 +43,12 @@ export function ShowFieldsForm() {
         value={draft.placeId === null ? null : { id: draft.placeId, label: placeLabel ?? "" }}
         emptyText="No place"
         compact
-        after={<Cite recordKey="show" name="the show" aspect="SHOW_PLACE" />}
+        after={
+          <>
+            {draft.placeId !== null ? <HowSure label="How sure of the place" value={draft.placeCertainty} onChange={(placeCertainty) => set({ placeCertainty })} /> : null}
+            <Cite recordKey="show" name="the show" aspect="SHOW_PLACE" />
+          </>
+        }
         onChange={(choice) => {
           if (!choice) {
             update((d) => ({ ...d, show: { ...d.show, placeNames: [], placeLabel: null, fields: { ...d.show.fields, placeId: null, placeNameId: null } } }));
@@ -83,6 +88,7 @@ export function ShowFieldsForm() {
         <input id="show-billed-as" value={draft.billedAs} aria-describedby="show-billed-hint" onChange={(e) => set({ billedAs: e.target.value })} className={`${COMPACT_INPUT_CLASS} w-0 min-w-24 flex-1`} />
         <Cite recordKey="show" name="the show" aspect="SHOW_BILLING" context="billed as" />
       </Line>
+      <EventFields draft={draft} set={set} />
       <RecordPicker
         kind="band"
         label="Band"
@@ -111,7 +117,18 @@ export function ShowFieldsForm() {
           ))}
         </select>
       </Line>
-      <Choices label="Status" options={STATUS} value={draft.status} onChange={(status) => set({ status })} after={<Cite recordKey="show" name="the show" aspect="SHOW_STATUS" />} />
+      <Choices
+        label="Status"
+        options={STATUS}
+        value={draft.status}
+        onChange={(status) => set({ status })}
+        after={
+          <>
+            <HowSure label="How sure of the status" value={draft.statusCertainty} onChange={(statusCertainty) => set({ statusCertainty })} />
+            <Cite recordKey="show" name="the show" aspect="SHOW_STATUS" />
+          </>
+        }
+      />
       <Line label="">
         <label className={COMPACT_CHOICE_CLASS}>
           <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} checked={draft.publicMark} onChange={(e) => set({ publicMark: e.target.checked })} />
@@ -123,8 +140,37 @@ export function ShowFieldsForm() {
   );
 }
 
+type Patch = (patch: Partial<ShowDraft>) => void;
+
 /**
- * "Did Hunter perform": no is Hunter's absent entry in the lineup for the show (item 127), the
+ * The event the show was part of (item 147), on one line: its name, then its kind. There is no
+ * event record: shows with the same name in one year are one event. The save keeps a kind only
+ * with a name (rule 10).
+ */
+function EventFields({ draft, set }: { draft: ShowDraft; set: Patch }) {
+  const { update, eventKinds } = useEditor();
+  const pick = (value: string) => {
+    const id = value === "" ? null : Number(value);
+    const label = eventKinds.find((kind) => kind.id === id)?.label ?? null;
+    update((d) => ({ ...d, show: { ...d.show, eventKindLabel: label, fields: { ...d.show.fields, eventKindId: id } } }));
+  };
+  return (
+    <Line label="Event" htmlFor="show-event-name">
+      <input id="show-event-name" value={draft.eventName} placeholder="As billed, no year" onChange={(e) => set({ eventName: e.target.value })} className={`${COMPACT_INPUT_CLASS} w-0 min-w-12 flex-1`} />
+      <select aria-label="Event kind" value={draft.eventKindId ?? ""} onChange={(e) => pick(e.target.value)} className={`${COMPACT_INPUT_CLASS} w-24`}>
+        <option value="">No kind</option>
+        {eventKinds.map((kind) => (
+          <option key={kind.id} value={kind.id}>
+            {kind.label}
+          </option>
+        ))}
+      </select>
+    </Line>
+  );
+}
+
+/**
+ * "Did Hunter perform":no is Hunter's absent entry in the lineup for the show (item 127), the
  * same entry the lineup section marks, so the two always agree. How sure writes item 65.
  */
 function HunterFields({ draft, set }: { draft: ShowDraft; set: (patch: Partial<ShowDraft>) => void }) {

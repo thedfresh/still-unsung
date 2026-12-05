@@ -187,6 +187,12 @@ export interface EditShowFacts {
   publicMark: boolean;
   /** Item 65: how sure we are of Hunter's participation, whether he performed or not. */
   hunterCertainty: string;
+  /** How sure we are of the place, and of the status. */
+  placeCertainty: string;
+  statusCertainty: string;
+  /** Item 147: the event the show was part of, and its kind; there is no event record. */
+  eventName: string | null;
+  eventKindId: number | null;
 }
 
 export interface ShowEditData {
@@ -204,6 +210,8 @@ export interface ShowEditData {
   facts: EditShowFacts;
   /** The show types to pick from. */
   showTypes: EditChoice[];
+  /** The event kinds to pick from (festival, benefit …). */
+  eventKinds: EditChoice[];
   /** Robert Hunter's person record, found by his key; null when the archive has none. */
   hunter: EditChoice | null;
   place: EditPlace | null;

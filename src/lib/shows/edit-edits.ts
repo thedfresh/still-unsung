@@ -42,6 +42,12 @@ export interface ShowDraft {
   publicMark: boolean;
   /** How sure we are that Hunter performed, or that he did not (item 65). */
   hunterCertainty: string;
+  placeCertainty: string;
+  statusCertainty: string;
+  /** The event's name, or empty for none (item 147). */
+  eventName: string;
+  /** The event's kind; null for none. The save keeps a kind only with a name (rule 10). */
+  eventKindId: number | null;
 }
 
 export function draftOfShow(show: ShowEditData): ShowDraft {
@@ -66,6 +72,10 @@ export function draftOfShow(show: ShowEditData): ShowDraft {
     status: show.status,
     publicMark: facts.publicMark,
     hunterCertainty: facts.hunterCertainty,
+    placeCertainty: facts.placeCertainty,
+    statusCertainty: facts.statusCertainty,
+    eventName: facts.eventName ?? "",
+    eventKindId: facts.eventKindId,
   };
 }
 

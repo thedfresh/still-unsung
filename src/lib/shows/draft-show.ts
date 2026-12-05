@@ -79,10 +79,14 @@ function valuesOf(f: ShowDraft, span: DateSpan, time: string | null, order: numb
     orderOnDate: order,
     placeId: recordValue("place", f.placeId),
     placeNameId: f.placeId === null ? null : placeNameValue(f.placeNameId),
+    placeCertainty: f.placeCertainty,
     billedAs: textOrNull(f.billedAs),
+    eventName: textOrNull(f.eventName),
+    eventKindId: f.eventKindId,
     bandId: recordValue("band", f.bandId),
     showTypeId: f.showTypeId,
     status: f.status,
+    statusCertainty: f.statusCertainty,
     ...publicMarkField(f.publicMark),
     hunterParticipationCertainty: f.hunterCertainty,
   };
@@ -125,10 +129,14 @@ function showLines(b: DraftShow, w: DraftShow) {
     ["Order on the date", textOrNull(bf.orderOnDate), textOrNull(wf.orderOnDate)],
     ["Place", bf.placeId === null ? null : b.placeLabel, wf.placeId === null ? null : w.placeLabel],
     ["Place name", placeName(b), placeName(w)],
+    ["How sure of the place", word(bf.placeCertainty), word(wf.placeCertainty)],
     ["Billed as", textOrNull(bf.billedAs), textOrNull(wf.billedAs)],
+    ["Event", textOrNull(bf.eventName), textOrNull(wf.eventName)],
+    ["Event kind", bf.eventKindId === null ? null : b.eventKindLabel, wf.eventKindId === null ? null : w.eventKindLabel],
     ["Band", bf.bandId === null ? null : b.bandLabel, wf.bandId === null ? null : w.bandLabel],
     ["Show type", b.showTypeLabel, w.showTypeLabel],
     ["Status", word(bf.status), word(wf.status)],
+    ["How sure of the status", word(bf.statusCertainty), word(wf.statusCertainty)],
     ["Who sees it", who(bf.publicMark), who(wf.publicMark)],
     ["How sure of Hunter's part", word(bf.hunterCertainty), word(wf.hunterCertainty)],
   ]);
@@ -212,19 +220,26 @@ interface OldShowFields {
   day?: string;
 }
 
-/**
- * Fill the show fields of a draft kept before the one date box and the other show facts existed.
- * The typed values stay; a field the old draft did not have takes the stored value.
- */
-export function fillShowFields(doc: DraftDoc, stored: DraftDoc): DraftDoc {
-  const fields = doc.show.fields as Partial<ShowDraft> & OldShowFields;
-  if (typeof fields.date === "string") return doc;
-  const { year = "", month = "", day = "", ...rest } = fields;
+/** The one date box of a draft kept before it existed: the three old boxes as one. */
+function oldDateText({ year = "", month = "", day = "" }: OldShowFields, stored: DraftDoc): string {
   const parsed = parsePartialDate(year, month, day);
   const typed = [year, month, day].map((part) => part.trim()).filter(Boolean).join("-");
   // The old boxes had no end: a stored range keeps its end.
   const storedSpan = parseDateText(stored.show.fields.date);
-  const date = parsed.ok ? dateTextOf({ start: parsed.date, end: storedSpan.ok ? storedSpan.span.end : null }) : typed;
+  return parsed.ok ? dateTextOf({ start: parsed.date, end: storedSpan.ok ? storedSpan.span.end : null }) : typed;
+}
+
+/**
+ * Fill the show fields of a draft kept before a show field existed (the one date box, the event,
+ * how sure the place and status are). The typed values stay; a field the old draft did not have
+ * takes the stored value.
+ */
+export function fillShowFields(doc: DraftDoc, stored: DraftDoc): DraftDoc {
+  const fields = doc.show.fields as Partial<ShowDraft> & OldShowFields;
+  const complete = Object.keys(stored.show.fields).every((name) => name in fields) && "eventKindLabel" in doc.show;
+  if (complete) return doc;
+  const { year, month, day, ...rest } = fields;
+  const date = typeof fields.date === "string" ? fields.date : oldDateText({ year, month, day }, stored);
   const filled: ShowDraft = { ...stored.show.fields, ...rest, date };
   return { ...doc, show: { ...stored.show, ...doc.show, showTypeLabel: doc.show.showTypeLabel ?? stored.show.showTypeLabel, fields: filled } };
 }

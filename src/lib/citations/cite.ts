@@ -42,7 +42,7 @@ export interface PanelCitation extends CitedBy {
  * editor shows them. The "Cite" item of a row's menu offers the row's list.
  */
 export const CITED_FACTS = {
-  show: ["SHOW_DATE", "SHOW_TIME", "SHOW_PLACE", "SHOW_STATUS", "SHOW_HUNTER_PERFORMED", "SHOW_BILLING", "SHOW_LINEUP"],
+  show: ["SHOW_DATE", "SHOW_TIME", "SHOW_PLACE", "SHOW_STATUS", "SHOW_HUNTER_PERFORMED", "SHOW_BILLING", "SHOW_SETLIST", "SHOW_LINEUP"],
   set: ["SET_TYPE", "SET_BAND", "SET_INCOMPLETE_REASON", "SHOW_LINEUP"],
   segment: ["SEGMENT_IDENTIFICATION", "SEGMENT_VERSION", "SEGMENT_DELIVERED_BY", "SEGMENT_EXTENT", "SEGMENT_CUT_MARKS", "SEGMENT_PLAYED", "SEGMENT_JOIN", "SEGMENT_WORDS", "SEGMENT_VOCALS", "SHOW_LINEUP"],
 } as const;

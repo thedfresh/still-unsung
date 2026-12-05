@@ -170,9 +170,13 @@ function SetsBody() {
   const [newType, setNewType] = useState(setTypes[0]?.id ?? 0);
   return (
     <section aria-labelledby="sets" className="flex flex-col gap-4">
-      <h2 id="sets" className="text-xl font-semibold">
-        Sets and segments
-      </h2>
+      {/* The setlist as a whole, above set 1, with its cite mark (HSA-350). */}
+      <div className="flex items-center gap-2">
+        <h2 id="sets" className="text-small font-semibold tracking-wide uppercase">
+          Setlist
+        </h2>
+        <Cite recordKey="show" name="the show" aspect="SHOW_SETLIST" />
+      </div>
       {liveSets(doc).length === 0 ? <p>This show has no sets.</p> : null}
       <UndoLine />
       <SelectionBar />

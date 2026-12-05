@@ -72,9 +72,13 @@ export function BillSection() {
   const [actLabel, setActLabel] = useState("");
   return (
     <section aria-labelledby="bill" className="flex flex-col gap-3">
-      <h2 id="bill" className="text-xl font-semibold">
-        The bill
-      </h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id="bill" className="text-xl font-semibold">
+          The bill
+        </h2>
+        {/* The same fact as "Billed as": the show's billing (HSA-350). */}
+        <Cite recordKey="show" name="the show" aspect="SHOW_BILLING" context="the bill" />
+      </div>
       {doc.bill.length === 0 ? (
         <p>No acts on the bill.</p>
       ) : (
