@@ -6,7 +6,8 @@ import { entity } from "../support/show-builder";
 
 // S15 and S18 in the show editor: the shows before and after this one in date order, the slug and
 // the ID to copy, and rows added with "+" and Shift+Enter (the old add-a-segment form is gone).
-// Invented data only. The editor is for desktop widths.
+// Invented data only. The editor is for desktop and tablet landscape; these tests run at desktop
+// width.
 
 /** Three shows on three days in a far year of their own, so no other test's show falls between them. */
 async function seedThreeShows() {
@@ -29,7 +30,7 @@ async function seedThreeShows() {
 
 test.describe("the show editor's header and rows (S15, S18)", () => {
   test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "The show editor is for desktop widths.");
+    test.skip(testInfo.project.name !== "desktop", "These tests run at desktop width; the tablet layout has its own tests.");
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);

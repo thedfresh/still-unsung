@@ -5,7 +5,8 @@ import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { addSetlist, addShow, entity, listValue, row, songWorkKind } from "../support/show-builder";
 
 // HSA-230: cite one fact in the show editor: a cite mark beside each fact, and "Cite" in each
-// row's menu. Invented data only. The editor is for desktop widths.
+// row's menu. Invented data only. The editor is for desktop and tablet landscape; these tests run
+// at desktop width.
 
 async function seedCite() {
   const tag = randomBytes(4).toString("hex");
@@ -51,7 +52,7 @@ async function saveCitations(page: Page, changes: number, source: number, total:
 
 test.describe("citing one fact in the show editor (HSA-230)", () => {
   test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "The show editor is for desktop widths.");
+    test.skip(testInfo.project.name !== "desktop", "These tests run at desktop width; the tablet layout has its own tests.");
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });

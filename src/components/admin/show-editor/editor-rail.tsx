@@ -1,9 +1,12 @@
 "use client";
 
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { LINK_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS, LINK_CLASS } from "@/components/admin/ui/styles";
 import type { LegacyPart } from "@/lib/shows/legacy-view";
 import { LegacyPanel } from "./legacy-panel";
+
+/** The id of the rail's column, for the top bar's button that opens it as a drawer (HSA-362). */
+export const RAIL_ID = "show-editor-rail";
 
 const TABS = [
   { key: "old", label: "Old site" },
@@ -40,11 +43,19 @@ function StoredTab({ children }: { children: ReactNode }) {
   );
 }
 
+interface RailProps {
+  legacy: LegacyPart[] | null;
+  publicHref: string | null;
+  stored: ReactNode;
+  /** Close the rail's drawer (900 to 1279 px). Null when the drawer is closed. */
+  onClose: (() => void) | null;
+}
+
 /**
  * The right rail of the show editor: tabs for the old site's data (read-only) and the public
- * page. ← and → move between the tabs.
+ * page. ← and → move between the tabs. As a drawer, it ends with a Close button.
  */
-export function EditorRail({ legacy, publicHref, stored }: { legacy: LegacyPart[] | null; publicHref: string | null; stored: ReactNode }) {
+export function EditorRail({ legacy, publicHref, stored, onClose }: RailProps) {
   const [tab, setTab] = useState<Tab>("old");
   const id = useId();
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
@@ -58,6 +69,11 @@ export function EditorRail({ legacy, publicHref, stored }: { legacy: LegacyPart[
   }
   return (
     <div className="flex flex-col gap-3">
+      {onClose ? (
+        <button type="button" className={`${BUTTON_CLASS.quiet} self-end xl:hidden`} onClick={onClose}>
+          Close<span className="sr-only"> the old site, public page and stored facts</span>
+        </button>
+      ) : null}
       <div role="tablist" aria-label="Beside the show" className="flex gap-1 border-b-2 border-line" onKeyDown={onKey}>
         {TABS.map((t, index) => (
           <button

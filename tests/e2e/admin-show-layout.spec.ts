@@ -10,7 +10,7 @@ import { addSetlist, addShow, entity, listValue, row, songWorkKind } from "../su
 
 const ROWS = 32;
 
-async function seedLongShow(longLegacy = false) {
+async function seedLongShow(longLegacy = false, withBand = false) {
   const tag = randomBytes(4).toString("hex");
   const kind = await songWorkKind();
   const works: number[] = [];
@@ -19,7 +19,12 @@ async function seedLongShow(longLegacy = false) {
     await row("works", ["id", "title", "workKindId"], [id, `Layout song ${i} ${tag}`, kind]);
     works.push(id);
   }
-  const showId = await addShow({ slug: `layout-${tag}`, year: 1982, month: 5, day: 9 });
+  let bandId: number | null = null;
+  if (withBand) {
+    bandId = await entity("BAND");
+    await row("bands", ["id", "name"], [bandId, `A Band With A Long Name ${tag}`]);
+  }
+  const showId = await addShow({ slug: `layout-${tag}`, year: 1982, month: 5, day: 9, bandId });
   if (longLegacy) {
     const raw = Array.from({ length: 120 }, (_, i) => `Line ${i + 1} of the old entry`).join("\n");
     await query(`UPDATE shows SET "legacyData" = $1 WHERE id = $2`, [JSON.stringify({ rawData: raw }), showId]);
@@ -33,7 +38,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "The three columns are for desktop widths.");
+    test.skip(testInfo.project.name !== "desktop", "The three columns are for 1280 px and wider.");
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });
@@ -61,6 +66,8 @@ test.describe("the show editor's layout (HSA-349)", () => {
     const date = page.getByRole("textbox", { name: "Date", exact: true });
     await expect(date).toBeInViewport();
     await expect(page.getByRole("tab", { name: "Old site" })).toHaveAttribute("aria-selected", "true");
+    // The rail is a column here, so the top bar has no button for its drawer (HSA-362).
+    await expect(page.getByRole("button", { name: "Old site · Public page · Stored facts" })).toBeHidden();
 
     // The setlist scrolls on its own: the last row comes into view and the show's facts stay.
     const last = page.getByRole("article", { name: new RegExp(`^segment ${ROWS} `) });
@@ -194,6 +201,12 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await sameLine(time, facts.getByRole("combobox", { name: "How sure is the time" }));
     await time.fill("");
 
+    // The setlist column scrolls, so a desktop shows a scrollbar of 15 px. Headless Chromium hides
+    // scrollbars, so the column gives up the same width as padding (HSA-362).
+    const setlist = page.locator("[data-column='setlist']");
+    expect(await setlist.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    await page.addStyleTag({ content: "[data-column='setlist'] { padding-right: calc(0.25rem + 15px) !important; }" });
+
     // The opened row: its line, the work, the versions and a default "how" fit in 420 px.
     const name = `segment 2 Layout song 2 ${seeded.tag}`;
     await page.getByRole("button", { name: `Details of ${name}` }).click();
@@ -225,7 +238,8 @@ test.describe("the show editor's layout (HSA-349)", () => {
     }
 
     // Each choice group is a row of 32 px buttons, still a radio group with its name. Each fits
-    // one line at 1440 px: the delivery labels are short (HSA-350).
+    // one line at 1440 px with the scrollbar: the delivery labels are short (HSA-350) and the
+    // label column is 100 px (HSA-362).
     const played = details.getByRole("region", { name: `How ${name} was played` });
     await expect(played.getByRole("radiogroup", { name: "Delivery" }).getByRole("radio", { name: "Work default (sung)" })).toBeChecked();
     for (const group of ["Delivery", "Extent", "After this row"]) {
@@ -289,3 +303,90 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await expect(page.getByRole("heading", { name: "Facts kept elsewhere" })).toBeVisible();
   });
 });
+
+// HSA-362: tablet landscape. Two columns, and the right rail is a drawer. The tablet project has a
+// touch screen, so the drag handles are hidden and the row controls are at full strength.
+for (const size of [
+  { width: 1180, height: 820 },
+  { width: 1024, height: 768 },
+]) {
+  test.describe(`the show editor at ${size.width} × ${size.height} (HSA-362)`, () => {
+    test.use({ viewport: size });
+
+    test.beforeEach(async ({ context, baseURL }, testInfo) => {
+      test.skip(testInfo.project.name !== "tablet", "Tablet landscape runs on the tablet project, which has touch.");
+      const admin = await seedSignedInUser("ADMIN");
+      await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
+    });
+
+    test("shows two columns with no window scroll, and opens and closes the rail's drawer", async ({ page }) => {
+      const seeded = await seedLongShow(false, true);
+      await page.goto(`/admin/shows/${seeded.showId}`);
+      const rows = page.getByRole("article", { name: /^segment \d+ Layout song/ });
+      await expect(rows).toHaveCount(ROWS);
+
+      // Two columns side by side; the rail is closed. The window does not scroll.
+      const facts = (await page.locator("[data-column='facts']").boundingBox())!;
+      const setlist = (await page.locator("[data-column='setlist']").boundingBox())!;
+      expect(Math.abs(facts.width - 280)).toBeLessThanOrEqual(2);
+      expect(setlist.x).toBeGreaterThan(facts.x + facts.width);
+      expect(setlist.x + setlist.width).toBeLessThanOrEqual(size.width);
+      await expect(page.locator("[data-column='rail']")).toBeHidden();
+      const doc = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+      expect(doc).toBeLessThanOrEqual(0);
+      await expect(rows.first()).toBeInViewport();
+      await expect(page.getByRole("textbox", { name: "Date", exact: true })).toBeInViewport();
+
+      // The top bar is one line: the title, the rail's button and the save share it.
+      const button = page.getByRole("button", { name: "Old site · Public page · Stored facts" });
+      const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+      for (const part of [button, page.getByRole("button", { name: "Review and save" })]) {
+        const box = (await part.boundingBox())!;
+        expect(Math.abs(box.y + box.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(6);
+        expect(box.x + box.width).toBeLessThanOrEqual(setlist.x + setlist.width + 1);
+      }
+      // Everything fits: the title keeps some room, and the evidence is one short word.
+      expect(title.width).toBeGreaterThanOrEqual(80);
+      const evidence = page.locator("summary").filter({ hasText: "Evidence" });
+      expect(await evidence.evaluate((el) => (el as HTMLElement).innerText.trim())).toBe("Evidence");
+
+      // Touch: no drag handle; ↑ ↓ at full strength at rest; every target of a row at least 24 px.
+      const first = page.getByRole("article", { name: `segment 1 Layout song 1 ${seeded.tag}` });
+      await expect(first.getByTestId("drag-handle")).toBeHidden();
+      await expect(first.getByRole("button", { name: /^Move down/ })).toHaveCSS("color", "rgb(34, 34, 34)");
+      const targets = await first.locator("button:visible, input:visible").evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((r) => Math.min(r.width, r.height)));
+      expect(targets.length).toBeGreaterThanOrEqual(7);
+      for (const target of targets) expect(target).toBeGreaterThanOrEqual(24);
+
+      // The button opens the drawer: 360 px on the right, over the setlist, under the top bar.
+      await button.click();
+      await expect(button).toHaveAttribute("aria-expanded", "true");
+      const drawer = page.getByRole("region", { name: "Beside the show" });
+      await expect(drawer).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Old site" })).toBeFocused();
+      const box = (await drawer.boundingBox())!;
+      const bar = (await button.boundingBox())!;
+      expect(Math.abs(box.width - 360)).toBeLessThanOrEqual(2);
+      expect(Math.abs(box.x + box.width - (setlist.x + setlist.width))).toBeLessThanOrEqual(2);
+      expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+      await expectCleanPage(page);
+
+      // Esc closes it, and the focus goes back to the button.
+      await page.keyboard.press("Escape");
+      await expect(drawer).toBeHidden();
+      await expect(button).toBeFocused();
+      await expect(button).toHaveAttribute("aria-expanded", "false");
+
+      // The button again, and the Close button, close it too.
+      await button.click();
+      await expect(drawer).toBeVisible();
+      await button.click();
+      await expect(drawer).toBeHidden();
+      await button.click();
+      await drawer.getByRole("button", { name: /^Close/ }).click();
+      await expect(drawer).toBeHidden();
+      await expect(button).toBeFocused();
+      await expectCleanPage(page);
+    });
+  });
+}

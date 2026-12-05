@@ -30,7 +30,7 @@ export function ShowFieldsForm() {
   const set = (patch: Partial<ShowDraft>) => update((d) => ({ ...d, show: { ...d.show, fields: { ...d.show.fields, ...patch } } }));
 
   return (
-    <section aria-labelledby="show-fields" className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-1 xl:px-2`}>
+    <section aria-labelledby="show-fields" className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-1 split:px-2`}>
       <h2 id="show-fields" className="text-lead font-semibold">
         The show
       </h2>

@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { ShowEditData } from "@/lib/shows/edit-types";
 import { BillSection } from "./bill-section";
 import { EditorProvider } from "./editor-context";
-import { EditorRail } from "./editor-rail";
+import { EditorRail, RAIL_ID } from "./editor-rail";
 import { LineupSection } from "./lineup-section";
 import { ShowPanel } from "./show-panel";
 import { SetsSection } from "./sets-section";
@@ -16,8 +16,16 @@ import { ShowReference } from "./show-header";
 import { COLUMNS_CLASS, TopBar } from "./top-bar";
 import { useShowDraft } from "./use-show-draft";
 
-/** Each column scrolls on its own on a wide screen, so the setlist never scrolls the show's facts away. It is positioned, so an absolute child (the insert "+", hidden text) cannot escape its clip and grow the window. */
-const COLUMN = "flex min-w-0 flex-col gap-6 xl:relative xl:min-h-0 xl:overflow-x-hidden xl:overflow-y-auto xl:px-1 xl:py-3";
+/** Each column scrolls on its own from 900 px, so the setlist never scrolls the show's facts away. It is positioned, so an absolute child (the insert "+", hidden text) cannot escape its clip and grow the window. */
+const COLUMN = "flex min-w-0 flex-col gap-6 split:relative split:min-h-0 split:overflow-x-hidden split:overflow-y-auto split:px-1 split:py-3";
+
+/**
+ * The rail's column. From 900 to 1279 px it is a drawer of 360 px (HSA-362): closed, it is hidden;
+ * open, it lies over the setlist on the right, under the top bar. At 1280 px and wider it is the
+ * third column, and under 900 px it comes last in the stack.
+ */
+const railClass = (open: boolean) =>
+  `${COLUMN} bg-paper ${open ? "split:max-xl:absolute split:max-xl:inset-y-0 split:max-xl:right-0 split:max-xl:z-20 split:max-xl:w-[22.5rem] split:max-xl:border-l-2 split:max-xl:border-ink split:max-xl:px-3 split:max-xl:shadow-raised" : "split:max-xl:hidden"}`;
 
 /**
  * The show editor. Every part writes into one draft that the page holds, and the server keeps it
@@ -27,7 +35,8 @@ const COLUMN = "flex min-w-0 flex-col gap-6 xl:relative xl:min-h-0 xl:overflow-x
  *
  * On a screen 1280 px wide or more (HSA-349): the top bar, then three columns. The show's facts
  * are on the left, the setlist in the centre, the old site and the public page on the right.
- * Narrower screens stack them in that order.
+ * From 900 to 1279 px (tablet landscape, HSA-362): two columns, and the right rail is a drawer
+ * that a button on the top bar opens. Narrower screens stack them in that order.
  */
 export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData; recent: RecentEvidence[]; kept: unknown; stored: ReactNode }) {
   const draft = useShowDraft(show, kept);
@@ -43,15 +52,26 @@ export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData;
     },
   }));
   const count = draft.changes.length;
+  // The rail's drawer (900 to 1279 px). Open, the focus goes to its tab; closed, back to its button.
+  const [railOpen, setRailOpen] = useState(false);
+  const railButton = useRef<HTMLButtonElement>(null);
+  const railBox = useRef<HTMLElement>(null);
+  const toggleRail = useCallback((open: boolean) => {
+    setRailOpen(open);
+    requestAnimationFrame(() => {
+      if (open) railBox.current?.querySelector<HTMLElement>("[role=tab][aria-selected=true]")?.focus();
+      else railButton.current?.focus();
+    });
+  }, []);
   // A save reads the show again, so the recent changes follow it.
   const panelFacts = useMemo(() => Object.fromEntries(Object.entries(show.panels).map(([key, panel]) => [key, panel.facts])), [show.panels]);
   return (
     <EditorProvider value={{ doc: draft.doc, update: draft.update, marks: draft.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, fail: draft.fail, focus }}>
-      <div className="show-editor flex flex-col gap-3 xl:min-h-0 xl:flex-1 xl:gap-0">
-        <TopBar show={show} draft={draft} recent={recent} />
+      <div className="show-editor flex flex-col gap-3 split:min-h-0 split:flex-1 split:gap-0">
+        <TopBar show={show} draft={draft} recent={recent} rail={{ open: railOpen, onToggle: () => toggleRail(!railOpen) }} railButton={railButton} />
         <div className={COLUMNS_CLASS}>
-          {/* The 300 px column has a 96 px label column and a 100 px "how sure", so a value and its how sure share a line. */}
-          <div className={`${COLUMN} editor-form-grid xl:[--how-sure:6.25rem] xl:[--line-label:6rem]`} data-column="facts">
+          {/* The 280 or 300 px column has a 96 px label column and a 100 px "how sure", so a value and its how sure share a line. */}
+          <div className={`${COLUMN} editor-form-grid split:[--how-sure:6.25rem] split:[--line-label:6rem]`} data-column="facts">
             {draft.restored && count > 0 ? (
               <Message tone="info">
                 <p>
@@ -78,9 +98,21 @@ export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData;
           <div className={COLUMN} data-column="setlist">
             <SetsSection />
           </div>
-          <div className={COLUMN}>
-            <EditorRail legacy={show.legacy} publicHref={show.publicHref} stored={stored} />
-          </div>
+          <section
+            ref={railBox}
+            id={RAIL_ID}
+            aria-label="Beside the show"
+            className={railClass(railOpen)}
+            data-column="rail"
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && railOpen) {
+                event.preventDefault();
+                toggleRail(false);
+              }
+            }}
+          >
+            <EditorRail legacy={show.legacy} publicHref={show.publicHref} stored={stored} onClose={railOpen ? () => toggleRail(false) : null} />
+          </section>
         </div>
       </div>
     </EditorProvider>

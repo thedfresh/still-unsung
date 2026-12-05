@@ -6,7 +6,8 @@ import { addSetlist, addShow, entity, listValue, row, songWorkKind } from "../su
 
 // HSA-229: the opened row of a setlist in the show editor: what it is, who spoke it, how it was
 // played and the words. One row is open at a time; each change goes into the draft, and the
-// row's chips follow it. Invented data only. The editor is for desktop widths.
+// row's chips follow it. Invented data only. The editor is for desktop and tablet landscape;
+// these tests run at desktop width.
 
 async function seedRows() {
   const tag = randomBytes(4).toString("hex");
@@ -27,7 +28,7 @@ async function seedRows() {
 
 test.describe("the opened row of a setlist (HSA-229)", () => {
   test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "The show editor is for desktop widths.");
+    test.skip(testInfo.project.name !== "desktop", "These tests run at desktop width; the tablet layout has its own tests.");
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });

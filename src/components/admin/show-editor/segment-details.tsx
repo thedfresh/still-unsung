@@ -81,7 +81,8 @@ function WhatItIs({ setKey, segment, name }: DetailProps) {
   return (
     <section aria-label={`What ${name} is`} className="flex flex-col gap-1">
       <TheWork setKey={setKey} segment={segment} cite={<Cite recordKey={segment.key} name={name} aspect="SEGMENT_IDENTIFICATION" />} />
-      <div className="grid min-w-0 gap-x-4 gap-y-1 md:grid-cols-2">
+      {/* Each half is as wide as its content, so both fit one line beside a scrollbar at 1440 px (HSA-362). */}
+      <div className="grid min-w-0 gap-x-4 gap-y-1 md:grid-cols-[auto_auto] md:justify-start">
         <SourceWork label="Words from" value={values.wordsFrom} certainty={values.wordsFromCertainty} onPick={(work) => set(work ? { wordsFrom: work } : { wordsFrom: null, wordsFromCertainty: "CONFIRMED" })} onCertainty={(v) => set({ wordsFromCertainty: v })} />
         <SourceWork label="Tune from" value={values.tuneFrom} certainty={values.tuneFromCertainty} onPick={(work) => set(work ? { tuneFrom: work } : { tuneFrom: null, tuneFromCertainty: "CONFIRMED" })} onCertainty={(v) => set({ tuneFromCertainty: v })} />
       </div>
@@ -115,7 +116,7 @@ function Band({ label, children }: { label: string; children: ReactNode }) {
 export function SegmentDetails({ setKey, segment, name, chips, onClose }: DetailProps & { chips: string[]; onClose: () => void }) {
   const lyrics = lyricsLine(segment.facts?.lyrics);
   return (
-    <section aria-label={`Details of ${name}`} className="flex flex-col gap-2 border-t border-line px-3 py-2 xl:max-h-[calc(100dvh-14rem)] xl:overflow-y-auto">
+    <section aria-label={`Details of ${name}`} className="flex flex-col gap-2 border-t border-line px-3 py-2 split:max-h-[calc(100dvh-14rem)] split:overflow-y-auto [--line-label:6.25rem]">
       <RowChips name={name} chips={chips} all />
       <Band label="What">
         <WhatItIs setKey={setKey} segment={segment} name={name} />

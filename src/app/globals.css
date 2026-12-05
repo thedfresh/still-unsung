@@ -47,6 +47,9 @@
 
   /* Widest page content. */
   --container-site: 87.5rem;
+
+  /* The show editor's columns start here (900 px): tablet landscape, HSA-362. */
+  --breakpoint-split: 56.25rem;
 }
 
 /* Band themes: one class per band, keyed by the band's slug (see src/lib/band-theme.ts).
@@ -101,9 +104,9 @@ body {
   font-family: var(--font-sans);
 }
 
-/* The show editor's left column (HSA-349): on a wide screen a field's label sits left of its
+/* The show editor's left column (HSA-349): from 900 px (HSA-362) a field's label sits left of its
    control, so the column stays short. Check boxes and radios keep their own layout. */
-@media (min-width: 80rem) {
+@media (min-width: 56.25rem) {
   .editor-form-grid label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)) {
     display: grid;
     grid-template-columns: 7rem minmax(0, 1fr);
@@ -112,8 +115,8 @@ body {
   }
 }
 
-/* Below 1280 px the top bar is sticky and the window scrolls: anchors and focus stop under it. */
-@media (max-width: 79.99rem) {
+/* Below 900 px the top bar is sticky and the window scrolls: anchors and focus stop under it. */
+@media (max-width: 56.24rem) {
   html:has(.show-editor) {
     scroll-padding-top: 8rem;
   }
