@@ -12,6 +12,8 @@ import type { EditChoice, EditLineupBand } from "@/lib/shows/edit-types";
 export interface EditorApi {
   /** The working copy of the show: what the page shows. */
   doc: DraftDoc;
+  /** The show's stored slug, for the reference an agent's tools take; null when it has none. */
+  showSlug: string | null;
   /** Change the working copy. The page keeps the result as the draft. */
   update: (change: (doc: DraftDoc) => DraftDoc) => void;
   /** The kind of change of each record that differs from the stored one, by key. */
@@ -34,6 +36,8 @@ export interface EditorApi {
   evidence: EvidenceChoice;
   /** The user's recent evidence choices, so a recent choice can be named in words. */
   recentEvidence: RecentEvidence[];
+  /** The show's recordings: what a citation can name as its recording (HSA-355). */
+  recordings: EditChoice[];
   /** Keep the draft on the server now, before the editor leaves the page. */
   leave: () => void;
   /** True while the draft has unsaved changes: an undo from a panel waits until they are saved or discarded. */

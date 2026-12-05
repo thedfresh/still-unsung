@@ -53,7 +53,7 @@ function useMenuItems(segment: DraftSegment, setKey: string, onDetails: () => vo
   const { doc, update, setTypes, focus } = useEditor();
   const items: MenuItem[] = [{ label: "Details", onSelect: onDetails }];
   // A citation hangs from a saved row: a new row has none until it saves.
-  if (doc.panels[segment.key]) items.push({ label: "Cite", onSelect: onCite });
+  if (doc.panels[segment.key]) items.push({ label: "Cite the whole row…", onSelect: onCite });
   if (canBreakBefore(doc, segment.key)) {
     items.push({ label: "Setbreak before this row", onSelect: () => update((d) => breakBefore(d, segment.key, setTypes)) });
   }

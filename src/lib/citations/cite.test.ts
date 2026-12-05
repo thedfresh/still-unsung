@@ -1,21 +1,43 @@
 import { describe, expect, it } from "vitest";
 import model from "@/lib/content-model.json";
 import { aspectRefusal } from "./aspects";
-import { citationChanges, citationCount, citationLine, citedByLabel, citedByOfEvidence, CITED_FACTS, factWords, type PanelCitation } from "./cite";
+import {
+  addCitation,
+  citationChanges,
+  citationCount,
+  citationDetails,
+  citationLine,
+  citedByLabel,
+  citedByOfEvidence,
+  citedOnProblem,
+  CITED_FACTS,
+  editCitation,
+  factOf,
+  factWords,
+  lastUsedSources,
+  removeCitation,
+  type CitationValues,
+  type PanelCitation,
+} from "./cite";
 
 // Invented data only.
 
 const KIND = { show: "SHOW", set: "SET", segment: "SEGMENT" } as const;
 
+const stored: PanelCitation = { key: "cite-1", id: 1, rev: 2, aspect: "SEGMENT_EXTENT", sourceId: 9, recordingId: null, contributorId: null, label: 'source "Test Flyer"', place: "p. 1", citedOn: "", excerpt: "", note: "", removed: false };
+
 describe("citing one fact", () => {
-  it("offers only stored aspects, each on a kind of record it may cite, each with words", () => {
+  it("offers only stored aspects, each on a kind of record it may cite, each with words, and the whole record first", () => {
     for (const [record, aspects] of Object.entries(CITED_FACTS)) {
+      expect(aspects[0]).toBeNull();
       for (const aspect of aspects) {
-        expect(model.enums.CitationAspect).toContain(aspect);
+        if (aspect !== null) expect(model.enums.CitationAspect).toContain(aspect);
         expect(aspectRefusal(aspect, KIND[record as keyof typeof KIND])).toBeNull();
         expect(factWords(aspect)).not.toMatch(/_/);
       }
     }
+    expect(factOf(null, "set 2")).toBe("the whole of set 2");
+    expect(factOf("SHOW_DATE", "the show")).toBe("the date of the show");
   });
 
   it("takes the draft's evidence as the support, with its place, and refuses own knowledge", () => {
@@ -31,21 +53,78 @@ describe("citing one fact", () => {
     expect(citedByOfEvidence({ kind: "other", type: "source", id: "x", place: "" }, null)).toHaveProperty("error");
   });
 
-  it("words the support as a change's evidence reads, and a line with its place and note", () => {
+  it("words the support as a change's evidence reads, a line with its place and note, and the other details", () => {
     expect(citedByLabel({ source: "Test Flyer", sourceId: 3, recordingId: null, contributorId: 5, contributor: "Pat Taper" })).toBe('source "Test Flyer", contributor Pat Taper');
     expect(citedByLabel({ sourceId: 3, recordingId: null, contributorId: null })).toBe("source #3");
     expect(citationLine({ label: 'source "Test Flyer"', place: "p. 4", note: "faint" })).toBe('source "Test Flyer", at p. 4 (faint)');
+    expect(citationDetails({ citedOn: "2026-12-04", note: "clear on the tape", excerpt: "tape cuts at 4:12" })).toEqual(["Cited on 2026-12-04", "How strong: clear on the tape", 'Excerpt (private): "tape cuts at 4:12"']);
+    expect(citationDetails({ citedOn: "", note: "", excerpt: "" })).toEqual([]);
   });
 
-  it("refuses a new citation with no support before the save", () => {
-    const blank: PanelCitation = { key: "cite-new1", id: null, rev: 0, aspect: "SHOW_DATE", sourceId: null, recordingId: null, contributorId: null, label: "", place: "", note: "", removed: false };
+  it("refuses a new citation with no support, or a cited-on date that cannot be, before the save", () => {
+    const blank: PanelCitation = { ...stored, key: "cite-new1", id: null, rev: 0, sourceId: null, label: "" };
     expect(citationChanges(1, [], [blank], "the show")[0].error).toBe("Pick a source, a recording or a contributor.");
+    expect(citedOnProblem("")).toBeNull();
+    expect(citedOnProblem("2026-12-04")).toBeNull();
+    expect(citedOnProblem("2026-02-30")).toMatch(/does not exist/);
+    expect(citedOnProblem("4 Dec")).toMatch(/full date/);
+    expect(citationChanges(1, [], [{ ...blank, sourceId: 9, citedOn: "2026-13-01" }], "the show")[0].error).toMatch(/^Cited on: /);
   });
 
   it("counts a record's citations on every fact, without the removed ones", () => {
-    const one: PanelCitation = { key: "cite-1", id: 1, rev: 1, aspect: "SEGMENT_EXTENT", sourceId: 9, recordingId: null, contributorId: null, label: "A source", place: "", note: "", removed: false };
-    const citations = [one, { ...one, key: "cite-2", aspect: null }, { ...one, key: "cite-3", removed: true }];
+    const citations = [stored, { ...stored, key: "cite-2", aspect: null }, { ...stored, key: "cite-3", removed: true }];
     expect(citationCount(citations)).toBe(2);
     expect(citationCount(undefined)).toBe(0);
+  });
+
+  it("adds a citation of each kind with every field, and of the whole record", () => {
+    const values = (by: Partial<CitationValues["by"]>): CitationValues => ({
+      by: { sourceId: null, recordingId: null, contributorId: null, label: "x", ...by },
+      place: " 4:12 ",
+      citedOn: "2026-12-04",
+      excerpt: " tape cuts at 4:12 ",
+      note: "clear",
+    });
+    let list = addCitation([], "cite-new1", null, values({ sourceId: 3, contributorId: 5 }));
+    list = addCitation(list, "cite-new2", "SEGMENT_EXTENT", values({ recordingId: 12 }));
+    list = addCitation(list, "cite-new3", "SEGMENT_EXTENT", values({ contributorId: 5 }));
+    const changes = citationChanges(40, [], list, "set 1");
+    expect(changes.map((c) => c.title)).toEqual(["Citation of the whole of set 1", "Citation of how much was played of set 1", "Citation of how much was played of set 1"]);
+    expect(changes.map((c) => c.edits[0])).toEqual([
+      { op: "create", type: "Citation", fields: { entityId: 40, aspect: null, sourceId: 3, contributorId: 5, place: "4:12", citedOn: "2026-12-04", excerpt: "tape cuts at 4:12", note: "clear" } },
+      { op: "create", type: "Citation", fields: { entityId: 40, aspect: "SEGMENT_EXTENT", recordingId: 12, place: "4:12", citedOn: "2026-12-04", excerpt: "tape cuts at 4:12", note: "clear" } },
+      { op: "create", type: "Citation", fields: { entityId: 40, aspect: "SEGMENT_EXTENT", contributorId: 5, place: "4:12", citedOn: "2026-12-04", excerpt: "tape cuts at 4:12", note: "clear" } },
+    ]);
+    expect(changes[0].lines.map((l) => l.field)).toEqual(["Supported by", "Where in it", "Cited on", "Excerpt (private)", "How strong"]);
+  });
+
+  it("edits a stored citation: an update of only the columns that differ; back as it was, no change", () => {
+    const values: CitationValues = { by: { sourceId: null, recordingId: 12, contributorId: null, label: "recording #12" }, place: "p. 1", citedOn: "2026-12-04", excerpt: "", note: "" };
+    const edited = editCitation([stored], "cite-1", values);
+    expect(edited[0]).toMatchObject({ key: "cite-1", id: 1, aspect: "SEGMENT_EXTENT", recordingId: 12, sourceId: null, citedOn: "2026-12-04" });
+    const [change] = citationChanges(30, [stored], edited, "segment 1");
+    expect(change).toMatchObject({ kind: "changed", edits: [{ op: "update", type: "Citation", id: 1, rev: 2, fields: { sourceId: null, recordingId: 12, citedOn: "2026-12-04" } }] });
+    expect(change.lines).toEqual([
+      { field: "Supported by", before: 'source "Test Flyer"', after: "recording #12" },
+      { field: "Cited on", before: null, after: "2026-12-04" },
+    ]);
+    const back = editCitation(edited, "cite-1", { by: { sourceId: 9, recordingId: null, contributorId: null, label: 'source "Test Flyer"' }, place: "p. 1", citedOn: "", excerpt: "", note: "" });
+    expect(citationChanges(30, [stored], back, "segment 1")).toEqual([]);
+    // A removed stored citation is a delete; a new one removed again is nothing.
+    expect(citationChanges(30, [stored], removeCitation(edited, "cite-1"), "segment 1")[0].edits).toEqual([{ op: "delete", type: "Citation", id: 1, rev: 2 }]);
+  });
+
+  it("offers the sources last used, newest first, each once, by title", () => {
+    const recent = [
+      { evidence: { sourceId: 3, place: "p. 2" }, names: { source: "Test Flyer", contributor: null } },
+      { evidence: { recordingId: 12 }, names: { source: null, contributor: null } },
+      { evidence: { sourceId: 3 }, names: { source: "Test Flyer", contributor: null } },
+      { evidence: { sourceId: 4 }, names: { source: "Test Diary", contributor: null } },
+      { evidence: { sourceId: 5 } },
+    ];
+    expect(lastUsedSources(recent)).toEqual([
+      { id: 3, label: "Test Flyer" },
+      { id: 4, label: "Test Diary" },
+    ]);
   });
 });

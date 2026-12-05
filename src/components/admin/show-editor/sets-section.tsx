@@ -1,17 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { CITED_FACTS } from "@/lib/citations/cite";
 import { newKey, type DraftSet } from "@/lib/shows/draft";
 import { addBlankRow } from "@/lib/shows/draft-rows";
-import { addSet, canMove, moveSet, patchSet } from "@/lib/shows/draft-ops";
+import { addSet, patchSet } from "@/lib/shows/draft-ops";
 import { RecordPicker } from "@/components/admin/record-picker";
-import { canJoinAbove, joinWithAbove, liveSets, restoreSet, setRowKeys } from "@/lib/shows/draft-moves";
+import { liveSets, restoreSet, setRowKeys } from "@/lib/shows/draft-moves";
 import { BUTTON, FIELD, INPUT, markClass, MarkWord, PRIMARY, SECTION_CARD, useEditor } from "./editor-context";
-import { Cite } from "./cite";
+import { Cite, RecordCite } from "./cite";
 import { SetLineup } from "./lineup-section";
 import { RecordFooter } from "./record-footer";
 import { DeleteConfirm, SelectionBar, UndoLine } from "./row-bars";
 import { RowToolsProvider, useRowTools } from "./row-tools";
+import { SetMenu } from "./set-menu";
 import { SetRows } from "./set-rows";
 import { ShowPanel } from "./show-panel";
 
@@ -68,20 +70,54 @@ function RemovedSet({ set }: { set: DraftSet }) {
   );
 }
 
-/** A small muted control on a set's one line. Its visible text is short; its name says the whole action. */
-const SET_CONTROL =
-  "inline-flex h-7 min-w-7 items-center justify-center rounded-control border border-transparent px-1.5 text-small text-muted hover:border-line hover:text-ink focus-visible:border-ink focus-visible:text-ink disabled:cursor-not-allowed disabled:opacity-60";
 /** A disclosure link under the set's line. Opened, it takes the full width, below the others. */
 const DISCLOSURE = "open:order-last open:w-full";
 const DISCLOSURE_LINK = "inline-flex min-h-7 cursor-pointer items-center text-small font-semibold text-gold-darker underline underline-offset-2 hover:text-ink";
 
 /**
- * A set's header: one line with the name and row count, the set type, its cite mark and the small
- * set controls, then one line of disclosure links (HSA-349).
+ * What the set ⋯ menu opens in the header (HSA-355): the set's cite form, and its notes, mentions
+ * and changes. Closing the cite form returns the focus to the menu; "Changes to this set" opens
+ * the disclosure and moves the focus to it.
+ */
+function useSetMenuTargets() {
+  const [citing, setCiting] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const changes = useRef<HTMLDetailsElement>(null);
+  const [changesOpen, setChangesOpen] = useState(false);
+  const [changesAsked, setChangesAsked] = useState(0);
+  useEffect(() => {
+    if (changesAsked === 0) return;
+    requestAnimationFrame(() => {
+      changes.current?.scrollIntoView({ block: "nearest" });
+      changes.current?.querySelector("summary")?.focus();
+    });
+  }, [changesAsked]);
+  return {
+    citing,
+    menuButton,
+    changes,
+    changesOpen,
+    setChangesOpen,
+    openCite: () => setCiting(true),
+    closeCite: () => {
+      setCiting(false);
+      menuButton.current?.focus();
+    },
+    openChanges: () => {
+      setChangesOpen(true);
+      setChangesAsked((n) => n + 1);
+    },
+  };
+}
+
+/**
+ * A set's header: one line with the name and row count, the set type, its cite mark and the set ⋯
+ * menu (HSA-355), then one line of disclosure links (HSA-349). "Cite the whole set…" opens the
+ * set's cite form under the line.
  */
 function SetHeader({ set, index }: { set: DraftSet; index: number }) {
-  const { doc, update, marks, setTypes, incompleteReasons, pending } = useEditor();
-  const tools = useRowTools();
+  const { doc, update, marks, setTypes, incompleteReasons } = useEditor();
+  const { citing, menuButton, changes, changesOpen, setChangesOpen, openCite, closeCite, openChanges } = useSetMenuTargets();
   const mark = marks.get(set.key);
   const typeName = setTypes.find((t) => t.id === set.setTypeId)?.label ?? "";
   const rows = setRowKeys(doc, set.key).length;
@@ -98,20 +134,8 @@ function SetHeader({ set, index }: { set: DraftSet; index: number }) {
         </p>
         <SetTypeSelect inline label={`Set type of set ${n}`} value={set.setTypeId} onChange={(setTypeId) => update((d) => patchSet(d, set.key, { setTypeId }))} />
         <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_TYPE" inline />
-        <span className="ml-auto flex items-center gap-0.5">
-          <button type="button" disabled={pending || !canMove(doc.sets, set.key, -1, (s) => !!s.removed)} className={SET_CONTROL} aria-label={`Move set ${n} up`} onClick={() => update((d) => moveSet(d, set.key, -1))}>
-            <span aria-hidden="true">↑</span>
-          </button>
-          <button type="button" disabled={pending || !canMove(doc.sets, set.key, 1, (s) => !!s.removed)} className={SET_CONTROL} aria-label={`Move set ${n} down`} onClick={() => update((d) => moveSet(d, set.key, 1))}>
-            <span aria-hidden="true">↓</span>
-          </button>
-          <button type="button" disabled={pending || !canJoinAbove(doc, set.key)} className={SET_CONTROL} aria-label={`Join set ${n} with the set above`} onClick={() => update((d) => joinWithAbove(d, set.key, setTypes))}>
-            <span aria-hidden="true">Join</span>
-          </button>
-          <button type="button" disabled={pending} className={`${SET_CONTROL} hover:text-danger`} aria-label={`Delete set ${n}`} onClick={() => tools.removeSetAsk(set.key)}>
-            <span aria-hidden="true">×</span>
-          </button>
-        </span>
+        <SetMenu set={set} n={n} onCite={openCite} onChanges={openChanges} buttonRef={menuButton} />
+        {citing ? <RecordCite recordKey={set.key} name={`set ${n}`} aspects={CITED_FACTS.set} onClose={closeCite} /> : null}
       </div>
       <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
         <details className={DISCLOSURE}>
@@ -145,7 +169,7 @@ function SetHeader({ set, index }: { set: DraftSet; index: number }) {
           </div>
         </details>
         <SetLineup setKey={set.key} n={n} bandId={set.band?.id ?? doc.show.fields.bandId} className={DISCLOSURE} linkClass={DISCLOSURE_LINK} />
-        <details className={DISCLOSURE}>
+        <details ref={changes} open={changesOpen} onToggle={(event) => setChangesOpen(event.currentTarget.open)} className={DISCLOSURE}>
           <summary className={DISCLOSURE_LINK}>Notes, mentions and changes (set {n})</summary>
           <div className="mt-2">
             <ShowPanel recordKey={set.key} name={`set ${n}`} />

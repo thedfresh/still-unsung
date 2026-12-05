@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { useCloseOutside } from "@/components/admin/ui/use-close-outside";
-import { citationLine, citationsOf, factWords } from "@/lib/citations/cite";
+import { citationLine, citationsOf, factOf } from "@/lib/citations/cite";
 import { CiteForm, type CiteProps } from "./cite-form";
 
 interface Props extends Omit<CiteProps, "aspects"> {
@@ -17,7 +17,8 @@ interface Props extends Omit<CiteProps, "aspects"> {
 /**
  * The small "cite" mark at the end of one fact's line (HSA-230, HSA-361). It is muted text with a
  * dotted underline that firms up on hover or focus; a cited fact shows "cited" and the count in
- * gold, and hovering or focusing it lists the sources. A click opens the cite form under it.
+ * gold, and hovering or focusing it lists the sources. A click opens the cite form in the flow,
+ * beside the field and never over it (HSA-355).
  * Escape closes the form and returns to the mark.
  */
 export function CiteMark({ aspect, context, inline = true, ...props }: Props) {
@@ -27,7 +28,7 @@ export function CiteMark({ aspect, context, inline = true, ...props }: Props) {
   const wrap = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const cited = citationsOf(props.citations ?? [], aspect);
-  const what = `${factWords(aspect)} of ${props.name}${context ? ` (${context})` : ""}`;
+  const what = `${factOf(aspect, props.name)}${context ? ` (${context})` : ""}`;
 
   useCloseOutside(wrap, open, setOpen);
 

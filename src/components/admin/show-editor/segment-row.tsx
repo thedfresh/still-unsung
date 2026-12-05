@@ -6,7 +6,8 @@ import type { DraftDoc, DraftSegment } from "@/lib/shows/draft";
 import { bandMembersAt } from "@/lib/shows/draft-inherited";
 import { chooseNewWork, chooseTalk, chooseUnknownSong, toggleSegue } from "@/lib/shows/draft-rows";
 import { chipsOf, rowState } from "@/lib/shows/setlist-row";
-import { RowCite } from "./cite";
+import { CITED_FACTS } from "@/lib/citations/cite";
+import { RecordCite } from "./cite";
 import { BUTTON, markClass, MarkWord, ROW_CONTROL, useEditor } from "./editor-context";
 import { RowLead, RowTail } from "./row-controls";
 import { CiteCount, RowChips } from "./row-chips";
@@ -78,8 +79,13 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
     const column = window.matchMedia("(min-width: 56.25rem)").matches;
     article.current?.scrollIntoView({ block: column ? "start" : "nearest" });
   }, [editing]);
-  // "Cite" from the row's menu: the row's cite form, under the row, without opening it.
+  // "Cite the whole row…" from the row's menu: the row's cite form, under the row, without opening it.
+  // Closed, the focus goes back to the row's menu button.
   const [citing, setCiting] = useState(false);
+  const closeCite = () => {
+    setCiting(false);
+    requestAnimationFrame(() => article.current?.querySelector<HTMLButtonElement>("button[aria-haspopup=menu]")?.focus());
+  };
   const mark = marks.get(segment.key);
   const name = segmentName(number, segment.workLabel);
   const values = segment.values;
@@ -137,7 +143,7 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
           </button>
         </div>
         <DeleteConfirm anchor={segment.key} />
-        {citing ? <RowCite recordKey={segment.key} name={name} onClose={() => setCiting(false)} /> : null}
+        {citing ? <RecordCite recordKey={segment.key} name={name} aspects={CITED_FACTS.segment} onClose={closeCite} /> : null}
         {rowState(segment) === "unresolved" ? <NotInCatalogue setKey={setKey} segment={segment} name={name} /> : null}
         {editing ? <SegmentDetails setKey={setKey} segment={segment} name={name} chips={chips} onClose={() => tools.openRow(null)} /> : null}
       </article>

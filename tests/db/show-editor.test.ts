@@ -269,7 +269,7 @@ describe("citing one fact (HSA-230)", () => {
     return made.id;
   };
   const cite = (key: string, aspect: string, by: CitedBy, place = "", note = "") => (d: DraftDoc) =>
-    withPanel(d, key, (p, newKey) => ({ ...p, citations: addCitation(p.citations, newKey("cite"), aspect, by, place, note) }));
+    withPanel(d, key, (p, newKey) => ({ ...p, citations: addCitation(p.citations, newKey("cite"), aspect, { by, place, citedOn: "", excerpt: "", note }) }));
 
   it("saves citations of a show fact, a set fact and a row fact in one save, reads them back, and removes one", async () => {
     await change((d) => addSegment(addSet(d, 1), "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, workId }, "Test Song"));

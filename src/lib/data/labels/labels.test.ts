@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventLabel, placeLine, recordCard, showTitle, type ChainPlace } from "@/lib/data/labels";
+import { eventLabel, placeLine, recordCard, setReference, showReference, showTitle, type ChainPlace } from "@/lib/data/labels";
 import { placeLineText } from "@/lib/data/wording";
 
 const chain = (...places: [string, string | null][]): ChainPlace[] => places.map(([name, kind]) => ({ name, slug: name.toLowerCase(), kind }));
@@ -33,5 +33,13 @@ describe("recordCard", () => {
     expect(recordCard("Place", { label: "Providence", slug: null }).href).toBeNull();
     expect(recordCard("Recording", { label: "FM", slug: "fm" }).href).toBeNull();
     expect(recordCard("Place", { label: null, slug: "x" })).toEqual({ label: "Not public", href: null });
+  });
+});
+
+describe("the reference an agent's tools take (HSA-355)", () => {
+  it("names the show by its slug and ID, and a set by its ID and its show", () => {
+    expect(showReference({ id: 3231, slug: "1983-02-22" })).toBe("Show 1983-02-22 · ID 3231");
+    expect(showReference({ id: 3231, slug: null })).toBe("Show ID 3231");
+    expect(setReference({ id: 4567, position: 2 }, { id: 3231, slug: "1983-02-22" })).toBe("Set ID 4567 (set 2 of Show 1983-02-22 · ID 3231)");
   });
 });

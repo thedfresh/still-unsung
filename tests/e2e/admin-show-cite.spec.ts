@@ -99,9 +99,9 @@ test.describe("citing one fact in the show editor (HSA-230)", () => {
     await citeWith(page.getByRole("group", { name: "Cite the set type of set 1" }), "the set type of set 1");
     await page.keyboard.press("Escape");
 
-    // "Cite" in the row's menu: who sang, without opening the row.
+    // "Cite the whole row…" in the row's menu, then who sang, without opening the row.
     await page.getByRole("button", { name: `More for ${seeded.row}` }).click();
-    await page.getByRole("menuitem", { name: "Cite" }).click();
+    await page.getByRole("menuitem", { name: "Cite the whole row…" }).click();
     const rowCite = page.getByRole("region", { name: `Citations of ${seeded.row}` });
     await rowCite.getByRole("combobox", { name: `Fact of ${seeded.row} to cite` }).selectOption({ label: "who sang" });
     await citeWith(rowCite.getByRole("group", { name: `Cite who sang of ${seeded.row}` }), `who sang of ${seeded.row}`);
@@ -128,6 +128,102 @@ test.describe("citing one fact in the show editor (HSA-230)", () => {
       { entityId: seeded.showId, aspect: "SHOW_DATE", place: "p. 2" },
       { entityId: seeded.setId, aspect: "SET_TYPE", place: null },
       { entityId: seeded.segmentId, aspect: "SEGMENT_VOCALS", place: null },
+    ]);
+  });
+
+  test("the full cite form: a recording, a contributor only and a source, on the whole show, set and row; an edit; and the ⋯ menus (HSA-355)", async ({ page, context }) => {
+    const seeded = await seedCite();
+    const { tag } = seeded;
+    const recording = await entity("RECORDING");
+    await row("recordings", ["id", "showId"], [recording, seeded.showId]);
+    const taper = await entity("PERSON");
+    await row("people", ["id", "name", "key"], [taper, `Taper ${tag}`, `taper-${tag}`]);
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto(`/admin/shows/${seeded.showId}`);
+
+    // The Show ⋯ in the top bar: copy the reference, then cite the whole show from a recording, with every field.
+    await page.getByRole("button", { name: "More for the show" }).click();
+    await page.getByRole("menuitem", { name: `Copy reference: Show cite-${tag} · ID ${seeded.showId}` }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Copied" })).toBeVisible();
+    await page.getByRole("button", { name: "More for the show" }).click();
+    await page.getByRole("menuitem", { name: "Cite the whole show…" }).click();
+    const showForm = page.getByRole("group", { name: "Cite the whole of the show" });
+    await expect(page.getByRole("region", { name: "Citations of the show" })).toBeFocused();
+    await showForm.getByRole("radio", { name: "Recording" }).check();
+    await showForm.getByRole("combobox", { name: "Recording of this show" }).selectOption({ label: `recording #${recording}` });
+    await showForm.getByRole("textbox", { name: "Where in it: page, track or time (optional)" }).fill("4:12");
+    await showForm.getByLabel("Cited on (optional)").fill("2026-12-04");
+    await showForm.getByRole("textbox", { name: "Excerpt, private: the sentence as written (optional)" }).fill("tape cuts at 4:12");
+    await showForm.getByRole("textbox", { name: "How strong is it? A note (optional)" }).fill("clear on the tape");
+    await showForm.getByRole("button", { name: "Add the citation of the whole of the show" }).click();
+    const showList = showForm.getByRole("list", { name: "Citations of the whole of the show" });
+    await expect(showList).toContainText(`recording #${recording}, at 4:12 (clear on the tape)`);
+    await expect(showList).toContainText("Cited on 2026-12-04");
+    await expect(showList).toContainText('Excerpt (private): "tape cuts at 4:12"');
+    await expectCleanPage(page);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "More for the show" })).toBeFocused();
+
+    // The set ⋯: the moves and delete are there; cite the whole set from a contributor only.
+    await page.getByRole("button", { name: "More for set 1" }).click();
+    await expect(page.getByRole("menuitem", { name: "Delete set…" })).toBeVisible();
+    await page.getByRole("menuitem", { name: "Cite the whole set…" }).click();
+    const setForm = page.getByRole("group", { name: "Cite the whole of set 1" });
+    await setForm.getByRole("radio", { name: "Contributor only" }).check();
+    await setForm.getByRole("button", { name: "Find contributor" }).click();
+    await setForm.getByRole("textbox", { name: "Search contributor by name" }).fill(`Taper ${tag}`);
+    await setForm.getByRole("button", { name: "Search", exact: true }).click();
+    await setForm.getByRole("button", { name: `Use Taper ${tag}` }).click();
+    await setForm.getByRole("button", { name: "Add the citation of the whole of set 1" }).click();
+    await expect(setForm.getByRole("list", { name: "Citations of the whole of set 1" })).toContainText(`contributor Taper ${tag}`);
+    await page.getByRole("button", { name: "Close the citations of set 1" }).click();
+    // "Changes to this set" opens the set's notes, mentions and changes.
+    await page.getByRole("button", { name: "More for set 1" }).click();
+    await page.getByRole("menuitem", { name: "Changes to this set" }).click();
+    await expect(page.getByRole("button", { name: "Add a note to set 1" })).toBeVisible();
+
+    // The row ⋯: cite the whole row from a source found by its title.
+    await page.getByRole("button", { name: `More for ${seeded.row}` }).click();
+    await page.getByRole("menuitem", { name: "Cite the whole row…" }).click();
+    const rowForm = page.getByRole("group", { name: `Cite the whole of ${seeded.row}` });
+    await rowForm.getByRole("button", { name: "Find source" }).click();
+    await rowForm.getByRole("textbox", { name: "Search source by name" }).fill(seeded.title);
+    await rowForm.getByRole("button", { name: "Search", exact: true }).click();
+    await rowForm.getByRole("button", { name: `Use ${seeded.title}` }).click();
+    await rowForm.getByRole("button", { name: `Add the citation of the whole of ${seeded.row}` }).click();
+    await page.getByRole("button", { name: `Close the citations of ${seeded.row}` }).click();
+
+    // Edit the stored citation of the place: a new place and a date, the same source.
+    await markOf(page, "the place of the show").click();
+    const placeForm = page.getByRole("group", { name: "Cite the place of the show" });
+    await placeForm.getByRole("button", { name: `Edit the citation source "${seeded.title}", at front` }).click();
+    await placeForm.getByRole("textbox", { name: "Where in it: page, track or time (optional)" }).fill("back");
+    await placeForm.getByLabel("Cited on (optional)").fill("2026-11-30");
+    await placeForm.getByRole("button", { name: "Save the citation of the place of the show" }).click();
+    await expect(placeForm.getByRole("list", { name: "Citations of the place of the show" })).toContainText(`source "${seeded.title}", at back`);
+    await page.keyboard.press("Escape");
+
+    // The review lists the four changes, and the save stores them.
+    const bar = page.getByRole("region", { name: "Unsaved changes" });
+    await expect(bar.getByText("4 unsaved changes")).toBeVisible();
+    await bar.getByRole("button", { name: "Review and save" }).click();
+    for (const title of ["Citation of the whole of the show New", "Citation of the whole of set 1 New", `Citation of the whole of "Ember ${tag}" (set 1) New`, "Citation of the place of the show Changed"]) {
+      await expect(page.getByRole("checkbox", { name: title })).toBeChecked();
+    }
+    await page.getByRole("button", { name: "Save 4 changes" }).click();
+    type Stored = { entityId: number; aspect: string | null; sourceId: number | null; recordingId: number | null; contributorId: number | null; place: string | null; citedOn: string | null; excerpt: string | null; note: string | null };
+    const read = () =>
+      query<Stored>(
+        `SELECT "entityId", aspect::text AS aspect, "sourceId", "recordingId", "contributorId", place, to_char("citedOn", 'YYYY-MM-DD') AS "citedOn", excerpt, note FROM citations WHERE "entityId" IN ($1, $2, $3) ORDER BY id`,
+        [seeded.showId, seeded.setId, seeded.segmentId],
+      );
+    await expect.poll(async () => (await read()).length).toBe(4);
+    const none = { sourceId: null, recordingId: null, contributorId: null, place: null, citedOn: null, excerpt: null, note: null };
+    expect(await read()).toEqual([
+      { ...none, entityId: seeded.showId, aspect: "SHOW_PLACE", sourceId: seeded.source, place: "back", citedOn: "2026-11-30" },
+      { ...none, entityId: seeded.showId, aspect: null, recordingId: recording, place: "4:12", citedOn: "2026-12-04", excerpt: "tape cuts at 4:12", note: "clear on the tape" },
+      { ...none, entityId: seeded.setId, aspect: null, contributorId: taper },
+      { ...none, entityId: seeded.segmentId, aspect: null, sourceId: seeded.source },
     ]);
   });
 
