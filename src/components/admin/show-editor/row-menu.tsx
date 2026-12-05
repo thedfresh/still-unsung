@@ -16,6 +16,8 @@ interface Props {
   children: ReactNode;
   items: MenuItem[];
   disabled?: boolean;
+  /** The menu button's class; a full-size button by default. */
+  buttonClass?: string;
 }
 
 /**
@@ -23,7 +25,7 @@ interface Props {
  * on the first action, ↑ on the last; ↑ ↓ Home End move; Escape closes and returns to the
  * button; Tab and a click outside close it.
  */
-export function RowMenu({ label, children, items, disabled }: Props) {
+export function RowMenu({ label, children, items, disabled, buttonClass = BUTTON }: Props) {
   const [open, setOpen] = useState(false);
   const [start, setStart] = useState<"first" | "last">("first");
   const wrap = useRef<HTMLDivElement>(null);
@@ -83,7 +85,7 @@ export function RowMenu({ label, children, items, disabled }: Props) {
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         disabled={disabled}
-        className={BUTTON}
+        className={buttonClass}
         onClick={() => {
           setStart("first");
           setOpen((o) => !o);

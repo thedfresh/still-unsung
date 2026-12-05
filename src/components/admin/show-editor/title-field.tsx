@@ -2,13 +2,17 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { searchWorkSuggestionsAction } from "@/app/admin/picker-action";
-import { HINT_CLASS, INPUT_CLASS } from "@/components/admin/ui/styles";
+import { HINT_CLASS } from "@/components/admin/ui/styles";
 import type { WorkSuggestion } from "@/lib/data/work-suggestions";
 import type { DraftDoc, DraftSegment } from "@/lib/shows/draft";
 import { stepRow } from "@/lib/shows/draft-moves";
 import { advance, insertAbove, pickIfTyped, removeBlankRow, rowBefore, setSegue, typeTitle } from "@/lib/shows/draft-rows";
 import { rowState, titleText } from "@/lib/shows/setlist-row";
 import { useEditor } from "./editor-context";
+
+/** The title box on the row's one line: 28 px tall, so a closed row is 36 px (HSA-349). */
+const TITLE_INPUT =
+  "h-7 w-full min-w-0 rounded-control border border-line bg-paper px-2 text-base font-semibold text-ink placeholder:font-normal placeholder:text-muted group-hover/row:border-muted focus-visible:border-gold-darker disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted";
 
 /** The title field id of a row, so a key press can move the focus to it. */
 export const titleId = (segmentKey: string) => `title-${segmentKey}`;
@@ -168,7 +172,7 @@ export function TitleField({ setKey, segment, name }: Props) {
         maxLength={100}
         disabled={pending}
         placeholder="Title"
-        className={INPUT_CLASS}
+        className={TITLE_INPUT}
         onFocus={() => setFocused(true)}
         onBlur={() => void onBlur()}
         onChange={(event) => {

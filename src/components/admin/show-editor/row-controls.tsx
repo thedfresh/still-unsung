@@ -4,31 +4,22 @@ import type { DraftSegment } from "@/lib/shows/draft";
 import { newKey } from "@/lib/shows/draft";
 import { breakBefore, canBreakBefore, canStep, liveSets, moveToNewSet, nextSetTypeId, relocate, setOfRow, stepRow } from "@/lib/shows/draft-moves";
 import { addBlankRow, chooseTalk } from "@/lib/shows/draft-rows";
-import { BUTTON, useEditor } from "./editor-context";
+import { ROW_CONTROL, useEditor } from "./editor-context";
 import { RowMenu, type MenuItem } from "./row-menu";
 import { useRowTools } from "./row-tools";
 
-/** The frequent controls at the start of a row: a tick box and the handle to drag it by. */
+/** The frequent controls at the start of a row: the handle to drag it by and a tick box. */
 export function RowLead({ segment, name }: { segment: DraftSegment; name: string }) {
   const { pending } = useEditor();
   const tools = useRowTools();
   return (
     <>
-      <input
-        type="checkbox"
-        aria-label={`Tick ${name}`}
-        className="size-6 shrink-0 accent-gold-darker"
-        checked={tools.selected.has(segment.key)}
-        disabled={pending}
-        onChange={() => {}}
-        onClick={(event) => tools.toggle(segment.key, event.shiftKey)}
-      />
       <span
         draggable={!pending}
         title="Drag to move"
         aria-hidden="true"
         data-testid="drag-handle"
-        className="inline-flex size-8 shrink-0 cursor-grab select-none items-center justify-center rounded-control text-muted hover:bg-surface"
+        className="inline-flex h-7 w-6 shrink-0 cursor-grab select-none items-center justify-center rounded-control text-muted hover:bg-surface group-hover/row:text-ink"
         onDragStart={(event) => {
           event.dataTransfer.effectAllowed = "move";
           event.dataTransfer.setData("text/plain", segment.key);
@@ -40,6 +31,15 @@ export function RowLead({ segment, name }: { segment: DraftSegment; name: string
       >
         ⠿
       </span>
+      <input
+        type="checkbox"
+        aria-label={`Tick ${name}`}
+        className="size-6 shrink-0 accent-gold-darker"
+        checked={tools.selected.has(segment.key)}
+        disabled={pending}
+        onChange={() => {}}
+        onClick={(event) => tools.toggle(segment.key, event.shiftKey)}
+      />
     </>
   );
 }
@@ -83,16 +83,16 @@ export function RowTail({ segment, setKey, name, onDetails, onCite }: { segment:
   };
   return (
     <>
-      <button type="button" className={BUTTON} disabled={pending || !canStep(doc, segment.key, -1)} aria-label={`Move up ${name}`} onClick={() => step(-1)}>
+      <button type="button" className={ROW_CONTROL} disabled={pending || !canStep(doc, segment.key, -1)} aria-label={`Move up ${name}`} onClick={() => step(-1)}>
         <span aria-hidden="true">↑</span>
       </button>
-      <button type="button" className={BUTTON} disabled={pending || !canStep(doc, segment.key, 1)} aria-label={`Move down ${name}`} onClick={() => step(1)}>
+      <button type="button" className={ROW_CONTROL} disabled={pending || !canStep(doc, segment.key, 1)} aria-label={`Move down ${name}`} onClick={() => step(1)}>
         <span aria-hidden="true">↓</span>
       </button>
-      <button type="button" className={BUTTON} disabled={pending} aria-label={`Delete ${name}`} onClick={() => tools.remove([segment.key], segment.key)}>
+      <button type="button" className={ROW_CONTROL} disabled={pending} aria-label={`Delete ${name}`} onClick={() => tools.remove([segment.key], segment.key)}>
         <span aria-hidden="true">×</span>
       </button>
-      <RowMenu label={`More for ${name}`} items={items} disabled={pending}>
+      <RowMenu label={`More for ${name}`} items={items} disabled={pending} buttonClass={ROW_CONTROL}>
         <span aria-hidden="true">⋯</span>
       </RowMenu>
     </>

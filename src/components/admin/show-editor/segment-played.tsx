@@ -3,13 +3,13 @@
 import { useId } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
 import type { DraftSegment } from "@/lib/shows/draft";
-import { patchValues, setSpeaker } from "@/lib/shows/draft-details";
+import { patchValues, setDelivery, setSpeaker } from "@/lib/shows/draft-details";
 import { isTalk, SUMMARY_LIMIT, type SegmentDraft } from "@/lib/shows/edit-edits";
 import { CERTAINTY, Choices } from "./choice-select";
 import { Cite } from "./cite";
 import { CheckField } from "@/components/admin/record-editor/controls";
-import { FIELD, INPUT, SECTION_CARD, useEditor } from "./editor-context";
-import { EXTENT } from "./segment-fields";
+import { FIELD, INPUT, useEditor } from "./editor-context";
+import { DELIVERY, EXTENT } from "./segment-fields";
 
 /** What each section of the opened row takes. */
 export interface DetailProps {
@@ -33,8 +33,7 @@ export function SpokenBy({ setKey, segment, name }: DetailProps) {
   const values = segment.values;
   const set = useSetValues(setKey, segment.key);
   return (
-    <section aria-label={`Who spoke ${name}`} className={`${SECTION_CARD} flex flex-col gap-3`}>
-      <h3 className="text-lg font-semibold">Spoken by</h3>
+    <section aria-label={`Who spoke ${name}`} className="flex flex-col gap-3">
       <RecordPicker
         kind="person"
         label="Spoken by"
@@ -48,14 +47,15 @@ export function SpokenBy({ setKey, segment, name }: DetailProps) {
   );
 }
 
-/** How it was played: extent, cuts, gaps, the portion note, how sure it was played, and the join to the next row. Talk has no extent or portion. */
+/** How it was played: the delivery, extent, cuts, gaps, the portion note, how sure it was played, and the join to the next row. Talk has no extent or portion. */
 export function HowItWasPlayed({ setKey, segment, name }: DetailProps) {
+  const { update } = useEditor();
   const values = segment.values;
   const set = useSetValues(setKey, segment.key);
   const talk = isTalk(values, segment.newWork);
   return (
-    <section aria-label={`How ${name} was played`} className={`${SECTION_CARD} flex flex-col gap-3`}>
-      <h3 className="text-lg font-semibold">How it was played</h3>
+    <section aria-label={`How ${name} was played`} className="flex flex-col gap-3">
+      <Choices label="Delivery" options={DELIVERY} value={values.delivery} onChange={(v) => update((d) => setDelivery(d, setKey, segment.key, v))} />
       {talk ? null : (
         <>
           <Choices label="Extent" options={EXTENT} value={values.extent} onChange={(v) => set({ extent: v })} />
@@ -94,8 +94,7 @@ export function TheWords({ setKey, segment, name }: DetailProps) {
   const values = segment.values;
   const set = useSetValues(setKey, segment.key);
   return (
-    <section aria-label={`The words of ${name}`} className={`${SECTION_CARD} flex flex-col gap-3`}>
-      <h3 className="text-lg font-semibold">The words</h3>
+    <section aria-label={`The words of ${name}`} className="flex flex-col gap-3">
       <label className={FIELD}>
         Summary (public)
         <textarea value={values.summary} onChange={(e) => set({ summary: e.target.value })} maxLength={SUMMARY_LIMIT} rows={2} aria-describedby={`${id}-count`} className={INPUT} />

@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
-import { ButtonLink } from "@/components/admin/ui/components";
 import { ShowEditor } from "@/components/admin/show-editor/show-editor";
 import { ShowReviewView } from "@/components/admin/show-review/show-review";
 import { recentEvidence } from "@/lib/data/changes/admin-save";
@@ -30,15 +29,7 @@ async function ShowEditorBody({ params }: { params: PageProps<"/admin/shows/[id]
   const recent = await recentEvidence(user.id);
   const kept = await loadDraft(user, { kind: "show", key: recordDraftKey(show.id) });
   return (
-    <AdminShell title={`Edit ${show.title}`}>
-      {show.publicHref ? (
-        <p className="flex flex-wrap gap-2">
-          <ButtonLink href={show.publicHref} variant="quiet">
-            Public page
-          </ButtonLink>
-        </p>
-      ) : null}
-      <p>Your edits wait in a draft, kept on the server: it opens again on any device. Nothing saves until you save the draft. One save is one change on the Changes page, with its evidence.</p>
+    <AdminShell title={`Edit ${show.title}`} wide>
       <ShowEditor show={show} recent={recent} kept={kept} />
       <section aria-labelledby="read-only-heading" className="flex flex-col gap-3">
         <h2 id="read-only-heading" className="text-xl font-semibold">

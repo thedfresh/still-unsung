@@ -53,6 +53,9 @@ export const factWords = (aspect: string | null): string => aspectWords(aspect) 
 /** The citations of one fact that stay in the draft. */
 export const citationsOf = (citations: readonly PanelCitation[], aspect: string | null): PanelCitation[] => citations.filter((c) => c.aspect === aspect && !c.removed);
 
+/** How many citations of a record stay in the draft, on every fact: the count on a setlist row's line. */
+export const citationCount = (citations: readonly PanelCitation[] | undefined): number => (citations ?? []).filter((c) => !c.removed).length;
+
 /** One citation as a line of the mark's list: what supports it, where in it, and the note. */
 export function citationLine(c: Pick<PanelCitation, "label" | "place" | "note">): string {
   const place = c.place.trim();

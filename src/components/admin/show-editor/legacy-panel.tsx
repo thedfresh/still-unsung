@@ -1,35 +1,31 @@
 import type { LegacyPart } from "@/lib/shows/legacy-view";
-import { SECTION_CARD } from "./editor-context";
 
 /**
- * The old site's data for the show, in one box above the setlist, closed until opened. Read-only
- * and for admins only: no public page shows it. The editor draws it only when the show has some.
+ * The old site's data for the show, in the rail's "Old site" tab. Read-only and for admins only:
+ * no public page shows it.
  */
-export function LegacyPanel({ parts }: { parts: LegacyPart[] }) {
+export function LegacyPanel({ parts }: { parts: LegacyPart[] | null }) {
   return (
-    <details aria-labelledby="legacy-heading" className={SECTION_CARD}>
-      <summary className="cursor-pointer">
-        <h2 id="legacy-heading" className="inline text-lg font-semibold">
-          Old site data
-        </h2>
-        <span className="ml-2 text-sm">Read-only. Private: no public page shows it.</span>
-      </summary>
-      <div className="mt-3 flex flex-col gap-3">
-        {parts.map((part) => (
-          <section key={part.label} aria-label={part.label} className="flex flex-col gap-1">
-            <h3 className="font-semibold">{part.label}</h3>
-            {part.lines ? (
-              <ul className="list-disc pl-5">
-                {part.lines.map((line, index) => (
-                  <li key={index}>{line}</li>
-                ))}
-              </ul>
-            ) : (
-              <p className="whitespace-pre-wrap break-words">{part.text}</p>
-            )}
-          </section>
-        ))}
-      </div>
-    </details>
+    <div className="flex flex-col gap-3">
+      <h2 id="legacy-heading" className="text-lg font-semibold">
+        Old site data
+      </h2>
+      <p className="text-small">Read-only. Private: no public page shows it.</p>
+      {parts === null || parts.length === 0 ? <p>The old site has no data for this show.</p> : null}
+      {(parts ?? []).map((part) => (
+        <section key={part.label} aria-label={part.label} className="flex flex-col gap-1">
+          <h3 className="font-semibold">{part.label}</h3>
+          {part.lines ? (
+            <ul className="list-disc pl-5">
+              {part.lines.map((line, index) => (
+                <li key={index}>{line}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="whitespace-pre-wrap break-words">{part.text}</p>
+          )}
+        </section>
+      ))}
+    </div>
   );
 }

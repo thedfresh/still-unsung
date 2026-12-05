@@ -101,6 +101,17 @@ body {
   font-family: var(--font-sans);
 }
 
+/* The show editor's left column (HSA-349): on a wide screen a field's label sits left of its
+   control, so the column stays short. Check boxes and radios keep their own layout. */
+@media (min-width: 80rem) {
+  .editor-form-grid label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)) {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.5rem;
+  }
+}
+
 /* A visible focus ring on everything that takes focus. Gold-darker has 5:1 with white. */
 :focus-visible {
   outline: 2px solid var(--color-gold-darker);

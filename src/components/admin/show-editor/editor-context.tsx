@@ -66,4 +66,11 @@ export const SAVE = BUTTON_CLASS.save;
 export const FIELD = FIELD_CLASS;
 export const CHOICE = CHOICE_CLASS;
 export const CHOICE_INPUT = CHOICE_INPUT_CLASS;
+/**
+ * A control on the one line of a setlist row (HSA-349): 28 px square, in place at all times.
+ * Muted at rest; at full strength while the row is hovered or holds the focus. The row is the
+ * `group/row`.
+ */
+export const ROW_CONTROL =
+  "inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-control border border-transparent px-1 text-small text-muted transition-colors hover:bg-surface group-hover/row:border-line group-hover/row:text-ink group-focus-within/row:border-line group-focus-within/row:text-ink focus-visible:border-ink focus-visible:text-ink disabled:cursor-not-allowed disabled:opacity-60";
 export { markClass, MarkWord } from "@/components/admin/drafts/marks";

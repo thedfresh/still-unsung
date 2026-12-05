@@ -1,0 +1,91 @@
+import { randomBytes } from "node:crypto";
+import { expect, test } from "../support/e2e";
+import { expectCleanPage } from "../support/clean-page";
+import { seedSignedInUser } from "../support/auth-fixtures";
+import { addSetlist, addShow, entity, listValue, row, songWorkKind } from "../support/show-builder";
+
+// HSA-349: the show editor's three columns and one-line setlist rows, on a 1440 × 900 screen.
+// Invented data only.
+
+const ROWS = 32;
+
+async function seedLongShow() {
+  const tag = randomBytes(4).toString("hex");
+  const kind = await songWorkKind();
+  const works: number[] = [];
+  for (let i = 1; i <= ROWS; i += 1) {
+    const id = await entity("WORK");
+    await row("works", ["id", "title", "workKindId"], [id, `Layout song ${i} ${tag}`, kind]);
+    works.push(id);
+  }
+  const showId = await addShow({ slug: `layout-${tag}`, year: 1982, month: 5, day: 9 });
+  const setType = await listValue("set_types", "name", `Set ${tag}`, { displayName: "First set" });
+  const { segmentIds } = await addSetlist(showId, setType, works.map((workId) => ({ workId })));
+  return { showId, tag, segmentIds };
+}
+
+test.describe("the show editor's layout (HSA-349)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test.beforeEach(async ({ context, baseURL }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "The three columns are for desktop widths.");
+    const admin = await seedSignedInUser("ADMIN");
+    await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
+  });
+
+  test("shows the first row without scrolling, keeps closed rows 36 px tall, and scrolls each column on its own", async ({ page }) => {
+    const seeded = await seedLongShow();
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    const first = `segment 1 Layout song 1 ${seeded.tag}`;
+    const rows = page.getByRole("article", { name: /^segment \d+ Layout song/ });
+    await expect(rows).toHaveCount(ROWS);
+
+    // The first row is on the first screen: no scroll has happened.
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    const box = await page.getByRole("article", { name: first }).boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(900);
+
+    // Every closed row is one line of 36 px (±2).
+    const heights = await rows.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().height));
+    for (const height of heights) expect(Math.abs(height - 36)).toBeLessThanOrEqual(2);
+
+    // The top bar holds the save; the show's facts and the old site sit beside the setlist.
+    await expect(page.getByRole("region", { name: "Unsaved changes" }).getByText("No unsaved changes")).toBeInViewport();
+    const date = page.getByRole("textbox", { name: /^Date \(1980-02-04/ });
+    await expect(date).toBeInViewport();
+    await expect(page.getByRole("tab", { name: "Old site" })).toHaveAttribute("aria-selected", "true");
+
+    // The setlist scrolls on its own: the last row comes into view and the show's facts stay.
+    const last = page.getByRole("article", { name: new RegExp(`^segment ${ROWS} `) });
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    await expect(date).toBeInViewport();
+
+    // Keyboard: Tab from the title field reaches the row's controls in order, with the same names.
+    const second = `segment 2 Layout song 2 ${seeded.tag}`;
+    await page.getByRole("combobox", { name: `Title of ${second}` }).focus();
+    const names: string[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      await page.keyboard.press("Tab");
+      names.push(await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? ""));
+    }
+    expect(names).toEqual([`Segue: ${second} runs into the next segment`, `Move up ${second}`, `Move down ${second}`, `Delete ${second}`, `More for ${second}`, `Details of ${second}`]);
+
+    // The opened row opens in place, in four bands. The details scroll in their own box, and the
+    // row's line stays in view above them.
+    await page.keyboard.press("Enter");
+    const details = page.getByRole("region", { name: `Details of ${second}` });
+    for (const band of ["What", "How", "Who", "Words & notes"]) await expect(details.getByRole("group", { name: band, exact: true })).toBeVisible();
+    expect(await details.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    await details.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    await expect(details.getByRole("button", { name: `Close the details of ${second}` })).toBeInViewport();
+    await expect(page.getByRole("combobox", { name: `Title of ${second}` })).toBeInViewport();
+
+    // The rail's other tab: the public page.
+    await page.getByRole("tab", { name: "Public page" }).click();
+    await expect(page.getByRole("link", { name: /^Open the public page/ })).toBeVisible();
+    await expectCleanPage(page);
+  });
+});
