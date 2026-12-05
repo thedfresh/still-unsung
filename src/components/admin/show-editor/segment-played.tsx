@@ -6,6 +6,7 @@ import type { DraftSegment } from "@/lib/shows/draft";
 import { patchValues, setSpeaker } from "@/lib/shows/draft-details";
 import { isTalk, SUMMARY_LIMIT, type SegmentDraft } from "@/lib/shows/edit-edits";
 import { CERTAINTY, Choices } from "./choice-select";
+import { Cite } from "./cite";
 import { CheckField } from "@/components/admin/record-editor/controls";
 import { FIELD, INPUT, SECTION_CARD, useEditor } from "./editor-context";
 import { EXTENT } from "./segment-fields";
@@ -42,6 +43,7 @@ export function SpokenBy({ setKey, segment, name }: DetailProps) {
         onChange={(choice) => update((d) => setSpeaker(d, setKey, segment.key, choice ? { id: choice.id, label: choice.label } : null))}
       />
       <Choices label="How sure of who spoke it" options={CERTAINTY} value={values.deliveredByCertainty} onChange={(v) => set({ deliveredByCertainty: v })} />
+      <Cite recordKey={segment.key} name={name} aspect="SEGMENT_DELIVERED_BY" />
     </section>
   );
 }
@@ -54,10 +56,16 @@ export function HowItWasPlayed({ setKey, segment, name }: DetailProps) {
   return (
     <section aria-label={`How ${name} was played`} className={`${SECTION_CARD} flex flex-col gap-3`}>
       <h3 className="text-lg font-semibold">How it was played</h3>
-      {talk ? null : <Choices label="Extent" options={EXTENT} value={values.extent} onChange={(v) => set({ extent: v })} />}
+      {talk ? null : (
+        <>
+          <Choices label="Extent" options={EXTENT} value={values.extent} onChange={(v) => set({ extent: v })} />
+          <Cite recordKey={segment.key} name={name} aspect="SEGMENT_EXTENT" />
+        </>
+      )}
       <CheckField label="Cut at the start" checked={values.cutAtStart} onChange={(on) => set({ cutAtStart: on })} />
       <CheckField label="Cut at the end" checked={values.cutAtEnd} onChange={(on) => set({ cutAtEnd: on })} />
       <CheckField label="The recording has gaps" checked={values.hasGaps} onChange={(on) => set({ hasGaps: on })} />
+      <Cite recordKey={segment.key} name={name} aspect="SEGMENT_CUT_MARKS" />
       {talk ? null : (
         <label className={FIELD}>
           Portion note (for example, last verse only)
@@ -65,6 +73,7 @@ export function HowItWasPlayed({ setKey, segment, name }: DetailProps) {
         </label>
       )}
       <Choices label="How sure it was played" options={CERTAINTY} value={values.playedCertainty} onChange={(v) => set({ playedCertainty: v })} />
+      <Cite recordKey={segment.key} name={name} aspect="SEGMENT_PLAYED" />
       <Choices
         label="After this row"
         options={[
@@ -74,6 +83,7 @@ export function HowItWasPlayed({ setKey, segment, name }: DetailProps) {
         value={values.joinsNext ? "RUNS_INTO" : "STOPS"}
         onChange={(v) => set({ joinsNext: v === "RUNS_INTO" })}
       />
+      <Cite recordKey={segment.key} name={name} aspect="SEGMENT_JOIN" />
     </section>
   );
 }
@@ -99,6 +109,7 @@ export function TheWords({ setKey, segment, name }: DetailProps) {
       </label>
       <RecordPicker kind="person" label="Transcribed by" value={values.transcribedBy} emptyText="Nobody named" onChange={(choice) => set({ transcribedBy: choice ? { id: choice.id, label: choice.label } : null })} />
       <CheckField label="The words may be shown publicly" checked={values.wordsPublic} onChange={(on) => set({ wordsPublic: on })} />
+      <Cite recordKey={segment.key} name={name} aspect="SEGMENT_WORDS" />
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { citedByLabel } from "@/lib/citations/cite";
 import { MODEL } from "@/lib/content-access";
 import { changeLinesOf, recentChangeItems } from "@/lib/data/records/change-lines";
 import { byPosition, choices } from "@/lib/data/records/panel";
@@ -10,7 +11,7 @@ import { JOIN, loadReferences, TARGET_SELECT } from "./review-queries";
 
 /**
  * The record panels of the show editor (HSA-337): the notes, mentions, outside links and recent
- * changes of the show, its sets and its segments. A fixed number of queries (at most ten), whatever the number of records or changes.
+ * changes of the show, its sets and its segments, and the citations of their facts (HSA-230). A fixed number of queries (at most eleven), whatever the number of records or changes.
  */
 
 /** The most recent changes the show editor lists for one record. */
@@ -34,6 +35,23 @@ function readRows(db: PrismaClient, ids: number[]) {
     loadReferences(db, ids),
     db.externalId.findMany({ where: { entityId: { in: ids } }, orderBy: { id: "asc" }, select: { entityId: true, value: true, linkSystem: { select: { name: true } } } }),
     recentChangeItems(db, ids, TABLES, CHANGES_SHOWN),
+    db.citation.findMany({
+      where: { entityId: { in: ids } },
+      orderBy: { id: "asc" },
+      select: {
+        id: true,
+        rev: true,
+        entityId: true,
+        aspect: true,
+        sourceId: true,
+        recordingId: true,
+        contributorId: true,
+        place: true,
+        note: true,
+        source: { select: { title: true } },
+        contributor: { select: { name: true } },
+      },
+    }),
   ]);
 }
 
@@ -41,9 +59,24 @@ function readRows(db: PrismaClient, ids: number[]) {
 export async function readPanels(db: PrismaClient, showId: number, setIds: number[], segmentIds: number[]): Promise<{ panels: Record<string, EditPanel>; referenceKinds: EditChoice[] }> {
   const keyOf = new Map<number, string>([[showId, "show"], ...setIds.map((id) => [id, `set-${id}`] as const), ...segmentIds.map((id) => [id, `seg-${id}`] as const)]);
   const ids = [...keyOf.keys()];
-  const [kinds, attachments, references, externalIds, items] = await readRows(db, ids);
+  const [kinds, attachments, references, externalIds, items, citations] = await readRows(db, ids);
   const changes = changeLinesOf(items, CHANGES_SHOWN);
-  const panels: Record<string, EditPanel> = Object.fromEntries(ids.map((id) => [keyOf.get(id)!, { entityId: id, notes: [], mentions: [], facts: { links: [], changes: changes.get(id) ?? [] } }]));
+  const panels: Record<string, EditPanel> = Object.fromEntries(ids.map((id) => [keyOf.get(id)!, { entityId: id, notes: [], mentions: [], citations: [], facts: { links: [], changes: changes.get(id) ?? [] } }]));
+  for (const row of citations) {
+    panels[keyOf.get(row.entityId)!].citations.push({
+      key: `cite-${row.id}`,
+      id: row.id,
+      rev: row.rev,
+      aspect: row.aspect,
+      sourceId: row.sourceId,
+      recordingId: row.recordingId,
+      contributorId: row.contributorId,
+      label: citedByLabel({ ...row, source: row.source?.title, contributor: row.contributor?.name }),
+      place: row.place ?? "",
+      note: row.note ?? "",
+      removed: false,
+    });
+  }
   for (const row of attachments) {
     panels[keyOf.get(row.entityId)!].notes.push({
       key: `note-${row.id}`,

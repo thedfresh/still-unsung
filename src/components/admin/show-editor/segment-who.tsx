@@ -7,6 +7,7 @@ import { inheritedAt } from "@/lib/shows/draft-inherited";
 import { entriesAt, toggleAbsent } from "@/lib/shows/draft-lineup";
 import { addVocal, leadOf, removeVocal, setLead, setVocalRole, VOCAL_ROLES } from "@/lib/shows/draft-vocals";
 import { Choices } from "./choice-select";
+import { Cite } from "./cite";
 import { BUTTON, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
 import { GuestCard, GuestPicker } from "./lineup-section";
 
@@ -123,6 +124,7 @@ export function SegmentWho({ setKey, segment, name }: { setKey: string; segment:
   return (
     <section aria-label={`Who played and sang on ${name}`} className="flex flex-col gap-3">
       <h3 className="text-lg font-semibold">Who played and sang</h3>
+      <Cite recordKey={segment.key} name={name} aspect="SHOW_LINEUP" />
       <h4 className="font-semibold">From the show</h4>
       <FromTheShow setKey={setKey} segment={segment} />
       <h4 className="font-semibold">Also on this song</h4>
@@ -134,6 +136,7 @@ export function SegmentWho({ setKey, segment, name }: { setKey: string; segment:
       </ul>
       <GuestPicker level={level} noun="song" />
       <Vocals segment={segment} />
+      <Cite recordKey={segment.key} name={name} aspect="SEGMENT_VOCALS" />
     </section>
   );
 }

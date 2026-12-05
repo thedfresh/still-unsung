@@ -6,6 +6,7 @@ import { setDelivery, setWork } from "@/lib/shows/draft-details";
 import type { EditChoice } from "@/lib/shows/edit-types";
 import { rowState } from "@/lib/shows/setlist-row";
 import { CERTAINTY, Choices } from "./choice-select";
+import { Cite } from "./cite";
 import { BUTTON, SECTION_CARD, useEditor } from "./editor-context";
 import { DELIVERY } from "./segment-fields";
 import { HowItWasPlayed, SpokenBy, TheWords, useSetValues, type DetailProps } from "./segment-played";
@@ -67,9 +68,11 @@ function WhatItIs({ setKey, segment, name }: DetailProps) {
       <h3 className="text-lg font-semibold">What it is</h3>
       <Choices label="Delivery" options={DELIVERY} value={values.delivery} onChange={(v) => update((d) => setDelivery(d, setKey, segment.key, v))} />
       <TheWork setKey={setKey} segment={segment} />
+      <Cite recordKey={segment.key} name={name} aspect="SEGMENT_IDENTIFICATION" />
       <SourceWork label="Words from" value={values.wordsFrom} certainty={values.wordsFromCertainty} onPick={(work) => set(work ? { wordsFrom: work } : { wordsFrom: null, wordsFromCertainty: "CONFIRMED" })} onCertainty={(v) => set({ wordsFromCertainty: v })} />
       <SourceWork label="Tune from" value={values.tuneFrom} certainty={values.tuneFromCertainty} onPick={(work) => set(work ? { tuneFrom: work } : { tuneFrom: null, tuneFromCertainty: "CONFIRMED" })} onCertainty={(v) => set({ tuneFromCertainty: v })} />
       <VersionChoices segment={segment} onChange={set} />
+      <Cite recordKey={segment.key} name={name} aspect="SEGMENT_VERSION" context="words from, tune from, versions" />
     </section>
   );
 }

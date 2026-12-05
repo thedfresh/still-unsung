@@ -5,6 +5,7 @@ import { MODEL } from "@/lib/content-access";
 import { buildReadout, renderReadout, type ItemDetail, type Readout } from "@/lib/changes/readout";
 import { storedReadoutItem } from "@/lib/changes/readout-stored";
 import { lookUpNames } from "@/lib/data/changes/earlier";
+import { evidenceWords } from "@/lib/data/wording/evidence";
 import { findShowLinks, type ShowLink } from "./show-links";
 
 export interface ChangesetRow {
@@ -33,27 +34,11 @@ export interface ChangesetRow {
   items: Array<{ position: number; tableName: string; label: string; recordId: number; action: string; before: Row | null; after: Row | null }>;
 }
 
-interface EvidenceFields {
-  ownKnowledge: boolean;
-  source: { title: string } | null;
-  recordingId: number | null;
-  contributor: { name: string } | null;
-  place: string | null;
-}
-
 /** The fields a query needs to name a changeset's evidence in words. */
 export const EVIDENCE_INCLUDE = { source: { select: { title: true } }, contributor: { select: { name: true } } } as const;
 
-/** The evidence of a changeset, in words. */
-export function describeChangeEvidence(row: EvidenceFields): string {
-  const parts: string[] = [];
-  if (row.ownKnowledge) parts.push("own knowledge");
-  if (row.source) parts.push(`source "${row.source.title}"`);
-  if (row.recordingId !== null) parts.push(`recording #${row.recordingId}`);
-  if (row.contributor) parts.push(`contributor ${row.contributor.name}`);
-  if (row.place) parts.push(`at ${row.place}`);
-  return parts.join(", ") || "none";
-}
+/** The evidence of a changeset, in words: the wording module's one phrasing. */
+export const describeChangeEvidence = evidenceWords;
 
 export const CHANGES_PAGE_SIZE = 50;
 
