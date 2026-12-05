@@ -56,6 +56,10 @@
    "WORDS",
    "TUNE"
   ],
+  "WordsFrom": [
+   "BOOK",
+   "PERFORMANCES"
+  ],
   "PassageKind": [
    "FIXED",
    "MOTIF"
@@ -2347,6 +2351,29 @@
      "hasDefault": false
     },
     "displayName": {
+     "type": "String",
+     "required": false,
+     "list": false,
+     "hasDefault": false
+    },
+    "wordsFrom": {
+     "type": "WordsFrom",
+     "required": false,
+     "list": false,
+     "hasDefault": false,
+     "enum": [
+      "BOOK",
+      "PERFORMANCES"
+     ]
+    },
+    "wordsSourceId": {
+     "type": "Int",
+     "required": false,
+     "list": false,
+     "hasDefault": false,
+     "fk": "Source"
+    },
+    "wordsPlace": {
      "type": "String",
      "required": false,
      "list": false,

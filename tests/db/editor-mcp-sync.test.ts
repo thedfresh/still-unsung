@@ -3,6 +3,7 @@ import { seedLists } from "../../prisma/seed/index.ts";
 import { getPrisma } from "@/lib/db";
 import { addCitation, editCitation, removeCitation, valuesOf, type CitationValues, type CitedBy } from "@/lib/citations/cite";
 import { dryRunUndo } from "@/lib/data/changes/undo";
+import { getRecord } from "@/lib/data/records";
 import { getShowEditData } from "@/lib/data/shows/edit";
 import { addMention, addNote, attachNote, patchMention, patchNote, removeMention, removeNote } from "@/lib/records/record-panel";
 import { findNotes, NOTE_SEARCH_LIMIT } from "@/lib/data/shows/note-search";
@@ -700,5 +701,28 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     const workId = (await db.work.findFirstOrThrow()).id;
     await apply([{ op: "create", type: "Segment", fields: { setId, sortKey: "m", workId, extent: "PARTIAL", portionNote: " the first verse " } }]);
     expect((await db.segment.findFirstOrThrow({ where: { setId } })).portionNote).toBe("the first verse");
+  });
+
+  it("where a version's words are taken from sets, reloads, changes and clears through the agent's path; its book cannot be deleted (HSA-366)", async () => {
+    const sourceId = (await db.source.findFirstOrThrow()).id;
+    await apply([
+      { op: "create", type: "Work", ref: "work", fields: { title: "Test Song", workKindId: await songWorkKind() } },
+      { op: "create", type: "Version", fields: { workId: { ref: "work" }, name: "Book text", wordsFrom: "BOOK", wordsSourceId: sourceId, wordsPlace: " p. 12 " } },
+    ]);
+    const { id } = await db.version.findFirstOrThrow();
+    const reload = async () => {
+      const row = await getRecord("Version", { id });
+      return { wordsFrom: row.wordsFrom, wordsSourceId: row.wordsSourceId, wordsPlace: row.wordsPlace, rev: row.rev as number };
+    };
+    expect(await reload()).toEqual({ wordsFrom: "BOOK", wordsSourceId: sourceId, wordsPlace: "p. 12", rev: 1 });
+
+    // The book's delete is refused, and the refusal names the version.
+    const { rev } = await db.source.findUniqueOrThrow({ where: { id: sourceId } });
+    await refuses([{ op: "delete", type: "Source", id: sourceId, rev }], `Version ${id}`);
+
+    await apply([{ op: "update", type: "Version", id, rev: 1, fields: { wordsFrom: "PERFORMANCES", wordsSourceId: null, wordsPlace: null } }]);
+    expect(await reload()).toEqual({ wordsFrom: "PERFORMANCES", wordsSourceId: null, wordsPlace: null, rev: 2 });
+    await apply([{ op: "update", type: "Version", id, rev: 2, fields: { wordsFrom: null } }]);
+    expect(await reload()).toEqual({ wordsFrom: null, wordsSourceId: null, wordsPlace: null, rev: 3 });
   });
 });

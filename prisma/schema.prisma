@@ -153,6 +153,14 @@ enum VersionOf {
   TUNE
 }
 
+/// HSA-366: where a words version's words are taken from: a book, at a page (`wordsSourceId`,
+/// `wordsPlace`), or Hunter's own performances, cited as VERSION_WORDING citations of recordings
+/// with "set n, row n" as the place. Save rule 27 holds the pairs.
+enum WordsFrom {
+  BOOK
+  PERFORMANCES
+}
+
 /// Proposal section 2, Passage: fixed (verse, chorus, refrain) or loose (a motif, item 39).
 enum PassageKind {
   FIXED
@@ -187,8 +195,8 @@ enum SuiteStructure {
 /// record. The evidence summary (item 29) reads them: a fixed list.
 /// Item 42's list: show date, venue (SHOW_PLACE), took place (SHOW_STATUS), setlist, lineup,
 /// billing; segment identification, words, extent, cut marks, version; work credit.
-/// Added: SHOW_TIME (item 95). Added in this draft, for review: WORK_DATE (item 57), VERSION_WORDING (items 59, 78: the
-/// anchor text), and the first-known-from and origin aspects of items 65 and 77.
+/// Added: SHOW_TIME (item 95). Added in this draft, for review: WORK_DATE (item 57), VERSION_WORDING (items 59, 78: a
+/// source for a version's words; which text they are taken from is `Version.wordsFrom`, HSA-366), and the first-known-from and origin aspects of items 65 and 77.
 enum CitationAspect {
   SHOW_DATE
   SHOW_TIME
@@ -1083,7 +1091,7 @@ model Passage {
   workId      Int
   work        Work         @relation(fields: [workId], references: [id], onDelete: Restrict)
   kind        PassageKind  @default(FIXED)
-  /// Fixed passages: a label from the opening words, or a plain label ("verse 2").
+  /// Fixed passages: a role and a number ("verse 2", "chorus"), never the opening words.
   label       String
   role        PassageRole?
   /// Motifs only (item 39): the key never changes.
@@ -1110,7 +1118,7 @@ model Passage {
 }
 
 /// A canonical form of a work's words or tune (items 25-27, 59, 60, 65, 77, 78, 88).
-/// Anchored to one fixed text (item 78), cited with a VERSION_WORDING citation.
+/// Anchored to one fixed text (item 78): `wordsFrom` says which; VERSION_WORDING citations support it.
 model Version {
   id     Int    @id
   entity Entity @relation(fields: [id], references: [id], onDelete: Cascade)
@@ -1121,6 +1129,15 @@ model Version {
   name        String
   /// Item 26: a display name shown on the setlist, where it differs.
   displayName String?
+
+  /// HSA-366: where a words version's words are taken from; null when not known. Rule 27: a book
+  /// names its source; his performances name no source and no page; a tune version has none.
+  wordsFrom     WordsFrom?
+  /// The book the words are taken from (BOOK only). A source in use here cannot be deleted.
+  wordsSourceId Int?
+  wordsSource   Source?    @relation("VersionWordsSource", fields: [wordsSourceId], references: [id], onDelete: Restrict)
+  /// The page in that book, as written.
+  wordsPlace    String?
 
   // Date (shared shape, items 57, 93)
   dateYear      Int?
@@ -1169,6 +1186,7 @@ model Version {
   carriedBy         SourceWork[]
 
   @@index([workId])
+  @@index([wordsSourceId])
   @@map("versions")
 }
 
@@ -1396,6 +1414,8 @@ model Source {
   contents   SourceWork[]
   citedBy    Citation[]
   changesets Changeset[]
+  /// HSA-366: the versions whose words are taken from this book.
+  wordsOf    Version[] @relation("VersionWordsSource")
 
   @@index([otherNames], type: Gin)
   @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "source_title_trgm_idx")

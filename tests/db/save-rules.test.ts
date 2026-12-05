@@ -251,6 +251,22 @@ describe("the save rules (architecture 3.2)", () => {
     await refuses([{ op: "update", type: "LineupEntry", id: bad.id, rev: bad.rev, fields: { sings: true } }], "has a date range whose end does not come after its start");
   });
 
+  it("rule 27: refuses a book with no source and his performances with a source; takes a book with its page (HSA-366)", async () => {
+    const workId = await work("Test Song");
+    const version = async (versionOf = "WORDS") => (await db.version.create({ data: { id: await entity("VERSION"), workId, name: "first", versionOf: versionOf as "WORDS" } })).id;
+    const words = await version();
+    const update = (id: number, fields: Edit) => ({ op: "update", type: "Version", id, rev: 1, fields });
+    await refuses([update(words, { wordsFrom: "BOOK" })], "its words are taken from a book, so it must name the book");
+    await refuses([update(words, { wordsFrom: "PERFORMANCES", wordsSourceId: sourceId })], "names no book and no page");
+    await refuses([update(words, { wordsFrom: "PERFORMANCES", wordsPlace: "p. 12" })], "names no book and no page");
+    await refuses([update(words, { wordsSourceId: sourceId })], "only when its words are taken from a book");
+    await refuses([update(await version("TUNE"), { wordsFrom: "PERFORMANCES" })], "only a words version says where its words are taken from");
+    await takes([update(words, { wordsFrom: "BOOK", wordsSourceId: sourceId, wordsPlace: "p. 12" })]);
+    await takes([update(words, { wordsFrom: "BOOK", wordsSourceId: sourceId })]);
+    // A blank page is no page.
+    await takes([update(words, { wordsFrom: "PERFORMANCES", wordsPlace: "  " })]);
+  });
+
   it("says a rule the database holds in plain words", async () => {
     const showId = await addShow({ slug: "1982-01-01", year: 1982, month: 1, day: 1 });
     const bandId = (await db.band.create({ data: { id: await entity("BAND"), name: "Invented Band" } })).id;
@@ -266,7 +282,7 @@ describe("the save rules (architecture 3.2)", () => {
     const clean = await ruleReport(db);
     // The seed's people and source have no slug: only the save and the import's slug step set one.
     expect(clean.filter((row) => row.breaks !== null && row.breaks.length > 0).map((row) => row.number)).toEqual([8]);
-    expect(clean.map((row) => row.number)).toEqual(Array.from({ length: 26 }, (_, i) => i + 1));
+    expect(clean.map((row) => row.number)).toEqual(Array.from({ length: 27 }, (_, i) => i + 1));
     const { id: placeId } = await place(["Invented Club"]);
     const showId = await addShow({ slug: "1983-02-04", year: 1983, month: 2, day: 4, placeId });
     await addShow({ slug: "1983-02-04-2", year: 1983, month: 2, day: 4 });
