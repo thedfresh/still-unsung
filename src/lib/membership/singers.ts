@@ -59,7 +59,7 @@ export function isWholeRow(vocal: Pick<SingerEntry, "passageId" | "scopeNote">):
 }
 
 /** True when the entry is a lead of the whole row: the one kind of entry that settles who sang. */
-export function isSongLead(vocal: SingerEntry): boolean {
+export function isSongLead(vocal: Pick<SingerEntry, "passageId" | "scopeNote"> & { role: string }): boolean {
   return vocal.role === "LEAD" && isWholeRow(vocal);
 }
 

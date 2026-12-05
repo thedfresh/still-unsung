@@ -25,7 +25,7 @@ export interface SingerFacts {
 
 /**
  * The singers of one segment of a show by the one rule: vocal entries, else the work's default
- * singer in the lineup, else Hunter. A segment with no public work has no derived singer.
+ * singer in the lineup, else Hunter. Only a lead entry of the whole row names the singer; a lead of one part does not. A segment with no public work has no derived singer.
  *
  * The page needs only a source of `vocal` or `default`: when Hunter sang, it says nothing more. So
  * the rule runs here without Hunter's ID, and "Hunter sang" and "no one is named" read the same.

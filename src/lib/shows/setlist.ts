@@ -130,7 +130,7 @@ function deliveryNotes(segment: PublicSegment): string[] {
 function peopleNotes(segment: PublicSegment): string[] {
   const out: string[] = [];
   for (const vocal of segment.vocals) {
-    if (vocal.role !== "LEAD" || vocal.scoped) continue;
+    if (!vocal.songLead) continue;
     out.push(vocal.name ? `Sung by ${vocal.name}.` : "Sung by another singer, who is not named.");
   }
   // The work's default singer in the lineup: the vocal entries are silent, so the page names the singer.
@@ -138,6 +138,10 @@ function peopleNotes(segment: PublicSegment): string[] {
   if (segment.deliveredBy) {
     const verb = (deliveryWords(segment.delivery) ?? "performed") === "sung" ? "Sung" : "Performed";
     out.push(`${verb} by ${segment.deliveredBy}${certaintyNote(segment.deliveredByCertainty)}.`);
+  }
+  // A lead of one part sang beside the song's singer: "lead on the bridge: Dana Part". An unknown one adds nothing.
+  for (const vocal of segment.vocals) {
+    if (vocal.role === "LEAD" && vocal.partWords && vocal.name) out.push(`${vocal.partWords}: ${vocal.name}.`);
   }
   for (const line of segment.lineup) {
     out.push(line.role === "absent" ? `Without ${lineupText({ ...line, role: "member" })}.` : `With ${lineupText(line)}.`);

@@ -5,7 +5,7 @@ import { diffLines, word } from "./draft-words";
 import { pageUpdate } from "./draft-entry-page";
 import type { PanelFields } from "@/lib/records/edit-types";
 import type { EditChoice, EditVocal } from "./edit-types";
-import { isWholeRow as entryIsWholeRow } from "@/lib/membership/singers";
+import { isSongLead, isWholeRow as entryIsWholeRow } from "@/lib/membership/singers";
 
 /**
  * The vocal entries of a song in the draft (data-model items 33 and 83): who sang, in which role,
@@ -71,7 +71,7 @@ export const storedScopeNote = (vocal: Pick<DraftVocal, "scopeNote">): string | 
 export const isWholeRow = (vocal: Pick<DraftVocal, "passage" | "scopeNote">): boolean => entryIsWholeRow({ passageId: vocal.passage?.id ?? null, scopeNote: vocal.scopeNote });
 
 /** The lead vocal of the song: the first live lead entry of the whole row. */
-export const leadOf = (segment: DraftSegment): DraftVocal | undefined => liveVocals(segment).find((vocal) => vocal.role === "LEAD" && isWholeRow(vocal));
+export const leadOf = (segment: DraftSegment): DraftVocal | undefined => liveVocals(segment).find((vocal) => isSongLead({ role: vocal.role, passageId: vocal.passage?.id ?? null, scopeNote: vocal.scopeNote }));
 
 const segmentOf = (doc: DraftDoc, segmentKey: string) => doc.sets.flatMap((set) => set.segments).find((s) => s.key === segmentKey);
 
