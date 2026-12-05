@@ -29,9 +29,10 @@ import { isTalk, numberSongs, type SongNumber } from "@/lib/data/setlist/numbers
 import { certaintyNote, gapLine, incompleteNote, isOpeningWords, isRefrain, joinWords, passageWords } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
 
+import { asideOf, lineupText, songNotes, titleOf } from "@/lib/shows/setlist";
+
 /** The counting facts the gap line of a song row reads: gap, debut and mark (only, first or final). */
 type GapFacts = Parameters<typeof gapLine>[0];
-import { asideOf, lineupText, songNotes, titleOf } from "@/lib/shows/setlist";
 
 /** One labelled line under a row: "Sung: verse 1, chorus". */
 export interface DetailLine {

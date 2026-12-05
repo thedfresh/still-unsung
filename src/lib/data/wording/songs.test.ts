@@ -33,4 +33,9 @@ describe("playSummaryLines (P8)", () => {
     const plain = playSummaryLines({ timesPlayed: 2, segmentCount: 2, heardCount: 0, debut: "1978-01-01", last: "1978-04-01", firstHeard: { date: "1978-01-01", how: "played" } });
     expect(plain).toEqual(["Played at 2 shows.", "Debut: 1978-01-01. Last played: 1978-04-01."]);
   });
+
+  it("prints one line with the only label for a song played once", () => {
+    const once = playSummaryLines({ timesPlayed: 1, segmentCount: 1, heardCount: 0, debut: "1978-01-01", last: "1978-01-01", firstHeard: { date: "1978-01-01", how: "played" } });
+    expect(once).toEqual(["Played at 1 show.", "Only documented performance: 1978-01-01."]);
+  });
 });

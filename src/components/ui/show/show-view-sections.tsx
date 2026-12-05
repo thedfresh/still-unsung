@@ -54,7 +54,7 @@ function SongLink({ song }: { song: StatSong }) {
 }
 
 /** One line of the Stats section: a label, then its songs, comma-separated. Nothing when there are none. */
-function StatLine({ label, songs }: { label: string; songs: StatSong[] }) {
+function StatLine<T extends StatSong>({ label, songs, suffix, separator = ", " }: { label: string; songs: T[]; suffix?: (song: T) => string; separator?: string }) {
   if (songs.length === 0) return null;
   return (
     <div>
@@ -62,8 +62,9 @@ function StatLine({ label, songs }: { label: string; songs: StatSong[] }) {
       <dd>
         {songs.map((song, i) => (
           <span key={song.id}>
-            {i > 0 && ", "}
+            {i > 0 && separator}
             <SongLink song={song} />
+            {suffix && <span className="text-small text-body"> ({suffix(song)})</span>}
           </span>
         ))}
       </dd>
@@ -81,19 +82,7 @@ export function ShowStats({ stats }: { stats: ShowStatLines }) {
       </h2>
       <dl className="flex flex-col gap-2">
         <StatLine label={FIRST_LABEL} songs={stats.firsts} />
-        {stats.comebacks.length > 0 && (
-          <div>
-            <dt className="font-semibold text-ink">{COMEBACK_LABEL}</dt>
-            <dd>
-              {stats.comebacks.map((song, i) => (
-                <span key={song.id}>
-                  {i > 0 && "; "}
-                  <SongLink song={song} /> <span className="text-small text-body">({comebackGapText(song.gap)})</span>
-                </span>
-              ))}
-            </dd>
-          </div>
-        )}
+        <StatLine label={COMEBACK_LABEL} songs={stats.comebacks} suffix={(song) => comebackGapText(song.gap)} separator="; " />
         <StatLine label={ONLY_LABEL} songs={stats.onlys} />
         <StatLine label={FINAL_LABEL} songs={stats.finals} />
       </dl>

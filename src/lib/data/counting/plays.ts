@@ -16,6 +16,7 @@ import { countedPlayWhere, heardWhere, quotedWhere, showWithCountedPlayWhere } f
  * - **Gap**: the counted shows with a counted play of any work (the play index) between two plays.
  * - **Heard**: a fragment, an aborted segment, a soundcheck segment or a quote. Never a play: it
  *   has no gap and does not move the next one.
+ * - **Mark**: each play is only, first or final (`playMark` in `@/lib/counting`), set once in `markPlays`.
  */
 
 /**

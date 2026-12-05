@@ -114,7 +114,8 @@ export function playSummaryLines(facts: PlaySummaryFacts): string[] {
   const layers = [`at ${times(facts.timesPlayed, "show", "shows")}`];
   if (facts.segmentCount > facts.timesPlayed) layers.push(`in ${times(facts.segmentCount, "segment", "segments")}`);
   const heard = facts.heardCount > 0 ? `, and ${facts.heardCount === 1 ? "once" : `${facts.heardCount} times`} more heard only (a fragment, quote, tease or soundcheck)` : "";
-  const lines = [`Played ${layers.join(", ")}${heard}.`, `Debut: ${facts.debut}. Last played: ${facts.last}.`];
+  const dates = facts.timesPlayed === 1 ? `${ONLY_LABEL}: ${facts.debut}.` : `Debut: ${facts.debut}. Last played: ${facts.last}.`;
+  const lines = [`Played ${layers.join(", ")}${heard}.`, dates];
   if (facts.firstHeard && facts.firstHeard.how !== "played") lines.push(`First heard as ${aHeard(facts.firstHeard.how)}, ${facts.firstHeard.date}.`);
   return lines;
 }
