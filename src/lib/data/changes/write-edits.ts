@@ -13,6 +13,8 @@ import { clearTalkParts } from "@/lib/data/changes/talk-parts";
 import { readDerived, syncBacklinks, type DerivedLinks } from "@/lib/data/changes/derived";
 import { checkRules } from "@/lib/data/rules";
 import { databaseWords } from "@/lib/data/rules/database-words";
+import { passageInUseRefusal, variantMoves } from "@/lib/data/rules/lyrics-rules";
+import { evidenceRefusal, findAttached } from "@/lib/data/changes/attached";
 import { linkedCreatorRefusal, linkedSourceRefusal } from "@/lib/data/rules/record-rules";
 import { saveScope } from "@/lib/data/rules/save-scope";
 import { fillPlaceName } from "@/lib/data/rules/show-rules";
@@ -204,36 +206,6 @@ async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
   return { index, op: "update", type: edit.type, id, expectedRev: edit.rev ?? null, before, after };
 }
 
-/**
- * What still points at a record: a count and the first few IDs for each type. Empty when nothing
- * does. `evidence` counts the changes that name the record as their evidence. The agent cannot
- * move those, so they are kept apart from the attachments.
- */
-async function findAttached(tx: Tx, type: string, id: number): Promise<{ counts: Map<string, number>; examples: string[]; evidence: number }> {
-  const counts = new Map<string, number>();
-  const examples: string[] = [];
-  let evidence = 0;
-  for (const [model, fields] of referrersOf(type)) {
-    const where = { OR: fields.map((field) => ({ [field]: id })) };
-    const delegate = delegateOf(tx, model);
-    const count = await delegate.count({ where });
-    if (count === 0) continue;
-    if (model === "Changeset") {
-      evidence += count;
-      continue;
-    }
-    counts.set(model, count);
-    const rows = await delegate.findMany({ where, select: { id: true }, take: 3 });
-    examples.push(...rows.map((row) => `${model} ${String(row.id)}`));
-  }
-  return { counts, examples, evidence };
-}
-
-/** The message for a record that is the evidence of earlier changes. */
-export function evidenceRefusal(index: number, name: string, count: number): string {
-  return `Edit ${index}: ${name} is the evidence for ${count} ${count === 1 ? "change" : "changes"} and cannot be deleted.`;
-}
-
 async function deleteRecord(tx: Tx, index: number, edit: ParsedEdit, same: SameCall): Promise<AppliedItem> {
   const id = edit.id as number;
   const before = await readRow(tx, edit.type, id);
@@ -245,8 +217,9 @@ async function deleteRecord(tx: Tx, index: number, edit: ParsedEdit, same: SameC
     throw new ConflictAbort([{ index, type: edit.type, id, expectedRev: edit.rev, current: before, proposed: {} }]);
   }
   const attached = await findAttached(tx, edit.type, id);
-  const name = attached.counts.size > 0 || attached.evidence > 0 ? withType(edit.type, await labelRow(tx, edit.type, before, true)) : "";
+  const name = attached.counts.size > 0 || attached.evidence > 0 || attached.rows.length > 0 ? withType(edit.type, await labelRow(tx, edit.type, before, true)) : "";
   if (attached.evidence > 0) throw new AppError("invalid_input", evidenceRefusal(index, name, attached.evidence));
+  if (attached.rows.length > 0) throw new AppError("invalid_input", `Edit ${index}: ${passageInUseRefusal(name, attached.rows)}`);
   if (attached.counts.size > 0) {
     throw new AppError(
       "invalid_input",
@@ -371,7 +344,7 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false } =
   // The rules of architecture 3.2, once, after every edit, on the records the call touched: one
   // call can set the order of each show of a date, or add a place and its first name.
   const restored = new Set(undo ? items.map((item) => `${item.type} ${item.id}`) : []);
-  const broken = (await checkRules(tx, saveScope(items))).filter((violation) => !restored.has(violation.record));
+  const broken = [...(await checkRules(tx, saveScope(items))), ...(await variantMoves(tx, items))].filter((violation) => !restored.has(violation.record));
   if (broken.length > 0) throw new AppError("invalid_input", broken.map((violation) => violation.message).join(" "));
   return items;
 }

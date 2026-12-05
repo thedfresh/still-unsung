@@ -19,9 +19,13 @@ export function hunterAbsentNote(hunterAbsent: boolean): string | null {
   return hunterAbsent ? showNotice({ status: "", hunterAbsent }) : null;
 }
 
-/** The show type, said only when the show is not a public performance (item 133). */
+/**
+ * The show type, said only when the show is not the usual one, a public performance (item 133).
+ * The name is compared without regard to case: the list holds "Public performance", and the
+ * import stored "Public Performance" on ordinary shows.
+ */
 export function showTypeNote(typeName: string): string | null {
-  return typeName === "Public performance" ? null : typeName;
+  return typeName.trim().toLowerCase() === "public performance" ? null : typeName;
 }
 
 /** Hunter's part, said only when it is not confirmed (item 65): "Hunter's part: probable". */
@@ -44,6 +48,30 @@ export function showBillText(bill: { openedFor: readonly string[]; with: readonl
   if (bill.openedFor.length > 0) parts.push(`Opened for ${joinWords([...bill.openedFor])}`);
   if (bill.with.length > 0) parts.push(`${parts.length > 0 ? "with" : "With"} ${joinWords([...bill.with])}`);
   return parts.length > 0 ? parts.join("; ") : null;
+}
+
+/**
+ * The facts under a show's heading (round 3 pills): the count of songs in words, then each set's
+ * "Setlist incomplete" reason, once each. Never a "Complete setlist" claim: the data holds only
+ * the incomplete reason (user, 2026-12-05).
+ */
+export function showFacts(show: Pick<PublicShow, "sets">): string[] {
+  const facts = [countWords(countSongs(show.sets)), ...show.sets.map((set) => incompleteNote(set.incompleteReason))];
+  return [...new Set(facts.filter((fact): fact is string => Boolean(fact)))];
+}
+
+/**
+ * The event and the bill on one line: "Test Fest 1990 (festival) · Bill: Act (opener), Other
+ * (co-bill, probable)". Null when the show has neither.
+ */
+export function showBillLine(show: Pick<PublicShow, "event" | "bill">): string | null {
+  const parts: string[] = [];
+  if (show.event) parts.push(`${show.event.label}${show.event.kind ? ` (${show.event.kind})` : ""}`);
+  if (show.bill.length > 0) {
+    const acts = show.bill.map((entry) => `${entry.name} (${entry.role}${entry.certainty === "CONFIRMED" ? "" : `, ${entry.certainty.toLowerCase()}`})`);
+    parts.push(`Bill: ${acts.join(", ")}`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 /** The place and its certainty: "Fillmore West (probable)". */

@@ -11,7 +11,7 @@ import { entityKindOf } from "@/lib/entity-lists";
 import { listConfigBySlug } from "@/lib/lists/config";
 import { isSingle, parsePeriod, periodPath, periodText } from "@/lib/shows/period";
 import { periodRedirect } from "@/lib/shows/show-list";
-import { isRetiredView } from "@/lib/shows/show-views";
+import { renamedView, viewAddress } from "@/lib/shows/show-views";
 import { parseShowListQuery } from "@/lib/validation/show-list";
 
 /** The Auth.js session cookie: the secure name is used over HTTPS. */
@@ -75,8 +75,13 @@ async function addressResponse(request: NextRequest): Promise<NextResponse | nul
   const answer = await resolve(decodedPath(request));
   const search = request.nextUrl.search;
   switch (answer.type) {
-    case "redirect":
-      return NextResponse.redirect(new URL(`${answer.to}${search}`, request.url), answer.status);
+    case "redirect": {
+      // A renamed view on an old address: one hop, with the new view name.
+      const target = new URL(answer.to + search, request.url);
+      const renamed = renamedView(target.searchParams.get("view"));
+      if (renamed) target.searchParams.set("view", renamed);
+      return NextResponse.redirect(target, answer.status);
+    }
     case "gone":
       return goneResponse(request);
     case "range":
@@ -85,9 +90,13 @@ async function addressResponse(request: NextRequest): Promise<NextResponse | nul
     case "not-found":
       return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
     case "record": {
-      // The retired view answers with a permanent redirect to the plain address, the Show view.
-      if (answer.kind === "Show" && isRetiredView(request.nextUrl.searchParams.get("view"))) {
-        return NextResponse.redirect(new URL(answer.path, request.url), 301);
+      // A renamed view (`?view=details`) answers one permanent redirect to its new address.
+      const renamed = answer.kind === "Show" ? renamedView(request.nextUrl.searchParams.get("view")) : null;
+      if (renamed) {
+        // Keep every other query parameter (utm_source and so on); change only the view.
+        const target = new URL(viewAddress(answer.path, renamed), request.url);
+        for (const [key, value] of request.nextUrl.searchParams) if (key !== "view") target.searchParams.append(key, value);
+        return NextResponse.redirect(target, 301);
       }
       return NextResponse.next();
     }
