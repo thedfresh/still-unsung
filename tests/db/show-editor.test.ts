@@ -450,11 +450,11 @@ describe("who played and sang on one song", () => {
     expect(await db.lineupEntry.count({ where: { segmentId: segment.id } })).toBe(2);
     // The passage-level entry is still there, unchanged.
     expect(await db.vocalEntry.findMany({ where: { passageId: passage.id }, select: { personId: true, role: true } })).toEqual([{ personId: pat, role: "HARMONY" }]);
-    // A second save changes the lead, takes the absence back and removes the guest and the lead.
+    // A second save swaps the lead for another person (the old entry goes, a new one comes), takes the absence back and removes the guest and the lead.
     const again = await open();
     const lead = again.sets[0].segments[0].vocals![0];
-    const gone = removeVocal(setLead(again, key, { id: gus, label: "Gus Guest" }), key, lead.key);
-    expect(buildChanges(again, setLead(again, key, { id: gus, label: "Gus Guest" }), await setTypes(), null, [], []).map((c) => c.kind)).toEqual(["changed"]);
+    const gone = removeVocal(again, key, lead.key);
+    expect(buildChanges(again, setLead(again, key, { id: gus, label: "Gus Guest" }), await setTypes(), null, [], []).map((c) => c.kind).sort()).toEqual(["new", "removed"]);
     const guestKey = again.sets[0].segments[0].lineup![1].key;
     const absentKey = again.sets[0].segments[0].lineup![0].key;
     await save(again, removeEntry(removeEntry(gone, key, guestKey), key, absentKey));

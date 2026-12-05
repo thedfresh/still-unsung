@@ -51,6 +51,8 @@ test.describe("the entry menu of the show editor (HSA-352)", () => {
       await page.getByRole("menuitem", { name: "Notes, mentions and changes" }).click();
       const panel = page.getByRole("region", { name: `Notes, mentions and changes of ${name}` });
       await expect(panel).toBeVisible();
+      // The focus moves into the panel.
+      await expect(panel).toBeFocused();
       await expect(page.getByRole("dialog")).toHaveCount(0);
       return panel;
     };
@@ -59,6 +61,15 @@ test.describe("the entry menu of the show editor (HSA-352)", () => {
     // The bill row: a note. Its cite mark stays on the line.
     await expect(page.getByRole("button", { name: `Cite the billing of ${bill}` })).toBeVisible();
     const billPanel = await open(bill);
+    // Esc closes the panel and returns the focus to the ⋯ button; the Close button does the same.
+    await page.keyboard.press("Escape");
+    await expect(billPanel).toHaveCount(0);
+    await expect(page.getByRole("button", { name: `More for ${bill}` })).toBeFocused();
+    await open(bill);
+    await billPanel.getByRole("button", { name: `Close the notes, mentions and changes of ${bill}` }).click();
+    await expect(billPanel).toHaveCount(0);
+    await expect(page.getByRole("button", { name: `More for ${bill}` })).toBeFocused();
+    await open(bill);
     await expect(billPanel.getByRole("heading", { name: "Changes to this entry" })).toBeVisible();
     await billPanel.getByRole("button", { name: `Add a note to ${bill}` }).click();
     await billPanel.getByRole("textbox", { name: `Text of note 1 on ${bill}` }).fill("Opened the night.");

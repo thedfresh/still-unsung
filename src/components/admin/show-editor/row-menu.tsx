@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useCloseOutside } from "@/components/admin/ui/use-close-outside";
 import { BUTTON, ROW_CONTROL } from "./editor-context";
 
@@ -18,12 +18,14 @@ interface Props {
   disabled?: boolean;
   /** The menu button's class; a full-size button by default. */
   buttonClass?: string;
+  /** The menu button, for a caller that returns the focus to it. */
+  buttonRef?: RefObject<HTMLButtonElement | null>;
 }
 
 /** The compact ⋯ menu at the end of a line: "More for <name>". A setlist row and an entry of the show (HSA-352) use it. */
-export function MoreMenu({ name, items, disabled }: { name: string; items: MenuItem[]; disabled?: boolean }) {
+export function MoreMenu({ name, items, disabled, buttonRef }: { name: string; items: MenuItem[]; disabled?: boolean; buttonRef?: RefObject<HTMLButtonElement | null> }) {
   return (
-    <RowMenu label={`More for ${name}`} items={items} disabled={disabled} buttonClass={ROW_CONTROL}>
+    <RowMenu label={`More for ${name}`} items={items} disabled={disabled} buttonClass={ROW_CONTROL} buttonRef={buttonRef}>
       <span aria-hidden="true">⋯</span>
     </RowMenu>
   );
@@ -34,11 +36,12 @@ export function MoreMenu({ name, items, disabled }: { name: string; items: MenuI
  * on the first action, ↑ on the last; ↑ ↓ Home End move; Escape closes and returns to the
  * button; Tab and a click outside close it.
  */
-export function RowMenu({ label, children, items, disabled, buttonClass = BUTTON }: Props) {
+export function RowMenu({ label, children, items, disabled, buttonClass = BUTTON, buttonRef }: Props) {
   const [open, setOpen] = useState(false);
   const [start, setStart] = useState<"first" | "last">("first");
   const wrap = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
+  const own = useRef<HTMLButtonElement>(null);
+  const button = buttonRef ?? own;
   const menuId = useId();
   const entries = () => Array.from(wrap.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
 

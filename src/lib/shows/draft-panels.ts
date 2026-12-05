@@ -58,8 +58,8 @@ export const allPanelNotes = (doc: DraftDoc): PanelNote[] => Object.values(doc.p
 export const allPanelMentions = (doc: DraftDoc): PanelMention[] => Object.values(doc.panels).flatMap((p) => p.mentions);
 export const allPanelCitations = (doc: DraftDoc): PanelCitation[] => Object.values(doc.panels).flatMap((p) => p.citations);
 
-/** A singer entry in words: "Invented Singer, harmony on "Song" (set 1)". */
-const vocalWords = (vocal: DraftVocal, where: string) => `${vocal.personLabel ?? "Singer not known"}, ${vocal.role.toLowerCase()} on ${where}`;
+/** A singer entry in words: "Invented Singer, harmony on "Song" (set 1)". The editor's cite mark and menu use it too. */
+export const vocalWords = (vocal: DraftVocal, where: string) => `${vocal.personLabel ?? "Singer not known"}, ${vocal.role.toLowerCase()} on ${where}`;
 
 /**
  * The records whose panel saves, with the words that name each: the show, each set that stays,
@@ -102,8 +102,13 @@ const counted = (n: number, one: string, many: string) => (n === 0 ? [] : [`${n}
  */
 export function rowRemoval(base: DraftDoc, key: string, title: string, line: Change["lines"][number], remove: { type: string; id: number; rev: number }): Change {
   const panel = base.panels[key];
-  const parts = panel ? [...counted(panel.citations.length, "citation", "citations"), ...counted(panel.notes.length, "note", "notes"), ...counted(panel.mentions.length, "mention", "mentions")] : [];
-  const also = parts.length === 0 ? [] : [{ field: "Also deleted", before: parts.join(", "), after: null }];
+  // A note shared with another record is not deleted: only its link to this entry goes.
+  const shared = panel?.notes.filter((n) => n.elsewhere.length > 0).length ?? 0;
+  const parts = panel ? [...counted(panel.citations.length, "citation", "citations"), ...counted(panel.notes.length - shared, "note", "notes"), ...counted(panel.mentions.length, "mention", "mentions")] : [];
+  const also = [
+    ...(parts.length === 0 ? [] : [{ field: "Also deleted", before: parts.join(", "), after: null }]),
+    ...(shared === 0 ? [] : [{ field: "Also unlinked", before: `${counted(shared, "note", "notes")[0]}, shared with another record`, after: null }]),
+  ];
   const edit: Edit = { op: "delete", ...remove, withParts: true };
   return { key, kind: "removed", title, lines: [line, ...also], edits: [edit], needs: [] };
 }

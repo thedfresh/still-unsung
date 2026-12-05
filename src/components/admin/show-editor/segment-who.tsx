@@ -6,6 +6,7 @@ import { TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { DraftSegment } from "@/lib/shows/draft";
 import { inheritedAt } from "@/lib/shows/draft-inherited";
 import { entriesAt, toggleAbsent } from "@/lib/shows/draft-lineup";
+import { vocalWords } from "@/lib/shows/draft-panels";
 import { addVocal, leadOf, removeVocal, setLead, setVocalRole, VOCAL_ROLES, type DraftVocal } from "@/lib/shows/draft-vocals";
 import { InlineChoice } from "./choice-select";
 import { Cite } from "./cite";
@@ -65,7 +66,7 @@ function FromTheShow({ setKey, segment, name }: { setKey: string; segment: Draft
  */
 function VocalMarks({ vocal, where }: { vocal: DraftVocal; where: string }) {
   if (vocal.id === null || vocal.removed) return null;
-  const name = `${vocal.personLabel ?? "Singer not known"}, ${vocal.role.toLowerCase()} on ${where}`;
+  const name = vocalWords(vocal, where);
   return (
     <>
       <Cite recordKey={vocal.key} name={name} aspect="SEGMENT_VOCALS" />

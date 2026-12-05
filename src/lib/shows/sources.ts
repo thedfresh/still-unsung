@@ -227,6 +227,8 @@ function segmentMarks(segment: PublicSegment, input: SourcesInput, notes: Notes)
   const extraCitations = [
     ...firstKnown.flatMap((f) => (cited.get(f.id) ?? []).map((c) => ({ line: citedLine(c, `${f.label}, ${aspectWords(c.aspect) ?? "the change"}`), citation: c }))),
     ...segment.lineup.flatMap((line) => (cited.get(line.id) ?? []).map((c) => ({ line: citedLine(c, `${line.name}, ${line.role}`), citation: c }))),
+    // A singer entry's citation, by name (HSA-352).
+    ...segment.vocals.flatMap((vocal) => (cited.get(vocal.id) ?? []).map((c) => ({ line: citedLine(c, `${vocal.name ?? "a singer"}, ${vocal.role.toLowerCase()} vocal`), citation: c }))),
     ...(isTalk(segment) && segment.workId !== null
       ? (cited.get(segment.workId) ?? []).map((c) => ({ line: citedLine(c, `the interview${c.aspect ? `, ${aspectWords(c.aspect)}` : ""}`), citation: c }))
       : []),

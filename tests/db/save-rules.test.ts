@@ -186,9 +186,14 @@ describe("the save rules (architecture 3.2)", () => {
     ];
     const cite = (aspect: string, entityId: number) => ({ op: "create", type: "Citation", fields: { entityId, aspect, sourceId } });
     for (const [aspect, right, wrong] of cases) {
-      await refuses([cite(aspect, record[wrong])], `the aspect ${aspect} cites a ${right}, not a ${wrong}`);
+      await refuses([cite(aspect, record[wrong])], `the aspect ${aspect} cites a ${aspect === "SEGMENT_VOCALS" ? "segment or vocal entry" : right}, not a ${wrong}`);
       await takes([cite(aspect, record[right])]);
     }
+    // HSA-352: who sang is cited on a singer entry's own record as well.
+    const singerId = await person("invented-vocalist");
+    const vocalId = (await db.vocalEntry.create({ data: { id: await entity("VOCAL_ENTRY"), segmentId, personId: singerId, role: "HARMONY" } })).id;
+    await takes([cite("SEGMENT_VOCALS", vocalId)]);
+    await refuses([cite("SEGMENT_JOIN", vocalId)], "the aspect SEGMENT_JOIN cites a segment, not a vocal entry");
     // A citation moved to a record of another kind is refused too; an older aspect is not held to a kind.
     const stored = await db.citation.create({ data: { entityId: showId, aspect: "SHOW_HUNTER_PERFORMED", sourceId } });
     await refuses([{ op: "update", type: "Citation", id: stored.id, rev: 1, fields: { entityId: setId } }], "cites a show, not a set");

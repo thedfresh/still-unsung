@@ -65,20 +65,23 @@ export function setVocalRole(doc: DraftDoc, segmentKey: string, key: string, rol
 }
 
 /**
- * The lead vocal. A person: the lead entry gets that person, or a new entry is made. No person:
- * the lead entry goes, so the work's default singer applies.
+ * The lead vocal. A person: a stored lead entry of another person is removed and a new entry is
+ * made, so the old entry's notes, mentions and citations go with it and the review lists them
+ * (HSA-352); an entry not yet saved, or of the same person, stays. No person: the lead entry
+ * goes, so the work's default singer applies.
  */
 export function setLead(doc: DraftDoc, segmentKey: string, person: { id: number; label: string } | null): DraftDoc {
   const segment = doc.sets.flatMap((set) => set.segments).find((s) => s.key === segmentKey);
   if (!segment) return doc;
   const lead = leadOf(segment);
   if (!person) return lead ? removeVocal(doc, segmentKey, lead.key) : doc;
-  if (!lead) {
-    const taken = (segment.vocals ?? []).find((vocal) => vocal.role === "LEAD" && vocal.removed);
-    if (!taken) return addVocal(doc, segmentKey, person, "LEAD");
-    return withVocals(doc, segmentKey, (vocals) => vocals.map((vocal) => (vocal.key === taken.key ? { ...vocal, removed: false, personId: person.id, personLabel: person.label } : vocal)));
-  }
-  return withVocals(doc, segmentKey, (vocals) => vocals.map((vocal) => (vocal.key === lead.key ? { ...vocal, personId: person.id, personLabel: person.label } : vocal)));
+  if (lead && lead.personId === person.id) return doc;
+  if (lead && lead.id !== null) return addVocal(removeVocal(doc, segmentKey, lead.key), segmentKey, person, "LEAD");
+  if (lead) return withVocals(doc, segmentKey, (vocals) => vocals.map((vocal) => (vocal.key === lead.key ? { ...vocal, personId: person.id, personLabel: person.label } : vocal)));
+  // A stored lead the user took away, then chose again: the entry comes back with its notes.
+  const taken = (segment.vocals ?? []).find((vocal) => vocal.role === "LEAD" && vocal.removed && vocal.personId === person.id);
+  if (!taken) return addVocal(doc, segmentKey, person, "LEAD");
+  return withVocals(doc, segmentKey, (vocals) => vocals.map((vocal) => (vocal.key === taken.key ? { ...vocal, removed: false } : vocal)));
 }
 
 // --- Changes ---

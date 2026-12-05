@@ -83,6 +83,7 @@ function citedIds(show: PublicShow, segments: Map<number, PublicSegment>, rows: 
   for (const set of show.sets) for (const line of set.lineup) ids.add(line.id);
   for (const segment of segments.values()) {
     for (const line of segment.lineup) ids.add(line.id);
+    for (const vocal of segment.vocals) ids.add(vocal.id);
     // An interview's words: its source is cited on the interview work (item 106).
     if (isTalk(segment) && segment.workId !== null) ids.add(segment.workId);
   }
