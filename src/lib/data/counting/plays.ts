@@ -1,6 +1,6 @@
 import { cache } from "react";
 import type { Certainty, PrismaClient } from "@/generated/prisma/client";
-import { isBustout, markPlays } from "@/lib/counting";
+import { isBustout, markPlays, type PlayMark } from "@/lib/counting";
 import { getPrisma } from "@/lib/db";
 import { segmentOrderBy, showIndex } from "@/lib/data/order";
 import { allOf, visibleWhere } from "@/lib/data/visibility";
@@ -56,6 +56,8 @@ export interface WorkPlay {
   gap: number | null;
   debut: boolean;
   last: boolean;
+  /** Only, first or final (the counting module's `playMark`); null for other rows. */
+  mark: PlayMark;
   /** The first row: the first time the work was heard or played. */
   firstHeard: boolean;
 }
@@ -143,6 +145,7 @@ async function readWorks(db: PrismaClient, workIds: number[], options: WorkPlayO
         gap: row.gap,
         debut: row.debut,
         last: row.lastPlay,
+        mark: row.mark,
         firstHeard: row.firstHeard,
       }),
     );
@@ -162,12 +165,14 @@ export interface ShowWorkStat {
   /** The counted shows with a play between this play and the previous one. Null for a debut. */
   gap: number | null;
   debut: boolean;
+  /** Only, first or final: the same mark as the song page's row for this show (`WorkPlay.mark`). */
+  mark: PlayMark;
   /** A comeback: the gap is `BUSTOUT_GAP` shows or more (HSA-325). */
   bustout: boolean;
 }
 
 /**
- * The stats of a whole show: for each work with a counted play in it, the gap and debut at this
+ * The stats of a whole show: for each work with a counted play in it, the gap, debut and mark at this
  * show, keyed by work id. It reads the same rows as `workPlays`: one query for the show's counted
  * segments, then one read for all those works. No query for each row.
  */
@@ -181,7 +186,7 @@ export async function showStats(db: PrismaClient, showId: number): Promise<Map<n
   if (workIds.length === 0) return out;
   for (const [workId, { plays }] of await readWorks(db, workIds, {})) {
     const play = plays.find((one) => one.showId === showId);
-    if (play) out.set(workId, { segmentId: play.segmentId, gap: play.gap, debut: play.debut, bustout: isBustout(play.gap) });
+    if (play) out.set(workId, { segmentId: play.segmentId, gap: play.gap, debut: play.debut, mark: play.mark, bustout: isBustout(play.gap) });
   }
   return out;
 }

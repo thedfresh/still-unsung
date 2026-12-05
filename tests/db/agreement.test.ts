@@ -5,6 +5,7 @@ import { getPlaceEditData } from "@/lib/data/places/edit";
 import { placeCounts } from "@/lib/data/places";
 import { getPublicPlacePage } from "@/lib/data/public/place";
 import { getPublicShow } from "@/lib/data/public/show";
+import { getPublicShowGaps } from "@/lib/data/public/show-details";
 import { listPublicShows } from "@/lib/data/public/show-list";
 import type { PublicSegment } from "@/lib/data/public/show-types";
 import { listPublicSongs } from "@/lib/data/public/work-list";
@@ -87,6 +88,25 @@ describe("counting: one answer per count (HSA-292)", () => {
     }
     const page = await getPublicWorkPerformances(fixture.works.song, {}, db);
     expect(page.rows.find((row) => row.show.id === fixture.shows.afterGap)?.gap).toBe(3);
+  });
+
+  it("the show page and the song page give the same mark: only, first or final (HSA-378)", async () => {
+    const cases = [
+      [fixture.works.song, "yearOnly", "first"],
+      [fixture.works.song, "early", null],
+      [fixture.works.song, "afterGap", "final"],
+      // Played once, after a fragment and a quote: only, never first or final.
+      [fixture.works.later, "afterGap", "only"],
+    ] as const;
+    for (const [workId, key, mark] of cases) {
+      const showId = fixture.shows[key];
+      // The show page: the Stats lists and the Details line read `getPublicShowGaps`, keyed by segment.
+      const stat = (await showStats(db, showId)).get(workId);
+      const gaps = await getPublicShowGaps(showId, db);
+      // The song page: its rows, heard ones included, as the page reads them.
+      const play = (await workPlays(db, workId, { anyKind: true, includeHeard: true })).find((one) => one.showId === showId && one.kind === "played");
+      expect([stat?.mark, gaps.get(stat!.segmentId)?.mark, play?.mark], `${key}`).toEqual([mark, mark, mark]);
+    }
   });
 });
 
