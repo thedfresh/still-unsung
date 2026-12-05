@@ -79,11 +79,22 @@ const patchOne = (doc: DraftDoc, segmentKey: string, key: string, patch: Partial
 const dropOrMark = (vocals: DraftVocal[], key: string, removed: boolean) =>
   vocals.flatMap((vocal) => (vocal.key !== key ? [vocal] : vocal.id === null ? [] : [{ ...vocal, removed }]));
 
-/** True when the entry, with `patch`, would be a second lead of the whole row. A song has one at most. */
-function secondLead(doc: DraftDoc, segmentKey: string, key: string | null, after: Pick<DraftVocal, "role" | "passage" | "scopeNote">): boolean {
+/**
+ * True when the entry, with `patch`, would be a second lead of the whole row. A song has one at most.
+ * While the description box is open (a note, even an empty one), the entry is not of the whole row:
+ * `saved` reads the note as the save stores it, so an empty description counts as the whole row.
+ */
+function secondLead(doc: DraftDoc, segmentKey: string, key: string | null, after: Pick<DraftVocal, "role" | "passage" | "scopeNote">, saved = false): boolean {
   const segment = segmentOf(doc, segmentKey);
   const lead = segment && leadOf(segment);
-  return after.role === "LEAD" && isWholeRow(after) && lead !== undefined && lead.key !== key;
+  const whole = saved ? isWholeRow(after) : after.passage === null && after.scopeNote === null;
+  return after.role === "LEAD" && whole && lead !== undefined && lead.key !== key;
+}
+
+/** True when the entry, as the save stores it (an empty description is the whole row), would be a second lead of the whole row. */
+export function clashesAsSaved(doc: DraftDoc, segmentKey: string, key: string): boolean {
+  const vocal = segmentOf(doc, segmentKey)?.vocals?.find((v) => v.key === key);
+  return vocal !== undefined && !vocal.removed && secondLead(doc, segmentKey, key, vocal, true);
 }
 
 /** True when the song already has a lead of the whole row, so a new lead entry is refused. */

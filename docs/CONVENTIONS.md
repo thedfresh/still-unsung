@@ -863,7 +863,7 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   the whole row at most; a lead of one passage is not the song's lead (`leadOf`). "Whole row"
   means what the save stores: a blank description is none (`isWholeRow` reads `storedScopeNote`).
   `addSinger` adds a singer, or brings back a removed stored entry of the same person, role and
-  scope, so remove, add and add again is no change; keeping a removed lead runs the same second-lead
+  scope, so remove, add, remove and add again is no change; keeping a removed lead runs the same second-lead
   check. A stored passage of another work shows as "(another work)", and save rule 13 refuses it. A singer has no
   "how sure": the model has none (`src/lib/shows/draft-vocals.ts`: `addSinger`, `setVocalRole`,
   `setVocalScope`, `setVocalDelivery`, `vocalChanges`). The draft holds every vocal entry of the

@@ -162,7 +162,7 @@ export function lineupLines(rows: LineupRow[], origin: OriginLookup): ReviewLine
 function vocalLines(row: SegmentRow, origin: OriginLookup): ReviewLine[] {
   return row.vocals.map((vocal) => {
     const parts = [
-      `${vocal.person?.name ?? "Singer not known"}, ${vocal.role.toLowerCase()}`,
+      `${vocal.person?.name ?? "Unknown singer"}, ${vocal.role.toLowerCase()}`,
       deliveryWords(vocal.delivery),
       vocal.passage?.label,
       vocal.scopeNote,

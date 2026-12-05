@@ -44,7 +44,7 @@ test.describe("the entry menu of the show editor (HSA-352)", () => {
     const { tag } = seeded;
     const bill = `Opal ${tag} on the bill`;
     const guest = `Gus ${tag} at the show`;
-    const singer = `Sia ${tag}, harmony on ${seeded.row}`;
+    const singer = `Sia ${tag} (harmony) on ${seeded.row}`;
     /** Open the entry's panel from its ⋯ menu; the panel opens in place, not in a modal. */
     const open = async (name: string) => {
       await page.getByRole("button", { name: `More for ${name}` }).click();

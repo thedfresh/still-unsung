@@ -3,7 +3,7 @@ import { draftOfData, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { inheritedAt } from "./draft-inherited";
 import { addGuest, patchEntry, toggleAbsent } from "./draft-lineup";
-import { addSinger, addVocal, hasLead, leadOf, removeVocal, setVocalDelivery, setVocalRole, setVocalScope } from "./draft-vocals";
+import { addSinger, addVocal, clashesAsSaved, hasLead, leadOf, removeVocal, setVocalDelivery, setVocalRole, setVocalScope } from "./draft-vocals";
 import type { EditLineupBand, EditSegment, ShowEditData } from "./edit-types";
 import { chipsOf } from "./setlist-row";
 import { editSegmentDetails, editShowExtras, leadAs } from "./test-objects";
@@ -136,17 +136,25 @@ describe("the vocal entries of a song in the draft", () => {
     expect(removeVocal(removeVocal(base, SEG, "vo-5"), SEG, "vo-5", false).sets[0].segments[0].vocals?.[0].removed).toBe(false);
   });
 
-  it("counts a description left empty as the whole row, as the save does (HSA-353)", () => {
+  it("counts a saved empty description as the whole row, but not while the box is open (HSA-353)", () => {
     const base = draftOfData(show({ vocals: [{ id: 5, rev: 2, personId: 8, personName: "Sue Singer", role: "LEAD", ...WHOLE_ROW }, { id: 6, rev: 1, personId: 7, personName: "Pat Harmony", role: "HARMONY", ...WHOLE_ROW }] }));
-    // The harmony set to "A description" with an empty or blank box is still the whole row, so it cannot be a second lead.
+    // The harmony can be a lead while its description box is open, empty or blank; a blurred empty box then clashes.
     const described = setVocalScope(base, SEG, "vo-6", { note: "  " });
-    expect(setVocalRole(described, SEG, "vo-6", "LEAD")).toBe(described);
-    // With text, it is part of the song, and a second lead is allowed.
-    const text = setVocalScope(base, SEG, "vo-6", { note: "last chorus" });
-    expect(setVocalRole(text, SEG, "vo-6", "LEAD")).not.toBe(text);
-    // An empty description as lead of the whole row is refused while another lead stands.
-    const lead = setVocalRole(setVocalScope(base, SEG, "vo-6", { note: "last chorus" }), SEG, "vo-6", "LEAD");
-    expect(setVocalScope(lead, SEG, "vo-6", { note: "" })).toBe(lead);
+    const lead = setVocalRole(described, SEG, "vo-6", "LEAD");
+    expect(lead).not.toBe(described);
+    expect(clashesAsSaved(lead, SEG, "vo-6")).toBe(true);
+    // With text, it is part of the song and does not clash.
+    const text = setVocalScope(lead, SEG, "vo-6", { note: "last chorus" });
+    expect(clashesAsSaved(text, SEG, "vo-6")).toBe(false);
+    // Clearing the box to retype it is allowed on each key, and the retyped text does not clash.
+    const cleared = setVocalScope(text, SEG, "vo-6", { note: "" });
+    expect(cleared).not.toBe(text);
+    expect(clashesAsSaved(setVocalScope(cleared, SEG, "vo-6", { note: "l" }), SEG, "vo-6")).toBe(false);
+    // A second lead of one passage may switch to "A description" (an empty note); back to the whole row is refused.
+    const onPassage = setVocalScope(lead, SEG, "vo-6", { passage: { id: 42, label: "bridge" } });
+    const switched = setVocalScope(onPassage, SEG, "vo-6", { note: "" });
+    expect(switched).not.toBe(onPassage);
+    expect(setVocalScope(switched, SEG, "vo-6", null)).toBe(switched);
   });
 
   it("adds a singer who is not known, as any role, and saves the entry with no person (HSA-353)", () => {

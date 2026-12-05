@@ -62,7 +62,8 @@ export const allPanelCitations = (doc: DraftDoc): PanelCitation[] => Object.valu
  * A singer entry in words: "Invented Singer, harmony on "Song" (set 1)", with its passage or
  * description when it is not the whole row (HSA-353). The editor's cite mark and menu use it too.
  */
-export function vocalWords(vocal: DraftVocal, where: string): string {
+export function vocalWords(vocal: DraftVocal, where: string, line?: string): string {
+  if (line) return `${line} on ${where}`;
   const part = vocal.passage ? ` (${vocal.passage.label})` : vocal.scopeNote?.trim() ? ` ("${vocal.scopeNote.trim()}")` : "";
   return `${vocal.personLabel ?? "Unknown singer"}, ${vocal.role.toLowerCase()}${part} on ${where}`;
 }

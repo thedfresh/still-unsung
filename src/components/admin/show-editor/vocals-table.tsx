@@ -6,7 +6,7 @@ import { RecordPicker } from "@/components/admin/record-picker";
 import { COMPACT_INPUT_CLASS, TABLE_CLASS, TABLE_WRAP_CLASS, TD_CLASS, TEXT_BUTTON_CLASS, TH_CLASS } from "@/components/admin/ui/styles";
 import type { DraftSegment } from "@/lib/shows/draft";
 import { vocalWords } from "@/lib/shows/draft-panels";
-import { addSinger, hasLead, removeVocal, setVocalDelivery, setVocalRole, setVocalScope, singerName, VOCAL_ROLES, type DraftVocal, type VocalScope } from "@/lib/shows/draft-vocals";
+import { addSinger, clashesAsSaved, hasLead, removeVocal, setVocalDelivery, setVocalRole, setVocalScope, singerName, VOCAL_ROLES, type DraftVocal, type VocalScope } from "@/lib/shows/draft-vocals";
 import type { EditChoice, EditPassage } from "@/lib/shows/edit-types";
 import { CellChoice, InlineChoice } from "./choice-select";
 import { Cite } from "./cite";
@@ -81,9 +81,9 @@ function lineNames(vocals: DraftVocal[]): Map<string, string> {
 const scopeValue = (vocal: DraftVocal) => (vocal.passage ? passageValue(vocal.passage) : vocal.scopeNote !== null ? NOTE : WHOLE);
 
 /** The cite mark of who sang and the entry menu, for a stored entry that stays (HSA-352). */
-function VocalMarks({ vocal, where }: { vocal: DraftVocal; where: string }) {
+function VocalMarks({ vocal, where, line }: { vocal: DraftVocal; where: string; line: string }) {
   if (vocal.id === null || vocal.removed) return null;
-  const name = vocalWords(vocal, where);
+  const name = vocalWords(vocal, where, line);
   return (
     <>
       <Cite recordKey={vocal.key} name={name} aspect="SEGMENT_VOCALS" />
@@ -108,7 +108,6 @@ function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSeg
     update((d) => removeVocal(d, segment.key, vocal.key, false));
   };
   const describe = (note: string) => {
-    if (setVocalScope(doc, segment.key, vocal.key, { note }) === doc) return leadRefused();
     update((d) => setVocalScope(d, segment.key, vocal.key, { note }));
   };
   const scope = (value: string) => {
@@ -131,7 +130,7 @@ function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSeg
       </td>
       {vocal.removed ? (
         <td className={TD_CLASS} colSpan={4}>
-          <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} aria-label={`Keep ${who} as ${vocal.role.toLowerCase()} on ${name}`} onClick={keep}>
+          <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} aria-label={`Keep ${on}`} onClick={keep}>
             Keep {who} as {vocal.role.toLowerCase()}
           </button>
         </td>
@@ -152,6 +151,9 @@ function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSeg
                   className={`${COMPACT_INPUT_CLASS} min-w-0 flex-1`}
                   value={vocal.scopeNote}
                   onChange={(e) => describe(e.target.value)}
+                  onBlur={() => {
+                    if (clashesAsSaved(doc, segment.key, vocal.key)) leadRefused();
+                  }}
                 />
               ) : null}
             </div>
@@ -161,7 +163,7 @@ function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSeg
           </td>
           <td className={TD_CLASS}>
             <div className="flex flex-wrap items-center gap-1">
-              <VocalMarks vocal={vocal} where={name} />
+              <VocalMarks vocal={vocal} where={name} line={line} />
               <button type="button" disabled={pending} className={REMOVE_BUTTON} aria-label={`Remove ${on} from the vocals`} title={`Remove ${on} from the vocals`} onClick={() => update((d) => removeVocal(d, segment.key, vocal.key))}>
                 <span aria-hidden="true">×</span>
               </button>
