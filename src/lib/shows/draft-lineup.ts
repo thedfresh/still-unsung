@@ -2,6 +2,7 @@ import { entryCreateEdits, entryDeleteEdits, entryUpdateEdits } from "@/lib/reco
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
 import { isNewPerson, newPeopleOf, newPersonChangeKey, personValue, type PersonPick } from "@/lib/people/new-person";
 import { newKey, numberSegments, type Change, type DraftDoc, type DraftSegment } from "./draft";
+import { rowRemoval } from "./draft-panels";
 import type { SegmentPlace } from "./draft-vocals";
 import { diffLines, word, yesNo } from "./draft-words";
 import type { EditChoice, EditLineupEntry } from "./edit-types";
@@ -200,7 +201,7 @@ export function lineupChanges(base: DraftDoc, work: DraftDoc, instruments: EditC
       }
       if (!old) continue;
       if (entry.removed) {
-        out.push({ key: entry.key, kind: "removed", title, lines: [{ field: "Person", before: old.personLabel, after: null }], edits: entryDeleteEdits(entry.id, old.rev, old.instruments), needs: [] });
+        out.push(rowRemoval(base, entry.key, title, { field: "Person", before: old.personLabel, after: null }, entryDeleteEdits(entry.id, old.rev, old.instruments)));
         continue;
       }
       const now = valuesOf(entry);

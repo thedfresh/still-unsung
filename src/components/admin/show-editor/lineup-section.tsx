@@ -10,8 +10,17 @@ import { CERTAINTY, Choices } from "./choice-select";
 import { Cite } from "./cite";
 import { BUTTON, CHOICE, CHOICE_INPUT, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
 
+/**
+ * The cite mark of one stored lineup entry: it cites the entry's own record, where the Sources
+ * view reads it (HSA-346). `where` tells two entries of one person apart: "at set 2", "on Song".
+ */
+export function EntryCite({ entry, where }: { entry: DraftLineupEntry | undefined; where: string }) {
+  if (!entry || entry.id === null || entry.removed) return null;
+  return <Cite recordKey={entry.key} name={`${entry.personLabel} ${where}`} aspect="SHOW_LINEUP" />;
+}
+
 /** One guest of the show or set: instruments, sings, how sure, remove. A removed stored guest can be put back. */
-export function GuestCard({ level, entry, noun }: { level: LineupLevel; entry: DraftLineupEntry; noun: string }) {
+export function GuestCard({ level, entry, noun, where }: { level: LineupLevel; entry: DraftLineupEntry; noun: string; where: string }) {
   const { update, marks, pending, instruments } = useEditor();
   const name = entry.personLabel;
   const mark = marks.get(entry.key);
@@ -31,6 +40,7 @@ export function GuestCard({ level, entry, noun }: { level: LineupLevel; entry: D
       <p className="font-semibold">
         {isNewPerson(entry.personId) ? `${name} (new person)` : <RecordLink href={adminHref("Person", entry.personId)}>{name}</RecordLink>}
       </p>
+      <EntryCite entry={entry} where={where} />
       <MarkWord kind={mark} />
       <InstrumentChecks legend={`Instruments of ${name}`} choices={instruments} picks={entry.instruments} stored={entry.stored} onChange={(picks) => update((d) => patchEntry(d, level, entry.key, { instruments: picks }))} />
       <label className={CHOICE}>
@@ -46,7 +56,7 @@ export function GuestCard({ level, entry, noun }: { level: LineupLevel; entry: D
 }
 
 /** The band's members, each with a button that marks the person absent here, and takes it back. */
-function Members({ level, bandId, noun }: { level: LineupLevel; bandId: number | null; noun: string }) {
+function Members({ level, bandId, noun, where }: { level: LineupLevel; bandId: number | null; noun: string; where: string }) {
   const { doc, update, pending, lineupBands } = useEditor();
   const band = lineupBands.find((b) => b.id === bandId) ?? null;
   const entries = entriesAt(doc, level);
@@ -86,6 +96,7 @@ function Members({ level, bandId, noun }: { level: LineupLevel; bandId: number |
                   {absent ? `Back at this ${noun}: ${person.name}` : `Not at this ${noun}: ${person.name}`}
                 </button>
                 {live && !live.absent ? <span>(also has a guest entry below)</span> : null}
+                {live?.absent ? <EntryCite entry={live} where={where} /> : null}
               </li>
             );
           })}
@@ -124,17 +135,17 @@ export function GuestPicker({ level, noun }: { level: LineupLevel; noun: string 
  * The lineup controls of one level: the band's members with "not at this show", the guests with
  * their details, and a picker to add a person. Used for the show and for each set.
  */
-function LineupControls({ level, bandId, noun }: { level: LineupLevel; bandId: number | null; noun: "show" | "set" }) {
+function LineupControls({ level, bandId, noun, where }: { level: LineupLevel; bandId: number | null; noun: "show" | "set"; where: string }) {
   const { doc } = useEditor();
   const guests = entriesAt(doc, level).filter((e) => !e.absent);
   return (
     <div className="flex flex-col gap-3">
-      <Members level={level} bandId={bandId} noun={noun} />
+      <Members level={level} bandId={bandId} noun={noun} where={where} />
       <h4 className="font-semibold">Also at this {noun}</h4>
       {guests.length === 0 ? <p>No one else is recorded at this {noun}.</p> : null}
       <ul className="flex flex-col gap-3">
         {guests.map((entry) => (
-          <GuestCard key={entry.key} level={level} entry={entry} noun={noun} />
+          <GuestCard key={entry.key} level={level} entry={entry} noun={noun} where={where} />
         ))}
       </ul>
       <GuestPicker level={level} noun={noun} />
@@ -152,20 +163,24 @@ export function LineupSection() {
       </h2>
       <Cite recordKey="show" name="the show" aspect="SHOW_LINEUP" />
       <p>The band&apos;s members play unless you mark them absent. Add a person who joined only for this show.</p>
-      <LineupControls level="show" bandId={doc.show.fields.bandId} noun="show" />
+      <LineupControls level="show" bandId={doc.show.fields.bandId} noun="show" where="at the show" />
     </section>
   );
 }
 
-/** The same controls in a set's header: someone for this whole set. The set's own band, else the show's. */
-export function SetLineup({ setKey, bandId }: { setKey: string; bandId: number | null }) {
+/**
+ * The same controls in a set's header: someone for this whole set. The set's own band, else the
+ * show's. The set's own lineup has a cite mark too, as the show's and a song's have (HSA-346).
+ */
+export function SetLineup({ setKey, n, bandId }: { setKey: string; n: number; bandId: number | null }) {
   const { doc } = useEditor();
   const count = entriesAt(doc, setKey).filter((e) => !e.removed).length;
   return (
     <details className={`${SECTION_CARD}`}>
       <summary className="min-h-11 cursor-pointer font-semibold">Someone for this whole set{count > 0 ? ` (${count})` : ""}</summary>
-      <div className="mt-3">
-        <LineupControls level={setKey} bandId={bandId} noun="set" />
+      <div className="mt-3 flex flex-col gap-3">
+        <Cite recordKey={setKey} name={`set ${n}`} aspect="SHOW_LINEUP" />
+        <LineupControls level={setKey} bandId={bandId} noun="set" where={`at set ${n}`} />
       </div>
     </details>
   );

@@ -167,8 +167,10 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
   const workKinds = await db.workKind.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } });
   const instruments = await instrumentChoices(db);
   const bandRows = new Map([show.band, ...sets.map((set) => set.band)].flatMap((band) => (band ? [[band.id, band] as const] : [])));
-  const { panels, referenceKinds } = await readPanels(db, show.id, sets.map((set) => set.id), segments.map((row) => row.id));
   const lineups = await readLineups(db, { id: show.id, date: { dateYear: show.dateYear, dateMonth: show.dateMonth, dateDay: show.dateDay }, bands: [...bandRows.values()] }, sets.map((set) => set.id), instruments, segments.map((row) => row.id));
+  // Each bill row and each lineup entry of the show, a set or a segment has a panel for its citations (HSA-346).
+  const lineupIds = [...lineups.show, ...[...lineups.bySet.values()].flat(), ...[...lineups.bySegment.values()].flat()].map((entry) => entry.id);
+  const { panels, referenceKinds } = await readPanels(db, show.id, sets.map((set) => set.id), segments.map((row) => row.id), { bill: show.bill.map((entry) => entry.id), lineup: lineupIds });
   return {
     id: show.id,
     rev: show.rev,

@@ -4,7 +4,7 @@ import { publicMarkField } from "@/lib/data/visibility/filters";
 import { addCitation, citationsOf, removeCitation, type CitedBy, type PanelCitation } from "@/lib/citations/cite";
 import { draftOfData, staleSince, toggleChange, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
-import { patchSet } from "./draft-ops";
+import { patchSet, removeBill } from "./draft-ops";
 import { fillPanels, withPanel } from "./draft-panels";
 import { rebaseAfterSave } from "./draft-rebase";
 import type { EditPanel, ShowEditData } from "./edit-types";
@@ -277,6 +277,51 @@ describe("the record panel of the show, a set and a segment", () => {
       const base = draftOfData(show());
       const work = patchSet(cite(base, "set-20", "SET_TYPE"), "set-20", { removed: true });
       expect(build(base, work).some((c) => c.title.startsWith("Citation"))).toBe(false);
+    });
+
+    describe("a bill row and a lineup entry cite their own record (HSA-346)", () => {
+      const bill = { id: 40, rev: 1, position: 1, role: "OPENER", certainty: "CONFIRMED", actBandId: 3, actPersonId: null, actName: "Test Opener", actHref: null };
+      const entry = (id: number, personName: string) => ({ id, rev: 1, personId: id + 100, personName, absent: false, sings: false, certainty: "CONFIRMED", instruments: [] });
+      const rows = (citations: PanelCitation[] = []) => {
+        const data = show({ show: panel(1), "set-20": panel(20), "seg-30": panel(30), "bill-40": { ...panel(40), citations }, "lu-50": panel(50), "lu-51": panel(51), "lu-52": panel(52) });
+        const [set] = data.sets;
+        return draftOfData({ ...data, bill: [bill], lineup: [entry(50, "Ann Guest")], sets: [{ ...set, lineup: [entry(51, "Ben Guest")], segments: [{ ...set.segments[0], lineup: [entry(52, "Cy Guest")] }] }] });
+      };
+
+      it("writes each citation on the row's own record, with the aspect the Sources view reads, and names the row", () => {
+        const base = rows();
+        const work = cite(cite(cite(cite(base, "bill-40", "SHOW_BILLING"), "lu-50", "SHOW_LINEUP"), "lu-51", "SHOW_LINEUP"), "lu-52", "SHOW_LINEUP");
+        const changes = build(base, work);
+        expect(changes.map((c) => c.title)).toEqual([
+          "Citation of the billing of Test Opener on the bill",
+          "Citation of the lineup of Ann Guest at the show",
+          "Citation of the lineup of Ben Guest at set 1",
+          'Citation of the lineup of Cy Guest on "Song" (set 1)',
+        ]);
+        expect(changes.map((c) => c.edits[0])).toEqual([40, 50, 51, 52].map((entityId) => expect.objectContaining({ op: "create", type: "Citation", fields: expect.objectContaining({ entityId }) })));
+        expect(changes.map((c) => c.edits[0].fields?.aspect)).toEqual(["SHOW_BILLING", "SHOW_LINEUP", "SHOW_LINEUP", "SHOW_LINEUP"]);
+      });
+
+      it("deletes a deleted row's stored citations first, in the row's change, and drops a new one", () => {
+        const base = rows([storedCitation(9, "SHOW_BILLING")]);
+        // A citation the draft removed before it removed the row is still stored: the row's change deletes it.
+        const work = removeBill(cite(withPanel(base, "bill-40", (p) => ({ ...p, citations: removeCitation(p.citations, "cite-9") })), "bill-40", "SHOW_BILLING"), "bill-40");
+        const changes = build(base, work);
+        expect(changes).toHaveLength(1);
+        expect(changes[0].edits).toEqual([
+          { op: "delete", type: "Citation", id: 9, rev: 1 },
+          { op: "delete", type: "BillEntry", id: 40, rev: 1 },
+        ]);
+        expect(changes[0].lines).toContainEqual({ field: "Also deleted", before: "1 citation", after: null });
+      });
+
+      it("opens a draft kept before the rows had panels with their stored panels", () => {
+        const stored = rows([storedCitation(9, "SHOW_BILLING")]);
+        const old = { ...stored, panels: { show: stored.panels.show, "set-20": stored.panels["set-20"], "seg-30": stored.panels["seg-30"] } };
+        const filled = fillPanels(old, stored);
+        expect(filled.panels["bill-40"].citations).toEqual(stored.panels["bill-40"].citations);
+        expect(build(stored, filled)).toEqual([]);
+      });
     });
   });
 
