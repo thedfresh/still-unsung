@@ -3,8 +3,8 @@
 import { z } from "zod";
 import { defineAction, type ActionResult } from "@/lib/actions";
 import { idSchema } from "@/lib/ids";
-import { PICKER_KINDS, searchPicker, workVersions, type PickerChoice, type PickerKind } from "@/lib/data/picker";
-import type { EditVersion } from "@/lib/shows/edit-types";
+import { PICKER_KINDS, searchPicker, workPassages, workVersions, type PickerChoice, type PickerKind } from "@/lib/data/picker";
+import type { EditPassage, EditVersion } from "@/lib/shows/edit-types";
 import { searchWorkSuggestions, type WorkSuggestion } from "@/lib/data/work-suggestions";
 
 const search = defineAction({
@@ -27,6 +27,17 @@ const versions = defineAction({
 /** The versions of a segment's works (its work, and where its words and tune come from). Read-only; ADMIN only. */
 export async function workVersionsAction(input: { workIds: number[] }): Promise<ActionResult<EditVersion[]>> {
   return versions(input);
+}
+
+const passages = defineAction({
+  input: z.object({ workId: idSchema }),
+  roles: ["ADMIN"],
+  run: (input) => workPassages(input.workId),
+});
+
+/** The passages of a row's work, for a singer's scope (HSA-353). Read-only; ADMIN only. */
+export async function workPassagesAction(input: { workId: number }): Promise<ActionResult<EditPassage[]>> {
+  return passages(input);
 }
 
 const searchWorks = defineAction({

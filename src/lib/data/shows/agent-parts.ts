@@ -86,7 +86,7 @@ function lineupOf(entries: EditLineupEntry[], instruments: Map<number, string>):
   }));
 }
 
-const vocalOf = (vocal: EditVocal): AgentVocal => ({ id: vocal.id, rev: vocal.rev, personId: vocal.personId, person: vocal.personName, role: vocal.role, scope: vocal.scope ?? null });
+const vocalOf = (vocal: EditVocal): AgentVocal => ({ id: vocal.id, rev: vocal.rev, personId: vocal.personId, person: vocal.personName, role: vocal.role, scope: vocal.passage?.label ?? vocal.scopeNote });
 
 function mentionsOf(panel: EditPanel | undefined, kinds: Map<number, string>): AgentMention[] {
   return (panel?.mentions ?? []).flatMap((mention) =>
@@ -125,7 +125,7 @@ export async function showPartsForAgent(id: number, db: PrismaClient = getPrisma
       segments: set.segments.map((segment) => ({
         id: segment.id,
         lineup: lineupOf(segment.lineup, instruments),
-        vocals: [...segment.vocals, ...segment.partVocals].sort((a, b) => a.id - b.id).map(vocalOf),
+        vocals: segment.vocals.map(vocalOf),
         mentions: mentionsOf(data.panels[`seg-${segment.id}`], kinds),
       })),
     })),

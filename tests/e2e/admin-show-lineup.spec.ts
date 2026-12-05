@@ -75,9 +75,10 @@ test.describe("who played and sang on one song (HSA-234)", () => {
     await expect(who.getByRole("checkbox", { name: seeded.instrumentName })).toBeChecked();
     await who.getByRole("checkbox", { name: `${seeded.guestName} sings` }).check();
 
-    // The lead vocal.
-    await who.getByRole("button", { name: "Find lead vocal" }).click();
-    await who.getByRole("textbox", { name: "Search lead vocal by name" }).fill(seeded.guestName);
+    // The lead vocal: with no lead yet, the next singer is added as lead (HSA-353).
+    await expect(who.getByRole("combobox", { name: "Add the next singer as" })).toHaveValue("LEAD");
+    await who.getByRole("button", { name: "Find singer to add" }).click();
+    await who.getByRole("textbox", { name: "Search singer to add by name" }).fill(seeded.guestName);
     await who.getByRole("button", { name: "Search", exact: true }).click();
     await who.getByRole("button", { name: `Use ${seeded.guestName}` }).click();
 

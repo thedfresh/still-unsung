@@ -41,7 +41,6 @@ export function editSegment(over: Partial<EditSegment> = {}): EditSegment {
     details: editSegmentDetails(),
     lineup: [],
     vocals: [],
-    partVocals: [],
     lyrics: { passages: [], motifs: [], newWords: [] },
     attached: [],
     pageText: "",

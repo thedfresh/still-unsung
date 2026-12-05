@@ -33,7 +33,7 @@ export const SEGMENT_SELECT = {
   portion: { orderBy: { position: "asc" }, select: { id: true, rev: true, passage: { select: { label: true } } } },
   appearances: { orderBy: { id: "asc" }, select: { id: true, rev: true, passage: { select: { label: true } } } },
   renditions: { orderBy: { id: "asc" }, select: { id: true, rev: true, description: true, passage: { select: { label: true } } } },
-  vocals: { orderBy: { id: "asc" }, select: { id: true, rev: true, role: true, passageId: true, scopeNote: true, passage: { select: { label: true } }, personId: true, person: { select: { name: true } } } },
+  vocals: { orderBy: { id: "asc" }, select: { id: true, rev: true, role: true, delivery: true, passageId: true, scopeNote: true, passage: { select: { label: true } }, personId: true, person: { select: { name: true } } } },
   variants: { orderBy: { id: "asc" }, select: { id: true, rev: true } },
   entity: { select: PANEL_ENTITY_SELECT },
 } as const;
@@ -72,7 +72,7 @@ export type SegmentRow = {
   portion: Array<{ id: number; rev: number; passage: { label: string } }>;
   appearances: Array<{ id: number; rev: number; passage: { label: string } }>;
   renditions: Array<{ id: number; rev: number; description: string | null; passage: { label: string } | null }>;
-  vocals: Array<{ id: number; rev: number; role: string; passageId: number | null; scopeNote: string | null; passage?: { label: string } | null; personId: number | null; person: { name: string } | null }>;
+  vocals: Array<{ id: number; rev: number; role: string; delivery: string | null; passageId: number | null; scopeNote: string | null; passage?: { label: string } | null; personId: number | null; person: { name: string } | null }>;
   variants: Array<{ id: number; rev: number }>;
   /** The segment's own `entities` row: its public mark and page text. */
   entity: Parameters<typeof panelFieldsOf>[0];
@@ -81,15 +81,18 @@ export type SegmentRow = {
 };
 
 type VocalRow = SegmentRow["vocals"][number];
-const isWholeSong = (v: VocalRow) => v.passageId === null && v.scopeNote === null;
-const vocalOf = (v: VocalRow): EditVocal => ({ id: v.id, rev: v.rev, personId: v.personId, personName: v.person?.name ?? null, role: v.role });
 
-/** The vocal entries of the whole song (no passage, no scope note). The others belong to the lyrics screen. */
-const wholeSongVocals = (vocals: VocalRow[]): EditVocal[] => vocals.filter(isWholeSong).map(vocalOf);
-
-/** The vocal entries of part of the song, each with its scope: the passage label, else the scope note. */
-const partVocals = (vocals: VocalRow[]): EditVocal[] =>
-  vocals.filter((v) => !isWholeSong(v)).map((v) => ({ ...vocalOf(v), scope: v.passage?.label ?? v.scopeNote ?? `passage ${String(v.passageId)}` }));
+/** A vocal entry, with its own delivery and its scope: a passage, a short description, or neither (the whole row). */
+const vocalOf = (v: VocalRow): EditVocal => ({
+  id: v.id,
+  rev: v.rev,
+  personId: v.personId,
+  personName: v.person?.name ?? null,
+  role: v.role,
+  delivery: v.delivery,
+  passage: v.passageId === null ? null : { id: v.passageId, label: v.passage?.label ?? `Passage ${String(v.passageId)}` },
+  scopeNote: v.scopeNote,
+});
 
 const named = (row: Named): EditChoice | null => (row ? { id: row.id, label: row.name } : null);
 const titled = (row: Titled): EditChoice | null => (row ? { id: row.id, label: row.title } : null);
@@ -137,8 +140,7 @@ export function orderSegments(rows: SegmentRow[], lineups: ReadonlyMap<number, E
     hasGaps: row.hasGaps,
     details: detailsOf(row),
     lineup: lineups.get(row.id) ?? [],
-    vocals: wholeSongVocals(row.vocals),
-    partVocals: partVocals(row.vocals),
+    vocals: row.vocals.map(vocalOf),
     lyrics: {
       passages: row.portion.map((p) => p.passage.label),
       motifs: row.appearances.map((a) => a.passage.label),

@@ -425,20 +425,20 @@ describe("who played and sang on one song", () => {
     return entity.id;
   };
 
-  it("saves a 'not on this song', a guest and a lead vocal in one changeset, and leaves a passage-level vocal entry alone", async () => {
+  it("saves a 'not on this song', a guest and a lead vocal in one changeset, and leaves an unchanged passage-level vocal entry alone", async () => {
     const [ann, gus, sue, pat] = [await person("Ann Member", "ann-member"), await person("Gus Guest", "gus-guest"), await person("Sue Singer", "sue-singer"), await person("Pat Harmony", "pat-harmony")];
     const entry = await db.entity.create({ data: { kind: "LINEUP_ENTRY" } });
     await db.lineupEntry.create({ data: { id: entry.id, bandId, personId: ann, dateYear: 1970 } });
     await db.show.update({ where: { id: showId }, data: { bandId } });
     await change((d) => addSegment(addSet(d, 1), "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, summary: "the song", workId }, "Test Song"));
     const segment = (await load()).sets[0].segments[0];
-    // A vocal entry for one passage: the lyrics screen owns it.
+    // A vocal entry for one passage: the draft holds it too, and is not the song's lead (HSA-353).
     const passageEntity = await db.entity.create({ data: { kind: "PASSAGE" } });
     const passage = await db.passage.create({ data: { id: passageEntity.id, workId, label: "verse 2" } });
     const vocalEntity = await db.entity.create({ data: { kind: "VOCAL_ENTRY" } });
     await db.vocalEntry.create({ data: { id: vocalEntity.id, segmentId: segment.id, personId: pat, role: "HARMONY", passageId: passage.id } });
     const base = await open();
-    expect(base.sets[0].segments[0].vocals).toEqual([]);
+    expect(base.sets[0].segments[0].vocals?.map((v) => [v.personLabel, v.passage?.label])).toEqual([["Pat Harmony", "verse 2"]]);
     const key = `seg-${segment.id}`;
     const work = setLead(addGuest(toggleAbsent(base, key, { id: ann, label: "Ann Member" }), key, { id: gus, label: "Gus Guest" }, []), key, { id: sue, label: "Sue Singer" });
     const changes = buildChanges(base, work, await setTypes(), null, [], (await load()).instruments);
@@ -446,13 +446,13 @@ describe("who played and sang on one song", () => {
     await save(base, work);
     const stored = (await load()).sets[0].segments[0];
     expect(stored.lineup.map((e) => [e.personName, e.absent])).toEqual([["Ann Member", true], ["Gus Guest", false]]);
-    expect(stored.vocals.map((v) => [v.personName, v.role])).toEqual([["Sue Singer", "LEAD"]]);
+    expect(stored.vocals.map((v) => [v.personName, v.role])).toEqual([["Pat Harmony", "HARMONY"], ["Sue Singer", "LEAD"]]);
     expect(await db.lineupEntry.count({ where: { segmentId: segment.id } })).toBe(2);
     // The passage-level entry is still there, unchanged.
     expect(await db.vocalEntry.findMany({ where: { passageId: passage.id }, select: { personId: true, role: true } })).toEqual([{ personId: pat, role: "HARMONY" }]);
     // A second save swaps the lead for another person (the old entry goes, a new one comes), takes the absence back and removes the guest and the lead.
     const again = await open();
-    const lead = again.sets[0].segments[0].vocals![0];
+    const lead = again.sets[0].segments[0].vocals!.find((v) => v.role === "LEAD")!;
     const gone = removeVocal(again, key, lead.key);
     expect(buildChanges(again, setLead(again, key, { id: gus, label: "Gus Guest" }), await setTypes(), null, [], []).map((c) => c.kind).sort()).toEqual(["new", "removed"]);
     const guestKey = again.sets[0].segments[0].lineup![1].key;
@@ -460,7 +460,7 @@ describe("who played and sang on one song", () => {
     await save(again, removeEntry(removeEntry(gone, key, guestKey), key, absentKey));
     const empty = (await load()).sets[0].segments[0];
     expect(empty.lineup).toEqual([]);
-    expect(empty.vocals).toEqual([]);
+    expect(empty.vocals.map((v) => [v.personName, v.passage?.label])).toEqual([["Pat Harmony", "verse 2"]]);
     expect(await db.vocalEntry.count({ where: { passageId: passage.id } })).toBe(1);
     // A delete of the song takes its entries with it.
     const third = await open();
