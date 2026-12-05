@@ -33,6 +33,13 @@ describe("endFollowsStart: a record's own date range (save rule 25)", () => {
     expect(endFollowsStart(d(1980, 2), d(1980, 2, 15))).toBe(false);
   });
 
+  it("takes a start and end in the same month, or the same year, with no day (HSA-343)", () => {
+    expect(endFollowsStart(d(1977, 5), d(1977, 5))).toBe(true);
+    expect(endFollowsStart(d(1977), d(1977))).toBe(true);
+    expect(endFollowsStart(d(1977, 5, 1), d(1977, 5))).toBe(false);
+    expect(endFollowsStart(d(1977), d(1977, 5))).toBe(false);
+  });
+
   it("asks nothing of a side with no year: an end with no year is no end", () => {
     expect(endFollowsStart(d(1980, 2, 4), NONE)).toBe(true);
     expect(endFollowsStart(NONE, d(1980))).toBe(true);

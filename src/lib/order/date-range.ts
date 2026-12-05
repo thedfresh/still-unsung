@@ -82,13 +82,21 @@ export function fallsOnDay(row: { dateMonth: number | null; dateDay: number | nu
  * The one rule for a record's own date range (`date*` to `dateEnd*`; save rule 25, HSA-338): the
  * end starts after the whole start is over. "1980-02-04 to 1980-02-06" and "1980 to 1981" are
  * ranges; "1980-02-06 to 1980-02-04", the one-day "1980-02-04 to 1980-02-04" and "1980 to
- * 1980-06" are not. True when either side has no year: an end with no year is no end. The show
- * editor's date box and the save ask this; the other record editors leave it to the save.
+ * 1980-06" are not. One exception (HSA-343, the user 2026-12-04): a start and end that are the
+ * same month, or the same year, with no day, are a range inside that month or year, "May 1977 to
+ * May 1977" (a membership kept to the month). True when either side has no year: an end with no
+ * year is no end. The show editor's date box and the save ask this; the other record editors
+ * leave it to the save.
  */
 export function endFollowsStart(start: PartialDateParts, end: PartialDateParts): boolean {
   const first = startKey(end);
   const last = endKey(start);
-  return first === null || last === null || first > last;
+  return first === null || last === null || first > last || sameSpan(start, end);
+}
+
+/** True when two partial dates with no day are the same month, or the same year. */
+function sameSpan(a: PartialDateParts, b: PartialDateParts): boolean {
+  return a.day === null && b.day === null && a.year === b.year && a.month === b.month;
 }
 
 /** True when the range from `from` to `to` is empty: it ends before it starts. */
