@@ -763,9 +763,18 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   the left (300 px; a field's label sits left of its control through `.editor-form-grid` in
   `globals.css`; a field's hint is small text under its control), the setlist in the centre, and a
   rail on the right (300 px, `editor-rail.tsx`) with the tabs *Old site*, *Public page* and
-  *Stored facts* (the read-only review of the show). The window itself does not scroll at 1280 px
-  and wider: the columns fill the height under the admin header and the top bar. Narrower screens
-  stack the columns in that order. A set's header is one line (name, row count, set type, cite
+  *Stored facts* (the read-only review of the show). The window itself does not scroll at 900 px
+  and wider: the columns fill the height under the admin header and the top bar. The editor works
+  on desktop and tablet landscape (HSA-362). **From 900 to 1279 px** (the `split` breakpoint in
+  `globals.css`) it has two columns: the show's facts (280 px) and the setlist. The rail is a
+  drawer of 360 px over the setlist, under the top bar. The top bar's button "Old site · Public
+  page · Stored facts" opens and closes it; so do Esc and its Close button. The focus goes to its
+  tab when it opens and back to the button when it closes. At that width the top bar stays one
+  line: the previous and next links show only arrows, the band and the public page link are not
+  on it, the evidence reads "Evidence" and the review names the choice. Row controls are at full
+  strength under 1280 px (a touch screen has no hover), and a touch screen (`pointer: coarse`)
+  hides the drag handles: ↑, ↓ and the row's menu move rows there. Under 900 px the columns stack
+  in that order. A set's header is one line (name, row count, set type, cite
   mark, small set controls) and one line of disclosure links. The drawer under the top bar has a
   maximum height and its own scroll at every width.
   The top bar holds the breadcrumb, the show's title (`adminShowName` of the labels module) and
@@ -774,7 +783,8 @@ kind of change (data-model items 19, 42, 87, 102, 109).
 - **Compact controls in the show editor** (HSA-361). The show's facts and the opened row use the
   compact parts of `src/components/admin/ui/compact.tsx` and the `COMPACT_*` classes of
   `styles.ts`: 32 px controls sized to their content, never under the 24 px target. One fact is
-  one `Line`: the label in a column of 120 px (96 px in the left column, through `--line-label`),
+  one `Line`: the label in a column of 120 px (96 px in the left column and 100 px in the opened
+  row, through `--line-label`, so a choice group fits one line at 1440 px beside a scrollbar),
   then the control, its "how sure" (`HowSure`, a small select, muted when "Confirmed") and its
   cite mark (dotted "cite" text). A hint is small text under the control; in the left column it
   runs under the whole line. A record picker with `compact` is one line: its record's name is the

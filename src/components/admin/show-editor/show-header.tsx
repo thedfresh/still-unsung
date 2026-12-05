@@ -9,8 +9,8 @@ import type { EditChoice, ShowEditData } from "@/lib/shows/edit-types";
 const DRAFT_STAYS = "Your unsaved changes stay in this show's draft on the server. It opens again when you come back.";
 
 /**
- * One link to the show before or after this one, short on the top bar: an arrow and a word. Its
- * name says the whole show. Plain words at an end of the archive.
+ * One link to the show before or after this one, short on the top bar: an arrow and a word (only
+ * the arrow from 900 to 1279 px). Its name says the whole show. Plain words at an end of the archive.
  */
 function NeighbourLink({ show, word, onLeave }: { show: EditChoice | null; word: "Previous" | "Next"; onLeave: () => void }) {
   if (!show) {
@@ -24,8 +24,13 @@ function NeighbourLink({ show, word, onLeave }: { show: EditChoice | null; word:
   }
   const name = word === "Previous" ? `← Previous show: ${show.label}` : `Next → show: ${show.label}`;
   return (
-    <ButtonLink href={adminHref("Show", show.id) ?? `/admin/shows/${show.id}`} aria-label={name} title={`${show.label}. ${DRAFT_STAYS}`} onClick={onLeave}>
-      <span aria-hidden="true">{word === "Previous" ? "← Previous" : "Next →"}</span>
+    <ButtonLink href={adminHref("Show", show.id) ?? `/admin/shows/${show.id}`} aria-label={name} title={`${show.label}. ${DRAFT_STAYS}`} onClick={onLeave} className="split:max-xl:px-3">
+      {/* From 900 to 1279 px only the arrow shows, so the top bar stays one line (HSA-362). */}
+      <span aria-hidden="true">
+        {word === "Previous" ? "← " : null}
+        <span className="split:max-xl:hidden">{word}</span>
+        {word === "Next" ? " →" : null}
+      </span>
     </ButtonLink>
   );
 }

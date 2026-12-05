@@ -6,7 +6,8 @@ import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
 
-const choiceWords = (choice: EvidenceChoice) =>
+/** The draft's evidence in words: on the top bar, and in the review from 900 to 1279 px. */
+export const choiceWords = (choice: EvidenceChoice) =>
   choice.kind === "own" ? "my own knowledge" : choice.kind === "recent" ? "a recent choice" : "a source, recording or contributor";
 
 interface Props {
@@ -30,11 +31,14 @@ interface Props {
 export function DraftBar({ count, choice, onChoice, recent, pending, reviewing, onDiscard, onSaveOne, onReview }: Props) {
   const [confirming, setConfirming] = useState(false);
   return (
-    <div role="region" aria-label="Unsaved changes" className="flex flex-wrap items-center gap-2 xl:flex-nowrap">
+    <div role="region" aria-label="Unsaved changes" className="flex flex-wrap items-center gap-2 split:flex-nowrap">
       <details className="relative">
         <summary className="flex min-h-11 cursor-pointer items-center gap-1 rounded-control px-2 text-small">
-          <span className="font-semibold">Evidence for the draft:</span>
-          <span className="max-w-40 truncate" title={choiceWords(choice)}>
+          {/* From 900 to 1279 px the bar says only "Evidence"; the review names the choice (HSA-362). */}
+          <span className="font-semibold">
+            Evidence<span className="split:max-xl:hidden"> for the draft:</span>
+          </span>
+          <span className="max-w-40 truncate split:max-xl:hidden" title={choiceWords(choice)}>
             {choiceWords(choice)}
           </span>
         </summary>
@@ -43,8 +47,12 @@ export function DraftBar({ count, choice, onChoice, recent, pending, reviewing, 
           <EvidencePicker value={choice} onChange={onChoice} recent={recent} />
         </div>
       </details>
-      <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap xl:[&>*]:shrink-0">
-        <p className="whitespace-nowrap font-semibold">{count === 0 ? "No unsaved changes" : `${count} unsaved ${count === 1 ? "change" : "changes"}`}</p>
+      <div className="flex flex-wrap items-center gap-2 split:flex-nowrap split:[&>*]:shrink-0 split:max-xl:[&>button]:px-3">
+        {/* From 900 to 1279 px "unsaved" is for a screen reader only, so the top bar stays one line. */}
+        <p className="whitespace-nowrap font-semibold">
+          {count === 0 ? "No" : count}
+          <span className="split:max-xl:sr-only"> unsaved</span> {count === 1 ? "change" : "changes"}
+        </p>
         {confirming ? (
           <>
             <button type="button" disabled={pending} className={BUTTON_CLASS.danger} onClick={() => (setConfirming(false), onDiscard())}>

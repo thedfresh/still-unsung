@@ -6,7 +6,7 @@ import { entity, listValue } from "../support/show-builder";
 
 // S8: the show's own facts in the show editor: one date box with a live preview, the time, the
 // order on the date, the show type, the public mark and "Did Hunter perform". Invented data only.
-// The editor is for desktop widths.
+// The editor is for desktop and tablet landscape; these tests run at desktop width.
 
 /** Robert Hunter's person record, found by his key, made once when the database has none. */
 async function hunter(): Promise<{ id: number; name: string }> {
@@ -31,7 +31,7 @@ async function seedShow(yearOnly = false) {
 
 test.describe("the show's own facts in the show editor", () => {
   test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "The show editor is for desktop widths.");
+    test.skip(testInfo.project.name !== "desktop", "These tests run at desktop width; the tablet layout has its own tests.");
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });

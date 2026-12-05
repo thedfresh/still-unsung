@@ -6,7 +6,8 @@ import { addNote, addSetlist, addShow, entity, listValue, row, songWorkKind } fr
 
 // HSA-337: the record panel of the show editor, on the show, on each set and on the opened row:
 // notes with a preview, public or private; mentions; outside links; recent changes with Undo.
-// Invented data only. The editor is for desktop widths.
+// Invented data only. The editor is for desktop and tablet landscape; these tests run at desktop
+// width.
 
 async function seedPanel() {
   const tag = randomBytes(4).toString("hex");
@@ -30,7 +31,7 @@ async function seedPanel() {
 
 test.describe("the record panel of the show editor (HSA-337)", () => {
   test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "The show editor is for desktop widths.");
+    test.skip(testInfo.project.name !== "desktop", "These tests run at desktop width; the tablet layout has its own tests.");
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });

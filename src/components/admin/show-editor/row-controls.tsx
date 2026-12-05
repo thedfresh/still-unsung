@@ -8,7 +8,11 @@ import { ROW_CONTROL, useEditor } from "./editor-context";
 import { RowMenu, type MenuItem } from "./row-menu";
 import { useRowTools } from "./row-tools";
 
-/** The frequent controls at the start of a row: the handle to drag it by and a tick box. */
+/**
+ * The frequent controls at the start of a row: the handle to drag it by and a tick box. A touch
+ * screen has no handle (HSA-362): a browser's drag does not start from a touch everywhere, so
+ * there ↑ and ↓ and the menu's moves do the work.
+ */
 export function RowLead({ segment, name }: { segment: DraftSegment; name: string }) {
   const { pending } = useEditor();
   const tools = useRowTools();
@@ -19,7 +23,7 @@ export function RowLead({ segment, name }: { segment: DraftSegment; name: string
         title="Drag to move"
         aria-hidden="true"
         data-testid="drag-handle"
-        className="inline-flex h-7 w-6 shrink-0 cursor-grab select-none items-center justify-center rounded-control text-muted hover:bg-surface group-hover/row:text-ink"
+        className="inline-flex h-7 w-6 shrink-0 cursor-grab select-none items-center justify-center rounded-control text-muted hover:bg-surface group-hover/row:text-ink max-xl:text-ink pointer-coarse:hidden"
         onDragStart={(event) => {
           event.dataTransfer.effectAllowed = "move";
           event.dataTransfer.setData("text/plain", segment.key);
