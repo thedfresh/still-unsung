@@ -28,7 +28,11 @@ import { improvisedPieces, type ImprovisedPiece } from "@/lib/data/setlist";
 import { isTalk, numberSongs, type SongNumber } from "@/lib/data/setlist/numbers";
 import { certaintyNote, gapLine, incompleteNote, isOpeningWords, isRefrain, joinWords, passageWords } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
+
 import { asideOf, lineupText, songNotes, titleOf } from "@/lib/shows/setlist";
+
+/** The counting facts the gap line of a song row reads: gap, debut and mark (only, first or final). */
+type GapFacts = Parameters<typeof gapLine>[0];
 
 /** One labelled line under a row: "Sung: verse 1, chorus". */
 export interface DetailLine {
@@ -47,7 +51,7 @@ export interface DetailsRow {
   href: string | null;
   /** Short words after the title, such as "to the tune of …". */
   aside: string | null;
-  /** The gap line of a counted song ("Gap: 4 shows", "First time in the archive"), from the counting module; else null. */
+  /** The gap line of a counted song ("Gap: 4 shows", "First time in the archive", "Only documented performance"), from the counting module; else null. */
   gap: string | null;
   /** What the Show view puts in footnotes: partial, cut, who sang, a guest. */
   facts: string[];
@@ -286,8 +290,8 @@ export function buildReadingPiece(piece: ImprovisedPiece, details: Map<number, P
 interface Builder {
   numbers: Map<number, SongNumber>;
   details: Map<number, PublicSegmentDetails>;
-  /** The gap and debut of the one row of each counted song, by segment id (`showStats`). */
-  stats: Map<number, { gap: number | null; debut: boolean }>;
+  /** The gap, debut and mark of the one row of each counted song, by segment id (`showStats`). */
+  stats: Map<number, GapFacts>;
 }
 
 function buildRow(segment: PublicSegment, b: Builder, piece: ImprovisedPiece | null = null): DetailsRow {
@@ -346,7 +350,7 @@ function buildSetRows(segments: PublicSegment[], b: Builder): DetailsRow[] {
 export function buildDetailsRows(
   sets: PublicSet[],
   details: Map<number, PublicSegmentDetails>,
-  stats: Map<number, { gap: number | null; debut: boolean }> = new Map(),
+  stats: Map<number, GapFacts> = new Map(),
 ): DetailsSet[] {
   const b: Builder = { numbers: numberSongs(sets), details, stats };
   return sets.map((set) => ({

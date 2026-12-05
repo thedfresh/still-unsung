@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { markPlays } from "./play-marks";
+import { BUSTOUT_GAP, isBustout, markPlays, playMark } from "./play-marks";
 
 // The rows are in the show order. The play index gives the place of each show that has a counted play.
 const PLACES = new Map([[10, 0], [11, 1], [12, 2], [13, 3], [14, 4]]);
@@ -18,5 +18,33 @@ describe("markPlays", () => {
     const marked = markPlays([row(10, true), row(11, false), row(13, true)], PLACES);
     expect(marked.map((one) => one.gap)).toEqual([null, null, 2]);
     expect(marked.map((one) => one.debut)).toEqual([true, false, false]);
+  });
+});
+
+describe("playMark", () => {
+  const marks = (rows: ReturnType<typeof row>[], places: ReadonlyMap<number, number> = PLACES) => markPlays(rows, places).map((one) => one.mark);
+
+  it("marks a song played once as only, never first or final", () => {
+    expect(marks([row(12, true)])).toEqual(["only"]);
+    expect(playMark({ debut: true, lastPlay: true })).toBe("only");
+  });
+
+  it("marks a song played twice first, then final, and a play between them with no mark", () => {
+    expect(marks([row(10, true), row(13, true)])).toEqual(["first", "final"]);
+    expect(marks([row(10, true), row(11, true), row(13, true)])).toEqual(["first", null, "final"]);
+  });
+
+  it("never lets a fragment move the marks", () => {
+    // A fragment before the one play, and one after it: the play is still the only play.
+    expect(marks([row(10, false), row(12, true), row(14, false)])).toEqual([null, "only", null]);
+    expect(marks([row(10, true), row(11, false), row(13, true), row(14, false)])).toEqual(["first", null, "final", null]);
+  });
+
+  it("marks a final play after a gap of 50 or more as a comeback too; an only play is never one", () => {
+    const places = new Map([[1, 0], [2, BUSTOUT_GAP + 1]]);
+    const marked = markPlays([row(1, true), row(2, true)], places);
+    expect(marked.map((one) => [one.mark, isBustout(one.gap)])).toEqual([["first", false], ["final", true]]);
+    const once = markPlays([row(2, true)], places)[0];
+    expect([once.mark, isBustout(once.gap)]).toEqual(["only", false]);
   });
 });
