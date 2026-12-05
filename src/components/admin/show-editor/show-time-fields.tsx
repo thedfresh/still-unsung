@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { datePreview } from "@/lib/shows/draft-show";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
 import { CERTAINTY, Choices } from "./choice-select";
@@ -14,12 +15,13 @@ const doubtsFor = (value: string) => (value === "UNKNOWN" ? CERTAINTY.filter(([v
 type Patch = (patch: Partial<ShowDraft>) => void;
 
 /** The one date box, its live preview, "as written" and the "date not certain" tick (S8). */
-export function DateFields({ draft, set }: { draft: ShowDraft; set: Patch }) {
+export function DateFields({ draft, set, cite }: { draft: ShowDraft; set: Patch; cite: ReactNode }) {
   const preview = datePreview(draft);
   const uncertain = draft.dateCertainty !== "CONFIRMED";
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="font-semibold">Date</legend>
+      {cite}
       <label className={FIELD}>
         Date (1980-02-04, 1980-02, 1980, or 1980-02-04 to 1980-02-06; empty when not known)
         <input value={draft.date} onChange={(e) => set({ date: e.target.value })} aria-describedby="show-date-preview" className={`${INPUT} max-w-sm`} />
@@ -41,10 +43,11 @@ export function DateFields({ draft, set }: { draft: ShowDraft; set: Patch }) {
 }
 
 /** The time label, the scheduled time with how sure, and the order on the date (item 95, amended). */
-export function TimeFields({ draft, set }: { draft: ShowDraft; set: Patch }) {
+export function TimeFields({ draft, set, cite }: { draft: ShowDraft; set: Patch; cite: ReactNode }) {
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="font-semibold">Time</legend>
+      {cite}
       <label className={FIELD}>
         Time label as the source states it (Afternoon, Early, Late, Midnight, or other words)
         <input value={draft.timeLabel} list="show-time-labels" onChange={(e) => set({ timeLabel: e.target.value })} className={`${INPUT} max-w-sm`} />

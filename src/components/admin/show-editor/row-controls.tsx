@@ -45,9 +45,11 @@ export function RowLead({ segment, name }: { segment: DraftSegment; name: string
 }
 
 /** The menu of a row: everything that is not up, down or delete. */
-function useMenuItems(segment: DraftSegment, setKey: string, onDetails: () => void): MenuItem[] {
+function useMenuItems(segment: DraftSegment, setKey: string, onDetails: () => void, onCite: () => void): MenuItem[] {
   const { doc, update, setTypes, focus } = useEditor();
   const items: MenuItem[] = [{ label: "Details", onSelect: onDetails }];
+  // A citation hangs from a saved row: a new row has none until it saves.
+  if (doc.panels[segment.key]) items.push({ label: "Cite", onSelect: onCite });
   if (canBreakBefore(doc, segment.key)) {
     items.push({ label: "Setbreak before this row", onSelect: () => update((d) => breakBefore(d, segment.key, setTypes)) });
   }
@@ -69,10 +71,10 @@ function useMenuItems(segment: DraftSegment, setKey: string, onDetails: () => vo
 }
 
 /** The frequent controls at the end of a row: up, down, delete, and the menu. */
-export function RowTail({ segment, setKey, name, onDetails }: { segment: DraftSegment; setKey: string; name: string; onDetails: () => void }) {
+export function RowTail({ segment, setKey, name, onDetails, onCite }: { segment: DraftSegment; setKey: string; name: string; onDetails: () => void; onCite: () => void }) {
   const { doc, update, pending, focus } = useEditor();
   const tools = useRowTools();
-  const items = useMenuItems(segment, setKey, onDetails);
+  const items = useMenuItems(segment, setKey, onDetails, onCite);
   /** Step one place. A row that crosses into another set mounts again, so it asks for the focus. */
   const step = (direction: -1 | 1) => {
     const next = stepRow(doc, segment.key, direction);

@@ -19,6 +19,7 @@ import { removeVocal, setLead } from "@/lib/shows/draft-vocals";
 import { addBill, addSegment, addSet, patchSegment, patchSet } from "@/lib/shows/draft-ops";
 import { withPanel } from "@/lib/shows/draft-panels";
 import { addMention, addNote, patchMention, patchNote, removeMention, removeNote } from "@/lib/records/record-panel";
+import { addCitation, citedByOfEvidence, removeCitation, type CitedBy } from "@/lib/citations/cite";
 import { dryRunUndo } from "@/lib/data/changes/undo";
 import { BLANK_SEGMENT, type ShowDraft } from "@/lib/shows/edit-edits";
 import { resetDatabase } from "../support/reset-database";
@@ -257,6 +258,48 @@ describe("the record panel (notes and mentions)", () => {
     const { set: later } = await change((d) => ({ ...d, show: { ...d.show, fields: { ...d.show.fields, billedAs: "Another name" } } }));
     const refused = (await dryRunUndo(admin, changeset.id)).messages;
     expect(refused.join(" ")).toContain(String(later.id));
+  });
+});
+
+describe("citing one fact (HSA-230)", () => {
+  const addSource = async (title: string) => {
+    const made = await db.entity.create({ data: { kind: "SOURCE" } });
+    await db.source.create({ data: { id: made.id, key: title.toLowerCase().replaceAll(" ", "-"), title } });
+    return made.id;
+  };
+  const cite = (key: string, aspect: string, by: CitedBy, place = "", note = "") => (d: DraftDoc) =>
+    withPanel(d, key, (p, newKey) => ({ ...p, citations: addCitation(p.citations, newKey("cite"), aspect, by, place, note) }));
+
+  it("saves citations of a show fact, a set fact and a row fact in one save, reads them back, and removes one", async () => {
+    await change((d) => addSegment(addSet(d, 1), "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, workId }, "Test Song"));
+    const set = (await load()).sets[0];
+    const segment = set.segments[0];
+    const sourceId = await addSource("Test Flyer");
+    const flyer: CitedBy = { sourceId, recordingId: null, contributorId: null, label: 'source "Test Flyer"' };
+    const { set: changeset, show } = await change((d) =>
+      cite(`seg-${segment.id}`, "SEGMENT_VOCALS", flyer)(cite(`set-${set.id}`, "SET_TYPE", flyer)(cite("show", "SHOW_DATE", flyer, "p. 4", "faint print")(d))),
+    );
+    expect(changeset.items.filter((i) => i.tableName === "citations")).toHaveLength(3);
+    expect(show.panels.show.citations).toEqual([
+      expect.objectContaining({ aspect: "SHOW_DATE", sourceId, label: 'source "Test Flyer"', place: "p. 4", note: "faint print", removed: false }),
+    ]);
+    expect(show.panels[`set-${set.id}`].citations.map((c) => c.aspect)).toEqual(["SET_TYPE"]);
+    expect(show.panels[`seg-${segment.id}`].citations.map((c) => c.aspect)).toEqual(["SEGMENT_VOCALS"]);
+    // A fresh draft of the stored show has no change.
+    const base = draftOfData(show);
+    expect(buildChanges(base, base, show.setTypes, null, [], show.instruments, show.referenceKinds)).toEqual([]);
+    const stored = show.panels.show.citations[0];
+    await change((d) => withPanel(d, "show", (p) => ({ ...p, citations: removeCitation(p.citations, stored.key) })));
+    expect(await db.citation.count({ where: { entityId: showId } })).toBe(0);
+    expect(await db.citation.count()).toBe(2);
+  });
+
+  it("takes the draft's evidence as the support of a citation: a recent source with its place", async () => {
+    const sourceId = await addSource("Test Tape List");
+    const picked = citedByOfEvidence({ kind: "recent", evidence: { sourceId, place: "track 3" } }, null);
+    if ("error" in picked) throw new Error(picked.error);
+    const { show } = await change(cite("show", "SHOW_HUNTER_PERFORMED", picked.by, picked.place));
+    expect(show.panels.show.citations[0]).toMatchObject({ aspect: "SHOW_HUNTER_PERFORMED", sourceId, place: "track 3" });
   });
 });
 

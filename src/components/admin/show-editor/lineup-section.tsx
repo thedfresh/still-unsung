@@ -7,6 +7,7 @@ import { isNewPerson, newPersonNamed } from "@/lib/people/new-person";
 import { addGuest, entriesAt, entryOfPerson, isAbsentAt, newPeopleInDraft, patchEntry, removeEntry, toggleAbsent, type DraftLineupEntry, type LineupLevel } from "@/lib/shows/draft-lineup";
 import { adminHref } from "@/lib/record-links";
 import { CERTAINTY, Choices } from "./choice-select";
+import { Cite } from "./cite";
 import { BUTTON, CHOICE, CHOICE_INPUT, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
 
 /** One guest of the show or set: instruments, sings, how sure, remove. A removed stored guest can be put back. */
@@ -149,6 +150,7 @@ export function LineupSection() {
       <h2 id="lineup" className="text-xl font-semibold">
         Lineup for the show
       </h2>
+      <Cite recordKey="show" name="the show" aspect="SHOW_LINEUP" />
       <p>The band&apos;s members play unless you mark them absent. Add a person who joined only for this show.</p>
       <LineupControls level="show" bandId={doc.show.fields.bandId} noun="show" />
     </section>

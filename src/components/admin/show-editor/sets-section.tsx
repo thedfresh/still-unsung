@@ -8,6 +8,7 @@ import { RecordPicker } from "@/components/admin/record-picker";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { canJoinAbove, joinWithAbove, liveSets, restoreSet, setRowKeys } from "@/lib/shows/draft-moves";
 import { BUTTON, FIELD, INPUT, markClass, MarkWord, PRIMARY, SECTION_CARD, useEditor } from "./editor-context";
+import { Cite } from "./cite";
 import { SetLineup } from "./lineup-section";
 import { DeleteConfirm, SelectionBar, UndoLine } from "./row-bars";
 import { RowToolsProvider, useRowTools } from "./row-tools";
@@ -32,6 +33,23 @@ function AddRowButton({ set, position }: { set: DraftSet; position: number }) {
     >
       Add a row to set {position}
     </button>
+  );
+}
+
+/** The list of set types, for a set's header and for a new set. */
+function SetTypeSelect({ label, value, onChange }: { label: string; value: number; onChange: (setTypeId: number) => void }) {
+  const { setTypes } = useEditor();
+  return (
+    <label className={FIELD}>
+      {label}
+      <select value={value} onChange={(e) => onChange(Number(e.target.value))} className={INPUT}>
+        {setTypes.map((type) => (
+          <option key={type.id} value={type.id}>
+            {type.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -67,16 +85,8 @@ function SetHeader({ set, index }: { set: DraftSet; index: number }) {
         {rows} {rows === 1 ? "row" : "rows"}
       </p>
       <div className="flex flex-wrap items-end gap-2">
-        <label className={FIELD}>
-          Set type of set {index + 1}
-          <select value={set.setTypeId} onChange={(e) => update((d) => patchSet(d, set.key, { setTypeId: Number(e.target.value) }))} className={INPUT}>
-            {setTypes.map((type) => (
-              <option key={type.id} value={type.id}>
-                {type.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SetTypeSelect label={`Set type of set ${n}`} value={set.setTypeId} onChange={(setTypeId) => update((d) => patchSet(d, set.key, { setTypeId }))} />
+        <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_TYPE" />
         <button type="button" disabled={pending || !canMove(doc.sets, set.key, -1, (s) => !!s.removed)} className={BUTTON} onClick={() => update((d) => moveSet(d, set.key, -1))}>
           Move set {index + 1} up
         </button>
@@ -100,6 +110,7 @@ function SetHeader({ set, index }: { set: DraftSet; index: number }) {
             emptyText="Same as the show"
             onChange={(choice) => update((d) => patchSet(d, set.key, { band: choice ? { id: choice.id, label: choice.label } : null }))}
           />
+          <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_BAND" />
           <label className={FIELD}>
             Why set {n} is incomplete
             <select
@@ -115,6 +126,7 @@ function SetHeader({ set, index }: { set: DraftSet; index: number }) {
               ))}
             </select>
           </label>
+          <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_INCOMPLETE_REASON" />
         </div>
       </details>
       <SetLineup setKey={set.key} bandId={set.band?.id ?? doc.show.fields.bandId} />
@@ -182,16 +194,7 @@ function SetsBody() {
         <h3 id="add-set" className="font-semibold">
           Add a set
         </h3>
-        <label className={FIELD}>
-          Set type
-          <select value={newType} onChange={(e) => setNewType(Number(e.target.value))} className={INPUT}>
-            {setTypes.map((type) => (
-              <option key={type.id} value={type.id}>
-                {type.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SetTypeSelect label="Set type" value={newType} onChange={setNewType} />
         <button type="submit" disabled={pending || setTypes.length === 0} className={`${PRIMARY} self-start`}>
           Add the set
         </button>

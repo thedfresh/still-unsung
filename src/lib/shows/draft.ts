@@ -1,7 +1,7 @@
 import { draftOfSegment, draftOfShow, type Edit, type SegmentDraft, type ShowDraft } from "./edit-edits";
 import { allLineup, draftOfLineup, type DraftLineupEntry } from "./draft-lineup";
 import { allVocals, draftOfVocals, type DraftVocal } from "./draft-vocals";
-import { allPanelMentions, allPanelNotes, panelsOfData } from "./draft-panels";
+import { allPanelCitations, allPanelMentions, allPanelNotes, panelsOfData } from "./draft-panels";
 import type { DraftPanel } from "@/lib/records/record-panel";
 import type { EditAttached, EditChoice, SegmentLyrics, ShowEditData } from "./edit-types";
 
@@ -166,6 +166,7 @@ export interface Staleness {
   vocals: number;
   notes: number;
   mentions: number;
+  citations: number;
 }
 
 function differing<T>(was: T[], now: T[], keyOf: (x: T) => string, revOf: (x: T) => number): number {
@@ -189,8 +190,9 @@ export function staleSince(base: DraftDoc, current: DraftDoc): Staleness | null 
     vocals: differing(allVocals(base), allVocals(current), (v) => v.key, (v) => v.rev),
     notes: differing(allPanelNotes(base), allPanelNotes(current), (n) => n.key, (n) => n.noteRev),
     mentions: differing(allPanelMentions(base), allPanelMentions(current), (m) => m.key, (m) => m.rev),
+    citations: differing(allPanelCitations(base), allPanelCitations(current), (c) => c.key, (c) => c.rev),
   };
-  return found.show || found.bill || found.sets || found.segments || found.lineup || found.vocals || found.notes || found.mentions ? found : null;
+  return found.show || found.bill || found.sets || found.segments || found.lineup || found.vocals || found.notes || found.mentions || found.citations ? found : null;
 }
 
 /** The words for a staleness: "2 segments and the show changed since this draft began". */
@@ -204,6 +206,7 @@ export function describeStaleness(s: Staleness): string {
     ...(s.vocals ? [count(s.vocals, "vocal entry", "vocal entries")] : []),
     ...(s.notes ? [count(s.notes, "note", "notes")] : []),
     ...(s.mentions ? [count(s.mentions, "mention", "mentions")] : []),
+    ...(s.citations ? [count(s.citations, "citation", "citations")] : []),
     ...(s.show ? ["the show"] : []),
   ];
   const text = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];

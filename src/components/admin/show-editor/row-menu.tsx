@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCloseOutside } from "@/components/admin/ui/use-close-outside";
 import { BUTTON } from "./editor-context";
 
 export interface MenuItem {
@@ -36,18 +37,7 @@ export function RowMenu({ label, children, items, disabled }: Props) {
     (start === "last" ? all.at(-1) : all[0])?.focus();
   }, [open, start]);
 
-  useEffect(() => {
-    if (!open) return;
-    const away = (event: Event) => {
-      if (!wrap.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", away);
-    document.addEventListener("focusin", away);
-    return () => {
-      document.removeEventListener("mousedown", away);
-      document.removeEventListener("focusin", away);
-    };
-  }, [open]);
+  useCloseOutside(wrap, open, setOpen);
 
   function onButtonKey(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;

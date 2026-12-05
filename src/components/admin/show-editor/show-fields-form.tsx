@@ -6,6 +6,7 @@ import { isAbsentAt, setAbsent } from "@/lib/shows/draft-lineup";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
 import { CERTAINTY, Choices } from "./choice-select";
 import { CHOICE, CHOICE_INPUT, FIELD, INPUT, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
+import { Cite } from "./cite";
 import { DateFields, TimeFields } from "./show-time-fields";
 
 const STATUS = [
@@ -31,8 +32,8 @@ export function ShowFieldsForm() {
         The show
       </h2>
       <MarkWord kind={mark} />
-      <DateFields draft={draft} set={set} />
-      <TimeFields draft={draft} set={set} />
+      <DateFields draft={draft} set={set} cite={<Cite recordKey="show" name="the show" aspect="SHOW_DATE" />} />
+      <TimeFields draft={draft} set={set} cite={<Cite recordKey="show" name="the show" aspect="SHOW_TIME" />} />
       <RecordPicker
         kind="place"
         label="Place"
@@ -73,10 +74,12 @@ export function ShowFieldsForm() {
           </select>
         </label>
       ) : null}
+      <Cite recordKey="show" name="the show" aspect="SHOW_PLACE" />
       <label className={FIELD}>
         Billed as (what a flyer printed, if it differs)
         <input value={draft.billedAs} onChange={(e) => set({ billedAs: e.target.value })} className={INPUT} />
       </label>
+      <Cite recordKey="show" name="the show" aspect="SHOW_BILLING" context="billed as" />
       <RecordPicker
         kind="band"
         label="Band"
@@ -105,6 +108,7 @@ export function ShowFieldsForm() {
         </select>
       </label>
       <Choices label="Status" options={STATUS} value={draft.status} onChange={(status) => set({ status })} />
+      <Cite recordKey="show" name="the show" aspect="SHOW_STATUS" />
       <label className={CHOICE}>
         <input type="checkbox" className={CHOICE_INPUT} checked={draft.publicMark} onChange={(e) => set({ publicMark: e.target.checked })} />
         Public: readers can see this show on the site
@@ -126,6 +130,7 @@ function HunterFields({ draft, set }: { draft: ShowDraft; set: (patch: Partial<S
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="font-semibold">Did Hunter perform?</legend>
+      <Cite recordKey="show" name="the show" aspect="SHOW_HUNTER_PERFORMED" />
       <div className="flex flex-wrap gap-4">
         <label className={CHOICE}>
           <input type="radio" name="hunter-performed" className={CHOICE_INPUT} disabled={pending} checked={!absent} onChange={() => choose(true)} />
