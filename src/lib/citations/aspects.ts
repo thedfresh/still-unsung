@@ -11,7 +11,7 @@ export const ASPECT_KINDS: Readonly<Record<string, readonly string[]>> = {
   SET_BAND: ["SET"],
   SET_INCOMPLETE_REASON: ["SET"],
   SEGMENT_JOIN: ["SEGMENT"],
-  SEGMENT_VOCALS: ["SEGMENT"],
+  SEGMENT_VOCALS: ["SEGMENT", "VOCAL_ENTRY"],
   SEGMENT_DELIVERED_BY: ["SEGMENT"],
 };
 

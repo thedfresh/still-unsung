@@ -13,7 +13,7 @@ describe("citation aspects", () => {
       ["SET_BAND", "SET", "SEGMENT"],
       ["SET_INCOMPLETE_REASON", "SET", "SHOW"],
       ["SEGMENT_JOIN", "SEGMENT", "SET"],
-      ["SEGMENT_VOCALS", "SEGMENT", "VOCAL_ENTRY"],
+      ["SEGMENT_VOCALS", "SEGMENT", "SHOW"],
       ["SEGMENT_DELIVERED_BY", "SEGMENT", "SHOW"],
     ];
     expect(Object.keys(ASPECT_KINDS).sort()).toEqual(cases.map(([aspect]) => aspect).sort());

@@ -1,4 +1,4 @@
-import { entryCreateEdits, entryDeleteEdits, entryUpdateEdits } from "@/lib/records/lineup-entry-edits";
+import { entryCreateEdits, entryUpdateEdits } from "@/lib/records/lineup-entry-edits";
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
 import { isNewPerson, newPeopleOf, newPersonChangeKey, personValue, type PersonPick } from "@/lib/people/new-person";
 import { newKey, numberSegments, type Change, type DraftDoc, type DraftSegment } from "./draft";
@@ -201,7 +201,7 @@ export function lineupChanges(base: DraftDoc, work: DraftDoc, instruments: EditC
       }
       if (!old) continue;
       if (entry.removed) {
-        out.push(rowRemoval(base, entry.key, title, { field: "Person", before: old.personLabel, after: null }, entryDeleteEdits(entry.id, old.rev, old.instruments)));
+        out.push(rowRemoval(base, entry.key, title, { field: "Person", before: old.personLabel, after: null }, { type: "LineupEntry", id: entry.id, rev: old.rev }));
         continue;
       }
       const now = valuesOf(entry);

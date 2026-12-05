@@ -92,6 +92,13 @@ describe("buildShowSources", () => {
     ]);
   });
 
+  it("lists a citation on a singer entry under its song, by the singer's name", () => {
+    const alpha = song(1, "Alpha", { vocals: [{ id: 700, name: "Test Singer", role: "HARMONY", scoped: false }] });
+    const view = buildShowSources(show({ sets: [set([alpha])] }), evidence([citation(700, { aspect: "SEGMENT_VOCALS", source: notebook })]));
+    expect(view.segments.get(alpha.id)?.notes).toHaveLength(1);
+    expect(view.notes.find((n) => n.claim === "Alpha")?.lines).toContain("Test Singer, harmony vocal: Test Notebook (journal).");
+  });
+
   it("never uses the word verified", () => {
     const alpha = song(1, "Alpha", { workCertainty: "PROBABLE" });
     const view = buildShowSources(show({ sets: [set([alpha])] }), evidence([citation(alpha.id, { source: notebook })]));

@@ -3,7 +3,7 @@ import { draftOfData, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { inheritedAt } from "./draft-inherited";
 import { addGuest, patchEntry, toggleAbsent } from "./draft-lineup";
-import { addVocal, leadOf, removeVocal, setLead } from "./draft-vocals";
+import { addVocal, leadOf, removeVocal, setLead, setVocalRole } from "./draft-vocals";
 import type { EditLineupBand, EditSegment, ShowEditData } from "./edit-types";
 import { chipsOf } from "./setlist-row";
 import { editSegmentDetails, editShowExtras } from "./test-objects";
@@ -73,14 +73,35 @@ describe("the vocal entries of a song in the draft", () => {
 
   it("changes, then removes, a stored lead; harmony and backing are separate entries", () => {
     const base = draftOfData(show({ vocals: [{ id: 5, rev: 2, personId: 8, personName: "Sue Singer", role: "LEAD" }] }));
-    const [changed] = build(base, setLead(base, SEG, { id: 9, label: "Gus Guest" }));
-    expect(changed).toMatchObject({ kind: "changed", edits: [{ op: "update", type: "VocalEntry", id: 5, rev: 2, fields: { personId: 9 } }] });
+    // Another person: the old entry goes with what hangs from it, and a new entry is made (HSA-352).
+    const swapped = build(base, setLead(base, SEG, { id: 9, label: "Gus Guest" }));
+    expect(swapped.map((c) => c.kind).sort()).toEqual(["new", "removed"]);
+    expect(swapped.find((c) => c.kind === "removed")).toMatchObject({ edits: [{ op: "delete", type: "VocalEntry", id: 5, rev: 2, withParts: true }] });
+    expect(swapped.find((c) => c.kind === "new")).toMatchObject({ edits: [{ op: "create", type: "VocalEntry", fields: { personId: 9, role: "LEAD" } }] });
+    // The same person again changes nothing; a role change is still an update.
+    expect(build(base, setLead(base, SEG, { id: 8, label: "Sue Singer" }))).toEqual([]);
+    const [changed] = build(base, setVocalRole(base, SEG, "vo-5", "HARMONY"));
+    expect(changed).toMatchObject({ kind: "changed", edits: [{ op: "update", type: "VocalEntry", id: 5, rev: 2, fields: { role: "HARMONY" } }] });
     const [gone] = build(base, setLead(base, SEG, null));
-    expect(gone).toMatchObject({ kind: "removed", edits: [{ op: "delete", type: "VocalEntry", id: 5, rev: 2 }] });
+    expect(gone).toMatchObject({ kind: "removed", edits: [{ op: "delete", type: "VocalEntry", id: 5, rev: 2, withParts: true }] });
     expect(build(base, setLead(setLead(base, SEG, null), SEG, { id: 8, label: "Sue Singer" }))).toEqual([]);
     const backing = addVocal(base, SEG, { id: 7, label: "Pat Harmony" }, "BACKING");
     expect(build(base, backing)).toMatchObject([{ kind: "new", title: "Backing of segment 1: Pat Harmony", edits: [{ fields: { role: "BACKING", personId: 7 } }] }]);
     expect(build(base, removeVocal(backing, SEG, "vo-new1"))).toEqual([]);
+  });
+
+  it("picking another lead and then the stored one again is no change (HSA-352)", () => {
+    const base = draftOfData(show({ vocals: [{ id: 5, rev: 2, personId: 8, personName: "Sue Singer", role: "LEAD" }] }));
+    const [sue, gus, pat] = [{ id: 8, label: "Sue Singer" }, { id: 9, label: "Gus Guest" }, { id: 7, label: "Pat Harmony" }];
+    expect(build(base, setLead(setLead(base, SEG, gus), SEG, sue))).toEqual([]);
+    expect(build(base, setLead(setLead(setLead(setLead(base, SEG, gus), SEG, pat), SEG, sue), SEG, sue))).toEqual([]);
+    const back = setLead(setLead(setLead(base, SEG, gus), SEG, pat), SEG, sue);
+    expect(build(base, back)).toEqual([]);
+    expect(back.sets[0].segments[0].vocals).toHaveLength(1);
+    // Another person at the end: still one removal and one creation.
+    const other = build(base, setLead(setLead(base, SEG, gus), SEG, pat));
+    expect(other.map((c) => c.kind).sort()).toEqual(["new", "removed"]);
+    expect(other.find((c) => c.kind === "new")).toMatchObject({ edits: [{ fields: { personId: 7 } }] });
   });
 
   it("writes a segment's own guest with the segment's ID", () => {

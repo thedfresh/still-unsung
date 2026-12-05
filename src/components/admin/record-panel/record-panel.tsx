@@ -16,6 +16,8 @@ import { PanelNotes } from "./panel-notes";
 export interface RecordPanelProps {
   /** The record in words, for labels and titles: "the show", "set 2". */
   name: string;
+  /** The heading of the recent changes: "Recent changes" unless the editor names it ("Changes to this entry"). */
+  changesHeading?: string;
   /** The record's notes and mentions in the draft; undefined for a record that is not saved yet. */
   panel: DraftPanel | undefined;
   facts: PanelFacts | undefined;
@@ -67,7 +69,7 @@ function ChangeItem({ line, leave, unsaved }: { line: PanelChangeLine; leave: ()
 }
 
 /** The record's outside links and recent changes. Read-only; each change can be undone. */
-function PanelFactsView({ facts, leave, unsaved }: { facts: PanelFacts; leave: () => void; unsaved: boolean }) {
+function PanelFactsView({ facts, leave, unsaved, heading }: { facts: PanelFacts; leave: () => void; unsaved: boolean; heading: string }) {
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -85,7 +87,7 @@ function PanelFactsView({ facts, leave, unsaved }: { facts: PanelFacts; leave: (
         )}
       </div>
       <div className="flex flex-col gap-2">
-        <h4 className="font-semibold">Recent changes</h4>
+        <h4 className="font-semibold">{heading}</h4>
         {facts.changes.length === 0 ? (
           <p>No changes saved yet.</p>
         ) : (
@@ -106,13 +108,13 @@ function PanelFactsView({ facts, leave, unsaved }: { facts: PanelFacts; leave: (
  * are listed; Undo uses the one undo function.
  */
 export function RecordPanel(props: RecordPanelProps) {
-  const { panel, facts, name, leave, unsaved } = props;
+  const { panel, facts, name, leave, unsaved, changesHeading = "Recent changes" } = props;
   if (!panel) return <p>Save {name} first: notes and mentions hang from a saved record.</p>;
   return (
     <div className="flex flex-col gap-4">
       <PanelNotes {...props} panel={panel} />
       <PanelMentions {...props} panel={panel} />
-      {facts ? <PanelFactsView facts={facts} leave={leave} unsaved={unsaved} /> : null}
+      {facts ? <PanelFactsView facts={facts} leave={leave} unsaved={unsaved} heading={changesHeading} /> : null}
     </div>
   );
 }

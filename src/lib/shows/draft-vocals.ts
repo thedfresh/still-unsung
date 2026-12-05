@@ -1,6 +1,6 @@
 import { newKey, type Change, type DraftDoc, type DraftSegment } from "./draft";
+import { rowRemoval } from "./draft-panels";
 import { diffLines, word } from "./draft-words";
-import type { Edit } from "./edit-edits";
 import type { EditVocal } from "./edit-types";
 
 /**
@@ -65,27 +65,33 @@ export function setVocalRole(doc: DraftDoc, segmentKey: string, key: string, rol
 }
 
 /**
- * The lead vocal. A person: the lead entry gets that person, or a new entry is made. No person:
- * the lead entry goes, so the work's default singer applies.
+ * The lead vocal. A person: a stored lead entry of another person is removed and a new entry is
+ * made, so the old entry's notes, mentions and citations go with it and the review lists them
+ * (HSA-352); an entry not yet saved, or of the same person, stays. No person: the lead entry
+ * goes, so the work's default singer applies.
  */
 export function setLead(doc: DraftDoc, segmentKey: string, person: { id: number; label: string } | null): DraftDoc {
   const segment = doc.sets.flatMap((set) => set.segments).find((s) => s.key === segmentKey);
   if (!segment) return doc;
   const lead = leadOf(segment);
   if (!person) return lead ? removeVocal(doc, segmentKey, lead.key) : doc;
-  if (!lead) {
-    const taken = (segment.vocals ?? []).find((vocal) => vocal.role === "LEAD" && vocal.removed);
-    if (!taken) return addVocal(doc, segmentKey, person, "LEAD");
-    return withVocals(doc, segmentKey, (vocals) => vocals.map((vocal) => (vocal.key === taken.key ? { ...vocal, removed: false, personId: person.id, personLabel: person.label } : vocal)));
+  if (lead && lead.personId === person.id) return doc;
+  // A stored lead of this person that the user took away, then chose again: it comes back with
+  // its notes. Any live lead (a new entry, or another stored one) goes in its place.
+  const taken = (segment.vocals ?? []).find((vocal) => vocal.role === "LEAD" && vocal.removed && vocal.personId === person.id);
+  if (taken) {
+    const without = lead ? removeVocal(doc, segmentKey, lead.key) : doc;
+    return withVocals(without, segmentKey, (vocals) => vocals.map((vocal) => (vocal.key === taken.key ? { ...vocal, removed: false } : vocal)));
   }
-  return withVocals(doc, segmentKey, (vocals) => vocals.map((vocal) => (vocal.key === lead.key ? { ...vocal, personId: person.id, personLabel: person.label } : vocal)));
+  if (lead && lead.id !== null) return addVocal(removeVocal(doc, segmentKey, lead.key), segmentKey, person, "LEAD");
+  if (lead) return withVocals(doc, segmentKey, (vocals) => vocals.map((vocal) => (vocal.key === lead.key ? { ...vocal, personId: person.id, personLabel: person.label } : vocal)));
+  return addVocal(doc, segmentKey, person, "LEAD");
 }
 
 // --- Changes ---
 
 const ROLE_WORDS: Record<string, string> = { LEAD: "Lead vocal", HARMONY: "Harmony", BACKING: "Backing" };
 const nameOf = (vocal: DraftVocal) => vocal.personLabel ?? "Singer not known";
-const changeHead = (key: string, kind: Change["kind"], title: string) => ({ key, kind, title, needs: [] as string[] });
 
 /** Where a segment's entries save: its number, and the change a new segment needs first. Null: its entries do not save. */
 export type SegmentPlace = (segment: DraftSegment) => { number: string; needs: string[] } | null;
@@ -115,8 +121,8 @@ export function vocalChanges(base: DraftDoc, work: DraftDoc, placeOf: SegmentPla
       }
       if (!old) continue;
       if (vocal.removed) {
-        const drop: Edit = { op: "delete", type: "VocalEntry", id: vocal.id, rev: old.rev };
-        out.push({ ...changeHead(vocal.key, "removed", title), lines: [{ field: "Person", before: nameOf(old), after: null }], edits: [drop] });
+        // The entry's citations, notes and mentions go with it (HSA-352).
+        out.push(rowRemoval(base, vocal.key, title, { field: "Person", before: nameOf(old), after: null }, { type: "VocalEntry", id: vocal.id, rev: old.rev }, work));
         continue;
       }
       const fields: Record<string, unknown> = {};

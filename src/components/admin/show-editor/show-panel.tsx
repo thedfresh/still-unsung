@@ -5,11 +5,12 @@ import { withPanel } from "@/lib/shows/draft-panels";
 import { useEditor } from "./editor-context";
 
 /** The record panel of the show, a set or a segment, by the record's key in the draft. */
-export function ShowPanel({ recordKey, name }: { recordKey: string; name: string }) {
+export function ShowPanel({ recordKey, name, changesHeading }: { recordKey: string; name: string; changesHeading?: string }) {
   const { doc, update, marks, pending, unsaved, panelFacts, referenceKinds, leave } = useEditor();
   return (
     <RecordPanel
       name={name}
+      changesHeading={changesHeading}
       panel={doc.panels[recordKey]}
       facts={panelFacts[recordKey]}
       referenceKinds={referenceKinds}

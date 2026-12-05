@@ -185,9 +185,11 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
   const instruments = await instrumentChoices(db);
   const bandRows = new Map([show.band, ...sets.map((set) => set.band)].flatMap((band) => (band ? [[band.id, band] as const] : [])));
   const lineups = await readLineups(db, { id: show.id, date: { dateYear: show.dateYear, dateMonth: show.dateMonth, dateDay: show.dateDay }, bands: [...bandRows.values()] }, sets.map((set) => set.id), instruments, segments.map((row) => row.id));
-  // Each bill row and each lineup entry of the show, a set or a segment has a panel for its citations (HSA-346).
+  // Each bill row, each lineup entry of the show, a set or a segment, and each singer entry of a whole song has a panel (HSA-346, HSA-352).
   const lineupIds = [...lineups.show, ...[...lineups.bySet.values()].flat(), ...[...lineups.bySegment.values()].flat()].map((entry) => entry.id);
-  const { panels, referenceKinds } = await readPanels(db, show.id, sets.map((set) => set.id), segments.map((row) => row.id), { bill: show.bill.map((entry) => entry.id), lineup: lineupIds });
+  const builtSets = buildSets(sets, withExtras, lineups);
+  const vocalIds = builtSets.flatMap((set) => set.segments.flatMap((segment) => segment.vocals.map((vocal) => vocal.id)));
+  const { panels, referenceKinds } = await readPanels(db, show.id, sets.map((set) => set.id), segments.map((row) => row.id), { bill: show.bill.map((entry) => entry.id), lineup: lineupIds, vocals: vocalIds });
   return {
     id: show.id,
     rev: show.rev,
@@ -214,7 +216,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     lineup: lineups.show,
     lineupBands: lineups.bands,
     instruments,
-    sets: buildSets(sets, withExtras, lineups),
+    sets: builtSets,
     panels,
     referenceKinds,
     setTypes: setTypes.map((type) => ({ id: type.id, label: type.displayName || type.name })),
