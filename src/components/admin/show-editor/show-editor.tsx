@@ -5,7 +5,9 @@ import { Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { ShowEditData } from "@/lib/shows/edit-types";
+import { CITED_FACTS } from "@/lib/citations/cite";
 import { BillSection } from "./bill-section";
+import { RecordCite } from "./cite";
 import { EditorProvider } from "./editor-context";
 import { EditorRail, RAIL_ID } from "./editor-rail";
 import { LineupSection } from "./lineup-section";
@@ -63,12 +65,29 @@ export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData;
       else railButton.current?.focus();
     });
   }, []);
+  // The Show ⋯ menu (HSA-355): "Cite the whole show…" opens the show's cite form at the top of the
+  // left column; "Changes to this show" goes to the show's panel. Closed, the focus goes back to the menu.
+  const [citingShow, setCitingShow] = useState(false);
+  const showMenuButton = useRef<HTMLButtonElement>(null);
+  const showPanelHeading = useRef<HTMLHeadingElement>(null);
+  const showMenu = {
+    onCite: () => setCitingShow(true),
+    onChanges: () => {
+      showPanelHeading.current?.scrollIntoView({ block: "start" });
+      showPanelHeading.current?.focus();
+    },
+    buttonRef: showMenuButton,
+  };
+  const closeShowCite = () => {
+    setCitingShow(false);
+    showMenuButton.current?.focus();
+  };
   // A save reads the show again, so the recent changes follow it.
   const panelFacts = useMemo(() => Object.fromEntries(Object.entries(show.panels).map(([key, panel]) => [key, panel.facts])), [show.panels]);
   return (
-    <EditorProvider value={{ doc: draft.doc, update: draft.update, marks: draft.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, fail: draft.fail, focus }}>
+    <EditorProvider value={{ doc: draft.doc, showSlug: show.slug, recordings: show.recordings, update: draft.update, marks: draft.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, fail: draft.fail, focus }}>
       <div className="show-editor flex flex-col gap-3 split:min-h-0 split:flex-1 split:gap-0">
-        <TopBar show={show} draft={draft} recent={recent} rail={{ open: railOpen, onToggle: () => toggleRail(!railOpen) }} railButton={railButton} />
+        <TopBar show={show} showMenu={showMenu} draft={draft} recent={recent} rail={{ open: railOpen, onToggle: () => toggleRail(!railOpen) }} railButton={railButton} />
         <div className={COLUMNS_CLASS}>
           {/* The 280 or 300 px column has a 96 px label column and a 100 px "how sure", so a value and its how sure share a line. */}
           <div className={`${COLUMN} editor-form-grid split:[--how-sure:6.25rem] split:[--line-label:6rem]`} data-column="facts">
@@ -83,11 +102,12 @@ export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData;
                 </button>
               </Message>
             ) : null}
+            {citingShow ? <RecordCite recordKey="show" name="the show" aspects={CITED_FACTS.show} onClose={closeShowCite} /> : null}
             <ShowFieldsForm />
             <BillSection />
             <LineupSection />
             <section aria-labelledby="show-panel" className="flex flex-col gap-3">
-              <h2 id="show-panel" className="text-xl font-semibold">
+              <h2 ref={showPanelHeading} id="show-panel" tabIndex={-1} className="scroll-mt-16 text-xl font-semibold">
                 Notes, mentions and changes of the show
               </h2>
               <ShowPanel recordKey="show" name="the show" />

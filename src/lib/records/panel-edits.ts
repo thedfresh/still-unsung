@@ -1,3 +1,4 @@
+import { citedOnProblem } from "@/lib/citations/cite";
 import { publicMarkField } from "@/lib/data/visibility/filters";
 import type { Edit } from "@/lib/shows/edit-edits";
 import type { CitationRow, NoteRow, PanelDraft } from "./edit-types";
@@ -34,7 +35,12 @@ function citationEdits(recordId: number, base: PanelDraft, draft: PanelDraft, pr
       problems.push(`Citation: enter the ${row.kind} ID as a whole number.`);
       return null;
     }
-    return citationFields(recordId, { aspect: orNull(row.aspect), [TARGET_FIELD[row.kind]]: target, place: row.place, note: row.note });
+    const date = citedOnProblem(row.citedOn);
+    if (date) {
+      problems.push(`Citation, cited on: ${date}`);
+      return null;
+    }
+    return citationFields(recordId, { aspect: orNull(row.aspect), [TARGET_FIELD[row.kind]]: target, place: row.place, citedOn: row.citedOn, excerpt: row.excerpt, note: row.note });
   };
   return rowEdits("Citation", draft.citations, base.citations, values, false);
 }

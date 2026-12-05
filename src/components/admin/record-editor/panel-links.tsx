@@ -15,17 +15,23 @@ function CitationCard<D extends PanelDraft>({ row, index, update, aspects }: { r
   return (
     <li className={CARD}>
       {row.id !== null ? (
-        <p>
-          Citation {index + 1}: {row.kind} {row.targetLabel}
-          {row.place ? `, ${row.place}` : ""}. To change it, remove it and add a new one.
-        </p>
+        <>
+          <p>
+            Citation {index + 1}: {row.kind} {row.targetLabel}
+            {row.place ? `, ${row.place}` : ""}
+            {row.citedOn ? `, cited on ${row.citedOn}` : ""}. To change it, remove it and add a new one.
+          </p>
+          {row.excerpt ? <p className="text-small">Excerpt (private): &quot;{row.excerpt}&quot;</p> : null}
+        </>
       ) : (
         <>
           {aspects.length > 1 ? <SelectField label={`Aspect of citation ${index + 1}`} value={row.aspect} onChange={(aspect) => set({ aspect })} options={aspects} /> : null}
           <SelectField label={`Citation ${index + 1} names a`} value={row.kind} onChange={(kind) => set({ kind: kind as CitationRow["kind"] })} options={TARGETS} />
           <TextField label={`${words(row.kind)} ID of citation ${index + 1}`} inputMode="numeric" value={row.target} onChange={(target) => set({ target })} />
           <TextField label={`Page or time of citation ${index + 1}`} value={row.place} onChange={(place) => set({ place })} />
-          <TextField label={`Note on citation ${index + 1}`} value={row.note} onChange={(note) => set({ note })} />
+          <TextField label={`Cited on of citation ${index + 1} (YYYY-MM-DD, optional)`} value={row.citedOn} onChange={(citedOn) => set({ citedOn })} />
+          <TextField label={`Excerpt of citation ${index + 1}, private (optional)`} value={row.excerpt} onChange={(excerpt) => set({ excerpt })} />
+          <TextField label={`Note on citation ${index + 1}: how strong is it`} value={row.note} onChange={(note) => set({ note })} />
         </>
       )}
       <RemoveRow list="citations" rowKey={row.key} label={`Remove citation ${index + 1}`} update={update} />
@@ -44,7 +50,7 @@ export function CitationsSection<D extends PanelDraft>({ draft, update, data }: 
           <CitationCard key={row.key} row={row} index={index} update={update} aspects={data.aspects} />
         ))}
       </ul>
-      <AddRow list="citations" label="Add a citation" update={update} row={{ aspect: "", kind: "source", target: "", targetLabel: "", place: "", note: "" }} />
+      <AddRow list="citations" label="Add a citation" update={update} row={{ aspect: "", kind: "source", target: "", targetLabel: "", place: "", citedOn: "", excerpt: "", note: "" }} />
     </Section>
   );
 }

@@ -244,6 +244,8 @@ export interface ShowEditData {
   panels: Record<string, EditPanel>;
   /** The kinds a mention can have ("mentions", "quotes"…). */
   referenceKinds: EditChoice[];
+  /** The show's recordings, oldest first: what a citation can name as its recording (HSA-355). */
+  recordings: EditChoice[];
   setTypes: EditChoice[];
   incompleteReasons: EditChoice[];
   /** The kind a new work starts with: "Song" when the list has it, else the first kind. */

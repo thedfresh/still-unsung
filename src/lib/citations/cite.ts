@@ -1,16 +1,17 @@
+import { partialDateProblem } from "@/lib/dates/validity";
 import { aspectWords } from "@/lib/data/wording/citations";
 import { evidenceWords } from "@/lib/data/wording/evidence";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
 import type { Change } from "@/lib/shows/draft";
 import { diffLines } from "@/lib/shows/draft-words";
 import type { Edit } from "@/lib/shows/edit-edits";
-import { citationFields, orNull } from "@/lib/records/edit-values";
+import { changedFields, citationColumns, citationFields, orNull } from "@/lib/records/edit-values";
 
 /**
- * Citing one fact in the show editor (HSA-230). A fact is a record and an aspect
- * (`src/lib/citations/aspects.ts`); a citation says a source, a recording or a contributor
- * supports it. The draft holds each record's citations in its record panel, and they save through
- * the shared save with the rest. Pure: no database, no React.
+ * Citing one fact in the show editor (HSA-230), or the whole record (HSA-355). A fact is a record
+ * and an aspect (`src/lib/citations/aspects.ts`); a citation says a source, a recording or a
+ * contributor supports it. The draft holds each record's citations in its record panel, and they
+ * save through the shared save with the rest. Pure: no database, no React.
  */
 
 /** What supports the fact: a source, a recording or a contributor, as the citation stores them. */
@@ -20,6 +21,22 @@ export interface CitedBy {
   contributorId: number | null;
   /** The support in words, for the mark's list and the review. */
   label: string;
+  /** The source's title and the contributor's name, when known: the cite form's pickers show them. */
+  sourceTitle?: string | null;
+  contributorName?: string | null;
+}
+
+/** What the cite form sets on a citation: its support, place, date, excerpt and strength. */
+export interface CitationValues {
+  by: CitedBy;
+  /** The page, the track, the time on the tape. */
+  place: string;
+  /** The date it was cited (for "I listened", the date of listening): `YYYY-MM-DD`, or empty. */
+  citedOn: string;
+  /** PRIVATE: a short excerpt, the sentence as written. Never on a public page. */
+  excerpt: string;
+  /** How weak or strong the support is. */
+  note: string;
 }
 
 /** A citation of the record in the draft. A new citation has no ID yet. */
@@ -30,25 +47,29 @@ export interface PanelCitation extends CitedBy {
   rev: number;
   /** The fact it supports; null for the whole record. */
   aspect: string | null;
-  /** The page, the track, the time on the tape. */
   place: string;
-  /** How weak or strong the support is. */
+  citedOn: string;
+  excerpt: string;
   note: string;
   removed: boolean;
 }
 
 /**
- * The facts a cite mark can name on each kind of record of the show editor, in the order the
- * editor shows them. The "Cite" item of a row's menu offers the row's list.
+ * The facts the cite form can name on each kind of record of the show editor, in the order the
+ * editor shows them. The first, null, is the whole record: the "Cite the whole …" item of a
+ * row's, a set's and the show's ⋯ menu opens on it, with the record's other facts to choose from.
  */
 export const CITED_FACTS = {
-  show: ["SHOW_DATE", "SHOW_TIME", "SHOW_PLACE", "SHOW_STATUS", "SHOW_HUNTER_PERFORMED", "SHOW_BILLING", "SHOW_SETLIST", "SHOW_LINEUP"],
-  set: ["SET_TYPE", "SET_BAND", "SET_INCOMPLETE_REASON", "SHOW_LINEUP"],
-  segment: ["SEGMENT_IDENTIFICATION", "SEGMENT_VERSION", "SEGMENT_DELIVERED_BY", "SEGMENT_EXTENT", "SEGMENT_CUT_MARKS", "SEGMENT_PLAYED", "SEGMENT_JOIN", "SEGMENT_WORDS", "SEGMENT_VOCALS", "SHOW_LINEUP"],
+  show: [null, "SHOW_DATE", "SHOW_TIME", "SHOW_PLACE", "SHOW_STATUS", "SHOW_HUNTER_PERFORMED", "SHOW_BILLING", "SHOW_SETLIST", "SHOW_LINEUP"],
+  set: [null, "SET_TYPE", "SET_BAND", "SET_INCOMPLETE_REASON", "SHOW_LINEUP"],
+  segment: [null, "SEGMENT_IDENTIFICATION", "SEGMENT_VERSION", "SEGMENT_DELIVERED_BY", "SEGMENT_EXTENT", "SEGMENT_CUT_MARKS", "SEGMENT_PLAYED", "SEGMENT_JOIN", "SEGMENT_WORDS", "SEGMENT_VOCALS", "SHOW_LINEUP"],
 } as const;
 
-/** The fact in words: "the date", "who sang". */
+/** The fact in words: "the date", "who sang", "the whole record". */
 export const factWords = (aspect: string | null): string => aspectWords(aspect) ?? "the whole record";
+
+/** The fact of a named record in words: "the date of the show", "the whole of set 2". */
+export const factOf = (aspect: string | null, name: string): string => (aspect === null ? `the whole of ${name}` : `${factWords(aspect)} of ${name}`);
 
 /** The citations of one fact that stay in the draft. */
 export const citationsOf = (citations: readonly PanelCitation[], aspect: string | null): PanelCitation[] => citations.filter((c) => c.aspect === aspect && !c.removed);
@@ -61,6 +82,15 @@ export function citationLine(c: Pick<PanelCitation, "label" | "place" | "note">)
   const place = c.place.trim();
   const note = c.note.trim();
   return `${c.label}${place ? `, at ${place}` : ""}${note ? ` (${note})` : ""}`;
+}
+
+/** The rest of a citation in the cite form, one line each: the date it was cited, its strength and its private excerpt. */
+export function citationDetails(c: Pick<PanelCitation, "citedOn" | "note" | "excerpt">): string[] {
+  return [
+    ...(c.citedOn.trim() ? [`Cited on ${c.citedOn.trim()}`] : []),
+    ...(c.note.trim() ? [`How strong: ${c.note.trim()}`] : []),
+    ...(c.excerpt.trim() ? [`Excerpt (private): "${c.excerpt.trim()}"`] : []),
+  ];
 }
 
 /** The support in words, as a changeset's evidence reads: `source "Title", contributor Name`. */
@@ -95,9 +125,65 @@ export function citedByOfEvidence(choice: EvidenceChoice, label: string | null):
   return { by: { ...by, label: citedByLabel(by) }, place: choice.place.trim() };
 }
 
-/** Add a citation of one fact. `key` comes from the draft, so it is unique. */
-export function addCitation(citations: PanelCitation[], key: string, aspect: string | null, by: CitedBy, place: string, note: string): PanelCitation[] {
-  return [...citations, { key, id: null, rev: 0, aspect, ...by, place: place.trim(), note: note.trim(), removed: false }];
+/**
+ * The sources the user cited last, newest first, each once, by title: the cite form offers them
+ * before a search. `recent` is the user's recent evidence, newest first.
+ */
+export function lastUsedSources(recent: readonly { evidence: { sourceId?: number }; names?: { source: string | null } }[], limit = 3): Array<{ id: number; label: string }> {
+  const out: Array<{ id: number; label: string }> = [];
+  for (const r of recent) {
+    const id = r.evidence.sourceId;
+    const title = r.names?.source;
+    if (!id || !title || out.some((s) => s.id === id)) continue;
+    out.push({ id, label: title });
+    if (out.length === limit) break;
+  }
+  return out;
+}
+
+/** Why the date a citation was cited cannot be stored, or null: empty, or a real day as `YYYY-MM-DD`. The date validity module decides. */
+export function citedOnProblem(text: string): string | null {
+  const value = text.trim();
+  if (value === "") return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return "Enter the date it was cited as a full date, for example 2026-12-04, or leave it empty.";
+  return partialDateProblem({ year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) });
+}
+
+/** A citation's values, trimmed, as the panel keeps them. */
+const kept = ({ by, place, citedOn, excerpt, note }: CitationValues) => ({ ...by, place: place.trim(), citedOn: citedOn.trim(), excerpt: excerpt.trim(), note: note.trim() });
+
+/**
+ * The IDs a cite form saves for the support the curator picked. A stored citation can name a
+ * source and a recording both: the recording stays while the form is on "source" and the source is
+ * the one it started with, so an edit of another value never drops it.
+ */
+export function supportIds(kind: "source" | "recording" | "contributor", start: CitedBy, picked: { sourceId: number | null; recordingId: number | null; contributorId: number | null }) {
+  const keptRecording = kind === "source" && picked.sourceId !== null && picked.sourceId === start.sourceId ? start.recordingId : null;
+  return {
+    sourceId: kind === "source" ? picked.sourceId : null,
+    recordingId: kind === "recording" ? picked.recordingId : keptRecording,
+    contributorId: picked.contributorId,
+  };
+}
+
+/** The values of a citation, to fill the form that edits it. */
+export const valuesOf = (c: PanelCitation): CitationValues => ({
+  by: { sourceId: c.sourceId, recordingId: c.recordingId, contributorId: c.contributorId, label: c.label, sourceTitle: c.sourceTitle, contributorName: c.contributorName },
+  place: c.place,
+  citedOn: c.citedOn,
+  excerpt: c.excerpt,
+  note: c.note,
+});
+
+/** Add a citation of one fact, or of the whole record (aspect null). `key` comes from the draft, so it is unique. */
+export function addCitation(citations: PanelCitation[], key: string, aspect: string | null, values: CitationValues): PanelCitation[] {
+  return [...citations, { key, id: null, rev: 0, aspect, ...kept(values), removed: false }];
+}
+
+/** Change a citation's support, place, date, excerpt and strength. Its fact stays. */
+export function editCitation(citations: PanelCitation[], key: string, values: CitationValues): PanelCitation[] {
+  return citations.map((c) => (c.key === key ? { ...c, ...kept(values) } : c));
 }
 
 /** Remove a citation, or take the removal back. A new citation leaves the list; a stored one stays, marked, until the draft saves. */
@@ -105,29 +191,51 @@ export function removeCitation(citations: PanelCitation[], key: string, removed 
   return citations.flatMap((c) => (c.key !== key ? [c] : c.id === null ? [] : [{ ...c, removed }]));
 }
 
+/** The lines of the review for a citation: each value that differs. */
+function citationLines(old: PanelCitation | null, c: PanelCitation | null) {
+  const value = (x: PanelCitation | null, read: (x: PanelCitation) => string) => (x ? orNull(read(x)) : null);
+  return diffLines([
+    ["Supported by", value(old, (x) => x.label), value(c, (x) => x.label)],
+    ["Where in it", value(old, (x) => x.place), value(c, (x) => x.place)],
+    ["Cited on", value(old, (x) => x.citedOn), value(c, (x) => x.citedOn)],
+    ["Excerpt (private)", value(old, (x) => x.excerpt), value(c, (x) => x.excerpt)],
+    ["How strong", value(old, (x) => x.note), value(c, (x) => x.note)],
+  ]);
+}
+
+/** What stops a citation from saving, or nothing. */
+function citationProblem(c: PanelCitation): { error?: string } {
+  if (!c.sourceId && !c.recordingId && !c.contributorId) return { error: "Pick a source, a recording or a contributor." };
+  const date = citedOnProblem(c.citedOn);
+  return date ? { error: `Cited on: ${date}` } : {};
+}
+
 /**
- * The changes of one record's citations: a new one is a create, a removed stored one a delete.
- * A new citation that is removed again is no change, so the count is of real differences.
- * `where` names the record in the titles ("the show", "set 2").
+ * The changes of one record's citations: a new one is a create, a changed stored one an update
+ * of the columns that differ, a removed stored one a delete. A new citation that is removed again
+ * is no change, so the count is of real differences. `where` names the record in the titles
+ * ("the show", "set 2").
  */
 export function citationChanges(entityId: number, base: readonly PanelCitation[], work: readonly PanelCitation[], where: string): Change[] {
   const stored = new Map(base.map((c) => [c.key, c]));
   const out: Change[] = [];
   for (const c of work) {
-    const title = `Citation of ${factWords(c.aspect)} of ${where}`;
+    const title = `Citation of ${factOf(c.aspect, where)}`;
+    const old = stored.get(c.key);
     if (c.id === null) {
       if (c.removed) continue;
       const edit: Edit = { op: "create", type: "Citation", fields: citationFields(entityId, c) };
-      const lines = diffLines([
-        ["Supported by", null, c.label],
-        ["Where in it", null, orNull(c.place)],
-        ["Note", null, orNull(c.note)],
-      ]);
-      const error = c.sourceId || c.recordingId || c.contributorId ? {} : { error: "Pick a source, a recording or a contributor." };
-      out.push({ key: c.key, kind: "new", title, lines, edits: [edit], needs: [], ...error });
-    } else if (c.removed && stored.has(c.key)) {
-      const lines = [{ field: "Supported by", before: citationLine(c), after: null }];
-      out.push({ key: c.key, kind: "removed", title, lines, edits: [{ op: "delete", type: "Citation", id: c.id, rev: stored.get(c.key)!.rev }], needs: [] });
+      out.push({ key: c.key, kind: "new", title, lines: citationLines(null, c), edits: [edit], needs: [], ...citationProblem(c) });
+    } else if (!old) {
+      continue;
+    } else if (c.removed) {
+      const lines = [{ field: "Supported by", before: citationLine(old), after: null }];
+      out.push({ key: c.key, kind: "removed", title, lines, edits: [{ op: "delete", type: "Citation", id: c.id, rev: old.rev }], needs: [] });
+    } else {
+      const fields = changedFields(citationColumns(c), citationColumns(old));
+      if (Object.keys(fields).length === 0) continue;
+      const edit: Edit = { op: "update", type: "Citation", id: c.id, rev: old.rev, fields };
+      out.push({ key: c.key, kind: "changed", title, lines: citationLines(old, c), edits: [edit], needs: [], ...citationProblem(c) });
     }
   }
   return out;

@@ -255,19 +255,29 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await expect(extent.getByRole("radio", { name: "Partial" })).toBeChecked();
     const ring = await extent.getByRole("radio", { name: "Partial" }).evaluate((el) => getComputedStyle(el.parentElement!).outlineStyle);
     expect(ring).toBe("solid");
+    // HSA-355: a cite form opens in the flow, below its field, never over it.
+    await played.getByRole("button", { name: /^Cite how much was played/ }).click();
+    const extentForm = page.getByRole("group", { name: /^Cite how much was played/ });
+    await expect(extentForm).toBeVisible();
+    const fieldBox = (await extent.boundingBox())!;
+    const formBox = (await extentForm.boundingBox())!;
+    expect(formBox.y).toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height);
+    await page.keyboard.press("Escape");
     await expectCleanPage(page);
   });
 
   test("opens a cite form in the flow, inside its column, with its button in view, and opens the Stored facts tab", async ({ page }) => {
     const seeded = await seedLongShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
-    const inside = async (form: import("@playwright/test").Locator, column: string) => {
+    // Inside the column: across, and from its top. A form taller than the screen (HSA-355: the full
+    // cite form) scrolls in its column, so its bottom is checked through its last button.
+    const inside = async (form: import("@playwright/test").Locator, column: string, whole = true) => {
       const box = (await form.boundingBox())!;
       const col = (await page.locator(`[data-column='${column}']`).boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(col.x);
       expect(box.x + box.width).toBeLessThanOrEqual(col.x + col.width + 0.5);
       expect(box.y).toBeGreaterThanOrEqual(col.y);
-      expect(box.y + box.height).toBeLessThanOrEqual(col.y + col.height);
+      if (whole) expect(box.y + box.height).toBeLessThanOrEqual(col.y + col.height);
     };
     const add = (form: import("@playwright/test").Locator) => form.getByRole("button", { name: /^Add the citation of / });
 
@@ -276,7 +286,8 @@ test.describe("the show editor's layout (HSA-349)", () => {
     const dateForm = page.getByRole("group", { name: "Cite the date of the show" });
     await expect(dateForm).toBeVisible();
     await dateForm.scrollIntoViewIfNeeded();
-    await inside(dateForm, "facts");
+    await inside(dateForm, "facts", false);
+    await add(dateForm).scrollIntoViewIfNeeded();
     await expect(add(dateForm)).toBeInViewport();
     await inside(add(dateForm), "facts");
     await page.keyboard.press("Escape");
@@ -284,11 +295,12 @@ test.describe("the show editor's layout (HSA-349)", () => {
     // A row cite, from the row's menu, in the setlist column.
     const name = `segment 3 Layout song 3 ${seeded.tag}`;
     await page.getByRole("button", { name: `More for ${name}` }).click();
-    await page.getByRole("menuitem", { name: "Cite" }).click();
+    await page.getByRole("menuitem", { name: "Cite the whole row…" }).click();
     const rowCite = page.getByRole("region", { name: `Citations of ${name}` });
     await expect(rowCite).toBeVisible();
     await rowCite.scrollIntoViewIfNeeded();
-    await inside(rowCite, "setlist");
+    await inside(rowCite, "setlist", false);
+    await add(rowCite).scrollIntoViewIfNeeded();
     await expect(add(rowCite)).toBeInViewport();
     await inside(add(rowCite), "setlist");
 

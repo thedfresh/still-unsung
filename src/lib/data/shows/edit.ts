@@ -7,6 +7,7 @@ import { readLineups, type ReadLineups } from "./edit-lineup";
 import { adminHref, publicHref } from "@/lib/record-links";
 import { legacyParts } from "@/lib/shows/legacy-view";
 import { clockText } from "@/lib/data/wording";
+import { recordingName } from "@/lib/data/wording/review";
 import { adminShowName } from "@/lib/data/labels";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { HUNTER_KEY } from "@/lib/people/hunter";
@@ -159,7 +160,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     },
   });
   if (!show) return null;
-  const [sets, setTypes, reasons, showTypes, eventKinds, hunter, neighbours] = await Promise.all([
+  const [sets, setTypes, reasons, showTypes, eventKinds, hunter, neighbours, recordings] = await Promise.all([
     db.set.findMany({
       ...JOIN,
       where: { showId: id },
@@ -172,6 +173,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     db.eventKind.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
     db.person.findFirst({ where: { key: HUNTER_KEY }, select: { id: true, name: true } }),
     editNeighbours(db, id),
+    db.recording.findMany({ where: { showId: id }, orderBy: { id: "asc" }, select: { id: true, recordingType: { select: { name: true } } } }),
   ]);
   const segments = await db.segment.findMany({
     ...JOIN,
@@ -219,6 +221,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     sets: builtSets,
     panels,
     referenceKinds,
+    recordings: recordings.map((r) => ({ id: r.id, label: `${recordingName(r.recordingType?.name ?? null)} #${r.id}` })),
     setTypes: setTypes.map((type) => ({ id: type.id, label: type.displayName || type.name })),
     incompleteReasons: reasons.map((reason) => ({ id: reason.id, label: reason.name })),
     defaultWorkKindId: (workKinds.find((kind) => kind.name.toLowerCase() === "song") ?? workKinds[0])?.id ?? null,

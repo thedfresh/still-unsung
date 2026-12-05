@@ -225,8 +225,8 @@ describe("the record panel of the show, a set and a segment", () => {
 
   describe("citations of one fact (HSA-230)", () => {
     const source: CitedBy = { sourceId: 7, recordingId: null, contributorId: null, label: 'source "Test Flyer"' };
-    const cite = (doc: DraftDoc, key: string, aspect: string, place = "") => withPanel(doc, key, (p, newKey) => ({ ...p, citations: addCitation(p.citations, newKey("cite"), aspect, source, place, "") }));
-    const storedCitation = (id: number, aspect: string): PanelCitation => ({ key: `cite-${id}`, id, rev: 1, aspect, ...source, place: "", note: "", removed: false });
+    const cite = (doc: DraftDoc, key: string, aspect: string, place = "") => withPanel(doc, key, (p, newKey) => ({ ...p, citations: addCitation(p.citations, newKey("cite"), aspect, { by: source, place, citedOn: "", excerpt: "", note: "" }) }));
+    const storedCitation = (id: number, aspect: string): PanelCitation => ({ key: `cite-${id}`, id, rev: 1, aspect, ...source, place: "", citedOn: "", excerpt: "", note: "", removed: false });
 
     it("writes a citation of the right aspect on the right record, and names the fact in the title", () => {
       const base = draftOfData(show());

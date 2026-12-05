@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
 import { getPrisma } from "@/lib/db";
-import { addCitation } from "@/lib/citations/cite";
+import { addCitation, editCitation, removeCitation, valuesOf, type CitationValues, type CitedBy } from "@/lib/citations/cite";
 import { dryRunUndo } from "@/lib/data/changes/undo";
 import { getShowEditData } from "@/lib/data/shows/edit";
 import { addMention, addNote, patchMention, patchNote, removeMention, removeNote } from "@/lib/records/record-panel";
@@ -312,13 +312,71 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     const data = (await getShowEditData(showId))!;
     const base = draftOfData(data);
     const key = `vo-${vocalId}`;
-    const work = withPanel(base, key, (p, newKey) => ({ ...p, citations: addCitation(p.citations, newKey("cite"), "SEGMENT_VOCALS", { sourceId, recordingId: null, contributorId: null, label: "an invented source" }, "", "") }));
+    const work = withPanel(base, key, (p, newKey) => ({ ...p, citations: addCitation(p.citations, newKey("cite"), "SEGMENT_VOCALS", { by: { sourceId, recordingId: null, contributorId: null, label: "an invented source" }, place: "", citedOn: "", excerpt: "", note: "" }) }));
     const changes = buildChanges(base, work, data.setTypes);
     expect(changes.map((c) => c.error)).toEqual(changes.map(() => undefined));
     expect(changes).toHaveLength(1);
     await apply(changes.flatMap((c) => c.edits) as unknown as Edit[]);
     expect(await db.citation.count({ where: { entityId: vocalId, aspect: "SEGMENT_VOCALS" } })).toBe(1);
     expect((await getShowEditData(showId))!.panels[key].citations.map((c) => c.aspect)).toEqual(["SEGMENT_VOCALS"]);
+  });
+
+  it("each kind of citation saves with every field, at the show, a set and a row and on the whole record; it reloads, edits and goes (HSA-355)", async () => {
+    const showId = await addShow({ slug: "1984-10-20", year: 1984, month: 10, day: 20 });
+    const setId = await addSet(showId, await setTypeId());
+    const segmentId = await addSegment(setId, "m", { workId: null });
+    const recordingId = (await db.recording.create({ data: { id: await entity("RECORDING"), showId } })).id;
+    const contributorId = (await db.person.create({ data: { id: await entity("PERSON"), key: "invented-taper", name: "Invented Taper" } })).id;
+    const { id: sourceId } = await db.source.findFirstOrThrow();
+    const data = (await getShowEditData(showId))!;
+    expect(data.recordings).toEqual([{ id: recordingId, label: `recording #${recordingId}` }]);
+    const base = draftOfData(data);
+    const by = (over: Partial<CitedBy>): CitedBy => ({ sourceId: null, recordingId: null, contributorId: null, label: "invented", ...over });
+    const values = (support: Partial<CitedBy>, place: string): CitationValues => ({ by: by(support), place, citedOn: "2026-12-04", excerpt: "the sentence as written", note: "clear" });
+    const cite = (doc: DraftDoc, key: string, aspect: string | null, v: CitationValues) => withPanel(doc, key, (p, newKey) => ({ ...p, citations: addCitation(p.citations, newKey("cite"), aspect, v) }));
+    let work = cite(base, "show", null, values({ sourceId }, "p. 1"));
+    work = cite(work, `set-${setId}`, null, values({ recordingId }, "4:12"));
+    work = cite(work, `seg-${segmentId}`, null, values({ contributorId }, ""));
+    work = cite(work, `seg-${segmentId}`, "SEGMENT_EXTENT", values({ sourceId, contributorId }, "p. 2"));
+    const changes = buildChanges(base, work, data.setTypes);
+    // The review lists each one, a whole-record cite by its record.
+    expect(changes.map((c) => c.title)).toEqual(["Citation of the whole of the show", "Citation of the whole of set 1", "Citation of the whole of row 1 of set 1", "Citation of how much was played of row 1 of set 1"]);
+    expect(changes.map((c) => c.error)).toEqual(changes.map(() => undefined));
+    await apply(changes.flatMap((c) => c.edits) as unknown as Edit[]);
+    const rows = await db.citation.findMany({ orderBy: { id: "asc" }, select: { entityId: true, aspect: true, sourceId: true, recordingId: true, contributorId: true, place: true, citedOn: true, excerpt: true, note: true } });
+    const day = new Date("2026-12-04T00:00:00.000Z");
+    const common = { citedOn: day, excerpt: "the sentence as written", note: "clear" };
+    expect(rows).toEqual([
+      { entityId: showId, aspect: null, sourceId, recordingId: null, contributorId: null, place: "p. 1", ...common },
+      { entityId: setId, aspect: null, sourceId: null, recordingId, contributorId: null, place: "4:12", ...common },
+      { entityId: segmentId, aspect: null, sourceId: null, recordingId: null, contributorId, place: null, ...common },
+      { entityId: segmentId, aspect: "SEGMENT_EXTENT", sourceId, recordingId: null, contributorId, place: "p. 2", ...common },
+    ]);
+
+    // The editor reads every field back, and the reload counts no change.
+    const reread = (await getShowEditData(showId))!;
+    const setCite = reread.panels[`set-${setId}`].citations[0];
+    expect(setCite).toMatchObject({ aspect: null, recordingId, place: "4:12", citedOn: "2026-12-04", excerpt: "the sentence as written", note: "clear" });
+    const after = draftOfData(reread);
+    expect(buildChanges(after, after, reread.setTypes)).toEqual([]);
+
+    // An edit changes only what differs: the set's citation moves from the recording to the source, with no date.
+    const edited = withPanel(after, `set-${setId}`, (p) => ({ ...p, citations: editCitation(p.citations, setCite.key, { ...valuesOf(setCite), by: by({ sourceId }), citedOn: "", excerpt: "" }) }));
+    const [update] = buildChanges(after, edited, reread.setTypes);
+    expect(update).toMatchObject({ kind: "changed", edits: [{ op: "update", type: "Citation", id: setCite.id, fields: { sourceId, recordingId: null, citedOn: null, excerpt: null } }] });
+    await apply(update.edits as unknown as Edit[]);
+    expect(await db.citation.findUniqueOrThrow({ where: { id: setCite.id! }, select: { sourceId: true, recordingId: true, citedOn: true, excerpt: true, place: true } })).toEqual({ sourceId, recordingId: null, citedOn: null, excerpt: null, place: "4:12" });
+
+    // A removal deletes it.
+    const again = draftOfData((await getShowEditData(showId))!);
+    const showCite = again.panels.show.citations[0];
+    const [removal] = buildChanges(again, withPanel(again, "show", (p) => ({ ...p, citations: removeCitation(p.citations, showCite.key) })), reread.setTypes);
+    await apply(removal.edits as unknown as Edit[]);
+    expect(await db.citation.count({ where: { entityId: showId } })).toBe(0);
+
+    // A citation an agent writes, with its date and excerpt, shows in the editor as it is.
+    await apply([{ op: "create", type: "Citation", fields: { entityId: showId, aspect: "SHOW_DATE", contributorId, citedOn: "2026-11-30", excerpt: "an agent's excerpt" } }]);
+    expect((await getShowEditData(showId))!.panels.show.citations).toMatchObject([{ aspect: "SHOW_DATE", contributorId, citedOn: "2026-11-30", excerpt: "an agent's excerpt", place: "", note: "" }]);
   });
 
   it("a singer who is not known, a singer's passage or description and a singer's delivery save, reload, change and go (HSA-353)", async () => {

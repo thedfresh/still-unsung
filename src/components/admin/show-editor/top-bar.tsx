@@ -7,7 +7,11 @@ import { Message } from "@/components/admin/ui/components";
 import { BADGE_CLASS, BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { ShowEditData } from "@/lib/shows/edit-types";
+import { useCopy } from "@/components/admin/copy-button";
+import { showReference } from "@/lib/data/labels/agent-reference";
 import { choiceWords, DraftBar } from "./draft-bar";
+import { useEditor } from "./editor-context";
+import { MoreMenu, type MenuItem } from "./row-menu";
 import { RAIL_ID } from "./editor-rail";
 import { ReviewPanel } from "./review-panel";
 import { ShowNeighbours } from "./show-header";
@@ -30,7 +34,8 @@ export interface RailToggle {
 }
 
 interface Props {
-  show: Pick<ShowEditData, "title" | "neighbours" | "publicHref">;
+  show: Pick<ShowEditData, "id" | "slug" | "title" | "neighbours" | "publicHref">;
+  showMenu: ShowMenuActions;
   draft: ReturnType<typeof useShowDraft>;
   recent: RecentEvidence[];
   rail: RailToggle;
@@ -68,13 +73,46 @@ function PublicLink({ href }: { href: string | null }) {
   );
 }
 
+/** What the Show ⋯ menu asks the editor to do: open the show's cite form, or show its changes. */
+export interface ShowMenuActions {
+  onCite: () => void;
+  onChanges: () => void;
+  /** The menu's button, so the focus comes back to it when the cite form closes. */
+  buttonRef: RefObject<HTMLButtonElement | null>;
+}
+
+/**
+ * The Show ⋯ menu of the top bar (HSA-355): cite the whole show, copy the reference an agent's
+ * tools take, and the show's changes. "Copied" says that the copy worked.
+ */
+function ShowMenu({ show, actions }: { show: Pick<ShowEditData, "id" | "slug">; actions: ShowMenuActions }) {
+  const { doc, pending } = useEditor();
+  const { said, copy } = useCopy();
+  const reference = showReference(show);
+  const items: MenuItem[] = [
+    ...(doc.panels.show ? [{ label: "Cite the whole show…", onSelect: actions.onCite }] : []),
+    { label: `Copy reference: ${reference}`, onSelect: () => copy(reference) },
+    { label: "Changes to this show", onSelect: actions.onChanges },
+  ];
+  return (
+    <span className="flex shrink-0 items-center gap-1">
+      <MoreMenu name="the show" items={items} disabled={pending} buttonRef={actions.buttonRef} />
+      {said ? (
+        <span role="status" className="text-small">
+          {said}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 /**
  * The editor's top bar, one line on a wide screen, and sticky: where the show is, the show's
  * title and band, the shows before and after, the public page, and the draft's count, evidence,
  * Discard and save. Problems, conflicts and the review open in a drawer under it, over the
  * setlist.
  */
-export function TopBar({ show, draft, recent, rail, railButton }: Props) {
+export function TopBar({ show, showMenu, draft, recent, rail, railButton }: Props) {
   const count = draft.changes.length;
   const reviewing = draft.reviewing && count > 0;
   const drawer = draft.draftProblem !== null || draft.problems.length > 0 || draft.conflicts.length > 0 || reviewing;
@@ -94,6 +132,7 @@ export function TopBar({ show, draft, recent, rail, railButton }: Props) {
         </h1>
         {/* From 900 to 1279 px the band shows in the left column only, so the top bar stays one line. */}
         {band ? <span className={`${BADGE_CLASS.neutral} max-w-40 shrink-0 truncate split:max-xl:hidden`}>{band}</span> : null}
+        <ShowMenu show={show} actions={showMenu} />
         <ShowNeighbours show={show} onLeave={draft.keep} />
         <PublicLink href={show.publicHref} />
         <RailButton open={rail.open} onToggle={rail.onToggle} buttonRef={railButton} />
