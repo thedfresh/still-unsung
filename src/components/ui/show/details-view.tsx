@@ -148,7 +148,7 @@ function Reading({ id, piece }: { id: number; piece: ReadingPiece }) {
                   <SourceMarks notes={block.sourceNotes} />
                 </span>
                 {block.text ? (
-                  <p className={`whitespace-pre-line font-serif ${block.delivery === "Spoken" ? "italic" : ""}`}>
+                  <p className={`whitespace-pre-line ${block.delivery === "Spoken" ? "italic" : ""}`}>
                     {block.text}
                     <NoteMarks pieceId={id} notes={block.notes} />
                   </p>
