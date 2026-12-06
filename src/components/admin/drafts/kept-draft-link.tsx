@@ -18,8 +18,11 @@ export function KeptDraftLink({ href, keep, disabled = false, className, childre
       if (kept) window.location.assign(href);
     });
   };
-  // A middle click does not send a click event: stop the browser from opening a new tab.
-  const stopAux = (e: MouseEvent<HTMLAnchorElement>) => e.preventDefault();
+  // A middle click does not send a click event: instead of a new tab, follow the link here too.
+  const stopAux = (e: MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    if (e.button === 1) follow(e);
+  };
   return (
     <Link href={href} prefetch={false} aria-disabled={disabled || undefined} className={className} onClick={follow} onAuxClick={stopAux}>
       {children}
