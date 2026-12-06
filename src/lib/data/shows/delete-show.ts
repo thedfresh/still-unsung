@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { MODEL, typeOfTable } from "@/lib/content-access";
-import { applyAdminPreview, saveAdminChanges, type SaveResult } from "@/lib/data/changes/admin-save";
+import { saveAndApply, type SaveResult } from "@/lib/data/changes/admin-save";
 import type { Tx } from "@/lib/data/changes/rows";
 import { collectParts, rootKey, type Part } from "@/lib/data/compound/parts";
 import { showDeleteName, showInUseRefusal } from "@/lib/data/compound/show-uses";
@@ -9,7 +9,6 @@ import { describeTarget } from "@/lib/data/shows/review-map";
 import { LATEST_PLACE_NAME, TARGET_SELECT } from "@/lib/data/shows/review-queries";
 import { notesStayWords } from "@/lib/data/wording/evidence";
 import { getPrisma } from "@/lib/db";
-import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
 import { describeAttached } from "@/lib/shows/draft-moves";
 import { recordDraftKey } from "@/lib/validation/drafts";
@@ -70,16 +69,9 @@ export async function showDeletePlan(showId: number, db: PrismaClient = getPrism
 /** Delete the show with its parts, as one change. The editor's kept draft of the show goes too. */
 export async function deleteShow(input: { showId: number; rev: number; evidence: unknown }, getUser?: (roles: readonly Role[]) => Promise<CurrentUser>): Promise<SaveResult> {
   const draft = { kind: "show" as const, key: recordDraftKey(input.showId) };
-  try {
-    const result = await saveAdminChanges({ edits: [{ op: "delete", type: "Show", id: input.showId, rev: input.rev, withParts: true }], evidence: input.evidence, draft }, getUser);
-    // The delete turns the show's address into a removed page. The review already showed what goes, so apply it.
-    if (result.status === "preview") return applyAdminPreview({ token: result.token, draft }, getUser);
-    return result;
-  } catch (err) {
-    // A refusal (rule 36, or a record the walk cannot take) is words for the review, not an error page.
-    if (err instanceof AppError && (err.code === "invalid_input" || err.code === "not_found")) return { status: "blocked", messages: [err.message] };
-    throw err;
-  }
+  // The delete turns the show's address into a removed page. The review already showed what goes, so apply it.
+  // A refusal (rule 36, or a record the walk cannot take) is words for the review, not an error page.
+  return saveAndApply(() => ({ edits: [{ op: "delete", type: "Show", id: input.showId, rev: input.rev, withParts: true }], evidence: input.evidence, draft }), getUser);
 }
 
 /** The line the show list shows after a delete: what went, and whether an undo brought it back. */

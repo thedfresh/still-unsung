@@ -3,6 +3,7 @@ import type { Tx } from "@/lib/data/changes/rows";
 import { deleteEdits, type RawEdit } from "@/lib/data/compound/delete";
 import { versionInUseRefusal } from "@/lib/data/rules/lyrics-rules";
 import { mergeEdits } from "@/lib/data/compound/merge";
+import { placeNameInUseRefusal } from "@/lib/data/compound/place-name-uses";
 import { showInUseRefusal } from "@/lib/data/compound/show-uses";
 
 /**
@@ -44,6 +45,11 @@ export async function expandEdits(tx: Tx, input: unknown, path: "MCP" | "ADMIN")
   const gone = walked.map((edit) => ({ type: edit.type as string, id: edit.id as number }));
   for (const edit of roots.filter((root) => root.type === "Show")) {
     const refusal = await showInUseRefusal(tx, edit.id as number, gone);
+    if (refusal) throw new AppError("invalid_input", refusal);
+  }
+  // A place name is not deleted with its parts while a show uses it, or it holds an outside ID or a mention.
+  for (const edit of roots.filter((root) => root.type === "PlaceName")) {
+    const refusal = await placeNameInUseRefusal(tx, edit.id as number);
     if (refusal) throw new AppError("invalid_input", refusal);
   }
   const out: unknown[] = [];

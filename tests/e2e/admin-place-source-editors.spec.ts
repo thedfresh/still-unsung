@@ -45,6 +45,62 @@ test.describe("place and source editors", () => {
     await expect(page.getByRole("textbox", { name: "Name 2" })).toHaveValue(`${name} Annex`);
   });
 
+  test("the place editor reorders names, marks the latest, saves a name's note, and keeps a name in use", async ({ page }) => {
+    const tag = randomBytes(4).toString("hex");
+    // A year of its own, so no other test's show shares the date (save rule 5).
+    const year = 3000 + (parseInt(tag, 16) % 6000);
+    const first = `Test Hall ${tag}`;
+    const id = await seedPlace(first);
+    const [second] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ('PLACE_NAME') RETURNING id`);
+    await query(`INSERT INTO place_names (id, "placeId", name, position, "updatedAt") VALUES ($1, $2, $3, 2, now())`, [second.id, id, `${first} Annex`]);
+    const [type] = await query<{ id: number }>(`INSERT INTO show_types (name) VALUES ($1) RETURNING id`, [`Concert ${tag}`]);
+    const [show] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ('SHOW') RETURNING id`);
+    await query(`INSERT INTO shows (id, slug, "dateYear", "dateMonth", "dateDay", "showTypeId", "placeId", "placeNameId", "updatedAt") VALUES ($1, $2, $6, 1, 1, $3, $4, $5, now())`, [show.id, `${year}-01-01-${tag}`, type.id, id, second.id, year]);
+    await page.goto(`/admin/places/${id}`);
+    await expectCleanPage(page);
+
+    // The latest name is marked; a name a show uses has no Remove button and says why.
+    await expect(page.getByText("Latest name: the default for new shows.")).toHaveCount(1);
+    await expect(page.getByText(`One show uses this name, in ${year}.`)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Remove name 2" })).toHaveCount(0);
+    await expect(page.getByText(`The name "${first} Annex" cannot be removed: 1 show uses it`)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Move name 1 up" })).toBeDisabled();
+
+    await page.getByRole("button", { name: "Move name 2 up" }).click();
+    await expect(page.getByRole("textbox", { name: "Name 1" })).toHaveValue(`${first} Annex`);
+    await page.getByText("Note and citations of name 1").click();
+    await page.getByRole("button", { name: "Add a note to name 1" }).click();
+    await page.getByRole("textbox", { name: "Text of note 1" }).fill("Renamed after a sale.");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    // A new latest name moves the place's address, so the review shows it before the save (HSA-310).
+    await expect(page.getByText("address", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: /^Save \d+ changes?$/ }).click();
+    await expect(page.getByRole("link", { name: /Undo/ }).first()).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Name 1" })).toHaveValue(`${first} Annex`);
+    await expect(page.getByText("Note and citations of name 1 (1 note, 0 citations)")).toBeVisible();
+  });
+
+  test("the shows list of a place switches ticked shows to another name of the place", async ({ page }) => {
+    const tag = randomBytes(4).toString("hex");
+    const year = 3000 + (parseInt(tag, 16) % 6000);
+    const first = `Test Hall ${tag}`;
+    const id = await seedPlace(first);
+    const [firstName] = await query<{ id: number }>(`SELECT id FROM place_names WHERE "placeId" = $1`, [id]);
+    const [second] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ('PLACE_NAME') RETURNING id`);
+    await query(`INSERT INTO place_names (id, "placeId", name, position, "updatedAt") VALUES ($1, $2, $3, 2, now())`, [second.id, id, `${first} Annex`]);
+    const [type] = await query<{ id: number }>(`INSERT INTO show_types (name) VALUES ($1) RETURNING id`, [`Concert ${tag}`]);
+    const [show] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ('SHOW') RETURNING id`);
+    await query(`INSERT INTO shows (id, slug, "dateYear", "dateMonth", "dateDay", "showTypeId", "placeId", "placeNameId", "updatedAt") VALUES ($1, $2, $6, 1, 1, $3, $4, $5, now())`, [show.id, `${year}-01-01-${tag}`, type.id, id, firstName.id, year]);
+    await page.goto(`/admin/places/${id}`);
+    await page.getByRole("link", { name: new RegExp(`${first}: 1 show`) }).click();
+    await expectCleanPage(page);
+    await page.getByRole("checkbox", { name: /Tick show/ }).check();
+    await page.getByRole("button", { name: "Switch the ticked shows" }).click();
+    await expect(page.getByText("Switched 1 show.")).toBeVisible();
+    const [after] = await query<{ placeId: number; placeNameId: number }>(`SELECT "placeId", "placeNameId" FROM shows WHERE id = $1`, [show.id]);
+    expect(after).toEqual({ placeId: id, placeNameId: second.id });
+  });
+
   test("the place editor refuses a place with no name, with a message", async ({ page }) => {
     const id = await seedPlace(`Test Hall ${randomBytes(4).toString("hex")}`);
     await page.goto(`/admin/places/${id}`);
