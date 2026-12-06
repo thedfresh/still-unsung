@@ -166,6 +166,7 @@ so that the copy detector finds no new copy.
 | 2.7a-c | A band list leaves out a band with no show, and lists an act that only shared a bill apart. | `tests/db/bill-lines.test.ts` → "leaves a band with no show out of the band list, and puts an act on a bill in its own group" | db |
 | 2.7a-d | The people list holds Robert Hunter and anyone with a show or a credit, and nobody else. | `tests/db/bill-lines.test.ts` → "includes Robert Hunter and a credited person, and leaves out a person with neither a show nor a credit" | db |
 | 2.7a-e | A band member's certainty comes from the lineup entry. | `tests/db/bill-lines.test.ts` → "reads the member's certainty from the lineup entry" | db |
+| 2.7a-f | A show's own bill line: the acts Hunter opened for, then the others, in bill order; no private act (HSA-385). | `src/lib/bills/lines.test.ts` → "splits the acts Hunter opened for from the others, in bill order" | unit |
 
 ## 2.8 membership
 
@@ -266,6 +267,9 @@ so that the copy detector finds no new copy.
 | 2.12-j | The shows index counts each year as its page lists it, for a chosen group. | `tests/db/public-show-list.test.ts` → "gives the shows index each year with its count, matching the year page, for a chosen group" | db |
 | 2.12-i | The other shows with the same event name (item 147). | `tests/db/same-event.test.ts` → "lists the other visible shows of the name in the same year, and in other years, in the show order" | db |
 | 2.12-j | A show with no event name, or a private show, has no other shows of its event. | `tests/db/same-event.test.ts` → "gives nothing for a show with no event name or a private show" | db |
+| 2.12-k | A year list's card carries its bill line (with certainty, never its own band), the incomplete reason, the first line of its public note and its song count; a private act or note never shows (HSA-385). | `tests/db/year-timeline.test.ts` → "gives the incomplete reason, the first line of the public note, cut short, and the count"; `src/lib/bills/lines.test.ts` → "leaves out the show's own band, as a guest appearance's card is that band's" | db, unit |
+| 2.12-l | The cards of a list read in a fixed number of queries; the shows with their bill and note are one query. | `tests/db/year-timeline.test.ts` → "reads the cards in a fixed number of queries, whatever the number of shows" | db |
+| 2.12-m | The year strip marks the year on view and opens scrolled to it; at 390 px only the strip scrolls sideways. | `tests/e2e/public-year-timeline.spec.ts` → "the year strip marks the year; month headings and cards carry the bill, the note and the incomplete reason"; "at 390 px nothing scrolls sideways but the year strip; axe passes at both widths" | e2e |
 
 ## 2.13 evidence
 
@@ -298,6 +302,7 @@ so that the copy detector finds no new copy.
 | 2.15-h | A public page shows its record's page text; `getRecord` returns it. | `tests/db/page-text.test.ts` → "shows the record's page text on the page data, and returns it from getRecord" | db |
 | 2.15-i | "Mentioned in" lists a public record whose page text links here, and never a private one. | `tests/db/page-text.test.ts` → "lists a public record in 'mentioned in', and never a private one" | db |
 | 2.15-j | An undo that restores a record writes again the backlinks of the page texts that linked to it. | `tests/db/page-text.test.ts` → "writes the backlinks again when an undo restores a record that page texts linked to" | db |
+| 2.15-k | A note's lead is its first line as plain words, cut short; a wikilink gives the author's words, never a record's name (HSA-385). | `src/lib/data/text/lead.test.ts` → "gives a wikilink the author's words, never a record's name" | unit |
 | 2.15-f | The public error page shows no error details and no record data (architecture P22, 6.2). | — | |
 
 ## 2.16 search

@@ -4,6 +4,7 @@
  * Hunter's act and one for the act. "Hunter opened for them" means Hunter's entry is an opener and
  * the act's entry is a headliner.
  */
+import { certaintyNote } from "@/lib/data/wording/dates";
 
 /** The roles of an act on a bill (the schema's `BillRole`). */
 export type BillRole = "HEADLINER" | "OPENER" | "CO_BILL" | "SET_BREAK";
@@ -66,4 +67,43 @@ export function billLinesByBand(shows: BillShow[]): Map<number, BillLines> {
     if (lines.shared > 0) out.set(bandId, lines);
   }
   return out;
+}
+
+/** One act on a show's own bill, by its public name. */
+export interface NamedBillAct {
+  role: BillRole;
+  /** True for one of Hunter's own bands, or for Hunter himself. */
+  isHunter: boolean;
+  /** The act's band, when it is a band. */
+  bandId?: number | null;
+  /** The act's public name; null when the act is private. */
+  name: string | null;
+  /** How sure the entry is; a value that is not confirmed shows after the name. */
+  certainty?: string | null;
+}
+
+/** The other acts on one show's bill: the acts Hunter opened for, and the rest, each in bill order. */
+export interface ShowBill {
+  openedFor: string[];
+  with: string[];
+}
+
+/**
+ * The bill line of one of Hunter's shows (the year list's card, HSA-385). The show is Hunter's
+ * own, so every public act that is not his shares the bill. Hunter opened for an act when his
+ * entry is an opener and the act's entry is a headliner, as in `billLinesOf`. Null when the bill
+ * holds no other public act. The show's own band (`ownBandId`) is not an act to name, as a guest
+ * appearance's card is that band's. A name that is not confirmed carries its certainty note.
+ */
+export function showBillOf(acts: readonly NamedBillAct[], ownBandId: number | null = null): ShowBill | null {
+  const hunterOpened = acts.some((act) => act.isHunter && act.role === "OPENER");
+  const out: ShowBill = { openedFor: [], with: [] };
+  for (const act of acts) {
+    if (act.isHunter || act.name === null) continue;
+    if (ownBandId !== null && act.bandId === ownBandId) continue;
+    const named = `${act.name}${certaintyNote(act.certainty)}`;
+    if (hunterOpened && act.role === "HEADLINER") out.openedFor.push(named);
+    else out.with.push(named);
+  }
+  return out.openedFor.length + out.with.length === 0 ? null : out;
 }

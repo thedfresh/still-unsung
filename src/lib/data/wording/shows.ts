@@ -39,6 +39,18 @@ export function incompleteNote(reason: string | null): string | null {
 }
 
 /**
+ * The bill line of one show (`showBillOf`, bills module): "Opened for A", "With A and B", or
+ * "Opened for A; with B". Null when no other act shares the bill.
+ */
+export function showBillText(bill: { openedFor: readonly string[]; with: readonly string[] } | null): string | null {
+  if (!bill) return null;
+  const parts: string[] = [];
+  if (bill.openedFor.length > 0) parts.push(`Opened for ${joinWords([...bill.openedFor])}`);
+  if (bill.with.length > 0) parts.push(`${parts.length > 0 ? "with" : "With"} ${joinWords([...bill.with])}`);
+  return parts.length > 0 ? parts.join("; ") : null;
+}
+
+/**
  * The facts under a show's heading (round 3 pills): the count of songs in words, then each set's
  * "Setlist incomplete" reason, once each. Never a "Complete setlist" claim: the data holds only
  * the incomplete reason (user, 2026-12-05).
@@ -83,13 +95,19 @@ export function showSummary(show: PublicShow): string {
   return n > 0 ? `${setlist} The archive lists ${n} ${n === 1 ? "recording" : "recordings"} of it.` : setlist;
 }
 
+/** The count as a sentence for a card: "3 songs and a fragment of Test Song." Null when there is nothing to count. */
+export function countSentence(count: SongCount): string | null {
+  const words = countWords(count);
+  return words ? `${words.charAt(0).toUpperCase()}${words.slice(1)}.` : null;
+}
+
 /** "a, b and c". */
 export function joinWords(parts: string[]): string {
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
 /**
- * The count in words, by the counting rules: "23 songs and a fragment of Heart Of Glass". More
+ * The count in words, by the counting rules: "23 songs and a fragment of Test Song". More
  * than three fragments are given as a number. Empty when the setlist has no song and no fragment.
  */
 export function countWords(count: SongCount): string {

@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { query } from "./auth-fixtures";
-import { addSetlist, addShow, entity, listValue, row } from "./show-builder";
+import { addNote, addSetlist, addShow, entity, listValue, row } from "./show-builder";
 
 /**
  * Invented shows for the show list tests (HSA-251), written with plain SQL so the database tests
@@ -140,6 +140,53 @@ export async function seedShowList(options: { year?: number; on?: { month: numbe
   await row("lineup_entries", ["id", "personId", "showId"], [await entity("LINEUP_ENTRY"), gus, ids[4]]);
 
   return { tag, year, on: `${String(on.month).padStart(2, "0")}-${String(on.day).padStart(2, "0")}`, names, slugs, shows, matchSpelling: secret.match, hiddenName: secret.hiddenName, secret: Object.values(secret) };
+}
+
+/** The names `addTimelineFacts` writes. The two secrets must never appear on a page. */
+export interface TimelineFacts {
+  headliner: string;
+  partner: string;
+  reason: string;
+  secretAct: string;
+  secretNote: string;
+}
+
+async function showIdOf(slug: string): Promise<number> {
+  return (await query<{ id: number }>(`SELECT id FROM shows WHERE slug = $1`, [slug]))[0].id;
+}
+
+async function billEntry(showId: number, actBandId: number, role: string, position: number): Promise<void> {
+  await row("bill_entries", ["id", "showId", "actBandId", "role", "position"], [await entity("BILL_ENTRY"), showId, actBandId, role, position]);
+}
+
+/**
+ * The year list's facts (HSA-385) on top of `seedShowList`. Show 3: Hunter's band opened for a
+ * headliner, with a partner and a private act on the bill. Show 2: an incomplete set, a long
+ * public note and a private note.
+ */
+export async function addTimelineFacts(fixture: ShowListFixture): Promise<TimelineFacts> {
+  const tag = fixture.tag;
+  const facts = {
+    headliner: `Test Headliner ${tag}`,
+    partner: `Test Partner ${tag}`,
+    reason: `Inferred from the tape ${tag}`,
+    secretAct: `PRIVATE-ACT-${tag}`,
+    secretNote: `PRIVATE-NOTE-${tag}`,
+  };
+  const three = await showIdOf(fixture.shows[3]);
+  const [own] = await query<{ id: number }>(`SELECT "bandId" AS id FROM shows WHERE id = $1`, [three]);
+  await billEntry(three, own.id, "OPENER", 1);
+  await billEntry(three, await band(facts.headliner, `test-headliner-${tag}`, false), "HEADLINER", 2);
+  await billEntry(three, await band(facts.partner, `test-partner-${tag}`, false), "CO_BILL", 3);
+  await billEntry(three, await band(facts.secretAct, `private-act-${tag}`, false, false), "CO_BILL", 4);
+
+  const two = await showIdOf(fixture.shows[2]);
+  const reason = await row("incomplete_reasons", ["name"], [facts.reason], false);
+  await query(`UPDATE sets SET "incompleteReasonId" = $1 WHERE "showId" = $2`, [reason, two]);
+  await addNote(`${facts.secretNote} is private.`, false, two);
+  const long = `First line of the **show note** with [[song:${fixture.slugs.alpha}|a song]] in it, ${"and more words ".repeat(12)}end.`;
+  await addNote(`${long}\nSecond line.`, true, two);
+  return facts;
 }
 
 /**
