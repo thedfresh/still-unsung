@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { versionVariantsAction, workPassagesAction } from "@/app/admin/picker-action";
-import type { EditPassage, EditVersionLyrics } from "@/lib/shows/edit-types";
+import type { EditVersionLyrics, EditWorkPassages } from "@/lib/shows/edit-types";
 
 /**
  * Read once for an ID, again when it changes: null while it is being read; `none` for no ID. A
@@ -24,11 +24,15 @@ function useReadFor<T>(id: number | null, read: (id: number) => Promise<{ ok: tr
   return found?.id === id ? found.data : null;
 }
 
-const NO_PASSAGES: EditPassage[] = [];
+const NO_PASSAGES: EditWorkPassages = { passages: [], motifs: [] };
 const readPassages = (workId: number) => workPassagesAction({ workId });
 
-/** The passages of the row's work (HSA-353, HSA-372), read when the work changes. Null while they are being read; none for a row with no work. */
-export const useWorkPassages = (workId: number | null): EditPassage[] | null => useReadFor(workId, readPassages, NO_PASSAGES);
+/**
+ * The passages of the row's work and its motifs' labels (HSA-353, HSA-372, HSA-394), read when the
+ * work changes, so a work picked in this session counts too. Null while they are being read; none
+ * for a row with no work.
+ */
+export const useWorkPassages = (workId: number | null): EditWorkPassages | null => useReadFor(workId, readPassages, NO_PASSAGES);
 
 const NO_VERSION: EditVersionLyrics = { variants: [], places: [] };
 const readVersion = (versionId: number) => versionVariantsAction({ versionId });

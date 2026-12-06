@@ -68,3 +68,8 @@ export async function rowFactsOf(db: Prisma.TransactionClient, segmentIds: reado
 export async function rowLinesOf(db: Prisma.TransactionClient, segmentIds: readonly number[], kind: RowLineKind): Promise<string[]> {
   return (await rowFactsOf(db, segmentIds)).map((facts) => rowLine(facts, kind));
 }
+
+/** Each segment's row line by place ("1981-03-14 · Test Band · set 1, row 2"), by segment ID. */
+export async function placeLinesOf(db: Prisma.TransactionClient, segmentIds: readonly number[]): Promise<Map<number, string>> {
+  return new Map((await rowFactsOf(db, segmentIds)).map((facts) => [facts.segmentId, rowLine(facts, "place")]));
+}

@@ -16,6 +16,9 @@ const RENDITION_FIELDS = {
   originCertainty: true,
 } as const;
 
+/** The columns of a passage covered that the editor and the agent both read, with the passage's label (HSA-394: one select). */
+const PORTION_FIELDS = { id: true, rev: true, position: true, passageId: true, passage: { select: { label: true } } } as const;
+
 /** The columns of a segment that the show editor reads: one query for every segment of the show. */
 export const SEGMENT_SELECT = {
   id: true,
@@ -47,7 +50,7 @@ export const SEGMENT_SELECT = {
   transcribedBy: { select: { id: true, name: true } },
   wordsPublic: true,
   // HSA-372: the lyric records the opened row edits, each with its own page text and public mark.
-  portion: { orderBy: { position: "asc" }, select: { id: true, rev: true, position: true, passageId: true, passage: { select: { label: true } }, entity: { select: PANEL_ENTITY_SELECT } } },
+  portion: { orderBy: { position: "asc" }, select: { ...PORTION_FIELDS, entity: { select: PANEL_ENTITY_SELECT } } },
   renditions: {
     orderBy: { id: "asc" },
     select: {
@@ -184,7 +187,7 @@ function detailsOf(row: SegmentRow): EditSegmentDetails {
  */
 export const LYRIC_RECORDS_SELECT = {
   id: true,
-  portion: { orderBy: { position: "asc" }, select: { id: true, rev: true, position: true, passageId: true, passage: { select: { label: true } } } },
+  portion: { orderBy: SEGMENT_SELECT.portion.orderBy, select: PORTION_FIELDS },
   renditions: { orderBy: { id: "asc" }, select: { ...RENDITION_FIELDS, passage: { select: { label: true } } } },
   variants: SEGMENT_SELECT.variants,
 } as const;

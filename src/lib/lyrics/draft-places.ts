@@ -1,5 +1,6 @@
 import { passageInUseHead, passageInUseWords, passageRecordName } from "@/lib/data/wording/passages";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
+import { moveItem } from "@/lib/order/move-item";
 import type { LyricsDoc, PassageDraft, PassageRole, PlaceDraft, StoredPassage, VariantDraft, VersionDraft } from "./draft";
 import { proposeLabels, type Relabel } from "./labels";
 
@@ -56,13 +57,7 @@ export function movePlace(doc: LyricsDoc, versionKey: string, key: string, step:
 
 /** Move a place to the index `to` (a drag). */
 export function movePlaceTo(doc: LyricsDoc, versionKey: string, key: string, to: number): LyricsDoc {
-  return patchPlaces(doc, versionKey, (places) => {
-    const moving = places.find((place) => place.key === key);
-    if (!moving) return places;
-    const rest = places.filter((place) => place !== moving);
-    const at = Math.max(0, Math.min(to, rest.length));
-    return [...rest.slice(0, at), moving, ...rest.slice(at)];
-  });
+  return patchPlaces(doc, versionKey, (places) => moveItem(places, places.findIndex((place) => place.key === key), to));
 }
 
 /** The lines of a place's words. */

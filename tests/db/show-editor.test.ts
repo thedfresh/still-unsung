@@ -790,7 +790,7 @@ describe("words and notes (HSA-372)", () => {
 
     const base = await open();
     let work = fillFromVersion(tickVariant(base, row.key, version.variants[0], true), row.key, version.places);
-    work = addNewPassage(work, row.key, "VERSE", await workPassages(workId));
+    work = addNewPassage(work, row.key, "VERSE", (await workPassages(workId)).passages);
     work = addRendition(work, row.key);
     const secondChorus = liveEntries(work.sets[0].segments[0])[3].key;
     const rendition = lyricsOf(work.sets[0].segments[0]).renditions[0].key;

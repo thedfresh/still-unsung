@@ -1,4 +1,4 @@
-import { rowFactsOf, rowLine, rowLinesOf } from "../labels/row-line.ts";
+import { placeLinesOf, rowLinesOf } from "../labels/row-line.ts";
 import { passageUses } from "../lyrics/uses.ts";
 import { passageInUseHead, passageLabelClashWords, variantInUseHead, versionInUseWords } from "../wording/passages.ts";
 import type { Written } from "./save-scope.ts";
@@ -15,11 +15,6 @@ import { idsIn, type Check, type RuleDb, type Scope, type Violation } from "./ty
 function anyOf(scope: Scope, conditions: Array<[field: string, ids: number[] | "all"]>): Record<string, unknown> {
   if (scope === "all") return {};
   return { OR: conditions.map(([field, ids]) => (ids === "all" ? {} : { [field]: { in: ids } })) };
-}
-
-/** Each segment's row line ("1981-03-14 · Test Band · set 1, row 2"), by segment ID. */
-async function placeLines(db: RuleDb, segmentIds: readonly number[]): Promise<Map<number, string>> {
-  return new Map((await rowFactsOf(db, segmentIds)).map((facts) => [facts.segmentId, rowLine(facts, "place")]));
 }
 
 /** What rule 28 reads of a segment: its words version and its ticks (the tick's ID, its variant). */
@@ -48,7 +43,7 @@ export const variantTicks: Check = async (db, scope) => {
   }
   const broken = segments.flatMap((s) => s.variants.filter((tick) => tick.variant.versionId !== s.wordsVersionId).map((tick) => ({ s, tick })));
   if (broken.length === 0) return [];
-  const lines = await placeLines(db, broken.map(({ s }) => s.id));
+  const lines = await placeLinesOf(db, broken.map(({ s }) => s.id));
   // One violation per tick, on the tick's own record: an undo that restores the segment must not hide a tick added later.
   return broken.map(({ s, tick }): Violation => {
     const why = s.wordsVersionId === null ? "its words version is not determined, so it ticks no variant" : "a row ticks only variants of its own words version";
@@ -81,7 +76,7 @@ export const renditionDescription: Check = async (db, scope) => {
   });
   const blank = renditions.filter((rendition) => (rendition.description ?? "").trim() === "");
   if (blank.length === 0) return [];
-  const lines = await placeLines(db, blank.map((rendition) => rendition.segmentId));
+  const lines = await placeLinesOf(db, blank.map((rendition) => rendition.segmentId));
   return blank.map((rendition) => ({
     rule: 30,
     record: `Rendition ${rendition.id}`,
