@@ -200,7 +200,7 @@ export interface ShowProposal {
   records: ProposedRecord[];
 }
 
-/** The most open proposals that the show editor reads: an agent holds at most 20 open previews. */
+/** The most proposals on one show that the editor rebuilds, oldest first. */
 const PROPOSAL_LIMIT = 20;
 
 const PARENT_FIELDS = ["showId", "setId", "segmentId", "entityId", "fromId", "sortKey"] as const;
@@ -216,40 +216,53 @@ function proposedRecord(item: PreviewItem): ProposedRecord {
 }
 
 /**
- * The shows a stored plan names, for a plan that cannot be rebuilt now: each edit's record and
- * the parent its fields name. A row or a set climbs to its show by its own ID.
+ * The stored plans that name one show, for open previews that are not rebuilt yet: each edit's
+ * record and the parent its fields name. A row or a set climbs to its show by its own ID. One
+ * batched lookup serves all plans, so the cost does not grow with their number.
  */
-async function planShowIds(plan: unknown): Promise<Set<number>> {
-  const edits = Array.isArray(plan) ? (plan as Array<{ type?: unknown; id?: unknown; fields?: unknown }>) : [];
-  const items = edits.flatMap((edit, index) => {
-    if (typeof edit?.type !== "string" || !isKnownType(edit.type)) return [];
-    const id = typeof edit.id === "number" ? edit.id : 0;
-    const fields = edit.fields && typeof edit.fields === "object" ? (edit.fields as Row) : {};
-    const own = edit.type === "Segment" ? { segmentId: id } : edit.type === "Set" ? { setId: id } : {};
-    return [{ changesetId: index, tableName: modelInfo(edit.type).table, recordId: id, before: null, after: { ...fields, ...own, id } }];
+async function planIdsOnShow(rows: Array<{ id: number; plan: unknown }>, showId: number): Promise<Set<number>> {
+  const items = rows.flatMap((row) => {
+    const edits = Array.isArray(row.plan) ? (row.plan as Array<{ type?: unknown; id?: unknown; fields?: unknown }>) : [];
+    return edits.flatMap((edit) => {
+      if (typeof edit?.type !== "string" || !isKnownType(edit.type)) return [];
+      const id = typeof edit.id === "number" ? edit.id : 0;
+      const fields = edit.fields && typeof edit.fields === "object" ? (edit.fields as Row) : {};
+      const own = edit.type === "Segment" ? { segmentId: id } : edit.type === "Set" ? { setId: id } : {};
+      return [{ changesetId: row.id, tableName: modelInfo(edit.type).table, recordId: id, before: null, after: { ...fields, ...own, id } }];
+    });
   });
   const links = await findShowLinks(items);
-  return new Set([...links.values()].flatMap((list) => list.map((link) => link.id)));
+  return new Set([...links].filter(([, list]) => list.some((link) => link.id === showId)).map(([changesetId]) => changesetId));
+}
+
+/**
+ * Whether an open agent preview names this show in its stored plan. The editor's Apply and
+ * Discard ask this first: a changeset of another path or another show is refused.
+ */
+export async function proposalNamesShow(changesetId: number, showId: number): Promise<boolean> {
+  const row = await getPrisma().changeset.findFirst({ where: { id: changesetId, path: "MCP" }, select: { id: true, plan: true } });
+  return row !== null && (await planIdsOnShow([row], showId)).has(row.id);
 }
 
 /**
  * The open proposals of agents that touch one show, oldest first (HSA-232): the show editor's
- * notice, drawer and marks. Each is rebuilt as its pending page rebuilds it, so the editor and
- * that page read the same cards. Nothing is written.
+ * notice, drawer and marks. One batched lookup over the stored plans finds the previews that name
+ * this show; only those are rebuilt (at most PROPOSAL_LIMIT), as the pending page rebuilds them,
+ * so the editor and that page read the same cards. With none, no trial run happens. Nothing is written.
  */
 export async function openProposalsForShow(showId: number): Promise<ShowProposal[]> {
-  const rows = await getPrisma().changeset.findMany({
+  const all = await getPrisma().changeset.findMany({
     where: { ...openPreviewWhere(), path: "MCP" },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    take: PROPOSAL_LIMIT,
     include: { user: { select: { email: true, role: true } }, ...EVIDENCE_INCLUDE },
   });
+  const named = await planIdsOnShow(all, showId);
+  const rows = all.filter((row) => named.has(row.id)).slice(0, PROPOSAL_LIMIT);
   const out: ShowProposal[] = [];
   for (const row of rows) {
     const rebuilt = await rebuildItems(row.plan, { id: row.userId, role: row.user.role });
     const items = rebuilt.items ? await withShowIds(rebuilt.items) : null;
-    const here = items ? items.some((item) => item.showId === showId) : (await planShowIds(row.plan)).has(showId);
-    if (!here) continue;
+    if (items && !items.some((item) => item.showId === showId)) continue;
     out.push({ ...previewFacts(row, items ? buildReadout(items) : null, rebuilt.warnings), records: (items ?? []).map(proposedRecord) });
   }
   return out;
