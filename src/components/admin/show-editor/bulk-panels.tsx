@@ -1,11 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { HINT_CLASS, LABEL_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { newPersonNamed } from "@/lib/people/new-person";
 import { citable, citeEach } from "@/lib/shows/draft-panels";
 import { inheritedAt } from "@/lib/shows/draft-inherited";
-import { absentAtAll, addGuestToAll, entryOfPerson, isAbsentAt, newPeopleInDraft, peopleAt, toggleAbsentAll } from "@/lib/shows/draft-lineup";
+import { absentAtAll, addGuestToAll, addGuestToSet, entryOfPerson, guestsOn, isAbsentAt, levelsAbsent, levelsWith, newPeopleInDraft, peopleAt, removePersonFromAll, rowEntriesOf, toggleAbsentAll, wholeSetOf } from "@/lib/shows/draft-lineup";
 import { headsOf } from "@/lib/shows/draft-moves";
 import { rowState } from "@/lib/shows/setlist-row";
 import { BulkCiteForm, FlowPanel } from "./cite";
@@ -16,22 +17,47 @@ import { plural, useRowTools } from "./row-tools";
  * "Lineup…" on the ticked rows (HSA-359): the row lineup controls, applied to every ticked row in
  * one step. A person the rows inherit can be marked not on these songs, or back; a person can be
  * added as a guest of every ticked row. A blank row is left: it saves no lineup.
+ * HSA-235: a guest of the ticked rows can be taken off them all; the add counts the rows that list
+ * the person already; when the ticked rows are every row of a set, the add offers one entry for
+ * the set instead.
  */
 export function BulkLineup({ keys, onClose }: { keys: readonly string[]; onClose: () => void }) {
   const { doc, lineupBands, pending, fail } = useEditor();
   const { bulk } = useRowTools();
+  const [heldRaw, setHeld] = useState<{ person: { id: number; label: string }; defaults: number[]; keys: string } | null>(null);
+  // A held choice belongs to the ticks it was made for: other ticks drop it.
+  const tickKey = keys.join(",");
+  const held = heldRaw && heldRaw.keys === tickKey ? heldRaw : null;
   const heads = headsOf(doc, keys).filter(({ segment }) => rowState(segment) !== "blank");
   const levels = heads.map(({ segment }) => segment.key);
   const people = new Map<number, string>();
+  const brought = new Map<string, Set<number>>();
   for (const { set, segment } of heads) {
-    const brought = inheritedAt(doc, lineupBands, set.key).map((p) => ({ id: p.personId, name: p.name }));
-    for (const person of peopleAt(doc, segment.key, brought)) if (!people.has(person.id)) people.set(person.id, person.name);
+    const inherited = inheritedAt(doc, lineupBands, set.key).map((p) => ({ id: p.personId, name: p.name }));
+    brought.set(segment.key, new Set(inherited.map((p) => p.id)));
+    for (const person of peopleAt(doc, segment.key, inherited)) if (!people.has(person.id)) people.set(person.id, person.name);
   }
+  const guests = guestsOn(doc, levels, brought);
+  const whole = wholeSetOf(doc, levels);
   const rows = plural(levels.length, "row", "rows");
-  const addGuest = (person: { id: number; label: string }, defaults: number[]) => {
-    if (levels.every((level) => entryOfPerson(doc, level, person.id))) return fail(`${person.label} is already in the lineup of every ticked row.`);
-    bulk(`Added ${person.label} to ${rows}.`, (d) => addGuestToAll(d, levels, person, defaults));
+  const addToRows = (person: { id: number; label: string }, defaults: number[]) => {
+    setHeld(null);
+    const have = levelsWith(doc, levels, person.id);
+    const away = levelsAbsent(doc, levels, person.id);
+    if (have + away === levels.length) return fail(`${person.label} is already in the lineup of, or marked not on, every ticked row.`);
+    const skipped = `${have > 0 ? `; already on ${have} of ${rows}` : ""}${away > 0 ? `; marked not on ${away} of ${rows}` : ""}`;
+    bulk(`Added ${person.label} to ${plural(levels.length - have - away, "row", "rows")}${skipped}.`, (d) => addGuestToAll(d, levels, person, defaults));
   };
+  const addToSet = (set: { key: string; number: number }, person: { id: number; label: string }, defaults: number[]) => {
+    setHeld(null);
+    if (entryOfPerson(doc, set.key, person.id)) return fail(`${person.label} is already in the lineup of set ${set.number}.`);
+    const { plain, own } = rowEntriesOf(doc, levels, person.id, defaults);
+    const took = plain.length > 0 ? `; took off their ${plural(plain.length, "row entry", "row entries")}` : "";
+    const kept = own.length > 0 ? `${plain.length > 0 ? ", " : "; "}kept ${own.length} with its own facts (instruments, sings or how sure)` : "";
+    bulk(`Added ${person.label} to set ${set.number}${took}${kept}.`, (d) => addGuestToSet(d, set.key, levels, person, defaults));
+  };
+  // Every row of a set is ticked: the pick waits for a choice between the set and each row.
+  const pick = (person: { id: number; label: string }, defaults: number[]) => (whole ? setHeld({ person, defaults, keys: tickKey }) : addToRows(person, defaults));
   const label = `Lineup of the ${rows} ticked`;
   return (
     <FlowPanel label={label} close={`Close: ${label.toLowerCase()}`} onClose={onClose}>
@@ -57,7 +83,24 @@ export function BulkLineup({ keys, onClose }: { keys: readonly string[]; onClose
           })}
         </ul>
       )}
+      {guests.length > 0 ? (
+        <>
+          <h4 className={LABEL_CLASS}>Guests on the ticked rows</h4>
+          <ul className="flex flex-col gap-1">
+            {guests.map((guest) => (
+              <li key={guest.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small">
+                <span className="font-semibold">{guest.name}</span>
+                {guest.rows < levels.length ? <span>on {guest.rows} of the {rows}</span> : null}
+                <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => bulk(`Removed ${guest.name} from ${plural(guest.rows, "row", "rows")}.`, (d) => removePersonFromAll(d, levels, guest.id, brought))}>
+                  {`Remove from the ticked rows: ${guest.name}`}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
       <h4 className={LABEL_CLASS}>Also on the ticked rows</h4>
+      {whole ? <p className={HINT_CLASS}>These are all the rows of set {whole.number}. A person on every song of the set can be one entry for the set instead.</p> : null}
       <RecordPicker
         kind="person"
         label="Person to add to the ticked rows"
@@ -65,12 +108,26 @@ export function BulkLineup({ keys, onClose }: { keys: readonly string[]; onClose
         emptyText="Nobody picked yet"
         compact="inline"
         onChange={(choice) => {
-          if (choice && levels.length > 0) addGuest({ id: choice.id, label: choice.label }, choice.instrumentIds ?? []);
+          if (choice && levels.length > 0) pick({ id: choice.id, label: choice.label }, choice.instrumentIds ?? []);
         }}
         onNew={(name) => {
-          if (levels.length > 0) addGuest(newPersonNamed(name, newPeopleInDraft(doc)), []);
+          if (levels.length > 0) pick(newPersonNamed(name, newPeopleInDraft(doc)), []);
         }}
       />
+      {held && whole ? (
+        <div role="group" aria-label={`Where to add ${held.person.label}`} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small">
+          <span>Add {held.person.label} to:</span>
+          <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => addToSet(whole, held.person, held.defaults)}>
+            {`The whole set ${whole.number} (one entry)`}
+          </button>
+          <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => addToRows(held.person, held.defaults)}>
+            {`Each of the ${rows} (one entry per row)`}
+          </button>
+          <button type="button" className={TEXT_BUTTON_CLASS} onClick={() => setHeld(null)}>
+            Cancel
+          </button>
+        </div>
+      ) : null}
     </FlowPanel>
   );
 }

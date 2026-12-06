@@ -1,7 +1,7 @@
 import { entryCreateEdits, entryUpdateEdits } from "@/lib/records/lineup-entry-edits";
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
 import { isNewPerson, newPeopleOf, newPersonChangeKey, personValue, type PersonPick } from "@/lib/people/new-person";
-import { newKey, numberSegments, type Change, type DraftDoc, type DraftSegment } from "./draft";
+import { newKey, numberSegments, type Change, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
 import { rowRemoval } from "./draft-panels";
 import type { SegmentPlace } from "./draft-vocals";
 import { diffLines, word, yesNo } from "@/lib/changes/draft-change";
@@ -192,6 +192,91 @@ export function setAbsent(doc: DraftDoc, level: LineupLevel, person: { id: numbe
 /** Add a guest to each of these levels in one step. A level that already lists the person is left. */
 export function addGuestToAll(doc: DraftDoc, levels: readonly LineupLevel[], person: { id: number; label: string }, defaults: number[]): DraftDoc {
   return levels.reduce((d, level) => (entryOfPerson(d, level, person.id) ? d : addGuest(d, level, person, defaults)), doc);
+}
+
+// --- Ticked rows, the rest (HSA-235) ---
+
+/** How many of these levels list the person as there already. An absent mark is not counted here (`levelsAbsent`). */
+export const levelsWith = (doc: DraftDoc, levels: readonly LineupLevel[], personId: number): number => levels.filter((level) => entryOfPerson(doc, level, personId)?.absent === false).length;
+
+/** How many of these levels mark the person as not there. `addGuestToAll` leaves those levels as they are too. */
+export const levelsAbsent = (doc: DraftDoc, levels: readonly LineupLevel[], personId: number): number => levels.filter((level) => isAbsentAt(doc, level, personId)).length;
+
+/**
+ * The person's present entries on these rows, told apart: those that say nothing beyond a
+ * set-level entry (no instruments of their own, no sings, no how sure, no counts-as, no page
+ * text), and those with facts of their own. `defaults` are the instruments a set entry would copy.
+ */
+export function rowEntriesOf(doc: DraftDoc, levels: readonly LineupLevel[], personId: number, defaults: number[]): { plain: LineupLevel[]; own: LineupLevel[] } {
+  const out: { plain: LineupLevel[]; own: LineupLevel[] } = { plain: [], own: [] };
+  for (const level of levels) {
+    const entry = entryOfPerson(doc, level, personId);
+    if (!entry || entry.absent) continue;
+    const nothing = !entry.sings && entry.certainty === "CONFIRMED" && (entry.memberOverride ?? null) === null && !entry.pageText && (entry.follows === true || entry.instruments.length === 0 || sameIds(entry.instruments, defaults));
+    (nothing ? out.plain : out.own).push(level);
+  }
+  return out;
+}
+
+/**
+ * Add the person to a whole set as one set-level entry. In the same step, the person's row
+ * entries on `levels` that say nothing beyond it go (`rowEntriesOf`); a row entry with facts of
+ * its own stays.
+ */
+export function addGuestToSet(doc: DraftDoc, setKey: LineupLevel, levels: readonly LineupLevel[], person: { id: number; label: string }, defaults: number[]): DraftDoc {
+  const { plain } = rowEntriesOf(doc, levels, person.id, defaults);
+  const cleared = plain.reduce((d, level) => {
+    const entry = entryOfPerson(d, level, person.id);
+    return entry ? removeEntry(d, level, entry.key) : d;
+  }, doc);
+  return addGuest(cleared, setKey, person, defaults);
+}
+
+/**
+ * The guests of these rows: each person with a present entry of their own on at least one row
+ * who is not brought to that row (by the band or the set). Each person once, in the order found,
+ * with the number of rows that list them.
+ */
+export function guestsOn(doc: DraftDoc, levels: readonly LineupLevel[], brought: ReadonlyMap<LineupLevel, ReadonlySet<number>>): Array<{ id: number; name: string; rows: number }> {
+  const found = new Map<number, { id: number; name: string; rows: number }>();
+  for (const level of levels) {
+    for (const entry of entriesAt(doc, level)) {
+      if (entry.removed || entry.absent || brought.get(level)?.has(entry.personId)) continue;
+      const seen = found.get(entry.personId);
+      if (seen) seen.rows += 1;
+      else found.set(entry.personId, { id: entry.personId, name: entry.personLabel, rows: 1 });
+    }
+  }
+  return [...found.values()];
+}
+
+/**
+ * Take a person off each of these levels in one step: their present entry at each level goes,
+ * through `removeEntry` (a new entry is dropped, a stored one is marked removed until the save).
+ * An absent mark stays. A level with no present entry of the person is left. A level whose
+ * `brought` set holds the person is left too: the set or show brings them there, so `guestsOn`
+ * did not count it, and the message does not count it.
+ */
+export function removePersonFromAll(doc: DraftDoc, levels: readonly LineupLevel[], personId: number, brought: ReadonlyMap<LineupLevel, ReadonlySet<number>> = new Map()): DraftDoc {
+  return levels.reduce((d, level) => {
+    if (brought.get(level)?.has(personId)) return d;
+    const entry = entryOfPerson(d, level, personId);
+    return entry && !entry.absent ? removeEntry(d, level, entry.key) : d;
+  }, doc);
+}
+
+/**
+ * The set whose every row that can hold a lineup (not deleted, not blank) is one of these rows,
+ * when all of these rows are in that one set. Then one set-level entry can stand for them all.
+ */
+export function wholeSetOf(doc: DraftDoc, keys: readonly string[]): { key: string; number: number } | null {
+  const wanted = new Set(keys);
+  const shown = doc.sets.filter((set) => !set.removed);
+  const rowsOf = (set: DraftSet) => set.segments.filter((segment) => !segment.removed && rowState(segment) !== "blank");
+  const sets = shown.filter((set) => rowsOf(set).some((segment) => wanted.has(segment.key)));
+  if (sets.length !== 1) return null;
+  const [set] = sets;
+  return rowsOf(set).every((segment) => wanted.has(segment.key)) ? { key: set.key, number: shown.indexOf(set) + 1 } : null;
 }
 
 /** True when the draft marks the person absent at every one of these levels. */

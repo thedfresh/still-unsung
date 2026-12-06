@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CitedBy } from "@/lib/citations/cite";
 import { draftOfData, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
-import { absentAtAll, addGuestToAll, entryOfPerson, isAbsentAt, toggleAbsentAll } from "./draft-lineup";
+import { patchEntry, absentAtAll, addGuest, addGuestToAll, addGuestToSet, levelsAbsent, rowEntriesOf, entryOfPerson, guestsOn, isAbsentAt, levelsWith, removePersonFromAll, toggleAbsentAll, wholeSetOf } from "./draft-lineup";
 import { joinRun, moveTogether, removeRows, splitRun, ticksTogether } from "./draft-moves";
 import { citable, citeEach } from "./draft-panels";
 import { addBlankRow } from "./draft-rows";
@@ -124,6 +124,107 @@ describe("the lineup of every ticked row in one step", () => {
     const back = toggleAbsentAll(absent, three, member);
     expect(three.some((key) => isAbsentAt(back, key, 11))).toBe(false);
     expect(build(base, back)).toEqual([]);
+  });
+});
+
+describe("the rest of the ticked rows' lineup (HSA-235)", () => {
+  const guest = { id: 12, label: "Test Guest" };
+  const other = { id: 13, label: "Other Guest" };
+  const none = new Map<string, Set<number>>();
+
+  it("counts the ticked rows that list the person already, and the add leaves those", () => {
+    const partly = addGuestToAll(doc(), ["seg-32"], guest, [1]);
+    expect(levelsWith(partly, three, 12)).toBe(1);
+    const base = doc();
+    const work = addGuestToAll(partly, three, guest, [1]);
+    expect(levelsWith(work, three, 12)).toBe(3);
+    expect(build(base, work).filter((c) => c.kind === "new")).toHaveLength(3);
+  });
+
+  it("counts an absent mark apart from a present entry, and the add leaves both", () => {
+    const marked = toggleAbsentAll(doc(), ["seg-31"], guest);
+    const work = addGuestToAll(addGuestToAll(marked, ["seg-32"], guest, []), three, guest, []);
+    expect(levelsWith(marked, three, 12)).toBe(0);
+    expect(levelsAbsent(marked, three, 12)).toBe(1);
+    expect(levelsWith(work, three, 12)).toBe(2);
+    expect(levelsAbsent(work, three, 12)).toBe(1);
+    expect(isAbsentAt(work, "seg-31", 12)).toBe(true);
+  });
+
+  it("lists the guests of the ticked rows once each, with how many rows list them; a brought member is no guest", () => {
+    const work = addGuestToAll(addGuestToAll(doc(), three, guest, []), ["seg-31"], other, []);
+    const withMember = addGuestToAll(work, ["seg-31"], { id: 11, label: "Band Member" }, []);
+    const brought = new Map(three.map((key) => [key, new Set([11])]));
+    expect(guestsOn(withMember, three, brought)).toEqual([
+      { id: 12, name: "Test Guest", rows: 3 },
+      { id: 13, name: "Other Guest", rows: 1 },
+    ]);
+    expect(guestsOn(withMember, three, none).map((g) => g.id)).toEqual([12, 13, 11]);
+    // An absent mark is no guest.
+    expect(guestsOn(toggleAbsentAll(doc(), three, { id: 11, label: "Band Member" }), three, none)).toEqual([]);
+  });
+
+  it("removes a person from every ticked row in one step: a new entry is dropped, a stored one saves as a delete", () => {
+    const base = doc();
+    const work = addGuestToAll(base, three, guest, []);
+    expect(build(base, removePersonFromAll(work, three, 12))).toEqual([]);
+    // A stored entry on one row: it stays in the draft, marked removed, and the save deletes it.
+    const stored: DraftDoc = { ...base, sets: base.sets.map((set) => ({ ...set, segments: set.segments.map((s) => (s.key === "seg-32" ? { ...s, lineup: [{ key: "lu-90", id: 90, rev: 2, personId: 12, personLabel: "Test Guest", absent: false, sings: false, certainty: "CONFIRMED", instruments: [], stored: [], removed: false }] } : s)) })) };
+    const removed = removePersonFromAll(addGuestToAll(stored, three, guest, []), three, 12);
+    expect(three.map((key) => entryOfPerson(removed, key, 12))).toEqual([undefined, undefined, undefined]);
+    expect(build(stored, removed).map((c) => [c.kind, c.edits])).toEqual([["removed", [{ op: "delete", type: "LineupEntry", id: 90, rev: 2, withParts: true }]]]);
+    // Another guest, and an absent mark of the same person, stay.
+    const mixed = toggleAbsentAll(addGuestToAll(work, ["seg-31"], other, []), ["seg-34"], guest);
+    const left = removePersonFromAll(mixed, [...three, "seg-34"], 12);
+    expect(entryOfPerson(left, "seg-31", 13)).toBeDefined();
+    expect(isAbsentAt(left, "seg-34", 12)).toBe(true);
+  });
+
+  it("removes only from the rows that guestsOn counted: a row whose set brings the person is left (two sets)", () => {
+    const one = doc();
+    const second = { ...one.sets[0], key: "set-21", id: 21, segments: [{ ...one.sets[0].segments[0], key: "seg-40", id: 40, lineup: [] }] };
+    const base: DraftDoc = { ...one, sets: [one.sets[0], second] };
+    const ticked = ["seg-30", "seg-31", "seg-40"];
+    const work = addGuestToAll(base, ticked, guest, []);
+    // The second set brings the person, so its row is no guest row.
+    const brought = new Map<string, Set<number>>([["seg-40", new Set([12])]]);
+    expect(guestsOn(work, ticked, brought)).toEqual([{ id: 12, name: "Test Guest", rows: 2 }]);
+    const left = removePersonFromAll(work, ticked, 12, brought);
+    expect(entryOfPerson(left, "seg-30", 12)).toBeUndefined();
+    expect(entryOfPerson(left, "seg-31", 12)).toBeUndefined();
+    expect(entryOfPerson(left, "seg-40", 12)).toBeDefined();
+  });
+
+  it("finds the set when the ticked rows are all its rows, and none otherwise", () => {
+    const all = ids.map((id) => `seg-${id}`);
+    expect(wholeSetOf(doc(), all)).toEqual({ key: "set-20", number: 1 });
+    expect(wholeSetOf(doc(), three)).toBeNull();
+    // A deleted row and a blank row need no tick.
+    const gone = addBlankRow(removeRows(doc(), ["seg-30"]), "set-20", { kind: "end" });
+    expect(wholeSetOf(gone, all.slice(1))).toEqual({ key: "set-20", number: 1 });
+    expect(wholeSetOf(doc(), [])).toBeNull();
+  });
+
+  it("adds the person to the whole set as one set-level entry", () => {
+    const base = doc();
+    const work = addGuest(base, "set-20", guest, [1]);
+    expect(build(base, work).filter((c) => c.kind === "new").map((c) => c.title)).toEqual(["Also at set 1: Test Guest"]);
+  });
+
+  it("adds to the whole set and takes off the row entries that say nothing beyond it", () => {
+    const all = ids.map((id) => `seg-${id}`);
+    const base = doc();
+    // Plain entries on all four rows, and one row with its own instrument.
+    const rows = addGuestToAll(base, all, guest, [1]);
+    const own = patchEntry(rows, "seg-32", entryOfPerson(rows, "seg-32", 12)!.key, { instruments: [{ instrumentId: 2, id: null }], follows: false });
+    expect(rowEntriesOf(own, all, 12, [1])).toEqual({ plain: ["seg-30", "seg-31", "seg-33", "seg-34"], own: ["seg-32"] });
+    const work = addGuestToSet(own, "set-20", all, guest, [1]);
+    expect(entryOfPerson(work, "set-20", 12)).toBeDefined();
+    expect(all.map((key) => entryOfPerson(work, key, 12) !== undefined)).toEqual([false, false, true, false, false]);
+    // All plain: only the set entry is left, so the save is one entry.
+    const plainWork = addGuestToSet(rows, "set-20", all, guest, [1]);
+    expect(all.some((key) => entryOfPerson(plainWork, key, 12))).toBe(false);
+    expect(build(base, plainWork).filter((c) => c.kind === "new").map((c) => c.title)).toEqual(["Also at set 1: Test Guest"]);
   });
 });
 
