@@ -94,7 +94,8 @@ export function rebaseAfterSave(
         return act === e.act ? e : { ...e, act };
       }),
     sets: work.sets.filter((set) => !gone.has(set.key)).map((set) => {
-      const segments = set.segments.filter((g) => !gone.has(g.key)).map((g) => {
+      // A deleted new row has nothing to save: its strip goes with the save (HSA-356).
+      const segments = set.segments.filter((g) => !gone.has(g.key) && !(g.removed && g.id === null)).map((g) => {
         const s = ticked.has(g.key) ? storedSegments.get(remap(g.key)!) : undefined;
         // A new work saved with its segment: the segment now points at the stored work.
         const made = s && g.newWork ? { newWork: false, workLabel: s.workLabel, values: { ...g.values, workId: s.values.workId } } : {};

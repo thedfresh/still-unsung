@@ -93,7 +93,7 @@ export function RowTail({ segment, setKey, name, onDetails, onCite }: { segment:
       <button type="button" className={ROW_CONTROL} disabled={pending || !canStep(doc, segment.key, 1)} aria-label={`Move down ${name}`} onClick={() => step(1)}>
         <span aria-hidden="true">↓</span>
       </button>
-      <button type="button" className={ROW_CONTROL} disabled={pending} aria-label={`Delete ${name}`} onClick={() => tools.remove([segment.key], segment.key)}>
+      <button type="button" className={ROW_CONTROL} disabled={pending} aria-label={`Delete ${name}`} onClick={() => tools.remove([segment.key])}>
         <span aria-hidden="true">×</span>
       </button>
       <MoreMenu name={name} items={items} disabled={pending} />
