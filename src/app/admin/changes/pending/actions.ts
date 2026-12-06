@@ -40,23 +40,20 @@ export async function applyPendingPreviewAction(_previous: ApplyState, formData:
 
 const proposalInput = z.object({ changesetId: idSchema, showId: idSchema });
 
-const applyOnShow = defineAction({
-  input: proposalInput,
-  roles: ["ADMIN"],
-  run: async (value, user) => {
-    await requireProposalOnShow(value.changesetId, value.showId);
-    return applyPendingPreview(value.changesetId, async () => user);
-  },
-});
+/** An action on an agent's proposal from the show editor: refused unless it is an agent's proposal that names the show. */
+const onShow = <T,>(act: (changesetId: number, user: Parameters<Parameters<typeof defineAction>[0]["run"]>[1]) => Promise<T>) =>
+  defineAction({
+    input: proposalInput,
+    roles: ["ADMIN"],
+    run: async (value, user) => {
+      await requireProposalOnShow(value.changesetId, value.showId);
+      return act(value.changesetId, user);
+    },
+  });
 
-const discardOnShow = defineAction({
-  input: proposalInput,
-  roles: ["ADMIN"],
-  run: async (value, user) => {
-    await requireProposalOnShow(value.changesetId, value.showId);
-    return discardPreview(user, value.changesetId);
-  },
-});
+const applyOnShow = onShow((changesetId, user) => applyPendingPreview(changesetId, async () => user));
+
+const discardOnShow = onShow((changesetId, user) => discardPreview(user, changesetId));
 
 /**
  * HSA-232: apply an agent's proposal from the show editor's drawer. The same apply as the
