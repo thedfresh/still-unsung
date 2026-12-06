@@ -119,48 +119,51 @@ export function SelectionBar() {
     { label: "A new set", onSelect: () => update((d) => moveToNewSet(d, keys, nextSetTypeId(setTypes, liveSets(d).at(-1)?.setTypeId))) },
   ];
   return (
-    <div role="region" aria-label="Ticked rows" className={`${SECTION_CARD} sticky top-0 z-20 flex flex-wrap items-center gap-2`}>
-      <span className="font-semibold">{count} ticked</span>
-      <button type="button" disabled={pending} className={BUTTON} onClick={() => update((d) => stepRows(d, keys, -1))}>
-        Up
-      </button>
-      <button type="button" disabled={pending} className={BUTTON} onClick={() => update((d) => stepRows(d, keys, 1))}>
-        Down
-      </button>
-      {!together && selected.size > 1 ? (
-        <button type="button" disabled={pending} className={BUTTON} onClick={() => bulk(`Moved ${count} together.`, (d) => moveTogether(d, keys))}>
-          Move ticked together
+    <>
+      <div role="region" aria-label="Ticked rows" className={`${SECTION_CARD} sticky top-0 z-20 flex flex-wrap items-center gap-2`}>
+        <span className="font-semibold">{count} ticked</span>
+        <button type="button" disabled={pending} className={BUTTON} onClick={() => update((d) => stepRows(d, keys, -1))}>
+          Up
         </button>
-      ) : null}
-      <button
-        type="button"
-        disabled={pending || !together || selected.size < 2}
-        title={together ? undefined : "The ticked rows are not next to each other. Move them together first."}
-        className={BUTTON}
-        onClick={() => bulk(`Joined ${count} into a run.`, (d) => joinRun(d, keys))}
-      >
-        Join into a run
-      </button>
-      <button type="button" disabled={pending} className={BUTTON} onClick={() => bulk(`Split the run of ${count}.`, (d) => splitRun(d, keys))}>
-        Split run
-      </button>
-      <RowMenu label="Move to… the ticked rows" items={items} disabled={pending}>
-        Move to…
-      </RowMenu>
-      <button type="button" disabled={pending} aria-expanded={panel === "lineup"} className={BUTTON} onClick={() => toggle("lineup")}>
-        Lineup…
-      </button>
-      <button type="button" disabled={pending} aria-expanded={panel === "cite"} className={BUTTON} onClick={() => toggle("cite")}>
-        Cite ticked…
-      </button>
-      <button type="button" disabled={pending} className={BUTTON_CLASS.danger} onClick={() => remove(keys)}>
-        Delete
-      </button>
-      <button type="button" className={BUTTON} onClick={clear}>
-        Clear
-      </button>
+        <button type="button" disabled={pending} className={BUTTON} onClick={() => update((d) => stepRows(d, keys, 1))}>
+          Down
+        </button>
+        {!together && selected.size > 1 ? (
+          <button type="button" disabled={pending} className={BUTTON} onClick={() => bulk(`Moved ${count} together.`, (d) => moveTogether(d, keys))}>
+            Move ticked together
+          </button>
+        ) : null}
+        <button
+          type="button"
+          disabled={pending || !together || selected.size < 2}
+          title={together ? undefined : "The ticked rows are not next to each other. Move them together first."}
+          className={BUTTON}
+          onClick={() => bulk(`Joined ${count} into a run.`, (d) => joinRun(d, keys))}
+        >
+          Join into a run
+        </button>
+        <button type="button" disabled={pending} className={BUTTON} onClick={() => bulk(`Split the run of ${count}.`, (d) => splitRun(d, keys))}>
+          Split run
+        </button>
+        <RowMenu label="Move to… the ticked rows" items={items} disabled={pending}>
+          Move to…
+        </RowMenu>
+        <button type="button" disabled={pending} aria-expanded={panel === "lineup"} className={BUTTON} onClick={() => toggle("lineup")}>
+          Lineup…
+        </button>
+        <button type="button" disabled={pending} aria-expanded={panel === "cite"} className={BUTTON} onClick={() => toggle("cite")}>
+          Cite ticked…
+        </button>
+        <button type="button" disabled={pending} className={BUTTON_CLASS.danger} onClick={() => remove(keys)}>
+          Delete
+        </button>
+        <button type="button" className={BUTTON} onClick={clear}>
+          Clear
+        </button>
+      </div>
+      {/* The panels sit just under the bar, not in it: a tall one scrolls with the page and never covers the setlist. */}
       {panel === "lineup" ? <BulkLineup keys={keys} onClose={() => setPanel(null)} /> : null}
       {panel === "cite" ? <BulkCite keys={keys} onClose={() => setPanel(null)} /> : null}
-    </div>
+    </>
   );
 }

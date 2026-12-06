@@ -122,7 +122,7 @@ test.describe("the ticked rows' bar: runs, lineup and citations for all (HSA-359
     await page.getByRole("checkbox", { name: `Tick segment 1 ${kestrel}` }).check();
     const bar = page.getByRole("region", { name: "Ticked rows" });
     await bar.getByRole("button", { name: "Lineup…" }).click();
-    await expect(bar.getByRole("region", { name: "Lineup of the 1 row ticked" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Lineup of the 1 row ticked" })).toBeVisible();
     await bar.getByRole("button", { name: "Clear" }).click();
     await expect(bar).toHaveCount(0);
 
@@ -143,7 +143,7 @@ test.describe("the ticked rows' bar: runs, lineup and citations for all (HSA-359
 
     // Lineup…: the member the rows inherit, marked not on all three; then a guest on all three.
     await bar.getByRole("button", { name: "Lineup…" }).click();
-    const lineup = bar.getByRole("region", { name: "Lineup of the 3 rows ticked" });
+    const lineup = page.getByRole("region", { name: "Lineup of the 3 rows ticked" });
     await lineup.getByRole("button", { name: `Not on the ticked rows: ${seeded.memberName}` }).click();
     await expect(lineup.getByRole("button", { name: `Back on the ticked rows: ${seeded.memberName}` })).toHaveAttribute("aria-pressed", "true");
     await lineup.getByRole("button", { name: "Find person to add to the ticked rows" }).click();
@@ -156,7 +156,7 @@ test.describe("the ticked rows' bar: runs, lineup and citations for all (HSA-359
 
     // Cite ticked…: one citation of the whole row on each ticked row.
     await bar.getByRole("button", { name: "Cite ticked…" }).click();
-    const cite = bar.getByRole("region", { name: "Cite the 3 ticked rows" });
+    const cite = page.getByRole("region", { name: "Cite the 3 ticked rows" });
     await cite.getByRole("button", { name: "Find source" }).click();
     await cite.getByRole("textbox", { name: "Search source by name" }).fill(seeded.sourceTitle);
     await cite.getByRole("button", { name: "Search", exact: true }).click();
