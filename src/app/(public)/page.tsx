@@ -10,12 +10,12 @@ import { getPublicHome } from "@/lib/data/public/home";
 import { homeSearchExamples } from "@/lib/data/public/home-examples";
 import { listHref } from "@/lib/lists/address";
 import { PLAIN_SHOW_LIST, SHOWS_LIST, TODAY_TIME_ZONE_WORDS, monthDayText, monthDayWords, todayMonthDay } from "@/lib/shows/show-list";
-import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
+import { HOME_DESCRIPTION, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 
 /** The home page's card: the site's name and what it holds, at the site's root. */
 export function generateMetadata(): Promise<Metadata> {
-  return pageMetadata({ path: "/", title: `${SITE_NAME}: ${SITE_DESCRIPTION}`, description: "Robert Hunter's shows, setlists and songs, with the sources for each fact." });
+  return pageMetadata({ path: "/", title: `${SITE_NAME}: ${SITE_DESCRIPTION}`, description: HOME_DESCRIPTION });
 }
 
 /**

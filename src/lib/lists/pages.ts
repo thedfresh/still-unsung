@@ -21,6 +21,11 @@ export function pageWithin(requested: number, pages: number): number {
   return Math.min(Math.max(requested, 1), pages);
 }
 
+/** The number of a page's first row in the whole list, counted from 1: 101 on page 2 with 100 to a page. */
+export function firstRowNumber(page: number, size: number): number {
+  return (page - 1) * size + 1;
+}
+
 /** Cut one page from rows that are already in order. A page past the end gives the last page. */
 export function cutPage<T>(rows: readonly T[], requested: number, size: number): Page<T> {
   const pages = pageCount(rows.length, size);

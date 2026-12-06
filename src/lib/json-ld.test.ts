@@ -116,6 +116,9 @@ describe("songListJsonLd and breadcrumbJsonLd", () => {
         { "@type": "ListItem", position: 2, name: "No Page" },
       ],
     });
+    // A later page of the list starts at its own first row.
+    const later = songListJsonLd([{ title: "Alpha", slug: "alpha" }, { title: "Beta", slug: "beta" }], "https://example.test", 101);
+    expect((later.itemListElement as { position: number }[]).map((entry) => entry.position)).toEqual([101, 102]);
     expect(breadcrumbJsonLd([{ name: "Shows", url: "https://example.test/shows" }]).itemListElement).toEqual([
       { "@type": "ListItem", position: 1, name: "Shows", item: "https://example.test/shows" },
     ]);
