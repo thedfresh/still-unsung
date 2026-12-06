@@ -5,6 +5,17 @@
 export const SITE_NAME = "StillUnsung";
 export const SITE_DESCRIPTION = "The Robert Hunter Performance Archive";
 
+/**
+ * The homepage's second paragraph under the welcome (HSA-390): the archive is a work in
+ * progress, and readers can send information, recordings and corrections. The link text leads
+ * to the contact page.
+ */
+export const HOME_INVITATION = {
+  before: "The archive is a work in progress. There is still a lot to add and check. If you have information, recordings or corrections to share, please",
+  link: { href: "/contact", label: "get in touch" },
+  after: ".",
+} as const;
+
 /** The license line in the footer. */
 export const LICENSE_TEXT = "CC BY 4.0, except where noted";
 export const LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/";

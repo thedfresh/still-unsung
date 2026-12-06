@@ -75,6 +75,12 @@
   --text-setlist-phone: 1.125rem;
   --text-setlist-phone--line-height: 1.75;
 
+  /* The homepage's welcome sentence, in the serif (round 3: 21 px; 18.5 px on a phone, HSA-390). */
+  --text-welcome: 1.3125rem;
+  --text-welcome--line-height: 1.5;
+  --text-welcome-phone: 1.15625rem;
+  --text-welcome-phone--line-height: 1.5;
+
   /* The show editor's columns start here (900 px): tablet landscape, HSA-362. */
   --breakpoint-split: 56.25rem;
 }

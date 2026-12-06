@@ -2,14 +2,12 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { TimelineCard } from "@/components/ui/show/timeline-card";
-import { YearStrip } from "@/components/ui/show/year-strip";
 import { SMALL_LINK } from "@/components/ui/styles";
 import { parseBandGroup } from "@/lib/band-group";
 import { groupThemeClass } from "@/lib/band-theme";
 import { showsText } from "@/lib/data/wording";
 import type { BandChip, PublicShowCard } from "@/lib/data/public/show-list-types";
 import { listHref } from "@/lib/lists/address";
-import { periodPath, yearPeriod } from "@/lib/shows/period";
 import { PLAIN_SHOW_LIST, SHOWS_LIST } from "@/lib/shows/show-list";
 
 /** One section of the homepage: a serif heading, an optional line under it, then its content. */
@@ -60,11 +58,6 @@ export function BandTiles({ chips }: { chips: readonly BandChip[] }) {
       })}
     </ul>
   );
-}
-
-/** "Browse by year": the year strip of the year list (HSA-385), with no year marked. */
-export function YearLinks({ years }: { years: readonly { year: number; count: number }[] }) {
-  return <YearStrip years={years} current={null} href={(year) => periodPath(yearPeriod(year))} />;
 }
 
 const SECTIONS = [

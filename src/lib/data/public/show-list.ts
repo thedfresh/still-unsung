@@ -166,9 +166,11 @@ function bandChips(counts: Map<BandGroup, number>, chosen: readonly BandGroup[])
 export async function listPublicShowIndex(query: Pick<ShowListQuery, "band">, db: PrismaClient = getPrisma()): Promise<PublicShowIndex> {
   const filter = { all: false, date: null, onDay: null, placeIds: null, workIds: null, who: null, bands: query.band.length > 0 ? query.band : null };
   const { shows, beforeBands, bandsOfShow, bands } = await filterShows(db, filter);
+  const years = countByYear(shows);
   return {
-    years: countByYear(shows),
+    years,
     total: shows.length,
+    datedTotal: years.reduce((sum, one) => sum + one.count, 0),
     chips: bandChips(countByGroup(beforeBands, bandsOfShow, bands), query.band),
     allBands: beforeBands.length,
   };
