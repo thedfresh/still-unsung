@@ -101,12 +101,13 @@ test.describe("one draft for a show and the lyric page opened from its row (HSA-
 
   test("the links between the row and the lyric page open in the same tab only, even with a modifier or middle click", async ({ page, context }) => {
     const seeded = await seedSong();
-    await page.goto(`/admin/shows/${seeded.showId}`);
-    await page.getByRole("button", { name: `Details of ${seeded.row}` }).click();
-    const link = page.getByRole("link", { name: `Lyrics of ${seeded.title}` });
-    await link.click({ modifiers: ["Control"] });
-    await link.click({ button: "middle" });
-    await expect(page).toHaveURL(new RegExp(`/admin/works/${seeded.work}/lyrics\\?show=`));
-    expect(context.pages()).toHaveLength(1);
+    // Each click leaves the page, so the link is gone after it: open the show again for each.
+    for (const click of [{ modifiers: ["Control" as const] }, { button: "middle" as const }]) {
+      await page.goto(`/admin/shows/${seeded.showId}`);
+      await page.getByRole("button", { name: `Details of ${seeded.row}` }).click();
+      await page.getByRole("link", { name: `Lyrics of ${seeded.title}` }).click(click);
+      await expect(page).toHaveURL(new RegExp(`/admin/works/${seeded.work}/lyrics\\?show=`));
+      expect(context.pages()).toHaveLength(1);
+    }
   });
 });
