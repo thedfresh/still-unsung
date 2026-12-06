@@ -6,7 +6,10 @@ import { Line } from "@/components/admin/ui/compact";
 import { HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { setWork } from "@/lib/shows/draft-details";
 import type { EditChoice } from "@/lib/shows/edit-types";
-import { lyricsLine, rowState } from "@/lib/shows/setlist-row";
+import { rowState } from "@/lib/shows/setlist-row";
+import { WORDS_VERSION_LOCKED } from "@/lib/data/wording/passages";
+import { wordsVersionLocked } from "@/lib/shows/draft-lyrics";
+import type { SegmentDraft } from "@/lib/shows/edit-edits";
 import { HowSure } from "@/components/admin/ui/choice-select";
 import { Cite } from "./cite";
 import { BUTTON, useEditor } from "./editor-context";
@@ -14,6 +17,8 @@ import { RecordFooter } from "./record-footer";
 import { RowChips } from "./row-chips";
 import { HowItWasPlayed, SpokenBy, TheWords, useSetValues, type DetailProps } from "./segment-played";
 import { SegmentWho } from "./segment-who";
+import { SegmentWords } from "./segment-words";
+import { useWorkPassages } from "./use-work-passages";
 import { ShowPanel } from "./show-panel";
 import { VersionChoices } from "./version-choices";
 
@@ -77,8 +82,15 @@ function TheWork({ setKey, segment, cite }: Omit<DetailProps, "name"> & { cite: 
 
 /** What it is: the work with how sure; where the words and tune come from (one line); the versions (the next line). */
 function WhatItIs({ setKey, segment, name }: DetailProps) {
+  const { fail } = useEditor();
   const values = segment.values;
   const set = useSetValues(setKey, segment.key);
+  // HSA-372: a row ticks only variants of its words version, so the version waits until the ticks come off.
+  const locked = wordsVersionLocked(segment);
+  const setVersions = (patch: Partial<SegmentDraft>) => {
+    if (locked && patch.wordsVersion !== undefined && patch.wordsVersion?.id !== values.wordsVersion?.id) return fail(WORDS_VERSION_LOCKED);
+    set(patch);
+  };
   return (
     <section aria-label={`What ${name} is`} className="flex flex-col gap-1">
       <TheWork setKey={setKey} segment={segment} cite={<Cite recordKey={segment.key} name={name} aspect="SEGMENT_IDENTIFICATION" />} />
@@ -87,7 +99,8 @@ function WhatItIs({ setKey, segment, name }: DetailProps) {
         <SourceWork label="Words from" value={values.wordsFrom} certainty={values.wordsFromCertainty} onPick={(work) => set(work ? { wordsFrom: work } : { wordsFrom: null, wordsFromCertainty: "CONFIRMED" })} onCertainty={(v) => set({ wordsFromCertainty: v })} />
         <SourceWork label="Tune from" value={values.tuneFrom} certainty={values.tuneFromCertainty} onPick={(work) => set(work ? { tuneFrom: work } : { tuneFrom: null, tuneFromCertainty: "CONFIRMED" })} onCertainty={(v) => set({ tuneFromCertainty: v })} />
       </div>
-      <VersionChoices segment={segment} onChange={set} after={<Cite recordKey={segment.key} name={name} aspect="SEGMENT_VERSION" context="words from, tune from, versions" />} />
+      <VersionChoices segment={segment} onChange={setVersions} after={<Cite recordKey={segment.key} name={name} aspect="SEGMENT_VERSION" context="words from, tune from, versions" />} />
+      {locked ? <p className={HINT_CLASS}>{WORDS_VERSION_LOCKED}</p> : null}
     </section>
   );
 }
@@ -116,8 +129,9 @@ function Band({ label, children }: { label: string; children: ReactNode }) {
  * is never hidden.
  */
 export function SegmentDetails({ setKey, segment, name, chips, onClose }: DetailProps & { chips: string[]; onClose: () => void }) {
-  const lyrics = lyricsLine(segment.facts?.lyrics);
   const set = useSetValues(setKey, segment.key);
+  // Read once for the opened row: the Who and Words bands both use it.
+  const passages = useWorkPassages(segment.values.workId);
   return (
     <section aria-label={`Details of ${name}`} className="flex flex-col gap-2 border-t border-line px-3 py-2 split:max-h-[calc(100dvh-14rem)] split:overflow-y-auto [--line-label:6.25rem]">
       <RowChips name={name} chips={chips} all />
@@ -129,11 +143,11 @@ export function SegmentDetails({ setKey, segment, name, chips, onClose }: Detail
       </Band>
       <Band label="Who">
         <SpokenBy setKey={setKey} segment={segment} name={name} />
-        <SegmentWho setKey={setKey} segment={segment} name={name} />
+        <SegmentWho setKey={setKey} segment={segment} name={name} passages={passages} />
       </Band>
       <Band label="Words & notes">
-        {/* The "Lyrics ›" link comes with the lyrics screen. Until then the line stands alone. */}
-        {lyrics ? <p className={HINT_CLASS}>{lyrics}</p> : null}
+        {/* HSA-372: what was sung: the variants used, the passages covered and the renditions. */}
+        <SegmentWords setKey={setKey} segment={segment} name={name} passages={passages} />
         <TheWords setKey={setKey} segment={segment} name={name} />
         <section aria-label={`Notes, mentions and changes of ${name}`} className="flex flex-col gap-3">
           <h4 className="text-small font-semibold">Notes, mentions and changes</h4>

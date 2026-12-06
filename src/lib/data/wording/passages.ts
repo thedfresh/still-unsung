@@ -66,6 +66,10 @@ export const labelClashWords = (label: string): string => `${label} is still the
 export const passageLabelClashWords = (label: string): string =>
   `Two passages of one work both have the label "${label}". Give one of them another label.`;
 
+/** Save rule 13's refusal: a rendition's "which time" is an entry of another passage than the rendition's own (HSA-372). */
+export const renditionTimeWords = (renditionId: number, segmentId: number): string =>
+  `Rendition ${renditionId} of segment ${segmentId} names a time of another passage than its own. Choose a time of the rendition's passage, or clear it.`;
+
 /** How a row uses a passage, as the lyric page's "Where it is used" names it, by the type of the linking record (HSA-370). */
 export const PASSAGE_USE_LABELS: ReadonlyArray<readonly [string, string]> = [
   ["PortionEntry", "Passages covered"],
@@ -205,6 +209,16 @@ export function variantInUseHead(name: string, rowCount: number): string {
   return `${name} cannot be deleted. ${rowsWords(rowCount)} ${rowCount === 1 ? "ticks" : "tick"} it:`;
 }
 
+/** A row's renditions, counted for its chip (HSA-372): "1 rendition", "2 renditions". */
+export const renditionCountWords = (count: number): string => `${count} ${count === 1 ? "rendition" : "renditions"}`;
+
+/** Which time a passage listed more than once was sung, for a rendition (HSA-372): "1st time", "2nd time", "11th time". */
+export function whichTimeWords(time: number): string {
+  const teen = time % 100 >= 11 && time % 100 <= 13;
+  const suffix = teen ? "th" : (["th", "st", "nd", "rd"][time % 10] ?? "th");
+  return `${time}${suffix} time`;
+}
+
 /** The part a vocal entry covers, in words: its passage, else its description. Null for the whole row. */
 export function vocalScopeWords(vocal: { passage: PublicPassage | null; scopeNote: string | null }): string | null {
   if (vocal.passage) return passageWords(vocal.passage);
@@ -218,3 +232,12 @@ export function partVocalWords(vocal: { role: string; passage: PublicPassage | n
   if (scope === null) return role;
   return vocal.passage && isOpeningWords(vocal.passage) ? `${role} on “${scope}”` : `${role} on the ${scope}`;
 }
+
+/** Why the words version cannot change while the row ticks a variant of it (HSA-372, rule 28). */
+export const WORDS_VERSION_LOCKED = "To change the words version, untick its variants used first.";
+
+/** The review's error for a new passage on a row with no work (HSA-372). */
+export const NEW_PASSAGE_NEEDS_WORK = "Pick the row's work first: a new passage belongs to a work.";
+
+/** The review's error for a rendition with no description (HSA-372). */
+export const RENDITION_NEEDS_DESCRIPTION = "A rendition needs a description: say in a few words what changed.";

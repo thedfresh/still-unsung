@@ -1,9 +1,8 @@
-import { diffLines, pageRows, word, type Change, type Edit } from "@/lib/changes/draft-change";
+import { diffLines, pageRows, word, wordsLine, type Change, type Edit } from "@/lib/changes/draft-change";
 import { PASSAGE_CHANGE_OPTIONS } from "@/lib/data/wording/passages";
 import { changedFields, orNull } from "@/lib/records/edit-values";
 import { panelValues } from "@/lib/records/panel-edits";
 import { valueOf, versionName, type LyricsDoc, type PassageChange, type VariantDraft, type VariantFields, type VariantPassageDraft } from "./draft";
-import { wordsLine } from "./draft-place-changes";
 import { passageName } from "./draft-places";
 import { newVariantFields, variantFieldsOf, variantName } from "./draft-variants";
 import type { Relabel } from "./labels";

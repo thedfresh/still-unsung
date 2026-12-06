@@ -1,6 +1,7 @@
 import { deliveryWords } from "@/lib/data/wording/review";
 import { newKey, type Change, type DraftDoc, type DraftSegment } from "./draft";
 import { rowRemoval } from "./draft-panels";
+import { segmentOf, withSegment } from "./draft-segment";
 import { diffLines, word } from "@/lib/changes/draft-change";
 import { pageUpdate } from "./draft-entry-page";
 import type { PanelFields } from "@/lib/records/edit-types";
@@ -73,11 +74,8 @@ export const isWholeRow = (vocal: Pick<DraftVocal, "passage" | "scopeNote">): bo
 /** The lead vocal of the song: the first live lead entry of the whole row. */
 export const leadOf = (segment: DraftSegment): DraftVocal | undefined => liveVocals(segment).find((vocal) => isSongLead({ role: vocal.role, passageId: vocal.passage?.id ?? null, scopeNote: vocal.scopeNote }));
 
-const segmentOf = (doc: DraftDoc, segmentKey: string) => doc.sets.flatMap((set) => set.segments).find((s) => s.key === segmentKey);
-
-function withVocals(doc: DraftDoc, segmentKey: string, change: (vocals: DraftVocal[]) => DraftVocal[]): DraftDoc {
-  return { ...doc, sets: doc.sets.map((set) => ({ ...set, segments: set.segments.map((segment) => (segment.key === segmentKey ? { ...segment, vocals: change(segment.vocals ?? []) } : segment)) })) };
-}
+const withVocals = (doc: DraftDoc, segmentKey: string, change: (vocals: DraftVocal[]) => DraftVocal[]): DraftDoc =>
+  withSegment(doc, segmentKey, (segment) => ({ ...segment, vocals: change(segment.vocals ?? []) }));
 
 const patchOne = (doc: DraftDoc, segmentKey: string, key: string, patch: Partial<DraftVocal>) =>
   withVocals(doc, segmentKey, (vocals) => vocals.map((vocal) => (vocal.key === key ? { ...vocal, ...patch } : vocal)));

@@ -134,6 +134,35 @@ describe("the save rules (architecture 3.2)", () => {
     await takes([{ ...vocal, fields: { ...vocal.fields, passageId: ownBridge } }]);
   });
 
+  it("rule 13: a work change leaves no passage covered or rendition on the old work's passages (HSA-372)", async () => {
+    const own = await work("Invented Song");
+    const ownVerse = await passage(own, "verse 1");
+    const other = await work("Other Invented Song");
+    const setId = await addSet(await addShow({ slug: "1979-01-03", year: 1979, month: 1, day: 3 }), await setType("Set"));
+    const segmentId = await addSegment(setId, "a", { workId: own });
+    const entryId = await db.portionEntry.create({ data: { id: await entity("PORTION_ENTRY"), segmentId, position: 1, passageId: ownVerse } }).then((row) => row.id);
+    await db.rendition.create({ data: { id: await entity("RENDITION"), segmentId, passageId: ownVerse, portionEntryId: entryId, description: "sings it twice" } });
+    const segment = await db.segment.findUniqueOrThrow({ where: { id: segmentId }, select: { rev: true } });
+    await refuses([{ op: "update", type: "Segment", id: segmentId, rev: segment.rev, fields: { workId: other } }], "belong to another work");
+  });
+
+  it("rule 13: a rendition's time is an entry of the rendition's own passage (HSA-372)", async () => {
+    const own = await work("Invented Song");
+    const verse = await passage(own, "verse 1");
+    const chorus = await passage(own, "chorus");
+    const setId = await addSet(await addShow({ slug: "1979-01-04", year: 1979, month: 1, day: 4 }), await setType("Set"));
+    const segmentId = await addSegment(setId, "a", { workId: own });
+    const otherSegmentId = await addSegment(setId, "b", { workId: own });
+    const entry = async (segment: number, passageId: number, position: number) =>
+      (await db.portionEntry.create({ data: { id: await entity("PORTION_ENTRY"), segmentId: segment, position, passageId } })).id;
+    const verseEntry = await entry(segmentId, verse, 1);
+    const elsewhere = await entry(otherSegmentId, chorus, 1);
+    const rendition = (fields: Edit) => ({ op: "create", type: "Rendition", fields: { segmentId, description: "sings it twice", ...fields } });
+    await refuses([rendition({ passageId: chorus, portionEntryId: verseEntry })], "names a time of another passage");
+    await refuses([rendition({ passageId: chorus, portionEntryId: elsewhere })], "belong to another work");
+    await takes([rendition({ passageId: verse, portionEntryId: verseEntry })]);
+  });
+
   it("rule 16: refuses two acts at one position on a show's bill", async () => {
     const showId = await addShow({ slug: "1979-06-01", year: 1979, month: 6, day: 1 });
     const actPersonId = await person("invented-opener");

@@ -24,7 +24,7 @@ export const SAVE_RULES: readonly SaveRule[] = [
   { number: 10, text: "An event kind is set only on a show that has an event name.", reads: ["Show"], check: eventKindNeedsName },
   { number: 11, text: "A set is a flat list: its segments have distinct sort keys, and none sits inside another.", reads: ["Set"], check: segmentSortKeys, heldBy: "a segment has no parent column" },
   { number: 12, text: "A talk segment names at most one speaker.", reads: ["Segment"], check: oneSpeaker },
-  { number: 13, text: "What hangs from a segment belongs to its work; an appearance points at a motif.", reads: ["Segment"], check: segmentParts },
+  { number: 13, text: "What hangs from a segment belongs to its work; a rendition's time is an entry of its own passage; an appearance points at a motif.", reads: ["Segment"], check: segmentParts },
   { number: 14, text: "A segment's summary is 300 characters or less.", reads: [], heldBy: "the edits (parseEdits) and the database (a 300-character column)" },
   { number: 15, text: "A lineup entry sits at exactly one level; member dates are only on a band's entries.", reads: [], heldBy: "the database (lineup_entries_one_level_check, lineup_entries_dates_band_only_check)" },
   { number: 16, text: "A bill row belongs to a show and names exactly one act; positions on a bill are distinct.", reads: ["Show"], check: billPositions, heldBy: "the database (the show is required; bill_entries_one_act_check)" },
