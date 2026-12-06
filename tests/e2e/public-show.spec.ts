@@ -136,6 +136,48 @@ test.describe("public show page", () => {
     await checkPage(page, `/shows/${slug}`);
   });
 
+  test("Complete: the segment table is as wide as the page column at 1440 px; at 390 px every row is a block and nothing scrolls sideways", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "This test sets its own widths: 1440 px and 390 px.");
+    const fixture = await seedPublicShow();
+    const path = `/shows/${fixture.slug}?view=complete`;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(path);
+    const table = page.locator("[data-segment-table] table").first();
+    // Wait for the streamed body before measuring the column.
+    await expect(table.getByRole("columnheader")).toHaveText(["No.", "What", "Who and what", "Gap", "Notes"]);
+    const column = await page.locator("[data-show-body]").evaluate((el) => {
+      const style = getComputedStyle(el);
+      return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    });
+    const box = (await table.boundingBox())!;
+    expect(column).toBeGreaterThan(1000);
+    // The table's card border takes one pixel on each side.
+    expect(Math.abs(box.width - column)).toBeLessThanOrEqual(2);
+    // The cards sit below the table, not beside it.
+    const whoPlayed = (await page.getByRole("heading", { level: 2, name: "Who played", exact: true }).boundingBox())!;
+    expect(whoPlayed.y).toBeGreaterThan(box.y + box.height);
+
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto(path);
+    const displays = await page.locator("[data-segment-table] tbody tr").evaluateAll((rows) => rows.map((row) => getComputedStyle(row).display));
+    expect(displays.length).toBeGreaterThan(0);
+    expect(new Set(displays)).toEqual(new Set(["block"]));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test("Sources: the claims card with the evidence comes first, then the source notes; no Who played heading", async ({ page }) => {
+    const fixture = await seedPublicShow();
+    await page.goto(`/shows/${fixture.slug}?view=sources`);
+    const claims = page.locator('section[aria-labelledby="claims"]');
+    await expect(claims.getByRole("heading", { level: 2, name: "The claims and where they come from" })).toBeVisible();
+    await expect(claims.locator("dt").first()).toHaveText("Date");
+    await expect(claims).toContainText("Evidence:");
+    await expect(page.getByRole("heading", { name: "Sources", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Who played" })).toHaveCount(0);
+    const [top, notes] = [(await claims.boundingBox())!, (await page.locator('section[aria-labelledby="sources"]').boundingBox())!];
+    expect(top.y).toBeLessThan(notes.y);
+  });
+
   test("the old ?view=details answers one 301 to ?view=complete", async ({ page }) => {
     const fixture = await seedPublicShow();
     const answer = await page.request.get(`/shows/${fixture.slug}?view=details`, { maxRedirects: 0 });

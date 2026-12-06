@@ -30,6 +30,20 @@ const notebook = { id: 1, title: "Test Notebook", kind: "journal" };
 const tape = { id: 2, type: "audience" };
 
 describe("buildShowSources", () => {
+  it("names the lineup's people in the Lineup claim, because the Sources view has no Who played card", () => {
+    const s = show({
+      id: 110,
+      lineup: [
+        { id: 1, name: "Jane Doe", instruments: ["guitar"], role: "member", certainty: "CONFIRMED" },
+        { id: 2, name: "John Roe", instruments: [], role: "guest", certainty: "POSSIBLE" },
+      ],
+    });
+    const lineup = buildShowSources(s, evidence([citation(110, { aspect: "SHOW_LINEUP", source: notebook })])).claims.find((c) => c.label === "Lineup");
+    expect(lineup?.value).toBe("Jane Doe (guitar); John Roe, guest (possible)");
+    expect(lineup?.value).not.toContain("Who played");
+    expect(lineup?.notes).toHaveLength(1);
+  });
+
   it("gives every claim with a citation its footnote, in reading order, and none to a claim without", () => {
     const alpha = song(1, "Alpha");
     const beta = song(2, "Beta");

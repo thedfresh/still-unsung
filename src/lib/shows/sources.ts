@@ -26,7 +26,7 @@ import type {
   PublicShowSources,
 } from "@/lib/data/public/show-types";
 import type { DetailLine, DetailsRow, DetailsSet } from "@/lib/shows/details";
-import { titleOf } from "@/lib/shows/setlist";
+import { lineupText, titleOf } from "@/lib/shows/setlist";
 import { isTalk } from "@/lib/data/setlist/numbers";
 import { aspectWords, certaintyLine, certaintyNote, citationText, citedLine, publicDate, recordingHeading, sourceKeys } from "@/lib/data/wording";
 import { sourcesLine } from "@/lib/shows/sources-line";
@@ -179,7 +179,9 @@ function showClaims(show: PublicShow, cited: Map<number, PublicCitation[]>): Cla
   });
   const lineup = of((a) => a === "SHOW_LINEUP");
   if (show.lineup.length > 0 || lineup.length > 0) {
-    claims.push({ label: "Lineup", value: "as in “Who played”", certainty: "CONFIRMED", citations: lineup, what: "the lineup" });
+    // The Sources view has no Who played card (HSA-384): the claim names the people itself.
+    const people = show.lineup.map(lineupText).join("; ");
+    claims.push({ label: "Lineup", value: people || "not known", certainty: "CONFIRMED", citations: lineup, what: "the lineup" });
   }
   const other = of((a) => !SHOW_ASPECTS.has(a ?? ""));
   if (other.length > 0) {

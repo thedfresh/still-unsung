@@ -24,6 +24,9 @@ export interface ItemSingers {
   byOther: boolean;
 }
 
+/** No singer: a talk item, or a song with no lead entry and no derived singer. */
+export const NO_SINGERS: ItemSingers = { people: [], byOther: false };
+
 export function singersOfItem(segment: Pick<PublicSegment, "vocals" | "derivedSingers">): ItemSingers {
   const leads = segment.vocals.filter((vocal) => vocal.songLead);
   const people: ItemSinger[] =

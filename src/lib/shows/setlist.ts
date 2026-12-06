@@ -19,7 +19,7 @@ import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/l
 import { publicHref } from "@/lib/record-links";
 import { isTalk } from "@/lib/data/setlist/numbers";
 import { PARTIAL_WORD, certaintyNote, certaintyWords, deliveryWords, incompleteNote, interviewNote, talkLead } from "@/lib/data/wording";
-import { singersOfItem, type ItemSingers } from "@/lib/shows/singers";
+import { NO_SINGERS, singersOfItem, type ItemSingers } from "@/lib/shows/singers";
 
 export interface SetlistItem {
   id: number;
@@ -164,8 +164,6 @@ export function compactAside(segment: PublicSegment): string | null {
   const present = words.filter((word): word is string => word !== null);
   return present.length > 0 ? present.join(", ") : null;
 }
-
-const NO_SINGERS: ItemSingers = { people: [], byOther: false };
 
 interface Builder {
   talk: StageTalkEntry[];

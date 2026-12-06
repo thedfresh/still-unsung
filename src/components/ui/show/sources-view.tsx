@@ -1,9 +1,15 @@
-import type { ClaimLine, ShowSourcesView } from "@/lib/shows/sources";
+import { Card } from "@/components/ui/card";
 import { HEADING } from "@/components/ui/styles";
+import type { PublicShow } from "@/lib/data/public/show-types";
+import { SHOW_SECTION_TITLES } from "@/lib/data/wording";
+import type { DetailsSet } from "@/lib/shows/details";
+import type { ClaimLine, ShowSourcesView } from "@/lib/shows/sources";
+import { BelowTable, SegmentTable } from "./complete-view";
+import type { CiteFacts } from "./show-foot";
 import { SourceMarks, sourceNoteId } from "./source-marks";
 
 /**
- * The sections of the Sources view of a show (`?view=sources`, HSA-260). Plain server HTML,
+ * The Sources view of a show (`?view=sources`, HSA-260; round 3, HSA-384). Plain server HTML,
  * read-only: editing is on the admin screens. The content comes from `src/lib/shows/sources.ts`.
  */
 
@@ -23,32 +29,33 @@ export function Evidence({ labels }: { labels: string[] }) {
   );
 }
 
-/** The show's claims and where they come from: date, status, place, bill, billing, setlist, lineup. */
-export function Claims({ claims }: { claims: ClaimLine[] }) {
+/** The show's claims and where they come from, with the kinds of evidence, in one card at the top of the view. */
+export function Claims({ claims, evidence }: { claims: ClaimLine[]; evidence: string[] }) {
   return (
-    <section aria-labelledby="claims" className="flex flex-col gap-2">
+    <Card as="section" aria-labelledby="claims" className="flex flex-col gap-3">
       <h2 id="claims" className="text-lead font-semibold text-band-ink">
-        The claims and where they come from
+        {SHOW_SECTION_TITLES.claims}
       </h2>
-      <dl className="flex flex-col gap-1">
+      <Evidence labels={evidence} />
+      <dl className="flex flex-col">
         {claims.map((claim, i) => (
-          <div key={`${claim.label}-${i}`} className="grid grid-cols-1 gap-x-3 sm:grid-cols-[9rem_minmax(0,1fr)]">
+          <div key={`${claim.label}-${i}`} className="grid grid-cols-1 gap-x-3 border-t border-line py-1.5 first:border-t-0 sm:grid-cols-[9rem_minmax(0,1fr)]">
             <dt className="font-semibold text-body">{claim.label}</dt>
-            <dd className="min-w-0 break-words">
+            <dd className="min-w-0 break-words text-ink">
               {claim.value}
               <SourceMarks notes={claim.notes} />
             </dd>
           </div>
         ))}
       </dl>
-    </section>
+    </Card>
   );
 }
 
 /** The full source list: every footnote, then each source with the notes that cite it. */
 export function SourceList({ view }: { view: ShowSourcesView }) {
   return (
-    <section aria-labelledby="sources" className="flex flex-col gap-3 border-t border-line pt-3">
+    <section aria-labelledby="sources" className="flex flex-col gap-3">
       <h2 id="sources" className={HEADING}>
         Sources
       </h2>
@@ -83,5 +90,21 @@ export function SourceList({ view }: { view: ShowSourcesView }) {
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * The Sources view's body: the claims card, the segment table with its footnote marks, each
+ * claim's source notes and the full source list, then the cards below. No Who played card: the
+ * lineup's notes are in the source list. The source list replaces the Sources line.
+ */
+export function SourcesView({ show, sets, sources, cite }: { show: PublicShow; sets: DetailsSet[]; sources: ShowSourcesView; cite: CiteFacts }) {
+  return (
+    <div className="flex flex-col gap-8">
+      <Claims claims={sources.claims} evidence={sources.evidence} />
+      <SegmentTable sets={sets} />
+      <SourceList view={sources} />
+      <BelowTable show={show} cite={cite} sourcesHref={null} lineup={false} recordingSources={sources.recordings} />
+    </div>
   );
 }

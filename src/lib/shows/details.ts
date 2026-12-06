@@ -31,6 +31,7 @@ import { publicHref } from "@/lib/record-links";
 import { isSongLead } from "@/lib/membership/singers";
 
 import { asideOf, lineupText, songNotes, titleOf } from "@/lib/shows/setlist";
+import { NO_SINGERS, singersOfItem, type ItemSingers } from "@/lib/shows/singers";
 
 /** The counting facts the gap line of a song row reads: gap, debut and mark (only, first or final). */
 type GapFacts = Parameters<typeof gapLine>[0];
@@ -66,6 +67,10 @@ export interface DetailsRow {
   piece: ReadingPiece | null;
   /** The Sources view's footnote numbers for this row (`src/lib/shows/sources.ts`); empty in Details. */
   sourceNotes: number[];
+  /** Who sang the song (`singersOfItem`): someone other than Hunter puts the title in the singer colour. No one for talk. */
+  singers: ItemSingers;
+  /** A fragment or tease (the counting module's mark): the title reads "fragment of X". */
+  fragment: boolean;
 }
 
 export interface DetailsSet {
@@ -313,6 +318,8 @@ function buildRow(segment: PublicSegment, b: Builder, piece: ImprovisedPiece | n
     isWords: false,
     piece: null,
     sourceNotes: [],
+    singers: isTalk(segment) ? NO_SINGERS : singersOfItem(segment),
+    fragment: segment.counting === "fragment",
   };
   if (piece) {
     return { ...base, kind: "piece", facts: songNotes(segment), lines: songLines(d), piece: buildReadingPiece(piece, b.details) };

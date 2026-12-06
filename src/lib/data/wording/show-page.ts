@@ -13,6 +13,17 @@ export const SHOW_SECTION_TITLES = {
   whoPlayed: "Who played",
   recordings: "Recordings",
   sources: "Sources and credits",
+  segments: "Every segment in order",
+  claims: "The claims and where they come from",
+} as const;
+
+/** The column headings of the Complete view's segment table, one table per set (HSA-384). */
+export const SEGMENT_COLUMNS = {
+  number: "No.",
+  what: "What",
+  who: "Who and what",
+  gap: "Gap",
+  notes: "Notes",
 } as const;
 
 /** The Statistics card's label of the songs whose one play is at this show (a list: plural). */
