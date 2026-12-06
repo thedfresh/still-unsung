@@ -83,23 +83,25 @@ export function showClaims(show: PublicShow, cited: Map<number, PublicCitation[]
     claims.push({ label: "Billed as", value: show.billedAs ?? "no billing name is recorded", certainty: "CONFIRMED", citations: billing, what: "the billing" });
   }
   // A set's citations support the setlist, each with its claim (the set type, the band). A set's
-  // lineup citation and its lineup entries' citations support the lineup, by name (HSA-348).
+  // lineup citation and its lineup entries' citations support the lineup, by name (HSA-348), or the setlist when the show has no lineup.
   const setLine = (set: PublicShow["sets"][number], c: PublicCitation) => ({ line: citedLine(c, [set.label || "set", aspectWords(c.aspect)].filter(Boolean).join(", ")), citation: c });
   const setCitations = show.sets.flatMap((set) => (cited.get(set.id) ?? []).filter((c) => c.aspect !== "SHOW_LINEUP").map((c) => setLine(set, c)));
   const setLineup = show.sets.flatMap((set) => [
     ...(cited.get(set.id) ?? []).filter((c) => c.aspect === "SHOW_LINEUP").map((c) => setLine(set, c)),
     ...set.lineup.flatMap((line) => (cited.get(line.id) ?? []).map((c) => ({ line: citedLine(c, `${set.label || "set"}, ${line.name}`), citation: c }))),
   ]);
+  const lineup = of((a) => a === "SHOW_LINEUP");
+  // With no show-level lineup, a Lineup claim would read "not known" over the set lines: the set lines stay with the setlist.
+  const lineupClaim = show.lineup.length > 0 || lineup.length > 0;
   claims.push({
     label: "Setlist",
     value: show.sets.length > 0 ? "as below" : CLAIM_NOT_KNOWN,
     certainty: "CONFIRMED",
     citations: of((a) => a === "SHOW_SETLIST"),
     what: "the setlist",
-    prefixed: setCitations,
+    prefixed: lineupClaim ? setCitations : [...setCitations, ...setLineup],
   });
-  const lineup = of((a) => a === "SHOW_LINEUP");
-  if (show.lineup.length > 0 || lineup.length > 0 || setLineup.length > 0) {
+  if (lineupClaim) {
     // The Sources view has no Who played card (HSA-384): the claim names the people itself.
     const people = show.lineup.map(lineupText).join("; ");
     claims.push({
