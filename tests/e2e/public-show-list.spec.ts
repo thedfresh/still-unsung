@@ -61,7 +61,16 @@ test.describe("public show lists", () => {
     await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
     await expect(page.getByRole("link", { name: /^Solo \(\d+\)$/ })).toBeVisible();
     await expect(page.getByRole("link", { name: /^Guest Appearances \(\d+\)$/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: String(fixture.year), exact: true })).toHaveAttribute("href", `/shows/${fixture.year}`);
+    // The years jump to their place in the one list; the year page stays, behind the year's heading.
+    await expect(page.getByRole("navigation", { name: "Jump to a year" }).getByRole("link", { name: String(fixture.year), exact: true })).toHaveAttribute("href", `#shows-${fixture.year}`);
+    await expect(page.locator(`#shows-${fixture.year}`)).toBeVisible();
+    await expect(page.locator(`#shows-${fixture.year} a`)).toHaveAttribute("href", `/shows/${fixture.year}`);
+    // Every show is on the page with no year chosen, and a chip filters it in place.
+    await expect(page.locator(`a[href="/shows/${fixture.shows[2]}"]`).first()).toBeVisible();
+    await page.getByRole("link", { name: /^Guest Appearances \(\d+\)$/ }).click();
+    await expect(page).toHaveURL(/band=guest-appearances/);
+    await expect(page.locator(`a[href="/shows/${fixture.shows[2]}"]`)).toHaveCount(0);
+    await page.goto("/shows");
     await checkPage(page, "/shows");
     // With a group chosen the index is a view of it, not indexed; with a text filter it is the filtered list.
     await page.goto("/shows?band=guest-appearances");

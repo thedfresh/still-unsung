@@ -75,19 +75,22 @@ function bandChips(counts: Map<BandGroup, number>, chosen: readonly BandGroup[])
 }
 
 /**
- * The shows index (P2): each year with its number of counted shows, and the six band-group chips
- * with their counts. With a group chosen, the years and counts are for that group. A count is
- * what the year's page lists under the same choice. One pass over the show index.
+ * The shows index (P2): every counted show as a card in date order, with no paging; each year with
+ * its number of shows, for the jump links; and the six band-group chips with their counts. With a
+ * group chosen, the cards, years and counts are for that group. A count is what the year's page
+ * lists under the same choice. The chip counts add up to "All bands". The cards load only with
+ * `options.cards`: the home page reads the years alone.
  */
-export async function listPublicShowIndex(query: Pick<ShowListQuery, "band">, db: PrismaClient = getPrisma()): Promise<PublicShowIndex> {
+export async function listPublicShowIndex(query: Pick<ShowListQuery, "band">, db: PrismaClient = getPrisma(), options: { cards?: boolean } = {}): Promise<PublicShowIndex> {
   const filter = { all: false, date: null, onDay: null, placeIds: null, workIds: null, who: null, bands: query.band.length > 0 ? query.band : null };
-  const { shows, beforeBands, bandsOfShow, bands } = await filterShows(db, filter);
+  const { shows, beforeBands, bands } = await filterShows(db, filter);
   const years = countByYear(shows);
   return {
     years,
     total: shows.length,
     datedTotal: years.reduce((sum, one) => sum + one.count, 0),
-    chips: bandChips(countByGroup(beforeBands, bandsOfShow, bands), query.band),
+    cards: options.cards ? await getShowCards(shows.map((show) => show.id), db) : [],
+    chips: bandChips(countByGroup(beforeBands, bands), query.band),
     allBands: beforeBands.length,
   };
 }
@@ -99,8 +102,8 @@ export async function listPublicShowIndex(query: Pick<ShowListQuery, "band">, db
  */
 export async function listPublicShows(query: ShowListQuery, db: PrismaClient = getPrisma()): Promise<PublicShowList> {
   const { filter, matches, unmatched } = await resolve(query, db);
-  const { shows, beforeBands, years, bandsOfShow, bands } = await filterShows(db, filter);
-  const chipList = bandChips(countByGroup(beforeBands, bandsOfShow, bands), query.band);
+  const { shows, beforeBands, years, bands } = await filterShows(db, filter);
+  const chipList = bandChips(countByGroup(beforeBands, bands), query.band);
   const { rows: shown, page, pages } = cutPage(shows, query.page, SHOWS_PER_PAGE);
   const ids = shown.map((row) => row.id);
   return {

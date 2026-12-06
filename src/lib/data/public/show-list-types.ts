@@ -25,6 +25,8 @@ export interface PublicShowIndex {
   total: number;
   /** The counted shows with a year: what the bars in `years` add up to. `total` also counts undated shows. */
   datedTotal: number;
+  /** Every counted show under the chosen groups, in date order: no paging. */
+  cards: PublicShowCard[];
   chips: BandChip[];
   /** All counted shows, under every group. */
   allBands: number;
