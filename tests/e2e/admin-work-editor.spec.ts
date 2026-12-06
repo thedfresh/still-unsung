@@ -56,9 +56,8 @@ test.describe("work editor", () => {
     await page.goto(`/admin/works/${work.id}`);
     await page.getByRole("button", { name: "Add a source" }).click();
     await page.getByRole("button", { name: "Find source of appearance 1" }).click();
-    await page.getByRole("textbox", { name: "Search source of appearance 1 by name" }).fill(title);
-    await page.getByRole("button", { name: "Search", exact: true }).click();
-    await page.getByRole("button", { name: `Use ${title}` }).click();
+    await page.getByRole("combobox", { name: "Search source of appearance 1 by name" }).fill(title);
+    await page.getByRole("option", { name: new RegExp(`^${title}`) }).click();
     await page.getByRole("textbox", { name: "Where in the source, appearance 1" }).fill("Track 4");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     // The link is not a change of the work's own row, so the work's Changes list does not show it: read the table.
