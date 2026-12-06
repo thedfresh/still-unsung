@@ -5,7 +5,7 @@
  * calls the same `memberCovers`. This folder reads what the rules need, gives a show page its
  * derived singers (`show-singers.ts`) and answers "sang at".
  */
-export { sangAt, type SangAtRow } from "./sang";
+export { sangAt, songsSungByShow, type SangAtRow, type SungSong } from "./sang";
 export { defaultSingersOf } from "./singers";
 export { singersByWork } from "./work-singers";
 export { singersForSegment, type ShowSingerContext, type SingerFacts } from "./show-singers";

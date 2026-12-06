@@ -2,6 +2,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { loadLineupFacts } from "@/lib/data/counting";
 import { visibleWhere, visibleWithin } from "@/lib/data/visibility";
 import { isHunterKey } from "@/lib/people/hunter";
+import { compareNames } from "@/lib/order/names";
 import type { LineupFact } from "@/lib/people/appearances";
 import { defaultSingersOf } from "./singers";
 import { singersOfCountedSegments } from "./segment-singers";
@@ -12,6 +13,8 @@ export interface SangAtRow {
   slug: string | null;
   /** The counted shows where the person sang the work. */
   shows: number;
+  /** The IDs of those shows, so a page can put each song on its show's row with no second read. */
+  showIds: number[];
   /** The parts sung, in lower case, in the order first met: "lead", "harmony", "backing". */
   roles: string[];
 }
@@ -50,5 +53,25 @@ export async function sangAt(db: PrismaClient, person: { id: number; key: string
     entry.roles.add(hit.role);
     byWork.set(hit.work.id, entry);
   }
-  return [...byWork].map(([workId, entry]) => ({ workId, title: entry.title, slug: entry.slug, shows: entry.shows.size, roles: [...entry.roles] }));
+  return [...byWork].map(([workId, entry]) => ({ workId, title: entry.title, slug: entry.slug, shows: entry.shows.size, showIds: [...entry.shows], roles: [...entry.roles] }));
+}
+
+/** A song a person sang at one show: its title and its address. */
+export interface SungSong {
+  workId: number;
+  title: string;
+  slug: string | null;
+}
+
+/**
+ * The songs a person sang at each show, from the rows of `sangAt` (no read of its own), by title.
+ * The person page's appearances table puts them on the show's row (HSA-388).
+ */
+export function songsSungByShow(rows: readonly SangAtRow[]): Map<number, SungSong[]> {
+  const out = new Map<number, SungSong[]>();
+  for (const row of rows) {
+    for (const showId of row.showIds) out.set(showId, [...(out.get(showId) ?? []), { workId: row.workId, title: row.title, slug: row.slug }]);
+  }
+  for (const songs of out.values()) songs.sort((a, b) => compareNames(a.title, b.title) || a.workId - b.workId);
+  return out;
 }

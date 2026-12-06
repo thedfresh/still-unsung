@@ -190,6 +190,9 @@ so that the copy detector finds no new copy.
 | 2.8-l | The band's members on a date: the rows whose dates cover it, Hunter at his own band, never an absent row. One function for the public show page and the show editor (HSA-233). | `src/lib/membership/members.test.ts` → "keeps the band's members whose dates cover the show, and drops the others" | unit |
 | 2.8-m | An entry's role: absent, else the hand override, else member or guest by the band's members (HSA-233). | `src/lib/membership/members.test.ts` → "lets the hand override decide, then the members" | unit |
 | 2.8-n | One shared set of edits for a lineup entry with its instruments, for the band editor and the show draft (HSA-233). | `src/lib/records/lineup-entry-edits.test.ts` → "updates only the changed columns and the instruments that differ" | unit |
+| 2.8-o | The person page's appearances table: each row has the person's part (member or guest, with the certainty), the instruments and the songs sung at that show, from the "sang at" read (P12, HSA-388). | `tests/db/public-bands.test.ts` → "puts a guest's instruments and the one song the guest sang on that show's row, and a member's song on the member's row" | db |
+| 2.8-p | The person page reads in a fixed number of queries; the songs on each row add none (P12, HSA-388). | `tests/db/public-bands.test.ts` → "reads the person page in a fixed number of queries, whatever the number of rows" | db |
+| 2.8-q | The person page's words: a part on a row ("Guest, possible"), the instruments, the bands and the roles (P12, HSA-388). | `src/lib/data/wording/people.test.ts` → "words a part on an appearances row, with the certainty after it", "words the instruments, the bands and the roles as plain words" | unit |
 
 | 2.8-k | The song list lists only played songs; its filters find who wrote a song (Hunter alone, with others, others, traditional), who sang it and who performed it. | `tests/db/song-list-filters.test.ts` → "lists only songs that were played, and filters by who wrote, who sang and who performed them" | db |
 
@@ -734,6 +737,7 @@ and the sideways-scroll check. The leak test stays at the database level (2.2-a)
 | Band page (P13): the tiles, the members and the shows by year as cards | `tests/e2e/public-bands.spec.ts` → "a band page has its tiles, its members and its shows by year as cards (P13)" |
 | Band list | `tests/e2e/public-bands.spec.ts` → "the band list has Hunter's own bands and the bands he sat in with, with counts" |
 | Band and person pages | `tests/e2e/public-bands.spec.ts` → "the band and people pages have no WCAG 2.2 AA violations and no sideways scroll" |
+| Person page (P12): the fact tiles and the appearances table full width at 1440 px, rows as blocks at 390 px | `tests/e2e/public-bands.spec.ts` → "the person page has fact tiles and an appearances table; its rows are blocks at 390 px with no sideways scroll" |
 | People list | `tests/e2e/public-bands.spec.ts` → "the people list searches and sorts in the address, and has no WCAG violations" |
 | Search | `tests/e2e/search.spec.ts` → "the search page has no WCAG 2.2 AA violations and no sideways scroll" |
 | Old addresses: a real 301 (old records, the bare old indexes, the old numeric show address), 410 (the removed page, in the site frame) and 302; a real 404 with the not-found page | `tests/e2e/addresses.spec.ts` → "an old address gives one 301, a deleted record 410, a placeholder 302" |

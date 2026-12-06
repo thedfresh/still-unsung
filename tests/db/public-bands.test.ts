@@ -6,6 +6,9 @@ import { cardGroups } from "@/components/ui/show/card-groups";
 import { yearSpanText } from "@/lib/data/wording";
 import { queryCounter } from "../support/query-counter";
 import { resetDatabase } from "../support/reset-database";
+import { countedShowIds } from "@/lib/data/counting";
+import { HUNTER_KEY } from "@/lib/people/hunter";
+import { addShow, entity, row } from "../support/show-builder";
 import { seedPublicBands, type PublicBandFixture } from "../support/public-band-seed";
 
 const db = getPrisma();
@@ -102,5 +105,64 @@ describe("the person pages: the lineup rules (item 84)", () => {
     expect(jane.asGuest).toBe(0);
     expect(jane.shows.rows[0]).toMatchObject({ role: "member", sings: true, instruments: [`guitar ${fixture.tag}`] });
     expect(jane.shows.rows[0]?.band?.name).toBe(fixture.names.bandA);
+  });
+
+  it("puts a guest's instruments and the one song the guest sang on that show's row, and a member's song on the member's row", async () => {
+    // Gus, a possible guest on flute at 1978-05, sang one of its three songs and played on the other two.
+    const gus = await personPage(fixture.slugs.gus);
+    expect(gus.shows.rows).toHaveLength(1);
+    expect(gus.shows.rows[0]).toMatchObject({
+      show: { slug: fixture.showSlugs.guest },
+      role: "guest",
+      band: { name: fixture.names.bandA },
+      certainty: "POSSIBLE",
+      instruments: [`flute ${fixture.tag}`],
+      sang: [{ title: fixture.names.duet }],
+    });
+    expect(gus).toMatchObject({ totalShows: 1, asGuest: 1, asMember: 0, bandCount: 1 });
+    // Jane sang at the first show only; her row at Gus's show lists no song of his.
+    const jane = await personPage(fixture.slugs.jane);
+    expect(jane.shows.rows.map((row) => row.sang.map((song) => song.title))).toEqual([[fixture.names.song], []]);
+    expect(jane.bandCount).toBe(1);
+  });
+
+  it("reads the person page in a fixed number of queries, whatever the number of rows", async () => {
+    const counter = queryCounter();
+    try {
+      const counts: number[] = [];
+      for (const slug of [fixture.slugs.gus, fixture.slugs.jane]) {
+        counter.reset();
+        expect(await getPublicPersonPage(slug, 1, counter.client)).not.toBeNull();
+        counts.push(counter.count());
+      }
+      // One show and two shows: the same reads. The songs on each row add no query.
+      expect(counts[0]).toBe(counts[1]);
+      expect(counts[0]).toBeLessThanOrEqual(13);
+    } finally {
+      await counter.client.$disconnect();
+    }
+  });
+});
+
+describe("Robert Hunter's own person page (item 127)", () => {
+  it("has an appearance at every counted show: a member of his bands (or with no band), a guest of the others", async () => {
+    // A solo band with no members and no lineup entry for Hunter, and a show of the invented band B (not his).
+    const hunter = await entity("PERSON");
+    await row("people", ["id", "name", "key", "slug"], [hunter, `Robert Hunter ${fixture.tag}`, HUNTER_KEY, `robert-hunter-${fixture.tag}`]);
+    const solo = await entity("BAND");
+    await row("bands", ["id", "name", "slug", "isHunterBand"], [solo, `Solo ${fixture.tag}`, `solo-${fixture.tag}`, true]);
+    await addShow({ slug: `1981-02-01-hunter-solo-${fixture.tag}`, year: 1981, month: 2, day: 1, bandId: solo });
+    await addShow({ slug: `1981-03-01-hunter-none-${fixture.tag}`, year: 1981, month: 3, day: 1 });
+    const hunterPage = await personPage(`robert-hunter-${fixture.tag}`);
+    // His Shows tile equals the number of counted shows: every show the rules count, including the two new ones.
+    const counted = await countedShowIds(db);
+    expect(counted.length).toBeGreaterThanOrEqual(7);
+    expect(hunterPage.totalShows).toBe(counted.length);
+    expect(hunterPage.shows.rows).toHaveLength(counted.length);
+    const roleOf = (slug: string) => hunterPage.shows.rows.find((r) => r.show.slug === slug)?.role;
+    expect(roleOf(`1981-02-01-hunter-solo-${fixture.tag}`)).toBe("member");
+    expect(roleOf(`1981-03-01-hunter-none-${fixture.tag}`)).toBe("member");
+    expect(roleOf(fixture.showSlugs.sitIn)).toBe("guest");
+    expect(hunterPage.asMember + hunterPage.asGuest).toBe(hunterPage.totalShows);
   });
 });
