@@ -1,6 +1,7 @@
 import { referrersOf } from "@/lib/data/compound/referrers";
 import { delegateOf, type Tx } from "@/lib/data/changes/rows";
-import { ROW_USES, rowsUsingPassage } from "@/lib/data/rules/lyrics-rules";
+import { ROW_USES } from "@/lib/data/lyrics/uses";
+import { rowsUsingPassage } from "@/lib/data/rules/lyrics-rules";
 
 /** What still points at a record that a delete would remove. */
 export interface Attached {

@@ -35,6 +35,8 @@ export interface EditSegment extends PanelFields {
   /** Every vocal entry of the song: of the whole row, of one passage, or of a described part (HSA-353). */
   vocals: EditVocal[];
   lyrics: SegmentLyrics;
+  /** The same lyrics as records, for the agent (HSA-368). The editor's rows read `lyrics`. */
+  lyricRecords: SegmentLyricRecords;
   /** Every record that hangs from the segment. A delete of the segment deletes them too. */
   attached: EditAttached[];
 }
@@ -83,6 +85,30 @@ export interface SegmentLyrics {
   passages: string[];
   motifs: string[];
   newWords: string[];
+}
+
+/**
+ * HSA-368: the lyric records of a segment, each with the `id` and `rev` an update or a delete
+ * takes: the passages covered in order (`PortionEntry`), the variants it ticks
+ * (`SegmentVariant`) and its renditions. The agent's `get_record` gives them; private wording too.
+ */
+export interface SegmentLyricRecords {
+  portion: Array<{ id: number; rev: number; position: number; passageId: number; passage: string }>;
+  variants: Array<{ id: number; rev: number; variantId: number; variant: string }>;
+  renditions: Array<{
+    id: number;
+    rev: number;
+    passageId: number | null;
+    passage: string | null;
+    portionEntryId: number | null;
+    change: string | null;
+    description: string | null;
+    wording: string | null;
+    firstKnownFromId: number | null;
+    firstKnownFromBandId: number | null;
+    originId: number | null;
+    originCertainty: string;
+  }>;
 }
 
 /** A member of a band on the show's date, for the lineup section. Read-only: the band editor owns it. */

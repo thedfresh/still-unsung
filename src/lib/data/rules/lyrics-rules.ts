@@ -1,4 +1,5 @@
 import { rowFactsOf, rowLine, rowLinesOf } from "../labels/row-line.ts";
+import { passageUses } from "../lyrics/uses.ts";
 import type { Written } from "./save-scope.ts";
 import { idsIn, type Check, type RuleDb, type Scope, type Violation } from "./types.ts";
 
@@ -117,23 +118,14 @@ export const passageWork: Check = async (db, scope) => {
 };
 
 /**
- * Rule 32: the records by which a row uses a passage (item 79): a portion entry, a rendition, a
- * singer's scope, and an appearance of a motif. A passage that one of them names is not deleted.
- * The places of versions and the passages of variants do not block: a delete with parts takes them.
+ * Rule 32: a passage that a row uses (item 79; `ROW_USES` of the lyrics module: a portion entry,
+ * a rendition, a singer's scope, an appearance of a motif) is not deleted. The places of versions
+ * and the passages of variants do not block: a delete with parts takes them. The rows are those
+ * `passageUses` finds, the same read as the agent's `lyric_uses` (HSA-368), each as
+ * "1981-03-14 · Test Band · Test Song", in show order.
  */
-export const ROW_USES: readonly string[] = ["PortionEntry", "Rendition", "VocalEntry", "Appearance"];
-
-/** Rule 32: the rows that use a passage, each as "1981-03-14 · Test Band · Test Song", in show order. */
 export async function rowsUsingPassage(db: RuleDb, passageId: number): Promise<string[]> {
-  const where = { passageId };
-  const select = { segmentId: true } as const;
-  const uses = [
-    ...(await db.portionEntry.findMany({ where, select })),
-    ...(await db.rendition.findMany({ where, select })),
-    ...(await db.vocalEntry.findMany({ where, select })),
-    ...(await db.appearance.findMany({ where, select })),
-  ];
-  return rowLinesOf(db, uses.map((use) => use.segmentId), "song");
+  return rowLinesOf(db, (await passageUses(db, [passageId])).map((use) => use.segmentId), "song");
 }
 
 /** Rule 32's refusal: the passage (`name`), then each row that uses it on its own line. */
