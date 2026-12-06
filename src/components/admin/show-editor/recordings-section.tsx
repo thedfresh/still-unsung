@@ -36,8 +36,8 @@ function RecordingForm({ recording: r, id }: { recording: DraftRecording; id: st
       </Line>
       {length.ok ? null : <p className={ERROR_CLASS}>{length.error}</p>}
       <div className="flex flex-wrap gap-x-4">
-        <CheckField compact label="In circulation" checked={r.inCirculation} onChange={(inCirculation) => set({ inCirculation })} />
-        <CheckField compact label="Featured" checked={r.featured} onChange={(featured) => set({ featured })} />
+        <CheckField compact label="In circulation" checked={r.inCirculation} disabled={pending} onChange={(inCirculation) => set({ inCirculation })} />
+        <CheckField compact label="Featured" checked={r.featured} disabled={pending} onChange={(featured) => set({ featured })} />
       </div>
       <Line label="Featured text" htmlFor={`${ids}-featured`}>
         <input id={`${ids}-featured`} aria-label={`Featured text of ${name}`} value={r.featuredText} disabled={pending} onChange={(e) => set({ featuredText: e.target.value })} className={`${COMPACT_INPUT_CLASS} w-0 min-w-24 flex-1`} />

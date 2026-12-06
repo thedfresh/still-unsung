@@ -42,10 +42,10 @@ export function SelectField({ label, value, onChange, options }: { label: string
 export const choiceOptions = (choices: Choice[]): Array<[string, string]> => choices.map((c) => [String(c.id), c.label]);
 
 /** A check box with its label. `compact` is the 24 px look of a dense editor (HSA-361). */
-export function CheckField({ label, checked, onChange, compact = false }: { label: string; checked: boolean; onChange: (checked: boolean) => void; compact?: boolean }) {
+export function CheckField({ label, checked, onChange, compact = false, disabled = false }: { label: string; checked: boolean; onChange: (checked: boolean) => void; compact?: boolean; disabled?: boolean }) {
   return (
     <label className={compact ? COMPACT_CHOICE_CLASS : CHOICE_CLASS}>
-      <input type="checkbox" className={compact ? COMPACT_CHOICE_INPUT_CLASS : CHOICE_INPUT_CLASS} checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" className={compact ? COMPACT_CHOICE_INPUT_CLASS : CHOICE_INPUT_CLASS} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
   );
