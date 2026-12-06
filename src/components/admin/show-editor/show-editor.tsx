@@ -14,6 +14,7 @@ import { EditorRail, RAIL_ID, type RailTab } from "./editor-rail";
 import { HistoryRail, type HistoryRecord } from "./history-rail";
 import { LineupSection } from "./lineup-section";
 import { RecordingsSection } from "./recordings-section";
+import { ShowDelete } from "./show-delete";
 import { ShowPanel } from "./show-panel";
 import { SetsSection } from "./sets-section";
 import { ShowFieldsForm } from "./show-fields-form";
@@ -88,14 +89,21 @@ export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData;
   // The Show ⋯ menu (HSA-355): "Cite the whole show…" opens the show's cite form at the top of the
   // left column; "Changes to this show" opens the History tab on the show. Closed, the focus goes back to the menu.
   const [citingShow, setCitingShow] = useState(false);
+  // "Delete this show…" (HSA-393) opens the delete review at the top of the left column.
+  const [deletingShow, setDeletingShow] = useState(false);
   const showMenuButton = useRef<HTMLButtonElement>(null);
   const showMenu = {
     onCite: () => setCitingShow(true),
     onChanges: () => openHistory({ id: show.id, name: "the show" }),
+    onDelete: () => setDeletingShow(true),
     buttonRef: showMenuButton,
   };
   const closeShowCite = () => {
     setCitingShow(false);
+    showMenuButton.current?.focus();
+  };
+  const closeShowDelete = () => {
+    setDeletingShow(false);
     showMenuButton.current?.focus();
   };
   // A save reads the show again, so the outside links follow it.
@@ -118,6 +126,7 @@ export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData;
                 </button>
               </Message>
             ) : null}
+            {deletingShow ? <ShowDelete showId={show.id} onClose={closeShowDelete} /> : null}
             {citingShow ? <RecordCite recordKey="show" name="the show" aspects={CITED_FACTS.show} onClose={closeShowCite} /> : null}
             <ShowFieldsForm />
             <BillSection />

@@ -30,6 +30,35 @@ export function evidenceWords(row: EvidenceWordsInput): string {
 /** The reason a record that is the evidence of earlier changes is not deleted: the save and the editor say it the same way (HSA-360). */
 export const evidenceRefusalWords = (count: number): string => `is the evidence for ${count} ${count === 1 ? "change" : "changes"} and cannot be deleted`;
 
+/** What outside a show still points at it or at a record of it (HSA-393), each named by where it is. */
+export interface ShowUses {
+  /** Each citation on another record that names a recording of the show: the record it is on. */
+  citedAt: string[];
+  /** Each mention on another record that names the show or a record of it: the record it is on. */
+  mentionedOn: string[];
+  /** How many saved changes name a recording of the show as their evidence. */
+  evidenceOf: number;
+}
+
+/**
+ * Why a show cannot be deleted with what hangs from it (HSA-393), in words; null when nothing
+ * outside it points at it. `name` is the show, `showOfWords` of the labels module. A citation and
+ * a mention can go first; a change that names a recording as evidence stays.
+ */
+export function showInUseWords(name: string, uses: ShowUses): string | null {
+  const parts: string[] = [];
+  const c = uses.citedAt.length;
+  const m = uses.mentionedOn.length;
+  if (c > 0) parts.push(`${c} ${c === 1 ? "citation names a recording" : "citations name its recordings"} of it (${uses.citedAt.join("; ")})`);
+  if (m > 0) parts.push(`${m} ${m === 1 ? "mention names" : "mentions name"} it or a record of it (${uses.mentionedOn.join("; ")})`);
+  const head = `${name.charAt(0).toUpperCase()}${name.slice(1)} cannot be deleted`;
+  const first = parts.length === 0 ? null : `${head}: ${parts.join(", and ")}. Remove ${c + m === 1 ? "it" : "them"} first.`;
+  if (uses.evidenceOf === 0) return first;
+  // The save's own refusal of a delete of evidence, about the recordings.
+  const evidence = `A recording of it ${evidenceRefusalWords(uses.evidenceOf)}.`;
+  return first ? `${first} ${evidence}` : `${head}. ${evidence}`;
+}
+
 /**
  * Why a recording cannot be deleted, in words; null when nothing blocks it. A citation that names
  * it can go first. A change that names it as evidence stays, so the words differ (HSA-360).

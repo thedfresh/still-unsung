@@ -92,7 +92,7 @@ describe("deleting rows", () => {
     await db.citation.create({ data: { entityId: rows[1], contributorId: person, place: "page 1" } });
 
     const base = draftOfData(await load());
-    expect(summarizeRemoval(base, [`seg-${rows[1]}`]).attached).toEqual(["2 lineup entries with 4 instruments", "2 citations", "2 references", "1 note"]);
+    expect(summarizeRemoval(base, [`seg-${rows[1]}`]).attached).toEqual(["2 lineup entries with 4 instruments", "2 citations", "2 mentions", "1 note"]);
 
     const changeSets = await db.changeset.count();
     await saveDraft((d) => removeRows(d, [`seg-${rows[1]}`]));

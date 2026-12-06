@@ -11,6 +11,15 @@ export function adminShowName(show: Parameters<typeof shortDate>[0] & ShowPlaceC
   return `Show ${[shortDate(show), chosenPlaceName(show)].filter(Boolean).join(", ")}`;
 }
 
+/**
+ * A show in a sentence of the admin, with its date, band and place (HSA-393): "the show of
+ * 1980-11-14, Test Band, Test Radio". A part that is not known is left out. The show editor's
+ * delete button, the save's refusal and the show list's line after a delete say it.
+ */
+export function showOfWords(show: Parameters<typeof shortDate>[0] & ShowPlaceChoice & { band: { name: string } | null }): string {
+  return `the show of ${[shortDate(show), show.band?.name ?? null, chosenPlaceName(show)].filter(Boolean).join(", ")}`;
+}
+
 /** The performer of a show with no band recorded. */
 const HUNTER = "Robert Hunter";
 

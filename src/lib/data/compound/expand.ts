@@ -3,6 +3,7 @@ import type { Tx } from "@/lib/data/changes/rows";
 import { deleteEdits, type RawEdit } from "@/lib/data/compound/delete";
 import { versionInUseRefusal } from "@/lib/data/rules/lyrics-rules";
 import { mergeEdits } from "@/lib/data/compound/merge";
+import { showInUseRefusal } from "@/lib/data/compound/show-uses";
 
 /**
  * A delete in the shape of the MCP tool may ask for more than one record. `withParts: true` deletes
@@ -39,6 +40,12 @@ export async function expandEdits(tx: Tx, input: unknown, path: "MCP" | "ADMIN")
   // A record that the same call updates (a segment moved out of a set that is deleted) is not a part.
   const keep = input.filter((edit) => isObject(edit) && edit.op === "update" && typeof edit.type === "string" && Number.isInteger(edit.id)).map((edit) => ({ type: (edit as Record<string, unknown>).type as string, id: (edit as Record<string, unknown>).id as number }));
   const walked = roots.length === 0 ? [] : await deleteEdits(tx, roots.map((r) => ({ type: r.type as string, id: r.id as number, rev: r.rev as number | undefined })), keep);
+  // Rule 36: a show is not deleted with its parts while a record outside it points at it.
+  const gone = walked.map((edit) => ({ type: edit.type as string, id: edit.id as number }));
+  for (const edit of roots.filter((root) => root.type === "Show")) {
+    const refusal = await showInUseRefusal(tx, edit.id as number, gone);
+    if (refusal) throw new AppError("invalid_input", refusal);
+  }
   const out: unknown[] = [];
   const emit = (edit: RawEdit) => {
     const key = `${String(edit.type)}:${String(edit.id)}`;

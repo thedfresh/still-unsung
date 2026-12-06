@@ -1,0 +1,96 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useState, useTransition } from "react";
+import { deleteShowAction, showDeletePlanAction } from "@/app/admin/shows/delete-show-action";
+import { SaveProblems } from "@/components/admin/save-problems";
+import { Button, Message } from "@/components/admin/ui/components";
+import { TrashIcon } from "@/components/admin/ui/icon-delete";
+import { BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { useAdminSave } from "@/components/admin/use-admin-save";
+import type { ShowDeletePlan } from "@/lib/data/shows/delete-show";
+import { evidenceOf } from "@/lib/evidence-choice";
+import { choiceWords } from "./draft-bar";
+import { useEditor } from "./editor-context";
+
+/** The address of the show list after a delete: it says what went, with an Undo link. */
+export const deletedListHref = (changesetId: number) => `/admin/shows?deleted=${changesetId}`;
+
+/**
+ * "Delete this show…" from the Show ⋯ menu (HSA-393). The review lists what goes with the show,
+ * by kind and count, in the words of a set's delete; or, while a record outside the show points
+ * at it, the save's own refusal. The trash button names the show in full. The delete is one save
+ * of its own, so it waits while the draft has unsaved changes. After the save the show list opens.
+ */
+export function ShowDelete({ showId, onClose }: { showId: number; onClose: () => void }) {
+  const router = useRouter();
+  const { evidence, unsaved, pending: editorBusy } = useEditor();
+  const [plan, setPlan] = useState<ShowDeletePlan | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [saving, startSaving] = useTransition();
+  const form = useAdminSave(deleteShowAction);
+  const titleId = useId();
+
+  useEffect(() => {
+    let live = true;
+    void showDeletePlanAction({ showId }).then((result) => {
+      if (!live) return;
+      if (result.ok) setPlan(result.data);
+      else setProblem(result.error.message);
+    });
+    return () => {
+      live = false;
+    };
+  }, [showId]);
+
+  const remove = () => {
+    if (!plan) return;
+    const picked = evidenceOf(evidence);
+    if ("error" in picked) return setProblem(picked.error);
+    setProblem(null);
+    form.clear();
+    startSaving(async () => {
+      const result = await deleteShowAction({ showId, rev: plan.rev, evidence: picked.evidence });
+      if (result.ok && result.data.status === "saved") return router.push(deletedListHref(result.data.changesetId));
+      form.report(result);
+    });
+  };
+
+  const words = plan ? `Delete ${plan.name}` : "Delete this show";
+  const blocked = !plan || plan.refusal !== null || unsaved;
+  return (
+    <section aria-labelledby={titleId} className="flex flex-col gap-3 rounded-card border-2 border-danger bg-paper p-3">
+      <h2 id={titleId} className="text-xl font-semibold">
+        Delete this show
+      </h2>
+      {plan === null && problem === null ? <p role="status">Reading what goes with the show…</p> : null}
+      {plan ? (
+        <>
+          {plan.refusal ? (
+            <Message tone="error">
+              <p>{plan.refusal}</p>
+            </Message>
+          ) : (
+            <p>{plan.goes.length > 0 ? `These go with it, in the same save: ${plan.goes.join(", ")}.` : "Nothing else goes with it."}</p>
+          )}
+          {unsaved ? (
+            <Message tone="info">
+              <p>The draft has unsaved changes. Save or discard them first: the delete saves on its own.</p>
+            </Message>
+          ) : null}
+          <p className="text-small">The evidence is {choiceWords(evidence)}. One Undo in the changes brings the show back with everything that went.</p>
+        </>
+      ) : null}
+      <SaveProblems messages={[...(problem ? [problem] : []), ...form.messages]} conflicts={form.conflicts} />
+      <p className="flex flex-wrap gap-2">
+        <button type="button" disabled={blocked || saving || editorBusy} aria-busy={saving || undefined} title={words} className={`${BUTTON_CLASS.danger} inline-flex items-center gap-2`} onClick={remove}>
+          <TrashIcon />
+          {saving ? "Deleting…" : words}
+        </button>
+        <Button type="button" variant="quiet" disabled={saving} onClick={onClose}>
+          Keep the show
+        </Button>
+      </p>
+    </section>
+  );
+}
