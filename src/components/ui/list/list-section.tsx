@@ -17,7 +17,9 @@ export function ListSection({
   total,
   empty,
   intro,
-  rows,
+  rows = [],
+  table,
+  controls,
   page,
   pages,
   label,
@@ -31,7 +33,12 @@ export function ListSection({
   total: number;
   empty: string;
   intro: string;
-  rows: ReactNode[];
+  /** The rows of a plain list, one `<li>` each. */
+  rows?: ReactNode[];
+  /** A table in place of the list (a song's performances, `DataTable`). */
+  table?: ReactNode;
+  /** Controls between the intro and the rows (a checkbox link, a sort link). */
+  controls?: ReactNode;
   page: number;
   pages: number;
   label: string;
@@ -45,6 +52,7 @@ export function ListSection({
       <h2 id={headingId} className={HEADING}>
         {title}
       </h2>
+      {controls}
       {total === 0 ? (
         <p className="italic text-body">{empty}</p>
       ) : (
@@ -52,7 +60,7 @@ export function ListSection({
           <p className="text-small text-body">
             {intro} {PROVISIONAL}
           </p>
-          <ol role="list">{rows}</ol>
+          {table ?? <ol role="list">{rows}</ol>}
           <Pager page={page} pages={pages} href={pageHref ?? ((n) => pagedHref(path, n, id))} label={label} />
         </>
       )}

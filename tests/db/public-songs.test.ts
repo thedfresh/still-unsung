@@ -4,6 +4,8 @@ import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
 import { getPrisma } from "@/lib/db";
 import { resetDatabase } from "../support/reset-database";
 import { seedPublicSongs, type PublicSongFixture } from "../support/public-song-seed";
+import { query } from "../support/auth-fixtures";
+import { entity, row } from "../support/show-builder";
 
 const db = getPrisma();
 
@@ -40,5 +42,45 @@ describe("every time played (A3.3) and the counting rules (item 80)", () => {
       [fixture.showSlugs[4], "soundcheck", null],
     ]);
     expect([all.total, all.heardCount]).toEqual([2, 2]);
+  });
+});
+
+describe("the song page's facts and table (P10)", () => {
+  it("marks a song played once as Only, never First or Final, and gives it no longest gap", async () => {
+    const closer = await db.work.findFirstOrThrow({ where: { title: fixture.titles.closer }, select: { id: true } });
+    const plays = await getPublicWorkPerformances(closer.id, {}, db);
+    expect(plays.rows.map((row) => [row.show.slug, row.mark])).toEqual([[fixture.showSlugs[0], "only"]]);
+    expect(plays.longestGap).toBeNull();
+  });
+
+  it("gives the longest gap and the show that ends it, marks the first and the final play, and names each row's set", async () => {
+    const plays = await getPublicWorkPerformances((await mainPage()).id, {}, db);
+    expect(plays.longestGap).toMatchObject({ gap: 2, show: { slug: fixture.showSlugs[3] } });
+    expect(plays.rows.map((row) => row.mark)).toEqual(["first", "final"]);
+    expect(plays.rows.map((row) => row.set)).toEqual([`set ${fixture.tag}`, `set ${fixture.tag}`]);
+    // No band in the fixture: the band column says none rather than guess.
+    expect(plays.rows.map((row) => row.band)).toEqual([null, null]);
+  });
+
+  it("gives the set's own band when it has one, else the show's band", async () => {
+    const showBand = await entity("BAND");
+    await row("bands", ["id", "name", "slug"], [showBand, `Show Band ${fixture.tag}`, `show-band-${fixture.tag}`]);
+    const setBand = await entity("BAND");
+    await row("bands", ["id", "name", "slug"], [setBand, `Set Band ${fixture.tag}`, `set-band-${fixture.tag}`]);
+    // Both shows of the main song's two counted plays have the show band; the second one's set has its own.
+    await query(`UPDATE shows SET "bandId" = $1 WHERE slug = ANY($2)`, [showBand, [fixture.showSlugs[0], fixture.showSlugs[3]]]);
+    await query(`UPDATE sets SET "bandId" = $1 WHERE "showId" = (SELECT id FROM shows WHERE slug = $2)`, [setBand, fixture.showSlugs[3]]);
+    const plays = await getPublicWorkPerformances((await mainPage()).id, {}, db);
+    expect(plays.rows.map((row) => row.band)).toEqual([
+      { name: `Show Band ${fixture.tag}`, slug: `show-band-${fixture.tag}` },
+      { name: `Set Band ${fixture.tag}`, slug: `set-band-${fixture.tag}` },
+    ]);
+  });
+
+  it("puts the lyrics link (a reading link) apart from the other outside links", async () => {
+    const work = await mainPage();
+    expect(work.links.map((link) => [link.label, link.forReading])).toEqual(
+      expect.arrayContaining([[`Lyrics Site ${fixture.tag}`, true], [`Test Wiki ${fixture.tag}`, false]]),
+    );
   });
 });

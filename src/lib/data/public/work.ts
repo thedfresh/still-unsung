@@ -88,7 +88,9 @@ export function buildLinks(rows: WorkLinkRow[]): PublicOuterLink[] {
   return rows.flatMap((row) => {
     const url = (row.linkSystem.urlTemplate ?? "").replace("{value}", encodeURIComponent(row.value));
     // Only a secure web address becomes a link.
-    return url.startsWith("https://") ? [{ label: row.linkSystem.name, url, identifies: row.linkSystem.purpose === "IDENTIFY" }] : [];
+    return url.startsWith("https://")
+      ? [{ label: row.linkSystem.name, url, identifies: row.linkSystem.purpose === "IDENTIFY", forReading: row.linkSystem.purpose === "READ" }]
+      : [];
   });
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCredit } from "@/lib/data/public/work-types";
-import { creditView, playSummaryLines } from "@/lib/data/wording";
+import { creditView, gapCellText, performanceNotes, playSummaryLines } from "@/lib/data/wording";
 
 let nextId = 1;
 
@@ -37,5 +37,21 @@ describe("playSummaryLines (P8)", () => {
   it("prints one line with the only label for a song played once", () => {
     const once = playSummaryLines({ timesPlayed: 1, segmentCount: 1, heardCount: 0, debut: "1978-01-01", last: "1978-01-01", firstHeard: { date: "1978-01-01", how: "played" } });
     expect(once).toEqual(["Played at 1 show.", "Only documented performance: 1978-01-01."]);
+  });
+
+  it("leaves out the dates, and a count that adds nothing, when the fact tiles show them (P10)", () => {
+    const facts = { timesPlayed: 2, segmentCount: 3, heardCount: 0, debut: "1978-01-01", last: "1978-04-01", firstHeard: { date: "1977-01-01", how: "fragment" } };
+    expect(playSummaryLines(facts, { dates: false })).toEqual(["Played at 2 shows, in 3 segments.", "First heard as a fragment, 1977-01-01."]);
+    expect(playSummaryLines({ ...facts, segmentCount: 2, firstHeard: null }, { dates: false })).toEqual([]);
+  });
+});
+
+describe("the performance table's words (P10)", () => {
+  it("marks a song played once as only, never first or final, and words a heard row", () => {
+    expect(performanceNotes({ kind: "played", probable: false, mark: "only" })).toEqual(["Only documented performance"]);
+    expect(performanceNotes({ kind: "played", probable: true, mark: "final" })).toEqual(["Final documented performance", "probably played"]);
+    expect(performanceNotes({ kind: "aborted", probable: false, mark: null })).toEqual(["aborted start"]);
+    expect(performanceNotes({ kind: "played", probable: false, mark: null })).toEqual([]);
+    expect([gapCellText(null), gapCellText(0), gapCellText(12)]).toEqual(["—", "0", "12"]);
   });
 });
