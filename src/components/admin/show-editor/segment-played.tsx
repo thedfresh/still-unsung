@@ -8,7 +8,7 @@ import { COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS } from "@/components/admin/
 import type { DraftSegment } from "@/lib/shows/draft";
 import { patchValues, setDelivery, setSpeaker } from "@/lib/shows/draft-details";
 import { isTalk, SUMMARY_LIMIT, type SegmentDraft } from "@/lib/shows/edit-edits";
-import { CERTAINTY, HowSure, InlineChoice } from "./choice-select";
+import { CERTAINTY, HowSure, InlineChoice } from "@/components/admin/ui/choice-select";
 import { Cite } from "./cite";
 import { useEditor } from "./editor-context";
 import { deliveryChoices, EXTENT } from "./segment-fields";

@@ -2,9 +2,7 @@ import { partialDateProblem } from "@/lib/dates/validity";
 import { aspectWords } from "@/lib/data/wording/citations";
 import { evidenceWords } from "@/lib/data/wording/evidence";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
-import type { Change } from "@/lib/shows/draft";
-import { diffLines } from "@/lib/shows/draft-words";
-import type { Edit } from "@/lib/shows/edit-edits";
+import { diffLines, type Change, type Edit } from "@/lib/changes/draft-change";
 import { changedFields, citationColumns, citationFields, orNull } from "@/lib/records/edit-values";
 
 /**
@@ -63,6 +61,8 @@ export const CITED_FACTS = {
   show: [null, "SHOW_DATE", "SHOW_TIME", "SHOW_PLACE", "SHOW_STATUS", "SHOW_HUNTER_PERFORMED", "SHOW_BILLING", "SHOW_SETLIST", "SHOW_LINEUP"],
   set: [null, "SET_TYPE", "SET_BAND", "SET_INCOMPLETE_REASON", "SHOW_LINEUP"],
   segment: [null, "SEGMENT_IDENTIFICATION", "SEGMENT_VERSION", "SEGMENT_DELIVERED_BY", "SEGMENT_EXTENT", "SEGMENT_CUT_MARKS", "SEGMENT_PLAYED", "SEGMENT_JOIN", "SEGMENT_WORDS", "SEGMENT_VOCALS", "SHOW_LINEUP"],
+  /** A version of a work's words or tune, on its lyric page (HSA-369). */
+  version: [null, "VERSION_WORDING", "VERSION_FIRST_KNOWN_FROM", "VERSION_CHANGED_BY"],
 } as const;
 
 /** The fact in words: "the date", "who sang", "the whole record". */

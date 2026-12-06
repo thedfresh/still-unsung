@@ -82,8 +82,12 @@ async function linksOf(db: Db, type: LyricUseType, id: number): Promise<Array<{ 
       return ticks.map((tick) => ({ segmentId: tick.segmentId, link: { type: "SegmentVariant", id: tick.id } }));
     }
     case "Version": {
-      const rows = await db.segment.findMany({ where: { OR: [{ wordsVersionId: id }, { tuneVersionId: id }] }, select: { id: true, wordsVersionId: true }, orderBy: { id: "asc" } });
-      return rows.map((row) => ({ segmentId: row.id, link: { type: row.wordsVersionId === id ? "Segment.wordsVersionId" : "Segment.tuneVersionId", id: row.id } }));
+      const rows = await db.segment.findMany({ where: { OR: [{ wordsVersionId: id }, { tuneVersionId: id }] }, select: { id: true, wordsVersionId: true, tuneVersionId: true }, orderBy: { id: "asc" } });
+      // A row whose words and tune both come from this version links it twice: one link for each column.
+      return rows.flatMap((row) => [
+        ...(row.wordsVersionId === id ? [{ segmentId: row.id, link: { type: "Segment.wordsVersionId", id: row.id } }] : []),
+        ...(row.tuneVersionId === id ? [{ segmentId: row.id, link: { type: "Segment.tuneVersionId", id: row.id } }] : []),
+      ]);
     }
     case "Rendition": {
       const rendition = await db.rendition.findUnique({ where: { id }, select: { segmentId: true } });
@@ -99,10 +103,26 @@ export async function usesByRow(db: Db, links: ReadonlyArray<{ segmentId: number
   return (await rowFactsOf(db, [...bySegment.keys()])).map((facts) => ({ ...agentRow(facts), through: bySegment.get(facts.segmentId) ?? [] }));
 }
 
+/** Whether the record exists, on its own type's table: a wrong ID must not read as "no row uses it". */
+async function lyricRecordExists(db: Db, type: LyricUseType, id: number): Promise<boolean> {
+  const query = { where: { id }, select: { id: true } } as const;
+  switch (type) {
+    case "Passage":
+      return (await db.passage.findUnique(query)) !== null;
+    case "Variant":
+      return (await db.variant.findUnique(query)) !== null;
+    case "Version":
+      return (await db.version.findUnique(query)) !== null;
+    case "Rendition":
+      return (await db.rendition.findUnique(query)) !== null;
+  }
+}
+
 /**
  * The rows that use a passage, a variant, a version or a rendition, in show order, each with the
- * records by which it uses it. At most six queries.
+ * records by which it uses it; null when no record of that type has the ID. At most seven queries.
  */
-export async function lyricUses(type: LyricUseType, id: number, db: Db): Promise<LyricUse[]> {
+export async function lyricUses(type: LyricUseType, id: number, db: Db): Promise<LyricUse[] | null> {
+  if (!(await lyricRecordExists(db, type, id))) return null;
   return usesByRow(db, await linksOf(db, type, id));
 }

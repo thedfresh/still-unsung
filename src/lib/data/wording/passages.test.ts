@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { passageWords, usedAtWords } from "@/lib/data/wording";
+import { passageWords, usedAtWords, versionOfWords, wordsFromWords } from "@/lib/data/wording";
 import { passage } from "@/lib/shows/test-objects";
 
 describe("passageWords", () => {
@@ -18,5 +18,16 @@ describe("usedAtWords", () => {
     expect(usedAtWords(0)).toBe("used at no show");
     expect(usedAtWords(1)).toBe("used at 1 show");
     expect(usedAtWords(3)).toBe("used at 3 shows");
+  });
+});
+
+describe("versionOfWords and wordsFromWords", () => {
+  it("say what a version is of, and where its words are taken from (HSA-369)", () => {
+    expect(versionOfWords("WORDS")).toBe("words");
+    expect(versionOfWords("TUNE")).toBe("tune");
+    expect(wordsFromWords("BOOK")).toBe("a book");
+    expect(wordsFromWords("PERFORMANCES")).toBe("his performances");
+    expect(wordsFromWords("")).toBeNull();
+    expect(wordsFromWords(null)).toBeNull();
   });
 });

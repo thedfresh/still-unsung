@@ -4,10 +4,16 @@ import { agentRow, lyricUses, passageUses, type AgentRow, type LyricUse, type Ly
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { usedAtWords } from "@/lib/data/wording";
 import { getPrisma } from "@/lib/db";
+import { AppError } from "@/lib/errors";
 
-/** `lyricUses` on the app's client, for the MCP `lyric_uses` (the uses module takes a client: the save rules run it under Node). */
-export function readLyricUses(type: LyricUseType, id: number, db: PrismaClient = getPrisma()): Promise<LyricUse[]> {
-  return lyricUses(type, id, db);
+/**
+ * `lyricUses` on the app's client, for the MCP `lyric_uses` (the uses module takes a client: the
+ * save rules run it under Node). An ID with no record of that type is not found, never "no rows".
+ */
+export async function readLyricUses(type: LyricUseType, id: number, db: PrismaClient = getPrisma()): Promise<LyricUse[]> {
+  const uses = await lyricUses(type, id, db);
+  if (uses === null) throw new AppError("not_found", `No ${type} has the ID ${id}.`);
+  return uses;
 }
 
 /**

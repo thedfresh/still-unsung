@@ -1,0 +1,37 @@
+"use client";
+
+import type { ChangeKind } from "@/lib/changes/draft-change";
+import { addCitation, editCitation, removeCitation, type CitationValues } from "@/lib/citations/cite";
+import type { RecentEvidence } from "@/lib/data/changes/admin-save";
+import { patchPanel, versionName, type LyricsEditData, type VersionDraft } from "@/lib/lyrics/draft";
+import type { LyricsDraft } from "./use-lyrics-draft";
+
+/** What every part of the opened version receives. */
+export interface VersionProps {
+  data: LyricsEditData;
+  draft: LyricsDraft;
+  version: VersionDraft;
+  recent: RecentEvidence[];
+  marks: ReadonlyMap<string, ChangeKind>;
+  /** True while the review is open or a save runs: the form is locked. */
+  locked: boolean;
+}
+
+/** The record in words, for labels and titles: `version "Test words"`. */
+export const versionRecordName = (version: VersionDraft): string => `version "${versionName(version)}"`;
+
+/** The cite form's ties to the draft, for the opened version. A new version has none until it saves. */
+export function citeProps({ draft, version, recent, data, locked }: VersionProps) {
+  const onPanel = (change: Parameters<typeof patchPanel>[2]) => draft.update((d) => patchPanel(d, version.key, change));
+  return {
+    name: versionRecordName(version),
+    citations: draft.doc.panels[version.key]?.citations,
+    evidence: draft.evidence,
+    recent,
+    recordings: data.recordings,
+    pending: locked,
+    onAdd: (aspect: string | null, values: CitationValues) => onPanel((p, newKey) => ({ ...p, citations: addCitation(p.citations, newKey("cite"), aspect, values) })),
+    onEdit: (key: string, values: CitationValues) => onPanel((p) => ({ ...p, citations: editCitation(p.citations, key, values) })),
+    onRemove: (key: string, removed: boolean) => onPanel((p) => ({ ...p, citations: removeCitation(p.citations, key, removed) })),
+  };
+}

@@ -104,6 +104,11 @@ jobs:
           # Fails on any connection, so a page that reads the database at build time breaks the build.
           DATABASE_URL: postgresql://nobody:nobody@127.0.0.1:1/none
 
+      # Packed now, before any test starts a server in this folder: the release holds the build
+      # only, nothing a test run wrote. It is uploaded last, after every test passed.
+      - name: Pack the build
+        run: scripts/deploy/pack.sh release.tgz
+
       - name: Unit and database tests
         run: npm test
         timeout-minutes: 5
@@ -114,6 +119,16 @@ jobs:
         run: npm run test:e2e -- ${{ github.event_name == 'pull_request' && '--project=desktop' || '' }}
         # The full suite took 10 minutes at three widths (2026-12-01); main gets the extra room.
         timeout-minutes: 15
+
+      # The build that passed is the build that deploys (deploy.yml). A pull request's copy is
+      # kept one day; main's copy is kept two weeks, for a redeploy of an older release.
+      - name: Upload the tested build
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          path: release.tgz
+          retention-days: ${{ github.event_name == 'pull_request' && 1 || 14 }}
+          compression-level: 0
 
       - name: Upload Playwright report on failure
         if: failure()

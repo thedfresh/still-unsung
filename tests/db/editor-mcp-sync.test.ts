@@ -8,6 +8,9 @@ import { addUser } from "@/lib/data/users";
 import type { CurrentUser } from "@/lib/roles";
 import { getRecord } from "@/lib/data/records";
 import { getShowEditData } from "@/lib/data/shows/edit";
+import { getLyricsEditData } from "@/lib/data/lyrics/editor";
+import { addBasis, addVersion, draftOfLyrics, patchVersion, setDisplay } from "@/lib/lyrics/draft";
+import { lyricsChanges, lyricsEdits } from "@/lib/lyrics/draft-changes";
 import { addMention, addNote, attachNote, patchMention, patchNote, removeMention, removeNote } from "@/lib/records/record-panel";
 import { findNotes, NOTE_SEARCH_LIMIT } from "@/lib/data/shows/note-search";
 import { patchEntryPage } from "@/lib/shows/draft-entry-page";
@@ -746,5 +749,57 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     const adminRow = await addUser({ email: "admin@example.test", role: "ADMIN" });
     const admin: CurrentUser = { id: adminRow.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
     await expect(saveAdminChanges({ edits, evidence }, async () => admin)).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining(words) });
+  });
+
+  it("the same version edit gives the same rows through the lyric page's draft and through the agent (HSA-369)", async () => {
+    const sourceId = (await db.source.findFirstOrThrow()).id;
+    const personId = (await db.person.create({ data: { id: await entity("PERSON"), name: "Test Writer", key: "test-writer" } })).id;
+    const kindId = (await db.evidenceKind.findFirstOrThrow({ where: { name: "published text" } })).id;
+    const newWork = async (title: string) => {
+      const id = (await db.work.create({ data: { id: await entity("WORK"), title, workKindId: await songWorkKind() } })).id;
+      const book = (await db.version.create({ data: { id: await entity("VERSION"), workId: id, name: "Book text" } })).id;
+      await db.work.update({ where: { id }, data: { displayVersionId: book } });
+      return { id, book };
+    };
+    const [byDraft, byAgent] = [await newWork("Test Song"), await newWork("Test Song Two")];
+    const facts = { displayName: "Sung", date: "1981-03", dateCertainty: "PROBABLE", wordsFrom: "BOOK" as const, wordsSource: { id: sourceId, label: "Synthetic notebook" }, wordsPlace: "p. 12", wordingReviewed: true };
+
+    // The lyric page: a new version based on the book text, made the standard; the book text edited.
+    const adminRow = await addUser({ email: "admin@example.test", role: "ADMIN" });
+    const admin: CurrentUser = { id: adminRow.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
+    const data = (await getLyricsEditData(byDraft.id))!;
+    const base = draftOfLyrics(data);
+    const made = addVersion(base, "WORDS");
+    let doc = patchVersion(made.doc, made.key, { name: "Sung text", ...facts, changedBy: { id: personId, label: "Test Writer" }, evidenceKindId: kindId });
+    doc = setDisplay(addBasis(doc, made.key, `ver-${byDraft.book}`), made.key);
+    doc = patchVersion(doc, `ver-${byDraft.book}`, { wordingPublic: true });
+    const edits = lyricsEdits(lyricsChanges(base, doc, { evidenceKinds: data.evidenceKinds, referenceKinds: data.referenceKinds }));
+    expect((await saveAdminChanges({ edits, evidence }, async () => admin)).status).toBe("saved");
+
+    // The agent: the same edits, written by hand in the MCP tools' shape.
+    await apply([
+      {
+        op: "create",
+        type: "Version",
+        ref: "sung",
+        fields: { workId: byAgent.id, name: "Sung text", versionOf: "WORDS", displayName: "Sung", dateYear: 1981, dateMonth: 3, dateCertainty: "PROBABLE", changedById: personId, evidenceKindId: kindId, wordsFrom: "BOOK", wordsSourceId: sourceId, wordsPlace: "p. 12", wordingReviewed: true },
+      },
+      { op: "update", type: "Version", id: byAgent.book, rev: 1, fields: { wordingPublic: true } },
+      { op: "create", type: "VersionBasis", fields: { versionId: { ref: "sung" }, basedOnId: byAgent.book } },
+      { op: "update", type: "Work", id: byAgent.id, rev: 1, fields: { displayVersionId: { ref: "sung" } } },
+    ]);
+
+    const rowsOf = async (workId: number) => {
+      const work = await db.work.findUniqueOrThrow({ where: { id: workId }, select: { rev: true, displayVersion: { select: { name: true } } } });
+      const versions = await db.version.findMany({
+        where: { workId },
+        orderBy: { id: "asc" },
+        omit: { id: true, workId: true, createdAt: true, updatedAt: true },
+        include: { entity: { select: { isPublic: true, pageText: true } }, basedOn: { select: { rev: true, basedOn: { select: { name: true } } } } },
+      });
+      return { work, versions };
+    };
+    expect(await rowsOf(byDraft.id)).toEqual(await rowsOf(byAgent.id));
+    expect((await rowsOf(byDraft.id)).work.displayVersion?.name).toBe("Sung text");
   });
 });

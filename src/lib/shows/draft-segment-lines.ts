@@ -1,5 +1,5 @@
 import type { ChangeLine } from "./draft";
-import { pageRows, word, yesNo } from "./draft-words";
+import { pageRows, word, yesNo } from "@/lib/changes/draft-change";
 import { BLANK_SEGMENT, isTalk, segmentValues, textOrNull, type SegmentDraft } from "./edit-edits";
 
 /**

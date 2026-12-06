@@ -7,7 +7,7 @@ import { newRecordChanges, showChange } from "./draft-show";
 import { vocalChanges } from "./draft-vocals";
 import { positionsOf } from "./draft-positions";
 import { setChanges } from "./draft-segments";
-import { diffLines, word } from "./draft-words";
+import { diffLines, word } from "@/lib/changes/draft-change";
 import { pageUpdate } from "./draft-entry-page";
 import type { Edit } from "./edit-edits";
 import type { EditChoice, EditLineupBand } from "./edit-types";

@@ -7,7 +7,7 @@ import { HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { setWork } from "@/lib/shows/draft-details";
 import type { EditChoice } from "@/lib/shows/edit-types";
 import { lyricsLine, rowState } from "@/lib/shows/setlist-row";
-import { HowSure } from "./choice-select";
+import { HowSure } from "@/components/admin/ui/choice-select";
 import { Cite } from "./cite";
 import { BUTTON, useEditor } from "./editor-context";
 import { RecordFooter } from "./record-footer";

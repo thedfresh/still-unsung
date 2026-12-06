@@ -6,7 +6,7 @@ import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS }
 import { NEW_RECORD_ID, typedName } from "@/lib/records/new-records";
 import { isAbsentAt, setAbsent } from "@/lib/shows/draft-lineup";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
-import { Choices, HowSure } from "./choice-select";
+import { Choices, HowSure } from "@/components/admin/ui/choice-select";
 import { markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
 import { Cite } from "./cite";
 import { RecordFooter } from "./record-footer";
