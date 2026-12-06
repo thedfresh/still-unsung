@@ -3,10 +3,17 @@ import { getPublicPlacePage } from "@/lib/data/public/place";
 import { getPrisma } from "@/lib/db";
 import { placeJsonLd } from "@/lib/json-ld";
 import { publicDate } from "@/lib/data/wording";
+import { queryCounter } from "../support/query-counter";
 import { resetDatabase } from "../support/reset-database";
 import { seedPublicPlaces, type PublicPlaceFixture } from "../support/public-place-seed";
 
 const db = getPrisma();
+
+/**
+ * The queries of one place page with its page of show cards (HSA-316), outside a request, so the
+ * place tree is read more than once: 13 before the cards (P13), 19 with them.
+ */
+const PLACE_PAGE_QUERIES = 19;
 
 let fixture: PublicPlaceFixture;
 
@@ -60,6 +67,46 @@ describe("a place's names in order, with use derived from the shows (item 81)", 
     expect(hall.names[1].notes.map((item) => item.body)).toEqual([`The hall was sold in 1978 ${fixture.tag}`]);
     expect(hall.names[0].notes).toEqual([]);
     expect(hall.notes.map((item) => item.body)).toEqual([`Public place note ${fixture.tag}`]);
+  });
+});
+
+describe("a town page in the round 3 style (P13)", () => {
+  it("lists both venues of an invented town, and every show at them and at the town, as cards", async () => {
+    const city = await pageOf(fixture.slugs.city);
+    expect(city.children.map((one) => one.name).sort()).toEqual([fixture.names.club, fixture.names.hallNew].sort());
+    expect(city.children.find((one) => one.slug === fixture.slugs.hall)?.shows).toBe(4);
+    expect(city.shows.rows.map((card) => card.slug)).toEqual([
+      fixture.showSlugs.hallOld1,
+      fixture.showSlugs.hallOld2,
+      fixture.showSlugs.club,
+      fixture.showSlugs.hallNew,
+      fixture.showSlugs.hallDefault,
+      fixture.showSlugs.city,
+    ]);
+    // Each row is a show card: its venue line names the venue, and it carries the song count.
+    const club = city.shows.rows.find((card) => card.slug === fixture.showSlugs.club)!;
+    expect(club.placeLine.map((part) => part.name)).toEqual([fixture.names.club, fixture.names.city, fixture.names.region]);
+    expect(club.count).toEqual({ songs: 1, fragments: [{ title: fixture.names.clubFragment, aborted: false }] });
+  });
+
+  it("gives the town and region line under the name, nearest first, with no country next to a region", async () => {
+    expect((await pageOf(fixture.slugs.hall)).line.map((part) => part.name)).toEqual([fixture.names.city, fixture.names.region]);
+    expect((await pageOf(fixture.slugs.city)).line.map((part) => part.name)).toEqual([fixture.names.region]);
+    expect((await pageOf(fixture.slugs.country)).line).toEqual([]);
+  });
+
+  it("reads a fixed number of queries, whatever the number of shows", async () => {
+    const counter = queryCounter();
+    try {
+      await getPublicPlacePage(fixture.slugs.club, 1, counter.client);
+      const one = counter.count();
+      counter.reset();
+      await getPublicPlacePage(fixture.slugs.city, 1, counter.client);
+      expect(counter.count()).toBe(one);
+      expect(one).toBe(PLACE_PAGE_QUERIES);
+    } finally {
+      await counter.client.$disconnect();
+    }
   });
 });
 

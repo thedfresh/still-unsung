@@ -1,37 +1,4 @@
-import type { PlaceLinePart } from "@/lib/data/labels/place-line";
-import type { ShowBill } from "@/lib/bills/lines";
-import type { CompactSetlist } from "@/lib/data/setlist/compact";
-import type { SongCount } from "@/lib/data/setlist/numbers";
-import type { PublicCertainty, PublicDateParts, PublicShow } from "./show-types";
-
-/** One show in a list: the show card (A2.1, A2.7), with its compact setlist. */
-export interface PublicShowCard {
-  id: number;
-  slug: string | null;
-  date: PublicDateParts;
-  /** The time as the page prints it (`timeText`): "8 PM" when confirmed, else the label ("Early"). */
-  timeText: string | null;
-  placeName: string | null;
-  /** "Venue, Town, ST" (`placeLine`): the name used, then the public places above it. Empty when the place is not public. */
-  placeLine: PlaceLinePart[];
-  /** The place page, when the place is public and has a slug. */
-  placeSlug: string | null;
-  placeCertainty: PublicCertainty;
-  billedAs: string | null;
-  /** The show's band, when it is public; its group picks the card's colours. */
-  band: PublicShow["band"];
-  /** "Canceled", "Spurious (probable)"; null for a show that took place. */
-  statusWords: string | null;
-  setlist: CompactSetlist;
-  /** The show's count of songs and fragments, by the counting rules (`countSongs`). */
-  count: SongCount;
-  /** The first line of the show's first public note, as plain words, cut short (`noteLead`). Null with no public note. */
-  noteLead: string | null;
-  /** Why a set's setlist is incomplete, once per reason, in set order. */
-  incompleteReasons: string[];
-  /** The other acts on the bill (`showBillOf`); null when no other public act shares it. */
-  bill: ShowBill | null;
-}
+import type { PublicShowCard } from "./card-types";
 
 /** A record that a text filter matched, named and linked on the list. */
 export interface ShowListMatch {

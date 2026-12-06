@@ -4,27 +4,16 @@ import { getPrisma } from "@/lib/db";
 import { foldName } from "@/lib/fold-name";
 import { publicHref } from "@/lib/record-links";
 import { parsePeriod } from "@/lib/shows/period";
-import { showStatusWords, timeText } from "@/lib/data/wording";
 import { parseMonthDay } from "@/lib/shows/show-list";
 import { BAND_GROUPS, BAND_GROUP_LABELS, type BandGroup } from "@/lib/band-group";
 import type { ShowListQuery } from "@/lib/validation/show-list";
-import { countedIn } from "@/lib/data/counting";
 import { countByGroup, countByYear, filterShows, showYears, type ShowListFilter } from "@/lib/data/shows/public-list";
 import { findPlaces, findWho, findWorks, type NameMatchRow } from "@/lib/data/shows/public-list-find";
-import { isShown, publicName } from "@/lib/data/visibility";
-import { showLabelsFor } from "@/lib/data/labels/place-chain";
-import { setLabelOf } from "@/lib/data/labels";
-import { loadCardSets, loadCardShows, type CardSetRow, type CardShowRow } from "./show-card-queries";
-import type { PublicShowCard, PublicShowIndex, PublicShowList, ShowListMatch, BandChip } from "./show-list-types";
-import { loadPublicSegments, loadSegmentStructure } from "./show-queries";
-import { compactSetlist, flatRows, structureBySet } from "@/lib/data/setlist";
-import { countSongs } from "@/lib/data/setlist/numbers";
-import { showBillFrom } from "@/lib/data/bills";
-import { noteLead } from "@/lib/data/text";
-import type { PublicSet } from "./show-types";
+import { CARDS_PER_PAGE, getShowCards } from "./cards";
+import type { PublicShowIndex, PublicShowList, ShowListMatch, BandChip } from "./show-list-types";
 
-/** Shows per page. Each card carries a setlist, so a page holds fewer rows than a plain list. */
-export const SHOWS_PER_PAGE = 100;
+/** Shows per page: a page of cards. */
+export const SHOWS_PER_PAGE = CARDS_PER_PAGE;
 
 const match = (kind: ShowListMatch["kind"], type: string) => (row: NameMatchRow): ShowListMatch => ({
   kind,
@@ -73,80 +62,6 @@ async function resolve(query: ShowListQuery, db: PrismaClient): Promise<Resolved
     ],
     unmatched,
   };
-}
-
-function statusWordsOf(row: CardShowRow): string | null {
-  if (row.status === "TOOK_PLACE" && row.statusCertainty === "CONFIRMED") return null;
-  const words = showStatusWords(row.status);
-  return `${words.charAt(0).toUpperCase()}${words.slice(1)}${row.statusCertainty === "CONFIRMED" ? "" : ` (${row.statusCertainty.toLowerCase()})`}`;
-}
-
-/** The public sets of each show, with their segments built by the show page's rules. */
-async function setsByShow(db: PrismaClient, showIds: number[]): Promise<Map<number, PublicSet[]>> {
-  const [sets, counted] = await Promise.all([loadCardSets(db, showIds), countedIn(db, showIds)]);
-  const structure = await loadSegmentStructure(db, sets.map((set) => set.id));
-  const details = await loadPublicSegments(db, sets.map((set) => set.id));
-  const detailById = new Map(details.map((row) => [row.id, row]));
-  const structureOf = structureBySet(structure);
-  const out = new Map<number, PublicSet[]>();
-  const built = (set: CardSetRow): PublicSet => {
-    return {
-      id: set.id,
-      label: setLabelOf(set.setType),
-      band: publicName(set.band),
-      lineup: [],
-      notes: [],
-      incompleteReason: set.incompleteReason?.name ?? null,
-      segments: flatRows(structureOf.get(set.id) ?? [], { details: detailById, notes: new Map(), lineup: new Map(), singers: new Map(), counted }),
-    };
-  };
-  for (const set of sets) out.set(set.showId, [...(out.get(set.showId) ?? []), built(set)]);
-  return out;
-}
-
-/** Each reason once, in set order. */
-function incompleteReasonsOf(sets: readonly PublicSet[]): string[] {
-  return [...new Set(sets.flatMap((set) => (set.incompleteReason ? [set.incompleteReason] : [])))];
-}
-
-/**
- * The show cards of these shows, in the order given. A fixed number of queries, whatever the
- * number of shows: one for the shows with their bill and first note, one for the sets, two for
- * the segments, plus the counting marks and the place tree. A show that is not public drops out.
- */
-export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()): Promise<PublicShowCard[]> {
-  if (ids.length === 0) return [];
-  const [rows, sets] = await Promise.all([loadCardShows(db, ids), setsByShow(db, ids)]);
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  const labels = await showLabelsFor(db, rows);
-  return ids.flatMap((id): PublicShowCard[] => {
-    const row = byId.get(id);
-    const label = labels.get(id);
-    if (!row || !label) return [];
-    const band = isShown(row.band) ? { name: row.band.name, slug: row.band.slug, isHunterBand: row.band.isHunterBand } : null;
-    const showSets = (sets.get(id) ?? []).map((set) => ({ ...set, band: set.band && set.band !== band?.name ? set.band : null }));
-    const note = row.entity.notes[0]?.note.body;
-    return [
-      {
-        id: row.id,
-        slug: row.slug,
-        date: label.date,
-        timeText: timeText(row),
-        placeName: label.placeName,
-        placeLine: label.placeLine,
-        placeSlug: isShown(row.place) ? row.place.slug : null,
-        placeCertainty: row.placeCertainty,
-        billedAs: row.billedAs,
-        band,
-        statusWords: statusWordsOf(row),
-        setlist: compactSetlist(showSets),
-        count: countSongs(showSets),
-        noteLead: note ? noteLead(note) : null,
-        incompleteReasons: incompleteReasonsOf(showSets),
-        bill: showBillFrom(row.bill, row.bandId),
-      },
-    ];
-  });
 }
 
 /** Every year with a counted public show: each has a year page (D1), for the sitemap. */
