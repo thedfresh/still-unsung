@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { discardDraftAction } from "@/app/admin/draft-action";
 import { useKeptDraft } from "@/components/admin/drafts/use-kept-draft";
 import { useServerReview } from "@/components/admin/drafts/use-server-review";
@@ -27,6 +27,9 @@ export interface JoinedOpen {
   /** The kept draft of this work's lyric page on its own (kind `lyrics`), or null. */
   standalone: unknown;
 }
+
+/** What the page says when the show's draft or the page's own draft could not be changed. */
+const STANDALONE_NOT_CHANGED = "The lyric page's own draft could not be changed. Try again.";
 
 /** The base and working copy of a kept lyric page draft on its own, when it has a change; null otherwise. */
 function standaloneOf(kept: unknown, labels: Parameters<typeof lyricsChanges>[2]): { base: LyricsDoc; work: LyricsDoc; count: number } | null {
@@ -93,22 +96,37 @@ export function useJoinedLyricsDraft(data: LyricsEditData, open: JoinedOpen): Ly
     review.open({ edits: sent.edits, evidence: sent.evidence, draft: ref });
   };
 
-  const dropStandalone = (then: () => void) => {
+  const dropStandalone = () => {
     void discardDraftAction({ ref: { kind: "lyrics", key: recordDraftKey(data.workId) } }).then((result) => {
-      if (!result.ok) return setStandaloneProblem("The lyric page's own draft could not be changed. Try again.");
+      if (!result.ok) return setStandaloneProblem(STANDALONE_NOT_CHANGED);
       setStandaloneProblem(null);
       setStandalone(null);
-      then();
     });
   };
+
+  // Carrying in: the show's draft takes the part first. The page's own draft goes only after the
+  // server holds the show's draft, so a failed keep never loses the change. The effect runs after
+  // the keeper's own effect in the same commit, so the flush sees the part.
+  const carrying = useRef(false);
+  useEffect(() => {
+    if (!carrying.current) return;
+    carrying.current = false;
+    void keeper.flush().then((kept) => {
+      if (kept) dropStandalone();
+      else setStandaloneProblem(STANDALONE_NOT_CHANGED);
+    });
+  });
 
   const place = open.row ? rowPlaceWords(body.work, open.row) : null;
   const joined: JoinedView = {
     back: { text: [open.showLine, place].filter(Boolean).join(" · "), href: open.row ? showRowHref(show.id, open.row) : `/admin/shows/${show.id}` },
     standalone: standalone && {
       count: standalone.count,
-      carry: () => dropStandalone(() => setPart((p) => ({ ...p, base: standalone.base, work: standalone.work }))),
-      discard: () => dropStandalone(() => {}),
+      carry: () => {
+        carrying.current = true;
+        setPart((p) => ({ ...p, base: standalone.base, work: standalone.work }));
+      },
+      discard: dropStandalone,
     },
     standaloneProblem,
   };
