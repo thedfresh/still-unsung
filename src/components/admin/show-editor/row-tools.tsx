@@ -45,6 +45,11 @@ export interface RowTools {
   joinInstead: () => void;
   cancel: () => void;
   undo: UndoLine | null;
+  /**
+   * One step on the ticked rows (HSA-359): join, split, move together, lineup, cite. The whole
+   * step is one change of the draft, and the undo line takes all of it back.
+   */
+  bulk: (text: string, change: (doc: DraftDoc) => DraftDoc) => void;
   /** True while a row is dragged. It reads a ref, so a drag over a row sees it at once. */
   dragging: () => boolean;
   startDrag: (key: string) => void;
@@ -61,7 +66,8 @@ export function useRowTools(): RowTools {
   return tools;
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** A count with its noun: "1 row", "3 rows". */
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function RowToolsProvider({ children }: { children: ReactNode }) {
   const { doc, update, setTypes, focus } = useEditor();
@@ -149,6 +155,12 @@ export function RowToolsProvider({ children }: { children: ReactNode }) {
     },
     cancel: () => setAsking(null),
     undo: undone && undone.after === doc ? { text: undone.text, run: () => update(() => undone.before) } : null,
+    bulk: (text, change) => {
+      const after = change(doc);
+      if (after === doc) return;
+      setUndone({ before: doc, after, text });
+      update(() => after);
+    },
     dragging: () => drag.current !== null,
     startDrag: (key) => {
       drag.current = key;

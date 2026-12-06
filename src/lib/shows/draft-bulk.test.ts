@@ -1,0 +1,169 @@
+import { describe, expect, it } from "vitest";
+import type { CitedBy } from "@/lib/citations/cite";
+import { draftOfData, type DraftDoc } from "./draft";
+import { buildChanges } from "./draft-changes";
+import { absentAtAll, addGuestToAll, entryOfPerson, isAbsentAt, toggleAbsentAll } from "./draft-lineup";
+import { joinRun, moveTogether, removeRows, splitRun, ticksTogether } from "./draft-moves";
+import { citable, citeEach } from "./draft-panels";
+import { addBlankRow } from "./draft-rows";
+import type { EditPanel, ShowEditData } from "./edit-types";
+import { editSegment, editShowData } from "./test-objects";
+
+// HSA-359: the ticked rows' bar joins them into a run, splits a run, moves them together, sets the
+// lineup of every ticked row and cites them all, each in one step. Invented data only.
+
+const panel = (entityId: number): EditPanel => ({ entityId, notes: [], mentions: [], citations: [], facts: { links: [], changes: [] } });
+const ids = [30, 31, 32, 33, 34];
+const show = (joins: number[] = []): ShowEditData =>
+  editShowData({
+    status: "TOOK_PLACE",
+    band: { id: 5, label: "Band" },
+    panels: Object.fromEntries(ids.map((id) => [`seg-${id}`, panel(id)])),
+    sets: [
+      {
+        id: 20,
+        rev: 1,
+        position: 1,
+        setTypeId: 1,
+        setTypeName: "Set",
+        band: null,
+        incompleteReasonId: null,
+        pageText: "",
+        publicMark: true,
+        lineup: [],
+        segments: ids.map((id, i) => editSegment({ id, sortKey: String.fromCharCode(97 + i), number: String(i + 1), workId: id, workTitle: `Song ${id}`, joinsNext: joins.includes(id) })),
+      },
+    ],
+  });
+const setTypes = [{ id: 1, label: "Set" }];
+const instruments = [{ id: 1, label: "Guitar" }];
+const bands = [{ id: 5, label: "Band", members: [{ personId: 11, name: "Band Member", instruments: ["Guitar"], instrumentIds: [1] }] }];
+const doc = (joins: number[] = []) => draftOfData(show(joins));
+const build = (base: DraftDoc, work: DraftDoc) => buildChanges(base, work, setTypes, null, [], instruments, [], bands);
+const joinsOf = (d: DraftDoc) => d.sets[0].segments.map((s) => s.values.joinsNext);
+const orderOf = (d: DraftDoc) => d.sets[0].segments.map((s) => s.key);
+const three = ["seg-31", "seg-32", "seg-33"];
+
+describe("joining ticked rows into a run", () => {
+  it("marks each ticked row but the last as running into the next; the last keeps its own value", () => {
+    const joined = joinRun(doc(), three);
+    expect(joinsOf(joined)).toEqual([false, true, true, false, false]);
+    expect(joinsOf(joinRun(doc([33]), three))).toEqual([false, true, true, true, false]);
+    // The tick order does not matter: the reading order does.
+    expect(joinRun(doc(), ["seg-33", "seg-31", "seg-32"])).toEqual(joined);
+  });
+
+  it("saves as one change per row that differs, each a segue update", () => {
+    const base = doc();
+    const changes = build(base, joinRun(base, three));
+    expect(changes.map((c) => c.edits)).toEqual([
+      [{ op: "update", type: "Segment", id: 31, rev: 1, fields: { joinsNext: "RUNS_INTO" } }],
+      [{ op: "update", type: "Segment", id: 32, rev: 1, fields: { joinsNext: "RUNS_INTO" } }],
+    ]);
+  });
+
+  it("does nothing when the ticked rows are not next to each other, or only one is ticked", () => {
+    expect(ticksTogether(doc(), three)).toBe(true);
+    expect(ticksTogether(doc(), ["seg-30", "seg-32", "seg-34"])).toBe(false);
+    expect(joinRun(doc(), ["seg-30", "seg-32", "seg-34"])).toEqual(doc());
+    expect(joinRun(doc(), ["seg-31"])).toEqual(doc());
+  });
+
+  it("joins across a deleted row, as the save takes that row out", () => {
+    const gone = removeRows(doc(), ["seg-32"]);
+    expect(ticksTogether(gone, ["seg-31", "seg-33", "seg-34"])).toBe(true);
+    expect(joinsOf(joinRun(gone, ["seg-31", "seg-33", "seg-34"]))).toEqual([false, true, false, true, false]);
+  });
+});
+
+describe("splitting a run", () => {
+  it("clears the segue on every ticked row; rows with no segue are no change; joining again gives no change", () => {
+    const base = doc([30, 31, 32, 33]);
+    const split = splitRun(base, three);
+    expect(joinsOf(split)).toEqual([true, false, false, false, false]);
+    expect(build(base, split).map((c) => c.edits[0].fields)).toEqual([{ joinsNext: "STOPS" }, { joinsNext: "STOPS" }, { joinsNext: "STOPS" }]);
+    expect(splitRun(doc(), three)).toEqual(doc());
+    expect(build(base, joinRun(splitRun(split, three), [...three, "seg-34"]))).toEqual([]);
+  });
+});
+
+describe("moving ticked rows together", () => {
+  it("moves the other ticked rows right under the first, in order; then they can join", () => {
+    const base = doc();
+    const moved = moveTogether(base, ["seg-30", "seg-32", "seg-34"]);
+    expect(orderOf(moved)).toEqual(["seg-30", "seg-32", "seg-34", "seg-31", "seg-33"]);
+    expect(ticksTogether(moved, ["seg-30", "seg-32", "seg-34"])).toBe(true);
+    const joined = joinRun(moved, ["seg-30", "seg-32", "seg-34"]);
+    expect(joinsOf(joined)).toEqual([true, true, false, false, false]);
+    // A move never changes a segue on its own; the run is the join's.
+    expect(joinsOf(moved)).toEqual(joinsOf(base));
+    expect(moveTogether(base, three)).toEqual(base);
+  });
+});
+
+describe("the lineup of every ticked row in one step", () => {
+  const member = { id: 11, label: "Band Member" };
+  const guest = { id: 12, label: "Test Guest" };
+
+  it("adds a guest to each ticked row, with the person's default instruments, and saves one entry per row", () => {
+    const base = doc();
+    const work = addGuestToAll(base, three, guest, [1]);
+    for (const key of three) expect(entryOfPerson(work, key, 12)?.instruments).toEqual([{ instrumentId: 1, id: null }]);
+    const created = build(base, work).filter((c) => c.kind === "new");
+    expect(created.map((c) => c.title)).toEqual(["Also on segment 2: Test Guest", "Also on segment 3: Test Guest", "Also on segment 4: Test Guest"]);
+    // A row that lists the person already is left.
+    expect(addGuestToAll(work, three, guest, [1])).toEqual(work);
+  });
+
+  it("marks a member absent on every ticked row, and a second click takes it back on all of them", () => {
+    const base = doc();
+    const partly = toggleAbsentAll(base, ["seg-31"], member);
+    const absent = toggleAbsentAll(partly, three, member);
+    expect(absentAtAll(absent, three, 11)).toBe(true);
+    expect(build(base, absent).map((c) => c.title)).toEqual(["Not on segment 2: Band Member", "Not on segment 3: Band Member", "Not on segment 4: Band Member"]);
+    const back = toggleAbsentAll(absent, three, member);
+    expect(three.some((key) => isAbsentAt(back, key, 11))).toBe(false);
+    expect(build(base, back)).toEqual([]);
+  });
+});
+
+describe("citing every ticked row at once", () => {
+  const by: CitedBy = { sourceId: 7, recordingId: null, contributorId: null, label: 'source "Test Tape"' };
+  const values = { by, place: "side A", citedOn: "", excerpt: "", note: "" };
+
+  it("adds the same citation of one fact to each ticked row, each its own create", () => {
+    const base = doc();
+    const work = citeEach(base, three, "SEGMENT_JOIN", values);
+    const edits = build(base, work).map((c) => c.edits);
+    expect(edits).toEqual([30 + 1, 30 + 2, 30 + 3].map((entityId) => [{ op: "create", type: "Citation", fields: { entityId, aspect: "SEGMENT_JOIN", sourceId: 7, place: "side A", note: null } }]));
+  });
+
+  it("cites the whole row, and leaves a new row out: a citation hangs from a saved record", () => {
+    const withNew = addBlankRow(doc(), "set-20", { kind: "end" });
+    const newKey = withNew.sets[0].segments.at(-1)!.key;
+    expect(citable(withNew, [...three, newKey])).toEqual(three);
+    const work = citeEach(withNew, [...three, newKey], null, values);
+    expect(three.map((key) => work.panels[key].citations.map((c) => c.aspect))).toEqual([[null], [null], [null]]);
+    expect(work.panels[newKey]).toBeUndefined();
+  });
+
+  it("adds nothing when a row already has the same live citation, and returns the doc when every row is left", () => {
+    const base = doc();
+    const once = citeEach(base, three, "SEGMENT_JOIN", values);
+    expect(citeEach(once, three, "SEGMENT_JOIN", { ...values, place: " side A " })).toBe(once);
+    // A row with the citation already gets no second one; the others get theirs.
+    const partly = citeEach(base, ["seg-31"], "SEGMENT_JOIN", values);
+    const work = citeEach(partly, three, "SEGMENT_JOIN", values);
+    expect(three.map((key) => work.panels[key].citations.length)).toEqual([1, 1, 1]);
+    // Another fact, source or place is a different citation.
+    const more = citeEach(citeEach(once, three, null, values), three, "SEGMENT_JOIN", { ...values, place: "side B" });
+    expect(three.map((key) => more.panels[key].citations.length)).toEqual([3, 3, 3]);
+  });
+
+  it("does not count a removed stored citation as already there", () => {
+    const base = doc();
+    const once = citeEach(base, ["seg-31"], "SEGMENT_JOIN", values);
+    const stored = { ...once, panels: { ...once.panels, "seg-31": { ...once.panels["seg-31"], citations: once.panels["seg-31"].citations.map((c) => ({ ...c, id: 5, removed: true })) } } };
+    expect(citeEach(stored, ["seg-31"], "SEGMENT_JOIN", values).panels["seg-31"].citations.filter((c) => !c.removed)).toHaveLength(1);
+  });
+});
