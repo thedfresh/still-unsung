@@ -67,11 +67,12 @@ export const renditionVariantRefusal = {
 /** What a rendition has that an existing variant would not get, as it reads in a sentence. */
 export const renditionVariantLoss = {
   pageText: "its page text",
-  publicMark: "its public mark",
+  publicMark: "its private mark",
   description: "its description",
   firstKnownFrom: "its first known from",
   origin: "its origin",
   time: "which time of the passage it names",
+  change: "how the passage changed (left out, added or changed)",
   wording: "its words as sung",
 } as const;
 

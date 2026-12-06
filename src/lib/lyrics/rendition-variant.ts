@@ -67,16 +67,17 @@ export interface ConvertSource {
   /** The version the input names, when it names one. */
   version: ConvertVersion | null;
   /** The existing variant the input names, with the notes it carries already. */
-  existing: { id: number; name: string; versionId: number; noteIds: readonly number[]; passages: ReadonlyArray<{ passageId: number; wording: string | null }> } | null;
+  existing: { id: number; name: string; versionId: number; noteIds: readonly number[]; passages: ReadonlyArray<{ passageId: number; wording: string | null; change: PassageChange }> } | null;
 }
 
 /**
  * What a rendition has that the existing variant would not get (HSA-374 review): page text, a
- * private mark, a description, a first known from, an origin, which time, and words as sung that
+ * private mark, a description, a first known from, an origin, which time, how the passage changed
+ * (left out, added or changed) when the variant changes it another way, and words as sung that
  * differ from the variant's wording of the passage. Only "Make a new variant" keeps them. In words,
  * empty when nothing is lost.
  */
-export function existingLosses(rendition: ConvertSource["rendition"], variantPassages: ReadonlyArray<{ passageId: number; wording: string | null }>): string[] {
+export function existingLosses(rendition: ConvertSource["rendition"], variantPassages: ReadonlyArray<{ passageId: number; wording: string | null; change: PassageChange }>): string[] {
   const line = rendition.passageId === null ? undefined : variantPassages.find((p) => p.passageId === rendition.passageId);
   const sung = rendition.wording?.trim() ?? "";
   return [
@@ -86,6 +87,7 @@ export function existingLosses(rendition: ConvertSource["rendition"], variantPas
     ...(rendition.firstKnownFromId !== null || rendition.firstKnownFromBandId !== null ? [renditionVariantLoss.firstKnownFrom] : []),
     ...(rendition.originId !== null ? [renditionVariantLoss.origin] : []),
     ...(rendition.time !== null ? [renditionVariantLoss.time] : []),
+    ...(line && (rendition.change ?? "CHANGED") !== line.change ? [renditionVariantLoss.change] : []),
     ...(sung !== "" && (line?.wording ?? "").trim() !== sung ? [renditionVariantLoss.wording] : []),
   ];
 }

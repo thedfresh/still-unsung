@@ -178,7 +178,7 @@ export async function convertSource(tx: Tx, renditionId: number, input: Pick<Con
     input.versionId === undefined ? null : tx.version.findUnique({ where: { id: input.versionId }, select: CONVERT_VERSION }),
     input.existingVariantId === undefined
       ? null
-      : tx.variant.findUnique({ where: { id: input.existingVariantId }, select: { id: true, name: true, versionId: true, passages: { select: { passageId: true, wording: true } }, entity: { select: { notes: { select: { noteId: true } } } } } }),
+      : tx.variant.findUnique({ where: { id: input.existingVariantId }, select: { id: true, name: true, versionId: true, passages: { select: { passageId: true, wording: true, change: true } }, entity: { select: { notes: { select: { noteId: true } } } } } }),
   ]);
   // "Which time" counts only for a passage the row lists more than once, as the show editor offers it.
   const at = times.findIndex((entry) => entry.id === portionEntryId);

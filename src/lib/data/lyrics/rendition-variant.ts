@@ -59,7 +59,7 @@ export async function renditionVariantForm(renditionId: number, db: PrismaClient
       : db.version.findMany({
           where: { workId: row.workId, versionOf: "WORDS", ...(row.wordsVersion ? { id: row.wordsVersion.id } : {}) },
           orderBy: { id: "asc" },
-          select: { id: true, name: true, variants: { orderBy: { id: "asc" }, select: { id: true, name: true, versionId: true, passages: { select: { passageId: true, wording: true } } } } },
+          select: { id: true, name: true, variants: { orderBy: { id: "asc" }, select: { id: true, name: true, versionId: true, passages: { select: { passageId: true, wording: true, change: true } } } } },
         }),
     db.backlink.findMany({
       where: { toEntityId: renditionId },
