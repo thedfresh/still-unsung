@@ -1,6 +1,7 @@
 import { planMove, type SegmentRow } from "@/lib/compound/moves";
 import { numberSegments, type Change, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
-import { diffLines, pageDiff } from "./draft-words";
+import { diffLines } from "@/lib/changes/draft-change";
+import { pageDiff } from "./draft-words";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { panelValues } from "@/lib/records/panel-edits";
 import type { PanelFields } from "@/lib/records/edit-types";

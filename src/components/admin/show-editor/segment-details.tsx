@@ -7,7 +7,7 @@ import { HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { setWork } from "@/lib/shows/draft-details";
 import type { EditChoice } from "@/lib/shows/edit-types";
 import { lyricsLine, rowState } from "@/lib/shows/setlist-row";
-import { HowSure } from "./choice-select";
+import { HowSure } from "@/components/admin/ui/choice-select";
 import { Cite } from "./cite";
 import { BUTTON, useEditor } from "./editor-context";
 import { RecordFooter } from "./record-footer";
@@ -137,7 +137,7 @@ export function SegmentDetails({ setKey, segment, name, chips, onClose }: Detail
         <TheWords setKey={setKey} segment={segment} name={name} />
         <section aria-label={`Notes, mentions and changes of ${name}`} className="flex flex-col gap-3">
           <h4 className="text-small font-semibold">Notes, mentions and changes</h4>
-          <ShowPanel recordKey={segment.key} name={name} />
+          <ShowPanel recordKey={segment.key} name={name} changesLabel="Changes to this row" />
         </section>
       </Band>
       {/* The record footer, at the foot of the opened row; Close is on its line. */}

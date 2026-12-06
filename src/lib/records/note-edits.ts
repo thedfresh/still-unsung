@@ -1,5 +1,5 @@
 import { publicMarkField } from "@/lib/data/visibility/filters";
-import type { Edit } from "@/lib/shows/edit-edits";
+import type { Edit } from "@/lib/changes/draft-change";
 
 /**
  * The one step that turns a note of a record into the edits of the shared save. The record

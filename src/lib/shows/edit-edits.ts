@@ -10,17 +10,8 @@ import type { EditSegment, EditSegmentDetails, ShowEditData } from "./edit-types
  * from `draft.ts`. Pure functions: no database, no React.
  */
 
-/** One edit, in the shape of the shared admin save and the MCP tool (docs/CONVENTIONS.md, section 12). */
-export interface Edit {
-  op: "create" | "update" | "delete";
-  type: string;
-  id?: number;
-  rev?: number;
-  ref?: string;
-  fields?: Record<string, unknown>;
-  /** A delete that takes everything that hangs from the record: the save expands it (`expandEdits`). */
-  withParts?: true;
-}
+/** One edit, in the shape of the shared admin save and the MCP tool: the neutral shape every draft uses. */
+export type { Edit } from "@/lib/changes/draft-change";
 
 /** The text of the show fields form. */
 export interface ShowDraft {

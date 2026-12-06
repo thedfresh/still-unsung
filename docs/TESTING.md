@@ -103,7 +103,10 @@ The first stateful client component (the agent token form, HSA-33) brought this 
 
 ## 4. The test database and its guard
 
-- **No test connects to staging or prod.**
+- **No test connects to staging or prod.** The one exception is the smoke tests
+  (`tests/smoke/`, `playwright.smoke.config.ts`), which the deploy runs against the live site.
+  They only read: no sign-in, no write, no database address. They name no record; each test
+  follows the first link of its kind. `npm run test:e2e` never runs them.
 - Locally, database tests use their own setting. Copy `.env.test.example` to `.env.test`. The
   file is git-ignored. `.env` points at the dev database, and tests never read it.
 - Create the database once, then apply the migrations to it:

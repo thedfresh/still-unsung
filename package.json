@@ -15,6 +15,7 @@
     "test:component": "vitest run --project component --passWithNoTests",
     "test:db": "vitest run --project db",
     "test:e2e": "playwright test",
+    "test:smoke": "playwright test --config playwright.smoke.config.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:deploy:test": "node --env-file=.env.test node_modules/prisma/build/index.js migrate deploy",

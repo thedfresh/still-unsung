@@ -2,8 +2,8 @@ import { citationChanges, type PanelCitation } from "@/lib/citations/cite";
 import type { PickerKind } from "@/lib/data/picker";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { dateTextOf, parseDateText, spanColumns, type DateBox, type DateSpan } from "@/lib/partial-date";
-import type { Change } from "@/lib/shows/draft";
-import { diffLines, pageRows, word } from "@/lib/shows/draft-words";
+import { diffLines, type Change } from "@/lib/changes/draft-change";
+import { pageRows, word } from "@/lib/changes/draft-change";
 import type { ChangeLine, Choice, PanelFields } from "./edit-types";
 import { changedFields, orNull, rowEdits } from "./edit-values";
 import { noteStepEdits, noteText, type NoteStep } from "./note-edits";
@@ -67,10 +67,10 @@ export interface DraftPanel {
   citations: PanelCitation[];
 }
 
-/** One past change of the record, for the panel's list. */
+/** One past change of the record, for an editor's list (the lyric page's History tab). */
 export type PanelChangeLine = ChangeLine;
 
-/** What the panel shows and does not edit: the outside links and the recent changes. */
+/** What the panel shows and does not edit: the outside links, and the recent changes where an editor lists them. The show editor leaves `changes` empty: its History tab reads them (HSA-357). */
 export interface PanelFacts {
   links: Array<{ system: string; value: string }>;
   changes: PanelChangeLine[];

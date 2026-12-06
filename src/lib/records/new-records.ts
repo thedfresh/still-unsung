@@ -1,4 +1,4 @@
-import type { Edit } from "@/lib/shows/edit-edits";
+import type { Edit } from "@/lib/changes/draft-change";
 
 /**
  * A place or a band made inside the show editor (HSA-335), the same way as a new person (item

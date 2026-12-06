@@ -1,6 +1,6 @@
 import { citedOnProblem } from "@/lib/citations/cite";
 import { publicMarkField } from "@/lib/data/visibility/filters";
-import type { Edit } from "@/lib/shows/edit-edits";
+import type { Edit } from "@/lib/changes/draft-change";
 import type { CitationRow, NoteRow, PanelDraft } from "./edit-types";
 import { citationFields, orNull, rowEdits } from "./edit-values";
 import { noteStepEdits, noteText, type NoteStep } from "./note-edits";

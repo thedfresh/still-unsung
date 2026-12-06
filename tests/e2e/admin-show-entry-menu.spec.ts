@@ -70,7 +70,9 @@ test.describe("the entry menu of the show editor (HSA-352)", () => {
     await expect(billPanel).toHaveCount(0);
     await expect(page.getByRole("button", { name: `More for ${bill}` })).toBeFocused();
     await open(bill);
-    await expect(billPanel.getByRole("heading", { name: "Changes to this entry" })).toBeVisible();
+    // "Changes to this entry" opens the History tab on the entry (HSA-357); the panel stays open.
+    await billPanel.getByRole("button", { name: /^Changes to this entry/ }).click();
+    await expect(page.getByText(`Only changes to ${bill}.`)).toBeVisible();
     await billPanel.getByRole("button", { name: `Add a note to ${bill}` }).click();
     await billPanel.getByRole("textbox", { name: `Text of note 1 on ${bill}` }).fill("Opened the night.");
 
