@@ -16,7 +16,7 @@ interface Props {
   n: number;
   /** Open the set's cite form on the whole set. */
   onCite: () => void;
-  /** Open the set's notes, mentions and changes. */
+  /** Open the set's changes in the History tab (HSA-357). */
   onChanges: () => void;
   buttonRef: RefObject<HTMLButtonElement | null>;
 }

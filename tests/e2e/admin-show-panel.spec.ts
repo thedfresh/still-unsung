@@ -5,7 +5,8 @@ import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { addNote, addSetlist, addShow, entity, listValue, row, songWorkKind } from "../support/show-builder";
 
 // HSA-337: the record panel of the show editor, on the show, on each set and on the opened row:
-// notes with a preview, public or private; mentions; outside links; recent changes with Undo.
+// notes with a preview, public or private; mentions; outside links. The saved changes, with Undo,
+// are in the History tab (HSA-357, admin-show-history.spec.ts).
 // Invented data only. The editor is for desktop and tablet landscape; these tests run at desktop
 // width.
 
@@ -89,44 +90,5 @@ test.describe("the record panel of the show editor (HSA-337)", () => {
       ["A **bold** remark.", true],
       ["Set remark.", false],
     ]);
-  });
-
-  test("lists the row's recent changes; Undo refuses in plain words when a later change touched the row", async ({ page }) => {
-    const seeded = await seedPanel();
-    await page.goto(`/admin/shows/${seeded.showId}`);
-    const bar = page.getByRole("region", { name: "Unsaved changes" });
-    const extent = async (value: string) => {
-      await page.getByRole("button", { name: `Details of ${seeded.row}` }).click();
-      await page.getByRole("region", { name: `How ${seeded.row} was played` }).getByRole("radiogroup", { name: "Extent" }).locator(`input[value="${value}"]`).check();
-      await bar.getByRole("button", { name: "Save 1 change" }).click();
-      await expect(bar.getByText("No unsaved changes")).toBeVisible();
-    };
-    await extent("FRAGMENT");
-    await expect.poll(async () => (await query<{ extent: string }>(`SELECT extent::text AS extent FROM segments WHERE id = $1`, [seeded.segmentId]))[0].extent).toBe("FRAGMENT");
-    await page.reload();
-    await extent("PARTIAL");
-    await expect.poll(async () => (await query<{ extent: string }>(`SELECT extent::text AS extent FROM segments WHERE id = $1`, [seeded.segmentId]))[0].extent).toBe("PARTIAL");
-    const [first, second] = (
-      await query<{ id: number }>(`SELECT DISTINCT "changesetId" AS id FROM changeset_items WHERE "tableName" = 'segments' AND "recordId" = $1 ORDER BY 1`, [seeded.segmentId])
-    ).map((r) => r.id);
-
-    await page.reload();
-    await page.getByRole("button", { name: `Details of ${seeded.row}` }).click();
-    const panel = page.getByRole("region", { name: `Notes, mentions and changes of ${seeded.row}` });
-    await panel.getByRole("button", { name: `Undo change ${first}` }).click();
-    await expect(panel.getByText(`Change ${first} cannot be undone now:`)).toBeVisible();
-    await expectCleanPage(page);
-
-    // While the draft has unsaved changes, Undo waits: a stale draft could write the undone value back.
-    await panel.getByRole("button", { name: `Add a note to ${seeded.row}` }).click();
-    await expect(panel.getByRole("button", { name: `Undo change ${second}` })).toBeDisabled();
-    await expect(panel.getByText("Save or discard your changes first.").first()).toBeVisible();
-    await panel.getByRole("button", { name: `Remove note 1 on ${seeded.row}` }).click();
-    await expect(panel.getByRole("button", { name: `Undo change ${second}` })).toBeEnabled();
-
-    // The newest change can be undone: the confirm page of the one undo function opens.
-    await panel.getByRole("button", { name: `Undo change ${second}` }).click();
-    await expect(page).toHaveURL(new RegExp(`/admin/changes/${second}/undo$`));
-    await expect(page.getByRole("button", { name: "Confirm undo" })).toBeVisible();
   });
 });

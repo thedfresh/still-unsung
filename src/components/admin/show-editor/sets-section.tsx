@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { CITED_FACTS } from "@/lib/citations/cite";
 import { newKey, type DraftSet } from "@/lib/shows/draft";
 import { addBlankRow } from "@/lib/shows/draft-rows";
@@ -75,37 +75,19 @@ const DISCLOSURE = "open:order-last open:w-full";
 const DISCLOSURE_LINK = "inline-flex min-h-7 cursor-pointer items-center text-small font-semibold text-gold-darker underline underline-offset-2 hover:text-ink";
 
 /**
- * What the set ⋯ menu opens in the header (HSA-355): the set's cite form, and its notes, mentions
- * and changes. Closing the cite form returns the focus to the menu; "Changes to this set" opens
- * the disclosure and moves the focus to it.
+ * What the set ⋯ menu opens (HSA-355): the set's cite form in the header, and the set's changes
+ * in the History tab of the rail (HSA-357). Closing the cite form returns the focus to the menu.
  */
 function useSetMenuTargets() {
   const [citing, setCiting] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const changes = useRef<HTMLDetailsElement>(null);
-  const [changesOpen, setChangesOpen] = useState(false);
-  const [changesAsked, setChangesAsked] = useState(0);
-  useEffect(() => {
-    if (changesAsked === 0) return;
-    requestAnimationFrame(() => {
-      changes.current?.scrollIntoView({ block: "nearest" });
-      changes.current?.querySelector("summary")?.focus();
-    });
-  }, [changesAsked]);
   return {
     citing,
     menuButton,
-    changes,
-    changesOpen,
-    setChangesOpen,
     openCite: () => setCiting(true),
     closeCite: () => {
       setCiting(false);
       menuButton.current?.focus();
-    },
-    openChanges: () => {
-      setChangesOpen(true);
-      setChangesAsked((n) => n + 1);
     },
   };
 }
@@ -116,12 +98,14 @@ function useSetMenuTargets() {
  * set's cite form under the line.
  */
 function SetHeader({ set, index }: { set: DraftSet; index: number }) {
-  const { doc, update, marks, setTypes, incompleteReasons } = useEditor();
-  const { citing, menuButton, changes, changesOpen, setChangesOpen, openCite, closeCite, openChanges } = useSetMenuTargets();
+  const { doc, update, marks, setTypes, incompleteReasons, openHistory } = useEditor();
+  const { citing, menuButton, openCite, closeCite } = useSetMenuTargets();
   const mark = marks.get(set.key);
   const typeName = setTypes.find((t) => t.id === set.setTypeId)?.label ?? "";
   const rows = setRowKeys(doc, set.key).length;
   const n = index + 1;
+  const stored = doc.panels[set.key];
+  const openChanges = () => openHistory(stored ? { id: stored.entityId, name: `set ${n}` } : null);
   return (
     <div className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-1`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -169,10 +153,10 @@ function SetHeader({ set, index }: { set: DraftSet; index: number }) {
           </div>
         </details>
         <SetLineup setKey={set.key} n={n} bandId={set.band?.id ?? doc.show.fields.bandId} className={DISCLOSURE} linkClass={DISCLOSURE_LINK} />
-        <details ref={changes} open={changesOpen} onToggle={(event) => setChangesOpen(event.currentTarget.open)} className={DISCLOSURE}>
+        <details className={DISCLOSURE}>
           <summary className={DISCLOSURE_LINK}>Notes, mentions and changes (set {n})</summary>
           <div className="mt-2">
-            <ShowPanel recordKey={set.key} name={`set ${n}`} />
+            <ShowPanel recordKey={set.key} name={`set ${n}`} changesLabel="Changes to this set" />
           </div>
         </details>
       </div>

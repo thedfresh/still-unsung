@@ -49,7 +49,7 @@ export function EntryMenu({ entry, name }: { entry: Entry | undefined; name: str
       <MoreMenu name={name} items={items} disabled={pending} buttonRef={button} />
       {open ? (
         <section ref={panel} tabIndex={-1} onKeyDown={onKey} aria-label={`Notes, mentions and changes of ${name}`} className="flex w-full basis-full flex-col gap-3 rounded-card border-2 border-ink bg-paper p-3 text-base font-normal">
-          <ShowPanel recordKey={entry.key} name={name} changesHeading="Changes to this entry" />
+          <ShowPanel recordKey={entry.key} name={name} changesLabel="Changes to this entry" />
           <RecordFooter name={name} value={pageOf(entry)} onChange={(patch) => update((d) => patchEntryPage(d, entry.key, patch))}>
             <button type="button" className="underline" onClick={close}>
               Close the notes, mentions and changes of {name}

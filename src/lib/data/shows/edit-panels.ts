@@ -1,8 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { citedByLabel } from "@/lib/citations/cite";
 import { storedDateText } from "@/lib/data/wording/dates";
-import { MODEL } from "@/lib/content-access";
-import { changeLinesOf, recentChangeItems } from "@/lib/data/records/change-lines";
 import { byPosition, choices } from "@/lib/data/records/panel";
 import { NOTE_FLAG, panelFieldsOf, publicMarkOf } from "@/lib/data/visibility/filters";
 import { dateTextOf, spanOfColumns } from "@/lib/partial-date";
@@ -12,16 +10,14 @@ import { describeTarget } from "./review-map";
 import { JOIN, loadReferences, TARGET_SELECT } from "./review-queries";
 
 /**
- * The record panels of the show editor (HSA-337): the notes, mentions, outside links, recent
- * changes and citations (HSA-230) of the show, its sets and its segments. Each bill row, lineup
- * entry and singer entry has a full panel too (HSA-352); its citations are on its own record,
- * where the Sources view reads them (HSA-346). One read per table for all the records together:
- * a fixed number of queries (at most eleven), whatever the number of records or changes.
+ * The record panels of the show editor (HSA-337): the notes, mentions, outside links and
+ * citations (HSA-230) of the show, its sets and its segments. Each bill row, lineup entry and
+ * singer entry has a full panel too (HSA-352); its citations are on its own record, where the
+ * Sources view reads them (HSA-346). The saved changes are not read here: the History tab reads
+ * them when it opens (HSA-357). One read per table for all the records together: a fixed number
+ * of queries, whatever the number of records.
  */
 
-/** The most recent changes the show editor lists for one record. */
-const CHANGES_SHOWN = 5;
-const TABLES = [MODEL.models.Show, MODEL.models.Set, MODEL.models.Segment, MODEL.models.BillEntry, MODEL.models.LineupEntry, MODEL.models.VocalEntry].map((model) => model.table);
 const PICKED: Record<string, PickerKind> = { PERSON: "person", PLACE: "place", WORK: "work", BAND: "band" };
 
 /** The entries of the show, by ID: its bill rows, its lineup entries (show, set and segment level) and its singer entries of a whole song. */
@@ -46,7 +42,6 @@ function readRows(db: PrismaClient, ids: number[]) {
     }),
     loadReferences(db, ids),
     db.externalId.findMany({ where: { entityId: { in: ids } }, orderBy: { id: "asc" }, select: { entityId: true, value: true, linkSystem: { select: { name: true } } } }),
-    recentChangeItems(db, ids, TABLES, CHANGES_SHOWN),
     db.citation.findMany({
       // The records' own citations, and those of their mentions' own records (HSA-358).
       where: { OR: [{ entityId: { in: ids } }, { entity: { reference: { is: { fromId: { in: ids } } } } }] },
@@ -91,13 +86,10 @@ export async function readPanels(
     ...rows.lineup.map((id) => [id, `lu-${id}`] as const),
     ...rows.vocals.map((id) => [id, `vo-${id}`] as const),
   ]);
-  const [kinds, attachments, references, externalIds, items, citations] = await readRows(db, [...keyOf.keys()]);
-  const changes = changeLinesOf(items, CHANGES_SHOWN);
-  const panels: Record<string, EditPanel> = Object.fromEntries(
-    [...keyOf].map(([id, key]) => [key, { entityId: id, notes: [], mentions: [], citations: [], facts: { links: [], changes: changes.get(id) ?? [] } }]),
-  );
+  const [kinds, attachments, references, externalIds, citations] = await readRows(db, [...keyOf.keys()]);
+  const panels: Record<string, EditPanel> = Object.fromEntries([...keyOf].map(([id, key]) => [key, { entityId: id, notes: [], mentions: [], citations: [], facts: { links: [] } }]));
   // Each mention's own record has a panel for its citations (HSA-358): `ref-<id>`, the mention's key.
-  for (const row of references) panels[`ref-${row.id}`] = { entityId: row.id, notes: [], mentions: [], citations: [], facts: { links: [], changes: [] } };
+  for (const row of references) panels[`ref-${row.id}`] = { entityId: row.id, notes: [], mentions: [], citations: [], facts: { links: [] } };
   for (const row of citations) {
     panels[keyOf.get(row.entityId) ?? `ref-${row.entityId}`].citations.push({
       key: `cite-${row.id}`,

@@ -4,7 +4,7 @@ import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { dateTextOf, parseDateText, spanColumns, type DateBox, type DateSpan } from "@/lib/partial-date";
 import type { Change } from "@/lib/shows/draft";
 import { diffLines, pageRows, word } from "@/lib/shows/draft-words";
-import type { ChangeLine, Choice, PanelFields } from "./edit-types";
+import type { Choice, PanelFields } from "./edit-types";
 import { changedFields, orNull, rowEdits } from "./edit-values";
 import { noteStepEdits, noteText, type NoteStep } from "./note-edits";
 import { panelValues } from "./panel-edits";
@@ -67,13 +67,9 @@ export interface DraftPanel {
   citations: PanelCitation[];
 }
 
-/** One past change of the record, for the panel's list. */
-export type PanelChangeLine = ChangeLine;
-
-/** What the panel shows and does not edit: the outside links and the recent changes. */
+/** What the panel shows and does not edit: the outside links. Its saved changes are in the History tab (HSA-357). */
 export interface PanelFacts {
   links: Array<{ system: string; value: string }>;
-  changes: PanelChangeLine[];
 }
 
 /** The kinds of new row a panel makes, each with its own keys. */

@@ -137,7 +137,7 @@ export function SegmentDetails({ setKey, segment, name, chips, onClose }: Detail
         <TheWords setKey={setKey} segment={segment} name={name} />
         <section aria-label={`Notes, mentions and changes of ${name}`} className="flex flex-col gap-3">
           <h4 className="text-small font-semibold">Notes, mentions and changes</h4>
-          <ShowPanel recordKey={segment.key} name={name} />
+          <ShowPanel recordKey={segment.key} name={name} changesLabel="Changes to this row" />
         </section>
       </Band>
       {/* The record footer, at the foot of the opened row; Close is on its line. */}
