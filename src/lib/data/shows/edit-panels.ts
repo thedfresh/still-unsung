@@ -18,6 +18,9 @@ export interface EntryRows {
   vocals: number[];
   /** The show's recordings (HSA-360): each has a panel, with its outside IDs. */
   recordings?: number[];
+  /** HSA-372: each passage covered (`pe-<id>`) and each rendition (`rd-<id>`) of the show's rows. */
+  portion?: number[];
+  renditions?: number[];
 }
 
 /**
@@ -40,6 +43,8 @@ export async function readPanels(
     ...rows.lineup.map((id) => [id, `lu-${id}`] as const),
     ...rows.vocals.map((id) => [id, `vo-${id}`] as const),
     ...(rows.recordings ?? []).map((id) => [id, `rec-${id}`] as const),
+    ...(rows.portion ?? []).map((id) => [id, `pe-${id}`] as const),
+    ...(rows.renditions ?? []).map((id) => [id, `rd-${id}`] as const),
   ]);
   return readRecordPanels(db, keyOf, [], showId);
 }

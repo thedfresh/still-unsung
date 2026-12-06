@@ -1,5 +1,5 @@
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
-import type { EditAttached, EditChoice, EditLineupEntry, EditSegment, EditSegmentDetails, EditVocal, SegmentLyricRecords } from "@/lib/shows/edit-types";
+import type { EditAttached, EditChoice, EditKnownFrom, EditLineupEntry, EditRendition, EditSegment, EditSegmentDetails, EditVocal, SegmentLyricRecords } from "@/lib/shows/edit-types";
 
 /** The columns of a rendition that the agent reads beside its passage (HSA-368). */
 const RENDITION_FIELDS = {
@@ -45,9 +45,19 @@ export const SEGMENT_SELECT = {
   wordsAsHeard: true,
   transcribedBy: { select: { id: true, name: true } },
   wordsPublic: true,
-  portion: { orderBy: { position: "asc" }, select: { id: true, rev: true, position: true, passageId: true, passage: { select: { label: true } } } },
-  appearances: { orderBy: { id: "asc" }, select: { id: true, rev: true, passage: { select: { label: true } } } },
-  renditions: { orderBy: { id: "asc" }, select: { ...RENDITION_FIELDS, passage: { select: { label: true } } } },
+  // HSA-372: the lyric records the opened row edits, each with its own page text and public mark.
+  portion: { orderBy: { position: "asc" }, select: { id: true, rev: true, position: true, passageId: true, passage: { select: { label: true } }, entity: { select: PANEL_ENTITY_SELECT } } },
+  renditions: {
+    orderBy: { id: "asc" },
+    select: {
+      ...RENDITION_FIELDS,
+      passage: { select: { label: true } },
+      firstKnownFrom: { select: { name: true } },
+      firstKnownFromBand: { select: { name: true } },
+      origin: { select: { name: true } },
+      entity: { select: PANEL_ENTITY_SELECT },
+    },
+  },
   vocals: { orderBy: { id: "asc" }, select: { id: true, rev: true, role: true, delivery: true, passageId: true, scopeNote: true, passage: { select: { label: true } }, personId: true, person: { select: { name: true } }, entity: { select: PANEL_ENTITY_SELECT } } },
   variants: { orderBy: { id: "asc" }, select: { id: true, rev: true, variantId: true, variant: { select: { name: true } } } },
   entity: { select: PANEL_ENTITY_SELECT },
@@ -84,9 +94,8 @@ export type SegmentRow = {
   wordsAsHeard: string | null;
   transcribedBy: Named;
   wordsPublic: boolean;
-  portion: Array<{ id: number; rev: number; position: number; passageId: number; passage: { label: string } }>;
-  appearances: Array<{ id: number; rev: number; passage: { label: string } }>;
-  renditions: Array<Omit<SegmentLyricRecords["renditions"][number], "passage"> & { passage: { label: string } | null }>;
+  portion: Array<{ id: number; rev: number; position: number; passageId: number; passage: { label: string }; entity?: Parameters<typeof panelFieldsOf>[0] }>;
+  renditions: RenditionRow[];
   vocals: Array<{ id: number; rev: number; role: string; delivery: string | null; passageId: number | null; scopeNote: string | null; passage?: { label: string } | null; personId: number | null; person: { name: string } | null; entity?: Parameters<typeof panelFieldsOf>[0] }>;
   variants: Array<{ id: number; rev: number; variantId: number; variant: { name: string } }>;
   /** The segment's own `entities` row: its public mark and page text. */
@@ -95,7 +104,38 @@ export type SegmentRow = {
   attached?: EditAttached[];
 };
 
+/** A rendition as the reads select it: the agent's columns, with the names of what it points at (the editor's read only). */
+type RenditionRow = Omit<SegmentLyricRecords["renditions"][number], "passage"> & {
+  passage: { label: string } | null;
+  firstKnownFrom?: { name: string } | null;
+  firstKnownFromBand?: { name: string } | null;
+  origin?: { name: string } | null;
+  entity?: Parameters<typeof panelFieldsOf>[0];
+};
+
 type VocalRow = SegmentRow["vocals"][number];
+
+/** First known from: the person, else the band (item 100: at most one of them). */
+function knownFromOf(r: RenditionRow): EditKnownFrom | null {
+  if (r.firstKnownFromId !== null) return { kind: "person", id: r.firstKnownFromId, label: r.firstKnownFrom?.name ?? "" };
+  if (r.firstKnownFromBandId !== null) return { kind: "band", id: r.firstKnownFromBandId, label: r.firstKnownFromBand?.name ?? "" };
+  return null;
+}
+
+/** A rendition for the opened row (HSA-372). A blank description reads as empty; the save refuses it (rule 30). */
+const renditionOf = (r: RenditionRow): EditRendition => ({
+  id: r.id,
+  rev: r.rev,
+  description: r.description ?? "",
+  passage: r.passageId === null ? null : { id: r.passageId, label: r.passage?.label ?? `Passage ${String(r.passageId)}` },
+  portionEntryId: r.portionEntryId,
+  change: r.change,
+  wording: r.wording ?? "",
+  firstKnownFrom: knownFromOf(r),
+  origin: r.originId === null ? null : { id: r.originId, label: r.origin?.name ?? "" },
+  originCertainty: r.originCertainty,
+  ...(r.entity ? panelFieldsOf(r.entity) : {}),
+});
 
 /** A vocal entry, with its own delivery and its scope: a passage, a short description, or neither (the whole row). */
 const vocalOf = (v: VocalRow): EditVocal => ({
@@ -142,8 +182,8 @@ function detailsOf(row: SegmentRow): EditSegmentDetails {
  */
 export const LYRIC_RECORDS_SELECT = {
   id: true,
-  portion: SEGMENT_SELECT.portion,
-  renditions: SEGMENT_SELECT.renditions,
+  portion: { orderBy: { position: "asc" }, select: { id: true, rev: true, position: true, passageId: true, passage: { select: { label: true } } } },
+  renditions: { orderBy: { id: "asc" }, select: { ...RENDITION_FIELDS, passage: { select: { label: true } } } },
   variants: SEGMENT_SELECT.variants,
 } as const;
 
@@ -178,11 +218,9 @@ export function orderSegments(rows: SegmentRow[], lineups: ReadonlyMap<number, E
     details: detailsOf(row),
     lineup: lineups.get(row.id) ?? [],
     vocals: row.vocals.map(vocalOf),
-    lyrics: {
-      passages: row.portion.map((p) => p.passage.label),
-      motifs: row.appearances.map((a) => a.passage.label),
-      newWords: row.renditions.map((r) => r.passage?.label ?? r.description ?? "new words"),
-    },
+    portion: row.portion.map((p) => ({ id: p.id, rev: p.rev, position: p.position, passage: { id: p.passageId, label: p.passage.label }, ...(p.entity ? panelFieldsOf(p.entity) : {}) })),
+    variantTicks: row.variants.map((tick) => ({ id: tick.id, rev: tick.rev, variant: { id: tick.variantId, label: tick.variant.name } })),
+    renditions: row.renditions.map(renditionOf),
     attached: row.attached ?? [],
     ...panelFieldsOf(row.entity),
   }));

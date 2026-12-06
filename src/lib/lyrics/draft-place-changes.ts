@@ -1,4 +1,5 @@
-import { diffLines, pageRows, yesNo, type Change, type Edit } from "@/lib/changes/draft-change";
+import { diffLines, pageRows, wordsLine, yesNo, type Change, type Edit } from "@/lib/changes/draft-change";
+import { uniquePositions } from "@/lib/order/list-positions";
 import { labelClashWords, PASSAGE_ROLE_OPTIONS, relabelWords } from "@/lib/data/wording/passages";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { changedFields, orNull } from "@/lib/records/edit-values";
@@ -17,35 +18,6 @@ import { labelClash, type Relabel } from "./labels";
 /** The key of the change that renames passages to the proposed labels. */
 export const LABELS_CHANGE_KEY = "labels";
 
-/**
- * The position each place of a version stores. A place's position is unique in its version and the
- * save writes one record at a time, so a number never moves onto a number another place still holds:
- * while the stored places keep their order and new places come after them, the stored places keep
- * their numbers and the new ones follow the highest. Any other order numbers every place above the
- * highest stored number. The page shows each place's index, never the stored number.
- */
-export function placePositions(basePlaces: readonly PlaceDraft[], places: readonly PlaceDraft[]): Map<string, number> {
-  const top = Math.max(0, ...basePlaces.map((place) => place.position));
-  const stored = places.filter((place) => place.id !== null);
-  const inOrder = stored.every((place, i) => i === 0 || stored[i - 1].position < place.position);
-  const lastStored = places.findLastIndex((place) => place.id !== null);
-  const newFirst = places.slice(0, Math.max(lastStored, 0)).some((place) => place.id === null);
-  const out = new Map<string, number>();
-  if (inOrder && !newFirst) {
-    let next = top;
-    for (const place of places) out.set(place.key, place.id !== null ? place.position : ++next);
-  } else {
-    places.forEach((place, i) => out.set(place.key, top + i + 1));
-  }
-  return out;
-}
-
-/** The words of a place or a variant's passage, cut to their first line for the review. */
-export const wordsLine =(wording: string): string | null => {
-  const lines = wording.trim().split("\n");
-  return lines[0] === "" ? null : lines.length > 1 ? `${lines[0]} …` : lines[0];
-};
-
 function placeColumns(place: PlaceDraft, position: number, passageId: number | { ref: string } | null): Record<string, unknown> {
   return { position, passageId, wording: orNull(place.wording), startsStanza: place.startsStanza, ...panelValues(place) };
 }
@@ -61,7 +33,7 @@ function placeRows(place: PlaceDraft, number: number, passage: string | null): A
 function versionPlaceChanges(base: LyricsDoc, work: LyricsDoc, version: VersionDraft, relabels: ReadonlyArray<Relabel<string>>): Change[] {
   const basePlaces = base.versions.find((v) => v.key === version.key)?.places ?? [];
   const baseOf = new Map(basePlaces.map((place, i) => [place.key, { place, number: i + 1 }]));
-  const positions = placePositions(basePlaces, version.places);
+  const positions = uniquePositions(basePlaces, version.places);
   const passageOf = (doc: LyricsDoc, key: string | null) => doc.passages.find((p) => p.key === key);
   const where = `of ${versionName(version)}`;
   const out: Change[] = [];

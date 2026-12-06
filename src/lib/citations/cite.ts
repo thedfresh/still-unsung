@@ -65,6 +65,8 @@ export const CITED_FACTS = {
   version: [null, "VERSION_WORDING", "VERSION_FIRST_KNOWN_FROM", "VERSION_CHANGED_BY"],
   /** A variant of a words version, on the lyric page (HSA-371). */
   variant: [null, "VARIANT_FIRST_KNOWN_FROM", "VARIANT_ORIGIN"],
+  /** A rendition of a show row (HSA-372): first known from and its origin. */
+  rendition: [null, "RENDITION_FIRST_KNOWN_FROM", "RENDITION_ORIGIN"],
 } as const;
 
 /** The fact in words: "the date", "who sang", "the whole record". */

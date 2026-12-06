@@ -5,6 +5,7 @@ import { lineupChanges, newPeopleInDraft, segmentPlaces } from "./draft-lineup";
 import { panelsChanges, rowRemoval } from "./draft-panels";
 import { newRecordChanges, showChange } from "./draft-show";
 import { vocalChanges } from "./draft-vocals";
+import { lyricChanges } from "./draft-lyric-changes";
 import { recordingChanges } from "./draft-recordings";
 import { positionsOf } from "./draft-positions";
 import { setChanges } from "./draft-segments";
@@ -85,7 +86,8 @@ function billChanges(base: DraftDoc, work: DraftDoc): Change[] {
 
 /**
  * Every change the draft makes, in the order the edits must run: the show, the bill, the
- * recordings, the sets with their segments, the lineup entries, then the notes, mentions,
+ * recordings, the sets with their segments, the lineup and singer entries, the lyric records of
+ * each row, then the notes, mentions,
  * citations and outside IDs of each record's panel. An empty list means the working copy equals
  * the base. `referenceKinds` words a mention's kind; `linkSystems` the system of an outside ID.
  */
@@ -101,7 +103,8 @@ export function buildChanges(
   linkSystems: EditChoice[] = [],
 ): Change[] {
   const show = showChange(base, work);
-  const vocals = vocalChanges(base, work, segmentPlaces(work));
+  const places = segmentPlaces(work);
+  const vocals = vocalChanges(base, work, places);
   const rest = [
     ...(show ? [show] : []),
     ...billChanges(base, work),
@@ -109,6 +112,8 @@ export function buildChanges(
     ...setChanges(base, work, setTypes, workKindId, reasons),
     ...lineupChanges(base, work, instruments, bands),
     ...vocals,
+    // HSA-372: the passages covered, the variants used and the renditions, after the rows they hang from.
+    ...lyricChanges(base, work, places),
     ...panelsChanges(base, work, referenceKinds, linkSystems),
   ];
   // A new person is made only when a saved row uses them (a blank song row saves no entries).

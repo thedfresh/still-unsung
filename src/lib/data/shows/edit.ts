@@ -194,7 +194,10 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
   const lineupIds = [...lineups.show, ...[...lineups.bySet.values()].flat(), ...[...lineups.bySegment.values()].flat()].map((entry) => entry.id);
   const builtSets = buildSets(sets, withExtras, lineups);
   const vocalIds = builtSets.flatMap((set) => set.segments.flatMap((segment) => segment.vocals.map((vocal) => vocal.id)));
-  const { panels, referenceKinds } = await readPanels(db, show.id, sets.map((set) => set.id), segments.map((row) => row.id), { bill: show.bill.map((entry) => entry.id), lineup: lineupIds, vocals: vocalIds, recordings: recordings.rows.map((r) => r.id) });
+  // HSA-372: each passage covered and each rendition has a panel too.
+  const portion = segments.flatMap((row) => row.portion.map((entry) => entry.id));
+  const renditions = segments.flatMap((row) => row.renditions.map((rendition) => rendition.id));
+  const { panels, referenceKinds } = await readPanels(db, show.id, sets.map((set) => set.id), segments.map((row) => row.id), { bill: show.bill.map((entry) => entry.id), lineup: lineupIds, vocals: vocalIds, recordings: recordings.rows.map((r) => r.id), portion, renditions });
   return {
     id: show.id,
     rev: show.rev,

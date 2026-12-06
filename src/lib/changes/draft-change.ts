@@ -70,6 +70,11 @@ export const word = (value: string | null | undefined): string | null => (value 
 export const yesNo = (value: boolean) => (value ? "Yes" : "No");
 /** Who sees a record, for its public mark: "Public" or "Private". */
 export const whoSees = (publicMark: boolean) => (publicMark ? "Public" : "Private");
+/** Words of several lines, cut to their first line for the review: "line one …"; null for none. */
+export const wordsLine = (wording: string): string | null => {
+  const lines = wording.trim().split("\n");
+  return lines[0] === "" ? null : lines.length > 1 ? `${lines[0]} …` : lines[0];
+};
 /** The review lines of a record's page text and public mark, in the order of its record footer. */
 export const pageRows = (fields: { pageText: string; publicMark: boolean }): Array<[string, string | null]> => [
   ["Page text", fields.pageText.trim() === "" ? null : fields.pageText.trim()],

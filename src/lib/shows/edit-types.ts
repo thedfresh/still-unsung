@@ -34,7 +34,10 @@ export interface EditSegment extends PanelFields {
   lineup: EditLineupEntry[];
   /** Every vocal entry of the song: of the whole row, of one passage, or of a described part (HSA-353). */
   vocals: EditVocal[];
-  lyrics: SegmentLyrics;
+  /** HSA-372: the passages covered in the order sung, the variants it ticks, and its renditions. */
+  portion: EditPortionEntry[];
+  variantTicks: EditVariantTick[];
+  renditions: EditRendition[];
   /** Every record that hangs from the segment. A delete of the segment deletes them too. */
   attached: EditAttached[];
 }
@@ -69,6 +72,15 @@ export interface EditVersion {
   versionOf: string;
 }
 
+/**
+ * What the opened row reads of its words version (HSA-372): the variants a row may tick, and the
+ * passage at each place, in order, for "Fill in from the words version".
+ */
+export interface EditVersionLyrics {
+  variants: EditChoice[];
+  places: EditChoice[];
+}
+
 /** One record that hangs from a segment: a delete of the segment deletes it in the same save. */
 export interface EditAttached {
   /** The record type, as the shared save names it. */
@@ -78,11 +90,45 @@ export interface EditAttached {
   rev?: number;
 }
 
-/** The lyrics of a segment, as labels: passages sung, motifs heard and new words. Read-only. */
-export interface SegmentLyrics {
-  passages: string[];
-  motifs: string[];
-  newWords: string[];
+/**
+ * HSA-372: one passage a row covered, in the order sung (`PortionEntry`). Its page text and public
+ * mark are the `PanelFields`, for the footer of its ⋯ panel.
+ */
+export interface EditPortionEntry extends Partial<PanelFields> {
+  id: number;
+  rev: number;
+  position: number;
+  passage: EditChoice;
+}
+
+/** HSA-372: one variant a row ticks (`SegmentVariant`): a variant of the row's words version (rule 28). */
+export interface EditVariantTick {
+  id: number;
+  rev: number;
+  variant: EditChoice;
+}
+
+/** A person or a band, for "first known from" (item 100: one or the other). */
+export interface EditKnownFrom extends EditChoice {
+  kind: "person" | "band";
+}
+
+/**
+ * HSA-372: a change in this row only (`Rendition`). The description is needed (rule 30); the rest is
+ * optional: the passage, which time (an entry of the passages covered), how, the words as sung
+ * (PRIVATE), first known from, and the origin with how sure.
+ */
+export interface EditRendition extends Partial<PanelFields> {
+  id: number;
+  rev: number;
+  description: string;
+  passage: EditChoice | null;
+  portionEntryId: number | null;
+  change: string | null;
+  wording: string;
+  firstKnownFrom: EditKnownFrom | null;
+  origin: EditChoice | null;
+  originCertainty: string;
 }
 
 /**
@@ -158,9 +204,11 @@ export interface EditVocal extends Partial<PanelFields> {
   scopeNote: string | null;
 }
 
-/** One passage of a work, for a singer's scope (HSA-353). */
+/** One passage of a work, for a singer's scope (HSA-353) and the passages covered (HSA-372). */
 export interface EditPassage extends EditChoice {
   workId: number;
+  /** VERSE, CHORUS, REFRAIN, BRIDGE or OTHER; null when not set. */
+  role?: string | null;
 }
 
 /** A set as the editor reads it. Its page text and public mark (item 144) are the `PanelFields`. */

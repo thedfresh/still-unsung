@@ -29,6 +29,7 @@ import { entryOfPerson, patchEntry, removeEntry, setFacts, toggleAbsent } from "
 import { newBandNamed } from "@/lib/records/new-records";
 import type { ShowEditData } from "@/lib/shows/edit-types";
 import { addVocal, removeVocal, setVocalDelivery, setVocalScope } from "@/lib/shows/draft-vocals";
+import { addRendition, patchRendition, tickVariant } from "@/lib/shows/draft-lyrics";
 import { workPassages } from "@/lib/data/picker";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
 import { agentActor } from "../support/actors";
@@ -1000,5 +1001,55 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     const head = variantDeleteRefusal(base.variants[0], data.variants);
     await bothRefuse([{ op: "delete", type: "Variant", id: variantId, rev: 1, withParts: true }], removeVariant(base, `var-${variantId}`), `${head}\n${line}\nUntick it on those rows first`);
     expect(await db.variant.count()).toBe(1);
+  });
+
+  it("the agent's ticks, passages covered and renditions reload in the show editor; another version's variant and a blank rendition are refused on both routes (HSA-372)", async () => {
+    const work = await lyricWork("Test Song");
+    const variant = async (versionId: number, name: string) => (await db.variant.create({ data: { id: await entity("VARIANT"), versionId, name } })).id;
+    const sung = (await db.version.create({ data: { id: await entity("VERSION"), workId: work.id, name: "Sung words" } })).id;
+    const [ours, theirs] = [await variant(work.book, "Test change"), await variant(sung, "Other change")];
+    const setId = await addSet(await addShow({ slug: "1981-03-14", year: 1981, month: 3, day: 14 }), await setTypeId());
+    const segmentId = await addSegment(setId, "m", { workId: work.id });
+    await db.segment.update({ where: { id: segmentId }, data: { wordsVersionId: work.book } });
+    const showId = (await db.set.findUniqueOrThrow({ where: { id: setId } })).showId;
+
+    // The agent: a tick, verse 1 and the chorus covered, a new passage made on first use, and a rendition on the chorus, in one call.
+    await apply([
+      { op: "create", type: "SegmentVariant", fields: { segmentId, variantId: ours } },
+      { op: "create", type: "PortionEntry", fields: { segmentId, position: 1, passageId: work.v1 } },
+      { op: "create", type: "PortionEntry", ref: "chorus", fields: { segmentId, position: 2, passageId: work.chorus } },
+      { op: "create", type: "Passage", ref: "coda", fields: { workId: work.id, label: "coda", role: "OTHER" } },
+      { op: "create", type: "PortionEntry", fields: { segmentId, position: 3, passageId: { ref: "coda" } } },
+      { op: "create", type: "Rendition", fields: { segmentId, passageId: work.chorus, portionEntryId: { ref: "chorus" }, change: "CHANGED", description: "sings the chorus line twice", wording: "line one of the chorus" } },
+    ]);
+
+    // The editor reads them, and counts no change.
+    const data = (await getShowEditData(showId))!;
+    const row = data.sets[0].segments[0];
+    expect(row.variantTicks.map((t) => t.variant)).toEqual([{ id: ours, label: "Test change" }]);
+    expect(row.portion.map((e) => e.passage.label)).toEqual(["verse 1", "chorus", "coda"]);
+    expect(row.renditions).toMatchObject([{ description: "sings the chorus line twice", passage: { id: work.chorus, label: "chorus" }, portionEntryId: row.portion[1].id, change: "CHANGED", wording: "line one of the chorus" }]);
+    const base = draftOfData(data);
+    expect(buildChanges(base, base, data.setTypes)).toEqual([]);
+
+    // Both routes: the editor's edits and the agent's get the same refusal.
+    const adminRow = await addUser({ email: "admin@example.test", role: "ADMIN" });
+    const admin: CurrentUser = { id: adminRow.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
+    const seg = `seg-${segmentId}`;
+    const editorEdits = (doc: DraftDoc) => buildChanges(base, doc, data.setTypes).flatMap((c) => c.edits) as unknown as Edit[];
+    const bothRefuse = async (agentEdits: Edit[], doc: DraftDoc, words: string) => {
+      await refuses(agentEdits, words);
+      await expect(saveAdminChanges({ edits: editorEdits(doc), evidence }, async () => admin)).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining(words) });
+    };
+    // Rule 28: a tick of another version's variant.
+    const otherTick = tickVariant(base, seg, { id: theirs, label: "Other change" }, true);
+    expect(editorEdits(otherTick)).toEqual([{ op: "create", type: "SegmentVariant", ref: "tick-new1", fields: { segmentId, variantId: theirs } }]);
+    await bothRefuse([{ op: "create", type: "SegmentVariant", fields: { segmentId, variantId: theirs } }], otherTick, 'ticks the variant "Other change", but a row ticks only variants of its own words version.');
+    // Rule 30: a rendition with no description. The editor's review marks it, and the save refuses it all the same.
+    const blank = patchRendition(addRendition(base, seg), seg, "rd-new1", { description: "  " });
+    expect(buildChanges(base, blank, data.setTypes)[0].error).toBe("A rendition needs a description: say in a few words what changed.");
+    await bothRefuse([{ op: "create", type: "Rendition", fields: { segmentId, description: "  " } }], blank, "has no description. Say in a few words what changed.");
+    expect(await db.rendition.count()).toBe(1);
+    expect(await db.segmentVariant.count()).toBe(1);
   });
 });

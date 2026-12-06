@@ -4,8 +4,6 @@ import { useId, type ReactNode } from "react";
 import { CiteMark } from "@/components/admin/citations/cite-mark";
 import { markClass, MarkWord } from "@/components/admin/drafts/marks";
 import { RecordFooter } from "@/components/admin/record-panel/record-footer";
-import { RecordPicker } from "@/components/admin/record-picker";
-import { HowSure } from "@/components/admin/ui/choice-select";
 import { Line, LineHint } from "@/components/admin/ui/compact";
 import { TextLink } from "@/components/admin/ui/components";
 import { BUTTON_CLASS, COMPACT_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
@@ -26,7 +24,7 @@ import {
 import { AddButton, DeleteWithReason, VersionOptions } from "./lyric-controls";
 import { LyricRecordPanel } from "./lyric-record-panel";
 import { recordCiteProps, type VersionProps } from "./version-cite";
-import { FirstKnownPicker, TextLine } from "./version-facts";
+import { FirstKnownPicker, OriginPicker, TextLine } from "./version-facts";
 import { VariantPassages } from "./variant-passages";
 
 /** Which variant is open in place, kept by the page so the rail and `?declare=1` can open one. */
@@ -128,20 +126,7 @@ function VariantPanel(props: VariantProps) {
       <TextLine label="Description" value={variant.description} placeholder="what it changes, in a few words" onChange={(description) => set({ description })} />
       <Part label="Where from">
         <FirstKnownPicker value={variant.firstKnownFrom} onChange={(firstKnownFrom) => set({ firstKnownFrom })} after={<CiteMark {...cite} aspect="VARIANT_FIRST_KNOWN_FROM" />} />
-        <RecordPicker
-          kind="person"
-          compact
-          label="Origin: who made the change"
-          value={variant.origin}
-          emptyText="Not known"
-          onChange={(choice) => set({ origin: choice ? { id: choice.id, label: choice.label } : null })}
-          after={
-            <>
-              <HowSure label="How sure of the origin" value={variant.originCertainty} onChange={(v) => set({ originCertainty: v })} />
-              <CiteMark {...cite} aspect="VARIANT_ORIGIN" />
-            </>
-          }
-        />
+        <OriginPicker value={variant.origin} certainty={variant.originCertainty} onChange={set} cite={<CiteMark {...cite} aspect="VARIANT_ORIGIN" />} />
       </Part>
       <Part label="Passages it changes">
         <VariantPassages draft={draft} marks={marks} locked={locked} variant={variant} />

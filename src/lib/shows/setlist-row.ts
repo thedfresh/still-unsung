@@ -3,7 +3,8 @@ import type { DraftSegment } from "./draft";
 import { isWholeRow, scopeWords } from "./draft-vocals";
 import { certaintyNote } from "@/lib/data/wording/dates";
 import type { SegmentDraft } from "./edit-edits";
-import type { SegmentLyrics } from "./edit-types";
+import { liveRenditions } from "./draft-lyrics";
+import { renditionCountWords } from "@/lib/data/wording/passages";
 
 /**
  * What one setlist row shows, worked out from its draft segment. Pure functions: no database,
@@ -90,7 +91,8 @@ function detailChips(values: SegmentDraft, hasWork: boolean, hunterId: number | 
  * The chips of a row: only what differs from the default. A delivery other than the work's
  * default (a work with none is sung), an extent other than complete (talk has none), a cut at the
  * start or end, gaps, how sure when not confirmed, where the words and tune come from, a speaker
- * other than Hunter, and who played and sang when it differs (`whoChips`). The rest of the facts
+ * other than Hunter, who played and sang when it differs (`whoChips`), and the count of its
+ * renditions (HSA-372). The rest of the facts
  * are in the opened row.
  */
 export function chipsOf(segment: DraftSegment, memberIds: ReadonlySet<number> = new Set(), hunterId: number | null = null): string[] {
@@ -107,16 +109,8 @@ export function chipsOf(segment: DraftSegment, memberIds: ReadonlySet<number> = 
   if (values.hasGaps) chips.push("gaps");
   chips.push(...detailChips(values, hasWork, hunterId));
   chips.push(...whoChips(segment, memberIds));
+  // HSA-372: the renditions of this row, counted ("1 rendition"); nothing else about the words shows on the line.
+  const renditions = liveRenditions(segment).length;
+  if (renditions > 0) chips.push(renditionCountWords(renditions));
   return chips;
-}
-
-/** The grey line under a row that has lyrics, or null when it has none. */
-export function lyricsLine(lyrics: SegmentLyrics | undefined): string | null {
-  if (!lyrics) return null;
-  const parts = [
-    lyrics.passages.length > 0 ? `Passages: ${lyrics.passages.join(", ")}` : null,
-    lyrics.motifs.length > 0 ? `Motifs: ${lyrics.motifs.join(", ")}` : null,
-    lyrics.newWords.length > 0 ? `New words: ${lyrics.newWords.join(", ")}` : null,
-  ].filter((part): part is string => part !== null);
-  return parts.length > 0 ? parts.join(" · ") : null;
 }

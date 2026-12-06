@@ -205,6 +205,16 @@ export function variantInUseHead(name: string, rowCount: number): string {
   return `${name} cannot be deleted. ${rowsWords(rowCount)} ${rowCount === 1 ? "ticks" : "tick"} it:`;
 }
 
+/** A row's renditions, counted for its chip (HSA-372): "1 rendition", "2 renditions". */
+export const renditionCountWords = (count: number): string => `${count} ${count === 1 ? "rendition" : "renditions"}`;
+
+/** Which time a passage listed more than once was sung, for a rendition (HSA-372): "1st time", "2nd time", "11th time". */
+export function whichTimeWords(time: number): string {
+  const teen = time % 100 >= 11 && time % 100 <= 13;
+  const suffix = teen ? "th" : (["th", "st", "nd", "rd"][time % 10] ?? "th");
+  return `${time}${suffix} time`;
+}
+
 /** The part a vocal entry covers, in words: its passage, else its description. Null for the whole row. */
 export function vocalScopeWords(vocal: { passage: PublicPassage | null; scopeNote: string | null }): string | null {
   if (vocal.passage) return passageWords(vocal.passage);

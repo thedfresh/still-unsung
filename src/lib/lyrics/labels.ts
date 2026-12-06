@@ -26,6 +26,21 @@ export interface Relabel<K> {
 }
 
 /**
+ * The label of a new passage of a role, made on first use in a show row (HSA-372): the next verse
+ * after the work's verses ("verse 3"), else the role alone ("chorus") while no passage holds it,
+ * then with the first free number ("chorus 2"). `taken` is every label of the work, its new
+ * passages too, compared trimmed and ignoring case, as rule 34 compares them.
+ */
+export function newPassageLabel(role: LabelledRole, taken: ReadonlyArray<{ label: string; role?: string | null }>): string {
+  const words = roleWords(role);
+  const used = new Set(taken.map((passage) => passage.label.trim().toLowerCase()));
+  if (role !== "VERSE" && !used.has(words)) return words;
+  let n = role === "VERSE" ? taken.filter((passage) => passage.role === "VERSE").length + 1 : 2;
+  while (used.has(`${words} ${n}`)) n += 1;
+  return `${words} ${n}`;
+}
+
+/**
  * The first proposed rename whose label another kept passage of the work holds in the end, or null. A
  * passage that is not placed in the standard version keeps its label, so a proposal can meet it:
  * the save refuses, and the curator deletes that passage or gives it another label. `kept` is

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { draftOfLyrics, type LyricsEditData, type StoredPassage, type StoredPlace, type StoredVersion } from "./draft";
 import { changeProblems, lyricsChanges, lyricsEdits } from "./draft-changes";
-import { LABELS_CHANGE_KEY, placePositions } from "./draft-place-changes";
+import { LABELS_CHANGE_KEY } from "./draft-place-changes";
+import { uniquePositions } from "@/lib/order/list-positions";
 import { storedVersion } from "./test-objects";
 import { addPassage, insertPlace, joinPlaces, movePlace, movePlaceTo, otherPlacesOf, passageDeleteRefusal, patchPassage, patchPlace, removePassage, removePlace, splitPlace } from "./draft-places";
 
@@ -95,10 +96,10 @@ describe("places in the draft", () => {
     expect(placesOf(movePlace(base, V, "place-101", -1))).toEqual(placesOf(base));
     expect(placesOf(movePlaceTo(base, V, "place-104", 0)).map((p) => p.key)).toEqual(["place-104", "place-101", "place-102", "place-103"]);
     // Out of order: every place is numbered above the highest stored number.
-    expect([...placePositions(placesOf(base), placesOf(moved)).values()]).toEqual([5, 6, 7, 8]);
+    expect([...uniquePositions(placesOf(base), placesOf(moved)).values()]).toEqual([5, 6, 7, 8]);
     // In order, with a new place at the end: the stored places keep their numbers.
     const added = insertPlace(base, V, "place-104").doc;
-    expect([...placePositions(placesOf(base), placesOf(added)).values()]).toEqual([1, 2, 3, 4, 5]);
+    expect([...uniquePositions(placesOf(base), placesOf(added)).values()]).toEqual([1, 2, 3, 4, 5]);
   });
 
   it("splits a place into two passages; the first part keeps the passage, the second is a new passage at a new place below", () => {

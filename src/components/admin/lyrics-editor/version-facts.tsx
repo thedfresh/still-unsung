@@ -45,6 +45,28 @@ export function FirstKnownPicker({ value, onChange, after }: { value: FirstKnown
   );
 }
 
+type Origin = { id: number; label: string };
+
+/** "Origin: who made the change": a person, how sure, then the cite mark. A variant (HSA-371) and a rendition (HSA-372) both use it. */
+export function OriginPicker({ value, certainty, onChange, cite }: { value: Origin | null; certainty: string; onChange: (patch: { origin?: Origin | null; originCertainty?: string }) => void; cite: ReactNode }) {
+  return (
+    <RecordPicker
+      kind="person"
+      compact
+      label="Origin: who made the change"
+      value={value}
+      emptyText="Not known"
+      onChange={(choice) => onChange({ origin: choice ? { id: choice.id, label: choice.label } : null })}
+      after={
+        <>
+          <HowSure label="How sure of the origin" value={certainty} onChange={(v) => onChange({ originCertainty: v })} />
+          {cite}
+        </>
+      }
+    />
+  );
+}
+
 /** "First known from" of the version, with how sure and its cite mark. */
 export function FirstKnownFrom(props: FactProps) {
   const { version, set } = props;

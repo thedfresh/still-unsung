@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { workPassagesAction } from "@/app/admin/picker-action";
+import { useState } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { COMPACT_INPUT_CLASS, REMOVE_BUTTON_CLASS, TABLE_CLASS, TABLE_WRAP_CLASS, TD_CLASS, TEXT_BUTTON_CLASS, TH_CLASS } from "@/components/admin/ui/styles";
 import type { DraftSegment } from "@/lib/shows/draft";
 import { vocalWords } from "@/lib/shows/draft-panels";
 import { addSinger, clashesAsSaved, hasLead, removeVocal, setVocalDelivery, setVocalRole, setVocalScope, singerName, VOCAL_ROLES, type DraftVocal, type VocalScope } from "@/lib/shows/draft-vocals";
-import type { EditChoice, EditPassage } from "@/lib/shows/edit-types";
+import type { EditChoice } from "@/lib/shows/edit-types";
+import { useWorkPassages } from "./use-work-passages";
 import { CellChoice, InlineChoice } from "@/components/admin/ui/choice-select";
 import { Cite } from "./cite";
 import { markClass, MarkWord, useEditor } from "./editor-context";
@@ -20,22 +20,6 @@ const VOCAL_DELIVERY = [["", "As row"], ...DELIVERY.slice(1)] as const;
 const WHOLE = "whole";
 const NOTE = "note";
 const passageValue = (passage: EditChoice) => `p-${passage.id}`;
-
-/** The passages of the row's work, read when the work changes. Null while they are being read; none for a row with no work. */
-function usePassages(workId: number | null): EditPassage[] | null {
-  const [found, setFound] = useState<{ workId: number | null; passages: EditPassage[] }>({ workId: null, passages: [] });
-  useEffect(() => {
-    if (workId === null) return;
-    let live = true;
-    void workPassagesAction({ workId }).then((result) => {
-      if (live && result.ok) setFound({ workId, passages: result.data });
-    });
-    return () => {
-      live = false;
-    };
-  }, [workId]);
-  return found.workId === workId ? found.passages : workId === null ? [] : null;
-}
 
 /**
  * The scope choices: the whole row, each passage of the work, a description, and the stored
@@ -180,7 +164,7 @@ function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSeg
  */
 export function VocalsTable({ segment, name }: { segment: DraftSegment; name: string }) {
   const { doc, update, fail, pending } = useEditor();
-  const passages = usePassages(segment.values.workId);
+  const passages = useWorkPassages(segment.values.workId);
   const [picked, setRole] = useState<string | null>(null);
   const role = picked ?? (hasLead(doc, segment.key) ? "HARMONY" : "LEAD");
   const vocals = segment.vocals ?? [];

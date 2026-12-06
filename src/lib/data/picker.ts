@@ -2,7 +2,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { matchNames, type NameHit, type NameKind } from "@/lib/data/search/names";
 import { sortByName } from "@/lib/order/names";
-import type { EditChoice, EditPassage, EditVersion } from "@/lib/shows/edit-types";
+import type { EditChoice, EditPassage, EditVersion, EditVersionLyrics } from "@/lib/shows/edit-types";
 import { versionLabel } from "./shows/edit-segments";
 
 export const PICKER_KINDS = ["work", "place", "band", "person", "source"] as const;
@@ -111,11 +111,27 @@ export async function workVersions(workIds: number[], db: PrismaClient = getPris
 }
 
 /**
- * The passages of a work, for a singer's scope in the opened row (HSA-353): each by its stored
- * label, in the one name sort. A motif is not a part of the song a singer
- * sings, so it is left out. One query. The caller has already checked the sign-in.
+ * The passages of a work, for a singer's scope and the passages covered in the opened row (HSA-353,
+ * HSA-372): each by its stored label, with its role, in the one name sort. A motif is not a part of
+ * the song a singer sings, so it is left out. One query. The caller has already checked the sign-in.
  */
 export async function workPassages(workId: number, db: PrismaClient = getPrisma()): Promise<EditPassage[]> {
-  const rows = await db.passage.findMany({ where: { workId, kind: "FIXED" }, select: { id: true, workId: true, label: true } });
+  const rows = await db.passage.findMany({ where: { workId, kind: "FIXED" }, select: { id: true, workId: true, label: true, role: true } });
   return sortByName(rows, (passage) => passage.label);
+}
+
+/**
+ * What the opened row reads of its words version (HSA-372): the variants a row may tick (rule 28),
+ * in the one name sort, and the passage at each place in order, for "Fill in from the words
+ * version". Two queries. The caller has already checked the sign-in.
+ */
+export async function versionLyrics(versionId: number, db: PrismaClient = getPrisma()): Promise<EditVersionLyrics> {
+  const [variants, places] = await Promise.all([
+    db.variant.findMany({ where: { versionId }, select: { id: true, name: true } }),
+    db.versionPassage.findMany({ where: { versionId }, orderBy: { position: "asc" }, select: { passageId: true, passage: { select: { label: true } } } }),
+  ]);
+  return {
+    variants: sortByName(variants.map((variant) => ({ id: variant.id, label: variant.name })), (variant) => variant.label),
+    places: places.map((place) => ({ id: place.passageId, label: place.passage.label })),
+  };
 }

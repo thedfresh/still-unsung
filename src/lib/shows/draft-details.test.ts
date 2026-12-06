@@ -13,7 +13,7 @@ import { editSegmentDetails, editShowExtras } from "./test-objects";
 const HUNTER = 99;
 const segment = (over: Partial<EditSegment> = {}): EditSegment => ({
   id: 30, rev: 1, sortKey: "a", number: "1", workId: 4, workTitle: "Song", delivery: null, extent: "COMPLETE", joinsNext: false, portionNote: null, summary: null,
-  workDefaultDelivery: null, cutAtStart: false, cutAtEnd: false, hasGaps: false, details: editSegmentDetails(), lineup: [], vocals: [], lyrics: { passages: [], motifs: [], newWords: [] }, attached: [], pageText: "", publicMark: true,
+  workDefaultDelivery: null, cutAtStart: false, cutAtEnd: false, hasGaps: false, details: editSegmentDetails(), lineup: [], vocals: [], portion: [], variantTicks: [], renditions: [], attached: [], pageText: "", publicMark: true,
   ...over,
 });
 const show = (over: Partial<EditSegment> = {}): ShowEditData => ({
