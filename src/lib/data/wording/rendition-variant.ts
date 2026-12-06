@@ -59,4 +59,30 @@ export const renditionVariantRefusal = {
   unknownVersion: (versionId: number): string => `Version ${versionId} does not exist.`,
   unknownVariant: (variantId: number): string => `Variant ${variantId} does not exist.`,
   variantOfOtherVersion: (name: string, version: string): string => `${variantRecordName(name)} is not a variant of "${version}", the row's words version.`,
+  variantLacksPassage: (name: string): string => `${variantRecordName(name)} does not change the passage of the rendition. Choose a variant that does, or make a new variant.`,
+  existingLoses: (name: string, lost: readonly string[]): string =>
+    `Using ${variantRecordName(name)} would lose ${listWords(lost)} of the rendition: the rendition goes, and the variant does not take them. "Make a new variant" keeps them.`,
 };
+
+/** What a rendition has that an existing variant would not get, as it reads in a sentence. */
+export const renditionVariantLoss = {
+  pageText: "its page text",
+  publicMark: "its public mark",
+  description: "its description",
+  firstKnownFrom: "its first known from",
+  origin: "its origin",
+  time: "which time of the passage it names",
+  wording: "its words as sung",
+} as const;
+
+/** "a", "a and b", "a, b and c". */
+function listWords(items: readonly string[]): string {
+  return items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+/** A link in another record's text that points at the rendition, for the form's "links that will break". */
+export const brokenLinkWords = (from: { kind: "note" } | { kind: "guide"; slug: string } | { kind: "record"; recordKind: string; id: number }): string =>
+  from.kind === "note" ? "a note" : from.kind === "guide" ? `the guide page "${from.slug}"` : `the page text of ${from.recordKind.toLowerCase().replace(/_/g, " ")} ${from.id}`;
+
+/** The line above the list of links that the rendition's removal breaks. */
+export const BROKEN_LINKS_WORDS = "Links that will break: these texts link to the rendition, which the save removes. The links are not rewritten.";

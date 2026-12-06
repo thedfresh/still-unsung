@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addVersion, draftOfLyrics, removeVersion, type LyricsEditData, type StoredPassage, type StoredPlace } from "./draft";
 import { changeProblems, lyricsChanges, lyricsEdits } from "./draft-changes";
+import { SWAP_REFUSAL } from "@/lib/data/wording/passages";
 import { passageDeleteRefusal } from "./draft-places";
 import {
   addNewPassageTo,
@@ -67,25 +68,20 @@ describe("variant lines that change passage (HSA-374)", () => {
   }
   const linesOf = (doc: ReturnType<typeof draftOfLyrics>) => doc.variants.find((v) => v.id === 52)!.passages;
 
-  it("a swap of two stored lines' passages deletes both lines, then makes them again, so no passage is named twice on the way", () => {
+  it("a swap of two stored lines' passages is a problem, not a delete: no line is deleted and made again, so none loses its parts", () => {
     const base = draftOfLyrics(withTwoLines());
     const [a, b] = linesOf(base);
     let doc = patchVariantPassage(base, "var-52", a.key, { passageKey: b.passageKey });
     doc = patchVariantPassage(doc, "var-52", b.key, { passageKey: a.passageKey });
     const changes = lyricsChanges(base, doc, labels);
-    expect(changeProblems(changes)).toEqual([]);
-    // One change for each line, as the review lists them; the first deletes both lines.
-    expect(changes.map((c) => c.key)).toEqual([a.key, b.key]);
-    expect(changes[1].needs).toContain(a.key);
-    expect(lyricsEdits(changes)).toEqual([
-      { op: "delete", type: "VariantPassage", id: 62, rev: 1, withParts: true },
-      { op: "delete", type: "VariantPassage", id: 63, rev: 2, withParts: true },
-      { op: "create", type: "VariantPassage", fields: { variantId: 52, passageId: 2, change: "CHANGED", wording: "line one of verse one, changed" } },
-      { op: "create", type: "VariantPassage", fields: { variantId: 52, passageId: 1, change: "CHANGED", wording: "line one of verse two, changed" } },
-    ]);
+    expect(changeProblems(changes)).toEqual([expect.stringContaining(SWAP_REFUSAL), expect.stringContaining(SWAP_REFUSAL)]);
+    expect(lyricsEdits(changes).some((edit) => edit.op === "delete" || edit.op === "create")).toBe(false);
+    // The same moves in steps are updates in place: line B leaves for a free passage first.
+    const step = patchVariantPassage(base, "var-52", b.key, { passageKey: "pas-3" });
+    expect(changeProblems(lyricsChanges(base, step, labels))).toEqual([]);
   });
 
-  it("a line that moves to the passage another line leaves runs after that line's update; a line that moves to a free passage is one update", () => {
+  it("a line that moves to the passage another line leaves runs after that line's update", () => {
     const base = draftOfLyrics(withTwoLines());
     const [a, b] = linesOf(base);
     // Line B leaves verse 2 for verse 3; line A takes verse 2.
@@ -93,8 +89,18 @@ describe("variant lines that change passage (HSA-374)", () => {
     doc = patchVariantPassage(doc, "var-52", a.key, { passageKey: b.passageKey });
     expect(lyricsEdits(lyricsChanges(base, doc, labels))).toEqual([
       { op: "update", type: "VariantPassage", id: 63, rev: 2, fields: { passageId: 3 } },
-      { op: "delete", type: "VariantPassage", id: 62, rev: 1, withParts: true },
-      { op: "create", type: "VariantPassage", fields: { variantId: 52, passageId: 2, change: "CHANGED", wording: "line one of verse one, changed" } },
+      { op: "update", type: "VariantPassage", id: 62, rev: 1, fields: { passageId: 2 } },
+    ]);
+  });
+
+  it("a line that takes the passage of a line removed in the same save is one update after the delete", () => {
+    const base = draftOfLyrics(withTwoLines());
+    const [a, b] = linesOf(base);
+    let doc = removeVariantPassage(base, "var-52", b.key);
+    doc = patchVariantPassage(doc, "var-52", a.key, { passageKey: b.passageKey });
+    expect(lyricsEdits(lyricsChanges(base, doc, labels))).toEqual([
+      { op: "delete", type: "VariantPassage", id: 63, rev: 2, withParts: true },
+      { op: "update", type: "VariantPassage", id: 62, rev: 1, fields: { passageId: 2 } },
     ]);
   });
 

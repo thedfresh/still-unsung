@@ -1,5 +1,5 @@
 import type { Edit } from "@/lib/changes/draft-change";
-import { renditionVariantRefusal, variantDescriptionOf } from "@/lib/data/wording/rendition-variant";
+import { renditionVariantLoss, renditionVariantRefusal, variantDescriptionOf } from "@/lib/data/wording/rendition-variant";
 import { panelValues } from "@/lib/records/panel-edits";
 import type { PassageChange } from "./variant-types";
 
@@ -67,7 +67,27 @@ export interface ConvertSource {
   /** The version the input names, when it names one. */
   version: ConvertVersion | null;
   /** The existing variant the input names, with the notes it carries already. */
-  existing: { id: number; name: string; versionId: number; noteIds: readonly number[] } | null;
+  existing: { id: number; name: string; versionId: number; noteIds: readonly number[]; passages: ReadonlyArray<{ passageId: number; wording: string | null }> } | null;
+}
+
+/**
+ * What a rendition has that the existing variant would not get (HSA-374 review): page text, a
+ * private mark, a description, a first known from, an origin, which time, and words as sung that
+ * differ from the variant's wording of the passage. Only "Make a new variant" keeps them. In words,
+ * empty when nothing is lost.
+ */
+export function existingLosses(rendition: ConvertSource["rendition"], variantPassages: ReadonlyArray<{ passageId: number; wording: string | null }>): string[] {
+  const line = rendition.passageId === null ? undefined : variantPassages.find((p) => p.passageId === rendition.passageId);
+  const sung = rendition.wording?.trim() ?? "";
+  return [
+    ...(rendition.pageText.trim() !== "" ? [renditionVariantLoss.pageText] : []),
+    ...(rendition.publicMark ? [] : [renditionVariantLoss.publicMark]),
+    ...(rendition.description.trim() !== "" ? [renditionVariantLoss.description] : []),
+    ...(rendition.firstKnownFromId !== null || rendition.firstKnownFromBandId !== null ? [renditionVariantLoss.firstKnownFrom] : []),
+    ...(rendition.originId !== null ? [renditionVariantLoss.origin] : []),
+    ...(rendition.time !== null ? [renditionVariantLoss.time] : []),
+    ...(sung !== "" && (line?.wording ?? "").trim() !== sung ? [renditionVariantLoss.wording] : []),
+  ];
 }
 
 /** What the curator or the agent chooses. */
@@ -109,6 +129,12 @@ export function convertProblems(source: ConvertSource, input: ConvertInput): str
   if (input.existingVariantId !== undefined) {
     if (source.existing === null) problems.push(renditionVariantRefusal.unknownVariant(input.existingVariantId));
     else if (target !== null && source.existing.versionId !== target.id) problems.push(renditionVariantRefusal.variantOfOtherVersion(source.existing.name, target.name));
+    if (source.existing !== null) {
+      const { passageId } = source.rendition;
+      if (passageId !== null && !source.existing.passages.some((p) => p.passageId === passageId)) problems.push(renditionVariantRefusal.variantLacksPassage(source.existing.name));
+      const lost = existingLosses(source.rendition, source.existing.passages);
+      if (lost.length > 0) problems.push(renditionVariantRefusal.existingLoses(source.existing.name, lost));
+    }
   }
   return problems;
 }

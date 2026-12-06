@@ -121,13 +121,10 @@ export function RenditionVariantForm({ renditionId, evidence, setEvidence, recen
                   ))}
                 </dl>
               ) : null}
-              {instead.map((v) => (
-                <button key={v.id} type="button" className={`${BUTTON_CLASS.secondary} self-start`} onClick={() => setExisting({ id: v.id, name: v.name })}>
-                  {variantInsteadWords(v.name)}
-                </button>
-              ))}
+              <InsteadChoices choices={instead} onChoose={setExisting} />
             </>
           )}
+          <BrokenLinks links={form.brokenLinks} />
           <p className="text-small">{convertWords(existing ? existing.name : null)}</p>
           <EvidencePicker value={evidence} onChange={setEvidence} recent={recent} />
           {unsaved ? (
@@ -147,5 +144,35 @@ export function RenditionVariantForm({ renditionId, evidence, setEvidence, recen
         </Button>
       </p>
     </section>
+  );
+}
+
+/** The existing variants that change the same passage: a button for each one that loses nothing, the refusal for the others. */
+function InsteadChoices({ choices, onChoose }: { choices: FormData["instead"]; onChoose: (variant: { id: number; name: string }) => void }) {
+  return choices.map((v) =>
+    v.refusal ? (
+      <p key={v.id} className={HINT_CLASS}>
+        {v.refusal}
+      </p>
+    ) : (
+      <button key={v.id} type="button" className={`${BUTTON_CLASS.secondary} self-start`} onClick={() => onChoose({ id: v.id, name: v.name })}>
+        {variantInsteadWords(v.name)}
+      </button>
+    ),
+  );
+}
+
+/** The texts that link to the rendition, which the save removes. */
+function BrokenLinks({ links }: { links: FormData["brokenLinks"] }) {
+  if (links.items.length === 0) return null;
+  return (
+    <div className="text-small">
+      <p>{links.intro}</p>
+      <ul className="list-disc pl-5">
+        {links.items.map((item, i) => (
+          <li key={i}>{item}</li>
+        ))}
+      </ul>
+    </div>
   );
 }

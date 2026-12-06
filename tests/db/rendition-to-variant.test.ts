@@ -133,16 +133,22 @@ describe("rendition_to_variant", () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  it("an older rendition of the same change uses the variant instead: the row ticks it and the rendition goes", async () => {
+  it("an older rendition with only parts that move uses the variant instead: the row ticks it and the rendition goes", async () => {
     const song = await testSong();
     const later = await richRendition(song);
     await agentApplies({ action: "rendition_to_variant", renditionId: later, name: "Test change" });
     const variant = await db.variant.findFirstOrThrow();
 
+    // The older rendition names the passage and the same words, and has a citation, a note and a mention; no facts of its own to lose.
     const olderRow = await song.row(10);
-    const older = await richRendition(song, olderRow);
+    const older = (await db.rendition.create({ data: { id: await entity("RENDITION"), segmentId: olderRow, passageId: song.verse2, change: "CHANGED", wording: "a new line for verse two" } })).id;
+    await db.citation.create({ data: { entityId: older, contributorId: song.person } });
+    const note = await db.note.create({ data: { body: "Heard again." } });
+    await db.noteAttachment.create({ data: { noteId: note.id, entityId: older } });
+    const kind = await db.referenceKind.findFirstOrThrow({ orderBy: { id: "asc" } });
+    await db.reference.create({ data: { id: await entity("REFERENCE"), fromId: older, toId: song.person, referenceKindId: kind.id } });
     const form = await renditionVariantForm(older);
-    expect(form?.instead).toEqual([{ id: variant.id, name: "Test change", versionId: song.book }]);
+    expect(form?.instead).toEqual([{ id: variant.id, name: "Test change", versionId: song.book, refusal: null }]);
     await refused({ action: "rendition_to_variant", renditionId: older, name: "Another", existingVariantId: variant.id }, "not both");
     const before = await snapshot();
 
@@ -150,10 +156,36 @@ describe("rendition_to_variant", () => {
     expect(await db.variant.count()).toBe(1);
     expect((await db.segmentVariant.findMany({ orderBy: { segmentId: "asc" } })).map((t) => t.segmentId)).toEqual([song.segmentId, olderRow].sort((a, b) => a - b));
     expect(await db.rendition.count()).toBe(0);
-    expect(await db.citation.count({ where: { entityId: variant.id } })).toBe(4);
+    expect(await db.citation.count({ where: { entityId: variant.id } })).toBe(3);
 
     await agentUndoes(changesetId);
     expect(await snapshot()).toEqual(before);
+  });
+
+  it("refuses an existing variant when the rendition has facts it would lose, and says so in the form; a new variant keeps them", async () => {
+    const song = await testSong();
+    const later = await richRendition(song);
+    await agentApplies({ action: "rendition_to_variant", renditionId: later, name: "Test change" });
+    const variant = await db.variant.findFirstOrThrow();
+    const older = await richRendition(song, await song.row(10));
+    await db.rendition.update({ where: { id: older }, data: { wording: "other words for verse two" } });
+
+    const loses = ["its page text", "its description", "its first known from", "its origin", "its words as sung"].join(", ").replace(/, ([^,]*)$/, " and $1");
+    await refused({ action: "rendition_to_variant", renditionId: older, existingVariantId: variant.id }, `would lose ${loses}`);
+    await refused({ action: "rendition_to_variant", renditionId: older, existingVariantId: variant.id }, '"Make a new variant" keeps them');
+    const form = await renditionVariantForm(older);
+    expect(form?.instead[0].refusal).toContain(`would lose ${loses}`);
+    // A new variant takes them all.
+    await agentApplies({ action: "rendition_to_variant", renditionId: older, name: "Second change" });
+    expect(await db.variant.count()).toBe(2);
+  });
+
+  it("lists the texts that link to the rendition as links that will break", async () => {
+    const song = await testSong();
+    const renditionId = await richRendition(song);
+    await db.backlink.create({ data: { fromEntityId: song.workId, toEntityId: renditionId } });
+    const form = await renditionVariantForm(renditionId);
+    expect(form?.brokenLinks.items).toEqual([`the page text of work ${song.workId}`]);
   });
 
   it("refuses a variant of another version than the row's, a missing name and an unknown rendition", async () => {

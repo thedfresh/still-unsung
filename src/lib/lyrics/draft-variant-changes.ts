@@ -1,5 +1,5 @@
 import { diffLines, pageRows, word, wordsLine, type Change, type Edit } from "@/lib/changes/draft-change";
-import { PASSAGE_CHANGE_OPTIONS } from "@/lib/data/wording/passages";
+import { PASSAGE_CHANGE_OPTIONS, SWAP_REFUSAL } from "@/lib/data/wording/passages";
 import { changedFields, orNull } from "@/lib/records/edit-values";
 import { panelValues } from "@/lib/records/panel-edits";
 import { valueOf, versionName, type LyricsDoc, type PassageChange, type VariantDraft, type VariantFields, type VariantPassageDraft } from "./draft";
@@ -101,34 +101,44 @@ function lineRows(doc: LyricsDoc, line: VariantPassageDraft, relabels: ReadonlyA
   ];
 }
 
+/** A stored line whose passage changes, with the update that does it and the change that shows it. */
+interface Move {
+  line: VariantPassageDraft;
+  /** The key of the passage the line names now, and the one it will name. */
+  from: string;
+  to: string;
+  change: Change;
+}
+
 /**
- * The stored lines that must be deleted and made again (HSA-374): a line whose passage changes to
- * the stored passage of another of the variant's lines. A variant names a passage once
- * (`@@unique([variantId, passageId])`), so an update in place would meet the other line, as in a
- * swap of two lines' passages.
+ * Put the moved lines in an order that never meets `@@unique([variantId, passageId])` (HSA-374): a
+ * line moves when the passage it takes is free, so a chain of moves saves as updates in place and
+ * every line keeps its citations, mentions, notes and page text. Lines that wait for each other (a
+ * swap, or a longer ring) would need a record changed twice in one save, which the save refuses;
+ * they get a problem that says to save the move in steps, and a line is never deleted and made again.
  */
-function linesToRemake(baseLines: readonly VariantPassageDraft[], lines: readonly VariantPassageDraft[]): Set<string> {
-  const storedAt = new Map(baseLines.filter((line) => line.passageKey !== null).map((line) => [line.passageKey!, line.key]));
-  const baseOf = new Map(baseLines.map((line) => [line.key, line]));
-  return new Set(
-    lines.flatMap((line) => {
-      const old = baseOf.get(line.key);
-      if (line.id === null || !old || line.passageKey === old.passageKey || line.passageKey === null) return [];
-      const holder = storedAt.get(line.passageKey);
-      return holder !== undefined && holder !== line.key ? [line.key] : [];
-    }),
-  );
+function moveInOrder(moves: Move[], held: Map<string, string>): Change[] {
+  const pending = [...moves];
+  const out: Change[] = [];
+  while (pending.length > 0) {
+    const at = pending.findIndex((move) => !held.has(move.to));
+    if (at < 0) return [...out, ...pending.map((move) => ({ ...move.change, error: SWAP_REFUSAL }))];
+    const [move] = pending.splice(at, 1);
+    if (held.get(move.from) === move.line.key) held.delete(move.from);
+    held.set(move.to, move.line.key);
+    out.push(move.change);
+  }
+  return out;
 }
 
 /**
  * The changes of one variant's passage lines, in the order their edits run: removed lines first,
- * so a passage taken off and named again never meets itself; then the lines changed in place; then
- * the lines made again (the first one deletes them all) and the new lines.
+ * so a passage taken off and named again never meets itself; then the lines changed in place (those
+ * that take another passage in an order that is safe, `moveInOrder`); then the new lines.
  */
 function lineChanges(base: LyricsDoc, work: LyricsDoc, v: VariantDraft, relabels: ReadonlyArray<Relabel<string>>): Change[] {
   const baseLines = base.variants.find((other) => other.key === v.key)?.passages ?? [];
   const baseOf = new Map(baseLines.map((line) => [line.key, line]));
-  const remake = linesToRemake(baseLines, v.passages);
   const name = variantName(v);
   const removed: Change[] = [];
   const kept = new Set(v.passages.map((line) => line.key));
@@ -144,7 +154,7 @@ function lineChanges(base: LyricsDoc, work: LyricsDoc, v: VariantDraft, relabels
     });
   }
   const updated: Change[] = [];
-  const remade: Change[] = [];
+  const moves: Move[] = [];
   const created: Change[] = [];
   v.passages.forEach((line, i) => {
     const passage = work.passages.find((p) => p.key === line.passageKey);
@@ -166,18 +176,14 @@ function lineChanges(base: LyricsDoc, work: LyricsDoc, v: VariantDraft, relabels
     const was = lineRows(base, old, []);
     const now = lineRows(work, line, relabels);
     const lines = diffLines(was.map(([field, before], j) => [field, before, now[j][1]]));
-    if (remake.has(line.key)) {
-      remade.push({ key: line.key, kind: "changed", title, lines, edits: [{ op: "create", type: "VariantPassage", fields: { variantId: valueOf(v), ...columns } }], needs, ...error });
-      return;
-    }
     const edits: Edit[] = Object.keys(fields).length === 0 ? [] : [{ op: "update", type: "VariantPassage", id: line.id, rev: old.rev, fields }];
-    updated.push({ key: line.key, kind: "changed", title, lines, edits, needs, ...error });
+    const change: Change = { key: line.key, kind: "changed", title, lines, edits, needs, ...error };
+    if (edits.length > 0 && old.passageKey !== null && line.passageKey !== null && line.passageKey !== old.passageKey) moves.push({ line, from: old.passageKey, to: line.passageKey, change });
+    else updated.push(change);
   });
-  // Every line made again is deleted before the first is made: a swap frees both passages first.
-  const [first, ...others] = remade;
-  const deletes: Edit[] = baseLines.filter((line) => remake.has(line.key)).map((line) => ({ op: "delete", type: "VariantPassage", id: line.id!, rev: line.rev, withParts: true }));
-  const remadeChanges = first ? [{ ...first, edits: [...deletes, ...first.edits] }, ...others.map((change) => ({ ...change, needs: [...change.needs, first.key] }))] : [];
-  return [...removed, ...updated, ...remadeChanges, ...created];
+  // Which passages the lines hold, now: the lines that stay, by their stored passage.
+  const held = new Map(baseLines.filter((line) => kept.has(line.key) && line.passageKey !== null).map((line) => [line.passageKey!, line.key]));
+  return [...removed, ...updated, ...moveInOrder(moves, held), ...created];
 }
 
 /** The delete of a stored variant, with its passage lines, notes and citations. */

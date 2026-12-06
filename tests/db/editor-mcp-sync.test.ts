@@ -1220,5 +1220,15 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     // A refusal reads the same on both routes: the page shows the builder's words.
     expect(await convertRendition({ renditionId: page.id, ...input, evidence }, async () => admin)).toEqual({ status: "blocked", messages: [`Rendition ${page.id} does not exist.`] });
     await expect(buildActionEdits({ action: "rendition_to_variant", renditionId: agent.id, ...input })).rejects.toMatchObject({ message: `Rendition ${agent.id} does not exist.` });
+
+    // An existing variant must change the rendition's passage, on both routes, in the same words.
+    const lacking = async (work: Awaited<ReturnType<typeof lyricWork>>, segmentId: number) => ({
+      renditionId: (await db.rendition.create({ data: { id: await entity("RENDITION"), segmentId, passageId: work.v2, change: "CHANGED" } })).id,
+      existingVariantId: (await db.variant.create({ data: { id: await entity("VARIANT"), versionId: work.book, name: "Other change" } })).id,
+    });
+    const [onPage, onAgent] = [await lacking(byPage, page.segmentId), await lacking(byAgent, agent.segmentId)];
+    const words = 'Variant "Other change" does not change the passage of the rendition. Choose a variant that does, or make a new variant.';
+    expect(await convertRendition({ ...onPage, evidence }, async () => admin)).toEqual({ status: "blocked", messages: [words] });
+    await expect(buildActionEdits({ action: "rendition_to_variant", ...onAgent })).rejects.toMatchObject({ code: "invalid_input", message: words });
   });
 });

@@ -250,3 +250,7 @@ export const NEW_PASSAGE_NEEDS_WORK = "Pick the row's work first: a new passage 
 
 /** The review's error for a rendition with no description (HSA-372). */
 export const RENDITION_NEEDS_DESCRIPTION = "A rendition needs a description: say in a few words what changed.";
+
+/** Why variant lines that take each other's passages cannot save in one step (HSA-374): the save changes a record once. */
+export const SWAP_REFUSAL =
+  "These lines take each other's passages. A variant names a passage once, and the save changes a line once. Move one line to a passage the variant does not name and save; then move the other line, and the first one again.";
