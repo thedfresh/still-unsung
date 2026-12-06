@@ -5,7 +5,7 @@ import { draftOfData, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { withPanel } from "./draft-panels";
 import { rebaseAfterSave } from "./draft-rebase";
-import { addRecording, deleteRefusal, fillRecordings, patchRecording, recordingLine, removeRecording } from "./draft-recordings";
+import { addRecording, citableRecordings, deleteRefusal, fillRecordings, patchRecording, recordingLine, removeRecording } from "./draft-recordings";
 import type { EditPanel, EditRecording, ShowEditData } from "./edit-types";
 import { editShowData } from "./test-objects";
 
@@ -43,6 +43,13 @@ const systems = [{ id: 1, label: "Invented Archive" }, { id: 2, label: "Invented
 const build = (base: DraftDoc, work: DraftDoc) => buildChanges(base, work, [], null, [], [], [], [], systems);
 
 describe("the show's recordings", () => {
+  it("leaves a recording that the draft deletes out of what a citation can name", () => {
+    const doc = removeRecording(draftOfData(show()), "rec-80");
+    const choices = [{ id: 80, label: "SBD recording #80" }, { id: 81, label: "AUD recording #81" }];
+    expect(citableRecordings(choices, doc.recordings)).toEqual([choices[1]]);
+    expect(citableRecordings(choices, removeRecording(doc, "rec-80", false).recordings)).toEqual(choices);
+  });
+
   it("reads each recording with its type, and words its line", () => {
     const doc = draftOfData(show());
     expect(doc.recordings!.map((r) => [r.key, r.typeLabel, r.length])).toEqual([["rec-80", "SBD", "90"], ["rec-81", "AUD", ""]]);

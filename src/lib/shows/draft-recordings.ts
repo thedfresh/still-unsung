@@ -103,6 +103,10 @@ export const fillRecordings = (doc: DraftDoc, stored: DraftDoc): DraftDoc => (do
 /** The recording's name in a review title or a panel's words: "the SBD recording #12". */
 export const recordingWords = (r: Pick<DraftRecording, "typeLabel" | "id">): string => `the ${recordingName(r.typeLabel)}${r.id === null ? " (new)" : ` #${r.id}`}`;
 
+/** The saved recordings a citation can name: the ones the draft deletes are left out, as the save would fail. */
+export const citableRecordings = (choices: EditChoice[], recordings: DraftRecording[] | undefined): EditChoice[] =>
+  choices.filter((c) => !(recordings ?? []).some((r) => r.id === c.id && r.removed));
+
 /** The length as stored: null for none, or a message for a value that is not whole minutes. */
 export function lengthValue(text: string): { ok: true; minutes: number | null } | { ok: false; error: string } {
   const trimmed = text.trim();

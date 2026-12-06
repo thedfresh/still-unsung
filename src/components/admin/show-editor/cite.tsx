@@ -5,6 +5,7 @@ import { CiteForm, type CiteProps } from "@/components/admin/citations/cite-form
 import { CiteMark } from "@/components/admin/citations/cite-mark";
 import { addCitation, editCitation, removeCitation } from "@/lib/citations/cite";
 import { withPanel } from "@/lib/shows/draft-panels";
+import { citableRecordings } from "@/lib/shows/draft-recordings";
 import { useEditor } from "./editor-context";
 
 /** The cite form's ties to the draft, for one record of the show by its key (`show`, `set-<id>`, `seg-<id>`). */
@@ -15,7 +16,7 @@ function useCite(recordKey: string, name: string): Omit<CiteProps, "aspects"> {
     citations: doc.panels[recordKey]?.citations,
     evidence,
     recent: recentEvidence,
-    recordings,
+    recordings: citableRecordings(recordings, doc.recordings),
     pending,
     onAdd: (aspect, values) => update((d) => withPanel(d, recordKey, (p, newKey) => ({ ...p, citations: addCitation(p.citations, newKey("cite"), aspect, values) }))),
     onEdit: (key, values) => update((d) => withPanel(d, recordKey, (p) => ({ ...p, citations: editCitation(p.citations, key, values) }))),
