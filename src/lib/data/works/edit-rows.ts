@@ -20,5 +20,5 @@ export const creditRows = (rows: Array<{ id: number; rev: number; personId: numb
 export const appearanceRows = (rows: Array<{ id: number; rev: number; sourceId: number; source: { title: string; sourceKind: { name: string } | null }; versionId: number | null; place: string | null }>): AppearanceRow[] =>
   rows.map((r) => ({ ...storedRow("appearance", r), sourceId: r.sourceId, sourceLabel: r.source.title, sourceKind: r.source.sourceKind?.name ?? "", versionId: r.versionId, place: r.place ?? "" }));
 
-export const singerRows =(rows: Array<{ id: number; rev: number; personId: number | null; person: { name: string } | null }>): SingerRow[] =>
+export const singerRows = (rows: Array<{ id: number; rev: number; personId: number | null; person: { name: string } | null }>): SingerRow[] =>
   rows.map((s) => ({ ...storedRow("singer", s), personId: s.personId, personLabel: s.person?.name ?? "" }));
