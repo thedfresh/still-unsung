@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { byPosition, choices } from "@/lib/data/records/panel";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
-import { recordingName } from "@/lib/data/wording/review";
+import { recordingRef } from "@/lib/data/wording/review";
 import type { EditChoice, EditRecording } from "@/lib/shows/edit-types";
 import { describeTarget } from "./review-map";
 import { JOIN, TARGET_SELECT } from "./review-queries";
@@ -60,7 +60,7 @@ export async function readRecordings(
   return {
     rows,
     // What a citation can name as its recording (HSA-355): "SBD recording #12".
-    choices: recordings.map((r) => ({ id: r.id, label: `${recordingName(r.recordingType?.name ?? null)} #${r.id}` })),
+    choices: recordings.map((r) => ({ id: r.id, label: recordingRef(r.recordingType?.name ?? null, r.id) })),
     recordingTypes: choices(types),
     linkSystems: choices(systems),
   };

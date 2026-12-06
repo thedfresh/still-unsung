@@ -1,7 +1,7 @@
 import { diffLines, pageRows, yesNo, type Change, type ChangeLine } from "@/lib/changes/draft-change";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { recordingInUseWords } from "@/lib/data/wording/evidence";
-import { capitalize, recordingName } from "@/lib/data/wording/review";
+import { capitalize, recordingRef } from "@/lib/data/wording/review";
 import type { PanelFields } from "@/lib/records/edit-types";
 import { changedFields, orNull } from "@/lib/records/edit-values";
 import { panelValues } from "@/lib/records/panel-edits";
@@ -101,7 +101,7 @@ export function removeRecording(doc: DraftDoc, key: string, removed = true): Dra
 export const fillRecordings = (doc: DraftDoc, stored: DraftDoc): DraftDoc => (doc.recordings ? doc : { ...doc, recordings: stored.recordings });
 
 /** The recording's name in a review title or a panel's words: "the SBD recording #12". */
-export const recordingWords = (r: Pick<DraftRecording, "typeLabel" | "id">): string => `the ${recordingName(r.typeLabel)}${r.id === null ? " (new)" : ` #${r.id}`}`;
+export const recordingWords = (r: Pick<DraftRecording, "typeLabel" | "id">): string => `the ${recordingRef(r.typeLabel, r.id)}`;
 
 /** The saved recordings a citation can name: the ones the draft deletes are left out, as the save would fail. */
 export const citableRecordings = (choices: EditChoice[], recordings: DraftRecording[] | undefined): EditChoice[] =>
@@ -165,7 +165,7 @@ function recordingRows(r: DraftRecording): Array<[string, string | null]> {
   ];
 }
 
-const titleOf = (r: DraftRecording) => `Recording: ${capitalize(recordingName(r.typeLabel))}${r.id === null ? " (new)" : ` #${r.id}`}`;
+const titleOf = (r: DraftRecording) => `Recording: ${capitalize(recordingRef(r.typeLabel, r.id))}`;
 
 /**
  * The changes of the draft's recordings: a new one is a create, a changed one an update of the

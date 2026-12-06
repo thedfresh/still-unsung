@@ -66,6 +66,11 @@ export function recordingName(type: string | null, of?: string): string {
   return `${type ? `${type} ` : ""}recording${of ? ` ${of}` : ""}`;
 }
 
+/** A recording of the show being edited, by type and ID: "SBD recording #12", or "SBD recording (new)" before it is saved. */
+export function recordingRef(type: string | null, id: number | null): string {
+  return `${recordingName(type)}${id === null ? " (new)" : ` #${id}`}`;
+}
+
 /** The first letter in capitals. */
 export function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recordingInUseWords } from "@/lib/data/wording/evidence";
+import { recordingRef } from "@/lib/data/wording/review";
 import { addExternalId, patchExternalId, removeExternalId } from "@/lib/records/record-panel";
 import { draftOfData, staleSince, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
@@ -43,6 +44,11 @@ const systems = [{ id: 1, label: "Invented Archive" }, { id: 2, label: "Invented
 const build = (base: DraftDoc, work: DraftDoc) => buildChanges(base, work, [], null, [], [], [], [], systems);
 
 describe("the show's recordings", () => {
+  it("names a recording one way in the choice, the review title and the panel words", () => {
+    expect(recordingRef("SBD", 12)).toBe("SBD recording #12");
+    expect(recordingRef(null, null)).toBe("recording (new)");
+  });
+
   it("leaves a recording that the draft deletes out of what a citation can name", () => {
     const doc = removeRecording(draftOfData(show()), "rec-80");
     const choices = [{ id: 80, label: "SBD recording #80" }, { id: 81, label: "AUD recording #81" }];
