@@ -10,10 +10,10 @@ import { addSetlist, addShow, entity, listValue, row, songWorkKind } from "../su
 // with one Undo, and the save writes it in one changeset. Invented data only. The editor is for
 // desktop and tablet landscape; these tests run at desktop width.
 
-async function seedShow() {
+async function seedShow(opts: { secondSet?: boolean } = {}) {
   const tag = randomBytes(4).toString("hex");
   const kind = await songWorkKind();
-  const titles = [`Kestrel ${tag}`, `Ember ${tag}`, `Tideline ${tag}`, `Bramble ${tag}`];
+  const titles = [`Kestrel ${tag}`, `Ember ${tag}`, `Tideline ${tag}`, `Bramble ${tag}`, ...(opts.secondSet ? [`Quill ${tag}`, `Fern ${tag}`] : [])];
   const works: number[] = [];
   for (const title of titles) {
     const id = await entity("WORK");
@@ -34,10 +34,19 @@ async function seedShow() {
   const showId = await addShow({ slug: `bulk-${tag}`, year: 1983, month: 6, day: 11 });
   await query(`UPDATE shows SET "bandId" = $1 WHERE id = $2`, [bandId, showId]);
   const setType = await listValue("set_types", "name", `Set ${tag}`, { displayName: "First set" });
-  const { segmentIds } = await addSetlist(showId, setType, works.map((workId) => ({ workId })));
+  const { setId, segmentIds: firstIds } = await addSetlist(showId, setType, works.slice(0, 4).map((workId) => ({ workId })));
+  let segmentIds = firstIds;
+  let secondSetId: number | null = null;
+  if (opts.secondSet) {
+    const secondType = await listValue("set_types", "name", `Encore ${tag}`, { displayName: "Encore" });
+    const second = await addSetlist(showId, secondType, works.slice(4).map((workId) => ({ workId })));
+    await query(`UPDATE sets SET position = 2 WHERE id = $1`, [second.setId]);
+    secondSetId = second.setId;
+    segmentIds = [...firstIds, ...second.segmentIds];
+  }
   const source = await entity("SOURCE");
   await row("sources", ["id", "key", "title"], [source, `tape-${tag}`, `Tape ${tag}`]);
-  return { tag, showId, segmentIds, member, guest, memberName: `Mia ${tag}`, guestName: `Gus ${tag}`, source, sourceTitle: `Tape ${tag}`, titles };
+  return { tag, showId, setId, secondSetId, segmentIds, member, guest, memberName: `Mia ${tag}`, guestName: `Gus ${tag}`, source, sourceTitle: `Tape ${tag}`, titles };
 }
 
 /** The segue button of the row with this title, whatever its number now. */
@@ -179,5 +188,54 @@ test.describe("the ticked rows' bar: runs, lineup and citations for all (HSA-359
       [entries.map((r) => r.id), citations],
     );
     expect(both[0].n).toBe(1);
+  });
+
+  test("moves ticked rows from two sets together under the first ticked row, and saves the move", async ({ page }) => {
+    const seeded = await seedShow({ secondSet: true });
+    const [kestrel, ember, tideline, bramble, quill, fern] = seeded.titles;
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    // Row 1 is in the first set; Fern is in the second set.
+    await page.getByRole("checkbox", { name: new RegExp(`^Tick segment \\d+ ${kestrel}$`) }).check();
+    await page.getByRole("checkbox", { name: new RegExp(`^Tick segment \\d+ ${fern}$`) }).check();
+    const bar = page.getByRole("region", { name: "Ticked rows" });
+    await expect(bar.getByRole("button", { name: "Join into a run" })).toBeDisabled();
+    await bar.getByRole("button", { name: "Move ticked together" }).click();
+    await expect(bar.getByRole("button", { name: "Move ticked together" })).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: "Join into a run" })).toBeEnabled();
+    // The reading order: Fern now sits right under Kestrel, in the first set; Quill stays in the second.
+    const order = async () => (await page.getByRole("article").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? ""))).map((l) => l.replace(/^segment \d+ /, "")).filter((l) => l.endsWith(seeded.tag));
+    await expect.poll(order).toEqual([kestrel, fern, ember, tideline, bramble, quill]);
+
+    // One row moves, so there is one change: the bar saves it without a review.
+    await page.getByRole("region", { name: "Unsaved changes" }).getByRole("button", { name: "Save 1 change" }).click();
+    const [k, e, t, b, q, f] = seeded.segmentIds;
+    await expect
+      .poll(async () => (await query<{ id: number; setId: number }>(`SELECT id, "setId" FROM segments WHERE id = ANY($1::int[]) ORDER BY "setId" = $2 DESC, "sortKey"`, [seeded.segmentIds, seeded.setId])).map((r) => [r.id, r.setId]))
+      .toEqual([[k, seeded.setId], [f, seeded.setId], [e, seeded.setId], [t, seeded.setId], [b, seeded.setId], [q, seeded.secondSetId]]);
+  });
+
+  test("adds a guest to ticked rows when some of them already list that person, and adds no second entry", async ({ page }) => {
+    const seeded = await seedShow();
+    const [, ember, tideline, bramble] = seeded.titles;
+    const [, , tidelineId] = seeded.segmentIds;
+    const existing = await entity("LINEUP_ENTRY");
+    await row("lineup_entries", ["id", "personId", "segmentId"], [existing, seeded.guest, tidelineId]);
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    for (const title of [ember, tideline, bramble]) await page.getByRole("checkbox", { name: new RegExp(`^Tick segment \\d+ ${title}$`) }).check();
+    await page.getByRole("region", { name: "Ticked rows" }).getByRole("button", { name: "Lineup…" }).click();
+    const lineup = page.getByRole("region", { name: "Lineup of the 3 rows ticked" });
+    await lineup.getByRole("button", { name: "Find person to add to the ticked rows" }).click();
+    await lineup.getByRole("textbox", { name: "Search person to add to the ticked rows by name" }).fill(seeded.guestName);
+    await lineup.getByRole("button", { name: "Search", exact: true }).click();
+    await lineup.getByRole("button", { name: `Use ${seeded.guestName}` }).click();
+    await expect(page.getByRole("status").filter({ hasText: `Added ${seeded.guestName} to 3 rows.` })).toBeVisible();
+
+    await saveAll(page);
+    const rows = seeded.segmentIds.slice(1, 4);
+    await expect.poll(async () => (await query(`SELECT 1 FROM lineup_entries WHERE "personId" = $1 AND "segmentId" = ANY($2::int[])`, [seeded.guest, rows])).length).toBe(3);
+    // The row that already listed the guest keeps its own entry, and no row has two.
+    const entries = await query<{ id: number; segmentId: number }>(`SELECT id, "segmentId" FROM lineup_entries WHERE "personId" = $1 AND "segmentId" = ANY($2::int[])`, [seeded.guest, rows]);
+    expect(new Set(entries.map((r) => r.segmentId)).size).toBe(3);
+    expect(entries.find((r) => r.segmentId === tidelineId)?.id).toBe(existing);
   });
 });
