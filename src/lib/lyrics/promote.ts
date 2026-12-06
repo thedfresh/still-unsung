@@ -179,7 +179,8 @@ export function planRows(source: PromoteSource, variantIds: readonly number[]): 
       const lost = row.ticks.filter((tick) => !promoted.has(tick.variantId));
       // He sang the variant's words where the row ticks one that changes the passage.
       const sung = new Set([...ticked].flatMap((id) => passagesOf.get(id) ?? []));
-      const renditionPassages = inOrder(unique(missing.flatMap((id) => passagesOf.get(id) ?? [])).filter((id) => !sung.has(id)));
+      // Only a passage the old version places has old words he could sing: a passage a variant adds has none.
+      const renditionPassages = inOrder(unique(missing.flatMap((id) => passagesOf.get(id) ?? [])).filter((id) => placeOrder.has(id) && !sung.has(id)));
       return { segmentId: row.segmentId, rev: row.rev, kind: missing.length === 0 && lost.length === 0 ? "full" : "partial", promotedTicks, missing, lost, renditionPassages };
     });
 }

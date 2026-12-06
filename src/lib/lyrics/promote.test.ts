@@ -8,6 +8,7 @@ import { planPromotion, promotionEdits, promotionProblems, PROMOTED_VERSION_REF,
 const V1 = 11;
 const CHORUS = 12;
 const V2 = 13;
+const BRIDGE = 14;
 
 const source = (rows: PromoteSource["rows"] = []): PromoteSource => ({
   workId: 50,
@@ -23,6 +24,8 @@ const source = (rows: PromoteSource["rows"] = []): PromoteSource => ({
     { id: 2, name: "Second change", passages: [{ passageId: V2, change: "CHANGED", wording: "a new line for verse two" }] },
     { id: 3, name: "No chorus", passages: [{ passageId: CHORUS, change: "LEFT_OUT", wording: null }] },
     { id: 4, name: "Other change", passages: [{ passageId: V2, change: "CHANGED", wording: "another line for verse two" }] },
+    { id: 5, name: "Added bridge", passages: [{ passageId: BRIDGE, change: "ADDED", wording: "a bridge line" }] },
+    { id: 6, name: "Bridge without words", passages: [{ passageId: 15, change: "ADDED", wording: null }] },
   ],
   rows,
 });
@@ -82,6 +85,31 @@ describe("planPromotion", () => {
       { op: "update", type: "Segment", id: 8, rev: 1, fields: { wordsVersionId: { ref: PROMOTED_VERSION_REF } } },
       { op: "create", type: "Rendition", fields: { segmentId: 8, passageId: V2, description: "sang the old verse two" } },
     ]);
+  });
+
+  it("needs no rendition for a passage a missing variant adds: the old version has no words there", () => {
+    const rows = [{ segmentId: 8, rev: 1, ticks: [tick(80, 1)] }];
+    const plan = planPromotion(source(rows), [1, 5]);
+    expect(plan.partial).toEqual([expect.objectContaining({ segmentId: 8, missing: [5], renditionPassages: [] })]);
+    const move: RowChoice = { move: true, renditions: [] };
+    expect(promotionProblems(source(rows), plan, { variantIds: [1, 5], version: { name: "Later words" }, words: none, choices: new Map([[8, move]]) }, names)).toEqual([]);
+  });
+
+  it("places a passage a variant adds at the end of the new version", () => {
+    const plan = planPromotion(source(), [1, 5]);
+    expect(plan.places.map((p) => [p.passageId, p.wording, p.startsStanza])).toEqual([
+      [V1, "a new line for verse one", true],
+      [CHORUS, "line one of the chorus", true],
+      [V2, "line one of verse two", true],
+      [CHORUS, "line one of the chorus", false],
+      [BRIDGE, "a bridge line", true],
+    ]);
+  });
+
+  it("gives a place no words when a variant names a passage with no words", () => {
+    const plan = planPromotion(source(), [6]);
+    expect(plan.places.at(-1)).toMatchObject({ passageId: 15, wording: null });
+    expect(plan.clashes).toEqual([]);
   });
 
   it("lists a row with an extra tick as partial; a move needs no rendition but loses that tick", () => {
