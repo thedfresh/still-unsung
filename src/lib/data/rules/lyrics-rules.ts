@@ -1,5 +1,6 @@
 import { rowFactsOf, rowLine, rowLinesOf } from "../labels/row-line.ts";
 import { passageUses } from "../lyrics/uses.ts";
+import { versionInUseWords } from "../wording/passages.ts";
 import type { Written } from "./save-scope.ts";
 import { idsIn, type Check, type RuleDb, type Scope, type Violation } from "./types.ts";
 
@@ -132,4 +133,22 @@ export async function rowsUsingPassage(db: RuleDb, passageId: number): Promise<s
 export function passageInUseRefusal(name: string, rows: readonly string[]): string {
   const use = rows.length === 1 ? "1 row uses it" : `${rows.length} rows use it`;
   return `${name} cannot be deleted. ${use}:\n${rows.join("\n")}\nTake it off those rows first, in the same call.`;
+}
+
+/**
+ * Rule 33 (HSA-369): a version that a row, a place or a variant uses cannot be deleted, on every
+ * path. A delete with parts takes places and variants along, so the save refuses it here, before
+ * it expands, unless the version's work is deleted in the same save (`workIds`). The words are
+ * the editor's reason: `versionInUseWords`. Null when the delete may go on.
+ */
+export async function versionInUseRefusal(db: RuleDb, versionId: number, workIds: ReadonlySet<number>): Promise<string | null> {
+  const version = await db.version.findUnique({ where: { id: versionId }, select: { name: true, workId: true } });
+  if (!version || workIds.has(version.workId)) return null;
+  const [rows, places, variants] = await Promise.all([
+    db.segment.count({ where: { OR: [{ wordsVersionId: versionId }, { tuneVersionId: versionId }] } }),
+    db.versionPassage.count({ where: { versionId } }),
+    db.variant.count({ where: { versionId } }),
+  ]);
+  const why = versionInUseWords({ rows, places, variants });
+  return why === null ? null : `Version ${versionId} "${version.name}": ${why}`;
 }

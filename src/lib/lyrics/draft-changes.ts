@@ -1,4 +1,4 @@
-import { diffLines, type Change, type Edit } from "@/lib/changes/draft-change";
+import { diffLines, pageRows, yesNo, type Change, type Edit } from "@/lib/changes/draft-change";
 import { certaintyWords } from "@/lib/data/wording/dates";
 import { versionOfWords, wordsFromWords } from "@/lib/data/wording/passages";
 import { dateTextOf, parseDateText, spanColumns, type DateSpan } from "@/lib/partial-date";
@@ -66,7 +66,6 @@ export function newVersionFields(workId: number, v: VersionFields): Record<strin
 }
 
 const sure = (value: string) => certaintyWords(value) ?? "confirmed";
-const yesNo = (value: boolean) => (value ? "Yes" : "No");
 
 /** The review rows of a version, in the order of its band. */
 function versionRows(v: VersionFields, labels: LyricsLabels): Array<[string, string | null]> {
@@ -88,8 +87,7 @@ function versionRows(v: VersionFields, labels: LyricsLabels): Array<[string, str
     ["Page", orNull(v.wordsPlace)],
     ["Wording reviewed", yesNo(v.wordingReviewed)],
     ["Wording public", yesNo(v.wordingPublic)],
-    ["Page text", orNull(v.pageText)],
-    ["Who sees it", v.publicMark ? "Public" : "Private"],
+    ...pageRows(v),
   ];
 }
 

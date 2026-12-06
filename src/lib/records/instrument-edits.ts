@@ -1,4 +1,4 @@
-import type { Edit } from "@/lib/shows/edit-edits";
+import type { Edit } from "@/lib/changes/draft-change";
 
 /**
  * Instruments are detail rows with no record of their own and no `rev`: a person's default

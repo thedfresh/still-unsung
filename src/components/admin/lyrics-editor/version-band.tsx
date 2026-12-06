@@ -11,6 +11,7 @@ import { TextLink } from "@/components/admin/ui/components";
 import { IconDelete } from "@/components/admin/ui/icon-delete";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { CITED_FACTS } from "@/lib/citations/cite";
+import { VERSION_OF_OPTIONS } from "@/lib/data/wording/passages";
 import { deleteRefusal, patchPanel, patchVersion, removeVersion, restoreVersion, versionName, type VersionFields } from "@/lib/lyrics/draft";
 import { dateBoxPreview } from "@/lib/partial-date";
 import { citeProps, versionRecordName, type VersionProps } from "./version-cite";
@@ -158,7 +159,7 @@ export function VersionBand(props: VersionProps) {
       <Band label="Version">
         <TextLine label="Name" required value={version.name} onChange={(v) => set({ name: v })} hint={version.name.trim() === "" ? <LineHint>A version needs a name.</LineHint> : undefined} />
         <TextLine label="Name on the setlist" value={version.displayName} placeholder="same as the name" onChange={(v) => set({ displayName: v })} />
-        <Segmented label="Of the" options={[["WORDS", "Words"], ["TUNE", "Tune"]]} value={version.versionOf} onChange={(v) => set({ versionOf: v as VersionFields["versionOf"] })} />
+        <Segmented label="Of the" options={VERSION_OF_OPTIONS} value={version.versionOf} onChange={(v) => set({ versionOf: v as VersionFields["versionOf"] })} />
         <TextLine
           label="Date"
           value={version.date}

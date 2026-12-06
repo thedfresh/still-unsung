@@ -23,22 +23,38 @@ const HISTORY_SHOWN = 10;
 /** The most recordings a citation of a version can pick from. */
 const RECORDINGS_SHOWN = 200;
 
-const TABLES = { work: MODEL.models.Work.table, version: MODEL.models.Version.table, basis: MODEL.models.VersionBasis.table };
+const TABLES = {
+  work: MODEL.models.Work.table,
+  version: MODEL.models.Version.table,
+  basis: MODEL.models.VersionBasis.table,
+  citation: MODEL.models.Citation.table,
+  note: MODEL.models.NoteAttachment.table,
+  reference: MODEL.models.Reference.table,
+};
+
+/** A stored state (its `before` or `after`) whose column `field` is one of `ids`. A fixed number of clauses per id. */
+const stateHas = (field: string, ids: readonly number[]) => ids.flatMap((id) => [{ before: { path: [field], equals: id } }, { after: { path: [field], equals: id } }]);
 
 /**
  * The newest changes of the work, its versions and their "based on" entries, newest first, one
- * line each. A deleted version keeps its line through its stored `before`, so its delete can be
- * undone from the page.
+ * line each. It also lists a save that only touched a panel: a citation, a note's attachment or a
+ * reference of the work or of a version. A record is found by its stored `before` and `after`, not
+ * by what exists now, so a deleted version or a removed entry keeps its line and its delete can
+ * be undone from the page.
  */
-async function lyricsHistory(db: PrismaClient, workId: number, versionIds: number[], basisIds: number[]): Promise<ChangeLine[]> {
+async function lyricsHistory(db: PrismaClient, workId: number, versionIds: number[]): Promise<ChangeLine[]> {
+  const entityIds = [workId, ...versionIds];
   const items = await db.changesetItem.findMany({
     where: {
       changeset: { status: "APPLIED" },
       OR: [
         { tableName: TABLES.work, recordId: workId },
         { tableName: TABLES.version, recordId: { in: versionIds } },
-        { tableName: TABLES.version, before: { path: ["workId"], equals: workId } },
-        { tableName: TABLES.basis, recordId: { in: basisIds } },
+        { tableName: TABLES.version, OR: stateHas("workId", [workId]) },
+        { tableName: TABLES.basis, OR: [...stateHas("versionId", versionIds), ...stateHas("basedOnId", versionIds)] },
+        { tableName: TABLES.citation, OR: stateHas("entityId", entityIds) },
+        { tableName: TABLES.note, OR: stateHas("entityId", entityIds) },
+        { tableName: TABLES.reference, OR: [...stateHas("fromId", entityIds), ...stateHas("toId", entityIds)] },
       ],
     },
     orderBy: [{ changesetId: "desc" }, { id: "asc" }],
@@ -55,7 +71,6 @@ export async function getLyricsEditData(workId: number, db: PrismaClient = getPr
   const lyrics = await getLyricsData(workId, db);
   if (!lyrics) return null;
   const versionIds = lyrics.versions.map((version) => version.id);
-  const basisIds = lyrics.versions.flatMap((version) => version.basedOn.map((basis) => basis.id));
   const keyOf = new Map(versionIds.map((id) => [id, versionKey(id)] as const));
   const [rows, carried, evidenceKinds, recordings, history, read] = await Promise.all([
     db.segment.findMany({ where: { OR: [{ wordsVersionId: { in: versionIds } }, { tuneVersionId: { in: versionIds } }] }, select: { wordsVersionId: true, tuneVersionId: true } }),
@@ -67,7 +82,7 @@ export async function getLyricsEditData(workId: number, db: PrismaClient = getPr
       take: RECORDINGS_SHOWN,
       select: { id: true, recordingType: { select: { name: true } }, show: { select: { dateYear: true, dateMonth: true, dateDay: true, dateAsWritten: true } } },
     }),
-    lyricsHistory(db, workId, versionIds, basisIds),
+    lyricsHistory(db, workId, versionIds),
     readRecordPanels(db, keyOf, [TABLES.version]),
   ]);
 

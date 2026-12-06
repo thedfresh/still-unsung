@@ -1,15 +1,14 @@
 "use client";
 
-import { useId, useState, type KeyboardEvent } from "react";
 import { ChangeItem } from "@/components/admin/record-panel/record-panel";
 import { HINT_CLASS } from "@/components/admin/ui/styles";
+import { Tabs } from "@/components/admin/ui/tabs";
 import { versionName, type LyricsEditData, type VersionDraft } from "@/lib/lyrics/draft";
 
 const TABS = [
   { key: "varied", label: "Where it varied" },
   { key: "history", label: "History" },
 ] as const;
-type Tab = (typeof TABS)[number]["key"];
 
 /** The variants of the opened version, each with where it is used (HSA-371 declares and edits them). */
 function WhereItVaried({ data, version }: { data: LyricsEditData; version: VersionDraft | null }) {
@@ -56,38 +55,11 @@ function History({ data, leave, unsaved }: { data: LyricsEditData; leave: () => 
  * version, and "History", the saved changes with Undo. ← and → move between the tabs.
  */
 export function LyricsRail({ data, version, leave, unsaved }: { data: LyricsEditData; version: VersionDraft | null; leave: () => void; unsaved: boolean }) {
-  const [tab, setTab] = useState<Tab>("varied");
-  const id = useId();
-  const onKey = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    event.preventDefault();
-    const next = TABS[(TABS.findIndex((t) => t.key === tab) + (event.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length].key;
-    setTab(next);
-    document.getElementById(`${id}-${next}`)?.focus();
-  };
   return (
     <div className="flex flex-col gap-3">
-      <div role="tablist" aria-label="Beside the versions" className="flex gap-2 border-b border-line">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            id={`${id}-${t.key}`}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.key}
-            aria-controls={`${id}-${t.key}-panel`}
-            tabIndex={tab === t.key ? 0 : -1}
-            className={`min-h-11 px-2 text-small font-semibold ${tab === t.key ? "border-b-2 border-gold-darker text-ink" : "text-muted"}`}
-            onClick={() => setTab(t.key)}
-            onKeyDown={onKey}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <div id={`${id}-${tab}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`}>
-        {tab === "varied" ? <WhereItVaried data={data} version={version} /> : <History data={data} leave={leave} unsaved={unsaved} />}
-      </div>
+      <Tabs tabs={TABS} label="Beside the versions" initial="varied">
+        {(tab) => (tab === "varied" ? <WhereItVaried data={data} version={version} /> : <History data={data} leave={leave} unsaved={unsaved} />)}
+      </Tabs>
     </div>
   );
 }

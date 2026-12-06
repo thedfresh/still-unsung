@@ -42,3 +42,36 @@ export interface Change {
 export function diffLines(rows: Array<[string, string | null, string | null]>): ChangeLine[] {
   return rows.filter(([, before, after]) => before !== after).map(([field, before, after]) => ({ field, before, after }));
 }
+
+/** Plain words for the values in a review: `word` turns a stored value into them. */
+const WORDS: Record<string, string> = {
+  TOOK_PLACE: "Took place",
+  CANCELED: "Canceled",
+  SPURIOUS: "Spurious (never happened)",
+  UNKNOWN: "Not known",
+  HEADLINER: "Headliner",
+  OPENER: "Opener",
+  CO_BILL: "Co-bill",
+  CONFIRMED: "Confirmed",
+  PROBABLE: "Probable",
+  POSSIBLE: "Possible",
+  SUNG: "Sung",
+  SUNG_A_CAPPELLA: "Sung a cappella",
+  PLAYED: "Played, no words",
+  SPOKEN: "Spoken",
+  RECORDING_PLAYED: "A recording played",
+  COMPLETE: "Complete",
+  PARTIAL: "Partial",
+  FRAGMENT: "Fragment",
+  ABORTED: "Aborted",
+};
+
+export const word = (value: string | null | undefined): string | null => (value === null || value === undefined || value === "" ? null : (WORDS[value] ?? value));
+export const yesNo = (value: boolean) => (value ? "Yes" : "No");
+/** Who sees a record, for its public mark: "Public" or "Private". */
+export const whoSees = (publicMark: boolean) => (publicMark ? "Public" : "Private");
+/** The review lines of a record's page text and public mark, in the order of its record footer. */
+export const pageRows = (fields: { pageText: string; publicMark: boolean }): Array<[string, string | null]> => [
+  ["Page text", fields.pageText.trim() === "" ? null : fields.pageText.trim()],
+  ["Who sees it", whoSees(fields.publicMark)],
+];

@@ -3,7 +3,8 @@ import type { PanelFields } from "@/lib/records/edit-types";
 import { changedFields } from "@/lib/records/edit-values";
 import { panelValues } from "@/lib/records/panel-edits";
 import type { ChangeLine, DraftDoc } from "./draft";
-import { diffLines, pageDiff } from "./draft-words";
+import { diffLines } from "@/lib/changes/draft-change";
+import { pageDiff } from "./draft-words";
 
 /**
  * The page text and public mark of an entry of the show (HSA-358): a bill row, a lineup entry or a

@@ -7,6 +7,7 @@ import { Choices, HowSure } from "@/components/admin/ui/choice-select";
 import { Line, LineHint, Segmented } from "@/components/admin/ui/compact";
 import { IconRemove } from "@/components/admin/ui/icon-remove";
 import { COMPACT_INPUT_CLASS } from "@/components/admin/ui/styles";
+import { WORDS_FROM_OPTIONS } from "@/lib/data/wording/passages";
 import { addBasis, basisChoices, removeBasis, versionName, type VersionFields } from "@/lib/lyrics/draft";
 import { citeProps, type VersionProps } from "./version-cite";
 
@@ -112,7 +113,7 @@ export function WordsFrom(props: FactProps) {
     <>
       <Segmented
         label="Words taken from"
-        options={[["", "Not known"], ["BOOK", "A book"], ["PERFORMANCES", "His performances"]]}
+        options={WORDS_FROM_OPTIONS}
         value={version.wordsFrom}
         onChange={(v) => set({ wordsFrom: v as VersionFields["wordsFrom"] })}
         after={<CiteMark {...citeProps(props)} aspect="VERSION_WORDING" />}

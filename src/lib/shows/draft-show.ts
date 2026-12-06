@@ -3,7 +3,8 @@ import { dateBoxPreview, dateTextOf, parseDateText, parsePartialDate, spanColumn
 import { isNewRecord, NEW_RECORD_ID, newBandChangeKey, newRecordChangeKey, newRecordEdits, placeNameValue, recordValue, type NewRecordKind } from "@/lib/records/new-records";
 import { panelValues } from "@/lib/records/panel-edits";
 import type { Change, DraftDoc, DraftShow } from "./draft";
-import { diffLines, pageDiff, word } from "./draft-words";
+import { diffLines, word } from "@/lib/changes/draft-change";
+import { pageDiff } from "./draft-words";
 import { textOrNull, type ShowDraft } from "./edit-edits";
 
 /**

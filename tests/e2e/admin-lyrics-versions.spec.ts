@@ -63,6 +63,15 @@ test.describe("the lyric page", () => {
     await page.getByRole("tab", { name: "History" }).click();
     await page.getByRole("button", { name: /^Undo change \d+$/ }).first().click();
     await expect(page).toHaveURL(/\/admin\/changes\/\d+\/undo$/);
+    await page.getByRole("button", { name: "Confirm undo" }).click();
+
+    // The undo took the new version away and gave the standard back to "Book text".
+    await expect.poll(async () => (await query<{ name: string }>(`SELECT name FROM versions WHERE "workId" = $1 AND name = $2`, [work.workId, "Sung text"])).length).toBe(0);
+    const [shown] = await query<{ name: string }>(`SELECT v.name FROM works w JOIN versions v ON v.id = w."displayVersionId" WHERE w.id = $1`, [work.workId]);
+    expect(shown.name).toBe("Book text");
+    await page.goto(`/admin/works/${work.workId}/lyrics`);
+    await expect(page.getByRole("radio", { name: "Show Book text by default" })).toBeChecked();
+    await expect(page.getByRole("button", { name: "Sung text", exact: true })).toHaveCount(0);
   });
 
   test("a version a row uses cannot be deleted, with the reason; another is deleted in the draft and brought back", async ({ page }) => {

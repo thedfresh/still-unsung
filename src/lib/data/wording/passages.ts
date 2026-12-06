@@ -67,6 +67,29 @@ export function wordsFromWords(wordsFrom: "BOOK" | "PERFORMANCES" | "" | null): 
   return null;
 }
 
+/**
+ * Why a version cannot be deleted: what uses it, in words; null when nothing does. The editor's
+ * reason and the save's refusal (rule 33) both say it (HSA-369).
+ */
+export function versionInUseWords(uses: { rows: number; places: number; variants: number }): string | null {
+  const count = (n: number, one: string) => (n === 0 ? [] : [`${n} ${n === 1 ? one : `${one}s`}`]);
+  const parts = [...count(uses.rows, "row"), ...count(uses.places, "place"), ...count(uses.variants, "variant")];
+  if (parts.length === 0) return null;
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+  return `It cannot be deleted while it is used by ${list}.`;
+}
+
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** The choices of a version's kind, as the lyric page's buttons name them: "Words", "Tune". One phrasing with `versionOfWords`. */
+export const VERSION_OF_OPTIONS: ReadonlyArray<readonly ["WORDS" | "TUNE", string]> = (["WORDS", "TUNE"] as const).map((kind) => [kind, sentence(versionOfWords(kind))] as const);
+
+/** The choices of where a version's words are taken from: "Not known", "A book", "His performances". One phrasing with `wordsFromWords`. */
+export const WORDS_FROM_OPTIONS: ReadonlyArray<readonly ["" | "BOOK" | "PERFORMANCES", string]> = [
+  ["", "Not known"],
+  ...(["BOOK", "PERFORMANCES"] as const).map((from) => [from, sentence(wordsFromWords(from) ?? "")] as const),
+];
+
 /** Where a variant is used, by the count of shows whose rows tick it: "used at no show", "used at 3 shows" (HSA-368). */
 export function usedAtWords(showCount: number): string {
   if (showCount === 0) return "used at no show";

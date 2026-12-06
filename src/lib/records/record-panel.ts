@@ -3,7 +3,7 @@ import type { PickerKind } from "@/lib/data/picker";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { dateTextOf, parseDateText, spanColumns, type DateBox, type DateSpan } from "@/lib/partial-date";
 import { diffLines, type Change } from "@/lib/changes/draft-change";
-import { pageRows, word } from "@/lib/shows/draft-words";
+import { pageRows, word } from "@/lib/changes/draft-change";
 import type { ChangeLine, Choice, PanelFields } from "./edit-types";
 import { changedFields, orNull, rowEdits } from "./edit-values";
 import { noteStepEdits, noteText, type NoteStep } from "./note-edits";

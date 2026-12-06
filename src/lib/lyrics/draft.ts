@@ -1,3 +1,4 @@
+import { versionInUseWords } from "@/lib/data/wording/passages";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import type { ChangeLine, Choice, PanelFields } from "@/lib/records/edit-types";
 import type { DraftPanel, PanelFacts } from "@/lib/records/record-panel";
@@ -252,18 +253,8 @@ export function restoreVersion(doc: LyricsDoc, key: string, base: LyricsDoc): Ly
   return { ...doc, versions, displayKey };
 }
 
-/** Why a version cannot be deleted, in words; null when it can. Rows, places and variants keep it (HSA-369). */
-export function deleteRefusal(uses: StoredVersion["uses"] | undefined): string | null {
-  if (!uses) return null;
-  const parts = [
-    ...(uses.rows ? [`${uses.rows} ${uses.rows === 1 ? "row" : "rows"}`] : []),
-    ...(uses.places ? [`${uses.places} ${uses.places === 1 ? "place" : "places"}`] : []),
-    ...(uses.variants ? [`${uses.variants} ${uses.variants === 1 ? "variant" : "variants"}`] : []),
-  ];
-  if (parts.length === 0) return null;
-  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
-  return `It cannot be deleted while it is used by ${list}.`;
-}
+/** Why a version cannot be deleted: the wording module's words, the same as the save's refusal (HSA-369). */
+export const deleteRefusal = (uses: StoredVersion["uses"] | undefined): string | null => (uses ? versionInUseWords(uses) : null);
 
 /** Change one version's record panel: its notes, mentions and citations. */
 export function patchPanel(doc: LyricsDoc, key: string, change: (panel: DraftPanel, newKey: (kind: string) => string) => DraftPanel): LyricsDoc {

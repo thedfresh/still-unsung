@@ -1,6 +1,7 @@
 import { AppError } from "@/lib/errors";
 import type { Tx } from "@/lib/data/changes/rows";
 import { deleteEdits, type RawEdit } from "@/lib/data/compound/delete";
+import { versionInUseRefusal } from "@/lib/data/rules/lyrics-rules";
 import { mergeEdits } from "@/lib/data/compound/merge";
 
 /**
@@ -27,6 +28,12 @@ export async function expandEdits(tx: Tx, input: unknown, path: "MCP" | "ADMIN")
     if (typeof edit.type !== "string" || !Number.isInteger(edit.id) || (edit.mergeInto !== undefined && !Number.isInteger(edit.mergeInto))) {
       throw new AppError("invalid_input", "A delete with withParts or mergeInto names a type and an id, and mergeInto an id.");
     }
+  }
+  // Rule 33: a version in use is not deleted with its places and variants, unless its work goes too.
+  const workIds = new Set(input.filter((edit) => isObject(edit) && edit.op === "delete" && edit.type === "Work" && Number.isInteger(edit.id)).map((edit) => (edit as Record<string, unknown>).id as number));
+  for (const edit of roots.filter((root) => root.type === "Version")) {
+    const refusal = await versionInUseRefusal(tx, edit.id as number, workIds);
+    if (refusal) throw new AppError("invalid_input", refusal);
   }
   // One walk for every root, so a note two deleted rows share goes once, with the last of them.
   // A record that the same call updates (a segment moved out of a set that is deleted) is not a part.

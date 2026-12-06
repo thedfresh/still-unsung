@@ -1,27 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useKeptDraft } from "@/components/admin/drafts/use-kept-draft";
+import { useRecordDraft } from "@/components/admin/record-editor/use-record-draft";
 import { useServerReview } from "@/components/admin/drafts/use-server-review";
 import type { Change } from "@/lib/changes/draft-change";
-import { OWN_KNOWLEDGE, evidenceOf, type EvidenceChoice } from "@/lib/evidence-choice";
+import { evidenceOf, type EvidenceChoice } from "@/lib/evidence-choice";
 import { changeProblems, lyricsChanges, lyricsEdits } from "@/lib/lyrics/draft-changes";
 import { draftOfLyrics, type LyricsDoc, type LyricsEditData } from "@/lib/lyrics/draft";
-import { recordDraftKey, type DraftRef } from "@/lib/validation/drafts";
-
-/** What the server keeps of the lyric page's draft. */
-interface KeptLyricsDraft {
-  v: 1;
-  base: LyricsDoc;
-  work: LyricsDoc;
-  evidence: EvidenceChoice;
-}
-
-function keptOf(kept: unknown, workId: number): KeptLyricsDraft | null {
-  if (kept === null || typeof kept !== "object") return null;
-  const value = kept as Partial<KeptLyricsDraft>;
-  return value.v === 1 && value.base?.workId === workId && value.work?.workId === workId && value.evidence ? (value as KeptLyricsDraft) : null;
-}
+import { type DraftRef } from "@/lib/validation/drafts";
 
 export interface LyricsDraft {
   ref: DraftRef;
@@ -57,18 +43,13 @@ export interface LyricsDraft {
  */
 export function useLyricsDraft(data: LyricsEditData, kept: unknown): LyricsDraft {
   const fresh = useMemo(() => draftOfLyrics(data), [data]);
-  const [start] = useState(() => keptOf(kept, data.workId));
-  const [base, setBase] = useState<LyricsDoc>(start?.base ?? fresh);
-  const [doc, setDoc] = useState<LyricsDoc>(start?.work ?? fresh);
-  const [evidence, setEvidenceState] = useState<EvidenceChoice>(start?.evidence ?? OWN_KNOWLEDGE);
-  const [restored, setRestored] = useState(start !== null);
+  // The kept draft, its restore, its stale check and its discard are the record editors' one hook.
+  const record = useRecordDraft<LyricsDoc>("lyrics", { id: data.workId, rev: data.workRev, draft: fresh }, kept);
+  const { base, work: doc, evidence, ref } = record;
   const [problems, setProblems] = useState<string[]>([]);
   const review = useServerReview();
   const labels = useMemo(() => ({ evidenceKinds: data.evidenceKinds, referenceKinds: data.referenceKinds }), [data.evidenceKinds, data.referenceKinds]);
   const changes = useMemo(() => lyricsChanges(base, doc, labels), [base, doc, labels]);
-  const ref = useMemo<DraftRef>(() => ({ kind: "lyrics", key: recordDraftKey(data.workId) }), [data.workId]);
-  const body = useMemo<KeptLyricsDraft>(() => ({ v: 1, base, work: doc, evidence }), [base, doc, evidence]);
-  const keeper = useKeptDraft(ref, body, changes.length === 0, kept);
 
   const ask = (choice: EvidenceChoice) => {
     const found = changeProblems(changes);
@@ -77,7 +58,7 @@ export function useLyricsDraft(data: LyricsEditData, kept: unknown): LyricsDraft
     if (changes.length === 0) found.push("Nothing changed.");
     setProblems(found);
     if (found.length > 0 || "error" in proof) return review.close();
-    keeper.flush();
+    record.flush();
     review.open({ edits: lyricsEdits(changes), evidence: proof.evidence, draft: ref });
   };
 
@@ -88,31 +69,28 @@ export function useLyricsDraft(data: LyricsEditData, kept: unknown): LyricsDraft
     update: (change) => {
       if (review.readout || review.pending) return;
       setProblems([]);
-      setDoc((current) => change(current));
+      record.setWork(change);
     },
     changes,
     evidence,
     setEvidence: (choice) => {
-      setEvidenceState(choice);
+      record.setEvidence(choice);
       // The preview names its evidence: a new choice makes it again.
       if (review.readout) ask(choice);
     },
-    restored: restored && changes.length > 0,
-    stale: JSON.stringify(base) !== JSON.stringify(fresh),
-    keepProblem: keeper.problem,
+    restored: record.restored,
+    stale: record.stale,
+    keepProblem: record.problem,
     problems,
     review,
     openReview: () => ask(evidence),
     save: () => review.apply(),
     discard: () => {
       review.close();
-      keeper.discard();
-      setBase(fresh);
-      setDoc(fresh);
+      record.discard();
       setProblems([]);
-      setRestored(false);
     },
-    keep: keeper.flush,
+    keep: record.flush,
     busy: review.pending,
   };
 }
