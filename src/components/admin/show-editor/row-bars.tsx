@@ -3,7 +3,7 @@
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { canJoinAbove, liveSets, moveToNewSet, nextSetTypeId, relocate, stepRows, type DeletedRun } from "@/lib/shows/draft-moves";
 import { BUTTON, SECTION_CARD, useEditor } from "./editor-context";
-import { RowMenu } from "./row-menu";
+import { RowMenu } from "@/components/admin/ui/row-menu";
 import { stripUndoId, useRowTools } from "./row-tools";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

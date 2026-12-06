@@ -65,12 +65,45 @@ export interface VersionFields extends PanelFields {
   wordingPublic: boolean;
 }
 
+/** A passage's role (item 28): not set, or one of the five. */
+export type PassageRole = "" | "VERSE" | "CHORUS" | "REFRAIN" | "BRIDGE" | "OTHER";
+
+/** One place of a version (`VersionPassage`, HSA-370): the passage sung there and its words. The list's order is the sung order. */
+export interface PlaceDraft extends PanelFields {
+  /** `place-<id>`, or `place-new<n>`. */
+  key: string;
+  id: number | null;
+  rev: number;
+  /** The stored position; 0 for a new place. The save numbers the places (`placePositions`). */
+  position: number;
+  /** The key of its passage; null while a new place has none. A repeat names an earlier place's passage. */
+  passageKey: string | null;
+  wording: string;
+  startsStanza: boolean;
+}
+
+/** One passage of the work (HSA-370): a fixed passage, which places, rows and variants point at. */
+export interface PassageDraft extends PanelFields {
+  /** `pas-<id>`, or `pas-new<n>`. */
+  key: string;
+  id: number | null;
+  rev: number;
+  /** "verse 2", "chorus": a role and a number, never the opening words. Code proposes it (`proposeLabels`). */
+  label: string;
+  role: PassageRole;
+  description: string;
+  /** A stored passage the curator deleted: it stays in the list until the draft saves. */
+  removed: boolean;
+}
+
 export interface VersionDraft extends VersionFields {
   /** `ver-<id>`, or `ver-new<n>`. */
   key: string;
   id: number | null;
   rev: number;
   basedOn: BasisDraft[];
+  /** Its places in the sung order (HSA-370). */
+  places: PlaceDraft[];
   /** A stored version the curator deleted: it stays in the list until the draft saves. */
   removed: boolean;
 }
@@ -81,10 +114,47 @@ export interface LyricsDoc {
   /** The key of the version shown by default (`Work.displayVersionId`); null for none. */
   displayKey: string | null;
   versions: VersionDraft[];
-  /** The record panel of each stored version, by its key: notes, mentions and citations. */
+  /** The work's passages (HSA-370). */
+  passages: PassageDraft[];
+  /** The record panel of each stored version, place and passage, by its key: notes, mentions and citations. */
   panels: Record<string, DraftPanel>;
   /** Counts the new records, so each new key is unique. */
   seq: number;
+}
+
+/** A stored place, as the page reads it. */
+export interface StoredPlace extends PanelFields {
+  id: number;
+  rev: number;
+  position: number;
+  passageId: number;
+  wording: string;
+  startsStanza: boolean;
+}
+
+/** One row that uses a passage (HSA-370): its line by song, the link to it in the show editor, and how it uses the passage. */
+export interface PassageRow {
+  segmentId: number;
+  /** "1981-03-14 · Test Band · Test Song": the line of rule 32's refusal. */
+  line: string;
+  href: string;
+  /** The record by which it uses the passage: `PortionEntry`, `Rendition`, `VocalEntry` or `Appearance`. */
+  through: string;
+}
+
+/** A stored passage, as the page reads it: its facts and where it is used. */
+export interface StoredPassage extends PanelFields {
+  id: number;
+  rev: number;
+  label: string;
+  role: PassageRole;
+  description: string;
+  uses: {
+    /** The rows that use it, in show order: a row with two links is listed twice. */
+    rows: PassageRow[];
+    variants: Array<{ id: number; name: string; version: string }>;
+    credits: number;
+  };
 }
 
 /** A stored version, as the page reads it: its facts, what it is based on, and what the page shows but does not edit. */
@@ -92,6 +162,8 @@ export interface StoredVersion extends VersionFields {
   id: number;
   rev: number;
   basedOn: Array<{ id: number; rev: number; basedOnId: number }>;
+  /** Its places in order (HSA-370). */
+  places: StoredPlace[];
   /** What uses the version: a delete waits until none does. */
   uses: { rows: number; places: number; variants: number };
   /** The sources that carry the version, each with its place (`SourceWork`). Read-only. */
@@ -107,9 +179,9 @@ export interface LyricsEditData {
   title: string;
   displayVersionId: number | null;
   versions: StoredVersion[];
-  /** The passages of the work, for the left column's list (HSA-370 edits them). */
-  passages: Array<{ id: number; label: string; role: string | null; places: number }>;
-  /** The panel of each stored version, under `ver-<id>`. */
+  /** The fixed passages of the work (HSA-370); motifs are not edited here. */
+  passages: StoredPassage[];
+  /** The panel of each stored version, place and passage, under `ver-<id>`, `place-<id>` and `pas-<id>`. */
   panels: Record<string, DraftPanel & { facts: PanelFacts }>;
   referenceKinds: Choice[];
   evidenceKinds: Choice[];
@@ -119,8 +191,17 @@ export interface LyricsEditData {
   history: ChangeLine[];
 }
 
+/** What the save sends for a record of the draft: the ID of a stored one, or the `ref` of a new one. */
+export const valueOf = (record: { id: number | null; key: string }): number | { ref: string } => (record.id === null ? { ref: record.key } : record.id);
+
 export const versionKey = (id: number): string => `ver-${id}`;
 const basisKey = (id: number): string => `basis-${id}`;
+export const placeKey = (id: number): string => `place-${id}`;
+export const passageKey = (id: number): string => `pas-${id}`;
+
+/** A kept draft from before places and passages joined the page (HSA-370) is not restored. */
+export const isCurrentDoc = (doc: unknown): boolean =>
+  doc !== null && typeof doc === "object" && Array.isArray((doc as LyricsDoc).passages) && ((doc as LyricsDoc).versions ?? []).every((version) => Array.isArray(version.places));
 
 /** A version's name in words: its name, or "the new version" while it has none. */
 export const versionName = (version: Pick<VersionDraft, "name">): string => version.name.trim() || "the new version";
@@ -136,6 +217,28 @@ export function draftOfLyrics(data: LyricsEditData): LyricsDoc {
       id: stored.id,
       rev: stored.rev,
       basedOn: stored.basedOn.map((basis) => ({ key: basisKey(basis.id), id: basis.id, rev: basis.rev, basedOnKey: versionKey(basis.basedOnId), removed: false })),
+      places: stored.places.map((place) => ({
+        key: placeKey(place.id),
+        id: place.id,
+        rev: place.rev,
+        position: place.position,
+        passageKey: passageKey(place.passageId),
+        wording: place.wording,
+        startsStanza: place.startsStanza,
+        pageText: place.pageText,
+        publicMark: place.publicMark,
+      })),
+      removed: false,
+    })),
+    passages: data.passages.map((passage) => ({
+      key: passageKey(passage.id),
+      id: passage.id,
+      rev: passage.rev,
+      label: passage.label,
+      role: passage.role,
+      description: passage.description,
+      pageText: passage.pageText,
+      publicMark: passage.publicMark,
       removed: false,
     })),
     panels: Object.fromEntries(Object.entries(data.panels).map(([key, panel]) => [key, { entityId: panel.entityId, notes: panel.notes, mentions: panel.mentions, citations: panel.citations }])),
@@ -180,7 +283,7 @@ const patchOf = (doc: LyricsDoc, key: string, change: (version: VersionDraft) =>
 export function addVersion(doc: LyricsDoc, versionOf: VersionOf): { doc: LyricsDoc; key: string } {
   const seq = doc.seq + 1;
   const key = `ver-new${seq}`;
-  const version: VersionDraft = { ...NEW_VERSION_FIELDS, versionOf, key, id: null, rev: 0, basedOn: [], removed: false };
+  const version: VersionDraft = { ...NEW_VERSION_FIELDS, versionOf, key, id: null, rev: 0, basedOn: [], places: [], removed: false };
   return { doc: { ...doc, versions: [...doc.versions, version], seq }, key };
 }
 

@@ -6,7 +6,9 @@ import { useServerReview } from "@/components/admin/drafts/use-server-review";
 import type { Change } from "@/lib/changes/draft-change";
 import { evidenceOf, type EvidenceChoice } from "@/lib/evidence-choice";
 import { changeProblems, lyricsChanges, lyricsEdits } from "@/lib/lyrics/draft-changes";
-import { draftOfLyrics, type LyricsDoc, type LyricsEditData } from "@/lib/lyrics/draft";
+import { draftOfLyrics, isCurrentDoc, type LyricsDoc, type LyricsEditData } from "@/lib/lyrics/draft";
+import { draftRelabels } from "@/lib/lyrics/draft-places";
+import type { Relabel } from "@/lib/lyrics/labels";
 import { type DraftRef } from "@/lib/validation/drafts";
 
 export interface LyricsDraft {
@@ -15,6 +17,8 @@ export interface LyricsDraft {
   doc: LyricsDoc;
   update: (change: (doc: LyricsDoc) => LyricsDoc) => void;
   changes: Change[];
+  /** The labels code proposes after a change of role or order (HSA-370); the save uses them. */
+  relabels: Array<Relabel<string>>;
   evidence: EvidenceChoice;
   setEvidence: (choice: EvidenceChoice) => void;
   /** True when the page opened a kept draft with a change in it. */
@@ -43,13 +47,16 @@ export interface LyricsDraft {
  */
 export function useLyricsDraft(data: LyricsEditData, kept: unknown): LyricsDraft {
   const fresh = useMemo(() => draftOfLyrics(data), [data]);
+  // A kept draft from before places and passages joined the page is not restored (HSA-370).
+  const usable = kept !== null && typeof kept === "object" && isCurrentDoc((kept as { work?: unknown }).work) && isCurrentDoc((kept as { base?: unknown }).base) ? kept : null;
   // The kept draft, its restore, its stale check and its discard are the record editors' one hook.
-  const record = useRecordDraft<LyricsDoc>("lyrics", { id: data.workId, rev: data.workRev, draft: fresh }, kept);
+  const record = useRecordDraft<LyricsDoc>("lyrics", { id: data.workId, rev: data.workRev, draft: fresh }, usable);
   const { base, work: doc, evidence, ref } = record;
   const [problems, setProblems] = useState<string[]>([]);
   const review = useServerReview();
   const labels = useMemo(() => ({ evidenceKinds: data.evidenceKinds, referenceKinds: data.referenceKinds }), [data.evidenceKinds, data.referenceKinds]);
   const changes = useMemo(() => lyricsChanges(base, doc, labels), [base, doc, labels]);
+  const relabels = useMemo(() => draftRelabels(base, doc), [base, doc]);
 
   const ask = (choice: EvidenceChoice) => {
     const found = changeProblems(changes);
@@ -72,6 +79,7 @@ export function useLyricsDraft(data: LyricsEditData, kept: unknown): LyricsDraft
       record.setWork(change);
     },
     changes,
+    relabels,
     evidence,
     setEvidence: (choice) => {
       record.setEvidence(choice);

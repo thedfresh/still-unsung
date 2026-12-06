@@ -7,7 +7,7 @@ import type { DraftSet } from "@/lib/shows/draft";
 import { canJoinAbove, joinWithAbove } from "@/lib/shows/draft-moves";
 import { canMove, moveSet } from "@/lib/shows/draft-ops";
 import { useEditor } from "./editor-context";
-import { MoreMenu, type MenuItem } from "./row-menu";
+import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { useRowTools } from "./row-tools";
 
 interface Props {

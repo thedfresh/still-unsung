@@ -15,7 +15,7 @@ interface Props {
   onOpen: (key: string) => void;
 }
 
-const HEADING = "text-label font-semibold uppercase tracking-wide text-muted";
+export const HEADING = "text-label font-semibold uppercase tracking-wide text-muted";
 
 /** One list of versions: of the words or of the tune. Words versions carry the "Shown by default" radio. */
 function VersionGroup({ doc, update, marks, openKey, onOpen, of }: Omit<Props, "data"> & { of: VersionOf }) {
@@ -69,8 +69,7 @@ function VersionItem({ version, doc, update, mark, open, onOpen, withDefault }: 
 
 /**
  * The left column of the lyric page (HSA-369): the work, its versions of the words (with the one
- * shown by default) and of the tune, each opened in the centre, and its passages (a list here;
- * HSA-370 edits them).
+ * shown by default) and of the tune, each opened in the centre. The passages follow (`PassageList`).
  */
 export function VersionList(props: Props) {
   const { data } = props;
@@ -85,22 +84,6 @@ export function VersionList(props: Props) {
       </section>
       <VersionGroup {...props} of="WORDS" />
       <VersionGroup {...props} of="TUNE" />
-      <section aria-labelledby="passages" className="flex flex-col gap-1">
-        <h2 id="passages" className={HEADING}>
-          Passages {data.passages.length}
-        </h2>
-        {data.passages.length === 0 ? (
-          <p className={HINT_CLASS}>None yet.</p>
-        ) : (
-          <ul className="flex flex-col text-small">
-            {data.passages.map((passage) => (
-              <li key={passage.id}>
-                {passage.label} <span className={HINT_CLASS}>· at {passage.places} {passage.places === 1 ? "place" : "places"}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
   );
 }

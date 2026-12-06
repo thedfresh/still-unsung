@@ -701,6 +701,20 @@ keeps where a version's words are taken from. These rows are the rules the page 
 | 4.5-h | The page reads in a fixed number of queries. | `tests/db/lyrics-editor.test.ts` → "reads the page in a fixed number of queries, whatever the number of versions" | db |
 | 4.5-i | The page loads without accessibility violations; a new version saves through the review, which says rows keep their words version; × buttons are found by name. | `tests/e2e/admin-lyrics-versions.spec.ts` → "the work editor links it; it loads without violations; a new version based on another, made the standard, saves and can be undone" | e2e |
 
+### Places and passages (HSA-370)
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 4.5-j | Code proposes the labels: by role and first sung order in the standard version; a single chorus, refrain or bridge has no number; a passage with no role, "other", or not placed keeps its label; only changes are returned. | `src/lib/lyrics/labels.test.ts` → "removing a verse renumbers the verses after it, and returns only the labels that change", "a single chorus is 'chorus'; …", "a passage with no role, with the role 'other', or not placed in the standard version keeps its label" | unit |
+| 4.5-k | The review lists the proposed labels as one change, "Labels: verse 7 to verse 12 become verse 6 to verse 11", before anything is renamed; opening the page proposes nothing. | `src/lib/lyrics/labels.test.ts` → "relabelWords"; `src/lib/lyrics/draft-places.test.ts` → "removing a verse's place renumbers the verses after it in one change, listed before anything is renamed", "opening the page proposes nothing: …" | unit |
+| 4.5-l | A place's words, stanza mark and passage update; insert, remove, reorder, split (with the one question when the passage sits at two places) and join; a new passage is made before the place that names its ref. | `src/lib/lyrics/draft-places.test.ts` → "places in the draft" | unit |
+| 4.5-m | A reorder never moves a place onto a position another place holds, so the save and its Undo both run (the position is unique in a version). | `src/lib/lyrics/draft-places.test.ts` → "reorders with Alt ↑ / Alt ↓ and by drag; …"; `tests/db/lyrics-editor.test.ts` → "reorders and removes places with the labels that follow; one Undo puts the order and the labels back" | unit, db |
+| 4.5-n | The relabel builder (`relabelEdits`, the MCP `relabel_passages`) renames by role and order, and Undo brings the old labels back. | `tests/db/lyrics-editor.test.ts` → "the relabel builder renames by role and order, and Undo brings the old labels back" | db |
+| 4.5-o | A passage that a row uses is greyed out on the page with the rows listed by show date, band and song, linked, and the save refuses its delete in the same words (rule 32). | `tests/db/lyrics-editor.test.ts` → "a passage that a row uses: …"; `tests/db/editor-mcp-sync.test.ts` → "a passage that a row uses: the lyric page's greyed-out delete and the agent's refusal say the same words (HSA-370)" | db |
+| 4.5-p | The draft and `relabel_passages` propose the same labels and leave the same passages. | `tests/db/editor-mcp-sync.test.ts` → "relabelling: the lyric page's draft and the agent's relabel_passages propose the same labels and leave the same passages (HSA-370)" | db |
+| 4.5-q | The page reads its places and passages in a number of queries that does not grow with them. | `tests/db/lyrics-editor.test.ts` → "reads the page in a fixed number of queries, whatever the number of places and passages" | db |
+| 4.5-r | In the browser: places with their words, ×, Alt ↓, the entry ⋯ (insert, split), the passage panel with "Where it is used" and the greyed-out delete; no accessibility violations. | `tests/e2e/admin-lyrics-places.spec.ts` | e2e |
+
 ## Browser smoke set
 
 Each page type loads once in a real browser. Most of these tests also run the accessibility scan
