@@ -6,8 +6,8 @@ import { useKeptDraft } from "@/components/admin/drafts/use-kept-draft";
 import { useServerReview } from "@/components/admin/drafts/use-server-review";
 import { useAdminSave } from "@/components/admin/use-admin-save";
 import { OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
-import { rebaseLyricParts, showDraftChanges } from "@/lib/drafts/joined";
-import { chosenEdits, describeStaleness, draftOfData, marksOf, staleSince, toggleChange, type Change, type DraftDoc } from "@/lib/shows/draft";
+import { chosenJoinedEdits, rebaseLyricParts, resetKeepingLyricParts, showDraftChanges } from "@/lib/drafts/joined";
+import { describeStaleness, draftOfData, marksOf, staleSince, toggleChange, type Change, type DraftDoc } from "@/lib/shows/draft";
 import { openKeptShowDraft, type KeptShowDraft } from "@/lib/shows/draft-kept";
 import { rebaseAfterSave } from "@/lib/shows/draft-rebase";
 import type { ShowEditData } from "@/lib/shows/edit-types";
@@ -67,7 +67,7 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
   const keeper = useKeptDraft(ref, body, changes.length === 0, kept);
 
   // The review shows the server's preview of the ticked changes, made again when they change.
-  const asked = reviewing ? chosenEdits(changes, ticked, choice) : null;
+  const asked = reviewing ? chosenJoinedEdits(changes, ticked, choice) : null;
   const askError = asked && "error" in asked ? (asked.error ?? null) : null;
   const askedKey = asked && !askError ? JSON.stringify(asked) : null;
   useEffect(() => {
@@ -96,8 +96,7 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
     saved.current = null;
     // A lyric part whose changes saved goes; one that did not stays in the draft (HSA-373).
     const next = rebaseLyricParts(rebaseAfterSave(done.base, done.work, done.changes, done.keys, show), done.work, done.changes, done.keys);
-    const stored = draftOfData(show);
-    setDocs(next ?? { base: stored, work: stored });
+    setDocs(next ?? resetKeepingLyricParts(draftOfData(show), done.work, done.changes, done.keys));
     setUnticked(new Set());
     setReviewing(false);
     setSettling(false);
@@ -153,7 +152,7 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
     fail: setFormError,
     /** Save a draft of one change straight from the bar. */
     saveOne: () => {
-      const sent = chosenEdits(changes, ticked, choice);
+      const sent = chosenJoinedEdits(changes, ticked, choice);
       if ("error" in sent) return setFormError(sent.error ?? null);
       setFormError(null);
       keeper.flush();

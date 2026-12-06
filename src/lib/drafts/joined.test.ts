@@ -6,7 +6,7 @@ import { draftOfData, editsOf, toggleChange, type DraftDoc } from "@/lib/shows/d
 import { buildChanges } from "@/lib/shows/draft-changes";
 import { tickVariant } from "@/lib/shows/draft-lyrics";
 import { editSegment, editShowData } from "@/lib/shows/test-objects";
-import { draftVariantsOf, joinedChanges, joinedKey, joinedLyricsHref, LYRIC_RECORD_GONE, lyricsPartOf, rebaseLyricParts, rowPlaceWords, showRowHref, withLyricsPart } from "./joined";
+import { chosenJoinedEdits, draftVariantsOf, joinedChanges, joinedKey, joinedLyricsHref, LYRIC_RECORD_GONE, lyricsPartOf, rebaseLyricParts, resetKeepingLyricParts, rowPlaceWords, showRowHref, withLyricsPart } from "./joined";
 
 // HSA-373: one draft for a show and the lyric page opened from its row. Invented data only: the
 // work 4 "Song", its words version "book words" and the variant "Test change".
@@ -126,15 +126,47 @@ describe("one draft for the show and its lyric page", () => {
     expect(withLyricsPart(withLyrics(base, (doc) => doc), WORK, null)).toEqual(base);
   });
 
-  it("after a save, a part whose changes saved goes and an unsaved part stays; a saved variant whose tick did not save starts the draft again", () => {
+  it("after a save, a part whose changes saved goes and an unsaved part stays; a saved variant whose tick did not save loses only that tick", () => {
     const base = show();
     const work = declareAndTick(base);
     const changes = changesOf(base, work);
     const stored = { base, work: base };
     expect(rebaseLyricParts(stored, work, changes, new Set(changes.map((c) => c.key)))).toEqual(stored);
     expect(rebaseLyricParts(stored, work, changes, new Set())).toEqual({ base, work: withLyricsPart(base, WORK, lyricsPartOf(work, WORK)!) });
-    expect(rebaseLyricParts({ base, work }, work, changes, new Set(["lyrics4:var-new1"]))).toBeNull();
     expect(rebaseLyricParts(null, work, changes, new Set())).toBeNull();
+  });
+
+  it("keeps the rest of the draft when a variant saved without the row's tick: only that tick goes", () => {
+    const base = show();
+    const work = { ...declareAndTick(base), show: { ...base.show, note: "kept" } } as DraftDoc;
+    const changes = changesOf(base, work);
+    const next = rebaseLyricParts({ base, work }, work, changes, new Set(["lyrics4:var-new1"]))!;
+    expect(next).not.toBeNull();
+    expect(next.work.sets[0].segments[0].lyrics?.ticks.some((t) => t.variantRef)).toBe(false);
+    expect(next.work.show).toEqual(work.show);
+    expect(lyricsPartOf(next.work, WORK)).toBeUndefined();
+  });
+
+  it("refuses a selection of a new variant without the row's tick that names it", () => {
+    const base = show();
+    const work = declareAndTick(base);
+    const changes = changesOf(base, work);
+    const choice = { kind: "own" } as const;
+    const sent = chosenJoinedEdits(changes, new Set(["lyrics4:var-new1"]), choice);
+    expect(sent).toEqual({ error: expect.stringContaining("Tick the row's variant too") });
+    expect(chosenJoinedEdits(changes, new Set(changes.map((c) => c.key)), choice)).not.toEqual({ error: expect.stringContaining("Tick the row's variant too") });
+  });
+
+  it("when the show's rebase resets, the lyric parts of works that did not save stay", () => {
+    const base = show();
+    const work = declareAndTick(base);
+    const changes = changesOf(base, work);
+    const stored = show();
+    const none = resetKeepingLyricParts(stored, work, changes, new Set(["tick-new1"]));
+    expect(none.base).toEqual(stored);
+    expect(lyricsPartOf(none.work, WORK)).toEqual(lyricsPartOf(work, WORK));
+    const all = resetKeepingLyricParts(stored, work, changes, new Set(changes.map((c) => c.key)));
+    expect(all).toEqual({ base: stored, work: stored });
   });
 
   it("names where the row is, and the addresses between the row and the lyric page", () => {

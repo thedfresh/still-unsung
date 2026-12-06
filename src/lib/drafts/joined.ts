@@ -2,8 +2,10 @@ import type { Change, Edit } from "@/lib/changes/draft-change";
 import { versionKey, type LyricsDoc } from "@/lib/lyrics/draft";
 import { lyricsChanges } from "@/lib/lyrics/draft-changes";
 import { variantName } from "@/lib/lyrics/draft-variants";
+import type { EvidenceChoice } from "@/lib/evidence-choice";
 import type { Choice } from "@/lib/records/edit-types";
-import { numberSegments, type DraftDoc } from "@/lib/shows/draft";
+import { tickLeftOutWording } from "@/lib/data/wording/joined";
+import { chosenEdits, numberSegments, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
 import { liveSets } from "@/lib/shows/draft-moves";
 import type { ShowEditData } from "@/lib/shows/edit-types";
@@ -120,17 +122,46 @@ export function draftVariantsOf(doc: DraftDoc, workId: number | null, versionId:
 }
 
 /**
+ * The edits and evidence of the ticked changes of a show's draft with its lyric parts, or the
+ * reason they cannot be sent. A row's tick that names a ticked new variant must be ticked too:
+ * saved alone, the variant leaves the row's tick without a record the draft can follow.
+ */
+export function chosenJoinedEdits(changes: Change[], keys: ReadonlySet<string>, choice: EvidenceChoice) {
+  const left = changes.find((change) => !keys.has(change.key) && workOfKey(change.key) === null && change.needs.some((need) => workOfKey(need) !== null && keys.has(need)));
+  if (left) return { error: `${left.title}: ${tickLeftOutWording()}` };
+  return chosenEdits(changes, keys, choice);
+}
+
+/**
  * The show's draft after a save, with its lyric parts: a part whose changes saved goes (the page
- * reads the stored work again); a part that did not save stays. Null when a row's tick did not
- * save but the new variant it names did: the draft cannot follow it, so it starts again.
+ * reads the stored work again); a part that did not save stays. A row's tick of a variant that
+ * saved without the tick has nothing to point at, so only that tick leaves the draft; the rest stays.
  */
 export function rebaseLyricParts(next: { base: DraftDoc; work: DraftDoc } | null, before: DraftDoc, changes: Change[], ticked: ReadonlySet<string>): { base: DraftDoc; work: DraftDoc } | null {
   if (!next) return null;
-  const saved = new Set(changes.filter((change) => ticked.has(change.key)).flatMap((change) => workOfKey(change.key) ?? []));
-  const orphan = next.work.sets.some((set) => set.segments.some((row) => (row.lyrics?.ticks ?? []).some((tick) => !!tick.variantRef && saved.has(workOfKey(tick.variantRef) ?? ""))));
-  if (orphan) return null;
-  const kept = Object.fromEntries(Object.entries(before.lyrics ?? {}).filter(([id]) => !saved.has(id)));
-  return { base: next.base, work: withParts(next.work, kept) };
+  const saved = savedWorks(changes, ticked);
+  const orphan = (tick: { variantRef?: string }) => !!tick.variantRef && saved.has(workOfKey(tick.variantRef) ?? "");
+  const dropOrphans = (doc: DraftDoc): DraftDoc => ({
+    ...doc,
+    sets: doc.sets.map((set) => ({
+      ...set,
+      segments: set.segments.map((row) => (row.lyrics?.ticks.some(orphan) ? { ...row, lyrics: { ...row.lyrics, ticks: row.lyrics.ticks.filter((tick) => !orphan(tick)) } } : row)),
+    })),
+  });
+  return { base: dropOrphans(next.base), work: withParts(dropOrphans(next.work), keptParts(before, saved)) };
+}
+
+/** The works whose lyric changes saved. */
+const savedWorks = (changes: Change[], ticked: ReadonlySet<string>): Set<string> => new Set(changes.filter((change) => ticked.has(change.key)).flatMap((change) => workOfKey(change.key) ?? []));
+/** The lyric parts of a draft that did not save. */
+const keptParts = (doc: DraftDoc, saved: ReadonlySet<string>): Record<string, JoinedLyrics> => Object.fromEntries(Object.entries(doc.lyrics ?? {}).filter(([id]) => !saved.has(id)));
+
+/**
+ * The draft that starts again from the stored show, when the show's own rebase cannot follow the
+ * save: the show's changes go, but a lyric part that did not save stays.
+ */
+export function resetKeepingLyricParts(stored: DraftDoc, before: DraftDoc, changes: Change[], ticked: ReadonlySet<string>): { base: DraftDoc; work: DraftDoc } {
+  return { base: stored, work: withParts(stored, keptParts(before, savedWorks(changes, ticked))) };
 }
 
 /** Where a row is, for the lyric page's bar: "set 1, row 2". Null when the draft has no such row. */
