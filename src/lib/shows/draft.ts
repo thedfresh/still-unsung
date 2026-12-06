@@ -8,7 +8,6 @@ import type { DraftPanel } from "@/lib/records/record-panel";
 import type { PanelFields } from "@/lib/records/edit-types";
 import { allLyricRecords, lyricsOfSegment, type SegmentLyricsDraft } from "./draft-lyrics";
 import type { EditAttached, EditChoice, ShowEditData } from "./edit-types";
-import type { JoinedLyrics } from "@/lib/drafts/joined";
 import { evidenceOf, type EvidenceChoice } from "@/lib/evidence-choice";
 
 /**
@@ -111,9 +110,9 @@ export interface DraftDoc {
   panels: Record<string, DraftPanel>;
   /**
    * HSA-373: the lyric page drafts opened from this show's rows, by work ID. Only the working copy
-   * holds them; each part carries its own base. `src/lib/drafts/joined.ts` composes them.
+   * holds them; each part carries its own base. The type is opaque here: `src/lib/drafts/joined.ts` owns the shape and narrows it.
    */
-  lyrics?: Record<string, JoinedLyrics>;
+  lyrics?: Record<string, unknown>;
   /** Counts the new records, so each new key is unique. */
   seq: number;
 }

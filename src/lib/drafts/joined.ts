@@ -46,11 +46,14 @@ function joinedRefs(value: unknown, rename: (ref: string) => string): unknown {
 }
 
 /** The lyric part of a work in the show's draft; none when the lyric page made no draft there. */
-export const lyricsPartOf = (doc: DraftDoc, workId: number): JoinedLyrics | undefined => doc.lyrics?.[String(workId)];
+export const lyricsPartOf = (doc: DraftDoc, workId: number): JoinedLyrics | undefined => partsOf(doc)[String(workId)];
+
+/** The lyric parts of a show's draft. `DraftDoc.lyrics` is opaque to `src/lib/shows/`; this module owns its shape. */
+const partsOf = (doc: DraftDoc): Record<string, JoinedLyrics> => (doc.lyrics ?? {}) as Record<string, JoinedLyrics>;
 
 /** The show's draft with the lyric part of a work set, or taken out when `part` is null. */
 export function withLyricsPart(doc: DraftDoc, workId: number, part: JoinedLyrics | null): DraftDoc {
-  const lyrics = { ...(doc.lyrics ?? {}) };
+  const lyrics = { ...partsOf(doc) };
   if (part) lyrics[String(workId)] = part;
   else delete lyrics[String(workId)];
   return withParts(doc, lyrics);
@@ -93,7 +96,7 @@ const waitsForRows = (change: Change) => change.kind === "removed" && change.edi
  * has carries a problem.
  */
 export function joinedChanges(work: DraftDoc, showChanges: Change[], referenceKinds: Choice[]): Change[] {
-  const lyric = Object.entries(work.lyrics ?? {}).flatMap(([id, part]) => joinedLyricChanges(Number(id), part, referenceKinds));
+  const lyric = Object.entries(partsOf(work)).flatMap(([id, part]) => joinedLyricChanges(Number(id), part, referenceKinds));
   const keys = new Set(lyric.map((change) => change.key));
   const show = showChanges.map((change) => (!change.error && change.needs.some((need) => workOfKey(need) !== null && !keys.has(need)) ? { ...change, error: LYRIC_RECORD_GONE } : change));
   return [...lyric.filter((change) => !waitsForRows(change)), ...show, ...lyric.filter(waitsForRows)];
@@ -154,7 +157,7 @@ export function rebaseLyricParts(next: { base: DraftDoc; work: DraftDoc } | null
 /** The works whose lyric changes saved. */
 const savedWorks = (changes: Change[], ticked: ReadonlySet<string>): Set<string> => new Set(changes.filter((change) => ticked.has(change.key)).flatMap((change) => workOfKey(change.key) ?? []));
 /** The lyric parts of a draft that did not save. */
-const keptParts = (doc: DraftDoc, saved: ReadonlySet<string>): Record<string, JoinedLyrics> => Object.fromEntries(Object.entries(doc.lyrics ?? {}).filter(([id]) => !saved.has(id)));
+const keptParts = (doc: DraftDoc, saved: ReadonlySet<string>): Record<string, JoinedLyrics> => Object.fromEntries(Object.entries(partsOf(doc)).filter(([id]) => !saved.has(id)));
 
 /**
  * The draft that starts again from the stored show, when the show's own rebase cannot follow the
