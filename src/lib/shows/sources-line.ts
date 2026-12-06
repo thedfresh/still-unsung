@@ -6,12 +6,12 @@
  * Pure: no database, no React.
  */
 import type { PublicCitationKind } from "@/lib/data/public/show-types";
-import { contributorCredit } from "@/lib/data/wording";
+import { contributorCredit, recordingTypeName } from "@/lib/data/wording";
 
 /** The words for one citation's kind of evidence. */
 export function evidenceLabel(citation: PublicCitationKind): string {
   if (citation.recordingType !== null) {
-    const recording = citation.recordingType ? `${citation.recordingType} recording` : "recording";
+    const recording = citation.recordingType ? recordingTypeName(citation.recordingType) : "recording";
     return citation.hasContributor ? `${recording}, listened` : recording;
   }
   if (citation.sourceKind !== null) return citation.sourceKind || "source";

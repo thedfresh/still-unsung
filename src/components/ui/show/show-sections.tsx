@@ -4,7 +4,7 @@ import { PublicText } from "@/components/ui/public-text";
 import { SectionHeading } from "@/components/ui/section-heading";
 import type { PublicLineupLine, PublicRecording } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
-import { OUTSIDE_LINK_NOTE, SHOW_SECTION_TITLES, lineupRole, quotedWords, recordingTypeName } from "@/lib/data/wording";
+import { OUTSIDE_LINK_NOTE, SHOW_SECTION_TITLES, certaintyWords, performerRole, quotedWords, recordingTypeName } from "@/lib/data/wording";
 import { type StageTalkEntry } from "@/lib/shows/setlist";
 import type { RecordingSources } from "@/lib/shows/sources";
 import { CARD_HEADING, HEADING, TITLE_LINK } from "@/components/ui/styles";
@@ -13,7 +13,7 @@ import { SourceMarks } from "./source-marks";
 
 /**
  * Stage talk and interview segments (round 3): each a quote in the sans, with a band-coloured rule
- * on its left. A plain lead line names the songs beside it ("Between A and B:") and the interview.
+ * on its left. A plain lead line names the songs beside it ("Between A and B"), then the interview in italics; the colon stays when there is no interview.
  * A talk shows its words as heard when they are public, in curly quotes, else its summary. Both go
  * through the shared text renderer, so a link in them is a link. The "talk" mark in the setlist
  * links to its entry.
@@ -27,8 +27,13 @@ export function StageTalk({ entries }: { entries: StageTalkEntry[] }) {
         {entries.map((entry) => (
           <li key={entry.id} id={`talk-${entry.number}`} className="border-l-3 border-band-bar py-0.5 pl-4">
             <p className="text-small font-semibold text-body">
-              {entry.lead}
-              {entry.interview && <span className="font-normal"> · {entry.interview}</span>}
+              {entry.interview ? entry.lead.replace(/:$/, "") : entry.lead}
+              {entry.interview && (
+                <span className="font-normal">
+                  {" "}
+                  · <em>{entry.interview}</em>
+                </span>
+              )}
             </p>
             {entry.text && (
               <blockquote className={`mt-1.5 text-lead text-ink ${entry.isWords ? "whitespace-pre-line" : ""}`.trim()}>
@@ -77,9 +82,11 @@ function LineupName({ line }: { line: PublicLineupLine }) {
   );
 }
 
-/** One line per person: the name, then the instruments and the part ("guest (possible)"). */
+/** One line per person: the name, then the instruments and the part ("guest, possible"). */
 function LineupLine({ line, notes }: { line: PublicLineupLine; notes: number[] }) {
-  const facts = [line.instruments.join(", "), lineupRole(line.role, line.certainty) ?? ""].filter((fact) => fact !== "");
+  // A sure member needs no part word; every other part is named.
+  const sureMember = line.role === "member" && certaintyWords(line.certainty) === null;
+  const facts = [line.instruments.join(", "), sureMember ? "" : performerRole(line.role, line.certainty)].filter((fact) => fact !== "");
   return (
     <li className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line py-1.5 first:border-t-0 first:pt-0">
       <span>
@@ -114,7 +121,7 @@ function TypeBadge({ type }: { type: string | null }) {
   if (!type) return <span className="text-small font-semibold text-ink">Recording</span>;
   return (
     <span>
-      <span aria-hidden="true" className="rounded-full bg-sand px-2 py-1 text-label font-bold tracking-wide text-ink">
+      <span aria-hidden="true" className="rounded-full bg-sand px-2 py-1 text-label font-bold uppercase tracking-wide text-ink">
         {type}
       </span>
       <span className="sr-only">{recordingTypeName(type)}</span>

@@ -68,13 +68,13 @@ export function CompactView({
         </section>
         <PerformanceNotesSection notes={buildPerformanceNotes(show.sets, show.lineup)} />
       </div>
-      <div data-show-cards className="flex min-w-0 flex-col gap-4 lg:[grid-area:1/2/3/3]">
+      <aside aria-label="About this show" data-show-cards className="flex min-w-0 flex-col gap-4 lg:[grid-area:1/2/3/3]">
         <StatsCard stats={stats} />
         <Recordings recordings={show.recordings} card />
         <Lineup lineup={show.lineup} fromBand={show.lineupFromBand} card />
         <SourcesCard citations={show.citations} href={sourcesHref} />
         <CiteBlock facts={cite} />
-      </div>
+      </aside>
       <div className="flex min-w-0 flex-col gap-10 lg:[grid-area:2/1]">
         <ShowNotes notes={show.notes} sets={setlist.sets} />
         <StageTalk entries={setlist.talk} />

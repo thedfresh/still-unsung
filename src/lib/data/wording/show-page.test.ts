@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lineupRole, quotedWords, recordingTypeName } from "./show-page";
+import { performerRole, quotedWords, recordingTypeName } from "./show-page";
 
 describe("the Compact view's card words", () => {
   it("names a recording type in full for a screen reader, and words an unknown type plainly", () => {
@@ -9,12 +9,12 @@ describe("the Compact view's card words", () => {
     expect(recordingTypeName("DAT")).toBe("DAT recording");
   });
 
-  it("gives a lineup line its part: nothing for a sure member, the doubt in brackets", () => {
-    expect(lineupRole("member", "CONFIRMED")).toBeNull();
-    expect(lineupRole("guest", "POSSIBLE")).toBe("guest (possible)");
-    expect(lineupRole("guest", "CONFIRMED")).toBe("guest");
-    expect(lineupRole("member", "PROBABLE")).toBe("member (probable)");
-    expect(lineupRole("absent", "CONFIRMED")).toBe("absent");
+  it("gives a person's part in one wording: the doubt after a comma", () => {
+    expect(performerRole("member", "CONFIRMED")).toBe("member");
+    expect(performerRole("guest", "POSSIBLE")).toBe("guest, possible");
+    expect(performerRole("guest", "CONFIRMED")).toBe("guest");
+    expect(performerRole("member", "PROBABLE")).toBe("member, probable");
+    expect(performerRole("absent", "CONFIRMED")).toBe("absent");
   });
 
   it("puts words as heard in curly quotes once", () => {
