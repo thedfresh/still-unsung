@@ -218,6 +218,7 @@ async function createPerson(ctx: Ctx, key: string, name: string): Promise<number
   const entity = await ctx.db.entity.create({ data: { kind: "PERSON" satisfies EntityKind } });
   ctx.personKeys.add(key);
   await ctx.db.person.create({ data: { id: entity.id, key, name } });
+  if (ctx.personByName.has(normalizeName(name))) ctx.ambiguousNames.add(normalizeName(name));
   ctx.personByName.set(normalizeName(name), entity.id);
   return entity.id;
 }
@@ -231,6 +232,8 @@ export async function seedFixedPeople(ctx: Ctx): Promise<void> {
   // The two stand-in people are not old rows, so no name lookup may merge into them by accident.
   ctx.personByName.delete(normalizeName("The curator"));
   ctx.personByName.delete(normalizeName("Claude"));
+  ctx.ambiguousNames.delete(normalizeName("The curator"));
+  ctx.ambiguousNames.delete(normalizeName("Claude"));
 }
 
 /** The curator (ADMIN) and the agent (AGENT). Emails come from the settings only (item 89). */

@@ -235,8 +235,8 @@ export async function readLyricsFile(file: string | null): Promise<LyricsFile | 
 export interface LyricsLookup {
   /** The work with this legacy ID ("songs:123"), or undefined. */
   work(legacyId: string): number | undefined;
-  /** The person with this name, or undefined. Never makes a person. */
-  person(name: string): number | undefined;
+  /** The person with this name, "ambiguous" when several people hold it, or undefined. Never makes a person. */
+  person(name: string): number | "ambiguous" | undefined;
   /** The credit role with this name, or undefined. */
   creditRole(name: string): number | undefined;
   /** True when a source already holds this key or Zotero key. */
@@ -265,7 +265,9 @@ export function lyricsLookupProblems(file: LyricsFile, lookup: LyricsLookup): st
       return;
     }
     work.new.credits.forEach((credit, n) => {
-      if (lookup.person(credit.person) === undefined) problems.push(`${at}.work.new.credits[${n}].person "${credit.person}" is not a person the archive has.`);
+      const person = lookup.person(credit.person);
+      if (person === undefined) problems.push(`${at}.work.new.credits[${n}].person "${credit.person}" is not a person the archive has.`);
+      else if (person === "ambiguous") problems.push(`${at}.work.new.credits[${n}].person "${credit.person}" names several people.`);
       if (lookup.creditRole(credit.role) === undefined) problems.push(`${at}.work.new.credits[${n}].role "${credit.role}" is not a credit role.`);
     });
   });

@@ -21,16 +21,24 @@ export async function importLyrics(ctx: Ctx): Promise<void> {
   }
   const workIds = await worksByLegacyId(ctx);
   const sources = await ctx.db.source.findMany({ select: { key: true, zoteroKey: true } });
+  // Each written name is resolved once: the credits reuse the ID (one report line per spelling).
+  const personIds = new Map<string, number | "ambiguous" | undefined>();
   const problems = lyricsLookupProblems(file, {
     work: (legacyId) => workIds.get(legacyId),
-    person: (name) => knownPerson(ctx, name, "lyrics-file").personId,
+    person: (name) => {
+      if (!personIds.has(name)) {
+        const known = knownPerson(ctx, name, "lyrics-file");
+        personIds.set(name, known.ambiguous ? "ambiguous" : known.personId);
+      }
+      return personIds.get(name);
+    },
     creditRole: (name) => ctx.list.creditRole.get(name),
     sourceTaken: (key, zoteroKey) => sources.some((source) => source.key === key || (zoteroKey !== undefined && source.zoteroKey === zoteroKey)),
   });
   if (problems.length > 0) throw new Error(`IMPORT_LYRICS_FILE does not match the archive:\n- ${problems.join("\n- ")}`);
 
   const sourceIds = await importSources(ctx, file);
-  const workOf = await importWorks(ctx, file, workIds);
+  const workOf = await importWorks(ctx, file, workIds, personIds);
 
   // Passages: a fixed passage for each, on its work.
   const passages = file.works.flatMap((work, w) => work.passages.map((passage, p) => ({ workId: workOf[w], w, p, passage })));
@@ -103,7 +111,7 @@ async function importSources(ctx: Ctx, file: LyricsFile): Promise<Map<string, nu
 }
 
 /** The work of each entry, in file order: the matched one, or a new song work with its credits. */
-async function importWorks(ctx: Ctx, file: LyricsFile, workIds: Map<string, number>): Promise<number[]> {
+async function importWorks(ctx: Ctx, file: LyricsFile, workIds: Map<string, number>, personIds: Map<string, number | "ambiguous" | undefined>): Promise<number[]> {
   const fresh = file.works.flatMap(({ work }, w) => ("new" in work ? [{ w, work: work.new }] : []));
   const freshIds = await bulk(ctx, "WORK", fresh, async (batch) => {
     await ctx.db.work.createMany({
@@ -115,7 +123,7 @@ async function importWorks(ctx: Ctx, file: LyricsFile, workIds: Map<string, numb
   const credits = fresh.flatMap(({ w, work }) =>
     work.credits.map((credit, n) => ({
       workId: madeFor.get(w) as number,
-      personId: knownPerson(ctx, credit.person, fileId("works", w + 1)).personId as number,
+      personId: personIds.get(credit.person) as number,
       roleId: ctx.list.creditRole.get(credit.role) as number,
       position: work.credits.slice(0, n).filter((other) => other.role === credit.role).length,
       legacyId: fileId("works", w + 1, "credits", n + 1),

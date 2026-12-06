@@ -229,6 +229,8 @@ export class Ctx {
   // Old id to new id, one map per kind of old row.
   readonly personByMusician = new Map<number, number | null>();
   readonly personByName = new Map<string, number>();
+  /** Normalized names that more than one person holds. `personByName` keeps one of them. */
+  readonly ambiguousNames = new Set<string>();
   readonly lineupByBandMusician = new Map<number, number>();
   readonly bandByBand = new Map<number, number>();
   /** The place of a venue, and the place's latest name. An unknown venue is its town, with the town's name. */

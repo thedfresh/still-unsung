@@ -138,6 +138,13 @@ describe("the lyrics file against the archive", () => {
     ]);
   });
 
+  it("stops on a person name that several people hold", () => {
+    const file = goodFile();
+    file.works[1].work = { new: { title: "Invented Song", credits: [{ person: "Twin Name", role: "words" }] } };
+    const twin: LyricsLookup = { ...lookup, person: (name) => (name === "Twin Name" ? "ambiguous" : lookup.person(name)) };
+    expect(lyricsLookupProblems(parseLyricsFile(file), twin)).toEqual(['works[1].work.new.credits[0].person "Twin Name" names several people.']);
+  });
+
   it("stops on an unknown person or credit role", () => {
     const file = goodFile();
     file.works[1].work = { new: { title: "Invented Song", credits: [{ person: "Nobody Known", role: "words" }, { person: "Test Author", role: "kazoo" }] } };
