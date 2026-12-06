@@ -2,26 +2,25 @@
 
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DraftDoc } from "@/lib/shows/draft";
-import { liveSets, relocate, removeRows, removeSet, rowKeys, setOfRow, summarizeRemoval, summarizeSet, type Destination, type RemovalSummary } from "@/lib/shows/draft-moves";
-import { rowBefore } from "@/lib/shows/draft-rows";
+import { joinWithAbove, liveSets, relocate, removeRows, removeSet, restoreRows, rowKeys, summarizeSet, type Destination, type RemovalSummary } from "@/lib/shows/draft-moves";
 import { useEditor } from "./editor-context";
 
-/** A delete that waits for the user's yes, because records hang from the rows. */
+/** A set delete that waits for the user's yes, because rows are in the set. */
 export interface Asking extends RemovalSummary {
-  keys: string[];
-  /** The row (or "bar", or a set key) that shows the question. */
-  anchor: string;
-  /** The set to delete, when the question is about a whole set. */
-  setKey: string | null;
+  /** The set to delete. */
+  setKey: string;
 }
 
-/** The delete just made, until the next change of the draft. */
+/** The set delete just made, until the next change of the draft. */
 export interface UndoLine {
   text: string;
   run: () => void;
 }
 
-/** What the rows share: the ticked rows, the delete question, the undo line and a drag in progress. */
+/** The id of the Undo button on a deleted row's strip, by the key of the strip's first row. */
+export const stripUndoId = (key: string) => `undo-${key}`;
+
+/** What the rows share: the ticked rows, the set delete question, the undo line and a drag in progress. */
 export interface RowTools {
   selected: ReadonlySet<string>;
   /** The one row whose details are open, or null. Opening a row closes any other. */
@@ -30,12 +29,18 @@ export interface RowTools {
   /** Tick or untick a row. With `range`, tick every row from the last ticked one to this one. */
   toggle: (key: string, range: boolean) => void;
   clear: () => void;
-  /** Delete rows at once, or ask first when records hang from them. */
-  remove: (keys: string[], anchor: string) => void;
+  /** Delete rows at once (HSA-356). Each deleted row's line becomes a strip with Undo. */
+  remove: (keys: string[]) => void;
+  /** Whether two deleted rows went in the same delete, so they share one strip. */
+  together: (a: string, b: string) => boolean;
+  /** Bring back the rows of a strip. */
+  restore: (keys: string[]) => void;
   /** Delete a set with its rows: at once when it is empty, else after the question. */
   removeSetAsk: (setKey: string) => void;
   asking: Asking | null;
   confirm: () => void;
+  /** Join the asked set with the set above instead of deleting it. */
+  joinInstead: () => void;
   cancel: () => void;
   undo: UndoLine | null;
   /** True while a row is dragged. It reads a ref, so a drag over a row sees it at once. */
@@ -57,11 +62,14 @@ export function useRowTools(): RowTools {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function RowToolsProvider({ children }: { children: ReactNode }) {
-  const { doc, update, focus } = useEditor();
+  const { doc, update, setTypes, focus } = useEditor();
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState<Asking | null>(null);
   const [undone, setUndone] = useState<{ before: DraftDoc; after: DraftDoc; text: string } | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
+  // Which delete each deleted row went in: rows of one delete that sit together share a strip.
+  const [batches, setBatches] = useState<ReadonlyMap<string, number>>(new Map());
+  const batch = useRef(0);
   // The dragged row is a ref, not state: a render in the drag start event would cancel the drag.
   const drag = useRef<string | null>(null);
   const last = useRef<string | null>(null);
@@ -69,19 +77,6 @@ export function RowToolsProvider({ children }: { children: ReactNode }) {
   // Only rows still in the list count as ticked.
   const live = useMemo(() => new Set(rowKeys(doc)), [doc]);
   const selected = useMemo(() => new Set([...ticked].filter((key) => live.has(key))), [ticked, live]);
-
-  function perform(keys: string[]) {
-    const summary = summarizeRemoval(doc, keys);
-    const after = removeRows(doc, keys);
-    if (after === doc) return;
-    const first = keys.find((key) => live.has(key));
-    const set = first ? setOfRow(doc, first) : undefined;
-    if (first && set) focus.request(rowBefore(doc, set.key, first));
-    setUndone({ before: doc, after, text: `Deleted ${plural(summary.rows, "row", "rows")}${summary.attached.length > 0 ? ` and ${summary.attached.join(", ")}` : ""}.` });
-    setAsking(null);
-    setTicked(new Set());
-    update(() => after);
-  }
 
   function performSet(setKey: string) {
     const summary = summarizeSet(doc, setKey);
@@ -102,7 +97,7 @@ export function RowToolsProvider({ children }: { children: ReactNode }) {
     removeSetAsk: (setKey) => {
       const summary = summarizeSet(doc, setKey);
       if (summary.rows === 0) performSet(setKey);
-      else setAsking({ ...summary, keys: [], anchor: setKey, setKey });
+      else setAsking({ ...summary, setKey });
     },
     toggle: (key, range) => {
       const order = rowKeys(doc);
@@ -118,14 +113,33 @@ export function RowToolsProvider({ children }: { children: ReactNode }) {
       last.current = key;
     },
     clear: () => setTicked(new Set()),
-    remove: (keys, anchor) => {
-      const summary = summarizeRemoval(doc, keys);
-      if (summary.rows === 0) return;
-      if (summary.attached.length > 0) setAsking({ ...summary, keys, anchor, setKey: null });
-      else perform(keys);
+    remove: (keys) => {
+      const gone = keys.filter((key) => live.has(key));
+      const after = removeRows(doc, gone);
+      if (after === doc) return;
+      batch.current += 1;
+      const id = batch.current;
+      setBatches((now) => new Map([...now, ...gone.map((key): [string, number] => [key, id])]));
+      setTicked(new Set());
+      update(() => after);
+      // The focus goes to the Undo of the first strip: the delete button it was on has gone.
+      const first = rowKeys(doc).find((key) => gone.includes(key));
+      if (first) requestAnimationFrame(() => document.getElementById(stripUndoId(first))?.focus());
+    },
+    together: (a, b) => batches.has(a) && batches.get(a) === batches.get(b),
+    restore: (keys) => {
+      update((d) => restoreRows(d, keys));
+      // The strip and its Undo button go: the focus goes to the first row that came back.
+      if (keys[0]) focus.request(keys[0]);
     },
     asking,
-    confirm: () => asking && (asking.setKey === null ? perform(asking.keys) : performSet(asking.setKey)),
+    confirm: () => asking && performSet(asking.setKey),
+    joinInstead: () => {
+      if (!asking) return;
+      const setKey = asking.setKey;
+      setAsking(null);
+      update((d) => joinWithAbove(d, setKey, setTypes));
+    },
     cancel: () => setAsking(null),
     undo: undone && undone.after === doc ? { text: undone.text, run: () => update(() => undone.before) } : null,
     dragging: () => drag.current !== null,

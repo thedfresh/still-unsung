@@ -5,11 +5,16 @@ import { buildChanges } from "./draft-changes";
 import {
   breakBefore,
   canJoinAbove,
+  deletedRuns,
   joinWithAbove,
   liveSets,
+  moveToNewSet,
   relocate,
   removeRows,
+  removeSet,
   restoreRow,
+  restoreRows,
+  rowKeys,
   stepRow,
   stepRows,
 } from "./draft-moves";
@@ -113,6 +118,89 @@ describe("joining and deleting sets", () => {
     const removal = changes.find((c) => c.key === "set-21");
     expect(removal).toMatchObject({ kind: "removed", edits: [{ op: "delete", type: "Set", id: 21, rev: 1 }], needs: ["seg-33", "seg-34"] });
     expect(changes.at(-1)?.key).toBe("set-21");
+  });
+});
+
+describe("deleting rows at once, with a strip and Undo (HSA-356)", () => {
+  const attached: EditAttached[] = [
+    { type: "LineupEntry", id: 90, rev: 1 },
+    { type: "NoteAttachment", id: 91 },
+    { type: "Citation", id: 92, rev: 1 },
+    { type: "Citation", id: 93, rev: 1 },
+    { type: "Citation", id: 94, rev: 1 },
+    { type: "VocalEntry", id: 95, rev: 1 },
+  ];
+  const each = () => false;
+
+  it("deletes a row with records attached in place; its strip names its number, its title and what went", () => {
+    const gone = removeRows(doc(attached), ["seg-31"]);
+    expect(keysOf(gone, 0)).toEqual(["seg-30", "seg-31", "seg-32"]);
+    const strips = deletedRuns(gone.sets[0], each);
+    expect([...strips.keys()]).toEqual(["seg-31"]);
+    expect(strips.get("seg-31")).toEqual({
+      rows: 1,
+      items: [{ key: "seg-31", number: "31", title: "Unknown song" }],
+      attached: ["1 vocal entry", "1 lineup entry", "3 citations", "1 note"],
+    });
+    // The review still lists the deleted row with what goes with it, in one delete.
+    const removal = buildChanges(doc(attached), gone, setTypes).find((c) => c.key === "seg-31");
+    expect(removal).toMatchObject({ kind: "removed", edits: [{ op: "delete", type: "Segment", id: 31, withParts: true }] });
+    expect(removal?.lines.find((l) => l.field === "Also deleted")?.before).toBe("1 vocal entry, 1 lineup entry, 3 citations, 1 note");
+  });
+
+  it("Undo puts the row back where it was, with everything that hung from it", () => {
+    const before = doc(attached);
+    const moved = relocate(removeRows(before, ["seg-31"]), ["seg-32"], { setKey: "set-20", at: { kind: "before", key: "seg-30" } });
+    const back = restoreRows(moved, ["seg-31"]);
+    expect(keysOf(back, 0)).toEqual(["seg-32", "seg-30", "seg-31"]);
+    expect({ ...back.sets[0].segments[2], removed: undefined }).toEqual(before.sets[0].segments[1]);
+    expect(buildChanges(before, restoreRows(removeRows(before, ["seg-31"]), ["seg-31"]), setTypes)).toEqual([]);
+  });
+
+  it("rows deleted together that sit next to each other share one strip; other deleted rows have their own", () => {
+    const gone = removeRows(doc(attached), ["seg-30", "seg-31"]);
+    const one = deletedRuns(gone.sets[0], () => true);
+    expect([...one.keys()]).toEqual(["seg-30"]);
+    expect(one.get("seg-30")?.items.map((i) => `${i.number} · ${i.title}`)).toEqual(["30 · Unknown song", "31 · Unknown song"]);
+    expect(deletedRuns(gone.sets[0], each).size).toBe(2);
+    // A live row between two deleted rows splits the strip.
+    const apart = deletedRuns(removeRows(doc(), ["seg-30", "seg-32"]).sets[0], () => true);
+    expect([...apart.keys()]).toEqual(["seg-30", "seg-32"]);
+    expect(apart.get("seg-32")?.items[0].number).toBe("32");
+  });
+
+  it("a strip names a stored row by its saved number, and a new row by its title only", () => {
+    // Rows 1 and 3 deleted one by one: each keeps the number the saved show gives it, not the one it would take back.
+    const apart = deletedRuns(removeRows(doc(), ["seg-30", "seg-32"]).sets[0], each);
+    expect(apart.get("seg-30")?.items[0].number).toBe("30");
+    expect(apart.get("seg-32")?.items[0].number).toBe("32");
+    const blank = doc().sets[0].segments[0].values;
+    const withNew = addSegment(doc(), "set-20", { kind: "end" }, blank, null);
+    const newKey = withNew.sets[0].segments.at(-1)!.key;
+    expect(deletedRuns(removeRows(withNew, [newKey]).sets[0], each).get(newKey)?.items[0].number).toBe("");
+  });
+
+  it("Undo of the first and of the last row leaves the draft as it was", () => {
+    for (const key of ["seg-30", "seg-32"]) {
+      const before = doc();
+      const back = restoreRows(removeRows(before, [key]), [key]);
+      expect(keysOf(back, 0)).toEqual(keysOf(before, 0));
+      expect(buildChanges(before, back, setTypes)).toEqual([]);
+    }
+  });
+
+  it("a new row stays in place as deleted, saves nothing, and comes back with Undo; a new set of new rows just goes", () => {
+    const blank = doc().sets[0].segments[0].values;
+    const withNew = addSegment(doc(), "set-20", { kind: "end" }, blank, null);
+    const newKey = withNew.sets[0].segments.at(-1)!.key;
+    const gone = removeRows(withNew, [newKey]);
+    expect(keysOf(gone, 0)).toEqual(["seg-30", "seg-31", "seg-32", newKey]);
+    expect(buildChanges(doc(), gone, setTypes)).toEqual([]);
+    expect(deletedRuns(gone.sets[0], each).get(newKey)).toMatchObject({ rows: 1, attached: [] });
+    expect(rowKeys(restoreRows(gone, [newKey]))).toEqual(rowKeys(withNew));
+    expect(buildChanges(doc(), restoreRows(gone, [newKey]), setTypes)).toEqual(buildChanges(doc(), withNew, setTypes));
+    const newSet = moveToNewSet(withNew, [newKey], 1);
+    expect(removeSet(newSet, newSet.sets[2].key).sets).toHaveLength(2);
   });
 });
 

@@ -1004,22 +1004,28 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   rows to a place in any set (a set is a flat list, item 148; `src/lib/shows/flat-sets.test.ts`
   keeps the editor free of container code); `stepRow` and `stepRows` move one place
   and cross into the next or the previous set past the first or last row; `breakBefore` makes a
-  new set and moves the rows after the break into it; `removeRows` and `restoreRow` delete and
+  new set and moves the rows after the break into it; `removeRows` and `restoreRows` delete and
   bring back. Alt+↑ and Alt+↓ in the title field step the row. Drag uses the native browser drag
   on the handle: a drop on the top half of a row goes before it, on the bottom half after it, on
   a set's blank area at its end. A ticked row drags with every ticked row. Ticking is state in
   `RowToolsProvider` (`row-tools.tsx`); Shift-click ticks the range in reading order. The bar for
   ticked rows (`row-bars.tsx`) offers Up, Down, Move to, Delete and Clear. A row that moves to
   another set changes its `setId` (and its place) in its change; the sort keys of the new set
-  come from the same code as for any move. **Delete:** a new row goes at once. A stored row is
-  marked `removed` and shows as one line with Restore until the draft saves. A delete of rows with nothing attached takes effect at once, with an Undo line that restores
-  the whole draft as it was (valid until the next change). A delete of rows with records attached
-  asks first and lists them. `getShowEditData` reads what hangs from each segment
+  come from the same code as for any move. **Delete** (HSA-356): a row delete never asks. The
+  row, new or stored, is marked `removed` at once and stays in its place. Its line becomes a
+  one-line strip (`DeletedStrip`, `row-bars.tsx`): "Deleted: 14 · title, with 1 note, 3 citations
+  · Undo". `deletedRuns` builds the strips; ticked rows deleted together that sit next to each
+  other share one strip with "Undo all". `restoreRows` brings the rows back with everything that
+  hung from them. The strip stays until the draft saves or is discarded; the save skips a removed
+  new row. A set delete still asks first, lists what goes, and offers "Join with the set above
+  instead" when a set is above. Undo after a set delete restores the whole draft as it was
+  (valid until the next change). `getShowEditData` reads what hangs from each segment
   with `collectParts` of the compound-actions module (lyrics entries and variants, vocal entries,
   lineup entries, citations, notes). The change for a deleted row is one delete with `withParts: true`:
   the shared save walks the same parts and writes all of it in one changeset. A note that no other
   record uses goes too. A row's lyrics move and delete with the
-  row. (test: `src/lib/shows/draft-moves.test.ts`, `tests/db/row-moves.test.ts`)
+  row. (test: `src/lib/shows/draft-moves.test.ts`, `tests/db/row-moves.test.ts`,
+  `tests/e2e/admin-show-row-delete.spec.ts`)
 - **Old-site data in the editor** (HSA-261). `getShowEditData` reads `Show.legacyData` and
   `legacyParts` (`src/lib/shows/legacy-view.ts`) turns it into labelled parts: contributor
   credits, the raw entries, old private notes, the original billing text and the etree show ID.

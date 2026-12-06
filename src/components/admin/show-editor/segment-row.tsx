@@ -11,7 +11,6 @@ import { RecordCite } from "./cite";
 import { BUTTON, markClass, MarkWord, ROW_CONTROL, useEditor } from "./editor-context";
 import { RowLead, RowTail } from "./row-controls";
 import { CiteCount, RowChips } from "./row-chips";
-import { DeleteConfirm } from "./row-bars";
 import { useRowTools } from "./row-tools";
 import { SegmentDetails } from "./segment-details";
 import { newWorkButtonId, TitleField } from "./title-field";
@@ -142,7 +141,6 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
             <span aria-hidden="true">{editing ? "▾" : "▸"}</span>
           </button>
         </div>
-        <DeleteConfirm anchor={segment.key} />
         {citing ? <RecordCite recordKey={segment.key} name={name} aspects={CITED_FACTS.segment} onClose={closeCite} /> : null}
         {rowState(segment) === "unresolved" ? <NotInCatalogue setKey={setKey} segment={segment} name={name} /> : null}
         {editing ? <SegmentDetails setKey={setKey} segment={segment} name={name} chips={chips} onClose={() => tools.openRow(null)} /> : null}

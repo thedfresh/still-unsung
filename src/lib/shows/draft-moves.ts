@@ -1,5 +1,6 @@
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { newKey, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
+import { titleText } from "./setlist-row";
 import { liveRows, segmentSpots } from "./draft-ops";
 import type { Placement } from "./edit-edits";
 import type { EditAttached, EditChoice } from "./edit-types";
@@ -11,8 +12,8 @@ export { nextSetTypeId };
 /**
  * What the setlist rows do to the draft when they move, split, are deleted or come back: each
  * function takes the working copy and returns a new one. Pure functions: no database, no React.
- * A set is a flat list (item 148). A deleted stored row stays in the list, marked `removed`, until
- * the draft saves.
+ * A set is a flat list (item 148). A deleted row stays in the list, marked `removed`, until the
+ * draft saves.
  */
 
 const live = (segment: DraftSegment) => !segment.removed;
@@ -190,8 +191,8 @@ export const summarizeSet = (doc: DraftDoc, setKey: string): RemovalSummary => s
 export function removeSet(doc: DraftDoc, setKey: string): DraftDoc {
   if (!doc.sets.some((s) => s.key === setKey && !s.removed)) return doc;
   const emptied = removeRows(doc, setRowKeys(doc, setKey));
-  // A new set with nothing left in it just goes.
-  const sets = emptied.sets.flatMap((s) => (s.key !== setKey ? [s] : s.id === null && s.segments.length === 0 ? [] : [{ ...s, removed: true }]));
+  // A new set with no stored row in it just goes, with its new rows.
+  const sets = emptied.sets.flatMap((s) => (s.key !== setKey ? [s] : s.id === null && s.segments.every((r) => r.id === null) ? [] : [{ ...s, removed: true }]));
   return { ...emptied, sets };
 }
 
@@ -254,29 +255,68 @@ export function describeAttached(attached: EditAttached[]): string[] {
   return words.flatMap((w, i) => (i === instruments ? [] : i === entries ? [`${w} with ${words[instruments]}`] : [w]));
 }
 
-/** The rows a delete of these rows removes, with the records that hang from them. */
-export function summarizeRemoval(doc: DraftDoc, keys: Iterable<string>): RemovalSummary {
-  const rows = headsOf(doc, keys).map(({ segment }) => segment);
-  return { rows: rows.length, attached: describeAttached(rows.flatMap((r) => (r.id === null ? [] : (r.attached ?? [])))) };
-}
+/** How many rows and what hangs from them. Only a stored row has records attached. */
+const summarizeRows = (rows: DraftSegment[]): RemovalSummary => ({ rows: rows.length, attached: describeAttached(rows.flatMap((r) => (r.id === null ? [] : (r.attached ?? [])))) });
 
-/** Delete rows. A new row goes. A stored row is marked removed until the save. */
+/** The rows a delete of these rows removes, with the records that hang from them. */
+export const summarizeRemoval = (doc: DraftDoc, keys: Iterable<string>): RemovalSummary => summarizeRows(headsOf(doc, keys).map(({ segment }) => segment));
+
+/**
+ * Delete rows (HSA-356). Every row, new or stored, is marked removed and stays in its place, so
+ * its line can say what went and bring it back. The save skips a removed new row. A removed
+ * stored row saves as one delete that takes what hangs from it.
+ */
 export function removeRows(doc: DraftDoc, keys: Iterable<string>): DraftDoc {
   const heads = headsOf(doc, keys);
   if (heads.length === 0) return doc;
   const gone = new Set(heads.map(({ segment }) => segment.key));
-  return {
-    ...doc,
-    sets: doc.sets.map((set) => ({
-      ...set,
-      segments: set.segments.filter((s) => !(gone.has(s.key) && s.id === null)).map((s) => (gone.has(s.key) ? { ...s, removed: true } : s)),
-    })),
-  };
+  return { ...doc, sets: doc.sets.map((set) => ({ ...set, segments: set.segments.map((s) => (gone.has(s.key) ? { ...s, removed: true } : s)) })) };
+}
+
+/** Bring back deleted rows in their places, with everything that hung from them. */
+export function restoreRows(doc: DraftDoc, keys: Iterable<string>): DraftDoc {
+  const back = new Set(keys);
+  if (!doc.sets.some((set) => set.segments.some((s) => back.has(s.key) && s.removed))) return doc;
+  return { ...doc, sets: doc.sets.map((set) => ({ ...set, segments: set.segments.map((r) => (back.has(r.key) && r.removed ? { ...r, removed: false } : r)) })) };
 }
 
 /** Bring back a deleted row. */
-export function restoreRow(doc: DraftDoc, key: string): DraftDoc {
-  const set = setOfRow(doc, key);
-  if (!set) return doc;
-  return { ...doc, sets: doc.sets.map((s) => (s.key === set.key ? { ...s, segments: s.segments.map((r) => (r.key === key ? { ...r, removed: false } : r)) } : s)) };
+export const restoreRow = (doc: DraftDoc, key: string): DraftDoc => restoreRows(doc, [key]);
+
+/** One deleted row, as its strip names it: its saved number ("" for a new row) and its title. */
+export interface DeletedRow {
+  key: string;
+  number: string;
+  title: string;
+}
+
+/** Deleted rows that show as one strip, with what went with them. */
+export interface DeletedRun extends RemovalSummary {
+  items: DeletedRow[];
+}
+
+/**
+ * The deleted rows of a set as strips (HSA-356), by the key of each strip's first row. Deleted rows
+ * next to each other that `together` says went in one delete form one strip. Any other deleted row
+ * has its own. A stored row shows its number in the saved show (`savedNumber`), the one the editor knows it by. A new row has no number. A row with no
+ * title reads "a blank row".
+ */
+export function deletedRuns(set: DraftSet, together: (a: string, b: string) => boolean): Map<string, DeletedRun> {
+  const runs: DraftSegment[][] = [];
+  let run: DraftSegment[] = [];
+  for (const segment of set.segments) {
+    const joins = !!segment.removed && run.length > 0 && together(run[run.length - 1].key, segment.key);
+    if (!joins && run.length > 0) {
+      runs.push(run);
+      run = [];
+    }
+    if (segment.removed) run.push(segment);
+  }
+  if (run.length > 0) runs.push(run);
+  const out = new Map<string, DeletedRun>();
+  for (const rows of runs) {
+    const items = rows.map((r) => ({ key: r.key, number: r.id === null ? "" : (r.savedNumber ?? ""), title: titleText(r).trim() || "a blank row" }));
+    out.set(rows[0].key, { ...summarizeRows(rows), items });
+  }
+  return out;
 }
