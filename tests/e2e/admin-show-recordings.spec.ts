@@ -55,9 +55,14 @@ test.describe("the recordings of the show editor (HSA-360)", () => {
     await section.getByRole("textbox", { name: `Length of ${plain}, in minutes` }).fill("95");
     await section.getByRole("checkbox", { name: "Featured" }).check();
     await section.getByRole("textbox", { name: `Featured text of ${plain}` }).fill("The clearest tape.");
-    await section.getByRole("button", { name: `Add an outside ID of ${plain}` }).click();
-    await section.getByRole("combobox", { name: `System of outside ID 1 of ${plain}` }).selectOption({ label: s.system });
-    await section.getByRole("textbox", { name: `Value of outside ID 1 of ${plain}` }).fill(`tape-${s.tag}`);
+    await section.getByRole("button", { name: `More for ${plain}` }).click();
+    await section.getByRole("menuitem", { name: "Notes, mentions and changes" }).click();
+    const recPanel = section.getByRole("region", { name: `Notes, mentions and changes of ${plain}` });
+    await recPanel.getByRole("button", { name: `Add an outside ID of ${plain}` }).click();
+    await recPanel.getByRole("combobox", { name: `System of outside ID 1 of ${plain}` }).selectOption({ label: s.system });
+    await recPanel.getByRole("textbox", { name: `Value of outside ID 1 of ${plain}` }).fill(`tape-${s.tag}`);
+    await recPanel.getByRole("button", { name: `Close the notes, mentions and changes of ${plain}` }).click();
+    await expect(section.getByRole("button", { name: `More for ${plain}` })).toBeFocused();
 
     // A new recording: its type and length; it has no panel until it saves.
     await section.getByRole("button", { name: "+ Add a recording" }).click();

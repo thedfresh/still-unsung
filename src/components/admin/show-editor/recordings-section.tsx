@@ -3,8 +3,10 @@
 import { useId, useState } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { CheckField } from "@/components/admin/record-editor/controls";
+import { EntryMenu } from "@/components/admin/record-panel/entry-menu";
 import { Choices } from "@/components/admin/ui/choice-select";
 import { Line } from "@/components/admin/ui/compact";
+import { IconDelete } from "@/components/admin/ui/icon-delete";
 import { COMPACT_INPUT_CLASS, ERROR_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { addRecording, deleteRefusal, lengthValue, nextRecordingKey, patchRecording, recordingLine, recordingWords, removeRecording, type DraftRecording } from "@/lib/shows/draft-recordings";
 import { BUTTON, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
@@ -19,6 +21,7 @@ function RecordingForm({ recording: r, id }: { recording: DraftRecording; id: st
   const set = (patch: Parameters<typeof patchRecording>[2]) => update((d) => patchRecording(d, r.key, patch));
   const length = lengthValue(r.length);
   const refusal = deleteRefusal(r);
+  const reasonId = `${ids}-reason`;
   return (
     <div id={id} className="flex flex-col gap-2">
       <Choices
@@ -42,17 +45,19 @@ function RecordingForm({ recording: r, id }: { recording: DraftRecording; id: st
       <Line label="Featured text" htmlFor={`${ids}-featured`}>
         <input id={`${ids}-featured`} aria-label={`Featured text of ${name}`} value={r.featuredText} disabled={pending} onChange={(e) => set({ featuredText: e.target.value })} className={`${COMPACT_INPUT_CLASS} w-0 min-w-24 flex-1`} />
       </Line>
-      {/* A stored recording has a record panel: its notes, mentions and outside IDs. A new one gets it once saved. */}
-      {r.id !== null && doc.panels[r.key] ? (
-        <ShowPanel recordKey={r.key} name={name} changesLabel="Changes to this recording" />
-      ) : (
-        <p className={HINT_CLASS}>Save the recording first: its notes, mentions and outside IDs hang from a saved record.</p>
-      )}
-      <RecordFooter name={name} value={{ pageText: r.pageText, publicMark: r.publicMark }} onChange={(patch) => set(patch)} />
-      {refusal ? <p className={HINT_CLASS}>{refusal}</p> : null}
-      <button type="button" disabled={pending || refusal !== null} className={`${BUTTON} self-start`} onClick={() => update((d) => removeRecording(d, r.key))}>
-        Delete {name}
-      </button>
+      {/* A stored recording has a record panel, opened from its ⋯ menu: notes, mentions, outside IDs and changes. A new one gets it once saved. */}
+      {r.id !== null && doc.panels[r.key] ? null : <p className={HINT_CLASS}>Save the recording first: its notes, mentions and outside IDs hang from a saved record.</p>}
+      <span className="flex items-center gap-2">
+        <IconDelete words={`Delete ${name}`} disabled={pending || refusal !== null} reasonId={refusal ? reasonId : undefined} onClick={() => update((d) => removeRecording(d, r.key))} />
+        <span aria-hidden="true" className="text-small">
+          Delete recording
+        </span>
+      </span>
+      {refusal ? (
+        <p id={reasonId} className={HINT_CLASS}>
+          {refusal}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -67,10 +72,29 @@ function RecordingRow({ recording: r, open, onToggle }: { recording: DraftRecord
   const formId = `${r.key}-form`;
   return (
     <li className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-2`}>
-      <button type="button" aria-expanded={open && !r.removed} aria-controls={open ? formId : undefined} disabled={r.removed} className="text-left font-semibold underline-offset-2 hover:underline disabled:no-underline" onClick={onToggle}>
-        {recordingLine(r, sources.filter(Boolean))}
-        <span className="sr-only"> ({name})</span>
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" aria-expanded={open && !r.removed} aria-controls={open ? formId : undefined} disabled={r.removed} className="text-left font-semibold underline-offset-2 hover:underline disabled:no-underline" onClick={onToggle}>
+          {recordingLine(r, sources.filter(Boolean))}
+          <span className="sr-only"> ({name})</span>
+        </button>
+        <span className="ml-auto" />
+        {r.id !== null && !r.removed && doc.panels[r.key] ? (
+          <EntryMenu
+            name={name}
+            disabled={pending}
+            panel={(close) => (
+              <>
+                <ShowPanel recordKey={r.key} name={name} changesLabel="Changes to this recording" />
+                <RecordFooter name={name} value={{ pageText: r.pageText, publicMark: r.publicMark }} onChange={(patch) => update((d) => patchRecording(d, r.key, patch))}>
+                  <button type="button" className="underline" onClick={close}>
+                    Close the notes, mentions and changes of {name}
+                  </button>
+                </RecordFooter>
+              </>
+            )}
+          />
+        ) : null}
+      </div>
       <MarkWord kind={mark} />
       {r.removed ? (
         <button type="button" disabled={pending} className={`${BUTTON} self-start`} onClick={() => update((d) => removeRecording(d, r.key, false))}>
