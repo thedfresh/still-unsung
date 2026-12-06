@@ -133,4 +133,22 @@ test.describe("one draft for a show and the lyric page opened from its row (HSA-
     await expect(page).toHaveURL(new RegExp(`/admin/shows/${seeded.showId}`));
     expect(page.url()).not.toContain("/lyrics");
   });
+
+  test("a carry-in whose keep fails leaves the page's own draft in place and says so", async ({ page }) => {
+    const seeded = await seedSong();
+    const standalone = async () => (await query(`SELECT id FROM drafts WHERE kind = 'lyrics' AND "recordKey" = $1`, [String(seeded.work)])).length;
+    await page.goto(`/admin/works/${seeded.work}/lyrics?declare=1`);
+    await page.getByRole("region", { name: "Variant the new variant" }).getByRole("textbox", { name: "Name" }).fill("Test change");
+    await expect.poll(standalone).toBe(1);
+
+    await page.goto(`/admin/works/${seeded.work}/lyrics?show=${seeded.showId}&row=seg-${seeded.segmentId}`);
+    await expect(page.getByText("This work also has a draft from its lyric page on its own, with 1 change.")).toBeVisible();
+    // Every Server Action call fails, so the show's draft cannot take the change.
+    await page.route("**/admin/works/**", (route) => (route.request().headers()["next-action"] ? route.abort() : route.continue()));
+    await page.getByRole("button", { name: "Carry it into the show's draft" }).click();
+    await expect(page.getByText("The lyric page's own draft could not be changed. Try again.")).toBeVisible();
+    // The page's own draft stays, and the notice still offers the choice.
+    await expect(page.getByRole("button", { name: "Carry it into the show's draft" })).toBeVisible();
+    expect(await standalone()).toBe(1);
+  });
 });
