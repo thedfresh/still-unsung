@@ -5,10 +5,11 @@ import { seedShowList } from "../support/public-show-list-seed";
 
 // The homepage (HSA-387; the hero and the year bars, HSA-390). Each test runs at phone, tablet and desktop widths (the projects in
 // playwright.config.ts); `checkPage` adds 1440 px and 390 px. Other tests write shows too, so a
-// test reads only its own invented names. No browser test creates a show through a saved change,
-// so Recently added has no show here.
+// test reads only its own invented names. Shows seeded straight into the database are not "added"
+// through a saved change, so Recently added never lists this test's shows (another test's new
+// show, HSA-347, may be listed there).
 test.describe("the homepage", () => {
-  test("the wordmark, one search box and the photo with alt text; On this day lists today's show; no Recently added", async ({ page }) => {
+  test("the wordmark, one search box and the photo with alt text; On this day lists today's show; seeded shows are not Recently added", async ({ page }) => {
     const fixture = await seedShowList({ on: todayMonthDay() });
     await page.goto("/");
 
@@ -21,7 +22,7 @@ test.describe("the homepage", () => {
     const today = page.getByRole("region", { name: /^On this day: / });
     await expect(today.getByRole("link", { name: new RegExp(`^${fixture.year}-${fixture.on}\\b`) })).toHaveAttribute("href", `/shows/${fixture.shows[3]}`);
 
-    await expect(page.getByRole("heading", { name: "Recently added" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Recently added" }).locator(`a[href="/shows/${fixture.shows[3]}"]`)).toHaveCount(0);
 
     const bands = page.getByRole("region", { name: "Browse by band" });
     await expect(bands.getByRole("link")).toHaveCount(6);
