@@ -13,6 +13,7 @@ function line(row: LineupRow, role: PublicLineupLine["role"], instruments?: stri
     id: row.id,
     name: publicName(row.person) ?? "",
     personSlug: isShown(row.person) ? row.person.slug : null,
+    isHunter: isHunterKey(row.person.key),
     instruments: instruments ?? row.instruments.map((item) => item.instrument.displayName),
     role,
     certainty: row.certainty,

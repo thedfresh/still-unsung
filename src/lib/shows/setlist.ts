@@ -3,11 +3,13 @@
  * no React. The rules (the view-level grid, column "Show"):
  *
  * - Each set reads as one running line of songs: ">" for a segue, a comma otherwise.
- * - Every song is there, fragments included. A footnote marker carries what the title cannot:
- *   partial, fragment, cut, gap on the recording, who sang when not Hunter, a guest, a public
- *   note. One text has one footnote, however many songs share it.
- * - Certainty other than "confirmed" shows in words after the title, never only in a footnote.
- * - "To the tune of" shows after the title.
+ * - Every song is there, fragments included: a fragment reads "fragment of X" in its place, an
+ *   aborted song "X, stopped".
+ * - No footnote numbers (HSA-382). Short words after the title say "to the tune of …", "partial"
+ *   and a doubt that it was played ("probable", "possible"). Who sang shows by the title's colour
+ *   (`singersOfItem`) and in the Performance notes (`performance-notes.ts`). Every other note of a
+ *   song (`songNotes`) is in the Complete view, on its row.
+ * - Certainty of the work other than "confirmed" shows in words in the title.
  * - The Show view has no song numbers (HSA-325); the Details view keeps them (`details.ts`).
  * - Talk and interview segments are not songs: the line marks where each fell, and the Stage
  *   talk section names each by the songs beside it and shows the words as heard when they are
@@ -16,7 +18,8 @@
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import { isTalk } from "@/lib/data/setlist/numbers";
-import { certaintyNote, deliveryWords, incompleteNote, interviewNote, talkLead } from "@/lib/data/wording";
+import { PARTIAL_WORD, certaintyNote, certaintyWords, deliveryWords, incompleteNote, interviewNote, talkLead } from "@/lib/data/wording";
+import { singersOfItem, type ItemSingers } from "@/lib/shows/singers";
 
 export interface SetlistItem {
   id: number;
@@ -24,9 +27,14 @@ export interface SetlistItem {
   title: string;
   /** The song page of the work, when the work is public and has a slug (HSA-252). */
   href: string | null;
-  /** Short words after the title, such as "to the tune of …". */
+  /** Short words after the title: "to the tune of …", "partial", "probable". Null with none. */
   aside: string | null;
-  footnotes: number[];
+  /** A fragment or tease (the counting module's mark): it reads "fragment of X" and is not a song. */
+  fragment: boolean;
+  /** An aborted song (the counting module's mark): it reads "X, stopped" and is not a song. */
+  aborted: boolean;
+  /** Who sang the song (`singersOfItem`). No one for a talk item. */
+  singers: ItemSingers;
   /** The number of the Stage talk entry, for a talk item. */
   talkNumber: number | null;
   joinsNext: boolean;
@@ -41,13 +49,6 @@ export interface SetlistSet {
   /** Why the setlist of the set is incomplete, in words; null when nothing is claimed. */
   incomplete: string | null;
   items: SetlistItem[];
-}
-
-export interface Footnote {
-  number: number;
-  /** Plain text, or Markdown for a public note. */
-  text: string;
-  markdown: boolean;
 }
 
 export interface StageTalkEntry {
@@ -65,7 +66,6 @@ export interface StageTalkEntry {
 
 export interface ShowSetlist {
   sets: SetlistSet[];
-  footnotes: Footnote[];
   talk: StageTalkEntry[];
 }
 
@@ -129,12 +129,8 @@ function deliveryNotes(segment: PublicSegment): string[] {
 
 function peopleNotes(segment: PublicSegment): string[] {
   const out: string[] = [];
-  for (const vocal of segment.vocals) {
-    if (!vocal.songLead) continue;
-    out.push(vocal.name ? `Sung by ${vocal.name}.` : "Sung by another singer, who is not named.");
-  }
-  // The work's default singer in the lineup: the vocal entries are silent, so the page names the singer.
-  for (const singer of segment.derivedSingers) out.push(`Sung by ${singer.name}.`);
+  // Who sang is decided once (`singersOfItem`): the lead entries, else the work's default singers.
+  for (const singer of singersOfItem(segment).people) out.push(singer.name ? `Sung by ${singer.name}.` : "Sung by another singer, who is not named.");
   if (segment.deliveredBy) {
     const verb = (deliveryWords(segment.delivery) ?? "performed") === "sung" ? "Sung" : "Performed";
     out.push(`${verb} by ${segment.deliveredBy}${certaintyNote(segment.deliveredByCertainty)}.`);
@@ -160,23 +156,18 @@ export function songNotes(segment: PublicSegment): string[] {
   return [...out, ...peopleNotes(segment)];
 }
 
-class FootnoteList {
-  readonly list: Footnote[] = [];
-  private readonly byText = new Map<string, number>();
-
-  number(text: string, markdown: boolean): number {
-    const key = `${markdown}:${text}`;
-    const known = this.byText.get(key);
-    if (known !== undefined) return known;
-    const number = this.list.length + 1;
-    this.list.push({ number, text, markdown });
-    this.byText.set(key, number);
-    return number;
-  }
+/** The short words after a Compact title: the tune, "partial", and a doubt that it was played. Null with none. */
+export function compactAside(segment: PublicSegment): string | null {
+  // "Not known if it was played" needs a sentence: it stays in the Complete view.
+  const played = segment.playedCertainty === "UNKNOWN" ? null : certaintyWords(segment.playedCertainty);
+  const words = [asideOf(segment), segment.extent === "PARTIAL" ? PARTIAL_WORD : null, played];
+  const present = words.filter((word): word is string => word !== null);
+  return present.length > 0 ? present.join(", ") : null;
 }
 
+const NO_SINGERS: ItemSingers = { people: [], byOther: false };
+
 interface Builder {
-  footnotes: FootnoteList;
   talk: StageTalkEntry[];
   talkWords: Map<number, string>;
   setLabel: string;
@@ -201,28 +192,25 @@ function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
         text: words ?? segment.summary,
         isWords: words !== null,
       });
-      return { id: segment.id, kind: "talk", title: `Talk ${number}`, href: null, aside: null, footnotes: [], talkNumber: number, joinsNext: segment.joinsNext };
+      return { id: segment.id, kind: "talk", title: `Talk ${number}`, href: null, aside: null, fragment: false, aborted: false, singers: NO_SINGERS, talkNumber: number, joinsNext: segment.joinsNext };
     }
-    const footnotes = [
-      ...songNotes(segment).map((text) => b.footnotes.number(text, false)),
-      ...segment.notes.map((note) => b.footnotes.number(note.body, true)),
-    ];
     return {
       id: segment.id,
       kind: "song",
       title: titleOf(segment),
       href: publicHref("Work", segment.workSlug),
-      aside: asideOf(segment),
-      footnotes,
+      aside: compactAside(segment),
+      fragment: segment.counting === "fragment",
+      aborted: segment.counting === "aborted",
+      singers: singersOfItem(segment),
       talkNumber: null,
       joinsNext: segment.joinsNext,
     };
   });
 }
 
-/** The setlist of the Show view, its footnotes and its stage talk, in show order. */
+/** The setlist of the Compact view and its stage talk, in show order. */
 export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, string> = new Map()): ShowSetlist {
-  const footnotes = new FootnoteList();
   const talk: StageTalkEntry[] = [];
   const out = sets.map(
     (set): SetlistSet => ({
@@ -232,8 +220,8 @@ export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, strin
       notes: set.notes,
       lineup: set.lineup,
       incomplete: incompleteNote(set.incompleteReason),
-      items: buildItems(set.segments, { footnotes, talk, talkWords, setLabel: set.label }),
+      items: buildItems(set.segments, { talk, talkWords, setLabel: set.label }),
     }),
   );
-  return { sets: out, footnotes: footnotes.list, talk };
+  return { sets: out, talk };
 }

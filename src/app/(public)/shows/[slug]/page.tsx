@@ -9,6 +9,8 @@ import { AlsoAt } from "@/components/ui/show/also-at";
 import { sameEvent } from "@/lib/data/shows/same-event";
 import { DetailsView } from "@/components/ui/show/details-view";
 import { SetlistView } from "@/components/ui/show/setlist-view";
+import { PerformanceNotesSection } from "@/components/ui/show/performance-notes";
+import { buildPerformanceNotes } from "@/lib/shows/performance-notes";
 import { RecordNotes } from "@/components/ui/record-notes";
 import { Lineup, Recordings, StageTalk } from "@/components/ui/show/show-sections";
 import { ShowNotes, ShowStats } from "@/components/ui/show/show-view-sections";
@@ -110,7 +112,8 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
               </h2>
               <SetlistView setlist={setlist} />
             </section>
-            <ShowNotes notes={show.notes} sets={setlist.sets} footnotes={setlist.footnotes} />
+            <PerformanceNotesSection notes={buildPerformanceNotes(show.sets, show.lineup)} />
+            <ShowNotes notes={show.notes} sets={setlist.sets} />
             <ShowStats stats={stats} />
             <StageTalk entries={setlist.talk} />
           </>

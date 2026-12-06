@@ -52,6 +52,40 @@ test.describe("public show page", () => {
     await expect(page.locator('section[aria-labelledby="setlist"]')).toContainText(/1\.\s*Alpha/);
   });
 
+  test("Compact: a guest-sung title is in the singer colour with '(sung by …)' in its name; no title is underlined until hover or focus; Performance notes name the singer", async ({ page }) => {
+    const fixture = await seedPublicShow();
+    const tag = fixture.slug.split("-").pop();
+    // The seeded works have no song page: give two of them one, so their titles are links.
+    for (const [key, title] of [["alpha", fixture.workTitles.alpha], ["beta", fixture.workTitles.beta]]) {
+      await query(`UPDATE works SET slug = $2 WHERE title = $1`, [title, `test-${key}-${tag}`]);
+    }
+    await page.goto(`/shows/${fixture.slug}`);
+    const setlist = page.locator('section[aria-labelledby="setlist"]');
+    const alpha = setlist.getByRole("link", { name: new RegExp(`^${fixture.workTitles.alpha} \\(sung by ${fixture.people.singer}\\)$`) }).first();
+    await expect(alpha).toBeVisible();
+    const [colour, singerColour] = await alpha.evaluate((node) => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--band-sing)";
+      node.parentElement!.appendChild(probe);
+      const out = [getComputedStyle(node).color, getComputedStyle(probe).color];
+      probe.remove();
+      return out;
+    });
+    expect(colour).toBe(singerColour);
+    const beta = setlist.getByRole("link", { name: fixture.workTitles.beta, exact: true }).first();
+    await expect(beta).not.toHaveAttribute("data-sung-by-other");
+    const titles = setlist.locator('a[href^="/songs/"]');
+    expect(await titles.count()).toBeGreaterThan(1);
+    for (const line of await titles.evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).textDecorationLine))) expect(line).toBe("none");
+    await beta.focus();
+    await expect.poll(() => beta.evaluate((node) => getComputedStyle(node).textDecorationLine)).toBe("underline");
+    const notes = page.locator('section[aria-labelledby="performance-notes"]');
+    await expect(notes.getByRole("listitem").filter({ hasText: fixture.people.singer })).toContainText(`Sang ${fixture.workTitles.alpha}`);
+    await expect(notes.getByRole("listitem").filter({ hasText: fixture.people.songGuest })).toContainText(`Played on ${fixture.workTitles.alpha}`);
+    await expect(page.locator("sup")).toHaveCount(0);
+    await checkPage(page, `/shows/${fixture.slug}`);
+  });
+
   test("the old ?view=details answers one 301 to ?view=complete", async ({ page }) => {
     const fixture = await seedPublicShow();
     const answer = await page.request.get(`/shows/${fixture.slug}?view=details`, { maxRedirects: 0 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { set, song, talk } from "@/lib/shows/test-objects";
+import { set, song, talk, vocal } from "@/lib/shows/test-objects";
 import { buildShowSetlist, songNotes } from "./setlist";
 
 describe("buildShowSetlist", () => {
@@ -9,10 +9,32 @@ describe("buildShowSetlist", () => {
     expect(items.map((item) => item.title)).toEqual(["Maybe (probable)", "Unsure (possible)"]);
   });
 
-  it("shares one footnote between songs with the same note", () => {
-    const setlist = buildShowSetlist([set([song(1, "A", { extent: "PARTIAL" }), song(2, "B", { extent: "PARTIAL" })])]);
-    expect(setlist.footnotes).toHaveLength(1);
-    expect(setlist.sets[0].items.map((item) => item.footnotes)).toEqual([[1], [1]]);
+  it("has no footnote numbers: a song's notes stay off the Compact item (HSA-382)", () => {
+    const noted = song(1, "A", { cutAtStart: true, hasGaps: true, notes: [{ id: 1, body: "A public note" }], vocals: [vocal("Jane Doe")] });
+    const setlist = buildShowSetlist([set([noted, song(2, "B", { extent: "PARTIAL" })])]);
+    expect(Object.keys(setlist)).toEqual(["sets", "talk"]);
+    for (const item of setlist.sets[0].items) expect(Object.keys(item)).not.toContain("footnotes");
+    expect(JSON.stringify(setlist)).not.toContain("A public note");
+  });
+
+  it("keeps partial, probable and the tune as short words after the title; the rest is for the Complete view", () => {
+    const items = buildShowSetlist([
+      set([
+        song(1, "A", { extent: "PARTIAL", playedCertainty: "PROBABLE" }),
+        song(2, "B", { playedCertainty: "UNKNOWN", cutAtEnd: true }),
+        song(3, "C", { tuneFrom: { title: "Old Tune", certainty: "CONFIRMED" } }),
+      ]),
+    ]).sets[0].items;
+    expect(items.map((item) => item.aside)).toEqual(["partial, probable", null, "to the tune of Old Tune"]);
+  });
+
+  it("marks a fragment from the counting mark, and who sang from singersOfItem", () => {
+    const items = buildShowSetlist([set([song(1, "A", { extent: "FRAGMENT", counting: "fragment" }), song(2, "B", { vocals: [vocal("Jane Doe")] }), talk("hi")])]).sets[0].items;
+    expect(items.map((item) => [item.fragment, item.singers.byOther])).toEqual([
+      [true, false],
+      [false, true],
+      [false, false],
+    ]);
   });
 });
 
@@ -47,9 +69,9 @@ describe("songNotes", () => {
         hasGaps: true,
         playedCertainty: "PROBABLE",
         vocals: [
-          { id: 1, name: "Jane Doe", role: "LEAD", songLead: true, partWords: null },
-          { id: 2, name: "Scoped Singer", role: "LEAD", songLead: false, partWords: "lead on the bridge" },
-          { id: 3, name: "Harmony Singer", role: "HARMONY", songLead: false, partWords: null },
+          vocal("Jane Doe"),
+          vocal("Scoped Singer", { songLead: false, partWords: "lead on the bridge" }),
+          vocal("Harmony Singer", { role: "HARMONY", songLead: false }),
         ],
         lineup: [
           { id: 4, name: "Guest Player", instruments: ["bass"], role: "guest", certainty: "CONFIRMED" },

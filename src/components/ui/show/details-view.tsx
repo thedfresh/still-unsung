@@ -1,5 +1,6 @@
 import { PublicText } from "@/components/ui/public-text";
 import { SetNotes } from "@/components/ui/record-notes";
+import { setLabelOf } from "@/lib/data/wording";
 import type { DetailLine, DetailsRow, DetailsSet, ReadingPiece } from "@/lib/shows/details";
 import { SongTitle } from "./song-title";
 import { SourceMarks } from "./source-marks";
@@ -213,7 +214,7 @@ export function DetailsView({ sets }: { sets: DetailsSet[] }) {
       {sets.map((set) => (
         <section key={set.id} aria-labelledby={`set-${set.id}`}>
           <h3 id={`set-${set.id}`} className="mb-1 font-semibold text-ink">
-            {set.label || "Set"}
+            {setLabelOf(set.label)}
             {set.band && <span className="ml-2 text-small font-normal text-body">({set.band})</span>}
           </h3>
           {set.lineup.length > 0 && <p className="mb-1 text-small text-body">Lineup for this set: {set.lineup.join("; ")}</p>}

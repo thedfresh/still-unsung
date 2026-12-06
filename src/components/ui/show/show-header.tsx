@@ -8,7 +8,7 @@ import type { PublicShow, PublicShowLink } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import type { ShowView } from "@/lib/shows/show-views";
 import { headingDate, hunterAbsentNote, hunterPartNote, publicDate, showBillLine, showFacts, showTypeNote } from "@/lib/data/wording";
-import { ViewSwitch } from "./setlist-view";
+import { ViewSwitch } from "./view-switch";
 
 const NAV_PILL =
   "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-paper px-3.5 text-small font-medium text-body shadow-card hover:border-band-bar hover:text-ink";
