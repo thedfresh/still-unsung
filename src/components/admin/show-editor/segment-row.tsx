@@ -8,7 +8,7 @@ import { chooseNewWork, chooseTalk, chooseUnknownSong, toggleSegue } from "@/lib
 import { chipsOf, rowState } from "@/lib/shows/setlist-row";
 import { CITED_FACTS } from "@/lib/citations/cite";
 import { RecordCite } from "./cite";
-import { BUTTON, markClass, MarkWord, ROW_CONTROL, useEditor } from "./editor-context";
+import { BUTTON, markClass, MarkWord, proposedClass, ProposedWord, ROW_CONTROL, useEditor } from "./editor-context";
 import { RowLead, RowTail } from "./row-controls";
 import { CiteCount, RowChips } from "./row-chips";
 import { useRowTools } from "./row-tools";
@@ -67,7 +67,7 @@ const dropSide = (event: DragEvent<HTMLElement>) => {
  * row is also a place to drop a dragged row: on its top half or its bottom half.
  */
 export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
-  const { doc, update, marks, pending, lineupBands, hunter } = useEditor();
+  const { doc, update, marks, proposed, pending, lineupBands, hunter } = useEditor();
   const tools = useRowTools();
   const editing = tools.open === segment.key;
   const [hover, setHover] = useState<"before" | "after" | null>(null);
@@ -86,6 +86,7 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
     requestAnimationFrame(() => article.current?.querySelector<HTMLButtonElement>("button[aria-haspopup=menu]")?.focus());
   };
   const mark = marks.get(segment.key);
+  const offer = proposed.marks.get(segment.key);
   const name = segmentName(number, segment.workLabel);
   const values = segment.values;
   const chips = chipsOf(segment, new Set(bandMembersAt(doc, lineupBands, setKey).members.map((member) => member.personId)), hunter?.id ?? null);
@@ -93,7 +94,7 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
     <li id={`segment-${segment.key}`} className="list-none">
       <article
         ref={article}
-        className={`group/row min-w-0 rounded-card border border-line bg-paper shadow-card ${markClass(mark)} ${hover === "before" ? "border-t-4 border-t-gold-darker" : hover === "after" ? "border-b-4 border-b-gold-darker" : ""}`}
+        className={`group/row min-w-0 rounded-card border border-line bg-paper shadow-card ${markClass(mark)} ${proposedClass(offer, mark)} ${hover === "before" ? "border-t-4 border-t-gold-darker" : hover === "after" ? "border-b-4 border-b-gold-darker" : ""}`}
         aria-label={name}
         onDragOver={(event) => {
           if (!tools.dragging()) return;
@@ -125,6 +126,7 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
             </span>
           )}
           <MarkWord kind={mark} />
+          <ProposedWord kind={offer} />
           <CiteCount recordKey={segment.key} />
           <button
             type="button"

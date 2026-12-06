@@ -14,6 +14,8 @@
   --color-danger: #b91c1c;
   --color-danger-dark: #7f1d1d;
   --color-warning: #92400e;
+  /* An agent's proposal in the show editor (HSA-232): apart from the draft's green, gold and red. */
+  --color-proposed: #5b3fa0;
 
   /* Neutrals. */
   --color-ink: #222222;

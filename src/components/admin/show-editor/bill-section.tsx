@@ -11,7 +11,7 @@ import { newBandsInDraft } from "@/lib/shows/draft-show";
 import { addBill, canMove, moveBill, patchBill, removeBill } from "@/lib/shows/draft-ops";
 import { CERTAINTY, Choices } from "@/components/admin/ui/choice-select";
 import { Cite } from "./cite";
-import { BUTTON, markClass, MarkWord, PRIMARY, SECTION_CARD, useEditor } from "./editor-context";
+import { BUTTON, markClass, MarkWord, PRIMARY, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
 import { EntryMenu } from "./entry-menu";
 
 const ROLES = [
@@ -20,11 +20,12 @@ const ROLES = [
   ["CO_BILL", "Co-bill"],
 ] as const;
 function BillRow({ entry }: { entry: DraftBillEntry }) {
-  const { doc, update, marks, pending } = useEditor();
+  const { doc, update, marks, proposed, pending } = useEditor();
   const mark = marks.get(entry.key);
+  const offer = proposed.marks.get(entry.key);
   const name = entry.actName;
   return (
-    <li className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-2`}>
+    <li className={`${SECTION_CARD} ${markClass(mark)} ${proposedClass(offer, mark)} flex flex-col gap-2`}>
       <div className="flex flex-wrap items-center gap-2">
         <p className="font-semibold">
           {entry.act && isNewRecord(entry.act.id) ? `${name} (new ${entry.act.kind})` : <RecordLink href={entry.actHref}>{name}</RecordLink>}
@@ -35,6 +36,7 @@ function BillRow({ entry }: { entry: DraftBillEntry }) {
         <EntryMenu entry={entry} name={`${name} on the bill`} />
       </div>
       <MarkWord kind={mark} />
+      <ProposedWord kind={offer} />
       {entry.removed ? (
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={pending} className={BUTTON} onClick={() => update((d) => removeBill(d, entry.key, false))}>

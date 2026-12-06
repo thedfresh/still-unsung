@@ -2,7 +2,7 @@ import { getPrisma } from "@/lib/db";
 import type { Row } from "@/lib/changes/labels";
 import type { PreviewItem } from "@/lib/changes/preview-format";
 import { buildReadout, type Readout } from "@/lib/changes/readout";
-import { modelInfo } from "@/lib/content-access";
+import { isKnownType, modelInfo } from "@/lib/content-access";
 import { parseEdits } from "@/lib/validation/content";
 import { describeItems } from "@/lib/data/changes/describe";
 import { countsOfSummary, trialRun } from "@/lib/data/changes/preview";
@@ -143,11 +143,26 @@ export async function getPendingPreview(id: number): Promise<PendingPreview | nu
     if (rebuilt.items) readout = await previewReadout(rebuilt.items);
   }
   return {
-    id: row.id,
+    ...previewFacts(row, readout, warnings),
     state,
     appliedPage: state === "applied" ? await pageOfApplied(row) : null,
-    userEmail: row.user.email,
     userRole: row.user.role,
+  };
+}
+
+type PreviewRow = Parameters<typeof describeChangeEvidence>[0] & {
+  id: number;
+  createdAt: Date;
+  previewExpiresAt: Date | null;
+  summary: string;
+  user: { email: string | null };
+};
+
+/** What a preview's page and the show editor's drawer both say of a preview: who, the evidence, when, and the cards. */
+function previewFacts(row: PreviewRow, readout: Readout | null, warnings: string[]) {
+  return {
+    id: row.id,
+    userEmail: row.user.email,
     evidence: describeChangeEvidence(row),
     createdAt: row.createdAt,
     expiresAt: row.previewExpiresAt,
@@ -155,6 +170,89 @@ export async function getPendingPreview(id: number): Promise<PendingPreview | nu
     readout,
     warnings,
   };
+}
+
+/** A changeset that is an open preview now: not applied, its token unused, not expired. */
+const openPreviewWhere = () => ({ status: "PREVIEWED" as const, previewToken: { not: null }, previewExpiresAt: { gt: new Date() } });
+
+/** One record an agent's proposal writes, for the marks in the show editor (HSA-232). */
+export interface ProposedRecord {
+  op: "create" | "update" | "delete";
+  type: string;
+  /** The record's ID. A new record has the ID of the trial run, which no stored record has. */
+  id: number;
+  label: string;
+  /** The fields that say where the record hangs, and a row's place in its set. */
+  parent: { showId?: number; setId?: number; segmentId?: number; entityId?: number; fromId?: number; sortKey?: string };
+}
+
+/** An agent's open proposal on one show, as the show editor shows it (HSA-232). */
+export interface ShowProposal {
+  id: number;
+  userEmail: string | null;
+  evidence: string;
+  createdAt: Date;
+  expiresAt: Date | null;
+  counts: string;
+  /** The proposal as cards; null when it cannot be applied now (then `warnings` says why). */
+  readout: Readout | null;
+  warnings: string[];
+  records: ProposedRecord[];
+}
+
+/** The most open proposals that the show editor reads: an agent holds at most 20 open previews. */
+const PROPOSAL_LIMIT = 20;
+
+const PARENT_FIELDS = ["showId", "setId", "segmentId", "entityId", "fromId", "sortKey"] as const;
+
+function proposedRecord(item: PreviewItem): ProposedRecord {
+  const row: Row = { ...(item.before ?? {}), ...item.after };
+  const parent: Record<string, number | string> = {};
+  for (const field of PARENT_FIELDS) {
+    const value = row[field];
+    if (typeof value === "number" || (field === "sortKey" && typeof value === "string")) parent[field] = value;
+  }
+  return { op: item.op, type: item.type, id: Number(row.id), label: item.label, parent };
+}
+
+/**
+ * The shows a stored plan names, for a plan that cannot be rebuilt now: each edit's record and
+ * the parent its fields name. A row or a set climbs to its show by its own ID.
+ */
+async function planShowIds(plan: unknown): Promise<Set<number>> {
+  const edits = Array.isArray(plan) ? (plan as Array<{ type?: unknown; id?: unknown; fields?: unknown }>) : [];
+  const items = edits.flatMap((edit, index) => {
+    if (typeof edit?.type !== "string" || !isKnownType(edit.type)) return [];
+    const id = typeof edit.id === "number" ? edit.id : 0;
+    const fields = edit.fields && typeof edit.fields === "object" ? (edit.fields as Row) : {};
+    const own = edit.type === "Segment" ? { segmentId: id } : edit.type === "Set" ? { setId: id } : {};
+    return [{ changesetId: index, tableName: modelInfo(edit.type).table, recordId: id, before: null, after: { ...fields, ...own, id } }];
+  });
+  const links = await findShowLinks(items);
+  return new Set([...links.values()].flatMap((list) => list.map((link) => link.id)));
+}
+
+/**
+ * The open proposals of agents that touch one show, oldest first (HSA-232): the show editor's
+ * notice, drawer and marks. Each is rebuilt as its pending page rebuilds it, so the editor and
+ * that page read the same cards. Nothing is written.
+ */
+export async function openProposalsForShow(showId: number): Promise<ShowProposal[]> {
+  const rows = await getPrisma().changeset.findMany({
+    where: { ...openPreviewWhere(), path: "MCP" },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    take: PROPOSAL_LIMIT,
+    include: { user: { select: { email: true, role: true } }, ...EVIDENCE_INCLUDE },
+  });
+  const out: ShowProposal[] = [];
+  for (const row of rows) {
+    const rebuilt = await rebuildItems(row.plan, { id: row.userId, role: row.user.role });
+    const items = rebuilt.items ? await withShowIds(rebuilt.items) : null;
+    const here = items ? items.some((item) => item.showId === showId) : (await planShowIds(row.plan)).has(showId);
+    if (!here) continue;
+    out.push({ ...previewFacts(row, items ? buildReadout(items) : null, rebuilt.warnings), records: (items ?? []).map(proposedRecord) });
+  }
+  return out;
 }
 
 export interface PendingLine {
@@ -169,7 +267,7 @@ export interface PendingLine {
 /** The open previews, newest first: one line each. Nothing is rebuilt here; the counts are stored. */
 export async function listPendingPreviews(): Promise<PendingLine[]> {
   const rows = await getPrisma().changeset.findMany({
-    where: { status: "PREVIEWED", previewToken: { not: null }, previewExpiresAt: { gt: new Date() } },
+    where: openPreviewWhere(),
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: LIST_LIMIT,
     include: { user: { select: { email: true } }, ...EVIDENCE_INCLUDE },

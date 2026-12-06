@@ -7,6 +7,7 @@ import type { EvidenceChoice } from "@/lib/evidence-choice";
 import type { PanelFacts } from "@/lib/records/record-panel";
 import type { ChangeKind, DraftDoc } from "@/lib/shows/draft";
 import type { EditChoice, EditLineupBand } from "@/lib/shows/edit-types";
+import type { ProposalMarks } from "@/lib/shows/proposal-marks";
 import type { HistoryRecord } from "./history-rail";
 
 /** What every part of the show editor uses. The root component provides it. Nothing here saves. */
@@ -19,6 +20,8 @@ export interface EditorApi {
   update: (change: (doc: DraftDoc) => DraftDoc) => void;
   /** The kind of change of each record that differs from the stored one, by key. */
   marks: ReadonlyMap<string, ChangeKind>;
+  /** HSA-232: the marks of the agent's proposal that the drawer shows; empty while it is closed. */
+  proposed: ProposalMarks;
   setTypes: EditChoice[];
   showTypes: EditChoice[];
   /** The kinds an event can have (festival, benefit …). */
@@ -82,4 +85,4 @@ export const CHOICE = CHOICE_CLASS;
 export const CHOICE_INPUT = CHOICE_INPUT_CLASS;
 /** A control on the one line of a setlist row (HSA-349): the shared `ROW_CONTROL_CLASS`. */
 export const ROW_CONTROL = ROW_CONTROL_CLASS;
-export { markClass, MarkWord } from "@/components/admin/drafts/marks";
+export { markClass, MarkWord, MarkWords, proposedClass, ProposedWord } from "@/components/admin/drafts/marks";

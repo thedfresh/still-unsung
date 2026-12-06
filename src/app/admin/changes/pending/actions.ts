@@ -2,8 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { defineAction } from "@/lib/actions";
-import { applyPendingPreview } from "@/lib/data/changes/admin-save";
+import { defineAction, type ActionResult } from "@/lib/actions";
+import { applyPendingPreview, type SaveResult } from "@/lib/data/changes/admin-save";
 import { discardPreview } from "@/lib/data/changes/apply";
 import { idSchema } from "@/lib/ids";
 
@@ -35,6 +35,19 @@ export async function applyPendingPreviewAction(_previous: ApplyState, formData:
   if (result.ok && result.data.status === "saved") redirect("/admin/changes");
   const reasons = !result.ok ? [result.error.message] : "messages" in result.data ? result.data.messages : [];
   return { messages: [...reasons, NEW_PREVIEW] };
+}
+
+/**
+ * HSA-232: apply an agent's proposal from the show editor's drawer. The same apply as the
+ * preview's page; the editor reads the show again in place of a redirect.
+ */
+export async function applyProposalAction(input: { changesetId: number }): Promise<ActionResult<SaveResult>> {
+  return apply(input);
+}
+
+/** HSA-232: discard an agent's proposal from the show editor's drawer. Nothing is saved. */
+export async function discardProposalAction(input: { changesetId: number }): Promise<ActionResult<void>> {
+  return discard(input);
 }
 
 /** Discard an agent's open preview. Nothing is saved; the page then reads it as discarded. */

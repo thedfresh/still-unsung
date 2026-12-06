@@ -12,6 +12,8 @@ export const BUTTON_CLASS = {
   secondary: `${BUTTON_BASE} border-2 border-muted bg-paper text-body hover:border-ink hover:bg-surface`,
   quiet: `${BUTTON_BASE} border-2 border-transparent bg-transparent text-gold-darker hover:bg-surface`,
   danger: `${BUTTON_BASE} border-2 border-danger bg-danger text-paper hover:border-danger-dark hover:bg-danger-dark`,
+  /** HSA-232: the show editor's notice of an agent's proposal, in the proposal's colour. */
+  proposed: `${BUTTON_BASE} border-2 border-proposed bg-paper text-proposed hover:bg-surface`,
 } as const;
 
 export type ButtonVariant = keyof typeof BUTTON_CLASS;

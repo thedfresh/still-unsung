@@ -1,8 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
-import { applyPendingPreview } from "@/lib/data/changes/admin-save";
+import { applyPendingPreview, previewAdminChanges } from "@/lib/data/changes/admin-save";
 import { applyPreviewById, discardPreview } from "@/lib/data/changes/apply";
-import { getPendingPreview, listPendingPreviews } from "@/lib/data/changes/pending";
+import { getPendingPreview, listPendingPreviews, openProposalsForShow } from "@/lib/data/changes/pending";
 import { addUser } from "@/lib/data/users";
 import { getPrisma } from "@/lib/db";
 import { applyChanges, previewChanges } from "../support/agent-writes";
@@ -86,6 +86,42 @@ describe("pending preview page (HSA-169)", () => {
     await applyChanges(agentId, applied.token as string);
     await expect(discardPreview(admin, applied.changesetId as number)).rejects.toMatchObject({ code: "not_found" });
     expect((await getPendingPreview(applied.changesetId as number))?.state).toBe("applied");
+  });
+
+  it("finds an agent's open proposals on one show, with the records they write, and never another show's or an admin's preview (HSA-232)", async () => {
+    const admin = { id: (await addUser({ email: "admin4@example.test", role: "ADMIN" })).id, role: "ADMIN" as const };
+    for (const year of [1980, 1981]) {
+      const made = await previewChanges(agentId, { evidence: own, edits: [createShow(year)] });
+      await applyChanges(agentId, made.token as string);
+    }
+    const [mine, other] = await db.show.findMany({ orderBy: { dateYear: "asc" }, select: { id: true } });
+    const setTypeId = (await db.setType.findFirstOrThrow()).id;
+    const edit = await previewChanges(agentId, {
+      evidence: own,
+      edits: [
+        { op: "update", type: "Show", id: mine.id, rev: 1, fields: { eventName: "Invented Festival" } },
+        { op: "create", type: "Set", ref: "s", fields: { showId: mine.id, setTypeId, position: 1 } },
+      ],
+    });
+    await previewChanges(agentId, { evidence: own, edits: [{ op: "update", type: "Show", id: other.id, rev: 1, fields: { eventName: "Elsewhere" } }] });
+    await previewAdminChanges({ evidence: own, edits: [{ op: "update", type: "Show", id: mine.id, rev: 1, fields: { eventName: "Mine" } }] }, async () => ({ ...admin, email: "admin4@example.test", name: null, via: "session" as const }));
+
+    const before = await rowCounts();
+    const found = await openProposalsForShow(mine.id);
+    expect(found.map((p) => p.id)).toEqual([edit.changesetId]);
+    expect(found[0].readout?.counts).toBe("Added 1 set to 1 show; changed 1 show.");
+    expect(found[0].records.map((r) => [r.op, r.type, r.op === "create" ? r.parent.showId : r.id])).toEqual([
+      ["update", "Show", mine.id],
+      ["create", "Set", mine.id],
+    ]);
+    expect(await rowCounts()).toEqual(before);
+
+    // A proposal whose show changed since cannot be rebuilt: it is still found, with the reason.
+    await db.show.update({ where: { id: mine.id }, data: { eventName: "Changed by hand", rev: { increment: 1 } } });
+    const stale = await openProposalsForShow(mine.id);
+    expect(stale.map((p) => p.id)).toEqual([edit.changesetId]);
+    expect(stale[0].readout).toBeNull();
+    expect(stale[0].warnings.join(" ")).toContain(`Show ${mine.id} changed since you read it`);
   });
 
   it("reads an expired preview as expired and an applied one as applied, and lists neither", async () => {
