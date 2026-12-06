@@ -101,7 +101,11 @@ export function SelectionBar() {
   const { doc, update, setTypes, pending } = useEditor();
   const { selected, clear, remove, bulk } = useRowTools();
   const [panel, setPanel] = useState<"lineup" | "cite" | null>(null);
-  if (selected.size === 0) return null;
+  if (selected.size === 0) {
+    // Nothing is ticked: forget the open panel, so it does not reopen at the next tick.
+    if (panel !== null) setPanel(null);
+    return null;
+  }
   const keys = [...selected];
   const count = plural(selected.size, "row", "rows");
   const together = ticksTogether(doc, keys);

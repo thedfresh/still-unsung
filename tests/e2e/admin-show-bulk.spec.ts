@@ -115,6 +115,25 @@ test.describe("the ticked rows' bar: runs, lineup and citations for all (HSA-359
     expect(await changesetsOf("segments", seeded.segmentIds)).toBe(1);
   });
 
+  test("a bulk panel does not reopen after Clear, and the next tick keeps its focus", async ({ page }) => {
+    const seeded = await seedShow();
+    const [kestrel, ember] = seeded.titles;
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    await page.getByRole("checkbox", { name: `Tick segment 1 ${kestrel}` }).check();
+    const bar = page.getByRole("region", { name: "Ticked rows" });
+    await bar.getByRole("button", { name: "Lineup…" }).click();
+    await expect(bar.getByRole("region", { name: "Lineup of the 1 row ticked" })).toBeVisible();
+    await bar.getByRole("button", { name: "Clear" }).click();
+    await expect(bar).toHaveCount(0);
+
+    const tick = page.getByRole("checkbox", { name: `Tick segment 2 ${ember}` });
+    await tick.check();
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("region", { name: /^Lineup of/ })).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: "Lineup…" })).toHaveAttribute("aria-expanded", "false");
+    await expect(tick).toBeFocused();
+  });
+
   test("marks a member absent, adds a guest and cites three ticked rows in one step each, and saves them in one changeset", async ({ page }) => {
     const seeded = await seedShow();
     const [, ember, tideline, bramble] = seeded.titles;
