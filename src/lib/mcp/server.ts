@@ -14,6 +14,7 @@ import { MCP_INSTRUCTIONS } from "@/lib/import-rules";
 import { toErrorBody } from "@/lib/errors";
 import { registerActionTool } from "@/lib/mcp/action-tool";
 import { formatApplyResult } from "@/lib/mcp/format";
+import { registerLyricsTools } from "@/lib/mcp/lyrics-tools";
 import { MAX_EDITS } from "@/lib/validation/content";
 import type { CurrentUser } from "@/lib/roles";
 
@@ -107,11 +108,13 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
   server.registerTool(
     "get_record",
     {
-      description: `Read one record by ID or legacy ID, with its citations, notes and external IDs, and "whereThisCameFrom": the evidence of the changes that made and changed it, newest first. A show also comes with its sets in order and the segments of each set in order, with their sortKey. A show also comes with its bill (BillEntry), its lineup entries (LineupEntry, with their LineupInstrument rows), its mentions (Reference) and, on each set, the set's lineup entries and mentions, and on each segment its lineup entries, vocal entries (VocalEntry; scope null is the whole song) and mentions. Each has the id and rev an update or delete takes, with names next to the IDs. Private records and fields are included. Types: ${readableTypes().join(", ")}.`,
+      description: `Read one record by ID or legacy ID, with its citations, notes and external IDs, and "whereThisCameFrom": the evidence of the changes that made and changed it, newest first. A show also comes with its sets in order and the segments of each set in order, with their sortKey. A show also comes with its bill (BillEntry), its lineup entries (LineupEntry, with their LineupInstrument rows), its mentions (Reference) and, on each set, the set's lineup entries and mentions, and on each segment its lineup entries, vocal entries (VocalEntry; scope null is the whole song), mentions, and its lyrics: "portion" (PortionEntry: the passages covered, in the order sung), "variants" (SegmentVariant: the variants it ticks; delete the tick to untick) and "renditions" (Rendition: a change in this row only, with its wording). For a work's versions, passages and variants, use get_lyrics. Each has the id and rev an update or delete takes, with names next to the IDs. Private records and fields are included. Types: ${readableTypes().join(", ")}.`,
       inputSchema: { type: z.string(), id: z.number().int().positive().optional(), legacyId: z.string().max(200).optional() },
     },
     ({ type, id, legacyId }) => run(async () => JSON.stringify(await getRecord(type, { id, legacyId }), null, 1)),
   );
+
+  registerLyricsTools(server, run);
 
   server.registerTool(
     "search_records",

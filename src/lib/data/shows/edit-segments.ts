@@ -1,5 +1,20 @@
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
-import type { EditAttached, EditChoice, EditLineupEntry, EditSegment, EditSegmentDetails, EditVocal } from "@/lib/shows/edit-types";
+import type { EditAttached, EditChoice, EditLineupEntry, EditSegment, EditSegmentDetails, EditVocal, SegmentLyricRecords } from "@/lib/shows/edit-types";
+
+/** The columns of a rendition that the agent reads beside its passage (HSA-368). */
+const RENDITION_FIELDS = {
+  id: true,
+  rev: true,
+  passageId: true,
+  portionEntryId: true,
+  change: true,
+  description: true,
+  wording: true,
+  firstKnownFromId: true,
+  firstKnownFromBandId: true,
+  originId: true,
+  originCertainty: true,
+} as const;
 
 /** The columns of a segment that the show editor reads: one query for every segment of the show. */
 export const SEGMENT_SELECT = {
@@ -30,11 +45,11 @@ export const SEGMENT_SELECT = {
   wordsAsHeard: true,
   transcribedBy: { select: { id: true, name: true } },
   wordsPublic: true,
-  portion: { orderBy: { position: "asc" }, select: { id: true, rev: true, passage: { select: { label: true } } } },
+  portion: { orderBy: { position: "asc" }, select: { id: true, rev: true, position: true, passageId: true, passage: { select: { label: true } } } },
   appearances: { orderBy: { id: "asc" }, select: { id: true, rev: true, passage: { select: { label: true } } } },
-  renditions: { orderBy: { id: "asc" }, select: { id: true, rev: true, description: true, passage: { select: { label: true } } } },
+  renditions: { orderBy: { id: "asc" }, select: { ...RENDITION_FIELDS, passage: { select: { label: true } } } },
   vocals: { orderBy: { id: "asc" }, select: { id: true, rev: true, role: true, delivery: true, passageId: true, scopeNote: true, passage: { select: { label: true } }, personId: true, person: { select: { name: true } }, entity: { select: PANEL_ENTITY_SELECT } } },
-  variants: { orderBy: { id: "asc" }, select: { id: true, rev: true } },
+  variants: { orderBy: { id: "asc" }, select: { id: true, rev: true, variantId: true, variant: { select: { name: true } } } },
   entity: { select: PANEL_ENTITY_SELECT },
 } as const;
 
@@ -69,11 +84,11 @@ export type SegmentRow = {
   wordsAsHeard: string | null;
   transcribedBy: Named;
   wordsPublic: boolean;
-  portion: Array<{ id: number; rev: number; passage: { label: string } }>;
+  portion: Array<{ id: number; rev: number; position: number; passageId: number; passage: { label: string } }>;
   appearances: Array<{ id: number; rev: number; passage: { label: string } }>;
-  renditions: Array<{ id: number; rev: number; description: string | null; passage: { label: string } | null }>;
+  renditions: Array<Omit<SegmentLyricRecords["renditions"][number], "passage"> & { passage: { label: string } | null }>;
   vocals: Array<{ id: number; rev: number; role: string; delivery: string | null; passageId: number | null; scopeNote: string | null; passage?: { label: string } | null; personId: number | null; person: { name: string } | null; entity?: Parameters<typeof panelFieldsOf>[0] }>;
-  variants: Array<{ id: number; rev: number }>;
+  variants: Array<{ id: number; rev: number; variantId: number; variant: { name: string } }>;
   /** The segment's own `entities` row: its public mark and page text. */
   entity: Parameters<typeof panelFieldsOf>[0];
   /** What a delete of the segment takes with it (`collectParts`). */
@@ -121,6 +136,15 @@ function detailsOf(row: SegmentRow): EditSegmentDetails {
   };
 }
 
+/** The segment's lyric records, with names next to the IDs (HSA-368). */
+function lyricRecordsOf(row: SegmentRow): SegmentLyricRecords {
+  return {
+    portion: row.portion.map(({ passage, ...entry }) => ({ ...entry, passage: passage.label })),
+    variants: row.variants.map(({ variant, ...tick }) => ({ ...tick, variant: variant.name })),
+    renditions: row.renditions.map(({ passage, ...rendition }) => ({ ...rendition, passage: passage?.label ?? null })),
+  };
+}
+
 /** The segments of one set in stored order, by sort key (byte order, as the database sorts). */
 export function orderSegments(rows: SegmentRow[], lineups: ReadonlyMap<number, EditLineupEntry[]> = new Map()): EditSegment[] {
   const list = [...rows].sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : a.id - b.id));
@@ -148,6 +172,7 @@ export function orderSegments(rows: SegmentRow[], lineups: ReadonlyMap<number, E
       motifs: row.appearances.map((a) => a.passage.label),
       newWords: row.renditions.map((r) => r.passage?.label ?? r.description ?? "new words"),
     },
+    lyricRecords: lyricRecordsOf(row),
     attached: row.attached ?? [],
     ...panelFieldsOf(row.entity),
   }));
