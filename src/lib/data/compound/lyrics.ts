@@ -7,6 +7,7 @@ import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filter
 import { RENDITION_FIELDS } from "@/lib/data/shows/edit-segments";
 import { convertEdits, convertProblems, type ConvertInput, type ConvertSource } from "@/lib/lyrics/rendition-variant";
 import { rowFactsOf, rowLine } from "@/lib/data/labels/row-line";
+import { rowPlaceWording } from "@/lib/data/wording/joined";
 import { labelClash, proposeLabels } from "@/lib/lyrics/labels";
 import {
   planPromotion,
@@ -79,8 +80,11 @@ function byKey<T>(record: Record<string, T> | undefined): Map<number, T> {
   return new Map(Object.entries(record ?? {}).map(([key, value]) => [Number(key), value]));
 }
 
-/** What the promotion reads of the old version and its rows, in a fixed number of queries. */
-async function promoteSource(tx: Tx, variantIds: readonly number[]) {
+/**
+ * What the promotion reads of the old version and its rows, in a fixed number of queries. The
+ * builder and the lyric page's promote flow (HSA-376) read it the same way.
+ */
+export async function promoteSource(tx: Tx, variantIds: readonly number[]) {
   if (variantIds.length === 0) throw new AppError("invalid_input", "Name at least one variant to promote.");
   const named = await tx.variant.findMany({ where: { id: { in: [...variantIds] } }, select: { id: true, versionId: true } });
   const missing = variantIds.find((id) => !named.some((v) => v.id === id));
@@ -94,6 +98,7 @@ async function promoteSource(tx: Tx, variantIds: readonly number[]) {
       name: true,
       workId: true,
       versionOf: true,
+      work: { select: { rev: true, displayVersionId: true } },
       passages: { orderBy: { position: "asc" }, select: { passageId: true, wording: true, startsStanza: true } },
       variants: { orderBy: { id: "asc" }, select: { id: true, name: true, passages: { orderBy: { id: "asc" }, select: { passageId: true, change: true, wording: true } } } },
     },
@@ -101,7 +106,7 @@ async function promoteSource(tx: Tx, variantIds: readonly number[]) {
   if (version.versionOf !== "WORDS") throw new AppError("invalid_input", `Version ${version.id} is a tune version. Only the variants of a words version make a new words version.`);
   const segments = await tx.segment.findMany({
     where: { wordsVersionId: version.id, variants: { some: { variantId: { in: [...variantIds] } } } },
-    select: { id: true, rev: true, variants: { orderBy: { id: "asc" }, select: { id: true, rev: true, variantId: true } } },
+    select: { id: true, rev: true, set: { select: { showId: true } }, variants: { orderBy: { id: "asc" }, select: { id: true, rev: true, variantId: true } } },
   });
   // The rows in show order, then by set and row.
   const facts = await rowFactsOf(tx, segments.map((s) => s.id));
@@ -110,6 +115,7 @@ async function promoteSource(tx: Tx, variantIds: readonly number[]) {
   const passages = await tx.passage.findMany({ where: { workId: version.workId }, select: { id: true, label: true } });
   const source: PromoteSource = {
     workId: version.workId,
+    workRev: version.work.rev,
     versionId: version.id,
     places: version.passages,
     variants: version.variants,
@@ -118,7 +124,13 @@ async function promoteSource(tx: Tx, variantIds: readonly number[]) {
   return {
     source,
     version: { id: version.id, name: version.name },
+    /** The work's standard version, by ID; null when it has none. */
+    standardId: version.work.displayVersionId,
+    /** Each row's show, by segment ID: a row links to the show editor. */
+    rowShows: new Map(segments.map((s) => [s.id, s.set.showId])),
     rowLines: new Map(facts.map((f) => [f.segmentId, rowLine(f, "place")])),
+    /** Each row's place in its show ("set 1, row 2"): the place of a citation of its recording. */
+    rowPlaces: new Map(facts.map((f) => [f.segmentId, rowPlaceWording(f.setPosition, f.row)])),
     passageLabels: new Map(passages.map((p) => [p.id, p.label])),
     variantNames: new Map(version.variants.map((v) => [v.id, v.name])),
   };

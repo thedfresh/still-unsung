@@ -14,6 +14,7 @@ import { DISPLAY_CHANGE_KEY, ROWS_KEEP_THEIR_VERSION } from "@/lib/lyrics/draft-
 import type { LyricsDoc, LyricsEditData } from "@/lib/lyrics/draft";
 import { declareVariant, variantVersionChoices } from "@/lib/lyrics/draft-variants";
 import { LyricsRail } from "./lyrics-rail";
+import { usePromotion } from "./promote-flow";
 import { PassageList } from "./passage-list";
 import { useJoinedLyricsDraft, type JoinedOpen } from "./use-joined-lyrics-draft";
 import { useLyricsDraft, type LyricsDraft } from "./use-lyrics-draft";
@@ -205,6 +206,8 @@ function LyricsPage({ data, recent, declare, draft }: { data: LyricsEditData; re
   const marks = useMemo(() => new Map<string, ChangeKind>(draft.changes.map((change) => [change.key, change.kind])), [draft.changes]);
   const opened = draft.doc.versions.find((version) => version.key === openKey) ?? null;
   const locked = draft.review.readout !== null || draft.busy;
+  // HSA-376: tick the opened version's variants, then make a version from them; it saves on its own.
+  const promotion = usePromotion({ data, draft, versionKey: opened?.key ?? null, versionId: opened?.id ?? null, recent, locked });
   const back = () => {
     draft.review.close();
     setReviewing(false);
@@ -234,14 +237,16 @@ function LyricsPage({ data, recent, declare, draft }: { data: LyricsEditData; re
       <fieldset disabled={locked} className="m-0 grid min-w-0 gap-6 border-0 p-0 xl:grid-cols-[18rem_minmax(0,1fr)_18rem]">
         <div className="min-w-0" data-column="versions">
           <div className="flex flex-col gap-5">
-            <VersionList data={data} doc={draft.doc} update={draft.update} marks={marks} openKey={openKey} onOpen={setOpenKey} />
+            <VersionList data={data} doc={draft.doc} update={draft.update} marks={marks} openKey={promotion.listed === null ? openKey : null} onOpen={setOpenKey} promoted={promotion.listed} />
             <PassageList data={data} draft={draft} marks={marks} locked={locked} onOpenVersion={setOpenKey} />
           </div>
         </div>
         <div className="min-w-0" data-column="version">
           {/* Keyed by the version: its menu and cite form close when another version opens. */}
-          {opened ? (
-            <VersionBand key={opened.key} data={data} draft={draft} version={opened} recent={recent} marks={marks} locked={locked} variantOpen={{ key: openVariant, set: setOpenVariant }} />
+          {promotion.panel ? (
+            promotion.panel
+          ) : opened ? (
+            <VersionBand key={opened.key} data={data} draft={draft} version={opened} recent={recent} marks={marks} locked={locked} variantOpen={{ key: openVariant, set: setOpenVariant }} promote={promotion.ticking} />
           ) : (
             <p className={HINT_CLASS}>Open a version on the left, or add one.</p>
           )}

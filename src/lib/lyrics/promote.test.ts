@@ -12,6 +12,7 @@ const BRIDGE = 14;
 
 const source = (rows: PromoteSource["rows"] = []): PromoteSource => ({
   workId: 50,
+  workRev: 3,
   versionId: 100,
   places: [
     { passageId: V1, wording: "line one of verse one", startsStanza: true },
@@ -65,6 +66,13 @@ describe("planPromotion", () => {
     expect(edits).toContainEqual({ op: "create", type: "Citation", fields: { entityId: { ref: PROMOTED_VERSION_REF }, aspect: "VERSION_WORDING", recordingId: 9, place: "set 1, row 2" } });
     // Nothing touches the old version, its variants or the work's standard version.
     expect(edits.some((e) => e.type === "Work" || e.type === "Variant" || (e.type === "Version" && e.op !== "create"))).toBe(false);
+  });
+
+  it("makes the new version the standard only when asked, right after the version is made (HSA-376)", () => {
+    const plan = planPromotion(source(), [1]);
+    const edits = promotionEdits(source(), plan, { name: "Later words", standard: true }, new Map());
+    expect(edits[2]).toEqual({ op: "update", type: "Work", id: 50, rev: 3, fields: { displayVersionId: { ref: PROMOTED_VERSION_REF } } });
+    expect(promotionEdits(source(), plan, { name: "Later words", standard: false }, new Map()).some((e) => e.type === "Work")).toBe(false);
   });
 
   it("lists a row that misses a tick as partial, with the passage that needs a rendition, and leaves it by default", () => {

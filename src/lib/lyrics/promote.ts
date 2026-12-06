@@ -11,7 +11,8 @@ import { promotionRefusal, type PromotionNames } from "@/lib/data/wording/promot
  *   words, with each promoted variant's words put in at its passage. A passage a variant leaves
  *   out gets no place. Two variants that give one passage different words need a choice (`words`).
  * - It is based on the old version, with words taken from his performances, cited by recording.
- *   Nothing else is copied, so it starts private. The standard version does not change.
+ *   Nothing else is copied, so it starts private. The standard version changes only when the
+ *   input asks for it (`standard`, HSA-376); that moves no other row.
  * - A full row ticks every promoted variant and no other variant of the old version: it moves,
  *   and the promoted ticks go. A partial row ticks only some of them, or all of them and another
  *   variant: it stays ("leave") unless the choice moves it with a rendition for each passage where
@@ -51,6 +52,8 @@ export interface SourceRow {
 /** What the plan reads of the old version. */
 export interface PromoteSource {
   workId: number;
+  /** The work's `rev`: "make this the standard version" updates the work. */
+  workRev: number;
   versionId: number;
   places: readonly SourcePlace[];
   /** Every variant of the old version. */
@@ -90,6 +93,8 @@ export interface NewVersionInput {
   displayName?: string;
   /** The recordings his words are cited from (VERSION_WORDING), each with its place ("set n, row n"). */
   recordings?: ReadonlyArray<{ recordingId: number; place?: string }>;
+  /** True: the new version becomes the work's standard version (HSA-376). Off by default; it moves no other row. */
+  standard?: boolean;
 }
 
 export interface PromotionPlan {
@@ -246,7 +251,7 @@ export function promotionProblems(
 
 /**
  * The edits of the promotion, in the shape of the shared save, for one changeset: the new version
- * and its "based on" entry, its places, its citations, then each moved row (its ticks removed, its
+ * and its "based on" entry, the work's standard version when asked, its places, its citations, then each moved row (its ticks removed, its
  * words version set, and its renditions). Nothing else changes.
  */
 export function promotionEdits(source: PromoteSource, plan: PromotionPlan, version: NewVersionInput, choices: ReadonlyMap<number, RowChoice>): Edit[] {
@@ -260,6 +265,7 @@ export function promotionEdits(source: PromoteSource, plan: PromotionPlan, versi
     fields: { workId: source.workId, name: version.name.trim(), versionOf: "WORDS", wordsFrom: "PERFORMANCES", ...(displayName === "" ? {} : { displayName }) },
   });
   edits.push({ op: "create", type: "VersionBasis", fields: { versionId: ref, basedOnId: source.versionId } });
+  if (version.standard === true) edits.push({ op: "update", type: "Work", id: source.workId, rev: source.workRev, fields: { displayVersionId: ref } });
   plan.places.forEach((place, i) => {
     edits.push({ op: "create", type: "VersionPassage", fields: { versionId: ref, position: i + 1, passageId: place.passageId, wording: place.wording, startsStanza: place.startsStanza } });
   });
