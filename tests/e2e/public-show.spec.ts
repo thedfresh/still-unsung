@@ -86,6 +86,56 @@ test.describe("public show page", () => {
     await checkPage(page, `/shows/${fixture.slug}`);
   });
 
+  test("Compact: at 390 px the cards come after Performance notes and before Show notes; at 1440 px they sit beside the setlist", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "This test sets its own widths: 390 px and 1440 px.");
+    const fixture = await seedPublicShow();
+    const top = async (name: string) => (await page.getByRole("heading", { level: 2, name, exact: true }).boundingBox())!;
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto(`/shows/${fixture.slug}`);
+    const narrow = { notes: await top("Performance notes"), stats: await top("Statistics"), showNotes: await top("Show notes"), talk: await top("Stage talk") };
+    expect(narrow.notes.y).toBeLessThan(narrow.stats.y);
+    expect(narrow.stats.y).toBeLessThan(narrow.showNotes.y);
+    expect(narrow.showNotes.y).toBeLessThan(narrow.talk.y);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/shows/${fixture.slug}`);
+    const [setlist, stats, showNotes] = [await top("Setlist"), await top("Statistics"), await top("Show notes")];
+    expect(stats.x).toBeGreaterThan(setlist.x + setlist.width);
+    expect(stats.y).toBeLessThan(showNotes.y);
+    expect(showNotes.x).toBe(setlist.x);
+  });
+
+  test("Compact: the cards of a rich show (Statistics, Recordings with a badge, Who played, Sources and credits, the citation)", async ({ page }) => {
+    const fixture = await seedPublicShow();
+    const tag = fixture.slug.split("-").pop();
+    await page.goto(`/shows/${fixture.slug}`);
+    const cards = page.locator("[data-show-cards]");
+    const card = (id: string) => cards.locator(`section[aria-labelledby="${id}"]`);
+    await expect(card("show-stats")).toContainText("From the archive's one counting module. The counts are provisional.");
+    await expect(card("recordings").getByText(`SBD ${tag} recording`, { exact: true })).toHaveClass(/sr-only/);
+    await expect(card("recordings").getByRole("link", { name: `Test Archive ${tag} (opens another site)` })).toBeVisible();
+    await expect(card("lineup").getByRole("listitem").filter({ hasText: fixture.people.showGuest })).toContainText("guest");
+    await expect(card("sources-and-credits")).toContainText(`Poster ${tag}`);
+    await expect(card("sources-and-credits")).toContainText(`From Listener ${tag}`);
+    await expect(card("sources-and-credits")).not.toContainText("No source is cited");
+    await expect(card("sources-and-credits").getByRole("link", { name: "Where each fact comes from" })).toHaveAttribute("href", `/shows/${fixture.slug}?view=sources`);
+    await expect(cards.getByRole("heading", { name: "How to cite this page" })).toBeVisible();
+    for (const secret of fixture.secret) expect(await page.content()).not.toContain(secret);
+  });
+
+  test("Compact: a sparse show has no Recordings heading, says it has no statistics and no source, and passes checkPage", async ({ page }) => {
+    const tag = randomBytes(4).toString("hex");
+    const slug = `1983-04-05-sparse-${tag}`;
+    await addShow({ slug, year: 1983, month: 4, day: 5 });
+    await page.goto(`/shows/${slug}`);
+    await expect(page.getByRole("heading", { level: 2, name: "Statistics", exact: true })).toBeVisible();
+    await expect(page.getByText("No first performances or comebacks at this show.")).toBeVisible();
+    await expect(page.getByText("No source is cited for this show yet.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Where each fact comes from" })).toHaveAttribute("href", `/shows/${slug}?view=sources`);
+    await expect(page.getByRole("heading", { name: "Recordings" })).toHaveCount(0);
+    await checkPage(page, `/shows/${slug}`);
+  });
+
   test("the old ?view=details answers one 301 to ?view=complete", async ({ page }) => {
     const fixture = await seedPublicShow();
     const answer = await page.request.get(`/shows/${fixture.slug}?view=details`, { maxRedirects: 0 });

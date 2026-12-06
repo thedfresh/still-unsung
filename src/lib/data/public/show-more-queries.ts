@@ -56,7 +56,10 @@ export function loadLineup(db: PrismaClient, scope: LineupScope) {
   });
 }
 
-/** The kinds of evidence behind the records: source kind, recording type, a contributor or not. */
+/**
+ * The kinds of evidence behind the records: source kind and title, recording type, the
+ * contributor. The flags let the builder drop what is private.
+ */
 export function loadCitationKinds(db: PrismaClient, entityIds: number[]) {
   return db.citation.findMany({
     ...JOIN,
@@ -64,7 +67,8 @@ export function loadCitationKinds(db: PrismaClient, entityIds: number[]) {
     orderBy: { id: "asc" },
     select: {
       contributorId: true,
-      source: { select: { sourceKind: { select: { name: true } }, ...ENTITY_FLAG } },
+      contributor: PERSON_LINE,
+      source: { select: { title: true, sourceKind: { select: { name: true } }, ...ENTITY_FLAG } },
       recording: { select: { recordingType: { select: { name: true } }, ...ENTITY_FLAG } },
     },
   });

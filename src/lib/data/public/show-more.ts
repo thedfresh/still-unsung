@@ -129,7 +129,8 @@ export function buildCitationKinds(rows: CitationKindRow[]): PublicCitationKind[
     const hasContributor = row.contributorId !== null;
     // A citation whose only evidence is private says nothing on a public page.
     if (sourceKind === null && recordingType === null && !(hasContributor && !row.source && !row.recording)) return [];
-    return [{ sourceKind, recordingType, hasContributor }];
+    const sourceTitle = isShown(row.source) ? row.source.title : null;
+    return [{ sourceKind, recordingType, hasContributor, sourceTitle, contributor: publicName(row.contributor) }];
   });
 }
 

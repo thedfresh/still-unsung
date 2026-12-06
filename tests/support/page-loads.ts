@@ -81,7 +81,8 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     const [adjacent, details, gaps, sources, talk] = await Promise.all([
       getAdjacentPublicShows(show.id, db),
       view === "compact" ? null : getPublicSegmentDetails(show.sets, db),
-      view === "compact" ? null : getPublicShowGaps(show.id, db),
+      // Every view reads the gaps: the Compact view's Statistics card lists from them.
+      getPublicShowGaps(show.id, db),
       view === "sources" ? getPublicShowSources(show, db) : null,
       view === "compact" ? getPublicTalkWords(show.sets, db) : null,
     ]);

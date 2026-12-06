@@ -1,9 +1,12 @@
 /**
- * The one sources line at the foot of the Show view (user, 2026-12-01; data-model item 29):
- * "Sources: audience recording, listened · poster · contributor's report · full sources ›".
- * It is worked out from the citations' kinds only. Pure: no database, no React.
+ * The one sources line of the Show view (user, 2026-12-01; data-model item 29):
+ * "Sources: audience recording, listened · poster · contributor's report".
+ * It is worked out from the citations' kinds only. The Compact view's Sources and credits card
+ * also names each public source and credits each public contributor (`sourceCredits`).
+ * Pure: no database, no React.
  */
 import type { PublicCitationKind } from "@/lib/data/public/show-types";
+import { contributorCredit } from "@/lib/data/wording";
 
 /** The words for one citation's kind of evidence. */
 export function evidenceLabel(citation: PublicCitationKind): string {
@@ -18,4 +21,17 @@ export function evidenceLabel(citation: PublicCitationKind): string {
 /** The distinct kinds of evidence, in the order the citations first give them. Empty when there is no citation. */
 export function sourcesLine(citations: PublicCitationKind[]): string[] {
   return [...new Set(citations.map(evidenceLabel))];
+}
+
+/**
+ * The names behind the citations: each public source's title, and "From Jane Doe" for each public
+ * contributor. Each once, in the order the citations first give them. A private source or person
+ * is never named.
+ */
+export function sourceCredits(citations: PublicCitationKind[]): string[] {
+  const out = citations.flatMap((citation) => [
+    ...(citation.sourceTitle ? [citation.sourceTitle] : []),
+    ...(citation.contributor ? [contributorCredit(citation.contributor)] : []),
+  ]);
+  return [...new Set(out)];
 }

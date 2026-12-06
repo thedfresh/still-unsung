@@ -8,12 +8,9 @@ import { ShowHeader } from "@/components/ui/show/show-header";
 import { AlsoAt } from "@/components/ui/show/also-at";
 import { sameEvent } from "@/lib/data/shows/same-event";
 import { DetailsView } from "@/components/ui/show/details-view";
-import { SetlistView } from "@/components/ui/show/setlist-view";
-import { PerformanceNotesSection } from "@/components/ui/show/performance-notes";
-import { buildPerformanceNotes } from "@/lib/shows/performance-notes";
+import { CompactView } from "@/components/ui/show/compact-view";
 import { RecordNotes } from "@/components/ui/record-notes";
-import { Lineup, Recordings, StageTalk } from "@/components/ui/show/show-sections";
-import { ShowNotes, ShowStats } from "@/components/ui/show/show-view-sections";
+import { Lineup, Recordings } from "@/components/ui/show/show-sections";
 import { getAdjacentPublicShows, getPublicShow } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
@@ -54,7 +51,8 @@ export async function generateMetadata({ params }: PageProps<"/shows/[slug]">): 
  * refreshes a cache after an agent edit (docs/CONVENTIONS.md, section 5), so the page reads fresh.
  *
  * The page opens with the band hero (round 3) at full width; the body sits on white in the page
- * column. The Complete view shows every segment in order, with what the Compact view leaves out
+ * column. The Compact view puts its cards (Statistics, Recordings, Who played, Sources and
+ * credits, the citation) in a side column (`CompactView`, HSA-383). The Complete view shows every segment in order, with what the Compact view leaves out
  * (HSA-259). The Sources view is the Complete view plus a footnote for every claim with a
  * citation, and the full source list in place of the one-line sources summary (HSA-260).
  */
@@ -70,7 +68,7 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
     // Only the Complete and Sources views read the passages, changes and references.
     view === "compact" ? null : getPublicSegmentDetails(show.sets),
     // The gap, debut and comeback flag of each counted song, from the counting module: the Complete
-    // line and the Compact view's Stats section.
+    // line and the Compact view's Statistics card.
     getPublicShowGaps(show.id),
     // Only the Sources view reads the citations themselves.
     view === "sources" ? getPublicShowSources(show) : null,
@@ -80,8 +78,8 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
   const setlist = buildShowSetlist(show.sets, talkWords);
   const sources = evidence ? buildShowSources(show, evidence) : null;
   const rows = details ? buildDetailsRows(show.sets, details, gaps) : null;
-  const stats = buildShowStats(setlist.sets, gaps);
   const url = `${siteOriginFromHeaders(requestHeaders)}${showViewHref(show.slug, "compact")}`;
+  const cite = { url, title: `${showTitle(show)}, ${publicDate(show.date).text}`, updatedAt: show.updatedAt, accessed: new Date() };
 
   return (
     <article className={`${bandThemeClass(show.band)} w-full bg-paper`}>
@@ -105,22 +103,11 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
             <DetailsView sets={sources ? withSourceMarks(rows, sources.segments) : rows} />
           </section>
         ) : (
-          <>
-            <section aria-labelledby="setlist" className="flex flex-col gap-3">
-              <h2 id="setlist" className="text-lead font-semibold text-band-ink">
-                Setlist
-              </h2>
-              <SetlistView setlist={setlist} />
-            </section>
-            <PerformanceNotesSection notes={buildPerformanceNotes(show.sets, show.lineup)} />
-            <ShowNotes notes={show.notes} sets={setlist.sets} />
-            <ShowStats stats={stats} />
-            <StageTalk entries={setlist.talk} />
-          </>
+          <CompactView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} sourcesHref={showViewHref(show.slug, "sources")} cite={cite} />
         )}
       </div>
-      <div className="mx-auto w-full max-w-page px-4 sm:px-6 lg:px-10">
-        {rows ? (
+      {rows && (
+        <div className="mx-auto w-full max-w-page px-4 sm:px-6 lg:px-10">
           <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
             <div className="flex flex-col gap-6">
               <RecordNotes notes={show.notes} id="show-notes" title="Show notes" />
@@ -131,23 +118,13 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
               <WrittenAbout writtenAbout={show.writtenAbout} mentionedIn={show.mentionedIn} />
             </div>
           </div>
-        ) : (
-          <div className="mt-6 flex flex-col gap-6">
-            {/* Who played and the sources line sit side by side on wide screens, as on the old site. */}
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <Lineup lineup={show.lineup} fromBand={show.lineupFromBand} />
-              <SourcesLine labels={sourcesLine(show.citations)} href={showViewHref(show.slug, "sources")} />
-            </div>
-            <Recordings recordings={show.recordings} />
-            <WrittenAbout writtenAbout={show.writtenAbout} mentionedIn={show.mentionedIn} />
+          <div className="mt-6 flex flex-col gap-4 pb-10">
+            {/* The Sources view gives the full list; the Complete view the one-line summary. */}
+            {sources ? <SourceList view={sources} /> : <SourcesLine labels={sourcesLine(show.citations)} href={showViewHref(show.slug, "sources")} />}
+            <CiteBlock facts={cite} />
           </div>
-        )}
-        <div className="mt-6 flex flex-col gap-4 pb-10">
-          {/* The Sources view gives the full list; the Complete view the one-line summary; the Compact view has it above. */}
-          {sources ? <SourceList view={sources} /> : rows && <SourcesLine labels={sourcesLine(show.citations)} href={showViewHref(show.slug, "sources")} />}
-          <CiteBlock facts={{ url, title: `${showTitle(show)}, ${publicDate(show.date).text}`, updatedAt: show.updatedAt, accessed: new Date() }} />
         </div>
-      </div>
+      )}
     </article>
   );
 }
