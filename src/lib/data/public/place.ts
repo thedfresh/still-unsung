@@ -1,4 +1,3 @@
-import { cutPage } from "@/lib/lists/pages";
 import { cache } from "react";
 import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
@@ -15,7 +14,8 @@ import {
   publicPlaceExists as placeExists,
   type PublicPlaceRowData,
 } from "./place-queries";
-import type { PublicPlaceName, PublicPlacePage, PublicPlaceShow } from "./place-types";
+import type { PublicPlaceName, PublicPlacePage } from "./place-types";
+import { cardPage, endShowIds } from "./cards";
 import { buildMentions, buildWrittenAbout } from "./show-more";
 import { loadMentions, loadWrittenAbout } from "./show-more-queries";
 import { loadPublicNotes } from "./show-queries";
@@ -23,9 +23,8 @@ import { buildLinks } from "./work";
 import { loadWorkLinks } from "./work-queries";
 import type { PublicShowLabel } from "./work-types";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
+import { placeLine } from "@/lib/data/labels/place-line";
 
-/** A list longer than 200 rows is split into pages (CONVENTIONS section 8). */
-export const PLACE_SHOWS_PER_PAGE = 200;
 
 /**
  * When each name was in use, from the shows at the place itself (item 81): the count, the first and
@@ -54,8 +53,9 @@ function buildNames(
 
 /**
  * Everything a place page needs, by slug. Null when no public place has the slug. One page of
- * shows, in date order, from the places inside as well (the roll-up of HSA-185). A fixed number of
- * queries (eleven at most), whatever the number of shows, names or places inside.
+ * shows, in date order, from the places inside as well (the roll-up of HSA-185), as show cards. A
+ * fixed number of queries, whatever the number of shows, names or places inside; the count is in
+ * `tests/db/public-places.test.ts`.
  */
 async function readPublicPlacePage(slug: string, page: number, db: PrismaClient): Promise<PublicPlacePage | null> {
   const place = await loadPublicPlaceRow(db, slug);
@@ -74,34 +74,31 @@ async function readPublicPlacePage(slug: string, page: number, db: PrismaClient)
   const counts = new Map([...countRows].map(([id, count]) => [id, count.total]));
   const direct = order.filter((row) => row.placeId === place.id);
 
-  const { rows: shown, page: current, pages } = cutPage(order, page, PLACE_SHOWS_PER_PAGE);
-  // The shows that need a label: this page, the first and last, and the first and last of each name.
+  // The shows that need a label: the first and last, and the first and last of each name. The page's shows are cards.
   const latestId = place.names.at(-1)?.id ?? null;
-  const wanted = new Set<number>(shown.map((row) => row.showId));
-  for (const row of [order[0], order.at(-1)]) if (row) wanted.add(row.showId);
+  const wanted = new Set(endShowIds(order));
   for (const name of place.names) {
     const used = direct.filter((row) => (row.placeNameId ?? latestId) === name.id);
     for (const row of [used[0], used.at(-1)]) if (row) wanted.add(row.showId);
   }
-  const labelRows = await loadPlaceShowLabels(db, [...wanted]);
+  const [labelRows, shows] = await Promise.all([loadPlaceShowLabels(db, [...wanted]), cardPage(order, page, db)]);
   const labelByShow = await showLabelsFor(db, labelRows);
 
   const notes = new Map<number, { id: number; body: string }[]>();
   for (const row of noteRows) notes.set(row.entityId, [...(notes.get(row.entityId) ?? []), row.note]);
 
-  // The place line names the venue of a show inside this place, so a city page reads "Venue, City, ST".
-  const rows: PublicPlaceShow[] = shown.flatMap((item) => {
-    const show = labelByShow.get(item.showId);
-    return show ? [{ show }] : [];
-  });
   const kind = place.placeKind?.name ?? null;
+  const name = currentName(place) ?? "Unnamed place";
+  // The places above, nearest first: the place line's order.
+  const above = publicChain(places, place.id).map((row) => treeLineOf(row, counts));
   return {
     id: place.id,
     slug: place.slug,
-    name: currentName(place) ?? "Unnamed place",
+    name,
     kind,
     isVenue: isVenueKind(kind),
-    chain: publicChain(places, place.id).reverse().map((row) => treeLineOf(row, counts)),
+    chain: [...above].reverse(),
+    line: placeLine(name, place.slug, above).slice(1),
     names: buildNames(place, direct, labelByShow, notes),
     directShows: direct.length,
     totalShows: order.length,
@@ -111,7 +108,7 @@ async function readPublicPlacePage(slug: string, page: number, db: PrismaClient)
       .flatMap((row) => lineOf(row, counts) ?? [])
       .filter((line) => line.shows > 0)
       .sort((a, b) => compareNames(a.name, b.name)),
-    shows: { rows, page: current, pages },
+    shows,
     notes: notes.get(place.id) ?? [],
     writtenAbout: buildWrittenAbout(aboutRows),
     mentionedIn: buildMentions(mentionRows),

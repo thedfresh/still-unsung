@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { PlaceChildren, PlaceFacts, PlaceNames, PlaceShows } from "@/components/ui/place/place-sections";
+import { VenueLine } from "@/components/ui/list/venue-line";
+import { PlaceChildren, PlaceFacts, PlaceNames, PlaceShows, PlaceTiles } from "@/components/ui/place/place-sections";
 import { RecordNotes } from "@/components/ui/record-notes";
 import { RecordPage, SideBySide, recordMetadata, recordRoute } from "@/components/ui/record/record-page";
 import { bandThemeClass } from "@/lib/band-theme";
@@ -24,6 +25,7 @@ export async function generateMetadata(props: Props) {
  * The place page (A4.2, HSA-253), and one level of the place tree: a country, a region, a town or a
  * venue. `src/proxy.ts` gives an unknown or private slug a real 404 before the page renders. The
  * data is not cached yet (CONVENTIONS section 5). The page text (item 144) shows at the top.
+ * Round 3 (P13): the town and region line under the name, the stat tiles, and the shows in a table.
  */
 async function PlacePage(props: Props) {
   const place = await readPlace(props);
@@ -48,10 +50,18 @@ async function PlacePage(props: Props) {
       theme={bandThemeClass({ slug: "robert-hunter" })}
       about="the place"
       chain={place.chain.map((one) => ({ name: one.name, path: publicHref("Place", one.slug) }))}
+      header={
+        place.line.length > 0 && (
+          <p className="text-lead text-body">
+            <VenueLine line={place.line} display />
+          </p>
+        )
+      }
+      facts={<PlaceTiles place={place} />}
     >
       <SideBySide>
         <PlaceFacts place={place} />
-        <PlaceChildren name={place.name} places={place.children} />
+        <PlaceChildren name={place.name} kind={place.kind} places={place.children} />
       </SideBySide>
       <PlaceNames names={place.names} />
       <RecordNotes notes={place.notes} id="place-notes" />

@@ -4,11 +4,26 @@ import { ShowsCount } from "@/components/ui/list/count-link";
 import { ListSection } from "@/components/ui/list/list-section";
 import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
 import { RecordName } from "@/components/ui/list/record-name";
-import { ShowDate, ShowLine } from "@/components/ui/list/show-date";
+import { IsoShowDate, ShowDate } from "@/components/ui/list/show-date";
+import { VenueLine } from "@/components/ui/list/venue-line";
+import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { Facts } from "@/components/ui/record/facts";
+import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
 import { HEADING } from "@/components/ui/styles";
 import type { PublicPlaceLink, PublicPlaceName, PublicPlacePage } from "@/lib/data/public/place-types";
-import { kindText, nameUseText, publicDate, showSpanText } from "@/lib/data/wording";
+import type { PublicShowCard } from "@/lib/data/public/card-types";
+import {
+  PLACE_SHOW_COLUMNS,
+  RECORD_FACT_LABELS,
+  isTownKind,
+  kindText,
+  nameUseText,
+  publicDate,
+  showSpanText,
+  showsText,
+  songCountCell,
+  yearSpanText,
+} from "@/lib/data/wording";
 
 /** The facts about the place: kind, the chain it is inside, and the dates of its first and last show. */
 export function PlaceFacts({ place }: { place: PublicPlacePage }) {
@@ -92,13 +107,13 @@ export function PlaceLine({ place, className }: { place: PublicPlaceLink; classN
   );
 }
 
-/** The places directly inside this one: the next level of the tree, each with its count of shows. */
-export function PlaceChildren({ name, places }: { name: string; places: PublicPlaceLink[] }) {
+/** The places directly inside this one: the next level of the tree, each with its count of shows. A town's are its venues. */
+export function PlaceChildren({ name, kind, places }: { name: string; kind: string | null; places: PublicPlaceLink[] }) {
   if (places.length === 0) return null;
   return (
     <section aria-labelledby="inside-place">
       <h2 id="inside-place" className={HEADING}>
-        Inside {name}
+        {isTownKind(kind) ? `Venues in ${name}` : `Inside ${name}`}
       </h2>
       <ul role="list" className="flex flex-col">
         {places.map((child) => (
@@ -109,9 +124,41 @@ export function PlaceChildren({ name, places }: { name: string; places: PublicPl
   );
 }
 
-/** Every counted show at the place and inside it, one line each, in date order. */
+/**
+ * The place's stat tiles (P13): the counted shows at the place and inside it (counting module), the
+ * years of the first and last show, and for a town the number of its venues.
+ */
+export function PlaceTiles({ place }: { place: PublicPlacePage }) {
+  const tiles: FactTile[] = [{ label: RECORD_FACT_LABELS.shows, value: showsText(place.totalShows) }];
+  const years = yearSpanText(place.first?.date.dateYear ?? null, place.last?.date.dateYear ?? null);
+  if (years) tiles.push({ label: RECORD_FACT_LABELS.years, value: years });
+  if (isTownKind(place.kind) && place.children.length > 0) tiles.push({ label: RECORD_FACT_LABELS.venues, value: String(place.children.length) });
+  return <FactTiles tiles={tiles} />;
+}
+
+/** One show as the cells of the place's table: the date, the band, the venue line and the song count. */
+function cellsOf(card: PublicShowCard, slug: string) {
+  return {
+    date: <IsoShowDate show={card} />,
+    band: card.band ? <RecordName kind="Band" name={card.band.name} slug={card.band.slug} small /> : "—",
+    venue: <VenueLine line={card.placeLine} certainty={card.placeCertainty} currentSlug={slug} />,
+    songs: songCountCell(card.count),
+  };
+}
+
+/**
+ * Every counted show at the place and inside it, in date order, in a full-width table (P13). The
+ * venue column shows only on a page above a venue (a town, a region), where the shows differ in it.
+ */
 export function PlaceShows({ place }: { place: PublicPlacePage }) {
   const inside = place.children.length > 0 || place.directShows !== place.totalShows ? " and inside it" : "";
+  const columns: DataColumn[] = [
+    { key: "date", label: PLACE_SHOW_COLUMNS.date, className: "whitespace-nowrap" },
+    { key: "band", label: PLACE_SHOW_COLUMNS.band },
+    ...(place.isVenue ? [] : [{ key: "venue", label: PLACE_SHOW_COLUMNS.venue }]),
+    { key: "songs", label: PLACE_SHOW_COLUMNS.songs, align: "end" as const, className: "whitespace-nowrap" },
+  ];
+  const caption = `Shows at ${place.name}`;
   return (
     <ListSection
       id="shows-section"
@@ -119,10 +166,8 @@ export function PlaceShows({ place }: { place: PublicPlacePage }) {
       record={{ kind: "Place", slug: place.slug }}
       total={place.totalShows}
       empty="The archive records no show here yet."
-      intro={`${place.totalShows} ${place.totalShows === 1 ? "show" : "shows"} at ${place.name}${inside}. ${UNCOUNTED_SHOWS}`}
-      rows={place.shows.rows.map((row) => (
-        <ShowLine key={row.show.id} show={row.show} currentPlaceSlug={place.slug} />
-      ))}
+      intro={`${showsText(place.totalShows)} at ${place.name}${inside}. ${UNCOUNTED_SHOWS}`}
+      table={<DataTable caption={caption} columns={columns} rows={place.shows.rows.map((card) => ({ key: String(card.id), cells: cellsOf(card, place.slug) }))} />}
       page={place.shows.page}
       pages={place.shows.pages}
       label="Pages of shows"

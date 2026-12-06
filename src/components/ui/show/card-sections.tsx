@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { PublicShowCard } from "@/lib/data/public/show-list-types";
+import type { PublicShowCard } from "@/lib/data/public/card-types";
 import type { CardGroup } from "./card-groups";
 
 /**

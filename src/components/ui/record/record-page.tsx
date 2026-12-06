@@ -27,7 +27,8 @@ export interface FramedRecord {
 
 /**
  * The record-page frame (architecture 4.0; round 3, P10): the JSON-LD, the breadcrumb, the header
- * (the kind's label, the name in the heading serif, the page's own lines) over a neutral rule, the
+ * (the kind's label, the name in the heading serif, the page's own lines) over a neutral rule (a
+ * band page: the band's colour, P13), the
  * facts row, then the body: page text, summary and the page's own sections in `children`. Then the
  * foot (written about, elsewhere) and the cite block. The band theme colours only the label and the
  * section headings. The page gives only what is its own.
@@ -45,6 +46,7 @@ export async function RecordPage({
   chain = [],
   facts,
   foot,
+  bandRule = false,
   children,
 }: {
   kind: RecordKind;
@@ -68,6 +70,8 @@ export async function RecordPage({
   facts?: ReactNode;
   /** The two columns of the foot. By default, "written about" and the outside links. */
   foot?: { start: ReactNode; end: ReactNode };
+  /** The rule under the header in the theme's band colour (a band page), not the neutral line. */
+  bandRule?: boolean;
   children: ReactNode;
 }) {
   const { list } = RECORD_KINDS[kind];
@@ -85,7 +89,7 @@ export async function RecordPage({
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(jsonLd(url)) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(crumbs) }} />
       <Breadcrumbs steps={steps} current={name} className="mb-3" />
-      <header className="flex flex-col gap-2 border-b border-line pb-5">
+      <header className={`flex flex-col gap-2 pb-5 ${bandRule ? "border-b-4 border-band-bar" : "border-b border-line"}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-label font-semibold uppercase tracking-wider text-band-ink">{label}</p>
           <EditLink type={kind} id={record.id} />

@@ -4,7 +4,7 @@ import { PillList } from "@/components/ui/pill";
 import { VenueLine } from "@/components/ui/list/venue-line";
 import { TITLE_LINK } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
-import type { PublicShowCard } from "@/lib/data/public/show-list-types";
+import type { PublicShowCard } from "@/lib/data/public/card-types";
 import { publicHref } from "@/lib/record-links";
 import { certaintyWords, countSentence, incompleteNote, isoDateText, partialDateNote, placeLineText, showBillText } from "@/lib/data/wording";
 import { SetLines } from "./show-card";

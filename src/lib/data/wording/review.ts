@@ -24,6 +24,16 @@ export function showStatusWords(value: string): string {
   return SHOW_STATUS[value] ?? value.toLowerCase();
 }
 
+/**
+ * A show card's status line: "Canceled", "Spurious (probable)". Null for a show that took place
+ * and is confirmed: the card says nothing.
+ */
+export function cardStatusWords(status: string, certainty: string): string | null {
+  if (status === "TOOK_PLACE" && certainty === "CONFIRMED") return null;
+  const words = showStatusWords(status);
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}${certainty === "CONFIRMED" ? "" : ` (${certainty.toLowerCase()})`}`;
+}
+
 /** The extent in words. COMPLETE is the presumed default and shows as nothing. */
 export function extentWords(value: string): string | null {
   return value === "COMPLETE" ? null : value.toLowerCase();

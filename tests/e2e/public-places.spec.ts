@@ -14,6 +14,21 @@ test.describe("public place pages", () => {
     }
   });
 
+  test("a town page lists its venues, and its shows in a table with the venue of each (P13)", async ({ page }) => {
+    const fixture = await seedPublicPlaces();
+    await page.goto(`/places/${fixture.slugs.city}`);
+    const venues = page.getByRole("region", { name: `Venues in ${fixture.names.city}` });
+    await expect(venues.getByRole("link", { name: fixture.names.hallNew, exact: true })).toBeVisible();
+    await expect(venues.getByRole("link", { name: fixture.names.club, exact: true })).toBeVisible();
+    const table = page.getByRole("table", { name: `Shows at ${fixture.names.city}` });
+    await expect(table.getByRole("row")).toHaveCount(7);
+    await expect(table.getByRole("columnheader", { name: "Venue" })).toBeAttached();
+    await expect(table.getByRole("link", { name: "1978-05-01" })).toHaveAttribute("href", `/shows/${fixture.showSlugs.club}`);
+    // A venue page has no venue column: every show is at the venue.
+    await page.goto(`/places/${fixture.slugs.hall}`);
+    await expect(page.getByRole("table").getByRole("columnheader", { name: "Venue" })).toHaveCount(0);
+  });
+
   test("the place list has no WCAG 2.2 AA violations and no sideways scroll", async ({ page }) => {
     const fixture = await seedPublicPlaces();
     await page.goto(`/places?q=${fixture.tag}`);

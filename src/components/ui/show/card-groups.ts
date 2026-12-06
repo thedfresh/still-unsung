@@ -1,4 +1,4 @@
-import type { PublicShowCard } from "@/lib/data/public/show-list-types";
+import type { PublicShowCard } from "@/lib/data/public/card-types";
 import { monthPeriod, periodPath, yearPeriod } from "@/lib/shows/period";
 import { dateWords } from "@/lib/data/wording";
 

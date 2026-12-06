@@ -2,10 +2,16 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { getPublicBandPage } from "@/lib/data/public/band";
 import { getPublicPersonPage } from "@/lib/data/public/person";
 import { getPrisma } from "@/lib/db";
+import { cardGroups } from "@/components/ui/show/card-groups";
+import { yearSpanText } from "@/lib/data/wording";
+import { queryCounter } from "../support/query-counter";
 import { resetDatabase } from "../support/reset-database";
 import { seedPublicBands, type PublicBandFixture } from "../support/public-band-seed";
 
 const db = getPrisma();
+
+/** The queries of one band page with its page of show cards (HSA-316): 11 before the cards (P13), 16 with them. */
+const BAND_PAGE_QUERIES = 16;
 
 let fixture: PublicBandFixture;
 
@@ -33,7 +39,7 @@ describe("the band pages: one counting rule (item 80)", () => {
     // A spurious show and a private show do not count.
     const a = await bandPage(fixture.slugs.bandA);
     expect(a.totalShows).toBe(5);
-    expect(a.shows.rows.map((row) => row.show.slug)).toEqual([
+    expect(a.shows.rows.map((row) => row.slug)).toEqual([
       fixture.showSlugs.first,
       fixture.showSlugs.sitIn,
       fixture.showSlugs.guest,
@@ -54,6 +60,35 @@ describe("the band pages: one counting rule (item 80)", () => {
       sings: true,
       date: { dateYear: 1977, dateEndYear: 1978 },
     });
+  });
+});
+
+describe("a band page in the round 3 style (P13)", () => {
+  it("lists an invented band's members and its shows as cards, grouped by year", async () => {
+    const a = await bandPage(fixture.slugs.bandA);
+    expect(a.members.map((member) => member.person.name)).toEqual([fixture.names.jane]);
+    expect(a.memberCount).toBe(1);
+    const years = cardGroups(a.shows.rows, "year").map((group) => [group.title, group.cards.map((card) => card.slug)]);
+    expect(years).toEqual([
+      ["1977", [fixture.showSlugs.first, fixture.showSlugs.sitIn]],
+      ["1978", [fixture.showSlugs.guest, fixture.showSlugs.absent]],
+      ["1979", [fixture.showSlugs.late]],
+    ]);
+    expect(yearSpanText(a.first?.date.dateYear ?? null, a.last?.date.dateYear ?? null)).toBe("1977–1979");
+  });
+
+  it("reads a fixed number of queries, whatever the number of shows", async () => {
+    const counter = queryCounter();
+    try {
+      await getPublicBandPage(fixture.slugs.bandB, 1, counter.client);
+      const one = counter.count();
+      counter.reset();
+      await getPublicBandPage(fixture.slugs.bandA, 1, counter.client);
+      expect(counter.count()).toBe(one);
+      expect(one).toBe(BAND_PAGE_QUERIES);
+    } finally {
+      await counter.client.$disconnect();
+    }
   });
 });
 

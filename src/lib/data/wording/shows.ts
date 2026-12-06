@@ -95,6 +95,17 @@ export function showSummary(show: PublicShow): string {
   return n > 0 ? `${setlist} The archive lists ${n} ${n === 1 ? "recording" : "recordings"} of it.` : setlist;
 }
 
+/**
+ * The count in a table cell, by the counting rules: "12", "12 + 1 fragment", "3 fragments". A
+ * dash when the setlist has no song and no fragment.
+ */
+export function songCountCell(count: SongCount): string {
+  const fragments = count.fragments.length;
+  const extra = fragments === 0 ? "" : `${fragments} ${fragments === 1 ? "fragment" : "fragments"}`;
+  if (count.songs === 0) return extra || "—";
+  return extra ? `${count.songs} + ${extra}` : String(count.songs);
+}
+
 /** The count as a sentence for a card: "3 songs and a fragment of Test Song." Null when there is nothing to count. */
 export function countSentence(count: SongCount): string | null {
   const words = countWords(count);

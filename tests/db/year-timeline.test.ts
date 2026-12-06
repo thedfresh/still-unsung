@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getShowCards, listPublicShows } from "@/lib/data/public/show-list";
+import { getShowCards } from "@/lib/data/public/cards";
+import { listPublicShows } from "@/lib/data/public/show-list";
 import { getPrisma } from "@/lib/db";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
 import { query } from "../support/auth-fixtures";

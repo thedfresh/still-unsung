@@ -3,6 +3,8 @@
  * returns them (HSA-253). Every value is safe to show: no private name, no private note.
  */
 import type { PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
+import type { PlaceLinePart } from "@/lib/data/labels/place-line";
+import type { PublicShowCard } from "./card-types";
 import type { PublicOuterLink, PublicShowLabel } from "./work-types";
 
 /** A place named in a line, with the shows counted at it and inside it. */
@@ -28,11 +30,6 @@ export interface PublicPlaceList {
   total: number;
   page: number;
   pages: number;
-}
-
-/** One show on a place page. Its place line names the venue, also for a show at a place inside this one. */
-export interface PublicPlaceShow {
-  show: PublicShowLabel;
 }
 
 /**
@@ -61,6 +58,8 @@ export interface PublicPlacePage {
   isVenue: boolean;
   /** The places this one is inside, from the outermost (the country) to the nearest. Public places only. */
   chain: PublicPlaceLink[];
+  /** The town and region line under the name (`placeLine` without the place itself): "Town, ST". Empty for a country. */
+  line: PlaceLinePart[];
   names: PublicPlaceName[];
   /** The place's page text (Markdown with wikilinks), or null (item 144). */
   pageText: string | null;
@@ -72,7 +71,8 @@ export interface PublicPlacePage {
   last: PublicShowLabel | null;
   /** The places directly inside this one, each with its own count. */
   children: PublicPlaceLink[];
-  shows: { rows: PublicPlaceShow[]; page: number; pages: number };
+  /** One page of shows as show cards (`getShowCards`, as the year list): the band, the place line, the song count. */
+  shows: { rows: PublicShowCard[]; page: number; pages: number };
   notes: PublicNote[];
   writtenAbout: PublicWrittenAbout[];
   mentionedIn: PublicMention[];

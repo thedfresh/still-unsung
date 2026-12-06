@@ -5,6 +5,7 @@ import { PERFORMANCE_COLUMNS, SONG_FACT_LABELS, gapCellText, isoDateText, perfor
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { ListSection } from "@/components/ui/list/list-section";
 import { RecordName } from "@/components/ui/list/record-name";
+import { IsoShowDate } from "@/components/ui/list/show-date";
 import { VenueLine } from "@/components/ui/list/venue-line";
 import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
 import { SMALL_LINK, TITLE_LINK } from "@/components/ui/styles";
@@ -23,19 +24,6 @@ function viewHref(slug: string, query: Pick<SongPageQuery, "all" | "sort">, page
 /** A show's date: the quotable `YYYY-MM-DD` form, else the date in words. */
 const dateOf = (show: PublicShowLabel) => isoDateText(show.date) ?? publicDate(show.date).text;
 
-/** A show's date as a link to the show, at the song when `segmentId` is given. Plain text when the show has no page. */
-function ShowDateLink({ show, segmentId }: { show: PublicShowLabel; segmentId?: number }) {
-  const href = publicHref("Show", show.slug);
-  const iso = publicDate(show.date).iso;
-  const label = iso ? <time dateTime={iso}>{dateOf(show)}</time> : dateOf(show);
-  if (!href) return label;
-  return (
-    <Link href={segmentId ? `${href}#segment-${segmentId}` : href} className={`${TITLE_LINK} inline-flex min-h-6 items-center`}>
-      {label}
-      {segmentId !== undefined && <span className="sr-only">, open the show at this song</span>}
-    </Link>
-  );
-}
 
 /**
  * The four key facts of the song page (P10), from the counting module: times played, the first and
@@ -45,10 +33,10 @@ function ShowDateLink({ show, segmentId }: { show: PublicShowLabel; segmentId?: 
 export function SongTiles({ plays }: { plays: PublicPerformances }) {
   if (plays.total === 0 || !plays.first || !plays.last) return null;
   const tiles: FactTile[] = [{ label: SONG_FACT_LABELS.played, value: showsText(plays.total) }];
-  if (plays.total === 1) tiles.push({ label: SONG_FACT_LABELS.only, value: <ShowDateLink show={plays.first} /> });
-  else tiles.push({ label: SONG_FACT_LABELS.first, value: <ShowDateLink show={plays.first} /> }, { label: SONG_FACT_LABELS.last, value: <ShowDateLink show={plays.last} /> });
+  if (plays.total === 1) tiles.push({ label: SONG_FACT_LABELS.only, value: <IsoShowDate show={plays.first} /> });
+  else tiles.push({ label: SONG_FACT_LABELS.first, value: <IsoShowDate show={plays.first} /> }, { label: SONG_FACT_LABELS.last, value: <IsoShowDate show={plays.last} /> });
   if (plays.longestGap && plays.longestGap.gap > 0) {
-    const ends = <ShowDateLink show={plays.longestGap.show} />;
+    const ends = <IsoShowDate show={plays.longestGap.show} />;
     tiles.push({ label: SONG_FACT_LABELS.gap, value: showsText(plays.longestGap.gap), note: <>{SONG_FACT_LABELS.gapEnds} {ends}</> });
   }
   return <FactTiles tiles={tiles} />;
@@ -103,7 +91,7 @@ const COLUMNS: DataColumn[] = [
 /** One performance as the cells of a table row. */
 function cellsOf(row: PublicPerformance) {
   return {
-    date: <ShowDateLink show={row.show} segmentId={row.segmentId} />,
+    date: <IsoShowDate show={row.show} segmentId={row.segmentId} />,
     band: row.band ? <RecordName kind="Band" name={row.band.name} slug={row.band.slug} small /> : "—",
     venue: <VenueLine line={row.show.placeLine} certainty={row.show.placeCertainty} />,
     set: row.set ?? "—",
