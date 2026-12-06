@@ -748,6 +748,17 @@ keeps where a version's words are taken from. These rows are the rules the page 
 | 4.5-z2 | The lyric page's form and the agent's `rendition_to_variant` build the same edits, leave the same records, and refuse in the same words. | `tests/db/editor-mcp-sync.test.ts` → "a rendition made a variant: …" | db |
 | 4.5-z3 | In the browser: the rendition's ⋯, the form filled in, the save, Undo from History; a row with no words version and "Use variant … instead"; no accessibility violations. | `tests/e2e/admin-lyrics-convert.spec.ts` | e2e |
 
+## 4.6 SEO (HSA-397)
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 4.6-a | A public page's metadata has the title, the description, the canonical link and the Open Graph card from the one site origin; a page that is not indexed says `noindex, follow`. | `src/lib/seo/page-metadata.test.ts` | unit |
+| 4.6-b | Each JSON-LD builder (show, setlist, song list, work, place, band, person, source, breadcrumb) leaves out an unknown or uncertain value, never writes it as false, and keeps a partial date partial. | `src/lib/json-ld.test.ts` | unit |
+| 4.6-c | With JavaScript off, a show, a song and a year page carry their heading, a fact, the canonical link and the JSON-LD in the HTML; a plain request gets them too. | `tests/e2e/seo.spec.ts` → "with JavaScript off, a show, a song and a year page carry their content, canonical link and JSON-LD in the HTML" | e2e |
+| 4.6-d | A missing record is a real 404; a renamed slug is one real 301 to the new address. | `tests/e2e/seo.spec.ts` → "a missing record is a real 404, and a renamed slug answers one real 301 to the new address" | e2e |
+| 4.6-e | The JSON-LD of a show and a song page matches the visible page: the date, the place, the setlist, the sources, the breadcrumb, the song's name and credits; no private value and no lyric text. | `tests/e2e/seo.spec.ts` → "the JSON-LD of a show and a song page matches what the page shows" | e2e |
+| 4.6-f | A month list is `noindex, follow`; the admin and the API send `X-Robots-Tag: noindex`; a show's Complete and Sources views carry the canonical link to the Show view; pages carry an Open Graph card. | `tests/e2e/seo.spec.ts` → "a month list and the admin are not indexed; …" | e2e |
+
 ## Browser smoke set
 
 Each page type loads once in a real browser. Most of these tests also run the accessibility scan

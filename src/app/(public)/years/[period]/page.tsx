@@ -14,6 +14,7 @@ import { listPublicShows } from "@/lib/data/public/show-list";
 import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
 import { isSingle, parsePeriod, periodPath, periodText, periodWords, stepPeriod, yearPeriod, type Period } from "@/lib/shows/period";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 import { listHref, type ListAddress } from "@/lib/lists/address";
@@ -38,12 +39,12 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/yea
   if (!period) return { title: "Not found" };
   const query = parseShowListQuery(await searchParams);
   const isYear = period.from.month === null;
-  return {
+  return pageMetadata({
     title: `Shows in ${periodWords(period)} – ${SITE_NAME}`,
     description: `Every show the archive records in ${periodWords(period)}, in date order, with its setlist.`,
-    alternates: { canonical: `${siteOriginFromHeaders(await headers())}${periodPath(period)}` },
-    ...(isYear && query.band.length === 0 ? {} : { robots: { index: false, follow: true } }),
-  };
+    path: periodPath(period),
+    index: isYear && query.band.length === 0,
+  });
 }
 
 function Steps({ period, query }: { period: Period; query: ShowListQuery }) {

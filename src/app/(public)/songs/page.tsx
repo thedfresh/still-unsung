@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { SongListForm, SongListView } from "@/components/ui/song/song-list-view";
 import { listPublicSongs } from "@/lib/data/public/work-list";
 import { bandThemeClass } from "@/lib/band-theme";
+import { jsonLdText, songListJsonLd } from "@/lib/json-ld";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 import { isPlainList } from "@/lib/lists/address";
@@ -17,20 +19,23 @@ import { SONGS_LIST } from "@/lib/works/song-list";
  */
 export async function generateMetadata({ searchParams }: PageProps<"/songs">): Promise<Metadata> {
   const query = parseQuery(songListParamsSchema, await searchParams);
-  return {
+  return pageMetadata({
     title: `Songs – ${SITE_NAME}`,
     description: "Every song in the archive, with the times played and the first and last show.",
-    alternates: { canonical: `${siteOriginFromHeaders(await headers())}/songs` },
-    ...(isPlainList(SONGS_LIST, query) ? {} : { robots: { index: false, follow: true } }),
-  };
+    path: "/songs",
+    index: isPlainList(SONGS_LIST, query),
+  });
 }
 
 /** The list reads at request time: it reads the query string, and the build has no database. */
 async function SongList({ searchParams }: Pick<PageProps<"/songs">, "searchParams">) {
   const query = parseQuery(songListParamsSchema, await searchParams);
-  const list = await listPublicSongs(query);
+  const [list, requestHeaders] = await Promise.all([listPublicSongs(query), headers()]);
+  // The songs this page lists, as an ItemList (SEO rules, HSA-397).
+  const songs = songListJsonLd(list.rows, siteOriginFromHeaders(requestHeaders));
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(songs) }} />
       <SongListForm query={query} />
       <SongListView query={query} list={list} />
     </>

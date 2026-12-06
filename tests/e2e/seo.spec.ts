@@ -1,0 +1,131 @@
+import { randomBytes } from "node:crypto";
+import { query } from "../support/auth-fixtures";
+import { expect, test, type Page } from "../support/e2e";
+import { seedShowList } from "../support/public-show-list-seed";
+import { seedPublicShow } from "../support/public-show-seed";
+import { seedPublicSongs } from "../support/public-song-seed";
+import { row } from "../support/show-builder";
+
+// The SEO rules of the public pages (HSA-397): content in the server HTML, real status codes,
+// structured data that matches the page, and the index rules. The checks read the HTML, not the
+// layout, so they run at the desktop width only.
+test.beforeEach(({}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "The checks read the HTML, not the layout: one width is enough.");
+});
+
+/** Every JSON-LD block of the page, parsed. */
+async function jsonLdOf(page: Page): Promise<Record<string, unknown>[]> {
+  const texts = await page.locator('script[type="application/ld+json"]').allTextContents();
+  return texts.map((text) => JSON.parse(text) as Record<string, unknown>);
+}
+
+/** The one block of a schema.org type. */
+function blockOf(blocks: Record<string, unknown>[], type: string): Record<string, unknown> {
+  const found = blocks.filter((block) => block["@type"] === type);
+  expect(found, type).toHaveLength(1);
+  return found[0];
+}
+
+test.describe("SEO", () => {
+  // With Cache Components the page body streams after the shell, in parts that a script moves into
+  // place. With JavaScript off those parts stay in the HTML but hidden, so the check reads the
+  // document's text (architecture: "every fact in the server HTML"), not what is drawn.
+  test("with JavaScript off, a show, a song and a year page carry their content, canonical link and JSON-LD in the HTML", async ({ browser }) => {
+    const [show, songs, list] = await Promise.all([seedPublicShow(), seedPublicSongs(), seedShowList()]);
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    const pages = [
+      { path: `/shows/${show.slug}`, heading: /1980-11-14/, text: show.workTitles.alpha },
+      { path: `/songs/${songs.slugs.main}`, heading: songs.titles.main, text: `The archive records it at` },
+      { path: `/shows/${list.year}`, heading: `Shows in ${list.year}`, text: list.names.hall },
+    ];
+    for (const one of pages) {
+      await page.goto(one.path);
+      await expect(page.locator("h1"), one.path).toHaveText(one.heading);
+      await expect(page.locator("body"), one.path).toContainText(one.text);
+      await expect(page.locator('link[rel="canonical"]'), one.path).toHaveAttribute("href", new RegExp(`${one.path}$`));
+      expect((await jsonLdOf(page)).length, one.path).toBeGreaterThan(0);
+      // A plain request with no browser gets the same facts in the HTML.
+      const html = await (await page.request.get(one.path)).text();
+      expect(html, one.path).toContain(typeof one.heading === "string" ? one.heading : "1980-11-14");
+      expect(html, one.path).toContain("application/ld+json");
+    }
+    await context.close();
+  });
+
+  test("a missing record is a real 404, and a renamed slug answers one real 301 to the new address", async ({ request }) => {
+    const songs = await seedPublicSongs();
+    const tag = randomBytes(4).toString("hex");
+    for (const path of [`/songs/no-such-song-${tag}`, `/people/no-such-person-${tag}`, `/shows/1980-11-14-no-such-show-${tag}`]) {
+      expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
+    }
+    // A rename keeps the old path in the address table (`keepOldPath`); here it is written directly.
+    const [work] = await query<{ id: number }>(`SELECT id FROM works WHERE slug = $1`, [songs.slugs.main]);
+    await row("addresses", ["path", "entityId"], [`/songs/renamed-${tag}`, work.id], false);
+    const old = await request.get(`/songs/renamed-${tag}`, { maxRedirects: 0 });
+    expect(old.status()).toBe(301);
+    const to = new URL(old.headers().location, "http://x").pathname;
+    expect(to).toBe(`/songs/${songs.slugs.main}`);
+    // One step: the new address answers 200, not another redirect.
+    expect((await request.get(to, { maxRedirects: 0 })).status()).toBe(200);
+  });
+
+  test("the JSON-LD of a show and a song page matches what the page shows", async ({ page }) => {
+    const [show, songs] = await Promise.all([seedPublicShow(), seedPublicSongs()]);
+
+    await page.goto(`/shows/${show.slug}`);
+    const blocks = await jsonLdOf(page);
+    const event = blockOf(blocks, "MusicEvent");
+    expect(event.startDate).toBe("1980-11-14");
+    expect(new URL(event.url as string).pathname).toBe(`/shows/${show.slug}`);
+    const placeName = show.visible.find((text) => text.startsWith("Test Radio "))!;
+    expect(event.location).toMatchObject({ name: placeName });
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("1980-11-14");
+    await expect(page.getByText(placeName).first()).toBeVisible();
+    // Each set's songs are on the page, and no private title is in the list.
+    const lists = blocks.filter((block) => block["@type"] === "ItemList");
+    expect(lists.length).toBeGreaterThan(0);
+    const names = lists.flatMap((list) => (list.itemListElement as { item: { name: string } }[]).map((entry) => entry.item.name));
+    expect(names).toContain(show.workTitles.alpha);
+    for (const name of names) await expect(page.getByText(name, { exact: true }).first(), name).toBeVisible();
+    for (const secret of show.secret) expect(JSON.stringify(blocks), secret).not.toContain(secret);
+    // Each source the event cites is named on the page.
+    for (const source of (event.citation as { name: string }[] | undefined) ?? []) await expect(page.getByText(source.name).first()).toBeVisible();
+    // The breadcrumb's steps are the ones the page draws.
+    const crumbs = (blockOf(blocks, "BreadcrumbList").itemListElement as { name: string }[]).map((step) => step.name);
+    const trail = page.getByRole("navigation", { name: "Breadcrumb" });
+    await expect(trail.getByRole("link", { name: "Shows", exact: true })).toHaveAttribute("href", "/shows");
+    await expect(trail.getByRole("link", { name: "1980", exact: true })).toHaveAttribute("href", "/shows/1980");
+    expect(crumbs).toEqual(["Shows", "1980", "1980-11-14"]);
+
+    await page.goto(`/songs/${songs.slugs.main}`);
+    const song = blockOf(await jsonLdOf(page), "MusicComposition");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(song.name as string);
+    for (const creator of (song.creator as { name: string }[] | undefined) ?? []) await expect(page.getByText(creator.name).first()).toBeVisible();
+    // No lyric text: the block holds no words of the song.
+    expect(Object.keys(song)).not.toContain("lyrics");
+  });
+
+  test("a month list and the admin are not indexed; a show's Complete and Sources views point to the Show view; pages carry an Open Graph card", async ({ page, request }) => {
+    const [list, show] = await Promise.all([seedShowList(), seedPublicShow()]);
+    await page.goto(`/shows/${list.year}-05`);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, follow");
+    for (const path of ["/admin", "/admin/sign-in", "/api/health"]) {
+      expect((await request.get(path, { maxRedirects: 0 })).headers()["x-robots-tag"], path).toBe("noindex");
+    }
+
+    for (const view of ["complete", "sources"]) {
+      await page.goto(`/shows/${show.slug}?view=${view}`);
+      const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
+      expect(new URL(canonical!).pathname + new URL(canonical!).search, view).toBe(`/shows/${show.slug}`);
+      await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+    }
+    for (const path of ["/", "/songs", `/shows/${show.slug}`, `/shows/${list.year}`]) {
+      await page.goto(path);
+      const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
+      await expect(page.locator('meta[property="og:url"]'), path).toHaveAttribute("content", canonical!);
+      await expect(page.locator('meta[property="og:title"]'), path).toHaveAttribute("content", await page.title());
+      await expect(page.locator('meta[name="description"]'), path).toHaveAttribute("content", /\S/);
+    }
+  });
+});

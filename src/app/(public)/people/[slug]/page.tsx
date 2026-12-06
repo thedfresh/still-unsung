@@ -5,6 +5,7 @@ import { BillSection } from "@/components/ui/record/bill-section";
 import { RecordPage, SideBySide, recordMetadata, recordRoute } from "@/components/ui/record/record-page";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicPersonPage } from "@/lib/data/public/person";
+import type { PublicPersonPage } from "@/lib/data/public/band-types";
 import { personSummary, publicDate } from "@/lib/data/wording";
 import { personJsonLd } from "@/lib/json-ld";
 import { listPage } from "@/lib/lists/query";
@@ -16,8 +17,22 @@ async function readPerson({ params, searchParams }: Props) {
   return getPublicPersonPage((await params).slug, await listPage(searchParams));
 }
 
+/** The page's summary: under the header, and the description of its metadata. */
+function summaryOf(person: PublicPersonPage): string {
+  return personSummary({
+    name: person.name,
+    instruments: person.instruments,
+    asMember: person.asMember,
+    asGuest: person.asGuest,
+    totalShows: person.totalShows,
+    first: person.first ? publicDate(person.first.date).text : null,
+    last: person.last ? publicDate(person.last.date).text : null,
+  });
+}
+
 export async function generateMetadata(props: Props) {
-  return recordMetadata("Person", await readPerson(props));
+  const person = await readPerson(props);
+  return recordMetadata("Person", person && { name: person.name, slug: person.slug, summary: summaryOf(person) });
 }
 
 /**
@@ -29,15 +44,7 @@ export async function generateMetadata(props: Props) {
 async function PersonPage(props: Props) {
   const person = await readPerson(props);
   if (!person) notFound();
-  const summary = personSummary({
-    name: person.name,
-    instruments: person.instruments,
-    asMember: person.asMember,
-    asGuest: person.asGuest,
-    totalShows: person.totalShows,
-    first: person.first ? publicDate(person.first.date).text : null,
-    last: person.last ? publicDate(person.last.date).text : null,
-  });
+  const summary = summaryOf(person);
   return (
     <RecordPage
       kind="Person"

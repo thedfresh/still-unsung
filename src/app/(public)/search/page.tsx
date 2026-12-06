@@ -3,13 +3,13 @@ import { Suspense } from "react";
 import { SearchResults } from "@/components/ui/search/search-results";
 import { bandThemeClass } from "@/lib/band-theme";
 import { find } from "@/lib/data/search";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
 
 /** The results page (P18, HSA-303). It is never indexed: every address is a query. */
-export const metadata: Metadata = {
-  title: `Search – ${SITE_NAME}`,
-  robots: { index: false, follow: true },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata({ title: `Search – ${SITE_NAME}`, description: "Search the archive's songs, people, bands, places, events and dates.", path: "/search", index: false });
+}
 
 const CONTROL = "min-h-11 min-w-0 flex-1 rounded-control border border-line bg-paper px-3 py-2 text-ink";
 

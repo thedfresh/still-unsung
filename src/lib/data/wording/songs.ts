@@ -52,13 +52,21 @@ function withArticle(kind: string): string {
 }
 
 /**
+ * The first sentence of the song page's summary: what the work is, and by whom. The page's
+ * metadata uses it alone as the description: it needs no read of the performances.
+ */
+export function songLead(work: Pick<PublicWorkPage, "title" | "kind" | "credits" | "traditional">): string {
+  const names = creditedNames(work.credits);
+  const by = work.traditional ? ", traditional" : names.length > 0 ? ` by ${joinWords(names)}` : "";
+  return `“${work.title}” is ${withArticle(work.kind)}${by}.`;
+}
+
+/**
  * The summary paragraph at the top of the song page: what the work is, by whom, and how many
  * performances the archive records (SEO rules: "the summary says how many performances").
  */
 export function songSummary(work: Pick<PublicWorkPage, "title" | "kind" | "credits" | "traditional">, plays: Pick<PublicPerformances, "total" | "first" | "last">): string {
-  const names = creditedNames(work.credits);
-  const by = work.traditional ? ", traditional" : names.length > 0 ? ` by ${joinWords(names)}` : "";
-  const what = `“${work.title}” is ${withArticle(work.kind)}${by}.`;
+  const what = songLead(work);
   if (plays.total === 0 || !plays.first || !plays.last) return `${what} The archive records no performance of it yet.`;
   const first = publicDate(plays.first.date).text;
   if (plays.total === 1) return `${what} The archive records it at one show, on ${first}.`;

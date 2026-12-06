@@ -5,6 +5,7 @@
  * (`src/proxy.ts`). Pure: no database, no React.
  */
 import { publicHref } from "@/lib/record-links";
+import { periodPath, yearPeriod } from "@/lib/shows/period";
 
 export type ShowView = "compact" | "complete" | "sources";
 
@@ -36,4 +37,12 @@ export function viewAddress(plain: string, view: ShowView): string {
 /** The address of one view of a show page. */
 export function showViewHref(slug: string, view: ShowView): string {
   return viewAddress(publicHref("Show", slug) ?? "/", view);
+}
+
+/**
+ * The steps above a show page: the shows index, then the show's year page when the year is known.
+ * The page draws them (`Breadcrumbs`) and its `BreadcrumbList` reads the same steps.
+ */
+export function showCrumbs(year: number | null): { name: string; path: string }[] {
+  return [{ name: "Shows", path: "/shows" }, ...(year === null ? [] : [{ name: String(year), path: periodPath(yearPeriod(year)) }])];
 }

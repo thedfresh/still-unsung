@@ -1,16 +1,11 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { GuidePage } from "@/components/ui/guide-page";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
-import { siteOriginFromHeaders } from "@/lib/site-url";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return {
-    title: `About – ${SITE_NAME}`,
-    description: `What ${SITE_NAME} is, where its facts come from and how to help.`,
-    alternates: { canonical: `${siteOriginFromHeaders(await headers())}/about` },
-  };
+  return pageMetadata({ title: `About – ${SITE_NAME}`, description: `What ${SITE_NAME} is, where its facts come from and how to help.`, path: "/about" });
 }
 
 const LINK = "underline hover:text-gold-darker";

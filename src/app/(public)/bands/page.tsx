@@ -1,19 +1,18 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { Suspense } from "react";
 import { BandListView } from "@/components/ui/band/band-list-view";
 import { listPublicBands } from "@/lib/data/public/band";
 import { bandThemeClass } from "@/lib/band-theme";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
-import { siteOriginFromHeaders } from "@/lib/site-url";
 
 /** The band list (A5.1, HSA-254). It has no search, so it has one address, and that address is indexed. */
 export async function generateMetadata(): Promise<Metadata> {
-  return {
+  return pageMetadata({
     title: `Bands – ${SITE_NAME}`,
     description: "Robert Hunter's own bands and the bands he sat in with, with their members and the number of shows.",
-    alternates: { canonical: `${siteOriginFromHeaders(await headers())}/bands` },
-  };
+    path: "/bands",
+  });
 }
 
 /** The list reads at request time: the build has no database. */

@@ -24,6 +24,15 @@ export function sourcesLine(citations: PublicCitationKind[]): string[] {
 }
 
 /**
+ * The title of each public source the citations name, once each, in the order the citations first
+ * give them: the source list of the show's JSON-LD. The Sources and credits card names the same
+ * titles (`sourceCredits`).
+ */
+export function sourceTitles(citations: PublicCitationKind[]): string[] {
+  return [...new Set(citations.flatMap((citation) => (citation.sourceTitle ? [citation.sourceTitle] : [])))];
+}
+
+/**
  * The names behind the citations: each public source's title, and "From Jane Doe" for each public
  * contributor. Each once, in the order the citations first give them. A private source or person
  * is never named.
