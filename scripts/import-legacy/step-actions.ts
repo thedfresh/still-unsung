@@ -1,12 +1,12 @@
 import type { Ctx } from "./context.ts";
 import type { ReviewedAction } from "./name-fixes.ts";
+import { IMPORT_ACTOR_EMAIL as ACTOR_EMAIL } from "../../src/lib/changes/import-actor.ts";
 
 // HSA-329: the last import step. It applies the reviewed list's REVIEWED_ACTIONS in order, through
 // the compound-action builders and the shared save (CONVENTIONS, catalogue: "Compound actions" and
 // "The shared save"). It has no write code of its own. The save modules use the "@/" alias, so
 // they load on first use (run.ts registers the alias for Node first).
 
-const ACTOR_EMAIL = "legacy-import@import.invalid";
 const EVIDENCE = { ownKnowledge: true };
 
 type Edits = Array<Record<string, unknown>>;

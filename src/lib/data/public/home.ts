@@ -1,0 +1,34 @@
+import type { PrismaClient } from "@/generated/prisma/client";
+import { getPrisma } from "@/lib/db";
+import { addedShowIds } from "@/lib/data/changes/added";
+import { PLAIN_SHOW_LIST, monthDayText, type MonthDay } from "@/lib/shows/show-list";
+import { getShowCards, listPublicShowIndex, listPublicShows } from "./show-list";
+import type { PublicShowCard, PublicShowIndex } from "./show-list-types";
+
+/** At most this many shows on today's date show on the homepage; the rest are one link away. */
+export const TODAY_LIMIT = 10;
+/** At most this many recently added shows show on the homepage. */
+export const RECENT_LIMIT = 6;
+
+export interface PublicHome {
+  /** The counted shows on this month and day in any year: the first `TODAY_LIMIT` cards and the total. */
+  today: { total: number; cards: PublicShowCard[] };
+  /** The shows added after the import, newest first (`addedShowIds`). Empty at launch. */
+  recent: PublicShowCard[];
+  /** The years with their counts and the six band groups with theirs, as the shows index gives them. */
+  index: PublicShowIndex;
+}
+
+/**
+ * Everything the homepage reads (HSA-387), in three parallel reads: the shows on this day, the
+ * shows index and the recently added shows. Each uses the show list's and the counting module's
+ * reads, which share the show index within a request; the page counts nothing itself.
+ */
+export async function getPublicHome(on: MonthDay, db: PrismaClient = getPrisma()): Promise<PublicHome> {
+  const [today, index, recent] = await Promise.all([
+    listPublicShows({ ...PLAIN_SHOW_LIST, on: monthDayText(on) }, db),
+    listPublicShowIndex({ band: [] }, db),
+    addedShowIds(RECENT_LIMIT, db).then((ids) => getShowCards(ids, db)),
+  ]);
+  return { today: { total: today.total, cards: today.cards.slice(0, TODAY_LIMIT) }, recent, index };
+}

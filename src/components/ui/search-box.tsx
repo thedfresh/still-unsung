@@ -19,8 +19,11 @@ export const SEARCH_PLACEHOLDER = "Search dates (YYYY-MM-DD), venues, bands, son
  * `/search`, so Enter always works, with or without JavaScript. As you type, the suggestions of
  * the same search appear in a list of links under the box. The list is ordinary links, in the tab
  * order; Escape closes it.
+ *
+ * `name` names the search landmark, so two boxes on one page differ ("Site" in the header). With
+ * `large`, the box is the homepage's tall one (HSA-387); the search is the same.
  */
-export function SearchBox() {
+export function SearchBox({ name = "Site", large = false }: { name?: string; large?: boolean } = {}) {
   const id = useId();
   const [text, setText] = useState("");
   const [shown, setShown] = useState<Suggestions | null>(null);
@@ -53,7 +56,7 @@ export function SearchBox() {
       action="/search"
       method="get"
       role="search"
-      aria-label="Site"
+      aria-label={name}
       className="relative w-full"
       onKeyDown={(event) => {
         if (event.key === "Escape") setOpen(false);
@@ -65,7 +68,7 @@ export function SearchBox() {
       <label htmlFor={id} className="sr-only">
         Search the archive
       </label>
-      <svg aria-hidden="true" viewBox="0 0 24 24" className="pointer-events-none absolute left-4 top-3 size-4 text-muted" fill="none" stroke="currentColor">
+      <svg aria-hidden="true" viewBox="0 0 24 24" className={`pointer-events-none absolute text-muted ${large ? "left-5 top-4.5 size-5" : "left-4 top-3 size-4"}`} fill="none" stroke="currentColor">
         <circle cx="11" cy="11" r="7" strokeWidth="2" />
         <path d="M20 20l-4-4" strokeWidth="2" strokeLinecap="round" />
       </svg>
@@ -82,7 +85,9 @@ export function SearchBox() {
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
-        className="h-10 w-full min-w-0 text-ellipsis rounded-full border border-tan bg-paper pl-10 pr-4 text-small text-ink placeholder:text-muted"
+        className={`w-full min-w-0 text-ellipsis rounded-full border border-tan bg-paper text-ink placeholder:text-muted ${
+          large ? "h-14 pl-13 pr-5 text-base shadow-card" : "h-10 pl-10 pr-4 text-small"
+        }`}
       />
       {rows.length > 0 && (
         <ul aria-label="Suggestions" className="absolute left-0 right-0 top-full z-10 mt-1 flex flex-col rounded-card border border-line bg-paper p-1 shadow-raised">
