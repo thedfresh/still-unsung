@@ -196,8 +196,11 @@ export function addGuestToAll(doc: DraftDoc, levels: readonly LineupLevel[], per
 
 // --- Ticked rows, the rest (HSA-235) ---
 
-/** How many of these levels list the person already. `addGuestToAll` leaves those levels as they are. */
-export const levelsWith = (doc: DraftDoc, levels: readonly LineupLevel[], personId: number): number => levels.filter((level) => entryOfPerson(doc, level, personId)).length;
+/** How many of these levels list the person as there already. An absent mark is not counted here (`levelsAbsent`). */
+export const levelsWith = (doc: DraftDoc, levels: readonly LineupLevel[], personId: number): number => levels.filter((level) => entryOfPerson(doc, level, personId)?.absent === false).length;
+
+/** How many of these levels mark the person as not there. `addGuestToAll` leaves those levels as they are too. */
+export const levelsAbsent = (doc: DraftDoc, levels: readonly LineupLevel[], personId: number): number => levels.filter((level) => isAbsentAt(doc, level, personId)).length;
 
 /**
  * The person's present entries on these rows, told apart: those that say nothing beyond a

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CitedBy } from "@/lib/citations/cite";
 import { draftOfData, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
-import { patchEntry, absentAtAll, addGuest, addGuestToAll, addGuestToSet, rowEntriesOf, entryOfPerson, guestsOn, isAbsentAt, levelsWith, removePersonFromAll, toggleAbsentAll, wholeSetOf } from "./draft-lineup";
+import { patchEntry, absentAtAll, addGuest, addGuestToAll, addGuestToSet, levelsAbsent, rowEntriesOf, entryOfPerson, guestsOn, isAbsentAt, levelsWith, removePersonFromAll, toggleAbsentAll, wholeSetOf } from "./draft-lineup";
 import { joinRun, moveTogether, removeRows, splitRun, ticksTogether } from "./draft-moves";
 import { citable, citeEach } from "./draft-panels";
 import { addBlankRow } from "./draft-rows";
@@ -139,6 +139,16 @@ describe("the rest of the ticked rows' lineup (HSA-235)", () => {
     const work = addGuestToAll(partly, three, guest, [1]);
     expect(levelsWith(work, three, 12)).toBe(3);
     expect(build(base, work).filter((c) => c.kind === "new")).toHaveLength(3);
+  });
+
+  it("counts an absent mark apart from a present entry, and the add leaves both", () => {
+    const marked = toggleAbsentAll(doc(), ["seg-31"], guest);
+    const work = addGuestToAll(addGuestToAll(marked, ["seg-32"], guest, []), three, guest, []);
+    expect(levelsWith(marked, three, 12)).toBe(0);
+    expect(levelsAbsent(marked, three, 12)).toBe(1);
+    expect(levelsWith(work, three, 12)).toBe(2);
+    expect(levelsAbsent(work, three, 12)).toBe(1);
+    expect(isAbsentAt(work, "seg-31", 12)).toBe(true);
   });
 
   it("lists the guests of the ticked rows once each, with how many rows list them; a brought member is no guest", () => {
