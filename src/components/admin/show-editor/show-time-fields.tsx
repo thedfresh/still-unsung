@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Line, LineHint } from "@/components/admin/ui/compact";
 import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS } from "@/components/admin/ui/styles";
+import type { DateBox } from "@/lib/partial-date";
 import { datePreview } from "@/lib/shows/draft-show";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
 import { CERTAINTY, HowSure } from "@/components/admin/ui/choice-select";
@@ -18,8 +19,11 @@ type Patch = (patch: Partial<ShowDraft>) => void;
 /** An input that fills what its line leaves, so the cite mark after it stays on the line. */
 const GROW = `${COMPACT_INPUT_CLASS} w-0 min-w-24 flex-1`;
 
-/** The one date box with its cite mark, its live preview, "as written" and the "date not certain" tick with how sure (S8). */
-export function DateFields({ draft, set, cite }: { draft: ShowDraft; set: Patch; cite: ReactNode }) {
+/**
+ * The one date box with its cite mark, its live preview, "as written" and the "date not certain"
+ * tick with how sure (S8). The new-show form of the show list uses it too, with no cite mark (HSA-347).
+ */
+export function DateFields({ draft, set, cite = null }: { draft: DateBox; set: (patch: Partial<DateBox>) => void; cite?: ReactNode }) {
   const preview = datePreview(draft);
   const uncertain = draft.dateCertainty !== "CONFIRMED";
   return (
