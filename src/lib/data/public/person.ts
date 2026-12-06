@@ -31,6 +31,7 @@ import { buildLinks } from "./work";
 import { loadWorkLinks } from "./work-queries";
 import { sangAt, songsSungByShow, type SangAtRow } from "@/lib/data/membership";
 import { showIndex } from "@/lib/data/order";
+import { isHunterKey } from "@/lib/people/hunter";
 import { isShown } from "@/lib/data/visibility";
 import { billLinesFor } from "@/lib/data/bills";
 import { buildBill } from "./bill";
@@ -87,7 +88,18 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
     loadWorkLinks(db, person.id),
   ]);
   const counted = new Set(shows.map((show) => show.id));
-  const appearances = index.sort(appearancesOf(entries, showsByBand(shows), counted), (a) => a.showId);
+  const found = appearancesOf(entries, showsByBand(shows), counted);
+  // Every counted show is one Hunter played at, so his appearances are all of them (data-model item 127).
+  // The lineup rows keep their instruments; the other shows are "member" of a Hunter band or with no band, else "guest".
+  if (isHunterKey(person.key)) {
+    const have = new Set(found.map((row) => row.showId));
+    for (const show of shows) {
+      if (have.has(show.id)) continue;
+      const member = show.bandId === null || show.isHunterBand;
+      found.push({ showId: show.id, role: member ? "member" : "guest", bandId: member ? show.bandId : null, instruments: [], sings: false, certainty: "CONFIRMED" });
+    }
+  }
+  const appearances = index.sort(found, (a) => a.showId);
   // A guest has no band of their own on a row: the row shows the band of the show (one batch, no extra query).
   const showBand = new Map(shows.map((show) => [show.id, show.bandId]));
   const bandIdOf = (row: Appearance): number | null => row.bandId ?? showBand.get(row.showId) ?? null;

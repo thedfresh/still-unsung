@@ -159,7 +159,7 @@ export interface PublicPersonPage extends PublicRecordTail {
   totalShows: number;
   asMember: number;
   asGuest: number;
-  /** The number of public bands the person was a member of (the bands list, each band once). */
+  /** The number of public bands across the person's appearances, as member or guest (each band once). */
   bandCount: number;
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;

@@ -129,7 +129,7 @@ export function PersonSang({ person }: { person: PublicPersonPage }) {
       lines={person.sang.map((work) => ({
         key: work.workId,
         name: <RecordName kind="Work" name={work.title} slug={work.slug} small />,
-        facts: [`${work.shows === 1 ? "1 show" : `${work.shows} shows`}`, work.roles.join(", ")],
+        facts: [showsText(work.shows), work.roles.join(", ")],
       }))}
     />
   );
