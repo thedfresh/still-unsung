@@ -4,7 +4,7 @@ import { z } from "zod";
 import { defineAction, type ActionResult } from "@/lib/actions";
 import { idSchema } from "@/lib/ids";
 import { PICKER_KINDS, searchPicker, versionLyrics, workPassages, workVersions, type PickerChoice, type PickerKind } from "@/lib/data/picker";
-import type { EditPassage, EditVersion, EditVersionLyrics } from "@/lib/shows/edit-types";
+import type { EditVersion, EditVersionLyrics, EditWorkPassages } from "@/lib/shows/edit-types";
 import { searchWorkSuggestions, type WorkSuggestion } from "@/lib/data/work-suggestions";
 import { findNotes } from "@/lib/data/shows/note-search";
 import type { FoundNote } from "@/lib/records/record-panel";
@@ -37,8 +37,8 @@ const passages = defineAction({
   run: (input) => workPassages(input.workId),
 });
 
-/** The passages of a row's work, for a singer's scope (HSA-353). Read-only; ADMIN only. */
-export async function workPassagesAction(input: { workId: number }): Promise<ActionResult<EditPassage[]>> {
+/** The passages of a row's work, for a singer's scope (HSA-353) and the passages covered, with its motifs' labels (HSA-394). Read-only; ADMIN only. */
+export async function workPassagesAction(input: { workId: number }): Promise<ActionResult<EditWorkPassages>> {
   return passages(input);
 }
 

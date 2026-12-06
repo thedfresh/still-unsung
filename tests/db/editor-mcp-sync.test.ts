@@ -452,9 +452,11 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     const singer = (await db.person.create({ data: { id: await entity("PERSON"), key: "invented-singer-5", name: "Invented Singer" } })).id;
     const seg = `seg-${segmentId}`;
 
-    // The picker offers the work's passages, in the name sort, and no motif.
+    // The picker offers the work's passages, in the name sort, and no motif; the motif's label comes apart (HSA-394).
     await db.passage.create({ data: { id: await entity("PASSAGE"), workId, label: "invented motif", kind: "MOTIF", motifKey: "invented-motif" } });
-    expect((await workPassages(workId)).map((p) => p.label)).toEqual(["invented bridge", "invented chorus"]);
+    const read = await workPassages(workId);
+    expect(read.passages.map((p) => p.label)).toEqual(["invented bridge", "invented chorus"]);
+    expect(read.motifs).toEqual([{ label: "invented motif", role: null }]);
 
     /** The changes the show editor builds when `change` edits the stored show's draft. */
     const editorChanges = async (change: (doc: DraftDoc) => DraftDoc) => {

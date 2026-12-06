@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { searchWorkSuggestionsAction } from "@/app/admin/picker-action";
+import { altMoveStep } from "@/components/admin/ui/alt-move";
 import { HINT_CLASS } from "@/components/admin/ui/styles";
 import type { WorkSuggestion } from "@/lib/data/work-suggestions";
 import type { DraftDoc, DraftSegment } from "@/lib/shows/draft";
@@ -124,10 +125,11 @@ export function TitleField({ setKey, segment, name }: Props) {
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing || pending) return;
     const { key } = event;
-    if (event.altKey && (key === "ArrowUp" || key === "ArrowDown")) {
+    const step = altMoveStep(event);
+    if (step !== null) {
       // Move the row one place, across a setbreak at the end of a set. The field keeps the focus.
       event.preventDefault();
-      go((d) => ({ doc: stepRow(d, segment.key, key === "ArrowUp" ? -1 : 1), focusKey: segment.key }));
+      go((d) => ({ doc: stepRow(d, segment.key, step), focusKey: segment.key }));
     } else if (key === "Enter" && event.shiftKey) {
       event.preventDefault();
       go((d) => insertAbove(d, setKey, segment.key));

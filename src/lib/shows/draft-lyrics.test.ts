@@ -18,6 +18,7 @@ import {
   keepEntry,
   leaveOut,
   removeRendition,
+  storedLabels,
   tickVariant,
   whichTimes,
   wordsVersionLocked,
@@ -136,6 +137,19 @@ describe("the passages covered", () => {
     expect(changes(base, kept)).toEqual([]);
   });
 
+  it("does not give a rendition a time of its old passage when its passage changed before Keep (HSA-394)", () => {
+    const base = open(stored);
+    // The rendition names the 2nd verse 1; × that entry, point the rendition at the chorus, then Keep.
+    const cleared = leaveOut(base, SEG, "pe-52");
+    const chorus = patchRendition(cleared, SEG, "rd-70", { passage: { ref: "p-8", label: "chorus" } });
+    const kept = keepEntry(chorus, SEG, "pe-52");
+    expect(lyricsOf(row(kept)).renditions[0]).toMatchObject({ passage: { ref: "p-8" }, entryKey: null });
+    expect(lyricsOf(row(kept)).renditions[0].clearedEntryKey).toBeUndefined();
+    // A change of another field keeps the time to give back.
+    const described = patchRendition(cleared, SEG, "rd-70", { description: "sings it once" });
+    expect(lyricsOf(row(keepEntry(described, SEG, "pe-52"))).renditions[0].entryKey).toBe("pe-52");
+  });
+
   it("makes a plain passage on first use, labelled the next of its role, in the same save", () => {
     const base = open();
     const made = addNewPassage(base, SEG, "VERSE", WORK_PASSAGES);
@@ -164,6 +178,20 @@ describe("the passages covered", () => {
     // Another row of another work does not count.
     const other = { ...first, sets: first.sets.map((set) => ({ ...set, segments: set.segments.map((s) => (s.key === "seg-31" ? { ...s, values: { ...s.values, workId: 5 } } : s)) })) };
     expect(takenLabels(other, other.sets[0].segments[1], []).map((p) => p.label)).toEqual([]);
+  });
+
+  it("takes no label of a motif of a work picked in this session, which the page did not load (HSA-394)", () => {
+    const base = open();
+    // Work 4 was picked after the page loaded: the page loaded the passages of work 5 only.
+    const loaded = [{ id: 90, workId: 5, label: "chorus" }];
+    const read = { passages: WORK_PASSAGES.filter((p) => p.role === "VERSE"), motifs: [{ label: "Chorus", role: null }] };
+    const labels = storedLabels(4, read, loaded);
+    expect(labels.map((p) => p.label)).toEqual(["verse 1", "verse 2", "Chorus"]);
+    expect(nextPassageLabel(base, row(base), "CHORUS", labels)).toBe("chorus 2");
+    expect(nextPassageLabel(base, row(base), "VERSE", labels)).toBe("verse 3");
+    // A passage the page loaded for the row's work counts once, beside the read.
+    expect(storedLabels(5, { passages: [], motifs: [] }, loaded).map((p) => p.label)).toEqual(["chorus"]);
+    expect(storedLabels(4, { passages: [{ id: 90, label: "chorus" }], motifs: [] }, [{ id: 90, workId: 4, label: "chorus" }])).toHaveLength(1);
   });
 
   it("flags two new passages of one work with one label in the review", () => {

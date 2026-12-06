@@ -213,6 +213,16 @@ export interface EditPassage extends EditChoice {
   role?: string | null;
 }
 
+/**
+ * What the opened row reads of its work (HSA-394): the passages a singer sings or a row covers,
+ * and the labels of the work's motifs. A motif is not offered, but a new passage must not take its
+ * label (rule 34).
+ */
+export interface EditWorkPassages {
+  passages: EditPassage[];
+  motifs: Array<{ label: string; role: string | null }>;
+}
+
 /** A set as the editor reads it. Its page text and public mark (item 144) are the `PanelFields`. */
 export interface EditSet extends PanelFields {
   id: number;

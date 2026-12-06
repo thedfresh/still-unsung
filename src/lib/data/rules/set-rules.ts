@@ -1,3 +1,4 @@
+import { rowFactsOf, rowLine } from "../labels/row-line.ts";
 import { renditionTimeWords } from "../wording/passages.ts";
 import { setNumberOf } from "./set-numbers.ts";
 import { duplicates, idsIn, listWords, whereIn, type Check, type Violation } from "./types.ts";
@@ -63,7 +64,7 @@ const HANGERS = {
   wordsVersion: { select: { id: true, workId: true } },
   tuneVersion: { select: { id: true, workId: true } },
   portion: { select: { id: true, passage: { select: { workId: true } } } },
-  renditions: { select: { id: true, passageId: true, passage: { select: { workId: true } }, portionEntry: { select: { segmentId: true, passageId: true } } } },
+  renditions: { select: { id: true, passageId: true, passage: { select: { workId: true, label: true } }, portionEntry: { select: { segmentId: true, passageId: true } } } },
   vocals: { select: { id: true, passage: { select: { workId: true } } } },
   appearances: { select: { id: true, passage: { select: { kind: true } } } },
 } as const;
@@ -77,6 +78,8 @@ const HANGERS = {
 export const segmentParts: Check = async (db, scope) => {
   const segments = await db.segment.findMany({ where: whereIn("id", idsIn(scope, "Segment")), select: HANGERS });
   const out: Violation[] = [];
+  // A rendition whose "which time" is an entry of another passage; named by its row line after the loop (HSA-394).
+  const otherTime: Array<{ renditionId: number; segmentId: number; passage: string }> = [];
   for (const s of segments) {
     const works = new Set([s.workId, s.wordsFromWorkId, s.tuneFromWorkId].filter((id) => id !== null));
     const wrong: string[] = [];
@@ -90,7 +93,7 @@ export const segmentParts: Check = async (db, scope) => {
       check(`rendition ${rendition.id}`, rendition.passage?.workId);
       if (rendition.portionEntry && rendition.portionEntry.segmentId !== s.id) wrong.push(`rendition ${rendition.id} (its portion entry)`);
       else if (rendition.portionEntry && rendition.passageId !== null && rendition.portionEntry.passageId !== rendition.passageId) {
-        out.push({ rule: 13, record: `Rendition ${rendition.id}`, message: renditionTimeWords(rendition.id, s.id) });
+        otherTime.push({ renditionId: rendition.id, segmentId: s.id, passage: rendition.passage?.label ?? "" });
       }
     }
     for (const vocal of s.vocals) check(`vocal entry ${vocal.id}`, vocal.passage?.workId);
@@ -99,6 +102,10 @@ export const segmentParts: Check = async (db, scope) => {
     if (notMotif.length > 0) {
       out.push({ rule: 13, record: `Segment ${s.id}`, message: `Segment ${s.id}: appearance ${listWords(notMotif.map((a) => a.id))} points at a passage that is not a motif.` });
     }
+  }
+  if (otherTime.length > 0) {
+    const lines = new Map((await rowFactsOf(db, otherTime.map((r) => r.segmentId))).map((facts) => [facts.segmentId, rowLine(facts, "place")]));
+    for (const r of otherTime) out.push({ rule: 13, record: `Rendition ${r.renditionId}`, message: renditionTimeWords(lines.get(r.segmentId) ?? "", r.passage) });
   }
   return out;
 };

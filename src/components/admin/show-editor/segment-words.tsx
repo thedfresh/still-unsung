@@ -9,10 +9,10 @@ import { LineHint } from "@/components/admin/ui/compact";
 import { IconRemove } from "@/components/admin/ui/icon-remove";
 import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { LabelledRole } from "@/lib/lyrics/labels";
-import { addEntry, addNewPassage, addOtherNewPassage, fillFromVersion, keepEntry, liveEntries, lyricsOf, moveEntry, moveEntryTo, leaveOut, nextPassageLabel, otherNewPassages, storedPassage, tickVariant, type DraftPortionEntry, type DraftTick, type LyricPassage } from "@/lib/shows/draft-lyrics";
+import { addEntry, addNewPassage, addOtherNewPassage, fillFromVersion, keepEntry, liveEntries, lyricsOf, moveEntry, moveEntryTo, leaveOut, nextPassageLabel, otherNewPassages, storedLabels, storedPassage, tickVariant, type DraftPortionEntry, type DraftTick, type LyricPassage } from "@/lib/shows/draft-lyrics";
 import { entryWords } from "@/lib/shows/draft-panels";
 import type { DraftSegment } from "@/lib/shows/draft";
-import type { EditPassage, EditVersionLyrics } from "@/lib/shows/edit-types";
+import type { EditPassage, EditVersionLyrics, EditWorkPassages } from "@/lib/shows/edit-types";
 import { markClass, MarkWord, useEditor } from "./editor-context";
 import { EntryMenu } from "./entry-menu";
 import type { DetailProps } from "./segment-played";
@@ -22,6 +22,9 @@ import { useVersionLyrics } from "./use-work-passages";
 /** The roles a new passage can take from the row, each labelled by the next free number. */
 const NEW_ROLES: readonly LabelledRole[] = ["VERSE", "CHORUS", "REFRAIN", "BRIDGE"];
 const NEW_PREFIX = "new:";
+
+/** The labels of the row's work's motifs, as the work's read gives them (HSA-394). */
+type Motifs = EditWorkPassages["motifs"];
 
 /** The drag data type of a passage covered, so a drop of other text is left alone. */
 const ENTRY_DRAG_TYPE = "application/x-portion-entry";
@@ -138,12 +141,12 @@ const entryLabel = (live: DraftPortionEntry[], entry: DraftPortionEntry, index: 
   live.filter((e) => e.passage.ref === entry.passage.ref).length > 1 ? `${entry.passage.label} (no. ${index + 1})` : entry.passage.label;
 
 /** "+ Add a passage": a passage of the work, or "+ New passage: verse 2", a plain passage made in the same save. */
-function AddPassage({ segment, passages }: { segment: DraftSegment; passages: EditPassage[] | null }) {
+function AddPassage({ segment, passages, motifs }: { segment: DraftSegment; passages: EditPassage[] | null; motifs: Motifs }) {
   const id = useId();
   const { doc, update, pending, workPassageRows } = useEditor();
   const known = passages ?? [];
-  // The labels a new passage must not take: the fixed passages and the motifs of the work (rule 34).
-  const stored = [...known, ...workPassageRows.filter((p) => p.workId === segment.values.workId && !known.some((k) => k.id === p.id))];
+  // The labels a new passage must not take: the passages and the motifs of the work, also of a work picked in this session (rule 34, HSA-394).
+  const stored = storedLabels(segment.values.workId, { passages: known, motifs }, workPassageRows);
   const own = lyricsOf(segment).newPassages;
   const others = otherNewPassages(doc, segment);
   const made = [...own, ...others];
@@ -216,7 +219,7 @@ function LeftOut({ segment, name }: { segment: DraftSegment; name: string }) {
  * "Passages covered, in order" (item 79): empty means not listed. "Fill in from the words version"
  * lists its places; removing an entry (×) records that passage as left out.
  */
-function PassagesCovered({ segment, name, passages, found }: { segment: DraftSegment; name: string; passages: EditPassage[] | null; found: EditVersionLyrics | null }) {
+function PassagesCovered({ segment, name, passages, found, motifs }: { segment: DraftSegment; name: string; passages: EditPassage[] | null; found: EditVersionLyrics | null; motifs: Motifs }) {
   const { update, pending } = useEditor();
   const live = liveEntries(segment);
   const hasWork = segment.values.workId !== null || !!segment.newWork;
@@ -248,7 +251,7 @@ function PassagesCovered({ segment, name, passages, found }: { segment: DraftSeg
       <LeftOut segment={segment} name={name} />
       {hasWork ? (
         <span className="flex flex-wrap items-center gap-3">
-          <AddPassage segment={segment} passages={passages} />
+          <AddPassage segment={segment} passages={passages} motifs={motifs} />
           {live.length > 1 ? <span className={HINT_CLASS}>Drag a number, or use Alt ↑ and Alt ↓, to reorder.</span> : null}
         </span>
       ) : null}
@@ -261,14 +264,14 @@ function PassagesCovered({ segment, name, passages, found }: { segment: DraftSeg
  * row's words version, the passages covered in order, and the renditions. The words and tune
  * versions stay in the What band. Every change goes into the draft at once.
  */
-export function SegmentWords({ segment, name, passages }: DetailProps & { passages: EditPassage[] | null }) {
+export function SegmentWords({ segment, name, passages, motifs }: DetailProps & { passages: EditPassage[] | null; motifs: Motifs }) {
   const found = useVersionLyrics(segment.values.wordsVersion?.id ?? null);
   return (
     <div className="flex flex-col gap-3">
       {/* HSA-373: the work's lyric page, in this show's draft. */}
       <LyricsLink segment={segment}>Lyrics of {segment.workLabel ?? "the work"}</LyricsLink>
       <VariantsUsed segment={segment} name={name} found={found} />
-      <PassagesCovered segment={segment} name={name} passages={passages} found={found} />
+      <PassagesCovered segment={segment} name={name} passages={passages} found={found} motifs={motifs} />
       <Renditions segment={segment} name={name} passages={passages} />
     </div>
   );

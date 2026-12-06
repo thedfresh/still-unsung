@@ -131,7 +131,8 @@ function Band({ label, children }: { label: string; children: ReactNode }) {
 export function SegmentDetails({ setKey, segment, name, chips, onClose }: DetailProps & { chips: string[]; onClose: () => void }) {
   const set = useSetValues(setKey, segment.key);
   // Read once for the opened row: the Who and Words bands both use it.
-  const passages = useWorkPassages(segment.values.workId);
+  const read = useWorkPassages(segment.values.workId);
+  const passages = read?.passages ?? null;
   return (
     <section aria-label={`Details of ${name}`} className="flex flex-col gap-2 border-t border-line px-3 py-2 split:max-h-[calc(100dvh-14rem)] split:overflow-y-auto [--line-label:6.25rem]">
       <RowChips name={name} chips={chips} all />
@@ -147,7 +148,7 @@ export function SegmentDetails({ setKey, segment, name, chips, onClose }: Detail
       </Band>
       <Band label="Words & notes">
         {/* HSA-372: what was sung: the variants used, the passages covered and the renditions. */}
-        <SegmentWords setKey={setKey} segment={segment} name={name} passages={passages} />
+        <SegmentWords setKey={setKey} segment={segment} name={name} passages={passages} motifs={read?.motifs ?? []} />
         <TheWords setKey={setKey} segment={segment} name={name} />
         <section aria-label={`Notes, mentions and changes of ${name}`} className="flex flex-col gap-3">
           <h4 className="text-small font-semibold">Notes, mentions and changes</h4>
