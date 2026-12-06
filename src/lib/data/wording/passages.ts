@@ -232,3 +232,12 @@ export function partVocalWords(vocal: { role: string; passage: PublicPassage | n
   if (scope === null) return role;
   return vocal.passage && isOpeningWords(vocal.passage) ? `${role} on “${scope}”` : `${role} on the ${scope}`;
 }
+
+/** Why the words version cannot change while the row ticks a variant of it (HSA-372, rule 28). */
+export const WORDS_VERSION_LOCKED = "To change the words version, untick its variants used first.";
+
+/** The review's error for a new passage on a row with no work (HSA-372). */
+export const NEW_PASSAGE_NEEDS_WORK = "Pick the row's work first: a new passage belongs to a work.";
+
+/** The review's error for a rendition with no description (HSA-372). */
+export const RENDITION_NEEDS_DESCRIPTION = "A rendition needs a description: say in a few words what changed.";

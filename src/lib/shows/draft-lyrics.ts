@@ -138,9 +138,6 @@ export function dropUnusedPassages(lyrics: SegmentLyricsDraft): SegmentLyricsDra
 
 // --- Variants used ---
 
-/** Why the words version cannot change while the row ticks a variant of it. */
-export const WORDS_VERSION_LOCKED = "To change the words version, untick its variants used first.";
-
 /** True when the row ticks a variant, so its words version stays until the ticks come off (rule 28). */
 export const wordsVersionLocked = (segment: DraftSegment): boolean => liveTicks(segment).length > 0;
 

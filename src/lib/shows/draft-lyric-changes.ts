@@ -1,5 +1,5 @@
 import { diffLines, word, wordsLine, type Change, type ChangeLine, type Edit } from "@/lib/changes/draft-change";
-import { PASSAGE_CHANGE_OPTIONS, passageLabelClashWords, roleWords, whichTimeWords } from "@/lib/data/wording/passages";
+import { NEW_PASSAGE_NEEDS_WORK, PASSAGE_CHANGE_OPTIONS, passageLabelClashWords, RENDITION_NEEDS_DESCRIPTION, roleWords, whichTimeWords } from "@/lib/data/wording/passages";
 import { uniquePositions } from "@/lib/order/list-positions";
 import { orNull, same } from "@/lib/records/edit-values";
 import type { DraftDoc, DraftSegment } from "./draft";
@@ -105,7 +105,7 @@ function passageChanges({ segment, lyrics, work: doc }: RowContext): Change[] {
     lines: [{ field: "Passage", before: null, after: passage.label }, { field: "Role", before: null, after: roleWords(passage.role) }],
     edits: [{ op: "create", type: "Passage", ref: passage.key, fields: { workId, label: passage.label, role: passage.role } }],
     needs: newWork ? [segment.key] : [],
-    ...(workId === null ? { error: "Pick the row's work first: a new passage belongs to a work." } : clashes(doc, segment, passage) ? { error: passageLabelClashWords(passage.label.trim()) } : {}),
+    ...(workId === null ? { error: NEW_PASSAGE_NEEDS_WORK } : clashes(doc, segment, passage) ? { error: passageLabelClashWords(passage.label.trim()) } : {}),
   }));
 }
 
@@ -157,7 +157,7 @@ function renditionChanges({ lyrics, was, where, parent, needs, base, work }: Row
   const wasValue = (key: string | null) => (key === null ? null : (was.portion.find((e) => e.key === key)?.id ?? null));
   return lyrics.renditions.flatMap((r): Change[] => {
     const title = `Rendition on ${where}: ${orNull(r.description) ?? "no description yet"}`;
-    const error = orNull(r.description) === null ? { error: "A rendition needs a description: say in a few words what changed." } : {};
+    const error = orNull(r.description) === null ? { error: RENDITION_NEEDS_DESCRIPTION } : {};
     const entry = lyrics.portion.find((e) => e.key === r.entryKey);
     const waits = [...passageNeeds(r.passage), ...(entry && entry.id === null ? [entry.key] : [])];
     if (r.id === null) {
