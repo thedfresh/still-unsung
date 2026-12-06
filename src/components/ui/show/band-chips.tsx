@@ -9,9 +9,10 @@ function chipHref(path: string, group: string | null): string {
 /**
  * The six band-group chips as plain links (P2, P3): "All" and one chip per group, each with the
  * number of shows it lists. The chosen one is marked with `aria-current`, never by colour alone.
+ * With `onlyWithShows` (the year page), a group with no show in view has no chip, unless chosen.
  * Each link goes to `path` with `?band=<group>`, so every view is an address.
  */
-export function BandChips({ chips, allCount, path }: { chips: BandChip[]; allCount: number; path: string }) {
+export function BandChips({ chips, allCount, path, onlyWithShows = false }: { chips: BandChip[]; allCount: number; path: string; onlyWithShows?: boolean }) {
   const chosen = chips.find((chip) => chip.chosen)?.value ?? null;
   const item = (value: string | null, label: string, count: number) => (
     <li key={value ?? "all"}>
@@ -28,7 +29,7 @@ export function BandChips({ chips, allCount, path }: { chips: BandChip[]; allCou
     <nav aria-label="Band groups">
       <ul className="flex flex-wrap gap-2">
         {item(null, "All bands", allCount)}
-        {chips.map((chip) => item(chip.value, chip.label, chip.count))}
+        {chips.filter((chip) => !onlyWithShows || chip.count > 0 || chip.chosen).map((chip) => item(chip.value, chip.label, chip.count))}
       </ul>
     </nav>
   );

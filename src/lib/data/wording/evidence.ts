@@ -26,3 +26,18 @@ export function evidenceWords(row: EvidenceWordsInput): string {
   if (row.place) parts.push(`at ${row.place}`);
   return parts.join(", ") || "none";
 }
+
+/** The reason a record that is the evidence of earlier changes is not deleted: the save and the editor say it the same way (HSA-360). */
+export const evidenceRefusalWords = (count: number): string => `is the evidence for ${count} ${count === 1 ? "change" : "changes"} and cannot be deleted`;
+
+/**
+ * Why a recording cannot be deleted, in words; null when nothing blocks it. A citation that names
+ * it can go first. A change that names it as evidence stays, so the words differ (HSA-360).
+ */
+export function recordingInUseWords(uses: { citedAt: string[]; evidenceOf: number }): string | null {
+  const n = uses.citedAt.length;
+  const cited = n === 0 ? null : `${n} ${n === 1 ? "citation names" : "citations name"} it (${uses.citedAt.join("; ")})`;
+  if (cited === null) return uses.evidenceOf === 0 ? null : `This recording ${evidenceRefusalWords(uses.evidenceOf)}.`;
+  if (uses.evidenceOf === 0) return `This recording cannot be deleted: ${cited}. Remove the citations first.`;
+  return `This recording cannot be deleted: ${cited}. It is also the evidence for ${uses.evidenceOf} ${uses.evidenceOf === 1 ? "change" : "changes"}, so it stays.`;
+}

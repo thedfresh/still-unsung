@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCredit } from "@/lib/data/public/work-types";
-import { creditView, gapCellText, performanceNotes, playSummaryLines } from "@/lib/data/wording";
+import { creditView, gapCellText, performanceNotes, playSummaryLines, songKindFacts } from "@/lib/data/wording";
 
 let nextId = 1;
 
@@ -53,5 +53,17 @@ describe("the performance table's words (P10)", () => {
     expect(performanceNotes({ kind: "aborted", probable: false, mark: null })).toEqual(["aborted start"]);
     expect(performanceNotes({ kind: "played", probable: false, mark: null })).toEqual([]);
     expect([gapCellText(null), gapCellText(0), gapCellText(12)]).toEqual(["—", "0", "12"]);
+  });
+});
+
+describe("the Kind fact of a work page", () => {
+  it("is left out for a plain song", () => {
+    expect(songKindFacts("song", false)).toEqual([]);
+    expect(songKindFacts(" Song ", false)).toEqual([]);
+  });
+
+  it("is kept for another kind, and for a working title", () => {
+    expect(songKindFacts("poem", false)).toEqual([["Kind", "poem"]]);
+    expect(songKindFacts("song", true)).toEqual([["Kind", "song (a working title)"]]);
   });
 });

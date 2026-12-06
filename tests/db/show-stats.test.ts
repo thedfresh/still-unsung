@@ -106,7 +106,7 @@ describe("showStats", () => {
     expect(gaps.get(stat.segmentId)).toEqual({ gap: 3, debut: false, mark: null, bustout: false });
     expect(gapLine({ gap: 3, debut: false, mark: null })).toBe("Gap: 3 shows");
     expect(gapLine({ gap: 3, debut: false, mark: "final" })).toBe("Gap: 3 shows");
-    expect(gapLine({ gap: null, debut: true, mark: "first" })).toBe("First time in the archive");
+    expect(gapLine({ gap: null, debut: true, mark: "first" })).toBe("First known performance");
     expect(gapLine({ gap: null, debut: true, mark: "only" })).toBe("Only documented performance");
     expect(gapLine({ gap: null, debut: false, mark: null })).toBeNull();
   });

@@ -7,9 +7,9 @@ import { JOIN } from "./review-queries";
 
 /**
  * The History tab of the show editor (HSA-357): every saved change to a show and its records, newest
- * first. The records are the show, its sets, rows, bill entries, lineup entries and singer entries,
- * with what hangs from them: page text and public mark, notes, mentions, citations, a lineup
- * entry's instruments, a row's passages and variants.
+ * first. The records are the show, its sets, rows, bill entries, lineup entries, singer entries and
+ * recordings (HSA-360), with what hangs from them: page text and public mark, notes, mentions,
+ * citations, outside IDs, a lineup entry's instruments, a row's passages and variants.
  *
  * A change is found by the record it changed (the show, a record's `entities` row, a note) or by
  * the record its stored state points at (a set's show, a row's set, a citation's record). So a
@@ -58,12 +58,13 @@ export interface HistoryPage {
 const table = (type: string) => modelInfo(type).table;
 
 /** Tables whose record is its own owner: a change to it is a change to that record. */
-const OWN = ["Show", "Set", "Segment", "BillEntry", "LineupEntry", "VocalEntry"];
+const OWN = ["Show", "Set", "Segment", "BillEntry", "LineupEntry", "VocalEntry", "Recording"];
 /** Tables whose record hangs from another: the field of its stored state that names the owner. */
 const HANGS_FROM: Record<string, string> = {
   Reference: "fromId",
   Citation: "entityId",
   NoteAttachment: "entityId",
+  ExternalId: "entityId",
   LineupInstrument: "lineupEntryId",
   PortionEntry: "segmentId",
   SegmentVariant: "segmentId",
@@ -77,16 +78,17 @@ async function showRecords(db: PrismaClient, showId: number) {
   const show = await db.show.findUnique({
     ...JOIN,
     where: { id: showId },
-    select: { id: true, bill: ids, lineup: ids, sets: { select: { id: true, lineup: ids, segments: { select: { id: true, lineup: ids, vocals: ids } } } } },
+    select: { id: true, bill: ids, lineup: ids, recordings: ids, sets: { select: { id: true, lineup: ids, segments: { select: { id: true, lineup: ids, vocals: ids } } } } },
   });
   if (!show) return null;
+  const recordings = show.recordings.map((row) => row.id);
   const segments = show.sets.flatMap((set) => set.segments);
   const sets = show.sets.map((set) => set.id);
   const lineup = [...show.lineup, ...show.sets.flatMap((set) => set.lineup), ...segments.flatMap((segment) => segment.lineup)].map((row) => row.id);
   const bill = show.bill.map((row) => row.id);
   const vocals = segments.flatMap((segment) => segment.vocals.map((row) => row.id));
   const segmentIds = segments.map((segment) => segment.id);
-  return { sets, segments: segmentIds, lineup, all: [showId, ...sets, ...segmentIds, ...bill, ...lineup, ...vocals] };
+  return { sets, segments: segmentIds, lineup, all: [showId, ...sets, ...segmentIds, ...bill, ...lineup, ...vocals, ...recordings] };
 }
 
 type Records = NonNullable<Awaited<ReturnType<typeof showRecords>>>;
@@ -113,12 +115,13 @@ async function readItems(db: PrismaClient, showId: number, records: Records, ref
     ...byId("Show", [showId]),
     ...byId("Entity", [...all, ...refIds]),
     ...byId("Note", noteIds),
-    ...["Set", "BillEntry", "LineupEntry"].flatMap((type) => pointsAt(type, "showId", [showId])),
+    ...["Set", "BillEntry", "LineupEntry", "Recording"].flatMap((type) => pointsAt(type, "showId", [showId])),
     ...["Segment", "LineupEntry"].flatMap((type) => pointsAt(type, "setId", sets)),
     ...["VocalEntry", "LineupEntry", "PortionEntry", "SegmentVariant", "Rendition", "Appearance"].flatMap((type) => pointsAt(type, "segmentId", segments)),
     ...pointsAt("Reference", "fromId", all),
     ...pointsAt("Citation", "entityId", [...all, ...refIds]),
     ...pointsAt("NoteAttachment", "entityId", all),
+    ...pointsAt("ExternalId", "entityId", all),
     ...pointsAt("LineupInstrument", "lineupEntryId", lineup),
   ];
   return db.$queryRaw<ItemRow[]>(Prisma.sql`

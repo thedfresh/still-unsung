@@ -16,7 +16,8 @@ import { LABELS_CHANGE_KEY } from "@/lib/lyrics/draft-place-changes";
 import { draftRelabels, passageDeleteRefusal, patchPassage, rowsOfPassage } from "@/lib/lyrics/draft-places";
 import { patchVariant, removeVariant, variantDeleteRefusal } from "@/lib/lyrics/draft-variants";
 import { buildActionEdits } from "@/lib/data/compound/actions";
-import { addMention, addNote, attachNote, patchMention, patchNote, removeMention, removeNote } from "@/lib/records/record-panel";
+import { addExternalId, addMention, addNote, attachNote, patchExternalId, patchMention, patchNote, removeExternalId, removeMention, removeNote } from "@/lib/records/record-panel";
+import { addRecording, patchRecording, removeRecording } from "@/lib/shows/draft-recordings";
 import { findNotes, NOTE_SEARCH_LIMIT } from "@/lib/data/shows/note-search";
 import { patchEntryPage } from "@/lib/shows/draft-entry-page";
 import { draftOfData, type DraftDoc } from "@/lib/shows/draft";
@@ -757,6 +758,81 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     const adminRow = await addUser({ email: "admin@example.test", role: "ADMIN" });
     const admin: CurrentUser = { id: adminRow.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
     await expect(saveAdminChanges({ edits, evidence }, async () => admin)).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining(words) });
+  });
+
+  it("a recording with every field and the outside IDs of the show and a recording save, reload, change and go through the editor's path (HSA-360)", async () => {
+    const showId = await addShow({ slug: "1984-05-12", year: 1984, month: 5, day: 12 });
+    const taperId = (await db.person.create({ data: { id: await entity("PERSON"), key: "invented-taper", name: "Invented Taper" } })).id;
+    const [sbd, aud] = await Promise.all(["SBD", "AUD"].map(async (name) => (await db.recordingType.findUniqueOrThrow({ where: { name } })).id));
+    const systems = await db.linkSystem.findMany({ orderBy: { id: "asc" }, take: 2, select: { id: true, name: true } });
+    /** Build the editor's changes from the stored show and `change`, and save them as the agent. */
+    const save = async (change: (doc: DraftDoc, data: ShowEditData) => DraftDoc) => {
+      const data = (await getShowEditData(showId))!;
+      const base = draftOfData(data);
+      const changes = buildChanges(base, change(base, data), data.setTypes, null, [], [], data.referenceKinds, [], data.linkSystems);
+      expect(changes.map((c) => c.error)).toEqual(changes.map(() => undefined));
+      await apply(changes.flatMap((c) => c.edits) as unknown as Edit[]);
+      return changes;
+    };
+    const stored = () =>
+      db.recording.findMany({ where: { showId }, orderBy: { id: "asc" }, select: { recordingTypeId: true, taperId: true, lengthMinutes: true, inCirculation: true, featured: true, featuredText: true, entity: { select: { pageText: true, isPublic: true } } } });
+    const idsOf = async (entityId: number) => (await db.externalId.findMany({ where: { entityId }, orderBy: { id: "asc" }, select: { linkSystemId: true, value: true } })).map((e) => [e.linkSystemId, e.value]);
+
+    // Add a recording with every field, and an outside ID of the show.
+    await save((doc) => {
+      const added = addRecording(doc);
+      const key = added.recordings!.at(-1)!.key;
+      const filled = patchRecording(added, key, { recordingTypeId: sbd, typeLabel: "SBD", taper: { id: taperId, label: "Invented Taper" }, length: "88", inCirculation: false, featured: true, featuredText: "A clear tape.", pageText: "About the tape.", publicMark: false });
+      return withPanel(filled, "show", (p, newKey) => patchExternalId(addExternalId(p, newKey("external"), systems[0].id), "external-new2", { value: "inv-show-1984" }));
+    });
+    expect(await stored()).toEqual([{ recordingTypeId: sbd, taperId, lengthMinutes: 88, inCirculation: false, featured: true, featuredText: "A clear tape.", entity: { pageText: "About the tape.", isPublic: false } }]);
+    expect(await idsOf(showId)).toEqual([[systems[0].id, "inv-show-1984"]]);
+
+    // The editor opens with what the save stored; a reload is no change.
+    const data = (await getShowEditData(showId))!;
+    const recordingId = data.recordingRows[0].id;
+    expect(data.recordingRows[0]).toMatchObject({ recordingTypeId: sbd, taper: { id: taperId, label: "Invented Taper" }, lengthMinutes: 88, featuredText: "A clear tape.", pageText: "About the tape.", publicMark: false, citedAt: [], evidenceOf: 0 });
+    expect(data.panels.show.externalIds!.map((e) => e.value)).toEqual(["inv-show-1984"]);
+    expect(buildChanges(draftOfData(data), draftOfData(data), data.setTypes, null, [], [], data.referenceKinds, [], data.linkSystems)).toEqual([]);
+
+    // Edit every field, edit the show's outside ID, and give the recording two outside IDs and a note.
+    await save((doc) => {
+      let next = patchRecording(doc, `rec-${recordingId}`, { recordingTypeId: aud, typeLabel: "AUD", taper: null, length: "", inCirculation: true, featured: false, featuredText: "", pageText: "", publicMark: true });
+      next = withPanel(next, "show", (p) => patchExternalId(p, p.externalIds![0].key, { linkSystemId: systems[1].id, value: "inv-show-b" }));
+      next = withPanel(next, `rec-${recordingId}`, (p, newKey) => addNote(addExternalId(addExternalId(p, newKey("external"), systems[0].id), newKey("external"), systems[1].id), newKey("note"), "Invented tape note.", true));
+      return withPanel(next, `rec-${recordingId}`, (p) => ({ ...p, externalIds: p.externalIds!.map((e, i) => ({ ...e, value: `inv-tape-${i + 1}` })) }));
+    });
+    expect(await stored()).toEqual([{ recordingTypeId: aud, taperId: null, lengthMinutes: null, inCirculation: true, featured: false, featuredText: null, entity: { pageText: null, isPublic: true } }]);
+    expect(await idsOf(showId)).toEqual([[systems[1].id, "inv-show-b"]]);
+    expect(await idsOf(recordingId)).toEqual([[systems[0].id, "inv-tape-1"], [systems[1].id, "inv-tape-2"]]);
+    // The History tab finds both saves on the recording: its create, then its fields and outside IDs.
+    expect((await showHistory(showId, agentId, { who: "all", recordId: recordingId, offset: 0 }))!.total).toBe(2);
+
+    // Remove one outside ID of the recording and the show's.
+    await save((doc) => withPanel(withPanel(doc, "show", (p) => removeExternalId(p, p.externalIds![0].key)), `rec-${recordingId}`, (p) => removeExternalId(p, p.externalIds![0].key)));
+    expect(await idsOf(showId)).toEqual([]);
+    expect(await idsOf(recordingId)).toEqual([[systems[1].id, "inv-tape-2"]]);
+
+    // The agent's path refuses a length the editor refuses, in the same words as the database rule.
+    for (const lengthMinutes of [0, -5, 100001]) {
+      await refuses([{ op: "update", type: "Recording", id: recordingId, rev: (await db.recording.findUniqueOrThrow({ where: { id: recordingId } })).rev, fields: { lengthMinutes } }], "a recording's length is a whole number of minutes, from 1 to 100000");
+    }
+
+    // A citation names the recording: the editor says where, and the delete cannot save.
+    const setId = await addSet(showId, await setTypeId());
+    const cited = await db.citation.create({ data: { entityId: setId, aspect: null, recordingId } });
+    const blocked = (await getShowEditData(showId))!;
+    expect(blocked.recordingRows[0].citedAt).toEqual(["set 1"]);
+    const refused = buildChanges(draftOfData(blocked), removeRecording(draftOfData(blocked), `rec-${recordingId}`), blocked.setTypes);
+    expect(refused[0].error).toBe("This recording cannot be deleted: 1 citation names it (set 1). Remove the citations first.");
+    await db.citation.delete({ where: { id: cited.id } });
+
+    // Delete it: its outside ID and its note go with it.
+    const [removal] = await save((doc) => removeRecording(doc, `rec-${recordingId}`));
+    expect(removal.lines).toContainEqual({ field: "Also deleted", before: "1 note, 1 outside ID", after: null });
+    expect(await db.recording.count({ where: { showId } })).toBe(0);
+    expect(await db.externalId.count({ where: { entityId: recordingId } })).toBe(0);
+    expect(await db.note.count()).toBe(0);
   });
 
   it("the same version edit gives the same rows through the lyric page's draft and through the agent (HSA-369)", async () => {

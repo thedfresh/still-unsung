@@ -1,7 +1,7 @@
 import { citedOnProblem } from "@/lib/citations/cite";
 import { publicMarkField } from "@/lib/data/visibility/filters";
 import type { Edit } from "@/lib/changes/draft-change";
-import type { CitationRow, NoteRow, PanelDraft } from "./edit-types";
+import type { CitationRow, ExternalIdRow, NoteRow, PanelDraft } from "./edit-types";
 import { citationFields, orNull, rowEdits } from "./edit-values";
 import { noteStepEdits, noteText, type NoteStep } from "./note-edits";
 
@@ -45,11 +45,16 @@ function citationEdits(recordId: number, base: PanelDraft, draft: PanelDraft, pr
   return rowEdits("Citation", draft.citations, base.citations, values, false);
 }
 
-function linkEdits(recordId: number, base: PanelDraft, draft: PanelDraft, problems: string[]): Edit[] {
-  const externalIds = rowEdits(
+/**
+ * The edits of a record's outside IDs: a new one is a create, a removed one a delete, a stored one
+ * whose system or value changed an update (HSA-360). Every record editor and the show editor's
+ * record panel call it. A blank value is a message in `problems`, and the row makes no edit.
+ */
+export function externalIdEdits(recordId: number, baseRows: ExternalIdRow[], rows: ExternalIdRow[], problems: string[]): Edit[] {
+  return rowEdits(
     "ExternalId",
-    draft.externalIds,
-    base.externalIds,
+    rows,
+    baseRows,
     (row) => {
       if (row.value.trim() === "") {
         problems.push("Enter the value of each outside ID.");
@@ -57,8 +62,12 @@ function linkEdits(recordId: number, base: PanelDraft, draft: PanelDraft, proble
       }
       return { entityId: recordId, linkSystemId: row.linkSystemId, value: row.value.trim() };
     },
-    false,
+    true,
   );
+}
+
+function linkEdits(recordId: number, base: PanelDraft, draft: PanelDraft, problems: string[]): Edit[] {
+  const externalIds = externalIdEdits(recordId, base.externalIds, draft.externalIds, problems);
   const references = rowEdits(
     "Reference",
     draft.references,

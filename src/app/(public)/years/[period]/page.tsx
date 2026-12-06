@@ -102,7 +102,7 @@ async function PeriodPage({ params, searchParams }: Pick<PageProps<"/years/[peri
         href={(year) => listHref(addressOf(yearPeriod(year)), { band: query.band })}
       />
       <Steps period={period} query={query} />
-      <BandChips chips={list.chips} allCount={list.allBands} path={path} />
+      <BandChips chips={list.chips} allCount={list.allBands} path={path} onlyWithShows />
       <ShowTimeline cards={list.cards} />
       <Pager page={list.page} pages={list.pages} href={(n) => listHref(addressOf(period), { band: query.band, page: n })} label="Pages of shows" />
     </>

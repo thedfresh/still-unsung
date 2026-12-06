@@ -196,6 +196,25 @@ export interface EditBillEntry extends Partial<PanelFields> {
   actHref: string | null;
 }
 
+/**
+ * A recording of the show (HSA-360), with every field the show editor edits. Its page text and
+ * public mark are the `PanelFields`; its notes, mentions and outside IDs are in its panel `rec-<id>`.
+ */
+export interface EditRecording extends PanelFields {
+  id: number;
+  rev: number;
+  recordingTypeId: number | null;
+  taper: EditChoice | null;
+  lengthMinutes: number | null;
+  inCirculation: boolean;
+  featured: boolean;
+  featuredText: string | null;
+  /** Where each citation that names this recording is, one entry per citation: a delete waits while any stays. */
+  citedAt: string[];
+  /** How many saved changes name this recording as their evidence: a delete waits while any does. */
+  evidenceOf: number;
+}
+
 /** The record panel of the show, a set or a segment: what the draft edits, and what it only shows. */
 export interface EditPanel extends DraftPanel {
   facts: PanelFacts;
@@ -274,6 +293,12 @@ export interface ShowEditData {
   referenceKinds: EditChoice[];
   /** The show's recordings, oldest first: what a citation can name as its recording (HSA-355). */
   recordings: EditChoice[];
+  /** The show's recordings with every field, oldest first, for the Recordings section (HSA-360). */
+  recordingRows: EditRecording[];
+  /** The recording types to pick from (AUD, SBD …). */
+  recordingTypes: EditChoice[];
+  /** The systems an outside ID can name (HSA-360). */
+  linkSystems: EditChoice[];
   setTypes: EditChoice[];
   incompleteReasons: EditChoice[];
   /** The kind a new work starts with: "Song" when the list has it, else the first kind. */

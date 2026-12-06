@@ -7,13 +7,13 @@ import { readLineups, type ReadLineups } from "./edit-lineup";
 import { adminHref, publicHref } from "@/lib/record-links";
 import { legacyParts } from "@/lib/shows/legacy-view";
 import { clockText } from "@/lib/data/wording";
-import { recordingName } from "@/lib/data/wording/review";
 import { adminShowName } from "@/lib/data/labels";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { HUNTER_KEY } from "@/lib/people/hunter";
 import { JOIN } from "./review-queries";
 import { editNeighbours } from "./edit-neighbours";
 import { readPanels } from "./edit-panels";
+import { readRecordings } from "./edit-recordings";
 import type { Tx } from "@/lib/data/changes/rows";
 import { collectParts, rootKey } from "@/lib/data/compound/parts";
 
@@ -176,7 +176,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     db.eventKind.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
     db.person.findFirst({ where: { key: HUNTER_KEY }, select: { id: true, name: true } }),
     editNeighbours(db, id),
-    db.recording.findMany({ where: { showId: id }, orderBy: { id: "asc" }, select: { id: true, recordingType: { select: { name: true } } } }),
+    readRecordings(db, id),
   ]);
   const segments = await db.segment.findMany({
     ...JOIN,
@@ -194,7 +194,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
   const lineupIds = [...lineups.show, ...[...lineups.bySet.values()].flat(), ...[...lineups.bySegment.values()].flat()].map((entry) => entry.id);
   const builtSets = buildSets(sets, withExtras, lineups);
   const vocalIds = builtSets.flatMap((set) => set.segments.flatMap((segment) => segment.vocals.map((vocal) => vocal.id)));
-  const { panels, referenceKinds } = await readPanels(db, show.id, sets.map((set) => set.id), segments.map((row) => row.id), { bill: show.bill.map((entry) => entry.id), lineup: lineupIds, vocals: vocalIds });
+  const { panels, referenceKinds } = await readPanels(db, show.id, sets.map((set) => set.id), segments.map((row) => row.id), { bill: show.bill.map((entry) => entry.id), lineup: lineupIds, vocals: vocalIds, recordings: recordings.rows.map((r) => r.id) });
   return {
     id: show.id,
     rev: show.rev,
@@ -224,7 +224,10 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     sets: builtSets,
     panels,
     referenceKinds,
-    recordings: recordings.map((r) => ({ id: r.id, label: `${recordingName(r.recordingType?.name ?? null)} #${r.id}` })),
+    recordings: recordings.choices,
+    recordingRows: recordings.rows,
+    recordingTypes: recordings.recordingTypes,
+    linkSystems: recordings.linkSystems,
     setTypes: setTypes.map((type) => ({ id: type.id, label: type.displayName || type.name })),
     incompleteReasons: reasons.map((reason) => ({ id: reason.id, label: reason.name })),
     defaultWorkKindId: (workKinds.find((kind) => kind.name.toLowerCase() === "song") ?? workKinds[0])?.id ?? null,

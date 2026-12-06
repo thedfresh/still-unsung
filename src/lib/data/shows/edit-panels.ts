@@ -16,12 +16,14 @@ export interface EntryRows {
   bill: number[];
   lineup: number[];
   vocals: number[];
+  /** The show's recordings (HSA-360): each has a panel, with its outside IDs. */
+  recordings?: number[];
 }
 
 /**
  * The panel of every record of a show: the show itself, each set, each segment, and each entry
  * under the key of its row in the draft: a bill row (`bill-<id>`), a lineup entry (`lu-<id>`)
- * and a singer entry (`vo-<id>`).
+ * and a singer entry (`vo-<id>`); and each recording (`rec-<id>`, HSA-360).
  */
 export async function readPanels(
   db: PrismaClient,
@@ -37,6 +39,7 @@ export async function readPanels(
     ...rows.bill.map((id) => [id, `bill-${id}`] as const),
     ...rows.lineup.map((id) => [id, `lu-${id}`] as const),
     ...rows.vocals.map((id) => [id, `vo-${id}`] as const),
+    ...(rows.recordings ?? []).map((id) => [id, `rec-${id}`] as const),
   ]);
   return readRecordPanels(db, keyOf, [], showId);
 }

@@ -168,4 +168,20 @@ describe("the band editor", () => {
     expect((await getBandEditData(bandId))!.draft.members).toEqual([]);
     expect(await db.lineupInstrument.count()).toBe(0);
   });
+
+  it("edits a stored outside ID of a person in place: the same row changes, with its version", async () => {
+    const system = (await db.linkSystem.findFirst({ orderBy: { id: "asc" } }))!;
+    await savePerson(personId, (draft) => {
+      draft.externalIds = [{ key: "external-new1", id: null, rev: 0, removed: false, linkSystemId: system.id, value: "test-one" }];
+    });
+    const stored = await db.externalId.findFirstOrThrow({ where: { entityId: personId } });
+    await savePerson(personId, (draft) => {
+      expect(draft.externalIds).toMatchObject([{ id: stored.id, value: "test-one" }]);
+      draft.externalIds[0].value = " test-two ";
+    });
+    const edited = await db.externalId.findMany({ where: { entityId: personId } });
+    expect(edited).toMatchObject([{ id: stored.id, linkSystemId: system.id, value: "test-two", rev: stored.rev + 1 }]);
+    // The draft reads the new value back, on the same row.
+    expect((await getPersonEditData(personId))!.draft.externalIds).toMatchObject([{ id: stored.id, value: "test-two" }]);
+  });
 });
