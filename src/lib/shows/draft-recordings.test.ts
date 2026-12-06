@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { recordingInUseWords } from "@/lib/data/wording/evidence";
 import { addExternalId, patchExternalId, removeExternalId } from "@/lib/records/record-panel";
 import { draftOfData, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
@@ -87,7 +88,10 @@ describe("the show's recordings", () => {
     expect(change).toMatchObject({ key: "rec-80", kind: "removed", edits: [{ op: "delete", type: "Recording", id: 80, rev: 2, withParts: true }] });
     expect(change.error).toBeUndefined();
     const named = base.recordings![1];
-    expect(deleteRefusal(named)).toBe('This recording cannot be deleted: 1 citation names it (segment "Invented Song"), and 1 saved change names it as evidence. Remove the citations first.');
+    expect(deleteRefusal(named)).toBe('This recording cannot be deleted: 1 citation names it (segment "Invented Song"). It is also the evidence for 1 change, so it stays.');
+    expect(recordingInUseWords({ citedAt: [], evidenceOf: 2 })).toBe("This recording is the evidence for 2 changes and cannot be deleted.");
+    expect(recordingInUseWords({ citedAt: ["set 1"], evidenceOf: 0 })).toBe("This recording cannot be deleted: 1 citation names it (set 1). Remove the citations first.");
+    expect(recordingInUseWords({ citedAt: [], evidenceOf: 0 })).toBeNull();
     expect(build(base, removeRecording(base, "rec-81"))[0].error).toBe(deleteRefusal(named));
     // Kept again: no change.
     expect(build(base, removeRecording(removeRecording(base, "rec-80"), "rec-80", false))).toEqual([]);

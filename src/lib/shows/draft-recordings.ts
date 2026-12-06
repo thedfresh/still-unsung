@@ -1,5 +1,6 @@
 import { diffLines, pageRows, yesNo, type Change, type ChangeLine } from "@/lib/changes/draft-change";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
+import { recordingInUseWords } from "@/lib/data/wording/evidence";
 import { capitalize, recordingName } from "@/lib/data/wording/review";
 import type { PanelFields } from "@/lib/records/edit-types";
 import { changedFields, orNull } from "@/lib/records/edit-values";
@@ -129,13 +130,7 @@ export function recordingLine(r: DraftRecording, sources: string[] = []): string
  * name it, with where each is, and the saved changes that name it as their evidence.
  */
 export function deleteRefusal(r: Pick<DraftRecording, "id" | "citedAt" | "evidenceOf">): string | null {
-  if (r.id === null) return null;
-  const n = r.citedAt.length;
-  const parts = [
-    ...(n === 0 ? [] : [`${n} ${n === 1 ? "citation names" : "citations name"} it (${r.citedAt.join("; ")})`]),
-    ...(r.evidenceOf === 0 ? [] : [`${r.evidenceOf} saved ${r.evidenceOf === 1 ? "change names" : "changes name"} it as evidence`]),
-  ];
-  return parts.length === 0 ? null : `This recording cannot be deleted: ${parts.join(", and ")}. Remove the citations first.`;
+  return r.id === null ? null : recordingInUseWords(r);
 }
 
 /** The stored columns of a recording, as the shared save names them. */
