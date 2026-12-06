@@ -1,6 +1,6 @@
 import { rowFactsOf, rowLine, rowLinesOf } from "../labels/row-line.ts";
 import { passageUses } from "../lyrics/uses.ts";
-import { passageInUseHead, passageLabelClashWords, variantInUseHead, versionInUseWords } from "../wording/passages.ts";
+import { passageInUseHead, passageLabelClashWords, variantInUseHead, variantMoveRefusal, versionInUseWords } from "../wording/passages.ts";
 import type { Written } from "./save-scope.ts";
 import { idsIn, type Check, type RuleDb, type Scope, type Violation } from "./types.ts";
 
@@ -67,8 +67,7 @@ export async function variantMoves(db: RuleDb, items: readonly Written[]): Promi
     const ticks = await db.segmentVariant.findMany({ where: { variantId: item.id }, select: { segmentId: true } });
     if (ticks.length === 0) continue;
     const lines = await rowLinesOf(db, ticks.map((tick) => tick.segmentId), "place");
-    const rows = lines.length === 1 ? "1 row ticks it" : `${lines.length} rows tick it`;
-    out.push({ rule: 29, record: `Variant ${item.id}`, message: `Variant ${item.id} cannot move to another version: ${rows}.\n${lines.join("\n")}\nUntick it on those rows first.` });
+    out.push({ rule: 29, record: `Variant ${item.id}`, message: variantMoveRefusal(item.id, lines) });
   }
   return out;
 }

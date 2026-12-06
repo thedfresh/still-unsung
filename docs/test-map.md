@@ -736,6 +736,17 @@ keeps where a version's words are taken from. These rows are the rules the page 
 | 4.5-v | A variant and its passages save, read back the same, show in History, and Undo reverses each save (declare, move, delete). | `tests/db/lyrics-editor.test.ts` → "declares, edits, moves and deletes a variant and its passages; each save shows again after a reload and can be undone" | db |
 | 4.5-w | A variant the agent makes loads on the page; the page's move and delete send the agent's edits, and both routes are refused in the same words while a row ticks it. | `tests/db/editor-mcp-sync.test.ts` → "a variant the agent makes loads on the lyric page; …" | db |
 | 4.5-x | In the browser: "+ Declare a variant", its passage lines, "Used at" linked to the row, the locked version picker, the greyed-out and the working delete, and `?declare=1`; no accessibility violations. | `tests/e2e/admin-lyrics-variants.spec.ts` | e2e |
+| 4.5-x2 | Stored lines whose passages swap, or a line that takes the passage another line leaves, save with no passage named twice on the way: a line that takes another stored line's passage is deleted and made again, after the updates in place (HSA-374). | `src/lib/lyrics/draft-variants.test.ts` → "a swap of two stored lines' passages deletes both lines, then makes them again, …", "a line that moves to the passage another line leaves runs after that line's update; …" | unit |
+| 4.5-x3 | "+ New passage" on a line makes a verse with the label code proposes; the line shows it in a field (HSA-374). | `src/lib/lyrics/draft-variants.test.ts` → "+ New passage on a line makes a verse with the label code proposes, which the line can change" | unit |
+
+### A rendition made a variant (HSA-374)
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 4.5-y | The variant takes the rendition's description, passage with how and words, first known from, origin with how sure, page text and public mark; the row ticks it; the citations (rendition aspects become variant aspects), notes and mentions move; the rendition goes; one Undo restores exactly. | `tests/db/rendition-to-variant.test.ts` → "makes the variant with the rendition's facts, …" | db |
+| 4.5-z | A rendition that names which time adds "(the second time only)" to the description; a row with no words version needs one, which the row takes too; an existing variant of the same passage is used instead; the refusals. | `tests/db/rendition-to-variant.test.ts`; `src/lib/data/wording/rendition-variant.test.ts` | db, unit |
+| 4.5-z2 | The lyric page's form and the agent's `rendition_to_variant` build the same edits, leave the same records, and refuse in the same words. | `tests/db/editor-mcp-sync.test.ts` → "a rendition made a variant: …" | db |
+| 4.5-z3 | In the browser: the rendition's ⋯, the form filled in, the save, Undo from History; a row with no words version and "Use variant … instead"; no accessibility violations. | `tests/e2e/admin-lyrics-convert.spec.ts` | e2e |
 
 ## Browser smoke set
 

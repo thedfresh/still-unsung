@@ -201,6 +201,15 @@ export function variantMoveLockWords(rowCount: number): string | null {
   return `It can move to another words version only while no row uses it. ${rowsWords(rowCount)} ${rowCount === 1 ? "uses" : "use"} it.`;
 }
 
+/**
+ * Save rule 29's refusal (HSA-367, HSA-374): a variant that rows tick keeps its version. The rows
+ * follow, one per line, then what to do. One count of rows with `variantMoveLockWords`.
+ */
+export function variantMoveRefusal(variantId: number, rowLines: readonly string[]): string {
+  const count = rowLines.length;
+  return `Variant ${variantId} cannot move to another version: ${rowsWords(count)} ${count === 1 ? "ticks" : "tick"} it.\n${rowLines.join("\n")}\nUntick it on those rows first.`;
+}
+
 /** A variant named as the save names it in a refusal: `Variant "Test change"`. */
 export const variantRecordName = (name: string): string => `Variant "${name}"`;
 

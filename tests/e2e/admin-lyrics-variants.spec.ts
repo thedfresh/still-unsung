@@ -1,25 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
-import { entity, seedLyricWork, WCAG } from "../support/lyric-work-seed";
+import { entity, seedBookText, WCAG } from "../support/lyric-work-seed";
 
 // HSA-371: the variants of a words version, on the lyric page. Invented data only: "Test Song"
 // with a random suffix, "Test change", and "line one of verse two".
 
 /** A work whose standard version "Book text" sings verse 1, verse 2 and verse 3. */
-async function seedWork() {
-  const seeded = await seedLyricWork();
-  const book = await seeded.addVersion("Book text");
-  await seeded.makeStandard(book);
-  const passages: number[] = [];
-  for (const [i, label] of ["verse 1", "verse 2", "verse 3"].entries()) {
-    const id = await entity("PASSAGE");
-    await query(`INSERT INTO passages (id, "workId", label, role, "updatedAt") VALUES ($1, $2, $3, 'VERSE', now())`, [id, seeded.workId, label]);
-    await query(`INSERT INTO version_passages (id, "versionId", position, "passageId", wording, "updatedAt") VALUES ($1, $2, $3, $4, $5, now())`, [await entity("VERSION_PASSAGE"), book, i + 1, id, `line one of ${label}`]);
-    passages.push(id);
-  }
-  return { ...seeded, book, passages };
-}
+const seedWork = seedBookText;
 
 /** A variant of `versionId` named `name`; with `segmentId`, that row takes its words from the version and ticks the variant. */
 async function addVariant(versionId: number, name: string, segmentId?: number) {

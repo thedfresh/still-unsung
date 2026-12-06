@@ -16,3 +16,4 @@ export * from "./show-page";
 export * from "./evidence";
 export * from "./promote";
 export * from "./joined";
+export * from "./rendition-variant";

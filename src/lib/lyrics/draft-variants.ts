@@ -1,7 +1,8 @@
 import { variantInUseHead, variantMoveLockWords, variantRecordName } from "@/lib/data/wording/passages";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import type { LyricsDoc, PassageChange, StoredVariant, VariantDraft, VariantFields, VariantPassageDraft, VersionDraft } from "./draft";
-import { addPassage } from "./draft-places";
+import { addPassage, patchPassage } from "./draft-places";
+import { newPassageLabel } from "./labels";
 
 /**
  * The variants of a work's words versions, on the lyric page's draft (HSA-371). A variant belongs
@@ -76,10 +77,15 @@ export function patchVariantPassage(doc: LyricsDoc, key: string, lineKey: string
   }));
 }
 
-/** "Added" with "+ New passage": make a new passage of the work and pick it on the line. */
+/**
+ * "Added" with "+ New passage": make a new verse of the work and pick it on the line. Its label is
+ * the one code proposes (`newPassageLabel`: "verse 4" after three verses); the line shows it in a
+ * field, so the curator can change it before the save (HSA-374).
+ */
 export function addNewPassageTo(doc: LyricsDoc, key: string, lineKey: string): LyricsDoc {
-  const made = addPassage(doc);
-  return patchVariantPassage(made.doc, key, lineKey, { passageKey: made.key });
+  const label = newPassageLabel("VERSE", doc.passages.filter((p) => !p.removed));
+  const made = addPassage(doc, "VERSE");
+  return patchVariantPassage(patchPassage(made.doc, made.key, { label }), key, lineKey, { passageKey: made.key });
 }
 
 /** Take a passage line off the variant. */

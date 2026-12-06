@@ -2,6 +2,10 @@ import { AppError } from "@/lib/errors";
 import type { Tx } from "@/lib/data/changes/rows";
 import type { RawEdit } from "@/lib/data/compound/delete";
 import { labelClashWords } from "@/lib/data/wording/passages";
+import { renditionVariantRefusal } from "@/lib/data/wording/rendition-variant";
+import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
+import { RENDITION_FIELDS } from "@/lib/data/shows/edit-segments";
+import { convertEdits, convertProblems, type ConvertInput, type ConvertSource } from "@/lib/lyrics/rendition-variant";
 import { rowFactsOf, rowLine } from "@/lib/data/labels/row-line";
 import { labelClash, proposeLabels } from "@/lib/lyrics/labels";
 import {
@@ -144,4 +148,59 @@ export async function promoteVariants(tx: Tx, input: PromoteInput): Promise<Prom
 /** The edits of a promotion, for the shared save: one changeset, one Undo. */
 export async function promoteVariantsEdits(tx: Tx, input: PromoteInput): Promise<RawEdit[]> {
   return (await promoteVariants(tx, input)).edits;
+}
+
+const CONVERT_VERSION = { id: true, name: true, workId: true, versionOf: true } as const;
+
+/**
+ * What turning a rendition into a variant reads (HSA-374): the rendition with its row, which time
+ * of its passage it names, what points at it, and the version and variant the input names. A
+ * fixed number of queries. Not found when the rendition does not exist.
+ */
+export async function convertSource(tx: Tx, renditionId: number, input: Pick<ConvertInput, "versionId" | "existingVariantId">): Promise<ConvertSource> {
+  const rendition = await tx.rendition.findUnique({
+    where: { id: renditionId },
+    select: {
+      ...RENDITION_FIELDS,
+      entity: { select: PANEL_ENTITY_SELECT },
+      segment: { select: { id: true, rev: true, workId: true, wordsFromWorkId: true, wordsVersion: { select: CONVERT_VERSION }, variants: { select: { variantId: true } } } },
+    },
+  });
+  if (!rendition) throw new AppError("not_found", renditionVariantRefusal.notFound(renditionId));
+  const { segment, entity, portionEntryId, ...own } = rendition;
+  const [times, citations, attachments, references, version, existing] = await Promise.all([
+    rendition.passageId === null || portionEntryId === null
+      ? []
+      : tx.portionEntry.findMany({ where: { segmentId: segment.id, passageId: rendition.passageId }, orderBy: { position: "asc" }, select: { id: true } }),
+    tx.citation.findMany({ where: { entityId: renditionId }, orderBy: { id: "asc" }, select: { id: true, rev: true, aspect: true } }),
+    tx.noteAttachment.findMany({ where: { entityId: renditionId }, orderBy: { id: "asc" }, select: { id: true, noteId: true } }),
+    tx.reference.findMany({ where: { OR: [{ fromId: renditionId }, { toId: renditionId }] }, orderBy: { id: "asc" }, select: { id: true, rev: true, fromId: true, toId: true } }),
+    input.versionId === undefined ? null : tx.version.findUnique({ where: { id: input.versionId }, select: CONVERT_VERSION }),
+    input.existingVariantId === undefined
+      ? null
+      : tx.variant.findUnique({ where: { id: input.existingVariantId }, select: { id: true, name: true, versionId: true, entity: { select: { notes: { select: { noteId: true } } } } } }),
+  ]);
+  // "Which time" counts only for a passage the row lists more than once, as the show editor offers it.
+  const at = times.findIndex((entry) => entry.id === portionEntryId);
+  return {
+    rendition: { ...own, description: own.description ?? "", ...panelFieldsOf(entity), time: times.length > 1 && at >= 0 ? at + 1 : null },
+    row: { id: segment.id, rev: segment.rev, workId: segment.wordsFromWorkId ?? segment.workId, wordsVersion: segment.wordsVersion, ticks: segment.variants.map((tick) => tick.variantId) },
+    citations,
+    attachments,
+    references,
+    version,
+    existing: existing ? { id: existing.id, name: existing.name, versionId: existing.versionId, noteIds: existing.entity.notes.map((a) => a.noteId) } : null,
+  };
+}
+
+/**
+ * Turn a rendition into a variant (HSA-374): the edits of `convertEdits`, for one changeset, so one
+ * Undo brings the rendition back. The MCP `preview_action` `rendition_to_variant` and the lyric
+ * page's form both call it. Refused, with every reason, by `convertProblems`.
+ */
+export async function renditionToVariantEdits(tx: Tx, renditionId: number, input: ConvertInput): Promise<RawEdit[]> {
+  const source = await convertSource(tx, renditionId, input);
+  const problems = convertProblems(source, input);
+  if (problems.length > 0) throw new AppError("invalid_input", problems.join("\n"));
+  return convertEdits(source, input).map((edit) => ({ ...edit }));
 }

@@ -181,9 +181,10 @@ export function VariantList(props: VersionProps & { open: VariantOpen }) {
         label="+ Declare a variant"
         locked={locked}
         onClick={() => {
-          const { key } = declareVariant(draft.doc, version.key);
-          draft.update((d) => declareVariant(d, version.key).doc);
-          open.set(key);
+          // One call: the new variant's key and the draft that holds it.
+          const made = declareVariant(draft.doc, version.key);
+          draft.update(() => made.doc);
+          open.set(made.key);
         }}
       />
     </div>

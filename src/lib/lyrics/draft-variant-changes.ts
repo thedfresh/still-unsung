@@ -101,10 +101,34 @@ function lineRows(doc: LyricsDoc, line: VariantPassageDraft, relabels: ReadonlyA
   ];
 }
 
-/** The changes of one variant's passage lines: removed ones first, so a passage taken off and named again never meets itself. */
+/**
+ * The stored lines that must be deleted and made again (HSA-374): a line whose passage changes to
+ * the stored passage of another of the variant's lines. A variant names a passage once
+ * (`@@unique([variantId, passageId])`), so an update in place would meet the other line, as in a
+ * swap of two lines' passages.
+ */
+function linesToRemake(baseLines: readonly VariantPassageDraft[], lines: readonly VariantPassageDraft[]): Set<string> {
+  const storedAt = new Map(baseLines.filter((line) => line.passageKey !== null).map((line) => [line.passageKey!, line.key]));
+  const baseOf = new Map(baseLines.map((line) => [line.key, line]));
+  return new Set(
+    lines.flatMap((line) => {
+      const old = baseOf.get(line.key);
+      if (line.id === null || !old || line.passageKey === old.passageKey || line.passageKey === null) return [];
+      const holder = storedAt.get(line.passageKey);
+      return holder !== undefined && holder !== line.key ? [line.key] : [];
+    }),
+  );
+}
+
+/**
+ * The changes of one variant's passage lines, in the order their edits run: removed lines first,
+ * so a passage taken off and named again never meets itself; then the lines changed in place; then
+ * the lines made again (the first one deletes them all) and the new lines.
+ */
 function lineChanges(base: LyricsDoc, work: LyricsDoc, v: VariantDraft, relabels: ReadonlyArray<Relabel<string>>): Change[] {
   const baseLines = base.variants.find((other) => other.key === v.key)?.passages ?? [];
   const baseOf = new Map(baseLines.map((line) => [line.key, line]));
+  const remake = linesToRemake(baseLines, v.passages);
   const name = variantName(v);
   const removed: Change[] = [];
   const kept = new Set(v.passages.map((line) => line.key));
@@ -119,7 +143,9 @@ function lineChanges(base: LyricsDoc, work: LyricsDoc, v: VariantDraft, relabels
       needs: [],
     });
   }
-  const out: Change[] = [];
+  const updated: Change[] = [];
+  const remade: Change[] = [];
+  const created: Change[] = [];
   v.passages.forEach((line, i) => {
     const passage = work.passages.find((p) => p.key === line.passageKey);
     const twice = line.passageKey !== null && v.passages.findIndex((other) => other.passageKey === line.passageKey) < i;
@@ -130,7 +156,7 @@ function lineChanges(base: LyricsDoc, work: LyricsDoc, v: VariantDraft, relabels
     const needs = [v, ...(passage ? [passage] : [])].filter((r) => r.id === null).map((r) => r.key);
     if (line.id === null) {
       const lines = diffLines(lineRows(work, line, relabels).map(([field, after]) => [field, null, after]));
-      out.push({ key: line.key, kind: "new", title, lines, edits: [{ op: "create", type: "VariantPassage", fields: { variantId: valueOf(v), ...columns } }], needs, ...error });
+      created.push({ key: line.key, kind: "new", title, lines, edits: [{ op: "create", type: "VariantPassage", fields: { variantId: valueOf(v), ...columns } }], needs, ...error });
       return;
     }
     const old = baseOf.get(line.key);
@@ -139,10 +165,19 @@ function lineChanges(base: LyricsDoc, work: LyricsDoc, v: VariantDraft, relabels
     if (Object.keys(fields).length === 0 && !("error" in error)) return;
     const was = lineRows(base, old, []);
     const now = lineRows(work, line, relabels);
+    const lines = diffLines(was.map(([field, before], j) => [field, before, now[j][1]]));
+    if (remake.has(line.key)) {
+      remade.push({ key: line.key, kind: "changed", title, lines, edits: [{ op: "create", type: "VariantPassage", fields: { variantId: valueOf(v), ...columns } }], needs, ...error });
+      return;
+    }
     const edits: Edit[] = Object.keys(fields).length === 0 ? [] : [{ op: "update", type: "VariantPassage", id: line.id, rev: old.rev, fields }];
-    out.push({ key: line.key, kind: "changed", title, lines: diffLines(was.map(([field, before], j) => [field, before, now[j][1]])), edits, needs, ...error });
+    updated.push({ key: line.key, kind: "changed", title, lines, edits, needs, ...error });
   });
-  return [...removed, ...out];
+  // Every line made again is deleted before the first is made: a swap frees both passages first.
+  const [first, ...others] = remade;
+  const deletes: Edit[] = baseLines.filter((line) => remake.has(line.key)).map((line) => ({ op: "delete", type: "VariantPassage", id: line.id!, rev: line.rev, withParts: true }));
+  const remadeChanges = first ? [{ ...first, edits: [...deletes, ...first.edits] }, ...others.map((change) => ({ ...change, needs: [...change.needs, first.key] }))] : [];
+  return [...removed, ...updated, ...remadeChanges, ...created];
 }
 
 /** The delete of a stored variant, with its passage lines, notes and citations. */
