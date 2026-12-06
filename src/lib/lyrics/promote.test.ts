@@ -31,7 +31,7 @@ const source = (rows: PromoteSource["rows"] = []): PromoteSource => ({
 });
 
 const tick = (id: number, variantId: number) => ({ id, rev: 1, variantId });
-const names = { passage: (id: number) => `passage ${id}`, variant: (id: number) => `variant ${id}` };
+const names = { passage: (id: number) => `label ${id}`, variant: (id: number) => `name ${id}`, row: (id: number) => `line ${id}` };
 const none = new Map<number, string>();
 
 describe("planPromotion", () => {
@@ -75,7 +75,7 @@ describe("planPromotion", () => {
     // "Move it" needs the rendition, and then moves the row with it.
     const bare: RowChoice = { move: true, renditions: [] };
     expect(promotionProblems(source(rows), plan, { variantIds: [1, 2], version: { name: "Later words" }, words: none, choices: new Map([[8, bare]]) }, names)).toEqual([
-      "Segment 8 moves only with a rendition for each passage where he sang the old version's words. Describe passage 13.",
+      "The row line 8 moves only with a rendition for each passage where he sang the old version's words. Describe Passage \"label 13\".",
     ]);
     const move: RowChoice = { move: true, renditions: [{ passageId: V2, description: " sang the old verse two " }] };
     expect(promotionProblems(source(rows), plan, { variantIds: [1, 2], version: { name: "Later words" }, words: none, choices: new Map([[8, move]]) }, names)).toEqual([]);
@@ -133,7 +133,7 @@ describe("planPromotion", () => {
     const plan = planPromotion(source(), [2, 4]);
     expect(plan.clashes).toEqual([{ passageId: V2, variantIds: [2, 4] }]);
     expect(promotionProblems(source(), plan, { variantIds: [2, 4], version: { name: "Later words" }, words: none, choices: new Map() }, names)).toEqual([
-      'The variants "variant 2" and "variant 4" give passage 13 different words. Choose its words for the new version in words.',
+      'Variant "name 2" and Variant "name 4" give Passage "label 13" different words. Choose its words for the new version in words.',
     ]);
     const words = new Map([[V2, "the chosen line"]]);
     const chosen = planPromotion(source(), [2, 4], words);
@@ -164,8 +164,8 @@ describe("planPromotion", () => {
     ]);
     expect(promotionProblems(source(rows), plan, { variantIds: [1, 2], version: { name: " " }, words: none, choices }, names)).toEqual([
       "Give the new version a name.",
-      "Segment 7 ticks every promoted variant and no other, so it moves with no choice.",
-      "Segment 8: passage 11 needs no rendition. He sang the new version's words there.",
+      "The row line 7 ticks every promoted variant and no other, so it moves with no choice.",
+      "The row line 8: Passage \"label 11\" needs no rendition. He sang the new version's words there, or the old version has no words there.",
     ]);
   });
 });

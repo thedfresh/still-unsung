@@ -1,4 +1,5 @@
 import type { Edit } from "@/lib/changes/draft-change";
+import { promotionRefusal, type PromotionNames } from "@/lib/data/wording/promote";
 
 /**
  * Promote variants into a new version (HSA-375; decided in the correction to question 5 and in
@@ -203,43 +204,42 @@ export function unusedAfter(plan: PromotionPlan, variantIds: readonly number[], 
 }
 
 /**
- * Why the promotion cannot be built, in words; empty when it can. `passageName` names a passage
- * ("verse 2"), `variantName` a variant.
+ * Why the promotion cannot be built, in words (`promotionRefusal`); empty when it can. `names`
+ * reads a passage's label, a variant's name and a row's line from the records.
  */
 export function promotionProblems(
   source: PromoteSource,
   plan: PromotionPlan,
   input: { variantIds: readonly number[]; version: NewVersionInput; words: ReadonlyMap<number, string>; choices: ReadonlyMap<number, RowChoice> },
-  names: { passage: (id: number) => string; variant: (id: number) => string },
+  names: PromotionNames,
 ): string[] {
   const problems: string[] = [];
-  if (input.version.name.trim() === "") problems.push("Give the new version a name.");
+  if (input.version.name.trim() === "") problems.push(promotionRefusal.noName());
   for (const clash of plan.clashes) {
-    problems.push(`The variants ${clash.variantIds.map((id) => `"${names.variant(id)}"`).join(" and ")} give ${names.passage(clash.passageId)} different words. Choose its words for the new version in words.`);
+    problems.push(promotionRefusal.clash(clash.variantIds.map(names.variant), names.passage(clash.passageId)));
   }
   const known = new Set([...source.places.map((p) => p.passageId), ...source.variants.filter((v) => input.variantIds.includes(v.id)).flatMap((v) => v.passages.map((p) => p.passageId))]);
   for (const passageId of input.words.keys()) {
-    if (!known.has(passageId)) problems.push(`Passage ${passageId} has no place in the old version and no promoted variant changes it, so it has no words to choose.`);
+    if (!known.has(passageId)) problems.push(promotionRefusal.wordsForUnknownPassage(names.passage(passageId)));
   }
   const partial = new Map(plan.partial.map((row) => [row.segmentId, row]));
   for (const [segmentId, choice] of input.choices) {
     const row = partial.get(segmentId);
+    const line = names.row(segmentId);
     if (!row) {
       const full = plan.full.some((r) => r.segmentId === segmentId);
-      problems.push(full ? `Segment ${segmentId} ticks every promoted variant and no other, so it moves with no choice.` : `Segment ${segmentId} ticks none of the promoted variants, so it has no choice to make.`);
+      problems.push(full ? promotionRefusal.choiceForFullRow(line) : promotionRefusal.choiceForOtherRow(line));
       continue;
     }
     if (choice === "leave") continue;
     const given = new Map<number, string>();
     for (const rendition of choice.renditions) {
-      if (!row.renditionPassages.includes(rendition.passageId)) problems.push(`Segment ${segmentId}: ${names.passage(rendition.passageId)} needs no rendition. He sang the new version's words there.`);
-      else if (given.has(rendition.passageId)) problems.push(`Segment ${segmentId}: ${names.passage(rendition.passageId)} has two renditions. Give one.`);
+      if (!row.renditionPassages.includes(rendition.passageId)) problems.push(promotionRefusal.renditionNotNeeded(line, names.passage(rendition.passageId)));
+      else if (given.has(rendition.passageId)) problems.push(promotionRefusal.renditionTwice(line, names.passage(rendition.passageId)));
       given.set(rendition.passageId, rendition.description.trim());
     }
     const missing = row.renditionPassages.filter((id) => (given.get(id) ?? "") === "");
-    if (missing.length > 0) {
-      problems.push(`Segment ${segmentId} moves only with a rendition for each passage where he sang the old version's words. Describe ${missing.map(names.passage).join(", ")}.`);
-    }
+    if (missing.length > 0) problems.push(promotionRefusal.renditionMissing(line, missing.map(names.passage)));
   }
   return problems;
 }

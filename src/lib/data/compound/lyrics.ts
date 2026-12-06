@@ -96,7 +96,7 @@ async function promoteSource(tx: Tx, variantIds: readonly number[]) {
   });
   if (version.versionOf !== "WORDS") throw new AppError("invalid_input", `Version ${version.id} is a tune version. Only the variants of a words version make a new words version.`);
   const segments = await tx.segment.findMany({
-    where: { variants: { some: { variantId: { in: [...variantIds] } } } },
+    where: { wordsVersionId: version.id, variants: { some: { variantId: { in: [...variantIds] } } } },
     select: { id: true, rev: true, variants: { orderBy: { id: "asc" }, select: { id: true, rev: true, variantId: true } } },
   });
   // The rows in show order, then by set and row.
@@ -132,9 +132,10 @@ export async function promoteVariants(tx: Tx, input: PromoteInput): Promise<Prom
   const words = byKey(input.words);
   const choices = byKey(input.choices);
   const plan = planPromotion(read.source, variantIds, words);
-  const passage = (id: number) => (read.passageLabels.has(id) ? `"${read.passageLabels.get(id)}"` : `passage ${id}`);
+  const passage = (id: number) => read.passageLabels.get(id) ?? `passage ${id}`;
   const variant = (id: number) => read.variantNames.get(id) ?? `variant ${id}`;
-  const problems = promotionProblems(read.source, plan, { variantIds, version: input.version, words, choices }, { passage, variant });
+  const row = (id: number) => read.rowLines.get(id) ?? `segment ${id}`;
+  const problems = promotionProblems(read.source, plan, { variantIds, version: input.version, words, choices }, { passage, variant, row });
   if (problems.length > 0) throw new AppError("invalid_input", problems.join("\n"));
   const edits: RawEdit[] = promotionEdits(read.source, plan, input.version, choices).map((edit) => ({ ...edit }));
   return { plan, edits, unused: unusedAfter(plan, variantIds, choices), ...read };

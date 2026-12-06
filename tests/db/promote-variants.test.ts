@@ -89,7 +89,7 @@ async function snapshot() {
     segments: strip(await db.segment.findMany({ orderBy: { id: "asc" } })),
     ticks: strip(await db.segmentVariant.findMany({ orderBy: { id: "asc" } })),
     renditions: strip(await db.rendition.findMany({ orderBy: { id: "asc" } })),
-    citations: (await db.citation.findMany({ orderBy: { id: "asc" } })).length,
+    citations: strip(await db.citation.findMany({ orderBy: { id: "asc" } })),
   };
 }
 
@@ -157,6 +157,21 @@ describe("promote_variants", () => {
     expect(await snapshot()).toEqual(before);
   });
 
+  it("moves an \"all plus another\" row when the choice says so, and Undo puts back the tick it lost", async () => {
+    const song = await testSong();
+    const [extra] = await rows(song, 16, 1, [song.first, song.second, song.other]);
+    const before = await snapshot();
+    const changesetId = await agentApplies({ action: "promote_variants", variantIds: [song.first, song.second], version: { name: "Later words" }, choices: { [extra]: { move: true, renditions: [] } } });
+    const made = await newVersionOf(song, "Later words");
+    // The row moves and loses every tick of the old version, the tick on the variant it did not promote too.
+    expect(await db.segment.findUniqueOrThrow({ where: { id: extra }, include: { variants: true } })).toMatchObject({ wordsVersionId: made.id, variants: [] });
+    await agentUndoes(changesetId);
+    const after = await snapshot();
+    expect(after).toEqual(before);
+    expect((after.ticks as Array<{ variantId: number }>).filter((t) => t.variantId === song.other)).toEqual([expect.objectContaining({ segmentId: extra })]);
+    expect((await db.segment.findUniqueOrThrow({ where: { id: extra } })).wordsVersionId).toBe(song.book);
+  });
+
   it("moves 40 invented rows in one changeset; the agent's cap counts the action as one edit", async () => {
     const song = await testSong();
     const segmentIds = await rows(song, 20, 40, [song.first, song.second]);
@@ -182,9 +197,13 @@ describe("promote_variants", () => {
     const promote = (patch: Partial<Extract<CompoundAction, { action: "promote_variants" }>>) =>
       buildActionEdits({ action: "promote_variants", variantIds: [song.first, song.second], version: { name: "Later words" }, ...patch });
     await expect(promote({ variantIds: [song.first, song.foreign] })).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining("Promote the variants of one version at a time") });
-    await expect(promote({ variantIds: [song.second, song.other] })).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining('give "verse 2" different words') });
+    await expect(promote({ variantIds: [song.second, song.other] })).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining('Variant "second change" and Variant "other change" give Passage "verse 2" different words') });
     await expect(promote({ variantIds: [song.second, song.other], words: { [song.verse2]: "the chosen line" } })).resolves.toBeDefined();
-    await expect(promote({ choices: { [missing]: { move: true, renditions: [] } } })).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining('Describe "verse 2"') });
+    await expect(promote({ choices: { [missing]: { move: true, renditions: [] } } })).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining('Describe Passage "verse 2"') });
+    // A tune version has no words to promote.
+    const tune = (await db.version.create({ data: { id: await entity("VERSION"), workId: song.workId, name: "a tune", versionOf: "TUNE" } })).id;
+    const tuneVariant = (await db.variant.create({ data: { id: await entity("VARIANT"), versionId: tune, name: "tune change" } })).id;
+    await expect(promote({ variantIds: [tuneVariant] })).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining("is a tune version") });
     await expect(promote({ variantIds: [999999] })).rejects.toMatchObject({ code: "not_found" });
   });
 
@@ -203,7 +222,7 @@ describe("promote_variants", () => {
       expect(text).toContain('PROMOTION: a new words version "Later words", based on version');
       expect(text).toContain("1 row will move to it");
       expect(text).toContain(`- Segment ${full} (1981-03-14 · Test Band · set 1, row 1)`);
-      expect(text).toContain(`- Segment ${missing} (1981-03-15 · Test Band · set 1, row 1): leave it. It does not tick "second change" (variant ${song.second}). A move needs a rendition for passage ${song.verse2} ("verse 2").`);
+      expect(text).toContain(`- Segment ${missing} (1981-03-15 · Test Band · set 1, row 1): leave it. It does not tick Variant "second change". A move needs a rendition for Passage "verse 2" (passage ${song.verse2}).`);
       expect(text).toContain("Apply token: ");
     } finally {
       await client.close();

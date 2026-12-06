@@ -55,8 +55,8 @@ export function registerActionTool(server: McpServer, user: CurrentUser, run: (w
             unused: promotion.unused,
             choiceOf: (segmentId) => (moving.has(segmentId) ? "move" : "leave"),
             rowLine: (segmentId) => promotion.rowLines.get(segmentId) ?? "",
-            passage: (passageId) => `passage ${passageId} ("${promotion.passageLabels.get(passageId) ?? ""}")`,
-            variant: (variantId) => `"${promotion.variantNames.get(variantId) ?? ""}" (variant ${variantId})`,
+            passage: (passageId) => promotion.passageLabels.get(passageId) ?? `passage ${passageId}`,
+            variant: (variantId) => promotion.variantNames.get(variantId) ?? `variant ${variantId}`,
           });
           return [...plan, "", formatPreview(preview, pendingPreviewUrl(preview.changesetId))].join("\n");
         }
