@@ -12,7 +12,7 @@ import { editSegment, editShowExtras } from "./test-objects";
 // cite; a note attached from elsewhere. Invented data only: show 1, set 20, row 30, bill row 40,
 // lineup entry 50, singer entry 60, mention 70 on the show.
 
-const panel = (entityId: number, over: Partial<EditPanel> = {}): EditPanel => ({ entityId, notes: [], mentions: [], citations: [], facts: { links: [] }, ...over });
+const panel = (entityId: number, over: Partial<EditPanel> = {}): EditPanel => ({ entityId, notes: [], mentions: [], citations: [], facts: { links: [], changes: [] }, ...over });
 const storedMention: PanelMention = {
   key: "ref-70", id: 70, rev: 2, referenceKindId: 1, targetKind: "work", target: { id: 4, label: "Song" }, saidBy: null, certainty: "CONFIRMED",
   date: "1980-02", dateAsWritten: "", dateCertainty: "CONFIRMED", note: "", pageText: "", publicMark: true, removed: false,

@@ -1,4 +1,4 @@
-import type { Edit } from "@/lib/shows/edit-edits";
+import type { Edit } from "@/lib/changes/draft-change";
 import { instrumentEdits, type InstrumentPick } from "./instrument-edits";
 
 /**

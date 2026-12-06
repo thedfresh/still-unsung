@@ -1,3 +1,4 @@
+import type { PrismaClient } from "@/generated/prisma/client";
 import type { ChangeLine } from "@/lib/records/edit-types";
 
 /**
@@ -32,8 +33,37 @@ export function changeLinesOf(items: ChangeItemRow[], limit: number): Map<number
   for (const item of items) {
     const lines = out.get(item.recordId) ?? [];
     if (lines.length >= limit || lines.some((line) => line.changesetId === item.changesetId)) continue;
-    lines.push({ ...changeLine({ id: item.changesetId, ...item.changeset }), action: ACTION_WORDS[item.action] ?? "changed" });
+    lines.push(changeLineOf(item));
     out.set(item.recordId, lines);
   }
   return out;
+}
+
+/** One change line of an item: its date, summary and what it did to the record. */
+export const changeLineOf = (item: ChangeItemRow): ChangeLine => ({
+  ...changeLine({ id: item.changesetId, ...item.changeset }),
+  action: ACTION_WORDS[item.action] ?? "changed",
+});
+
+/**
+ * The items of the newest `limit` applied changes of each record, newest first, read in the
+ * database: at most `limit` grouped reads (each takes the next older change of every record that
+ * has one) and one read of the items. The number of queries does not depend on the number of
+ * records or on how many changes they have. `ids` are entity IDs, so a record is found by ID alone.
+ */
+export async function recentChangeItems(db: PrismaClient, ids: number[], tables: string[], limit: number): Promise<ChangeItemRow[]> {
+  const where = { tableName: { in: tables }, changeset: { status: "APPLIED" as const } };
+  const pairs: Array<{ recordId: number; changesetId: number }> = [];
+  let older = new Map<number, number | null>(ids.map((id) => [id, null]));
+  for (let round = 0; round < limit && older.size > 0; round++) {
+    const rows = await db.changesetItem.groupBy({
+      by: ["recordId"],
+      where: { ...where, OR: [...older].map(([recordId, before]) => ({ recordId, ...(before === null ? {} : { changesetId: { lt: before } }) })) },
+      _max: { changesetId: true },
+    });
+    older = new Map(rows.map((row) => [row.recordId, row._max.changesetId as number]));
+    for (const [recordId, changesetId] of older) pairs.push({ recordId, changesetId: changesetId as number });
+  }
+  if (pairs.length === 0) return [];
+  return db.changesetItem.findMany({ where: { ...where, OR: pairs }, orderBy: [{ changesetId: "desc" }, { id: "asc" }], select: CHANGE_ITEM_SELECT });
 }

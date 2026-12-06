@@ -27,7 +27,7 @@ import {
 } from "@/lib/shows/draft-lineup";
 import { COUNTS_AS } from "@/lib/shows/draft-words";
 import { adminHref } from "@/lib/record-links";
-import { CellChoice, HowSure } from "./choice-select";
+import { CellChoice, HowSure } from "@/components/admin/ui/choice-select";
 import { Cite } from "./cite";
 import { markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
 import { EntryMenu } from "./entry-menu";

@@ -35,8 +35,6 @@ export interface EditSegment extends PanelFields {
   /** Every vocal entry of the song: of the whole row, of one passage, or of a described part (HSA-353). */
   vocals: EditVocal[];
   lyrics: SegmentLyrics;
-  /** The same lyrics as records, for the agent (HSA-368). The editor's rows read `lyrics`. */
-  lyricRecords: SegmentLyricRecords;
   /** Every record that hangs from the segment. A delete of the segment deletes them too. */
   attached: EditAttached[];
 }

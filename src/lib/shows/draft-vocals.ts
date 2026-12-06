@@ -1,7 +1,7 @@
 import { deliveryWords } from "@/lib/data/wording/review";
 import { newKey, type Change, type DraftDoc, type DraftSegment } from "./draft";
 import { rowRemoval } from "./draft-panels";
-import { diffLines, word } from "./draft-words";
+import { diffLines, word } from "@/lib/changes/draft-change";
 import { pageUpdate } from "./draft-entry-page";
 import type { PanelFields } from "@/lib/records/edit-types";
 import type { EditChoice, EditVocal } from "./edit-types";

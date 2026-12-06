@@ -5,7 +5,7 @@ import { Line, LineHint } from "@/components/admin/ui/compact";
 import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS } from "@/components/admin/ui/styles";
 import { datePreview } from "@/lib/shows/draft-show";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
-import { CERTAINTY, HowSure } from "./choice-select";
+import { CERTAINTY, HowSure } from "@/components/admin/ui/choice-select";
 
 // When the show was: its date and its time. They write into the draft through `set`.
 

@@ -130,6 +130,24 @@ the setup step fails with a clear message if the image's Node and `.nvmrc` disag
 `.github/workflows/claude-agent.yml` lets Claude work Jira tickets and answer `@claude` on pull
 requests. Setup and how it works: `docs/agent-workflow.md` in the private planning repository.
 
+## Deploy
+
+`.github/workflows/deploy.yml` deploys `main` after CI passes. No server builds the app.
+
+1. CI packs the build it tested (`scripts/deploy/pack.sh`) and uploads it.
+2. The deploy job sends that build to the server. An installed copy of
+   `scripts/deploy/release.sh` unpacks it into its own folder, installs packages and applies
+   pending migrations.
+3. The new release starts on a second port. nginx switches to it only after the health check
+   passes; then the old release stops. A release that fails the check never gets traffic.
+4. Read-only smoke tests (`npm run test:smoke`, `tests/smoke/`) run against the live site. A
+   failure switches back to the release before.
+
+The job's SSH key can only run `scripts/deploy/ci-gate.sh`: deploy a commit, roll back, read the
+status. To roll back by hand, run the Deploy workflow with the action `rollback`. A rollback does
+not undo a migration, so migrations stay additive (`docs/CONVENTIONS.md`). Server setup and the
+runbook are in the private planning repository.
+
 ## Health check
 
 `GET /api/health` reports `{"status":"ok","version":"0.1.0","checks":{"database":"ok"}}` with HTTP 200, or HTTP 503

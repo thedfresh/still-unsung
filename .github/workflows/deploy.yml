@@ -1,0 +1,167 @@
+# Deploy: puts the build that CI tested on `main` onto new prod, with no downtime.
+#
+# 1. CI finishes green on a push to `main` and uploads the tested build (ci.yml).
+# 2. This workflow sends that build to the server. The server unpacks it, applies pending
+#    migrations, starts it on a second port and switches only when its health check passes
+#    (scripts/deploy/release.sh).
+# 3. Read-only smoke tests run against the live site. A failure switches back to the release
+#    before, and this run fails.
+#
+# A docs-only change has no build (CI skips "Build and test"), so nothing deploys.
+# By hand (Actions → Deploy → Run workflow): redeploy the build of an older CI run, roll back,
+# or read the status.
+#
+# Settings live in the GitHub environment `production`, which only `main` may use:
+#   secrets   DEPLOY_SSH_KEY (a key that may only run the deploy gate, scripts/deploy/ci-gate.sh),
+#             DEPLOY_KNOWN_HOSTS, SMOKE_BASIC_AUTH_USER, SMOKE_BASIC_AUTH_PASSWORD
+#   variables DEPLOY_SSH_TARGET (user@host), SITE_URL
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        options: [deploy, rollback, status]
+        default: deploy
+      run_id:
+        description: "For deploy: the id of the CI run on main whose build to deploy"
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+# One deploy at a time, in order. A waiting deploy is never cancelled half way.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release to new prod
+    # Only a green CI run of a push to this repository's main, or a run started by hand.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    outputs:
+      deployed: ${{ steps.send.outputs.deployed }}
+      commit: ${{ steps.build.outputs.commit }}
+    env:
+      ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'deploy' }}
+      RUN_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.run_id || github.event.workflow_run.id }}
+      GH_TOKEN: ${{ github.token }}
+      SSH_TARGET: ${{ vars.DEPLOY_SSH_TARGET }}
+    steps:
+      - name: Set up the deploy key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Find the tested build
+        id: build
+        if: env.ACTION == 'deploy'
+        run: |
+          if ! [[ "$RUN_ID" =~ ^[0-9]+$ ]]; then echo "::error::A deploy needs the id of a CI run."; exit 1; fi
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")
+          # A run started by hand gets the same checks as an automatic one.
+          ok=$(echo "$run" | jq -r '.name == "CI" and .event == "push" and .head_branch == "main" and .conclusion == "success"')
+          if [ "$ok" != "true" ]; then echo "::error::Run $RUN_ID is not a green CI run of a push to main."; exit 1; fi
+          commit=$(echo "$run" | jq -r .head_sha)
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" --jq "[.artifacts[] | select(.name == \"release-$commit\" and .expired == false)] | length")
+          if [ "$found" = "0" ]; then
+            echo "No build in run $RUN_ID (a docs-only change, or the build expired). Nothing to deploy."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          else
+            gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "release-$commit" --dir .
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Send the build and switch
+        id: send
+        if: env.ACTION == 'deploy' && steps.build.outputs.found == 'true'
+        env:
+          COMMIT: ${{ steps.build.outputs.commit }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$SSH_TARGET" "deploy $COMMIT" < release.tgz
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Roll back or read the status
+        if: env.ACTION != 'deploy'
+        run: ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$SSH_TARGET" "$ACTION"
+
+  smoke:
+    name: Smoke tests
+    needs: release
+    if: needs.release.outputs.deployed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    # Keep the tag in step with @playwright/test (as in ci.yml).
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      options: --init --ipc=host
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release.outputs.commit }}
+
+      - name: Restore the npm cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-
+
+      - name: Install packages
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Read-only smoke tests against the live site
+        run: npm run test:smoke
+        env:
+          CI: "true"
+          SMOKE_BASE_URL: ${{ vars.SITE_URL }}
+          SMOKE_BASIC_AUTH_USER: ${{ secrets.SMOKE_BASIC_AUTH_USER }}
+          SMOKE_BASIC_AUTH_PASSWORD: ${{ secrets.SMOKE_BASIC_AUTH_PASSWORD }}
+
+  switch-back:
+    name: Switch back after failed smoke tests
+    needs: [release, smoke]
+    if: always() && needs.release.outputs.deployed == 'true' && needs.smoke.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - name: Roll back to the release before
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          SSH_TARGET: ${{ vars.DEPLOY_SSH_TARGET }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$SSH_TARGET" rollback
+          echo "::error::The smoke tests failed. The site is back on the release before."
+          exit 1

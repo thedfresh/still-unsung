@@ -4,7 +4,8 @@ import { isNewPerson, newPeopleOf, newPersonChangeKey, personValue, type PersonP
 import { newKey, numberSegments, type Change, type DraftDoc, type DraftSegment } from "./draft";
 import { rowRemoval } from "./draft-panels";
 import type { SegmentPlace } from "./draft-vocals";
-import { countsAsWords, diffLines, word, yesNo } from "./draft-words";
+import { diffLines, word, yesNo } from "@/lib/changes/draft-change";
+import { countsAsWords } from "./draft-words";
 import { instrumentsAbove } from "./draft-inherited";
 import { pageUpdate } from "./draft-entry-page";
 import type { PanelFields } from "@/lib/records/edit-types";

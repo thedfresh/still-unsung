@@ -14,7 +14,7 @@ import { editSegment, editShowExtras } from "./test-objects";
 
 // Invented data only: one show (1) with one set (20) and one song row (30).
 
-const panel = (entityId: number, notes: PanelNote[] = []): EditPanel => ({ entityId, notes, mentions: [], citations: [], facts: { links: [] } });
+const panel = (entityId: number, notes: PanelNote[] = []): EditPanel => ({ entityId, notes, mentions: [], citations: [], facts: { links: [], changes: [] } });
 const storedNote = (attachmentId: number, body: string, elsewhere: string[] = []): PanelNote => ({
   key: `note-${attachmentId}`, noteId: attachmentId + 100, noteRev: 1, attachmentId, body, publicMark: false, elsewhere, removed: false,
 });

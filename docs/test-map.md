@@ -412,6 +412,7 @@ so that the copy detector finds no new copy.
 | 30 | A rendition has a description; the save trims it, and a blank one is none (`renditionDescription`; HSA-367). | `tests/db/save-rules.test.ts` → "rule 30: a rendition needs a description; a blank one is none (HSA-367)", "the report runs every rule over the whole database and lists the breaks a save never saw" | db |
 | 31 | The passage at a place of a version, and a passage a variant changes, belong to the version's work (`passageWork`; HSA-367). | `tests/db/save-rules.test.ts` → "rule 31: the passage of a place, and the passage a variant changes, belong to the version's work (HSA-367)" | db |
 | 32 | A passage that a row uses (a portion entry, a rendition, a singer's scope, an appearance) cannot be deleted; the refusal lists each row as "1981-03-14 · Test Band · Test Song" (`rowsUsingPassage` in `findAttached`; HSA-367). Places and variant passages go with a delete with parts. Both routes give the same words. | `tests/db/save-rules.test.ts` → "rule 32: a passage that a row uses cannot be deleted; places and variant passages go with a delete with parts (HSA-367)"; `tests/db/editor-mcp-sync.test.ts` → "a passage that two rows use cannot be deleted; both routes list the rows by date, band and song (HSA-367)" | db |
+| 33 | A version that a row, a place or a variant uses cannot be deleted, with its parts or without, unless its work is deleted in the same save. The refusal has the words of the editor's reason (`versionInUseWords`; HSA-369). | `tests/db/lyrics-editor.test.ts` → "the save refuses the delete that the editor greys out (rule 33)" (a row, a place, a variant, and a work delete that goes through) | db |
 | tidy | On every path the save trims names, titles, note text and a portion note (a blank display name is none), and clears the extent and portion note of a talk segment, as the show editor does (HSA-344). An undo restores exactly. | `tests/db/editor-mcp-sync.test.ts` → "clears the extent and portion note of a talk segment, on a create and on an update", "trims names, titles, note text and a portion note; a blank display name is none" | db |
 | band | A new band is not one of Hunter's bands unless the save says so: the column default, for the show editor and an agent alike (HSA-344). | `tests/db/editor-mcp-sync.test.ts` → "a band an agent makes without the field is not one of Hunter's bands"; `tests/db/new-place-band.test.ts` | db |
 | 23c | An agent cannot write a field marked `AGENT-READ-ONLY`. | `src/lib/visibility/private-fields.test.ts` → "holds every field the schema marks AGENT-READ-ONLY, and the agent's tools refuse exactly those" | unit |
@@ -672,6 +673,25 @@ shows. The old `/edit` address redirects to it. There is no read-only summary pa
 | 4.4-a | The old `/edit` address of each kind answers with one permanent redirect to the bare address. | `tests/e2e/admin-record-address.spec.ts` → "the old /edit address redirects permanently to the bare address, for every kind" | e2e |
 | 4.4-b | The show editor loads at the bare address, the old address leads to it, and an unknown ID is a 404. The other kinds load at the bare address in their own specs (4.1-4.3). | `tests/e2e/admin-record-address.spec.ts` → "the show editor loads at the bare address, and an unknown ID is a 404" | e2e |
 | 4.4-c | No admin link points at `/edit`. | `src/app/admin/record-address.test.ts` → "point at the bare address of a record, never at /edit" | unit |
+
+## 4.5 A work's lyric page (HSA-369)
+
+The lyric page (`/admin/works/<id>/lyrics`): a work's versions on the one shared save (3.1),
+the shared panel and the server draft (3.8). It adds rule 33 (3.2: a version in use is not deleted); rule 27 (3.2)
+keeps where a version's words are taken from. These rows are the rules the page owns.
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 4.5-a | A new version is a create with its key as `ref`, and the standard version that names it comes after it. | `src/lib/lyrics/draft.test.ts` → "makes a new version with a ref, and the default points at that ref after it" | unit |
+| 4.5-b | A version sends only the facts that changed; set back, it is no change. | `src/lib/lyrics/draft.test.ts` → "updates only the facts that changed; set back, it is no change" | unit |
+| 4.5-c | A deleted version goes with its parts after the standard is cleared; its based-on entries go with it, and Undo in the draft brings all back. | `src/lib/lyrics/draft.test.ts` → "deletes a stored version with its parts, after the default is cleared; its based-on entries go with it, and Undo brings all back" | unit |
+| 4.5-d | A version with a row, a place or a variant cannot be deleted; the page says why. | `src/lib/lyrics/draft.test.ts` → "says what keeps a version: rows, places and variants"; `tests/e2e/admin-lyrics-versions.spec.ts` → "a version a row uses cannot be deleted, with the reason; another is deleted in the draft and brought back" | unit, e2e |
+| 4.5-e | Every field of a version, the standard choice and a based-on entry save and read back the same. | `tests/db/lyrics-editor.test.ts` → "makes a words version with every field and the standard choice, a tune version and a based-on entry; all show again after a reload" | db |
+| 4.5-f | History lists each save of the versions, a deleted version's too, and Undo brings it back. | `tests/db/lyrics-editor.test.ts` → "edits a version, changes the standard, and deletes the standard version; History lists each save and Undo brings the version back" | db |
+| 4.5-f2 | History lists a save that only removes a based-on entry, and one that only adds a citation (basis, citation, note and reference items are matched by the stored before and after). | `tests/db/lyrics-editor.test.ts` → "History lists a save that only removes a based-on entry, and one that only adds a citation" | db |
+| 4.5-g | The draft and the agent give the same rows for the same version edit. | `tests/db/editor-mcp-sync.test.ts` → "the same version edit gives the same rows through the lyric page's draft and through the agent (HSA-369)" | db |
+| 4.5-h | The page reads in a fixed number of queries. | `tests/db/lyrics-editor.test.ts` → "reads the page in a fixed number of queries, whatever the number of versions" | db |
+| 4.5-i | The page loads without accessibility violations; a new version saves through the review, which says rows keep their words version; × buttons are found by name. | `tests/e2e/admin-lyrics-versions.spec.ts` → "the work editor links it; it loads without violations; a new version based on another, made the standard, saves and can be undone" | e2e |
 
 ## Browser smoke set
 
