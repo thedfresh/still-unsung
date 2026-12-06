@@ -182,6 +182,20 @@ export async function saveAndApply(make: () => Promise<SaveInput> | SaveInput, g
   }
 }
 
+/**
+ * Save the edits a compound builder makes, for a page that calls the same builder as the MCP
+ * `preview_action` (a rendition made a variant, HSA-374; a promotion, HSA-376). A refusal of the
+ * build is a `blocked` result with one message for each line of the builder's words.
+ */
+export async function saveBuiltEdits(build: () => Promise<unknown>, evidence: unknown, getUser?: GetUser): Promise<SaveResult> {
+  try {
+    return await saveAdminChanges({ edits: await build(), evidence }, getUser);
+  } catch (err) {
+    if (err instanceof AppError && (err.code === "invalid_input" || err.code === "not_found")) return { status: "blocked", messages: err.message.split("\n") };
+    throw err;
+  }
+}
+
 /** The admin applies an agent's open preview from its page, in place of the agent. */
 export async function applyPendingPreview(changesetId: number, getUser: GetUser = requireAdmin): Promise<SaveResult> {
   const user = await getUser(["ADMIN"]);

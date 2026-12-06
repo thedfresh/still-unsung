@@ -748,6 +748,14 @@ keeps where a version's words are taken from. These rows are the rules the page 
 | 4.5-z2 | The lyric page's form and the agent's `rendition_to_variant` build the same edits, leave the same records, and refuse in the same words. | `tests/db/editor-mcp-sync.test.ts` → "a rendition made a variant: …" | db |
 | 4.5-z3 | In the browser: the rendition's ⋯, the form filled in, the save, Undo from History; a row with no words version and "Use variant … instead"; no accessibility violations. | `tests/e2e/admin-lyrics-convert.spec.ts` | e2e |
 
+### Promoting variants on the lyric page (HSA-376)
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 4.5-z4 | The page sends the fields of `promote_variants`: the name, the recordings with their place, the standard only when asked, and a choice only for a moved row; a hand edit is marked and cleared when the words go back; a clash keeps any text; the tick bar counts with the planner's rule. The new version becomes the standard only when asked. | `src/lib/lyrics/promote-flow.test.ts`; `src/lib/lyrics/promote.test.ts` → "makes the new version the standard only when asked, …" | unit |
+| 4.5-z5 | The page's flow and the agent's `promote_variants` with the same choices build the same edits, leave the same records, and refuse in the same words. | `tests/db/editor-mcp-sync.test.ts` → "a promotion: …" | db |
+| 4.5-z6 | In the browser: tick three variants (the bar's counts), the new version with its marks and a hand edit, the review with one partial row moved with its rendition, the save, the rows after a reload, one Undo; opened from a show, the save goes back to the show and leaves its draft unsaved; no accessibility violations. | `tests/e2e/admin-lyrics-promote.spec.ts` | e2e |
+
 ## Browser smoke set
 
 Each page type loads once in a real browser. Most of these tests also run the accessibility scan

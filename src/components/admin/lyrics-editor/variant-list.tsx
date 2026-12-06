@@ -23,6 +23,7 @@ import {
 } from "@/lib/lyrics/draft-variants";
 import { AddButton, DeleteWithReason, VersionOptions } from "./lyric-controls";
 import { LyricRecordPanel } from "./lyric-record-panel";
+import { PromoteBar, PromoteTick, type PromoteTicking } from "./promote-ticks";
 import { recordCiteProps, type VersionProps } from "./version-cite";
 import { FirstKnownPicker, OriginPicker, TextLine } from "./version-facts";
 import { VariantPassages } from "./variant-passages";
@@ -153,12 +154,13 @@ function VariantPanel(props: VariantProps) {
  * The variants of the opened words version (HSA-371), under its places: each with how many shows
  * tick it, opening in place. "+ Declare a variant" adds one; every change goes into the draft.
  */
-export function VariantList(props: VersionProps & { open: VariantOpen }) {
+export function VariantList({ promote, ...props }: VersionProps & { open: VariantOpen; promote?: PromoteTicking }) {
   const { data, draft, version, marks, locked, open } = props;
   const variants = variantsOf(draft.doc, version.key);
   return (
     <div className="flex flex-col gap-1">
       {variants.length === 0 ? <p className={HINT_CLASS}>No variant of this version yet.</p> : null}
+      {promote ? <PromoteBar ticking={promote} locked={locked} /> : null}
       <ul aria-label={`Variants of ${versionName(version)}`} className="flex flex-col gap-1">
         {variants.map((variant) => {
           const opened = variant.key === open.key;
@@ -166,6 +168,8 @@ export function VariantList(props: VersionProps & { open: VariantOpen }) {
           return (
             <li key={variant.key} className={`flex flex-col gap-1 ${markClass(marks.get(variant.key))}`}>
               <span className="flex flex-wrap items-center gap-2">
+                {/* HSA-376: a stored variant can be ticked to make a version from it. */}
+                {promote && stored && !variant.removed ? <PromoteTick ticking={promote} variantId={stored.id} name={variantName(variant)} locked={locked} /> : null}
                 <button type="button" aria-expanded={opened} className={`${TEXT_BUTTON_CLASS} text-left`} onClick={() => open.set(opened ? null : variant.key)}>
                   {variantName(variant)}
                 </button>

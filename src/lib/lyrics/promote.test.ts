@@ -12,6 +12,7 @@ const BRIDGE = 14;
 
 const source = (rows: PromoteSource["rows"] = []): PromoteSource => ({
   workId: 50,
+  workRev: 3,
   versionId: 100,
   places: [
     { passageId: V1, wording: "line one of verse one", startsStanza: true },
@@ -65,6 +66,13 @@ describe("planPromotion", () => {
     expect(edits).toContainEqual({ op: "create", type: "Citation", fields: { entityId: { ref: PROMOTED_VERSION_REF }, aspect: "VERSION_WORDING", recordingId: 9, place: "set 1, row 2" } });
     // Nothing touches the old version, its variants or the work's standard version.
     expect(edits.some((e) => e.type === "Work" || e.type === "Variant" || (e.type === "Version" && e.op !== "create"))).toBe(false);
+  });
+
+  it("makes the new version the standard only when asked, right after the version is made (HSA-376)", () => {
+    const plan = planPromotion(source(), [1]);
+    const edits = promotionEdits(source(), plan, { name: "Later words", standard: true }, new Map());
+    expect(edits[2]).toEqual({ op: "update", type: "Work", id: 50, rev: 3, fields: { displayVersionId: { ref: PROMOTED_VERSION_REF } } });
+    expect(promotionEdits(source(), plan, { name: "Later words", standard: false }, new Map()).some((e) => e.type === "Work")).toBe(false);
   });
 
   it("lists a row that misses a tick as partial, with the passage that needs a rendition, and leaves it by default", () => {
@@ -166,6 +174,55 @@ describe("planPromotion", () => {
       "Give the new version a name.",
       "The row line 7 ticks every promoted variant and no other, so it moves with no choice.",
       "The row line 8: Passage \"label 11\" needs no rendition. He sang the new version's words there, or the old version has no words there.",
+    ]);
+  });
+});
+
+describe("promotionProblems: words, names and reviewed rows (HSA-376)", () => {
+  const rows = [{ segmentId: 7, rev: 3, ticks: [tick(70, 1), tick(71, 2)] }];
+  const problems = (over: {
+    name?: string;
+    words?: Map<number, string>;
+    reviewed?: { full: number[]; partial: number[] };
+    taken?: string[];
+  }) => {
+    const src = { ...source(rows), versionNames: over.taken };
+    const words = over.words ?? none;
+    return promotionProblems(
+      src,
+      planPromotion(src, [1, 2], words),
+      {
+        variantIds: [1, 2],
+        version: { name: over.name ?? "Later words" },
+        words,
+        choices: new Map(),
+        reviewed: over.reviewed,
+      },
+      names,
+    );
+  };
+
+  it("refuses empty words for a passage, as a cleared clash text would leave it", () => {
+    expect(problems({ words: new Map([[V1, "  "]]) })).toEqual([
+      expect.stringContaining("label 11"),
+    ]);
+    expect(problems({ words: new Map([[V1, "one line"]]) })).toEqual([]);
+  });
+
+  it("refuses a name that the work's versions already have, in any case", () => {
+    expect(problems({ taken: ["Book text", "later WORDS"] })).toEqual([
+      'The work already has a version named "Later words". Give the new version another name.',
+    ]);
+    expect(problems({ taken: ["Book text"] })).toEqual([]);
+  });
+
+  it("refuses when the plan has other rows than the rows reviewed", () => {
+    expect(problems({ reviewed: { full: [7], partial: [] } })).toEqual([]);
+    expect(problems({ reviewed: { full: [7, 8], partial: [] } })).toEqual([
+      "The rows changed since the review; look again.",
+    ]);
+    expect(problems({ reviewed: { full: [], partial: [7] } })).toEqual([
+      "The rows changed since the review; look again.",
     ]);
   });
 });

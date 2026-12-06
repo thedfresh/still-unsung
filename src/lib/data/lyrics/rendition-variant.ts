@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { word } from "@/lib/changes/draft-change";
-import { saveAdminChanges, type SaveResult } from "@/lib/data/changes/admin-save";
+import { saveBuiltEdits, type SaveResult } from "@/lib/data/changes/admin-save";
 import type { Tx } from "@/lib/data/changes/rows";
 import { convertSource, renditionToVariantEdits } from "@/lib/data/compound/lyrics";
 import { rowFactsOf, rowLine } from "@/lib/data/labels/row-line";
@@ -100,11 +100,5 @@ export async function renditionVariantForm(renditionId: number, db: PrismaClient
 /** Save the conversion through the shared save. A refusal comes back as words for the form. */
 export async function convertRendition(input: RenditionVariantInput, getUser?: (roles: readonly Role[]) => Promise<CurrentUser>): Promise<SaveResult> {
   const { renditionId, evidence, ...choice } = input;
-  try {
-    const edits = await renditionToVariantEdits(getPrisma() as unknown as Tx, renditionId, choice);
-    return await saveAdminChanges({ edits, evidence }, getUser);
-  } catch (err) {
-    if (err instanceof AppError && (err.code === "invalid_input" || err.code === "not_found")) return { status: "blocked", messages: err.message.split("\n") };
-    throw err;
-  }
+  return saveBuiltEdits(() => renditionToVariantEdits(getPrisma() as unknown as Tx, renditionId, choice), evidence, getUser);
 }

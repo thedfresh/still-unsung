@@ -6,6 +6,7 @@ import type { RawEdit } from "@/lib/data/compound/delete";
 import { promoteVariants, promoteVariantsEdits, relabelEdits, renditionToVariantEdits, type PromoteInput, type Promotion } from "@/lib/data/compound/lyrics";
 import { switchPlaceNameEdits } from "@/lib/data/compound/place-names";
 import { joinSetsEdits, moveSegmentEdits, splitSetEdits } from "@/lib/data/compound/moves";
+import { promoteFields } from "@/lib/validation/lyrics";
 
 /**
  * The compound actions as one input, for a caller that names an action (the MCP `preview_action`
@@ -13,13 +14,6 @@ import { joinSetsEdits, moveSegmentEdits, splitSetEdits } from "@/lib/data/compo
  * the list: only the admin merges (item 40).
  */
 const id = z.number().int().positive();
-/** A record ID as the key of an object ("12"). */
-const idKey = z.string().regex(/^[1-9]\d{0,9}$/, "Key each entry by a record ID.");
-/** What happens to one partial row of a promotion. */
-const rowChoice = z.union([
-  z.literal("leave"),
-  z.object({ move: z.literal(true), renditions: z.array(z.object({ passageId: id, description: z.string().max(2000) }).strict()).max(50) }).strict(),
-]);
 
 export const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("delete_with_parts"), type: z.string().min(1).max(60), id, rev: id.optional() }).strict(),
@@ -30,21 +24,8 @@ export const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("join_sets"), setId: id }).strict(),
   z.object({ action: z.literal("switch_place_name"), showIds: z.array(id).min(1).max(500), placeNameId: id }).strict(),
   z.object({ action: z.literal("relabel_passages"), workId: id }).strict(),
-  z
-    .object({
-      action: z.literal("promote_variants"),
-      variantIds: z.array(id).min(1).max(50),
-      version: z
-        .object({
-          name: z.string().max(300),
-          displayName: z.string().max(300).optional(),
-          recordings: z.array(z.object({ recordingId: id, place: z.string().max(500).optional() }).strict()).max(50).optional(),
-        })
-        .strict(),
-      words: z.record(idKey, z.string().max(10_000)).optional(),
-      choices: z.record(idKey, rowChoice).optional(),
-    })
-    .strict(),
+  // The lyric page's promote flow sends the same fields (HSA-376).
+  z.object({ action: z.literal("promote_variants"), ...promoteFields }).strict(),
   z
     .object({
       action: z.literal("rendition_to_variant"),
@@ -87,7 +68,7 @@ export async function buildAction(tx: Tx, action: CompoundAction): Promise<RawEd
 
 type PromoteAction = Extract<CompoundAction, { action: "promote_variants" }>;
 
-const promoteInputOf = (action: PromoteAction): PromoteInput => ({ variantIds: action.variantIds, version: action.version, words: action.words, choices: action.choices });
+const promoteInputOf = (action: PromoteAction): PromoteInput => ({ variantIds: action.variantIds, version: action.version, words: action.words, choices: action.choices, reviewed: action.reviewed });
 
 /** A promotion's plan with its edits, for the MCP tool's readout. Reads outside any open transaction. */
 export const buildPromotion = (action: PromoteAction): Promise<Promotion> => promoteVariants(getPrisma() as unknown as Tx, promoteInputOf(action));
