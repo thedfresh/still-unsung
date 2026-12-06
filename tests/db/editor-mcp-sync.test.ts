@@ -809,6 +809,11 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     expect(await idsOf(showId)).toEqual([]);
     expect(await idsOf(recordingId)).toEqual([[systems[1].id, "inv-tape-2"]]);
 
+    // The agent's path refuses a length the editor refuses, in the same words as the database rule.
+    for (const lengthMinutes of [0, -5, 100001]) {
+      await refuses([{ op: "update", type: "Recording", id: recordingId, rev: (await db.recording.findUniqueOrThrow({ where: { id: recordingId } })).rev, fields: { lengthMinutes } }], "a recording's length is a whole number of minutes, from 1 to 100000");
+    }
+
     // A citation names the recording: the editor says where, and the delete cannot save.
     const setId = await addSet(showId, await setTypeId());
     const cited = await db.citation.create({ data: { entityId: setId, aspect: null, recordingId } });
