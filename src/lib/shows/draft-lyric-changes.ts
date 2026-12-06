@@ -182,6 +182,9 @@ function entryRemovals({ lyrics, was, where, base, work }: RowContext, rendition
  */
 export function lyricChanges(base: DraftDoc, work: DraftDoc, placeOf: SegmentPlace): Change[] {
   const baseOf = new Map(base.sets.flatMap((set) => set.segments.map((s) => [s.key, s] as const)));
+  const seen = new Set<string>();
+  // Two rows of one work may list the same new passage: the save makes it once.
+  const once = (change: Change) => change.kind !== "new" || change.key.slice(0, 3) !== "psg" || (!seen.has(change.key) && !!seen.add(change.key));
   return work.sets
     .filter((set) => !set.removed)
     .flatMap((set) => set.segments)
@@ -200,6 +203,6 @@ export function lyricChanges(base: DraftDoc, work: DraftDoc, placeOf: SegmentPla
         work,
       };
       const renditions = renditionChanges(ctx);
-      return [...passageChanges(ctx), ...entryChanges(ctx), ...tickChanges(ctx), ...renditions, ...entryRemovals(ctx, renditions)];
+      return [...passageChanges(ctx).filter(once), ...entryChanges(ctx), ...tickChanges(ctx), ...renditions, ...entryRemovals(ctx, renditions)];
     });
 }

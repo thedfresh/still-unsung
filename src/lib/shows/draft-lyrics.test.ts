@@ -4,6 +4,9 @@ import { buildChanges } from "./draft-changes";
 import {
   addEntry,
   addNewPassage,
+  addOtherNewPassage,
+  nextPassageLabel,
+  takenLabels,
   addRendition,
   fillFromVersion,
   fillLyrics,
@@ -145,6 +148,32 @@ describe("the passages covered", () => {
     expect(lyricsOf(row(addNewPassage(base, SEG, "BRIDGE", WORK_PASSAGES))).newPassages[0].label).toBe("bridge");
     // Removing its only entry drops the passage too.
     expect(changes(base, leaveOut(made, SEG, "pe-new2"))).toEqual([]);
+  });
+
+  it("takes no label that another row of the same work, or a stored motif, already holds", () => {
+    const one = open();
+    const two = { ...one, sets: one.sets.map((set) => ({ ...set, segments: [...set.segments, { ...set.segments[0], key: "seg-31", id: 31 }] })) };
+    // Row 30 makes "verse 3"; row 31 of the same work must take the next one.
+    const first = addNewPassage(two, SEG, "VERSE", WORK_PASSAGES);
+    const second = addNewPassage(first, "seg-31", "VERSE", WORK_PASSAGES);
+    expect(lyricsOf(second.sets[0].segments[1]).newPassages.map((p) => p.label)).toEqual(["verse 4"]);
+    // A stored motif named "chorus" is taken, so the next chorus is "chorus 2".
+    const motif = [...WORK_PASSAGES.filter((p) => p.role !== "CHORUS"), { id: 99, label: "Chorus" }];
+    expect(nextPassageLabel(two, two.sets[0].segments[0], "CHORUS", motif)).toBe("chorus 2");
+    // Another row of another work does not count.
+    const other = { ...first, sets: first.sets.map((set) => ({ ...set, segments: set.segments.map((s) => (s.key === "seg-31" ? { ...s, values: { ...s.values, workId: 5 } } : s)) })) };
+    expect(takenLabels(other, other.sets[0].segments[1], []).map((p) => p.label)).toEqual([]);
+  });
+
+  it("offers another row's new passage, and the save makes it once", () => {
+    const one = open();
+    const two = { ...one, sets: one.sets.map((set) => ({ ...set, segments: [...set.segments, { ...set.segments[0], key: "seg-31", id: 31 }] })) };
+    const first = addNewPassage(two, SEG, "VERSE", []);
+    const shared = addOtherNewPassage(first, "seg-31", "psg-new1");
+    expect(liveEntries(shared.sets[0].segments[1]).map((e) => e.passage.ref)).toEqual(["psg-new1"]);
+    expect(edits(two, shared).filter((e) => e.type === "Passage")).toHaveLength(1);
+    // The first row drops its entry: the passage stays while the second row covers it.
+    expect(edits(two, leaveOut(shared, SEG, "pe-new2")).filter((e) => e.type === "Passage")).toHaveLength(1);
   });
 
   it("names a new work's verse 1 by the work's ref, and waits for the row that makes the work", () => {

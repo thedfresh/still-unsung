@@ -6,7 +6,7 @@ import { LineHint } from "@/components/admin/ui/compact";
 import { IconRemove } from "@/components/admin/ui/icon-remove";
 import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { LabelledRole } from "@/lib/lyrics/labels";
-import { addEntry, addNewPassage, fillFromVersion, keepEntry, liveEntries, lyricsOf, moveEntry, moveEntryTo, leaveOut, nextPassageLabel, storedPassage, tickVariant, type DraftPortionEntry, type LyricPassage } from "@/lib/shows/draft-lyrics";
+import { addEntry, addNewPassage, addOtherNewPassage, fillFromVersion, keepEntry, liveEntries, lyricsOf, moveEntry, moveEntryTo, leaveOut, nextPassageLabel, otherNewPassages, storedPassage, tickVariant, type DraftPortionEntry, type LyricPassage } from "@/lib/shows/draft-lyrics";
 import { entryWords } from "@/lib/shows/draft-panels";
 import type { DraftSegment } from "@/lib/shows/draft";
 import type { EditPassage } from "@/lib/shows/edit-types";
@@ -114,13 +114,18 @@ const entryLabel = (live: DraftPortionEntry[], entry: DraftPortionEntry, index: 
 /** "+ Add a passage": a passage of the work, or "+ New passage: verse 2", a plain passage made in the same save. */
 function AddPassage({ segment, passages }: { segment: DraftSegment; passages: EditPassage[] | null }) {
   const id = useId();
-  const { update, pending } = useEditor();
+  const { doc, update, pending, workPassageRows } = useEditor();
   const known = passages ?? [];
-  const made = lyricsOf(segment).newPassages;
+  // The labels a new passage must not take: the fixed passages and the motifs of the work (rule 34).
+  const stored = [...known, ...workPassageRows.filter((p) => p.workId === segment.values.workId && !known.some((k) => k.id === p.id))];
+  const own = lyricsOf(segment).newPassages;
+  const others = otherNewPassages(doc, segment);
+  const made = [...own, ...others];
   const pick = (value: string) => {
-    if (value.startsWith(NEW_PREFIX)) return update((d) => addNewPassage(d, segment.key, value.slice(NEW_PREFIX.length) as LabelledRole, known));
+    if (value.startsWith(NEW_PREFIX)) return update((d) => addNewPassage(d, segment.key, value.slice(NEW_PREFIX.length) as LabelledRole, stored));
+    if (others.some((p) => p.key === value)) return update((d) => addOtherNewPassage(d, segment.key, value));
     const passage = known.find((p) => String(p.id) === value);
-    const fresh = made.find((p) => p.key === value);
+    const fresh = own.find((p) => p.key === value);
     const chosen: LyricPassage | null = passage ? storedPassage(passage) : fresh ? { ref: fresh.key, label: fresh.label } : null;
     if (chosen) update((d) => addEntry(d, segment.key, chosen));
   };
@@ -152,7 +157,7 @@ function AddPassage({ segment, passages }: { segment: DraftSegment; passages: Ed
         <optgroup label="A new passage">
           {NEW_ROLES.map((role) => (
             <option key={role} value={`${NEW_PREFIX}${role}`}>
-              + New passage: {nextPassageLabel(segment, role, known)}
+              + New passage: {nextPassageLabel(doc, segment, role, stored)}
             </option>
           ))}
         </optgroup>

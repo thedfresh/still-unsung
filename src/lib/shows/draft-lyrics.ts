@@ -175,23 +175,62 @@ export function fillFromVersion(doc: DraftDoc, segmentKey: string, places: reado
   return places.reduce((d, place) => addEntry(d, segmentKey, storedPassage(place)), doc);
 }
 
+/** A row that counts for the labels of its work: not in a removed set, not removed. */
+const liveRows = (doc: DraftDoc): DraftSegment[] => doc.sets.filter((set) => !set.removed).flatMap((set) => set.segments).filter((row) => !row.removed);
+
+/** The work a row names: its ID, or its own key for a work this save makes. Null when it names none. */
+export const rowWork = (segment: DraftSegment): string | null => (segment.newWork ? `new:${segment.key}` : segment.values.workId === null ? null : `work:${segment.values.workId}`);
+
+/** The new passages of the other live rows of the same work that a live entry or rendition names. */
+export function otherNewPassages(doc: DraftDoc, segment: DraftSegment): DraftNewPassage[] {
+  const work = rowWork(segment);
+  if (work === null) return [];
+  const own = new Set(lyricsOf(segment).newPassages.map((passage) => passage.key));
+  const seen = new Set<string>();
+  return liveRows(doc)
+    .filter((row) => row.key !== segment.key && rowWork(row) === work)
+    .flatMap((row) => dropUnusedPassages(lyricsOf(row)).newPassages)
+    .filter((passage) => !own.has(passage.key) && !seen.has(passage.key) && !!seen.add(passage.key));
+}
+
+/**
+ * The labels of the row's work that a new passage must not take (rule 34): the work's stored
+ * passages (`workPassages`, a motif too), this row's new passages and the new passages of every
+ * other live row of the same work in the draft.
+ */
+export function takenLabels(doc: DraftDoc, segment: DraftSegment, workPassages: ReadonlyArray<{ label: string; role?: string | null }>): Array<{ label: string; role?: string | null }> {
+  return [...workPassages, ...lyricsOf(segment).newPassages, ...otherNewPassages(doc, segment)];
+}
+
 /**
  * "+ New passage: verse 2": a plain passage of the row's work, made in the same save, covered at
- * the end of the list. Its label is the next of its role (`newPassageLabel`); `workPassages` are
- * the work's stored passages.
+ * the end of the list. Its label is the next of its role (`newPassageLabel`) that no passage of the
+ * work takes, in the store or in the draft; `workPassages` are the work's stored passages.
  */
 export function addNewPassage(doc: DraftDoc, segmentKey: string, role: LabelledRole, workPassages: ReadonlyArray<{ label: string; role?: string | null }>): DraftDoc {
   const segment = segmentOf(doc, segmentKey);
   if (!segment) return doc;
-  const label = newPassageLabel(role, [...workPassages, ...lyricsOf(segment).newPassages]);
+  const label = newPassageLabel(role, takenLabels(doc, segment, workPassages));
   const { key, seq } = newKey(doc, "psg");
   const made = withLyrics({ ...doc, seq }, segmentKey, (l) => ({ ...l, newPassages: [...l.newPassages, { key, label, role }] }));
   return addEntry(made, segmentKey, { ref: key, label });
 }
 
 /** The label the next new passage of a role would take on this row. */
-export function nextPassageLabel(segment: DraftSegment, role: LabelledRole, workPassages: ReadonlyArray<{ label: string; role?: string | null }>): string {
-  return newPassageLabel(role, [...workPassages, ...lyricsOf(segment).newPassages]);
+export function nextPassageLabel(doc: DraftDoc, segment: DraftSegment, role: LabelledRole, workPassages: ReadonlyArray<{ label: string; role?: string | null }>): string {
+  return newPassageLabel(role, takenLabels(doc, segment, workPassages));
+}
+
+/**
+ * Cover a new passage that another row of the same work made in this draft. The row lists it too,
+ * under the same key; the save makes it once (`lyricChanges`).
+ */
+export function addOtherNewPassage(doc: DraftDoc, segmentKey: string, passageKey: string): DraftDoc {
+  const segment = segmentOf(doc, segmentKey);
+  const found = segment ? otherNewPassages(doc, segment).find((passage) => passage.key === passageKey) : undefined;
+  if (!found) return doc;
+  const listed = withLyrics(doc, segmentKey, (l) => ({ ...l, newPassages: [...l.newPassages, found] }));
+  return addEntry(listed, segmentKey, { ref: found.key, label: found.label });
 }
 
 /**
