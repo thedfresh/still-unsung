@@ -55,7 +55,7 @@ export function editSegment(over: Partial<EditSegment> = {}): EditSegment {
  * The show editor's facts of an invented show (S8): a single date, public, no time, Hunter's part
  * confirmed. No slug and no shows before or after it (S15, S18).
  */
-export function editShowExtras(over: Partial<EditShowFacts> = {}): Pick<ShowEditData, "facts" | "showTypes" | "eventKinds" | "hunter" | "slug" | "neighbours" | "panels" | "referenceKinds" | "recordings"> {
+export function editShowExtras(over: Partial<EditShowFacts> = {}): Pick<ShowEditData, "facts" | "showTypes" | "eventKinds" | "hunter" | "slug" | "neighbours" | "panels" | "referenceKinds" | "recordings" | "recordingRows" | "recordingTypes" | "linkSystems"> {
   return {
     slug: null,
     neighbours: { previous: null, next: null },
@@ -84,6 +84,38 @@ export function editShowExtras(over: Partial<EditShowFacts> = {}): Pick<ShowEdit
     panels: {},
     referenceKinds: [{ id: 1, label: "mentions" }],
     recordings: [],
+    recordingRows: [],
+    recordingTypes: [{ id: 1, label: "SBD" }, { id: 2, label: "AUD" }],
+    linkSystems: [{ id: 1, label: "Invented Archive" }],
+  };
+}
+
+/** The show editor's data of an invented show 1 on 1980-01-02: no place, band, bill, lineup or set unless given. The test gives the status. */
+export function editShowData(over: Partial<ShowEditData> & Pick<ShowEditData, "status">): ShowEditData {
+  return {
+    ...editShowExtras(),
+    id: 1,
+    rev: 1,
+    title: "Show",
+    year: 1980,
+    month: 1,
+    day: 2,
+    dateAsWritten: null,
+    place: null,
+    placeNameId: null,
+    billedAs: null,
+    band: null,
+    bill: [],
+    lineup: [],
+    lineupBands: [],
+    instruments: [],
+    sets: [],
+    setTypes: [{ id: 1, label: "Set" }],
+    incompleteReasons: [],
+    defaultWorkKindId: null,
+    publicHref: null,
+    legacy: null,
+    ...over,
   };
 }
 

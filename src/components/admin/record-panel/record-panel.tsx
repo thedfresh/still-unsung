@@ -6,7 +6,8 @@ import { checkUndoAction } from "@/app/admin/changes/undo-action";
 import { TextLink } from "@/components/admin/ui/components";
 import { UndoRefusal } from "@/components/admin/undo-refusal";
 import { BUTTON_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
-import type { DraftPanel, FoundNote, PanelChangeLine, PanelFacts, PanelMention, PanelUpdate } from "@/lib/records/record-panel";
+import { ExternalIdList } from "@/components/admin/record-editor/panel-links";
+import { addExternalId, patchExternalId, removeExternalId, type DraftPanel, type FoundNote, type PanelChangeLine, type PanelFacts, type PanelMention, type PanelUpdate } from "@/lib/records/record-panel";
 import type { Choice } from "@/lib/records/edit-types";
 import type { ChangeKind } from "@/lib/shows/draft";
 import { PanelMentions } from "./panel-mentions";
@@ -36,6 +37,25 @@ export interface RecordPanelProps {
   mentionCite?: (mention: PanelMention, title: string) => ReactNode;
   /** The stored notes whose text holds `q`, for "Attach a note from elsewhere" (HSA-358); a string is a refusal in words. */
   findNotes?: (q: string) => Promise<FoundNote[] | string>;
+  /** The systems an outside ID can name. Given, the panel edits the record's outside IDs (HSA-360); else it lists them. */
+  linkSystems?: Choice[];
+}
+
+/** The record's outside IDs in the draft, with the shared control of every record editor (HSA-360). */
+function PanelExternalIds({ panel, name, update, linkSystems }: { panel: DraftPanel; name: string; update: PanelUpdate; linkSystems: Choice[] }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <h4 className="font-semibold">Outside IDs</h4>
+      <ExternalIdList
+        rows={panel.externalIds ?? []}
+        systems={linkSystems}
+        of={` of ${name}`}
+        onAdd={() => update((p, newKey) => addExternalId(p, newKey("external"), linkSystems[0].id))}
+        onPatch={(key, patch) => update((p) => patchExternalId(p, key, patch))}
+        onRemove={(key) => update((p) => removeExternalId(p, key))}
+      />
+    </div>
+  );
 }
 
 /** One past change, with Undo: a trial run first, so a refusal shows here in plain words. The lyric page's History tab lists them too. */
@@ -73,25 +93,29 @@ export function ChangeItem({ line, leave, unsaved }: { line: PanelChangeLine; le
   );
 }
 
-/** The record's outside links (read-only), and its saved changes: a link to the History tab, or the recent changes with Undo. */
+/** The record's outside IDs (edited where the editor gives the systems, else listed), and its saved changes: a link to the History tab, or the recent changes with Undo. */
 function PanelFactsView({ facts, ...props }: { facts: PanelFacts } & RecordPanelProps) {
-  const { name, changesLabel, onChanges, changesHeading = "Recent changes", leave, unsaved } = props;
+  const { name, changesLabel, onChanges, changesHeading = "Recent changes", leave, unsaved, panel, linkSystems } = props;
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <h4 className="font-semibold">Outside links</h4>
-        {facts.links.length === 0 ? (
-          <p>No outside links.</p>
-        ) : (
-          <ul className="list-disc pl-6">
-            {facts.links.map((link) => (
-              <li key={`${link.system}:${link.value}`}>
-                {link.system}: {link.value}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {panel?.externalIds && linkSystems ? (
+        <PanelExternalIds panel={panel} name={name} update={props.update} linkSystems={linkSystems} />
+      ) : (
+        <div className="flex flex-col gap-2">
+          <h4 className="font-semibold">Outside links</h4>
+          {facts.links.length === 0 ? (
+            <p>No outside links.</p>
+          ) : (
+            <ul className="list-disc pl-6">
+              {facts.links.map((link) => (
+                <li key={`${link.system}:${link.value}`}>
+                  {link.system}: {link.value}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       {onChanges ? (
         <button type="button" className={`${TEXT_BUTTON_CLASS} self-start`} onClick={onChanges}>
           {changesLabel}

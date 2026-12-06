@@ -4,10 +4,10 @@ import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { dateTextOf, parseDateText, spanColumns, type DateBox, type DateSpan } from "@/lib/partial-date";
 import { diffLines, type Change } from "@/lib/changes/draft-change";
 import { pageRows, word } from "@/lib/changes/draft-change";
-import type { ChangeLine, Choice, PanelFields } from "./edit-types";
+import type { ChangeLine, Choice, ExternalIdRow, PanelFields } from "./edit-types";
 import { changedFields, orNull, rowEdits } from "./edit-values";
 import { noteStepEdits, noteText, type NoteStep } from "./note-edits";
-import { panelValues } from "./panel-edits";
+import { externalIdEdits, panelValues } from "./panel-edits";
 
 /**
  * The record panel (HSA-337): the notes and mentions of one record, as a draft, and the changes
@@ -65,6 +65,8 @@ export interface DraftPanel {
   mentions: PanelMention[];
   /** The citations of the record's facts (HSA-230). */
   citations: PanelCitation[];
+  /** The record's outside IDs, as the draft edits them (HSA-360). Absent in a draft kept before they were edited here. */
+  externalIds?: ExternalIdRow[];
 }
 
 /** One past change of the record, for an editor's list (the lyric page's History tab). */
@@ -77,9 +79,9 @@ export interface PanelFacts {
 }
 
 /** The kinds of new row a panel makes, each with its own keys. */
-export type PanelKeyKind = "note" | "ref" | "cite";
+export type PanelKeyKind = "note" | "ref" | "cite" | "external";
 
-/** A change to one panel: the next keys come from `newKey` ("note", "ref" or "cite"). */
+/** A change to one panel: the next keys come from `newKey` ("note", "ref", "cite" or "external"). */
 export type PanelUpdate = (change: (panel: DraftPanel, newKey: (kind: PanelKeyKind) => string) => DraftPanel) => void;
 
 const replace = <T extends { key: string }>(list: T[], key: string, patch: Partial<T>): T[] => list.map((item) => (item.key === key ? { ...item, ...patch } : item));
@@ -145,6 +147,45 @@ export function setTargetKind(panel: DraftPanel, key: string, kind: PickerKind |
 }
 
 export const removeMention = (panel: DraftPanel, key: string, removed = true): DraftPanel => ({ ...panel, mentions: dropRow(panel.mentions, key, (m) => m.id === null, removed) });
+
+/** A new outside ID of the record (HSA-360), with the first system and no value yet. */
+export const addExternalId = (panel: DraftPanel, key: string, linkSystemId: number): DraftPanel => ({
+  ...panel,
+  externalIds: [...(panel.externalIds ?? []), { key, id: null, rev: 0, linkSystemId, value: "", removed: false }],
+});
+
+export const patchExternalId = (panel: DraftPanel, key: string, patch: Partial<Pick<ExternalIdRow, "linkSystemId" | "value">>): DraftPanel => ({
+  ...panel,
+  externalIds: replace<ExternalIdRow>(panel.externalIds ?? [], key, patch),
+});
+
+export const removeExternalId = (panel: DraftPanel, key: string, removed = true): DraftPanel => ({ ...panel, externalIds: dropRow(panel.externalIds ?? [], key, (e) => e.id === null, removed) });
+
+/**
+ * The changes of the record's outside IDs, one for each row that differs: the edits come from the
+ * shared builder of every record editor (`externalIdEdits`). `systems` words a system's ID.
+ */
+function externalIdChanges(entityId: number, base: ExternalIdRow[], work: ExternalIdRow[], where: string, systems: Choice[]): Change[] {
+  const baseOf = new Map(base.map((row) => [row.key, row]));
+  const system = (id: number) => systems.find((s) => s.id === id)?.label ?? `System ${id}`;
+  const rows = (row: ExternalIdRow | undefined): Array<[string, string | null]> => [
+    ["System", row ? system(row.linkSystemId) : null],
+    ["Value", row ? orNull(row.value) : null],
+  ];
+  const out: Change[] = [];
+  work.forEach((row, at) => {
+    const old = baseOf.get(row.key);
+    if ((row.id !== null && !old) || (row.id === null && row.removed)) return;
+    const problems: string[] = [];
+    const edits = externalIdEdits(entityId, old ? [old] : [], [row], problems);
+    const kind = row.id === null ? "new" : row.removed ? "removed" : "changed";
+    if (kind === "changed" && edits.length === 0 && problems.length === 0) return;
+    const [was, now] = [rows(old), rows(row.removed ? undefined : row)];
+    const lines = diffLines(was.map(([field, before], i) => [field, before, now[i][1]]));
+    out.push({ key: row.key, kind, title: `Outside ID ${at + 1} on ${where}`, lines, edits, needs: [], ...(problems.length > 0 ? { error: problems[0] } : {}) });
+  });
+  return out;
+}
 
 const who = (publicMark: boolean) => (publicMark ? "Public" : "Private");
 
@@ -287,12 +328,14 @@ function mentionChanges(entityId: number, base: DraftPanel | undefined, work: Dr
 /**
  * The changes one panel makes: its notes, its mentions, then its citations. `where` names the record in the
  * titles ("the show", "set 2"); `kinds` gives the words of a mention's kind; `rules` decides, over the
- * whole draft, what a shared note does; `cited` counts the stored citations a removed mention takes.
+ * whole draft, what a shared note does; `cited` counts the stored citations a removed mention takes;
+ * `systems` words the system of an outside ID (HSA-360).
  */
-export function panelChanges(base: DraftPanel | undefined, work: DraftPanel, where: string, kinds: Choice[], rules: NoteRules = ALONE, cited: CitedCount = () => 0): Change[] {
+export function panelChanges(base: DraftPanel | undefined, work: DraftPanel, where: string, kinds: Choice[], rules: NoteRules = ALONE, cited: CitedCount = () => 0, systems: Choice[] = []): Change[] {
   return [
     ...noteChanges(work.entityId, base, work, where, rules),
     ...mentionChanges(work.entityId, base, work, where, kinds, cited),
     ...citationChanges(work.entityId, base?.citations ?? [], work.citations, where),
+    ...externalIdChanges(work.entityId, base?.externalIds ?? [], work.externalIds ?? [], where, systems),
   ];
 }

@@ -27,7 +27,7 @@ async function seedPanel() {
   const system = await listValue("link_systems", "name", `Panel Wiki ${tag}`, { purpose: "IDENTIFY" });
   await query(`INSERT INTO external_ids ("entityId", "linkSystemId", value, "updatedAt") VALUES ($1, $2, $3, now())`, [showId, system, `wiki-${tag}`]);
   const quotes = await listValue("reference_kinds", "name", `quotes ${tag}`);
-  return { tag, showId, segmentId: segmentIds[0], person, quotes, row: `segment 1 Lantern ${tag}`, band: `Shared Band ${tag}`, personName: `Quinn Quoted ${tag}` };
+  return { tag, showId, segmentId: segmentIds[0], system, person, quotes, row: `segment 1 Lantern ${tag}`, band: `Shared Band ${tag}`, personName: `Quinn Quoted ${tag}` };
 }
 
 test.describe("the record panel of the show editor (HSA-337)", () => {
@@ -42,9 +42,10 @@ test.describe("the record panel of the show editor (HSA-337)", () => {
     await page.goto(`/admin/shows/${seeded.showId}`);
     const show = page.getByRole("region", { name: "Notes, mentions and changes of the show" });
 
-    // The shared note names its other place; the outside link is listed.
+    // The shared note names its other place; the outside ID is in the panel, to edit (HSA-360).
     await expect(show.getByText(`This note is also attached to band "${seeded.band}".`, { exact: false })).toBeVisible();
-    await expect(show.getByText(`Panel Wiki ${seeded.tag}: wiki-${seeded.tag}`)).toBeVisible();
+    await expect(show.getByRole("combobox", { name: "System of outside ID 1 of the show" })).toHaveValue(String(seeded.system));
+    await expect(show.getByRole("textbox", { name: "Value of outside ID 1 of the show" })).toHaveValue(`wiki-${seeded.tag}`);
 
     // A new public note on the show, in Markdown, with its preview.
     await show.getByRole("button", { name: "Add a note to the show" }).click();

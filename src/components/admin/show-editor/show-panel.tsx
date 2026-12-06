@@ -13,7 +13,7 @@ import { useEditor } from "./editor-context";
  * opens the History tab filtered to the record (HSA-357).
  */
 export function ShowPanel({ recordKey, name, changesLabel }: { recordKey: string; name: string; changesLabel: string }) {
-  const { doc, update, marks, pending, panelFacts, referenceKinds, openHistory } = useEditor();
+  const { doc, update, marks, pending, panelFacts, referenceKinds, openHistory, linkSystems } = useEditor();
   const panel = doc.panels[recordKey];
   return (
     <RecordPanel
@@ -23,6 +23,8 @@ export function ShowPanel({ recordKey, name, changesLabel }: { recordKey: string
       panel={panel}
       facts={panelFacts[recordKey]}
       referenceKinds={referenceKinds}
+      // The record's outside IDs are edited in the draft (HSA-360).
+      linkSystems={linkSystems}
       marks={marks}
       pending={pending}
       update={(change) => update((d) => withPanel(d, recordKey, change))}

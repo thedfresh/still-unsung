@@ -5,6 +5,7 @@ import { lineupChanges, newPeopleInDraft, segmentPlaces } from "./draft-lineup";
 import { panelsChanges, rowRemoval } from "./draft-panels";
 import { newRecordChanges, showChange } from "./draft-show";
 import { vocalChanges } from "./draft-vocals";
+import { recordingChanges } from "./draft-recordings";
 import { positionsOf } from "./draft-positions";
 import { setChanges } from "./draft-segments";
 import { diffLines, word } from "@/lib/changes/draft-change";
@@ -83,9 +84,10 @@ function billChanges(base: DraftDoc, work: DraftDoc): Change[] {
 }
 
 /**
- * Every change the draft makes, in the order the edits must run: the show, the bill, the sets
- * with their segments, the lineup entries, then the notes and mentions of each record's panel.
- * An empty list means the working copy equals the base. `referenceKinds` words a mention's kind.
+ * Every change the draft makes, in the order the edits must run: the show, the bill, the
+ * recordings, the sets with their segments, the lineup entries, then the notes, mentions,
+ * citations and outside IDs of each record's panel. An empty list means the working copy equals
+ * the base. `referenceKinds` words a mention's kind; `linkSystems` the system of an outside ID.
  */
 export function buildChanges(
   base: DraftDoc,
@@ -96,16 +98,18 @@ export function buildChanges(
   instruments: EditChoice[] = [],
   referenceKinds: EditChoice[] = [],
   bands: readonly EditLineupBand[] = [],
+  linkSystems: EditChoice[] = [],
 ): Change[] {
   const show = showChange(base, work);
   const vocals = vocalChanges(base, work, segmentPlaces(work));
   const rest = [
     ...(show ? [show] : []),
     ...billChanges(base, work),
+    ...recordingChanges(base, work),
     ...setChanges(base, work, setTypes, workKindId, reasons),
     ...lineupChanges(base, work, instruments, bands),
     ...vocals,
-    ...panelsChanges(base, work, referenceKinds),
+    ...panelsChanges(base, work, referenceKinds, linkSystems),
   ];
   // A new person is made only when a saved row uses them (a blank song row saves no entries).
   const wanted = newPersonChanges(work).filter((person) => rest.some((change) => change.needs.includes(person.key)));
