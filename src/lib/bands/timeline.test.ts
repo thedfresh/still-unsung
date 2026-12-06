@@ -17,8 +17,8 @@ describe("buildStrip", () => {
     expect(strip.unit).toBe("month");
     expect(strip.columns).toEqual(["May 1978", "Jun 1978", "Jul 1978", "Aug 1978"]);
     expect(strip.rows).toEqual([
-      { label: "A", from: 0, to: 3, openEnd: false },
-      { label: "B", from: 1, to: 2, openEnd: false },
+      { label: "A", from: 0, to: 3, openEnd: false, openStart: false },
+      { label: "B", from: 1, to: 2, openEnd: false, openStart: false },
     ]);
   });
 
@@ -35,7 +35,15 @@ describe("buildStrip", () => {
   it("runs an open end to the latest show, and skips a member with no dates", () => {
     const strip = buildStrip([m("A", 1978, 1, null, null), m("None", null, null, null, null)], { year: 1978, month: null })!;
     expect(strip.columns).toHaveLength(12);
-    expect(strip.rows).toEqual([{ label: "A", from: 0, to: 11, openEnd: true }]);
+    expect(strip.rows).toEqual([{ label: "A", from: 0, to: 11, openEnd: true, openStart: false }]);
+  });
+
+  it("runs a member with an end but no start from the first column, marked as an open start", () => {
+    const strip = buildStrip([m("A", 1978, 1, 1978, 6), m("B", null, null, 1978, 3)], null)!;
+    expect(strip.rows).toEqual([
+      { label: "A", from: 0, to: 5, openEnd: false, openStart: false },
+      { label: "B", from: 0, to: 2, openEnd: false, openStart: true },
+    ]);
   });
 
   it("is null when no member has a year", () => {

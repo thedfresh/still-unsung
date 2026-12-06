@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NO_DATE } from "@/lib/records/edit-values";
-import type { BandDraft, MemberRow } from "./edit-types";import { buildBandEdits } from "./band-edits";
+import type { BandDraft, MemberRow } from "./edit-types";
+import { buildBandEdits } from "./band-edits";
 
 const member = (patch: Partial<MemberRow> = {}): MemberRow => ({
   key: "member-5",
@@ -54,27 +55,14 @@ describe("buildBandEdits", () => {
     expect(built.edits).toEqual([{ op: "update", type: "LineupEntry", id: 5, rev: 2, fields: { certainty: "PROBABLE" } }]);
   });
 
-  it("deletes a removed member with its instruments first", () => {
-    const built = build((d) => {
-      d.members[0].removed = true;
-    });
-    expect(built.edits).toEqual([
-      { op: "delete", type: "LineupInstrument", id: 50 },
-      { op: "delete", type: "LineupEntry", id: 5, rev: 2 },
-    ]);
-  });
-
-  it("deletes the citations of a removed member before the member", () => {
+  it("deletes a removed member with all its parts in one edit", () => {
     const cite = { key: "citation-8", id: 8, rev: 3, removed: false, aspect: "", kind: "source" as const, target: "4", targetLabel: "A source", place: "", citedOn: "", excerpt: "", note: "" };
     const base = baseDraft();
     base.members[0].citations = [cite];
     const draft = structuredClone(base);
     draft.members[0].removed = true;
-    expect(buildBandEdits(3, 4, base, draft).edits).toEqual([
-      { op: "delete", type: "Citation", id: 8, rev: 3 },
-      { op: "delete", type: "LineupInstrument", id: 50 },
-      { op: "delete", type: "LineupEntry", id: 5, rev: 2 },
-    ]);
+    expect(buildBandEdits(3, 4, base, draft).edits).toEqual([{ op: "delete", type: "LineupEntry", id: 5, rev: 2, withParts: true }]);
+    expect(build((d) => (d.members[0].removed = true)).edits).toEqual([{ op: "delete", type: "LineupEntry", id: 5, rev: 2, withParts: true }]);
   });
 
   it("cites a stored member: a new citation is a create on the member's own ID", () => {

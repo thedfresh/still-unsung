@@ -189,7 +189,7 @@ describe("the band editor", () => {
     expect(await db.lineupEntry.count()).toBe(0);
   });
 
-  it("cites a member, and removing the member takes its instruments and citations in one change that undo brings back", async () => {
+  it("cites a member, and removing the member takes its instruments, citations and notes in one change that undo brings back", async () => {
     const source = await db.entity.create({ data: { kind: "SOURCE" } });
     await db.source.create({ data: { id: source.id, key: "invented-notebook", title: "Invented notebook" } });
     await saveBand((draft) => {
@@ -201,16 +201,20 @@ describe("the band editor", () => {
     const entryId = (await db.lineupEntry.findFirstOrThrow()).id;
     expect(await db.citation.count({ where: { entityId: entryId } })).toBe(1);
     expect((await getBandEditData(bandId))!.draft.members[0].citations).toMatchObject([{ kind: "source", place: "p. 2" }]);
+    const note = await db.note.create({ data: { body: "An invented note." } });
+    await db.noteAttachment.create({ data: { noteId: note.id, entityId: entryId } });
     const changeId = await saveBand((draft) => {
       draft.members[0].removed = true;
     });
     expect(await db.lineupEntry.count()).toBe(0);
+    expect(await db.noteAttachment.count()).toBe(0);
     expect(await db.lineupInstrument.count()).toBe(0);
     expect(await db.citation.count()).toBe(0);
     expect((await undoAsAdmin(admin, changeId)).status).toBe("undone");
     expect(await db.lineupEntry.count()).toBe(1);
     expect(await db.lineupInstrument.count()).toBe(1);
     expect(await db.citation.count()).toBe(1);
+    expect(await db.noteAttachment.count()).toBe(1);
   });
 
   it("reads the strip, the shows outside every member's dates, the members with no dates and the shows by year", async () => {

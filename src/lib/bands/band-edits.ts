@@ -1,7 +1,7 @@
 import type { Edit } from "@/lib/shows/edit-edits";
 import { citationEdits, panelEdits, panelValues } from "@/lib/records/panel-edits";
 import { changedFields, dateParts, orNull, type BuiltEdits } from "@/lib/records/edit-values";
-import { entryCreateEdits, entryDeleteEdits, entryUpdateEdits } from "@/lib/records/lineup-entry-edits";
+import { entryCreateEdits, entryUpdateEdits } from "@/lib/records/lineup-entry-edits";
 import { newPeopleOf, newPersonEdit, newPersonRef, personValue } from "@/lib/people/new-person";
 import { showsTouched, type BandContext, type BandShowFact, type MemberFact } from "@/lib/membership/band-checks";
 import { lineupChangeWords } from "@/lib/data/wording/bands";
@@ -36,7 +36,7 @@ function memberValues(bandId: number, row: MemberRow, index: number, problems: s
   return { bandId, personId: personValue(row.personId), ...dateParts(row.date, problems, `Dates of member ${index + 1}`), certainty: row.certainty, sings: row.sings };
 }
 
-/** A removed member goes with its instruments and its citations; a new member and its instruments save together. */
+/** A removed member goes with all that hangs from it (instruments, citations, notes, outside IDs, links), in one delete; a new member and its instruments save together. */
 function memberEdits(bandId: number, base: BandDraft, draft: BandDraft, problems: string[]): Edit[] {
   const baseOf = new Map(base.members.map((row) => [row.key, row]));
   const edits: Edit[] = [];
@@ -48,8 +48,7 @@ function memberEdits(bandId: number, base: BandDraft, draft: BandDraft, problems
       if (!fields) return;
       edits.push(...entryCreateEdits(row.key, fields, row.instruments));
     } else if (old && row.removed) {
-      const cites: Edit[] = old.citations.map((c) => ({ op: "delete", type: "Citation", id: c.id as number, rev: c.rev }));
-      edits.push(...cites, ...entryDeleteEdits(row.id, old.rev, old.instruments));
+      edits.push({ op: "delete", type: "LineupEntry", id: row.id, rev: old.rev, withParts: true });
     } else if (old) {
       const fields = changedFields(memberValues(bandId, row, index, problems) ?? {}, memberValues(bandId, old, index, []) ?? {});
       edits.push(...entryUpdateEdits(row.id, old.rev, fields, old.instruments, row.instruments), ...citationEdits(row.id, old, row, problems));

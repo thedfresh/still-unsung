@@ -31,7 +31,7 @@ export function MembersStrip({ strip }: { strip: Strip }) {
             <span className="break-words pr-2 text-small">{row.label}</span>
             <span className="h-5 self-center rounded-control bg-gold-darker" style={{ gridColumn: `${row.from + 2} / ${row.to + 3}` }}>
               <span className="sr-only">
-                from {columns[row.from]} to {row.openEnd ? "the end of the band's shows" : columns[row.to]}
+                from {row.openStart ? "before the first known date" : columns[row.from]} to {row.openEnd ? "the end of the band's shows" : columns[row.to]}
               </span>
             </span>
           </li>

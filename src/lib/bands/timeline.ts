@@ -4,7 +4,7 @@ import type { DateRangeParts } from "@/lib/people/appearances";
  * The strip of who was in the band over time (HSA-247), drawn from the members' dates. A band that
  * lasted 36 months or less gets one column for each month; a longer one gets one for each year.
  * A member with an open end runs to the last known month of the band: its latest show, or the
- * latest date any member has. A member with no date is not drawn: it is a check
+ * latest date any member has. A member with an end but no start runs from the first column. A member with no date is not drawn: it is a check
  * (`isUndated` of the membership module). Pure: no database, no React.
  */
 
@@ -22,6 +22,8 @@ export interface StripRow {
   to: number;
   /** True when the member has no end: the bar runs to the end of the strip. */
   openEnd: boolean;
+  /** True when the member has no start: the bar begins at the start of the strip. */
+  openStart: boolean;
 }
 
 export interface Strip {
@@ -55,9 +57,10 @@ export function buildStrip(members: readonly StripMember[], lastShow: { year: nu
       : Array.from({ length: Math.floor(last / 12) - Math.floor(first / 12) + 1 }, (_, i) => String(Math.floor(first / 12) + i));
   const rows = spans.map((s): StripRow => ({
     label: s.label,
-    from: column(s.start ?? s.end ?? first),
+    from: column(s.start ?? first),
     to: column(s.end ?? last),
     openEnd: s.end === null,
+    openStart: s.start === null,
   }));
   return { unit, columns, rows };
 }
