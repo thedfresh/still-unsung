@@ -173,9 +173,10 @@ test.describe("the show's own facts in the show editor", () => {
     await expectCleanPage(page);
 
     await page.getByRole("button", { name: "Review and save" }).click();
-    await expect(page.getByText(`New place: ${placeName}`)).toBeVisible();
-    await expect(page.getByText(`New band: ${bandName}`)).toBeVisible();
-    await expect(page.getByText(`New band: ${droppedName}`)).toHaveCount(0);
+    // The review lists each change as a tick; the server's preview below it names the same records, so look at the ticks.
+    await expect(page.getByRole("checkbox", { name: `New place: ${placeName}` })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: `New band: ${bandName}` })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: `New band: ${droppedName}` })).toHaveCount(0);
     await page.getByRole("button", { name: "Save 3 changes" }).click();
 
     const stored = () =>
