@@ -22,7 +22,7 @@ export interface PerformanceOptions {
 type ShowBand = Awaited<ReturnType<typeof loadPerformanceShows>>[number]["band"];
 
 /** The set's name and band of a row's segment: the set's own public band, else the show's (`bandOfSet`). */
-function setFacts(segment: ShowSegmentRow | undefined, showBand: ShowBand | undefined):Pick<PublicPerformance, "band" | "set"> {
+function setFacts(segment: ShowSegmentRow | undefined, showBand: ShowBand | undefined): Pick<PublicPerformance, "band" | "set"> {
   const band = bandOfSet(segment?.set.band, showBand);
   return { band: band && { name: band.name, slug: band.slug }, set: segment ? setLabelOf(segment.set.setType) : null };
 }

@@ -40,14 +40,14 @@ function ShowDateLink({ show, segmentId }: { show: PublicShowLabel; segmentId?: 
 /**
  * The four key facts of the song page (P10), from the counting module: times played, the first and
  * the last play, and the longest gap. A song played once has one "only" tile in place of first and
- * last, and no gap. A song never played has no tiles.
+ * last, and no gap. A longest gap of 0 shows has no tile. A song never played has no tiles.
  */
 export function SongTiles({ plays }: { plays: PublicPerformances }) {
   if (plays.total === 0 || !plays.first || !plays.last) return null;
   const tiles: FactTile[] = [{ label: SONG_FACT_LABELS.played, value: showsText(plays.total) }];
   if (plays.total === 1) tiles.push({ label: SONG_FACT_LABELS.only, value: <ShowDateLink show={plays.first} /> });
   else tiles.push({ label: SONG_FACT_LABELS.first, value: <ShowDateLink show={plays.first} /> }, { label: SONG_FACT_LABELS.last, value: <ShowDateLink show={plays.last} /> });
-  if (plays.longestGap) {
+  if (plays.longestGap && plays.longestGap.gap > 0) {
     const ends = <ShowDateLink show={plays.longestGap.show} />;
     tiles.push({ label: SONG_FACT_LABELS.gap, value: showsText(plays.longestGap.gap), note: <>{SONG_FACT_LABELS.gapEnds} {ends}</> });
   }

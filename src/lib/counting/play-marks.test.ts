@@ -56,6 +56,13 @@ describe("longestGap", () => {
     expect(longestGap(markPlays([row(10, true), row(11, true), row(14, true)], PLACES))).toEqual({ gap: 2, showId: 14 });
   });
 
+  it("gives the earlier gap when two gaps are equal", () => {
+    // Shows 11 and 13 hold other songs: the gaps before shows 12 and 14 are both 1.
+    const marked = markPlays([row(10, true), row(12, true), row(14, true)], PLACES);
+    expect(marked.map((one) => one.gap)).toEqual([null, 1, 1]);
+    expect(longestGap(marked)).toEqual({ gap: 1, showId: 12 });
+  });
+
   it("is null for a song played once, or only heard", () => {
     expect(longestGap(markPlays([row(12, true)], PLACES))).toBeNull();
     expect(longestGap(markPlays([row(12, false)], PLACES))).toBeNull();
