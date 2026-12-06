@@ -38,7 +38,7 @@ export async function AdminShell({ title, wide = false, children }: { title: str
           <Link href="/admin" className={NAV_LINK}>
             Admin home
           </Link>
-          {ADMIN_NAV.filter((item) => item.href !== "/admin/changes/pending").map((item) => (
+          {ADMIN_NAV.filter((item) => item.href !== "/admin/changes/pending" && item.inBar !== false).map((item) => (
             <Link key={item.href} href={item.href} className={NAV_LINK}>
               {item.label}
             </Link>

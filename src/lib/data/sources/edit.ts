@@ -57,11 +57,6 @@ async function citedByLines(db: PrismaClient, id: number, total: number): Promis
   return [...byKind].map(([kind, count]) => `${count} ${kind.toLowerCase().replaceAll("_", " ")} ${count === 1 ? "record" : "records"}`);
 }
 
-/** True when a source with this ID exists: one small query, for the proxy's 404. */
-export async function sourceExists(id: number, db: PrismaClient = getPrisma()): Promise<boolean> {
-  return (await db.source.count({ where: { id } })) > 0;
-}
-
 /** The stored source for the editor, or null when there is none. */
 export async function getSourceEditData(id: number, db: PrismaClient = getPrisma()): Promise<SourceEditData | null> {
   const source = await readSource(db, id);

@@ -7,6 +7,7 @@ import { readLineups, type ReadLineups } from "./edit-lineup";
 import { adminHref, publicHref } from "@/lib/record-links";
 import { legacyParts } from "@/lib/shows/legacy-view";
 import { clockText } from "@/lib/data/wording";
+import { usualWorkKindId } from "@/lib/data/wording/songs";
 import { adminShowName } from "@/lib/data/labels";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { HUNTER_KEY } from "@/lib/people/hunter";
@@ -238,7 +239,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     linkSystems: recordings.linkSystems,
     setTypes: setTypes.map((type) => ({ id: type.id, label: type.displayName || type.name })),
     incompleteReasons: reasons.map((reason) => ({ id: reason.id, label: reason.name })),
-    defaultWorkKindId: (workKinds.find((kind) => kind.name.toLowerCase() === "song") ?? workKinds[0])?.id ?? null,
+    defaultWorkKindId: usualWorkKindId(workKinds),
     publicHref: show.entity.isPublic ? publicHref("Show", show.slug) : null,
     legacy: legacyParts(show.legacyData),
   };

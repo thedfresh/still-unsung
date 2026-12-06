@@ -1,10 +1,11 @@
 import { z } from "zod";
+import type { NewRecordKindName } from "@/lib/records/new-record";
 
 /**
- * The four catalogue lists of the admin (works, people, bands, places). One config each, one
- * generic page. Shows have their own list page because they sort by date.
+ * The five catalogue lists of the admin (works, people, bands, places, sources). One config each,
+ * one generic page. Shows have their own list page because they sort by date.
  */
-export const ENTITY_KINDS = ["works", "people", "bands", "places"] as const;
+export const ENTITY_KINDS = ["works", "people", "bands", "places", "sources"] as const;
 export type EntityKind = (typeof ENTITY_KINDS)[number];
 
 export interface EntityKindConfig {
@@ -15,13 +16,17 @@ export interface EntityKindConfig {
   singular: string;
   /** The search box label. */
   searchLabel: string;
+  /** The kind the list's "New …" button makes (HSA-401), and the word on the button: "New song". */
+  newKind: NewRecordKindName;
+  newWord: string;
 }
 
 export const ENTITY_CONFIGS: Record<EntityKind, EntityKindConfig> = {
-  works: { kind: "works", plural: "Works", singular: "work", searchLabel: "Search by title or other name" },
-  people: { kind: "people", plural: "People", singular: "person", searchLabel: "Search by name, key or other name" },
-  bands: { kind: "bands", plural: "Bands", singular: "band", searchLabel: "Search by name" },
-  places: { kind: "places", plural: "Places", singular: "place", searchLabel: "Search by name, or by a city or region it is in" },
+  works: { kind: "works", plural: "Works", singular: "work", searchLabel: "Search by title or other name", newKind: "work", newWord: "song" },
+  people: { kind: "people", plural: "People", singular: "person", searchLabel: "Search by name, key or other name", newKind: "person", newWord: "person" },
+  bands: { kind: "bands", plural: "Bands", singular: "band", searchLabel: "Search by name", newKind: "band", newWord: "band" },
+  places: { kind: "places", plural: "Places", singular: "place", searchLabel: "Search by name, or by a city or region it is in", newKind: "place", newWord: "place" },
+  sources: { kind: "sources", plural: "Sources", singular: "source", searchLabel: "Search by title, key or other name", newKind: "source", newWord: "source" },
 };
 
 export function entityKindOf(text: string): EntityKind | null {

@@ -5,7 +5,7 @@ import { isList, isUpdatable, modelInfo, usesEntityPublicFlag } from "@/lib/cont
 import type { FieldValue, ParsedEdit } from "@/lib/validation/content";
 import { baseSlugOf, followSlug } from "@/lib/data/addresses/follow";
 import { forwardToSurvivor, keepOldPath } from "@/lib/data/addresses/keep-old";
-import { fillPersonKey } from "@/lib/data/addresses/person-key";
+import { fillRecordKey } from "@/lib/data/addresses/record-key";
 import { followsSlugRule } from "@/lib/data/addresses/slugs";
 import { NamedPlaces } from "@/lib/data/changes/place-slugs";
 import { placeSegment } from "@/lib/data/changes/placement";
@@ -330,7 +330,7 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false } =
       const filled = await fillPlaceName(tx, edit.type, edit.op === "update" ? edit.id : undefined, placed);
       // A talk segment keeps no extent or portion note; an undo restores exactly.
       const talk = undo ? filled : await clearTalkParts(tx, edit, filled);
-      const values = edit.op === "create" ? await fillPersonKey(tx, edit.type, talk) : talk;
+      const values = edit.op === "create" ? await fillRecordKey(tx, edit.type, talk) : talk;
       await named.note(tx, index, edit, values);
       const item = edit.op === "create" ? await createRecord(tx, index, edit, values, same) : await updateRecord(tx, index, edit, values);
       if (edit.ref !== undefined) refIds.set(edit.ref, item.id);

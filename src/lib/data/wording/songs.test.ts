@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCredit } from "@/lib/data/public/work-types";
 import { creditView, gapCellText, performanceNotes, playSummaryLines, songKindFacts } from "@/lib/data/wording";
+import { usualWorkKindId } from "@/lib/data/wording/songs";
 
 let nextId = 1;
 
@@ -65,5 +66,13 @@ describe("the Kind fact of a work page", () => {
   it("is kept for another kind, and for a working title", () => {
     expect(songKindFacts("poem", false)).toEqual([["Kind", "poem"]]);
     expect(songKindFacts("song", true)).toEqual([["Kind", "song (a working title)"]]);
+  });
+});
+
+describe("the kind a new work takes (HSA-401)", () => {
+  it("is the song kind wherever it is in the list, else the first kind, else none", () => {
+    expect(usualWorkKindId([{ id: 4, name: "poem" }, { id: 9, name: "Song" }])).toBe(9);
+    expect(usualWorkKindId([{ id: 4, name: "poem" }, { id: 7, name: "suite" }])).toBe(4);
+    expect(usualWorkKindId([])).toBeNull();
   });
 });
