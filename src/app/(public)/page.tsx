@@ -1,24 +1,36 @@
 import { connection } from "next/server";
-import { Suspense } from "react";
-import { HomeHero } from "@/components/ui/home/home-hero";
+import { Suspense, cache } from "react";
+import { HomeExamples, HomeHero } from "@/components/ui/home/home-hero";
 import { BandTiles, HomeCards, HomeSection, MoreLink, SectionLinks } from "@/components/ui/home/home-sections";
 import { YearBars } from "@/components/ui/home/year-bars";
 import { NewsletterForm } from "@/components/ui/newsletter-form";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicHome } from "@/lib/data/public/home";
+import { homeSearchExamples } from "@/lib/data/public/home-examples";
 import { listHref } from "@/lib/lists/address";
 import { PLAIN_SHOW_LIST, SHOWS_LIST, TODAY_TIME_ZONE_WORDS, monthDayText, monthDayWords, todayMonthDay } from "@/lib/shows/show-list";
 
 /**
  * The homepage sections that read the archive (HSA-387): On this day, Recently added and the
- * browse sections. One read (`getPublicHome`) at request time; "today" is the date in the
+ * browse sections. One read (`getPublicHome`, shared with the hero's examples through `cache`) at request time; "today" is the date in the
  * archive's time zone. On this day and Recently added are hidden when they hold no show.
  */
-async function HomeBody() {
+const readHome = cache(async () => {
   await connection();
   const on = todayMonthDay();
+  return { on, home: await getPublicHome(on) };
+});
+
+/** The hero's "For example:" searches, from the shows the homepage already reads (the same `readHome`, so no new query). */
+async function Examples() {
+  const { home } = await readHome();
+  return <HomeExamples examples={homeSearchExamples([...home.recent, ...home.today.cards])} />;
+}
+
+async function HomeBody() {
+  const { on, home } = await readHome();
+  const { today, recent, index } = home;
   const words = monthDayWords(on);
-  const { today, recent, index } = await getPublicHome(on);
   return (
     <>
       {today.total > 0 && (
@@ -40,7 +52,7 @@ async function HomeBody() {
       </HomeSection>
       {index.years.length > 0 && (
         <HomeSection id="browse-year" title="Browse by year">
-          <YearBars years={index.years} total={index.total} />
+          <YearBars years={index.years} datedTotal={index.datedTotal} />
         </HomeSection>
       )}
     </>
@@ -50,7 +62,13 @@ async function HomeBody() {
 export default function Home() {
   return (
     <div className={`${bandThemeClass({ slug: "robert-hunter" })} flex flex-1 flex-col`}>
-      <HomeHero />
+      <HomeHero
+        examples={
+          <Suspense fallback={null}>
+            <Examples />
+          </Suspense>
+        }
+      />
       <div className="mx-auto flex w-full max-w-site flex-col gap-10 px-4 py-10 sm:px-6">
         <Suspense fallback={<p>Loading the archive…</p>}>
           <HomeBody />

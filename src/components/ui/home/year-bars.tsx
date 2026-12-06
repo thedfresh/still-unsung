@@ -9,10 +9,10 @@ import { barPercent } from "./bar-scale";
  * bar as high as the year's number of shows, the year and the count. Each column is a link to
  * the year page, named "1978, 108 shows"; the bar, the year and the count as drawn are hidden
  * from screen readers, so the name is read once. The counts are
- * the shows index's (`countByYear`); this component counts nothing. 14 columns on a wide screen,
+ * the shows index's (`countByYear`, with `datedTotal`); this component counts nothing. 14 columns on a wide screen,
  * 10 on a tablet, 7 on a phone; the grid never scrolls sideways.
  */
-export function YearBars({ years, total }: { years: readonly { year: number; count: number }[]; total: number }) {
+export function YearBars({ years, datedTotal }: { years: readonly { year: number; count: number }[]; datedTotal: number }) {
   if (years.length === 0) return null;
   const most = Math.max(...years.map((one) => one.count));
   return (
@@ -39,7 +39,7 @@ export function YearBars({ years, total }: { years: readonly { year: number; cou
         </ul>
       </nav>
       <p className="text-small text-body">
-        {yearBarsText(total, years.length)} {COUNTS_NOTE}
+        {yearBarsText(datedTotal, years.length)} {COUNTS_NOTE}
       </p>
     </div>
   );

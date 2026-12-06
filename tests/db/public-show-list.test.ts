@@ -5,6 +5,7 @@ import type { BandGroup } from "@/lib/band-group";
 import { getPrisma } from "@/lib/db";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
 import type { ShowListQuery } from "@/lib/validation/show-list";
+import { addShow } from "../support/show-builder";
 import { resetDatabase } from "../support/reset-database";
 import { seedShowList, type ShowListFixture } from "../support/public-show-list-seed";
 
@@ -84,10 +85,19 @@ describe("the show list", () => {
     const all = await listPublicShowIndex({ band: [] }, db);
     expect(all.years).toEqual([{ year: 1977, count: 5 }]);
     expect(all.total).toBe(5);
+    expect(all.datedTotal).toBe(5);
     const guests = await listPublicShowIndex({ band: ["guest-appearances"] }, db);
     expect(guests.years).toEqual([{ year: 1977, count: 1 }]);
     expect(guests.years[0]?.count).toBe((await list({ date: "1977", band: ["guest-appearances"] })).total);
     expect((await listPublicShowIndex({ band: ["roadhog"] }, db)).years).toEqual([]);
+  });
+
+  it("counts an undated show in the total but not in the dated total the year bars add up to", async () => {
+    await addShow({ slug: `undated-${fixture.tag}`, year: null });
+    const index = await listPublicShowIndex({ band: [] }, db);
+    expect(index.total).toBe(6);
+    expect(index.datedTotal).toBe(5);
+    expect(index.years).toEqual([{ year: 1977, count: 5 }]);
   });
 
   it("filters by date, month, year, range and day of the year (A2.3, A2.7)", async () => {

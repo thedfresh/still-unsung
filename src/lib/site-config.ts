@@ -16,9 +16,6 @@ export const HOME_INVITATION = {
   after: ".",
 } as const;
 
-/** The searches under the homepage's search box, as "For example:" links: a date, a song, a venue and a band. */
-export const HOME_SEARCH_EXAMPLES: readonly string[] = ["1983-02-22", "Promontory Rider", "Keystone", "Comfort"];
-
 /** The license line in the footer. */
 export const LICENSE_TEXT = "CC BY 4.0, except where noted";
 export const LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/";

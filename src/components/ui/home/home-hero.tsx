@@ -1,21 +1,22 @@
+import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { SearchBox } from "@/components/ui/search-box";
 import { SMALL_LINK } from "@/components/ui/styles";
 import { searchPath } from "@/lib/data/search/suggest";
-import { HOME_INVITATION, HOME_SEARCH_EXAMPLES, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
+import { HOME_INVITATION, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
 
 /** The photo's alt text: what it shows, for a reader who cannot see it. */
 export const HOME_PHOTO_ALT = "Robert Hunter on stage with an acoustic guitar, singing with his eyes closed, early 1980s";
 
 /**
- * The top of the homepage (round 3, HSA-387 and HSA-390): the red wordmark across the cream band,
+ * The top of the homepage (round 3, HSA-387 and HSA-390). `examples` is the "For example:" line (`HomeExamples`), which the page streams in: the red wordmark across the cream band,
  * then two columns. The text column holds the welcome in the serif, the invitation to send
  * information, the large search box and its "For example:" searches. The photo column is as high
  * as the text column: the photo fills what the caption leaves and is cut around the face, so it
  * never makes the row taller. On a phone the photo goes under the text, at a fixed height.
  */
-export function HomeHero() {
+export function HomeHero({ examples }: { examples: ReactNode }) {
   return (
     <section aria-label="Welcome" className="border-b border-tan bg-cream">
       <div className="mx-auto w-full max-w-site px-4 pt-6 sm:px-6 lg:pt-10">
@@ -40,24 +41,14 @@ export function HomeHero() {
           </p>
           <div className="mt-6 max-w-150">
             <SearchBox name="Search the archive" large />
-            <p className="mt-2 px-5 text-small text-body">
-              For example:{" "}
-              {HOME_SEARCH_EXAMPLES.map((text, at) => (
-                <span key={text}>
-                  {at > 0 && ", "}
-                  <Link href={searchPath(text)} className={SMALL_LINK}>
-                    {text}
-                  </Link>
-                </span>
-              ))}
-            </p>
+            {examples}
           </div>
         </div>
         <figure className="flex min-w-0 flex-col gap-2 md:w-full md:max-w-85 md:justify-self-end">
           {/* The file is 496 by 744 pixels. It is cut to the box around the face; the box takes the
               column's height on a wide screen and a fixed height on a phone. */}
           <div className="relative h-95 overflow-hidden rounded-card shadow-raised md:h-auto md:min-h-52 md:flex-1">
-            <Image src="/images/hunter-1980s.png" alt={HOME_PHOTO_ALT} fill sizes="(min-width: 768px) 340px, 100vw" className="object-cover object-[50%_20%]" />
+            <Image src="/images/hunter-1980s.png" alt={HOME_PHOTO_ALT} fill sizes="(min-width: 768px) 340px, 100vw" className="object-cover object-[50%_12%]" />
           </div>
           <figcaption className="text-small text-body">
             Photo: David Saddler, CC BY 2.0.{" "}
@@ -68,5 +59,23 @@ export function HomeHero() {
         </figure>
       </div>
     </section>
+  );
+}
+
+/** The "For example:" line under the search box: links to searches. Nothing shows when `examples` is empty. */
+export function HomeExamples({ examples }: { examples: readonly string[] }) {
+  if (examples.length === 0) return null;
+  return (
+    <p className="mt-2 px-5 text-small text-body">
+      For example:{" "}
+      {examples.map((text, at) => (
+        <span key={text}>
+          {at > 0 && ", "}
+          <Link href={searchPath(text)} className={SMALL_LINK}>
+            {text}
+          </Link>
+        </span>
+      ))}
+    </p>
   );
 }

@@ -41,7 +41,6 @@ test.describe("the homepage", () => {
     const hero = page.getByRole("region", { name: "Welcome" });
     await expect(hero.getByRole("link", { name: "get in touch" })).toHaveAttribute("href", "/contact");
     await expect(hero.getByRole("button", { name: "Search" })).toBeVisible();
-    await expect(hero.getByRole("link", { name: "Comfort" })).toHaveAttribute("href", "/search?q=Comfort");
     const text = (await hero.locator("[data-hero-text]").boundingBox())!;
     const photo = (await hero.getByRole("figure").getByRole("img").boundingBox())!;
     expect(Math.abs(text.height - photo.height) / Math.max(text.height, photo.height)).toBeLessThanOrEqual(0.15);
@@ -60,7 +59,8 @@ test.describe("the homepage", () => {
     await page.goto("/");
     const section = page.getByRole("region", { name: "Browse by year" });
     const years = section.getByRole("navigation", { name: "Years with shows" });
-    const link = years.getByRole("link", { name: new RegExp(`^${fixture.year}, \\d+ shows?$`) });
+    // The fixture has five counted shows in its year (the canceled and the private show do not count).
+    const link = years.getByRole("link", { name: `${fixture.year}, 5 shows` });
     await expect(link).toHaveAttribute("href", `/shows/${fixture.year}`);
     // The bar is hidden from screen readers and has a height.
     const bar = link.locator('[aria-hidden="true"] > span');
