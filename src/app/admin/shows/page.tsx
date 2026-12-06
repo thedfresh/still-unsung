@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
 import { listHref, Pager } from "@/components/admin/list-controls";
 import { SearchForm } from "@/components/admin/search-form";
+import { NewShowForm } from "@/components/admin/show-editor/new-show-form";
+import { recentEvidence } from "@/lib/data/changes/admin-save";
 import { ButtonLink, RecordLink, TextLink } from "@/components/admin/ui/components";
 import { ROW_CLASS } from "@/components/admin/ui/styles";
 import { listShows, type ShowListFilterNames } from "@/lib/data/shows/list";
@@ -51,13 +53,14 @@ function FilterNote({ names, direct }: { names: ShowListFilterNames; direct: boo
 
 async function Shows({ searchParams }: { searchParams: PageProps<"/admin/shows">["searchParams"] }) {
   // Sign-in first: nothing is read before this call.
-  await requireAdminPage();
+  const user = await requireAdminPage();
   const query = showListParamsSchema.parse(await searchParams);
   const filter: ShowsFilter = { place: query.place, direct: query.direct === "1", band: query.band, work: query.work };
-  const list = await listShows(query.q, query.page, undefined, query.sort, filter);
+  const [list, recent] = await Promise.all([listShows(query.q, query.page, undefined, query.sort, filter), recentEvidence(user.id)]);
   const extra = filterValues(filter);
   return (
     <AdminShell title="Shows">
+      <NewShowForm recent={recent} />
       <SearchForm
         action="/admin/shows"
         label="Search by date (1980, 1980-11 or 1980-11-14) or by place name"
