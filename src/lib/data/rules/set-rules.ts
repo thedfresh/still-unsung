@@ -1,4 +1,4 @@
-import { rowFactsOf, rowLine } from "../labels/row-line.ts";
+import { placeLinesOf } from "../labels/row-line.ts";
 import { renditionTimeWords } from "../wording/passages.ts";
 import { setNumberOf } from "./set-numbers.ts";
 import { duplicates, idsIn, listWords, whereIn, type Check, type Violation } from "./types.ts";
@@ -104,7 +104,7 @@ export const segmentParts: Check = async (db, scope) => {
     }
   }
   if (otherTime.length > 0) {
-    const lines = new Map((await rowFactsOf(db, otherTime.map((r) => r.segmentId))).map((facts) => [facts.segmentId, rowLine(facts, "place")]));
+    const lines = await placeLinesOf(db, otherTime.map((r) => r.segmentId));
     for (const r of otherTime) out.push({ rule: 13, record: `Rendition ${r.renditionId}`, message: renditionTimeWords(lines.get(r.segmentId) ?? "", r.passage) });
   }
   return out;
