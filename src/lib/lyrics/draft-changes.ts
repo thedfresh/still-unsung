@@ -9,6 +9,8 @@ import { panelChanges } from "@/lib/records/record-panel";
 import { NEW_VERSION_FIELDS, valueOf, versionName, type BasisDraft, type LyricsDoc, type VersionDraft, type VersionFields } from "./draft";
 import { passageChanges, placeChanges } from "./draft-place-changes";
 import { draftRelabels } from "./draft-places";
+import { variantChanges } from "./draft-variant-changes";
+import { variantName } from "./draft-variants";
 
 /**
  * The changes of a lyric page's draft (HSA-369), in the order the edits must run: the new
@@ -209,21 +211,28 @@ export function lyricsChanges(base: LyricsDoc, work: LyricsDoc, labels: LyricsLa
   const relabels = draftRelabels(base, work);
   const passages = passageChanges(base, work, relabels);
   const places = placeChanges(base, work, relabels);
+  const variants = variantChanges(base, work, relabels);
   const panelOf = (key: string, where: string) => (work.panels[key] ? panelChanges(base.panels[key], work.panels[key], where, labels.referenceKinds) : []);
   const panels = [
     ...kept.flatMap((v) => (v.id === null ? [] : panelOf(v.key, `version "${versionName(v)}"`))),
     ...kept.flatMap((v) => v.places.flatMap((place, i) => (place.id === null ? [] : panelOf(place.key, `place ${i + 1} of ${versionName(v)}`)))),
     ...work.passages.flatMap((p) => (p.id === null || p.removed ? [] : panelOf(p.key, `passage "${p.label}"`))),
+    ...work.variants.flatMap((v) => (v.id === null || v.removed ? [] : panelOf(v.key, `variant "${variantName(v)}"`))),
   ];
   return [
     ...versions.filter((c) => c.kind === "new"),
     ...passages.passages.filter((c) => c.kind === "new"),
+    ...variants.variants.filter((c) => c.kind === "new"),
     ...versions.filter((c) => c.kind !== "new"),
     ...passages.passages.filter((c) => c.kind !== "new"),
     ...(passages.labels ? [passages.labels] : []),
     ...places,
     ...bases,
     ...(display ? [display] : []),
+    // HSA-371: a variant's move and other facts, its passage lines, then the deleted variants, before a passage they named goes.
+    ...variants.variants.filter((c) => c.kind !== "new"),
+    ...variants.lines,
+    ...variants.removals,
     ...removals,
     ...passages.removals,
     ...panels,

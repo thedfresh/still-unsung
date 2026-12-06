@@ -6,55 +6,38 @@ import { EntryMenu } from "@/components/admin/record-panel/entry-menu";
 import { RecordFooter } from "@/components/admin/record-panel/record-footer";
 import { LyricRecordPanel } from "./lyric-record-panel";
 import { IconRemove } from "@/components/admin/ui/icon-remove";
-import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { versionName, type PlaceDraft } from "@/lib/lyrics/draft";
 import { addPassage, insertPlace, joinPlaces, linesOf, movePlace, movePlaceTo, otherPlacesOf, passageName, patchPlace, removePlace, splitPlace } from "@/lib/lyrics/draft-places";
+import { AddButton, PassageSelect } from "./lyric-controls";
 import type { VersionProps } from "./version-cite";
-
-/** The value of the passage picker that makes a new passage. */
-const NEW_PASSAGE = "new";
 
 type PlaceProps = VersionProps & { place: PlaceDraft; number: number; count: number };
 
 /** The place's passage: a picker of the work's passages, each with where the version sings it. Picking an earlier one makes a repeat. */
 function PassagePicker({ draft, version, place, number }: PlaceProps) {
-  const id = useId();
-  const passages = draft.doc.passages.filter((p) => !p.removed);
   const atPlaces = (key: string) =>
     version.places.flatMap((p, i) => (p.passageKey === key ? [i + 1] : [])).join(", ");
+  const choices = draft.doc.passages
+    .filter((p) => !p.removed)
+    .map((p) => {
+      const at = atPlaces(p.key);
+      return { key: p.key, text: `${passageName(p, draft.relabels)}${at ? ` · at place ${at}` : ""}` };
+    });
   return (
-    <>
-      <label htmlFor={id} className="sr-only">
-        Passage at place {number}
-      </label>
-      <select
-        id={id}
-        value={place.passageKey ?? ""}
-        aria-invalid={place.passageKey === null || undefined}
-        className={`${COMPACT_INPUT_CLASS} w-40`}
-        onChange={(e) => {
-          const value = e.target.value;
-          if (value === NEW_PASSAGE) {
-            draft.update((d) => {
-              const made = addPassage(d);
-              return patchPlace(made.doc, version.key, place.key, { passageKey: made.key });
-            });
-          } else draft.update((d) => patchPlace(d, version.key, place.key, { passageKey: value === "" ? null : value }));
-        }}
-      >
-        <option value="">Pick a passage</option>
-        {passages.map((p) => {
-          const at = atPlaces(p.key);
-          return (
-            <option key={p.key} value={p.key}>
-              {passageName(p, draft.relabels)}
-              {at ? ` · at place ${at}` : ""}
-            </option>
-          );
-        })}
-        <option value={NEW_PASSAGE}>+ New passage</option>
-      </select>
-    </>
+    <PassageSelect
+      label={`Passage at place ${number}`}
+      value={place.passageKey}
+      choices={choices}
+      withNew
+      onPick={(passageKey) => draft.update((d) => patchPlace(d, version.key, place.key, { passageKey }))}
+      onNew={() =>
+        draft.update((d) => {
+          const made = addPassage(d);
+          return patchPlace(made.doc, version.key, place.key, { passageKey: made.key });
+        })
+      }
+    />
   );
 }
 
@@ -223,12 +206,12 @@ export function VersionPlaces(props: VersionProps) {
           <PlaceRow key={place.key} {...props} place={place} number={i + 1} count={count} onDrop={(key) => draft.update((d) => movePlaceTo(d, version.key, key, i))} />
         ))}
       </ol>
-      <span className="flex flex-wrap items-center gap-2">
-        <button type="button" disabled={locked} className={`${TEXT_BUTTON_CLASS} self-start`} onClick={() => draft.update((d) => insertPlace(d, version.key, version.places.at(-1)?.key ?? null).doc)}>
-          + Add a place
-        </button>
-        <span className={HINT_CLASS}>Picking a passage that is already listed is how a place repeats it.</span>
-      </span>
+      <AddButton
+        label="+ Add a place"
+        locked={locked}
+        hint="Picking a passage that is already listed is how a place repeats it."
+        onClick={() => draft.update((d) => insertPlace(d, version.key, version.places.at(-1)?.key ?? null).doc)}
+      />
     </div>
   );
 }

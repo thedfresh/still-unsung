@@ -1,6 +1,6 @@
 import { rowFactsOf, rowLine, rowLinesOf } from "../labels/row-line.ts";
 import { passageUses } from "../lyrics/uses.ts";
-import { passageInUseHead, passageLabelClashWords, versionInUseWords } from "../wording/passages.ts";
+import { passageInUseHead, passageLabelClashWords, variantInUseHead, versionInUseWords } from "../wording/passages.ts";
 import type { Written } from "./save-scope.ts";
 import { idsIn, type Check, type RuleDb, type Scope, type Violation } from "./types.ts";
 
@@ -132,6 +132,20 @@ export async function rowsUsingPassage(db: RuleDb, passageId: number): Promise<s
 /** Rule 32's refusal: the passage (`name`), then each row that uses it on its own line. */
 export function passageInUseRefusal(name: string, rows: readonly string[]): string {
   return `${passageInUseHead(name, rows.length)}\n${rows.join("\n")}\nTake it off those rows first, in the same call.`;
+}
+
+/**
+ * The rows that tick a variant (HSA-371), each as "1981-03-14 · Test Band · set 1, row 2", in show
+ * order. A tick is not a part of the variant: a delete of the variant waits until no row ticks it.
+ */
+export async function rowsTickingVariant(db: RuleDb, variantId: number): Promise<string[]> {
+  const ticks = await db.segmentVariant.findMany({ where: { variantId }, select: { segmentId: true } });
+  return rowLinesOf(db, ticks.map((tick) => tick.segmentId), "place");
+}
+
+/** The refusal to delete a variant that rows tick (HSA-371): the variant (`name`), then each row on its own line. */
+export function variantInUseRefusal(name: string, rows: readonly string[]): string {
+  return `${variantInUseHead(name, rows.length)}\n${rows.join("\n")}\nUntick it on those rows first, in the same call.`;
 }
 
 /**

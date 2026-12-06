@@ -410,7 +410,7 @@ describe("the save rules (architecture 3.2)", () => {
     const clean = await ruleReport(db);
     // The seed's people and source have no slug: only the save and the import's slug step set one.
     expect(clean.filter((row) => row.breaks !== null && row.breaks.length > 0).map((row) => row.number)).toEqual([8]);
-    expect(clean.map((row) => row.number)).toEqual(Array.from({ length: 34 }, (_, i) => i + 1));
+    expect(clean.map((row) => row.number)).toEqual(Array.from({ length: 35 }, (_, i) => i + 1));
     const { id: placeId } = await place(["Invented Club"]);
     const showId = await addShow({ slug: "1983-02-04", year: 1983, month: 2, day: 4, placeId });
     await addShow({ slug: "1983-02-04-2", year: 1983, month: 2, day: 4 });

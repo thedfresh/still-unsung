@@ -14,6 +14,7 @@ import { addBasis, addVersion, draftOfLyrics, patchVersion, setDisplay } from "@
 import { lyricsChanges, lyricsEdits } from "@/lib/lyrics/draft-changes";
 import { LABELS_CHANGE_KEY } from "@/lib/lyrics/draft-place-changes";
 import { draftRelabels, passageDeleteRefusal, patchPassage, rowsOfPassage } from "@/lib/lyrics/draft-places";
+import { patchVariant, removeVariant, variantDeleteRefusal } from "@/lib/lyrics/draft-variants";
 import { buildActionEdits } from "@/lib/data/compound/actions";
 import { addMention, addNote, attachNote, patchMention, patchNote, removeMention, removeNote } from "@/lib/records/record-panel";
 import { findNotes, NOTE_SEARCH_LIMIT } from "@/lib/data/shows/note-search";
@@ -874,5 +875,54 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     const adminRow = await addUser({ email: "admin@example.test", role: "ADMIN" });
     const admin: CurrentUser = { id: adminRow.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
     await expect(saveAdminChanges({ edits, evidence }, async () => admin)).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining(words) });
+  });
+
+  it("a variant the agent makes loads on the lyric page; while a row ticks it, its move and its delete are refused in the same words on both routes (HSA-371)", async () => {
+    const work = await lyricWork("Test Song");
+    const other = (await db.version.create({ data: { id: await entity("VERSION"), workId: work.id, name: "Sung words" } })).id;
+    // The agent: a variant of the book text that changes verse 2, in one call.
+    await apply([
+      { op: "create", type: "Variant", ref: "v", fields: { versionId: work.book, name: "Test change", description: "sings verse 2 another way" } },
+      { op: "create", type: "VariantPassage", fields: { variantId: { ref: "v" }, passageId: work.v2, change: "CHANGED", wording: "line one of verse two, changed" } },
+    ]);
+    const variantId = (await db.variant.findFirstOrThrow()).id;
+
+    // The page reads it under its version, with its passage, used at no show; the draft makes no change.
+    let data = (await getLyricsEditData(work.id))!;
+    expect(data.variants).toEqual([
+      expect.objectContaining({ id: variantId, versionId: work.book, name: "Test change", usedAtWords: "used at no show", passages: [expect.objectContaining({ passageId: work.v2, change: "CHANGED", wording: "line one of verse two, changed" })] }),
+    ]);
+    expect(lyricsChanges(draftOfLyrics(data), draftOfLyrics(data), { evidenceKinds: data.evidenceKinds, referenceKinds: data.referenceKinds })).toEqual([]);
+
+    // A row ticks it.
+    const bandId = (await db.band.create({ data: { id: await entity("BAND"), name: "Test Band" } })).id;
+    const setId = await addSet(await addShow({ slug: "1981-03-14", year: 1981, month: 3, day: 14, bandId }), await setTypeId());
+    const segmentId = await addSegment(setId, "m", { workId: work.id });
+    await db.segment.update({ where: { id: segmentId }, data: { wordsVersionId: work.book } });
+    await db.segmentVariant.create({ data: { id: await entity("SEGMENT_VARIANT"), segmentId, variantId } });
+    data = (await getLyricsEditData(work.id))!;
+    const base = draftOfLyrics(data);
+    const line = data.variants[0].usedAt[0].line;
+    expect(line).toBe("1981-03-14 · Test Band · set 1, row 1");
+
+    const adminRow = await addUser({ email: "admin@example.test", role: "ADMIN" });
+    const admin: CurrentUser = { id: adminRow.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
+    const pageEdits = (doc: ReturnType<typeof draftOfLyrics>) => lyricsEdits(lyricsChanges(base, doc, { evidenceKinds: [], referenceKinds: [] }));
+    const bothRefuse = async (agentEdits: Edit[], pageDoc: ReturnType<typeof draftOfLyrics>, words: string) => {
+      await refuses(agentEdits, words);
+      await expect(saveAdminChanges({ edits: pageEdits(pageDoc), evidence }, async () => admin)).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining(words) });
+    };
+
+    // The move: the page sends the same update as the agent, and both get rule 29's words.
+    expect(pageEdits(patchVariant(base, `var-${variantId}`, { versionKey: `ver-${other}` }))).toEqual([{ op: "update", type: "Variant", id: variantId, rev: 1, fields: { versionId: other } }]);
+    await bothRefuse(
+      [{ op: "update", type: "Variant", id: variantId, rev: 1, fields: { versionId: other } }],
+      patchVariant(base, `var-${variantId}`, { versionKey: `ver-${other}` }),
+      `Variant ${variantId} cannot move to another version: 1 row ticks it.\n${line}\nUntick it on those rows first.`,
+    );
+    // The delete: the page's greyed-out reason is the head of the save's refusal (rule 35).
+    const head = variantDeleteRefusal(base.variants[0], data.variants);
+    await bothRefuse([{ op: "delete", type: "Variant", id: variantId, rev: 1, withParts: true }], removeVariant(base, `var-${variantId}`), `${head}\n${line}\nUntick it on those rows first`);
+    expect(await db.variant.count()).toBe(1);
   });
 });

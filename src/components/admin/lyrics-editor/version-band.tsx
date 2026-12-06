@@ -16,6 +16,7 @@ import { deleteRefusal, patchVersion, removeVersion, restoreVersion, versionName
 import { dateBoxPreview } from "@/lib/partial-date";
 import { citeProps, versionRecordName, type VersionProps } from "./version-cite";
 import { BasedOn, ChangedBy, EvidenceKind, FirstKnownFrom, TextLine, WordsFrom } from "./version-facts";
+import { VariantList, type VariantOpen } from "./variant-list";
 import { VersionPlaces } from "./version-places";
 
 const BAND_HEADING = "text-label font-semibold uppercase tracking-wide text-muted";
@@ -137,7 +138,7 @@ function CarriedBy({ data, version }: VersionProps) {
  * The opened version, in the centre of the lyric page (HSA-369): its facts in bands, each with its
  * cite mark, then its record panel and footer. Every change goes into the page's draft.
  */
-export function VersionBand(props: VersionProps) {
+export function VersionBand({ variantOpen, ...props }: VersionProps & { variantOpen: VariantOpen }) {
   const { data, draft, version, marks, locked } = props;
   const [citing, setCiting] = useState(false);
   const headingId = useId();
@@ -199,6 +200,12 @@ export function VersionBand(props: VersionProps) {
       {version.versionOf === "WORDS" ? (
         <Band label="Places">
           <VersionPlaces {...props} />
+        </Band>
+      ) : null}
+
+      {version.versionOf === "WORDS" ? (
+        <Band label="Variants of this version">
+          <VariantList {...props} open={variantOpen} />
         </Band>
       ) : null}
 

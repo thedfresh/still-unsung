@@ -19,6 +19,8 @@ function data(): LyricsEditData {
     displayVersionId: 20,
     versions: [stored(20, "book words", { wordsFrom: "BOOK", wordsSource: { id: 5, label: "Test Book" }, wordsPlace: "p. 12" }), stored(21, "sung words", { basedOn: [{ id: 30, rev: 2, basedOnId: 20 }] })],
     passages: [],
+    variants: [],
+    renditions: [],
     panels: { "ver-20": panel(20), "ver-21": panel(21) },
     referenceKinds: labels.referenceKinds,
     evidenceKinds: labels.evidenceKinds,

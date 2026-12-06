@@ -40,8 +40,8 @@ export function placePositions(basePlaces: readonly PlaceDraft[], places: readon
   return out;
 }
 
-/** The words of a place, cut to their first line for the review. */
-const wordsLine = (wording: string): string | null => {
+/** The words of a place or a variant's passage, cut to their first line for the review. */
+export const wordsLine =(wording: string): string | null => {
   const lines = wording.trim().split("\n");
   return lines[0] === "" ? null : lines.length > 1 ? `${lines[0]} …` : lines[0];
 };

@@ -178,6 +178,33 @@ export function usedAtWords(showCount: number): string {
   return `used at ${showCount} ${showCount === 1 ? "show" : "shows"}`;
 }
 
+/** How a variant treats a passage, as the lyric page's buttons and its review name it (HSA-371). */
+export const PASSAGE_CHANGE_OPTIONS: ReadonlyArray<readonly ["CHANGED" | "ADDED" | "LEFT_OUT", string]> = [
+  ["CHANGED", "Changed"],
+  ["ADDED", "Added"],
+  ["LEFT_OUT", "Left out"],
+];
+
+/** A count of rows: "1 row", "2 rows". */
+const rowsWords = (count: number): string => `${count} ${count === 1 ? "row" : "rows"}`;
+
+/**
+ * Why a variant's version is locked on the lyric page (HSA-371, rule 29): it moves only while no
+ * row ticks it. Null when no row does.
+ */
+export function variantMoveLockWords(rowCount: number): string | null {
+  if (rowCount === 0) return null;
+  return `It can move to another words version only while no row uses it. ${rowsWords(rowCount)} ${rowCount === 1 ? "uses" : "use"} it.`;
+}
+
+/** A variant named as the save names it in a refusal: `Variant "Test change"`. */
+export const variantRecordName = (name: string): string => `Variant "${name}"`;
+
+/** The start of the refusal to delete a variant that rows tick (HSA-371): the save's refusal and the lyric page's greyed-out delete both say it. */
+export function variantInUseHead(name: string, rowCount: number): string {
+  return `${name} cannot be deleted. ${rowsWords(rowCount)} ${rowCount === 1 ? "ticks" : "tick"} it:`;
+}
+
 /** The part a vocal entry covers, in words: its passage, else its description. Null for the whole row. */
 export function vocalScopeWords(vocal: { passage: PublicPassage | null; scopeNote: string | null }): string | null {
   if (vocal.passage) return passageWords(vocal.passage);

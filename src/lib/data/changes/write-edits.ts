@@ -13,7 +13,7 @@ import { clearTalkParts } from "@/lib/data/changes/talk-parts";
 import { readDerived, syncBacklinks, type DerivedLinks } from "@/lib/data/changes/derived";
 import { checkRules } from "@/lib/data/rules";
 import { databaseWords } from "@/lib/data/rules/database-words";
-import { passageInUseRefusal, variantMoves } from "@/lib/data/rules/lyrics-rules";
+import { passageInUseRefusal, variantInUseRefusal, variantMoves } from "@/lib/data/rules/lyrics-rules";
 import { evidenceRefusal, findAttached } from "@/lib/data/changes/attached";
 import { linkedCreatorRefusal, linkedSourceRefusal } from "@/lib/data/rules/record-rules";
 import { saveScope } from "@/lib/data/rules/save-scope";
@@ -217,9 +217,10 @@ async function deleteRecord(tx: Tx, index: number, edit: ParsedEdit, same: SameC
     throw new ConflictAbort([{ index, type: edit.type, id, expectedRev: edit.rev, current: before, proposed: {} }]);
   }
   const attached = await findAttached(tx, edit.type, id);
-  const name = attached.counts.size > 0 || attached.evidence > 0 || attached.rows.length > 0 ? withType(edit.type, await labelRow(tx, edit.type, before, true)) : "";
+  const name = attached.counts.size > 0 || attached.evidence > 0 || attached.rows.length > 0 || attached.ticks.length > 0 ? withType(edit.type, await labelRow(tx, edit.type, before, true)) : "";
   if (attached.evidence > 0) throw new AppError("invalid_input", evidenceRefusal(index, name, attached.evidence));
   if (attached.rows.length > 0) throw new AppError("invalid_input", `Edit ${index}: ${passageInUseRefusal(name, attached.rows)}`);
+  if (attached.ticks.length > 0) throw new AppError("invalid_input", `Edit ${index}: ${variantInUseRefusal(name, attached.ticks)}`);
   if (attached.counts.size > 0) {
     throw new AppError(
       "invalid_input",
