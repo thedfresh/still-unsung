@@ -101,6 +101,7 @@ function RenditionRow({ segment, rendition, number, passages, where }: Omit<Rend
           id={`${id}-description`}
           value={rendition.description}
           placeholder="what changed, in a few words"
+          disabled={pending}
           aria-required
           aria-invalid={blank || undefined}
           aria-describedby={blank ? `${id}-needed` : undefined}
