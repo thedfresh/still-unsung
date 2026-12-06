@@ -47,7 +47,7 @@ test.describe("public theme", () => {
       await expectSans(page.locator("#stage-talk ~ ol li span").filter({ hasText: fixture.talkWords }));
       await expectCleanHere(page);
 
-      await page.goto(`/shows/${fixture.slug}?view=details`);
+      await page.goto(`/shows/${fixture.slug}?view=complete`);
       const words = fixture.detailsVisible.find((text) => text.startsWith("Public stretch words"));
       expect(words).toBeDefined();
       await expectSans(page.getByText(words!).first());

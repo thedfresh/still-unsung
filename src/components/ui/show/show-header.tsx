@@ -1,111 +1,99 @@
 import Link from "next/link";
+import { BandHero } from "@/components/ui/band-hero";
 import { EditLink } from "@/components/ui/edit-link";
+import { VenueLine } from "@/components/ui/list/venue-line";
+import { PillList } from "@/components/ui/pill";
+import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicShow, PublicShowLink } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
-import { recordCard } from "@/lib/data/labels";
-import { certaintyNote, hunterAbsentNote, hunterPartNote, publicDate, showTypeNote } from "@/lib/data/wording";
+import type { ShowView } from "@/lib/shows/show-views";
+import { headingDate, hunterAbsentNote, hunterPartNote, publicDate, showBillLine, showFacts, showTypeNote } from "@/lib/data/wording";
+import { ViewSwitch } from "./setlist-view";
 
-const NAV_LINK = "inline-flex min-h-6 items-center rounded-control border border-band-border px-3 py-1 text-small font-medium text-band-ink hover:bg-paper";
+const NAV_PILL =
+  "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-paper px-3.5 text-small font-medium text-body shadow-card hover:border-band-bar hover:text-ink";
 
-/** Previous and next show in date order. A missing neighbour is plain text, not a dead link. */
+/** Previous and next show in date order, as pills. A missing neighbour is plain text, not a dead link. */
 function Neighbours({ prev, next }: { prev: PublicShowLink | null; next: PublicShowLink | null }) {
   return (
     <nav aria-label="Neighbouring shows" className="flex gap-2">
       {prev ? (
-        <Link href={publicHref("Show", prev.slug) ?? "/"} rel="prev" className={NAV_LINK}>
-          Previous show
+        <Link href={publicHref("Show", prev.slug) ?? "/"} rel="prev" className={NAV_PILL}>
+          <span aria-hidden="true">‹</span> Previous show
         </Link>
       ) : (
-        <span className="px-3 py-1 text-small text-body">No earlier show</span>
+        <span className="inline-flex h-9 items-center px-2 text-small text-body">No earlier show</span>
       )}
       {next ? (
-        <Link href={publicHref("Show", next.slug) ?? "/"} rel="next" className={NAV_LINK}>
-          Next show
+        <Link href={publicHref("Show", next.slug) ?? "/"} rel="next" className={NAV_PILL}>
+          Next show <span aria-hidden="true">›</span>
         </Link>
       ) : (
-        <span className="px-3 py-1 text-small text-body">No later show</span>
+        <span className="inline-flex h-9 items-center px-2 text-small text-body">No later show</span>
       )}
     </nav>
   );
 }
 
 /**
- * The header of the show page: the band, the date, the place by the name the show used, what the
- * show was billed as and the bill. It sits on the band's theme (the page sets the theme class).
+ * The header of the show page (round 3): the band hero at full width. It holds the band and the
+ * show type when it is not the usual one, previous and next, the ISO date in the heading serif
+ * with the date in words under it, the venue line, the bill and event line, the facts as pills
+ * (the count of songs, "Setlist incomplete: …"; never "Complete setlist") and the view tabs. Every
+ * phrase comes from the wording module; the venue line is `VenueLine`.
  */
-export function ShowHeader({ show, prev, next }: { show: PublicShow; prev: PublicShowLink | null; next: PublicShowLink | null }) {
+export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev: PublicShowLink | null; next: PublicShowLink | null; view: ShowView }) {
   const date = publicDate(show.date);
-  // Each place of the place line links to its page when it is public and has a slug (CONVENTIONS section 14).
-  const place = show.placeLine.map((part) => recordCard("Place", { label: part.name, slug: part.slug }));
-  // The band name links to the band page when the band has one (HSA-254).
-  const bandHref = publicHref("Band", show.band?.slug);
-  const hunterNotice = hunterAbsentNote(show.hunterAbsent);
-  const typeNote = showTypeNote(show.showType);
-  const hunterPart = hunterPartNote(show.hunterCertainty);
+  const heading = headingDate(show.date);
+  const billLine = showBillLine(show);
+  const lines = [
+    show.billedAs ? `Billed as: ${show.billedAs}` : null,
+    show.statusWords ? `Status: ${show.statusWords}` : null,
+    hunterAbsentNote(show.hunterAbsent),
+    hunterPartNote(show.hunterCertainty),
+  ].filter((line): line is string => line !== null);
   return (
-    <header className="flex flex-col gap-2 border-b border-band-border bg-band-bg px-4 py-4 sm:px-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-semibold text-band-ink">
-          {bandHref && show.band ? (
-            <Link href={bandHref} className="underline">
-              {show.band.name}
-            </Link>
-          ) : (
-            (show.band?.name ?? "Robert Hunter")
-          )}
-        </p>
+    <BandHero
+      theme={bandThemeClass(show.band)}
+      band={show.band?.name ?? "Robert Hunter"}
+      // The band name links to the band page when the band has one (HSA-254).
+      bandHref={publicHref("Band", show.band?.slug)}
+      kind={showTypeNote(show.showType)}
+      actions={
         <div className="flex flex-wrap items-center gap-2">
           <Neighbours prev={prev} next={next} />
           <EditLink type="Show" id={show.id} />
         </div>
-      </div>
-      <h1 className="flex flex-col text-section font-semibold text-ink sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-3">
-        {date.iso ? <time dateTime={date.iso}>{date.text}</time> : <span>{date.text}</span>}
-        {show.timeText && <span className="text-lead font-normal text-body">{show.timeText} show</span>}
-        {place.length > 0 && (
-          <span className="text-lead font-normal text-body">
-            {place.map((card, index) => (
-              <span key={`${index}-${card.label}`}>
-                {index > 0 && ", "}
-                {card.href ? (
-                  <Link href={card.href} className="text-gold-darker underline">
-                    {card.label}
-                  </Link>
-                ) : (
-                  card.label
-                )}
-              </span>
-            ))}
-            {certaintyNote(show.placeCertainty)}
-          </span>
-        )}
-      </h1>
-      {date.iso && <p className="text-small text-body">Date: {date.iso}</p>}
-      {show.billedAs && <p className="text-small italic text-body">Billed as: {show.billedAs}</p>}
-      {show.statusWords && <p className="text-small font-medium text-ink">Status: {show.statusWords}</p>}
-      {hunterNotice && <p className="text-small font-medium text-ink">{hunterNotice}</p>}
-      {typeNote && <p className="text-small text-body">Show type: {typeNote}</p>}
-      {hunterPart && <p className="text-small text-body">{hunterPart}</p>}
-      {show.event && (
-        // An event has no page of its own (item 147), so its name is plain text (CONVENTIONS section 14).
-        <p className="text-small text-body">
-          Event: {show.event.label}
-          {show.event.kind ? ` (${show.event.kind})` : ""}
-        </p>
-      )}
-      {show.bill.length > 0 && (
-        <section aria-label="Bill">
-          <h2 className="sr-only">Bill</h2>
-          <ul role="list" className="text-small text-body">
-            {show.bill.map((entry) => (
-              <li key={entry.id}>
-                {entry.name} ({entry.role}
-                {entry.certainty === "CONFIRMED" ? "" : `, ${entry.certainty.toLowerCase()}`})
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </header>
+      }
+      heading={
+        <div className="flex flex-col">
+          <h1 className="font-display text-hero-phone font-semibold tracking-tight text-ink tabular-nums sm:text-hero">
+            {date.iso ? <time dateTime={date.iso}>{heading}</time> : heading}
+          </h1>
+          {(heading !== date.text || show.timeText) && (
+            <p className="mt-2 text-body">
+              {heading !== date.text ? date.text : null}
+              {heading !== date.text && show.timeText ? " · " : null}
+              {show.timeText ? `${show.timeText} show` : null}
+            </p>
+          )}
+          {show.placeLine.length > 0 && (
+            <p className="mt-3 font-display text-lead text-ink sm:text-section">
+              <VenueLine line={show.placeLine} certainty={show.placeCertainty} display />
+            </p>
+          )}
+          {/* An event has no page of its own (item 147), so the line is plain text (CONVENTIONS section 14). */}
+          {billLine && <p className="mt-2 text-body">{billLine}</p>}
+          {lines.map((line) => (
+            <p key={line} className="mt-1 text-small font-medium text-ink">
+              {line}
+            </p>
+          ))}
+        </div>
+      }
+      facts={<PillList label="At a glance" items={showFacts(show).map((fact) => ({ key: fact, content: fact }))} />}
+    >
+      <ViewSwitch slug={show.slug} view={view} />
+    </BandHero>
   );
 }

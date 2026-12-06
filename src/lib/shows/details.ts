@@ -1,6 +1,6 @@
 /**
- * The rows of the Details view (`?view=details`, HSA-259): every public segment in order, from
- * the public read layer. Pure functions: no database, no React. The rules (the view-level grid,
+ * The rows of the Complete view (`?view=complete`, HSA-259; it was the Details view): every
+ * public segment in order, from the public read layer. Pure functions: no database, no React. The rules (the view-level grid,
  * column "Details"):
  *
  * - Every segment is a row, in order. Stage talk sits in its place, with what it names.

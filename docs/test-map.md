@@ -166,6 +166,7 @@ so that the copy detector finds no new copy.
 | 2.7a-c | A band list leaves out a band with no show, and lists an act that only shared a bill apart. | `tests/db/bill-lines.test.ts` → "leaves a band with no show out of the band list, and puts an act on a bill in its own group" | db |
 | 2.7a-d | The people list holds Robert Hunter and anyone with a show or a credit, and nobody else. | `tests/db/bill-lines.test.ts` → "includes Robert Hunter and a credited person, and leaves out a person with neither a show nor a credit" | db |
 | 2.7a-e | A band member's certainty comes from the lineup entry. | `tests/db/bill-lines.test.ts` → "reads the member's certainty from the lineup entry" | db |
+| 2.7a-f | A show's own bill line: the acts Hunter opened for, then the others, in bill order; no private act (HSA-385). | `src/lib/bills/lines.test.ts` → "splits the acts Hunter opened for from the others, in bill order" | unit |
 
 ## 2.8 membership
 
@@ -266,6 +267,9 @@ so that the copy detector finds no new copy.
 | 2.12-j | The shows index counts each year as its page lists it, for a chosen group. | `tests/db/public-show-list.test.ts` → "gives the shows index each year with its count, matching the year page, for a chosen group" | db |
 | 2.12-i | The other shows with the same event name (item 147). | `tests/db/same-event.test.ts` → "lists the other visible shows of the name in the same year, and in other years, in the show order" | db |
 | 2.12-j | A show with no event name, or a private show, has no other shows of its event. | `tests/db/same-event.test.ts` → "gives nothing for a show with no event name or a private show" | db |
+| 2.12-k | A year list's card carries its bill line (with certainty, never its own band), the incomplete reason, the first line of its public note and its song count; a private act or note never shows (HSA-385). | `tests/db/year-timeline.test.ts` → "gives the incomplete reason, the first line of the public note, cut short, and the count"; `src/lib/bills/lines.test.ts` → "leaves out the show's own band, as a guest appearance's card is that band's" | db, unit |
+| 2.12-l | The cards of a list read in a fixed number of queries; the shows with their bill and note are one query. | `tests/db/year-timeline.test.ts` → "reads the cards in a fixed number of queries, whatever the number of shows" | db |
+| 2.12-m | The year strip marks the year on view and opens scrolled to it; at 390 px only the strip scrolls sideways. | `tests/e2e/public-year-timeline.spec.ts` → "the year strip marks the year; month headings and cards carry the bill, the note and the incomplete reason"; "at 390 px nothing scrolls sideways but the year strip; axe passes at both widths" | e2e |
 
 ## 2.13 evidence
 
@@ -298,6 +302,7 @@ so that the copy detector finds no new copy.
 | 2.15-h | A public page shows its record's page text; `getRecord` returns it. | `tests/db/page-text.test.ts` → "shows the record's page text on the page data, and returns it from getRecord" | db |
 | 2.15-i | "Mentioned in" lists a public record whose page text links here, and never a private one. | `tests/db/page-text.test.ts` → "lists a public record in 'mentioned in', and never a private one" | db |
 | 2.15-j | An undo that restores a record writes again the backlinks of the page texts that linked to it. | `tests/db/page-text.test.ts` → "writes the backlinks again when an undo restores a record that page texts linked to" | db |
+| 2.15-k | A note's lead is its first line as plain words, cut short; a wikilink gives the author's words, never a record's name (HSA-385). | `src/lib/data/text/lead.test.ts` → "gives a wikilink the author's words, never a record's name" | unit |
 | 2.15-f | The public error page shows no error details and no record data (architecture P22, 6.2). | — | |
 
 ## 2.16 search
@@ -550,6 +555,12 @@ browser smoke rows for the band, person, place and song pages load it.
 | 4.0-q | The header box suggests as you type and Enter opens the results page (HSA-380). | `tests/e2e/search.spec.ts` → "the header box suggests as you type, Escape closes the list, and Enter opens the results page (HSA-380)" | e2e |
 | 4.0-r | Under 640 px a data table's rows become blocks, each cell labelled with its column (HSA-380). | `src/components/ui/shared-parts.test.tsx` → "has a caption, one header per column, and labels each cell for the stacked phone layout" | component |
 | 4.0-s | Public pages pass axe and have no sideways scroll at 1440 px and 390 px (`checkPage`, HSA-380). | `tests/e2e/public-frame.spec.ts` → "the home page, the shows and songs lists and the about page pass checkPage at both widths" | e2e |
+| 4.0-t | The show page's views are Compact (the plain address), Complete and Sources; any other `?view=` value is Compact (HSA-381). | `src/lib/shows/show-views.test.ts` → "are Compact, Complete and Sources; any other ?view= value is the Compact view" | unit |
+| 4.0-u | The old `?view=details` answers one 301 to `?view=complete`; `complete` and `sources` pass through (HSA-381). | `tests/db/addresses.test.ts` → "answers ?view=details with one 301 to ?view=complete, and lets ?view=complete and ?view=sources through" | db |
+| 4.0-v | A show heading is the ISO date as far as it is known, with a range's end and the doubt in words (HSA-381). | `src/lib/data/wording/shows.test.ts` → "writes the ISO date as far as it is known, with a range's end and the doubt in words" | unit |
+| 4.0-w | The pills under a show's heading give the song count and each incomplete reason, and never "Complete setlist" (HSA-381). | `src/lib/data/wording/shows.test.ts` → "give the count of songs and each incomplete reason once, and never claim a complete setlist" | unit |
+| 4.0-x | Each of the six band themes shows its bar colour in the hero, with the second line inside the bar (HSA-381). | `tests/e2e/public-show.spec.ts` → "each of the six band themes shows its bar colour, and its second line inside the bar" | e2e |
+| 4.0-y | The show heading is the ISO date in the heading serif, the date in words under it, and the venue and town as links (HSA-381). | `tests/e2e/public-show.spec.ts` → "the header: the ISO date in the heading serif, the date in words under it, and the venue and town as links" | e2e |
 
 ## 4.1 Work editor (HSA-312)
 
@@ -649,9 +660,7 @@ and the sideways-scroll check. The leak test stays at the database level (2.2-a)
 | Shows index (P2): years with counts, six groups, indexed; sitemap with year pages only | `tests/e2e/public-show-list.spec.ts` → "the shows index lists the years and the six groups, is indexed, and the sitemap has the year pages only" |
 | Year, month and day lists (P3): year indexed, month and day `noindex, follow`; old addresses redirect; a real 404 | `tests/e2e/public-show-list.spec.ts` → "a year page lists the year by month; month and day lists are not indexed; other addresses are a 404" |
 | Home: "today" is Pacific time; the address of each list | `src/lib/shows/show-list.test.ts` → "is the date in Pacific time, not New York time", "puts a year, month and day page under /shows" |
-| Show page, Show view | `tests/e2e/public-show.spec.ts` → "has no WCAG 2.2 AA violations and no sideways scroll" |
-| Show page, Details view | `tests/e2e/public-show.spec.ts` → "the Details view has no WCAG 2.2 AA violations and no sideways scroll" |
-| Show page, Sources view | `tests/e2e/public-show.spec.ts` → "the Sources view has no WCAG 2.2 AA violations and no sideways scroll" |
+| Show page, Compact, Complete and Sources views | `tests/e2e/public-show.spec.ts` → "the Compact, Complete and Sources views pass checkPage at both widths, each with the canonical link to the plain address" |
 | Song list | `tests/e2e/public-songs.spec.ts` → "the song list has no WCAG 2.2 AA violations and no sideways scroll" |
 | Song page | `tests/e2e/public-songs.spec.ts` → "the song page has no WCAG 2.2 AA violations and no sideways scroll" |
 | Place list | `tests/e2e/public-places.spec.ts` → "the place list has no WCAG 2.2 AA violations and no sideways scroll" |

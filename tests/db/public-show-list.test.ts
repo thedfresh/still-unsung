@@ -33,7 +33,7 @@ describe("the show list", () => {
     const card = (await list()).cards.find((one) => one.slug === fixture.shows[2]);
     expect(card?.placeName).toBe(fixture.names.hall);
     expect(card?.placeSlug).toBe(fixture.slugs.hall);
-    expect(card?.band).toEqual({ name: fixture.names.bandA, slug: fixture.slugs.bandA });
+    expect(card?.band).toEqual({ name: fixture.names.bandA, slug: fixture.slugs.bandA, isHunterBand: true });
     expect(card?.setlist.sets[0]?.songs.map((song) => [song.title, song.joinsNext])).toEqual([
       [fixture.names.alpha, true],
       [fixture.names.beta, false],

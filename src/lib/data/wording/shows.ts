@@ -19,9 +19,13 @@ export function hunterAbsentNote(hunterAbsent: boolean): string | null {
   return hunterAbsent ? showNotice({ status: "", hunterAbsent }) : null;
 }
 
-/** The show type, said only when the show is not a public performance (item 133). */
+/**
+ * The show type, said only when the show is not the usual one, a public performance (item 133).
+ * The name is compared without regard to case: the list holds "Public performance", and the
+ * import stored "Public Performance" on ordinary shows.
+ */
 export function showTypeNote(typeName: string): string | null {
-  return typeName === "Public performance" ? null : typeName;
+  return typeName.trim().toLowerCase() === "public performance" ? null : typeName;
 }
 
 /** Hunter's part, said only when it is not confirmed (item 65): "Hunter's part: probable". */
@@ -32,6 +36,42 @@ export function hunterPartNote(certainty: PublicCertainty): string | null {
 /** Why a set's setlist is incomplete (item 97): "Setlist incomplete: inferred from the tape". */
 export function incompleteNote(reason: string | null): string | null {
   return reason ? `Setlist incomplete: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}` : null;
+}
+
+/**
+ * The bill line of one show (`showBillOf`, bills module): "Opened for A", "With A and B", or
+ * "Opened for A; with B". Null when no other act shares the bill.
+ */
+export function showBillText(bill: { openedFor: readonly string[]; with: readonly string[] } | null): string | null {
+  if (!bill) return null;
+  const parts: string[] = [];
+  if (bill.openedFor.length > 0) parts.push(`Opened for ${joinWords([...bill.openedFor])}`);
+  if (bill.with.length > 0) parts.push(`${parts.length > 0 ? "with" : "With"} ${joinWords([...bill.with])}`);
+  return parts.length > 0 ? parts.join("; ") : null;
+}
+
+/**
+ * The facts under a show's heading (round 3 pills): the count of songs in words, then each set's
+ * "Setlist incomplete" reason, once each. Never a "Complete setlist" claim: the data holds only
+ * the incomplete reason (user, 2026-12-05).
+ */
+export function showFacts(show: Pick<PublicShow, "sets">): string[] {
+  const facts = [countWords(countSongs(show.sets)), ...show.sets.map((set) => incompleteNote(set.incompleteReason))];
+  return [...new Set(facts.filter((fact): fact is string => Boolean(fact)))];
+}
+
+/**
+ * The event and the bill on one line: "Test Fest 1990 (festival) · Bill: Act (opener), Other
+ * (co-bill, probable)". Null when the show has neither.
+ */
+export function showBillLine(show: Pick<PublicShow, "event" | "bill">): string | null {
+  const parts: string[] = [];
+  if (show.event) parts.push(`${show.event.label}${show.event.kind ? ` (${show.event.kind})` : ""}`);
+  if (show.bill.length > 0) {
+    const acts = show.bill.map((entry) => `${entry.name} (${entry.role}${entry.certainty === "CONFIRMED" ? "" : `, ${entry.certainty.toLowerCase()}`})`);
+    parts.push(`Bill: ${acts.join(", ")}`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 /** The place and its certainty: "Fillmore West (probable)". */
@@ -55,13 +95,19 @@ export function showSummary(show: PublicShow): string {
   return n > 0 ? `${setlist} The archive lists ${n} ${n === 1 ? "recording" : "recordings"} of it.` : setlist;
 }
 
+/** The count as a sentence for a card: "3 songs and a fragment of Test Song." Null when there is nothing to count. */
+export function countSentence(count: SongCount): string | null {
+  const words = countWords(count);
+  return words ? `${words.charAt(0).toUpperCase()}${words.slice(1)}.` : null;
+}
+
 /** "a, b and c". */
 export function joinWords(parts: string[]): string {
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
 /**
- * The count in words, by the counting rules: "23 songs and a fragment of Heart Of Glass". More
+ * The count in words, by the counting rules: "23 songs and a fragment of Test Song". More
  * than three fragments are given as a number. Empty when the setlist has no song and no fragment.
  */
 export function countWords(count: SongCount): string {

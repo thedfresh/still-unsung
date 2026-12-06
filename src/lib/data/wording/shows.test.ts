@@ -1,14 +1,30 @@
 import { describe, expect, it } from "vitest";
 import type { PublicDateParts, PublicShow } from "@/lib/data/public/show-types";
 import { jsonLdText } from "@/lib/json-ld";
-import { show as baseShow } from "@/lib/shows/test-objects";
-import { hunterAbsentNote, hunterPartNote, incompleteNote, placeLineText, publicDate, showNotice, showSummary, showTypeNote } from "@/lib/data/wording";
+import { show as baseShow, set, song } from "@/lib/shows/test-objects";
+import {
+  headingDate,
+  hunterAbsentNote,
+  hunterPartNote,
+  incompleteNote,
+  partialDateNote,
+  placeLineText,
+  publicDate,
+  showBillLine,
+  showBillText,
+  showFacts,
+  showNotice,
+  showSummary,
+  showTypeNote,
+} from "@/lib/data/wording";
 
 describe("the page's notes on a show", () => {
   it("say the show type, Hunter's part and an incomplete setlist only when they are not the usual", () => {
     expect(hunterAbsentNote(false)).toBeNull();
     expect(hunterAbsentNote(true)).toBe("Hunter did not perform at this show");
     expect(showTypeNote("Public performance")).toBeNull();
+    expect(showTypeNote("Public Performance")).toBeNull();
+    expect(showTypeNote(" public performance ")).toBeNull();
     expect(showTypeNote("Radio session")).toBe("Radio session");
     expect(hunterPartNote("CONFIRMED")).toBeNull();
     expect(hunterPartNote("PROBABLE")).toBe("Hunter's part: probable");
@@ -43,6 +59,34 @@ describe("publicDate", () => {
   });
 });
 
+describe("headingDate", () => {
+  it("writes the ISO date as far as it is known, with a range's end and the doubt in words", () => {
+    expect(headingDate(date())).toBe("1980-11-14");
+    expect(headingDate(date({ dateDay: null, dateCertainty: "POSSIBLE" }))).toBe("1980-11 (possible)");
+    expect(headingDate(date({ dateEndYear: 1980, dateEndMonth: 11, dateEndDay: 16 }))).toBe("1980-11-14 to 1980-11-16");
+    expect(headingDate(date({ dateYear: null, dateMonth: null, dateDay: null, dateAsWritten: "Fall" }))).toBe("Fall (date as written)");
+  });
+});
+
+describe("the facts under a show's heading", () => {
+  it("give the count of songs and each incomplete reason once, and never claim a complete setlist", () => {
+    const sets = [set([song(1, "Alpha"), song(2, "Beta")], { incompleteReason: "Tape cuts" }), set([song(3, "Gamma")], { incompleteReason: "Tape cuts" })];
+    expect(showFacts(show({ sets }))).toEqual(["3 songs", "Setlist incomplete: tape cuts"]);
+    expect(showFacts(show())).toEqual([]);
+  });
+
+  it("put the event and the bill on one line, with the doubt of an act", () => {
+    const bill = [
+      { id: 1, role: "opener", name: "Invented Act", certainty: "CONFIRMED" as const },
+      { id: 2, role: "co-bill", name: "Other Act", certainty: "PROBABLE" as const },
+    ];
+    expect(showBillLine(show({ event: { label: "Test Fest 1980", kind: "festival" }, bill }))).toBe(
+      "Test Fest 1980 (festival) · Bill: Invented Act (opener), Other Act (co-bill, probable)",
+    );
+    expect(showBillLine(show())).toBeNull();
+  });
+});
+
 describe("showSummary", () => {
   it("names the performer, the place and the date, and says it is the archive's record", () => {
     expect(showSummary(show())).toBe(
@@ -74,5 +118,21 @@ describe("placeLineText", () => {
     expect(placeLineText(line, "CONFIRMED")).toBe("Invented Hall, Testburg, ZZ");
     expect(placeLineText(line)).toBe("Invented Hall, Testburg, ZZ");
     expect(placeLineText([], "PROBABLE")).toBe("");
+  });
+});
+
+describe("the year list's card words", () => {
+  it("says a show's bill: who Hunter opened for, then who else was on it", () => {
+    expect(showBillText({ openedFor: ["Big Band"], with: [] })).toBe("Opened for Big Band");
+    expect(showBillText({ openedFor: [], with: ["Band A", "Band B"] })).toBe("With Band A and Band B");
+    expect(showBillText({ openedFor: ["Big Band"], with: ["Band C"] })).toBe("Opened for Big Band; with Band C");
+    expect(showBillText(null)).toBeNull();
+  });
+
+  it("marks a year-only or month-only date as not known exactly", () => {
+    expect(partialDateNote({ dateYear: 1980, dateMonth: null, dateDay: null })).toBe("date not known exactly");
+    expect(partialDateNote({ dateYear: 1980, dateMonth: 3, dateDay: null })).toBe("date not known exactly");
+    expect(partialDateNote({ dateYear: 1980, dateMonth: 3, dateDay: 4 })).toBeNull();
+    expect(partialDateNote({ dateYear: null, dateMonth: null, dateDay: null })).toBeNull();
   });
 });
