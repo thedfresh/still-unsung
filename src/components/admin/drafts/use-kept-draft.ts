@@ -53,7 +53,11 @@ export function useKeptDraft(ref: DraftRef, body: unknown, empty: boolean, kept:
 
   const write = useCallback(
     (text: string | null, value: unknown): Promise<boolean> => {
-      if (text === target()) return inflight.current;
+      if (text === target()) {
+        // With a keep on its way, wait for it. With none, the server holds the body: `inflight`
+        // may still hold an old failure, so answer true.
+        return sending.current !== undefined ? inflight.current : Promise.resolve(true);
+      }
       sending.current = text;
       const turn = ++latest.current;
       const sent = text === null ? discardDraftAction({ ref: { kind, key } }) : saveDraftAction({ ref: { kind, key }, body: value });
