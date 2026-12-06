@@ -158,7 +158,8 @@ describe("the save rules (architecture 3.2)", () => {
     const verseEntry = await entry(segmentId, verse, 1);
     const elsewhere = await entry(otherSegmentId, chorus, 1);
     const rendition = (fields: Edit) => ({ op: "create", type: "Rendition", fields: { segmentId, description: "sings it twice", ...fields } });
-    await refuses([rendition({ passageId: chorus, portionEntryId: verseEntry })], "names a time of another passage");
+    // HSA-394: the refusal names the row and the passage, not record IDs.
+    await refuses([rendition({ passageId: chorus, portionEntryId: verseEntry })], 'A rendition of "chorus" on 1979-01-04 · set 1, row 1 names a time of another passage.');
     await refuses([rendition({ passageId: chorus, portionEntryId: elsewhere })], "belong to another work");
     await takes([rendition({ passageId: verse, portionEntryId: verseEntry })]);
   });

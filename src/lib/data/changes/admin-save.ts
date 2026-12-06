@@ -165,6 +165,23 @@ export async function applyAdminPreview(input: { token: string; draft?: DraftRef
   return finishApply(user, await applyChanges(user, input.token), input.draft, input.remainder);
 }
 
+/**
+ * Save, and apply at once when the save stops at a review (a change that moves an address): for a
+ * form whose own review already told what the change does (a show's delete, a switch of names).
+ * `make` builds the input, so a refusal of the build is words for the form too. A refusal (an
+ * invalid or missing record) is a `blocked` result, not an error page.
+ */
+export async function saveAndApply(make: () => Promise<SaveInput> | SaveInput, getUser?: GetUser): Promise<SaveResult> {
+  try {
+    const input = await make();
+    const result = await saveAdminChanges(input, getUser);
+    return result.status === "preview" ? await applyAdminPreview({ token: result.token, ...(input.draft ? { draft: input.draft } : {}) }, getUser) : result;
+  } catch (err) {
+    if (err instanceof AppError && (err.code === "invalid_input" || err.code === "not_found")) return { status: "blocked", messages: [err.message] };
+    throw err;
+  }
+}
+
 /** The admin applies an agent's open preview from its page, in place of the agent. */
 export async function applyPendingPreview(changesetId: number, getUser: GetUser = requireAdmin): Promise<SaveResult> {
   const user = await getUser(["ADMIN"]);

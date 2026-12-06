@@ -88,6 +88,7 @@ export async function importPeople(ctx: Ctx): Promise<void> {
   toMake.forEach((person, index) => {
     ctx.personByMusician.set(person.oldId, musicianIds[index]);
     if (!ctx.personByName.has(normalizeName(person.name))) ctx.personByName.set(normalizeName(person.name), musicianIds[index]);
+    else ctx.ambiguousNames.add(normalizeName(person.name));
     ctx.tally.mapped("musicians", person.oldId);
     // Item 121 (13): only the seeded person is Robert Hunter. Another musician with "Hunter" in the
     // name may still be him: propose it, never merge it.

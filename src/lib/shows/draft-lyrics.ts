@@ -1,5 +1,6 @@
 import { whichTimeWords } from "@/lib/data/wording/passages";
 import { newPassageLabel, type LabelledRole } from "@/lib/lyrics/labels";
+import { moveItem } from "@/lib/order/move-item";
 import type { PanelFields } from "@/lib/records/edit-types";
 import { newKey, type DraftDoc, type DraftSegment } from "./draft";
 import { segmentOf, withSegment } from "./draft-segment";
@@ -209,6 +210,21 @@ export function takenLabels(doc: DraftDoc, segment: DraftSegment, workPassages: 
 }
 
 /**
+ * The stored labels of a row's work that a new passage must not take (rule 34, HSA-394): its
+ * passages and its motifs as read for the work the row names now (`read`, so a work picked in this
+ * session counts), and the passages the page loaded for that work (`loaded`, which can hold a
+ * passage the read missed). Pass the result to `nextPassageLabel` and `addNewPassage`.
+ */
+export function storedLabels(
+  workId: number | null,
+  read: { passages: ReadonlyArray<{ id: number; label: string; role?: string | null }>; motifs: ReadonlyArray<{ label: string; role: string | null }> },
+  loaded: ReadonlyArray<{ id: number; workId: number; label: string }>,
+): Array<{ label: string; role?: string | null }> {
+  const more = loaded.filter((p) => p.workId === workId && !read.passages.some((k) => k.id === p.id));
+  return [...read.passages, ...read.motifs, ...more];
+}
+
+/**
  * "+ New passage: verse 2": a plain passage of the row's work, made in the same save, covered at
  * the end of the list. Its label is the next of its role (`newPassageLabel`) that no passage of the
  * work takes, in the store or in the draft; `workPassages` are the work's stored passages.
@@ -287,11 +303,8 @@ export function moveEntryTo(doc: DraftDoc, segmentKey: string, entryKey: string,
   const segment = segmentOf(doc, segmentKey);
   if (!segment) return doc;
   const live = liveEntries(segment);
-  const from = live.findIndex((e) => e.key === entryKey);
-  if (from < 0 || to < 0 || to >= live.length || from === to) return doc;
-  const order = [...live];
-  const [moved] = order.splice(from, 1);
-  order.splice(to, 0, moved);
+  const order = moveItem(live, live.findIndex((e) => e.key === entryKey), to);
+  if (order === live) return doc;
   let i = 0;
   return withLyrics(doc, segmentKey, (l) => ({ ...l, portion: l.portion.map((e) => (e.removed ? e : order[i++])) }));
 }
@@ -318,12 +331,17 @@ export function addRendition(doc: DraftDoc, segmentKey: string): DraftDoc {
   return withLyrics({ ...doc, seq }, segmentKey, (l) => ({ ...l, renditions: [...l.renditions, rendition] }));
 }
 
-/** Change some fields of a rendition. A new passage drops "which time" when that entry covers another passage; a cleared origin clears its how sure. */
+/**
+ * Change some fields of a rendition. A new passage drops "which time" when that entry covers
+ * another passage, and the entry a × cleared, so "Keep" cannot give back a time of the old passage
+ * (HSA-394). A cleared origin clears its how sure.
+ */
 export function patchRendition(doc: DraftDoc, segmentKey: string, key: string, patch: Partial<RenditionFields>): DraftDoc {
   return withLyrics(doc, segmentKey, (l) => {
     const renditions = l.renditions.map((r) => {
       if (r.key !== key) return r;
-      const next = { ...r, ...patch };
+      const next: DraftRendition = { ...r, ...patch };
+      if ("passage" in patch && next.passage?.ref !== r.passage?.ref) next.clearedEntryKey = undefined;
       const entry = l.portion.find((e) => e.key === next.entryKey);
       if (next.entryKey !== null && (!entry || entry.passage.ref !== next.passage?.ref)) next.entryKey = null;
       if (next.origin === null) next.originCertainty = "CONFIRMED";

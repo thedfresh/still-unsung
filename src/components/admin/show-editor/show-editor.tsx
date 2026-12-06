@@ -5,6 +5,8 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
+import type { ShowProposal } from "@/lib/data/changes/pending";
+import { proposalMarks, type ProposalMarks } from "@/lib/shows/proposal-marks";
 import type { ShowEditData } from "@/lib/shows/edit-types";
 import { CITED_FACTS } from "@/lib/citations/cite";
 import { BillSection } from "./bill-section";
@@ -19,7 +21,8 @@ import { ShowPanel } from "./show-panel";
 import { SetsSection } from "./sets-section";
 import { ShowFieldsForm } from "./show-fields-form";
 import { ShowReference } from "./show-header";
-import { COLUMNS_CLASS, TopBar } from "./top-bar";
+import { ProposalDrawer } from "./proposal-drawer";
+import { COLUMNS_CLASS, TopBar, type ProposalNotice } from "./top-bar";
 import { useShowDraft } from "./use-show-draft";
 
 /** Each column scrolls on its own from 900 px, so the setlist never scrolls the show's facts away. It is positioned, so an absolute child (the insert "+", hidden text) cannot escape its clip and grow the window. */
@@ -48,6 +51,38 @@ function useRailTabs(toggleRail: (open: boolean) => void) {
   return { railTab, setRailTab, historyRecord, setHistoryRecord, openHistory };
 }
 
+const NO_MARKS: ProposalMarks = { marks: new Map(), rows: new Map() };
+
+/**
+ * HSA-232: the agent's open proposals on this show. The notice opens the drawer; while it is
+ * open, the editor marks what the shown proposal writes. A good apply starts the draft again
+ * from the show the page reads next, as an undo does.
+ */
+function useProposal(showId: number, proposals: ShowProposal[], draft: ReturnType<typeof useShowDraft>) {
+  const [open, setOpen] = useState(false);
+  const [index, setIndex] = useState(0);
+  const shown = open ? proposals[Math.min(index, proposals.length - 1)] : undefined;
+  const marks = useMemo(() => (shown ? proposalMarks(draft.doc, shown.records) : NO_MARKS), [shown, draft.doc]);
+  const notice: ProposalNotice = {
+    proposals,
+    open,
+    onToggle: () => setOpen(!open),
+    drawer: (
+      <ProposalDrawer
+        showId={showId}
+        proposals={proposals}
+        index={index}
+        onIndex={setIndex}
+        unsaved={draft.changes.length > 0}
+        // The save already reads the page again.
+        onApplied={draft.afterUndo}
+        onClose={() => setOpen(false)}
+      />
+    ),
+  };
+  return { notice, marks };
+}
+
 /**
  * The show editor. Every part writes into one draft that the page holds, and the server keeps it
  * (architecture 3.8), so a draft started on one device opens on another. Nothing saves on each
@@ -59,8 +94,9 @@ function useRailTabs(toggleRail: (open: boolean) => void) {
  * From 900 to 1279 px (tablet landscape, HSA-362): two columns, and the right rail is a drawer
  * that a button on the top bar opens. Narrower screens stack them in that order.
  */
-export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData; recent: RecentEvidence[]; kept: unknown; stored: ReactNode }) {
+export function ShowEditor({ show, recent, kept, stored, proposals = [] }: { show: ShowEditData; recent: RecentEvidence[]; kept: unknown; stored: ReactNode; proposals?: ShowProposal[] }) {
   const draft = useShowDraft(show, kept);
+  const proposal = useProposal(show.id, proposals, draft);
   const wanted = useRef<string | null>(null);
   const [focus] = useState(() => ({
     request: (key: string | null) => {
@@ -98,20 +134,19 @@ export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData;
     onDelete: () => setDeletingShow(true),
     buttonRef: showMenuButton,
   };
-  const closeShowCite = () => {
-    setCitingShow(false);
+  // Closed, the cite form and the delete review give the focus back to the Show ⋯ menu.
+  const closing = (close: (open: boolean) => void) => () => {
+    close(false);
     showMenuButton.current?.focus();
   };
-  const closeShowDelete = () => {
-    setDeletingShow(false);
-    showMenuButton.current?.focus();
-  };
+  const closeShowCite = closing(setCitingShow);
+  const closeShowDelete = closing(setDeletingShow);
   // A save reads the show again, so the outside links follow it.
   const panelFacts = useMemo(() => Object.fromEntries(Object.entries(show.panels).map(([key, panel]) => [key, panel.facts])), [show.panels]);
   return (
-    <EditorProvider value={{ doc: draft.doc, showSlug: show.slug, recordings: show.recordings, recordingTypes: show.recordingTypes, linkSystems: show.linkSystems, workPassageRows: show.workPassageRows ?? [], update: draft.update, marks: draft.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, openHistory, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, fail: draft.fail, focus }}>
+    <EditorProvider value={{ doc: draft.doc, showSlug: show.slug, recordings: show.recordings, recordingTypes: show.recordingTypes, linkSystems: show.linkSystems, workPassageRows: show.workPassageRows ?? [], update: draft.update, marks: draft.marks, proposed: proposal.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, openHistory, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, fail: draft.fail, focus }}>
       <div className="show-editor flex flex-col gap-3 split:min-h-0 split:flex-1 split:gap-0">
-        <TopBar show={show} showMenu={showMenu} draft={draft} recent={recent} rail={{ open: railOpen, onToggle: () => toggleRail(!railOpen) }} railButton={railButton} />
+        <TopBar show={show} showMenu={showMenu} draft={draft} recent={recent} rail={{ open: railOpen, onToggle: () => toggleRail(!railOpen) }} railButton={railButton} proposal={proposal.notice} />
         <div className={COLUMNS_CLASS}>
           {/* The 280 or 300 px column has a 96 px label column and a 100 px "how sure", so a value and its how sure share a line. */}
           <div className={`${COLUMN} editor-form-grid split:[--how-sure:6.25rem] split:[--line-label:6rem]`} data-column="facts">

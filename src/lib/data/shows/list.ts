@@ -2,7 +2,7 @@ import { cutPage } from "@/lib/lists/pages";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { orderedShowIds } from "@/lib/data/order";
-import { insideOf, tree } from "@/lib/data/places";
+import { insideOf, showsOfNameWhere, tree } from "@/lib/data/places";
 import { publicHref, type ShowsFilter } from "@/lib/record-links";
 import { shortDate } from "@/lib/data/wording";
 import { parseShowSearch } from "@/lib/shows/search";
@@ -74,6 +74,7 @@ async function filterWhere(filter: ShowsFilter, db: PrismaClient): Promise<Prism
   if (filter.place !== undefined) {
     and.push({ placeId: filter.direct ? filter.place : { in: insideOf((await tree(db)).children, filter.place) } });
   }
+  if (filter.placeName !== undefined) and.push(await showsOfNameWhere(db, filter.placeName));
   if (filter.band !== undefined) and.push({ bandId: filter.band });
   if (filter.work !== undefined) and.push(showsWithWork(filter.work));
   return and.length > 0 ? { AND: and } : {};

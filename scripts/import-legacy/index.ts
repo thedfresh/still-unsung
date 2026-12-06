@@ -20,6 +20,7 @@ import { importSegments } from "./step-segments.ts";
 import { importSlugs } from "./step-slugs.ts";
 import { importInterviews, importShows } from "./step-shows.ts";
 import { importWorks } from "./step-works.ts";
+import { importLyrics } from "./step-lyrics.ts";
 import { findOrderTies } from "../../src/lib/data/shows/show-times.ts";
 import { ruleReport } from "../../src/lib/data/rules/index.ts";
 
@@ -65,6 +66,8 @@ export async function runImport(options: ImportOptions): Promise<{ unaccounted: 
   await importPlaces(ctx);
   // 3. Works, with credits, singers and suites.
   await importWorks(ctx);
+  // HSA-396: the lyric texts from the private file, when it is set.
+  await importLyrics(ctx);
   // 4. Shows, sets, segments, then who sang and played.
   await importShows(ctx);
   const solo = await importSegments(ctx);

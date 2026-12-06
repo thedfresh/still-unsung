@@ -1,23 +1,6 @@
-import type { APIRequestContext } from "@playwright/test";
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
-
-const HEADERS = { Accept: "application/json, text/event-stream", "Content-Type": "application/json" };
-
-let nextId = 1;
-async function rpc(request: APIRequestContext, token: string, method: string, params: object) {
-  return request.post("/api/v1/mcp", {
-    headers: { ...HEADERS, Authorization: `Bearer ${token}` },
-    data: { jsonrpc: "2.0", id: nextId++, method, params },
-  });
-}
-
-async function callTool(request: APIRequestContext, token: string, name: string, args: object) {
-  const res = await rpc(request, token, "tools/call", { name, arguments: args });
-  expect(res.status()).toBe(200);
-  const body = await res.json();
-  return { text: body.result.content[0].text as string, isError: Boolean(body.result.isError) };
-}
+import { callTool, makeAgentToken, rpc } from "../support/mcp-client";
 
 /** Make the private import rules page when the test database has none. Plain SQL, synthetic text. */
 async function ensureImportRulesPage(): Promise<number> {
@@ -38,11 +21,7 @@ test.describe("the MCP endpoint", () => {
     const admin = await seedSignedInUser("ADMIN");
     const agent = await seedSignedInUser("AGENT");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
-    await page.goto("/admin/tokens");
-    await page.getByLabel("Agent user").selectOption({ label: agent.email });
-    await page.getByLabel("Label").fill("rules e2e");
-    await page.getByRole("button", { name: "Make token" }).click();
-    const token = (await page.getByTestId("new-token").textContent())!;
+    const token = await makeAgentToken(page, agent.email, "rules e2e");
     const pageId = await ensureImportRulesPage();
 
     const init = await rpc(request, token, "initialize", {

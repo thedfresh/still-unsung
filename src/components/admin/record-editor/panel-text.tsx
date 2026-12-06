@@ -45,7 +45,8 @@ export function PageTextSection<D extends PanelDraft>({ draft, update }: PanelPr
   );
 }
 
-function NoteCard<D extends PanelDraft>({ row, index, update }: { row: NoteRow; index: number; update: Update<D> }) {
+/** One note of a record, or of a part of a record that has its own notes (a place's name). */
+export function NoteCard<D extends Pick<PanelDraft, "notes">>({ row, index, update }: { row: NoteRow; index: number; update: Update<D> }) {
   const set = (patch: Partial<NoteRow>) => update((d) => ({ ...d, notes: patchRow(d.notes, row.key, patch) }));
   return (
     <li className={CARD}>

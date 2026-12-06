@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { discardPendingPreviewAction } from "@/app/admin/changes/pending/actions";
 import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
 import { PendingApplyForm } from "@/components/admin/pending-apply-form";
+import { PreviewWarnings } from "@/components/admin/preview-warnings";
 import { ReadoutView } from "@/components/admin/readout-view";
 import { Button, Message, TextLink } from "@/components/admin/ui/components";
 import { getPendingPreview, type PendingPreview } from "@/lib/data/changes/pending";
@@ -29,16 +30,7 @@ function Status({ preview }: { preview: PendingPreview }) {
   return (
     <>
       <Message tone="info">This preview is open. It expires at {preview.expiresAt ? utc(preview.expiresAt) : "an unknown time"}. Nothing is saved yet.</Message>
-      {preview.warnings.length > 0 && (
-        <Message tone="error">
-          <p>This preview cannot be applied now:</p>
-          <ul className="list-disc pl-6">
-            {preview.warnings.map((warning) => (
-              <li key={warning}>{warning}</li>
-            ))}
-          </ul>
-        </Message>
-      )}
+      <PreviewWarnings warnings={preview.warnings} noun="preview" />
     </>
   );
 }

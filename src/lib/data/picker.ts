@@ -2,7 +2,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { matchNames, type NameHit, type NameKind } from "@/lib/data/search/names";
 import { sortByName } from "@/lib/order/names";
-import type { EditChoice, EditPassage, EditVersion, EditVersionLyrics } from "@/lib/shows/edit-types";
+import type { EditChoice, EditPassage, EditVersion, EditVersionLyrics, EditWorkPassages } from "@/lib/shows/edit-types";
 import { versionLabel } from "./shows/edit-segments";
 
 export const PICKER_KINDS = ["work", "place", "band", "person", "source"] as const;
@@ -113,11 +113,16 @@ export async function workVersions(workIds: number[], db: PrismaClient = getPris
 /**
  * The passages of a work, for a singer's scope and the passages covered in the opened row (HSA-353,
  * HSA-372): each by its stored label, with its role, in the one name sort. A motif is not a part of
- * the song a singer sings, so it is left out. One query. The caller has already checked the sign-in.
+ * the song a singer sings, so it is not among them; its label comes apart, so a new passage made
+ * in the row does not take it (rule 34, HSA-394). One query. The caller has already checked the sign-in.
  */
-export async function workPassages(workId: number, db: PrismaClient = getPrisma()): Promise<EditPassage[]> {
-  const rows = await db.passage.findMany({ where: { workId, kind: "FIXED" }, select: { id: true, workId: true, label: true, role: true } });
-  return sortByName(rows, (passage) => passage.label);
+export async function workPassages(workId: number, db: PrismaClient = getPrisma()): Promise<EditWorkPassages> {
+  const rows = await db.passage.findMany({ where: { workId }, select: { id: true, workId: true, label: true, role: true, kind: true } });
+  const passages = rows.filter((row) => row.kind === "FIXED").map((row): EditPassage => ({ id: row.id, workId: row.workId, label: row.label, role: row.role }));
+  return {
+    passages: sortByName(passages, (passage) => passage.label),
+    motifs: rows.filter((row) => row.kind === "MOTIF").map((row) => ({ label: row.label, role: row.role })),
+  };
 }
 
 /**

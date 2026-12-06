@@ -4,6 +4,7 @@ import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
 import { ShowEditor } from "@/components/admin/show-editor/show-editor";
 import { ShowReviewView } from "@/components/admin/show-review/show-review";
 import { recentEvidence } from "@/lib/data/changes/admin-save";
+import { openProposalsForShow } from "@/lib/data/changes/pending";
 import { loadDraft } from "@/lib/data/drafts";
 import { getShowEditData } from "@/lib/data/shows/edit";
 import { getShowReview } from "@/lib/data/shows/review";
@@ -28,12 +29,15 @@ async function ShowEditorBody({ params }: { params: PageProps<"/admin/shows/[id]
   if (!review) notFound();
   const recent = await recentEvidence(user.id);
   const kept = await loadDraft(user, { kind: "show", key: recordDraftKey(show.id) });
+  // HSA-232: an agent's open proposals on this show: the top bar's notice and its drawer.
+  const proposals = await openProposalsForShow(show.id);
   return (
     <AdminShell title={`Edit ${show.title}`} wide>
       <ShowEditor
         show={show}
         recent={recent}
         kept={kept}
+        proposals={proposals}
         stored={
           <>
             <p className="text-small">Read-only: the show as stored, in reading order, with where each part came from. Parts marked (private) are for admins only.</p>

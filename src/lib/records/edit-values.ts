@@ -68,6 +68,8 @@ export interface BuiltEdits {
   edits: Edit[];
   /** Plain messages for the form. A non-empty list means: do not save. */
   problems: string[];
+  /** Plain lines for the review step, such as what a change does to records that are not edited. A non-empty list opens the review, even for one edit. */
+  notes?: string[];
 }
 
 /** An empty date, for a form row that starts with no date. */

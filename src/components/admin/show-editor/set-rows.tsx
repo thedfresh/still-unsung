@@ -4,7 +4,8 @@ import { newKey, numberSegments, type DraftSet } from "@/lib/shows/draft";
 import { deletedRuns } from "@/lib/shows/draft-moves";
 import { addBlankRow } from "@/lib/shows/draft-rows";
 import type { Placement } from "@/lib/shows/edit-edits";
-import { useEditor } from "./editor-context";
+import type { ProposedRow } from "@/lib/shows/proposal-marks";
+import { proposedClass, ProposedWord, useEditor } from "./editor-context";
 import { DeletedStrip } from "./row-bars";
 import { useRowTools } from "./row-tools";
 import { SegmentRow, segmentName } from "./segment-row";
@@ -35,15 +36,34 @@ function InsertGap({ setKey, where, label }: { setKey: string; where: Placement;
   );
 }
 
+/** HSA-232: a row an agent's proposal adds, in its place while the proposal drawer is open. Nothing here edits it. */
+function ProposedRowLine({ row }: { row: ProposedRow }) {
+  return (
+    <li className="list-none">
+      <p className={`flex min-h-[34px] items-center gap-2 rounded-card border border-dashed border-proposed bg-paper px-2 ${proposedClass("new")}`}>
+        <ProposedWord kind="new" />
+        <span>{row.label}</span>
+      </p>
+    </li>
+  );
+}
+
 /**
  * The rows of one set, with a "+" before each row and after the last. Deleted rows show as strips
- * in their places (HSA-356).
+ * in their places (HSA-356). The rows an open proposal adds show between them, by sort key.
  */
 export function SetRows({ set }: { set: DraftSet }) {
   const { together } = useRowTools();
+  const { proposed } = useEditor();
   const numbers = numberSegments(set.segments);
   const live = set.segments.filter((s) => !s.removed);
   const strips = deletedRuns(set, together);
+  const offered = [...(proposed.rows.get(set.key) ?? [])];
+  // The proposed rows that sort before a row; the stored sort keys compare in byte order.
+  const offeredBefore = (sortKey: string) => {
+    const at = offered.findIndex((row) => row.sortKey >= sortKey);
+    return offered.splice(0, at === -1 ? offered.length : at);
+  };
   return (
     <ol className="flex flex-col pl-7">
       {set.segments.map((segment) => {
@@ -55,6 +75,7 @@ export function SetRows({ set }: { set: DraftSet }) {
         const at = live.indexOf(segment);
         const name = segmentName(info?.number ?? "", segment.workLabel);
         return [
+          ...offeredBefore(segment.sortKey).map((row) => <ProposedRowLine key={row.key} row={row} />),
           <InsertGap key={`gap-${segment.key}`} setKey={set.key} where={{ kind: "before", key: segment.key }} label={`Insert a row before ${name}`} />,
           <SegmentRow
             key={segment.key}
@@ -65,6 +86,9 @@ export function SetRows({ set }: { set: DraftSet }) {
           />,
         ];
       })}
+      {offered.map((row) => (
+        <ProposedRowLine key={row.key} row={row} />
+      ))}
       {live.length > 0 ? <InsertGap key="gap-end" setKey={set.key} where={{ kind: "end" }} label="Insert a row at the end of the set" /> : null}
     </ol>
   );

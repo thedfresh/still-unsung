@@ -1,48 +1,27 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
-import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createPrismaClient } from "@/lib/db";
 import { resolve } from "@/lib/data/addresses";
 import { listShows } from "@/lib/data/shows/list";
-import { runImport } from "../../scripts/import-legacy/index";
-import { buildLegacyFixture, dropLegacyFixture, LEGACY_SCHEMA } from "../support/legacy-fixture";
-import { TEST_NAME_FIXES } from "../support/name-fixes-fixture";
+import { fixtureImport } from "../support/fixture-import";
 
 // Runs the whole legacy import against a small invented copy of the old database (a schema of
 // the test database) and checks each mapping rule on the result. No production data.
-const prisma = createPrismaClient(process.env.DATABASE_URL ?? "");
-const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
-const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const run = fixtureImport();
+const prisma = run.prisma;
 let outputDir = "";
 let unaccounted = -1;
 let unmatchedFixes = -1;
 
-const settings = {
-  zotero: { legacySetlistList: "TESTKEY1", gdsets: "TESTKEY2", whitegum: "TESTKEY3" },
-  curatorEmail: "curator@example.test",
-  agentEmail: "agent@example.test",
-  nameFixes: TEST_NAME_FIXES,
-  importRules: "Invented import rules for the test.",
-};
-
 beforeAll(async () => {
-  await client.connect();
-  await buildLegacyFixture(client);
-  outputDir = await mkdtemp(path.join(tmpdir(), "import-legacy-"));
-  const result = await runImport({ legacyPool: pool, legacySchema: LEGACY_SCHEMA, db: prisma, settings, outputDir });
+  // No IMPORT_LYRICS_FILE: the lyrics step makes nothing (HSA-396).
+  const result = await run.run({ importRules: "Invented import rules for the test." });
+  outputDir = run.outputDir();
   unaccounted = result.unaccounted;
   unmatchedFixes = result.unmatchedFixes;
 }, 60_000);
 
-afterAll(async () => {
-  await dropLegacyFixture(client);
-  await client.end();
-  await pool.end();
-  await prisma.$disconnect();
-  await rm(outputDir, { recursive: true, force: true });
-});
+afterAll(() => run.end());
 
 const byLegacy = <T extends { legacyId: string | null }>(rows: T[], id: string): T => {
   const row = rows.find((r) => r.legacyId === id);
@@ -78,6 +57,17 @@ describe("legacy import: accounting", () => {
     const report = await readFile(path.join(outputDir, "report.md"), "utf8");
     expect(report).toContain("created, from IMPORT_RULES_FILE");
     expect(report).not.toContain("Invented import rules");
+  });
+});
+
+describe("legacy import: lyric texts", () => {
+  it("makes no passage, version or place when IMPORT_LYRICS_FILE is not set, and says so (HSA-396)", async () => {
+    expect(await prisma.passage.count()).toBe(0);
+    expect(await prisma.version.count()).toBe(0);
+    expect(await prisma.versionPassage.count()).toBe(0);
+    expect(await prisma.work.count({ where: { legacyId: { startsWith: "lyrics-file:" } } })).toBe(0);
+    const report = await readFile(path.join(outputDir, "report.md"), "utf8");
+    expect(report).toContain("Nothing imported: IMPORT_LYRICS_FILE is not set.");
   });
 });
 

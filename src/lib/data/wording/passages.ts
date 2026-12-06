@@ -66,9 +66,13 @@ export const labelClashWords = (label: string): string => `${label} is still the
 export const passageLabelClashWords = (label: string): string =>
   `Two passages of one work both have the label "${label}". Give one of them another label.`;
 
-/** Save rule 13's refusal: a rendition's "which time" is an entry of another passage than the rendition's own (HSA-372). */
-export const renditionTimeWords = (renditionId: number, segmentId: number): string =>
-  `Rendition ${renditionId} of segment ${segmentId} names a time of another passage than its own. Choose a time of the rendition's passage, or clear it.`;
+/**
+ * Save rule 13's refusal: a rendition's "which time" is an entry of another passage than the
+ * rendition's own (HSA-372). It names the row by its row line (`rowLine`: the show date, the band,
+ * the set and the row) and the passage by its label, never by record IDs (HSA-394).
+ */
+export const renditionTimeWords = (row: string, passage: string): string =>
+  `A rendition of "${passage}" on ${row} names a time of another passage. Choose a time of "${passage}", or clear it.`;
 
 /** How a row uses a passage, as the lyric page's "Where it is used" names it, by the type of the linking record (HSA-370). */
 export const PASSAGE_USE_LABELS: ReadonlyArray<readonly [string, string]> = [

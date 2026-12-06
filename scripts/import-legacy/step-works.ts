@@ -201,17 +201,27 @@ const KNOWN_ARRANGERS = new Map([
 /** The name forms (normalized) that always mean the seeded Robert Hunter in a credit. */
 const HUNTER_FORMS = new Set(["robert hunter", "hunter", "bob hunter", "robert c hunter", "robert c. hunter"]);
 
-/** A person for a name in credit text: an existing one with that name, or a new one. */
-export async function personForName(ctx: Ctx, written: string, legacyId: string): Promise<number> {
+/**
+ * The person the archive already has for a written name, or undefined. The one match by name:
+ * another spelling from the reviewed list first, then Robert Hunter's name forms, then the name.
+ */
+export function knownPerson(ctx: Ctx, written: string, legacyId: string): { personId: number | undefined; name: string; ambiguous: boolean } {
   // Another spelling of a person the archive has (reviewed list): use that person's name.
   const same = ctx.settings.nameFixes.samePerson.get(normalizeName(written));
   if (same !== undefined) ctx.line("Credit names that are another spelling of a person (reviewed list)", `${legacyId}: "${written}" is "${same}"`);
   const name = same ?? written;
   const normalized = normalizeName(name);
   // Robert Hunter's usual name forms are the seeded person, never a new one.
-  if (HUNTER_FORMS.has(normalized)) return ctx.fixedPerson.hunter;
-  const found = ctx.personByName.get(normalized);
+  if (HUNTER_FORMS.has(normalized)) return { personId: ctx.fixedPerson.hunter, name, ambiguous: false };
+  return { personId: ctx.personByName.get(normalized), name, ambiguous: ctx.ambiguousNames.has(normalized) };
+}
+
+/** A person for a name in credit text: an existing one with that name, or a new one. */
+export async function personForName(ctx: Ctx, written: string, legacyId: string): Promise<number> {
+  const { personId: found, name, ambiguous } = knownPerson(ctx, written, legacyId);
+  if (ambiguous) ctx.line("Credit names that more than one person holds (first match used)", `${legacyId}: "${name}"`);
   if (found !== undefined) return found;
+  const normalized = normalizeName(name);
   const [entity] = await ctx.db.entity.createManyAndReturn({ data: [{ kind: "PERSON" }], select: { id: true } });
   await ctx.db.person.create({
     data: { id: entity.id, key: uniqueKey(ctx, slugify(name)), name, legacyId },

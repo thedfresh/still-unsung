@@ -4,6 +4,7 @@ import { AppError } from "@/lib/errors";
 import type { Tx } from "@/lib/data/changes/rows";
 import type { RawEdit } from "@/lib/data/compound/delete";
 import { promoteVariants, promoteVariantsEdits, relabelEdits, renditionToVariantEdits, type PromoteInput, type Promotion } from "@/lib/data/compound/lyrics";
+import { switchPlaceNameEdits } from "@/lib/data/compound/place-names";
 import { joinSetsEdits, moveSegmentEdits, splitSetEdits } from "@/lib/data/compound/moves";
 
 /**
@@ -27,6 +28,7 @@ export const actionSchema = z.discriminatedUnion("action", [
     .strict(),
   z.object({ action: z.literal("split_set"), setId: id, beforeSegmentId: id }).strict(),
   z.object({ action: z.literal("join_sets"), setId: id }).strict(),
+  z.object({ action: z.literal("switch_place_name"), showIds: z.array(id).min(1).max(500), placeNameId: id }).strict(),
   z.object({ action: z.literal("relabel_passages"), workId: id }).strict(),
   z
     .object({
@@ -72,6 +74,8 @@ export async function buildAction(tx: Tx, action: CompoundAction): Promise<RawEd
       return splitSetEdits(tx, action.setId, action.beforeSegmentId);
     case "join_sets":
       return joinSetsEdits(tx, action.setId);
+    case "switch_place_name":
+      return switchPlaceNameEdits(tx, action.showIds, action.placeNameId);
     case "relabel_passages":
       return relabelEdits(tx, action.workId);
     case "promote_variants":

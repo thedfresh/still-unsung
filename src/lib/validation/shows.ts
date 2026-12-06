@@ -16,6 +16,8 @@ export const showListParamsSchema = z.object({
   direct: z.enum(["1"]).optional().catch(undefined),
   band: idSchema.optional().catch(undefined),
   work: idSchema.optional().catch(undefined),
+  /** With `place`: only the shows that carry this name of the place (HSA-245). */
+  placeName: idSchema.optional().catch(undefined),
   /** The change that deleted a show (HSA-393): the list says what went, with an Undo link. */
   deleted: idSchema.optional().catch(undefined),
 });

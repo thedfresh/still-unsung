@@ -107,6 +107,14 @@ segment) through the shared save, as an admin user it makes (`legacy-import@impo
 refused action stops the run. The npm script registers `scripts/import-legacy/register-alias.mjs`,
 so plain Node can load the save.
 
+`IMPORT_LYRICS_FILE` is optional. It names a private JSON file with lyric texts: books, and for
+each work its passages and its book versions with their places. The file must be outside this
+repository. Its format and checks are in `scripts/import-legacy/lyrics-file.ts`. Right after the
+works, the import makes a source for each book, and the passages, versions and places
+(`step-lyrics.ts`). A work is an old work by its legacy ID (`songs:123`) or a new one. A bad file,
+an unknown work or person, or a place that names no passage stops the run. When the setting is
+not set, the step makes nothing and the report says so.
+
 The import runs `ANALYZE` as its last database step, so the planner has fresh statistics. When you
 restore a database dump by hand instead (a copy of staging or prod), run `ANALYZE` after the restore.
 

@@ -11,7 +11,8 @@ const TARGETS: Array<[string, string]> = [
   ["contributor", "Contributor"],
 ];
 
-function CitationCard<D extends PanelDraft>({ row, index, update, aspects }: { row: CitationRow; index: number; update: Update<D>; aspects: Array<[string, string]> }) {
+/** One citation of a record, or of a part of a record that has its own citations (a place's name). */
+export function CitationCard<D extends Pick<PanelDraft, "citations">>({ row, index, update, aspects }: { row: CitationRow; index: number; update: Update<D>; aspects: Array<[string, string]> }) {
   const set = (patch: Partial<CitationRow>) => update((d) => ({ ...d, citations: patchRow(d.citations, row.key, patch) }));
   return (
     <li className={CARD}>

@@ -7,7 +7,7 @@ import { addBlankRow } from "@/lib/shows/draft-rows";
 import { addSet, patchSet } from "@/lib/shows/draft-ops";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { liveSets, restoreSet, setRowKeys } from "@/lib/shows/draft-moves";
-import { BUTTON, FIELD, INPUT, markClass, MarkWord, PRIMARY, SECTION_CARD, useEditor } from "./editor-context";
+import { BUTTON, FIELD, INPUT, markClass, MarkWord, PRIMARY, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
 import { Cite, RecordCite } from "./cite";
 import { SetLineup } from "./lineup-section";
 import { RecordFooter } from "./record-footer";
@@ -98,21 +98,23 @@ function useSetMenuTargets() {
  * set's cite form under the line.
  */
 function SetHeader({ set, index }: { set: DraftSet; index: number }) {
-  const { doc, update, marks, setTypes, incompleteReasons, openHistory } = useEditor();
+  const { doc, update, marks, proposed, setTypes, incompleteReasons, openHistory } = useEditor();
   const { citing, menuButton, openCite, closeCite } = useSetMenuTargets();
   const mark = marks.get(set.key);
+  const offer = proposed.marks.get(set.key);
   const typeName = setTypes.find((t) => t.id === set.setTypeId)?.label ?? "";
   const rows = setRowKeys(doc, set.key).length;
   const n = index + 1;
   const stored = doc.panels[set.key];
   const openChanges = () => openHistory(stored ? { id: stored.entityId, name: `set ${n}` } : null);
   return (
-    <div className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-1`}>
+    <div className={`${SECTION_CARD} ${markClass(mark)} ${proposedClass(offer, mark)} flex flex-col gap-1`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 id={`set-${set.key}-title`} className="text-base font-semibold">
           Set {n}: {typeName}
         </h3>
         <MarkWord kind={mark} />
+        <ProposedWord kind={offer} />
         <p className="text-small text-muted">
           {rows} {rows === 1 ? "row" : "rows"}
         </p>
