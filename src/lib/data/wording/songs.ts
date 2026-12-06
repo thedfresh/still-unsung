@@ -182,3 +182,12 @@ export function playSummaryLines(facts: PlaySummaryFacts, { dates: withDates = t
 function aHeard(word: string): string {
   return `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
 }
+
+/**
+ * The "Kind" fact of a work page (HSA-391): left out for a plain song, where "Kind: song" says
+ * nothing; kept for a poem, a suite, an instrumental and any other kind, and for a working title.
+ */
+export function songKindFacts(kind: string, workingTitle: boolean): [string, string][] {
+  if (kind.trim().toLowerCase() === "song" && !workingTitle) return [];
+  return [["Kind", kind + (workingTitle ? " (a working title)" : "")]];
+}
