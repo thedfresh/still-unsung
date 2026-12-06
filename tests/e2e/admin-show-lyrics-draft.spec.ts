@@ -110,4 +110,27 @@ test.describe("one draft for a show and the lyric page opened from its row (HSA-
       expect(context.pages()).toHaveLength(1);
     }
   });
+
+  test("a keep that fails leaves the page on the show, and the editor says the draft was not kept", async ({ page }) => {
+    const seeded = await seedSong();
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    await page.getByRole("button", { name: `Details of ${seeded.row}` }).click();
+    // Every Server Action call fails, as when the network drops (the pattern of admin-drafts.spec.ts).
+    let refused = 0;
+    await page.route(`**/admin/shows/${seeded.showId}*`, (route) => {
+      if (!route.request().headers()["next-action"]) return route.continue();
+      refused += 1;
+      return route.abort();
+    });
+    await page.getByRole("region", { name: "The show", exact: true }).getByRole("checkbox", { name: /^Public/ }).uncheck();
+    await expect(page.getByText("Your draft could not be kept on the server.")).toBeVisible();
+
+    // The link asks the server to keep the draft again; the answer is no, so the page stays.
+    const before = refused;
+    await page.getByRole("link", { name: `Lyrics of ${seeded.title}` }).click();
+    await expect.poll(() => refused).toBeGreaterThan(before);
+    await expect(page.getByText("Your draft could not be kept on the server.")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/admin/shows/${seeded.showId}`));
+    expect(page.url()).not.toContain("/lyrics");
+  });
 });
