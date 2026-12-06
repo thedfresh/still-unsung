@@ -1,9 +1,10 @@
 import type { PublicBandPage, PublicPersonPage } from "@/lib/data/public/band-types";
 import type { PublicPlacePage } from "@/lib/data/public/place-types";
-import type { PublicShow } from "@/lib/data/public/show-types";
+import type { PublicSet, PublicShow } from "@/lib/data/public/show-types";
 import type { PublicWorkPage } from "@/lib/data/public/work-types";
 import { creditedNames, publicDate } from "@/lib/data/wording";
 import { showTitle } from "@/lib/data/labels";
+import { publicHref } from "@/lib/record-links";
 import { LICENSE_URL } from "@/lib/site-config";
 
 /**
@@ -15,22 +16,75 @@ export function jsonLdText(value: unknown): string {
 }
 
 /**
- * The `MusicEvent` of a show. It carries only what the page shows. An unknown value has no
- * property, and a date that is not confirmed gives no `startDate` (the page says it in words).
+ * A source as a `CreativeWork`: its title only. A source has no public page yet, so it has no
+ * `url`. The one builder for a source, wherever a page lists one.
  */
-export function showJsonLd(show: PublicShow): Record<string, unknown> {
+export function sourceJsonLd(source: { title: string }): Record<string, unknown> {
+  return { "@type": "CreativeWork", name: source.title };
+}
+
+/**
+ * The `MusicEvent` of a show. It carries only what the page shows. An unknown value has no
+ * property. A date that is not confirmed gives no `startDate` (the page says it in words); a
+ * partial date stays partial ("1980-11"). A place that is not confirmed gives no `location`.
+ * `sources` are the titles of the public sources the page names: the `citation` list.
+ */
+export function showJsonLd(show: PublicShow, url: string, sources: readonly string[] = []): Record<string, unknown> {
   const performer = show.band?.name ?? "Robert Hunter";
   const startDate = publicDate(show.date).iso;
+  const placeUrl = publicHref("Place", show.placeSlug);
+  const origin = new URL(url).origin;
   return {
     "@context": "https://schema.org",
     "@type": "MusicEvent",
     name: `${showTitle(show)}, ${publicDate(show.date).text}`,
+    url,
     ...(startDate ? { startDate } : {}),
-    ...(show.placeName ? { location: { "@type": "Place", name: show.placeName } } : {}),
+    ...(show.placeName && show.placeCertainty === "CONFIRMED"
+      ? { location: { "@type": "Place", name: show.placeName, ...(placeUrl ? { url: `${origin}${placeUrl}` } : {}) } }
+      : {}),
     // Hunter himself is a person; every other band is a group.
     performer: { "@type": !show.band || show.band.slug === "robert-hunter" ? "Person" : "MusicGroup", name: performer },
+    ...(sources.length > 0 ? { citation: sources.map((title) => sourceJsonLd({ title })) } : {}),
     license: LICENSE_URL,
     dateModified: show.updatedAt.toISOString().slice(0, 10),
+  };
+}
+
+/**
+ * The setlist of a show as one `ItemList` per set (SEO rules, type table: "a set is an ItemList
+ * of performances"). An entry is a counted play (the counting module's mark) of a public work
+ * whose identity is confirmed: a fragment, a talk, a hidden title or a "probable" song is left
+ * out, never claimed. Each entry names the work, with its song page when it has one. A set with
+ * no entry gives no list.
+ */
+export function setlistJsonLd(sets: readonly PublicSet[], origin: string): Record<string, unknown>[] {
+  return sets.flatMap((set) => {
+    const plays = set.segments.filter((s) => s.counting === "played" && s.workTitle !== null && !s.workIsHidden && s.workCertainty === "CONFIRMED");
+    if (plays.length === 0) return [];
+    return [
+      {
+        "@context": "https://schema.org",
+        "@type": "ItemList",
+        name: set.label,
+        itemListElement: plays.map((s, i) => {
+          const path = publicHref("Work", s.workSlug);
+          return { "@type": "ListItem", position: i + 1, item: { "@type": "MusicComposition", name: s.workTitle, ...(path ? { url: `${origin}${path}` } : {}) } };
+        }),
+      },
+    ];
+  });
+}
+
+/** The song list's page of songs as an `ItemList`: each title as the list shows it, with its song page. */
+export function songListJsonLd(rows: readonly { title: string; slug: string | null }[], origin: string, firstPosition = 1): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    itemListElement: rows.map((row, i) => {
+      const path = publicHref("Work", row.slug);
+      return { "@type": "ListItem", position: firstPosition + i, name: row.title, ...(path ? { url: `${origin}${path}` } : {}) };
+    }),
   };
 }
 

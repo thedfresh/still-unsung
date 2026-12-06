@@ -5,6 +5,7 @@ import { RecordPage, SideBySide, recordMetadata, recordRoute } from "@/component
 import { BillSection } from "@/components/ui/record/bill-section";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicBandPage } from "@/lib/data/public/band";
+import type { PublicBandPage } from "@/lib/data/public/band-types";
 import { bandSummary, publicDate } from "@/lib/data/wording";
 import { bandJsonLd } from "@/lib/json-ld";
 import { listPage } from "@/lib/lists/query";
@@ -16,8 +17,21 @@ async function readBand({ params, searchParams }: Props) {
   return getPublicBandPage((await params).slug, await listPage(searchParams));
 }
 
+/** The page's summary: under the header, and the description of its metadata. */
+function summaryOf(band: PublicBandPage): string {
+  return bandSummary({
+    name: band.name,
+    isHunterBand: band.isHunterBand,
+    members: band.memberCount,
+    totalShows: band.totalShows,
+    first: band.first ? publicDate(band.first.date).text : null,
+    last: band.last ? publicDate(band.last.date).text : null,
+  });
+}
+
 export async function generateMetadata(props: Props) {
-  return recordMetadata("Band", await readBand(props));
+  const band = await readBand(props);
+  return recordMetadata("Band", band && { name: band.name, slug: band.slug, summary: summaryOf(band) });
 }
 
 /**
@@ -28,14 +42,7 @@ export async function generateMetadata(props: Props) {
 async function BandPage(props: Props) {
   const band = await readBand(props);
   if (!band) notFound();
-  const summary = bandSummary({
-    name: band.name,
-    isHunterBand: band.isHunterBand,
-    members: band.memberCount,
-    totalShows: band.totalShows,
-    first: band.first ? publicDate(band.first.date).text : null,
-    last: band.last ? publicDate(band.last.date).text : null,
-  });
+  const summary = summaryOf(band);
   return (
     <RecordPage
       kind="Band"

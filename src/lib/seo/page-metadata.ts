@@ -1,0 +1,37 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { SITE_NAME } from "@/lib/site-config";
+import { siteOriginFromHeaders } from "@/lib/site-url";
+
+/** What a public page says about itself to search engines and to a shared link. */
+export interface PageFacts {
+  /** The whole `<title>`: "Songs – StillUnsung". */
+  title: string;
+  description: string;
+  /** The canonical path of the page: "/songs", "/shows/1980-11-14-test". */
+  path: string;
+  /** False for a page that search engines must not index (a filtered list, a month list). It still follows the links. */
+  index?: boolean;
+}
+
+/**
+ * The metadata of a public page (SEO rules, "Changes for HSA-39", item 5): the title, the
+ * description, the canonical link and the Open Graph card, each built from the one site origin.
+ * A page that is not indexed says `noindex, follow`. Pure: the origin is given.
+ */
+export function metadataFor(origin: string, page: PageFacts): Metadata {
+  const url = `${origin}${page.path}`;
+  return {
+    title: page.title,
+    description: page.description,
+    alternates: { canonical: url },
+    openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US", url, title: page.title, description: page.description },
+    twitter: { card: "summary", title: page.title, description: page.description },
+    ...(page.index === false ? { robots: { index: false, follow: true } } : {}),
+  };
+}
+
+/** `metadataFor` on the site origin of this request (`siteOriginFromHeaders`). */
+export async function pageMetadata(page: PageFacts): Promise<Metadata> {
+  return metadataFor(siteOriginFromHeaders(await headers()), page);
+}

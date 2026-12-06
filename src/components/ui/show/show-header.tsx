@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { BandHero } from "@/components/ui/band-hero";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { EditLink } from "@/components/ui/edit-link";
 import { VenueLine } from "@/components/ui/list/venue-line";
 import { PillList } from "@/components/ui/pill";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicShow, PublicShowLink } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
-import type { ShowView } from "@/lib/shows/show-views";
+import { showCrumbs, type ShowView } from "@/lib/shows/show-views";
 import { headingDate, hunterAbsentNote, hunterPartNote, publicDate, showBillLine, showFacts, showTypeNote } from "@/lib/data/wording";
 import { ViewSwitch } from "./view-switch";
 
@@ -37,7 +38,8 @@ function Neighbours({ prev, next }: { prev: PublicShowLink | null; next: PublicS
 
 /**
  * The header of the show page (round 3): the band hero at full width. It holds the band and the
- * show type when it is not the usual one, previous and next, the ISO date in the heading serif
+ * show type when it is not the usual one, previous and next, the breadcrumb (`showCrumbs`, HSA-397),
+ * the ISO date in the heading serif
  * with the date in words under it, the venue line, the bill and event line, the facts as pills
  * (the count of songs, "Setlist incomplete: …"; never "Complete setlist") and the view tabs. Every
  * phrase comes from the wording module; the venue line is `VenueLine`.
@@ -67,6 +69,7 @@ export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev:
       }
       heading={
         <div className="flex flex-col">
+          <Breadcrumbs steps={showCrumbs(show.date.dateYear)} current={heading} className="mb-2" tinted />
           <h1 className="font-display text-hero-phone font-semibold tracking-tight text-ink tabular-nums sm:text-hero">
             {date.iso ? <time dateTime={date.iso}>{heading}</time> : heading}
           </h1>

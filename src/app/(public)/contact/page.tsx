@@ -1,17 +1,12 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { bandThemeClass } from "@/lib/band-theme";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME, contactEmail } from "@/lib/site-config";
-import { siteOriginFromHeaders } from "@/lib/site-url";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return {
-    title: `Contact – ${SITE_NAME}`,
-    description: `How to write to the people who run ${SITE_NAME}.`,
-    alternates: { canonical: `${siteOriginFromHeaders(await headers())}/contact` },
-  };
+  return pageMetadata({ title: `Contact – ${SITE_NAME}`, description: `How to write to the people who run ${SITE_NAME}.`, path: "/contact" });
 }
 
 /** Contact (A6.5): one email address, read from the setting `CONTACT_EMAIL`. */

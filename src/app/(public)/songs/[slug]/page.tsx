@@ -8,7 +8,7 @@ import { CreditsLine, Releases, SongFacts, SuiteParts, Versions } from "@/compon
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicWorkPage } from "@/lib/data/public/work";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
-import { songSummary } from "@/lib/data/wording";
+import { songLead, songSummary } from "@/lib/data/wording";
 import { workJsonLd } from "@/lib/json-ld";
 import { parseQuery } from "@/lib/lists/query";
 import { songPageParamsSchema } from "@/lib/validation/song-list";
@@ -18,7 +18,7 @@ type Props = PageProps<"/songs/[slug]">;
 /** Every page of the performances list carries a canonical link to the plain address. */
 export async function generateMetadata({ params }: Props) {
   const work = await getPublicWorkPage((await params).slug);
-  return recordMetadata("Work", work && { name: work.title, slug: work.slug });
+  return recordMetadata("Work", work && { name: work.title, slug: work.slug, summary: songLead(work) });
 }
 
 /**

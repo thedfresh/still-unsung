@@ -3,15 +3,16 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 import { GuidePage } from "@/components/ui/guide-page";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { LICENSE_TEXT, LICENSE_URL, SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return {
+  return pageMetadata({
     title: `Credits and rights – ${SITE_NAME}`,
     description: `Who made ${SITE_NAME}, how you may reuse it, how to cite it and how to ask for removal.`,
-    alternates: { canonical: `${siteOriginFromHeaders(await headers())}/credits` },
-  };
+    path: "/credits",
+  });
 }
 
 const LINK = "underline hover:text-gold-darker";

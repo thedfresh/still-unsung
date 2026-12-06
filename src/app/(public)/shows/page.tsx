@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BandChips } from "@/components/ui/show/band-chips";
@@ -9,8 +8,8 @@ import { bandThemeClass } from "@/lib/band-theme";
 import { listPublicShowIndex, listPublicShows } from "@/lib/data/public/show-list";
 import { periodPath, yearPeriod } from "@/lib/shows/period";
 import { hasListFilter } from "@/lib/shows/show-list";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
-import { siteOriginFromHeaders } from "@/lib/site-url";
 import { parseShowListQuery } from "@/lib/validation/show-list";
 
 /**
@@ -23,12 +22,12 @@ import { parseShowListQuery } from "@/lib/validation/show-list";
 export async function generateMetadata({ searchParams }: PageProps<"/shows">): Promise<Metadata> {
   const query = parseShowListQuery(await searchParams);
   const plain = !hasListFilter(query) && query.band.length === 0 && query.page === 1;
-  return {
+  return pageMetadata({
     title: `Shows – ${SITE_NAME}`,
     description: "Every year with a show in the archive, and how many shows it holds. Choose a year to see its setlists.",
-    alternates: { canonical: `${siteOriginFromHeaders(await headers())}/shows` },
-    ...(plain ? {} : { robots: { index: false, follow: true } }),
-  };
+    path: "/shows",
+    index: plain,
+  });
 }
 
 /** The years and the chips. It reads at request time: it reads the query string, and the build has no database. */

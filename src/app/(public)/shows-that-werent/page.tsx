@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -8,15 +7,15 @@ import { ShowCard } from "@/components/ui/show/show-card";
 import { LINK } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
 import { listShowsThatWereNot } from "@/lib/data/public/show-werent";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
-import { siteOriginFromHeaders } from "@/lib/site-url";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return {
+  return pageMetadata({
     title: `Shows that weren't – ${SITE_NAME}`,
     description: "Shows that were listed somewhere but did not happen as Robert Hunter shows: canceled, spurious, or Hunter did not perform.",
-    alternates: { canonical: `${siteOriginFromHeaders(await headers())}/shows-that-werent` },
-  };
+    path: "/shows-that-werent",
+  });
 }
 
 /** The list reads at request time: the build has no database. */

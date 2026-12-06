@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { Suspense } from "react";
 import { PersonListForm, PersonListView } from "@/components/ui/person/person-list-view";
 import { listPublicPeople } from "@/lib/data/public/person-list";
@@ -7,8 +6,8 @@ import { bandThemeClass } from "@/lib/band-theme";
 import { isPlainList } from "@/lib/lists/address";
 import { parseQuery } from "@/lib/lists/query";
 import { PEOPLE_LIST } from "@/lib/people/person-list";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
-import { siteOriginFromHeaders } from "@/lib/site-url";
 import { personListParamsSchema } from "@/lib/validation/people-list";
 
 /**
@@ -17,12 +16,12 @@ import { personListParamsSchema } from "@/lib/validation/people-list";
  */
 export async function generateMetadata({ searchParams }: PageProps<"/people">): Promise<Metadata> {
   const query = parseQuery(personListParamsSchema, await searchParams);
-  return {
+  return pageMetadata({
     title: `People – ${SITE_NAME}`,
     description: "The musicians and other people in the archive, with their instruments, their bands and the number of shows.",
-    alternates: { canonical: `${siteOriginFromHeaders(await headers())}/people` },
-    ...(isPlainList(PEOPLE_LIST, query) ? {} : { robots: { index: false, follow: true } }),
-  };
+    path: "/people",
+    index: isPlainList(PEOPLE_LIST, query),
+  });
 }
 
 /** The list reads at request time: it reads the query string, and the build has no database. */

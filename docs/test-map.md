@@ -756,6 +756,17 @@ keeps where a version's words are taken from. These rows are the rules the page 
 | 4.5-z5 | The page's flow and the agent's `promote_variants` with the same choices build the same edits, leave the same records, and refuse in the same words. | `tests/db/editor-mcp-sync.test.ts` → "a promotion: …" | db |
 | 4.5-z6 | In the browser: tick three variants (the bar's counts), the new version with its marks and a hand edit, the review with one partial row moved with its rendition, the save, the rows after a reload, one Undo; opened from a show, the save goes back to the show and leaves its draft unsaved; no accessibility violations. | `tests/e2e/admin-lyrics-promote.spec.ts` | e2e |
 
+## 4.6 SEO (HSA-397)
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 4.6-a | A public page's metadata has the title, the description, the canonical link and the Open Graph card from the one site origin; a page that is not indexed says `noindex, follow`. | `src/lib/seo/page-metadata.test.ts` | unit |
+| 4.6-b | Each JSON-LD builder (show, setlist, song list, work, place, band, person, source, breadcrumb) leaves out an unknown or uncertain value, never writes it as false, and keeps a partial date partial. | `src/lib/json-ld.test.ts` | unit |
+| 4.6-c | With JavaScript off, a show, a song and a year page carry their heading, a fact, the canonical link and the JSON-LD in the HTML; a plain request gets them too. | `tests/e2e/seo.spec.ts` → "with JavaScript off, a show, a song and a year page carry their content, canonical link and JSON-LD in the HTML" | e2e |
+| 4.6-d | A missing record is a real 404; a renamed slug is one real 301 to the new address. | `tests/e2e/seo.spec.ts` → "a missing record is a real 404, and a renamed slug answers one real 301 to the new address" | e2e |
+| 4.6-e | The JSON-LD of a show and a song page matches the visible page: the date, the place, the setlist, the sources, the breadcrumb, the song's name and credits; no private value and no lyric text. | `tests/e2e/seo.spec.ts` → "the JSON-LD of a show and a song page matches what the page shows" | e2e |
+| 4.6-f | A month list is `noindex, follow`; the admin and the API send `X-Robots-Tag: noindex`; a show's Complete and Sources views carry the canonical link to the Show view; pages carry an Open Graph card. | `tests/e2e/seo.spec.ts` → "a month list and the admin are not indexed; …" | e2e |
+
 ## Browser smoke set
 
 Each page type loads once in a real browser. Most of these tests also run the accessibility scan

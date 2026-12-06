@@ -8,6 +8,7 @@ import { CiteBlock, WrittenAbout } from "@/components/ui/show/show-foot";
 import type { PublicMention, PublicWrittenAbout } from "@/lib/data/public/show-types";
 import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
 import { publicHref } from "@/lib/record-links";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 import { OutsideLinks, type OutsideLink } from "./outside-links";
@@ -115,14 +116,15 @@ export async function RecordPage({
 }
 
 /**
- * The metadata of a record page: the title, and a canonical link to the plain address, so every
- * page of its long list points to the first.
+ * The metadata of a record page (`pageMetadata`): the title, the page's summary as the
+ * description, the Open Graph card, and a canonical link to the plain address, so every page of
+ * its long list points to the first.
  */
-export async function recordMetadata(kind: RecordKind, record: { name: string; slug: string } | null): Promise<Metadata> {
+export async function recordMetadata(kind: RecordKind, record: { name: string; slug: string; summary: string } | null): Promise<Metadata> {
   const { list, noun } = RECORD_KINDS[kind];
-  if (!record) return { title: `${noun} not found` };
-  const canonical = `${siteOriginFromHeaders(await headers())}${publicHref(kind, record.slug)}`;
-  return { title: `${record.name} – ${list.name.toLowerCase()} – ${SITE_NAME}`, alternates: { canonical } };
+  const path = record && publicHref(kind, record.slug);
+  if (!record || !path) return { title: `${noun} not found` };
+  return pageMetadata({ title: `${record.name} – ${list.name.toLowerCase()} – ${SITE_NAME}`, description: record.summary, path });
 }
 
 /** Two sections side by side on wide screens: the facts and a short list next to them. */

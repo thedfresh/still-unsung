@@ -5,6 +5,7 @@ import { RecordNotes } from "@/components/ui/record-notes";
 import { RecordPage, recordMetadata, recordRoute } from "@/components/ui/record/record-page";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicPlacePage } from "@/lib/data/public/place";
+import type { PublicPlacePage } from "@/lib/data/public/place-types";
 import { kindText, placeSummary, publicDate } from "@/lib/data/wording";
 import { placeJsonLd } from "@/lib/json-ld";
 import { listPage } from "@/lib/lists/query";
@@ -17,8 +18,22 @@ async function readPlace({ params, searchParams }: Props) {
   return getPublicPlacePage((await params).slug, await listPage(searchParams));
 }
 
+/** The page's summary: under the header, and the description of its metadata. */
+function summaryOf(place: PublicPlacePage): string {
+  return placeSummary({
+    name: place.name,
+    kind: place.kind,
+    isVenue: place.isVenue,
+    parent: place.chain.at(-1)?.name ?? null,
+    totalShows: place.totalShows,
+    first: place.first ? publicDate(place.first.date).text : null,
+    last: place.last ? publicDate(place.last.date).text : null,
+  });
+}
+
 export async function generateMetadata(props: Props) {
-  return recordMetadata("Place", await readPlace(props));
+  const place = await readPlace(props);
+  return recordMetadata("Place", place && { name: place.name, slug: place.slug, summary: summaryOf(place) });
 }
 
 /**
@@ -30,15 +45,7 @@ export async function generateMetadata(props: Props) {
 async function PlacePage(props: Props) {
   const place = await readPlace(props);
   if (!place) notFound();
-  const summary = placeSummary({
-    name: place.name,
-    kind: place.kind,
-    isVenue: place.isVenue,
-    parent: place.chain.at(-1)?.name ?? null,
-    totalShows: place.totalShows,
-    first: place.first ? publicDate(place.first.date).text : null,
-    last: place.last ? publicDate(place.last.date).text : null,
-  });
+  const summary = summaryOf(place);
   return (
     <RecordPage
       kind="Place"

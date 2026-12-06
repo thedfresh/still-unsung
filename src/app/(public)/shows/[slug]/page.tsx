@@ -13,14 +13,17 @@ import { getAdjacentPublicShows, getPublicShow } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
 import { buildShowSources, withSourceMarks } from "@/lib/shows/sources";
-import { jsonLdText, showJsonLd } from "@/lib/json-ld";
+import { breadcrumbJsonLd, jsonLdText, setlistJsonLd, showJsonLd } from "@/lib/json-ld";
 import { bandThemeClass } from "@/lib/band-theme";
-import { publicDate, showSummary } from "@/lib/data/wording";
+import type { PublicShow } from "@/lib/data/public/show-types";
+import { headingDate, publicDate, showSummary } from "@/lib/data/wording";
 import { showTitle } from "@/lib/data/labels";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { buildDetailsRows } from "@/lib/shows/details";
 import { buildShowSetlist } from "@/lib/shows/setlist";
 import { buildShowStats } from "@/lib/shows/show-stats";
-import { showViewHref, showViewOf } from "@/lib/shows/show-views";
+import { showCrumbs, showViewHref, showViewOf, type ShowView } from "@/lib/shows/show-views";
+import { sourceTitles } from "@/lib/shows/sources-line";
 import { SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 
@@ -32,12 +35,27 @@ import { siteOriginFromHeaders } from "@/lib/site-url";
 export async function generateMetadata({ params }: PageProps<"/shows/[slug]">): Promise<Metadata> {
   const show = await getPublicShow((await params).slug);
   if (!show) return { title: "Show not found" };
-  const canonical = `${siteOriginFromHeaders(await headers())}${showViewHref(show.slug, "compact")}`;
-  return {
+  return pageMetadata({
     title: `${showTitle(show)}, ${publicDate(show.date).text} – shows – ${SITE_NAME}`,
     description: showSummary(show),
-    alternates: { canonical },
-  };
+    path: showViewHref(show.slug, "compact"),
+  });
+}
+
+/**
+ * The JSON-LD of the page (SEO rules, "Show page"): the `MusicEvent`, each set's `ItemList` and the
+ * `BreadcrumbList` of the steps the header draws. The event's source list is the titles the view
+ * names: the Compact view's Sources and credits card and the Sources view's list name them; the
+ * Complete view names only their kinds.
+ */
+function ShowJsonLd({ show, url, origin, view }: { show: PublicShow; url: string; origin: string; view: ShowView }) {
+  const steps = showCrumbs(show.date.dateYear).map((step) => ({ name: step.name, url: `${origin}${step.path}` }));
+  const blocks = [
+    showJsonLd(show, url, view === "complete" ? [] : sourceTitles(show.citations)),
+    ...setlistJsonLd(show.sets, origin),
+    breadcrumbJsonLd([...steps, { name: headingDate(show.date), url }]),
+  ];
+  return blocks.map((block, i) => <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(block) }} />);
 }
 
 /**
@@ -76,13 +94,14 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
   const setlist = buildShowSetlist(show.sets, talkWords);
   const sources = evidence ? buildShowSources(show, evidence) : null;
   const rows = details ? buildDetailsRows(show.sets, details, gaps) : null;
-  const url = `${siteOriginFromHeaders(requestHeaders)}${showViewHref(show.slug, "compact")}`;
+  const origin = siteOriginFromHeaders(requestHeaders);
+  const url = `${origin}${showViewHref(show.slug, "compact")}`;
   const sourcesHref = showViewHref(show.slug, "sources");
   const cite = { url, title: `${showTitle(show)}, ${publicDate(show.date).text}`, updatedAt: show.updatedAt, accessed: new Date() };
 
   return (
     <article className={`${bandThemeClass(show.band)} w-full bg-paper`}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(showJsonLd(show)) }} />
+      <ShowJsonLd show={show} url={url} origin={origin} view={view} />
       <ShowHeader show={show} prev={prev} next={next} view={view} />
       <div data-show-body className="mx-auto flex w-full max-w-page flex-col gap-4 px-4 pt-6 sm:px-6 lg:px-10">
         {show.pageText ? <PublicText source={show.pageText} /> : null}
