@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicSegmentDetails } from "@/lib/data/public/show-types";
-import { buildDetailsRows, passagesSung } from "./details";
+import { buildDetailsRows } from "./details";
+import { passagesSung } from "./details-lines";
 import { details, passage, reference, set, song, vocal } from "./test-objects";
 
 const byId = (...list: PublicSegmentDetails[]) => new Map(list.map((d) => [d.segmentId, d]));

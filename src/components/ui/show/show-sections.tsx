@@ -4,7 +4,7 @@ import { PublicText } from "@/components/ui/public-text";
 import { SectionHeading } from "@/components/ui/section-heading";
 import type { PublicLineupLine, PublicRecording } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
-import { OUTSIDE_LINK_NOTE, SHOW_SECTION_TITLES, certaintyWords, performerRole, quotedWords, recordingTypeName } from "@/lib/data/wording";
+import { LINEUP_FROM_BAND, OUTSIDE_LINK_NOTE, SHOW_SECTION_TITLES, certaintyWords, performerRole, quotedWords, recordingTypeName } from "@/lib/data/wording";
 import { type StageTalkEntry } from "@/lib/shows/setlist";
 import type { RecordingSources } from "@/lib/shows/sources";
 import { CARD_HEADING, HEADING, TITLE_LINK } from "@/components/ui/styles";
@@ -111,7 +111,7 @@ export function Lineup({ lineup, fromBand, notes, card = false }: { lineup: Publ
           <LineupLine key={line.id} line={line} notes={notes?.get(line.id) ?? []} />
         ))}
       </ul>
-      {fromBand && <p className="mt-1 text-small text-body">From the band&apos;s lineup on this date.</p>}
+      {fromBand && <p className="mt-1 text-small text-body">{LINEUP_FROM_BAND}</p>}
     </ShowPart>
   );
 }

@@ -99,7 +99,7 @@ describe("getPublicShowSources (the Sources view)", () => {
     const text = JSON.stringify({
       citations: evidence.citations,
       segments: [...evidence.segments.values()],
-      view: { ...view, segments: [...view.segments.values()], lineup: [...view.lineup.values()] },
+      view: { ...view, segments: [...view.segments.values()] },
       rows,
       recordings: show.recordings,
     });

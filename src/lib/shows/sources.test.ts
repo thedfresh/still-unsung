@@ -30,6 +30,66 @@ const notebook = { id: 1, title: "Test Notebook", kind: "journal" };
 const tape = { id: 2, type: "audience" };
 
 describe("buildShowSources", () => {
+  it("names the lineup's people in the Lineup claim, because the Sources view has no Who played card", () => {
+    const s = show({
+      id: 110,
+      lineup: [
+        { id: 1, name: "Jane Doe", instruments: ["guitar"], role: "member", certainty: "CONFIRMED" },
+        { id: 2, name: "John Roe", instruments: [], role: "guest", certainty: "POSSIBLE" },
+      ],
+    });
+    const lineup = buildShowSources(s, evidence([citation(110, { aspect: "SHOW_LINEUP", source: notebook })])).claims.find((c) => c.label === "Lineup");
+    expect(lineup?.value).toBe("Jane Doe (guitar); John Roe, guest, possible");
+    expect(lineup?.value).not.toContain("Who played");
+    expect(lineup?.notes).toHaveLength(1);
+  });
+
+  it("gives each lineup person their own mark in the Lineup claim, labelled Lineup, and notes when the lineup is the band's", () => {
+    const s = show({
+      id: 110,
+      lineupFromBand: true,
+      lineup: [
+        { id: 1, name: "Jane Doe", instruments: ["guitar"], role: "member", certainty: "CONFIRMED" },
+        { id: 2, name: "John Roe", instruments: [], role: "guest", certainty: "POSSIBLE" },
+      ],
+    });
+    const view = buildShowSources(s, evidence([citation(2, { source: notebook })]));
+    const lineup = view.claims.find((c) => c.label === "Lineup");
+    expect(lineup?.parts).toEqual([
+      { text: "Jane Doe (guitar)", notes: [] },
+      { text: "John Roe, guest, possible", notes: [1] },
+    ]);
+    expect(lineup?.extra).toBe("From the band's lineup on this date.");
+    expect(view.notes[0].claim).toBe("Lineup: John Roe");
+    expect(JSON.stringify(view)).not.toContain("Who played");
+  });
+
+  it("puts every footnote number on the page at least once: in a claim, a person, a segment row or a recording", () => {
+    const alpha = song(1, "Alpha");
+    const s = show({
+      id: 100,
+      lineup: [{ id: 1, name: "Jane Doe", instruments: [], role: "member", certainty: "PROBABLE" }],
+      sets: [set([alpha], { id: 200 })],
+      recordings: [{ id: 400, type: "audience", taper: "Test Taper", lengthMinutes: null, inCirculation: true, links: [] }],
+    });
+    const view = buildShowSources(
+      s,
+      evidence([
+        citation(100, { aspect: "SHOW_DATE", source: notebook }),
+        citation(1, { source: notebook }),
+        citation(alpha.id, { source: notebook }),
+        citation(400, { aspect: "RECORDING_LENGTH", source: notebook }),
+      ]),
+    );
+    const marked = new Set<number>([
+      ...view.claims.flatMap((c) => [...c.notes, ...(c.parts ?? []).flatMap((p: { notes: number[] }) => p.notes)]),
+      ...[...view.segments.values()].flatMap((m) => m.notes),
+      ...view.recordings.flatMap((r) => r.notes),
+    ]);
+    expect(view.notes.length).toBeGreaterThan(3);
+    expect(view.notes.filter((n) => !marked.has(n.number))).toEqual([]);
+  });
+
   it("gives every claim with a citation its footnote, in reading order, and none to a claim without", () => {
     const alpha = song(1, "Alpha");
     const beta = song(2, "Beta");
