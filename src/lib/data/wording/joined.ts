@@ -30,3 +30,6 @@ export const DISCARD_STANDALONE = "Discard it";
 
 /** Where a row is in a show: "set 1, row 2". */
 export const rowPlaceWording = (setPosition: number, row: number | string): string => `set ${setPosition}, row ${row}`;
+
+/** Said on the lyric page when a change of the show blocks the save: the page cannot fix it. */
+export const SHOW_CHANGE_BLOCKS = "Go back to the show to fix or untick it.";

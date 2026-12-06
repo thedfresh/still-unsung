@@ -108,6 +108,9 @@ export function showDraftChanges(show: ShowEditData, docs: { base: DraftDoc; wor
   return joinedChanges(docs.work, changes, show.referenceKinds);
 }
 
+/** Whether a change with a problem belongs to the show, not to a lyric part: the lyric page cannot fix it. */
+export const showChangeBlocks = (changes: readonly Change[]): boolean => changes.some((change) => change.error && workOfKey(change.key) === null);
+
 /** A variant declared in the show's draft, which a row of its words version can tick: its `ref` and name. */
 export interface DraftVariant {
   ref: string;

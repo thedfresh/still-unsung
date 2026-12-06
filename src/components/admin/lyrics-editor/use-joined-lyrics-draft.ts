@@ -1,11 +1,11 @@
 "use client";
 
-import { STANDALONE_NOT_CHANGED } from "@/lib/data/wording/joined";
+import { SHOW_CHANGE_BLOCKS, STANDALONE_NOT_CHANGED } from "@/lib/data/wording/joined";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { discardDraftAction } from "@/app/admin/draft-action";
 import { useKeptDraft } from "@/components/admin/drafts/use-kept-draft";
 import { useServerReview } from "@/components/admin/drafts/use-server-review";
-import { lyricsPartOf, rowPlaceWords, showDraftChanges, showRowHref, withLyricsPart, type JoinedLyrics } from "@/lib/drafts/joined";
+import { lyricsPartOf, rowPlaceWords, showChangeBlocks, showDraftChanges, showRowHref, withLyricsPart, type JoinedLyrics } from "@/lib/drafts/joined";
 import { OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
 import { changeProblems, lyricsChanges } from "@/lib/lyrics/draft-changes";
 import { draftOfLyrics, isCurrentDoc, type LyricsDoc, type LyricsEditData } from "@/lib/lyrics/draft";
@@ -87,6 +87,7 @@ export function useJoinedLyricsDraft(data: LyricsEditData, open: JoinedOpen): Ly
   const ask = (choice: EvidenceChoice) => {
     const sent = chosenEdits(all, new Set(all.map((c) => c.key)), choice);
     const found = changeProblems(all);
+    if (found.length > 0 && showChangeBlocks(all)) found.push(SHOW_CHANGE_BLOCKS);
     if (all.length === 0) found.push("Nothing changed.");
     else if ("error" in sent && found.length === 0) found.push(sent.error!);
     setProblems(found);

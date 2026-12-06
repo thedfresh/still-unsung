@@ -1,3 +1,4 @@
+import type { Change } from "@/lib/changes/draft-change";
 import { describe, expect, it } from "vitest";
 import { draftOfLyrics, type LyricsDoc, type LyricsEditData } from "@/lib/lyrics/draft";
 import { declareVariant, patchVariant, removeVariant } from "@/lib/lyrics/draft-variants";
@@ -6,7 +7,7 @@ import { draftOfData, editsOf, toggleChange, type DraftDoc } from "@/lib/shows/d
 import { buildChanges } from "@/lib/shows/draft-changes";
 import { tickVariant } from "@/lib/shows/draft-lyrics";
 import { editSegment, editShowData } from "@/lib/shows/test-objects";
-import { chosenJoinedEdits, draftVariantsOf, joinedChanges, joinedKey, joinedLyricsHref, lyricsPartOf, rebaseLyricParts, resetKeepingLyricParts, rowPlaceWords, showRowHref, withLyricsPart } from "./joined";
+import { chosenJoinedEdits, draftVariantsOf, joinedChanges, joinedKey, joinedLyricsHref, showChangeBlocks, lyricsPartOf, rebaseLyricParts, resetKeepingLyricParts, rowPlaceWords, showRowHref, withLyricsPart } from "./joined";
 import { LYRIC_RECORD_GONE } from "@/lib/data/wording/joined";
 
 // HSA-373: one draft for a show and the lyric page opened from its row. Invented data only: the
@@ -178,5 +179,12 @@ describe("one draft for the show and its lyric page", () => {
     expect(joinedLyricsHref(1, SEG, WORK, { versionId: 20 })).toBe("/admin/works/4/lyrics?show=1&row=seg-30&declare=1&version=20");
     expect(showRowHref(1, SEG)).toBe("/admin/shows/1?row=seg-30");
     expect(joinedKey(WORK, "work")).toBe("lyrics4:work");
+  });
+
+  it("tells a show change with a problem from a lyric change with one", () => {
+    const change = (key: string, error?: string) => ({ key, title: key, kind: "changed", lines: [], edits: [], needs: [], ...(error ? { error } : {}) }) as unknown as Change;
+    expect(showChangeBlocks([change("tick-new1", "No."), change("lyrics12:var-new3")])).toBe(true);
+    expect(showChangeBlocks([change("lyrics12:var-new3", "No.")])).toBe(false);
+    expect(showChangeBlocks([])).toBe(false);
   });
 });
