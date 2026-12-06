@@ -1,3 +1,4 @@
+import { publicMarkField } from "@/lib/data/visibility/filters";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import type { EditBillEntry, EditSegment, EditChoice, EditLineupEntry, EditPanel, EditVocal, SegmentLyricRecords } from "@/lib/shows/edit-types";
@@ -157,7 +158,7 @@ function storedColumns(segment: EditSegment): Record<string, unknown> {
     transcribedById: d.transcribedBy?.id ?? null,
     wordsPublic: d.wordsPublic,
     pageText: segment.pageText === "" ? null : segment.pageText,
-    isPublic: segment.publicMark,
+    ...publicMarkField(segment.publicMark),
   };
 }
 
