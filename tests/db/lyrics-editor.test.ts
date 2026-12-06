@@ -6,8 +6,12 @@ import { undoAsAdmin } from "@/lib/data/changes/undo";
 import { getLyricsEditData } from "@/lib/data/lyrics/editor";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
-import { addBasis, addVersion, draftOfLyrics, patchPanel, patchVersion, removeBasis, removeVersion, setDisplay, type LyricsDoc, type LyricsEditData } from "@/lib/lyrics/draft";
+import { addBasis, addVersion, draftOfLyrics, passageKey, patchPanel, patchVersion, removeBasis, removeVersion, setDisplay, type LyricsDoc, type LyricsEditData } from "@/lib/lyrics/draft";
 import { changeProblems, lyricsChanges, lyricsEdits } from "@/lib/lyrics/draft-changes";
+import { addPassage, insertPlace, joinPlaces, movePlaceTo, passageDeleteRefusal, patchPassage, patchPlace, removePassage, removePlace, splitPlace } from "@/lib/lyrics/draft-places";
+import { addNewPassageTo, addVariantPassage, declareVariant, patchVariant, patchVariantPassage, removeVariant, removeVariantPassage, variantDeleteRefusal, variantMoveLock } from "@/lib/lyrics/draft-variants";
+import { relabelEdits } from "@/lib/data/compound/lyrics";
+import type { Tx } from "@/lib/data/changes/rows";
 import type { CurrentUser, Role } from "@/lib/roles";
 import { queryCounter } from "../support/query-counter";
 import { resetDatabase } from "../support/reset-database";
@@ -147,8 +151,10 @@ describe("the lyric page's draft", () => {
     );
 
     const data = await read();
-    expect(data.versions[0]).toMatchObject({ uses: { rows: 1, places: 1, variants: 1 }, carriedBy: [{ sourceId, label: "Synthetic notebook", place: "p. 3" }], variants: [{ name: "short ending", usedAtWords: "used at no show" }] });
-    expect(data.passages).toEqual([{ id: passageId, label: "verse 1", role: null, places: 1 }]);
+    expect(data.versions[0]).toMatchObject({ uses: { rows: 1, places: 1, variants: 1 }, carriedBy: [{ sourceId, label: "Synthetic notebook", place: "p. 3" }] });
+    expect(data.variants).toEqual([expect.objectContaining({ versionId: version.id, name: "short ending", usedAt: [], usedAtWords: "used at no show" })]);
+    expect(data.passages).toEqual([{ id: passageId, rev: 1, label: "verse 1", role: "", description: "", pageText: "", publicMark: true, uses: { rows: [], variants: [], credits: 0 } }]);
+    expect(data.versions[0].places).toEqual([expect.objectContaining({ passageId, position: 1, wording: "line one of verse one", startsStanza: true })]);
     expect(data.panels[`ver-${version.id}`].citations).toEqual([expect.objectContaining({ aspect: "VERSION_FIRST_KNOWN_FROM", sourceId, place: "p. 4" })]);
   });
 
@@ -241,5 +247,226 @@ describe("the lyric page's draft", () => {
 
   it("gives null for a work that does not exist", async () => {
     expect(await getLyricsEditData(999999)).toBeNull();
+  });
+});
+
+describe("the lyric page's places and passages (HSA-370)", () => {
+  /** A standard words version that sings three verses and the chorus between them, made through the page. */
+  async function songWithPlaces(): Promise<LyricsEditData> {
+    await saveLyrics((doc) => {
+      let next = withVersion("Book words", {}, true)(doc);
+      const key = next.versions.at(-1)!.key;
+      const passages: string[] = [];
+      for (const role of ["VERSE", "CHORUS", "VERSE", "VERSE"] as const) {
+        const made = addPassage(next, role);
+        next = made.doc;
+        passages.push(made.key);
+      }
+      let after: string | null = null;
+      for (const [i, passage] of [passages[0], passages[1], passages[2], passages[1], passages[3]].entries()) {
+        const made = insertPlace(next, key, after, passage);
+        next = patchPlace(made.doc, key, made.key, { wording: `line one of place ${i + 1}\nline two of place ${i + 1}` });
+        after = made.key;
+      }
+      return next;
+    });
+    return read();
+  }
+
+  const labelsNow = async () => (await db.passage.findMany({ where: { workId }, orderBy: { id: "asc" }, select: { label: true } })).map((p) => p.label);
+  const placesNow = async () => (await read()).versions[0].places.map((p) => `${(p.wording.split("\n")[0] ?? "").replace("line one of ", "")}`);
+
+  it("makes passages and places in one save; a new passage takes the label its role and order give", async () => {
+    const data = await songWithPlaces();
+    expect(await labelsNow()).toEqual(["verse 1", "chorus", "verse 2", "verse 3"]);
+    expect(data.versions[0].places.map((p) => p.position)).toEqual([1, 2, 3, 4, 5]);
+    expect(data.passages.map((p) => p.label)).toEqual(["verse 1", "chorus", "verse 2", "verse 3"]);
+    expect(lyricsChanges(draftOfLyrics(data), draftOfLyrics(data), { evidenceKinds: [], referenceKinds: [] })).toEqual([]);
+  });
+
+  it("reorders and removes places with the labels that follow; one Undo puts the order and the labels back", async () => {
+    const data = await songWithPlaces();
+    const [v1Place, , , , v3Place] = data.versions[0].places;
+    const key = `ver-${data.versions[0].id}`;
+    // Verse 3 moves to the top; verse 1's place goes, and so does verse 1's passage, which the standard version no longer sings
+    // (save rule 34: it would keep the label "verse 1" that verse 3 now takes). The draft proposes the labels before the save.
+    const moved = await saveLyrics((doc) => removePassage(removePlace(movePlaceTo(doc, key, `place-${v3Place.id}`, 0), key, `place-${v1Place.id}`), passageKey(v1Place.passageId)));
+    expect(await placesNow()).toEqual(["place 5", "place 2", "place 3", "place 4"]);
+    // Verse 3 is now sung first, so it is verse 1; the old verse 1 is deleted, so the labels stay unique.
+    expect(await labelsNow()).toEqual(["chorus", "verse 2", "verse 1"]);
+    expect((await read()).history[0].changesetId).toBe(moved);
+    expect((await undoAsAdmin(admin, moved)).status).toBe("undone");
+    expect(await placesNow()).toEqual(["place 1", "place 2", "place 3", "place 4", "place 5"]);
+    expect(await labelsNow()).toEqual(["verse 1", "chorus", "verse 2", "verse 3"]);
+  });
+
+  it("the relabel builder renames by role and order, and Undo brings the old labels back", async () => {
+    await songWithPlaces();
+    // Labels set by hand, away from the order: the builder proposes the order's labels.
+    await db.passage.updateMany({ where: { workId, label: "verse 3" }, data: { label: "verse 9" } });
+    const edits = await relabelEdits(db as unknown as Tx, workId);
+    expect(edits.map((e) => e.fields)).toEqual([{ label: "verse 3" }]);
+    const result = await saveAdminChanges({ edits, evidence: { ownKnowledge: true } }, asUser(admin));
+    if (result.status !== "saved") throw new Error("not saved");
+    expect(await labelsNow()).toEqual(["verse 1", "chorus", "verse 2", "verse 3"]);
+    expect((await undoAsAdmin(admin, result.changesetId)).status).toBe("undone");
+    expect(await labelsNow()).toEqual(["verse 1", "chorus", "verse 2", "verse 9"]);
+  });
+
+  it("a passage that a row uses: the page lists the row by show date, band and song, linked, and the save refuses its delete", async () => {
+    const data = await songWithPlaces();
+    const chorus = data.passages.find((p) => p.label === "chorus")!;
+    await db.segment.update({ where: { id: segmentId }, data: { workId } });
+    await db.portionEntry.create({ data: { id: (await db.entity.create({ data: { kind: "PORTION_ENTRY" } })).id, segmentId, position: 1, passageId: chorus.id } });
+    const now = await read();
+    const rows = now.passages.find((p) => p.id === chorus.id)!.uses.rows;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ segmentId, through: "PortionEntry", line: expect.stringMatching(/ · Test Song$/), href: expect.stringMatching(new RegExp(`#segment-${segmentId}$`)) });
+    const doc = draftOfLyrics(now);
+    const refusal = passageDeleteRefusal(doc, doc.passages.find((p) => p.id === chorus.id)!, now.passages);
+    expect(refusal).toBe('Passage "chorus" cannot be deleted. 1 row uses it:');
+    await expect(saveAdminChanges({ edits: [{ op: "delete", type: "Passage", id: chorus.id, rev: chorus.rev, withParts: true }], evidence: { ownKnowledge: true } }, asUser(admin))).rejects.toMatchObject({
+      message: expect.stringContaining(`${refusal}\n${rows[0].line}`),
+    });
+  });
+
+  it("splits a place onto a new passage and joins two places; History lists the place and passage changes", async () => {
+    const data = await songWithPlaces();
+    const key = `ver-${data.versions[0].id}`;
+    const [first, second] = data.versions[0].places;
+    const split = await saveLyrics((doc) => splitPlace(doc, key, `place-${first.id}`, 1));
+    let now = await read();
+    expect(now.versions[0].places.map((p) => p.wording)).toEqual(["line one of place 1", "line two of place 1", ...data.versions[0].places.slice(1).map((p) => p.wording)]);
+    expect(now.passages).toHaveLength(5);
+    expect(now.history[0].changesetId).toBe(split);
+    const joined = await saveLyrics((doc) => joinPlaces(doc, key, `place-${first.id}`, now.passages));
+    now = await read();
+    expect(now.versions[0].places[0].wording).toBe("line one of place 1\nline two of place 1");
+    expect(now.versions[0].places[1].id).toBe(second.id);
+    // The second part's passage went with the join: nothing else used it.
+    expect(now.passages).toHaveLength(4);
+    expect(now.history[0].changesetId).toBe(joined);
+  });
+
+  it("reads the page in a fixed number of queries, whatever the number of places and passages", async () => {
+    const data = await songWithPlaces();
+    const key = `ver-${data.versions[0].id}`;
+    const addMore = () =>
+      saveLyrics((doc) => {
+        const made = addPassage(doc, "BRIDGE");
+        let next = made.doc;
+        for (let i = 0; i < 3; i += 1) next = insertPlace(next, key, null, made.key).doc;
+        return next;
+      });
+    const countRead = async () => {
+      counter.reset();
+      await getLyricsEditData(workId, counter.client);
+      return counter.count();
+    };
+    // The shared panel reader reads one more round of recent changes for each change of a record, up to
+    // five (`CHANGES_SHOWN`). Each save here moves every stored place, so after five saves the count settles.
+    for (let i = 0; i < 5; i += 1) await addMore();
+    const settled = await countRead();
+    await addMore();
+    await addMore();
+    expect(await countRead()).toBe(settled);
+  });
+});
+
+describe("the lyric page's variants (HSA-371)", () => {
+  /** "Book words" (the standard) sings verse 1 to verse 3; "Sung words" is another words version. Both made through the page. */
+  async function songWithVersions() {
+    await saveLyrics((doc) => {
+      let next = withVersion("Sung words")(withVersion("Book words", {}, true)(doc));
+      const key = next.versions.find((v) => v.name === "Book words")!.key;
+      let after: string | null = null;
+      for (let i = 1; i <= 3; i += 1) {
+        const passage = addPassage(next, "VERSE");
+        const made = insertPlace(passage.doc, key, after, passage.key);
+        next = patchPlace(made.doc, key, made.key, { wording: `line one of verse ${i}` });
+        after = made.key;
+      }
+      return next;
+    });
+    const data = await read();
+    const [book, sung] = ["Book words", "Sung words"].map((name) => data.versions.find((v) => v.name === name)!);
+    const passageOf = (label: string) => passageKey(data.passages.find((p) => p.label === label)!.id);
+    return { book, sung, passageOf };
+  }
+
+  /** Declare "Test change" on the book version: verse 2 changed, verse 3 left out, and an added new passage. */
+  const declared = (bookKey: string, passageOf: (label: string) => string) => (doc: LyricsDoc) => {
+    const made = declareVariant(doc, bookKey);
+    let next = patchVariant(made.doc, made.key, { name: "Test change", description: "sings verse 2 another way", origin: { id: personId, label: "Test Writer" }, originCertainty: "PROBABLE" });
+    next = patchVariant(next, made.key, { firstKnownFrom: { kind: "person", id: personId, label: "Test Writer" } });
+    const changed = addVariantPassage(next, made.key);
+    next = patchVariantPassage(changed.doc, made.key, changed.key, { passageKey: passageOf("verse 2"), wording: "line one of verse 2, changed" });
+    const left = addVariantPassage(next, made.key, "LEFT_OUT");
+    next = patchVariantPassage(left.doc, made.key, left.key, { passageKey: passageOf("verse 3") });
+    const added = addVariantPassage(next, made.key, "ADDED");
+    next = addNewPassageTo(added.doc, made.key, added.key);
+    next = patchPassage(next, next.passages.at(-1)!.key, { label: "spoken intro" });
+    return patchVariantPassage(next, made.key, added.key, { wording: "line one of the spoken intro" });
+  };
+
+  it("declares, edits, moves and deletes a variant and its passages; each save shows again after a reload and can be undone", async () => {
+    const { book, sung, passageOf } = await songWithVersions();
+    const made = await saveLyrics(declared(`ver-${book.id}`, passageOf));
+    let data = await read();
+    expect(data.variants).toHaveLength(1);
+    const variant = data.variants[0];
+    expect(variant).toMatchObject({ versionId: book.id, name: "Test change", description: "sings verse 2 another way", firstKnownFrom: { kind: "person", id: personId }, origin: { id: personId }, originCertainty: "PROBABLE", usedAt: [], usedAtWords: "used at no show" });
+    const labelOf = (id: number) => data.passages.find((p) => p.id === id)!.label;
+    expect(variant.passages.map((line) => [labelOf(line.passageId), line.change, line.wording])).toEqual([
+      ["verse 2", "CHANGED", "line one of verse 2, changed"],
+      ["verse 3", "LEFT_OUT", ""],
+      ["spoken intro", "ADDED", "line one of the spoken intro"],
+    ]);
+    // The reload is the draft's base again: no change.
+    expect(lyricsChanges(draftOfLyrics(data), draftOfLyrics(data), { evidenceKinds: [], referenceKinds: [] })).toEqual([]);
+    expect(data.history[0].changesetId).toBe(made);
+
+    // A move, filed on the wrong version: one update, undone by History.
+    const moved = await saveLyrics((doc) => patchVariant(doc, `var-${variant.id}`, { versionKey: `ver-${sung.id}` }));
+    data = await read();
+    expect(data.variants[0].versionId).toBe(sung.id);
+    expect(data.history[0].changesetId).toBe(moved);
+    expect((await undoAsAdmin(admin, moved)).status).toBe("undone");
+    expect((await read()).variants[0].versionId).toBe(book.id);
+
+    // A line taken off, and the variant deleted with its lines; Undo brings both back.
+    await saveLyrics((doc) => removeVariantPassage(doc, `var-${variant.id}`, `vpas-${variant.passages[1].id}`));
+    expect((await read()).variants[0].passages).toHaveLength(2);
+    const deleted = await saveLyrics((doc) => removeVariant(doc, `var-${variant.id}`));
+    expect(await db.variant.count()).toBe(0);
+    expect(await db.variantPassage.count()).toBe(0);
+    expect((await read()).history[0].changesetId).toBe(deleted);
+    expect((await undoAsAdmin(admin, deleted)).status).toBe("undone");
+    expect((await read()).variants[0].passages).toHaveLength(2);
+  });
+
+  it("a variant that a row ticks: Used at lists the row, its version is locked, and the save refuses its move and its delete with the row named", async () => {
+    const { book, sung, passageOf } = await songWithVersions();
+    await saveLyrics(declared(`ver-${book.id}`, passageOf));
+    const variantId = (await db.variant.findFirstOrThrow()).id;
+    await db.segment.update({ where: { id: segmentId }, data: { workId, wordsVersionId: book.id, delivery: "SUNG" } });
+    await db.segmentVariant.create({ data: { id: (await db.entity.create({ data: { kind: "SEGMENT_VARIANT" } })).id, segmentId, variantId } });
+
+    const data = await read();
+    const [used] = data.variants[0].usedAt;
+    expect(data.variants[0].usedAtWords).toBe("used at 1 show");
+    expect(used).toMatchObject({ segmentId, line: expect.stringMatching(/^1978-05-23 · .*set 1, row 1$/), href: expect.stringMatching(new RegExp(`#segment-${segmentId}$`)) });
+    const doc = draftOfLyrics(data);
+    expect(variantMoveLock(doc.variants[0], data.variants)).toBe("It can move to another words version only while no row uses it. 1 row uses it.");
+    const head = variantDeleteRefusal(doc.variants[0], data.variants);
+    expect(head).toBe('Variant "Test change" cannot be deleted. 1 row ticks it:');
+
+    const save = (next: LyricsDoc) => saveAdminChanges({ edits: lyricsEdits(lyricsChanges(doc, next, { evidenceKinds: [], referenceKinds: [] })), evidence: { ownKnowledge: true } }, asUser(admin));
+    await expect(save(patchVariant(doc, `var-${variantId}`, { versionKey: `ver-${sung.id}` }))).rejects.toMatchObject({
+      code: "invalid_input",
+      message: expect.stringContaining(`Variant ${variantId} cannot move to another version: 1 row ticks it.\n${used.line}\nUntick it on those rows first.`),
+    });
+    await expect(save(removeVariant(doc, `var-${variantId}`))).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining(`${head}\n${used.line}\nUntick it on those rows first`) });
+    expect(await db.variantPassage.count({ where: { variantId } })).toBe(3);
   });
 });

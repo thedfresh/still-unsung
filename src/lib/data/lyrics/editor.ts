@@ -6,7 +6,7 @@ import { readRecordPanels } from "@/lib/data/records/record-panels";
 import { shortDate } from "@/lib/data/wording/dates";
 import { recordingName } from "@/lib/data/wording/review";
 import { getPrisma } from "@/lib/db";
-import { versionKey, type LyricsEditData, type StoredVersion, type WordsFrom } from "@/lib/lyrics/draft";
+import { passageKey, placeKey, variantKey, versionKey, type FirstKnown, type LyricsEditData, type StoredVariant, type StoredVersion, type WordsFrom } from "@/lib/lyrics/draft";
 import { dateTextOf, spanOfColumns } from "@/lib/partial-date";
 import type { ChangeLine } from "@/lib/records/edit-types";
 import { getLyricsData } from "./read";
@@ -27,6 +27,10 @@ const TABLES = {
   work: MODEL.models.Work.table,
   version: MODEL.models.Version.table,
   basis: MODEL.models.VersionBasis.table,
+  place: MODEL.models.VersionPassage.table,
+  passage: MODEL.models.Passage.table,
+  variant: MODEL.models.Variant.table,
+  variantPassage: MODEL.models.VariantPassage.table,
   citation: MODEL.models.Citation.table,
   note: MODEL.models.NoteAttachment.table,
   reference: MODEL.models.Reference.table,
@@ -42,8 +46,8 @@ const stateHas = (field: string, ids: readonly number[]) => ids.flatMap((id) => 
  * by what exists now, so a deleted version or a removed entry keeps its line and its delete can
  * be undone from the page.
  */
-async function lyricsHistory(db: PrismaClient, workId: number, versionIds: number[]): Promise<ChangeLine[]> {
-  const entityIds = [workId, ...versionIds];
+async function lyricsHistory(db: PrismaClient, workId: number, versionIds: number[], partIds: number[], variantIds: number[]): Promise<ChangeLine[]> {
+  const entityIds = [workId, ...versionIds, ...partIds];
   const items = await db.changesetItem.findMany({
     where: {
       changeset: { status: "APPLIED" },
@@ -52,6 +56,12 @@ async function lyricsHistory(db: PrismaClient, workId: number, versionIds: numbe
         { tableName: TABLES.version, recordId: { in: versionIds } },
         { tableName: TABLES.version, OR: stateHas("workId", [workId]) },
         { tableName: TABLES.basis, OR: [...stateHas("versionId", versionIds), ...stateHas("basedOnId", versionIds)] },
+        // HSA-370: the places of its versions and its passages, a deleted one too.
+        { tableName: TABLES.place, OR: stateHas("versionId", versionIds) },
+        { tableName: TABLES.passage, OR: stateHas("workId", [workId]) },
+        // HSA-371: the variants of its versions and their passages, a deleted one too.
+        { tableName: TABLES.variant, OR: stateHas("versionId", versionIds) },
+        { tableName: TABLES.variantPassage, OR: stateHas("variantId", variantIds) },
         { tableName: TABLES.citation, OR: stateHas("entityId", entityIds) },
         { tableName: TABLES.note, OR: stateHas("entityId", entityIds) },
         { tableName: TABLES.reference, OR: [...stateHas("fromId", entityIds), ...stateHas("toId", entityIds)] },
@@ -66,12 +76,32 @@ async function lyricsHistory(db: PrismaClient, workId: number, versionIds: numbe
   return lines;
 }
 
+type Named = { id: number; name: string } | null;
+
+/** The person or band a version or a variant is first known from (item 100: one or the other). */
+const firstKnownOf = (record: { firstKnownFrom: Named; firstKnownFromBand: Named }): FirstKnown | null =>
+  record.firstKnownFrom
+    ? { kind: "person", id: record.firstKnownFrom.id, label: record.firstKnownFrom.name }
+    : record.firstKnownFromBand
+      ? { kind: "band", id: record.firstKnownFromBand.id, label: record.firstKnownFromBand.name }
+      : null;
+
 /** A work's lyric page data, or null when the work does not exist. */
 export async function getLyricsEditData(workId: number, db: PrismaClient = getPrisma()): Promise<LyricsEditData | null> {
   const lyrics = await getLyricsData(workId, db);
   if (!lyrics) return null;
   const versionIds = lyrics.versions.map((version) => version.id);
-  const keyOf = new Map(versionIds.map((id) => [id, versionKey(id)] as const));
+  const variantIds = lyrics.versions.flatMap((version) => version.variants.map((variant) => variant.id));
+  // Motifs (item 39) are not edited on this page: only fixed passages.
+  const fixed = lyrics.passages.filter((passage) => passage.kind === "FIXED");
+  const keyOf = new Map<number, string>([
+    ...versionIds.map((id) => [id, versionKey(id)] as const),
+    ...lyrics.versions.flatMap((version) => version.places.map((place) => [place.id, placeKey(place.id)] as const)),
+    ...fixed.map((passage) => [passage.id, passageKey(passage.id)] as const),
+    ...variantIds.map((id) => [id, variantKey(id)] as const),
+  ]);
+  const variantsOf = (passageId: number) =>
+    lyrics.versions.flatMap((version) => version.variants.filter((variant) => variant.passages.some((change) => change.passageId === passageId)).map((variant) => ({ id: variant.id, name: variant.name, version: version.name })));
   const [rows, carried, evidenceKinds, recordings, history, read] = await Promise.all([
     db.segment.findMany({ where: { OR: [{ wordsVersionId: { in: versionIds } }, { tuneVersionId: { in: versionIds } }] }, select: { wordsVersionId: true, tuneVersionId: true } }),
     db.sourceWork.findMany({ where: { versionId: { in: versionIds } }, orderBy: { id: "asc" }, select: { versionId: true, place: true, source: { select: { id: true, title: true } } } }),
@@ -82,8 +112,8 @@ export async function getLyricsEditData(workId: number, db: PrismaClient = getPr
       take: RECORDINGS_SHOWN,
       select: { id: true, recordingType: { select: { name: true } }, show: { select: { dateYear: true, dateMonth: true, dateDay: true, dateAsWritten: true } } },
     }),
-    lyricsHistory(db, workId, versionIds),
-    readRecordPanels(db, keyOf, [TABLES.version]),
+    lyricsHistory(db, workId, versionIds, [...keyOf.keys()].filter((id) => !versionIds.includes(id)), variantIds),
+    readRecordPanels(db, keyOf, [TABLES.version, TABLES.place, TABLES.passage, TABLES.variant]),
   ]);
 
   const rowCount = (id: number) => rows.filter((row) => row.wordsVersionId === id || row.tuneVersionId === id).length;
@@ -96,11 +126,7 @@ export async function getLyricsEditData(workId: number, db: PrismaClient = getPr
     date: dateTextOf(spanOfColumns(version)),
     dateAsWritten: version.dateAsWritten ?? "",
     dateCertainty: version.dateCertainty,
-    firstKnownFrom: version.firstKnownFrom
-      ? { kind: "person", id: version.firstKnownFrom.id, label: version.firstKnownFrom.name }
-      : version.firstKnownFromBand
-        ? { kind: "band", id: version.firstKnownFromBand.id, label: version.firstKnownFromBand.name }
-        : null,
+    firstKnownFrom: firstKnownOf(version),
     firstKnownFromCertainty: version.firstKnownFromCertainty,
     changedBy: version.changedBy ? { id: version.changedBy.id, label: version.changedBy.name } : null,
     changedByCertainty: version.changedByCertainty,
@@ -113,10 +139,37 @@ export async function getLyricsEditData(workId: number, db: PrismaClient = getPr
     pageText: version.pageText,
     publicMark: version.publicMark,
     basedOn: version.basedOn.map((basis) => ({ id: basis.id, rev: basis.rev, basedOnId: basis.basedOnId })),
+    places: version.places.map((place) => ({
+      id: place.id,
+      rev: place.rev,
+      position: place.position,
+      passageId: place.passageId,
+      wording: place.wording ?? "",
+      startsStanza: place.startsStanza,
+      pageText: place.pageText,
+      publicMark: place.publicMark,
+    })),
     uses: { rows: rowCount(version.id), places: version.places.length, variants: version.variants.length },
     carriedBy: carried.filter((row) => row.versionId === version.id).map((row) => ({ sourceId: row.source.id, label: row.source.title, place: row.place })),
-    variants: version.variants.map((variant) => ({ id: variant.id, name: variant.name, usedAtWords: variant.usedAtWords })),
   }));
+  const rowHref = (row: { showId: number; segmentId: number }) => `/admin/shows/${row.showId}#segment-${row.segmentId}`;
+  const variants: StoredVariant[] = lyrics.versions.flatMap((version) =>
+    version.variants.map((variant) => ({
+      id: variant.id,
+      rev: variant.rev,
+      versionId: variant.versionId,
+      name: variant.name,
+      description: variant.description ?? "",
+      firstKnownFrom: firstKnownOf(variant),
+      origin: variant.origin ? { id: variant.origin.id, label: variant.origin.name } : null,
+      originCertainty: variant.originCertainty,
+      pageText: variant.pageText,
+      publicMark: variant.publicMark,
+      passages: variant.passages.map((change) => ({ id: change.id, rev: change.rev, passageId: change.passageId, change: change.change, wording: change.wording ?? "" })),
+      usedAt: variant.usedAt.map((row) => ({ segmentId: row.segmentId, line: row.line, href: rowHref(row) })),
+      usedAtWords: variant.usedAtWords,
+    })),
+  );
 
   return {
     workId,
@@ -124,7 +177,22 @@ export async function getLyricsEditData(workId: number, db: PrismaClient = getPr
     title: lyrics.work.title,
     displayVersionId: lyrics.work.displayVersionId,
     versions,
-    passages: lyrics.passages.map((passage) => ({ id: passage.id, label: passage.label, role: passage.role, places: passage.used.places })),
+    passages: fixed.map((passage) => ({
+      id: passage.id,
+      rev: passage.rev,
+      label: passage.label,
+      role: passage.role ?? "",
+      description: passage.description ?? "",
+      pageText: passage.pageText,
+      publicMark: passage.publicMark,
+      uses: {
+        rows: passage.rows.map((row) => ({ segmentId: row.segmentId, line: row.songLine, href: rowHref(row), through: row.through })),
+        variants: variantsOf(passage.id),
+        credits: passage.used.credits,
+      },
+    })),
+    variants,
+    renditions: lyrics.renditions.map((rendition) => ({ id: rendition.id, line: rendition.row.line, href: rowHref(rendition.row), description: rendition.description ?? "" })),
     panels: read.panels,
     referenceKinds: read.referenceKinds,
     evidenceKinds: choices(evidenceKinds),

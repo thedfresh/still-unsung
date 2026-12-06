@@ -6,12 +6,17 @@ import type { Choice } from "@/lib/records/edit-types";
 import { changedFields, orNull } from "@/lib/records/edit-values";
 import { panelValues } from "@/lib/records/panel-edits";
 import { panelChanges } from "@/lib/records/record-panel";
-import { NEW_VERSION_FIELDS, versionName, type BasisDraft, type LyricsDoc, type VersionDraft, type VersionFields } from "./draft";
+import { NEW_VERSION_FIELDS, valueOf, versionName, type BasisDraft, type LyricsDoc, type VersionDraft, type VersionFields } from "./draft";
+import { passageChanges, placeChanges } from "./draft-place-changes";
+import { draftRelabels } from "./draft-places";
+import { variantChanges } from "./draft-variant-changes";
+import { variantName } from "./draft-variants";
 
 /**
  * The changes of a lyric page's draft (HSA-369), in the order the edits must run: the new
- * versions, the changed ones, their "based on" entries, the version shown by default, the
- * deleted versions, then the notes, mentions and citations of each version's panel. Each change
+ * versions and passages, the changed ones, the proposed labels and the places (HSA-370), the
+ * "based on" entries, the version shown by default, the deleted versions and passages, then the
+ * notes, mentions and citations of each version's, place's and passage's panel. Each change
  * has the edits of the shared save in the shape of the MCP tools; a new version is a `create`
  * with a `ref` (its key), and what points at it uses that `ref`. Pure: no database, no React.
  */
@@ -113,9 +118,6 @@ function versionProblem(v: VersionDraft, old: VersionDraft | undefined): string 
   return null;
 }
 
-/** What the save sends for a version: the ID of a stored one, or the `ref` of a new one. */
-const versionValue = (v: VersionDraft): number | { ref: string } => (v.id === null ? { ref: v.key } : v.id);
-
 function versionChange(workId: number, old: VersionDraft | undefined, v: VersionDraft, labels: LyricsLabels): Change | null {
   const title = `Version: ${versionName(v)}`;
   const error = versionProblem(v, old);
@@ -144,7 +146,7 @@ function basisChanges(base: LyricsDoc, work: LyricsDoc, v: VersionDraft): Change
     if (basis.id === null) {
       if (basis.removed || target.removed) continue;
       const needs = [v, target].filter((version) => version.id === null).map((version) => version.key);
-      const edit: Edit = { op: "create", type: "VersionBasis", fields: { versionId: versionValue(v), basedOnId: versionValue(target) } };
+      const edit: Edit = { op: "create", type: "VersionBasis", fields: { versionId: valueOf(v), basedOnId: valueOf(target) } };
       out.push({ key: basis.key, kind: "new", title, lines: [{ field: "Based on", before: null, after: versionName(target) }], edits: [edit], needs });
     } else if (basis.removed && !target.removed && stored.has(basis.key)) {
       out.push(basisRemoval(basis, stored.get(basis.key)!, title, versionName(target)));
@@ -170,7 +172,7 @@ function displayChange(base: LyricsDoc, work: LyricsDoc): Change | null {
     return version ? versionName(version) : null;
   };
   const shown = work.displayKey === null ? undefined : work.versions.find((v) => v.key === work.displayKey);
-  const value = shown ? versionValue(shown) : null;
+  const value = shown ? valueOf(shown) : null;
   return {
     key: DISPLAY_CHANGE_KEY,
     kind: "changed",
@@ -206,8 +208,35 @@ export function lyricsChanges(base: LyricsDoc, work: LyricsDoc, labels: LyricsLa
   const bases = kept.flatMap((v) => basisChanges(base, work, v));
   const display = displayChange(base, work);
   const removals = work.versions.filter((v) => v.removed && baseOf.has(v.key)).map((v) => versionRemoval(base, baseOf.get(v.key)!));
-  const panels = kept.flatMap((v) => (v.id === null || !work.panels[v.key] ? [] : panelChanges(base.panels[v.key], work.panels[v.key], `version "${versionName(v)}"`, labels.referenceKinds)));
-  return [...versions.filter((c) => c.kind === "new"), ...versions.filter((c) => c.kind !== "new"), ...bases, ...(display ? [display] : []), ...removals, ...panels];
+  const relabels = draftRelabels(base, work);
+  const passages = passageChanges(base, work, relabels);
+  const places = placeChanges(base, work, relabels);
+  const variants = variantChanges(base, work, relabels);
+  const panelOf = (key: string, where: string) => (work.panels[key] ? panelChanges(base.panels[key], work.panels[key], where, labels.referenceKinds) : []);
+  const panels = [
+    ...kept.flatMap((v) => (v.id === null ? [] : panelOf(v.key, `version "${versionName(v)}"`))),
+    ...kept.flatMap((v) => v.places.flatMap((place, i) => (place.id === null ? [] : panelOf(place.key, `place ${i + 1} of ${versionName(v)}`)))),
+    ...work.passages.flatMap((p) => (p.id === null || p.removed ? [] : panelOf(p.key, `passage "${p.label}"`))),
+    ...work.variants.flatMap((v) => (v.id === null || v.removed ? [] : panelOf(v.key, `variant "${variantName(v)}"`))),
+  ];
+  return [
+    ...versions.filter((c) => c.kind === "new"),
+    ...passages.passages.filter((c) => c.kind === "new"),
+    ...variants.variants.filter((c) => c.kind === "new"),
+    ...versions.filter((c) => c.kind !== "new"),
+    ...passages.passages.filter((c) => c.kind !== "new"),
+    ...(passages.labels ? [passages.labels] : []),
+    ...places,
+    ...bases,
+    ...(display ? [display] : []),
+    // HSA-371: a variant's move and other facts, its passage lines, then the deleted variants, before a passage they named goes.
+    ...variants.variants.filter((c) => c.kind !== "new"),
+    ...variants.lines,
+    ...variants.removals,
+    ...removals,
+    ...passages.removals,
+    ...panels,
+  ];
 }
 
 /** The edits of the changes, in order. A change with a problem blocks the save: see `changeProblems`. */

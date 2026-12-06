@@ -336,6 +336,17 @@ describe("the save rules (architecture 3.2)", () => {
     await refuses([{ op: "update", type: "Version", id: first, rev: 1, fields: { workId: (await db.passage.findUniqueOrThrow({ where: { id: other } })).workId } }], "belongs to another work");
   });
 
+  it("rule 34: the passages of one work have distinct labels, trimmed and ignoring case; another work may repeat one (HSA-370)", async () => {
+    const workId = await work("Test Song");
+    const first = await passage(workId, "verse 1");
+    const second = await passage(workId, "verse 2");
+    await passage(await work("Other Test Song"), "verse 1");
+    await refuses([{ op: "update", type: "Passage", id: second, rev: 1, fields: { label: " Verse 1 " } }], 'Two passages of one work both have the label "Verse 1"');
+    await refuses([{ op: "create", type: "Passage", fields: { workId, label: "VERSE 2" } }], "both have the label");
+    // A swap in one call, and a new label, go through.
+    await takes([{ op: "update", type: "Passage", id: first, rev: 1, fields: { label: "verse 2" } }, { op: "update", type: "Passage", id: second, rev: 1, fields: { label: "verse 1" } }]);
+  });
+
   it("rule 32: a passage that a row uses cannot be deleted; places and variant passages go with a delete with parts (HSA-367)", async () => {
     const { workId, first, firstVariant, segmentId } = await lyricsRow();
     const verse = await passage(workId, "verse 1");
@@ -399,7 +410,7 @@ describe("the save rules (architecture 3.2)", () => {
     const clean = await ruleReport(db);
     // The seed's people and source have no slug: only the save and the import's slug step set one.
     expect(clean.filter((row) => row.breaks !== null && row.breaks.length > 0).map((row) => row.number)).toEqual([8]);
-    expect(clean.map((row) => row.number)).toEqual(Array.from({ length: 33 }, (_, i) => i + 1));
+    expect(clean.map((row) => row.number)).toEqual(Array.from({ length: 35 }, (_, i) => i + 1));
     const { id: placeId } = await place(["Invented Club"]);
     const showId = await addShow({ slug: "1983-02-04", year: 1983, month: 2, day: 4, placeId });
     await addShow({ slug: "1983-02-04-2", year: 1983, month: 2, day: 4 });

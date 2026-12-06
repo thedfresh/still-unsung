@@ -1,0 +1,93 @@
+"use client";
+
+import { useId } from "react";
+import { MarkWord } from "@/components/admin/drafts/marks";
+import { Segmented } from "@/components/admin/ui/compact";
+import { IconRemove } from "@/components/admin/ui/icon-remove";
+import { COMPACT_TEXTAREA_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
+import { PASSAGE_CHANGE_OPTIONS } from "@/lib/data/wording/passages";
+import { versionName, type PassageChange, type VariantDraft, type VariantPassageDraft } from "@/lib/lyrics/draft";
+import { linesOf, passageName } from "@/lib/lyrics/draft-places";
+import { addNewPassageTo, addVariantPassage, patchVariantPassage, removeVariantPassage, variantName } from "@/lib/lyrics/draft-variants";
+import { AddButton, PassageSelect } from "./lyric-controls";
+import type { VersionProps } from "./version-cite";
+
+type LineProps = Pick<VersionProps, "draft" | "marks" | "locked"> & { variant: VariantDraft; line: VariantPassageDraft; number: number };
+
+/**
+ * The passage of one line. "Changed" and "Left out" pick a passage the variant's version sings;
+ * "Added" may pick any passage of the work, or make a new one.
+ */
+function LinePassage({ draft, variant, line, number }: LineProps) {
+  const version = draft.doc.versions.find((v) => v.key === variant.versionKey);
+  const sung = new Set((version?.places ?? []).map((place) => place.passageKey));
+  const choices = draft.doc.passages
+    .filter((p) => !p.removed && (line.change === "ADDED" || sung.has(p.key) || p.key === line.passageKey))
+    .map((p) => ({ key: p.key, text: `${passageName(p, draft.relabels)}${sung.has(p.key) ? "" : ` · not in ${version ? versionName(version) : "the version"}`}` }));
+  return (
+    <PassageSelect
+      label={`Passage at line ${number} of ${variantName(variant)}`}
+      value={line.passageKey}
+      choices={choices}
+      withNew={line.change === "ADDED"}
+      onPick={(passageKey) => draft.update((d) => patchVariantPassage(d, variant.key, line.key, { passageKey }))}
+      onNew={() => draft.update((d) => addNewPassageTo(d, variant.key, line.key))}
+    />
+  );
+}
+
+/** One passage the variant changes: the passage, how (changed, added, left out), its words, and ×. */
+function PassageLine(props: LineProps) {
+  const { draft, variant, line, number, marks, locked } = props;
+  const wordsId = useId();
+  const passage = draft.doc.passages.find((p) => p.key === line.passageKey);
+  const name = passage ? passageName(passage, draft.relabels) : `line ${number}`;
+  return (
+    <li className="flex flex-wrap items-start gap-2 border-b border-line py-2" aria-label={`Line ${number}: ${name}`}>
+      <LinePassage {...props} />
+      <Segmented label="How" options={PASSAGE_CHANGE_OPTIONS} value={line.change} onChange={(v) => draft.update((d) => patchVariantPassage(d, variant.key, line.key, { change: v as PassageChange }))} />
+      <span className="flex min-w-48 flex-1 flex-col">
+        {line.change === "LEFT_OUT" ? (
+          <span className={HINT_CLASS}>none: left out</span>
+        ) : (
+          <>
+            <label htmlFor={wordsId} className="sr-only">
+              Words of {variantName(variant)} at line {number} (private)
+            </label>
+            <textarea
+              id={wordsId}
+              rows={Math.max(2, linesOf(line.wording).length)}
+              value={line.wording}
+              placeholder="its words, private"
+              className={COMPACT_TEXTAREA_CLASS}
+              onChange={(e) => draft.update((d) => patchVariantPassage(d, variant.key, line.key, { wording: e.target.value }))}
+            />
+          </>
+        )}
+      </span>
+      <MarkWord kind={marks.get(line.key)} />
+      <IconRemove words={`Remove ${name} from ${variantName(variant)}`} disabled={locked} onClick={() => draft.update((d) => removeVariantPassage(d, variant.key, line.key))} />
+    </li>
+  );
+}
+
+/** "Passages it changes": each a passage, marked changed, added or left out, with its words. The words are private. */
+export function VariantPassages(props: Pick<VersionProps, "draft" | "marks" | "locked"> & { variant: VariantDraft }) {
+  const { draft, variant, locked } = props;
+  return (
+    <div className="flex flex-col gap-1">
+      {variant.passages.length === 0 ? <p className={HINT_CLASS}>No passage yet.</p> : null}
+      <ol aria-label={`Passages ${variantName(variant)} changes`} className="flex flex-col">
+        {variant.passages.map((line, i) => (
+          <PassageLine key={line.key} {...props} line={line} number={i + 1} />
+        ))}
+      </ol>
+      <AddButton
+        label="+ Add a passage it changes"
+        locked={locked}
+        hint={`"Added" may pick a passage the version does not sing, or make a new one. The words are private.`}
+        onClick={() => draft.update((d) => addVariantPassage(d, variant.key).doc)}
+      />
+    </div>
+  );
+}

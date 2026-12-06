@@ -1,10 +1,11 @@
 import Link from "next/link";
-import type { PublicPerformance, PublicPerformances, PublicShowLabel } from "@/lib/data/public/work-types";
+import type { PublicPerformance, PublicPerformances } from "@/lib/data/public/work-types";
 import { publicHref } from "@/lib/record-links";
-import { PERFORMANCE_COLUMNS, SONG_FACT_LABELS, gapCellText, isoDateText, performanceNotes, playSummaryLines, publicDate, showsText } from "@/lib/data/wording";
+import { PERFORMANCE_COLUMNS, SONG_FACT_LABELS, gapCellText, performanceNotes, playSummaryLines, showsText } from "@/lib/data/wording";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { ListSection } from "@/components/ui/list/list-section";
 import { RecordName } from "@/components/ui/list/record-name";
+import { ShowDateLink, showDateText } from "@/components/ui/list/show-date";
 import { VenueLine } from "@/components/ui/list/venue-line";
 import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
 import { SMALL_LINK, TITLE_LINK } from "@/components/ui/styles";
@@ -21,21 +22,8 @@ function viewHref(slug: string, query: Pick<SongPageQuery, "all" | "sort">, page
 }
 
 /** A show's date: the quotable `YYYY-MM-DD` form, else the date in words. */
-const dateOf = (show: PublicShowLabel) => isoDateText(show.date) ?? publicDate(show.date).text;
+const dateOf = showDateText;
 
-/** A show's date as a link to the show, at the song when `segmentId` is given. Plain text when the show has no page. */
-function ShowDateLink({ show, segmentId }: { show: PublicShowLabel; segmentId?: number }) {
-  const href = publicHref("Show", show.slug);
-  const iso = publicDate(show.date).iso;
-  const label = iso ? <time dateTime={iso}>{dateOf(show)}</time> : dateOf(show);
-  if (!href) return label;
-  return (
-    <Link href={segmentId ? `${href}#segment-${segmentId}` : href} className={`${TITLE_LINK} inline-flex min-h-6 items-center`}>
-      {label}
-      {segmentId !== undefined && <span className="sr-only">, open the show at this song</span>}
-    </Link>
-  );
-}
 
 /**
  * The four key facts of the song page (P10), from the counting module: times played, the first and

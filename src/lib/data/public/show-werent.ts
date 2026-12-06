@@ -3,8 +3,8 @@ import { getPrisma } from "@/lib/db";
 import { showsThatWereNot } from "@/lib/data/counting";
 import { showIndex } from "@/lib/data/order";
 import { showNotice } from "@/lib/data/wording";
-import { getShowCards } from "./show-list";
-import type { PublicShowCard } from "./show-list-types";
+import { getShowCards } from "./cards";
+import type { PublicShowCard } from "./card-types";
 import { loadPublicNotes } from "./show-queries";
 import type { PublicNote } from "./show-types";
 

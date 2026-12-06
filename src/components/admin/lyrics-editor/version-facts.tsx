@@ -8,7 +8,8 @@ import { Line, LineHint, Segmented } from "@/components/admin/ui/compact";
 import { IconRemove } from "@/components/admin/ui/icon-remove";
 import { COMPACT_INPUT_CLASS } from "@/components/admin/ui/styles";
 import { WORDS_FROM_OPTIONS } from "@/lib/data/wording/passages";
-import { addBasis, basisChoices, removeBasis, versionName, type VersionFields } from "@/lib/lyrics/draft";
+import { addBasis, basisChoices, removeBasis, versionName, type FirstKnown, type VersionFields } from "@/lib/lyrics/draft";
+import { VersionOptions } from "./lyric-controls";
 import { citeProps, type VersionProps } from "./version-cite";
 
 /** What a fact of the opened version receives: the version's parts, and a way to change its facts. */
@@ -25,10 +26,9 @@ export function TextLine({ label, value, onChange, placeholder, after, hint, req
   );
 }
 
-/** "First known from": a person or a band (item 100), with how sure and its cite mark. */
-export function FirstKnownFrom(props: FactProps) {
-  const { version, set } = props;
-  const [kind, setKind] = useState<"person" | "band">(version.firstKnownFrom?.kind ?? "person");
+/** "First known from": a person or a band (item 100), then what follows it on the line (how sure, the cite mark). A version and a variant (HSA-371) both use it. */
+export function FirstKnownPicker({ value, onChange, after }: { value: FirstKnown | null; onChange: (value: FirstKnown | null) => void; after: ReactNode }) {
+  const [kind, setKind] = useState<"person" | "band">(value?.kind ?? "person");
   return (
     <>
       <Segmented label="First known from" options={[["person", "A person"], ["band", "A band"]]} value={kind} onChange={(v) => setKind(v as "person" | "band")} />
@@ -36,17 +36,29 @@ export function FirstKnownFrom(props: FactProps) {
         kind={kind}
         compact
         label={kind === "person" ? "First known from: the person" : "First known from: the band"}
-        value={version.firstKnownFrom?.kind === kind ? version.firstKnownFrom : null}
+        value={value?.kind === kind ? value : null}
         emptyText="Not known"
-        onChange={(choice) => set({ firstKnownFrom: choice ? { kind, id: choice.id, label: choice.label } : null })}
-        after={
-          <>
-            <HowSure label="How sure it is first known from them" value={version.firstKnownFromCertainty} onChange={(v) => set({ firstKnownFromCertainty: v })} />
-            <CiteMark {...citeProps(props)} aspect="VERSION_FIRST_KNOWN_FROM" />
-          </>
-        }
+        onChange={(choice) => onChange(choice ? { kind, id: choice.id, label: choice.label } : null)}
+        after={after}
       />
     </>
+  );
+}
+
+/** "First known from" of the version, with how sure and its cite mark. */
+export function FirstKnownFrom(props: FactProps) {
+  const { version, set } = props;
+  return (
+    <FirstKnownPicker
+      value={version.firstKnownFrom}
+      onChange={(firstKnownFrom) => set({ firstKnownFrom })}
+      after={
+        <>
+          <HowSure label="How sure it is first known from them" value={version.firstKnownFromCertainty} onChange={(v) => set({ firstKnownFromCertainty: v })} />
+          <CiteMark {...citeProps(props)} aspect="VERSION_FIRST_KNOWN_FROM" />
+        </>
+      }
+    />
   );
 }
 
@@ -96,11 +108,7 @@ export function BasedOn({ draft, version }: VersionProps) {
       })}
       <select id={id} value="" className={COMPACT_INPUT_CLASS} onChange={(e) => e.target.value && draft.update((d) => addBasis(d, version.key, e.target.value))}>
         <option value="">{shown.length === 0 ? "None: add a version of this work…" : "Add another version of this work…"}</option>
-        {basisChoices(draft.doc, version.key).map((choice) => (
-          <option key={choice.key} value={choice.key}>
-            {versionName(choice)}
-          </option>
-        ))}
+        <VersionOptions versions={basisChoices(draft.doc, version.key)} />
       </select>
     </Line>
   );

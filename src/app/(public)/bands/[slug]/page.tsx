@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { BandFacts, BandMembers, BandShows, BandWorks } from "@/components/ui/band/band-sections";
+import { BandMembers, BandShows, BandTiles, BandWorks } from "@/components/ui/band/band-sections";
 import { RecordNotes } from "@/components/ui/record-notes";
 import { RecordPage, SideBySide, recordMetadata, recordRoute } from "@/components/ui/record/record-page";
 import { BillSection } from "@/components/ui/record/bill-section";
@@ -23,6 +23,7 @@ export async function generateMetadata(props: Props) {
 /**
  * The band page (A5.2, HSA-254). `src/proxy.ts` gives an unknown or private slug a real 404 before
  * the page renders. The page sits on the band's theme. The page text (item 144) shows at the top.
+ * Round 3 (P13): the band's colour as the header rule, the stat tiles, and the shows by year as cards.
  */
 async function BandPage(props: Props) {
   const band = await readBand(props);
@@ -30,7 +31,7 @@ async function BandPage(props: Props) {
   const summary = bandSummary({
     name: band.name,
     isHunterBand: band.isHunterBand,
-    members: new Set(band.members.map((member) => member.person.id)).size,
+    members: band.memberCount,
     totalShows: band.totalShows,
     first: band.first ? publicDate(band.first.date).text : null,
     last: band.last ? publicDate(band.last.date).text : null,
@@ -45,12 +46,13 @@ async function BandPage(props: Props) {
       jsonLd={(url) => bandJsonLd(band, url)}
       theme={bandThemeClass(band)}
       about="the band"
+      facts={<BandTiles band={band} />}
+      bandRule
     >
       <SideBySide>
-        <BandFacts band={band} />
         <BandMembers members={band.members} />
+        <BandWorks band={band} />
       </SideBySide>
-      <BandWorks band={band} />
       <BillSection bill={band.bill} id="band-bill" />
       <RecordNotes notes={band.notes} id="band-notes" />
       <BandShows band={band} />

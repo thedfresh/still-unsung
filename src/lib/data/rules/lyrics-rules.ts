@@ -1,6 +1,6 @@
 import { rowFactsOf, rowLine, rowLinesOf } from "../labels/row-line.ts";
 import { passageUses } from "../lyrics/uses.ts";
-import { versionInUseWords } from "../wording/passages.ts";
+import { passageInUseHead, passageLabelClashWords, variantInUseHead, versionInUseWords } from "../wording/passages.ts";
 import type { Written } from "./save-scope.ts";
 import { idsIn, type Check, type RuleDb, type Scope, type Violation } from "./types.ts";
 
@@ -131,8 +131,21 @@ export async function rowsUsingPassage(db: RuleDb, passageId: number): Promise<s
 
 /** Rule 32's refusal: the passage (`name`), then each row that uses it on its own line. */
 export function passageInUseRefusal(name: string, rows: readonly string[]): string {
-  const use = rows.length === 1 ? "1 row uses it" : `${rows.length} rows use it`;
-  return `${name} cannot be deleted. ${use}:\n${rows.join("\n")}\nTake it off those rows first, in the same call.`;
+  return `${passageInUseHead(name, rows.length)}\n${rows.join("\n")}\nTake it off those rows first, in the same call.`;
+}
+
+/**
+ * The rows that tick a variant (HSA-371), each as "1981-03-14 · Test Band · set 1, row 2", in show
+ * order. A tick is not a part of the variant: a delete of the variant waits until no row ticks it.
+ */
+export async function rowsTickingVariant(db: RuleDb, variantId: number): Promise<string[]> {
+  const ticks = await db.segmentVariant.findMany({ where: { variantId }, select: { segmentId: true } });
+  return rowLinesOf(db, ticks.map((tick) => tick.segmentId), "place");
+}
+
+/** The refusal to delete a variant that rows tick (HSA-371): the variant (`name`), then each row on its own line. */
+export function variantInUseRefusal(name: string, rows: readonly string[]): string {
+  return `${variantInUseHead(name, rows.length)}\n${rows.join("\n")}\nUntick it on those rows first, in the same call.`;
 }
 
 /**
@@ -152,3 +165,31 @@ export async function versionInUseRefusal(db: RuleDb, versionId: number, workIds
   const why = versionInUseWords({ rows, places, variants });
   return why === null ? null : `Version ${versionId} "${version.name}": ${why}`;
 }
+
+/**
+ * Rule 34 (HSA-370): the passages of one work have distinct labels, compared trimmed and
+ * ignoring case. Runs on the works of the passages the save wrote, so every path (the lyric page,
+ * the generic MCP edits, `relabel_passages`) meets it. The refusal is `passageLabelClashWords`.
+ */
+export const passageLabels: Check = async (db, scope) => {
+  const ids = idsIn(scope, "Passage");
+  if (Array.isArray(ids) && ids.length === 0) return [];
+  const touched = ids === "all" ? null : await db.passage.findMany({ where: { id: { in: ids } }, select: { workId: true } });
+  const passages = await db.passage.findMany({
+    where: touched === null ? {} : { workId: { in: [...new Set(touched.map((passage) => passage.workId))] } },
+    select: { id: true, workId: true, label: true },
+    orderBy: { id: "asc" },
+  });
+  const out: Violation[] = [];
+  const seen = new Map<string, { id: number; label: string }>();
+  for (const passage of passages) {
+    const key = `${passage.workId}:${passage.label.trim().toLowerCase()}`;
+    const first = seen.get(key);
+    if (!first) {
+      seen.set(key, passage);
+      continue;
+    }
+    out.push({ rule: 34, record: `Passage ${passage.id}`, message: passageLabelClashWords(passage.label.trim()) });
+  }
+  return out;
+};

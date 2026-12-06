@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { query } from "./auth-fixtures";
-import { addNote, entity, listValue, showTypeId } from "./show-builder";
+import { addNote, addSetlist, entity, listValue, row, showTypeId } from "./show-builder";
 
 /**
  * Invented places and shows for the place page tests (HSA-253), written with plain SQL so the
@@ -21,7 +21,7 @@ import { addNote, entity, listValue, showTypeId } from "./show-builder";
 export interface PublicPlaceFixture {
   tag: string;
   slugs: { country: string; region: string; city: string; hall: string; club: string; hidden: string };
-  names: { country: string; region: string; city: string; hallOld: string; hallNew: string; club: string };
+  names: { country: string; region: string; city: string; hallOld: string; hallNew: string; club: string; clubSong: string; clubFragment: string };
   showSlugs: { hallOld1: string; hallOld2: string; hallNew: string; hallDefault: string; club: string; city: string };
   /** Text the hall's page must show. */
   visible: string[];
@@ -54,13 +54,14 @@ async function show(
   month: number,
   at: { placeId: number; placeNameId?: number | null },
   over: { isPublic?: boolean; status?: string; showTypeId?: number } = {},
-): Promise<void> {
+): Promise<number> {
   const id = await entity("SHOW", over.isPublic ?? true);
   await query(
     `INSERT INTO shows (id, slug, "dateYear", "dateMonth", "dateDay", "placeId", "placeNameId", status, "showTypeId", "updatedAt")
      VALUES ($1, $2, $3, $4, 1, $5, $6, $7::"ShowStatus", $8, now())`,
     [id, slug, year, month, at.placeId, at.placeNameId ?? null, over.status ?? "TOOK_PLACE", over.showTypeId ?? (await showTypeId())],
   );
+  return id;
 }
 
 export async function seedPublicPlaces(): Promise<PublicPlaceFixture> {
@@ -79,6 +80,8 @@ export async function seedPublicPlaces(): Promise<PublicPlaceFixture> {
     hallOld: `The Old Hall ${tag}`,
     hallNew: `Grand Hall ${tag}`,
     club: `The Basement Club ${tag}`,
+    clubSong: `Club Song ${tag}`,
+    clubFragment: `Club Fragment ${tag}`,
   };
   const slugs = {
     country: `testland-${tag}`,
@@ -112,7 +115,16 @@ export async function seedPublicPlaces(): Promise<PublicPlaceFixture> {
   await show(`1981-01-01-place-spurious-${tag}`, 1981, 1, { placeId: hall.id }, { status: "SPURIOUS" });
   await show(`1982-01-01-place-studio-${tag}`, 1982, 1, { placeId: hall.id }, { showTypeId: studio });
   await show(`1983-01-01-place-private-${tag}`, 1983, 1, { placeId: hall.id }, { isPublic: false });
-  await show(showSlugs.club, 1978, 5, { placeId: club.id });
+  const clubShow = await show(showSlugs.club, 1978, 5, { placeId: club.id });
+  // The club show has one song and one fragment: its card carries the song count.
+  const workKindId = await row("work_kinds", ["name", "tickedByDefault"], [`song ${tag}`, true], false);
+  const setTypeId = await row("set_types", ["name", "displayName"], [`set ${tag}`, ""], false);
+  const clubSong = await entity("WORK");
+  const clubFragment = await entity("WORK");
+  for (const [id, title] of [[clubSong, names.clubSong], [clubFragment, names.clubFragment]] as const) {
+    await row("works", ["id", "title", "slug", "workKindId", "otherNames", "shownOtherNames", "matchSpellings"], [id, title, null, workKindId, [], [], []]);
+  }
+  await addSetlist(clubShow, setTypeId, [{ workId: clubSong }, { workId: clubFragment, extent: "FRAGMENT" }]);
   await show(showSlugs.city, 1984, 1, { placeId: city.id });
   await show(`1985-01-01-place-hidden-${tag}`, 1985, 1, { placeId: hidden.id, placeNameId: hidden.nameIds[0] });
 

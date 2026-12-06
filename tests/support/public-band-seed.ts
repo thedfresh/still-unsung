@@ -9,7 +9,8 @@ import { addNote, entity, listValue, showTypeId } from "./show-builder";
  *
  * Band A is one of Hunter's own bands; band B is a band he sat in with; a third band is private.
  * Shows of band A, in date order:
- * - 1977-03 (counted; Jane sings a song there), 1978-05 (counted; Gus is a guest with a flute),
+ * - 1977-03 (counted; Jane sings a song there), 1978-05 (counted; Gus is a possible guest with a
+ *   flute, sings one of its three songs and plays on the other two),
  *   1978-09 (counted; Jane is marked absent), 1979-01 (counted; after Jane's dates);
  * - 1977-06 spurious and 1977-08 private (not counted).
  * Band B has the show 1977-07, with one set played by band A: it counts for both bands.
@@ -24,7 +25,7 @@ export interface PublicBandFixture {
   hiddenBandId: number;
   privateSetShow: string;
   slugs: { bandA: string; bandB: string; hiddenBand: string; jane: string; gus: string; tim: string; hiddenPerson: string; song: string };
-  names: { bandA: string; bandB: string; jane: string; gus: string; tim: string; song: string };
+  names: { bandA: string; bandB: string; jane: string; gus: string; tim: string; song: string; duet: string; reel: string; jig: string };
   showSlugs: { first: string; guest: string; absent: string; late: string; sitIn: string };
   /** Text that must appear on the pages. */
   visible: string[];
@@ -83,6 +84,9 @@ export async function seedPublicBands(): Promise<PublicBandFixture> {
     gus: `Gus Guest ${tag}`,
     tim: `Tim Taper ${tag}`,
     song: `Test Ballad ${tag}`,
+    duet: `Test Duet ${tag}`,
+    reel: `Test Reel ${tag}`,
+    jig: `Test Jig ${tag}`,
   };
   const slugs = {
     bandA: `test-roadband-${tag}`,
@@ -136,7 +140,7 @@ export async function seedPublicBands(): Promise<PublicBandFixture> {
   await set(sitIn, setType, bandA);
   const privateSetShow = `1979-06-01-band-private-set-${tag}`;
   await set(await show(privateSetShow, 1979, 6, hiddenBandId), setType, bandA, false);
-  await lineup(gus, { showId: guest }, flute);
+  await lineup(gus, { showId: guest, certainty: "POSSIBLE" }, flute);
   await lineup(jane, { showId: absent, absent: true });
 
   // A song written for band A, credited to Jane, and sung by her at the first show.
@@ -152,6 +156,17 @@ export async function seedPublicBands(): Promise<PublicBandFixture> {
   await query(`INSERT INTO segments (id, "setId", "sortKey", "workId", "updatedAt") VALUES ($1, $2, 'a', $3, now())`, [segment, firstSet, song]);
   const vocal = await entity("VOCAL_ENTRY");
   await query(`INSERT INTO vocal_entries (id, "segmentId", "personId", role, "updatedAt") VALUES ($1, $2, $3, 'LEAD', now())`, [vocal, segment, jane]);
+
+  // At the 1978-05 show Gus, a possible guest on flute, sings one song and plays on the other two (HSA-388).
+  const guestSet = await set(guest, setType);
+  for (const [i, title] of [names.duet, names.reel, names.jig].entries()) {
+    const work = await entity("WORK");
+    await query(`INSERT INTO works (id, title, slug, "workKindId", "updatedAt") VALUES ($1, $2, $3, $4, now())`, [work, title, title.toLowerCase().replaceAll(" ", "-"), workKind]);
+    const row = await entity("SEGMENT");
+    await query(`INSERT INTO segments (id, "setId", "sortKey", "workId", "updatedAt") VALUES ($1, $2, $3, $4, now())`, [row, guestSet, `b${i}`, work]);
+    if (title !== names.duet) continue;
+    await query(`INSERT INTO vocal_entries (id, "segmentId", "personId", role, "updatedAt") VALUES ($1, $2, $3, 'LEAD', now())`, [await entity("VOCAL_ENTRY"), row, gus]);
+  }
 
   // Notes, a source that writes about the band, and an outside link.
   await addNote(`Public band note ${tag}`, true, bandA);

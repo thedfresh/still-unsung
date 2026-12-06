@@ -3,7 +3,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { CiteForm } from "@/components/admin/citations/cite-form";
 import { MarkWord } from "@/components/admin/drafts/marks";
-import { RecordPanel } from "@/components/admin/record-panel/record-panel";
+import { LyricRecordPanel } from "./lyric-record-panel";
 import { RecordFooter } from "@/components/admin/record-panel/record-footer";
 import { HowSure } from "@/components/admin/ui/choice-select";
 import { Line, LineHint, Segmented } from "@/components/admin/ui/compact";
@@ -12,10 +12,12 @@ import { IconDelete } from "@/components/admin/ui/icon-delete";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { CITED_FACTS } from "@/lib/citations/cite";
 import { VERSION_OF_OPTIONS } from "@/lib/data/wording/passages";
-import { deleteRefusal, patchPanel, patchVersion, removeVersion, restoreVersion, versionName, type VersionFields } from "@/lib/lyrics/draft";
+import { deleteRefusal, patchVersion, removeVersion, restoreVersion, versionName, type VersionFields } from "@/lib/lyrics/draft";
 import { dateBoxPreview } from "@/lib/partial-date";
 import { citeProps, versionRecordName, type VersionProps } from "./version-cite";
 import { BasedOn, ChangedBy, EvidenceKind, FirstKnownFrom, TextLine, WordsFrom } from "./version-facts";
+import { VariantList, type VariantOpen } from "./variant-list";
+import { VersionPlaces } from "./version-places";
 
 const BAND_HEADING = "text-label font-semibold uppercase tracking-wide text-muted";
 
@@ -136,7 +138,7 @@ function CarriedBy({ data, version }: VersionProps) {
  * The opened version, in the centre of the lyric page (HSA-369): its facts in bands, each with its
  * cite mark, then its record panel and footer. Every change goes into the page's draft.
  */
-export function VersionBand(props: VersionProps) {
+export function VersionBand({ variantOpen, ...props }: VersionProps & { variantOpen: VariantOpen }) {
   const { data, draft, version, marks, locked } = props;
   const [citing, setCiting] = useState(false);
   const headingId = useId();
@@ -195,19 +197,20 @@ export function VersionBand(props: VersionProps) {
         </Band>
       ) : null}
 
+      {version.versionOf === "WORDS" ? (
+        <Band label="Places">
+          <VersionPlaces {...props} />
+        </Band>
+      ) : null}
+
+      {version.versionOf === "WORDS" ? (
+        <Band label="Variants of this version">
+          <VariantList {...props} open={variantOpen} />
+        </Band>
+      ) : null}
+
       <Band label="Notes, mentions and changes">
-        <RecordPanel
-          name={name}
-          changesHeading="Changes to this version"
-          panel={draft.doc.panels[version.key]}
-          facts={version.id === null ? undefined : data.panels[version.key]?.facts}
-          referenceKinds={data.referenceKinds}
-          marks={marks}
-          pending={locked}
-          unsaved={draft.changes.length > 0}
-          update={(change) => draft.update((d) => patchPanel(d, version.key, change))}
-          leave={draft.keep}
-        />
+        <LyricRecordPanel data={data} draft={draft} recordKey={version.key} name={name} changesHeading="Changes to this version" marks={marks} locked={locked} />
         <RecordFooter name={name} value={version} pending={locked} onChange={(patch) => set(patch)} />
       </Band>
     </section>

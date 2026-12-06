@@ -1,5 +1,5 @@
 import { isoDateText } from "@/lib/data/wording";
-import type { PublicShowCard } from "./show-list-types";
+import type { PublicShowCard } from "./card-types";
 
 /**
  * The "For example:" searches under the homepage's search box, from shows the page already

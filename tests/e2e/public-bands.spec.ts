@@ -14,6 +14,47 @@ test.describe("public band and people pages", () => {
     }
   });
 
+  test("the person page has fact tiles and an appearances table; its rows are blocks at 390 px with no sideways scroll", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "This test sets its own widths: 1440 px and 390 px.");
+    const fixture = await seedPublicBands();
+    const path = `/people/${fixture.slugs.gus}`;
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(path);
+    await expect(page.locator("article > header").getByText(`flute ${fixture.tag}`)).toBeVisible();
+    for (const label of ["Shows played", "Only appearance"]) await expect(page.getByRole("term").filter({ hasText: label })).toBeVisible();
+    const table = page.getByRole("table", { name: "Appearances" });
+    const row = table.locator("tbody tr");
+    await expect(row).toHaveCount(1);
+    await expect(row.getByRole("link", { name: "1978-05-01" })).toHaveAttribute("href", `/shows/${fixture.showSlugs.guest}`);
+    await expect(row.getByRole("cell", { name: "Guest, possible" })).toBeVisible();
+    await expect(row.getByRole("link", { name: fixture.names.duet })).toBeVisible();
+    await expect(row.getByRole("link", { name: fixture.names.reel })).toHaveCount(0);
+    const tableBox = (await table.boundingBox())!;
+    const headerBox = (await page.locator("article > header").boundingBox())!;
+    expect(Math.abs(tableBox.width - headerBox.width)).toBeLessThanOrEqual(2);
+    await checkPage(page, path);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/people/${fixture.slugs.jane}`);
+    const rows = page.getByRole("table", { name: "Appearances" }).locator("tbody tr");
+    await expect(rows).toHaveCount(2);
+    expect(await rows.evaluateAll((all) => all.map((one) => getComputedStyle(one).display))).toEqual(["block", "block"]);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  test("a band page has its tiles, its members and its shows by year as cards (P13)", async ({ page }) => {
+    const fixture = await seedPublicBands();
+    await page.goto(`/bands/${fixture.slugs.bandA}`);
+    await expect(page.getByText("1977–1979", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Members" }).getByRole("link", { name: fixture.names.jane, exact: true })).toBeVisible();
+    const year = page.getByRole("region", { name: /^1978/ });
+    await expect(year.getByRole("heading", { level: 2 })).toBeVisible();
+    // One card per show, each headed by its date.
+    await expect(year.getByRole("heading", { level: 3 })).toHaveCount(2);
+  });
+
   test("the band list has Hunter's own bands and the bands he sat in with, with counts", async ({ page, request }) => {
     const fixture = await seedPublicBands();
     const html = await (await request.get("/bands")).text();

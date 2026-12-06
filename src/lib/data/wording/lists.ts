@@ -29,3 +29,27 @@ export function membershipText(date: DateParts): string {
 export function showSpanText(first: string, last: string): string {
   return first === last ? first : `${first} to ${last}`;
 }
+
+/** The years of a record's first and last show: "1977–1980", or one year. Null when no year is known. */
+export function yearSpanText(first: number | null, last: number | null): string | null {
+  if (first === null && last === null) return null;
+  if (first === null || last === null || first === last) return String(first ?? last);
+  return `${first}–${last}`;
+}
+
+/** The labels of the stat tiles of a place page and a band page (P13). */
+export const RECORD_FACT_LABELS = {
+  shows: "Shows",
+  years: "Years",
+  yearsActive: "Years active",
+  members: "Members",
+  venues: "Venues",
+} as const;
+
+/** The headings of a place page's table of shows (P13), by column key. */
+export const PLACE_SHOW_COLUMNS = {
+  date: "Date",
+  band: "Band",
+  venue: "Venue",
+  songs: "Songs",
+} as const;

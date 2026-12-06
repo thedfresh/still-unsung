@@ -63,6 +63,8 @@ export const CITED_FACTS = {
   segment: [null, "SEGMENT_IDENTIFICATION", "SEGMENT_VERSION", "SEGMENT_DELIVERED_BY", "SEGMENT_EXTENT", "SEGMENT_CUT_MARKS", "SEGMENT_PLAYED", "SEGMENT_JOIN", "SEGMENT_WORDS", "SEGMENT_VOCALS", "SHOW_LINEUP"],
   /** A version of a work's words or tune, on its lyric page (HSA-369). */
   version: [null, "VERSION_WORDING", "VERSION_FIRST_KNOWN_FROM", "VERSION_CHANGED_BY"],
+  /** A variant of a words version, on the lyric page (HSA-371). */
+  variant: [null, "VARIANT_FIRST_KNOWN_FROM", "VARIANT_ORIGIN"],
 } as const;
 
 /** The fact in words: "the date", "who sang", "the whole record". */

@@ -1,40 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { addBasis, addVersion, basisChoices, deleteRefusal, draftOfLyrics, patchPanel, patchVersion, removeBasis, removeVersion, restoreVersion, setDisplay, type LyricsEditData, type StoredVersion } from "./draft";
+import { addBasis, addVersion, basisChoices, deleteRefusal, draftOfLyrics, patchPanel, patchVersion, removeBasis, removeVersion, restoreVersion, setDisplay, type LyricsEditData } from "./draft";
+import { storedVersion } from "./test-objects";
 import { changeProblems, DISPLAY_CHANGE_KEY, lyricsChanges, lyricsEdits } from "./draft-changes";
 
 // Invented data only: "Test Song" and its versions.
 
 const labels = { evidenceKinds: [{ id: 3, label: "published text" }], referenceKinds: [{ id: 1, label: "mentions" }] };
 
-function stored(id: number, name: string, patch: Partial<StoredVersion> = {}): StoredVersion {
-  return {
-    id,
-    rev: 1,
-    name,
-    displayName: "",
-    versionOf: "WORDS",
-    date: "",
-    dateAsWritten: "",
-    dateCertainty: "CONFIRMED",
-    firstKnownFrom: null,
-    firstKnownFromCertainty: "CONFIRMED",
-    changedBy: null,
-    changedByCertainty: "CONFIRMED",
-    evidenceKindId: null,
-    wordsFrom: "",
-    wordsSource: null,
-    wordsPlace: "",
-    wordingReviewed: false,
-    wordingPublic: false,
-    pageText: "",
-    publicMark: true,
-    basedOn: [],
-    uses: { rows: 0, places: 0, variants: 0 },
-    carriedBy: [],
-    variants: [],
-    ...patch,
-  };
-}
+const stored = storedVersion;
 
 const panel = (entityId: number) => ({ entityId, notes: [], mentions: [], citations: [], facts: { links: [], changes: [] } });
 
@@ -46,6 +19,8 @@ function data(): LyricsEditData {
     displayVersionId: 20,
     versions: [stored(20, "book words", { wordsFrom: "BOOK", wordsSource: { id: 5, label: "Test Book" }, wordsPlace: "p. 12" }), stored(21, "sung words", { basedOn: [{ id: 30, rev: 2, basedOnId: 20 }] })],
     passages: [],
+    variants: [],
+    renditions: [],
     panels: { "ver-20": panel(20), "ver-21": panel(21) },
     referenceKinds: labels.referenceKinds,
     evidenceKinds: labels.evidenceKinds,
