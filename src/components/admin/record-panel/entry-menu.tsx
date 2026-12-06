@@ -9,8 +9,12 @@ interface Props {
   disabled?: boolean;
   /** The entry's own actions, before "Notes, mentions and changes" (a lyric place: insert, move, split, join, remove). */
   actions?: MenuItem[];
-  /** The record panel and its footer, for a stored entry; null while the entry has no panel (it is new). A Close button follows it. */
-  panel: ReactNode | null;
+  /**
+   * The record panel and its footer, for a stored entry; null while the entry has no panel (it is new).
+   * A node gets a Close button after it. A function gets the close callback and places the button itself
+   * (the show editor puts it in the record footer).
+   */
+  panel: ReactNode | ((close: () => void) => ReactNode) | null;
 }
 
 /**
@@ -23,13 +27,14 @@ export function EntryMenu({ name, disabled, actions = [], panel }: Props) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const section = useRef<HTMLElement>(null);
+  const wasOpen = useRef(false);
+  // Opening moves the focus into the panel; closing returns it to the ⋯ button.
   useEffect(() => {
     if (open) section.current?.focus();
+    else if (wasOpen.current) button.current?.focus();
+    wasOpen.current = open;
   }, [open]);
-  const close = () => {
-    setOpen(false);
-    button.current?.focus();
-  };
+  const close = () => setOpen(false);
   const onKey = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     event.preventDefault();
@@ -42,10 +47,16 @@ export function EntryMenu({ name, disabled, actions = [], panel }: Props) {
       <MoreMenu name={name} items={items} disabled={disabled} buttonRef={button} />
       {open && panel ? (
         <section ref={section} tabIndex={-1} onKeyDown={onKey} aria-label={`Notes, mentions and changes of ${name}`} className="flex w-full basis-full flex-col gap-3 rounded-card border-2 border-ink bg-paper p-3 text-base font-normal">
-          {panel}
-          <button type="button" className="self-start underline" onClick={close}>
-            Close the notes, mentions and changes of {name}
-          </button>
+          {typeof panel === "function" ? (
+            panel(close)
+          ) : (
+            <>
+              {panel}
+              <button type="button" className="self-start underline" onClick={close}>
+                Close the notes, mentions and changes of {name}
+              </button>
+            </>
+          )}
         </section>
       ) : null}
     </>

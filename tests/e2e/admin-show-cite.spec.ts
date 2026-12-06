@@ -177,10 +177,11 @@ test.describe("citing one fact in the show editor (HSA-230)", () => {
     await setForm.getByRole("button", { name: "Add the citation of the whole of set 1" }).click();
     await expect(setForm.getByRole("list", { name: "Citations of the whole of set 1" })).toContainText(`contributor Taper ${tag}`);
     await page.getByRole("button", { name: "Close the citations of set 1" }).click();
-    // "Changes to this set" opens the set's notes, mentions and changes.
+    // "Changes to this set" opens the History tab of the rail on the set (HSA-357).
     await page.getByRole("button", { name: "More for set 1" }).click();
     await page.getByRole("menuitem", { name: "Changes to this set" }).click();
-    await expect(page.getByRole("button", { name: "Add a note to set 1" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "History" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByText("Only changes to set 1.")).toBeVisible();
 
     // The row ⋯: cite the whole row from a source found by its title.
     await page.getByRole("button", { name: `More for ${seeded.row}` }).click();

@@ -5,10 +5,30 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "rea
 /**
  * One set of tabs for the editors' rails: a tab list that ← and → move through, and the open
  * tab's panel. The show editor and the lyric page both use it, so the keys and the ARIA roles
- * are written once. `children` gets the open tab's key and returns its panel.
+ * are written once. `children` gets the open tab's key and returns its panel. The tabs hold their
+ * own open tab; pass `open` and `onOpen` to let the parent hold it, so a link elsewhere can open one.
  */
-export function Tabs<K extends string>({ tabs, label, initial, children }: { tabs: ReadonlyArray<{ key: K; label: string }>; label: string; initial: K; children: (tab: K) => ReactNode }) {
-  const [tab, setTab] = useState<K>(initial);
+export function Tabs<K extends string>({
+  tabs,
+  label,
+  initial,
+  open,
+  onOpen,
+  children,
+}: {
+  tabs: ReadonlyArray<{ key: K; label: string }>;
+  label: string;
+  initial: K;
+  open?: K;
+  onOpen?: (tab: K) => void;
+  children: (tab: K) => ReactNode;
+}) {
+  const [own, setOwn] = useState<K>(initial);
+  const tab = open ?? own;
+  const setTab = (next: K) => {
+    setOwn(next);
+    onOpen?.(next);
+  };
   const id = useId();
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   function onKey(event: KeyboardEvent<HTMLDivElement>) {

@@ -43,7 +43,7 @@ function readRows(db: PrismaClient, ids: number[], tables: readonly string[]) {
     }),
     loadReferences(db, ids),
     db.externalId.findMany({ where: { entityId: { in: ids } }, orderBy: { id: "asc" }, select: { entityId: true, value: true, linkSystem: { select: { name: true } } } }),
-    recentChangeItems(db, ids, [...tables], CHANGES_SHOWN),
+    tables.length === 0 ? Promise.resolve([]) : recentChangeItems(db, ids, [...tables], CHANGES_SHOWN),
     db.citation.findMany({
       // The records' own citations, and those of their mentions' own records (HSA-358).
       where: { OR: [{ entityId: { in: ids } }, { entity: { reference: { is: { fromId: { in: ids } } } } }] },
@@ -70,7 +70,7 @@ function readRows(db: PrismaClient, ids: number[], tables: readonly string[]) {
 
 /**
  * The panel of every record in `keyOf` (its `entities` ID to its key in the draft), and of each
- * mention's own record under `ref-<id>`. `tables` are the tables whose changes the panels list.
+ * mention's own record under `ref-<id>`. `tables` are the tables whose changes the panels list; with none, the panels list no changes.
  * `pageShowId` names the show the page edits, so a target in it leaves its date out.
  */
 export async function readRecordPanels(

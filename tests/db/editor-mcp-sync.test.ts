@@ -8,6 +8,7 @@ import { addUser } from "@/lib/data/users";
 import type { CurrentUser } from "@/lib/roles";
 import { getRecord } from "@/lib/data/records";
 import { getShowEditData } from "@/lib/data/shows/edit";
+import { showHistory } from "@/lib/data/shows/edit-history";
 import { getLyricsEditData } from "@/lib/data/lyrics/editor";
 import { addBasis, addVersion, draftOfLyrics, patchVersion, setDisplay } from "@/lib/lyrics/draft";
 import { lyricsChanges, lyricsEdits } from "@/lib/lyrics/draft-changes";
@@ -254,11 +255,14 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     expect(keys.map((key) => stored[key].notes.map((n) => n.body))).toEqual([["Edited."], ["Edited."], ["Edited."]]);
     expect(keys.map((key) => stored[key].mentions.length)).toEqual([0, 1, 1]);
 
-    // The entry's own change lists in its panel, with its change number for Undo.
+    // The entry's own change lists in the History tab filtered to the entry (HSA-357), with its
+    // notes and mentions saves too, by an agent, with its change number for Undo.
     await apply(await editorEdits((doc) => patchBill(doc, keys[0], { role: "HEADLINER" })));
-    const changes = (await getShowEditData(showId))!.panels[keys[0]].facts.changes;
-    expect(changes).toHaveLength(1);
-    expect(changes[0]).toMatchObject({ action: "changed", changesetId: expect.any(Number) });
+    const changes = (await showHistory(showId, agentId, { who: "all", recordId: ids[0], offset: 0 }))!.entries;
+    const newest = await db.changeset.findFirstOrThrow({ orderBy: { id: "desc" } });
+    expect(changes[0]).toMatchObject({ changesetId: newest.id, author: "agent", applied: true });
+    // Its note and mention, the note's edit with the mention's removal, and its own change.
+    expect(changes).toHaveLength(3);
 
     // Remove the note of the lineup entry: its Note goes too.
     await apply(await editorEdits((doc) => withPanel(doc, keys[1], (p) => removeNote(p, p.notes[0].key))));
@@ -301,10 +305,10 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     const base = draftOfData(data);
     expect(buildChanges(base, base, data.setTypes)).toEqual([]);
 
-    // The singer entry's own change, an agent edit, lists in its panel; the undo is checked, not run.
+    // The singer entry's own change, an agent edit, lists in the History tab on the entry; the undo is checked, not run.
     await apply([{ op: "update", type: "VocalEntry", id: vocalId, rev: 1, fields: { role: "BACKING" } }]);
-    const [latest] = (await getShowEditData(showId))!.panels[`vo-${vocalId}`].facts.changes;
-    expect(latest).toMatchObject({ action: "changed", changesetId: expect.any(Number) });
+    const [latest] = (await showHistory(showId, agentId, { who: "agent", recordId: vocalId, offset: 0 }))!.entries;
+    expect(latest).toMatchObject({ author: "agent", applied: true, changesetId: expect.any(Number) });
     const undo = await dryRunUndo(agentActor(agentId), latest.changesetId);
     expect(undo.messages).toEqual([]);
     expect(undo.readout).not.toBeNull();

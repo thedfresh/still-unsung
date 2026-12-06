@@ -27,12 +27,16 @@ export function EntryMenu({ entry, name }: { entry: Entry | undefined; name: str
     <SharedEntryMenu
       name={name}
       disabled={pending}
-      panel={
+      panel={(close) => (
         <>
-          <ShowPanel recordKey={entry.key} name={name} changesHeading="Changes to this entry" />
-          <RecordFooter name={name} value={pageOf(entry)} onChange={(patch) => update((d) => patchEntryPage(d, entry.key, patch))} />
+          <ShowPanel recordKey={entry.key} name={name} changesLabel="Changes to this entry" />
+          <RecordFooter name={name} value={pageOf(entry)} onChange={(patch) => update((d) => patchEntryPage(d, entry.key, patch))}>
+            <button type="button" className="underline" onClick={close}>
+              Close the notes, mentions and changes of {name}
+            </button>
+          </RecordFooter>
         </>
-      }
+      )}
     />
   );
 }

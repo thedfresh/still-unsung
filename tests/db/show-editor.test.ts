@@ -5,6 +5,7 @@ import { applyChanges } from "@/lib/data/changes/apply";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { previewChanges } from "@/lib/data/changes/preview";
 import { getShowEditData } from "@/lib/data/shows/edit";
+import { showHistory } from "@/lib/data/shows/edit-history";
 import { addUser } from "@/lib/data/users";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
@@ -109,8 +110,10 @@ describe("the record panel (notes and mentions)", () => {
     expect(changeset.items.filter((i) => i.tableName === "notes")).toHaveLength(2);
     expect(show.panels[`set-${set.id}`].notes.map((n) => [n.body, n.publicMark])).toEqual([["On the set.", false]]);
     expect(show.panels[`seg-${segment.id}`].notes.map((n) => [n.body, n.publicMark])).toEqual([["On the song.", true]]);
-    // The note save does not change the set's own row: the set's newest change is the save that made it.
-    expect(show.panels[`set-${set.id}`].facts.changes[0].changesetId).toBeLessThan(changeset.id);
+    // The History tab on the set (HSA-357) lists the note save, a change to what hangs from the set, above the save that made it.
+    const history = (await showHistory(showId, admin.id, { who: "all", recordId: set.id, offset: 0 }))!.entries;
+    expect(history.map((e) => e.changesetId)).toEqual([changeset.id, expect.any(Number)]);
+    expect(history[1].changesetId).toBeLessThan(changeset.id);
   });
 
   it("adds, changes and removes a mention with its kind, record, who said it and how sure", async () => {
@@ -243,20 +246,13 @@ describe("the record panel (notes and mentions)", () => {
     expect(await db.noteAttachment.count()).toBe(0);
   });
 
-  it("reads at most the newest 5 changes of each record, however many the show has", async () => {
-    for (let i = 1; i <= 7; i++) await change((d) => ({ ...d, show: { ...d.show, fields: { ...d.show.fields, billedAs: `Name ${i}` } } }));
-    const changes = (await load()).panels.show.facts.changes;
-    expect(changes).toHaveLength(5);
-    expect(changes.map((c) => c.changesetId)).toEqual([...changes.map((c) => c.changesetId)].sort((a, b) => b - a));
-  });
-
-  it("lists the outside links and the show's recent changes, which the one undo function can undo", async () => {
+  it("lists the outside links, and the show's changes in the History tab, which the one undo function can undo", async () => {
     const system = await db.linkSystem.findFirstOrThrow();
     await db.externalId.create({ data: { entityId: showId, linkSystemId: system.id, value: "ext-123" } });
     const { set: changeset } = await change((d) => ({ ...d, show: { ...d.show, fields: { ...d.show.fields, billedAs: "Flyer name" } } }));
     const panel = (await load()).panels.show;
     expect(panel.facts.links).toEqual([{ system: system.name, value: "ext-123" }]);
-    expect(panel.facts.changes[0]).toMatchObject({ changesetId: changeset.id, action: "changed" });
+    expect((await showHistory(showId, admin.id, { who: "you", recordId: showId, offset: 0 }))!.entries[0]).toMatchObject({ changesetId: changeset.id, author: "you", applied: true });
     expect((await dryRunUndo(admin, changeset.id)).messages).toEqual([]);
     // A later change to the same record: the earlier one is refused, in words that name the later change.
     const { set: later } = await change((d) => ({ ...d, show: { ...d.show, fields: { ...d.show.fields, billedAs: "Another name" } } }));

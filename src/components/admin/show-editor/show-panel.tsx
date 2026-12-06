@@ -9,21 +9,22 @@ import { useEditor } from "./editor-context";
 /**
  * The record panel of the show, a set, a segment or an entry, by the record's key in the draft.
  * A stored mention's cite mark cites the mention's own record (its panel `ref-<id>`, HSA-358), and
- * "Attach a note from elsewhere" searches the stored notes.
+ * "Attach a note from elsewhere" searches the stored notes. `changesLabel` ("Changes to this set")
+ * opens the History tab filtered to the record (HSA-357).
  */
-export function ShowPanel({ recordKey, name, changesHeading }: { recordKey: string; name: string; changesHeading?: string }) {
-  const { doc, update, marks, pending, unsaved, panelFacts, referenceKinds, leave } = useEditor();
+export function ShowPanel({ recordKey, name, changesLabel }: { recordKey: string; name: string; changesLabel: string }) {
+  const { doc, update, marks, pending, panelFacts, referenceKinds, openHistory } = useEditor();
+  const panel = doc.panels[recordKey];
   return (
     <RecordPanel
       name={name}
-      changesHeading={changesHeading}
-      panel={doc.panels[recordKey]}
+      changesLabel={changesLabel}
+      onChanges={() => openHistory(panel ? { id: panel.entityId, name } : null)}
+      panel={panel}
       facts={panelFacts[recordKey]}
       referenceKinds={referenceKinds}
       marks={marks}
       pending={pending}
-      unsaved={unsaved}
-      leave={leave}
       update={(change) => update((d) => withPanel(d, recordKey, change))}
       mentionCite={(mention, title) => (doc.panels[mentionPanelKey(mention)] ? <Cite recordKey={mentionPanelKey(mention)} name={title} aspect={null} /> : null)}
       findNotes={async (q) => {

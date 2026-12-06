@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { defineAction, type ActionResult } from "@/lib/actions";
-import { dryRunUndo, undoAsAdmin } from "@/lib/data/changes/undo";
+import { dryRunUndo, undoAsAdmin, type UndoResult } from "@/lib/data/changes/undo";
 import { idSchema } from "@/lib/ids";
 
 const undo = defineAction({
@@ -24,6 +24,14 @@ const check = defineAction({
  */
 export async function checkUndoAction(input: { changesetId: number }): Promise<ActionResult<string[]>> {
   return check(input);
+}
+
+/**
+ * Undo one change in place, for the show editor's History tab (HSA-357): the same undo as the
+ * confirm page, with no redirect. The tab reads its list again afterwards.
+ */
+export async function undoInPlaceAction(input: { changesetId: number }): Promise<ActionResult<UndoResult>> {
+  return undo(input);
 }
 
 /**
