@@ -71,18 +71,16 @@ test.describe("the opened row of a setlist (HSA-229)", () => {
     // Words from: a catalogue picker, never free text.
     const what = details.getByRole("region", { name: `What ${one} is` });
     await what.getByRole("button", { name: "Find words from" }).click();
-    await what.getByRole("textbox", { name: "Search words from by name" }).fill(seeded.balladTitle);
-    await what.getByRole("button", { name: "Search", exact: true }).click();
-    await what.getByRole("button", { name: `Use ${seeded.balladTitle}` }).click();
+    await what.getByRole("combobox", { name: "Search words from by name" }).fill(seeded.balladTitle);
+    await what.getByRole("option", { name: seeded.balladTitle }).click();
     await what.getByRole("combobox", { name: "How sure: words from" }).selectOption("POSSIBLE");
 
     // Spoken by: Hunter by default; someone else is named on the row.
     const spoken = details.getByRole("region", { name: `Who spoke ${one}` });
     await expect(spoken.getByText(/\(the default\)/)).toBeVisible();
     await spoken.getByRole("button", { name: "Find spoken by" }).click();
-    await spoken.getByRole("textbox", { name: "Search spoken by by name" }).fill(seeded.speakerName);
-    await spoken.getByRole("button", { name: "Search", exact: true }).click();
-    await spoken.getByRole("button", { name: `Use ${seeded.speakerName}` }).click();
+    await spoken.getByRole("combobox", { name: "Search spoken by by name" }).fill(seeded.speakerName);
+    await spoken.getByRole("option", { name: seeded.speakerName }).click();
 
     const words = details.getByRole("region", { name: `The words of ${one}` });
     await words.getByRole("textbox", { name: "Summary (public)" }).fill("A short summary.");
@@ -128,9 +126,8 @@ test.describe("the opened row of a setlist (HSA-229)", () => {
     await expect(details.getByRole("radiogroup", { name: "Extent" })).toHaveCount(0);
     await details.getByRole("button", { name: "It recites a work…" }).click();
     await details.getByRole("button", { name: "Find work it recites" }).click();
-    await details.getByRole("textbox", { name: "Search work it recites by name" }).fill(seeded.balladTitle);
-    await details.getByRole("button", { name: "Search", exact: true }).click();
-    await details.getByRole("button", { name: `Use ${seeded.balladTitle}` }).click();
+    await details.getByRole("combobox", { name: "Search work it recites by name" }).fill(seeded.balladTitle);
+    await details.getByRole("option", { name: seeded.balladTitle }).click();
     // The row's name now carries the work, so the details region is found again by it.
     const reciting = page.getByRole("region", { name: `Details of ${one} ${seeded.balladTitle}` });
     await reciting.getByRole("radiogroup", { name: "Extent" }).getByRole("radio", { name: "Fragment" }).check();

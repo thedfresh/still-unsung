@@ -156,9 +156,8 @@ test.describe("the ticked rows' bar: runs, lineup and citations for all (HSA-359
     await lineup.getByRole("button", { name: `Not on the ticked rows: ${seeded.memberName}` }).click();
     await expect(lineup.getByRole("button", { name: `Back on the ticked rows: ${seeded.memberName}` })).toBeVisible();
     await lineup.getByRole("button", { name: "Find person to add to the ticked rows" }).click();
-    await lineup.getByRole("textbox", { name: "Search person to add to the ticked rows by name" }).fill(seeded.guestName);
-    await lineup.getByRole("button", { name: "Search", exact: true }).click();
-    await lineup.getByRole("button", { name: `Use ${seeded.guestName}` }).click();
+    await lineup.getByRole("combobox", { name: "Search person to add to the ticked rows by name" }).fill(seeded.guestName);
+    await lineup.getByRole("option", { name: new RegExp(`^${seeded.guestName}`) }).click();
     await expect(page.getByRole("status").filter({ hasText: `Added ${seeded.guestName} to 3 rows.` })).toBeVisible();
     await expectCleanPage(page);
     await lineup.getByRole("button", { name: /^Close: lineup of/ }).click();
@@ -167,9 +166,8 @@ test.describe("the ticked rows' bar: runs, lineup and citations for all (HSA-359
     await bar.getByRole("button", { name: "Cite ticked…" }).click();
     const cite = page.getByRole("region", { name: "Cite the 3 ticked rows" });
     await cite.getByRole("button", { name: "Find source" }).click();
-    await cite.getByRole("textbox", { name: "Search source by name" }).fill(seeded.sourceTitle);
-    await cite.getByRole("button", { name: "Search", exact: true }).click();
-    await cite.getByRole("button", { name: `Use ${seeded.sourceTitle}` }).click();
+    await cite.getByRole("combobox", { name: "Search source by name" }).fill(seeded.sourceTitle);
+    await cite.getByRole("option", { name: seeded.sourceTitle }).click();
     await cite.getByRole("button", { name: "Add to the 3 ticked rows" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Cited 3 rows." })).toBeVisible();
 
@@ -225,9 +223,8 @@ test.describe("the ticked rows' bar: runs, lineup and citations for all (HSA-359
     await page.getByRole("region", { name: "Ticked rows" }).getByRole("button", { name: "Lineup…" }).click();
     const lineup = page.getByRole("region", { name: "Lineup of the 3 rows ticked" });
     await lineup.getByRole("button", { name: "Find person to add to the ticked rows" }).click();
-    await lineup.getByRole("textbox", { name: "Search person to add to the ticked rows by name" }).fill(seeded.guestName);
-    await lineup.getByRole("button", { name: "Search", exact: true }).click();
-    await lineup.getByRole("button", { name: `Use ${seeded.guestName}` }).click();
+    await lineup.getByRole("combobox", { name: "Search person to add to the ticked rows by name" }).fill(seeded.guestName);
+    await lineup.getByRole("option", { name: new RegExp(`^${seeded.guestName}`) }).click();
     // HSA-235: the add counts the row it leaves.
     await expect(page.getByRole("status").filter({ hasText: `Added ${seeded.guestName} to 2 rows; already on 1 of 3 rows.` })).toBeVisible();
 
@@ -277,9 +274,8 @@ test.describe("the ticked rows' bar: runs, lineup and citations for all (HSA-359
     const lineup = page.getByRole("region", { name: "Lineup of the 4 rows ticked" });
     await expect(lineup).toContainText("These are all the rows of set 1.");
     await lineup.getByRole("button", { name: "Find person to add to the ticked rows" }).click();
-    await lineup.getByRole("textbox", { name: "Search person to add to the ticked rows by name" }).fill(seeded.guestName);
-    await lineup.getByRole("button", { name: "Search", exact: true }).click();
-    await lineup.getByRole("button", { name: `Use ${seeded.guestName}` }).click();
+    await lineup.getByRole("combobox", { name: "Search person to add to the ticked rows by name" }).fill(seeded.guestName);
+    await lineup.getByRole("option", { name: new RegExp(`^${seeded.guestName}`) }).click();
     const where = lineup.getByRole("group", { name: `Where to add ${seeded.guestName}` });
     await expect(where.getByRole("button", { name: "Each of the 4 rows (one entry per row)" })).toBeVisible();
     await expectCleanPage(page);

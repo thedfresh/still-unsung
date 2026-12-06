@@ -60,9 +60,8 @@ test.describe("the singers of a song in the show editor (HSA-353)", () => {
     // A person in harmony, on the work's chorus, spoken.
     await who.getByRole("combobox", { name: "Add the next singer as" }).selectOption("HARMONY");
     await who.getByRole("button", { name: "Find singer to add" }).click();
-    await who.getByRole("textbox", { name: "Search singer to add by name" }).fill(singerName);
-    await who.getByRole("button", { name: "Search", exact: true }).click();
-    await who.getByRole("button", { name: `Use ${singerName}` }).click();
+    await who.getByRole("combobox", { name: "Search singer to add by name" }).fill(singerName);
+    await who.getByRole("option", { name: singerName }).click();
     await table.getByRole("combobox", { name: `Scope of ${singerName} (harmony) on ${seeded.row}` }).selectOption({ label: `Passage: chorus ${seeded.tag}` });
     await table.getByRole("combobox", { name: `Delivery of ${singerName} (harmony) on ${seeded.row}` }).selectOption({ label: "Spoken" });
     await expectCleanPage(page);

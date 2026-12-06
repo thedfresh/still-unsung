@@ -4,17 +4,18 @@ import { listHref } from "@/lib/lists/address";
 import { ALL_SHOWS_WORDS, filterWords, SHOWS_LIST } from "@/lib/shows/show-list";
 import type { ShowListQuery } from "@/lib/validation/show-list";
 import { SearchField } from "@/components/ui/list/list-form";
+import { LiveForm } from "@/components/ui/list/live-form";
 import { Pager } from "@/components/ui/list/pager";
-import { BUTTON, SMALL_LINK } from "@/components/ui/styles";
+import { SMALL_LINK } from "@/components/ui/styles";
 import { ShowCards } from "./show-card";
 
 /**
- * The filters: a plain GET form, so every filter is part of the address and works with no
- * JavaScript. The band chips are check boxes: a plain click or tap adds a band (A2.2).
+ * The filters: the list filters as you type (HSA-406). The form is a plain GET form, so every filter
+ * is part of the address and works with no JavaScript. The band chips are check boxes: a plain click or tap adds a band (A2.2).
  */
 export function ShowListForm({ query, list }: { query: ShowListQuery; list: PublicShowList }) {
   return (
-    <form action="/shows" method="get" role="search" aria-label="Shows" className="flex flex-col gap-4">
+    <LiveForm action="/shows" label="Shows" submit="Find shows" className="flex flex-col gap-4">
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-small font-semibold text-ink">Bands</legend>
         <div className="flex flex-wrap gap-2">
@@ -47,15 +48,10 @@ export function ShowListForm({ query, list }: { query: ShowListQuery; list: Publ
         <input type="checkbox" name="all" value="1" defaultChecked={query.all} className="size-5" />
         {ALL_SHOWS_WORDS}
       </label>
-      <div className="flex flex-wrap items-center gap-4">
-        <button type="submit" className={BUTTON}>
-          Find shows
-        </button>
-        <Link href="/shows" className={SMALL_LINK}>
-          Clear every filter
-        </Link>
-      </div>
-    </form>
+      <Link href="/shows" className={`${SMALL_LINK} self-start`}>
+        Clear every filter
+      </Link>
+    </LiveForm>
   );
 }
 

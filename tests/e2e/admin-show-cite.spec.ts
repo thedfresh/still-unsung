@@ -34,9 +34,8 @@ async function citeFromMark(page: Page, title: string, what: string, context?: s
   await mark.click();
   const form = page.getByRole("group", { name: `Cite ${what}` });
   await form.getByRole("button", { name: "Find source" }).click();
-  await form.getByRole("textbox", { name: "Search source by name" }).fill(title);
-  await form.getByRole("button", { name: "Search", exact: true }).click();
-  await form.getByRole("button", { name: `Use ${title}` }).click();
+  await form.getByRole("combobox", { name: "Search source by name" }).fill(title);
+  await form.getByRole("option", { name: title }).click();
   await form.getByRole("button", { name: `Add the citation of ${what}` }).click();
   await page.keyboard.press("Escape");
   await expect(mark).toHaveText("Cited 1");
@@ -74,9 +73,8 @@ test.describe("citing one fact in the show editor (HSA-230)", () => {
     /** Open a mark's form (or use an open one), find the source by its title, and add the citation. */
     const citeWith = async (form: ReturnType<typeof page.getByRole>, what: string, where = "") => {
       await form.getByRole("button", { name: "Find source" }).click();
-      await form.getByRole("textbox", { name: "Search source by name" }).fill(seeded.title);
-      await form.getByRole("button", { name: "Search", exact: true }).click();
-      await form.getByRole("button", { name: `Use ${seeded.title}` }).click();
+      await form.getByRole("combobox", { name: "Search source by name" }).fill(seeded.title);
+      await form.getByRole("option", { name: seeded.title }).click();
       if (where) await form.getByRole("textbox", { name: "Where in it: page, track or time (optional)" }).fill(where);
       await form.getByRole("button", { name: `Add the citation of ${what}` }).click();
     };
@@ -171,9 +169,8 @@ test.describe("citing one fact in the show editor (HSA-230)", () => {
     const setForm = page.getByRole("group", { name: "Cite the whole of set 1" });
     await setForm.getByRole("radio", { name: "Contributor only" }).check();
     await setForm.getByRole("button", { name: "Find contributor" }).click();
-    await setForm.getByRole("textbox", { name: "Search contributor by name" }).fill(`Taper ${tag}`);
-    await setForm.getByRole("button", { name: "Search", exact: true }).click();
-    await setForm.getByRole("button", { name: `Use Taper ${tag}` }).click();
+    await setForm.getByRole("combobox", { name: "Search contributor by name" }).fill(`Taper ${tag}`);
+    await setForm.getByRole("option", { name: `Taper ${tag}` }).click();
     await setForm.getByRole("button", { name: "Add the citation of the whole of set 1" }).click();
     await expect(setForm.getByRole("list", { name: "Citations of the whole of set 1" })).toContainText(`contributor Taper ${tag}`);
     await page.getByRole("button", { name: "Close the citations of set 1" }).click();
@@ -188,9 +185,8 @@ test.describe("citing one fact in the show editor (HSA-230)", () => {
     await page.getByRole("menuitem", { name: "Cite the whole row…" }).click();
     const rowForm = page.getByRole("group", { name: `Cite the whole of ${seeded.row}` });
     await rowForm.getByRole("button", { name: "Find source" }).click();
-    await rowForm.getByRole("textbox", { name: "Search source by name" }).fill(seeded.title);
-    await rowForm.getByRole("button", { name: "Search", exact: true }).click();
-    await rowForm.getByRole("button", { name: `Use ${seeded.title}` }).click();
+    await rowForm.getByRole("combobox", { name: "Search source by name" }).fill(seeded.title);
+    await rowForm.getByRole("option", { name: seeded.title }).click();
     await rowForm.getByRole("button", { name: `Add the citation of the whole of ${seeded.row}` }).click();
     await page.getByRole("button", { name: `Close the citations of ${seeded.row}` }).click();
 

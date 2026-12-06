@@ -67,9 +67,8 @@ test.describe("the record panel of the show editor (HSA-337)", () => {
     const mention = `mention 1 on ${seeded.row}`;
     await panel.getByRole("combobox", { name: `Kind of ${mention}` }).selectOption({ label: `quotes ${seeded.tag}` });
     await panel.getByRole("button", { name: `Find record of ${mention}` }).click();
-    await panel.getByRole("textbox", { name: `Search record of ${mention} by name` }).fill(seeded.personName);
-    await panel.getByRole("button", { name: "Search", exact: true }).click();
-    await panel.getByRole("button", { name: `Use ${seeded.personName}` }).click();
+    await panel.getByRole("combobox", { name: `Search record of ${mention} by name` }).fill(seeded.personName);
+    await panel.getByRole("option", { name: seeded.personName }).click();
     await panel.getByRole("combobox", { name: `How sure is ${mention}` }).selectOption("PROBABLE");
     await expectCleanPage(page);
 

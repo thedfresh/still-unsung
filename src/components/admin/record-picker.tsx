@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import { searchPickerAction } from "@/app/admin/picker-action";
+import { Combobox, useSuggestions, type ComboOption } from "@/components/ui/combobox";
 import { Line } from "@/components/admin/ui/compact";
-import { BUTTON_CLASS, ERROR_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS, INPUT_CLASS, LABEL_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { RecordLink } from "@/components/admin/ui/components";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import type { PickerChoice, PickerKind } from "@/lib/data/picker";
@@ -42,74 +43,55 @@ interface Props {
   after?: ReactNode;
 }
 
-/** The search box and its results. It closes (and forgets the search) through `onPick` or `onNew`. */
+const NEW_KEY = "new";
+
+/**
+ * The search box and its matches: the shared predictive drop-down (HSA-406). Matches show as you
+ * type. A pick by click, tap or keyboard closes the panel (and forgets the search) through `onPick`
+ * or `onNew`. "+ new <kind>: <typed name>" is the last choice where the caller offers it.
+ */
 function SearchPanel({ kind, label, onPick, onNew }: { kind: PickerKind; label: string; onPick: (choice: PickerChoice) => void; onNew?: (name: string) => void }) {
   const id = useId();
   const [text, setText] = useState("");
-  const [results, setResults] = useState<PickerChoice[] | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function search() {
-    setBusy(true);
-    setProblem(null);
-    const result = await searchPickerAction({ kind, q: text });
-    setBusy(false);
-    if (result.ok) setResults(result.data);
-    else setProblem(result.error.message);
-  }
+  const { items, problem } = useSuggestions(text, async (q) => {
+    const result = await searchPickerAction({ kind, q });
+    if (!result.ok) throw new Error(result.error.message);
+    return result.data;
+  });
+  const newOption: ComboOption[] = onNew && text.trim() !== "" ? [{ key: NEW_KEY, label: `+ new ${kind}: ${text.trim()}` }] : [];
+  // "+ new" waits for the matches, so a quick Enter never takes it before the stored records show.
+  const options: ComboOption[] | null = items ? [...items.map((choice) => ({ key: String(choice.id), label: choice.label, detail: choice.hint ?? undefined })), ...newOption] : null;
 
   return (
     <div className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
-      <label htmlFor={id} className={FIELD_CLASS}>
-        <span className={LABEL_CLASS}>Search {label.toLowerCase()} by name</span>
-        <input
-          id={id}
-          value={text}
-          maxLength={100}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void search();
-            }
-          }}
-          className={INPUT}
-        />
+      <label htmlFor={id} className={LABEL_CLASS}>
+        Search {label.toLowerCase()} by name
       </label>
-      <button type="button" onClick={() => void search()} disabled={busy} aria-busy={busy || undefined} className={`${BUTTON_CLASS.primary} self-start`}>
-        {busy ? "Searching…" : "Search"}
-      </button>
-      {onNew && text.trim() !== "" ? (
-        <button type="button" onClick={() => onNew(text)} className={`${BUTTON} self-start text-left`}>
-          + new {kind}: {text.trim()}
-        </button>
-      ) : null}
-      {problem ? (
-        <p role="alert" className={ERROR_CLASS}>
-          {problem}
-        </p>
-      ) : null}
-      {results && results.length === 0 ? <p role="status">No match.</p> : null}
-      {results && results.length > 0 ? (
-        <ul className="flex flex-col gap-2">
-          {results.map((choice) => (
-            <li key={choice.id} className="min-w-0 break-words">
-              <button type="button" onClick={() => onPick(choice)} className={`${BUTTON} text-left`}>
-                Use {choice.label}
-              </button>
-              {choice.hint ? <p className={HINT_CLASS}>{choice.hint}</p> : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <Combobox
+        id={id}
+        type="text"
+        value={text}
+        onValueChange={setText}
+        options={options}
+        listLabel={`Matching ${label.toLowerCase()}`}
+        emptyText="No match."
+        problem={problem}
+        onSelect={(option) => {
+          if (option.key === NEW_KEY) onNew?.(text);
+          else {
+            const choice = items?.find((c) => String(c.id) === option.key);
+            if (choice) onPick(choice);
+          }
+        }}
+        inputClassName={INPUT}
+      />
     </div>
   );
 }
 
 /**
- * Pick one record by searching its name. The search is explicit (a button or Enter), so it works
- * at phone width and with a keyboard. Each result shows its hint: a work shows its variants.
+ * Pick one record by searching its name. Matches show as you type, and each is picked by click, tap
+ * or keyboard. Each match shows its hint: a work shows its variants.
  */
 export function RecordPicker({ kind, label, value, onChange, emptyText, clearable = true, onNew, compact = false, after }: Props) {
   const [open, setOpen] = useState(false);

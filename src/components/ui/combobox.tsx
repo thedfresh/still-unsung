@@ -1,0 +1,198 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+
+/** One suggestion of a combobox. `key` is unique in the list; `detail` is a small second line or a kind word. */
+export interface ComboOption {
+  key: string;
+  label: string;
+  detail?: string;
+}
+
+/** Wait this long after the last key before asking for matches (one request per pause). */
+export const SUGGEST_WAIT_MS = 150;
+
+/**
+ * The matches for the typed text, asked for after a short pause. A newer text drops an older answer.
+ * `items` is null until the first answer, and always null for a blank text. The last answer stays
+ * while a newer one is on its way, so the list does not blink.
+ */
+export function useSuggestions<T>(text: string, fetcher: (text: string, signal: AbortSignal) => Promise<T[]>, wait = SUGGEST_WAIT_MS): { items: T[] | null; problem: string | null } {
+  const [got, setGot] = useState<{ items: T[] | null; problem: string | null }>({ items: null, problem: null });
+  const latest = useRef(fetcher);
+  useEffect(() => {
+    latest.current = fetcher;
+  });
+  const blank = text.trim() === "";
+  useEffect(() => {
+    if (blank) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      latest
+        .current(text, controller.signal)
+        .then((items) => {
+          if (!controller.signal.aborted) setGot({ items, problem: null });
+        })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) setGot({ items: null, problem: error instanceof Error ? error.message : "The search failed." });
+        });
+    }, wait);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [text, blank, wait]);
+  return blank ? { items: null, problem: null } : got;
+}
+
+interface Props {
+  /** The input's ID: the caller's label points at it. */
+  id: string;
+  /** The form field name, when the box is part of a plain form (the header box sends `q`). */
+  name?: string;
+  value: string;
+  onValueChange: (text: string) => void;
+  /** The matches for `value`, or null before they are known. The caller adds a last choice such as "+ new …". */
+  options: ComboOption[] | null;
+  /** A pick, by click, tap or Enter. The list closes. */
+  onSelect: (option: ComboOption) => void;
+  /** The name of the list for a screen reader. */
+  listLabel: string;
+  /** Shown instead of the list when `options` is empty. */
+  emptyText?: string;
+  /** A problem of the search, shown under the box. */
+  problem?: string | null;
+  inputClassName: string;
+  maxLength?: number;
+  placeholder?: string;
+  type?: "search" | "text";
+  /** Content after the input inside the box's frame, for example the header's search icon. */
+  children?: ReactNode;
+  /** Content after the input, for example the homepage box's Search button. */
+  after?: ReactNode;
+}
+
+/**
+ * One predictive drop-down for every search box that picks a record (HSA-406): the header search and
+ * the admin record pickers. Matches show under the box as you type; the arrow keys, Enter and a tap
+ * pick one; Escape closes. The focus stays in the box: the list is a listbox the box controls, and
+ * the active option is announced through `aria-activedescendant`.
+ */
+export function Combobox({ id, name, value, onValueChange, options, onSelect, listLabel, emptyText, problem, inputClassName, maxLength = 100, placeholder, type = "search", children, after }: Props) {
+  const listId = useId();
+  const frame = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+
+  // A press anywhere outside the box closes the list (HSA-405).
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      if (!frame.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+
+  const shown = open && value.trim() !== "" && options !== null;
+  const rows = shown ? options : [];
+  const current = active >= 0 && active < rows.length ? active : -1;
+
+  function choose(option: ComboOption) {
+    setOpen(false);
+    setActive(-1);
+    onSelect(option);
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Escape") {
+      setOpen(false);
+      setActive(-1);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (!options || options.length === 0) return;
+      event.preventDefault();
+      setOpen(true);
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setActive(current < 0 ? (step === 1 ? 0 : options.length - 1) : (current + step + options.length) % options.length);
+    } else if (event.key === "Enter") {
+      // Enter on an active option picks it. With none active, only a box that is a plain form field
+      // (it has a `name`, like the header box) lets Enter submit its form: a picker inside an editor
+      // must never save the record.
+      if (current >= 0) {
+        event.preventDefault();
+        choose(rows[current]);
+      } else if (!name) {
+        event.preventDefault();
+      }
+    }
+  }
+
+  return (
+    <div
+      ref={frame}
+      className="relative w-full min-w-0"
+      onBlur={(event) => {
+        // Close only when focus moves to something outside the box. Safari gives a tapped option no
+        // focus, so its blur has no target: closing then would drop the tap (HSA-405). A press
+        // outside the box closes the list instead (the effect above).
+        const next = event.relatedTarget;
+        if (next && !frame.current?.contains(next as Node)) setOpen(false);
+      }}
+    >
+      {children}
+      <input
+        id={id}
+        name={name}
+        type={type}
+        role="combobox"
+        aria-expanded={shown}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={current >= 0 ? `${listId}-${current}` : undefined}
+        value={value}
+        maxLength={maxLength}
+        autoComplete="off"
+        placeholder={placeholder}
+        onChange={(event) => {
+          onValueChange(event.target.value);
+          setActive(-1);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={onKeyDown}
+        className={inputClassName}
+      />
+      {after}
+      {problem ? (
+        <p role="alert" className="mt-1 text-small font-semibold text-danger">
+          {problem}
+        </p>
+      ) : null}
+      {/* A press on the list keeps the focus in the box, so the pick lands before any blur. */}
+      <div role="presentation" onMouseDown={(event) => event.preventDefault()}>
+        {shown && options.length === 0 && emptyText ? (
+          <p role="status" className="absolute left-0 right-0 top-full z-10 mt-1 rounded-card border border-line bg-paper p-3 text-small text-body shadow-raised">
+            {emptyText}
+          </p>
+        ) : null}
+        {shown && options.length > 0 ? (
+          <ul id={listId} role="listbox" aria-label={listLabel} className="absolute left-0 right-0 top-full z-10 mt-1 flex max-h-80 flex-col overflow-y-auto rounded-card border border-line bg-paper p-1 shadow-raised">
+            {options.map((option, index) => (
+              <li
+                key={option.key}
+                id={`${listId}-${index}`}
+                role="option"
+                aria-selected={index === current}
+                onClick={() => choose(option)}
+                className={`flex min-h-11 cursor-pointer hover:bg-band-bg flex-col justify-center gap-0.5 rounded-control px-2 py-1 text-small text-ink sm:flex-row sm:items-center sm:justify-between sm:gap-3 ${index === current ? "bg-band-bg" : ""}`}
+              >
+                <span className="min-w-0 break-words">{option.label}</span>
+                {option.detail ? <span className="text-body">{option.detail}</span> : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    </div>
+  );
+}

@@ -37,7 +37,7 @@ test.describe("public site frame", () => {
     await expect(menu.getByRole("link", { name: "Shows" })).toHaveAttribute("aria-current", "page");
     for (const name of ["Songs", "Places", "Bands", "People"]) await expect(menu.getByRole("link", { name })).toBeVisible();
 
-    const box = header.getByRole("searchbox", { name: "Search the archive" });
+    const box = header.getByRole("combobox", { name: "Search the archive" });
     await expect(box).toBeVisible();
     expect((await box.boundingBox())!.width).toBeGreaterThanOrEqual(400);
 
@@ -61,7 +61,7 @@ test.describe("public site frame", () => {
     await page.goto("/shows");
     const header = page.getByRole("banner");
     await expect(header.getByRole("link", { name: "StillUnsung home" })).toBeVisible();
-    await expect(header.getByRole("searchbox", { name: "Search the archive" })).toBeVisible();
+    await expect(header.getByRole("combobox", { name: "Search the archive" })).toBeVisible();
 
     const button = header.getByRole("button", { name: "Menu" });
     const menu = page.locator("#main-menu");

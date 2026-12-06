@@ -1,12 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useTransition, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
 import { listHref } from "@/components/admin/list-controls";
 import { FIELD_CLASS, INPUT_CLASS, LABEL_CLASS } from "@/components/admin/ui/styles";
-
-/** How long the search box waits after the last key before it filters. */
-const DEBOUNCE_MS = 300;
+import { IconAction } from "@/components/admin/ui/icon-action";
+import { useLiveForm } from "@/components/ui/list/live-form";
 
 interface SearchProps {
   /** The page path, for example "/admin/works". */
@@ -32,11 +31,11 @@ interface SearchProps {
 }
 
 /** One labelled select of the form. A choice applies at once. */
-function Choice({ name, label, value, options, onChange }: { name: string; label: string; value: string; options: ReadonlyArray<{ value: string; label: string }>; onChange: () => void }) {
+function Choice({ name, label, value, options }: { name: string; label: string; value: string; options: ReadonlyArray<{ value: string; label: string }> }) {
   return (
     <label className={FIELD_CLASS}>
       <span className={LABEL_CLASS}>{label}</span>
-      <select name={name} defaultValue={value} className={INPUT_CLASS} onChange={onChange}>
+      <select name={name} defaultValue={value} className={INPUT_CLASS}>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
@@ -47,65 +46,113 @@ function Choice({ name, label, value, options, onChange }: { name: string; label
   );
 }
 
-/**
- * The search box and the choices of a list page. The list filters as the user types, and a choice applies
- * at once. Every choice stays in the address. Without scripts it is a plain GET form: Enter submits it,
- * and a Search button appears.
- */
-export function SearchForm({ action, label, q, sort, defaultSort, sortOptions, filter, hidden, choices = [] }: SearchProps) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const form = useRef<HTMLFormElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+/** Where a list's last search is kept for the browser session (HSA-406). */
+const storeKey = (action: string) => `admin-list:${action}`;
 
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  /** Go to the list with the form's choices, on page 1. A newer navigation replaces an older one. */
-  function apply() {
-    clearTimeout(timer.current);
-    if (!form.current) return;
-    const data = new FormData(form.current);
-    const text = (name: string) => String(data.get(name) ?? "");
-    const href = listHref(
-      action,
-      { q: text("q").trim(), sort: text("sort") || defaultSort, type: filter ? text(filter.name) : undefined, page: 1 },
-      defaultSort,
-      filter?.defaultValue ?? "",
-      { ...hidden, ...Object.fromEntries(choices.map((choice) => [choice.name, text(choice.name)]).filter(([, value]) => value !== "")) },
-    );
-    // Replace the history entry, so typing adds no step for the back button.
-    startTransition(() => router.replace(href, { scroll: false }));
-  }
-
-  function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    apply();
-  }
-
+/** The search box with its × that clears the search. The box mounts again when the address changes by another way. */
+function QueryBox({ label, q, onClear }: { label: string; q: string; onClear: (form: HTMLFormElement) => void }) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [filled, setFilled] = useState(q !== "");
   return (
-    <form ref={form} method="get" action={action} role="search" className="flex flex-col gap-3" onSubmit={onSubmit} aria-busy={pending || undefined}>
-      {Object.entries(hidden ?? {}).map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
-      <label className={FIELD_CLASS}>
-        <span className={LABEL_CLASS}>{label}</span>
+    <div className={FIELD_CLASS}>
+      <label htmlFor={id} className={LABEL_CLASS}>
+        {label}
+      </label>
+      <span className="flex items-center gap-1">
         <input
+          id={id}
+          ref={input}
           name="q"
           type="search"
           defaultValue={q}
           maxLength={100}
-          className={INPUT_CLASS}
-          onChange={() => {
-            clearTimeout(timer.current);
-            timer.current = setTimeout(apply, DEBOUNCE_MS);
-          }}
+          autoComplete="off"
+          className={`${INPUT_CLASS} min-w-0 flex-1 [&::-webkit-search-cancel-button]:hidden`}
+          onChange={(event) => setFilled(event.target.value !== "")}
         />
-      </label>
-      {filter ? <Choice name={filter.name} label={filter.label} value={filter.value} options={filter.options} onChange={apply} /> : null}
-      {choices.map((choice) => (
-        <Choice key={choice.name} {...choice} onChange={apply} />
+        {filled ? (
+          <IconAction
+            icon="remove"
+            words="Clear search"
+            onClick={() => {
+              if (input.current) input.current.value = "";
+              setFilled(false);
+              input.current?.focus();
+              if (input.current?.form) onClear(input.current.form);
+            }}
+          />
+        ) : null}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The search box and the choices of a list page. The list filters as the user types, and a choice applies
+ * at once. Every choice stays in the address. Without scripts it is a plain GET form: Enter submits it,
+ * and a Search button appears.
+ *
+ * The last search and choices are kept for the browser session, per list (HSA-406). Coming back to the
+ * list by its link, with no search in the address, puts them back in the address. The box always shows
+ * what the address, and so the list, holds. The × clears the search.
+ */
+export function SearchForm({ action, label, q, sort, defaultSort, sortOptions, filter, hidden, choices = [] }: SearchProps) {
+  const router = useRouter();
+  const query = useSearchParams().toString();
+  const live = useLiveForm(
+    (data) => {
+      const text = (name: string) => String(data.get(name) ?? "");
+      return listHref(
+        action,
+        { q: text("q").trim(), sort: text("sort") || defaultSort, type: filter ? text(filter.name) : undefined, page: 1 },
+        defaultSort,
+        filter?.defaultValue ?? "",
+        { ...hidden, ...Object.fromEntries(choices.map((choice) => [choice.name, text(choice.name)]).filter(([, value]) => value !== "")) },
+      );
+    },
+    (href) => {
+      const saved = href.includes("?") ? href.slice(href.indexOf("?") + 1) : "";
+      try {
+        if (saved) sessionStorage.setItem(storeKey(action), saved);
+        else sessionStorage.removeItem(storeKey(action));
+      } catch {
+        // Storage is off: the list still works, it only forgets.
+      }
+    },
+  );
+
+  // Back on the list with an empty address: put the last search back in it.
+  useEffect(() => {
+    if (query !== "") return;
+    try {
+      const saved = sessionStorage.getItem(storeKey(action));
+      if (saved) router.replace(`${action}?${saved}`, { scroll: false });
+    } catch {
+      // Storage is off: nothing to restore.
+    }
+  }, [action, query, router]);
+
+  return (
+    <form
+      key={live.key}
+      method="get"
+      action={action}
+      role="search"
+      className="flex flex-col gap-3"
+      onChange={live.onChange}
+      onSubmit={live.onSubmit}
+      aria-busy={live.pending || undefined}
+    >
+      {Object.entries(hidden ?? {}).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <Choice name="sort" label="Sort by" value={sort} options={sortOptions} onChange={apply} />
+      <QueryBox label={label} q={q} onClear={live.apply} />
+      {filter ? <Choice name={filter.name} label={filter.label} value={filter.value} options={filter.options} /> : null}
+      {choices.map((choice) => (
+        <Choice key={choice.name} {...choice} />
+      ))}
+      <Choice name="sort" label="Sort by" value={sort} options={sortOptions} />
       <noscript>
         <button type="submit" className="self-start">
           Search

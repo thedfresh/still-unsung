@@ -14,7 +14,7 @@ test.describe("the homepage", () => {
     await page.goto("/");
 
     await expect(page.getByRole("heading", { level: 1, name: "The Robert Hunter Performance Archive" })).toBeVisible();
-    const box = page.getByRole("search", { name: "Search the archive" }).getByRole("searchbox", { name: "Search the archive" });
+    const box = page.getByRole("search", { name: "Search the archive" }).getByRole("combobox", { name: "Search the archive" });
     await expect(box).toBeVisible();
     const photo = page.getByRole("figure").getByRole("img");
     await expect(photo).toHaveAttribute("alt", /^Robert Hunter on stage with an acoustic guitar/);

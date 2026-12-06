@@ -856,6 +856,16 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   *Editor panel*). A new set or row gets its panel once it is saved. `src/lib/shows/draft-ops.ts` holds what the editor does to the draft, as pure
   functions. A moved segment changes only its own `sortKey`. Talk (spoken, with no work) hides extent and portion; a spoken segment with a work recites it and keeps its extent. A work picker shows each work's variants.
   `RecordPicker` searches by name through `searchPickerAction`, which is read-only and ADMIN only.
+  **Search boxes behave one way (HSA-406).** A box that picks a record (the header search, every
+  `RecordPicker`) is the shared `Combobox` (`src/components/ui/combobox.tsx`, with `useSuggestions`: one
+  debounced request): matches show under the box as you type; the arrow keys, Enter and a tap pick one;
+  Escape closes it; "+ new …" is the last choice where a picker offers it, and shows after the matches.
+  A box that filters a list (public lists, admin lists) is a form that uses `useLiveForm`
+  (`src/components/ui/list/live-form.tsx`): the list narrows as you type and the address keeps every
+  choice, so a view is still a link and the form still submits with no JavaScript. The admin list
+  (`SearchForm`) also keeps its last search for the browser session, shows a × to clear it and never
+  shows a box that disagrees with its address. No page keeps its own copy of either pattern. (test:
+  `tests/e2e/search-boxes.spec.ts`, `tests/e2e/search.spec.ts`)
   (test: `tests/db/show-editor.test.ts` including the MCP preview of a draft's edits)
 - **The show editor's layout** (HSA-349). The page uses the whole screen width (`AdminShell` with
   `wide`: a header of one line, and the page draws its own h1). At 1280 px and wider the editor is

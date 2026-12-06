@@ -83,8 +83,8 @@ test.describe("person and band editors", () => {
     await page.getByRole("button", { name: "Add a member" }).click();
     await page.getByRole("button", { name: "Find person of member 2" }).click();
     const name = `Newcomer ${tag}`;
-    await page.getByRole("textbox", { name: /Search person of member 2/ }).fill(name);
-    await page.getByRole("button", { name: `+ new person: ${name}` }).click();
+    await page.getByRole("combobox", { name: /Search person of member 2/ }).fill(name);
+    await page.getByRole("option", { name: `+ new person: ${name}` }).click();
     await expect(page.getByText(`${name} (new person)`)).toBeVisible();
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText(/This change gives \d+ shows? of the band another lineup/)).toBeVisible();
