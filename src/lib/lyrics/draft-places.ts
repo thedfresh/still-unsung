@@ -88,13 +88,13 @@ export function splitPlace(doc: LyricsDoc, versionKey: string, key: string, atLi
   const original = doc.passages.find((p) => p.key === place.passageKey);
   let seq = doc.seq + 1;
   const passage: PassageDraft = { key: `pas-new${seq}`, id: null, rev: 0, label: "", role: original?.role ?? "", description: "", removed: false, ...NEW_RECORD_PANEL_FIELDS };
-  const targets = [{ versionKey, place }, ...(alsoOthers ? otherPlacesOf(doc, versionKey, key) : [])];
+  const targets = [{ versionKey, place }, ...(alsoOthers ? otherPlacesOf(doc, versionKey, key).filter((t) => linesOf(t.place.wording).length > atLine) : [])];
   const versions = doc.versions.map((version) => {
     if (!targets.some((t) => t.versionKey === version.key)) return version;
     const places = version.places.flatMap((p) => {
       if (!targets.some((t) => t.versionKey === version.key && t.place.key === p.key)) return [p];
       const own = linesOf(p.wording);
-      const cut = Math.min(atLine, own.length);
+      const cut = atLine;
       seq += 1;
       const second = { ...newPlace(`place-new${seq}`, passage.key, own.slice(cut).join("\n")), startsStanza: false };
       return [{ ...p, wording: own.slice(0, cut).join("\n") }, second];

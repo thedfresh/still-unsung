@@ -124,6 +124,9 @@ function SplitForm({ props, onClose }: { props: PlaceProps; onClose: () => void 
   );
 }
 
+/** The drag data type of a place, so a drop of other text is left to the words box. */
+const PLACE_DRAG_TYPE = "application/x-lyric-place";
+
 /** One place: its number, passage, words, "starts a printed stanza", × and the shared entry ⋯. Alt ↑ and Alt ↓ move it. */
 function PlaceRow(props: PlaceProps & { onDrop: (key: string) => void }) {
   const { draft, data, version, place, number, count, marks, locked, onDrop } = props;
@@ -132,7 +135,7 @@ function PlaceRow(props: PlaceProps & { onDrop: (key: string) => void }) {
   const name = `place ${number} of ${versionName(version)}`;
   const move = (step: -1 | 1) => draft.update((d) => movePlace(d, version.key, place.key, step));
   const onKey = (event: KeyboardEvent<HTMLLIElement>) => {
-    if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+    if (locked || !event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
     event.preventDefault();
     move(event.key === "ArrowUp" ? -1 : 1);
   };
@@ -149,15 +152,19 @@ function PlaceRow(props: PlaceProps & { onDrop: (key: string) => void }) {
       className="group/row flex flex-wrap items-start gap-2 border-b border-line py-2"
       data-place={number}
       onKeyDown={onKey}
-      onDragOver={(e: DragEvent) => e.preventDefault()}
+      onDragOver={(e: DragEvent) => {
+        if (!locked && e.dataTransfer.types.includes(PLACE_DRAG_TYPE)) e.preventDefault();
+      }}
       onDrop={(e: DragEvent) => {
+        // Only a dragged place is handled; text dropped into the words box keeps its own drop.
+        if (locked || !e.dataTransfer.types.includes(PLACE_DRAG_TYPE)) return;
         e.preventDefault();
-        onDrop(e.dataTransfer.getData("text/plain"));
+        onDrop(e.dataTransfer.getData(PLACE_DRAG_TYPE));
       }}
     >
       <span
         draggable={!locked}
-        onDragStart={(e: DragEvent) => e.dataTransfer.setData("text/plain", place.key)}
+        onDragStart={(e: DragEvent) => e.dataTransfer.setData(PLACE_DRAG_TYPE, place.key)}
         className="w-8 cursor-grab text-right text-small text-muted"
         title={`Drag to move place ${number}, or use Alt ↑ and Alt ↓`}
       >

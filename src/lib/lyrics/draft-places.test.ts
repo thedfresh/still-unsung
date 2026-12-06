@@ -122,6 +122,15 @@ describe("places in the draft", () => {
     expect(places[5].wording).toBe("a changed second line");
   });
 
+  it("'split it too' skips a repeat with no more than the cut's lines, so no place gets empty words", () => {
+    const base = patchPlace(draftOfLyrics(data()), V, "place-104", { wording: "line one of verse one" });
+    const both = splitPlace(base, V, "place-101", 1, true);
+    const places = placesOf(both);
+    expect(places).toHaveLength(5);
+    expect(places.every((p) => p.wording !== "")).toBe(true);
+    expect(places.at(-1)).toMatchObject({ key: "place-104", wording: "line one of verse one", passageKey: "pas-1" });
+  });
+
   it("joins two places: one place with both places' words; the second passage goes when nothing else uses it", () => {
     const base = draftOfLyrics(data());
     const joined = joinPlaces(base, V, "place-102", data().passages);
@@ -172,6 +181,28 @@ describe("passages in the draft", () => {
     ]);
     // The renames run before the place's delete; rows keep pointing at the same passages.
     expect(changes.map((c) => c.key)).toEqual([LABELS_CHANGE_KEY, "place-101"]);
+  });
+
+  it("a proposed label that an unused passage still holds is refused; deleting that passage clears it", () => {
+    const three = data();
+    three.versions[0].places = [place(101, 1, 1, "v1"), place(102, 2, 2, "v2"), place(105, 3, 4, "v3")];
+    three.passages.push(passage(4, "verse 3", "VERSE"));
+    const base = draftOfLyrics(three);
+    const doc = removePlace(base, V, "place-101");
+    const clash = lyricsChanges(base, doc, labels).find((c) => c.key === LABELS_CHANGE_KEY)!;
+    expect(clash.error).toBe("verse 1 is still the label of an unused passage. Delete that passage or give it another label.");
+    expect(changeProblems(lyricsChanges(base, doc, labels))).not.toEqual([]);
+    const fixed = lyricsChanges(base, removePassage(doc, "pas-1"), labels);
+    expect(fixed.find((c) => c.key === LABELS_CHANGE_KEY)!.error).toBeUndefined();
+  });
+
+  it("the renames list the stored label, and a rename that changes nothing is left out", () => {
+    const odd = data();
+    odd.passages[1] = passage(2, "verse 2 ", "VERSE", { rows: [row] });
+    const base = draftOfLyrics(odd);
+    const doc = patchPassage(base, "pas-3", { role: "REFRAIN" });
+    const relabel = lyricsChanges(base, doc, labels).find((c) => c.key === LABELS_CHANGE_KEY);
+    expect(relabel?.title).toBe("Labels: chorus becomes refrain");
   });
 
   it("opening the page proposes nothing: a label that differs is left until a role or the order changes", () => {

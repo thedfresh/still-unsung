@@ -1,7 +1,8 @@
 import { AppError } from "@/lib/errors";
 import type { Tx } from "@/lib/data/changes/rows";
 import type { RawEdit } from "@/lib/data/compound/delete";
-import { proposeLabels } from "@/lib/lyrics/labels";
+import { labelClashWords } from "@/lib/data/wording/passages";
+import { labelClash, proposeLabels } from "@/lib/lyrics/labels";
 
 /**
  * The relabel builder (HSA-370): the labels code proposes for a work's passages, from their roles
@@ -25,6 +26,11 @@ export async function relabelEdits(tx: Tx, workId: number): Promise<RawEdit[]> {
     work.displayVersion.passages.map((place) => place.passageId),
   );
   if (relabels.length === 0) throw new AppError("invalid_input", `The passages of work ${workId} already have the labels their roles and order give. Nothing to change.`);
+  const clash = labelClash(
+    relabels,
+    work.passages.map((passage) => ({ key: passage.id, label: relabels.find((r) => r.key === passage.id)?.to ?? passage.label })),
+  );
+  if (clash !== null) throw new AppError("invalid_input", labelClashWords(clash));
   const revOf = new Map(work.passages.map((passage) => [passage.id, passage.rev]));
   return relabels.map((relabel) => ({ op: "update", type: "Passage", id: relabel.key, rev: revOf.get(relabel.key), fields: { label: relabel.to } }));
 }

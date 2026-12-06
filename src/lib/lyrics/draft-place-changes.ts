@@ -1,11 +1,11 @@
 import { diffLines, pageRows, yesNo, type Change, type Edit } from "@/lib/changes/draft-change";
-import { PASSAGE_ROLE_OPTIONS, relabelWords } from "@/lib/data/wording/passages";
+import { labelClashWords, PASSAGE_ROLE_OPTIONS, relabelWords } from "@/lib/data/wording/passages";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { changedFields, orNull } from "@/lib/records/edit-values";
 import { panelValues } from "@/lib/records/panel-edits";
-import { versionName, type LyricsDoc, type PassageDraft, type PlaceDraft, type VersionDraft } from "./draft";
+import { valueOf, versionName, type LyricsDoc, type PassageDraft, type PlaceDraft, type VersionDraft } from "./draft";
 import { labelOf, passageName, placesOfPassage } from "./draft-places";
-import type { Relabel } from "./labels";
+import { labelClash, type Relabel } from "./labels";
 
 /**
  * The changes of a lyric page's places and passages (HSA-370), for the shared save. A new place or
@@ -39,9 +39,6 @@ export function placePositions(basePlaces: readonly PlaceDraft[], places: readon
   }
   return out;
 }
-
-/** What the save sends for a record of the draft: the ID of a stored one, or the `ref` of a new one. */
-const valueOf = (record: { id: number | null; key: string }): number | { ref: string } => (record.id === null ? { ref: record.key } : record.id);
 
 /** The words of a place, cut to their first line for the review. */
 const wordsLine = (wording: string): string | null => {
@@ -160,9 +157,16 @@ export function passageChanges(base: LyricsDoc, work: LyricsDoc, relabels: Reado
     passages.push({ key: passage.key, kind: "changed", title, lines: diffLines(was.map(([field, before], j) => [field, before, now[j][1]])), edits, needs: [], ...error });
   }
   // A new passage's label is in its own change: the labels change lists the renames of stored passages.
-  const renames = relabels.filter((r) => base.passages.some((p) => p.key === r.key));
+  // `from` is the stored label, and a rename that changes nothing is left out, so the line matches the saved edits.
+  const renames = relabels.flatMap((r) => {
+    const old = baseOf.get(r.key);
+    return old && old.label.trim() !== r.to ? [{ ...r, from: old.label.trim() }] : [];
+  });
+  // A proposed label that another kept passage still holds (one not placed in the standard version keeps its label) is refused.
+  const clash = labelClash(relabels, work.passages.filter((p) => !p.removed).map((p) => ({ key: p.key, label: labelOf(p, relabels) })));
+  const clashError = clash === null ? {} : { error: labelClashWords(clash) };
   const labels: Change | null =
-    renames.length === 0 ? null : { key: LABELS_CHANGE_KEY, kind: "changed", title: `Labels: ${relabelWords(renames)}`, lines: [], edits: labelEdits, needs: [] };
+    renames.length === 0 ? null : { key: LABELS_CHANGE_KEY, kind: "changed", title: `Labels: ${relabelWords(renames)}`, lines: [], edits: labelEdits, needs: [], ...clashError };
   const removals = work.passages
     .filter((p) => p.removed && baseOf.has(p.key))
     .map((p): Change => {

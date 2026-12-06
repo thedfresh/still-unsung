@@ -59,6 +59,20 @@ export function relabelWords(relabels: ReadonlyArray<{ from: string; to: string 
     .join("; ");
 }
 
+/** The refusal of a proposed label that an unused passage of the work still holds (HSA-370). */
+export const labelClashWords = (label: string): string => `${label} is still the label of an unused passage. Delete that passage or give it another label.`;
+
+/** How a row uses a passage, as the lyric page's "Where it is used" names it, by the type of the linking record (HSA-370). */
+export const PASSAGE_USE_LABELS: ReadonlyArray<readonly [string, string]> = [
+  ["PortionEntry", "Passages covered"],
+  ["Rendition", "Renditions"],
+  ["VocalEntry", "Sung by"],
+  ["Appearance", "Heard as a motif"],
+];
+
+/** A passage's credits in words, for "Where it is used": "1 credit", "3 credits". */
+export const creditCountWords = (count: number): string => `${count} ${count === 1 ? "credit" : "credits"}`;
+
 /**
  * The start of the refusal to delete a passage that rows use (rule 32, HSA-367): the passage's name,
  * then the count. The save's refusal and the lyric page's greyed-out delete both say it (HSA-370).

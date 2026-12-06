@@ -8,7 +8,7 @@ import { TextLink } from "@/components/admin/ui/components";
 import { IconDelete } from "@/components/admin/ui/icon-delete";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { ChangeKind } from "@/lib/changes/draft-change";
-import { PASSAGE_ROLE_OPTIONS } from "@/lib/data/wording/passages";
+import { creditCountWords, PASSAGE_ROLE_OPTIONS, PASSAGE_USE_LABELS } from "@/lib/data/wording/passages";
 import { versionName, type LyricsEditData, type PassageDraft, type PassageRole } from "@/lib/lyrics/draft";
 import { addPassage, passageDeleteRefusal, passageName, patchPassage, placesOfPassage, removePassage, restorePassage, rowsOfPassage } from "@/lib/lyrics/draft-places";
 import { TextLine } from "./version-facts";
@@ -23,14 +23,6 @@ interface Props {
   /** Open a version in the centre: a place in "Where it is used" opens its version. */
   onOpenVersion: (key: string) => void;
 }
-
-/** How a row uses a passage, as "Where it is used" names it. */
-const THROUGH: ReadonlyArray<readonly [string, string]> = [
-  ["PortionEntry", "Passages covered"],
-  ["Rendition", "Renditions"],
-  ["VocalEntry", "Sung by"],
-  ["Appearance", "Heard as a motif"],
-];
 
 function UseLine({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -65,7 +57,7 @@ function WhereUsed({ data, draft, passage, onOpenVersion }: Props & { passage: P
             ))}
       </UseLine>
       <UseLine label="Variants">{stored && stored.uses.variants.length > 0 ? stored.uses.variants.map((v) => <span key={v.id}>{`${v.name} (of ${v.version})`}</span>) : none}</UseLine>
-      {THROUGH.map(([type, label]) => {
+      {PASSAGE_USE_LABELS.map(([type, label]) => {
         const rows = (stored?.uses.rows ?? []).filter((row) => row.through === type);
         return (
           <UseLine key={type} label={label}>
@@ -79,7 +71,7 @@ function WhereUsed({ data, draft, passage, onOpenVersion }: Props & { passage: P
           </UseLine>
         );
       })}
-      <UseLine label="Credits">{stored && stored.uses.credits > 0 ? <TextLink href={`/admin/works/${data.workId}`}>{`${stored.uses.credits} ${stored.uses.credits === 1 ? "credit" : "credits"}, in the work editor`}</TextLink> : none}</UseLine>
+      <UseLine label="Credits">{stored && stored.uses.credits > 0 ? <TextLink href={`/admin/works/${data.workId}`}>{`${creditCountWords(stored.uses.credits)}, in the work editor`}</TextLink> : none}</UseLine>
     </section>
   );
 }

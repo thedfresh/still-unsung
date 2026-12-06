@@ -191,6 +191,9 @@ export interface LyricsEditData {
   history: ChangeLine[];
 }
 
+/** What the save sends for a record of the draft: the ID of a stored one, or the `ref` of a new one. */
+export const valueOf = (record: { id: number | null; key: string }): number | { ref: string } => (record.id === null ? { ref: record.key } : record.id);
+
 export const versionKey = (id: number): string => `ver-${id}`;
 const basisKey = (id: number): string => `basis-${id}`;
 export const placeKey = (id: number): string => `place-${id}`;

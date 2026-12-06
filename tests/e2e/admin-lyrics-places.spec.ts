@@ -44,12 +44,19 @@ test.describe("the lyric page's places and passages", () => {
     // Remove is a × button, found by its full words.
     await page.getByRole("button", { name: "Remove place 1" }).click();
     await expect(places.getByRole("listitem")).toHaveCount(2);
+    // The old verse 1 is sung nowhere and keeps its label, so the proposed "verse 1" clashes with it: the review refuses.
     await page.getByRole("button", { name: "Review and save (2)" }).click();
+    await expect(page.getByText("verse 1 is still the label of an unused passage. Delete that passage or give it another label.")).toBeVisible();
+    await page.getByRole("button", { name: "Back to editing" }).click();
+    // Delete the unused passage (the first in the list), then the labels are unique.
+    await page.locator("#passages").locator("..").getByRole("listitem").first().getByRole("button").first().click();
+    await page.getByRole("button", { name: "Delete passage verse 1" }).click();
+    await page.getByRole("button", { name: "Review and save (3)" }).click();
     await expect(page.getByText("Labels: verse 2 to verse 3 become verse 1 to verse 2")).toBeVisible();
-    await page.getByRole("button", { name: "Save 2 changes" }).click();
+    await page.getByRole("button", { name: "Save 3 changes" }).click();
     await expect(page.getByRole("button", { name: "Review and save (0)" })).toBeVisible();
-    // The row still points at the same passage, now called verse 1. The old verse 1 is sung nowhere and keeps its label.
-    expect(await labelsOf(work.workId)).toEqual(["verse 1", "verse 1", "verse 2"]);
+    // The row still points at the same passage, now called verse 1. The labels are unique.
+    expect(await labelsOf(work.workId)).toEqual(["verse 1", "verse 2"]);
     const [covered] = await query<{ label: string }>(`SELECT p.label FROM portion_entries e JOIN passages p ON p.id = e."passageId" WHERE e."segmentId" = $1`, [work.segmentId]);
     expect(covered.label).toBe("verse 1");
   });

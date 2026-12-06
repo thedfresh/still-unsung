@@ -26,6 +26,19 @@ export interface Relabel<K> {
 }
 
 /**
+ * The first proposed label that another kept passage of the work holds in the end, or null. A
+ * passage that is not placed in the standard version keeps its label, so a proposal can meet it:
+ * the save refuses, and the curator deletes that passage or gives it another label. `kept` is
+ * each kept passage with its label after the proposal.
+ */
+export function labelClash<K>(relabels: ReadonlyArray<Relabel<K>>, kept: ReadonlyArray<{ key: K; label: string }>): string | null {
+  for (const relabel of relabels) {
+    if (kept.some((passage) => passage.key !== relabel.key && passage.label.trim() === relabel.to)) return relabel.to;
+  }
+  return null;
+}
+
+/**
  * The labels that change. Each passage placed in the standard version (the version shown by
  * default) is labelled by its role and the order in which it is first sung there: "verse 1" to
  * "verse n"; "chorus" when the version has one chorus, else "chorus 1" to "chorus n"; the same for
