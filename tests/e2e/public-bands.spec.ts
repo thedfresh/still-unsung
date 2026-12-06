@@ -53,6 +53,10 @@ test.describe("public band and people pages", () => {
     await expect(year.getByRole("heading", { level: 2 })).toBeVisible();
     // One card per show, each headed by its date.
     await expect(year.getByRole("heading", { level: 3 })).toHaveCount(2);
+    // A member with no dates shows the name alone; the page has no "Kind" fact.
+    await expect(page.getByText("dates not known")).toHaveCount(0);
+    await expect(page.getByRole("term").filter({ hasText: /^Kind$/ })).toHaveCount(0);
+    await checkPage(page, `/bands/${fixture.slugs.bandA}`);
   });
 
   test("the band list has Hunter's own bands and the bands he sat in with, with counts", async ({ page, request }) => {

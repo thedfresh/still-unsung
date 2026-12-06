@@ -19,9 +19,9 @@ export function matchCountText(total: number, one: string, many: string): string
   return total === 0 ? `No ${one} matches.` : `${total} ${total === 1 ? one : many}.`;
 }
 
-/** The dates of a band membership in words, or "dates not known". */
+/** The dates of a band membership in words, or "" when it has none: the line then shows the name alone. */
 export function membershipText(date: DateParts): string {
-  if (date.dateYear === null && date.dateEndYear === null && !date.dateAsWritten) return "dates not known";
+  if (date.dateYear === null && date.dateEndYear === null && !date.dateAsWritten) return "";
   return publicDate(date).text;
 }
 

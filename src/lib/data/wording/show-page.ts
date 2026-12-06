@@ -74,7 +74,7 @@ export function quotedWords(text: string): string {
 }
 
 /** The label of the songs that have their first counted play at this show, and are played again. */
-export const FIRST_LABEL = "First documented performance";
+export const FIRST_LABEL = "First known performance";
 
 /** The label of the songs that return after a gap of `BUSTOUT_GAP` shows or more. */
 export const COMEBACK_LABEL = "Comeback";

@@ -39,6 +39,16 @@ test.describe("the year list's timeline", () => {
     await expect(page.getByRole("navigation", { name: "Years with shows" }).locator('[aria-current="true"]')).toHaveText(new RegExp(`^${year}`));
   });
 
+  test("the band chips list only the groups with a show that year, and All bands", async ({ page }) => {
+    const fixture = await seedShowList();
+    await page.goto(`/shows/${fixture.year}`);
+    const chips = page.getByRole("navigation", { name: "Band groups" }).getByRole("link");
+    // The invented bands fall in two groups: Hunter's other bands (Ad Hoc) and a band he sat in with.
+    await expect(chips).toHaveText([/^All bands \(\d+\)$/, /^Ad Hoc \(\d+\)$/, /^Guest Appearances \(\d+\)$/]);
+    await expect(chips.filter({ hasText: "(0)" })).toHaveCount(0);
+    await checkPage(page, `/shows/${fixture.year}`);
+  });
+
   test("at 390 px nothing scrolls sideways but the year strip; axe passes at both widths", async ({ page }) => {
     const fixture = await seedShowList();
     await addTimelineFacts(fixture);
