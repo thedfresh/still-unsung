@@ -51,7 +51,7 @@ const STRIP_BUTTON = "inline-flex h-7 shrink-0 items-center rounded-control bord
 export function DeletedStrip({ run }: { run: DeletedRun }) {
   const { restore } = useRowTools();
   const { pending } = useEditor();
-  const names = run.items.map((item) => `${item.number} · ${item.title}`);
+  const names = run.items.map((item) => item.number ? `${item.number} · ${item.title}` : item.title);
   const head = run.items.length === 1 ? `Deleted: ${names[0]}` : `Deleted ${plural(run.items.length, "row", "rows")}: ${names.join(", ")}`;
   const tail = run.attached.length > 0 ? `, with ${run.attached.join(", ")}` : "";
   const what = names.join(", ");

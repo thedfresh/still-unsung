@@ -1,5 +1,5 @@
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
-import { newKey, numberSegments, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
+import { newKey, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
 import { titleText } from "./setlist-row";
 import { liveRows, segmentSpots } from "./draft-ops";
 import type { Placement } from "./edit-edits";
@@ -283,7 +283,7 @@ export function restoreRows(doc: DraftDoc, keys: Iterable<string>): DraftDoc {
 /** Bring back a deleted row. */
 export const restoreRow = (doc: DraftDoc, key: string): DraftDoc => restoreRows(doc, [key]);
 
-/** One deleted row, as its strip names it: the number it had and its title. */
+/** One deleted row, as its strip names it: its saved number ("" for a new row) and its title. */
 export interface DeletedRow {
   key: string;
   number: string;
@@ -298,7 +298,7 @@ export interface DeletedRun extends RemovalSummary {
 /**
  * The deleted rows of a set as strips (HSA-356), by the key of each strip's first row. Deleted rows
  * next to each other that `together` says went in one delete form one strip. Any other deleted row
- * has its own. A row's number is the number it takes back when its strip is undone. A row with no
+ * has its own. A stored row shows its number in the saved show (`savedNumber`), the one the editor knows it by. A new row has no number. A row with no
  * title reads "a blank row".
  */
 export function deletedRuns(set: DraftSet, together: (a: string, b: string) => boolean): Map<string, DeletedRun> {
@@ -315,9 +315,7 @@ export function deletedRuns(set: DraftSet, together: (a: string, b: string) => b
   if (run.length > 0) runs.push(run);
   const out = new Map<string, DeletedRun>();
   for (const rows of runs) {
-    const back = new Set(rows.map((r) => r.key));
-    const numbers = numberSegments(set.segments.map((s) => (back.has(s.key) ? { ...s, removed: false } : s)));
-    const items = rows.map((r) => ({ key: r.key, number: numbers.get(r.key)?.number ?? "", title: titleText(r).trim() || "a blank row" }));
+    const items = rows.map((r) => ({ key: r.key, number: r.id === null ? "" : (r.savedNumber ?? ""), title: titleText(r).trim() || "a blank row" }));
     out.set(rows[0].key, { ...summarizeRows(rows), items });
   }
   return out;

@@ -62,7 +62,7 @@ export function useRowTools(): RowTools {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function RowToolsProvider({ children }: { children: ReactNode }) {
-  const { doc, update, setTypes } = useEditor();
+  const { doc, update, setTypes, focus } = useEditor();
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState<Asking | null>(null);
   const [undone, setUndone] = useState<{ before: DraftDoc; after: DraftDoc; text: string } | null>(null);
@@ -127,7 +127,11 @@ export function RowToolsProvider({ children }: { children: ReactNode }) {
       if (first) requestAnimationFrame(() => document.getElementById(stripUndoId(first))?.focus());
     },
     together: (a, b) => batches.has(a) && batches.get(a) === batches.get(b),
-    restore: (keys) => update((d) => restoreRows(d, keys)),
+    restore: (keys) => {
+      update((d) => restoreRows(d, keys));
+      // The strip and its Undo button go: the focus goes to the first row that came back.
+      if (keys[0]) focus.request(keys[0]);
+    },
     asking,
     confirm: () => asking && performSet(asking.setKey),
     joinInstead: () => {

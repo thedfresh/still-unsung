@@ -139,7 +139,7 @@ describe("deleting rows at once, with a strip and Undo (HSA-356)", () => {
     expect([...strips.keys()]).toEqual(["seg-31"]);
     expect(strips.get("seg-31")).toEqual({
       rows: 1,
-      items: [{ key: "seg-31", number: "2", title: "Unknown song" }],
+      items: [{ key: "seg-31", number: "31", title: "Unknown song" }],
       attached: ["1 vocal entry", "1 lineup entry", "3 citations", "1 note"],
     });
     // The review still lists the deleted row with what goes with it, in one delete.
@@ -161,12 +161,32 @@ describe("deleting rows at once, with a strip and Undo (HSA-356)", () => {
     const gone = removeRows(doc(attached), ["seg-30", "seg-31"]);
     const one = deletedRuns(gone.sets[0], () => true);
     expect([...one.keys()]).toEqual(["seg-30"]);
-    expect(one.get("seg-30")?.items.map((i) => `${i.number} · ${i.title}`)).toEqual(["1 · Unknown song", "2 · Unknown song"]);
+    expect(one.get("seg-30")?.items.map((i) => `${i.number} · ${i.title}`)).toEqual(["30 · Unknown song", "31 · Unknown song"]);
     expect(deletedRuns(gone.sets[0], each).size).toBe(2);
     // A live row between two deleted rows splits the strip.
     const apart = deletedRuns(removeRows(doc(), ["seg-30", "seg-32"]).sets[0], () => true);
     expect([...apart.keys()]).toEqual(["seg-30", "seg-32"]);
-    expect(apart.get("seg-32")?.items[0].number).toBe("2");
+    expect(apart.get("seg-32")?.items[0].number).toBe("32");
+  });
+
+  it("a strip names a stored row by its saved number, and a new row by its title only", () => {
+    // Rows 1 and 3 deleted one by one: each keeps the number the saved show gives it, not the one it would take back.
+    const apart = deletedRuns(removeRows(doc(), ["seg-30", "seg-32"]).sets[0], each);
+    expect(apart.get("seg-30")?.items[0].number).toBe("30");
+    expect(apart.get("seg-32")?.items[0].number).toBe("32");
+    const blank = doc().sets[0].segments[0].values;
+    const withNew = addSegment(doc(), "set-20", { kind: "end" }, blank, null);
+    const newKey = withNew.sets[0].segments.at(-1)!.key;
+    expect(deletedRuns(removeRows(withNew, [newKey]).sets[0], each).get(newKey)?.items[0].number).toBe("");
+  });
+
+  it("Undo of the first and of the last row leaves the draft as it was", () => {
+    for (const key of ["seg-30", "seg-32"]) {
+      const before = doc();
+      const back = restoreRows(removeRows(before, [key]), [key]);
+      expect(keysOf(back, 0)).toEqual(keysOf(before, 0));
+      expect(buildChanges(before, back, setTypes)).toEqual([]);
+    }
   });
 
   it("a new row stays in place as deleted, saves nothing, and comes back with Undo; a new set of new rows just goes", () => {

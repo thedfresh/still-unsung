@@ -78,6 +78,7 @@ test.describe("deleting rows and sets in the show editor (HSA-356)", () => {
     await strip.getByRole("button", { name: `Undo the delete of 2 · Ember ${tag}` }).click();
     await expect(page.getByRole("article", { name: ember })).toBeVisible();
     await expect(strip).toHaveCount(0);
+    await expect(page.getByRole("article", { name: ember }).locator(":focus")).toHaveCount(1);
     await expect(bar).toContainText("No unsaved changes");
 
     // Ticked rows next to each other: one strip, with Undo all.
@@ -93,18 +94,28 @@ test.describe("deleting rows and sets in the show editor (HSA-356)", () => {
 
     // Delete again and save: one changeset deletes the row and all that hung from it.
     await page.getByRole("button", { name: `Delete ${ember}` }).click();
-    await bar.getByRole("button", { name: "Save 1 change" }).click();
     const target = seeded.segmentIds[1];
+    const citationIds = (await query<{ id: number }>(`SELECT id FROM citations WHERE "sourceId" = $1`, [seeded.source])).map((r) => r.id);
+    const attachmentIds = (await query<{ id: number }>(`SELECT id FROM note_attachments WHERE "entityId" = $1`, [target])).map((r) => r.id);
+    expect(citationIds).toHaveLength(3);
+    expect(attachmentIds).toHaveLength(1);
+    await bar.getByRole("button", { name: "Save 1 change" }).click();
     await expect.poll(async () => (await query(`SELECT 1 FROM segments WHERE id = $1`, [target])).length).toBe(0);
     expect(await query(`SELECT 1 FROM lineup_entries WHERE id = $1`, [seeded.lineupId])).toHaveLength(0);
     expect(await query(`SELECT 1 FROM vocal_entries WHERE id = $1`, [seeded.vocalId])).toHaveLength(0);
     expect(await query(`SELECT 1 FROM citations WHERE "sourceId" = $1`, [seeded.source])).toHaveLength(0);
     expect(await query(`SELECT 1 FROM note_attachments WHERE "entityId" = $1`, [target])).toHaveLength(0);
     const changesets = await query<{ n: number }>(
-      `SELECT count(DISTINCT "changesetId")::int AS n FROM changeset_items WHERE ("tableName" = 'segments' AND "recordId" = $1) OR ("tableName" = 'lineup_entries' AND "recordId" = $2) OR ("tableName" = 'vocal_entries' AND "recordId" = $3)`,
-      [target, seeded.lineupId, seeded.vocalId],
+      `SELECT count(DISTINCT "changesetId")::int AS n FROM changeset_items WHERE ("tableName" = 'segments' AND "recordId" = $1) OR ("tableName" = 'lineup_entries' AND "recordId" = $2) OR ("tableName" = 'vocal_entries' AND "recordId" = $3) OR ("tableName" = 'citations' AND "recordId" = ANY($4::int[])) OR ("tableName" = 'note_attachments' AND "recordId" = ANY($5::int[]))`,
+      [target, seeded.lineupId, seeded.vocalId, citationIds, attachmentIds],
     );
     expect(changesets[0].n).toBe(1);
+    // The citations and the note attachment are in that one changeset too.
+    const parts = await query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM changeset_items WHERE ("tableName" = 'citations' AND "recordId" = ANY($1::int[])) OR ("tableName" = 'note_attachments' AND "recordId" = ANY($2::int[]))`,
+      [citationIds, attachmentIds],
+    );
+    expect(parts[0].n).toBe(4);
     // After the save, the strip has gone.
     await expect(page.getByRole("group", { name: /^Deleted / })).toHaveCount(0);
   });
