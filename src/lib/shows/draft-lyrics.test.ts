@@ -23,6 +23,7 @@ import {
   wordsVersionLocked,
 } from "./draft-lyrics";
 import type { EditRendition, EditSegment } from "./edit-types";
+import { setWork } from "./draft-details";
 import { chipsOf } from "./setlist-row";
 import { editSegment, editShowData } from "./test-objects";
 
@@ -244,5 +245,37 @@ describe("a kept draft", () => {
     const fresh = open(stored);
     const old: DraftDoc = { ...fresh, sets: fresh.sets.map((set) => ({ ...set, segments: set.segments.map((s) => ({ ...s, lyrics: undefined })) })) };
     expect(changes(fresh, fillLyrics(old, fresh))).toEqual([]);
+  });
+});
+
+describe("a change of the row's work", () => {
+  const SET = "set-20";
+  const loose = rendition({ id: 71, passage: null, portionEntryId: null, description: "sings it faster" });
+  const own = { workId: 4, workTitle: "Test Song", ...stored, renditions: [rendition(), loose] };
+
+  it("removes the passages covered and the renditions of a passage, and keeps a rendition with none", () => {
+    const base = open(own);
+    const moved = setWork(base, SET, SEG, { id: 5, label: "Other Test Song" });
+    expect(liveEntries(row(moved))).toEqual([]);
+    expect(row(moved).lyrics?.renditions.filter((r) => !r.removed).map((r) => r.id)).toEqual([71]);
+    const all = edits(base, moved);
+    expect(all).toContainEqual(expect.objectContaining({ op: "delete", type: "PortionEntry", id: 50 }));
+    expect(all).toContainEqual(expect.objectContaining({ op: "delete", type: "Rendition", id: 70 }));
+    expect(all).not.toContainEqual(expect.objectContaining({ type: "Rendition", id: 71 }));
+  });
+
+  it("drops the new passages and new entries of the old work", () => {
+    const withNew = addNewPassage(addNewPassage(open(own), SEG, "VERSE", WORK_PASSAGES), SEG, "VERSE", WORK_PASSAGES);
+    expect(lyricsOf(row(withNew)).newPassages.length).toBeGreaterThan(0);
+    const moved = setWork(withNew, SET, SEG, { id: 5, label: "Other Test Song" });
+    expect(lyricsOf(row(moved)).newPassages).toEqual([]);
+    expect(lyricsOf(row(moved)).portion.every((e) => e.removed)).toBe(true);
+  });
+
+  it("changes nothing when the same work is picked again", () => {
+    const base = open(own);
+    const same = setWork(base, SET, SEG, { id: 4, label: "Test Song" });
+    expect(lyricsOf(row(same))).toEqual(lyricsOf(row(base)));
+    expect(changes(base, same)).toEqual([]);
   });
 });
