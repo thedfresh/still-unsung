@@ -1,7 +1,6 @@
 import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { cutPage } from "@/lib/lists/pages";
 import { compareNames } from "@/lib/order/names";
 import {
   loadAllBands,
@@ -26,9 +25,7 @@ import { loadWorkLinks } from "./work-queries";
 import { isShown } from "@/lib/data/visibility";
 import { allBandBillLines, billLinesFor } from "@/lib/data/bills";
 import { buildBill } from "./bill";
-
-/** A list longer than 200 rows is split into pages (CONVENTIONS section 8). */
-export const BAND_SHOWS_PER_PAGE = 200;
+import { cardPage, endShowIds } from "./cards";
 
 /**
  * The band list (A5.1, P11): every public band with a counted show, with its members, in two groups.
@@ -65,7 +62,8 @@ export async function listPublicBands(db: PrismaClient = getPrisma()): Promise<P
 
 /**
  * Everything a band page needs, by slug. Null when no public band has the slug. One page of shows
- * in date order. A fixed number of queries (nine at most), whatever the number of shows or members.
+ * in date order, as show cards. A fixed number of queries, whatever the number of shows or
+ * members; the count is in `tests/db/public-bands.test.ts`.
  */
 async function readPublicBandPage(slug: string, page: number, db: PrismaClient): Promise<PublicBandPage | null> {
   const band = await loadPublicBandRow(db, slug);
@@ -80,12 +78,9 @@ async function readPublicBandPage(slug: string, page: number, db: PrismaClient):
     loadMentions(db, band.id),
     loadWorkLinks(db, band.id),
   ]);
-  const { rows: shown, page: current, pages } = cutPage(order, page, BAND_SHOWS_PER_PAGE);
-  const wanted = new Set<number>(shown.map((row) => row.showId));
-  for (const row of [order[0], order.at(-1)]) if (row) wanted.add(row.showId);
-  for (const id of billLines.sharedShowIds) wanted.add(id);
-  const labelRows = await loadBandShowLabels(db, [...wanted]);
-  const byShow = new Map(labelRows.map((row) => [row.id, row]));
+  // The shows that need a label: the first and last, and the shared bills. The page's shows are cards.
+  const wanted = new Set([...endShowIds(order), ...billLines.sharedShowIds]);
+  const [labelRows, shows] = await Promise.all([loadBandShowLabels(db, [...wanted]), cardPage(order, page, db)]);
   const labels = await showLabelsFor(db, labelRows);
   const labelOf1 = (id: number | undefined) => labels.get(id ?? -1) ?? null;
   return {
@@ -101,18 +96,11 @@ async function readPublicBandPage(slug: string, page: number, db: PrismaClient):
       date: dateOf(row),
       certainty: row.dateCertainty,
     })),
+    memberCount: new Set(memberRows.map((row) => row.person.id)).size,
     totalShows: order.length,
     first: labelOf1(order[0]?.showId),
     last: labelOf1(order.at(-1)?.showId),
-    shows: {
-      rows: shown.flatMap((item) => {
-        const row = byShow.get(item.showId);
-        const show = labels.get(item.showId);
-        return row && show ? [{ show, billedAs: row.billedAs }] : [];
-      }),
-      page: current,
-      pages,
-    },
+    shows,
     worksWrittenFor: works.map((work) => ({ id: work.id, title: work.title, slug: work.slug, certainty: work.writtenForCertainty })),
     bill: buildBill(billLines, labelOf1),
     notes: noteRows.map((row) => row.note),

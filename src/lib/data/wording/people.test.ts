@@ -15,5 +15,7 @@ describe("the person page's words (HSA-388)", () => {
     expect(bandsText(3)).toBe("3 bands");
     expect(personRolesText(0, 0)).toBe("");
     expect(personRolesText(2, 1)).toBe("2 as a member, 1 as a guest");
+    expect(personRolesText(0, 1)).toBe("1 as a guest");
+    expect(personRolesText(3, 0)).toBe("3 as a member");
   });
 });

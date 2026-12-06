@@ -5,7 +5,7 @@ import { PERFORMANCE_COLUMNS, SONG_FACT_LABELS, gapCellText, performanceNotes, p
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { ListSection } from "@/components/ui/list/list-section";
 import { RecordName } from "@/components/ui/list/record-name";
-import { ShowDateLink, showDateText as dateOf } from "@/components/ui/list/show-date";
+import { ShowDateLink, showDateText } from "@/components/ui/list/show-date";
 import { VenueLine } from "@/components/ui/list/venue-line";
 import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
 import { SMALL_LINK, TITLE_LINK } from "@/components/ui/styles";
@@ -20,6 +20,10 @@ function viewHref(slug: string, query: Pick<SongPageQuery, "all" | "sort">, page
   const text = params.toString();
   return `${publicHref("Work", slug) ?? ""}${text ? `?${text}` : ""}#performances-section`;
 }
+
+/** A show's date: the quotable `YYYY-MM-DD` form, else the date in words. */
+const dateOf = showDateText;
+
 
 /**
  * The four key facts of the song page (P10), from the counting module: times played, the first and

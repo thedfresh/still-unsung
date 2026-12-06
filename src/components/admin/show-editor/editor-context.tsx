@@ -7,6 +7,7 @@ import type { EvidenceChoice } from "@/lib/evidence-choice";
 import type { PanelFacts } from "@/lib/records/record-panel";
 import type { ChangeKind, DraftDoc } from "@/lib/shows/draft";
 import type { EditChoice, EditLineupBand } from "@/lib/shows/edit-types";
+import type { HistoryRecord } from "./history-rail";
 
 /** What every part of the show editor uses. The root component provides it. Nothing here saves. */
 export interface EditorApi {
@@ -28,8 +29,10 @@ export interface EditorApi {
   /** The bands whose members the lineup section shows, and the instruments an entry can pick. */
   lineupBands: EditLineupBand[];
   instruments: EditChoice[];
-  /** What each record's panel shows and does not edit (outside links, recent changes), by the record's key. */
+  /** What each record's panel shows and does not edit (outside links), by the record's key. */
   panelFacts: Record<string, PanelFacts>;
+  /** Open the rail's History tab (HSA-357), filtered to one record (its `entities` ID and name), or to the whole show. */
+  openHistory: (record: HistoryRecord | null) => void;
   /** The kinds a mention can have. */
   referenceKinds: EditChoice[];
   /** The evidence the draft names: a new citation's default support (HSA-230). */
@@ -40,7 +43,7 @@ export interface EditorApi {
   recordings: EditChoice[];
   /** Keep the draft on the server now, before the editor leaves the page. */
   leave: () => void;
-  /** True while the draft has unsaved changes: an undo from a panel waits until they are saved or discarded. */
+  /** True while the draft has unsaved changes: an undo from the History tab waits until they are saved or discarded. */
   unsaved: boolean;
   /** True while a save runs: disable every control that changes the draft. */
   pending: boolean;

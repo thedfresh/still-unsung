@@ -67,10 +67,10 @@ export interface DraftPanel {
   citations: PanelCitation[];
 }
 
-/** One past change of the record, for the panel's list. */
+/** One past change of the record, for an editor's list (the lyric page's History tab). */
 export type PanelChangeLine = ChangeLine;
 
-/** What the panel shows and does not edit: the outside links and the recent changes. */
+/** What the panel shows and does not edit: the outside links, and the recent changes where an editor lists them. The show editor leaves `changes` empty: its History tab reads them (HSA-357). */
 export interface PanelFacts {
   links: Array<{ system: string; value: string }>;
   changes: PanelChangeLine[];

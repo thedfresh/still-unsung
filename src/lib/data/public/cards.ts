@@ -1,0 +1,101 @@
+import type { PrismaClient } from "@/generated/prisma/client";
+import { getPrisma } from "@/lib/db";
+import { cutPage } from "@/lib/lists/pages";
+import { cardStatusWords, timeText } from "@/lib/data/wording";
+import { countedIn } from "@/lib/data/counting";
+import { isShown, publicName } from "@/lib/data/visibility";
+import { showLabelsFor } from "@/lib/data/labels/place-chain";
+import { setLabelOf } from "@/lib/data/labels";
+import { compactSetlist, flatRows, structureBySet } from "@/lib/data/setlist";
+import { countSongs } from "@/lib/data/setlist/numbers";
+import { showBillFrom } from "@/lib/data/bills";
+import { noteLead } from "@/lib/data/text";
+import type { PublicShowCard } from "./card-types";
+import { loadCardSets, loadCardShows, type CardSetRow } from "./show-card-queries";
+import { loadPublicSegments, loadSegmentStructure } from "./show-queries";
+import type { PublicSet } from "./show-types";
+
+// The show cards: the one read behind every list of shows as cards (the year list, the homepage,
+// the shows that weren't) and the place and band pages' shows (P13).
+
+/** Cards per page. Each card carries a setlist, so a page holds fewer rows than a plain list. */
+export const CARDS_PER_PAGE = 100;
+
+/** The first and last of a record's shows, in show order: the shows its facts name. */
+export function endShowIds(order: readonly { showId: number }[]): number[] {
+  return [order[0], order.at(-1)].flatMap((row) => (row ? [row.showId] : []));
+}
+
+/** One page of a record's shows (a place's, a band's), in the order given, as cards. */
+export async function cardPage(order: readonly { showId: number }[], page: number, db: PrismaClient): Promise<{ rows: PublicShowCard[]; page: number; pages: number }> {
+  const cut = cutPage(order, page, CARDS_PER_PAGE);
+  return { rows: await getShowCards(cut.rows.map((row) => row.showId), db), page: cut.page, pages: cut.pages };
+}
+
+/** The public sets of each show, with their segments built by the show page's rules. */
+async function setsByShow(db: PrismaClient, showIds: number[]): Promise<Map<number, PublicSet[]>> {
+  const [sets, counted] = await Promise.all([loadCardSets(db, showIds), countedIn(db, showIds)]);
+  const structure = await loadSegmentStructure(db, sets.map((set) => set.id));
+  const details = await loadPublicSegments(db, sets.map((set) => set.id));
+  const detailById = new Map(details.map((row) => [row.id, row]));
+  const structureOf = structureBySet(structure);
+  const out = new Map<number, PublicSet[]>();
+  const built = (set: CardSetRow): PublicSet => {
+    return {
+      id: set.id,
+      label: setLabelOf(set.setType),
+      band: publicName(set.band),
+      lineup: [],
+      notes: [],
+      incompleteReason: set.incompleteReason?.name ?? null,
+      segments: flatRows(structureOf.get(set.id) ?? [], { details: detailById, notes: new Map(), lineup: new Map(), singers: new Map(), counted }),
+    };
+  };
+  for (const set of sets) out.set(set.showId, [...(out.get(set.showId) ?? []), built(set)]);
+  return out;
+}
+
+/** Each reason once, in set order. */
+function incompleteReasonsOf(sets: readonly PublicSet[]): string[] {
+  return [...new Set(sets.flatMap((set) => (set.incompleteReason ? [set.incompleteReason] : [])))];
+}
+
+/**
+ * The show cards of these shows, in the order given. A fixed number of queries, whatever the
+ * number of shows: one for the shows with their bill and first note, one for the sets, two for
+ * the segments, plus the counting marks and the place tree. A show that is not public drops out.
+ */
+export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()): Promise<PublicShowCard[]> {
+  if (ids.length === 0) return [];
+  const [rows, sets] = await Promise.all([loadCardShows(db, ids), setsByShow(db, ids)]);
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const labels = await showLabelsFor(db, rows);
+  return ids.flatMap((id): PublicShowCard[] => {
+    const row = byId.get(id);
+    const label = labels.get(id);
+    if (!row || !label) return [];
+    const band = isShown(row.band) ? { name: row.band.name, slug: row.band.slug, isHunterBand: row.band.isHunterBand } : null;
+    const showSets = (sets.get(id) ?? []).map((set) => ({ ...set, band: set.band && set.band !== band?.name ? set.band : null }));
+    const note = row.entity.notes[0]?.note.body;
+    return [
+      {
+        id: row.id,
+        slug: row.slug,
+        date: label.date,
+        timeText: timeText(row),
+        placeName: label.placeName,
+        placeLine: label.placeLine,
+        placeSlug: isShown(row.place) ? row.place.slug : null,
+        placeCertainty: row.placeCertainty,
+        billedAs: row.billedAs,
+        band,
+        statusWords: cardStatusWords(row.status, row.statusCertainty),
+        setlist: compactSetlist(showSets),
+        count: countSongs(showSets),
+        noteLead: note ? noteLead(note) : null,
+        incompleteReasons: incompleteReasonsOf(showSets),
+        bill: showBillFrom(row.bill, row.bandId),
+      },
+    ];
+  });
+}

@@ -1,17 +1,15 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { MODEL } from "@/lib/content-access";
 import { readRecordPanels } from "@/lib/data/records/record-panels";
 import type { EditChoice, EditPanel } from "@/lib/shows/edit-types";
 
 /**
- * The record panels of the show editor (HSA-337): the notes, mentions, outside links, recent
- * changes and citations (HSA-230) of the show, its sets and its segments. Each bill row, lineup
- * entry and singer entry has a full panel too (HSA-352); its citations are on its own record,
- * where the Sources view reads them (HSA-346). The shared reader `readRecordPanels` reads them
- * all in a fixed number of queries (at most eleven), whatever the number of records or changes.
+ * The record panels of the show editor (HSA-337): the notes, mentions, outside links and
+ * citations (HSA-230) of the show, its sets and its segments. Each bill row, lineup entry and
+ * singer entry has a full panel too (HSA-352); its citations are on its own record, where the
+ * Sources view reads them (HSA-346). The saved changes are not read here: the History tab reads
+ * them when it opens (HSA-357). The shared reader `readRecordPanels` reads the panels in a fixed
+ * number of queries, whatever the number of records.
  */
-
-const TABLES = [MODEL.models.Show, MODEL.models.Set, MODEL.models.Segment, MODEL.models.BillEntry, MODEL.models.LineupEntry, MODEL.models.VocalEntry].map((model) => model.table);
 
 /** The entries of the show, by ID: its bill rows, its lineup entries (show, set and segment level) and its singer entries of a whole song. */
 export interface EntryRows {
@@ -40,5 +38,5 @@ export async function readPanels(
     ...rows.lineup.map((id) => [id, `lu-${id}`] as const),
     ...rows.vocals.map((id) => [id, `vo-${id}`] as const),
   ]);
-  return readRecordPanels(db, keyOf, TABLES, showId);
+  return readRecordPanels(db, keyOf, [], showId);
 }

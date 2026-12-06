@@ -23,17 +23,21 @@ export function ShowDate({ show }: { show: ShowDateFacts }) {
   );
 }
 
-/** A show's date: the quotable `YYYY-MM-DD` form, else the date in words. */
-export const showDateText = (show: ShowDateFacts) => isoDateText(show.date) ?? publicDate(show.date).text;
+/** A show's date as text: the quotable `YYYY-MM-DD` form, else the date in words. */
+export function showDateText(show: Pick<ShowDateFacts, "date">): string {
+  return isoDateText(show.date) ?? publicDate(show.date).text;
+}
 
 /**
- * A show's date in a table or a fact tile (round 3): the ISO form as a plain title link to the
- * show, at one song when `segmentId` is given. Plain text when the show has no page.
+ * A show's date in a table (round 3): the quotable `YYYY-MM-DD` form, else the date in words, as a
+ * plain title link to the show, at one segment when `segmentId` is given. Plain text when the show
+ * has no page.
  */
 export function ShowDateLink({ show, segmentId }: { show: ShowDateFacts; segmentId?: number }) {
   const href = publicHref("Show", show.slug);
-  const iso = publicDate(show.date).iso;
-  const label = iso ? <time dateTime={iso}>{showDateText(show)}</time> : showDateText(show);
+  const date = publicDate(show.date);
+  const text = showDateText(show);
+  const label = date.iso ? <time dateTime={date.iso}>{text}</time> : text;
   if (!href) return label;
   return (
     <Link href={segmentId ? `${href}#segment-${segmentId}` : href} className={`${TITLE_LINK} inline-flex min-h-6 items-center`}>

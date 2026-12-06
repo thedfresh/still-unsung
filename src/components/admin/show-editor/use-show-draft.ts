@@ -124,6 +124,17 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [askedKey, ref]);
 
+  // The page read the stored show again after an undo from the History tab (HSA-357). Undo waits
+  // for a draft with no change, so the draft starts again from the stored show.
+  const undone = useRef<ShowEditData | null>(null);
+  useEffect(() => {
+    if (!undone.current || show === undone.current) return;
+    undone.current = null;
+    const stored = draftOfData(show);
+    setDocs({ base: stored, work: stored });
+    setSettling(false);
+  }, [show, setDocs]);
+
   // The page read the stored show again after a save: bring the draft up to date.
   useEffect(() => {
     const done = saved.current;
@@ -192,6 +203,11 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
       setFormError(null);
       keeper.flush();
       form.save({ ...sent, draft: ref, remainder: remainderOf() }, afterSave(ticked));
+    },
+    /** An undo saved a change: wait for the page to read the stored show again, then start the draft from it. */
+    afterUndo: () => {
+      undone.current = show;
+      setSettling(true);
     },
     /** Apply the preview the review shows. */
     saveReviewed: () => review.apply(afterSave(ticked), remainderOf()),

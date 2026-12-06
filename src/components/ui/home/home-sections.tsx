@@ -6,7 +6,8 @@ import { SMALL_LINK } from "@/components/ui/styles";
 import { parseBandGroup } from "@/lib/band-group";
 import { groupThemeClass } from "@/lib/band-theme";
 import { showsText } from "@/lib/data/wording";
-import type { BandChip, PublicShowCard } from "@/lib/data/public/show-list-types";
+import type { PublicShowCard } from "@/lib/data/public/card-types";
+import type { BandChip } from "@/lib/data/public/show-list-types";
 import { listHref } from "@/lib/lists/address";
 import { PLAIN_SHOW_LIST, SHOWS_LIST } from "@/lib/shows/show-list";
 

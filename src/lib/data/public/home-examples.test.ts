@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { homeSearchExamples } from "./home-examples";
-import type { PublicShowCard } from "./show-list-types";
+import type { PublicShowCard } from "./card-types";
 
 // Invented shows: only the fields the function reads.
 function card(over: { year?: number | null; month?: number | null; day?: number | null; song?: string; place?: string | null; band?: string | null }): PublicShowCard {

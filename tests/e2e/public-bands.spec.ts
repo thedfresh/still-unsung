@@ -44,6 +44,17 @@ test.describe("public band and people pages", () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
+  test("a band page has its tiles, its members and its shows by year as cards (P13)", async ({ page }) => {
+    const fixture = await seedPublicBands();
+    await page.goto(`/bands/${fixture.slugs.bandA}`);
+    await expect(page.getByText("1977–1979", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Members" }).getByRole("link", { name: fixture.names.jane, exact: true })).toBeVisible();
+    const year = page.getByRole("region", { name: /^1978/ });
+    await expect(year.getByRole("heading", { level: 2 })).toBeVisible();
+    // One card per show, each headed by its date.
+    await expect(year.getByRole("heading", { level: 3 })).toHaveCount(2);
+  });
+
   test("the band list has Hunter's own bands and the bands he sat in with, with counts", async ({ page, request }) => {
     const fixture = await seedPublicBands();
     const html = await (await request.get("/bands")).text();

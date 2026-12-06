@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { getShowCards, listPublicShows } from "@/lib/data/public/show-list";
+import { getShowCards } from "@/lib/data/public/cards";
+import { listPublicShows } from "@/lib/data/public/show-list";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
 import { getPrisma } from "@/lib/db";
 import { placeLineText } from "@/lib/data/wording";

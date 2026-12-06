@@ -11,12 +11,14 @@ import type { PublicPersonPage, PublicPersonShow } from "@/lib/data/public/band-
 import {
   PERSON_FACT_LABELS,
   PERSON_SHOW_COLUMNS,
+  PERSON_SHOWS_TITLE,
   appearanceRoleText,
   bandsText,
   certaintyWords,
   instrumentsText,
   membershipText,
   personRolesText,
+  personShowsIntro,
   showsText,
 } from "@/lib/data/wording";
 
@@ -103,12 +105,12 @@ export function PersonShows({ person }: { person: PublicPersonPage }) {
   return (
     <ListSection
       id="shows-section"
-      title="Appearances"
+      title={PERSON_SHOWS_TITLE}
       record={{ kind: "Person", slug: person.slug }}
       total={person.totalShows}
       empty="The archive records no show with this person yet."
-      intro={`One line per show. They come from the band lineups and from the lineup of each show. ${UNCOUNTED_SHOWS}`}
-      table={<DataTable caption="Appearances" columns={SHOW_COLUMNS} rows={person.shows.rows.map((row) => ({ key: String(row.show.id), cells: showCells(row) }))} />}
+      intro={personShowsIntro(UNCOUNTED_SHOWS)}
+      table={<DataTable caption={PERSON_SHOWS_TITLE} columns={SHOW_COLUMNS} rows={person.shows.rows.map((row) => ({ key: String(row.show.id), cells: showCells(row) }))} />}
       page={person.shows.page}
       pages={person.shows.pages}
       label="Pages of shows"

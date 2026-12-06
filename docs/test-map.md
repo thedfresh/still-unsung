@@ -154,6 +154,11 @@ so that the copy detector finds no new copy.
 | 2.7-e | The pure walks: the chain nearest first, everything inside a place, and the walk stops at a loop. | `src/lib/places/tree.test.ts` → "gives the chain nearest first, everything inside a place, and stops at a loop" | unit |
 | 2.7-f | The roll-up adds a place's shows to every place above it, once each, also through a loop. | `src/lib/places/tree.test.ts` → "rolls the counts up: a place counts its own shows and the shows of every place inside it" | unit |
 | 2.7-g | One tree: admin and public counts differ only by the counting rule, on the admin record page and the public place page too. | `tests/db/agreement.test.ts` → "admin and public counts differ only by the counting rule: the canceled show at the venue" | db |
+| 2.7-h | A town page lists both its venues and every show at them and at the town, as show cards with the venue line and the song count (P13). | `tests/db/public-places.test.ts` → "lists both venues of an invented town, and every show at them and at the town, as cards" | db |
+| 2.7-i | A place's town and region line: the places above it, nearest first, no country next to a region (P13). | `tests/db/public-places.test.ts` → "gives the town and region line under the name, nearest first, with no country next to a region" | db |
+| 2.7-j | A place page and a band page read a fixed number of queries, whatever the number of shows (P13, HSA-316). | `tests/db/public-places.test.ts`, `tests/db/public-bands.test.ts` → "reads a fixed number of queries, whatever the number of shows" | db |
+| 2.7-k | A band page lists its members, and its shows as cards grouped by year; years active from the first and last show (P13). | `tests/db/public-bands.test.ts` → "lists an invented band's members and its shows as cards, grouped by year"; `src/lib/data/wording/lists.test.ts` → "give a span, one year, or nothing" | db, unit |
+| 2.7-l | The song count in a table cell: the songs, then the fragments, by the counting rules (P13). | `src/lib/data/wording/lists.test.ts` → "gives the songs, then the fragments, by the counting rules" | unit |
 
 | 2.7-d | A place list, and the place tree, hold only places with counted shows; a place with none still has its page. | `tests/db/bill-lines.test.ts` → "lists a place only when shows were counted at it or inside it, at every level of the tree" | db |
 
@@ -714,6 +719,8 @@ and the sideways-scroll check. The leak test stays at the database level (2.2-a)
 | Song page (P10): the performance table full width at 1440 px, rows as blocks at 390 px | `tests/e2e/public-songs.spec.ts` → "the performance table is full width at 1440 px, and its rows are blocks at 390 px with no sideways scroll" |
 | Place list | `tests/e2e/public-places.spec.ts` → "the place list has no WCAG 2.2 AA violations and no sideways scroll" |
 | Place pages | `tests/e2e/public-places.spec.ts` → "the place pages have no WCAG 2.2 AA violations and no sideways scroll" |
+| Place page (P13): a town lists its venues; its shows in a table with a venue column, which a venue page leaves out | `tests/e2e/public-places.spec.ts` → "a town page lists its venues, and its shows in a table with the venue of each (P13)" |
+| Band page (P13): the tiles, the members and the shows by year as cards | `tests/e2e/public-bands.spec.ts` → "a band page has its tiles, its members and its shows by year as cards (P13)" |
 | Band list | `tests/e2e/public-bands.spec.ts` → "the band list has Hunter's own bands and the bands he sat in with, with counts" |
 | Band and person pages | `tests/e2e/public-bands.spec.ts` → "the band and people pages have no WCAG 2.2 AA violations and no sideways scroll" |
 | Person page (P12): the fact tiles and the appearances table full width at 1440 px, rows as blocks at 390 px | `tests/e2e/public-bands.spec.ts` → "the person page has fact tiles and an appearances table; its rows are blocks at 390 px with no sideways scroll" |
