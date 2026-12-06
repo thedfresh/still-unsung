@@ -1,4 +1,4 @@
-import type { NameRow, CreditRow, SingerRow } from "@/lib/works/edit-types";
+import type { AppearanceRow, NameRow, CreditRow, SingerRow } from "@/lib/works/edit-types";
 import { storedRow } from "@/lib/records/panel-rows";
 
 /** The work editor's own rows, from what the database returns. Pure: no query here. */
@@ -16,6 +16,9 @@ export function nameRows(work: { otherNames: string[]; shownOtherNames: string[]
 
 export const creditRows = (rows: Array<{ id: number; rev: number; personId: number; person: { name: string }; roleId: number; versionId: number | null; passageId: number | null; kind: string; certainty: string }>): CreditRow[] =>
   rows.map((c) => ({ ...storedRow("credit", c), personId: c.personId, personLabel: c.person.name, roleId: c.roleId, versionId: c.versionId, passageId: c.passageId, kind: c.kind, certainty: c.certainty }));
+
+export const appearanceRows = (rows: Array<{ id: number; rev: number; sourceId: number; source: { title: string; sourceKind: { name: string } | null }; versionId: number | null; place: string | null }>): AppearanceRow[] =>
+  rows.map((r) => ({ ...storedRow("appearance", r), sourceId: r.sourceId, sourceLabel: r.source.title, sourceKind: r.source.sourceKind?.name ?? "", versionId: r.versionId, place: r.place ?? "" }));
 
 export const singerRows = (rows: Array<{ id: number; rev: number; personId: number | null; person: { name: string } | null }>): SingerRow[] =>
   rows.map((s) => ({ ...storedRow("singer", s), personId: s.personId, personLabel: s.person?.name ?? "" }));

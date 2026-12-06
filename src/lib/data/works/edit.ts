@@ -4,11 +4,12 @@ import { choices, byPosition, readPanel } from "@/lib/data/records/panel";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { showsWithWork } from "@/lib/data/shows/list";
 import { dateTextOf } from "@/lib/records/panel-rows";
-import { nameNeighbours, sortByName } from "@/lib/order/names";
+import { compareNames, nameNeighbours, sortByName } from "@/lib/order/names";
 import { showsListHref } from "@/lib/record-links";
 import type { WorkEditData, WorkFields } from "@/lib/works/edit-types";
 import { passageWords, versionChoiceLabel } from "@/lib/data/wording/passages";
-import { creditRows, nameRows, singerRows } from "./edit-rows";
+import { datePartsOf, startKey } from "@/lib/order/date-range";
+import { appearanceRows, creditRows, nameRows, singerRows } from "./edit-rows";
 
 /**
  * Everything the work editor shows, with the `rev` of each row it may change. A fixed number of
@@ -59,7 +60,7 @@ function fieldsOf(work: Work): WorkFields {
 export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()): Promise<WorkEditData | null> {
   const work = await readWork(db, id);
   if (!work) return null;
-  const [panel, kinds, roles, played, credits, passages, titles] = await Promise.all([
+  const [panel, kinds, roles, played, credits, passages, titles, onSources] = await Promise.all([
     readPanel(db, id, "work"),
     db.workKind.findMany(byPosition),
     db.creditRole.findMany(byPosition),
@@ -73,7 +74,17 @@ export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()
     db.passage.findMany({ where: { workId: id }, orderBy: { id: "asc" }, select: { id: true, label: true, role: true } }),
     // Every work's title, for the previous and next song in the works list's order (HSA-404).
     db.work.findMany({ select: { id: true, title: true } }),
+    // The sources that carry the work: the same rows as a source's Contents (HSA-409).
+    db.sourceWork.findMany({
+      where: { workId: id },
+      include: { source: { select: { title: true, dateYear: true, dateMonth: true, dateDay: true, sourceKind: { select: { name: true } } } } },
+    }),
   ]);
+  // By the source's date (a source with no year last), then its title.
+  type OnSource = (typeof onSources)[number];
+  const byDate = (a: OnSource, b: OnSource) =>
+    (startKey(datePartsOf(a.source)) ?? Infinity) - (startKey(datePartsOf(b.source)) ?? Infinity) || compareNames(a.source.title, b.source.title) || a.id - b.id;
+  const appearances = appearanceRows([...onSources].sort(byDate));
   const { previous, next } = nameNeighbours(
     titles.map((row) => ({ id: row.id, name: row.title })),
     id,
@@ -90,6 +101,7 @@ export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()
       names: nameRows(work),
       credits: creditRows(credits),
       singers: singerRows(work.defaultSingers),
+      appearances,
     },
     suiteStructure: work.suiteStructure,
     suiteParts: work.suiteParts.map((p) => ({ position: p.position, workId: p.partWork.id, title: p.partWork.title })),
