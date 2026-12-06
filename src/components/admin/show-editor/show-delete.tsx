@@ -32,6 +32,7 @@ export function ShowDelete({ showId, onClose }: { showId: number; onClose: () =>
   const [saving, startSaving] = useTransition();
   const form = useAdminSave(deleteShowAction);
   const titleId = useId();
+  const reasonId = useId();
 
   // Read the review again whenever the editor's stored show changes: a save of the draft turns
   // `unsaved` false, and the rows the delete takes are then not the ones the review listed.
@@ -72,6 +73,8 @@ export function ShowDelete({ showId, onClose }: { showId: number; onClose: () =>
 
   const words = plan ? `Delete ${plan.name}` : "Delete this show";
   const blocked = !plan || plan.refusal !== null || unsaved;
+  // The reason the button is off: the refusal or the unsaved message, as the row delete does.
+  const reason = plan?.refusal ? "refusal" : unsaved ? "unsaved" : null;
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-3 rounded-card border-2 border-danger bg-paper p-3">
       <h2 id={titleId} className="text-xl font-semibold">
@@ -82,7 +85,7 @@ export function ShowDelete({ showId, onClose }: { showId: number; onClose: () =>
         <>
           {plan.refusal ? (
             <Message tone="error">
-              <p>{plan.refusal}</p>
+              <p id={reason === "refusal" ? reasonId : undefined}>{plan.refusal}</p>
             </Message>
           ) : (
             <p>{plan.goes.length > 0 ? `These go with it, in the same save: ${plan.goes.join(", ")}.` : "Nothing else goes with it."}</p>
@@ -91,7 +94,7 @@ export function ShowDelete({ showId, onClose }: { showId: number; onClose: () =>
           {showAddressWords(plan.slug) ? <p>{showAddressWords(plan.slug)}</p> : null}
           {unsaved ? (
             <Message tone="info">
-              <p>The draft has unsaved changes. Save or discard them first: the delete saves on its own.</p>
+              <p id={reason === "unsaved" ? reasonId : undefined}>The draft has unsaved changes. Save or discard them first: the delete saves on its own.</p>
             </Message>
           ) : null}
           <p className="text-small">The evidence is {choiceWords(evidence)}. One Undo in the changes brings the show back with everything that went.</p>
@@ -99,7 +102,7 @@ export function ShowDelete({ showId, onClose }: { showId: number; onClose: () =>
       ) : null}
       <SaveProblems messages={[...(problem ? [problem] : []), ...form.messages]} conflicts={form.conflicts} />
       <p className="flex flex-wrap gap-2">
-        <button type="button" disabled={blocked || saving || editorBusy} aria-busy={saving || undefined} title={words} className={`${BUTTON_CLASS.danger} inline-flex items-center gap-2`} onClick={remove}>
+        <button type="button" disabled={blocked || saving || editorBusy} aria-busy={saving || undefined} aria-label={words} aria-describedby={reason ? reasonId : undefined} title={words} className={`${BUTTON_CLASS.danger} inline-flex items-center gap-2`} onClick={remove}>
           <TrashIcon />
           {saving ? "Deleting…" : words}
         </button>
