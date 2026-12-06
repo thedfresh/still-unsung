@@ -123,7 +123,7 @@ export function PersonLine({ level, person, noun, where }: { level: LineupLevel;
   // An entry that follows the defaults has no instruments of its own: the line shows the current ones.
   const picks = entry && !entry.follows ? entry.instruments : picksOf(defaults);
   return (
-    <li className={`${LINE} ${markClass(mark === "removed" ? undefined : mark)} ${proposedClass(offer, mark)} pl-1`}>
+    <li className={`${LINE} ${markClass(mark === "removed" ? undefined : mark)} ${proposedClass(offer, mark === "removed" ? undefined : mark)} pl-1`}>
       <PersonName id={person.id} name={person.name} struck={absent} />
       {absent ? <span>{absentWords(noun, false).toLowerCase()}</span> : <Plays name={person.name} picks={picks} stored={entry?.stored ?? []} startOpen={false} onChange={(instruments) => set({ instruments })} />}
       <Facts
