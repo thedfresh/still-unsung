@@ -2,6 +2,7 @@ import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { newKey, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
 import { titleText } from "./setlist-row";
 import { liveRows, segmentSpots } from "./draft-ops";
+import { setSegue } from "./draft-rows";
 import type { Placement } from "./edit-edits";
 import type { EditAttached, EditChoice } from "./edit-types";
 import { planMove, type Destination as PlanDestination, type SegmentRow } from "@/lib/compound/moves";
@@ -171,6 +172,47 @@ export function breakBefore(doc: DraftDoc, key: string, setTypes: EditChoice[]):
   const at = doc.sets.indexOf(set) + 1;
   const sets = doc.sets.map((s) => (retyped.has(s.key) ? { ...s, setTypeId: retyped.get(s.key)! } : s));
   return relocate({ ...doc, seq, sets: [...sets.slice(0, at), created, ...sets.slice(at)] }, after.slice(from).map((s) => s.key), { setKey: created.key, at: { kind: "end" } });
+}
+
+// --- Runs of ticked rows (HSA-359) ---
+
+/**
+ * Whether the ticked rows sit next to each other: all in one set, with no live row between them.
+ * A deleted row between them does not count, as the save takes it out.
+ */
+export function ticksTogether(doc: DraftDoc, keys: Iterable<string>): boolean {
+  const heads = headsOf(doc, keys);
+  if (heads.length === 0) return false;
+  const set = heads[0].set;
+  if (heads.some((h) => h.set !== set)) return false;
+  const rows = liveRows(set.segments);
+  const first = rows.findIndex((r) => r.key === heads[0].segment.key);
+  return heads.every((h, i) => rows[first + i]?.key === h.segment.key);
+}
+
+/**
+ * Join the ticked rows into a run: each ticked row except the last runs into the next. The last
+ * keeps its own value. A set is a flat list (item 148): a run is only these marks on the rows.
+ * Rows that are not next to each other do not join (`ticksTogether`).
+ */
+export function joinRun(doc: DraftDoc, keys: Iterable<string>): DraftDoc {
+  const heads = headsOf(doc, keys);
+  if (heads.length < 2 || !ticksTogether(doc, heads.map((h) => h.segment.key))) return doc;
+  return heads.slice(0, -1).reduce((now, h) => setSegue(now, h.set.key, h.segment.key, true), doc);
+}
+
+/** Split a run: no ticked row runs into the next any more. */
+export const splitRun = (doc: DraftDoc, keys: Iterable<string>): DraftDoc => headsOf(doc, keys).reduce((now, h) => setSegue(now, h.set.key, h.segment.key, false), doc);
+
+/**
+ * Move the ticked rows together: the others go right under the first ticked row, in their order,
+ * so they can join into a run. A move never changes a segue (`relocate`).
+ */
+export function moveTogether(doc: DraftDoc, keys: Iterable<string>): DraftDoc {
+  const heads = headsOf(doc, keys);
+  if (heads.length < 2 || ticksTogether(doc, heads.map((h) => h.segment.key))) return doc;
+  const [first, ...rest] = heads;
+  return relocate(doc, rest.map((h) => h.segment.key), { setKey: first.set.key, at: { kind: "after", key: first.segment.key } });
 }
 
 // --- Sets: join, delete, restore ---

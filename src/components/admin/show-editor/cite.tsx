@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { CiteForm, type CiteProps } from "@/components/admin/citations/cite-form";
 import { CiteMark } from "@/components/admin/citations/cite-mark";
-import { addCitation, editCitation, removeCitation } from "@/lib/citations/cite";
-import { withPanel } from "@/lib/shows/draft-panels";
+import { CITED_FACTS, editCitation, removeCitation, type CitationValues } from "@/lib/citations/cite";
+import { citeEach, withPanel } from "@/lib/shows/draft-panels";
 import { citableRecordings } from "@/lib/shows/draft-recordings";
 import { useEditor } from "./editor-context";
 
@@ -18,7 +18,7 @@ function useCite(recordKey: string, name: string): Omit<CiteProps, "aspects"> {
     recent: recentEvidence,
     recordings: citableRecordings(recordings, doc.recordings),
     pending,
-    onAdd: (aspect, values) => update((d) => withPanel(d, recordKey, (p, newKey) => ({ ...p, citations: addCitation(p.citations, newKey("cite"), aspect, values) }))),
+    onAdd: (aspect, values) => update((d) => citeEach(d, [recordKey], aspect, values)),
     onEdit: (key, values) => update((d) => withPanel(d, recordKey, (p) => ({ ...p, citations: editCitation(p.citations, key, values) }))),
     onRemove: (key, removed) => update((d) => withPanel(d, recordKey, (p) => ({ ...p, citations: removeCitation(p.citations, key, removed) }))),
   };
@@ -36,6 +36,19 @@ export function Cite({ recordKey, name, aspect, context }: { recordKey: string; 
  */
 export function RecordCite({ recordKey, name, aspects, onClose }: { recordKey: string; name: string; aspects: readonly (string | null)[]; onClose: () => void }) {
   const props = useCite(recordKey, name);
+  return (
+    <FlowPanel label={`Citations of ${name}`} close={`Close the citations of ${name}`} onClose={onClose}>
+      <CiteForm {...props} aspects={aspects} />
+    </FlowPanel>
+  );
+}
+
+/**
+ * A panel in the flow under its line, a whole line wide: "Cite the whole …" and the ticked rows'
+ * "Lineup…" and "Cite ticked…" (HSA-359). Opening moves the focus into it; the close button and
+ * Escape call `onClose`.
+ */
+export function FlowPanel({ label, close, onClose, children }: { label: string; close: string; onClose: () => void; children: ReactNode }) {
   const section = useRef<HTMLElement>(null);
   useEffect(() => section.current?.focus(), []);
   const onKey = (event: KeyboardEvent<HTMLElement>) => {
@@ -44,11 +57,35 @@ export function RecordCite({ recordKey, name, aspects, onClose }: { recordKey: s
     onClose();
   };
   return (
-    <section ref={section} tabIndex={-1} onKeyDown={onKey} aria-label={`Citations of ${name}`} className="flex w-full basis-full flex-col gap-3 rounded-card border-2 border-ink bg-paper p-3 text-base font-normal">
-      <CiteForm {...props} aspects={aspects} />
+    <section ref={section} tabIndex={-1} onKeyDown={onKey} aria-label={label} className="flex w-full basis-full flex-col gap-3 rounded-card border-2 border-ink bg-paper p-3 text-base font-normal">
+      {children}
       <button type="button" className="self-start underline" onClick={onClose}>
-        Close the citations of {name}
+        {close}
       </button>
     </section>
+  );
+}
+
+/**
+ * "Cite ticked…" (HSA-359): the cite form once, in bulk mode. It adds the same citation, of the
+ * chosen fact or of the whole row, to each ticked row through `onAdd`. `name` says which rows.
+ */
+export function BulkCiteForm({ name, onAdd }: { name: string; onAdd: (aspect: string | null, values: CitationValues) => void }) {
+  const { pending, evidence, recentEvidence, recordings, doc } = useEditor();
+  const noop = () => undefined;
+  return (
+    <CiteForm
+      bulk
+      name={name}
+      aspects={CITED_FACTS.segment}
+      citations={[]}
+      evidence={evidence}
+      recent={recentEvidence}
+      recordings={citableRecordings(recordings, doc.recordings)}
+      pending={pending}
+      onAdd={onAdd}
+      onEdit={noop}
+      onRemove={noop}
+    />
   );
 }
