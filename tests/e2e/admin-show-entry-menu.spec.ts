@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
-import { addSetlist, addShow, entity, listValue, row, songWorkKind } from "../support/show-builder";
+import { addSetlist, addShow, entity, listValue, row, songWorkKind, testSetType } from "../support/show-builder";
 
 // HSA-352: the entry ⋯ menu of the show editor. A bill row, a lineup entry and a singer entry each
 // open the shared record panel in place: notes, mentions, citations and the entry's changes.
@@ -20,7 +20,7 @@ async function seedEntries() {
     people.push(id);
   }
   const showId = await addShow({ slug: `entry-${tag}`, year: 1984, month: 7, day: 3 });
-  const setType = await listValue("set_types", "name", `Set ${tag}`, { displayName: "First set" });
+  const setType = await testSetType(tag);
   const { segmentIds } = await addSetlist(showId, setType, [{ workId: work }]);
   const billId = await entity("BILL_ENTRY");
   await row("bill_entries", ["id", "showId", "actPersonId", "role", "position"], [billId, showId, people[0], "OPENER", 1]);

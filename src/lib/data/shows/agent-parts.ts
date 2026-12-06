@@ -1,12 +1,13 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
+import { draftOfSegment, segmentValues } from "@/lib/shows/edit-edits";
 import type { EditBillEntry, EditChoice, EditLineupEntry, EditPanel, EditVocal, SegmentLyricRecords } from "@/lib/shows/edit-types";
 import { getShowEditData } from "./edit";
 import { LYRIC_RECORDS_SELECT, lyricRecordsOf } from "./edit-segments";
 
 /**
- * What hangs from a show that the MCP `get_record` gives the agent (HSA-345): the bill, the
- * lineup entries of the show, each set and each segment, each segment's vocal entries and lyric
+ * What hangs from a show that the MCP `get_record` gives the agent (HSA-345): the sets and their
+ * segments in order, with their own fields (HSA-348), the bill, the lineup entries of the show, each set and each segment, each segment's vocal entries and lyric
  * records (HSA-368), and the mentions (references) of the show, each set and each segment. Each comes with the `id` and
  * `rev` an update or a delete takes, and plain names next to the IDs. It reads through the show
  * editor's read (`getShowEditData`), so the editor and the agent see the same records.
@@ -56,13 +57,28 @@ export interface AgentMention {
  */
 export interface AgentSegmentParts extends SegmentLyricRecords {
   id: number;
+  rev: number;
+  setId: number;
+  sortKey: string;
+  workTitle: string | null;
+  /** The segment's stored columns (`workId`, `extent`, `wordsVersionId`…), as the save writes them (`segmentValues`). */
+  [column: string]: unknown;
   lineup: AgentLineupEntry[];
   vocals: AgentVocal[];
   mentions: AgentMention[];
 }
 
+/** HSA-348: a set's own fields, by column name, with the names of its type and band. */
 export interface AgentSetParts {
   id: number;
+  rev: number;
+  showId: number;
+  position: number;
+  setTypeId: number;
+  setType: string;
+  bandId: number | null;
+  band: string | null;
+  incompleteReasonId: number | null;
   lineup: AgentLineupEntry[];
   mentions: AgentMention[];
   segments: AgentSegmentParts[];
@@ -130,10 +146,23 @@ export async function showPartsForAgent(id: number, db: PrismaClient = getPrisma
     mentions: mentionsOf(data.panels.show, kinds),
     sets: data.sets.map((set) => ({
       id: set.id,
+      rev: set.rev,
+      showId: id,
+      position: set.position,
+      setTypeId: set.setTypeId,
+      setType: set.setTypeName,
+      bandId: set.band?.id ?? null,
+      band: set.band?.label ?? null,
+      incompleteReasonId: set.incompleteReasonId,
       lineup: lineupOf(set.lineup, instruments),
       mentions: mentionsOf(data.panels[`set-${set.id}`], kinds),
       segments: set.segments.map((segment) => ({
+        ...segmentValues(draftOfSegment(segment)),
         id: segment.id,
+        rev: segment.rev,
+        setId: set.id,
+        sortKey: segment.sortKey,
+        workTitle: segment.workTitle,
         lineup: lineupOf(segment.lineup, instruments),
         vocals: segment.vocals.map(vocalOf),
         mentions: mentionsOf(data.panels[`seg-${segment.id}`], kinds),

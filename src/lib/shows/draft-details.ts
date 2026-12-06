@@ -21,14 +21,22 @@ export function patchValues(doc: DraftDoc, setKey: string, key: string, patch: P
 /**
  * Pick or clear the work of a segment. A work picked or cleared settles the title. Talk that
  * picks a work stays spoken: it recites the work. A cleared spoken work is talk again.
+ *
+ * A changed work also resets "how sure of the work" to confirmed: it was said of the old work.
+ * With no words from or tune from, the versions can only be of the old work, so they go (rule
+ * 13), and the variant ticks of the words version go with it (rule 28).
  */
 export function setWork(doc: DraftDoc, setKey: string, key: string, work: EditChoice | null): DraftDoc {
   const segment = findSegment(doc, setKey, key);
   if (!segment) return doc;
-  const values = { ...segment.values, workId: work?.id ?? null };
+  const settled = { workLabel: work?.label ?? null, typed: undefined, newWork: false, workDefaultDelivery: null };
+  if (rowWork(segment) === (work ? `work:${work.id}` : null)) return patchSegment(doc, setKey, key, settled);
+  const old = segment.values;
+  const versionsGo = old.wordsFrom === null && old.tuneFrom === null;
+  const values = { ...old, workId: work?.id ?? null, workCertainty: "CONFIRMED", ...(versionsGo ? { wordsVersion: null, tuneVersion: null } : {}) };
   // Passages covered, renditions of a passage and new passages belong to the old work (rule 13).
-  const lyrics = rowWork(segment) !== (work ? `work:${work.id}` : null) && segment.lyrics ? clearPassages(segment.lyrics) : segment.lyrics;
-  return patchSegment(doc, setKey, key, { values, workLabel: work?.label ?? null, typed: undefined, newWork: false, workDefaultDelivery: null, ...(lyrics ? { lyrics } : {}) });
+  const lyrics = segment.lyrics ? clearPassages(segment.lyrics, versionsGo) : segment.lyrics;
+  return patchSegment(doc, setKey, key, { values, ...settled, ...(lyrics ? { lyrics } : {}) });
 }
 
 /** Set the delivery. A spoken delivery settles a typed title: with no work, the row is talk. */

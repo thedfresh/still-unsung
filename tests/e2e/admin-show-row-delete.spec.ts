@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
-import { addNote, addSegment, addSet, addSetlist, addShow, entity, listValue, row, songWorkKind } from "../support/show-builder";
+import { addNote, addSegment, addSet, addSetlist, addShow, entity, row, songWorkKind, testSetType } from "../support/show-builder";
 
 // HSA-356: a row delete never asks. The row goes from the draft at once and its line becomes a
 // strip that says what went, with Undo. A set delete still asks, and offers to join the set with
@@ -25,7 +25,7 @@ async function seedShow() {
     people.push(id);
   }
   const showId = await addShow({ slug: `row-delete-${tag}`, year: 1983, month: 5, day: 9 });
-  const first = await listValue("set_types", "name", `Set ${tag}`, { displayName: "First set" });
+  const first = await testSetType(tag);
   const { setId, segmentIds } = await addSetlist(showId, first, [{ workId: works[0] }, { workId: works[1] }, { workId: works[2] }]);
   const second = await addSet(showId, first, 2);
   const lastSegment = await addSegment(second, "a", { workId: works[3] });

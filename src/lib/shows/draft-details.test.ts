@@ -123,6 +123,34 @@ describe("the row's chips follow the opened row", () => {
   });
 });
 
+describe("a change of the row's work (HSA-348)", () => {
+  const versioned = editSegmentDetails({ workCertainty: "PROBABLE", wordsVersion: { id: 41, label: "Studio words" }, tuneVersion: { id: 42, label: "Studio tune" } });
+  const tick = { id: 80, rev: 1, variant: { id: 90, label: "Second verse, live" } };
+
+  it("resets how sure of the work and clears its versions and variant ticks when the work is cleared", () => {
+    const base = draftOfData(show({ details: versioned, variantTicks: [tick] }));
+    const cleared = setWork(base, SET, KEY, null);
+    expect(row(cleared).values).toMatchObject({ workId: null, workCertainty: "CONFIRMED", wordsVersion: null, tuneVersion: null });
+    expect(row(cleared).lyrics?.ticks).toEqual([expect.objectContaining({ id: 80, removed: true })]);
+    const edits = changesOf(base, cleared).flatMap((change) => change.edits);
+    expect(edits).toContainEqual(expect.objectContaining({ type: "Segment", fields: { workId: null, workCertainty: "CONFIRMED", wordsVersionId: null, tuneVersionId: null } }));
+    expect(edits).toContainEqual(expect.objectContaining({ op: "delete", type: "SegmentVariant", id: 80 }));
+  });
+
+  it("does the same when another work is picked, and nothing when the same work is picked again", () => {
+    const base = draftOfData(show({ details: versioned }));
+    expect(row(setWork(base, SET, KEY, { id: 5, label: "Other Song" })).values).toMatchObject({ workId: 5, workCertainty: "CONFIRMED", wordsVersion: null, tuneVersion: null });
+    expect(changesOf(base, setWork(base, SET, KEY, { id: 4, label: "Song" }))).toEqual([]);
+  });
+
+  it("keeps the versions when the words or tune come from another work: they may be of that work", () => {
+    const base = draftOfData(show({ details: { ...versioned, wordsFrom: { id: 7, label: "Old Ballad" } }, variantTicks: [tick] }));
+    const moved = setWork(base, SET, KEY, { id: 5, label: "Other Song" });
+    expect(row(moved).values).toMatchObject({ workCertainty: "CONFIRMED", wordsVersion: { id: 41, label: "Studio words" } });
+    expect(row(moved).lyrics?.ticks).toEqual([expect.objectContaining({ id: 80, removed: false })]);
+  });
+});
+
 describe("a draft kept before the opened row", () => {
   it("fills the missing fields from the stored segment, so nothing reads as changed", () => {
     const stored = draftOfData(show({ cutAtStart: true, details: editSegmentDetails({ playedCertainty: "PROBABLE" }) }));

@@ -259,13 +259,15 @@ export const keepEntry = (doc: DraftDoc, segmentKey: string, entryKey: string): 
  * The row's work changed: every passage covered, every rendition that names a passage, and every
  * new passage belonged to the old work, so they go. A stored record stays, marked removed, so the
  * review shows it as removed; a new one goes. A rendition with no passage stays (HSA-372).
+ * `ticks`: the words version goes too, so its variant ticks go (rule 28).
  */
-export function clearPassages(lyrics: SegmentLyricsDraft): SegmentLyricsDraft {
+export function clearPassages(lyrics: SegmentLyricsDraft, ticks = false): SegmentLyricsDraft {
   const drop = <T extends { id: number | null }>(records: T[]): T[] => records.flatMap((r) => (r.id === null ? [] : [{ ...r, removed: true }]));
   const named = (r: DraftRendition) => r.passage !== null || r.entryKey !== null;
   return {
     ...lyrics,
     portion: drop(lyrics.portion),
+    ticks: ticks ? drop(lyrics.ticks) : lyrics.ticks,
     renditions: lyrics.renditions.flatMap((r) => (!named(r) || r.removed ? [{ ...r, entryKey: null, clearedEntryKey: undefined }] : drop([r]))),
     newPassages: [],
   };

@@ -13,6 +13,7 @@ import { describeItems } from "@/lib/data/changes/describe";
 import { expandEdits } from "@/lib/data/compound/expand";
 import type { Tx } from "@/lib/data/changes/rows";
 import { findRulesPageRefusals, touchesRulesPage } from "@/lib/data/changes/rules-page";
+import { talkNotes } from "@/lib/data/changes/talk-parts";
 import { findConflicts, findMissingListValues, writeEdits } from "@/lib/data/changes/write-edits";
 
 /** A preview token works once and for 30 minutes. */
@@ -21,7 +22,7 @@ const MAX_LIVE_PREVIEWS = 20;
 
 /** Thrown at the end of a preview to roll back everything the trial run wrote. */
 class Rollback extends Error {
-  constructor(readonly data: { items: PreviewItem[] }) {
+  constructor(readonly data: { items: PreviewItem[]; notes: string[] }) {
     super("rollback");
   }
 }
@@ -155,7 +156,7 @@ export async function previewChanges(actor: Actor, input: PreviewInput): Promise
       warnings = [...findOwnEvidenceDeletes(edits, evidence), ...warnings];
       if (warnings.length > 0) return;
       const items = await writeEdits(tx, edits);
-      throw new Rollback({ items: await describeItems(tx, items) });
+      throw new Rollback({ items: await describeItems(tx, items), notes: talkNotes(edits, items) });
     }, { timeout: 30_000 }); // the trial run and the descriptions run many small queries: allow 30 seconds, not 5
   } catch (err) {
     if (!(err instanceof Rollback)) throw err;
@@ -182,5 +183,5 @@ export async function previewChanges(actor: Actor, input: PreviewInput): Promise
     },
     select: { id: true },
   });
-  return { ...base, items: data.items, evidence: evidenceText, warnings: [], expiresAt, token, changesetId: changeset.id };
+  return { ...base, items: data.items, ...(data.notes.length > 0 ? { notes: data.notes } : {}), evidence: evidenceText, warnings: [], expiresAt, token, changesetId: changeset.id };
 }

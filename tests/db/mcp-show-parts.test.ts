@@ -80,7 +80,11 @@ describe("get_record on a show", () => {
     expect(read.mentions).toEqual([expect.objectContaining({ kind: kind.name, saidBy: "Ann Inventa", rev: 1 })]);
     const [set] = read.sets;
     expect(set.lineup).toEqual([expect.objectContaining({ person: "Bo Madeup", absent: true })]);
+    // HSA-348: the set's and segment's own fields come from the same read, by column name.
+    expect(set).toMatchObject({ id: expect.any(Number), rev: 1, showId: show.id, position: 1, setTypeId, bandId: null, incompleteReasonId: null });
     const [segment] = set.segments;
+    const work = await db.work.findFirstOrThrow({ where: { title: "Invented Ballad" } });
+    expect(segment).toMatchObject({ rev: 1, setId: set.id, sortKey: "a0", workId: work.id, extent: "COMPLETE", joinsNext: "STOPS", wordsVersionId: null });
     expect(segment.workTitle).toBe("Invented Ballad");
     expect(segment.lineup).toEqual([expect.objectContaining({ person: "Bo Madeup" })]);
     expect(segment.vocals).toEqual([

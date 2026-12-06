@@ -152,6 +152,15 @@ describe("buildShowSources", () => {
     ]);
   });
 
+  it("lists a set's lineup citation and its lineup entries' citations under Lineup, not Setlist (HSA-348)", () => {
+    const guest = { id: 600, name: "Test Guest", instruments: [], role: "guest" as const, certainty: "CONFIRMED" as const };
+    const s = show({ id: 100, sets: [set([song(1, "Alpha")], { id: 200, label: "Set 1", lineup: [guest] })] });
+    const view = buildShowSources(s, evidence([citation(200, { aspect: "SHOW_LINEUP", source: notebook }), citation(200, { aspect: "SET_TYPE", source: notebook }), citation(600, { source: notebook })]));
+    const linesOf = (claim: string) => view.notes.find((n) => n.claim.startsWith(claim))?.lines;
+    expect(linesOf("Setlist")).toEqual(["Set 1, the set type: Test Notebook (journal)."]);
+    expect(linesOf("Lineup")).toEqual(["Set 1, the lineup: Test Notebook (journal).", "Set 1, Test Guest: Test Notebook (journal)."]);
+  });
+
   it("lists a citation on a singer entry under its song, by the singer's name", () => {
     const alpha = song(1, "Alpha", { vocals: [vocal("Test Singer", { id: 700, role: "HARMONY", songLead: false })] });
     const view = buildShowSources(show({ sets: [set([alpha])] }), evidence([citation(700, { aspect: "SEGMENT_VOCALS", source: notebook })]));

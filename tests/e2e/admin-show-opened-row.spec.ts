@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
-import { addSetlist, addShow, entity, listValue, row, songWorkKind } from "../support/show-builder";
+import { addSetlist, addShow, entity, row, songWorkKind, testSetType } from "../support/show-builder";
 
 // HSA-229: the opened row of a setlist in the show editor: what it is, who spoke it, how it was
 // played and the words. One row is open at a time; each change goes into the draft, and the
@@ -21,7 +21,7 @@ async function seedRows() {
   const speaker = await entity("PERSON");
   await row("people", ["id", "name", "key"], [speaker, `Pat Speaker ${tag}`, `pat-speaker-${tag}`]);
   const showId = await addShow({ slug: `opened-row-${tag}`, year: 1981, month: 3, day: 7 });
-  const setType = await listValue("set_types", "name", `Set ${tag}`, { displayName: "First set" });
+  const setType = await testSetType(tag);
   const { segmentIds } = await addSetlist(showId, setType, [{ workId: first }, { workId: second }]);
   return { showId, segmentId: segmentIds[0], ballad, speaker, first: `Riverside ${tag}`, second: `Hilltop ${tag}`, balladTitle: `Old Ballad ${tag}`, speakerName: `Pat Speaker ${tag}` };
 }
