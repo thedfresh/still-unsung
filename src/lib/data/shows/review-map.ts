@@ -34,6 +34,19 @@ export function placeNameOf(place: PlaceWithNames): string | null {
 }
 
 
+type OwnerSet = { position: number; showId: number; show: DateRow & { band: { name: string } | null } };
+
+/** Where an entry with no name of its own sits: its row, set, show date and band, for example "Invented Song, set 1, 1980-11-14, Test Band". */
+function ownerWords(owner: { show?: OwnerSet["show"] | null; set?: OwnerSet | null; segment?: { summary: string | null; work: { title: string } | null; set: OwnerSet } | null; band?: { name: string } | null }, pageShowId?: number): { words: string; showId: number | null } {
+  const set = owner.segment?.set ?? owner.set ?? null;
+  const show = set?.show ?? owner.show ?? null;
+  const showId = set?.showId ?? null;
+  const own = showId !== null && showId === pageShowId;
+  const row = owner.segment ? segmentLabel(owner.segment.work?.title ?? null, null, { summary: owner.segment.summary }) : null;
+  const parts = [row, set ? `set ${set.position}` : null, show && !own ? shortDate(show) : null, show && !own ? show.band?.name : null, owner.band && !show ? `band ${owner.band.name}` : null];
+  return { words: parts.filter(Boolean).join(", "), showId };
+}
+
 /** The target of a reference by name, with the admin page when it has one. */
 export function describeTarget(to: ReferenceRow["to"], pageShowId?: number): { name: string; href: string | null } {
   if (to.show) return { name: adminShowName(to.show),href: `/admin/shows/${to.id}` };
@@ -67,6 +80,15 @@ export function describeTarget(to: ReferenceRow["to"], pageShowId?: number): { n
     to.variant?.name ??
     to.passage?.label;
   if (named) return { name: `${enumWords(to.kind)} "${named}"`, href: linked ? adminHref(linked, to.id) : null };
+  // A lineup or vocal entry reads through its owner: person, then row, set, show date and band (HSA-393).
+  const entry = to.lineupEntry ?? to.vocalEntry;
+  if (entry) {
+    const owner = ownerWords(to.lineupEntry ?? { segment: to.vocalEntry?.segment }, pageShowId);
+    const who = entry.person?.name;
+    const label = to.lineupEntry ? "Lineup entry" : "Vocal entry";
+    const showId = to.lineupEntry?.showId ?? owner.showId;
+    return { name: `${label}${who ? ` "${who}"` : ""}${owner.words ? ` of ${owner.words}` : ""}`, href: showId === null ? null : `/admin/shows/${showId}` };
+  }
   // A kind with no name field reads by the shared label helper: its type and ID.
   return { name: describeRecord(typeOfKind(to.kind) ?? enumWords(to.kind), { id: to.id }), href: null };
 }

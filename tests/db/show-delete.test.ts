@@ -191,6 +191,31 @@ describe("a show's delete from the show editor (HSA-393)", () => {
     expect((await showDeletePlan(ids.showId))?.refusal).toBe("The show of 1978-07-19, Invented Band, Invented Hall cannot be deleted. A recording of it is the evidence for 1 change and cannot be deleted.");
   });
 
+  it("names an outside record that has no name of its own through its owner: row, set, show date and band, never an ID", async () => {
+    const ids = await richShow();
+    const otherBand = await entity("BAND");
+    await db.band.create({ data: { id: otherBand, name: "Other Band" } });
+    const otherShow = await entity("SHOW");
+    await db.show.create({ data: { id: otherShow, dateYear: 1979, dateMonth: 3, dateDay: 2, slug: "1979-03-02", bandId: otherBand, showTypeId: await showTypeId() } });
+    const otherSet = await entity("SET");
+    await db.set.create({ data: { id: otherSet, showId: otherShow, position: 2, setTypeId: (await db.setType.findFirstOrThrow()).id } });
+    const otherRow = await entity("SEGMENT");
+    await db.segment.create({ data: { id: otherRow, setId: otherSet, sortKey: "a", workId: ids.workId, delivery: "SUNG" } });
+    const entry = await entity("LINEUP_ENTRY");
+    await db.lineupEntry.create({ data: { id: entry, personId: ids.bob, segmentId: otherRow } });
+    const vocal = await entity("VOCAL_ENTRY");
+    await db.vocalEntry.create({ data: { id: vocal, segmentId: otherRow, personId: ids.bob } });
+    // A citation on the other show's lineup entry and on its singer entry names this show's recording.
+    await db.citation.create({ data: { entityId: entry, recordingId: ids.recordingId } });
+    await db.citation.create({ data: { entityId: vocal, recordingId: ids.recordingId } });
+
+    const refusal = (await showDeletePlan(ids.showId))?.refusal;
+    expect(refusal).toBe(
+      'The show of 1978-07-19, Invented Band, Invented Hall cannot be deleted: 2 citations name its recordings of it (Lineup entry "Invented Bob" of Invented Song, set 2, 1979-03-02, Other Band; Vocal entry "Invented Bob" of Invented Song, set 2, 1979-03-02, Other Band). Remove them first.',
+    );
+    expect(refusal).not.toMatch(/#\d|entry \d/);
+  });
+
   it("refuses a show that no longer exists, and a review that read an older version", async () => {
     const ids = await richShow();
     expect(await showDeletePlan(ids.showId + 1000)).toBeNull();
