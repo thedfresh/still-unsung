@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { RecordLink } from "@/components/admin/ui/components";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import type { DraftBillEntry } from "@/lib/shows/draft";
 import { newPersonNamed } from "@/lib/people/new-person";
 import { isNewRecord, newBandNamed } from "@/lib/records/new-records";
@@ -56,9 +57,7 @@ function BillRow({ entry }: { entry: DraftBillEntry }) {
             <button type="button" disabled={pending || !canMove(doc.bill, entry.key, 1, (e) => e.removed)} className={BUTTON} onClick={() => update((d) => moveBill(d, entry.key, 1))}>
               Move down {name}
             </button>
-            <button type="button" disabled={pending} className={BUTTON} onClick={() => update((d) => removeBill(d, entry.key))}>
-              Remove {name}
-            </button>
+            <IconAction icon="remove" words={`Remove ${name} from the bill`} disabled={pending} onClick={() => update((d) => removeBill(d, entry.key))} />
           </div>
         </>
       )}

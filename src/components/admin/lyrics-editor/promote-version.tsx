@@ -2,7 +2,7 @@
 
 import { useId, useState, type ReactNode } from "react";
 import { Line, LineHint } from "@/components/admin/ui/compact";
-import { IconRemove } from "@/components/admin/ui/icon-remove";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { PromotionForm } from "@/lib/data/lyrics/promote";
 import { PASSAGE_CHANGE_OPTIONS } from "@/lib/data/wording/passages";
@@ -68,7 +68,7 @@ function WordsTakenFrom({ choices, setChoices, locked, recordings }: PromoteStep
         {choices.recordings.map((r) => (
           <li key={r.recordingId} className="inline-flex items-center gap-1 rounded-control bg-surface pl-2 text-small">
             {r.label}
-            <IconRemove words={`Remove ${r.label} from the recordings cited`} disabled={locked} onClick={() => setChoices((c) => ({ ...c, recordings: c.recordings.filter((x) => x.recordingId !== r.recordingId) }))} />
+            <IconAction icon="remove" words={`Remove ${r.label} from the recordings cited`} disabled={locked} onClick={() => setChoices((c) => ({ ...c, recordings: c.recordings.filter((x) => x.recordingId !== r.recordingId) }))} />
           </li>
         ))}
       </ul>

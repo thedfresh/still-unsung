@@ -406,7 +406,7 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     work = cite(work, `seg-${segmentId}`, "SEGMENT_EXTENT", values({ sourceId, contributorId }, "p. 2"));
     const changes = buildChanges(base, work, data.setTypes);
     // The review lists each one, a whole-record cite by its record.
-    expect(changes.map((c) => c.title)).toEqual(["Citation of the whole of the show", "Citation of the whole of set 1", "Citation of the whole of row 1 of set 1", "Citation of how much was played of row 1 of set 1"]);
+    expect(changes.map((c) => c.title)).toEqual(["Citation of the whole of the show", "Citation of the whole of set 1", "Citation of the whole of row 1 of set 1", "Citation of how much of row 1 of set 1 was played"]);
     expect(changes.map((c) => c.error)).toEqual(changes.map(() => undefined));
     await apply(changes.flatMap((c) => c.edits) as unknown as Edit[]);
     const rows = await db.citation.findMany({ orderBy: { id: "asc" }, select: { entityId: true, aspect: true, sourceId: true, recordingId: true, contributorId: true, place: true, citedOn: true, excerpt: true, note: true } });

@@ -6,7 +6,7 @@ import { MarkWord } from "@/components/admin/drafts/marks";
 import { EntryMenu } from "@/components/admin/record-panel/entry-menu";
 import { RecordFooter } from "@/components/admin/record-panel/record-footer";
 import { LyricRecordPanel } from "./lyric-record-panel";
-import { IconRemove } from "@/components/admin/ui/icon-remove";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { versionName, type PlaceDraft } from "@/lib/lyrics/draft";
 import { addPassage, insertPlace, joinPlaces, linesOf, movePlace, movePlaceTo, otherPlacesOf, passageName, patchPlace, removePlace, splitPlace } from "@/lib/lyrics/draft-places";
@@ -162,7 +162,7 @@ function PlaceRow(props: PlaceProps & { onDrop: (key: string) => void }) {
         Starts a printed stanza
       </label>
       <MarkWord kind={marks.get(place.key)} />
-      <IconRemove words={`Remove place ${number}`} disabled={locked} onClick={() => draft.update((d) => removePlace(d, version.key, place.key))} />
+      <IconAction icon="remove" words={`Remove place ${number}`} disabled={locked} onClick={() => draft.update((d) => removePlace(d, version.key, place.key))} />
       <EntryMenu
         name={name}
         disabled={locked}

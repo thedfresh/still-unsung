@@ -8,7 +8,7 @@ import { RecordFooter } from "@/components/admin/record-panel/record-footer";
 import { HowSure } from "@/components/admin/ui/choice-select";
 import { Line, LineHint, Segmented } from "@/components/admin/ui/compact";
 import { TextLink } from "@/components/admin/ui/components";
-import { IconDelete } from "@/components/admin/ui/icon-delete";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { CITED_FACTS } from "@/lib/citations/cite";
 import { VERSION_OF_OPTIONS } from "@/lib/data/wording/passages";
@@ -51,7 +51,7 @@ function VersionMenu(props: VersionProps & { onCite: () => void }) {
             </button>
           )}
           <span className="flex items-center gap-2">
-            <IconDelete
+            <IconAction icon="delete"
               words={`Delete version ${name}`}
               disabled={refusal !== null || locked}
               reasonId={refusal ? reasonId : undefined}

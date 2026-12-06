@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { markClass, MarkWord } from "@/components/admin/drafts/marks";
-import { IconRemove } from "@/components/admin/ui/icon-remove";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, ROW_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { MarkdownBody } from "@/components/ui/markdown-body";
+import { noteLead } from "@/lib/data/text/lead";
 import { addNote, attachNote, isAttaching, NOTE_SEARCH_MIN, patchNote, removeNote, type FoundNote, type PanelNote } from "@/lib/records/record-panel";
 import type { RecordPanelProps } from "./record-panel";
 
@@ -38,7 +39,7 @@ function NoteCard({ note, index, props }: { note: PanelNote; index: number; prop
         <>
           <p className="whitespace-pre-wrap">{note.body}</p>
           <p className={HINT_CLASS}>Attached from elsewhere when you save. {note.publicMark ? "Public." : "Private."}</p>
-          <IconRemove words={`Remove ${title}`} disabled={pending} className="self-start" onClick={() => update((p) => removeNote(p, note.key))} />
+          <IconAction icon="remove" words={`Remove ${title}`} disabled={pending} className="self-start" onClick={() => update((p) => removeNote(p, note.key))} />
         </>
       ) : note.removed ? (
         <>
@@ -65,7 +66,7 @@ function NoteCard({ note, index, props }: { note: PanelNote; index: number; prop
             <button type="button" className={BUTTON} aria-pressed={preview} onClick={() => setPreview(!preview)}>
               {preview ? `Write ${title}` : `Preview ${title}`}
             </button>
-            <IconRemove words={`Remove ${title}`} disabled={pending} onClick={() => update((p) => removeNote(p, note.key))} />
+            <IconAction icon="remove" words={`Remove ${title}`} disabled={pending} onClick={() => update((p) => removeNote(p, note.key))} />
           </div>
         </>
       )}
@@ -93,6 +94,18 @@ export function PanelNotes(props: RecordPanelProps & { panel: NonNullable<Record
       {props.findNotes ? <AttachNote {...props} findNotes={props.findNotes} panel={panel} /> : null}
     </div>
   );
+}
+
+/** How many characters of a found note's opening words its Attach button shows. */
+const ATTACH_LEAD = 40;
+
+/**
+ * A found note's Attach button names the note by its opening words, never by a bare ID (HSA-364):
+ * 'Attach the note "Corry Arnold also lists…" to the show'. A note with no words is "this note".
+ */
+function attachWords(body: string, name: string): string {
+  const lead = noteLead(body, ATTACH_LEAD);
+  return lead ? `Attach the note "${lead}" to ${name}` : `Attach this note to ${name}`;
 }
 
 /**
@@ -153,7 +166,7 @@ function AttachNote({ panel, name, update, pending, findNotes }: RecordPanelProp
                   <p className={HINT_CLASS}>Already on {name}.</p>
                 ) : (
                   <button type="button" disabled={pending} className={`${BUTTON} self-start`} onClick={() => update((p, newKey) => attachNote(p, newKey("note"), note))}>
-                    Attach note {note.noteId} to {name}
+                    {attachWords(note.body, name)}
                   </button>
                 )}
               </li>

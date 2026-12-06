@@ -104,7 +104,7 @@ test.describe("citing one fact in the show editor (HSA-230)", () => {
     await page.getByRole("menuitem", { name: "Cite the whole row…" }).click();
     const rowCite = page.getByRole("region", { name: `Citations of ${seeded.row}` });
     await rowCite.getByRole("combobox", { name: `Fact of ${seeded.row} to cite` }).selectOption({ label: "who sang" });
-    await citeWith(rowCite.getByRole("group", { name: `Cite who sang of ${seeded.row}` }), `who sang of ${seeded.row}`);
+    await citeWith(rowCite.getByRole("group", { name: `Cite the vocals of ${seeded.row}` }), `the vocals of ${seeded.row}`);
     await rowCite.getByRole("button", { name: `Close the citations of ${seeded.row}` }).click();
 
     // Each citation is one change; a citation added and removed again is none.

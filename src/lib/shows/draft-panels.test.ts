@@ -212,7 +212,7 @@ describe("the record panel of the show, a set and a segment", () => {
       const base = draftOfData(show());
       const work = cite(cite(cite(base, "show", "SHOW_DATE", " p. 4 "), "set-20", "SET_TYPE"), "seg-30", "SEGMENT_JOIN");
       const changes = build(base, work);
-      expect(changes.map((c) => c.title)).toEqual(["Citation of the date of the show", "Citation of the set type of set 1", 'Citation of how it runs into the next of "Song" (set 1)']);
+      expect(changes.map((c) => c.title)).toEqual(["Citation of the date of the show", "Citation of the set type of set 1", 'Citation of how "Song" (set 1) runs into the next']);
       expect(changes.map((c) => c.edits)).toEqual([
         [{ op: "create", type: "Citation", fields: { entityId: 1, aspect: "SHOW_DATE", sourceId: 7, place: "p. 4", note: null } }],
         [{ op: "create", type: "Citation", fields: { entityId: 20, aspect: "SET_TYPE", sourceId: 7, place: null, note: null } }],
@@ -244,7 +244,7 @@ describe("the record panel of the show, a set and a segment", () => {
       const fresh = show({ show: { ...panel(1), citations: [storedCitation(70, "SHOW_DATE")] }, "set-20": panel(20), "seg-30": panel(30) });
       const next = rebaseAfterSave(base, work, changes, new Set([changes[0].key]), fresh)!;
       expect(next.work.panels.show.citations[0]).toMatchObject({ key: "cite-70", id: 70 });
-      expect(build(next.base, next.work).map((c) => c.title)).toEqual(["Citation of the band of the set of set 1"]);
+      expect(build(next.base, next.work).map((c) => c.title)).toEqual(["Citation of the band of set 1"]);
     });
 
     it("opens a draft kept before the citations with each panel's stored citations", () => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { canJoinAbove, joinRun, liveSets, moveTogether, moveToNewSet, nextSetTypeId, relocate, splitRun, stepRows, ticksTogether, type DeletedRun } from "@/lib/shows/draft-moves";
 import { BulkCite, BulkLineup } from "./bulk-panels";
@@ -94,7 +95,7 @@ export function UndoLine() {
 
 /**
  * The bar for the ticked rows: Up, Down, Join into a run, Split run, Move to, Lineup, Cite ticked,
- * Delete and Clear (HSA-359). When the ticked rows are not next to each other, Join is off and
+ * Delete and × "Clear the ticks" (HSA-359, HSA-364). When the ticked rows are not next to each other, Join is off and
  * "Move ticked together" comes first. Each action is one step of the draft, with one Undo.
  */
 export function SelectionBar() {
@@ -157,9 +158,7 @@ export function SelectionBar() {
         <button type="button" disabled={pending} className={BUTTON_CLASS.danger} onClick={() => remove(keys)}>
           Delete
         </button>
-        <button type="button" className={BUTTON} onClick={clear}>
-          Clear
-        </button>
+        <IconAction icon="remove" words="Clear the ticks" onClick={clear} />
       </div>
       {/* The panels sit just under the bar, not in it: a tall one scrolls with the page and never covers the setlist. */}
       {panel === "lineup" ? <BulkLineup keys={keys} onClose={() => setPanel(null)} /> : null}

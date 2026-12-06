@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ListFields } from "@/components/admin/lists/list-fields";
 import { Badge } from "@/components/admin/ui/components";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import { BUTTON_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
 import type { ListRow as Row } from "@/lib/data/lists";
 import type { ListConfig } from "@/lib/lists/config";
@@ -106,9 +107,7 @@ export function ListRowView({ config, row, first, last, busy, send, move, fail }
             </button>
           </>
         ) : (
-          <button type="button" disabled={busy} onClick={() => setConfirming(true)} aria-label={`Delete ${name}`} className={BUTTON}>
-            Delete
-          </button>
+          <IconAction icon="delete" words={`Delete ${name}`} disabled={busy} onClick={() => setConfirming(true)} />
         )}
       </div>
     </li>

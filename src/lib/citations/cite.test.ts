@@ -42,6 +42,54 @@ describe("citing one fact", () => {
     expect(factOf("SHOW_DATE", "the show")).toBe("the date of the show");
   });
 
+  // HSA-364: every fact of every record reads as a phrase, with no doubled "of" and no "it".
+  it("names every fact of every record without a doubled of", () => {
+    const names = { show: "the show", set: "set 1", segment: "2 · Test Song", version: "version Test Words", variant: "variant Test Change", rendition: "rendition 1" };
+    const expected: Record<string, string> = {
+      "show SHOW_DATE": "the date of the show",
+      "show SHOW_TIME": "the time of the show",
+      "show SHOW_PLACE": "the place of the show",
+      "show SHOW_STATUS": "that the show took place",
+      "show SHOW_HUNTER_PERFORMED": "whether Hunter performed at the show",
+      "show SHOW_BILLING": "the billing of the show",
+      "show SHOW_SETLIST": "the setlist of the show",
+      "show SHOW_LINEUP": "the lineup of the show",
+      "set SET_TYPE": "the set type of set 1",
+      "set SET_BAND": "the band of set 1",
+      "set SET_INCOMPLETE_REASON": "why the setlist of set 1 is incomplete",
+      "set SHOW_LINEUP": "the lineup of set 1",
+      "segment SEGMENT_IDENTIFICATION": "which song 2 · Test Song is",
+      "segment SEGMENT_VERSION": "the version of 2 · Test Song",
+      "segment SEGMENT_DELIVERED_BY": "who spoke or performed 2 · Test Song",
+      "segment SEGMENT_EXTENT": "how much of 2 · Test Song was played",
+      "segment SEGMENT_CUT_MARKS": "the cuts in the recording of 2 · Test Song",
+      "segment SEGMENT_PLAYED": "that 2 · Test Song was played",
+      "segment SEGMENT_JOIN": "how 2 · Test Song runs into the next",
+      "segment SEGMENT_WORDS": "the words of 2 · Test Song",
+      "segment SEGMENT_VOCALS": "the vocals of 2 · Test Song",
+      "segment SHOW_LINEUP": "the lineup of 2 · Test Song",
+      "version VERSION_WORDING": "the wording of version Test Words",
+      "version VERSION_FIRST_KNOWN_FROM": "where version Test Words is first known from",
+      "version VERSION_CHANGED_BY": "who changed version Test Words",
+      "variant VARIANT_FIRST_KNOWN_FROM": "where variant Test Change is first known from",
+      "variant VARIANT_ORIGIN": "the origin of variant Test Change",
+      "rendition RENDITION_FIRST_KNOWN_FROM": "where rendition 1 is first known from",
+      "rendition RENDITION_ORIGIN": "the origin of rendition 1",
+    };
+    const seen: string[] = [];
+    for (const [record, aspects] of Object.entries(CITED_FACTS)) {
+      const name = names[record as keyof typeof names];
+      for (const aspect of aspects) {
+        if (aspect === null) continue;
+        const words = factOf(aspect, name);
+        seen.push(`${record} ${aspect}`);
+        expect(words, `${record} ${aspect}`).toBe(expected[`${record} ${aspect}`]);
+        expect(words).not.toMatch(/ of [^.]* of | it /);
+      }
+    }
+    expect(seen.sort()).toEqual(Object.keys(expected).sort());
+  });
+
   it("takes the draft's evidence as the support, with its place, and refuses own knowledge", () => {
     expect(citedByOfEvidence({ kind: "own" }, null)).toHaveProperty("error");
     expect(citedByOfEvidence({ kind: "recent", evidence: { sourceId: 3, place: "p. 2" } }, 'source "Test Flyer", at p. 2')).toEqual({
@@ -91,7 +139,7 @@ describe("citing one fact", () => {
     list = addCitation(list, "cite-new2", "SEGMENT_EXTENT", values({ recordingId: 12 }));
     list = addCitation(list, "cite-new3", "SEGMENT_EXTENT", values({ contributorId: 5 }));
     const changes = citationChanges(40, [], list, "set 1");
-    expect(changes.map((c) => c.title)).toEqual(["Citation of the whole of set 1", "Citation of how much was played of set 1", "Citation of how much was played of set 1"]);
+    expect(changes.map((c) => c.title)).toEqual(["Citation of the whole of set 1", "Citation of how much of set 1 was played", "Citation of how much of set 1 was played"]);
     expect(changes.map((c) => c.edits[0])).toEqual([
       { op: "create", type: "Citation", fields: { entityId: 40, aspect: null, sourceId: 3, contributorId: 5, place: "4:12", citedOn: "2026-12-04", excerpt: "tape cuts at 4:12", note: "clear" } },
       { op: "create", type: "Citation", fields: { entityId: 40, aspect: "SEGMENT_EXTENT", recordingId: 12, place: "4:12", citedOn: "2026-12-04", excerpt: "tape cuts at 4:12", note: "clear" } },

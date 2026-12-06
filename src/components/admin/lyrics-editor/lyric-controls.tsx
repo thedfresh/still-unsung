@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
-import { IconDelete } from "@/components/admin/ui/icon-delete";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import { COMPACT_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { versionName, type VersionDraft } from "@/lib/lyrics/draft";
 
@@ -49,7 +49,7 @@ export function DeleteWithReason({ words, label, refusal, locked, onDelete, chil
   return (
     <>
       <span className="flex items-center gap-2">
-        <IconDelete words={words} disabled={refusal !== null || locked} reasonId={refusal ? reasonId : undefined} onClick={onDelete} />
+        <IconAction icon="delete" words={words} disabled={refusal !== null || locked} reasonId={refusal ? reasonId : undefined} onClick={onDelete} />
         <span aria-hidden="true" className="text-small">
           {label}
         </span>

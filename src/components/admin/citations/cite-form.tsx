@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS, REMOVE_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { IconAction } from "@/components/admin/ui/icon-action";
+import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS } from "@/components/admin/ui/styles";
 import { citationDetails, citationLine, citedByOfEvidence, factOf, factWords, valuesOf, type CitationValues, type CitedBy, type PanelCitation } from "@/lib/citations/cite";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
@@ -81,9 +82,7 @@ function CitedList({ what, aspect, props, editing, setEditing, onSettled }: { wh
                   Keep the citation {citationLine(c)}
                 </button>
               ) : (
-                <button type="button" disabled={props.pending} className={REMOVE_BUTTON_CLASS} aria-label={`Remove the citation ${citationLine(c)}`} title={`Remove the citation ${citationLine(c)}`} onClick={() => props.onRemove(c.key, true)}>
-                  ×
-                </button>
+                <IconAction icon="remove" words={`Remove the citation ${citationLine(c)}`} disabled={props.pending} onClick={() => props.onRemove(c.key, true)} />
               )}
             </span>
           )}

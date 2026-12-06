@@ -6,7 +6,7 @@ import { KeptDraftLink } from "@/components/admin/drafts/kept-draft-link";
 import { draftVariantsOf, joinedLyricsHref } from "@/lib/drafts/joined";
 import { altMoveKeys } from "@/components/admin/ui/alt-move";
 import { LineHint } from "@/components/admin/ui/compact";
-import { IconRemove } from "@/components/admin/ui/icon-remove";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { LabelledRole } from "@/lib/lyrics/labels";
 import { addEntry, addNewPassage, addOtherNewPassage, fillFromVersion, keepEntry, liveEntries, lyricsOf, moveEntry, moveEntryTo, leaveOut, nextPassageLabel, otherNewPassages, storedLabels, storedPassage, tickVariant, type DraftPortionEntry, type DraftTick, type LyricPassage } from "@/lib/shows/draft-lyrics";
@@ -85,7 +85,7 @@ function VariantsUsed({ segment, name, found }: { segment: DraftSegment; name: s
                 {variant.ref ? <span className={HINT_CLASS}>{NEW_VARIANT_NOTE}</span> : null}
                 {tick ? <MarkWord kind={marks.get(tick.key)} /> : null}
                 {other ? <span className={HINT_CLASS}>Not a variant of the words version: the save refuses it.</span> : null}
-                {tick ? <IconRemove words={`Untick the variant ${variant.label}`} disabled={pending} onClick={() => update((d) => tickVariant(d, segment.key, choice, false, variant.ref))} /> : null}
+                {tick ? <IconAction icon="remove" words={`Untick the variant ${variant.label}`} disabled={pending} onClick={() => update((d) => tickVariant(d, segment.key, choice, false, variant.ref))} /> : null}
               </li>
             );
           })}
@@ -130,7 +130,7 @@ function EntryRow({ segment, entry, label, number, count, where }: { segment: Dr
       <span className="font-semibold">{entry.passage.label}</span>
       {entry.passage.ref.startsWith("p-") ? null : <span className={HINT_CLASS}>new passage, made in this save</span>}
       <MarkWord kind={mark} />
-      <IconRemove words={`Remove ${label} from the passages covered`} disabled={pending} onClick={() => update((d) => leaveOut(d, segment.key, entry.key))} />
+      <IconAction icon="remove" words={`Remove ${label} from the passages covered`} disabled={pending} onClick={() => update((d) => leaveOut(d, segment.key, entry.key))} />
       <EntryMenu entry={entry} name={name} actions={actions} />
     </li>
   );

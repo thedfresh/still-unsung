@@ -6,6 +6,7 @@ import { searchPickerAction } from "@/app/admin/picker-action";
 import { Line } from "@/components/admin/ui/compact";
 import { BUTTON_CLASS, ERROR_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { RecordLink } from "@/components/admin/ui/components";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import type { PickerChoice, PickerKind } from "@/lib/data/picker";
 import { isNewRecord } from "@/lib/records/new-records";
 import { adminHref } from "@/lib/record-links";
@@ -24,7 +25,7 @@ interface Props {
   onChange: (choice: PickerChoice | null) => void;
   /** What "none" means, shown when nothing is picked. */
   emptyText: string;
-  /** False when the field must have a value: no Clear button. */
+  /** False when the field must have a value: no × "Clear …" button. */
   clearable?: boolean;
   /**
    * Offers "+ new <kind>: <typed name>" (a person, item 152; the show's place or band, HSA-335).
@@ -146,9 +147,7 @@ export function RecordPicker({ kind, label, value, onChange, emptyText, clearabl
         {open ? `Close ${label.toLowerCase()} search` : `Find ${label.toLowerCase()}`}
       </button>
       {value && clearable ? (
-        <button type="button" onClick={() => pick(null)} className={buttonClass}>
-          Clear {label.toLowerCase()}
-        </button>
+        <IconAction icon="remove" words={`Clear ${label.toLowerCase()}`} onClick={() => pick(null)} />
       ) : null}
     </>
   );
@@ -174,7 +173,7 @@ export function RecordPicker({ kind, label, value, onChange, emptyText, clearabl
           <p>
             <span className="font-semibold">{label}:</span> {chosen}
           </p>
-          <div className="flex flex-wrap gap-2">{buttons}</div>
+          <div className="flex flex-wrap items-center gap-2">{buttons}</div>
           {after}
         </>
       )}

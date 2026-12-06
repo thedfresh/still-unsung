@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { MarkWord } from "@/components/admin/drafts/marks";
 import { Segmented } from "@/components/admin/ui/compact";
-import { IconRemove } from "@/components/admin/ui/icon-remove";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import { COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { PASSAGE_CHANGE_OPTIONS } from "@/lib/data/wording/passages";
 import { versionName, type PassageChange, type VariantDraft, type VariantPassageDraft } from "@/lib/lyrics/draft";
@@ -84,7 +84,7 @@ function PassageLine(props: LineProps) {
         )}
       </span>
       <MarkWord kind={marks.get(line.key)} />
-      <IconRemove words={`Remove ${name} from ${variantName(variant)}`} disabled={locked} onClick={() => draft.update((d) => removeVariantPassage(d, variant.key, line.key))} />
+      <IconAction icon="remove" words={`Remove ${name} from ${variantName(variant)}`} disabled={locked} onClick={() => draft.update((d) => removeVariantPassage(d, variant.key, line.key))} />
     </li>
   );
 }

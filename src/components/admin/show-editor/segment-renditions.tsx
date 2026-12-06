@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { FirstKnownPicker, OriginPicker } from "@/components/admin/lyrics-editor/version-facts";
 import { Line, LineHint, Segmented } from "@/components/admin/ui/compact";
-import { IconRemove } from "@/components/admin/ui/icon-remove";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import { COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { PASSAGE_CHANGE_OPTIONS } from "@/lib/data/wording/passages";
 import { addRendition, lyricsOf, patchRendition, removeRendition, storedPassage, whichTimes, type DraftRendition, type LyricPassage, type RenditionFields } from "@/lib/shows/draft-lyrics";
@@ -114,7 +114,7 @@ function RenditionRow({ segment, rendition, number, passages, where }: Omit<Rend
             + Passage and words as sung
           </button>
         ) : null}
-        <IconRemove words={`Remove the rendition ${rendition.description.trim() || number}`} disabled={pending} onClick={() => update((d) => removeRendition(d, segment.key, rendition.key))} />
+        <IconAction icon="remove" words={`Remove the rendition ${rendition.description.trim() || number}`} disabled={pending} onClick={() => update((d) => removeRendition(d, segment.key, rendition.key))} />
         <EntryMenu entry={rendition} name={name} changesLabel="Changes to this rendition" />
       </span>
       {blank ? <LineHint id={`${id}-needed`}>A rendition needs a description.</LineHint> : null}

@@ -249,19 +249,31 @@ function noteChanges(entityId: number, base: DraftPanel | undefined, work: Draft
   return out;
 }
 
-/** The date box of a mention as a span: one the box cannot read counts as no date, so a stored odd value is no change while it stays. */
+const NO_SPAN: DateSpan = { start: { year: null, month: null, day: null }, end: null };
+
+/** The date box of a mention as a span: one the box cannot read counts as no date (an unread box is an error, or `KEPT_DATE`). */
 const mentionSpan = (m: PanelMention): DateSpan => {
   const parsed = parseDateText(m.date);
-  return parsed.ok ? parsed.span : { start: { year: null, month: null, day: null }, end: null };
+  return parsed.ok ? parsed.span : NO_SPAN;
 };
+
+/**
+ * The date columns of a stored date the box cannot read, left as stored (HSA-364). The draft has
+ * only the box's text, so this marker stands for the stored columns on both sides of the compare:
+ * left as it is, the date is no change; cleared or changed, every date column differs and is
+ * written. The marker itself is never written.
+ */
+const KEPT_DATE: Record<string, unknown> = Object.fromEntries(Object.keys(spanColumns(NO_SPAN)).map((column) => [column, "kept as stored"]));
 
 /**
  * The stored fields of a mention, as the shared save names them (HSA-358: with its date, note,
  * page text and public mark). A new mention leaves out the fields that keep a new record's value.
+ * `keptDate`: the box holds the stored date as it was, and the box cannot read it.
  */
-function mentionFields(entityId: number, m: PanelMention): Record<string, unknown> {
+function mentionFields(entityId: number, m: PanelMention, keptDate = false): Record<string, unknown> {
   const fields = { fromId: entityId, toId: m.target?.id ?? null, referenceKindId: m.referenceKindId, saidById: m.saidBy?.id ?? null, certainty: m.certainty };
-  const more: Record<string, unknown> = { ...spanColumns(mentionSpan(m)), dateAsWritten: orNull(m.dateAsWritten), dateCertainty: m.dateCertainty, note: orNull(m.note), ...panelValues(m) };
+  const dates = keptDate ? KEPT_DATE : spanColumns(mentionSpan(m));
+  const more: Record<string, unknown> = { ...dates, dateAsWritten: orNull(m.dateAsWritten), dateCertainty: m.dateCertainty, note: orNull(m.note), ...panelValues(m) };
   if (m.id !== null) return { ...fields, ...more };
   const blank: Record<string, unknown> = { ...spanColumns(mentionSpan(NEW_MENTION_FIELDS as PanelMention)), dateAsWritten: null, dateCertainty: "CONFIRMED", note: null, ...panelValues(NEW_RECORD_PANEL_FIELDS) };
   return { ...fields, ...changedFields(more, blank) };
@@ -305,7 +317,9 @@ export type CitedCount = (mention: PanelMention) => number;
 
 function mentionChanges(entityId: number, base: DraftPanel | undefined, work: DraftPanel, where: string, kinds: Choice[], cited: CitedCount): Change[] {
   const baseOf = new Map((base?.mentions ?? []).map((m) => [m.key, m]));
-  const values = (m: PanelMention) => (m.target === null ? null : mentionFields(entityId, m));
+  // A stored date the box cannot read, still as stored, is the stored columns: no change. Cleared, it differs and is written.
+  const keptDate = (m: PanelMention) => m.id !== null && !parseDateText(m.date).ok && m.date.trim() === (baseOf.get(m.key)?.date ?? "").trim();
+  const values = (m: PanelMention) => (m.target === null ? null : mentionFields(entityId, m, keptDate(m)));
   const out: Change[] = [];
   work.mentions.forEach((mention, at) => {
     const title = `Mention ${at + 1} on ${where}`;

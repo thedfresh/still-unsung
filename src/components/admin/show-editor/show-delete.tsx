@@ -5,7 +5,7 @@ import { useEffect, useId, useState, useTransition } from "react";
 import { deleteShowAction, showDeletePlanAction } from "@/app/admin/shows/delete-show-action";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Button, Message } from "@/components/admin/ui/components";
-import { TrashIcon } from "@/components/admin/ui/icon-delete";
+import { TrashIcon } from "@/components/admin/ui/icon-action";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { useAdminSave } from "@/components/admin/use-admin-save";
 import { showAddressWords } from "@/lib/data/wording/evidence";

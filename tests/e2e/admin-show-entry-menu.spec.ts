@@ -88,7 +88,7 @@ test.describe("the entry menu of the show editor (HSA-352)", () => {
 
     // The singer entry, in the opened row: its own cite mark of who sang, and a note.
     await page.getByRole("button", { name: `Details of ${seeded.row}` }).click();
-    await expect(page.getByRole("button", { name: `Cite who sang of ${singer}` })).toBeVisible();
+    await expect(page.getByRole("button", { name: `Cite the vocals of ${singer}` })).toBeVisible();
     const singerPanel = await open(singer);
     await singerPanel.getByRole("button", { name: `Add a note to ${singer}` }).click();
     await singerPanel.getByRole("textbox", { name: `Text of note 1 on ${singer}` }).fill("Sang the high part.");
