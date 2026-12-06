@@ -114,10 +114,16 @@ export function Combobox({ id, name, value, onValueChange, options, onSelect, li
       setOpen(true);
       const step = event.key === "ArrowDown" ? 1 : -1;
       setActive(current < 0 ? (step === 1 ? 0 : options.length - 1) : (current + step + options.length) % options.length);
-    } else if (event.key === "Enter" && current >= 0) {
-      // Enter on an active option picks it. With none active, Enter submits the form as before.
-      event.preventDefault();
-      choose(rows[current]);
+    } else if (event.key === "Enter") {
+      // Enter on an active option picks it. With none active, only a box that is a plain form field
+      // (it has a `name`, like the header box) lets Enter submit its form: a picker inside an editor
+      // must never save the record.
+      if (current >= 0) {
+        event.preventDefault();
+        choose(rows[current]);
+      } else if (!name) {
+        event.preventDefault();
+      }
     }
   }
 

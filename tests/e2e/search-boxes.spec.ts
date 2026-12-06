@@ -124,4 +124,21 @@ test.describe("an admin list narrows as you type and remembers its search (HSA-4
     await form.getByRole("option", { name: `+ new place: ${placeName}!` }).click();
     await expect(form.getByText(`${placeName}! (new place)`)).toBeVisible();
   });
+  test("Enter in a record picker with no match chosen does not submit the form around it", async ({ page }) => {
+    const seeded = await seedBands();
+    await query(`INSERT INTO show_types (name) VALUES ('Public performance') ON CONFLICT (name) DO NOTHING`);
+    const before = await query<{ n: string }>(`SELECT count(*)::text AS n FROM shows`);
+    await page.goto("/admin/shows");
+    await page.getByRole("button", { name: "+ New show" }).click();
+    const form = page.getByRole("region", { name: "New show" });
+    await form.getByRole("button", { name: "Find band" }).click();
+    const box = form.getByRole("combobox", { name: "Search band by name" });
+    await box.fill(seeded.names.alpha);
+    await box.press("Enter");
+    // Nothing is saved: the form and the box are still open, and no show was made.
+    await expect(form).toBeVisible();
+    await expect(box).toBeVisible();
+    const after = await query<{ n: string }>(`SELECT count(*)::text AS n FROM shows`);
+    expect(after[0].n).toBe(before[0].n);
+  });
 });
