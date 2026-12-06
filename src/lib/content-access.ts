@@ -140,6 +140,11 @@ export function modelInfo(type: string): ModelInfo {
   return MODEL.models[type];
 }
 
+/** The model that a stored table name belongs to; null for an unknown table. */
+export function typeOfTable(table: string): string | null {
+  return Object.keys(MODEL.models).find((type) => MODEL.models[type].table === table) ?? null;
+}
+
 /** A model whose rows can change after they exist (it has a version number). */
 export function isUpdatable(type: string): boolean {
   return "rev" in modelInfo(type).fields;

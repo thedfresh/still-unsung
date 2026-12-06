@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { MODEL } from "@/lib/content-access";
+import { MODEL, typeOfTable } from "@/lib/content-access";
 import { applyAdminPreview, saveAdminChanges, type SaveResult } from "@/lib/data/changes/admin-save";
 import type { Tx } from "@/lib/data/changes/rows";
 import { collectParts, rootKey, type Part } from "@/lib/data/compound/parts";
@@ -76,9 +76,6 @@ export interface DeletedShowLine {
   goes: string[];
   undone: boolean;
 }
-
-/** The model of a stored table name, for the items of a change. */
-const typeOfTable = (table: string): string | null => Object.entries(MODEL.models).find(([, info]) => info.table === table)?.[0] ?? null;
 
 /**
  * The show list's line after a show's delete (HSA-393), read from the change itself: the show by

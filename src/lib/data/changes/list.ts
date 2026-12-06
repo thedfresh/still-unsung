@@ -1,7 +1,7 @@
 import { pageCount, pageWithin } from "@/lib/lists/pages";
 import { getPrisma } from "@/lib/db";
 import { describeRecord, withType, type Row } from "@/lib/changes/labels";
-import { MODEL } from "@/lib/content-access";
+import { typeOfTable as modelOfTable } from "@/lib/content-access";
 import { buildReadout, renderReadout, type ItemDetail, type Readout } from "@/lib/changes/readout";
 import { storedReadoutItem } from "@/lib/changes/readout-stored";
 import { lookUpNames } from "@/lib/data/changes/earlier";
@@ -66,11 +66,10 @@ export async function listChangesets(
       items: { orderBy: { position: "asc" } },
     },
   });
-  const typeOfTable = (table: string) => Object.keys(MODEL.models).find((type) => MODEL.models[type].table === table) ?? table;
   // An item stored before the apply step saved its names has only IDs. Look the names up for
   // the whole page at once: one query per type.
   const old = rows.flatMap((row) => row.items.filter((item) => !item.detail));
-  const names = await lookUpNames(old.map((item) => ({ type: typeOfTable(item.tableName), recordId: item.recordId, before: item.before as Row | null, after: item.after as Row | null })));
+  const names = await lookUpNames(old.map((item) => ({ type: (modelOfTable(item.tableName) ?? item.tableName), recordId: item.recordId, before: item.before as Row | null, after: item.after as Row | null })));
   const namesOf = new Map(old.map((item, index) => [item, names[index]]));
   /**
    * The name the record had when it changed, stored at apply time. An older item gets the name
@@ -78,7 +77,7 @@ export async function listChangesets(
    */
   const labelOf = (item: (typeof rows)[number]["items"][number]): string => {
     if (item.label) return item.label;
-    const type = typeOfTable(item.tableName);
+    const type = (modelOfTable(item.tableName) ?? item.tableName);
     const found = namesOf.get(item)?.label;
     if (found) return withType(type, found);
     const state = (item.after ?? item.before) as Row | null;
@@ -108,7 +107,7 @@ export async function listChangesets(
     const readoutItems = row.items.map((item, index) => {
       const found = namesOf.get(item);
       const detail = item.detail ? (item.detail as unknown as ItemDetail) : found ? { links: found.links, parent: null } : null;
-      return storedReadoutItem({ ...items[index], type: typeOfTable(item.tableName), detail });
+      return storedReadoutItem({ ...items[index], type: (modelOfTable(item.tableName) ?? item.tableName), detail });
     });
     const readout = buildReadout(readoutItems);
     return {
