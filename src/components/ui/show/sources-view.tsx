@@ -42,7 +42,21 @@ export function Claims({ claims, evidence }: { claims: ClaimLine[]; evidence: st
           <div key={`${claim.label}-${i}`} className="grid grid-cols-1 gap-x-3 border-t border-line py-1.5 first:border-t-0 sm:grid-cols-[9rem_minmax(0,1fr)]">
             <dt className="font-semibold text-body">{claim.label}</dt>
             <dd className="min-w-0 break-words text-ink">
-              {claim.value}
+              {claim.parts ? (
+                <>
+                  <ul role="list" className="flex flex-col">
+                    {claim.parts.map((part, j) => (
+                      <li key={`${part.text}-${j}`}>
+                        {part.text}
+                        <SourceMarks notes={part.notes} />
+                      </li>
+                    ))}
+                  </ul>
+                  {claim.extra && <p className="text-small text-body">{claim.extra}</p>}
+                </>
+              ) : (
+                claim.value
+              )}
               <SourceMarks notes={claim.notes} />
             </dd>
           </div>
@@ -96,7 +110,7 @@ export function SourceList({ view }: { view: ShowSourcesView }) {
 /**
  * The Sources view's body: the claims card, the segment table with its footnote marks, each
  * claim's source notes and the full source list, then the cards below. No Who played card: the
- * lineup's notes are in the source list. The source list replaces the Sources line.
+ * Lineup claim names the people, each with their own footnote. The source list replaces the Sources line.
  */
 export function SourcesView({ show, sets, sources, cite }: { show: PublicShow; sets: DetailsSet[]; sources: ShowSourcesView; cite: CiteFacts }) {
   return (

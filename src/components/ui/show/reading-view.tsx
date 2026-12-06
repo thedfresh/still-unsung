@@ -1,4 +1,4 @@
-import type { ReadingPiece } from "@/lib/shows/details";
+import type { ReadingPiece } from "@/lib/shows/reading-piece";
 import { SourceMarks } from "./source-marks";
 
 /**

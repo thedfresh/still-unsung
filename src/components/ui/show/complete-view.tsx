@@ -114,8 +114,8 @@ function SongWhat({ row }: { row: DetailsRow }) {
 function tableRow(row: DetailsRow): DataRow {
   return {
     key: String(row.id),
-    // The id lets a song page link to the show at that song (HSA-252).
-    id: row.kind === "talk" ? undefined : `segment-${row.id}`,
+    // The id lets a song page link to the show at that segment (HSA-252); every row has one.
+    id: `segment-${row.id}`,
     cells: {
       number: row.number !== null ? `${row.number}.` : null,
       what: row.kind === "talk" ? <TalkWhat row={row} /> : <SongWhat row={row} />,

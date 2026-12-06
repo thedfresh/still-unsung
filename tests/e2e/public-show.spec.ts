@@ -162,6 +162,12 @@ test.describe("public show page", () => {
     const displays = await page.locator("[data-segment-table] tbody tr").evaluateAll((rows) => rows.map((row) => getComputedStyle(row).display));
     expect(displays.length).toBeGreaterThan(0);
     expect(new Set(displays)).toEqual(new Set(["block"]));
+    // A row with no gap shows no "Gap:" label: its empty cell is hidden (HSA-384).
+    const gaps = await page
+      .locator('[data-segment-table] tbody td[data-label="Gap"]')
+      .evaluateAll((cells) => cells.map((cell) => ({ empty: (cell.textContent ?? "").trim() === "", display: getComputedStyle(cell).display })));
+    expect(gaps.some((cell) => cell.empty)).toBe(true);
+    expect(gaps.filter((cell) => cell.empty).every((cell) => cell.display === "none")).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 
@@ -176,6 +182,11 @@ test.describe("public show page", () => {
     await expect(page.getByRole("heading", { name: "Who played" })).toHaveCount(0);
     const [top, notes] = [(await claims.boundingBox())!, (await page.locator('section[aria-labelledby="sources"]').boundingBox())!];
     expect(top.y).toBeLessThan(notes.y);
+    // Every footnote has a mark on the page (HSA-384).
+    const numbers = await page.locator('section[aria-labelledby="sources"] ol > li').evaluateAll((items) => items.map((item) => item.id.replace("source-", "")));
+    for (const n of numbers) {
+      await expect(page.locator(`a[href="#source-${n}"]`).first()).toBeAttached();
+    }
   });
 
   test("the old ?view=details answers one 301 to ?view=complete", async ({ page }) => {

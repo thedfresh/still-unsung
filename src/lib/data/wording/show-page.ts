@@ -167,3 +167,12 @@ export function performerRole(role: "member" | "guest" | "absent", certainty: st
   const words = certaintyWords(certainty);
   return words ? `${role}, ${words}` : role;
 }
+
+/** The line under Who played when the lineup is the band's, not the show's own (HSA-384: also in the Lineup claim). */
+export const LINEUP_FROM_BAND = "From the band's lineup on this date.";
+
+/** The Sources view's claim value when nothing is recorded: "Place: not known". */
+export const CLAIM_NOT_KNOWN = "not known";
+
+/** The label of a footnote for one lineup person on the Sources view: "Lineup: Jane Doe". */
+export const lineupNoteLabel = (name: string): string => `Lineup: ${name}`;
