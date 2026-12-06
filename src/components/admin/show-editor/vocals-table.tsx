@@ -8,7 +8,7 @@ import type { DraftSegment } from "@/lib/shows/draft";
 import { vocalWords } from "@/lib/shows/draft-panels";
 import { addSinger, clashesAsSaved, hasLead, removeVocal, setVocalDelivery, setVocalRole, setVocalScope, singerName, VOCAL_ROLES, type DraftVocal, type VocalScope } from "@/lib/shows/draft-vocals";
 import type { EditChoice, EditPassage } from "@/lib/shows/edit-types";
-import { CellChoice, InlineChoice } from "./choice-select";
+import { CellChoice, InlineChoice } from "@/components/admin/ui/choice-select";
 import { Cite } from "./cite";
 import { markClass, MarkWord, useEditor } from "./editor-context";
 import { EntryMenu } from "./entry-menu";

@@ -10,7 +10,7 @@ import { editSegmentDetails, editShowExtras, leadAs } from "./test-objects";
 
 const segment: EditSegment = {
   id: 30, rev: 1, sortKey: "a", number: "1", workId: 4, workTitle: "Song", delivery: null, extent: "COMPLETE", joinsNext: false, portionNote: null, summary: null,
-  workDefaultDelivery: null, cutAtStart: false, cutAtEnd: false, hasGaps: false, details: editSegmentDetails(), lineup: [], vocals: [], lyrics: { passages: [], motifs: [], newWords: [] }, lyricRecords: { portion: [], variants: [], renditions: [] }, attached: [], pageText: "", publicMark: true,
+  workDefaultDelivery: null, cutAtStart: false, cutAtEnd: false, hasGaps: false, details: editSegmentDetails(), lineup: [], vocals: [], lyrics: { passages: [], motifs: [], newWords: [] }, attached: [], pageText: "", publicMark: true,
 };
 const bands: EditLineupBand[] = [{ id: 5, label: "Band", members: [{ personId: 1, name: "Ann Member", instruments: [], instrumentIds: [] }, { personId: 2, name: "Ben Member", instruments: [], instrumentIds: [] }] }];
 const show = (over: Partial<EditSegment> = {}, lineup: ShowEditData["lineup"] = []): ShowEditData => ({

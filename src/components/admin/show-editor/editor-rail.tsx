@@ -1,7 +1,8 @@
 "use client";
 
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { BUTTON_CLASS, LINK_CLASS } from "@/components/admin/ui/styles";
+import { Tabs } from "@/components/admin/ui/tabs";
 import type { LegacyPart } from "@/lib/shows/legacy-view";
 import { LegacyPanel } from "./legacy-panel";
 
@@ -13,7 +14,6 @@ const TABS = [
   { key: "public", label: "Public page" },
   { key: "stored", label: "Stored facts" },
 ] as const;
-type Tab = (typeof TABS)[number]["key"];
 
 /** The "Public page" tab: a link and a short note. */
 function PublicTab({ href }: { href: string | null }) {
@@ -56,17 +56,6 @@ interface RailProps {
  * page. ← and → move between the tabs. As a drawer, it ends with a Close button.
  */
 export function EditorRail({ legacy, publicHref, stored, onClose }: RailProps) {
-  const [tab, setTab] = useState<Tab>("old");
-  const id = useId();
-  const buttons = useRef<Array<HTMLButtonElement | null>>([]);
-  function onKey(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    event.preventDefault();
-    const at = TABS.findIndex((t) => t.key === tab);
-    const next = (at + (event.key === "ArrowRight" ? 1 : -1) + TABS.length) % TABS.length;
-    setTab(TABS[next].key);
-    buttons.current[next]?.focus();
-  }
   return (
     <div className="flex flex-col gap-3">
       {onClose ? (
@@ -74,29 +63,9 @@ export function EditorRail({ legacy, publicHref, stored, onClose }: RailProps) {
           Close<span className="sr-only"> the old site, public page and stored facts</span>
         </button>
       ) : null}
-      <div role="tablist" aria-label="Beside the show" className="flex gap-1 border-b-2 border-line" onKeyDown={onKey}>
-        {TABS.map((t, index) => (
-          <button
-            key={t.key}
-            ref={(el) => {
-              buttons.current[index] = el;
-            }}
-            type="button"
-            role="tab"
-            id={`${id}-${t.key}-tab`}
-            aria-selected={tab === t.key}
-            aria-controls={tab === t.key ? `${id}-${t.key}-panel` : undefined}
-            tabIndex={tab === t.key ? 0 : -1}
-            className={`-mb-0.5 min-h-11 border-b-2 px-3 text-small font-semibold ${tab === t.key ? "border-gold-darker text-ink" : "border-transparent text-muted hover:text-ink"}`}
-            onClick={() => setTab(t.key)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <div role="tabpanel" id={`${id}-${tab}-panel`} aria-labelledby={`${id}-${tab}-tab`} tabIndex={0}>
-        {tab === "old" ? <LegacyPanel parts={legacy} /> : tab === "public" ? <PublicTab href={publicHref} /> : <StoredTab>{stored}</StoredTab>}
-      </div>
+      <Tabs tabs={TABS} label="Beside the show" initial="old">
+        {(tab) => (tab === "old" ? <LegacyPanel parts={legacy} /> : tab === "public" ? <PublicTab href={publicHref} /> : <StoredTab>{stored}</StoredTab>)}
+      </Tabs>
     </div>
   );
 }

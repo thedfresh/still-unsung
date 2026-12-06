@@ -37,8 +37,8 @@ export interface RecordPanelProps {
   findNotes?: (q: string) => Promise<FoundNote[] | string>;
 }
 
-/** One past change, with Undo: a trial run first, so a refusal shows here in plain words. */
-function ChangeItem({ line, leave, unsaved }: { line: PanelChangeLine; leave: () => void; unsaved: boolean }) {
+/** One past change, with Undo: a trial run first, so a refusal shows here in plain words. The lyric page's History tab lists them too. */
+export function ChangeItem({ line, leave, unsaved }: { line: PanelChangeLine; leave: () => void; unsaved: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string[] | null>(null);

@@ -9,7 +9,7 @@ import { isNewRecord, newBandNamed } from "@/lib/records/new-records";
 import { newPeopleInDraft } from "@/lib/shows/draft-lineup";
 import { newBandsInDraft } from "@/lib/shows/draft-show";
 import { addBill, canMove, moveBill, patchBill, removeBill } from "@/lib/shows/draft-ops";
-import { CERTAINTY, Choices } from "./choice-select";
+import { CERTAINTY, Choices } from "@/components/admin/ui/choice-select";
 import { Cite } from "./cite";
 import { BUTTON, markClass, MarkWord, PRIMARY, SECTION_CARD, useEditor } from "./editor-context";
 import { EntryMenu } from "./entry-menu";

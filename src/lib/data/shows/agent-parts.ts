@@ -2,6 +2,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import type { EditBillEntry, EditChoice, EditLineupEntry, EditPanel, EditVocal, SegmentLyricRecords } from "@/lib/shows/edit-types";
 import { getShowEditData } from "./edit";
+import { LYRIC_RECORDS_SELECT, lyricRecordsOf } from "./edit-segments";
 
 /**
  * What hangs from a show that the MCP `get_record` gives the agent (HSA-345): the bill, the
@@ -117,6 +118,10 @@ function mentionsOf(panel: EditPanel | undefined, kinds: Map<number, string>): A
 export async function showPartsForAgent(id: number, db: PrismaClient = getPrisma()): Promise<AgentShowParts | null> {
   const data = await getShowEditData(id, db);
   if (!data) return null;
+  // The lyric records come from the segment rows here, not from the editor's read: its client payload never needs them.
+  const lyricRows = await db.segment.findMany({ where: { set: { showId: id } }, select: LYRIC_RECORDS_SELECT });
+  const lyricsOf = new Map(lyricRows.map((row) => [row.id, lyricRecordsOf(row)]));
+  const noLyrics: SegmentLyricRecords = { portion: [], variants: [], renditions: [] };
   const instruments = labelsOf(data.instruments);
   const kinds = labelsOf(data.referenceKinds);
   return {
@@ -132,7 +137,7 @@ export async function showPartsForAgent(id: number, db: PrismaClient = getPrisma
         lineup: lineupOf(segment.lineup, instruments),
         vocals: segment.vocals.map(vocalOf),
         mentions: mentionsOf(data.panels[`seg-${segment.id}`], kinds),
-        ...segment.lyricRecords,
+        ...(lyricsOf.get(segment.id) ?? noLyrics),
       })),
     })),
   };

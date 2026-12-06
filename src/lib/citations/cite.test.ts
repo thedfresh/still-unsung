@@ -24,7 +24,7 @@ import {
 
 // Invented data only.
 
-const KIND = { show: "SHOW", set: "SET", segment: "SEGMENT" } as const;
+const KIND = { show: "SHOW", set: "SET", segment: "SEGMENT", version: "VERSION" } as const;
 
 const stored: PanelCitation = { key: "cite-1", id: 1, rev: 2, aspect: "SEGMENT_EXTENT", sourceId: 9, recordingId: null, contributorId: null, label: 'source "Test Flyer"', place: "p. 1", citedOn: "", excerpt: "", note: "", removed: false };
 

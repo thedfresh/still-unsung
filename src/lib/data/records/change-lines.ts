@@ -25,11 +25,19 @@ export function changeLinesOf(items: ChangeItemRow[], limit: number): Map<number
   for (const item of items) {
     const lines = out.get(item.recordId) ?? [];
     if (lines.length >= limit || lines.some((line) => line.changesetId === item.changesetId)) continue;
-    lines.push({ changesetId: item.changesetId, when: item.changeset.appliedAt?.toISOString().slice(0, 10) ?? "", summary: item.changeset.summary, action: ACTION_WORDS[item.action] ?? "changed" });
+    lines.push(changeLineOf(item));
     out.set(item.recordId, lines);
   }
   return out;
 }
+
+/** One change line of an item: its date, summary and what it did to the record. */
+export const changeLineOf = (item: ChangeItemRow): ChangeLine => ({
+  changesetId: item.changesetId,
+  when: item.changeset.appliedAt?.toISOString().slice(0, 10) ?? "",
+  summary: item.changeset.summary,
+  action: ACTION_WORDS[item.action] ?? "changed",
+});
 
 /**
  * The items of the newest `limit` applied changes of each record, newest first, read in the

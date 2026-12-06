@@ -5,7 +5,7 @@ import { workVersionsAction } from "@/app/admin/picker-action";
 import type { DraftSegment } from "@/lib/shows/draft";
 import type { SegmentDraft } from "@/lib/shows/edit-edits";
 import type { EditChoice, EditVersion } from "@/lib/shows/edit-types";
-import { InlineChoice } from "./choice-select";
+import { InlineChoice } from "@/components/admin/ui/choice-select";
 
 /** The works whose versions the row may name: its work, and where its words and tune come from (save rule 13). */
 function worksOf(segment: DraftSegment): EditChoice[] {

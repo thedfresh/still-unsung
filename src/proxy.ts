@@ -172,6 +172,7 @@ export async function proxy(request: NextRequest) {
 export const config = { matcher: [
     "/admin/shows/:id",
     "/admin/:kind(works|people|bands|places|sources)/:id",
+    "/admin/:kind(works)/:id/lyrics",
     "/admin/changes/pending/:id",
     "/admin/lists/:list",
     "/shows/:slug",
