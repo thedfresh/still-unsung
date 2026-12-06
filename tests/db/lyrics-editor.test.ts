@@ -6,9 +6,9 @@ import { undoAsAdmin } from "@/lib/data/changes/undo";
 import { getLyricsEditData } from "@/lib/data/lyrics/editor";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
-import { addBasis, addVersion, draftOfLyrics, patchPanel, patchVersion, removeBasis, removeVersion, setDisplay, type LyricsDoc, type LyricsEditData } from "@/lib/lyrics/draft";
+import { addBasis, addVersion, draftOfLyrics, passageKey, patchPanel, patchVersion, removeBasis, removeVersion, setDisplay, type LyricsDoc, type LyricsEditData } from "@/lib/lyrics/draft";
 import { changeProblems, lyricsChanges, lyricsEdits } from "@/lib/lyrics/draft-changes";
-import { addPassage, insertPlace, joinPlaces, movePlaceTo, passageDeleteRefusal, patchPlace, removePlace, splitPlace } from "@/lib/lyrics/draft-places";
+import { addPassage, insertPlace, joinPlaces, movePlaceTo, passageDeleteRefusal, patchPlace, removePassage, removePlace, splitPlace } from "@/lib/lyrics/draft-places";
 import { relabelEdits } from "@/lib/data/compound/lyrics";
 import type { Tx } from "@/lib/data/changes/rows";
 import type { CurrentUser, Role } from "@/lib/roles";
@@ -286,11 +286,12 @@ describe("the lyric page's places and passages (HSA-370)", () => {
     const data = await songWithPlaces();
     const [v1Place, , , , v3Place] = data.versions[0].places;
     const key = `ver-${data.versions[0].id}`;
-    // Verse 3 moves to the top; verse 1's place goes. The draft proposes the labels before the save.
-    const moved = await saveLyrics((doc) => removePlace(movePlaceTo(doc, key, `place-${v3Place.id}`, 0), key, `place-${v1Place.id}`));
+    // Verse 3 moves to the top; verse 1's place goes, and so does verse 1's passage, which the standard version no longer sings
+    // (save rule 34: it would keep the label "verse 1" that verse 3 now takes). The draft proposes the labels before the save.
+    const moved = await saveLyrics((doc) => removePassage(removePlace(movePlaceTo(doc, key, `place-${v3Place.id}`, 0), key, `place-${v1Place.id}`), passageKey(v1Place.passageId)));
     expect(await placesNow()).toEqual(["place 5", "place 2", "place 3", "place 4"]);
-    // Verse 3 is now sung first, so it is verse 1; the old verse 1 is placed nowhere and keeps its label.
-    expect(await labelsNow()).toEqual(["verse 1", "chorus", "verse 2", "verse 1"]);
+    // Verse 3 is now sung first, so it is verse 1; the old verse 1 is deleted, so the labels stay unique.
+    expect(await labelsNow()).toEqual(["chorus", "verse 2", "verse 1"]);
     expect((await read()).history[0].changesetId).toBe(moved);
     expect((await undoAsAdmin(admin, moved)).status).toBe("undone");
     expect(await placesNow()).toEqual(["place 1", "place 2", "place 3", "place 4", "place 5"]);

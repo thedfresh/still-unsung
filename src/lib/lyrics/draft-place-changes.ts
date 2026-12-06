@@ -130,16 +130,21 @@ function passageRows(passage: PassageDraft, label: string): Array<[string, strin
 export function passageChanges(base: LyricsDoc, work: LyricsDoc, relabels: ReadonlyArray<Relabel<string>>): { passages: Change[]; labels: Change | null; removals: Change[] } {
   const baseOf = new Map(base.passages.map((p) => [p.key, p]));
   const passages: Change[] = [];
+  // A proposed label that another kept passage still holds (one not placed in the standard version keeps its label) is refused.
+  // The error rides on the Labels change, or on the create of a new passage whose own label clashes.
+  const clash = labelClash(relabels, work.passages.filter((p) => !p.removed).map((p) => ({ key: p.key, label: labelOf(p, relabels) })));
+  const clashError = clash === null ? {} : { error: labelClashWords(clash.to) };
   const labelEdits: Edit[] = [];
   for (const passage of work.passages.filter((p) => !p.removed)) {
     const label = labelOf(passage, relabels);
     const title = `Passage: ${passageName(passage, relabels)}`;
     const error = label === "" ? { error: "Give the passage a label, or a role that gives it one." } : {};
     if (passage.id === null) {
+      const createError = clash?.key === passage.key ? clashError : error;
       const fields = { workId: work.workId, label, ...changedFields(passageColumns(passage, label), { role: null, description: null, label, ...panelValues(NEW_RECORD_PANEL_FIELDS) }) };
       const blank = passageRows({ ...passage, role: "", description: "", ...NEW_RECORD_PANEL_FIELDS }, "");
       const lines = diffLines(passageRows(passage, label).map(([field, after], j) => [field, j === 0 ? null : blank[j][1], after]));
-      passages.push({ key: passage.key, kind: "new", title, lines, edits: [{ op: "create", type: "Passage", ref: passage.key, fields }], needs: [], ...error });
+      passages.push({ key: passage.key, kind: "new", title, lines, edits: [{ op: "create", type: "Passage", ref: passage.key, fields }], needs: [], ...createError });
       continue;
     }
     const old = baseOf.get(passage.key);
@@ -162,11 +167,8 @@ export function passageChanges(base: LyricsDoc, work: LyricsDoc, relabels: Reado
     const old = baseOf.get(r.key);
     return old && old.label.trim() !== r.to ? [{ ...r, from: old.label.trim() }] : [];
   });
-  // A proposed label that another kept passage still holds (one not placed in the standard version keeps its label) is refused.
-  const clash = labelClash(relabels, work.passages.filter((p) => !p.removed).map((p) => ({ key: p.key, label: labelOf(p, relabels) })));
-  const clashError = clash === null ? {} : { error: labelClashWords(clash) };
   const labels: Change | null =
-    renames.length === 0 ? null : { key: LABELS_CHANGE_KEY, kind: "changed", title: `Labels: ${relabelWords(renames)}`, lines: [], edits: labelEdits, needs: [], ...clashError };
+    renames.length === 0 ? null : { key: LABELS_CHANGE_KEY, kind: "changed", title: `Labels: ${relabelWords(renames)}`, lines: [], edits: labelEdits, needs: [], ...(clash !== null && baseOf.has(clash.key) ? clashError : {}) };
   const removals = work.passages
     .filter((p) => p.removed && baseOf.has(p.key))
     .map((p): Change => {

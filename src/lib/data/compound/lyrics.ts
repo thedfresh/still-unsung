@@ -30,7 +30,7 @@ export async function relabelEdits(tx: Tx, workId: number): Promise<RawEdit[]> {
     relabels,
     work.passages.map((passage) => ({ key: passage.id, label: relabels.find((r) => r.key === passage.id)?.to ?? passage.label })),
   );
-  if (clash !== null) throw new AppError("invalid_input", labelClashWords(clash));
+  if (clash !== null) throw new AppError("invalid_input", labelClashWords(clash.to));
   const revOf = new Map(work.passages.map((passage) => [passage.id, passage.rev]));
   return relabels.map((relabel) => ({ op: "update", type: "Passage", id: relabel.key, rev: revOf.get(relabel.key), fields: { label: relabel.to } }));
 }

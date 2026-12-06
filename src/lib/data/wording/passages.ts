@@ -59,8 +59,12 @@ export function relabelWords(relabels: ReadonlyArray<{ from: string; to: string 
     .join("; ");
 }
 
-/** The refusal of a proposed label that an unused passage of the work still holds (HSA-370). */
-export const labelClashWords = (label: string): string => `${label} is still the label of an unused passage. Delete that passage or give it another label.`;
+/** The refusal of a proposed label that a passage not sung in the standard version still holds (HSA-370). */
+export const labelClashWords = (label: string): string => `${label} is still the label of a passage not sung in the standard version. Delete that passage or give it another label.`;
+
+/** Save rule 34's refusal: passage `second` takes the label of passage `first` in the same work (HSA-370). */
+export const passageLabelClashWords = (label: string, first: number, second: number): string =>
+  `Passages ${first} and ${second} of one work both have the label "${label}". Give one of them another label.`;
 
 /** How a row uses a passage, as the lyric page's "Where it is used" names it, by the type of the linking record (HSA-370). */
 export const PASSAGE_USE_LABELS: ReadonlyArray<readonly [string, string]> = [

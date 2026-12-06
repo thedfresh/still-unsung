@@ -1,12 +1,12 @@
 import { citationAspect, DATE_RANGE_TYPES, dateRangeOrder, dateValidity, entityKinds, noteAttached, placeTree } from "./record-rules.ts";
 import { oneSpeaker, segmentParts, segmentSortKeys, setPositions } from "./set-rules.ts";
 import { billPositions, eventKindNeedsName, orderOnDate, showPlaceName, slugsFollowRule } from "./show-rules.ts";
-import { passageWork, renditionDescription, variantTicks } from "./lyrics-rules.ts";
+import { passageLabels, passageWork, renditionDescription, variantTicks } from "./lyrics-rules.ts";
 import type { RuleDb, SaveRule, Scope, Violation } from "./types.ts";
 import { creditPassage, versionWordsFrom, workNames } from "./work-rules.ts";
 
 /**
- * The 33 rules every save enforces (architecture 3.2, rule 24 for citation aspects, rule 25 for date ranges, rule 26 for dates that can be, rule 27 for where a version's words are taken from, and rules 28 to 32 for the lyrics, HSA-367, and rule 33 for a version in use, HSA-369), each written once. A rule with a `check`
+ * The 34 rules every save enforces (architecture 3.2, rule 24 for citation aspects, rule 25 for date ranges, rule 26 for dates that can be, rule 27 for where a version's words are taken from, and rules 28 to 32 for the lyrics, HSA-367, rule 33 for a version in use, HSA-369, and rule 34 for the labels of a work's passages, HSA-370), each written once. A rule with a `check`
  * reads the stored records: the save runs it on the records it touched, before it commits, and
  * the report runs it on everything. A rule held elsewhere names where (`heldBy`): the edits are
  * refused before anything is written, or the database refuses the row.
@@ -45,6 +45,7 @@ export const SAVE_RULES: readonly SaveRule[] = [
   { number: 31, text: "The passage at a place of a version, and a passage a variant changes, belong to the version's work.", reads: ["VersionPassage", "VariantPassage", "Version", "Variant", "Passage"], check: passageWork },
   { number: 32, text: "A passage that a row uses cannot be deleted; the refusal lists each row.", reads: [], heldBy: "the save (findAttached, through rowsUsingPassage) and the database (every link refuses a delete)" },
   { number: 33, text: "A version that a row, a place or a variant uses cannot be deleted, with its parts or without, unless its work is deleted in the same save.", reads: [], heldBy: "the save (versionInUseRefusal, in the expansion of a delete with parts; findAttached for a plain delete) and the database (every link refuses a delete)" },
+  { number: 34, text: "The passages of one work have distinct labels, compared trimmed and ignoring case.", reads: ["Passage"], check: passageLabels },
 ];
 
 /** True when the save touched a record of a type the rule reads. */

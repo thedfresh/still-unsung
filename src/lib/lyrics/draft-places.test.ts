@@ -183,17 +183,29 @@ describe("passages in the draft", () => {
     expect(changes.map((c) => c.key)).toEqual([LABELS_CHANGE_KEY, "place-101"]);
   });
 
-  it("a proposed label that an unused passage still holds is refused; deleting that passage clears it", () => {
+  it("a proposed label that a passage not sung in the standard version still holds is refused; deleting that passage clears it", () => {
     const three = data();
     three.versions[0].places = [place(101, 1, 1, "v1"), place(102, 2, 2, "v2"), place(105, 3, 4, "v3")];
     three.passages.push(passage(4, "verse 3", "VERSE"));
     const base = draftOfLyrics(three);
     const doc = removePlace(base, V, "place-101");
     const clash = lyricsChanges(base, doc, labels).find((c) => c.key === LABELS_CHANGE_KEY)!;
-    expect(clash.error).toBe("verse 1 is still the label of an unused passage. Delete that passage or give it another label.");
+    expect(clash.error).toBe("verse 1 is still the label of a passage not sung in the standard version. Delete that passage or give it another label.");
     expect(changeProblems(lyricsChanges(base, doc, labels))).not.toEqual([]);
     const fixed = lyricsChanges(base, removePassage(doc, "pas-1"), labels);
     expect(fixed.find((c) => c.key === LABELS_CHANGE_KEY)!.error).toBeUndefined();
+  });
+
+  it("a new passage's proposed label that a stored passage holds is refused on the passage's own create, with no rename", () => {
+    const stored = data();
+    stored.passages.push(passage(4, "verse 3", "OTHER"));
+    const base = draftOfLyrics(stored);
+    const added = addPassage(base, "VERSE");
+    const inserted = insertPlace(added.doc, V, "place-104", added.key);
+    const changes = lyricsChanges(base, inserted.doc, labels);
+    expect(changes.find((c) => c.key === LABELS_CHANGE_KEY)).toBeUndefined();
+    expect(changes.find((c) => c.key === added.key)?.error).toBe("verse 3 is still the label of a passage not sung in the standard version. Delete that passage or give it another label.");
+    expect(changeProblems(changes)).not.toEqual([]);
   });
 
   it("the renames list the stored label, and a rename that changes nothing is left out", () => {

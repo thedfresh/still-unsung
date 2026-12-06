@@ -26,14 +26,14 @@ export interface Relabel<K> {
 }
 
 /**
- * The first proposed label that another kept passage of the work holds in the end, or null. A
+ * The first proposed rename whose label another kept passage of the work holds in the end, or null. A
  * passage that is not placed in the standard version keeps its label, so a proposal can meet it:
  * the save refuses, and the curator deletes that passage or gives it another label. `kept` is
  * each kept passage with its label after the proposal.
  */
-export function labelClash<K>(relabels: ReadonlyArray<Relabel<K>>, kept: ReadonlyArray<{ key: K; label: string }>): string | null {
+export function labelClash<K>(relabels: ReadonlyArray<Relabel<K>>, kept: ReadonlyArray<{ key: K; label: string }>): Relabel<K> | null {
   for (const relabel of relabels) {
-    if (kept.some((passage) => passage.key !== relabel.key && passage.label.trim() === relabel.to)) return relabel.to;
+    if (kept.some((passage) => passage.key !== relabel.key && passage.label.trim().toLowerCase() === relabel.to.toLowerCase())) return relabel;
   }
   return null;
 }
