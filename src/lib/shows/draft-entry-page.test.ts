@@ -84,6 +84,16 @@ describe("a mention's date, note, page text, public mark and cite", () => {
     expect(build(base, onShow(onShow(base, { note: "x" }), { note: "" }))).toEqual([]);
   });
 
+  // HSA-364: a stored date the box cannot read is compared as the stored columns, not as no date.
+  it("a stored date the box cannot read is no change while it stays, and clearing it writes no date", () => {
+    const odd = { ...storedMention, date: "1980-13" };
+    const base = draftOfData({ ...show(), panels: { ...panels(), show: panel(1, { mentions: [odd], notes: [sharedNote] }) } });
+    expect(build(base, onShow(base, { note: "x" }))[0].edits).toEqual([{ op: "update", type: "Reference", id: 70, rev: 2, fields: { note: "x" } }]);
+    const [cleared] = build(base, onShow(base, { date: "" }));
+    expect(cleared.error).toBeUndefined();
+    expect(cleared.edits).toEqual([{ op: "update", type: "Reference", id: 70, rev: 2, fields: { dateYear: null, dateMonth: null, dateDay: null, dateEndYear: null, dateEndMonth: null, dateEndDay: null } }]);
+  });
+
   it("a new mention sends only the fields that are not a new record's", () => {
     const base = draftOfData(show());
     const work = withPanel(base, "set-20", (p, newKey) => {

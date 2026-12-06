@@ -1,5 +1,6 @@
 "use client";
 
+import { IconAction } from "@/components/admin/ui/icon-action";
 import { CARD, ListButton, Section, TextField, type Update } from "./controls";
 
 /** The record's other names, for an editor whose draft has `otherNames` (a person, a source). */
@@ -15,7 +16,7 @@ export function TextListSection({ id, title, noun, items, onChange }: { id: stri
         {items.map((item, index) => (
           <li key={index} className={CARD}>
             <TextField label={`${noun[0].toUpperCase()}${noun.slice(1)} ${index + 1}`} value={item} onChange={(text) => onChange(items.map((old, at) => (at === index ? text : old)))} />
-            <ListButton label={`Remove ${noun} ${index + 1}`} onClick={() => onChange(items.filter((_, at) => at !== index))} />
+            <IconAction icon="remove" words={`Remove ${noun} ${index + 1}`} className="self-start" onClick={() => onChange(items.filter((_, at) => at !== index))} />
           </li>
         ))}
       </ul>

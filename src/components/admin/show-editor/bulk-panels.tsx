@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import { HINT_CLASS, LABEL_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { newPersonNamed } from "@/lib/people/new-person";
 import { citable, citeEach } from "@/lib/shows/draft-panels";
@@ -91,9 +92,7 @@ export function BulkLineup({ keys, onClose }: { keys: readonly string[]; onClose
               <li key={guest.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small">
                 <span className="font-semibold">{guest.name}</span>
                 {guest.rows < levels.length ? <span>on {guest.rows} of the {rows}</span> : null}
-                <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => bulk(`Removed ${guest.name} from ${plural(guest.rows, "row", "rows")}.`, (d) => removePersonFromAll(d, levels, guest.id, brought))}>
-                  {`Remove from the ticked rows: ${guest.name}`}
-                </button>
+                <IconAction icon="remove" words={`Remove from the ticked rows: ${guest.name}`} disabled={pending} onClick={() => bulk(`Removed ${guest.name} from ${plural(guest.rows, "row", "rows")}.`, (d) => removePersonFromAll(d, levels, guest.id, brought))} />
               </li>
             ))}
           </ul>

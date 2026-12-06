@@ -222,7 +222,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
     const workLink = what.getByRole("link", { name: `Layout song 2 ${seeded.tag}` });
     await sameLine(workLink, what.getByRole("button", { name: "Find work" }));
     await sameLine(workLink, what.getByRole("combobox", { name: "How sure of the work" }));
-    await sameLine(workLink, what.getByRole("button", { name: /^Cite which song it is/ }));
+    await sameLine(workLink, what.getByRole("button", { name: /^Cite which song / }));
     await sameLine(what.getByRole("button", { name: "Find words from" }), what.getByRole("button", { name: "Find tune from" }));
     await sameLine(what.getByRole("combobox", { name: "Version of the words" }), what.getByRole("combobox", { name: "Version of the tune" }));
 
@@ -232,7 +232,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
     expect(sure.width).toBeLessThanOrEqual(130);
     const version = (await what.getByRole("combobox", { name: "Version of the words" }).boundingBox())!;
     expect(version.width).toBeLessThanOrEqual(222);
-    for (const target of [what.getByRole("button", { name: "Find work" }), what.getByRole("button", { name: /^Cite which song it is/ })]) {
+    for (const target of [what.getByRole("button", { name: "Find work" }), what.getByRole("button", { name: /^Cite which song / })]) {
       const box = (await target.boundingBox())!;
       expect(box.height).toBeGreaterThanOrEqual(24);
     }
@@ -256,8 +256,8 @@ test.describe("the show editor's layout (HSA-349)", () => {
     const ring = await extent.getByRole("radio", { name: "Partial" }).evaluate((el) => getComputedStyle(el.parentElement!).outlineStyle);
     expect(ring).toBe("solid");
     // HSA-355: a cite form opens in the flow, below its field, never over it.
-    await played.getByRole("button", { name: /^Cite how much was played/ }).click();
-    const extentForm = page.getByRole("group", { name: /^Cite how much was played/ });
+    await played.getByRole("button", { name: /^Cite how much of / }).click();
+    const extentForm = page.getByRole("group", { name: /^Cite how much of / });
     await expect(extentForm).toBeVisible();
     const fieldBox = (await extent.boundingBox())!;
     const formBox = (await extentForm.boundingBox())!;

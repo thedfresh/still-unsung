@@ -5,7 +5,7 @@ import { RecordPicker } from "@/components/admin/record-picker";
 import { CheckField } from "@/components/admin/record-editor/controls";
 import { Choices } from "@/components/admin/ui/choice-select";
 import { Line } from "@/components/admin/ui/compact";
-import { IconDelete } from "@/components/admin/ui/icon-delete";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import { COMPACT_INPUT_CLASS, ERROR_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { addRecording, deleteRefusal, lengthValue, nextRecordingKey, patchRecording, recordingLine, recordingWords, removeRecording, type DraftRecording } from "@/lib/shows/draft-recordings";
 import { BUTTON, markClass, MarkWord, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
@@ -46,7 +46,7 @@ function RecordingForm({ recording: r, id }: { recording: DraftRecording; id: st
       {/* A stored recording has a record panel, opened from its ⋯ menu: notes, mentions, outside IDs and changes. A new one gets it once saved. */}
       {r.id !== null && doc.panels[r.key] ? null : <p className={HINT_CLASS}>Save the recording first: its notes, mentions and outside IDs hang from a saved record.</p>}
       <span className="flex items-center gap-2">
-        <IconDelete words={`Delete ${name}`} disabled={pending || refusal !== null} reasonId={refusal ? reasonId : undefined} onClick={() => update((d) => removeRecording(d, r.key))} />
+        <IconAction icon="delete" words={`Delete ${name}`} disabled={pending || refusal !== null} reasonId={refusal ? reasonId : undefined} onClick={() => update((d) => removeRecording(d, r.key))} />
         <span aria-hidden="true" className="text-small">
           Delete recording
         </span>

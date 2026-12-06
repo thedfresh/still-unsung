@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
 import { Button, DataTable, Field, Message, Td, Th } from "@/components/admin/ui/components";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import { INPUT_CLASS } from "@/components/admin/ui/styles";
 import { listUsers } from "@/lib/data/users";
 import { ROLES } from "@/lib/roles";
@@ -43,9 +44,7 @@ async function Users({ error }: { error: Promise<string | undefined> }) {
               <Td>
                 <form action={removeUserAction}>
                   <input type="hidden" name="userId" value={user.id} />
-                  <Button type="submit" variant="danger">
-                    Remove<span className="sr-only"> {user.email}</span>
-                  </Button>
+                  <IconAction icon="delete" type="submit" words={`Remove ${user.email}`} />
                 </form>
               </Td>
             </tr>

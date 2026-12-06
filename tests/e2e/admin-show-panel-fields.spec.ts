@@ -61,7 +61,8 @@ test.describe("the record panel's mention fields, entry footer and attached note
     const finder = show.getByRole("group", { name: "Attach a note from elsewhere to the show" });
     await finder.getByRole("textbox", { name: "Text in the note" }).fill(`other night ${tag}`);
     await finder.getByRole("button", { name: "Find notes" }).click();
-    await finder.getByRole("button", { name: /^Attach note \d+ to the show$/ }).click();
+    // The button names the note by its opening words, never by a bare ID (HSA-364).
+    await finder.getByRole("button", { name: `Attach the note "Remark from the other night ${tag}" to the show` }).click();
     await expect(show.getByText(`Remark from the other night ${tag}`).first()).toBeVisible();
 
     // The lineup entry's footer, in its ⋯ panel.
