@@ -14,6 +14,7 @@ const member = (patch: Partial<MemberRow> = {}): MemberRow => ({
   certainty: "CONFIRMED",
   sings: false,
   instruments: [{ instrumentId: 1, id: 50 }],
+  citations: [],
   ...patch,
 });
 
@@ -54,14 +55,58 @@ describe("buildBandEdits", () => {
     expect(built.edits).toEqual([{ op: "update", type: "LineupEntry", id: 5, rev: 2, fields: { certainty: "PROBABLE" } }]);
   });
 
-  it("deletes a removed member with its instruments first", () => {
+  it("deletes a removed member with all its parts in one edit", () => {
+    const cite = { key: "citation-8", id: 8, rev: 3, removed: false, aspect: "", kind: "source" as const, target: "4", targetLabel: "A source", place: "", citedOn: "", excerpt: "", note: "" };
+    const base = baseDraft();
+    base.members[0].citations = [cite];
+    const draft = structuredClone(base);
+    draft.members[0].removed = true;
+    expect(buildBandEdits(3, 4, base, draft).edits).toEqual([{ op: "delete", type: "LineupEntry", id: 5, rev: 2, withParts: true }]);
+    expect(build((d) => (d.members[0].removed = true)).edits).toEqual([{ op: "delete", type: "LineupEntry", id: 5, rev: 2, withParts: true }]);
+  });
+
+  it("cites a stored member: a new citation is a create on the member's own ID", () => {
     const built = build((d) => {
-      d.members[0].removed = true;
+      d.members[0].citations = [{ key: "citation-new1", id: null, rev: 0, removed: false, aspect: "", kind: "source", target: "4", targetLabel: "", place: "p. 3", citedOn: "", excerpt: "", note: "" }];
     });
-    expect(built.edits).toEqual([
-      { op: "delete", type: "LineupInstrument", id: 50 },
-      { op: "delete", type: "LineupEntry", id: 5, rev: 2 },
-    ]);
+    expect(built.edits).toEqual([{ op: "create", type: "Citation", fields: expect.objectContaining({ entityId: 5, sourceId: 4, place: "p. 3" }) }]);
+  });
+
+  it("makes a new person in the same save, once for a name used by two members, before the members", () => {
+    const made = { personId: -1, personLabel: "New Player" };
+    const built = build((d) => {
+      d.members.push(member({ key: "member-new-1", id: null, rev: 1, instruments: [], ...made }), member({ key: "member-new-2", id: null, rev: 1, instruments: [], ...made }));
+    });
+    expect(built.edits.filter((e) => e.type === "Person")).toEqual([{ op: "create", type: "Person", ref: "new-person-1", fields: { name: "New Player" } }]);
+    expect(built.edits[0].type).toBe("Person");
+    expect(built.edits.filter((e) => e.type === "LineupEntry").map((e) => e.fields?.personId)).toEqual([{ ref: "new-person-1" }, { ref: "new-person-1" }]);
+  });
+
+  describe("the review of a change to the members", () => {
+    const shows = [
+      { id: 1, dateYear: 1976, dateMonth: null, dateDay: null },
+      { id: 2, dateYear: 1978, dateMonth: null, dateDay: null },
+    ];
+    const check = { shows, hunterId: null };
+    const run = (change: (draft: BandDraft) => void, input = check) => {
+      const base = baseDraft();
+      base.members[0].date = { ...NO_DATE, year: "1976", endYear: "1978" };
+      const draft = structuredClone(base);
+      change(draft);
+      return buildBandEdits(3, 4, base, draft, input);
+    };
+
+    it("says how many shows a date change gives another lineup", () => {
+      const built = run((d) => (d.members[0].date.year = "1977"));
+      expect(built.notes).toEqual(["This change gives 1 show of the band another lineup: the lineup of a show starts from the band's members."]);
+    });
+    it("says nothing for a change that touches no show, or when the review has no shows to count on", () => {
+      expect(run((d) => (d.members[0].certainty = "PROBABLE")).notes).toBeUndefined();
+      expect(run((d) => (d.members[0].date.year = "1977"), { shows: [], hunterId: null }).notes).toBeUndefined();
+    });
+    it("counts a removed member's shows", () => {
+      expect(run((d) => (d.members[0].removed = true)).notes?.[0]).toContain("2 shows");
+    });
   });
 
   it("refuses a member with no person and a date that is not a date", () => {

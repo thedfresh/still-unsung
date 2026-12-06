@@ -1,15 +1,25 @@
 import type { Edit } from "@/lib/shows/edit-edits";
-import { panelEdits, panelValues } from "@/lib/records/panel-edits";
+import { citationEdits, panelEdits, panelValues } from "@/lib/records/panel-edits";
 import { changedFields, dateParts, orNull, type BuiltEdits } from "@/lib/records/edit-values";
-import { entryCreateEdits, entryDeleteEdits, entryUpdateEdits } from "@/lib/records/lineup-entry-edits";
+import { entryCreateEdits, entryUpdateEdits } from "@/lib/records/lineup-entry-edits";
+import { newPeopleOf, newPersonEdit, newPersonRef, personValue } from "@/lib/people/new-person";
+import { showsTouched, type BandContext, type BandShowFact, type MemberFact } from "@/lib/membership/band-checks";
+import { lineupChangeWords } from "@/lib/data/wording/bands";
 import type { BandDraft, MemberRow } from "./edit-types";
 
 /**
  * The edits that turn the stored band (`base`) into the form's draft: one `update` of the band,
  * and a create, update or delete for each member (a lineup entry at band level) with its
- * instruments. The edits have the shape of the shared save (docs/CONVENTIONS.md, section 12).
- * Pure: no database, no React.
+ * instruments and its own citations. A person made in a member row is created first, in the same
+ * save. The review says how many shows a change of members touches. The edits have the shape of
+ * the shared save (docs/CONVENTIONS.md, section 12). Pure: no database, no React.
  */
+
+/** What the review counts on: the band's shows and Robert Hunter's ID. */
+export interface BandCheckInput {
+  shows: readonly BandShowFact[];
+  hunterId: number | null;
+}
 
 function bandValues(draft: BandDraft, problems: string[]): Record<string, unknown> {
   const { fields } = draft;
@@ -23,10 +33,10 @@ function memberValues(bandId: number, row: MemberRow, index: number, problems: s
     problems.push("Every member needs a person.");
     return null;
   }
-  return { bandId, personId: row.personId, ...dateParts(row.date, problems, `Dates of member ${index + 1}`), certainty: row.certainty, sings: row.sings };
+  return { bandId, personId: personValue(row.personId), ...dateParts(row.date, problems, `Dates of member ${index + 1}`), certainty: row.certainty, sings: row.sings };
 }
 
-/** A removed member goes with its instruments; a new member and its instruments save together. */
+/** A removed member goes with all that hangs from it (instruments, citations, notes, outside IDs, links), in one delete; a new member and its instruments save together. */
 function memberEdits(bandId: number, base: BandDraft, draft: BandDraft, problems: string[]): Edit[] {
   const baseOf = new Map(base.members.map((row) => [row.key, row]));
   const edits: Edit[] = [];
@@ -38,20 +48,48 @@ function memberEdits(bandId: number, base: BandDraft, draft: BandDraft, problems
       if (!fields) return;
       edits.push(...entryCreateEdits(row.key, fields, row.instruments));
     } else if (old && row.removed) {
-      edits.push(...entryDeleteEdits(row.id, old.rev, old.instruments));
+      edits.push({ op: "delete", type: "LineupEntry", id: row.id, rev: old.rev, withParts: true });
     } else if (old) {
       const fields = changedFields(memberValues(bandId, row, index, problems) ?? {}, memberValues(bandId, old, index, []) ?? {});
-      edits.push(...entryUpdateEdits(row.id, old.rev, fields, old.instruments, row.instruments));
+      edits.push(...entryUpdateEdits(row.id, old.rev, fields, old.instruments, row.instruments), ...citationEdits(row.id, old, row, problems));
     }
   });
   return edits;
 }
 
-/** Every edit of one save. */
-export function buildBandEdits(bandId: number, rev: number, base: BandDraft, draft: BandDraft): BuiltEdits {
+/** A person made in a member row is created first, once for each name, when a row uses them. */
+function newPersonEdits(draft: BandDraft, memberEditList: Edit[]): Edit[] {
+  const refs = new Set(memberEditList.flatMap((edit) => ((edit.fields?.personId as { ref?: string } | undefined)?.ref ?? [])));
+  return newPeopleOf(draft.members.filter((row) => !row.removed).map((row) => ({ id: row.personId, label: row.personLabel })))
+    .filter((person) => refs.has(newPersonRef(person.id)))
+    .map(newPersonEdit);
+}
+
+/** The members as the facts the membership rules read: the kept rows, with their dates. */
+export function memberFacts(rows: readonly MemberRow[]): MemberFact[] {
+  return rows
+    .filter((row) => !row.removed && row.personId !== null)
+    .map((row) => {
+      const { dateYear, dateMonth, dateDay, dateEndYear, dateEndMonth, dateEndDay } = dateParts(row.date, [], "");
+      return { personId: row.personId as number, dateYear, dateMonth, dateDay, dateEndYear, dateEndMonth, dateEndDay };
+    });
+}
+
+/** The review line for the shows a change touches, or none. */
+function touchedNotes(base: BandDraft, draft: BandDraft, check: BandCheckInput | undefined): string[] {
+  if (!check || check.shows.length === 0) return [];
+  const context = (d: BandDraft): BandContext => ({ isHunterBand: d.fields.isHunterBand, hunterId: check.hunterId });
+  const touched = showsTouched(check.shows, memberFacts(base.members), memberFacts(draft.members), context(base), context(draft));
+  return touched > 0 ? [lineupChangeWords(touched)] : [];
+}
+
+/** Every edit of one save. `check` is what the review counts on; with none, the review has no count. */
+export function buildBandEdits(bandId: number, rev: number, base: BandDraft, draft: BandDraft, check?: BandCheckInput): BuiltEdits {
   const problems: string[] = [];
   const fields = changedFields(bandValues(draft, problems), bandValues(base, []));
   const band: Edit[] = Object.keys(fields).length === 0 ? [] : [{ op: "update", type: "Band", id: bandId, rev, fields }];
-  const edits = [...band, ...memberEdits(bandId, base, draft, problems), ...panelEdits(bandId, base, draft, problems)];
-  return { edits, problems: [...new Set(problems)] };
+  const members = memberEdits(bandId, base, draft, problems);
+  const edits = [...newPersonEdits(draft, members), ...band, ...members, ...panelEdits(bandId, base, draft, problems)];
+  const notes = touchedNotes(base, draft, check);
+  return { edits, problems: [...new Set(problems)], ...(notes.length === 0 ? {} : { notes }) };
 }
