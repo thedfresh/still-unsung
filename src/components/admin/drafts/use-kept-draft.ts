@@ -11,8 +11,12 @@ const KEEP_DELAY = 400;
 export const DRAFT_NOT_KEPT = "Your draft could not be kept on the server. Keep this page open. The editor tries again at your next edit.";
 
 export interface KeptDraft {
-  /** Keep the latest state now, before a save, so the save's clear comes after it. */
-  flush: () => void;
+  /**
+   * Keep the latest state now, before a save, so the save's clear comes after it. The promise
+   * settles when the server answered, with true when the server holds the state: a page that leaves for another editor of the same draft
+   * waits for it (HSA-373).
+   */
+  flush: () => Promise<boolean>;
   /** Clear the kept draft now. */
   discard: () => void;
   /** The server now holds this body (a save kept the remainder). Null when it holds no draft. */
@@ -38,28 +42,36 @@ export function useKeptDraft(ref: DraftRef, body: unknown, empty: boolean, kept:
   // The text of the keep that is on its way, so the same text is not sent twice.
   const sending = useRef<string | null | undefined>(undefined);
   const latest = useRef(0);
+  // The keep on its way, settled once the server answers; a settled one when none is.
+  const inflight = useRef<Promise<boolean>>(Promise.resolve(true));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const next = useRef<() => void>(() => {});
+  const next = useRef<() => Promise<boolean>>(() => inflight.current);
   const [problem, setProblem] = useState<string | null>(null);
   const { kind, key } = ref;
   // What the server will hold once the keep on its way lands; what it holds now when none is.
   const target = () => (sending.current !== undefined ? sending.current : held.current);
 
   const write = useCallback(
-    (text: string | null, value: unknown) => {
-      if (text === target()) return;
+    (text: string | null, value: unknown): Promise<boolean> => {
+      if (text === target()) {
+        // With a keep on its way, wait for it. With none, the server holds the body: `inflight`
+        // may still hold an old failure, so answer true.
+        return sending.current !== undefined ? inflight.current : Promise.resolve(true);
+      }
       sending.current = text;
       const turn = ++latest.current;
       const sent = text === null ? discardDraftAction({ ref: { kind, key } }) : saveDraftAction({ ref: { kind, key }, body: value });
-      void sent
+      inflight.current = sent
         .then((result) => result.ok)
         .catch(() => false)
         .then((ok) => {
-          if (turn !== latest.current) return;
+          if (turn !== latest.current) return ok;
           sending.current = undefined;
           if (ok) held.current = text;
           setProblem(ok ? null : DRAFT_NOT_KEPT);
+          return ok;
         });
+      return inflight.current;
     },
     [kind, key],
   );
@@ -82,12 +94,12 @@ export function useKeptDraft(ref: DraftRef, body: unknown, empty: boolean, kept:
     flush: () => {
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
-      next.current();
+      return next.current();
     },
     discard: () => {
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
-      write(null, null);
+      void write(null, null);
     },
     held: (value) => {
       latest.current += 1;

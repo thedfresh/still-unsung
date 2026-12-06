@@ -19,7 +19,8 @@ import { addBasis, addVersion, draftOfLyrics, patchVersion, setDisplay } from "@
 import { lyricsChanges, lyricsEdits } from "@/lib/lyrics/draft-changes";
 import { LABELS_CHANGE_KEY } from "@/lib/lyrics/draft-place-changes";
 import { draftRelabels, passageDeleteRefusal, patchPassage, rowsOfPassage } from "@/lib/lyrics/draft-places";
-import { patchVariant, removeVariant, variantDeleteRefusal } from "@/lib/lyrics/draft-variants";
+import { declareVariant, patchVariant, removeVariant, variantDeleteRefusal } from "@/lib/lyrics/draft-variants";
+import { draftVariantsOf, joinedChanges, withLyricsPart } from "@/lib/drafts/joined";
 import { buildActionEdits } from "@/lib/data/compound/actions";
 import { addExternalId, addMention, addNote, attachNote, patchExternalId, patchMention, patchNote, removeExternalId, removeMention, removeNote } from "@/lib/records/record-panel";
 import { addRecording, patchRecording, removeRecording } from "@/lib/shows/draft-recordings";
@@ -1127,5 +1128,51 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     await bothRefuse([{ op: "create", type: "Rendition", fields: { segmentId, description: "  " } }], blank, "has no description. Say in a few words what changed.");
     expect(await db.rendition.count()).toBe(1);
     expect(await db.segmentVariant.count()).toBe(1);
+  });
+
+  it("a variant declared from a row and ticked on it saves the same records through the joined draft and through one agent call with refs (HSA-373)", async () => {
+    const work = await lyricWork("Test Song");
+    const setId = await addSet(await addShow({ slug: "1981-03-14", year: 1981, month: 3, day: 14 }), await setTypeId());
+    const [byEditor, byAgent] = [await addSegment(setId, "m", { workId: work.id }), await addSegment(setId, "n", { workId: work.id })];
+    await db.segment.updateMany({ where: { id: { in: [byEditor, byAgent] } }, data: { wordsVersionId: work.book } });
+    const showId = (await db.set.findUniqueOrThrow({ where: { id: setId } })).showId;
+    const adminRow = await addUser({ email: "admin@example.test", role: "ADMIN" });
+    const admin: CurrentUser = { id: adminRow.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
+
+    // The editor: the lyric page, opened from the first row, declares the variant in the show's draft; the row ticks it.
+    const data = (await getShowEditData(showId))!;
+    const lyrics = (await getLyricsEditData(work.id))!;
+    const base = draftOfData(data);
+    const made = declareVariant(draftOfLyrics(lyrics), `ver-${work.book}`);
+    const part = { title: lyrics.title, base: draftOfLyrics(lyrics), work: patchVariant(made.doc, made.key, { name: "Test change", description: "sings line one another way" }), evidenceKinds: lyrics.evidenceKinds };
+    const declared = withLyricsPart(base, work.id, part);
+    const [variant] = draftVariantsOf(declared, work.id, work.book);
+    const ticked = tickVariant(declared, `seg-${byEditor}`, { id: 0, label: variant.label }, true, variant.ref);
+    const changes = joinedChanges(ticked, buildChanges(base, ticked, data.setTypes), data.referenceKinds);
+    const editorEdits = changes.flatMap((c) => c.edits);
+    expect(editorEdits).toEqual([
+      { op: "create", type: "Variant", ref: "lyrics" + work.id + ":var-new1", fields: { versionId: work.book, name: "Test change", description: "sings line one another way" } },
+      { op: "create", type: "SegmentVariant", ref: "tick-new1", fields: { segmentId: byEditor, variantId: { ref: "lyrics" + work.id + ":var-new1" } } },
+    ]);
+    const saved = await saveAdminChanges({ edits: editorEdits, evidence }, async () => admin);
+    expect(saved.status).toBe("saved");
+
+    // The agent: the same in one preview_changes, the tick naming the new variant by its ref.
+    await apply([
+      { op: "create", type: "Variant", ref: "change", fields: { versionId: work.book, name: "Test change", description: "sings line one another way" } },
+      { op: "create", type: "SegmentVariant", fields: { segmentId: byAgent, variantId: { ref: "change" } } },
+    ]);
+
+    // The same records: two variants alike, each ticked by its row; both editors read them with no change.
+    const variants = await db.variant.findMany({ where: { versionId: work.book }, orderBy: { id: "asc" }, select: { id: true, name: true, description: true } });
+    expect(variants.map(({ name, description }) => ({ name, description }))).toEqual([
+      { name: "Test change", description: "sings line one another way" },
+      { name: "Test change", description: "sings line one another way" },
+    ]);
+    const again = (await getShowEditData(showId))!;
+    expect(again.sets[0].segments.map((row) => row.variantTicks.map((t) => t.variant.id))).toEqual([[variants[0].id], [variants[1].id]]);
+    const fresh = draftOfData(again);
+    expect(joinedChanges(fresh, buildChanges(fresh, fresh, again.setTypes), again.referenceKinds)).toEqual([]);
+    expect((await getLyricsEditData(work.id))!.variants.map((v) => v.usedAt.length)).toEqual([1, 1]);
   });
 });

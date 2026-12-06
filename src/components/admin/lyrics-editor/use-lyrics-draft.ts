@@ -35,9 +35,23 @@ export interface LyricsDraft {
   /** Apply the preview shown, as one change. */
   save: () => void;
   discard: () => void;
-  /** Keep the draft on the server now: before the page leaves for an undo. */
-  keep: () => void;
+  /** Keep the draft on the server now: before the page leaves for an undo, or for the show (HSA-373). Settles when the server answered. */
+  keep: () => Promise<boolean>;
   busy: boolean;
+  /** What Review and save lists and saves: the page's changes, or, opened from a show, the show draft's changes too (HSA-373). */
+  reviewChanges: Change[];
+  /** Set when the page was opened from a show row: the show's draft holds this page's draft (HSA-373). */
+  joined: JoinedView | null;
+}
+
+/** What the page shows when it was opened from a show row (HSA-373). */
+export interface JoinedView {
+  /** "1981-03-14 · Test Hall · set 1, row 2", and the show editor with that row open. */
+  back: { text: string; href: string };
+  /** A draft of this work from the lyric page on its own, which the show's draft does not hold; null when none. */
+  standalone: { count: number; carry: () => void; discard: () => void } | null;
+  /** One plain message when a step on the page alone's draft failed; null otherwise. */
+  standaloneProblem: string | null;
 }
 
 /**
@@ -100,5 +114,7 @@ export function useLyricsDraft(data: LyricsEditData, kept: unknown): LyricsDraft
     },
     keep: record.flush,
     busy: review.pending,
+    reviewChanges: changes,
+    joined: null,
   };
 }

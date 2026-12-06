@@ -36,7 +36,7 @@ export interface RecordDraft<D> {
   /** True when the stored record is newer than the draft. A save then shows both versions. */
   stale: boolean;
   /** Keep the draft now, before a save. */
-  flush: () => void;
+  flush: () => Promise<boolean>;
   /** One plain message while the server could not keep the draft; null otherwise. */
   problem: string | null;
   /** Drop the draft and start again from the stored record. */

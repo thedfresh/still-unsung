@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { compareShows, SHOW_ORDER_SELECT, type ShowOrderKey } from "../order/show-order.ts";
 import { shortDate } from "../wording/dates.ts";
+import { rowPlaceWording } from "../wording/joined.ts";
 
 /**
  * HSA-367: a setlist row (a segment) named for a refusal, so the reader finds it in the show
@@ -25,7 +26,7 @@ export type RowLineKind = "song" | "place";
 
 /** One row in words: the show date, the band, then the song or the set and row. */
 export function rowLine(facts: RowFacts, kind: RowLineKind): string {
-  const last = kind === "song" ? (facts.song ?? "[spoken]") : `set ${facts.setPosition}, row ${facts.row}`;
+  const last = kind === "song" ? (facts.song ?? "[spoken]") : rowPlaceWording(facts.setPosition, facts.row);
   return [shortDate(facts.show), facts.band, last].filter((part) => part !== null).join(" · ");
 }
 

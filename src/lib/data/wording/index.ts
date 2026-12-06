@@ -15,3 +15,4 @@ export * from "./lists";
 export * from "./show-page";
 export * from "./evidence";
 export * from "./promote";
+export * from "./joined";

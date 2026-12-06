@@ -1,6 +1,8 @@
 "use client";
 
+import { CARRY_STANDALONE, DISCARD_STANDALONE, discardDraftWording, draftLabelWording, standaloneNoticeWording } from "@/lib/data/wording/joined";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { KeptDraftLink } from "@/components/admin/drafts/kept-draft-link";
 import { ServerReviewPanel } from "@/components/admin/drafts/server-review-panel";
 import { EvidencePicker } from "@/components/admin/evidence-picker";
 import { SaveProblems } from "@/components/admin/save-problems";
@@ -13,6 +15,7 @@ import type { LyricsDoc, LyricsEditData } from "@/lib/lyrics/draft";
 import { declareVariant, variantVersionChoices } from "@/lib/lyrics/draft-variants";
 import { LyricsRail } from "./lyrics-rail";
 import { PassageList } from "./passage-list";
+import { useJoinedLyricsDraft, type JoinedOpen } from "./use-joined-lyrics-draft";
 import { useLyricsDraft, type LyricsDraft } from "./use-lyrics-draft";
 import { VersionBand } from "./version-band";
 import { VersionList } from "./version-list";
@@ -59,7 +62,7 @@ function ChangeList({ changes }: { changes: Change[] }) {
               {line.field}: {line.before ?? "none"} → {line.after ?? "none"}
             </span>
           ))}
-          {change.key === DISPLAY_CHANGE_KEY ? <span className="text-small">{ROWS_KEEP_THEIR_VERSION}</span> : null}
+          {change.key === DISPLAY_CHANGE_KEY || change.key.endsWith(`:${DISPLAY_CHANGE_KEY}`) ? <span className="text-small">{ROWS_KEEP_THEIR_VERSION}</span> : null}
           {change.error ? <span className="text-small font-semibold text-danger">{change.error}</span> : null}
         </li>
       ))}
@@ -67,30 +70,75 @@ function ChangeList({ changes }: { changes: Change[] }) {
   );
 }
 
+/** Where the page is: the breadcrumb, or, opened from a show row, the way back to that row (HSA-373). */
+function Whereabouts({ data, draft }: { data: LyricsEditData; draft: LyricsDraft }) {
+  if (draft.joined) {
+    return (
+      <nav aria-label="Back to the show" className="text-small">
+        {/* The show's draft is kept first, so the show editor opens it with this page's changes. */}
+        <KeptDraftLink href={draft.joined.back.href} keep={draft.keep} disabled={draft.busy} className="font-semibold underline">
+          <span aria-hidden="true">← </span>
+          {draft.joined.back.text}
+        </KeptDraftLink>
+      </nav>
+    );
+  }
+  return (
+    <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-small">
+      <TextLink href="/admin/works">Works</TextLink>
+      <span aria-hidden="true">›</span>
+      <TextLink href={`/admin/works/${data.workId}`}>{data.title}</TextLink>
+      <span aria-hidden="true">›</span>
+      <span className="font-semibold">Lyrics</span>
+    </nav>
+  );
+}
+
 /** The bar at the top: where the page is, the draft's state, Discard and Review and save. */
 function TopBar({ data, draft, onReview }: { data: LyricsEditData; draft: LyricsDraft; onReview: () => void }) {
-  const count = draft.changes.length;
+  // Opened from a show, the draft is the show's: the count and the save take the show's changes too.
+  const count = draft.reviewChanges.length;
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line pb-2">
-      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-small">
-        <TextLink href="/admin/works">Works</TextLink>
-        <span aria-hidden="true">›</span>
-        <TextLink href={`/admin/works/${data.workId}`}>{data.title}</TextLink>
-        <span aria-hidden="true">›</span>
-        <span className="font-semibold">Lyrics</span>
-      </nav>
+      <Whereabouts data={data} draft={draft} />
       <span role="status" className={`ml-auto text-small ${count > 0 ? "font-semibold" : "text-muted"}`}>
-        {count > 0 ? `Draft · ${changesWords(count)} not saved` : "No unsaved changes"}
+        {count > 0 ? `${draftLabelWording(!!draft.joined)} · ${changesWords(count)} not saved` : "No unsaved changes"}
       </span>
-      {count > 0 ? (
+      {draft.changes.length > 0 ? (
         <button type="button" disabled={draft.busy} className={BUTTON_CLASS.secondary} onClick={draft.discard}>
-          Discard the draft
+          {discardDraftWording(!!draft.joined)}
         </button>
       ) : null}
       <button type="button" disabled={draft.busy} className={BUTTON_CLASS.primary} onClick={onReview}>
         Review and save ({count})
       </button>
     </div>
+  );
+}
+
+/** Opened from a show: a draft of the page on its own is never lost silently. Carry it into the show's draft, or discard it (HSA-373). */
+function StandaloneDraft({ draft }: { draft: LyricsDraft }) {
+  const found = draft.joined?.standalone;
+  if (!draft.joined || (!found && !draft.joined.standaloneProblem)) return null;
+  return (
+    <Message tone={draft.joined.standaloneProblem ? "error" : "info"}>
+      {found ? (
+        <>
+          <p>
+            {standaloneNoticeWording(changesWords(found.count), draft.changes.length > 0)}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" disabled={draft.busy} className={BUTTON_CLASS.secondary} onClick={found.carry}>
+              {CARRY_STANDALONE}
+            </button>
+            <button type="button" disabled={draft.busy} className={BUTTON_CLASS.secondary} onClick={found.discard}>
+              {DISCARD_STANDALONE}
+            </button>
+          </div>
+        </>
+      ) : null}
+      {draft.joined.standaloneProblem ? <p>{draft.joined.standaloneProblem}</p> : null}
+    </Message>
   );
 }
 
@@ -109,9 +157,9 @@ function ReviewDrawer({ draft, recent, onBack }: { draft: LyricsDraft; recent: R
       ) : null}
       <SaveProblems messages={review.messages} conflicts={review.conflicts} />
       {review.readout || review.pending ? (
-        <ServerReviewPanel review={review} saveLabel={`Save ${changesWords(draft.changes.length)}`} onSave={draft.save} onBack={onBack}>
-          <h3 className="font-semibold">Your changes</h3>
-          <ChangeList changes={draft.changes} />
+        <ServerReviewPanel review={review} saveLabel={`Save ${changesWords(draft.reviewChanges.length)}`} onSave={draft.save} onBack={onBack}>
+          <h3 className="font-semibold">{draft.joined ? "Your changes: the show's and this work's" : "Your changes"}</h3>
+          <ChangeList changes={draft.reviewChanges} />
         </ServerReviewPanel>
       ) : (
         <div className="flex flex-wrap gap-2">
@@ -133,8 +181,21 @@ function ReviewDrawer({ draft, recent, onBack }: { draft: LyricsDraft; recent: R
  * right; narrower screens stack them. One draft, kept on the server; nothing saves on its own.
  * Review and save shows the server's preview, and Save applies it as one change.
  */
-export function LyricsEditor({ data, recent, kept, declare = null }: { data: LyricsEditData; recent: RecentEvidence[]; kept: unknown; declare?: DeclareAsk | null }) {
-  const draft = useLyricsDraft(data, kept);
+export function LyricsEditor({ data, recent, kept, declare = null, joined = null }: { data: LyricsEditData; recent: RecentEvidence[]; kept: unknown; declare?: DeclareAsk | null; joined?: JoinedOpen | null }) {
+  return joined ? <JoinedLyricsEditor data={data} recent={recent} declare={declare} joined={joined} /> : <OwnLyricsEditor data={data} recent={recent} kept={kept} declare={declare} />;
+}
+
+/** The page on its own: its draft is kind `lyrics`, keyed by the work. */
+function OwnLyricsEditor({ data, recent, kept, declare }: { data: LyricsEditData; recent: RecentEvidence[]; kept: unknown; declare: DeclareAsk | null }) {
+  return <LyricsPage data={data} recent={recent} declare={declare} draft={useLyricsDraft(data, kept)} />;
+}
+
+/** The page opened from a show row (HSA-373): its draft is part of the show's draft. */
+function JoinedLyricsEditor({ data, recent, declare, joined }: { data: LyricsEditData; recent: RecentEvidence[]; declare: DeclareAsk | null; joined: JoinedOpen }) {
+  return <LyricsPage data={data} recent={recent} declare={declare} draft={useJoinedLyricsDraft(data, joined)} />;
+}
+
+function LyricsPage({ data, recent, declare, draft }: { data: LyricsEditData; recent: RecentEvidence[]; declare: DeclareAsk | null; draft: LyricsDraft }) {
   // `?declare=1` (HSA-371): the version it declares on, and the key the new variant gets, are known before the first render.
   const [declaring] = useState(() => (declare ? declareTarget(draft.doc, declare) : null));
   const [openKey, setOpenKey] = useState<string | null>(() => declaring?.versionKey ?? draft.doc.displayKey ?? draft.doc.versions[0]?.key ?? null);
@@ -162,6 +223,7 @@ export function LyricsEditor({ data, recent, kept, declare = null }: { data: Lyr
         }}
       />
       {draft.keepProblem ? <Message tone="error">{draft.keepProblem}</Message> : null}
+      <StandaloneDraft draft={draft} />
       {draft.restored ? (
         <Message tone="info">
           <p>A draft from an earlier visit is open. Nothing is saved until you save it.</p>
@@ -185,7 +247,7 @@ export function LyricsEditor({ data, recent, kept, declare = null }: { data: Lyr
           )}
         </div>
         <div className="min-w-0" data-column="rail">
-          <LyricsRail data={data} doc={draft.doc} version={opened} onOpenVariant={setOpenVariant} leave={draft.keep} unsaved={draft.changes.length > 0} />
+          <LyricsRail data={data} doc={draft.doc} version={opened} onOpenVariant={setOpenVariant} leave={draft.keep} unsaved={draft.reviewChanges.length > 0} />
         </div>
       </fieldset>
     </div>
