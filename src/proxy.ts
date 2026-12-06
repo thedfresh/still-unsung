@@ -4,7 +4,6 @@ import { changesetExists } from "@/lib/data/changes/pending";
 import { resolve } from "@/lib/data/addresses";
 import { entityExists } from "@/lib/data/entity-lists";
 import { showExists } from "@/lib/data/shows/review";
-import { sourceExists } from "@/lib/data/sources/edit";
 import { findCurrentUser } from "@/lib/data/users";
 import { parseId } from "@/lib/ids";
 import { entityKindOf } from "@/lib/entity-lists";
@@ -155,11 +154,6 @@ export async function proxy(request: NextRequest) {
   if (catalogue) {
     const recordId = parseId(parts[3]);
     if (recordId !== null && (await entityExists(catalogue, recordId))) return NextResponse.next();
-    return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
-  }
-  if (parts[2] === "sources") {
-    const sourceId = parseId(parts[3]);
-    if (sourceId !== null && (await sourceExists(sourceId))) return NextResponse.next();
     return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
   }
   const pending = parts[2] === "changes";

@@ -14,6 +14,7 @@
  * - A person's key (data-model item 152) is made the same way, from the name, when an editor makes
  *   the person: `Gus Smith` gives `gus-smith`; if it is taken, the first free number is added
  *   (`gus-smith-2`). `keyFor` is that rule. It is not a slug: the person editor may change it later.
+ *   A source made with no key gets one from its title by the same rule (HSA-401).
  */
 
 /** The record types whose slug follows its rule. A guide page keeps its fixed slug (`/about`). */
@@ -126,14 +127,24 @@ export function planTies(base: string, shows: TieShow[]): Map<number, string> {
 }
 
 /**
- * The key of a new person (item 152): the name as a slug, made free with the first free number.
- * `isTaken` says whether a key belongs to another person. The save calls it for a person made
- * with no key, so the lineup, credits and bill editors all follow one rule.
+ * The types whose key the save makes from another field when a create sends none (item 152): a
+ * person from its name, and a source from its title (HSA-401).
+ */
+export const KEY_MADE_FROM: Readonly<Record<string, string>> = { Person: "name", Source: "title" };
+
+/** True for the key field of a type whose key the save makes: a create may leave it out. */
+export const keyMadeBySave = (type: string, field: string): boolean => Object.hasOwn(KEY_MADE_FROM, type) && field === "key";
+
+/**
+ * The key of a new person or source (item 152): the name as a slug, made free with the first free
+ * number. `isTaken` says whether a key belongs to another record of the type. The save calls it
+ * for a record made with no key, so the lineup, credits and bill editors and the admin's "New …"
+ * buttons all follow one rule.
  */
 export async function keyFor(name: string, isTaken: (key: string) => boolean | Promise<boolean>): Promise<string> {
   // The same base and numbering as a person's slug, so the two rules cannot drift apart.
   const key = await slugFor({ kind: "Person", name }, isTaken);
-  if (key === null) throw new Error("A new person needs a name.");
+  if (key === null) throw new Error("A new record needs a name to make its key.");
   return key;
 }
 

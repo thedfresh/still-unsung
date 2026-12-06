@@ -8,6 +8,8 @@ export interface AdminNavItem {
   /** One plain sentence for the admin home. */
   purpose: string;
   group: "Records" | "Review" | "Settings";
+  /** False keeps the page off the header bar, which must stay on one line at desktop width (HSA-349, HSA-361). The admin home still lists it. */
+  inBar?: boolean;
 }
 
 export const ADMIN_NAV: readonly AdminNavItem[] = [
@@ -16,6 +18,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: "/admin/people", label: "People", purpose: "Musicians, authors and contributors.", group: "Records" },
   { href: "/admin/bands", label: "Bands", purpose: "The bands that played the shows.", group: "Records" },
   { href: "/admin/places", label: "Places", purpose: "Venues and other places, with their names.", group: "Records" },
+  { href: "/admin/sources", label: "Sources", purpose: "Books, albums, recordings and other sources that records cite.", group: "Records", inBar: false },
   { href: "/admin/lists", label: "Lists", purpose: "Short lists that other records pick from: set types, instruments and more.", group: "Records" },
   { href: "/admin/changes", label: "Changes", purpose: "The log of every saved change, newest first.", group: "Review" },
   { href: "/admin/changes/pending", label: "Open previews", purpose: "Changes an agent proposed and nobody applied yet.", group: "Review" },
