@@ -98,4 +98,15 @@ test.describe("one draft for a show and the lyric page opened from its row (HSA-
     await page.getByRole("navigation", { name: "Back to the show" }).getByRole("link").click();
     await expect(page.getByRole("region", { name: `Variants used on ${seeded.row}` }).getByRole("checkbox", { name: "Test change" })).toBeVisible();
   });
+
+  test("the links between the row and the lyric page open in the same tab only, even with a modifier or middle click", async ({ page, context }) => {
+    const seeded = await seedSong();
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    await page.getByRole("button", { name: `Details of ${seeded.row}` }).click();
+    const link = page.getByRole("link", { name: `Lyrics of ${seeded.title}` });
+    await link.click({ modifiers: ["Control"] });
+    await link.click({ button: "middle" });
+    await expect(page).toHaveURL(new RegExp(`/admin/works/${seeded.work}/lyrics\\?show=`));
+    expect(context.pages()).toHaveLength(1);
+  });
 });

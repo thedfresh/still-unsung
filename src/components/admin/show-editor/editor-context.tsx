@@ -47,7 +47,7 @@ export interface EditorApi {
   /** The passages of the rows' works as stored, a motif too: the labels a new passage must not take (HSA-372). */
   workPassageRows: Array<{ id: number; workId: number; label: string }>;
   /** Keep the draft on the server now, before the editor leaves the page. Settles when the server answered. */
-  leave: () => Promise<void>;
+  leave: () => Promise<boolean>;
   /** True while the draft has unsaved changes: an undo from the History tab waits until they are saved or discarded. */
   unsaved: boolean;
   /** True while a save runs: disable every control that changes the draft. */

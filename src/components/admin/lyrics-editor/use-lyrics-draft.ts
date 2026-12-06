@@ -36,7 +36,7 @@ export interface LyricsDraft {
   save: () => void;
   discard: () => void;
   /** Keep the draft on the server now: before the page leaves for an undo, or for the show (HSA-373). Settles when the server answered. */
-  keep: () => Promise<void>;
+  keep: () => Promise<boolean>;
   busy: boolean;
   /** What Review and save lists and saves: the page's changes, or, opened from a show, the show draft's changes too (HSA-373). */
   reviewChanges: Change[];
