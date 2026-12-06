@@ -20,6 +20,7 @@ const RENDITION_FIELDS = {
 export const SEGMENT_SELECT = {
   id: true,
   rev: true,
+  legacyId: true,
   setId: true,
   sortKey: true,
   delivery: true,
@@ -70,6 +71,7 @@ type Versioned = { id: number; name: string; displayName: string | null } | null
 export type SegmentRow = {
   id: number;
   rev: number;
+  legacyId: string | null;
   sortKey: string;
   delivery: string | null;
   extent: string;
@@ -202,6 +204,7 @@ export function orderSegments(rows: SegmentRow[], lineups: ReadonlyMap<number, E
   return list.map((row, index): EditSegment => ({
     id: row.id,
     rev: row.rev,
+    legacyId: row.legacyId,
     sortKey: row.sortKey,
     number: String(index + 1),
     workId: row.workId,

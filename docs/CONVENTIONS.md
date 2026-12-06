@@ -490,7 +490,7 @@ An agent writes content only through the app's MCP server at `POST /api/v1/mcp`
   Each hit has `matchedBy`. The result has `found`: `one`, `several` or `none`. For `several` and
   `none`, the result and the tool description tell the agent to stop and ask the user.
   (test: `tests/db/search-records.test.ts`) `get_record` on a show adds its sets and segments in
-  order (each with its own fields by column name; a segment's are written by `segmentValues`,
+  order (each with its own fields by column name; a segment's as stored, with `legacyId`,
   HSA-348), its bill, and the lineup entries (with their instruments), vocal entries and mentions of
   the show, each set and each segment, and each segment's `portion` (in order), `variants` (the
   ticks) and `renditions` (HSA-368). Each has its `id` and `rev`, with names next to the IDs.

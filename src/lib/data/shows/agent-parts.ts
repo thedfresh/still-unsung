@@ -1,7 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { draftOfSegment, segmentValues } from "@/lib/shows/edit-edits";
-import type { EditBillEntry, EditChoice, EditLineupEntry, EditPanel, EditVocal, SegmentLyricRecords } from "@/lib/shows/edit-types";
+import type { EditBillEntry, EditSegment, EditChoice, EditLineupEntry, EditPanel, EditVocal, SegmentLyricRecords } from "@/lib/shows/edit-types";
 import { getShowEditData } from "./edit";
 import { LYRIC_RECORDS_SELECT, lyricRecordsOf } from "./edit-segments";
 
@@ -61,7 +60,7 @@ export interface AgentSegmentParts extends SegmentLyricRecords {
   setId: number;
   sortKey: string;
   workTitle: string | null;
-  /** The segment's stored columns (`workId`, `extent`, `wordsVersionId`…), as the save writes them (`segmentValues`). */
+  /** The segment's stored columns (`workId`, `extent`, `wordsVersionId`…), as stored, not as the save would write them. */
   [column: string]: unknown;
   lineup: AgentLineupEntry[];
   vocals: AgentVocal[];
@@ -72,6 +71,7 @@ export interface AgentSegmentParts extends SegmentLyricRecords {
 export interface AgentSetParts {
   id: number;
   rev: number;
+  legacyId: string | null;
   showId: number;
   position: number;
   setTypeId: number;
@@ -130,6 +130,37 @@ function mentionsOf(panel: EditPanel | undefined, kinds: Map<number, string>): A
   );
 }
 
+/** A segment's stored columns by name, straight from the editor's read: no tidying, no talk reset. */
+function storedColumns(segment: EditSegment): Record<string, unknown> {
+  const d = segment.details;
+  return {
+    workId: segment.workId,
+    workCertainty: d.workCertainty,
+    wordsFromWorkId: d.wordsFrom?.id ?? null,
+    wordsFromCertainty: d.wordsFromCertainty,
+    tuneFromWorkId: d.tuneFrom?.id ?? null,
+    tuneFromCertainty: d.tuneFromCertainty,
+    wordsVersionId: d.wordsVersion?.id ?? null,
+    tuneVersionId: d.tuneVersion?.id ?? null,
+    delivery: segment.delivery,
+    deliveredById: d.deliveredBy?.id ?? null,
+    deliveredByCertainty: d.deliveredByCertainty,
+    playedCertainty: d.playedCertainty,
+    extent: segment.extent,
+    cutAtStart: segment.cutAtStart,
+    cutAtEnd: segment.cutAtEnd,
+    hasGaps: segment.hasGaps,
+    joinsNext: segment.joinsNext ? "RUNS_INTO" : "STOPS",
+    portionNote: segment.portionNote,
+    summary: segment.summary,
+    wordsAsHeard: d.wordsAsHeard,
+    transcribedById: d.transcribedBy?.id ?? null,
+    wordsPublic: d.wordsPublic,
+    pageText: segment.pageText === "" ? null : segment.pageText,
+    isPublic: segment.publicMark,
+  };
+}
+
 /** The parts of one show for the agent, or null when the show does not exist. */
 export async function showPartsForAgent(id: number, db: PrismaClient = getPrisma()): Promise<AgentShowParts | null> {
   const data = await getShowEditData(id, db);
@@ -147,6 +178,7 @@ export async function showPartsForAgent(id: number, db: PrismaClient = getPrisma
     sets: data.sets.map((set) => ({
       id: set.id,
       rev: set.rev,
+      legacyId: set.legacyId ?? null,
       showId: id,
       position: set.position,
       setTypeId: set.setTypeId,
@@ -157,9 +189,10 @@ export async function showPartsForAgent(id: number, db: PrismaClient = getPrisma
       lineup: lineupOf(set.lineup, instruments),
       mentions: mentionsOf(data.panels[`set-${set.id}`], kinds),
       segments: set.segments.map((segment) => ({
-        ...segmentValues(draftOfSegment(segment)),
+        ...storedColumns(segment),
         id: segment.id,
         rev: segment.rev,
+        legacyId: segment.legacyId ?? null,
         setId: set.id,
         sortKey: segment.sortKey,
         workTitle: segment.workTitle,

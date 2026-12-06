@@ -22,6 +22,7 @@ function buildSets(
   sets: Array<{
     id: number;
     rev: number;
+    legacyId: string | null;
     position: number;
     setTypeId: number;
     incompleteReasonId: number | null;
@@ -35,6 +36,7 @@ function buildSets(
   return sets.map((set) => ({
     id: set.id,
     rev: set.rev,
+    legacyId: set.legacyId,
     position: set.position,
     setTypeId: set.setTypeId,
     setTypeName: set.setType.displayName || set.setType.name,
@@ -168,7 +170,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
       ...JOIN,
       where: { showId: id },
       orderBy: [{ position: "asc" }, { id: "asc" }],
-      select: { id: true, rev: true, position: true, setTypeId: true, incompleteReasonId: true, band: { select: { id: true, name: true, isHunterBand: true } }, setType: { select: { name: true, displayName: true } }, entity: { select: PANEL_ENTITY_SELECT } },
+      select: { id: true, rev: true, legacyId: true, position: true, setTypeId: true, incompleteReasonId: true, band: { select: { id: true, name: true, isHunterBand: true } }, setType: { select: { name: true, displayName: true } }, entity: { select: PANEL_ENTITY_SELECT } },
     }),
     db.setType.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true, displayName: true } }),
     db.incompleteReason.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
