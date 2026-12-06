@@ -133,7 +133,7 @@ export async function previewChanges(actor: Actor, input: PreviewInput): Promise
   // A delete may ask for its parts or a merge: expand it first, so the plan holds the whole list.
   const sent = input.counted ?? (Array.isArray(input.edits) ? input.edits.length : 0);
   const plan = await expandEdits(db as unknown as Tx, input.edits, path);
-  const edits = parseEdits(plan, path);
+  const edits = parseEdits(plan, path, { built: input.counted !== undefined || plan !== input.edits });
   const evidence = parseEvidence(input.evidence);
   // A change to the import rules page is always private, whatever the caller passes.
   const isPublic = (await touchesRulesPage(db, edits)) ? false : (input.isPublic ?? defaultPublicMark(edits.map((e) => e.type)));

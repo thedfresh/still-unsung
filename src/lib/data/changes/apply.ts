@@ -106,7 +106,7 @@ async function applyClaimed(changeset: Claimed): Promise<ApplyResult> {
   const proposer = proposerOf(changeset);
   // The plan of an undo names the changeset to undo; any other plan is a list of edits.
   const undoOf = undoTargetOf(changeset.plan);
-  const edits = undoOf === null ? parseEdits(changeset.plan, writePathOf(proposer)) : [];
+  const edits = undoOf === null ? parseEdits(changeset.plan, writePathOf(proposer), { built: true }) : [];
   // A change to the import rules page is never public, even when the apply call says so.
   if (await touchesRulesPage(getPrisma(), edits)) {
     await getPrisma().changeset.update({ where: { id: changeset.id }, data: { isPublic: false } });

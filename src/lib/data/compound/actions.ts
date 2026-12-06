@@ -3,7 +3,7 @@ import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import type { Tx } from "@/lib/data/changes/rows";
 import type { RawEdit } from "@/lib/data/compound/delete";
-import { relabelEdits } from "@/lib/data/compound/lyrics";
+import { promoteVariants, promoteVariantsEdits, relabelEdits, type PromoteInput, type Promotion } from "@/lib/data/compound/lyrics";
 import { joinSetsEdits, moveSegmentEdits, splitSetEdits } from "@/lib/data/compound/moves";
 
 /**
@@ -12,6 +12,13 @@ import { joinSetsEdits, moveSegmentEdits, splitSetEdits } from "@/lib/data/compo
  * the list: only the admin merges (item 40).
  */
 const id = z.number().int().positive();
+/** A record ID as the key of an object ("12"). */
+const idKey = z.string().regex(/^[1-9]\d{0,9}$/, "Key each entry by a record ID.");
+/** What happens to one partial row of a promotion. */
+const rowChoice = z.union([
+  z.literal("leave"),
+  z.object({ move: z.literal(true), renditions: z.array(z.object({ passageId: id, description: z.string().max(2000) }).strict()).max(50) }).strict(),
+]);
 
 export const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("delete_with_parts"), type: z.string().min(1).max(60), id, rev: id.optional() }).strict(),
@@ -21,6 +28,21 @@ export const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("split_set"), setId: id, beforeSegmentId: id }).strict(),
   z.object({ action: z.literal("join_sets"), setId: id }).strict(),
   z.object({ action: z.literal("relabel_passages"), workId: id }).strict(),
+  z
+    .object({
+      action: z.literal("promote_variants"),
+      variantIds: z.array(id).min(1).max(50),
+      version: z
+        .object({
+          name: z.string().max(300),
+          displayName: z.string().max(300).optional(),
+          recordings: z.array(z.object({ recordingId: id, place: z.string().max(500).optional() }).strict()).max(50).optional(),
+        })
+        .strict(),
+      words: z.record(idKey, z.string().max(10_000)).optional(),
+      choices: z.record(idKey, rowChoice).optional(),
+    })
+    .strict(),
 ]);
 
 export type CompoundAction = z.infer<typeof actionSchema>;
@@ -42,8 +64,17 @@ export async function buildAction(tx: Tx, action: CompoundAction): Promise<RawEd
       return joinSetsEdits(tx, action.setId);
     case "relabel_passages":
       return relabelEdits(tx, action.workId);
+    case "promote_variants":
+      return promoteVariantsEdits(tx, promoteInputOf(action));
   }
 }
+
+type PromoteAction = Extract<CompoundAction, { action: "promote_variants" }>;
+
+const promoteInputOf = (action: PromoteAction): PromoteInput => ({ variantIds: action.variantIds, version: action.version, words: action.words, choices: action.choices });
+
+/** A promotion's plan with its edits, for the MCP tool's readout. Reads outside any open transaction. */
+export const buildPromotion = (action: PromoteAction): Promise<Promotion> => promoteVariants(getPrisma() as unknown as Tx, promoteInputOf(action));
 
 /** Read the database for one action, outside any open transaction. */
 export const buildActionEdits = (action: CompoundAction): Promise<RawEdit[]> => buildAction(getPrisma() as unknown as Tx, action);

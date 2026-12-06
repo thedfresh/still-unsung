@@ -715,6 +715,15 @@ keeps where a version's words are taken from. These rows are the rules the page 
 | 4.5-q | The page reads its places and passages in a number of queries that does not grow with them. | `tests/db/lyrics-editor.test.ts` → "reads the page in a fixed number of queries, whatever the number of places and passages" | db |
 | 4.5-r | In the browser: places with their words, ×, Alt ↓, the entry ⋯ (insert, split), the passage panel with "Where it is used" and the greyed-out delete; no accessibility violations. | `tests/e2e/admin-lyrics-places.spec.ts` | e2e |
 
+### Promoting variants into a version (HSA-375)
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 4.5-s | The new version is filled from the old one with each promoted variant's words at its passage, based on it, from his performances, cited by recording; nothing touches the old version, its variants or the standard. | `src/lib/lyrics/promote.test.ts` → "fills the new version from the old one, …" | unit |
+| 4.5-t | A full row moves and loses the promoted ticks; a row that misses a tick, or ticks another variant, is partial and stays by default; "move" needs a rendition for each passage where he sang the old words, and loses the other ticks. | `src/lib/lyrics/promote.test.ts` → "moves a full row: …", "lists a row that misses a tick as partial, …", "lists a row with an extra tick as partial; …", "refuses a choice for a row that has none to make, …" | unit |
+| 4.5-u | A passage a variant leaves out gets no place; two variants that give one passage different words need a choice; the promoted variants stay on the old version. | `src/lib/lyrics/promote.test.ts` → "gives a passage a variant leaves out no place, …", "needs a choice when two variants …", "keeps the promoted variants on the old version, …" | unit |
+| 4.5-v | Through the agent: the rows are repointed, ticks removed or kept, renditions made, the standard unchanged, and one Undo restores exactly; 40 rows are one changeset and one edit for the cap; the refusals; the MCP plan with no choices. | `tests/db/promote-variants.test.ts` | db |
+
 ## Browser smoke set
 
 Each page type loads once in a real browser. Most of these tests also run the accessibility scan
