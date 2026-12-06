@@ -1,5 +1,5 @@
 import { runs } from "@/lib/data/setlist";
-import { FRAGMENT_OF, TALK_MARK, talkMarkLabel } from "@/lib/data/wording";
+import { FRAGMENT_OF, STOPPED_WORD, TALK_MARK, setLabelOf, talkMarkLabel } from "@/lib/data/wording";
 import { lineupText, type SetlistItem, type SetlistSet, type ShowSetlist } from "@/lib/shows/setlist";
 import { SongTitle } from "./song-title";
 
@@ -41,13 +41,17 @@ function Item({ item, last }: { item: SetlistItem; last: boolean }) {
       </span>
     );
   }
-  const title = <SongTitle title={item.title} href={item.href} singers={item.singers} fragment={item.fragment} />;
+  const title = <SongTitle title={item.title} href={item.href} singers={item.singers} fragment={item.fragment || item.aborted} />;
   // The id lets a song page link to the show at that song (HSA-252).
   return (
     <span id={`segment-${item.id}`}>
       {item.fragment ? (
         <span className="text-body italic">
           {FRAGMENT_OF} {title}
+        </span>
+      ) : item.aborted ? (
+        <span className="text-body italic">
+          {title}, {STOPPED_WORD}
         </span>
       ) : (
         title
@@ -78,7 +82,7 @@ function SetRow({ set }: { set: SetlistSet }) {
     >
       <div>
         <h3 id={`set-${set.id}`} className="font-display text-lead font-normal italic text-band-ink">
-          {set.label || "Set"}
+          {setLabelOf(set.label)}
         </h3>
         {set.band && <p className="text-small text-body">{set.band}</p>}
         {set.lineup.length > 0 && <p className="text-small text-body">Lineup for this set: {set.lineup.map(lineupText).join("; ")}</p>}

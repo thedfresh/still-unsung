@@ -10,6 +10,8 @@ import {
   PLAYED_IN_LABEL,
   PLAYED_ON_LABEL,
   SANG_LABEL,
+  STOPPED_WORD,
+  UNNAMED_SINGER_LEAD,
   fragmentsLead,
   performerRole,
 } from "@/lib/data/wording";
@@ -24,6 +26,13 @@ function SongName({ song }: { song: NoteSong }) {
   ) : (
     song.title
   );
+  if (song.aborted) {
+    return (
+      <>
+        {title}, {STOPPED_WORD}
+      </>
+    );
+  }
   return song.fragment ? (
     <>
       {FRAGMENT_OF} {title}
@@ -98,9 +107,14 @@ export function PerformanceNotesSection({ notes }: { notes: PerformanceNotes }) 
         </ul>
       )}
       {notes.anyOtherSinger && <p className="mt-3 text-small text-body">{OTHER_SINGER_LINE}</p>}
+      {notes.unnamedSung.length > 0 && (
+        <p className="mt-1 text-small text-body">
+          {UNNAMED_SINGER_LEAD} <Songs songs={notes.unnamedSung} />.
+        </p>
+      )}
       {notes.fragments.length > 0 && (
         <p className="mt-1 text-small text-body">
-          {fragmentsLead(notes.fragments.length)} <Songs songs={notes.fragments.map((song) => ({ ...song, fragment: false }))} />.
+          {fragmentsLead(notes.fragments.length, notes.fragments.filter((song) => song.aborted).length)} <Songs songs={notes.fragments.map((song) => ({ ...song, fragment: false, aborted: false }))} />.
         </p>
       )}
     </section>

@@ -3,7 +3,8 @@
  * no React. The rules (the view-level grid, column "Show"):
  *
  * - Each set reads as one running line of songs: ">" for a segue, a comma otherwise.
- * - Every song is there, fragments included: a fragment reads "fragment of X" in its place.
+ * - Every song is there, fragments included: a fragment reads "fragment of X" in its place, an
+ *   aborted song "X, stopped".
  * - No footnote numbers (HSA-382). Short words after the title say "to the tune of …", "partial"
  *   and a doubt that it was played ("probable", "possible"). Who sang shows by the title's colour
  *   (`singersOfItem`) and in the Performance notes (`performance-notes.ts`). Every other note of a
@@ -30,6 +31,8 @@ export interface SetlistItem {
   aside: string | null;
   /** A fragment or tease (the counting module's mark): it reads "fragment of X" and is not a song. */
   fragment: boolean;
+  /** An aborted song (the counting module's mark): it reads "X, stopped" and is not a song. */
+  aborted: boolean;
   /** Who sang the song (`singersOfItem`). No one for a talk item. */
   singers: ItemSingers;
   /** The number of the Stage talk entry, for a talk item. */
@@ -126,12 +129,8 @@ function deliveryNotes(segment: PublicSegment): string[] {
 
 function peopleNotes(segment: PublicSegment): string[] {
   const out: string[] = [];
-  for (const vocal of segment.vocals) {
-    if (!vocal.songLead) continue;
-    out.push(vocal.name ? `Sung by ${vocal.name}.` : "Sung by another singer, who is not named.");
-  }
-  // The work's default singer in the lineup: the vocal entries are silent, so the page names the singer.
-  for (const singer of segment.derivedSingers) out.push(`Sung by ${singer.name}.`);
+  // Who sang is decided once (`singersOfItem`): the lead entries, else the work's default singers.
+  for (const singer of singersOfItem(segment).people) out.push(singer.name ? `Sung by ${singer.name}.` : "Sung by another singer, who is not named.");
   if (segment.deliveredBy) {
     const verb = (deliveryWords(segment.delivery) ?? "performed") === "sung" ? "Sung" : "Performed";
     out.push(`${verb} by ${segment.deliveredBy}${certaintyNote(segment.deliveredByCertainty)}.`);
@@ -193,7 +192,7 @@ function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
         text: words ?? segment.summary,
         isWords: words !== null,
       });
-      return { id: segment.id, kind: "talk", title: `Talk ${number}`, href: null, aside: null, fragment: false, singers: NO_SINGERS, talkNumber: number, joinsNext: segment.joinsNext };
+      return { id: segment.id, kind: "talk", title: `Talk ${number}`, href: null, aside: null, fragment: false, aborted: false, singers: NO_SINGERS, talkNumber: number, joinsNext: segment.joinsNext };
     }
     return {
       id: segment.id,
@@ -202,6 +201,7 @@ function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
       href: publicHref("Work", segment.workSlug),
       aside: compactAside(segment),
       fragment: segment.counting === "fragment",
+      aborted: segment.counting === "aborted",
       singers: singersOfItem(segment),
       talkNumber: null,
       joinsNext: segment.joinsNext,

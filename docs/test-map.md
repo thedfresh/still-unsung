@@ -567,6 +567,8 @@ browser smoke rows for the band, person, place and song pages load it.
 | 4.0-ac | The Compact setlist keeps "partial", "probable" and the tune as short words after the title; the other notes are in the Complete view (HSA-382). | `src/lib/shows/setlist.test.ts` → "keeps partial, probable and the tune as short words after the title; the rest is for the Complete view" | unit |
 | 4.0-ad | A show with a guest singer gives that person's card and the coloured item, from the one show read (HSA-382). | `tests/db/public-show.test.ts` → "gives a guest singer a card with the song, colours that item, and gives the song's and the show's guests cards" | db |
 | 4.0-ae | A guest-sung title is in the singer colour with "(sung by …)" in its accessible name; no title is underlined until hover or focus; the Compact view passes `checkPage` (HSA-382). | `tests/e2e/public-show.spec.ts` → "Compact: a guest-sung title is in the singer colour with '(sung by …)' in its name; no title is underlined until hover or focus; Performance notes name the singer" | e2e |
+| 4.0-af | A coloured title always has an explanation: an unnamed singer gets a line naming the songs, even with no card and no fragment (HSA-382). | `src/lib/shows/performance-notes.test.ts` → "explains the colour when the only other singer is not named, and lists aborted songs with the fragments" | unit |
+| 4.0-ag | An aborted song reads "X, stopped" in grey italics in the Compact setlist and is listed with the fragments as not counted (HSA-382). | `src/components/ui/show/setlist-view.test.tsx` → "shows an aborted song in grey italics as 'X, stopped'"; `src/lib/shows/performance-notes.test.ts` (same case as 4.0-af) | component, unit |
 
 ## 4.1 Work editor (HSA-312)
 

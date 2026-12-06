@@ -2,7 +2,7 @@
  * The words of the show page's Show view (HSA-325): the headings of its sections, and the lines of
  * the Stats and Stage talk sections. Pure: no database, no React.
  */
-import { certaintyNote } from "./dates";
+import { certaintyWords } from "./dates";
 
 /** The plain headings of the sections after the setlist, in the order the page shows them. */
 export const SHOW_SECTION_TITLES = {
@@ -83,12 +83,26 @@ export const PLAYED_IN_LABEL = "Played in";
 /** The line under the Performance notes that explains the title colour. */
 export const OTHER_SINGER_LINE = "Titles in color were sung by someone other than Robert Hunter.";
 
-/** The lead of the Performance notes' line of fragments, before their titles. */
-export function fragmentsLead(count: number): string {
-  return count === 1 ? "A fragment or tease is not counted as a song:" : "Fragments and teases are not counted as songs:";
+/** The label of a set when it has none: "Set". */
+export function setLabelOf(label: string | null | undefined): string {
+  return label || "Set";
 }
 
-/** A person's part on a Performance notes card: "guest", "member", "guest (possible)". */
+/** The words after an aborted song's title in the Compact setlist: "Test Song, stopped". */
+export const STOPPED_WORD = "stopped";
+
+/** The lead of the Performance notes' line of songs that are not counted, before their titles. `stopped` of `count` were aborted. */
+export function fragmentsLead(count: number, stopped = 0): string {
+  if (stopped === 0) return count === 1 ? "A fragment or tease is not counted as a song:" : "Fragments and teases are not counted as songs:";
+  if (stopped === count) return count === 1 ? "A song that was stopped is not counted as a song:" : "Songs that were stopped are not counted as songs:";
+  return "Fragments, teases and songs that were stopped are not counted as songs:";
+}
+
+/** The lead of the Performance notes' line of songs sung by a singer who is not named. */
+export const UNNAMED_SINGER_LEAD = "Sung by a singer who is not named:";
+
+/** A person's part on a Performance notes card: "guest", "member", "guest, possible". No nested brackets. */
 export function performerRole(role: "member" | "guest", certainty: string): string {
-  return `${role}${certaintyNote(certainty)}`;
+  const words = certaintyWords(certainty);
+  return words ? `${role}, ${words}` : role;
 }

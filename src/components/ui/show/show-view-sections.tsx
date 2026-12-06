@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PublicText } from "@/components/ui/public-text";
 import { HEADING, LINK } from "@/components/ui/styles";
 import type { PublicNote } from "@/lib/data/public/show-types";
-import { COMEBACK_LABEL, FINAL_LABEL, FIRST_LABEL, ONLY_LABEL, SHOW_SECTION_TITLES, comebackGapText, setNoteLead } from "@/lib/data/wording";
+import { COMEBACK_LABEL, FINAL_LABEL, FIRST_LABEL, ONLY_LABEL, SHOW_SECTION_TITLES, comebackGapText, setLabelOf, setNoteLead } from "@/lib/data/wording";
 import type { SetlistSet } from "@/lib/shows/setlist";
 import { hasShowStats, type ShowStatLines, type StatSong } from "@/lib/shows/show-stats";
 
@@ -24,7 +24,7 @@ export function ShowNotes({ notes, sets }: { notes: PublicNote[]; sets: SetlistS
       {setNotes.map((set) =>
         set.notes.map((note) => (
           <div key={note.id}>
-            {sets.length > 1 && <span className="text-small font-semibold text-ink">{setNoteLead(set.label || "Set")}</span>}
+            {sets.length > 1 && <span className="text-small font-semibold text-ink">{setNoteLead(setLabelOf(set.label))}</span>}
             <PublicText source={note.body} />
           </div>
         )),

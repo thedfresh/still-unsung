@@ -10,12 +10,15 @@
  *   lines: a member of the show wins over a guest line.
  * - Entries are in the order the person first appears in the setlist; a show guest with no song
  *   comes last, in lineup order. Each list of songs is in setlist order.
- * - Fragments are listed apart: they are not counted as songs (the counting module's mark).
+ * - Fragments and aborted songs are listed apart: they are not counted as songs (the counting
+ *   module's marks). Songs sung by a singer who is not named are listed apart too, so a coloured
+ *   title always has an explanation.
  *
  * Pure: no database, no React.
  */
 import type { PublicCertainty, PublicLineupLine, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
 import { isTalk } from "@/lib/data/setlist/numbers";
+import { setLabelOf } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
 import { titleOf } from "@/lib/shows/setlist";
 import { singersOfItem } from "@/lib/shows/singers";
@@ -26,6 +29,8 @@ export interface NoteSong {
   href: string | null;
   /** A fragment or tease: it reads "fragment of X". */
   fragment: boolean;
+  /** An aborted song: started, then stopped. */
+  aborted: boolean;
 }
 
 export interface PerformanceNote {
@@ -46,8 +51,16 @@ export interface PerformanceNotes {
   people: PerformanceNote[];
   /** True when some title is in the singer colour: the notes then explain the colour. */
   anyOtherSinger: boolean;
-  /** The fragments and teases, in setlist order. */
+  /** The fragments, teases and aborted songs, in setlist order: none is counted as a song. */
   fragments: NoteSong[];
+  /** The songs sung by a singer who is not named, in setlist order. */
+  unnamedSung: NoteSong[];
+}
+
+/** The lists `walkSet` fills. */
+interface Found {
+  fragments: NoteSong[];
+  unnamedSung: NoteSong[];
 }
 
 interface Person {
@@ -63,7 +76,7 @@ function keyOf(person: Person): string | null {
 }
 
 function songOf(segment: PublicSegment): NoteSong {
-  return { id: segment.id, title: titleOf(segment), href: publicHref("Work", segment.workSlug), fragment: segment.counting === "fragment" };
+  return { id: segment.id, title: titleOf(segment), href: publicHref("Work", segment.workSlug), fragment: segment.counting === "fragment", aborted: segment.counting === "aborted" };
 }
 
 class Notes {
@@ -101,18 +114,19 @@ function isGuest(line: PublicLineupLine): boolean {
 }
 
 /** Walks one set in order: its guests first, then each song's singers and guests. */
-function walkSet(set: PublicSet, notes: Notes, fragments: NoteSong[]): boolean {
+function walkSet(set: PublicSet, notes: Notes, found: Found): boolean {
   let anyOther = false;
   for (const line of set.lineup.filter(isGuest)) {
     const note = notes.entry(line);
-    if (note && !note.playedIn.includes(set.label)) note.playedIn.push(set.label);
+    if (note && !note.playedIn.includes(setLabelOf(set.label))) note.playedIn.push(setLabelOf(set.label));
   }
   for (const segment of set.segments) {
     if (isTalk(segment)) continue;
     const song = songOf(segment);
-    if (song.fragment) fragments.push(song);
+    if (song.fragment || song.aborted) found.fragments.push(song);
     const singers = singersOfItem(segment);
     anyOther ||= singers.byOther;
+    if (singers.people.some((singer) => !singer.isHunter && singer.name === null)) addSong(found.unnamedSung, song);
     for (const singer of singers.people) {
       const note = notes.entry(singer);
       if (note) addSong(note.sang, song);
@@ -128,9 +142,9 @@ function walkSet(set: PublicSet, notes: Notes, fragments: NoteSong[]): boolean {
 /** The Performance notes of a show: its sets in order, and the show's lineup (`PublicShow.lineup`). */
 export function buildPerformanceNotes(sets: readonly PublicSet[], lineup: readonly PublicLineupLine[]): PerformanceNotes {
   const notes = new Notes();
-  const fragments: NoteSong[] = [];
+  const found: Found = { fragments: [], unnamedSung: [] };
   let anyOtherSinger = false;
-  for (const set of sets) anyOtherSinger = walkSet(set, notes, fragments) || anyOtherSinger;
+  for (const set of sets) anyOtherSinger = walkSet(set, notes, found) || anyOtherSinger;
   for (const line of lineup.filter(isGuest)) notes.entry(line);
   // What the lineup lines say about each person: the show's, then each set's, then each song's.
   const lines = [...lineup, ...sets.flatMap((set) => [...set.lineup, ...set.segments.flatMap((segment) => segment.lineup)])];
@@ -139,10 +153,10 @@ export function buildPerformanceNotes(sets: readonly PublicSet[], lineup: readon
     const note = key === null ? undefined : notes.byKey.get(key);
     if (note) notes.learn(note, line);
   }
-  return { people: [...notes.byKey.values()], anyOtherSinger, fragments };
+  return { people: [...notes.byKey.values()], anyOtherSinger, ...found };
 }
 
-/** Has the show anything to put under Performance notes? */
+/** Has the show anything to put under Performance notes? A coloured title always has its line. */
 export function hasPerformanceNotes(notes: PerformanceNotes): boolean {
-  return notes.people.length > 0 || notes.fragments.length > 0;
+  return notes.people.length > 0 || notes.fragments.length > 0 || notes.anyOtherSinger;
 }

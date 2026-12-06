@@ -32,4 +32,11 @@ describe("SetlistView", () => {
     expect(gamma?.className).toContain("text-band-sing");
     expect(gamma?.className).not.toMatch(/(^| )underline( |$)/);
   });
+
+  it("shows an aborted song in grey italics as 'X, stopped'", () => {
+    const setlist = buildShowSetlist([set([song(1, "Alpha"), song(2, "Beta", { extent: "ABORTED", counting: "aborted" })])]);
+    const { container } = render(<SetlistView setlist={setlist} />);
+    expect(container.textContent).toContain("Beta, stopped");
+    expect(container.querySelector("li .italic")?.textContent).toBe("Beta, stopped");
+  });
 });

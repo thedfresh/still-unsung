@@ -4,7 +4,7 @@
  * column "Details"):
  *
  * - Every segment is a row, in order. Stage talk sits in its place, with what it names.
- * - A song shows what the Show view puts in footnotes, as plain lines under its title, plus: the
+ * - A song shows the notes the Show view leaves out (cuts, gaps, who sang, a guest), as plain lines under its title, plus: the
  *   version and variants when not the usual ones, the passages sung by their opening words
  *   (never a code), lyric variations, quotes and allusions, motifs heard and shared or scoped
  *   vocals.
@@ -54,7 +54,7 @@ export interface DetailsRow {
   aside: string | null;
   /** The gap line of a counted song ("Gap: 4 shows", "First time in the archive", "Only documented performance"), from the counting module; else null. */
   gap: string | null;
-  /** What the Show view puts in footnotes: partial, cut, who sang, a guest. */
+  /** The notes the Show view leaves out: cuts, gaps, who sang, a guest. */
   facts: string[];
   notes: PublicNote[];
   lines: DetailLine[];

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicLineupLine } from "@/lib/data/public/show-types";
-import { buildPerformanceNotes } from "./performance-notes";
+import { buildPerformanceNotes, hasPerformanceNotes } from "./performance-notes";
 import { set, song, talk, vocal } from "./test-objects";
 
 function line(name: string, over: Partial<PublicLineupLine> = {}): PublicLineupLine {
@@ -55,5 +55,25 @@ describe("buildPerformanceNotes", () => {
     const notes = buildPerformanceNotes([set([song(1, "Alpha", { vocals: [vocal(null)] })])], [line("Robert Hunter", { isHunter: true }), line("")]);
     expect(notes.people).toEqual([]);
     expect(notes.anyOtherSinger).toBe(true);
+  });
+
+  it("explains the colour when the only other singer is not named, and lists aborted songs with the fragments", () => {
+    const notes = buildPerformanceNotes(
+      [set([song(1, "Alpha", { vocals: [vocal(null)] }), song(2, "Tease", { counting: "fragment" }), song(3, "Stop", { extent: "ABORTED", counting: "aborted" })])],
+      [],
+    );
+    expect(notes.people).toEqual([]);
+    expect(titles(notes.unnamedSung)).toEqual(["Alpha"]);
+    expect(notes.fragments.map((one) => [one.title, one.fragment, one.aborted])).toEqual([["Tease", true, false], ["Stop", false, true]]);
+    expect(hasPerformanceNotes(notes)).toBe(true);
+    const only = buildPerformanceNotes([set([song(1, "Alpha", { vocals: [vocal(null)] })])], []);
+    expect(only.fragments).toEqual([]);
+    expect(hasPerformanceNotes(only)).toBe(true);
+    expect(hasPerformanceNotes(buildPerformanceNotes([set([song(1, "Alpha")])], []))).toBe(false);
+  });
+
+  it("names a guest of a whole set by the set's label, with the shared fallback", () => {
+    const notes = buildPerformanceNotes([set([song(1, "Alpha")], { label: "", lineup: [line("Set Guest")] })], []);
+    expect(notes.people[0].playedIn).toEqual(["Set"]);
   });
 });
