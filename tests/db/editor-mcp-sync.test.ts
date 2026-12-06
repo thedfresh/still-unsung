@@ -3,7 +3,10 @@ import { seedLists } from "../../prisma/seed/index.ts";
 import { getPrisma } from "@/lib/db";
 import { addCitation, editCitation, removeCitation, valuesOf, type CitationValues, type CitedBy } from "@/lib/citations/cite";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
-import { dryRunUndo } from "@/lib/data/changes/undo";
+import { dryRunUndo, undoAsAdmin } from "@/lib/data/changes/undo";
+import { createShow } from "@/lib/data/shows/new-show";
+import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
+import { BLANK_NEW_SHOW } from "@/lib/shows/new-show";
 import { addUser } from "@/lib/data/users";
 import type { CurrentUser } from "@/lib/roles";
 import { getRecord } from "@/lib/data/records";
@@ -158,6 +161,28 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     await refuses(await editorEdits({ eventName: "" }), "event kind");
     await apply(await editorEdits({ eventName: "", eventKindId: null, placeCertainty: "CONFIRMED", statusCertainty: "CONFIRMED" }));
     expect(await stored()).toEqual({ eventName: null, eventKindId: null, placeCertainty: "CONFIRMED", statusCertainty: "CONFIRMED" });
+  });
+
+  it("a new show from the admin show list and an agent's create Show give the same record (HSA-347)", async () => {
+    const bandId = (await db.band.create({ data: { id: await entity("BAND"), name: "Invented Band" } })).id;
+    const adminRow = await addUser({ email: "admin@example.test", role: "ADMIN" });
+    const admin: CurrentUser = { id: adminRow.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
+    /** The stored show and its own record row, without what differs between any two new records. */
+    const record = async (id: number) => {
+      const row: Record<string, unknown> = await db.show.findUniqueOrThrow({ where: { id }, include: { entity: { select: { isPublic: true, pageText: true } } } });
+      return Object.fromEntries(Object.entries(row).filter(([name]) => !["id", "slug", "createdAt", "updatedAt"].includes(name)));
+    };
+    const made = await createShow({ ...BLANK_NEW_SHOW, date: "1982-05-01", band: { id: bandId, label: "Invented Band" }, evidence }, async () => admin);
+    if (made.status !== "saved") throw new Error(`not saved: ${JSON.stringify(made)}`);
+    const fromForm = await record(made.showId);
+    // The same date is free again for the agent's show, so neither needs an order on the date.
+    expect((await undoAsAdmin(admin, made.changesetId)).status).toBe("undone");
+    const showTypeId = (await db.showType.findUniqueOrThrow({ where: { name: "Public performance" } })).id;
+    await apply([{ op: "create", type: "Show", fields: { dateYear: 1982, dateMonth: 5, dateDay: 1, bandId, showTypeId } }]);
+    const agentShow = await db.show.findFirstOrThrow({ select: { id: true } });
+    expect(await record(agentShow.id)).toEqual(fromForm);
+    // A new show starts with the visibility module's default for a new record.
+    expect(fromForm.entity).toEqual({ isPublic: NEW_RECORD_PANEL_FIELDS.publicMark, pageText: null });
   });
 
   it("the record footer's page text and public mark save through the agent's path, on the show, a set and a segment (HSA-351)", async () => {

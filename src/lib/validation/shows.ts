@@ -17,3 +17,16 @@ export const showListParamsSchema = z.object({
   band: idSchema.optional().catch(undefined),
   work: idSchema.optional().catch(undefined),
 });
+
+/** A record the new-show form picked (a positive ID), or the new one it makes (`NEW_RECORD_ID`, -1). */
+const pickedSchema = z.object({ id: z.union([idSchema, z.literal(-1)]), label: z.string().trim().min(1).max(200) }).nullable();
+
+/** What the new-show form sends (HSA-347): the date box, the place or the band, and the evidence. */
+export const newShowInputSchema = z.object({
+  date: z.string().max(100),
+  dateAsWritten: z.string().max(500),
+  dateCertainty: z.enum(["CONFIRMED", "PROBABLE", "POSSIBLE", "UNKNOWN"]),
+  place: pickedSchema,
+  band: pickedSchema,
+  evidence: z.unknown(),
+});

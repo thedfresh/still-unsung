@@ -1,5 +1,5 @@
 import { orderOnDateProblem } from "@/lib/dates/validity";
-import { dateBoxPreview, dateTextOf, parseDateText, parsePartialDate, spanColumns, type DateSpan } from "@/lib/partial-date";
+import { dateBoxPreview, dateTextOf, parseDateText, parsePartialDate, spanColumns, type DateBox, type DateSpan } from "@/lib/partial-date";
 import { isNewRecord, NEW_RECORD_ID, newBandChangeKey, newRecordChangeKey, newRecordEdits, placeNameValue, recordValue, type NewRecordKind } from "@/lib/records/new-records";
 import { panelValues } from "@/lib/records/panel-edits";
 import type { Change, DraftDoc, DraftShow } from "./draft";
@@ -37,7 +37,7 @@ function parseOrder(text: string): { ok: true; order: number | null } | { ok: fa
 }
 
 /** How the date box will read on the show's page (`publicDate`), or what is wrong with it. */
-export const datePreview = (fields: ShowDraft): { text: string } | { error: string } => dateBoxPreview(fields);
+export const datePreview = (fields: DateBox): { text: string } | { error: string } => dateBoxPreview(fields);
 
 const spanFields = (span: DateSpan): Record<string, unknown> => spanColumns(span);
 

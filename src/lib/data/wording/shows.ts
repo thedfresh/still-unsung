@@ -25,7 +25,12 @@ export function hunterAbsentNote(hunterAbsent: boolean): string | null {
  * import stored "Public Performance" on ordinary shows.
  */
 export function showTypeNote(typeName: string): string | null {
-  return typeName.trim().toLowerCase() === "public performance" ? null : typeName;
+  return isUsualShowType(typeName) ? null : typeName;
+}
+
+/** True for the usual show type, a public performance: a new show from the admin show list takes it (HSA-347). */
+export function isUsualShowType(typeName: string): boolean {
+  return typeName.trim().toLowerCase() === "public performance";
 }
 
 /** Hunter's part, said only when it is not confirmed (item 65): "Hunter's part: probable". */

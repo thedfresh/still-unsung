@@ -74,3 +74,50 @@ export async function findOrderTies(db: ShowReader, showIds: readonly number[] |
     .filter((group) => wanted === null || group.some((show) => wanted.has(show.id)))
     .map(tieMessage);
 }
+
+/** A show on a date that a new show with no time ties with: its ID, its version and its order. */
+export interface TiedShow {
+  id: number;
+  rev: number;
+  orderOnDate: number | null;
+}
+
+/** The orders a new show needs: its own, and the order each tied show with none gets. */
+export interface NewShowOrders {
+  orderOnDate: number | null;
+  others: Array<{ id: number; rev: number; orderOnDate: number }>;
+}
+
+/**
+ * The orders a new show with no time needs on its date (rule 5): the next order for the new show,
+ * and an order for each show it ties with that has none. Those shows get the free numbers from 1,
+ * in ID order; the new show gets the number after the highest. With no tie the new show needs no
+ * order. Pure: no database.
+ */
+export function newShowOrders(tied: readonly TiedShow[]): NewShowOrders {
+  if (tied.length === 0) return { orderOnDate: null, others: [] };
+  const used = new Set(tied.flatMap((show) => (show.orderOnDate === null ? [] : [show.orderOnDate])));
+  const others: NewShowOrders["others"] = [];
+  let next = 1;
+  for (const show of tied.filter((s) => s.orderOnDate === null).sort((a, b) => a.id - b.id)) {
+    while (used.has(next)) next += 1;
+    used.add(next);
+    others.push({ id: show.id, rev: show.rev, orderOnDate: next });
+  }
+  return { orderOnDate: Math.max(...used) + 1, others };
+}
+
+type TiedReader = { show: { findMany(args: { where: Prisma.ShowWhereInput; select: { id: true; rev: true; orderOnDate: true } }): Promise<TiedShow[]> } };
+
+/**
+ * The orders a new show with no time needs on this date (`newShowOrders`), from the shows already
+ * on it with no time. A date that is not a full date ties with no show. One query; none for such a date.
+ */
+export async function ordersForNewShow(db: TiedReader, date: { year: number | null; month: number | null; day: number | null }): Promise<NewShowOrders> {
+  if (dateAndTimeKey({ dateYear: date.year, dateMonth: date.month, dateDay: date.day, scheduledTime: null }) === null) return newShowOrders([]);
+  const tied = await db.show.findMany({
+    where: { dateYear: date.year, dateMonth: date.month, dateDay: date.day, scheduledTime: null },
+    select: { id: true, rev: true, orderOnDate: true },
+  });
+  return newShowOrders(tied);
+}
