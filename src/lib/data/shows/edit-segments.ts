@@ -136,8 +136,19 @@ function detailsOf(row: SegmentRow): EditSegmentDetails {
   };
 }
 
+/**
+ * The columns of a segment's lyric records that the agent reads (HSA-368): the agent's read
+ * (`showPartsForAgent`) selects them, so the editor's client payload never carries them twice.
+ */
+export const LYRIC_RECORDS_SELECT = {
+  id: true,
+  portion: SEGMENT_SELECT.portion,
+  renditions: SEGMENT_SELECT.renditions,
+  variants: SEGMENT_SELECT.variants,
+} as const;
+
 /** The segment's lyric records, with names next to the IDs (HSA-368). */
-function lyricRecordsOf(row: SegmentRow): SegmentLyricRecords {
+export function lyricRecordsOf(row: Pick<SegmentRow, "portion" | "variants" | "renditions">): SegmentLyricRecords {
   return {
     portion: row.portion.map(({ passage, ...entry }) => ({ ...entry, passage: passage.label })),
     variants: row.variants.map(({ variant, ...tick }) => ({ ...tick, variant: variant.name })),
@@ -172,7 +183,6 @@ export function orderSegments(rows: SegmentRow[], lineups: ReadonlyMap<number, E
       motifs: row.appearances.map((a) => a.passage.label),
       newWords: row.renditions.map((r) => r.passage?.label ?? r.description ?? "new words"),
     },
-    lyricRecords: lyricRecordsOf(row),
     attached: row.attached ?? [],
     ...panelFieldsOf(row.entity),
   }));

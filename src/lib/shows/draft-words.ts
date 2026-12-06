@@ -1,4 +1,3 @@
-import type { ChangeLine } from "./draft";
 
 /** Plain words for the values in a review, and the lines that compare two values. */
 const WORDS: Record<string, string> = {
@@ -48,7 +47,5 @@ export const pageDiff = (before: { pageText: string; publicMark: boolean }, afte
   return pageRows(before).map(([field, value], i) => [field, value, now[i][1]]);
 };
 
-/** The lines whose before and after differ. */
-export function diffLines(rows: Array<[string, string | null, string | null]>): ChangeLine[] {
-  return rows.filter(([, before, after]) => before !== after).map(([field, before, after]) => ({ field, before, after }));
-}
+/** The lines whose before and after differ: the neutral helper every draft uses. */
+export { diffLines } from "@/lib/changes/draft-change";

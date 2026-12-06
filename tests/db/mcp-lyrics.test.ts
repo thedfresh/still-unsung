@@ -175,6 +175,9 @@ describe("the MCP tools", () => {
       expect(lyrics.body).toMatchObject({ work: { id: song.workId, displayVersionId: song.book } });
       expect(await call("get_lyrics", { workId: 999999 })).toMatchObject({ error: true, body: { error: { code: "not_found" } } });
       const uses = await call("lyric_uses", { type: "Variant", id: song.long });
+      // A wrong ID, or the ID of a record of another type, is not found: never "no row uses it".
+      expect(await call("lyric_uses", { type: "Passage", id: 999999 })).toMatchObject({ error: true, body: { error: { code: "not_found" } } });
+      expect(await call("lyric_uses", { type: "Passage", id: song.long })).toMatchObject({ error: true, body: { error: { code: "not_found" } } });
       expect(uses.body).toEqual([expect.objectContaining({ line: "1981-03-14 · Test Band · set 1, row 2" }), expect.objectContaining({ line: "1981-03-15 · Test Band · set 1, row 2" })]);
     } finally {
       await client.close();
@@ -185,7 +188,7 @@ describe("the MCP tools", () => {
 describe("lyric_uses", () => {
   it("lists the rows that use a passage, a variant, a version or a rendition, by show date", async () => {
     const song = await testSong();
-    const lines = async (type: "Passage" | "Variant" | "Version" | "Rendition", id: number) => (await lyricUses(type, id, db)).map((use) => [use.line, use.through.map((link) => link.type)]);
+    const lines = async (type: "Passage" | "Variant" | "Version" | "Rendition", id: number) => ((await lyricUses(type, id, db)) ?? []).map((use) => [use.line, use.through.map((link) => link.type)]);
     expect(await lines("Passage", song.verse1)).toEqual([
       ["1981-03-14 · Test Band · set 1, row 2", ["PortionEntry"]],
       ["1981-03-16 · Test Band · set 1, row 2", ["PortionEntry"]],
@@ -201,7 +204,19 @@ describe("lyric_uses", () => {
     expect(await lines("Version", song.sung)).toEqual([["1981-03-16 · Test Band · set 1, row 2", ["Segment.wordsVersionId"]]]);
     expect(await lines("Version", song.book)).toHaveLength(2);
     expect(await lines("Rendition", song.aside)).toEqual([["1981-03-16 · Test Band · set 1, row 2", ["Rendition"]]]);
-    const [use] = await lyricUses("Variant", song.long, db);
+    const [use] = (await lyricUses("Variant", song.long, db)) ?? [];
+    expect(await lyricUses("Version", 999999, db)).toBeNull();
     expect(use).toMatchObject({ segmentId: song.fourteenth, date: "1981-03-14", band: "Test Band", set: 1, row: 2, song: "Test Song", through: [{ type: "SegmentVariant", id: song.ticks[1] }] });
+  });
+
+  it("links a row once for each column when its words and its tune both come from the version", async () => {
+    const song = await testSong();
+    await db.segment.update({ where: { id: song.fourteenth }, data: { tuneVersionId: song.book } });
+    const uses = (await lyricUses("Version", song.book, db)) ?? [];
+    expect(uses.find((use) => use.segmentId === song.fourteenth)?.through).toEqual([
+      { type: "Segment.wordsVersionId", id: song.fourteenth },
+      { type: "Segment.tuneVersionId", id: song.fourteenth },
+    ]);
+    expect(uses.find((use) => use.segmentId === song.fifteenth)?.through).toEqual([{ type: "Segment.wordsVersionId", id: song.fifteenth }]);
   });
 });

@@ -1,3 +1,4 @@
+import type { Change, ChangeKind } from "@/lib/changes/draft-change";
 import { draftOfSegment, draftOfShow, type Edit, type SegmentDraft, type ShowDraft } from "./edit-edits";
 import { allLineup, draftOfLineup, type DraftLineupEntry } from "./draft-lineup";
 import { allVocals, draftOfVocals, type DraftVocal } from "./draft-vocals";
@@ -240,27 +241,8 @@ export function numberSegments(segments: DraftSegment[]): Map<string, { number: 
 
 // --- Changes ---
 
-export type ChangeKind = "new" | "changed" | "removed";
-
-export interface ChangeLine {
-  field: string;
-  before: string | null;
-  after: string | null;
-}
-
-/** One record that the draft adds, changes or removes. The unit of the review. */
-export interface Change {
-  /** The key of the record: `show`, or the key of the bill entry, set, segment or note. */
-  key: string;
-  kind: ChangeKind;
-  title: string;
-  lines: ChangeLine[];
-  edits: Edit[];
-  /** The keys of the changes that must save first, for example the new set of a new segment. */
-  needs: string[];
-  /** A problem that stops this change from saving, in words. */
-  error?: string;
-}
+// The change shapes are neutral (`src/lib/changes/draft-change.ts`): the lyrics draft builds them too.
+export type { Change, ChangeKind, ChangeLine } from "@/lib/changes/draft-change";
 
 /** The edits of the chosen changes, in order. */
 export function editsOf(changes: Change[], keys: ReadonlySet<string>): Edit[] {

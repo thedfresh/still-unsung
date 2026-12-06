@@ -55,6 +55,18 @@ export function versionChoiceLabel(version: { name: string; versionOf: "WORDS" |
   return `${version.name} (${version.versionOf === "TUNE" ? "tune" : "words"})`;
 }
 
+/** What a version is of, in words: "words" or "tune" (HSA-369). */
+export function versionOfWords(versionOf: "WORDS" | "TUNE"): string {
+  return versionOf === "TUNE" ? "tune" : "words";
+}
+
+/** Where a version's words are taken from, in words (rule 27, HSA-369); null when not known. */
+export function wordsFromWords(wordsFrom: "BOOK" | "PERFORMANCES" | "" | null): string | null {
+  if (wordsFrom === "BOOK") return "a book";
+  if (wordsFrom === "PERFORMANCES") return "his performances";
+  return null;
+}
+
 /** Where a variant is used, by the count of shows whose rows tick it: "used at no show", "used at 3 shows" (HSA-368). */
 export function usedAtWords(showCount: number): string {
   if (showCount === 0) return "used at no show";

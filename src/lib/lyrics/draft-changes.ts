@@ -1,0 +1,219 @@
+import { diffLines, type Change, type Edit } from "@/lib/changes/draft-change";
+import { certaintyWords } from "@/lib/data/wording/dates";
+import { versionOfWords, wordsFromWords } from "@/lib/data/wording/passages";
+import { dateTextOf, parseDateText, spanColumns, type DateSpan } from "@/lib/partial-date";
+import type { Choice } from "@/lib/records/edit-types";
+import { changedFields, orNull } from "@/lib/records/edit-values";
+import { panelValues } from "@/lib/records/panel-edits";
+import { panelChanges } from "@/lib/records/record-panel";
+import { NEW_VERSION_FIELDS, versionName, type BasisDraft, type LyricsDoc, type VersionDraft, type VersionFields } from "./draft";
+
+/**
+ * The changes of a lyric page's draft (HSA-369), in the order the edits must run: the new
+ * versions, the changed ones, their "based on" entries, the version shown by default, the
+ * deleted versions, then the notes, mentions and citations of each version's panel. Each change
+ * has the edits of the shared save in the shape of the MCP tools; a new version is a `create`
+ * with a `ref` (its key), and what points at it uses that `ref`. Pure: no database, no React.
+ */
+
+/** The key of the change that sets the version shown by default. */
+export const DISPLAY_CHANGE_KEY = "work";
+
+/** What the review says when the version shown by default changes. */
+export const ROWS_KEEP_THEIR_VERSION = "Rows keep their words version.";
+
+/** The words that name the values in the review: the lists the page reads. */
+export interface LyricsLabels {
+  evidenceKinds: Choice[];
+  referenceKinds: Choice[];
+}
+
+const NO_DATE: DateSpan = { start: { year: null, month: null, day: null }, end: null };
+/** The date box as a span: one the box cannot read counts as no date (its change shows a problem). */
+const spanOf = (date: string): DateSpan => {
+  const parsed = parseDateText(date);
+  return parsed.ok ? parsed.span : NO_DATE;
+};
+
+/** The stored columns of a version's facts, as the shared save names them. */
+function versionColumns(v: VersionFields): Record<string, unknown> {
+  return {
+    name: v.name.trim(),
+    displayName: orNull(v.displayName),
+    versionOf: v.versionOf,
+    ...spanColumns(spanOf(v.date)),
+    dateAsWritten: orNull(v.dateAsWritten),
+    dateCertainty: v.dateCertainty,
+    firstKnownFromId: v.firstKnownFrom?.kind === "person" ? v.firstKnownFrom.id : null,
+    firstKnownFromBandId: v.firstKnownFrom?.kind === "band" ? v.firstKnownFrom.id : null,
+    firstKnownFromCertainty: v.firstKnownFromCertainty,
+    changedById: v.changedBy?.id ?? null,
+    changedByCertainty: v.changedByCertainty,
+    evidenceKindId: v.evidenceKindId,
+    wordsFrom: v.wordsFrom === "" ? null : v.wordsFrom,
+    wordsSourceId: v.wordsSource?.id ?? null,
+    wordsPlace: orNull(v.wordsPlace),
+    wordingReviewed: v.wordingReviewed,
+    wordingPublic: v.wordingPublic,
+    ...panelValues(v),
+  };
+}
+
+/** The fields of a new version: its work, name and kind, and each fact that is not a new record's. */
+export function newVersionFields(workId: number, v: VersionFields): Record<string, unknown> {
+  const columns = versionColumns(v);
+  return { workId, name: columns.name, versionOf: columns.versionOf, ...changedFields(columns, versionColumns(NEW_VERSION_FIELDS)) };
+}
+
+const sure = (value: string) => certaintyWords(value) ?? "confirmed";
+const yesNo = (value: boolean) => (value ? "Yes" : "No");
+
+/** The review rows of a version, in the order of its band. */
+function versionRows(v: VersionFields, labels: LyricsLabels): Array<[string, string | null]> {
+  const parsed = parseDateText(v.date);
+  return [
+    ["Name", orNull(v.name)],
+    ["Name on the setlist", orNull(v.displayName)],
+    ["Of the", versionOfWords(v.versionOf)],
+    ["Date", orNull(parsed.ok ? dateTextOf(parsed.span) : v.date)],
+    ["Date as written", orNull(v.dateAsWritten)],
+    ["How sure of the date", sure(v.dateCertainty)],
+    ["First known from", v.firstKnownFrom?.label ?? null],
+    ["How sure it is first known from them", sure(v.firstKnownFromCertainty)],
+    ["Changed by", v.changedBy?.label ?? null],
+    ["How sure who changed it", sure(v.changedByCertainty)],
+    ["Kind of evidence", v.evidenceKindId === null ? null : (labels.evidenceKinds.find((k) => k.id === v.evidenceKindId)?.label ?? `Kind ${v.evidenceKindId}`)],
+    ["Words taken from", wordsFromWords(v.wordsFrom)],
+    ["Book", v.wordsSource?.label ?? null],
+    ["Page", orNull(v.wordsPlace)],
+    ["Wording reviewed", yesNo(v.wordingReviewed)],
+    ["Wording public", yesNo(v.wordingPublic)],
+    ["Page text", orNull(v.pageText)],
+    ["Who sees it", v.publicMark ? "Public" : "Private"],
+  ];
+}
+
+/** The lines of a version's change: what differs, or for a new one each fact that is not a new version's. */
+function versionLines(old: VersionFields | null, v: VersionFields | null, labels: LyricsLabels) {
+  const now = v ? versionRows(v, labels) : null;
+  if (old && now) {
+    const was = versionRows(old, labels);
+    return diffLines(was.map(([field, before], i) => [field, before, now[i][1]]));
+  }
+  if (old) return diffLines([["Name", orNull(old.name), null]]);
+  const blank = versionRows(NEW_VERSION_FIELDS, labels);
+  return diffLines(now!.map(([field, after], i) => [field, i < 3 ? null : blank[i][1], after]));
+}
+
+/** The problem that stops a version from saving, in words; null when none. */
+function versionProblem(v: VersionDraft, old: VersionDraft | undefined): string | null {
+  if (v.name.trim() === "") return "Give the version a name.";
+  const parsed = parseDateText(v.date);
+  // A date box left as stored is read as stored.
+  if (!parsed.ok && v.date.trim() !== (old?.date ?? "").trim()) return `Date: ${parsed.error}`;
+  if (v.wordsFrom === "BOOK" && v.wordsSource === null) return "Pick the book the words are taken from.";
+  return null;
+}
+
+/** What the save sends for a version: the ID of a stored one, or the `ref` of a new one. */
+const versionValue = (v: VersionDraft): number | { ref: string } => (v.id === null ? { ref: v.key } : v.id);
+
+function versionChange(workId: number, old: VersionDraft | undefined, v: VersionDraft, labels: LyricsLabels): Change | null {
+  const title = `Version: ${versionName(v)}`;
+  const error = versionProblem(v, old);
+  const problem = error ? { error } : {};
+  if (v.id === null) {
+    const edit: Edit = { op: "create", type: "Version", ref: v.key, fields: newVersionFields(workId, v) };
+    return { key: v.key, kind: "new", title, lines: versionLines(null, v, labels), edits: [edit], needs: [], ...problem };
+  }
+  if (!old) return null;
+  const fields = changedFields(versionColumns(v), versionColumns(old));
+  // A date the box cannot read stores nothing yet, but its problem must show.
+  if (Object.keys(fields).length === 0 && !error) return null;
+  const edits: Edit[] = Object.keys(fields).length === 0 ? [] : [{ op: "update", type: "Version", id: v.id, rev: old.rev, fields }];
+  return { key: v.key, kind: "changed", title, lines: versionLines(old, v, labels), edits, needs: [], ...problem };
+}
+
+/** The changes of one version's "based on" entries. A deleted version's entries go with its delete. */
+function basisChanges(base: LyricsDoc, work: LyricsDoc, v: VersionDraft): Change[] {
+  const byKey = new Map(work.versions.map((version) => [version.key, version]));
+  const stored = new Map((base.versions.find((old) => old.key === v.key)?.basedOn ?? []).map((b) => [b.key, b]));
+  const out: Change[] = [];
+  for (const basis of v.basedOn) {
+    const target = byKey.get(basis.basedOnKey);
+    if (!target) continue;
+    const title = `${versionName(v)} is based on ${versionName(target)}`;
+    if (basis.id === null) {
+      if (basis.removed || target.removed) continue;
+      const needs = [v, target].filter((version) => version.id === null).map((version) => version.key);
+      const edit: Edit = { op: "create", type: "VersionBasis", fields: { versionId: versionValue(v), basedOnId: versionValue(target) } };
+      out.push({ key: basis.key, kind: "new", title, lines: [{ field: "Based on", before: null, after: versionName(target) }], edits: [edit], needs });
+    } else if (basis.removed && !target.removed && stored.has(basis.key)) {
+      out.push(basisRemoval(basis, stored.get(basis.key)!, title, versionName(target)));
+    }
+  }
+  return out;
+}
+
+const basisRemoval = (basis: BasisDraft, old: BasisDraft, title: string, name: string): Change => ({
+  key: basis.key,
+  kind: "removed",
+  title,
+  lines: [{ field: "Based on", before: name, after: null }],
+  edits: [{ op: "delete", type: "VersionBasis", id: basis.id!, rev: old.rev }],
+  needs: [],
+});
+
+/** The change of the version shown by default, or null when it is the same. */
+function displayChange(base: LyricsDoc, work: LyricsDoc): Change | null {
+  if (base.displayKey === work.displayKey) return null;
+  const nameOf = (doc: LyricsDoc, key: string | null) => {
+    const version = key === null ? undefined : doc.versions.find((v) => v.key === key);
+    return version ? versionName(version) : null;
+  };
+  const shown = work.displayKey === null ? undefined : work.versions.find((v) => v.key === work.displayKey);
+  const value = shown ? versionValue(shown) : null;
+  return {
+    key: DISPLAY_CHANGE_KEY,
+    kind: "changed",
+    title: "Shown by default",
+    lines: [{ field: "Shown by default", before: nameOf(base, base.displayKey), after: nameOf(work, work.displayKey) }],
+    edits: [{ op: "update", type: "Work", id: work.workId, rev: work.workRev, fields: { displayVersionId: value } }],
+    needs: shown && shown.id === null ? [shown.key] : [],
+  };
+}
+
+/** The delete of a stored version, with what hangs from it: its "based on" entries, notes and citations. */
+function versionRemoval(base: LyricsDoc, old: VersionDraft): Change {
+  // A version shown by default is cleared first, by the change of the default.
+  const needs = base.displayKey === old.key ? [DISPLAY_CHANGE_KEY] : [];
+  return {
+    key: old.key,
+    kind: "removed",
+    title: `Version: ${versionName(old)}`,
+    lines: [{ field: "Name", before: versionName(old), after: null }],
+    edits: [{ op: "delete", type: "Version", id: old.id!, rev: old.rev, withParts: true }],
+    needs,
+  };
+}
+
+/**
+ * Every change the draft makes, in the order the edits must run. An empty list means the working
+ * copy equals the base. `labels` words the kinds of evidence and of mention.
+ */
+export function lyricsChanges(base: LyricsDoc, work: LyricsDoc, labels: LyricsLabels): Change[] {
+  const baseOf = new Map(base.versions.map((v) => [v.key, v]));
+  const kept = work.versions.filter((v) => !v.removed);
+  const versions = kept.flatMap((v) => versionChange(work.workId, baseOf.get(v.key), v, labels) ?? []);
+  const bases = kept.flatMap((v) => basisChanges(base, work, v));
+  const display = displayChange(base, work);
+  const removals = work.versions.filter((v) => v.removed && baseOf.has(v.key)).map((v) => versionRemoval(base, baseOf.get(v.key)!));
+  const panels = kept.flatMap((v) => (v.id === null || !work.panels[v.key] ? [] : panelChanges(base.panels[v.key], work.panels[v.key], `version "${versionName(v)}"`, labels.referenceKinds)));
+  return [...versions.filter((c) => c.kind === "new"), ...versions.filter((c) => c.kind !== "new"), ...bases, ...(display ? [display] : []), ...removals, ...panels];
+}
+
+/** The edits of the changes, in order. A change with a problem blocks the save: see `changeProblems`. */
+export const lyricsEdits = (changes: readonly Change[]): Edit[] => changes.flatMap((change) => change.edits);
+
+/** The problems that stop the draft from saving, each with its change's title. */
+export const changeProblems = (changes: readonly Change[]): string[] => changes.flatMap((change) => (change.error ? [`${change.title}: ${change.error}`] : []));

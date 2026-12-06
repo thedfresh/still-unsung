@@ -667,6 +667,24 @@ shows. The old `/edit` address redirects to it. There is no read-only summary pa
 | 4.4-b | The show editor loads at the bare address, the old address leads to it, and an unknown ID is a 404. The other kinds load at the bare address in their own specs (4.1-4.3). | `tests/e2e/admin-record-address.spec.ts` → "the show editor loads at the bare address, and an unknown ID is a 404" | e2e |
 | 4.4-c | No admin link points at `/edit`. | `src/app/admin/record-address.test.ts` → "point at the bare address of a record, never at /edit" | unit |
 
+## 4.5 A work's lyric page (HSA-369)
+
+The lyric page (`/admin/works/<id>/lyrics`): a work's versions on the one shared save (3.1),
+the shared panel and the server draft (3.8). It adds no write rule of its own; rule 27 (3.2)
+keeps where a version's words are taken from. These rows are the rules the page owns.
+
+| # | Rule | Kept test | Level |
+|---|---|---|---|
+| 4.5-a | A new version is a create with its key as `ref`, and the standard version that names it comes after it. | `src/lib/lyrics/draft.test.ts` → "makes a new version with a ref, and the default points at that ref after it" | unit |
+| 4.5-b | A version sends only the facts that changed; set back, it is no change. | `src/lib/lyrics/draft.test.ts` → "updates only the facts that changed; set back, it is no change" | unit |
+| 4.5-c | A deleted version goes with its parts after the standard is cleared; its based-on entries go with it, and Undo in the draft brings all back. | `src/lib/lyrics/draft.test.ts` → "deletes a stored version with its parts, after the default is cleared; its based-on entries go with it, and Undo brings all back" | unit |
+| 4.5-d | A version with a row, a place or a variant cannot be deleted; the page says why. | `src/lib/lyrics/draft.test.ts` → "says what keeps a version: rows, places and variants"; `tests/e2e/admin-lyrics-versions.spec.ts` → "a version a row uses cannot be deleted, with the reason; another is deleted in the draft and brought back" | unit, e2e |
+| 4.5-e | Every field of a version, the standard choice and a based-on entry save and read back the same. | `tests/db/lyrics-editor.test.ts` → "makes a words version with every field and the standard choice, a tune version and a based-on entry; all show again after a reload" | db |
+| 4.5-f | History lists each save of the versions, a deleted version's too, and Undo brings it back. | `tests/db/lyrics-editor.test.ts` → "edits a version, changes the standard, and deletes the standard version; History lists each save and Undo brings the version back" | db |
+| 4.5-g | The draft and the agent give the same rows for the same version edit. | `tests/db/editor-mcp-sync.test.ts` → "the same version edit gives the same rows through the lyric page's draft and through the agent (HSA-369)" | db |
+| 4.5-h | The page reads in a fixed number of queries. | `tests/db/lyrics-editor.test.ts` → "reads the page in a fixed number of queries, whatever the number of versions" | db |
+| 4.5-i | The page loads without accessibility violations; a new version saves through the review, which says rows keep their words version; × buttons are found by name. | `tests/e2e/admin-lyrics-versions.spec.ts` → "the work editor links it; it loads without violations; a new version based on another, made the standard, saves and can be undone" | e2e |
+
 ## Browser smoke set
 
 Each page type loads once in a real browser. Most of these tests also run the accessibility scan
