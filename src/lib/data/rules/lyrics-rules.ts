@@ -175,7 +175,7 @@ export const passageLabels: Check = async (db, scope) => {
       seen.set(key, passage);
       continue;
     }
-    out.push({ rule: 34, record: `Passage ${passage.id}`, message: passageLabelClashWords(passage.label.trim(), first.id, passage.id) });
+    out.push({ rule: 34, record: `Passage ${passage.id}`, message: passageLabelClashWords(passage.label.trim()) });
   }
   return out;
 };

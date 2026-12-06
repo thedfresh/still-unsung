@@ -341,7 +341,7 @@ describe("the save rules (architecture 3.2)", () => {
     const first = await passage(workId, "verse 1");
     const second = await passage(workId, "verse 2");
     await passage(await work("Other Test Song"), "verse 1");
-    await refuses([{ op: "update", type: "Passage", id: second, rev: 1, fields: { label: " Verse 1 " } }], `Passages ${first} and ${second} of one work both have the label "Verse 1"`);
+    await refuses([{ op: "update", type: "Passage", id: second, rev: 1, fields: { label: " Verse 1 " } }], 'Two passages of one work both have the label "Verse 1"');
     await refuses([{ op: "create", type: "Passage", fields: { workId, label: "VERSE 2" } }], "both have the label");
     // A swap in one call, and a new label, go through.
     await takes([{ op: "update", type: "Passage", id: first, rev: 1, fields: { label: "verse 2" } }, { op: "update", type: "Passage", id: second, rev: 1, fields: { label: "verse 1" } }]);

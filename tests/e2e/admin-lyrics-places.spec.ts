@@ -46,9 +46,9 @@ test.describe("the lyric page's places and passages", () => {
     await expect(places.getByRole("listitem")).toHaveCount(2);
     // The old verse 1 is sung nowhere and keeps its label, so the proposed "verse 1" clashes with it: the review refuses.
     await page.getByRole("button", { name: "Review and save (2)" }).click();
-    await expect(page.getByText("verse 1 is still the label of an unused passage. Delete that passage or give it another label.")).toBeVisible();
+    await expect(page.getByText("verse 1 is still the label of a passage not sung in the standard version. Delete that passage or give it another label.")).toBeVisible();
     await page.getByRole("button", { name: "Back to editing" }).click();
-    // Delete the unused passage (the first in the list), then the labels are unique.
+    // Delete the passage no longer sung (the first in the list), then the labels are unique.
     await page.locator("#passages").locator("..").getByRole("listitem").first().getByRole("button").first().click();
     await page.getByRole("button", { name: "Delete passage verse 1" }).click();
     await page.getByRole("button", { name: "Review and save (3)" }).click();
