@@ -26,10 +26,11 @@ import {
   picksOf,
 } from "@/lib/shows/draft-lineup";
 import { COUNTS_AS } from "@/lib/shows/draft-words";
+import type { ChangeKind } from "@/lib/shows/draft";
 import { adminHref } from "@/lib/record-links";
 import { CellChoice, HowSure } from "@/components/admin/ui/choice-select";
 import { Cite } from "./cite";
-import { markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
+import { markClass, MarkWord, MarkWords, proposedClass, SECTION_CARD, useEditor } from "./editor-context";
 import { EntryMenu } from "./entry-menu";
 
 /**
@@ -110,7 +111,7 @@ function PersonName({ id, name, struck }: { id: number; name: string; struck: bo
  * a fact makes an entry of the same shape a guest has; "Clear" takes the entry away.
  */
 export function PersonLine({ level, person, noun, where }: { level: LineupLevel; person: { id: number; name: string }; noun: Noun; where: string }) {
-  const { doc, update, pending, marks, lineupBands } = useEditor();
+  const { doc, update, pending, marks, proposed, lineupBands } = useEditor();
   const entry = entryOfPerson(doc, level, person.id);
   const taken = entriesAt(doc, level).find((e) => e.personId === person.id && e.removed);
   const absent = isAbsentAt(doc, level, person.id);
@@ -118,10 +119,11 @@ export function PersonLine({ level, person, noun, where }: { level: LineupLevel;
   const who = { id: person.id, label: person.name };
   const set = (facts: LineupFacts) => update((d) => setFacts(d, level, who, defaults, facts));
   const mark = marks.get(entry?.key ?? taken?.key ?? "");
+  const offer = proposed.marks.get(entry?.key ?? taken?.key ?? "");
   // An entry that follows the defaults has no instruments of its own: the line shows the current ones.
   const picks = entry && !entry.follows ? entry.instruments : picksOf(defaults);
   return (
-    <li className={`${LINE} ${markClass(mark === "removed" ? undefined : mark)} pl-1`}>
+    <li className={`${LINE} ${markClass(mark === "removed" ? undefined : mark)} ${proposedClass(offer, mark === "removed" ? undefined : mark)} pl-1`}>
       <PersonName id={person.id} name={person.name} struck={absent} />
       {absent ? <span>{absentWords(noun, false).toLowerCase()}</span> : <Plays name={person.name} picks={picks} stored={entry?.stored ?? []} startOpen={false} onChange={(instruments) => set({ instruments })} />}
       <Facts
@@ -140,17 +142,27 @@ export function PersonLine({ level, person, noun, where }: { level: LineupLevel;
           Keep {person.name} at this {noun}
         </button>
       ) : null}
-      <EntryCite entry={entry} where={where} />
-      <MarkWord kind={mark} />
+      <LineEnd entry={entry} where={where} marks={[mark, offer]} />
     </li>
+  );
+}
+
+/** The end of a person's line: the entry's cite mark and menu, then the draft's and the proposal's marks (HSA-232). */
+function LineEnd({ entry, where, marks }: { entry: DraftLineupEntry | undefined; where: string; marks: [ChangeKind | undefined, ChangeKind | undefined] }) {
+  return (
+    <>
+      <EntryCite entry={entry} where={where} />
+      <MarkWords draft={marks[0]} proposed={marks[1]} />
+    </>
   );
 }
 
 /** One guest of the show, a set or a song: the same line, with Remove. A removed stored guest can be put back. */
 export function GuestLine({ level, entry, noun, where }: { level: LineupLevel; entry: DraftLineupEntry; noun: Noun; where: string }) {
-  const { update, marks, pending } = useEditor();
+  const { update, marks, proposed, pending } = useEditor();
   const name = entry.personLabel;
   const mark = marks.get(entry.key);
+  const offer = proposed.marks.get(entry.key);
   if (entry.removed) {
     return (
       <li className={`${LINE} ${markClass(mark ?? "removed")} pl-1`}>
@@ -164,13 +176,12 @@ export function GuestLine({ level, entry, noun, where }: { level: LineupLevel; e
   }
   const set = (facts: LineupFacts) => update((d) => patchEntry(d, level, entry.key, facts));
   return (
-    <li className={`${LINE} ${markClass(mark)} pl-1`}>
+    <li className={`${LINE} ${markClass(mark)} ${proposedClass(offer, mark)} pl-1`}>
       <PersonName id={entry.personId} name={name} struck={false} />
       <Plays name={name} picks={entry.instruments} stored={entry.stored} startOpen={entry.id === null} onChange={(instruments) => set({ instruments })} />
       <Facts name={name} sings={entry.sings} memberOverride={entry.memberOverride ?? null} certainty={entry.certainty} set={set} />
       <IconRemove words={`Remove ${name}`} disabled={pending} onClick={() => update((d) => removeEntry(d, level, entry.key))} />
-      <EntryCite entry={entry} where={where} />
-      <MarkWord kind={mark} />
+      <LineEnd entry={entry} where={where} marks={[mark, offer]} />
     </li>
   );
 }

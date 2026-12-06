@@ -8,7 +8,7 @@ import { Line } from "@/components/admin/ui/compact";
 import { IconDelete } from "@/components/admin/ui/icon-delete";
 import { COMPACT_INPUT_CLASS, ERROR_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { addRecording, deleteRefusal, lengthValue, nextRecordingKey, patchRecording, recordingLine, recordingWords, removeRecording, type DraftRecording } from "@/lib/shows/draft-recordings";
-import { BUTTON, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
+import { BUTTON, markClass, MarkWord, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
 import { EntryMenu } from "./entry-menu";
 
 /** The fields of one recording, opened in place under its line. */
@@ -62,14 +62,15 @@ function RecordingForm({ recording: r, id }: { recording: DraftRecording; id: st
 
 /** One recording: its line, which opens its fields in place, like a setlist row. */
 function RecordingRow({ recording: r, open, onToggle }: { recording: DraftRecording; open: boolean; onToggle: () => void }) {
-  const { doc, update, marks, pending, linkSystems } = useEditor();
+  const { doc, update, marks, proposed, pending, linkSystems } = useEditor();
   const mark = marks.get(r.key);
+  const offer = proposed.marks.get(r.key);
   const name = recordingWords(r);
   // With no taper, the line names where the recording is: the systems of its outside IDs.
   const sources = (doc.panels[r.key]?.externalIds ?? []).filter((e) => !e.removed).map((e) => linkSystems.find((s) => s.id === e.linkSystemId)?.label ?? "");
   const formId = `${r.key}-form`;
   return (
-    <li className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-2`}>
+    <li className={`${SECTION_CARD} ${markClass(mark)} ${proposedClass(offer, mark)} flex flex-col gap-2`}>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" aria-expanded={open && !r.removed} aria-controls={open ? formId : undefined} disabled={r.removed} className="text-left font-semibold underline-offset-2 hover:underline disabled:no-underline" onClick={onToggle}>
           {recordingLine(r, sources.filter(Boolean))}
@@ -81,6 +82,7 @@ function RecordingRow({ recording: r, open, onToggle }: { recording: DraftRecord
         ) : null}
       </div>
       <MarkWord kind={mark} />
+      <ProposedWord kind={offer} />
       {r.removed ? (
         <button type="button" disabled={pending} className={`${BUTTON} self-start`} onClick={() => update((d) => removeRecording(d, r.key, false))}>
           Keep {name}

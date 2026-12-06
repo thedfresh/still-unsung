@@ -7,7 +7,7 @@ import { NEW_RECORD_ID, typedName } from "@/lib/records/new-records";
 import { isAbsentAt, setAbsent } from "@/lib/shows/draft-lineup";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
 import { Choices, HowSure } from "@/components/admin/ui/choice-select";
-import { markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
+import { markClass, MarkWord, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
 import { Cite } from "./cite";
 import { RecordFooter } from "./record-footer";
 import { DateFields, TimeFields } from "./show-time-fields";
@@ -26,17 +26,19 @@ const STATUS = [
  * (HSA-351) closes the section: the public mark and the page text.
  */
 export function ShowFieldsForm() {
-  const { doc, update, marks, showTypes } = useEditor();
+  const { doc, update, marks, proposed, showTypes } = useEditor();
   const { fields: draft, placeNames: names, placeLabel, bandLabel } = doc.show;
   const mark = marks.get("show");
+  const offer = proposed.marks.get("show");
   const set = (patch: Partial<ShowDraft>) => update((d) => ({ ...d, show: { ...d.show, fields: { ...d.show.fields, ...patch } } }));
 
   return (
-    <section aria-labelledby="show-fields" className={`${SECTION_CARD} ${markClass(mark)} flex flex-col gap-1 split:px-2`}>
+    <section aria-labelledby="show-fields" className={`${SECTION_CARD} ${markClass(mark)} ${proposedClass(offer, mark)} flex flex-col gap-1 split:px-2`}>
       <h2 id="show-fields" className="text-lead font-semibold">
         The show
       </h2>
       <MarkWord kind={mark} />
+      <ProposedWord kind={offer} />
       <DateFields draft={draft} set={set} cite={<Cite recordKey="show" name="the show" aspect="SHOW_DATE" />} />
       <TimeFields draft={draft} set={set} cite={<Cite recordKey="show" name="the show" aspect="SHOW_TIME" />} />
       <RecordPicker

@@ -158,7 +158,10 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
       keeper.flush();
       form.save({ ...sent, draft: ref, remainder: remainderOf() }, afterSave(ticked));
     },
-    /** An undo saved a change: wait for the page to read the stored show again, then start the draft from it. */
+    /**
+     * An undo, or an agent's proposal the admin applied (HSA-232), saved a change: wait for the
+     * page to read the stored show again, then start the draft from it. Both wait for a draft with no change.
+     */
     afterUndo: () => {
       undone.current = show;
       setSettling(true);

@@ -2,9 +2,10 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { defineAction } from "@/lib/actions";
-import { applyPendingPreview } from "@/lib/data/changes/admin-save";
+import { defineAction, type ActionResult } from "@/lib/actions";
+import { applyPendingPreview, type SaveResult } from "@/lib/data/changes/admin-save";
 import { discardPreview } from "@/lib/data/changes/apply";
+import { requireProposalOnShow } from "@/lib/data/changes/pending";
 import { idSchema } from "@/lib/ids";
 
 const input = z.object({ changesetId: idSchema });
@@ -35,6 +36,37 @@ export async function applyPendingPreviewAction(_previous: ApplyState, formData:
   if (result.ok && result.data.status === "saved") redirect("/admin/changes");
   const reasons = !result.ok ? [result.error.message] : "messages" in result.data ? result.data.messages : [];
   return { messages: [...reasons, NEW_PREVIEW] };
+}
+
+const proposalInput = z.object({ changesetId: idSchema, showId: idSchema });
+
+/** An action on an agent's proposal from the show editor: refused unless it is an agent's proposal that names the show. */
+const onShow = <T,>(act: (changesetId: number, user: Parameters<Parameters<typeof defineAction>[0]["run"]>[1]) => Promise<T>) =>
+  defineAction({
+    input: proposalInput,
+    roles: ["ADMIN"],
+    run: async (value, user) => {
+      await requireProposalOnShow(value.changesetId, value.showId);
+      return act(value.changesetId, user);
+    },
+  });
+
+const applyOnShow = onShow((changesetId, user) => applyPendingPreview(changesetId, async () => user));
+
+const discardOnShow = onShow((changesetId, user) => discardPreview(user, changesetId));
+
+/**
+ * HSA-232: apply an agent's proposal from the show editor's drawer. The same apply as the
+ * preview's page; the editor reads the show again in place of a redirect. A changeset of
+ * another path, or one that does not name the show, is refused.
+ */
+export async function applyProposalAction(input: { changesetId: number; showId: number }): Promise<ActionResult<SaveResult>> {
+  return applyOnShow(input);
+}
+
+/** HSA-232: discard an agent's proposal from the show editor's drawer. Nothing is saved. Refused as the apply is. */
+export async function discardProposalAction(input: { changesetId: number; showId: number }): Promise<ActionResult<void>> {
+  return discardOnShow(input);
 }
 
 /** Discard an agent's open preview. Nothing is saved; the page then reads it as discarded. */

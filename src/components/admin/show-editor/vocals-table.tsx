@@ -9,7 +9,7 @@ import { addSinger, clashesAsSaved, hasLead, removeVocal, setVocalDelivery, setV
 import type { EditChoice, EditPassage } from "@/lib/shows/edit-types";
 import { CellChoice, InlineChoice } from "@/components/admin/ui/choice-select";
 import { Cite } from "./cite";
-import { markClass, MarkWord, useEditor } from "./editor-context";
+import { markClass, MarkWord, proposedClass, ProposedWord, useEditor } from "./editor-context";
 import { EntryMenu } from "./entry-menu";
 import { DELIVERY } from "./segment-fields";
 
@@ -73,7 +73,7 @@ function VocalMarks({ vocal, where, line }: { vocal: DraftVocal; where: string; 
 
 /** One singer's line: who, role, scope, delivery, then the cite mark, the ⋯ menu and Remove. */
 function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSegment; vocal: DraftVocal; passages: EditChoice[] | null; name: string; line: string }) {
-  const { doc, update, marks, pending, fail } = useEditor();
+  const { doc, update, marks, proposed, pending, fail } = useEditor();
   const who = singerName(vocal);
   const on = `${line} on ${name}`;
   const mark = marks.get(vocal.key) ?? (vocal.removed ? "removed" : undefined);
@@ -96,9 +96,10 @@ function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSeg
     update((d) => setVocalScope(d, segment.key, vocal.key, next));
   };
   return (
-    <tr className={markClass(mark)}>
+    <tr className={`${markClass(mark)} ${proposedClass(proposed.marks.get(vocal.key), mark)}`}>
       <td className={TD_CLASS}>
         <MarkWord kind={mark} />
+        <ProposedWord kind={proposed.marks.get(vocal.key)} />
         {vocal.personId === null ? (
           <span>
             <i className="font-semibold">Unknown singer</i> <span className="text-muted">(not Hunter, not known)</span>
