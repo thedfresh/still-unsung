@@ -179,6 +179,20 @@ describe("a proposal that reorders or changes a removed row (HSA-395)", () => {
     expect(theirs.sets[0].segments.find((s) => s.key === "seg-31")!.moved).toBe(true);
   });
 
+  it("raises the order conflict, not a refusal, when the agent's sort key change is on another row than the conflict's key", () => {
+    const base = draftOfData(was);
+    // The draft moves Curlew to the top. The agent moves Lark after Plover: the first row that differs is Plover.
+    const mine: DraftDoc = {
+      ...base,
+      sets: [{ ...base.sets[0], segments: ["seg-32", "seg-30", "seg-31"].map((key) => ({ ...base.sets[0].segments.find((s) => s.key === key)!, ...(key === "seg-32" ? { moved: true } : {}) })) }],
+    };
+    const agent = three([{ ...lark, sortKey: "bm", rev: 2 }, plover, third].sort((a, b) => a.sortKey.localeCompare(b.sortKey)));
+    const result = copyProposal(base, mine, now, agent, [{ op: "update", type: "Segment", id: 30, label: "Lark", parent: { setId: 20, sortKey: "bm" } }], [{ op: "update", type: "Segment", id: 30, fields: ["sortKey"] }]);
+    if (!result.ok) throw new Error(result.reasons.join(" "));
+    expect(result.work.conflicts).toEqual([{ key: "seg-31", theirs: [{ path: ["order"], value: ["seg-31", "seg-30", "seg-32"] }] }]);
+    expect(order(result.work)).toEqual(["seg-32", "seg-30", "seg-31"]);
+  });
+
   it("keeps a row the draft removed as a conflict when the proposal changes it; taking the agent's brings it back with the agent's values", () => {
     const base = draftOfData(was);
     const mine: DraftDoc = { ...base, sets: [{ ...base.sets[0], segments: base.sets[0].segments.map((s) => (s.key === "seg-31" ? { ...s, removed: true } : s)) }] };

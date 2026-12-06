@@ -287,20 +287,21 @@ const draftKeyOf = (type: string, id: number | null): string | null => (type ===
 /**
  * The fields the proposal writes that the merged draft would not save: the draft's own edits are
  * built (`buildChanges`, the one differ) and each written field is looked for in them. An update
- * of a record in conflict is skipped: the draft keeps its value there until it is settled.
+ * of a record in conflict is skipped: the draft keeps its value there until it is settled. An
+ * order conflict is keyed to one row but holds for every row of its list: no sort key is looked for.
  */
 function lostFields(base: DraftDoc, merged: DraftDoc, setTypes: ShowEditData["setTypes"], written: WrittenFields[], conflicts: ProposalConflict[]): string[] {
   const edits = buildChanges(base, merged, setTypes).flatMap((change) => change.edits as unknown as Array<{ op: string; type: string; id?: number; fields?: Record<string, unknown> }>);
-  const used = new Set<unknown>();
-  const out: string[] = [];
+  const [used, out] = [new Set<unknown>(), [] as string[]];
   for (const w of written) {
-    if (w.fields.length === 0) continue;
     const key = draftKeyOf(w.type, w.id);
-    if (w.op === "update" && key !== null && conflicts.some((c) => c.key === key)) continue;
+    if (w.op === "update" && conflicts.some((c) => c.key === key)) continue;
+    const ordered = conflicts.some((c) => c.theirs.some((t) => t.path[0] === "order" && (t.value as string[]).includes(key!)));
+    const fields = w.op === "update" && ordered ? w.fields.filter((f) => f !== "sortKey" && f !== "position") : w.fields;
+    if (fields.length === 0) continue;
     const mine = edits.filter((e) => e.op === w.op && e.type === w.type && (w.op === "create" || e.id === w.id) && !used.has(e));
-    const found = w.op === "create" ? (mine.find((e) => w.fields.every((f) => f in (e.fields ?? {}))) ?? mine[0]) : mine[0];
-    if (found) used.add(found);
-    for (const f of w.fields) if (!found || !(f in (found.fields ?? {}))) out.push(`It writes the ${w.type} field "${f}", which the show draft does not edit.`);
+    const found = w.op === "create" ? (mine.find((e) => fields.every((f) => f in (e.fields ?? {}))) ?? mine[0]) : mine[0]; if (found) used.add(found);
+    for (const f of fields) if (!found || !(f in (found.fields ?? {}))) out.push(`It writes the ${w.type} field "${f}", which the show draft does not edit.`);
   }
   return [...new Set(out)];
 }
