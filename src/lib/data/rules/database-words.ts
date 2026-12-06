@@ -16,6 +16,7 @@ const WORDS: Record<string, string> = {
   backlinks_one_from_check: "a backlink comes from exactly one note, guide page or page text.",
   backlinks_one_to_check: "a backlink goes to exactly one record or address.",
   passages_motif_key_check: "a motif has a motif key, and only a motif has one.",
+  recordings_length_minutes_check: "a recording's length is a whole number of minutes, from 1 to 100000.",
   places_parent_not_self_check: "a place cannot sit inside itself.",
   version_bases_not_self_check: "a version cannot be based on itself.",
   versions_first_known_from_check: "a version is first known from a person or a band, not both.",

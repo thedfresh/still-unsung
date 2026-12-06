@@ -10,6 +10,7 @@ import { dateTextOf, spanOfColumns } from "@/lib/partial-date";
 import type { PickerKind } from "@/lib/data/picker";
 import type { Choice } from "@/lib/records/edit-types";
 import type { DraftPanel, PanelFacts } from "@/lib/records/record-panel";
+import { externalIdRows } from "@/lib/records/panel-rows";
 
 /**
  * The record panels of an editor that keeps several records in one draft (the show editor,
@@ -42,7 +43,7 @@ function readRows(db: PrismaClient, ids: number[], tables: readonly string[]) {
       },
     }),
     loadReferences(db, ids),
-    db.externalId.findMany({ where: { entityId: { in: ids } }, orderBy: { id: "asc" }, select: { entityId: true, value: true, linkSystem: { select: { name: true } } } }),
+    db.externalId.findMany({ where: { entityId: { in: ids } }, orderBy: { id: "asc" }, select: { id: true, rev: true, entityId: true, linkSystemId: true, value: true, linkSystem: { select: { name: true } } } }),
     tables.length === 0 ? Promise.resolve([]) : recentChangeItems(db, ids, [...tables], CHANGES_SHOWN),
     db.citation.findMany({
       // The records' own citations, and those of their mentions' own records (HSA-358).
@@ -82,7 +83,7 @@ export async function readRecordPanels(
   const [kinds, attachments, references, externalIds, items, citations] = await readRows(db, [...keyOf.keys()], tables);
   const changes = changeLinesOf(items, CHANGES_SHOWN);
   const panels: Record<string, ReadPanel> = Object.fromEntries(
-    [...keyOf].map(([id, key]) => [key, { entityId: id, notes: [], mentions: [], citations: [], facts: { links: [], changes: changes.get(id) ?? [] } }]),
+    [...keyOf].map(([id, key]) => [key, { entityId: id, notes: [], mentions: [], citations: [], externalIds: [], facts: { links: [], changes: changes.get(id) ?? [] } }]),
   );
   // Each mention's own record has a panel for its citations (HSA-358): `ref-<id>`, the mention's key.
   for (const row of references) panels[`ref-${row.id}`] = { entityId: row.id, notes: [], mentions: [], citations: [], facts: { links: [], changes: [] } };
@@ -136,6 +137,11 @@ export async function readRecordPanels(
       removed: false,
     });
   }
-  for (const row of externalIds) panels[keyOf.get(row.entityId)!].facts.links.push({ system: row.linkSystem.name, value: row.value });
+  for (const row of externalIds) {
+    const panel = panels[keyOf.get(row.entityId)!];
+    panel.facts.links.push({ system: row.linkSystem.name, value: row.value });
+    // The same rows as the draft edits them, where the editor gives the systems to pick from (HSA-360).
+    panel.externalIds!.push(...externalIdRows([row]));
+  }
   return { panels, referenceKinds: choices(kinds) };
 }

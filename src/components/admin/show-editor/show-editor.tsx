@@ -13,6 +13,7 @@ import { EditorProvider } from "./editor-context";
 import { EditorRail, RAIL_ID, type RailTab } from "./editor-rail";
 import { HistoryRail, type HistoryRecord } from "./history-rail";
 import { LineupSection } from "./lineup-section";
+import { RecordingsSection } from "./recordings-section";
 import { ShowPanel } from "./show-panel";
 import { SetsSection } from "./sets-section";
 import { ShowFieldsForm } from "./show-fields-form";
@@ -100,7 +101,7 @@ export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData;
   // A save reads the show again, so the outside links follow it.
   const panelFacts = useMemo(() => Object.fromEntries(Object.entries(show.panels).map(([key, panel]) => [key, panel.facts])), [show.panels]);
   return (
-    <EditorProvider value={{ doc: draft.doc, showSlug: show.slug, recordings: show.recordings, update: draft.update, marks: draft.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, openHistory, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, fail: draft.fail, focus }}>
+    <EditorProvider value={{ doc: draft.doc, showSlug: show.slug, recordings: show.recordings, recordingTypes: show.recordingTypes, linkSystems: show.linkSystems, update: draft.update, marks: draft.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, openHistory, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, fail: draft.fail, focus }}>
       <div className="show-editor flex flex-col gap-3 split:min-h-0 split:flex-1 split:gap-0">
         <TopBar show={show} showMenu={showMenu} draft={draft} recent={recent} rail={{ open: railOpen, onToggle: () => toggleRail(!railOpen) }} railButton={railButton} />
         <div className={COLUMNS_CLASS}>
@@ -121,6 +122,7 @@ export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData;
             <ShowFieldsForm />
             <BillSection />
             <LineupSection />
+            <RecordingsSection />
             <section aria-labelledby="show-panel" className="flex flex-col gap-3">
               <h2 id="show-panel" className="text-xl font-semibold">
                 Notes, mentions and changes of the show

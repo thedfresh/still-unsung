@@ -12,6 +12,7 @@ import { fillSegmentValues, fillSetFields } from "@/lib/shows/draft-details";
 import { fillLineup } from "@/lib/shows/draft-lineup";
 import { fillEntryPages } from "@/lib/shows/draft-entry-page";
 import { fillPanels } from "@/lib/shows/draft-panels";
+import { fillRecordings } from "@/lib/shows/draft-recordings";
 import { rebaseAfterSave } from "@/lib/shows/draft-rebase";
 import { fillShowFields } from "@/lib/shows/draft-show";
 import type { ShowEditData } from "@/lib/shows/edit-types";
@@ -67,7 +68,8 @@ function useOpened(show: ShowEditData, kept: unknown) {
     // A draft kept before the record panels opens with the stored panels and its show notes in the show's panel.
     // A draft kept before a set held its page text and public mark opens with the stored ones.
     // A draft kept before the entries held their page text and public mark (HSA-358) opens with the stored ones.
-    const fill = (doc: DraftDoc) => fillPanels(fillEntryPages(fillSetFields(fillSegmentValues(fillShowFields(fillLineup(doc, stored), stored), stored), stored), stored), stored);
+    // A draft kept before the recordings were edited here (HSA-360) opens with the stored ones.
+    const fill = (doc: DraftDoc) => fillRecordings(fillPanels(fillEntryPages(fillSetFields(fillSegmentValues(fillShowFields(fillLineup(doc, stored), stored), stored), stored), stored), stored), stored);
     return { ...found, base: fill(found.base), work: fill(found.work) };
   });
   const [docs, setDocs] = useState<Docs>(() => start ?? { base: draftOfData(show), work: draftOfData(show) });
@@ -104,8 +106,8 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
   });
 
   const changes = useMemo(
-    () => buildChanges(docs.base, docs.work, show.setTypes, show.defaultWorkKindId, show.incompleteReasons, show.instruments, show.referenceKinds, show.lineupBands),
-    [docs, show.setTypes, show.defaultWorkKindId, show.incompleteReasons, show.instruments, show.referenceKinds, show.lineupBands],
+    () => buildChanges(docs.base, docs.work, show.setTypes, show.defaultWorkKindId, show.incompleteReasons, show.instruments, show.referenceKinds, show.lineupBands, show.linkSystems),
+    [docs, show.setTypes, show.defaultWorkKindId, show.incompleteReasons, show.instruments, show.referenceKinds, show.lineupBands, show.linkSystems],
   );
   const marks = useMemo(() => marksOf(changes), [changes]);
   const ticked = useMemo(() => new Set(changes.filter((c) => !unticked.has(c.key)).map((c) => c.key)), [changes, unticked]);

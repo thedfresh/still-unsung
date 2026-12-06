@@ -1,7 +1,8 @@
 "use client";
 
-import type { CitationRow, ExternalIdRow, PanelDraft, ReferenceRow } from "@/lib/records/edit-types";
-import { AddRow, CARD, CERTAINTIES, choiceOptions, patchRow, RemoveRow, SelectField, Section, TextField, words, type Update } from "./controls";
+import { REMOVE_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import type { Choice, CitationRow, ExternalIdRow, PanelDraft, ReferenceRow } from "@/lib/records/edit-types";
+import { AddRow, CARD, CERTAINTIES, choiceOptions, dropRow, fresh, ListButton, patchRow, RemoveRow, SelectField, Section, TextField, words, type Update } from "./controls";
 import type { PanelProps } from "./panel-props";
 
 const TARGETS: Array<[string, string]> = [
@@ -55,24 +56,57 @@ export function CitationsSection<D extends PanelDraft>({ draft, update, data }: 
   );
 }
 
-function ExternalIdCard<D extends PanelDraft>({ row, index, props }: { row: ExternalIdRow; index: number; props: PanelProps<D> }) {
-  const { update, data } = props;
-  const set = (patch: Partial<ExternalIdRow>) => update((d) => ({ ...d, externalIds: patchRow(d.externalIds, row.key, patch) }));
-  const system = data.linkSystems.find((s) => s.id === row.linkSystemId)?.label ?? "";
+/** What the outside-ID list needs: the rows, the systems to pick from, and the three steps on the draft. */
+export interface ExternalIdListProps {
+  rows: ExternalIdRow[];
+  systems: Choice[];
+  /** The record in words, after each control's name, so each is unique on a page that edits several: " of the show". */
+  of?: string;
+  onAdd: () => void;
+  onPatch: (key: string, patch: Partial<Pick<ExternalIdRow, "linkSystemId" | "value">>) => void;
+  onRemove: (key: string) => void;
+  /** Take back the removal of a stored row. */
+  onKeep: (key: string) => void;
+}
+
+/**
+ * The outside IDs of a record: each row's system and value, both editable, and its Remove (a
+ * stored row is marked for deletion, with Keep to take it back; a new row leaves the list); then
+ * "Add an outside ID". A row's number is its place in the whole list, so the form and the review
+ * of a draft number the rows the same way. Every record editor uses it, and the show editor's
+ * record panel (HSA-360).
+ */
+export function ExternalIdList({ rows, systems, of = "", onAdd, onPatch, onRemove, onKeep }: ExternalIdListProps) {
   return (
-    <li className={CARD}>
-      {row.id !== null ? (
-        <p>
-          {system}: {row.value}. To change it, remove it and add a new one.
-        </p>
-      ) : (
-        <>
-          <SelectField label={`System of outside ID ${index + 1}`} value={String(row.linkSystemId)} onChange={(v) => set({ linkSystemId: Number(v) })} options={choiceOptions(data.linkSystems)} />
-          <TextField label={`Value of outside ID ${index + 1}`} value={row.value} onChange={(value) => set({ value })} />
-        </>
-      )}
-      <RemoveRow list="externalIds" rowKey={row.key} label={`Remove outside ID ${index + 1}`} update={update} />
-    </li>
+    <>
+      {rows.length === 0 ? <p>No outside IDs.</p> : null}
+      <ul className="flex flex-col gap-3">
+        {rows.map((row, index) => (
+          <li key={row.key} className={CARD}>
+            {row.removed ? (
+              <>
+                <span className="line-through">
+                  Outside ID {index + 1}
+                  {of}: {row.value}
+                </span>
+                <button type="button" className="self-start underline" aria-label={`Keep outside ID ${index + 1}${of}`} onClick={() => onKeep(row.key)}>
+                  Keep
+                </button>
+              </>
+            ) : (
+              <>
+                <SelectField label={`System of outside ID ${index + 1}${of}`} value={String(row.linkSystemId)} onChange={(v) => onPatch(row.key, { linkSystemId: Number(v) })} options={choiceOptions(systems)} />
+                <TextField label={`Value of outside ID ${index + 1}${of}`} value={row.value} onChange={(value) => onPatch(row.key, { value })} />
+                <button type="button" className={`${REMOVE_BUTTON_CLASS} self-start`} aria-label={`Remove outside ID ${index + 1}${of}`} title={`Remove outside ID ${index + 1}${of}`} onClick={() => onRemove(row.key)}>
+                  ×
+                </button>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      {systems.length > 0 ? <ListButton label={`Add an outside ID${of}`} onClick={onAdd} /> : null}
+    </>
   );
 }
 
@@ -102,18 +136,18 @@ function ReferenceCard<D extends PanelDraft>({ row, index, props }: { row: Refer
 /** Outside IDs and references out from the record. */
 export function LinksSection<D extends PanelDraft>(props: PanelProps<D>) {
   const { draft, update, data } = props;
-  const ids = draft.externalIds.filter((e) => !e.removed);
   const refs = draft.references.filter((r) => !r.removed);
   return (
     <Section id="links" title="Outside IDs and references">
       <h3 className="text-lg font-semibold">Outside IDs</h3>
-      {ids.length === 0 ? <p>No outside IDs.</p> : null}
-      <ul className="flex flex-col gap-3">
-        {ids.map((row, index) => (
-          <ExternalIdCard key={row.key} row={row} index={index} props={props} />
-        ))}
-      </ul>
-      <AddRow list="externalIds" label="Add an outside ID" update={update} row={{ linkSystemId: data.linkSystems[0]?.id ?? 0, value: "" }} />
+      <ExternalIdList
+        rows={draft.externalIds}
+        systems={data.linkSystems}
+        onAdd={() => update((d) => ({ ...d, externalIds: [...d.externalIds, { ...fresh("externalIds"), linkSystemId: data.linkSystems[0]?.id ?? 0, value: "" }] }))}
+        onPatch={(key, patch) => update((d) => ({ ...d, externalIds: patchRow<ExternalIdRow>(d.externalIds, key, patch) }))}
+        onRemove={(key) => update((d) => ({ ...d, externalIds: dropRow(d.externalIds, key) }))}
+        onKeep={(key) => update((d) => ({ ...d, externalIds: dropRow(d.externalIds, key, false) }))}
+      />
       <h3 className="text-lg font-semibold">References</h3>
       {refs.length === 0 ? <p>No references.</p> : null}
       <ul className="flex flex-col gap-3">

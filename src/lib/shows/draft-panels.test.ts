@@ -10,7 +10,7 @@ import { fillPanels, withPanel } from "./draft-panels";
 import { removeVocal } from "./draft-vocals";
 import { rebaseAfterSave } from "./draft-rebase";
 import type { EditPanel, ShowEditData } from "./edit-types";
-import { editSegment, editShowExtras } from "./test-objects";
+import { editSegment, editShowData } from "./test-objects";
 
 // Invented data only: one show (1) with one set (20) and one song row (30).
 
@@ -18,32 +18,12 @@ const panel = (entityId: number, notes: PanelNote[] = []): EditPanel => ({ entit
 const storedNote = (attachmentId: number, body: string, elsewhere: string[] = []): PanelNote => ({
   key: `note-${attachmentId}`, noteId: attachmentId + 100, noteRev: 1, attachmentId, body, publicMark: false, elsewhere, removed: false,
 });
-const show = (panels: Record<string, EditPanel> = { show: panel(1), "set-20": panel(20), "seg-30": panel(30) }): ShowEditData => ({
-  ...editShowExtras(),
-  panels,
-  id: 1,
-  rev: 1,
-  title: "Show",
-  year: 1980,
-  month: 1,
-  day: 2,
-  dateAsWritten: null,
-  place: null,
-  placeNameId: null,
-  billedAs: null,
-  band: null,
-  status: "TOOK_PLACE",
-  bill: [],
-  lineup: [],
-  lineupBands: [],
-  instruments: [],
-  sets: [{ id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "Set", band: null, incompleteReasonId: null, pageText: "", publicMark: true, lineup: [], segments: [editSegment()] }],
-  setTypes: [{ id: 1, label: "Set" }],
-  incompleteReasons: [],
-  defaultWorkKindId: null,
-  publicHref: null,
-  legacy: null,
-});
+const show = (panels: Record<string, EditPanel> = { show: panel(1), "set-20": panel(20), "seg-30": panel(30) }): ShowEditData =>
+  editShowData({
+    status: "TOOK_PLACE",
+    panels,
+    sets: [{ id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "Set", band: null, incompleteReasonId: null, pageText: "", publicMark: true, lineup: [], segments: [editSegment()] }],
+  });
 const build = (base: DraftDoc, work: DraftDoc) => buildChanges(base, work, [{ id: 1, label: "Set" }], null, [], [], [{ id: 1, label: "mentions" }, { id: 2, label: "quotes" }]);
 const withNote = (doc: DraftDoc, key: string, body: string) => withPanel(doc, key, (p, newKey) => addNote(p, newKey("note"), body, false));
 

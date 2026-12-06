@@ -48,7 +48,9 @@ export function rebaseAfterSave(
     pair(savedNew("vo"), createdSince(allVocals(stored), allVocals(oldBase))) &&
     pair(savedNew("note"), created.notes) &&
     pair(savedNew("ref"), created.mentions) &&
-    pair(savedNew("cite"), created.citations);
+    pair(savedNew("cite"), created.citations) &&
+    pair(savedNew("rec"), createdSince(stored.recordings ?? [], oldBase.recordings ?? [])) &&
+    pair(savedNew("external"), created.externalIds);
   if (!matches) return null;
 
   const remap = (key: string | null) => (key === null ? null : (map.get(key) ?? key));
@@ -58,6 +60,7 @@ export function rebaseAfterSave(
   const storedSegments = new Map(allSegments(stored).map((s) => [s.key, s]));
   const storedLineup = new Map(allLineup(stored).map((e) => [e.key, e]));
   const storedVocals = new Map(allVocals(stored).map((v) => [v.key, v]));
+  const storedRecordings = new Map((stored.recordings ?? []).map((r) => [r.key, r]));
   const showTicked = ticked.has("show");
   // The show's new band saved with the show: a bill act that names it, still unsaved, now points at the stored band.
   const savedBand = showTicked && isNewRecord(work.show.fields.bandId) ? stored.show.fields.bandId : null;
@@ -107,6 +110,16 @@ export function rebaseAfterSave(
       return s ? { ...set, key: s.key, id: s.id, rev: s.rev, position: s.position, segments, lineup } : { ...set, segments, lineup };
     }),
     lineup: rebaseLineup(work.lineup),
+    // A recording that saved takes the stored key, ID and version (HSA-360). Every recording that
+    // is still stored takes what names it now: a saved change may have removed a citation.
+    recordings: (work.recordings ?? [])
+      .filter((r) => !gone.has(r.key))
+      .map((r) => {
+        const saved = ticked.has(r.key) ? storedRecordings.get(remap(r.key)!) : undefined;
+        const now = saved ?? storedRecordings.get(r.key);
+        const names = now ? { citedAt: now.citedAt, evidenceOf: now.evidenceOf } : {};
+        return saved ? { ...r, key: saved.key, id: saved.id, rev: saved.rev, ...names } : { ...r, ...names };
+      }),
     panels: panels.work,
   };
 
@@ -116,6 +129,7 @@ export function rebaseAfterSave(
   const oldSegments = new Map(allSegments(oldBase).map((s) => [s.key, s]));
   const oldLineup = new Map(allLineup(oldBase).map((e) => [e.key, e]));
   const oldVocals = new Map(allVocals(oldBase).map((e) => [e.key, e]));
+  const oldRecordings = new Map((oldBase.recordings ?? []).map((r) => [r.key, r]));
   const unsaved = (key: string) => changes.some((c) => c.key === key && !ticked.has(c.key));
   const baseLineup = (entries: DraftLineupEntry[]) => entries.map((e) => (unsaved(e.key) ? (oldLineup.get(e.key) ?? e) : e));
   const baseVocals = (entries: DraftVocal[]) => entries.map((e) => (unsaved(e.key) ? (oldVocals.get(e.key) ?? e) : e));
@@ -130,6 +144,10 @@ export function rebaseAfterSave(
       lineup: baseLineup(set.lineup),
     })),
     lineup: baseLineup(stored.lineup),
+    recordings: (stored.recordings ?? []).map((r) => {
+      const old = unsaved(r.key) ? oldRecordings.get(r.key) : undefined;
+      return old ? { ...old, citedAt: r.citedAt, evidenceOf: r.evidenceOf } : r;
+    }),
     panels: panels.base,
   };
   return { base: nextBase, work: nextWork };

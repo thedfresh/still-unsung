@@ -1,3 +1,4 @@
+import { evidenceRefusalWords } from "@/lib/data/wording/evidence";
 import { referrersOf } from "@/lib/data/compound/referrers";
 import { delegateOf, type Tx } from "@/lib/data/changes/rows";
 import { ROW_USES } from "@/lib/data/lyrics/uses";
@@ -49,5 +50,5 @@ export async function findAttached(tx: Tx, type: string, id: number): Promise<At
 
 /** The message for a record that is the evidence of earlier changes. */
 export function evidenceRefusal(index: number, name: string, count: number): string {
-  return `Edit ${index}: ${name} is the evidence for ${count} ${count === 1 ? "change" : "changes"} and cannot be deleted.`;
+  return `Edit ${index}: ${name} ${evidenceRefusalWords(count)}.`;
 }
