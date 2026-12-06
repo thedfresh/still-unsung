@@ -23,7 +23,6 @@ import { publicHref } from "@/lib/record-links";
 import { isTalk } from "@/lib/data/setlist/numbers";
 import { HUNTER_SAT_OUT_NOTE, PARTIAL_WORD, certaintyNote, certaintyWords, deliveryWords, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
 import { NO_SINGERS, singersOfItem, type ItemSingers } from "@/lib/shows/singers";
-import { hunterSatOut } from "@/lib/membership/members";
 
 export interface SetlistItem {
   id: number;
@@ -42,7 +41,7 @@ export interface SetlistItem {
   /** The number of the Stage talk entry, for a talk item. */
   talkNumber: number | null;
   joinsNext: boolean;
-  /** Hunter sat out this row, or its whole set (`hunterSatOut`): the row is grey (item 153). */
+  /** Hunter sat out this row, or its whole set (the counting module's `hunterSatOutIds`): the row is grey (item 153). */
   satOut: boolean;
 }
 
@@ -148,9 +147,11 @@ function peopleNotes(segment: PublicSegment): string[] {
   for (const vocal of segment.vocals) {
     if (vocal.role === "LEAD" && vocal.partWords && vocal.name) out.push(`${vocal.partWords}: ${vocal.name}.`);
   }
+  // Whether Hunter sat out is the counting module's call (`PublicSegment.hunterSatOut`): one footnote, whatever the lines say.
+  if (segment.hunterSatOut) out.push(HUNTER_SAT_OUT_NOTE);
   for (const line of segment.lineup) {
-    if (hunterSatOut([line])) out.push(HUNTER_SAT_OUT_NOTE);
-    else out.push(line.role === "absent" ? `Without ${lineupText({ ...line, role: "member" })}.` : `With ${lineupText(line)}.`);
+    if (line.isHunter && line.role === "absent") continue;
+    out.push(line.role === "absent" ? `Without ${lineupText({ ...line, role: "member" })}.` : `With ${lineupText(line)}.`);
   }
   return out;
 }
@@ -201,7 +202,7 @@ function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
         text: words ?? segment.summary,
         isWords: words !== null,
       });
-      return { id: segment.id, kind: "talk", title: `Talk ${number}`, href: null, aside: null, fragment: false, aborted: false, singers: NO_SINGERS, talkNumber: number, joinsNext: segment.joinsNext, satOut: b.setSatOut || hunterSatOut(segment.lineup) };
+      return { id: segment.id, kind: "talk", title: `Talk ${number}`, href: null, aside: null, fragment: false, aborted: false, singers: NO_SINGERS, talkNumber: number, joinsNext: segment.joinsNext, satOut: b.setSatOut || segment.hunterSatOut };
     }
     return {
       id: segment.id,
@@ -214,7 +215,7 @@ function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
       singers: singersOfItem(segment),
       talkNumber: null,
       joinsNext: segment.joinsNext,
-      satOut: b.setSatOut || hunterSatOut(segment.lineup),
+      satOut: b.setSatOut || segment.hunterSatOut,
     };
   });
 }
@@ -230,8 +231,8 @@ export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, strin
       notes: set.notes,
       lineup: set.lineup,
       incomplete: incompleteNote(set.incompleteReason),
-      satOut: hunterSatOut(set.lineup),
-      items: buildItems(set.segments, { talk, talkWords, setLabel: set.label, setSatOut: hunterSatOut(set.lineup) }),
+      satOut: set.hunterSatOut,
+      items: buildItems(set.segments, { talk, talkWords, setLabel: set.label, setSatOut: set.hunterSatOut }),
     }),
   );
   return { sets: out, talk };

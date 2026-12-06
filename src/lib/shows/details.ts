@@ -19,7 +19,6 @@ import type { PublicNote, PublicReference, PublicSegment, PublicSegmentDetails, 
 import { improvisedPieces, type ImprovisedPiece } from "@/lib/data/setlist";
 import { isTalk, numberSongs, type SongNumber } from "@/lib/data/setlist/numbers";
 import { HUNTER_SAT_OUT_NOTE, certaintyNote, gapLine, incompleteNote } from "@/lib/data/wording";
-import { hunterSatOut } from "@/lib/membership/members";
 import { publicHref } from "@/lib/record-links";
 
 import { EMPTY, songLines, type DetailLine } from "@/lib/shows/details-lines";
@@ -62,7 +61,7 @@ export interface DetailsRow {
   singers: ItemSingers;
   /** A fragment or tease (the counting module's mark): the title reads "fragment of X". */
   fragment: boolean;
-  /** Hunter sat out this row, or its whole set (`hunterSatOut`): the row is grey (item 153). */
+  /** Hunter sat out this row, or its whole set (the counting module's `hunterSatOutIds`): the row is grey (item 153). */
   satOut: boolean;
 }
 
@@ -119,7 +118,7 @@ function buildRow(segment: PublicSegment, b: Builder, piece: ImprovisedPiece | n
     sourceNotes: [],
     singers: isTalk(segment) ? NO_SINGERS : singersOfItem(segment),
     fragment: segment.counting === "fragment",
-    satOut: b.setSatOut || hunterSatOut(segment.lineup),
+    satOut: b.setSatOut || segment.hunterSatOut,
   };
   if (piece) {
     return { ...base, kind: "piece", facts: factsOf(segment, b), lines: songLines(d), piece: buildReadingPiece(piece, b.details) };
@@ -169,6 +168,6 @@ export function buildDetailsRows(
     notes: set.notes,
     lineup: set.lineup.map(lineupText),
     incomplete: incompleteNote(set.incompleteReason),
-    rows: buildSetRows(set.segments, { numbers, details, stats, setSatOut: hunterSatOut(set.lineup) }),
+    rows: buildSetRows(set.segments, { numbers, details, stats, setSatOut: set.hunterSatOut }),
   }));
 }

@@ -22,6 +22,8 @@ export interface SegmentParts {
   singers: Map<number, PublicSinger[]>;
   /** How each segment counts, from the counting module (`countedIn`). */
   counted: Map<number, CountingMark>;
+  /** The segments Hunter sat out, from the counting module (`hunterSatOutIds`). Absent: none (a card, a lyric page). */
+  satOut?: ReadonlySet<number>;
 }
 
 /** One segment of the set. A node is a structure row plus, for a public one, its details. */
@@ -71,6 +73,7 @@ function segmentOf(row: PublicSegmentRow, joinsNext: boolean, parts: SegmentPart
     vocals: vocalsOf(row),
     derivedSingers: parts.singers.get(row.id) ?? [],
     lineup: parts.lineup.get(row.id) ?? [],
+    hunterSatOut: parts.satOut?.has(row.id) ?? false,
     notes: parts.notes.get(row.id) ?? [],
   };
 }

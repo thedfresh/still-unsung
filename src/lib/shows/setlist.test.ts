@@ -100,15 +100,23 @@ describe("songNotes", () => {
 
 describe("a song or a set Hunter sat out (HSA-400, item 153)", () => {
   it("keeps the song in its place, greyed, with the footnote in place of 'Without Robert Hunter'", () => {
-    const out = song(2, "Sat Out", { lineup: [hunterOut()] });
+    const out = song(2, "Sat Out", { lineup: [hunterOut()], hunterSatOut: true });
     const built = buildShowSetlist([set([song(1, "Kept"), out, song(3, "After")])]).sets[0];
     expect(built.items.map((item) => [item.title, item.satOut])).toEqual([["Kept", false], ["Sat Out", true], ["After", false]]);
     expect(built.satOut).toBe(false);
     expect(songNotes(out)).toEqual(["Hunter did not perform on this song."]);
   });
 
+  it("follows the counting module's flag, not the public lineup lines (a private absent entry)", () => {
+    const privateOnly = song(2, "Private Absent", { hunterSatOut: true });
+    const publicLineOnly = song(3, "Public Line Only", { lineup: [hunterOut()] });
+    const items = buildShowSetlist([set([privateOnly, publicLineOnly])]).sets[0].items;
+    expect(items.map((item) => item.satOut)).toEqual([true, false]);
+    expect(songNotes(privateOnly)).toEqual(["Hunter did not perform on this song."]);
+  });
+
   it("greys every row of a set Hunter sat out; another absent member keeps the old note and no grey", () => {
-    const built = buildShowSetlist([set([song(1, "One"), talk("Hello"), song(2, "Two")], { lineup: [hunterOut()] })]).sets[0];
+    const built = buildShowSetlist([set([song(1, "One"), talk("Hello"), song(2, "Two")], { lineup: [hunterOut()], hunterSatOut: true })]).sets[0];
     expect(built.satOut).toBe(true);
     expect(built.items.every((item) => item.satOut)).toBe(true);
     const other = song(3, "Other", { lineup: [{ id: 9, name: "Gone Member", instruments: [], role: "absent", certainty: "CONFIRMED" }] });

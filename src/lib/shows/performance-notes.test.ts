@@ -79,11 +79,20 @@ describe("buildPerformanceNotes", () => {
 
   it("lists the songs Hunter sat out inside a set he played, not those of a set he sat out (HSA-400)", () => {
     const notes = buildPerformanceNotes(
-      [set([song(1, "Kept"), song(2, "Sat Out", { lineup: [hunterOut()] })]), set([song(3, "Set Song", { lineup: [hunterOut()] })], { lineup: [hunterOut()] })],
+      [
+        set([song(1, "Kept"), song(2, "Sat Out", { lineup: [hunterOut()], hunterSatOut: true })]),
+        set([song(3, "Set Song", { lineup: [hunterOut()], hunterSatOut: true })], { lineup: [hunterOut()], hunterSatOut: true }),
+      ],
       [],
     );
     expect(titles(notes.satOut)).toEqual(["Sat Out"]);
     expect(notes.people).toEqual([]);
     expect(hasPerformanceNotes(notes)).toBe(true);
+  });
+
+  it("lists a song Hunter sat out once when two rows hold it", () => {
+    const row = song(2, "Split", { id: 77, hunterSatOut: true });
+    const notes = buildPerformanceNotes([set([row, song(3, "Between"), { ...row }])], []);
+    expect(titles(notes.satOut)).toEqual(["Split"]);
   });
 });

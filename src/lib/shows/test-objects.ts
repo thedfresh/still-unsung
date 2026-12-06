@@ -150,6 +150,7 @@ export function segment(over: Partial<PublicSegment> = {}): PublicSegment {
     vocals: [],
     derivedSingers: [],
     lineup: [],
+    hunterSatOut: false,
     notes: [],
     ...over,
   };
@@ -197,13 +198,16 @@ export function reference(name: string, over: Partial<PublicReference> = {}): Pu
   return { id: (nextId += 1), kind: "mentions", ruleKey: null, name, what: "person", showSlug: null, certainty: "CONFIRMED", note: null, ...over };
 }
 
-/** An absent lineup line for Hunter, on a segment or a set: he sat out (items 125, 153). */
+/**
+ * A public absent lineup line for Hunter. It says nothing about the grey: the counting module
+ * decides that (`hunterSatOut` on the segment or set), so a test sets the flag itself.
+ */
 export function hunterOut(): PublicLineupLine {
   return { id: (nextId += 1), name: "Robert Hunter", personSlug: null, isHunter: true, instruments: [], role: "absent", certainty: "CONFIRMED" };
 }
 
 export function set(segments: PublicSegment[], over: Partial<PublicSet> = {}): PublicSet {
-  return { id: (nextId += 1), label: "Set", band: null, lineup: [], notes: [], segments, incompleteReason: null, ...over };
+  return { id: (nextId += 1), label: "Set", band: null, lineup: [], hunterSatOut: false, notes: [], segments, incompleteReason: null, ...over };
 }
 
 export function show(over: Partial<PublicShow> = {}): PublicShow {

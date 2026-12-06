@@ -99,7 +99,10 @@ describe("the reading view of an improvised piece", () => {
 describe("rows Hunter sat out (HSA-400, item 153)", () => {
   it("greys a song he sat out and gives it the footnote; in a set he sat out, every row is grey and none repeats it", () => {
     const [played, satOutSet] = buildDetailsRows(
-      [set([song(1, "Kept"), song(2, "Sat Out", { lineup: [hunterOut()] })]), set([song(3, "Set Song"), song(4, "Also Out", { lineup: [hunterOut()] })], { lineup: [hunterOut()] })],
+      [
+        set([song(1, "Kept"), song(2, "Sat Out", { lineup: [hunterOut()], hunterSatOut: true })]),
+        set([song(3, "Set Song"), song(4, "Also Out", { lineup: [hunterOut()], hunterSatOut: true })], { lineup: [hunterOut()], hunterSatOut: true }),
+      ],
       new Map(),
     );
     expect(played.rows.map((row) => [row.title, row.satOut, row.facts])).toEqual([

@@ -45,8 +45,8 @@ describe("SetlistView", () => {
 
   it("draws a song Hunter sat out in the muted grey, in its place, with the footnote for screen readers (HSA-400)", () => {
     const setlist = buildShowSetlist([
-      set([song(1, "Kept"), song(2, "Sat Out", { workSlug: "sat-out", vocals: [vocal("Jane Doe")], lineup: [hunterOut()] }), song(3, "After")]),
-      set([song(4, "Set Song")], { lineup: [hunterOut()] }),
+      set([song(1, "Kept"), song(2, "Sat Out", { workSlug: "sat-out", vocals: [vocal("Jane Doe")], lineup: [hunterOut()], hunterSatOut: true }), song(3, "After")]),
+      set([song(4, "Set Song")], { lineup: [hunterOut()], hunterSatOut: true }),
     ]);
     const { container } = render(<SetlistView setlist={setlist} />);
     const greyed = [...container.querySelectorAll("[data-sat-out]")];

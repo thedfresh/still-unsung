@@ -51,6 +51,32 @@ async function showFacts(db: PrismaClient, where: Prisma.ShowWhereInput): Promis
   return new Map(rows.map((row) => [row.id, { status: row.status, hunterAbsent: row.lineup.length > 0 }]));
 }
 
+/** The sets and segments of one show that Hunter sat out (items 125, 153). */
+export interface HunterSatOutIds {
+  sets: Set<number>;
+  segments: Set<number>;
+}
+
+/**
+ * The sets and segments of the show that carry an absent entry for Hunter, private entries too: the
+ * same rule (`HUNTER_ABSENT`) that keeps them out of every count. The show page greys these rows,
+ * so the page never decides absence itself. One query.
+ */
+export async function hunterSatOutIds(db: PrismaClient, showId: number): Promise<HunterSatOutIds> {
+  const sets = await db.set.findMany({
+    where: { showId },
+    select: {
+      id: true,
+      lineup: { where: HUNTER_ABSENT, select: { id: true }, take: 1 },
+      segments: { where: { lineup: { some: HUNTER_ABSENT } }, select: { id: true } },
+    },
+  });
+  return {
+    sets: new Set(sets.filter((set) => set.lineup.length > 0).map((set) => set.id)),
+    segments: new Set(sets.flatMap((set) => set.segments.map((segment) => segment.id))),
+  };
+}
+
 /**
  * Every show that wasn't (item 149: canceled, spurious, or Hunter absent), with the facts that say
  * why, in no order. One query.

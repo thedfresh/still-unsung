@@ -24,7 +24,6 @@ import { setLabelOf } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
 import { titleOf } from "@/lib/shows/setlist";
 import { singersOfItem } from "@/lib/shows/singers";
-import { hunterSatOut } from "@/lib/membership/members";
 
 export interface NoteSong {
   id: number;
@@ -126,12 +125,11 @@ function walkSet(set: PublicSet, notes: Notes, found: Found): boolean {
     const note = notes.entry(line);
     if (note && !note.playedIn.includes(setLabelOf(set.label))) note.playedIn.push(setLabelOf(set.label));
   }
-  const setSatOut = hunterSatOut(set.lineup);
   for (const segment of set.segments) {
     if (isTalk(segment)) continue;
     const song = songOf(segment);
     if (song.fragment || song.aborted) found.fragments.push(song);
-    if (!setSatOut && hunterSatOut(segment.lineup)) found.satOut.push(song);
+    if (!set.hunterSatOut && segment.hunterSatOut) addSong(found.satOut, song);
     const singers = singersOfItem(segment);
     anyOther ||= singers.byOther;
     if (singers.people.some((singer) => !singer.isHunter && singer.name === null)) addSong(found.unnamedSung, song);

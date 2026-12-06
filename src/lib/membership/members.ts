@@ -21,15 +21,6 @@ export function membersOn<R>(rows: readonly R[], factOf: (row: R) => LineupEntry
 export type EntryRole = "member" | "guest" | "absent";
 
 /**
- * Did Hunter sit out where these lineup lines apply: a set, or one segment (items 125, 153)? An
- * absent line for Hunter says so. The show page greys the rows; the counting module's own
- * Prisma rule keeps them out of every count.
- */
-export function hunterSatOut(lines: readonly { isHunter?: boolean; role: EntryRole }[]): boolean {
-  return lines.some((line) => line.isHunter === true && line.role === "absent");
-}
-
-/**
  * The role of an entry on a show, set or segment: absent; or a member or guest by the hand
  * override; or a member when the person is among the band's members, else a guest.
  */

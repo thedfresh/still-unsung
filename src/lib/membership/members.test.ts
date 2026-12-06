@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LineupEntryFact } from "./lineup";
-import { entryRole, hunterSatOut, membersOn } from "./members";
+import { entryRole, membersOn } from "./members";
 
 const NONE = { dateYear: null, dateMonth: null, dateDay: null, dateEndYear: null, dateEndMonth: null, dateEndDay: null };
 const entry = (over: Partial<LineupEntryFact>): LineupEntryFact => ({ personId: 1, bandId: 10, showId: null, setId: null, segmentId: null, absent: false, isHunter: false, ...NONE, ...over });
@@ -45,14 +45,5 @@ describe("entryRole", () => {
     expect(entryRole({ ...base, memberOverride: "GUEST" }, new Set([1]))).toBe("guest");
     expect(entryRole(base, new Set([1]))).toBe("member");
     expect(entryRole(base, new Set([2]))).toBe("guest");
-  });
-});
-
-describe("hunterSatOut (items 125, 153)", () => {
-  it("is true only for an absent line for Hunter", () => {
-    expect(hunterSatOut([{ isHunter: true, role: "absent" }])).toBe(true);
-    expect(hunterSatOut([{ isHunter: false, role: "absent" }, { isHunter: true, role: "member" }])).toBe(false);
-    expect(hunterSatOut([{ role: "absent" }])).toBe(false);
-    expect(hunterSatOut([])).toBe(false);
   });
 });
