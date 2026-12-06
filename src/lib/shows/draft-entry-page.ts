@@ -46,7 +46,7 @@ export const patchEntryPage = (doc: DraftDoc, key: string, patch: Partial<PanelF
 
 type Entry = { key: string } & Partial<PanelFields>;
 
-/** Every bill row, lineup entry and singer entry of the draft through `change`. */
+/** Every bill row, lineup entry, singer entry, passage covered and rendition of the draft through `change`. */
 function mapEntries(doc: DraftDoc, change: <T extends Entry>(entry: T) => T): DraftDoc {
   const each = <T extends Entry>(entries: T[]) => entries.map((entry) => change(entry));
   return {
@@ -56,7 +56,13 @@ function mapEntries(doc: DraftDoc, change: <T extends Entry>(entry: T) => T): Dr
     sets: doc.sets.map((set) => ({
       ...set,
       lineup: each(set.lineup),
-      segments: set.segments.map((segment) => ({ ...segment, lineup: segment.lineup && each(segment.lineup), vocals: segment.vocals && each(segment.vocals) })),
+      segments: set.segments.map((segment) => ({
+        ...segment,
+        lineup: segment.lineup && each(segment.lineup),
+        vocals: segment.vocals && each(segment.vocals),
+        // HSA-372: a passage covered and a rendition have a footer too.
+        lyrics: segment.lyrics && { ...segment.lyrics, portion: each(segment.lyrics.portion), renditions: each(segment.lyrics.renditions) },
+      })),
     })),
   };
 }

@@ -14,7 +14,7 @@ import { draftOfData, editsOf, toggleChange, type DraftDoc } from "@/lib/shows/d
 import { buildChanges } from "@/lib/shows/draft-changes";
 import { rebaseAfterSave } from "@/lib/shows/draft-rebase";
 import { patchValues, setSpeaker } from "@/lib/shows/draft-details";
-import { workVersions } from "@/lib/data/picker";
+import { versionLyrics, workPassages, workVersions } from "@/lib/data/picker";
 import { addGuest, isAbsentAt, patchEntry, removeEntry, setAbsent, toggleAbsent } from "@/lib/shows/draft-lineup";
 import { removeVocal } from "@/lib/shows/draft-vocals";
 import { leadAs } from "@/lib/shows/test-objects";
@@ -22,8 +22,9 @@ import { addBill, addSegment, addSet, patchSegment, patchSet, removeBill } from 
 import { withPanel } from "@/lib/shows/draft-panels";
 import { addMention, addNote, patchMention, patchNote, removeMention, removeNote } from "@/lib/records/record-panel";
 import { addCitation, citedByOfEvidence, removeCitation, type CitedBy } from "@/lib/citations/cite";
-import { dryRunUndo } from "@/lib/data/changes/undo";
+import { dryRunUndo, undoAsAdmin } from "@/lib/data/changes/undo";
 import { BLANK_SEGMENT, type ShowDraft } from "@/lib/shows/edit-edits";
+import { addNewPassage, addRendition, fillFromVersion, leaveOut, liveEntries, lyricsOf, moveEntry, patchRendition, removeRendition, tickVariant } from "@/lib/shows/draft-lyrics";
 import { resetDatabase } from "../support/reset-database";
 import { showTypeId } from "../support/show-builder";
 
@@ -730,5 +731,105 @@ describe("the editor's header: previous and next show, and the reference (S15, S
     const show = await load();
     expect(show.slug).toBeNull();
     expect(show.neighbours).toEqual({ previous: null, next: null });
+  });
+});
+
+describe("words and notes (HSA-372)", () => {
+  const record = async (kind: "VERSION" | "PASSAGE" | "VERSION_PASSAGE" | "VARIANT" | "PORTION_ENTRY" | "SEGMENT_VARIANT" | "RENDITION") => (await db.entity.create({ data: { kind } })).id;
+
+  /** "Test Song" with a book text: verse 1, chorus, verse 2, chorus; and one variant of it. */
+  async function lyricWork() {
+    const book = await record("VERSION");
+    await db.version.create({ data: { id: book, workId, name: "Book text" } });
+    const passage = async (label: string, role: "VERSE" | "CHORUS") => {
+      const id = await record("PASSAGE");
+      await db.passage.create({ data: { id, workId, label, role } });
+      return id;
+    };
+    const [v1, chorus, v2] = [await passage("verse 1", "VERSE"), await passage("chorus", "CHORUS"), await passage("verse 2", "VERSE")];
+    for (const [i, passageId] of [v1, chorus, v2, chorus].entries()) {
+      await db.versionPassage.create({ data: { id: await record("VERSION_PASSAGE"), versionId: book, position: i + 1, passageId, wording: `line one of place ${i + 1}` } });
+    }
+    const variant = await record("VARIANT");
+    await db.variant.create({ data: { id: variant, versionId: book, name: "Test change" } });
+    return { book, v1, chorus, v2, variant };
+  }
+
+  /** A row of "Test Song" in a new set, on the book text. */
+  async function songRow(book: number) {
+    await change((d) => addSegment(addSet(d, 1), "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, workId, wordsVersion: { id: book, label: "Book text" } }, "Test Song"));
+    const id = (await load()).sets[0].segments[0].id;
+    return { id, key: `seg-${id}` };
+  }
+
+  /** The row's lyric records as stored: the passages covered in order, the variants ticked, the renditions. */
+  const stored = async (segmentId: number) => ({
+    portion: (await db.portionEntry.findMany({ where: { segmentId }, orderBy: { position: "asc" }, select: { passage: { select: { label: true } } } })).map((e) => e.passage.label),
+    ticks: (await db.segmentVariant.findMany({ where: { segmentId }, select: { variantId: true } })).map((t) => t.variantId),
+    renditions: await db.rendition.findMany({ where: { segmentId }, orderBy: { id: "asc" }, select: { description: true, passageId: true, portionEntryId: true, change: true, wording: true } }),
+  });
+
+  it("ticks a variant, fills in the passages covered, makes a new passage and adds a rendition in one save; it reloads with no change, and Undo takes it back", async () => {
+    const w = await lyricWork();
+    const row = await songRow(w.book);
+    // The pickers: the variants of the words version, and its places in order.
+    const version = await versionLyrics(w.book);
+    expect(version).toEqual({ variants: [{ id: w.variant, label: "Test change" }], places: [{ id: w.v1, label: "verse 1" }, { id: w.chorus, label: "chorus" }, { id: w.v2, label: "verse 2" }, { id: w.chorus, label: "chorus" }] });
+
+    const base = await open();
+    let work = fillFromVersion(tickVariant(base, row.key, version.variants[0], true), row.key, version.places);
+    work = addNewPassage(work, row.key, "VERSE", await workPassages(workId));
+    work = addRendition(work, row.key);
+    const secondChorus = liveEntries(work.sets[0].segments[0])[3].key;
+    const rendition = lyricsOf(work.sets[0].segments[0]).renditions[0].key;
+    work = patchRendition(work, row.key, rendition, { description: "sings the chorus line twice", passage: { ref: `p-${w.chorus}`, label: "chorus" }, entryKey: secondChorus, change: "CHANGED", wording: "line one of the chorus" });
+    const changeset = await save(base, work);
+
+    const entries = await db.portionEntry.findMany({ where: { segmentId: row.id }, orderBy: { position: "asc" }, select: { id: true } });
+    expect(await stored(row.id)).toEqual({
+      portion: ["verse 1", "chorus", "verse 2", "chorus", "verse 3"],
+      ticks: [w.variant],
+      renditions: [{ description: "sings the chorus line twice", passageId: w.chorus, portionEntryId: entries[3].id, change: "CHANGED", wording: "line one of the chorus" }],
+    });
+    expect(await db.passage.findFirst({ where: { workId, label: "verse 3" }, select: { role: true, kind: true } })).toEqual({ role: "VERSE", kind: "FIXED" });
+
+    // Reload: the editor reads the same records, and a fresh draft counts no change.
+    const data = await load();
+    expect(data.sets[0].segments[0].variantTicks).toMatchObject([{ variant: { id: w.variant, label: "Test change" } }]);
+    expect(data.sets[0].segments[0].renditions).toMatchObject([{ description: "sings the chorus line twice", passage: { id: w.chorus, label: "chorus" }, portionEntryId: entries[3].id }]);
+    const fresh = draftOfData(data);
+    expect(buildChanges(fresh, fresh, data.setTypes)).toEqual([]);
+
+    // Undo takes the whole save back, the new passage too.
+    expect((await undoAsAdmin(admin, changeset.id)).status).toBe("undone");
+    expect(await stored(row.id)).toEqual({ portion: [], ticks: [], renditions: [] });
+    expect(await db.passage.count({ where: { workId, label: "verse 3" } })).toBe(0);
+  });
+
+  it("removes a passage covered that a rendition names, reorders, unticks and removes a rendition in one save; Undo brings them back", async () => {
+    const w = await lyricWork();
+    const row = await songRow(w.book);
+    const entry = async (position: number, passageId: number) => {
+      const id = await record("PORTION_ENTRY");
+      await db.portionEntry.create({ data: { id, segmentId: row.id, position, passageId } });
+      return id;
+    };
+    const [, , third] = [await entry(1, w.v1), await entry(2, w.chorus), await entry(3, w.v1)];
+    await db.segmentVariant.create({ data: { id: await record("SEGMENT_VARIANT"), segmentId: row.id, variantId: w.variant } });
+    const named = await record("RENDITION");
+    await db.rendition.create({ data: { id: named, segmentId: row.id, passageId: w.v1, portionEntryId: third, description: "a new last line" } });
+    const aside = await record("RENDITION");
+    await db.rendition.create({ data: { id: aside, segmentId: row.id, description: "a spoken aside" } });
+    const before = await stored(row.id);
+
+    const base = await open();
+    let work = leaveOut(base, row.key, `pe-${third}`);
+    work = moveEntry(work, row.key, liveEntries(work.sets[0].segments[0])[1].key, -1);
+    work = removeRendition(tickVariant(work, row.key, { id: w.variant, label: "Test change" }, false), row.key, `rd-${aside}`);
+    const changeset = await save(base, work);
+    expect(await stored(row.id)).toEqual({ portion: ["chorus", "verse 1"], ticks: [], renditions: [{ description: "a new last line", passageId: w.v1, portionEntryId: null, change: null, wording: null }] });
+
+    expect((await undoAsAdmin(admin, changeset.id)).status).toBe("undone");
+    expect(await stored(row.id)).toEqual(before);
   });
 });

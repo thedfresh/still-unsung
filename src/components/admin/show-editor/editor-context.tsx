@@ -44,6 +44,8 @@ export interface EditorApi {
   /** The recording types a recording can have, and the systems an outside ID can name (HSA-360). */
   recordingTypes: EditChoice[];
   linkSystems: EditChoice[];
+  /** The passages of the rows' works as stored, a motif too: the labels a new passage must not take (HSA-372). */
+  workPassageRows: Array<{ id: number; workId: number; label: string }>;
   /** Keep the draft on the server now, before the editor leaves the page. */
   leave: () => void;
   /** True while the draft has unsaved changes: an undo from the History tab waits until they are saved or discarded. */

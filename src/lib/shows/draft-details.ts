@@ -1,6 +1,7 @@
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import type { DraftDoc, DraftSegment, DraftSet } from "./draft";
 import { patchSegment } from "./draft-ops";
+import { clearPassages, rowWork } from "./draft-lyrics";
 import { findSegment } from "./draft-rows";
 import { BLANK_SEGMENT, isSpoken, type SegmentDraft } from "./edit-edits";
 import type { EditChoice } from "./edit-types";
@@ -25,7 +26,9 @@ export function setWork(doc: DraftDoc, setKey: string, key: string, work: EditCh
   const segment = findSegment(doc, setKey, key);
   if (!segment) return doc;
   const values = { ...segment.values, workId: work?.id ?? null };
-  return patchSegment(doc, setKey, key, { values, workLabel: work?.label ?? null, typed: undefined, newWork: false, workDefaultDelivery: null });
+  // Passages covered, renditions of a passage and new passages belong to the old work (rule 13).
+  const lyrics = rowWork(segment) !== (work ? `work:${work.id}` : null) && segment.lyrics ? clearPassages(segment.lyrics) : segment.lyrics;
+  return patchSegment(doc, setKey, key, { values, workLabel: work?.label ?? null, typed: undefined, newWork: false, workDefaultDelivery: null, ...(lyrics ? { lyrics } : {}) });
 }
 
 /** Set the delivery. A spoken delivery settles a typed title: with no work, the row is talk. */

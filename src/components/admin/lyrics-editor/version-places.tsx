@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useId, useState, type DragEvent } from "react";
+import { altMoveKeys } from "@/components/admin/ui/alt-move";
 import { MarkWord } from "@/components/admin/drafts/marks";
 import { EntryMenu } from "@/components/admin/record-panel/entry-menu";
 import { RecordFooter } from "@/components/admin/record-panel/record-footer";
@@ -117,11 +118,7 @@ function PlaceRow(props: PlaceProps & { onDrop: (key: string) => void }) {
   const wordsId = useId();
   const name = `place ${number} of ${versionName(version)}`;
   const move = (step: -1 | 1) => draft.update((d) => movePlace(d, version.key, place.key, step));
-  const onKey = (event: KeyboardEvent<HTMLLIElement>) => {
-    if (locked || !event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
-    event.preventDefault();
-    move(event.key === "ArrowUp" ? -1 : 1);
-  };
+  const onKey = altMoveKeys(move, locked);
   const actions = [
     { label: "Insert a place below", onSelect: () => draft.update((d) => insertPlace(d, version.key, place.key).doc) },
     ...(number > 1 ? [{ label: "Move up (Alt ↑)", onSelect: () => move(-1) }] : []),

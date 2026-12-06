@@ -5,6 +5,7 @@ import { newKey, numberSegments, type Change, type DraftDoc } from "./draft";
 import type { DraftLineupEntry } from "./draft-lineup";
 import { recordingWords } from "./draft-recordings";
 import type { DraftVocal } from "./draft-vocals";
+import type { DraftPortionEntry, DraftRendition } from "./draft-lyrics";
 import type { Edit } from "./edit-edits";
 import type { EditChoice, ShowEditData } from "./edit-types";
 import type { ExternalIdRow } from "@/lib/records/edit-types";
@@ -73,6 +74,12 @@ export function vocalWords(vocal: DraftVocal, where: string, line?: string): str
   return `${vocal.personLabel ?? "Unknown singer"}, ${vocal.role.toLowerCase()}${part} on ${where}`;
 }
 
+/** A passage covered in words (HSA-372): "verse 2 covered on "Song" (set 1)". The editor's ⋯ menu uses it too. */
+export const entryWords = (entry: Pick<DraftPortionEntry, "passage">, where: string): string => `${entry.passage.label} covered on ${where}`;
+
+/** A rendition in words (HSA-372): "the rendition "sings a new line" on "Song" (set 1)". */
+export const renditionWords = (rendition: Pick<DraftRendition, "description">, where: string): string => `the rendition "${rendition.description.trim() || "no description yet"}" on ${where}`;
+
 /**
  * The records whose panel saves, with the words that name each: the show, each set that stays,
  * each row that stays, and each bill row, lineup entry and singer entry that stays (HSA-346,
@@ -100,6 +107,9 @@ function livePanels(work: DraftDoc): Map<string, string> {
         out.set(segment.key, words);
         lineup(segment.lineup, `on ${words}`);
         for (const vocal of segment.vocals ?? []) if (!vocal.removed) out.set(vocal.key, vocalWords(vocal, words));
+        // HSA-372: each passage covered and each rendition that stays.
+        for (const entry of segment.lyrics?.portion ?? []) if (!entry.removed) out.set(entry.key, entryWords(entry, words));
+        for (const rendition of segment.lyrics?.renditions ?? []) if (!rendition.removed) out.set(rendition.key, renditionWords(rendition, words));
       }
     });
   return out;
@@ -238,7 +248,7 @@ export function fillPanels(doc: DraftDoc, stored: DraftDoc): DraftDoc {
   const linked = (key: string, panel: DraftPanel): DraftPanel => (panel.externalIds || !stored.panels[key]?.externalIds ? panel : { ...panel, externalIds: stored.panels[key].externalIds });
   const cited = (key: string, panel: DraftPanel): DraftPanel => linked(key, mentioned(panel.citations ? panel : { ...panel, citations: stored.panels[key]?.citations ?? [] }));
   // A draft kept before the bill rows, lineup entries, singer entries, mentions and recordings had panels opens with their stored panels.
-  const rowPanels = Object.entries(stored.panels).filter(([key]) => /^(bill|lu|vo|ref|rec)-\d+$/.test(key));
+  const rowPanels = Object.entries(stored.panels).filter(([key]) => /^(bill|lu|vo|ref|rec|pe|rd)-\d+$/.test(key));
   if (doc.panels) return { ...doc, panels: { ...Object.fromEntries(rowPanels), ...Object.fromEntries(Object.entries(doc.panels).map(([key, panel]) => [key, cited(key, panel)])) } };
   type OldNote = Parameters<typeof publicMarkOf>[0] & { key: string; noteId: number | null; noteRev: number; attachmentId: number | null; body: string; removed: boolean };
   const old = (doc as { notes?: OldNote[] }).notes;

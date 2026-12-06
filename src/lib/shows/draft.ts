@@ -6,7 +6,8 @@ import { allPanelCitations, allPanelExternalIds, allPanelMentions, allPanelNotes
 import { draftOfRecordings, type DraftRecording } from "./draft-recordings";
 import type { DraftPanel } from "@/lib/records/record-panel";
 import type { PanelFields } from "@/lib/records/edit-types";
-import type { EditAttached, EditChoice, SegmentLyrics, ShowEditData } from "./edit-types";
+import { allLyricRecords, lyricsOfSegment, type SegmentLyricsDraft } from "./draft-lyrics";
+import type { EditAttached, EditChoice, ShowEditData } from "./edit-types";
 
 /**
  * The draft of the show editor. The page holds one working copy of the show. The editor never
@@ -62,8 +63,8 @@ export interface DraftSegment {
   newWork?: boolean;
   /** The picked work's default delivery, for the row's chips. */
   workDefaultDelivery?: string | null;
-  /** Read-only facts of a stored segment, for the row's chips and the lyrics line. */
-  facts?: SegmentFacts;
+  /** HSA-372: the passages covered, the variants ticked and the renditions. A draft kept before this existed has none (`fillLyrics`). */
+  lyrics?: SegmentLyricsDraft;
   /** Who is not on this song, and the song's guests. A draft kept before this existed has none. */
   lineup?: DraftLineupEntry[];
   /** The vocal entries of the whole song. */
@@ -74,11 +75,6 @@ export interface DraftSegment {
   savedNumber?: string;
   /** A stored row the user deleted. It stays in the list until the draft saves, and can be restored. */
   removed?: boolean;
-}
-
-/** What a row shows about a stored segment but does not edit. */
-export interface SegmentFacts {
-  lyrics: SegmentLyrics;
 }
 
 /** A set of the draft. Its page text and public mark (`PanelFields`) are in the set's record footer. */
@@ -161,7 +157,7 @@ export function draftOfData(data: ShowEditData): DraftDoc {
         values: draftOfSegment(segment),
         workLabel: segment.workTitle,
         workDefaultDelivery: segment.workDefaultDelivery,
-        facts: { lyrics: segment.lyrics },
+        lyrics: lyricsOfSegment(segment),
         lineup: draftOfLineup(segment.lineup),
         vocals: draftOfVocals(segment.vocals),
         attached: segment.attached,
@@ -182,6 +178,8 @@ export interface Staleness {
   segments: number;
   lineup: number;
   vocals: number;
+  /** HSA-372: passages covered, variants ticked and renditions. */
+  lyrics: number;
   notes: number;
   mentions: number;
   citations: number;
@@ -208,13 +206,14 @@ export function staleSince(base: DraftDoc, current: DraftDoc): Staleness | null 
     segments: differing(segments(base), segments(current), (s) => s.key, (s) => s.rev),
     lineup: differing(allLineup(base), allLineup(current), (e) => e.key, (e) => e.rev),
     vocals: differing(allVocals(base), allVocals(current), (v) => v.key, (v) => v.rev),
+    lyrics: differing(allLyricRecords(base), allLyricRecords(current), (r) => r.key, (r) => r.rev),
     notes: differing(allPanelNotes(base), allPanelNotes(current), (n) => n.key, (n) => n.noteRev),
     mentions: differing(allPanelMentions(base), allPanelMentions(current), (m) => m.key, (m) => m.rev),
     citations: differing(allPanelCitations(base), allPanelCitations(current), (c) => c.key, (c) => c.rev),
     recordings: differing(base.recordings ?? [], current.recordings ?? [], (r) => r.key, (r) => r.rev),
     externalIds: differing(allPanelExternalIds(base), allPanelExternalIds(current), (e) => e.key, (e) => e.rev),
   };
-  return found.show || found.bill || found.sets || found.segments || found.lineup || found.vocals || found.notes || found.mentions || found.citations || found.recordings || found.externalIds ? found : null;
+  return found.show || found.bill || found.sets || found.segments || found.lineup || found.vocals || found.lyrics || found.notes || found.mentions || found.citations || found.recordings || found.externalIds ? found : null;
 }
 
 /** The words for a staleness: "2 segments and the show changed since this draft began". */
@@ -226,6 +225,7 @@ export function describeStaleness(s: Staleness): string {
     ...(s.bill ? [count(s.bill, "bill entry", "bill entries")] : []),
     ...(s.lineup ? [count(s.lineup, "lineup entry", "lineup entries")] : []),
     ...(s.vocals ? [count(s.vocals, "vocal entry", "vocal entries")] : []),
+    ...(s.lyrics ? [count(s.lyrics, "lyric record", "lyric records")] : []),
     ...(s.notes ? [count(s.notes, "note", "notes")] : []),
     ...(s.mentions ? [count(s.mentions, "mention", "mentions")] : []),
     ...(s.citations ? [count(s.citations, "citation", "citations")] : []),

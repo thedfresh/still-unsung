@@ -77,7 +77,7 @@ export interface PlaceDraft extends PanelFields {
   key: string;
   id: number | null;
   rev: number;
-  /** The stored position; 0 for a new place. The save numbers the places (`placePositions`). */
+  /** The stored position; 0 for a new place. The save numbers the places (`uniquePositions`). */
   position: number;
   /** The key of its passage; null while a new place has none. A repeat names an earlier place's passage. */
   passageKey: string | null;

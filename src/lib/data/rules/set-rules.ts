@@ -1,3 +1,4 @@
+import { renditionTimeWords } from "../wording/passages.ts";
 import { setNumberOf } from "./set-numbers.ts";
 import { duplicates, idsIn, listWords, whereIn, type Check, type Violation } from "./types.ts";
 
@@ -62,7 +63,7 @@ const HANGERS = {
   wordsVersion: { select: { id: true, workId: true } },
   tuneVersion: { select: { id: true, workId: true } },
   portion: { select: { id: true, passage: { select: { workId: true } } } },
-  renditions: { select: { id: true, passage: { select: { workId: true } }, portionEntry: { select: { segmentId: true } } } },
+  renditions: { select: { id: true, passageId: true, passage: { select: { workId: true } }, portionEntry: { select: { segmentId: true, passageId: true } } } },
   vocals: { select: { id: true, passage: { select: { workId: true } } } },
   appearances: { select: { id: true, passage: { select: { kind: true } } } },
 } as const;
@@ -88,6 +89,9 @@ export const segmentParts: Check = async (db, scope) => {
     for (const rendition of s.renditions) {
       check(`rendition ${rendition.id}`, rendition.passage?.workId);
       if (rendition.portionEntry && rendition.portionEntry.segmentId !== s.id) wrong.push(`rendition ${rendition.id} (its portion entry)`);
+      else if (rendition.portionEntry && rendition.passageId !== null && rendition.portionEntry.passageId !== rendition.passageId) {
+        out.push({ rule: 13, record: `Rendition ${rendition.id}`, message: renditionTimeWords(rendition.id, s.id) });
+      }
     }
     for (const vocal of s.vocals) check(`vocal entry ${vocal.id}`, vocal.passage?.workId);
     if (wrong.length > 0) out.push({ rule: 13, record: `Segment ${s.id}`, message: `Segment ${s.id}: ${listWords(wrong)} belong to another work. Choose parts of the segment's own work.` });

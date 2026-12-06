@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { DraftSegment } from "@/lib/shows/draft";
+import type { EditPassage } from "@/lib/shows/edit-types";
 import { inheritedAt } from "@/lib/shows/draft-inherited";
 import { peopleAt } from "@/lib/shows/draft-lineup";
 import { Cite } from "./cite";
@@ -25,7 +26,7 @@ function SubHeading({ children, after }: { children: string; after?: ReactNode }
  * own guests; and "Sung by", one line per singer with role, scope and delivery (HSA-353). The
  * row's chips show only the exceptions.
  */
-export function SegmentWho({ setKey, segment, name }: { setKey: string; segment: DraftSegment; name: string }) {
+export function SegmentWho({ setKey, segment, name, passages }: { setKey: string; segment: DraftSegment; name: string; passages: EditPassage[] | null }) {
   const { doc, lineupBands } = useEditor();
   const level = segment.key;
   const where = `on ${name}`;
@@ -52,7 +53,7 @@ export function SegmentWho({ setKey, segment, name }: { setKey: string; segment:
         ))}
       </ul>
       <GuestPicker level={level} noun="song" compact />
-      <VocalsTable segment={segment} name={name} />
+      <VocalsTable segment={segment} name={name} passages={passages} />
     </section>
   );
 }
