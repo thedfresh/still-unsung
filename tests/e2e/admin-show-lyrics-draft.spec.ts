@@ -151,4 +151,19 @@ test.describe("one draft for a show and the lyric page opened from its row (HSA-
     await expect(page.getByRole("button", { name: "Carry it into the show's draft" })).toBeVisible();
     expect(await standalone()).toBe(1);
   });
+
+  test("a show change with an error blocks the save on the lyric page, and the page says to go back to the show", async ({ page }) => {
+    const seeded = await seedSong();
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    // A date that is not valid makes a show change with an error.
+    await page.getByRole("region", { name: "The show", exact: true }).getByRole("textbox", { name: "Date", exact: true }).fill("1981-13");
+    await page.getByRole("button", { name: `Details of ${seeded.row}` }).click();
+    await page.getByRole("region", { name: `Variants used on ${seeded.row}` }).getByRole("link", { name: "+ Declare a variant" }).click();
+    await expect(page).toHaveURL(new RegExp(`/admin/works/${seeded.work}/lyrics\\?show=`));
+    await page.getByRole("region", { name: "Variant the new variant" }).getByRole("textbox", { name: "Name" }).fill("Test change");
+
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await expect(page.getByText("Go back to the show to fix or untick it.")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Save \d+ changes?$/ })).toHaveCount(0);
+  });
 });
