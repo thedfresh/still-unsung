@@ -11,6 +11,11 @@ import { changeProblems, lyricsChanges, lyricsEdits } from "@/lib/lyrics/draft-c
 import { addPassage, insertPlace, joinPlaces, movePlaceTo, passageDeleteRefusal, patchPassage, patchPlace, removePassage, removePlace, splitPlace } from "@/lib/lyrics/draft-places";
 import { addNewPassageTo, addVariantPassage, declareVariant, patchVariant, patchVariantPassage, removeVariant, removeVariantPassage, variantDeleteRefusal, variantMoveLock } from "@/lib/lyrics/draft-variants";
 import { relabelEdits } from "@/lib/data/compound/lyrics";
+import { getShowEditData } from "@/lib/data/shows/edit";
+import { draftVariantsOf, joinedChanges, withLyricsPart } from "@/lib/drafts/joined";
+import { draftOfData, editsOf } from "@/lib/shows/draft";
+import { buildChanges } from "@/lib/shows/draft-changes";
+import { tickVariant } from "@/lib/shows/draft-lyrics";
 import type { Tx } from "@/lib/data/changes/rows";
 import type { CurrentUser, Role } from "@/lib/roles";
 import { queryCounter } from "../support/query-counter";
@@ -468,5 +473,39 @@ describe("the lyric page's variants (HSA-371)", () => {
     });
     await expect(save(removeVariant(doc, `var-${variantId}`))).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining(`${head}\n${used.line}\nUntick it on those rows first`) });
     expect(await db.variantPassage.count({ where: { variantId } })).toBe(3);
+  });
+});
+
+describe("one draft for a show and the lyric page opened from its row (HSA-373)", () => {
+  it("declares a variant on the lyric page and ticks it on the row: one changeset holds both, and both editors read them again", async () => {
+    await saveLyrics(withVersion("Book words", {}, true));
+    const bookId = (await read()).versions[0].id;
+    await db.segment.update({ where: { id: segmentId }, data: { delivery: null, summary: null, workId, wordsVersionId: bookId } });
+    const show = (await getShowEditData((await db.segment.findUniqueOrThrow({ where: { id: segmentId }, include: { set: true } })).set.showId))!;
+    const lyrics = await read();
+
+    // The lyric page, opened from the row, keeps its draft in the show's draft; the row then ticks the new variant.
+    const base = draftOfData(show);
+    const lyricBase = draftOfLyrics(lyrics);
+    const made = declareVariant(lyricBase, `ver-${bookId}`);
+    const declared = withLyricsPart(base, workId, { title: lyrics.title, base: lyricBase, work: patchVariant(made.doc, made.key, { name: "Test change" }), evidenceKinds: lyrics.evidenceKinds });
+    const [variant] = draftVariantsOf(declared, workId, bookId);
+    const work = tickVariant(declared, `seg-${segmentId}`, { id: 0, label: variant.label }, true, variant.ref);
+    const changes = joinedChanges(work, buildChanges(base, work, show.setTypes), show.referenceKinds);
+    expect(changes.map((c) => c.title)).toEqual(["Lyrics of Test Song: Variant: Test change", "Variant used on segment 1: Test change"]);
+    expect(changeProblems(changes)).toEqual([]);
+
+    const result = await saveAdminChanges({ edits: editsOf(changes, new Set(changes.map((c) => c.key))), evidence: { ownKnowledge: true } }, asUser(admin));
+    if (result.status !== "saved") throw new Error(`not saved: ${JSON.stringify(result)}`);
+    const items = await db.changesetItem.findMany({ where: { changesetId: result.changesetId }, orderBy: { position: "asc" }, select: { tableName: true, action: true } });
+    expect(items.map((item) => `${item.action} ${item.tableName}`)).toEqual(["CREATE variants", "CREATE segment_variants"]);
+    expect(await db.changeset.count({ where: { status: "APPLIED" } })).toBe(2);
+
+    // Both show again after a reload, and the drafts read from them have no change.
+    const stored = await db.variant.findFirstOrThrow({ where: { name: "Test change" } });
+    expect((await read()).variants.map((v) => [v.id, v.versionId, v.usedAt.length])).toEqual([[stored.id, bookId, 1]]);
+    const again = (await getShowEditData(show.id))!;
+    expect(again.sets[0].segments[0].variantTicks.map((t) => t.variant)).toEqual([{ id: stored.id, label: "Test change" }]);
+    expect(buildChanges(draftOfData(again), draftOfData(again), again.setTypes)).toEqual([]);
   });
 });

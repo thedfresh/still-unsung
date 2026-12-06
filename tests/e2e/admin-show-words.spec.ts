@@ -59,7 +59,8 @@ test.describe("the Words & notes band of a row in the show editor (HSA-372)", ()
     await expect(variants.getByText("Variants used, of Book text")).toBeVisible();
     await variants.getByRole("checkbox", { name: "Test change" }).check();
     await expect(variants.getByRole("button", { name: "Untick the variant Test change" })).toBeVisible();
-    await expect(variants.getByRole("button", { name: "+ Declare a variant" })).toBeDisabled();
+    // HSA-373: declaring a variant opens the work's lyric page in this show's draft.
+    await expect(variants.getByRole("link", { name: "+ Declare a variant" })).toHaveAttribute("href", new RegExp(`\\?show=${seeded.showId}&row=seg-${seeded.segmentId}&declare=1&version=\\d+$`));
 
     // Empty means not listed; fill in from the words version, then leave out verse 2 and add a new passage.
     const covered = page.getByRole("region", { name: `Passages covered on ${seeded.row}` });

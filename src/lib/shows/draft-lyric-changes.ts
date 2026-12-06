@@ -139,7 +139,10 @@ function tickChanges({ lyrics, was, where, parent, needs, base, work }: RowConte
   return lyrics.ticks.flatMap((tick): Change[] => {
     const title = `Variant used on ${where}: ${tick.variant.label}`;
     if (tick.id === null && !tick.removed) {
-      return [{ key: tick.key, kind: "new", title, lines: [{ field: "Variant", before: null, after: tick.variant.label }], edits: [{ op: "create", type: "SegmentVariant", ref: tick.key, fields: { ...parent, variantId: tick.variant.id } }], needs }];
+      // HSA-373: a variant declared on the lyric page in this draft saves first, in the same changeset.
+      const variantId = tick.variantRef ? { ref: tick.variantRef } : tick.variant.id;
+      const waits = tick.variantRef ? [...needs, tick.variantRef] : needs;
+      return [{ key: tick.key, kind: "new", title, lines: [{ field: "Variant", before: null, after: tick.variant.label }], edits: [{ op: "create", type: "SegmentVariant", ref: tick.key, fields: { ...parent, variantId } }], needs: waits }];
     }
     const old = baseOf.get(tick.key);
     if (tick.id === null || !tick.removed || !old) return [];

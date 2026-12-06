@@ -2,9 +2,13 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
 import { LyricsEditor, type DeclareAsk } from "@/components/admin/lyrics-editor/lyrics-editor";
+import type { JoinedOpen } from "@/components/admin/lyrics-editor/use-joined-lyrics-draft";
 import { recentEvidence } from "@/lib/data/changes/admin-save";
 import { loadDraft } from "@/lib/data/drafts";
+import { editedShowLine } from "@/lib/data/labels";
 import { getLyricsEditData } from "@/lib/data/lyrics/editor";
+import { getShowEditData } from "@/lib/data/shows/edit";
+import { ROW_KEY } from "@/lib/drafts/joined";
 import { parseId } from "@/lib/ids";
 import { recordDraftKey } from "@/lib/validation/drafts";
 
@@ -34,12 +38,27 @@ async function LyricsPage({ params, searchParams }: Pick<Route, "params" | "sear
   const data = await getLyricsEditData(id);
   if (!data) notFound();
   const [kept, recent, query] = await Promise.all([loadDraft(user, { kind: "lyrics", key: recordDraftKey(id) }), recentEvidence(user.id), searchParams]);
+  const joined = await joinedOpen(user, query, kept);
   return (
     <AdminShell title={`Lyrics of ${data.title}`} wide>
-      {/* A save reads the work again: the editor starts over from the stored versions. */}
-      <LyricsEditor key={JSON.stringify(data)} data={data} recent={recent} kept={kept} declare={declareAsk(query)} />
+      {/* A save reads the work (and the show) again: the editor starts over from the stored records. */}
+      <LyricsEditor key={JSON.stringify([data, joined?.show ?? null])} data={data} recent={recent} kept={kept} declare={declareAsk(query)} joined={joined} />
     </AdminShell>
   );
+}
+
+/**
+ * `?show=<id>&row=<key>` (HSA-373): the page opens in that show's draft, from that row. A show
+ * that does not exist leaves the page on its own draft.
+ */
+async function joinedOpen(user: Awaited<ReturnType<typeof requireAdminPage>>, query: Awaited<Route["searchParams"]>, standalone: unknown): Promise<JoinedOpen | null> {
+  const showId = typeof query.show === "string" ? parseId(query.show) : null;
+  if (showId === null) return null;
+  const show = await getShowEditData(showId);
+  if (!show) return null;
+  const row = typeof query.row === "string" && ROW_KEY.test(query.row) ? query.row : null;
+  const kept = await loadDraft(user, { kind: "show", key: recordDraftKey(showId) });
+  return { show, showLine: editedShowLine(show), row, kept, standalone };
 }
 
 export default function LyricsRoute({ params, searchParams }: Route) {

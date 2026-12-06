@@ -1,12 +1,14 @@
 "use client";
 
-import { useId, type DragEvent } from "react";
+import { useId, type DragEvent, type ReactNode } from "react";
+import { KeptDraftLink } from "@/components/admin/drafts/kept-draft-link";
+import { draftVariantsOf, joinedLyricsHref } from "@/lib/drafts/joined";
 import { altMoveKeys } from "@/components/admin/ui/alt-move";
 import { LineHint } from "@/components/admin/ui/compact";
 import { IconRemove } from "@/components/admin/ui/icon-remove";
 import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { LabelledRole } from "@/lib/lyrics/labels";
-import { addEntry, addNewPassage, addOtherNewPassage, fillFromVersion, keepEntry, liveEntries, lyricsOf, moveEntry, moveEntryTo, leaveOut, nextPassageLabel, otherNewPassages, storedPassage, tickVariant, type DraftPortionEntry, type LyricPassage } from "@/lib/shows/draft-lyrics";
+import { addEntry, addNewPassage, addOtherNewPassage, fillFromVersion, keepEntry, liveEntries, lyricsOf, moveEntry, moveEntryTo, leaveOut, nextPassageLabel, otherNewPassages, storedPassage, tickVariant, type DraftPortionEntry, type DraftTick, type LyricPassage } from "@/lib/shows/draft-lyrics";
 import { entryWords } from "@/lib/shows/draft-panels";
 import type { DraftSegment } from "@/lib/shows/draft";
 import type { EditPassage, EditVersionLyrics } from "@/lib/shows/edit-types";
@@ -23,15 +25,42 @@ const NEW_PREFIX = "new:";
 /** The drag data type of a passage covered, so a drop of other text is left alone. */
 const ENTRY_DRAG_TYPE = "application/x-portion-entry";
 
+/** The row's work as stored: only a stored work has a lyric page (HSA-373). A work this save makes has none yet. */
+const storedWorkOf = (segment: DraftSegment): number | null => (segment.newWork ? null : segment.values.workId);
+
+/**
+ * A link that opens the row's work's lyric page in this show's draft (HSA-373), in the same tab.
+ * The draft is kept on the server first, so the lyric page opens it.
+ */
+function LyricsLink({ segment, children, declare }: { segment: DraftSegment; children: ReactNode; declare?: { versionId: number | null } }) {
+  const { doc, leave, pending } = useEditor();
+  const workId = storedWorkOf(segment);
+  if (workId === null) return null;
+  return (
+    <KeptDraftLink href={joinedLyricsHref(doc.showId, segment.key, workId, declare)} keep={leave} disabled={pending} className={TEXT_BUTTON_CLASS}>
+      {children} <span aria-hidden="true">↗</span>
+    </KeptDraftLink>
+  );
+}
+
+/** A tick of a variant in the list: a stored one by its ID, or one declared in this draft by its `ref` (HSA-373). */
+interface ListedVariant {
+  id: number;
+  label: string;
+  ref?: string;
+}
+
 /** "Variants used, of <words version>": a tick for each variant of the row's words version (rule 28). */
 function VariantsUsed({ segment, name, found }: { segment: DraftSegment; name: string; found: EditVersionLyrics | null }) {
-  const { update, pending, marks } = useEditor();
+  const { doc, update, pending, marks } = useEditor();
   const version = segment.values.wordsVersion;
   const ticks = lyricsOf(segment).ticks.filter((t) => !t.removed);
-  const ofVersion = found?.variants ?? [];
+  // The stored variants of the words version, then those declared on its lyric page in this draft (HSA-373).
+  const declared = draftVariantsOf(doc, storedWorkOf(segment), version?.id ?? null).map((v): ListedVariant => ({ id: 0, label: v.label, ref: v.ref }));
+  const ofVersion: ListedVariant[] = [...(found?.variants ?? []), ...declared];
+  const same = (tick: DraftTick, variant: ListedVariant) => (variant.ref ? tick.variantRef === variant.ref : !tick.variantRef && tick.variant.id === variant.id);
   // A ticked variant stays listed while the read runs, and a tick of another version stays until it is taken off.
-  const listed = [...ofVersion, ...ticks.filter((t) => !ofVersion.some((v) => v.id === t.variant.id)).map((t) => t.variant)];
-  const declareId = useId();
+  const listed = [...ofVersion, ...ticks.filter((t) => !ofVersion.some((v) => same(t, v))).map((t): ListedVariant => ({ ...t.variant, ref: t.variantRef }))];
   return (
     <section aria-label={`Variants used on ${name}`} className="flex flex-col gap-1">
       <h4 className="text-small font-semibold">{version ? `Variants used, of ${version.label}` : "Variants used"}</h4>
@@ -40,32 +69,29 @@ function VariantsUsed({ segment, name, found }: { segment: DraftSegment; name: s
       {listed.length > 0 ? (
         <ul className="flex flex-col">
           {listed.map((variant) => {
-            const tick = ticks.find((t) => t.variant.id === variant.id);
-            const other = found !== null && !ofVersion.some((v) => v.id === variant.id);
+            const tick = ticks.find((t) => same(t, variant));
+            const other = found !== null && !ofVersion.some((v) => (v.ref ? v.ref === variant.ref : !variant.ref && v.id === variant.id));
+            const choice = { id: variant.id, label: variant.label };
             return (
-              <li key={variant.id} className={`flex flex-wrap items-center gap-2 ${markClass(tick ? marks.get(tick.key) : undefined)}`}>
+              <li key={variant.ref ?? variant.id} className={`flex flex-wrap items-center gap-2 ${markClass(tick ? marks.get(tick.key) : undefined)}`}>
                 <label className={COMPACT_CHOICE_CLASS}>
-                  <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} disabled={pending} checked={!!tick} onChange={(e) => update((d) => tickVariant(d, segment.key, variant, e.target.checked))} />
+                  <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} disabled={pending} checked={!!tick} onChange={(e) => update((d) => tickVariant(d, segment.key, choice, e.target.checked, variant.ref))} />
                   {variant.label}
                 </label>
+                {variant.ref ? <span className={HINT_CLASS}>new variant, made in this save</span> : null}
                 {tick ? <MarkWord kind={marks.get(tick.key)} /> : null}
                 {other ? <span className={HINT_CLASS}>Not a variant of the words version: the save refuses it.</span> : null}
-                {tick ? <IconRemove words={`Untick the variant ${variant.label}`} disabled={pending} onClick={() => update((d) => tickVariant(d, segment.key, variant, false))} /> : null}
+                {tick ? <IconRemove words={`Untick the variant ${variant.label}`} disabled={pending} onClick={() => update((d) => tickVariant(d, segment.key, choice, false, variant.ref))} /> : null}
               </li>
             );
           })}
         </ul>
       ) : null}
+      {/* HSA-373: declaring a variant opens the work's lyric page in this show's draft. */}
       {version ? (
-        <span className="flex flex-wrap items-center gap-2">
-          {/* Declaring a variant opens the work's lyric page in the same draft: that link comes later. */}
-          <button type="button" disabled className={TEXT_BUTTON_CLASS} aria-describedby={declareId}>
-            + Declare a variant
-          </button>
-          <span id={declareId} className={HINT_CLASS}>
-            Declaring a variant from the row comes with the lyric page link.
-          </span>
-        </span>
+        <LyricsLink segment={segment} declare={{ versionId: version.id }}>
+          + Declare a variant
+        </LyricsLink>
       ) : null}
     </section>
   );
@@ -238,6 +264,8 @@ export function SegmentWords({ segment, name, passages }: DetailProps & { passag
   const found = useVersionLyrics(segment.values.wordsVersion?.id ?? null);
   return (
     <div className="flex flex-col gap-3">
+      {/* HSA-373: the work's lyric page, in this show's draft. */}
+      <LyricsLink segment={segment}>Lyrics of {segment.workLabel ?? "the work"}</LyricsLink>
       <VariantsUsed segment={segment} name={name} found={found} />
       <PassagesCovered segment={segment} name={name} passages={passages} found={found} />
       <Renditions segment={segment} name={name} passages={passages} />

@@ -8,6 +8,8 @@ import type { DraftPanel } from "@/lib/records/record-panel";
 import type { PanelFields } from "@/lib/records/edit-types";
 import { allLyricRecords, lyricsOfSegment, type SegmentLyricsDraft } from "./draft-lyrics";
 import type { EditAttached, EditChoice, ShowEditData } from "./edit-types";
+import type { JoinedLyrics } from "@/lib/drafts/joined";
+import { evidenceOf, type EvidenceChoice } from "@/lib/evidence-choice";
 
 /**
  * The draft of the show editor. The page holds one working copy of the show. The editor never
@@ -107,6 +109,11 @@ export interface DraftDoc {
   recordings?: DraftRecording[];
   /** The record panel of the show and of each stored set and segment, by the record's key (draft-panels.ts). */
   panels: Record<string, DraftPanel>;
+  /**
+   * HSA-373: the lyric page drafts opened from this show's rows, by work ID. Only the working copy
+   * holds them; each part carries its own base. `src/lib/drafts/joined.ts` composes them.
+   */
+  lyrics?: Record<string, JoinedLyrics>;
   /** Counts the new records, so each new key is unique. */
   seq: number;
 }
@@ -266,6 +273,17 @@ export function editsOf(changes: Change[], keys: ReadonlySet<string>): Edit[] {
       const key = `${e.type}:${e.id}`;
       return !deleted.has(key) && !!deleted.add(key);
     });
+}
+
+/** The edits and evidence of the ticked changes, or the reason they cannot be sent. */
+export function chosenEdits(changes: Change[], keys: ReadonlySet<string>, choice: EvidenceChoice) {
+  const chosen = changes.filter((c) => keys.has(c.key));
+  if (chosen.length === 0) return { error: "Tick at least one change." };
+  const bad = chosen.find((c) => c.error);
+  if (bad) return { error: `${bad.title}: ${bad.error}` };
+  const picked = evidenceOf(choice);
+  if ("error" in picked) return { error: picked.error };
+  return { edits: editsOf(changes, keys), evidence: picked.evidence };
 }
 
 /** The keys of the changes that make a new person (`np-1`), band (`new-band`, `new-band-2`) or place. */

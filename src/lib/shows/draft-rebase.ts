@@ -69,7 +69,8 @@ function rebaseLyrics(work: DraftDoc, stored: DraftDoc, savedPassages: ShowEditD
     work: (lyrics: SegmentLyricsDraft | undefined): SegmentLyricsDraft | undefined =>
       lyrics && {
         portion: take(lyrics.portion, storedPortion, (s) => ({ position: s.position })).map((e) => ({ ...e, passage: passage(e.passage)! })),
-        ticks: take(lyrics.ticks, storedTicks),
+        // A saved tick of a variant declared in the draft (HSA-373) names the stored variant now.
+        ticks: take(lyrics.ticks, storedTicks, (s) => ({ variant: s.variant, variantRef: undefined })),
         renditions: take(lyrics.renditions, storedRenditions).map((r) => ({ ...r, passage: passage(r.passage), entryKey: remap(r.entryKey) })),
         newPassages: lyrics.newPassages.filter((p) => !passageOf.has(p.key)),
       },

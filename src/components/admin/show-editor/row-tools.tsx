@@ -1,6 +1,8 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { ROW_KEY } from "@/lib/drafts/joined";
 import type { DraftDoc } from "@/lib/shows/draft";
 import { joinWithAbove, liveSets, relocate, removeRows, removeSet, restoreRows, rowKeys, summarizeSet, type Destination, type RemovalSummary } from "@/lib/shows/draft-moves";
 import { useEditor } from "./editor-context";
@@ -66,7 +68,12 @@ export function RowToolsProvider({ children }: { children: ReactNode }) {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState<Asking | null>(null);
   const [undone, setUndone] = useState<{ before: DraftDoc; after: DraftDoc; text: string } | null>(null);
-  const [opened, setOpened] = useState<string | null>(null);
+  // HSA-373: `?row=<key>` opens that row, as the lyric page's bar goes back to it.
+  const query = useSearchParams();
+  const [opened, setOpened] = useState<string | null>(() => {
+    const row = query.get("row");
+    return row !== null && ROW_KEY.test(row) ? row : null;
+  });
   // Which delete each deleted row went in: rows of one delete that sit together share a strip.
   const [batches, setBatches] = useState<ReadonlyMap<string, number>>(new Map());
   const batch = useRef(0);

@@ -11,6 +11,39 @@ export function adminShowName(show: Parameters<typeof shortDate>[0] & ShowPlaceC
   return `Show ${[shortDate(show), chosenPlaceName(show)].filter(Boolean).join(", ")}`;
 }
 
+/**
+ * A show in the admin's bar (HSA-373), for any show, public or not: "1981-03-14 · Test Hall". The
+ * same date and place name as `adminShowName`, for a line that says where a page came from.
+ */
+export function adminShowLine(show: Parameters<typeof shortDate>[0] & ShowPlaceChoice): string {
+  return [shortDate(show), chosenPlaceName(show)].filter(Boolean).join(" · ");
+}
+
+/** What the show editor reads of a show's date and place: its place's names run oldest first. */
+interface EditedShow {
+  year: number | null;
+  month: number | null;
+  day: number | null;
+  dateAsWritten: string | null;
+  placeNameId: number | null;
+  place: { names: Array<{ id: number; label: string }> } | null;
+}
+
+/** `adminShowLine` of a show as the show editor reads it: the name the show carries, else its place's latest name. */
+export function editedShowLine(show: EditedShow): string {
+  const names = show.place?.names ?? [];
+  const carried = show.placeNameId === null ? undefined : names.find((name) => name.id === show.placeNameId);
+  return adminShowLine({
+    dateYear: show.year,
+    dateMonth: show.month,
+    dateDay: show.day,
+    dateAsWritten: show.dateAsWritten,
+    placeNameId: show.placeNameId,
+    placeName: carried ? { name: carried.label } : null,
+    place: { names: names.slice(-1).map((name) => ({ name: name.label })) },
+  });
+}
+
 /** The performer of a show with no band recorded. */
 const HUNTER = "Robert Hunter";
 

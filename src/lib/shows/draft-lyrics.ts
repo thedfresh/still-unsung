@@ -49,6 +49,11 @@ export interface DraftTick {
   id: number | null;
   rev: number;
   variant: EditChoice;
+  /**
+   * HSA-373: a variant declared on the lyric page in this draft, not yet saved: its `ref` there,
+   * which is also the key of its change. `variant.id` is then 0.
+   */
+  variantRef?: string;
   removed: boolean;
 }
 
@@ -141,17 +146,21 @@ export function dropUnusedPassages(lyrics: SegmentLyricsDraft): SegmentLyricsDra
 /** True when the row ticks a variant, so its words version stays until the ticks come off (rule 28). */
 export const wordsVersionLocked = (segment: DraftSegment): boolean => liveTicks(segment).length > 0;
 
-/** Tick or untick a variant of the words version. A stored tick taken off comes back instead of a second one. */
-export function tickVariant(doc: DraftDoc, segmentKey: string, variant: EditChoice, on: boolean): DraftDoc {
+/**
+ * Tick or untick a variant of the words version. A stored tick taken off comes back instead of a
+ * second one. `variantRef` names a variant declared in this draft and not yet saved (HSA-373).
+ */
+export function tickVariant(doc: DraftDoc, segmentKey: string, variant: EditChoice, on: boolean, variantRef?: string): DraftDoc {
   const segment = segmentOf(doc, segmentKey);
   if (!segment) return doc;
   const ticks = lyricsOf(segment).ticks;
-  const found = ticks.find((tick) => tick.variant.id === variant.id);
+  const found = ticks.find((tick) => (variantRef ? tick.variantRef === variantRef : !tick.variantRef && tick.variant.id === variant.id));
   if (on) {
     if (found && !found.removed) return doc;
     if (found) return withLyrics(doc, segmentKey, (l) => ({ ...l, ticks: l.ticks.map((t) => (t.key === found.key ? { ...t, removed: false } : t)) }));
     const { key, seq } = newKey(doc, "tick");
-    return withLyrics({ ...doc, seq }, segmentKey, (l) => ({ ...l, ticks: [...l.ticks, { key, id: null, rev: 0, variant, removed: false }] }));
+    const tick: DraftTick = { key, id: null, rev: 0, variant: variantRef ? { id: 0, label: variant.label } : variant, ...(variantRef ? { variantRef } : {}), removed: false };
+    return withLyrics({ ...doc, seq }, segmentKey, (l) => ({ ...l, ticks: [...l.ticks, tick] }));
   }
   if (!found || found.removed) return doc;
   return withLyrics(doc, segmentKey, (l) => ({ ...l, ticks: l.ticks.flatMap((t) => (t.key !== found.key ? [t] : t.id === null ? [] : [{ ...t, removed: true }])) }));
