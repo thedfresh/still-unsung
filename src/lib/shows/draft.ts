@@ -68,6 +68,8 @@ export interface DraftSegment {
   vocals?: DraftVocal[];
   /** What hangs from a stored segment: a delete of the row deletes these too. */
   attached?: EditAttached[];
+  /** The number the saved show gives a stored row. A strip names a deleted row by it. A new row has none. */
+  savedNumber?: string;
   /** A stored row the user deleted. It stays in the list until the draft saves, and can be restored. */
   removed?: boolean;
 }
@@ -159,6 +161,7 @@ export function draftOfData(data: ShowEditData): DraftDoc {
         lineup: draftOfLineup(segment.lineup),
         vocals: draftOfVocals(segment.vocals),
         attached: segment.attached,
+        savedNumber: segment.number,
       })),
     })),
     panels: panelsOfData(data),

@@ -1,34 +1,36 @@
 "use client";
 
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
-import { liveSets, moveToNewSet, nextSetTypeId, relocate, stepRows } from "@/lib/shows/draft-moves";
+import { canJoinAbove, liveSets, moveToNewSet, nextSetTypeId, relocate, stepRows, type DeletedRun } from "@/lib/shows/draft-moves";
 import { BUTTON, SECTION_CARD, useEditor } from "./editor-context";
 import { RowMenu } from "./row-menu";
-import { useRowTools } from "./row-tools";
+import { stripUndoId, useRowTools } from "./row-tools";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** The question before a delete that takes records with it: it lists what goes, in the same save. */
-export function DeleteConfirm({ anchor }: { anchor: string }) {
-  const { asking, confirm, cancel } = useRowTools();
-  const { pending } = useEditor();
-  if (!asking || asking.anchor !== anchor) return null;
+/**
+ * The question before a set delete (HSA-356): it lists what goes, in the same save. When a set is
+ * above, it offers to join the set with it instead, so the rows stay.
+ */
+export function DeleteConfirm({ setKey }: { setKey: string }) {
+  const { asking, confirm, joinInstead, cancel } = useRowTools();
+  const { doc, pending } = useEditor();
+  if (!asking || asking.setKey !== setKey) return null;
   return (
     <div role="alertdialog" aria-label="Confirm the delete" className="flex w-full flex-col gap-2 rounded-card border-2 border-danger bg-paper p-3">
-      {asking.setKey !== null ? (
-        <p className="font-semibold">
-          Delete this set with its {plural(asking.rows, "row", "rows")}?
-          {asking.attached.length > 0 ? ` These go with them, in the same save: ${asking.attached.join(", ")}.` : " Nothing else goes with them."}
-        </p>
-      ) : (
-        <p className="font-semibold">
-          Delete {plural(asking.rows, "row", "rows")}? These go with {asking.rows === 1 ? "it" : "them"}, in the same save: {asking.attached.join(", ")}.
-        </p>
-      )}
+      <p className="font-semibold">
+        Delete this set with its {plural(asking.rows, "row", "rows")}?
+        {asking.attached.length > 0 ? ` These go with them, in the same save: ${asking.attached.join(", ")}.` : " Nothing else goes with them."}
+      </p>
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={pending} className={BUTTON_CLASS.danger} onClick={confirm}>
-          {asking.setKey !== null ? "Delete the set" : `Delete with ${asking.attached.length === 1 ? "it" : "them"}`}
+          Delete the set
         </button>
+        {canJoinAbove(doc, setKey) ? (
+          <button type="button" disabled={pending} className={BUTTON} onClick={joinInstead}>
+            Join with the set above instead
+          </button>
+        ) : null}
         <button type="button" className={BUTTON} onClick={cancel}>
           Keep
         </button>
@@ -37,7 +39,46 @@ export function DeleteConfirm({ anchor }: { anchor: string }) {
   );
 }
 
-/** The line after a delete. Undo brings back the rows and everything that hung from them. */
+/** A button small enough for the 36 px line of a strip. */
+const STRIP_BUTTON = "inline-flex h-7 shrink-0 items-center rounded-control border border-ink bg-paper px-2 text-small font-semibold text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60";
+
+/**
+ * The strip that takes the place of deleted rows (HSA-356): what went, what went with it, and
+ * Undo. One deleted row: "Deleted: 14 · Lady With A Fan, with 1 note · Undo". Rows deleted together
+ * that sit next to each other share one strip with "Undo all". The strip stays until the draft
+ * saves or is discarded.
+ */
+export function DeletedStrip({ run }: { run: DeletedRun }) {
+  const { restore } = useRowTools();
+  const { pending } = useEditor();
+  const names = run.items.map((item) => item.number ? `${item.number} · ${item.title}` : item.title);
+  const head = run.items.length === 1 ? `Deleted: ${names[0]}` : `Deleted ${plural(run.items.length, "row", "rows")}: ${names.join(", ")}`;
+  const tail = run.attached.length > 0 ? `, with ${run.attached.join(", ")}` : "";
+  const what = names.join(", ");
+  const undo = run.items.length === 1 ? "Undo" : "Undo all";
+  return (
+    <li id={`segment-${run.items[0].key}`} className="list-none">
+      <div role="group" aria-label={`Deleted ${what}`} className="flex h-9 items-center gap-2 rounded-card border border-line border-l-4 border-l-danger bg-surface pr-1 pl-2 text-small">
+        <span className="min-w-0 flex-1 truncate" title={`${head}${tail}`}>
+          <strong>{head}</strong>
+          {tail}
+        </span>
+        <button
+          type="button"
+          id={stripUndoId(run.items[0].key)}
+          disabled={pending}
+          className={STRIP_BUTTON}
+          aria-label={`${undo} the delete of ${what}`}
+          onClick={() => restore(run.items.map((item) => item.key))}
+        >
+          {undo}
+        </button>
+      </div>
+    </li>
+  );
+}
+
+/** The line after a set delete. Undo brings back the set, its rows and everything that hung from them. */
 export function UndoLine() {
   const { undo } = useRowTools();
   if (!undo) return null;
@@ -77,13 +118,12 @@ export function SelectionBar() {
       <RowMenu label="Move to… the ticked rows" items={items} disabled={pending}>
         Move to…
       </RowMenu>
-      <button type="button" disabled={pending} className={BUTTON_CLASS.danger} onClick={() => remove(keys, "bar")}>
+      <button type="button" disabled={pending} className={BUTTON_CLASS.danger} onClick={() => remove(keys)}>
         Delete
       </button>
       <button type="button" className={BUTTON} onClick={clear}>
         Clear
       </button>
-      <DeleteConfirm anchor="bar" />
     </div>
   );
 }

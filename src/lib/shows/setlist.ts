@@ -18,8 +18,8 @@
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import { isTalk } from "@/lib/data/setlist/numbers";
-import { PARTIAL_WORD, certaintyNote, certaintyWords, deliveryWords, incompleteNote, interviewNote, talkLead } from "@/lib/data/wording";
-import { singersOfItem, type ItemSingers } from "@/lib/shows/singers";
+import { PARTIAL_WORD, certaintyNote, certaintyWords, deliveryWords, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
+import { NO_SINGERS, singersOfItem, type ItemSingers } from "@/lib/shows/singers";
 
 export interface SetlistItem {
   id: number;
@@ -83,11 +83,12 @@ export function asideOf(segment: PublicSegment): string | null {
   return `to the tune of ${segment.tuneFrom.title ?? "a song whose title is not public"}${certaintyNote(segment.tuneFrom.certainty)}`;
 }
 
-/** A lineup line in words: "Jane Doe (bass), guest" or "John Roe, absent (probable)". */
+/** A lineup line in words: "Jane Doe (bass), guest", "John Roe, absent, probable" or "Ann Poe, possible" (a member). One wording with `performerRole`. */
 export function lineupText(line: PublicLineupLine): string {
   const instruments = line.instruments.length > 0 ? ` (${line.instruments.join(", ")})` : "";
-  const role = line.role === "member" ? "" : `, ${line.role}`;
-  return `${line.name}${instruments}${role}${certaintyNote(line.certainty)}`;
+  const words = certaintyWords(line.certainty);
+  const part = line.role === "member" ? (words ? `, ${words}` : "") : `, ${performerRole(line.role, line.certainty)}`;
+  return `${line.name}${instruments}${part}`;
 }
 
 const PLAYED: Record<string, string> = {
@@ -164,8 +165,6 @@ export function compactAside(segment: PublicSegment): string | null {
   const present = words.filter((word): word is string => word !== null);
   return present.length > 0 ? present.join(", ") : null;
 }
-
-const NO_SINGERS: ItemSingers = { people: [], byOther: false };
 
 interface Builder {
   talk: StageTalkEntry[];

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 /** A column of a `DataTable`: its key in each row, its heading, and how its cells line up. */
 export interface DataColumn {
@@ -14,12 +14,17 @@ export interface DataColumn {
 export interface DataRow {
   key: string;
   cells: Record<string, ReactNode>;
+  /** The row's element id, such as an anchor a link points at. */
+  id?: string;
+  /** A full-width line under the row's cells, such as a reading view; it belongs to the row. */
+  detail?: ReactNode;
 }
 
 /**
  * A dense table (round 3), such as a song's performances: small type, one line a row, a quiet
  * header. Under 640 px each row becomes one block and each cell starts with its column's label,
- * so nothing scrolls sideways. The header row stays in the markup for screen readers. Explicit roles keep the table
+ * so nothing scrolls sideways; an empty cell is hidden there. A row's `detail` is one full-width
+ * cell under it, such as a reading view. The header row stays in the markup for screen readers. Explicit roles keep the table
  * semantics when `display:block` would drop them (Safari), and the label text is silent.
  */
 export function DataTable({ caption, columns, rows }: { caption: ReactNode; columns: readonly DataColumn[]; rows: readonly DataRow[] }) {
@@ -43,18 +48,27 @@ export function DataTable({ caption, columns, rows }: { caption: ReactNode; colu
         </thead>
         <tbody role="rowgroup" className="max-sm:block">
           {rows.map((row) => (
-            <tr key={row.key} role="row" className="border-b border-line last:border-b-0 max-sm:block max-sm:px-3.5 max-sm:py-2.5">
-              {columns.map((column) => (
-                <td
-                  key={column.key}
-                  role="cell"
-                  data-label={column.label}
-                  className={`px-3 py-1.5 align-top text-body max-sm:block max-sm:p-0 max-sm:before:mr-1 max-sm:before:text-muted max-sm:before:content-[attr(data-label)_':_'_/_''] ${column.align === "end" ? "sm:text-right" : ""} ${column.className ?? ""}`}
-                >
-                  {row.cells[column.key]}
-                </td>
-              ))}
-            </tr>
+            <Fragment key={row.key}>
+              <tr id={row.id} role="row" className={`${row.detail ? "" : "border-b border-line last:border-b-0"} max-sm:block max-sm:px-3.5 max-sm:py-2.5`}>
+                {columns.map((column) => (
+                  <td
+                    key={column.key}
+                    role="cell"
+                    data-label={column.label}
+                    className={`px-3 py-1.5 align-top text-body max-sm:block max-sm:p-0 max-sm:empty:hidden max-sm:before:mr-1 max-sm:before:text-muted max-sm:before:content-[attr(data-label)_':_'_/_''] ${column.align === "end" ? "sm:text-right" : ""} ${column.className ?? ""}`}
+                  >
+                    {row.cells[column.key]}
+                  </td>
+                ))}
+              </tr>
+              {row.detail && (
+                <tr role="row" className="border-b border-line last:border-b-0 max-sm:block max-sm:px-3.5 max-sm:pb-2.5">
+                  <td role="cell" colSpan={columns.length} className="px-3 pb-3 align-top text-body max-sm:block max-sm:p-0">
+                    {row.detail}
+                  </td>
+                </tr>
+              )}
+            </Fragment>
           ))}
         </tbody>
       </table>

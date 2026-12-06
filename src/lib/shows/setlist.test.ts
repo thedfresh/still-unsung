@@ -87,7 +87,7 @@ describe("songNotes", () => {
       "Sung by Jane Doe.",
       "lead on the bridge: Scoped Singer.",
       "With Guest Player (bass), guest.",
-      "Without Gone Member (probable).",
+      "Without Gone Member, probable.",
     ]);
   });
 

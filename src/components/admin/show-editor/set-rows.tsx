@@ -1,10 +1,12 @@
 "use client";
 
-import { newKey, numberSegments, type DraftSegment, type DraftSet } from "@/lib/shows/draft";
-import { restoreRow } from "@/lib/shows/draft-moves";
+import { newKey, numberSegments, type DraftSet } from "@/lib/shows/draft";
+import { deletedRuns } from "@/lib/shows/draft-moves";
 import { addBlankRow } from "@/lib/shows/draft-rows";
 import type { Placement } from "@/lib/shows/edit-edits";
-import { BUTTON, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
+import { useEditor } from "./editor-context";
+import { DeletedStrip } from "./row-bars";
+import { useRowTools } from "./row-tools";
 import { SegmentRow, segmentName } from "./segment-row";
 
 /**
@@ -33,31 +35,22 @@ function InsertGap({ setKey, where, label }: { setKey: string; where: Placement;
   );
 }
 
-/** A stored row that the user deleted: one line, with a Restore button. */
-function RemovedRow({ segment }: { segment: DraftSegment }) {
-  const { update, pending, marks } = useEditor();
-  const title = segment.workLabel ?? "a row";
-  return (
-    <li id={`segment-${segment.key}`} className="list-none">
-      <div className={`${SECTION_CARD} flex flex-wrap items-center gap-2 border-l-4 border-l-danger`}>
-        <MarkWord kind={marks.get(segment.key) ?? "removed"} />
-        <span className="line-through">{title}</span>
-        <button type="button" disabled={pending} className={BUTTON} aria-label={`Restore ${title}`} onClick={() => update((d) => restoreRow(d, segment.key))}>
-          Restore
-        </button>
-      </div>
-    </li>
-  );
-}
-
-/** The rows of one set, with a "+" before each row and after the last. */
+/**
+ * The rows of one set, with a "+" before each row and after the last. Deleted rows show as strips
+ * in their places (HSA-356).
+ */
 export function SetRows({ set }: { set: DraftSet }) {
+  const { together } = useRowTools();
   const numbers = numberSegments(set.segments);
   const live = set.segments.filter((s) => !s.removed);
+  const strips = deletedRuns(set, together);
   return (
     <ol className="flex flex-col pl-7">
       {set.segments.map((segment) => {
-        if (segment.removed) return <RemovedRow key={segment.key} segment={segment} />;
+        if (segment.removed) {
+          const run = strips.get(segment.key);
+          return run ? <DeletedStrip key={segment.key} run={run} /> : null;
+        }
         const info = numbers.get(segment.key);
         const at = live.indexOf(segment);
         const name = segmentName(info?.number ?? "", segment.workLabel);

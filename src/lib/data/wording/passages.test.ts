@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { passageWords } from "@/lib/data/wording";
+import { passageWords, usedAtWords } from "@/lib/data/wording";
 import { passage } from "@/lib/shows/test-objects";
 
 describe("passageWords", () => {
@@ -10,5 +10,13 @@ describe("passageWords", () => {
     expect(passageWords(passage("C2", { role: "CHORUS" }))).toBe("chorus");
     expect(passageWords(passage("X7"))).toBe("passage 7");
     expect(passageWords(passage("B"))).toBe("passage");
+  });
+});
+
+describe("usedAtWords", () => {
+  it("says where a variant is used, by the count of shows (HSA-368)", () => {
+    expect(usedAtWords(0)).toBe("used at no show");
+    expect(usedAtWords(1)).toBe("used at 1 show");
+    expect(usedAtWords(3)).toBe("used at 3 shows");
   });
 });

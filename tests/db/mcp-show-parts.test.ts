@@ -118,4 +118,41 @@ describe("get_record on a show", () => {
     expect(after.mentions).toEqual([]);
     expect(after.sets[0].segments[0].vocals.map((v) => v.person)).toEqual(["Ann Inventa"]);
   });
+
+  it("reads each segment's passages covered in order, its variant ticks and its renditions, and unticks by the id and rev (HSA-368)", async () => {
+    const showTypeId = (await db.showType.findFirstOrThrow()).id;
+    const setTypeId = (await db.setType.findFirstOrThrow()).id;
+    await apply([
+      { op: "create", type: "Show", ref: "show", fields: { showTypeId, dateYear: 1981, dateMonth: 3, dateDay: 14 } },
+      { op: "create", type: "Set", ref: "set", fields: { showId: { ref: "show" }, setTypeId, position: 1 } },
+      { op: "create", type: "Work", ref: "work", fields: { title: "Test Song", workKindId: await songWorkKind() } },
+      { op: "create", type: "Version", ref: "words", fields: { workId: { ref: "work" }, name: "book words" } },
+      { op: "create", type: "Passage", ref: "verse1", fields: { workId: { ref: "work" }, label: "verse 1" } },
+      { op: "create", type: "Passage", ref: "chorus", fields: { workId: { ref: "work" }, label: "chorus" } },
+      { op: "create", type: "Variant", ref: "long", fields: { versionId: { ref: "words" }, name: "long ending" } },
+      { op: "create", type: "Segment", ref: "seg", fields: { setId: { ref: "set" }, sortKey: "a0", workId: { ref: "work" }, wordsVersionId: { ref: "words" } } },
+      { op: "create", type: "PortionEntry", fields: { segmentId: { ref: "seg" }, position: 2, passageId: { ref: "chorus" } } },
+      { op: "create", type: "PortionEntry", ref: "first", fields: { segmentId: { ref: "seg" }, position: 1, passageId: { ref: "verse1" } } },
+      { op: "create", type: "SegmentVariant", fields: { segmentId: { ref: "seg" }, variantId: { ref: "long" } } },
+      { op: "create", type: "Rendition", fields: { segmentId: { ref: "seg" }, passageId: { ref: "verse1" }, portionEntryId: { ref: "first" }, change: "CHANGED", description: "a flubbed line", wording: "line one, as sung" } },
+    ]);
+    const show = await db.show.findFirstOrThrow();
+    const variant = await db.variant.findFirstOrThrow();
+
+    const [segment] = (await readShow(show.id)).sets[0].segments as unknown as Array<{
+      portion: Array<Entry & { position: number; passage: string }>;
+      variants: Array<Entry & { variantId: number; variant: string }>;
+      renditions: Array<Entry & { passage: string | null; portionEntryId: number | null; change: string | null; description: string; wording: string | null }>;
+    }>;
+    expect(segment.portion.map((entry) => [entry.position, entry.passage, entry.rev])).toEqual([[1, "verse 1", 1], [2, "chorus", 1]]);
+    expect(segment.variants).toEqual([expect.objectContaining({ variantId: variant.id, variant: "long ending", rev: 1 })]);
+    expect(segment.renditions).toEqual([
+      expect.objectContaining({ passage: "verse 1", portionEntryId: segment.portion[0].id, change: "CHANGED", description: "a flubbed line", wording: "line one, as sung", rev: 1 }),
+    ]);
+
+    // Untick the variant, by the id and rev the read gave.
+    await apply([{ op: "delete", type: "SegmentVariant", id: segment.variants[0].id, rev: segment.variants[0].rev }]);
+    const [after] = (await readShow(show.id)).sets[0].segments as unknown as Array<{ variants: Entry[] }>;
+    expect(after.variants).toEqual([]);
+  });
 });

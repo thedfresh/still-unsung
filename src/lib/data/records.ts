@@ -24,8 +24,9 @@ function assertReadable(type: string): void {
 /**
  * The sets of a show in order, and the segments of each set in order. A segment carries its
  * work title, so the agent can read the setlist. A set is a flat list (item 148). The bill, the
- * lineup entries, the vocal entries and the mentions come from the show editor's read
- * (`showPartsForAgent`): each set and segment gets its own, by ID.
+ * lineup entries, the vocal entries, the mentions and a segment's lyric records (passages
+ * covered, variant ticks, renditions) come from the show editor's read (`showPartsForAgent`):
+ * each set and segment gets its own, by ID.
  */
 async function readShowParts(showId: number): Promise<Row> {
   const db = getPrisma();
@@ -49,7 +50,16 @@ async function readShowParts(showId: number): Promise<Row> {
       mentions: setParts.get(set.id)?.mentions ?? [],
       segments: segments.map(({ work, ...segment }) => {
         const own = segmentParts.get(segment.id);
-        return { ...segment, workTitle: work?.title ?? null, lineup: own?.lineup ?? [], vocals: own?.vocals ?? [], mentions: own?.mentions ?? [] };
+        return {
+          ...segment,
+          workTitle: work?.title ?? null,
+          lineup: own?.lineup ?? [],
+          vocals: own?.vocals ?? [],
+          mentions: own?.mentions ?? [],
+          portion: own?.portion ?? [],
+          variants: own?.variants ?? [],
+          renditions: own?.renditions ?? [],
+        };
       }),
     })),
   };
