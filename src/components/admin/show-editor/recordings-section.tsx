@@ -3,15 +3,13 @@
 import { useId, useState } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { CheckField } from "@/components/admin/record-editor/controls";
-import { EntryMenu } from "@/components/admin/record-panel/entry-menu";
 import { Choices } from "@/components/admin/ui/choice-select";
 import { Line } from "@/components/admin/ui/compact";
 import { IconDelete } from "@/components/admin/ui/icon-delete";
 import { COMPACT_INPUT_CLASS, ERROR_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { addRecording, deleteRefusal, lengthValue, nextRecordingKey, patchRecording, recordingLine, recordingWords, removeRecording, type DraftRecording } from "@/lib/shows/draft-recordings";
 import { BUTTON, markClass, MarkWord, SECTION_CARD, useEditor } from "./editor-context";
-import { RecordFooter } from "./record-footer";
-import { ShowPanel } from "./show-panel";
+import { EntryMenu } from "./entry-menu";
 
 /** The fields of one recording, opened in place under its line. */
 function RecordingForm({ recording: r, id }: { recording: DraftRecording; id: string }) {
@@ -78,21 +76,8 @@ function RecordingRow({ recording: r, open, onToggle }: { recording: DraftRecord
           <span className="sr-only"> ({name})</span>
         </button>
         <span className="ml-auto" />
-        {r.id !== null && !r.removed && doc.panels[r.key] ? (
-          <EntryMenu
-            name={name}
-            disabled={pending}
-            panel={(close) => (
-              <>
-                <ShowPanel recordKey={r.key} name={name} changesLabel="Changes to this recording" />
-                <RecordFooter name={name} value={{ pageText: r.pageText, publicMark: r.publicMark }} onChange={(patch) => update((d) => patchRecording(d, r.key, patch))}>
-                  <button type="button" className="underline" onClick={close}>
-                    Close the notes, mentions and changes of {name}
-                  </button>
-                </RecordFooter>
-              </>
-            )}
-          />
+        {doc.panels[r.key] ? (
+          <EntryMenu entry={r} name={name} changesLabel="Changes to this recording" onPageChange={(patch) => update((d) => patchRecording(d, r.key, patch))} />
         ) : null}
       </div>
       <MarkWord kind={mark} />
