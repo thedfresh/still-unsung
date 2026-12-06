@@ -20,6 +20,16 @@ export function isTownKind(kind: string | null): boolean {
   return kind !== null && TOWN_KINDS.has(kind);
 }
 
+/** The heading of the places inside a place: a town's are its venues. */
+export function placeChildrenHeading(name: string, kind: string | null): string {
+  return isTownKind(kind) ? `Venues in ${name}` : `Inside ${name}`;
+}
+
+/** The caption of the table of shows at a place. */
+export function placeShowsCaption(name: string): string {
+  return `Shows at ${name}`;
+}
+
 /** "12 shows", "1 show", "No shows". */
 export function showsText(count: number): string {
   if (count === 0) return "No shows";

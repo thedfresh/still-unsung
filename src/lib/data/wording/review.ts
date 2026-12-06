@@ -31,7 +31,7 @@ export function showStatusWords(value: string): string {
 export function cardStatusWords(status: string, certainty: string): string | null {
   if (status === "TOOK_PLACE" && certainty === "CONFIRMED") return null;
   const words = showStatusWords(status);
-  return `${words.charAt(0).toUpperCase()}${words.slice(1)}${certainty === "CONFIRMED" ? "" : ` (${certainty.toLowerCase()})`}`;
+  return `${capitalize(words)}${certainty === "CONFIRMED" ? "" : ` (${certainty.toLowerCase()})`}`;
 }
 
 /** The extent in words. COMPLETE is the presumed default and shows as nothing. */

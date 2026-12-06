@@ -1,13 +1,11 @@
-import type { ReactNode } from "react";
 import { PublicText } from "@/components/ui/public-text";
 import { ShowsCount } from "@/components/ui/list/count-link";
 import { ListSection } from "@/components/ui/list/list-section";
 import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
 import { RecordName } from "@/components/ui/list/record-name";
-import { IsoShowDate, ShowDate } from "@/components/ui/list/show-date";
+import { ShowDateLink, ShowDate } from "@/components/ui/list/show-date";
 import { VenueLine } from "@/components/ui/list/venue-line";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
-import { Facts } from "@/components/ui/record/facts";
 import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
 import { HEADING } from "@/components/ui/styles";
 import type { PublicPlaceLink, PublicPlaceName, PublicPlacePage } from "@/lib/data/public/place-types";
@@ -15,33 +13,15 @@ import type { PublicShowCard } from "@/lib/data/public/card-types";
 import {
   PLACE_SHOW_COLUMNS,
   RECORD_FACT_LABELS,
-  isTownKind,
   kindText,
   nameUseText,
+  placeChildrenHeading,
+  placeShowsCaption,
   publicDate,
-  showSpanText,
   showsText,
   songCountCell,
   yearSpanText,
 } from "@/lib/data/wording";
-
-/** The facts about the place: kind, the chain it is inside, and the dates of its first and last show. */
-export function PlaceFacts({ place }: { place: PublicPlacePage }) {
-  const facts: [string, ReactNode][] = [["Kind", kindText(place.kind)]];
-  if (place.chain.length > 0) {
-    facts.push([
-      "Inside",
-      place.chain.map((one, i) => (
-        <span key={one.id}>
-          {i > 0 && " › "}
-          <RecordName kind="Place" name={one.name} slug={one.slug} />
-        </span>
-      )),
-    ]);
-  }
-  if (place.first && place.last) facts.push(["Shows from", showSpanText(publicDate(place.first.date).text, publicDate(place.last.date).text)]);
-  return <Facts id="about-place" title="About the place" facts={facts} />;
-}
 
 function NameLine({ name }: { name: PublicPlaceName }) {
   const first = name.first ? publicDate(name.first.date).text : null;
@@ -113,7 +93,7 @@ export function PlaceChildren({ name, kind, places }: { name: string; kind: stri
   return (
     <section aria-labelledby="inside-place">
       <h2 id="inside-place" className={HEADING}>
-        {isTownKind(kind) ? `Venues in ${name}` : `Inside ${name}`}
+        {placeChildrenHeading(name, kind)}
       </h2>
       <ul role="list" className="flex flex-col">
         {places.map((child) => (
@@ -132,14 +112,14 @@ export function PlaceTiles({ place }: { place: PublicPlacePage }) {
   const tiles: FactTile[] = [{ label: RECORD_FACT_LABELS.shows, value: showsText(place.totalShows) }];
   const years = yearSpanText(place.first?.date.dateYear ?? null, place.last?.date.dateYear ?? null);
   if (years) tiles.push({ label: RECORD_FACT_LABELS.years, value: years });
-  if (isTownKind(place.kind) && place.children.length > 0) tiles.push({ label: RECORD_FACT_LABELS.venues, value: String(place.children.length) });
+  if (place.venueCount > 0) tiles.push({ label: RECORD_FACT_LABELS.venues, value: String(place.venueCount) });
   return <FactTiles tiles={tiles} />;
 }
 
 /** One show as the cells of the place's table: the date, the band, the venue line and the song count. */
 function cellsOf(card: PublicShowCard, slug: string) {
   return {
-    date: <IsoShowDate show={card} />,
+    date: <ShowDateLink show={card} />,
     band: card.band ? <RecordName kind="Band" name={card.band.name} slug={card.band.slug} small /> : "—",
     venue: <VenueLine line={card.placeLine} certainty={card.placeCertainty} currentSlug={slug} />,
     songs: songCountCell(card.count),
@@ -158,7 +138,7 @@ export function PlaceShows({ place }: { place: PublicPlacePage }) {
     ...(place.isVenue ? [] : [{ key: "venue", label: PLACE_SHOW_COLUMNS.venue }]),
     { key: "songs", label: PLACE_SHOW_COLUMNS.songs, align: "end" as const, className: "whitespace-nowrap" },
   ];
-  const caption = `Shows at ${place.name}`;
+  const caption = placeShowsCaption(place.name);
   return (
     <ListSection
       id="shows-section"

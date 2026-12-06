@@ -86,7 +86,7 @@ describe("a town page in the round 3 style (P13)", () => {
     // Each row is a show card: its venue line names the venue, and it carries the song count.
     const club = city.shows.rows.find((card) => card.slug === fixture.showSlugs.club)!;
     expect(club.placeLine.map((part) => part.name)).toEqual([fixture.names.club, fixture.names.city, fixture.names.region]);
-    expect(club.count).toEqual({ songs: 0, fragments: [] });
+    expect(club.count).toEqual({ songs: 1, fragments: [{ title: fixture.names.clubFragment, aborted: false }] });
   });
 
   it("gives the town and region line under the name, nearest first, with no country next to a region", async () => {

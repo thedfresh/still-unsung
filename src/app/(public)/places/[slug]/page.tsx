@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { VenueLine } from "@/components/ui/list/venue-line";
-import { PlaceChildren, PlaceFacts, PlaceNames, PlaceShows, PlaceTiles } from "@/components/ui/place/place-sections";
+import { PlaceChildren, PlaceNames, PlaceShows, PlaceTiles } from "@/components/ui/place/place-sections";
 import { RecordNotes } from "@/components/ui/record-notes";
-import { RecordPage, SideBySide, recordMetadata, recordRoute } from "@/components/ui/record/record-page";
+import { RecordPage, recordMetadata, recordRoute } from "@/components/ui/record/record-page";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicPlacePage } from "@/lib/data/public/place";
 import { kindText, placeSummary, publicDate } from "@/lib/data/wording";
@@ -59,10 +59,7 @@ async function PlacePage(props: Props) {
       }
       facts={<PlaceTiles place={place} />}
     >
-      <SideBySide>
-        <PlaceFacts place={place} />
-        <PlaceChildren name={place.name} kind={place.kind} places={place.children} />
-      </SideBySide>
+      <PlaceChildren name={place.name} kind={place.kind} places={place.children} />
       <PlaceNames names={place.names} />
       <RecordNotes notes={place.notes} id="place-notes" />
       <PlaceShows place={place} />

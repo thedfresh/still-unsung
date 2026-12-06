@@ -1,11 +1,11 @@
 import Link from "next/link";
-import type { PublicPerformance, PublicPerformances, PublicShowLabel } from "@/lib/data/public/work-types";
+import type { PublicPerformance, PublicPerformances } from "@/lib/data/public/work-types";
 import { publicHref } from "@/lib/record-links";
-import { PERFORMANCE_COLUMNS, SONG_FACT_LABELS, gapCellText, isoDateText, performanceNotes, playSummaryLines, publicDate, showsText } from "@/lib/data/wording";
+import { PERFORMANCE_COLUMNS, SONG_FACT_LABELS, gapCellText, performanceNotes, playSummaryLines, showsText } from "@/lib/data/wording";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { ListSection } from "@/components/ui/list/list-section";
 import { RecordName } from "@/components/ui/list/record-name";
-import { IsoShowDate } from "@/components/ui/list/show-date";
+import { ShowDateLink, showDateText } from "@/components/ui/list/show-date";
 import { VenueLine } from "@/components/ui/list/venue-line";
 import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
 import { SMALL_LINK, TITLE_LINK } from "@/components/ui/styles";
@@ -22,7 +22,7 @@ function viewHref(slug: string, query: Pick<SongPageQuery, "all" | "sort">, page
 }
 
 /** A show's date: the quotable `YYYY-MM-DD` form, else the date in words. */
-const dateOf = (show: PublicShowLabel) => isoDateText(show.date) ?? publicDate(show.date).text;
+const dateOf = showDateText;
 
 
 /**
@@ -33,10 +33,10 @@ const dateOf = (show: PublicShowLabel) => isoDateText(show.date) ?? publicDate(s
 export function SongTiles({ plays }: { plays: PublicPerformances }) {
   if (plays.total === 0 || !plays.first || !plays.last) return null;
   const tiles: FactTile[] = [{ label: SONG_FACT_LABELS.played, value: showsText(plays.total) }];
-  if (plays.total === 1) tiles.push({ label: SONG_FACT_LABELS.only, value: <IsoShowDate show={plays.first} /> });
-  else tiles.push({ label: SONG_FACT_LABELS.first, value: <IsoShowDate show={plays.first} /> }, { label: SONG_FACT_LABELS.last, value: <IsoShowDate show={plays.last} /> });
+  if (plays.total === 1) tiles.push({ label: SONG_FACT_LABELS.only, value: <ShowDateLink show={plays.first} /> });
+  else tiles.push({ label: SONG_FACT_LABELS.first, value: <ShowDateLink show={plays.first} /> }, { label: SONG_FACT_LABELS.last, value: <ShowDateLink show={plays.last} /> });
   if (plays.longestGap && plays.longestGap.gap > 0) {
-    const ends = <IsoShowDate show={plays.longestGap.show} />;
+    const ends = <ShowDateLink show={plays.longestGap.show} />;
     tiles.push({ label: SONG_FACT_LABELS.gap, value: showsText(plays.longestGap.gap), note: <>{SONG_FACT_LABELS.gapEnds} {ends}</> });
   }
   return <FactTiles tiles={tiles} />;
@@ -91,7 +91,7 @@ const COLUMNS: DataColumn[] = [
 /** One performance as the cells of a table row. */
 function cellsOf(row: PublicPerformance) {
   return {
-    date: <IsoShowDate show={row.show} segmentId={row.segmentId} />,
+    date: <ShowDateLink show={row.show} segmentId={row.segmentId} />,
     band: row.band ? <RecordName kind="Band" name={row.band.name} slug={row.band.slug} small /> : "—",
     venue: <VenueLine line={row.show.placeLine} certainty={row.show.placeCertainty} />,
     set: row.set ?? "—",

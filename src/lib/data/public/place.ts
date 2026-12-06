@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
-import { isVenueKind } from "@/lib/data/wording";
+import { isTownKind, isVenueKind } from "@/lib/data/wording";
 import { compareNames } from "@/lib/order/names";
 import { countedShowsAtPlaces, type PlaceShowRow } from "@/lib/data/counting";
 import { insideOf, placeCounts, publicChain, tree } from "@/lib/data/places";
@@ -89,6 +89,10 @@ async function readPublicPlacePage(slug: string, page: number, db: PrismaClient)
 
   const kind = place.placeKind?.name ?? null;
   const name = currentName(place) ?? "Unnamed place";
+  const inside = children
+    .flatMap((row) => lineOf(row, counts) ?? [])
+    .filter((line) => line.shows > 0)
+    .sort((a, b) => compareNames(a.name, b.name));
   // The places above, nearest first: the place line's order.
   const above = publicChain(places, place.id).map((row) => treeLineOf(row, counts));
   return {
@@ -104,10 +108,8 @@ async function readPublicPlacePage(slug: string, page: number, db: PrismaClient)
     totalShows: order.length,
     first: labelByShow.get(order[0]?.showId ?? -1) ?? null,
     last: labelByShow.get(order.at(-1)?.showId ?? -1) ?? null,
-    children: children
-      .flatMap((row) => lineOf(row, counts) ?? [])
-      .filter((line) => line.shows > 0)
-      .sort((a, b) => compareNames(a.name, b.name)),
+    venueCount: isTownKind(kind) ? inside.length : 0,
+    children: inside,
     shows,
     notes: notes.get(place.id) ?? [],
     writtenAbout: buildWrittenAbout(aboutRows),

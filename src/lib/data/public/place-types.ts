@@ -69,6 +69,8 @@ export interface PublicPlacePage {
   totalShows: number;
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
+  /** The number of venues in a town (its places inside that have shows); 0 for any other place. */
+  venueCount: number;
   /** The places directly inside this one, each with its own count. */
   children: PublicPlaceLink[];
   /** One page of shows as show cards (`getShowCards`, as the year list): the band, the place line, the song count. */
