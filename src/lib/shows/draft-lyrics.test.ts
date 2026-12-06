@@ -12,6 +12,7 @@ import {
   moveEntry,
   moveEntryTo,
   patchRendition,
+  keepEntry,
   leaveOut,
   removeRendition,
   tickVariant,
@@ -122,6 +123,13 @@ describe("the passages covered", () => {
     expect(list[1].lines).toContainEqual({ field: "Which time of a rendition", before: '"sings line one of verse one twice"', after: null });
     // A new entry goes at once.
     expect(leaveOut(addEntry(base, SEG, { ref: "p-9", label: "verse 2" }), SEG, "pe-new1").sets).toEqual(base.sets);
+  });
+
+  it("gives a rendition its which time back when the removed entry is kept", () => {
+    const base = open(stored);
+    const kept = keepEntry(leaveOut(base, SEG, "pe-52"), SEG, "pe-52");
+    expect(lyricsOf(row(kept)).renditions[0].entryKey).toBe("pe-52");
+    expect(changes(base, kept)).toEqual([]);
   });
 
   it("makes a plain passage on first use, labelled the next of its role, in the same save", () => {

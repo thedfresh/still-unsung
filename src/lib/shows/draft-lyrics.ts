@@ -63,6 +63,8 @@ export interface DraftRendition extends Partial<PanelFields> {
   passage: LyricPassage | null;
   /** Which time: the key of a passage covered, for a passage listed more than once. */
   entryKey: string | null;
+  /** The entry this rendition named before a × cleared it; "Keep" gives it back (HSA-372). Not saved. */
+  clearedEntryKey?: string | null;
   /** CHANGED, ADDED or LEFT_OUT; null when not set. */
   change: string | null;
   /** PRIVATE. The words as sung. */
@@ -201,14 +203,22 @@ export function leaveOut(doc: DraftDoc, segmentKey: string, entryKey: string): D
     dropUnusedPassages({
       ...l,
       portion: l.portion.flatMap((e) => (e.key !== entryKey ? [e] : e.id === null ? [] : [{ ...e, removed: true }])),
-      renditions: l.renditions.map((r) => (r.entryKey === entryKey ? { ...r, entryKey: null } : r)),
+      renditions: l.renditions.map((r) => (r.entryKey === entryKey ? { ...r, entryKey: null, clearedEntryKey: entryKey } : r)),
     }),
   );
 }
 
-/** Keep a stored entry the curator removed. */
+/** Keep a stored entry the curator removed. A rendition that named it as "which time" names it again. */
 export const keepEntry = (doc: DraftDoc, segmentKey: string, entryKey: string): DraftDoc =>
-  withLyrics(doc, segmentKey, (l) => ({ ...l, portion: l.portion.map((e) => (e.key === entryKey ? { ...e, removed: false } : e)) }));
+  withLyrics(doc, segmentKey, (l) => ({
+    ...l,
+    portion: l.portion.map((e) => (e.key === entryKey ? { ...e, removed: false } : e)),
+    renditions: l.renditions.map((r) => {
+      if (r.clearedEntryKey !== entryKey) return r;
+      const { clearedEntryKey: _cleared, ...rest } = r;
+      return r.entryKey === null ? { ...rest, entryKey } : rest;
+    }),
+  }));
 
 /** Move a live entry to the index `to` among the live entries (drag). Removed entries keep their place in the list. */
 export function moveEntryTo(doc: DraftDoc, segmentKey: string, entryKey: string, to: number): DraftDoc {
