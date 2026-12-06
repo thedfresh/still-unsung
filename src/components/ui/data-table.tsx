@@ -18,6 +18,8 @@ export interface DataRow {
   id?: string;
   /** A full-width line under the row's cells, such as a reading view; it belongs to the row. */
   detail?: ReactNode;
+  /** Draw the row in the muted grey, such as a song Hunter sat out (item 153). */
+  muted?: boolean;
 }
 
 /**
@@ -49,13 +51,18 @@ export function DataTable({ caption, columns, rows }: { caption: ReactNode; colu
         <tbody role="rowgroup" className="max-sm:block">
           {rows.map((row) => (
             <Fragment key={row.key}>
-              <tr id={row.id} role="row" className={`${row.detail ? "" : "border-b border-line last:border-b-0"} max-sm:block max-sm:px-3.5 max-sm:py-2.5`}>
+              <tr
+                id={row.id}
+                role="row"
+                data-muted={row.muted || undefined}
+                className={`${row.detail ? "" : "border-b border-line last:border-b-0"} max-sm:block max-sm:px-3.5 max-sm:py-2.5`}
+              >
                 {columns.map((column) => (
                   <td
                     key={column.key}
                     role="cell"
                     data-label={column.label}
-                    className={`px-3 py-1.5 align-top text-body max-sm:block max-sm:p-0 max-sm:empty:hidden max-sm:before:mr-1 max-sm:before:text-muted max-sm:before:content-[attr(data-label)_':_'_/_''] ${column.align === "end" ? "sm:text-right" : ""} ${column.className ?? ""}`}
+                    className={`px-3 py-1.5 align-top ${row.muted ? "text-muted" : "text-body"} max-sm:block max-sm:p-0 max-sm:empty:hidden max-sm:before:mr-1 max-sm:before:text-muted max-sm:before:content-[attr(data-label)_':_'_/_''] ${column.align === "end" ? "sm:text-right" : ""} ${column.className ?? ""}`}
                   >
                     {row.cells[column.key]}
                   </td>
@@ -63,7 +70,7 @@ export function DataTable({ caption, columns, rows }: { caption: ReactNode; colu
               </tr>
               {row.detail && (
                 <tr role="row" className="border-b border-line last:border-b-0 max-sm:block max-sm:px-3.5 max-sm:pb-2.5">
-                  <td role="cell" colSpan={columns.length} className="px-3 pb-3 align-top text-body max-sm:block max-sm:p-0">
+                  <td role="cell" colSpan={columns.length} className={`px-3 pb-3 align-top ${row.muted ? "text-muted" : "text-body"} max-sm:block max-sm:p-0`}>
                     {row.detail}
                   </td>
                 </tr>

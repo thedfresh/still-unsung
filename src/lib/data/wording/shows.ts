@@ -19,6 +19,12 @@ export function hunterAbsentNote(hunterAbsent: boolean): string | null {
   return hunterAbsent ? showNotice({ status: "", hunterAbsent }) : null;
 }
 
+/** The footnote of a song Hunter sat out inside a set he played (item 153). */
+export const HUNTER_SAT_OUT_NOTE = "Hunter did not perform on this song.";
+
+/** The lead of the Performance notes' line of songs Hunter sat out, before their titles (item 153). */
+export const HUNTER_SAT_OUT_LEAD = "Hunter did not perform on:";
+
 /**
  * The show type, said only when the show is not the usual one, a public performance (item 133).
  * The name is compared without regard to case: the list holds "Public performance", and the

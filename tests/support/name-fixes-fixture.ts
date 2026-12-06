@@ -31,7 +31,10 @@ export const TEST_NAME_FIXES = nameFixesFrom({
   SHOW_FIXES: new Map([
     [22, { dateYear: 1987, dateMonth: 3, dateDay: 4 }],
     [28, { status: "SPURIOUS", publicNote: "Probably a misdated tape of another show." }],
+    [31, { publicNote: "Hunter did not perform at this show, according to an invented taper." }],
   ]),
+  // HSA-400: show 31 was private on the old site; the import makes it public (item 127).
+  SHOWS_WITHOUT_HUNTER: new Map([[31, "Invented: Hunter did not play, says a taper."]]),
   SHOW_LABELS: new Map([[23, "Early"], [24, "Late"]]),
   OLD_ADDRESSES: new Map([["/shows/e23-old", 23]]),
   BAND_NAMES: new Map([[2, { displayName: "Test Duo" }]]),

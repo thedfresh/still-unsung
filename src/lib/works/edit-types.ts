@@ -27,6 +27,18 @@ export interface CreditRow extends Stored {
   certainty: string;
 }
 
+/** A source (an album, a book) that carries the work: one `SourceWork` row, seen from the work. The order in the source is not edited here. */
+export interface AppearanceRow extends Stored {
+  sourceId: number | null;
+  sourceLabel: string;
+  /** The source's kind (album, book), for display; empty for none. */
+  sourceKind: string;
+  /** The version of this work the source carries; null for the work itself. */
+  versionId: number | null;
+  /** A track, a page or a date; empty for none. */
+  place: string;
+}
+
 /** A default singer. A null person means "unknown": not Hunter, singer not known. */
 export interface SingerRow extends Stored {
   personId: number | null;
@@ -58,6 +70,7 @@ export interface WorkDraft extends PanelDraft {
   names: NameRow[];
   credits: CreditRow[];
   singers: SingerRow[];
+  appearances: AppearanceRow[];
 }
 
 /** A suite's part, in the official order. Catalogue facts only: suites are shelved (item 143). */

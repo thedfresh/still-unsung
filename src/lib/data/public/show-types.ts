@@ -90,6 +90,8 @@ export interface PublicSegment {
   derivedSingers: PublicSinger[];
   /** Guests and absent members for this segment only. */
   lineup: PublicLineupLine[];
+  /** Hunter sat out this segment. From the counting module (`hunterSatOutIds`), which also sees private entries. */
+  hunterSatOut: boolean;
   notes: PublicNote[];
 }
 
@@ -100,6 +102,8 @@ export interface PublicSet {
   band: string | null;
   /** Guests and absent members for this set only. */
   lineup: PublicLineupLine[];
+  /** Hunter sat out this whole set. From the counting module (`hunterSatOutIds`). */
+  hunterSatOut: boolean;
   notes: PublicNote[];
   segments: PublicSegment[];
   /** Why the setlist of this set is incomplete (item 97), as the list names it. Null: nothing is claimed. */

@@ -6,6 +6,7 @@ import { NeighbourLinks } from "@/components/admin/ui/neighbour-links";
 import type { Choice } from "@/lib/records/edit-types";
 import type { WorkEditData } from "@/lib/works/edit-types";
 import { buildWorkEdits } from "@/lib/works/work-edits";
+import { AppearancesSection } from "./appearances-section";
 import { FieldsSection } from "./fields-section";
 import { NamesSection } from "./names-section";
 import { CreditsSection, SingersSection } from "./people-sections";
@@ -37,6 +38,7 @@ export function WorkEditor(props: RecordEditorProps<WorkEditData>) {
           <NamesSection {...sections} />
           <CreditsSection {...sections} />
           <SingersSection {...sections} />
+          <AppearancesSection {...sections} />
           <PanelSections {...sections} />
           <ReadOnlySection data={props.data} />
         </>

@@ -47,6 +47,30 @@ test.describe("work editor", () => {
     expect(await query(`SELECT 1 FROM credits WHERE "workId" = $1 AND "personId" = $2`, [work.id, person.id])).toHaveLength(1);
   });
 
+  test("adds a source to Appears on and removes it again (HSA-409)", async ({ page }) => {
+    const seeded = await seedShowForReview();
+    const [work] = await query<{ id: number }>(`SELECT id FROM works WHERE title = $1`, [seeded.workTitle]);
+    const title = `Appears Album ${Date.now()}`;
+    const [entity] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ('SOURCE') RETURNING id`);
+    await query(`INSERT INTO sources (id, key, title, "updatedAt") VALUES ($1, $2, $3, now())`, [entity.id, `appears-${Date.now()}`, title]);
+    await page.goto(`/admin/works/${work.id}`);
+    await page.getByRole("button", { name: "Add a source" }).click();
+    await page.getByRole("button", { name: "Find source of appearance 1" }).click();
+    await page.getByRole("textbox", { name: "Search source of appearance 1 by name" }).fill(title);
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByRole("button", { name: `Use ${title}` }).click();
+    await page.getByRole("textbox", { name: "Where in the source, appearance 1" }).fill("Track 4");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    // The link is not a change of the work's own row, so the work's Changes list does not show it: read the table.
+    await expect.poll(async () => (await query(`SELECT 1 FROM source_works WHERE "workId" = $1 AND "sourceId" = $2 AND place = 'Track 4'`, [work.id, entity.id])).length).toBe(1);
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+
+    await page.getByRole("button", { name: "Remove appearance 1" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Not on any source.")).toBeVisible();
+    await expect.poll(async () => (await query(`SELECT 1 FROM source_works WHERE "workId" = $1`, [work.id])).length).toBe(0);
+  });
+
   test("says when nothing changed", async ({ page }) => {
     const seeded = await seedShowForReview();
     const [work] = await query<{ id: number }>(`SELECT id FROM works WHERE title = $1`, [seeded.workTitle]);

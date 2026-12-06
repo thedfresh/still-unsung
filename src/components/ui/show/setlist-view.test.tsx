@@ -1,8 +1,11 @@
-import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { set, song, talk, vocal } from "@/lib/shows/test-objects";
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { hunterOut, set, song, talk, vocal } from "@/lib/shows/test-objects";
 import { buildShowSetlist } from "@/lib/shows/setlist";
 import { SetlistView } from "./setlist-view";
+
+// Unmount after each test, so no React work runs after jsdom is gone.
+afterEach(cleanup);
 
 // The Compact setlist has no song numbers (HSA-325) and no footnote numbers (HSA-382).
 describe("SetlistView", () => {
@@ -38,5 +41,22 @@ describe("SetlistView", () => {
     const { container } = render(<SetlistView setlist={setlist} />);
     expect(container.textContent).toContain("Beta, stopped");
     expect(container.querySelector("li .italic")?.textContent).toBe("Beta, stopped");
+  });
+
+  it("draws a song Hunter sat out in the muted grey, in its place, with the footnote for screen readers (HSA-400)", () => {
+    const setlist = buildShowSetlist([
+      set([song(1, "Kept"), song(2, "Sat Out", { workSlug: "sat-out", vocals: [vocal("Jane Doe")], lineup: [hunterOut()], hunterSatOut: true }), song(3, "After")]),
+      set([song(4, "Set Song")], { lineup: [hunterOut()], hunterSatOut: true }),
+    ]);
+    const { container } = render(<SetlistView setlist={setlist} />);
+    const greyed = [...container.querySelectorAll("[data-sat-out]")];
+    expect(greyed.map((item) => item.id)).toEqual([`segment-${setlist.sets[0].items[1].id}`, `segment-${setlist.sets[1].items[0].id}`]);
+    const link = container.querySelector('a[href="/songs/sat-out"]');
+    expect(link?.className).toContain("text-muted");
+    expect(link?.className).not.toContain("text-band-sing");
+    expect(greyed[0].textContent).toContain("(Hunter did not perform on this song.)");
+    // The set says it once: no row of a set he sat out repeats the footnote.
+    expect(greyed[1].textContent).not.toContain("Hunter did not perform");
+    expect(container.textContent).toMatch(/Kept, Sat Out.*, After/);
   });
 });

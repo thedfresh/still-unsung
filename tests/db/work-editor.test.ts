@@ -2,10 +2,13 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { undoAsAdmin } from "@/lib/data/changes/undo";
+import { getSourceEditData } from "@/lib/data/sources/edit";
 import { getWorkEditData } from "@/lib/data/works/edit";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
+import { buildSourceEdits } from "@/lib/sources/source-edits";
+import type { SourceDraft } from "@/lib/sources/edit-types";
 import { buildWorkEdits } from "@/lib/works/work-edits";
 import type { WorkDraft } from "@/lib/works/edit-types";
 import { resetDatabase } from "../support/reset-database";
@@ -160,5 +163,62 @@ describe("the work editor", () => {
     const result = await saveAdminChanges({ edits: built.edits, evidence: { ownKnowledge: true } }, asUser(admin));
     expect(result.status).toBe("conflict");
     expect((await db.work.findUniqueOrThrow({ where: { id: workId } })).title).toBe("Theirs");
+  });
+});
+
+describe("the work editor's Appears on", () => {
+  async function makeSource(title: string, key: string, dateYear: number | null) {
+    const id = (await db.entity.create({ data: { kind: "SOURCE" } })).id;
+    await db.source.create({ data: { id, key, title, dateYear } });
+    return id;
+  }
+
+  it("adds, edits and removes a link from the song side; the source's Contents shows the same row, and the reverse", async () => {
+    const later = await makeSource("Invented Album B", "invented-b", 1980);
+    const earlier = await makeSource("Invented Album A", "invented-a", 1975);
+    const undated = await makeSource("Invented Book", "invented-book", null);
+    const pick = (draft: WorkDraft, sourceId: number, place: string, key: string) => draft.appearances.push({ key, id: null, rev: 1, removed: false, sourceId, sourceLabel: "", sourceKind: "", versionId: null, place });
+
+    await saveDraft((d) => {
+      pick(d, undated, "p. 9", "a-1");
+      pick(d, later, "Track 2", "a-2");
+      pick(d, earlier, "Track 5", "a-3");
+    });
+    // By the source's date, a source with no date last.
+    let back = (await getWorkEditData(workId))!;
+    expect(back.draft.appearances.map((a) => [a.sourceLabel, a.place])).toEqual([["Invented Album A", "Track 5"], ["Invented Album B", "Track 2"], ["Invented Book", "p. 9"]]);
+
+    // The source's Contents shows the same row.
+    expect(await db.sourceWork.count({ where: { workId } })).toBe(3);
+    let source = (await getSourceEditData(earlier))!;
+    expect(source.draft.contents.map((c) => [c.workId, c.place])).toEqual([[workId, "Track 5"]]);
+    const rowId = source.draft.contents[0].id;
+
+    // An edit from the source's side shows on the song's side, on the same row.
+    const sourceDraft: SourceDraft = structuredClone(source.draft);
+    sourceDraft.contents[0].place = "Track 6";
+    sourceDraft.contents[0].position = "6";
+    const built = buildSourceEdits(earlier, source.rev, source.linked, source.draft, sourceDraft);
+    expect((await saveAdminChanges({ edits: built.edits, evidence: { ownKnowledge: true } }, asUser(admin))).status).toBe("saved");
+    back = (await getWorkEditData(workId))!;
+    expect(back.draft.appearances[0]).toMatchObject({ id: rowId, place: "Track 6" });
+
+    // An edit from the song's side keeps the order the source gave.
+    await saveDraft((d) => {
+      d.appearances[0].place = "Track 7";
+    });
+    const row = await db.sourceWork.findUniqueOrThrow({ where: { id: rowId as number } });
+    expect(row).toMatchObject({ place: "Track 7", position: 6, sourceId: earlier, workId });
+    source = (await getSourceEditData(earlier))!;
+    expect(source.draft.contents[0]).toMatchObject({ id: rowId, place: "Track 7" });
+
+    // Remove from the song's side: the source's Contents loses it, and one undo brings it back.
+    const removeId = await saveDraft((d) => {
+      d.appearances[0].removed = true;
+    });
+    expect(await db.sourceWork.count({ where: { workId } })).toBe(2);
+    expect((await getSourceEditData(earlier))!.draft.contents).toEqual([]);
+    expect((await undoAsAdmin(admin, removeId)).status).toBe("undone");
+    expect(await db.sourceWork.count({ where: { workId } })).toBe(3);
   });
 });

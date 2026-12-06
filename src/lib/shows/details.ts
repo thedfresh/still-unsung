@@ -18,12 +18,12 @@
 import type { PublicNote, PublicReference, PublicSegment, PublicSegmentDetails, PublicSet } from "@/lib/data/public/show-types";
 import { improvisedPieces, type ImprovisedPiece } from "@/lib/data/setlist";
 import { isTalk, numberSongs, type SongNumber } from "@/lib/data/setlist/numbers";
-import { certaintyNote, gapLine, incompleteNote } from "@/lib/data/wording";
+import { HUNTER_SAT_OUT_NOTE, certaintyNote, gapLine, incompleteNote } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
 
 import { EMPTY, songLines, type DetailLine } from "@/lib/shows/details-lines";
 import { buildReadingPiece, type ReadingPiece } from "@/lib/shows/reading-piece";
-import { asideOf, lineupText, songNotes, titleOf } from "@/lib/shows/setlist";
+import { asideOf, lineupText, setAbsenceSaid, songNotes, titleOf } from "@/lib/shows/setlist";
 import { NO_SINGERS, singersOfItem, type ItemSingers } from "@/lib/shows/singers";
 
 export type { DetailLine } from "@/lib/shows/details-lines";
@@ -61,6 +61,8 @@ export interface DetailsRow {
   singers: ItemSingers;
   /** A fragment or tease (the counting module's mark): the title reads "fragment of X". */
   fragment: boolean;
+  /** Hunter sat out this row, or its whole set (the counting module's `hunterSatOutIds`): the row is grey (item 153). */
+  satOut: boolean;
 }
 
 export interface DetailsSet {
@@ -87,6 +89,21 @@ interface Builder {
   details: Map<number, PublicSegmentDetails>;
   /** The gap, debut and mark of the one row of each counted song, by segment id (`showStats`). */
   stats: Map<number, GapFacts>;
+  /** Hunter sat out the whole set: its rows are grey. */
+  setSatOut: boolean;
+  /** The set's own lineup line says so (`setAbsenceSaid`): then no row repeats the footnote. */
+  setSaid: boolean;
+}
+
+/**
+ * The facts of a row (`songNotes`). When the set's lineup line says Hunter sat out, the set says so
+ * once, not each row. When only a private entry says it, each song row keeps the footnote.
+ */
+function factsOf(segment: PublicSegment, b: Builder): string[] {
+  const facts = songNotes(segment);
+  if (b.setSaid) return facts.filter((fact) => fact !== HUNTER_SAT_OUT_NOTE);
+  if (b.setSatOut && !isTalk(segment) && !facts.includes(HUNTER_SAT_OUT_NOTE)) return [...facts, HUNTER_SAT_OUT_NOTE];
+  return facts;
 }
 
 function buildRow(segment: PublicSegment, b: Builder, piece: ImprovisedPiece | null = null): DetailsRow {
@@ -108,9 +125,10 @@ function buildRow(segment: PublicSegment, b: Builder, piece: ImprovisedPiece | n
     sourceNotes: [],
     singers: isTalk(segment) ? NO_SINGERS : singersOfItem(segment),
     fragment: segment.counting === "fragment",
+    satOut: b.setSatOut || segment.hunterSatOut,
   };
   if (piece) {
-    return { ...base, kind: "piece", facts: songNotes(segment), lines: songLines(d), piece: buildReadingPiece(piece, b.details) };
+    return { ...base, kind: "piece", facts: factsOf(segment, b), lines: songLines(d), piece: buildReadingPiece(piece, b.details) };
   }
   if (isTalk(segment)) {
     const names = d.references.map(namedInTalk);
@@ -119,7 +137,7 @@ function buildRow(segment: PublicSegment, b: Builder, piece: ImprovisedPiece | n
       kind: "talk",
       title: segment.workTitle ? `From the interview ${segment.workTitle}` : "Stage talk",
       href: null,
-      facts: songNotes(segment).filter((fact) => !fact.startsWith("Spoken")),
+      facts: factsOf(segment, b).filter((fact) => !fact.startsWith("Spoken")),
       lines: names.length > 0 ? [{ label: "Names", items: names }] : [],
       text: d.wordsAsHeard ?? segment.summary,
       isWords: d.wordsAsHeard !== null,
@@ -128,7 +146,7 @@ function buildRow(segment: PublicSegment, b: Builder, piece: ImprovisedPiece | n
   const lines = songLines(d);
   if (d.wordsAsHeard) lines.unshift({ label: "Words as heard", items: [d.wordsAsHeard] });
   const stat = b.stats.get(segment.id);
-  return { ...base, kind: "song", gap: stat ? gapLine(stat) : null, facts: songNotes(segment), lines };
+  return { ...base, kind: "song", gap: stat ? gapLine(stat) : null, facts: factsOf(segment, b), lines };
 }
 
 /** The rows of one set. An improvised piece takes the place of its rows: one row, the reading view. */
@@ -149,7 +167,7 @@ export function buildDetailsRows(
   details: Map<number, PublicSegmentDetails>,
   stats: Map<number, GapFacts> = new Map(),
 ): DetailsSet[] {
-  const b: Builder = { numbers: numberSongs(sets), details, stats };
+  const numbers = numberSongs(sets);
   return sets.map((set) => ({
     id: set.id,
     label: set.label,
@@ -157,6 +175,6 @@ export function buildDetailsRows(
     notes: set.notes,
     lineup: set.lineup.map(lineupText),
     incomplete: incompleteNote(set.incompleteReason),
-    rows: buildSetRows(set.segments, b),
+    rows: buildSetRows(set.segments, { numbers, details, stats, setSatOut: set.hunterSatOut, setSaid: setAbsenceSaid(set) }),
   }));
 }

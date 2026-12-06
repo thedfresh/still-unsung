@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { resolve } from "@/lib/data/addresses";
+import { countedShowIds } from "@/lib/data/counting";
 import { listShows } from "@/lib/data/shows/list";
 import { fixtureImport } from "../support/fixture-import";
 
@@ -580,6 +581,16 @@ describe("legacy import: corrections from the design review (HSA-297)", () => {
     const notes = await prisma.note.findMany({ where: { legacyId: "name-fixes:show:28" } });
     expect(notes.map((note) => [note.body, note.isPublic])).toEqual([["Probably a misdated tape of another show.", true]]);
     expect(byLegacy(shows, "events:22")).toMatchObject({ dateYear: 1987, dateMonth: 3, dateDay: 4, dateAsWritten: null });
+  });
+
+  it("makes a show Hunter did not perform at public, with Hunter absent and its credited note, and counts it nowhere (HSA-400, item 127)", async () => {
+    const show = byLegacy(await prisma.show.findMany(), "events:31");
+    expect((await prisma.entity.findUniqueOrThrow({ where: { id: show.id } })).isPublic).toBe(true);
+    const absent = await prisma.lineupEntry.findMany({ where: { showId: show.id, absent: true } });
+    expect(absent.map((row) => row.legacyId)).toEqual(["events:31:hunterAbsent"]);
+    const notes = await prisma.note.findMany({ where: { legacyId: "name-fixes:show:31" } });
+    expect(notes.map((note) => [note.body, note.isPublic])).toEqual([["Hunter did not perform at this show, according to an invented taper.", true]]);
+    expect(await countedShowIds(prisma)).not.toContain(show.id);
   });
 
   it("maps the old uncertain flag to date certainty when the reviewed list does not cover the show", async () => {

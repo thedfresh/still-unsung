@@ -110,6 +110,7 @@ there. Add the row in the ticket that builds the module.
 | Date validity: a stored date can be (a real calendar day, a month only with a year, a day only with a month, a year from 1 to 9999) and a show's order on the date is from 1 (HSA-344) | `src/lib/dates/validity.ts` (`partialDateProblem`, `dateSpanProblem`, `orderOnDateProblem`, `partWords`; pure, no imports, so the save rules run it under Node). The editors' date boxes (`parsePartialDate`, so `parseDateText` too) and the show editor's order box call it; save rule 26 (`dateValidity` in `src/lib/data/rules/record-rules.ts`) calls it for every type in `DATE_RANGE_TYPES`, so the admin and the MCP tools get the same answer | `src/lib/dates/validity.test.ts`; `src/lib/partial-date.test.ts`; `tests/db/editor-mcp-sync.test.ts` → "rule 26" |
 | What the save tidies on every path (HSA-344): trimmed text, and a talk segment with no extent or portion note | `src/lib/records/stored-text.ts` (`isTrimmedText`: a record's name, display name or title, a note's text, a segment's portion note and summary (HSA-348), a vocal entry's scope note (HSA-353), the page a version's words are taken from (HSA-366) and a rendition's description (HSA-367); the edit checks in `src/lib/validation/content.ts` trim them, and a blank that may be empty is none). `src/lib/counting/talk.ts` (`isTalkSegment`: spoken with no work; `TALK_VALUES`: complete, no portion note), which the show editor's `segmentValues` and the save's `clearTalkParts` (`src/lib/data/changes/talk-parts.ts`, called by `writeEdits`, never by an undo; its `talkNotes` puts a note in the preview when the save drops an extent or portion note that an edit sent, HSA-348) both read | `tests/db/editor-mcp-sync.test.ts` |
 | Name sort: a leading article and punctuation ignored | `src/lib/order/names.ts` (`compareNames`, `sortByName`; `compareNamedRecords`: the admin record lists' order, by name then by ID, and `nameNeighbours`: the records before and after one in that order, the song editor's previous and next links, HSA-404); in raw SQL the function `sort_name` through `nameSortSql` (`src/lib/data/order/sql.ts`) | Lint (rule identifiers: `localeCompare` and a Prisma sort on `name`, `title` or `displayName` only in the order folders); `src/lib/order/names.test.ts`; `tests/db/show-order.test.ts` (the SQL form agrees) |
+| Work on a source: the columns of one `SourceWork` row, whichever editor writes it (HSA-409) | `src/lib/sources/source-work-values.ts` (`sourceWorkColumns`, pure: source, work, version and place; the order in the source only when the caller sets it). The source editor's Contents (`buildSourceEdits`) and the work editor's "Appears on" (`buildWorkEdits`) both call it. The song side lists the rows by the source's date, then its title, in `getWorkEditData` | `src/lib/works/work-edits.test.ts` → "adds, changes and removes a row on a source"; `tests/db/work-editor.test.ts` → "Appears on"; `tests/e2e/admin-work-editor.spec.ts` |
 | Band group: which of the six groups a band is in | `src/lib/band-group.ts` (`bandGroup`: Robert Hunter, Roadhog, Comfort and Dinosaurs by band; any other Hunter band is Ad Hoc; a band that is not Hunter's is Guest Appearances; `groupsOfBands`: a show with no band is Ad Hoc; `BAND_GROUP_LABELS` and `parseBandGroup` for the chips and the address). The colour theme (`src/lib/band-theme.ts`) and the show list's band filter both read it | `src/lib/band-group.test.ts`; `tests/db/public-show-list.test.ts` |
 | Setlist: a show's segments as flat rows, the runs of joined rows, the song numbers, the compact setlist, the improvised pieces | `src/lib/data/setlist/` (`forShow` and `flatRows` for the rows, on `visibleWhere` and the counting module's `countedIn`; `runs`; `numberSongs` and `countSongs` in `numbers.ts`, from the counting marks; `compactSetlist` in `compact.ts`, once per run; `improvisedPieces`). The words of the rows are in `src/lib/shows/` (`setlist.ts`, `details.ts`). The Compact view's Performance notes are `buildPerformanceNotes` in `src/lib/shows/performance-notes.ts` (pure: one entry per person who sang or played as a guest, from the same rows and the show's lineup, never a second read; HSA-382) | `tests/db/setlist.test.ts`; `src/lib/data/setlist/runs.test.ts`, `numbers.test.ts`, `compact.test.ts`; `src/lib/shows/performance-notes.test.ts`; `tests/db/realistic-archive.test.ts` (the numbers equal `countedIn` on every show); `tests/db/constraints.test.ts` (the database refuses a nested segment); the speed report |
 | Show list: which shows a list holds, from which filters, in which order | `src/lib/data/shows/public-list.ts` (`filterShows`, on the show index, whose `hasPage` flag says a show has a page; the counting module's `countedShowIds` and `setBandPairs`, `showsWithPlays` and `loadLineupFacts`; the text filters are in `public-list-find.ts`; the place filter is `publicPlacesInside` of the place module; a date test is `liesWithin` and `fallsOnDay` in `src/lib/order/date-range.ts`) | `tests/db/public-show-list.test.ts`; `tests/db/agreement.test.ts` |
@@ -747,7 +748,9 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   queries) and `WorkEditor` (`src/components/admin/work-editor/`) holds one draft.
   `buildWorkEdits` (`src/lib/works/work-edits.ts`, pure) compares the draft with the stored work and
   returns the edits of the shared save: the fields that changed, and a create, update or delete
-  for each credit, default singer, note, citation, outside ID and reference. The draft is kept on
+  for each credit, default singer, note, citation, outside ID and reference, and each "Appears on"
+  row (HSA-409: a `SourceWork` row, the same row as a source's Contents; catalogue: *Work on a
+  source*). The draft is kept on
   the server, and a draft of more than one edit saves through the review step (*Server drafts and
   the review step* below). The page text and the public mark live on the record's
   `entities` row: the save writes them as the virtual fields `pageText` and `isPublic` of any
@@ -1308,6 +1311,20 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   run only for that view (`show-sources.ts`). It is read-only and never says "verified" (item 29).
   (test: `tests/db/public-show.test.ts`, `tests/e2e/public-show.spec.ts`,
   `src/lib/shows/sources.test.ts`)
+- **What Hunter sat out** (item 153, HSA-400). A song he sat out keeps its place in the setlist,
+  in the muted grey (`text-muted`, which passes axe). The Complete view gives its row the footnote
+  `HUNTER_SAT_OUT_NOTE` ("Hunter did not perform on this song."), in place of "Without Robert
+  Hunter."; the Compact view lists the song in the Performance notes (`HUNTER_SAT_OUT_LEAD`) and
+  gives the footnote to screen readers. A set he sat out greys all its rows. When the set's public
+  lineup line says it (`setAbsenceSaid`), no row repeats the footnote; when only a private entry
+  says it, each song row keeps the footnote. The counting module decides both (`hunterSatOutIds`,
+  on `HUNTER_ABSENT`, private entries too; one query for one show or a page of cards) and the page
+  reads `hunterSatOut` on the set and the segment: the page never decides absence, so the grey and
+  the counts agree. A
+  show he sat out is public, with no setlist and its credited public note (item 127); the legacy
+  import makes every show on its reviewed list `SHOWS_WITHOUT_HUNTER` public. (test:
+  `src/lib/shows/setlist.test.ts`, `src/lib/shows/details.test.ts`, `tests/db/counting.test.ts`,
+  `tests/db/import-legacy.test.ts`, `tests/e2e/public-show.spec.ts`)
 - **No page caching.** Every page reads fresh on each request (section 5). (review: R1)
 - **Counting** (HSA-265, HSA-292). Every count is defined once, in code, in the counting module
   `src/lib/data/counting/`. No database view holds a rule. Each rule is a Prisma `where` in

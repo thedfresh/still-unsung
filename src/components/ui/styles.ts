@@ -20,9 +20,10 @@ export const TITLE_LINK = "font-medium text-ink underline-offset-3 hover:underli
 
 /**
  * `TITLE_LINK` in another text colour: the band's singer colour for a song that someone other
- * than Hunter sang, or the body grey of a fragment. The weight still sets it apart.
+ * than Hunter sang, the body grey of a fragment, or the muted grey of a song Hunter sat out. The
+ * weight still sets it apart.
  */
-export function titleLinkIn(colour: "text-band-sing" | "text-body"): string {
+export function titleLinkIn(colour: "text-band-sing" | "text-body" | "text-muted"): string {
   return TITLE_LINK.replace("text-ink", colour);
 }
 

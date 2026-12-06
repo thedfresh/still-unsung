@@ -14,11 +14,14 @@
  * - Talk and interview segments are not songs: the line marks where each fell, and the Stage
  *   talk section names each by the songs beside it and shows the words as heard when they are
  *   public, else the summary.
+ * - A song Hunter sat out (item 153) keeps its place, in grey. Its footnote, "Hunter did not
+ *   perform on this song.", is in the Complete view; the Performance notes list it. A set he sat
+ *   out greys all its rows, with no footnote per row: the set's lineup line says so.
  */
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import { isTalk } from "@/lib/data/setlist/numbers";
-import { PARTIAL_WORD, certaintyNote, certaintyWords, deliveryWords, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
+import { HUNTER_SAT_OUT_NOTE, PARTIAL_WORD, certaintyNote, certaintyWords, deliveryWords, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
 import { NO_SINGERS, singersOfItem, type ItemSingers } from "@/lib/shows/singers";
 
 export interface SetlistItem {
@@ -38,6 +41,8 @@ export interface SetlistItem {
   /** The number of the Stage talk entry, for a talk item. */
   talkNumber: number | null;
   joinsNext: boolean;
+  /** Hunter sat out this row, or its whole set (the counting module's `hunterSatOutIds`): the row is grey (item 153). */
+  satOut: boolean;
 }
 
 export interface SetlistSet {
@@ -48,6 +53,10 @@ export interface SetlistSet {
   lineup: PublicLineupLine[];
   /** Why the setlist of the set is incomplete, in words; null when nothing is claimed. */
   incomplete: string | null;
+  /** Hunter sat out the whole set: every row is grey. */
+  satOut: boolean;
+  /** The set's own lineup line says it (`setAbsenceSaid`): then no row repeats the footnote. */
+  absenceSaid: boolean;
   items: SetlistItem[];
 }
 
@@ -140,10 +149,22 @@ function peopleNotes(segment: PublicSegment): string[] {
   for (const vocal of segment.vocals) {
     if (vocal.role === "LEAD" && vocal.partWords && vocal.name) out.push(`${vocal.partWords}: ${vocal.name}.`);
   }
+  // Whether Hunter sat out is the counting module's call (`PublicSegment.hunterSatOut`): one footnote, whatever the lines say.
+  if (segment.hunterSatOut) out.push(HUNTER_SAT_OUT_NOTE);
   for (const line of segment.lineup) {
+    if (line.isHunter && line.role === "absent") continue;
     out.push(line.role === "absent" ? `Without ${lineupText({ ...line, role: "member" })}.` : `With ${lineupText(line)}.`);
   }
   return out;
+}
+
+/**
+ * Whether the set's own lineup line says Hunter was absent. The counting module decides that he
+ * sat out (`PublicSet.hunterSatOut`), private entries too; only a public line says it on the page.
+ * With no such line, each row of the set keeps its own footnote.
+ */
+export function setAbsenceSaid(set: PublicSet): boolean {
+  return set.lineup.some((line) => line.isHunter && line.role === "absent");
 }
 
 /** The plain-text footnotes of one song, in a fixed order. */
@@ -170,6 +191,9 @@ interface Builder {
   talk: StageTalkEntry[];
   talkWords: Map<number, string>;
   setLabel: string;
+  setSatOut: boolean;
+  /** The set's lineup line says Hunter was absent: its rows need no footnote. */
+  setSaid: boolean;
 }
 
 /** The title of the nearest song before or after a talk in its set, or null at the edge. */
@@ -191,7 +215,7 @@ function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
         text: words ?? segment.summary,
         isWords: words !== null,
       });
-      return { id: segment.id, kind: "talk", title: `Talk ${number}`, href: null, aside: null, fragment: false, aborted: false, singers: NO_SINGERS, talkNumber: number, joinsNext: segment.joinsNext };
+      return { id: segment.id, kind: "talk", title: `Talk ${number}`, href: null, aside: null, fragment: false, aborted: false, singers: NO_SINGERS, talkNumber: number, joinsNext: segment.joinsNext, satOut: b.setSatOut || segment.hunterSatOut };
     }
     return {
       id: segment.id,
@@ -204,6 +228,7 @@ function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
       singers: singersOfItem(segment),
       talkNumber: null,
       joinsNext: segment.joinsNext,
+      satOut: b.setSatOut || segment.hunterSatOut,
     };
   });
 }
@@ -219,7 +244,9 @@ export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, strin
       notes: set.notes,
       lineup: set.lineup,
       incomplete: incompleteNote(set.incompleteReason),
-      items: buildItems(set.segments, { talk, talkWords, setLabel: set.label }),
+      satOut: set.hunterSatOut,
+      absenceSaid: setAbsenceSaid(set),
+      items: buildItems(set.segments, { talk, talkWords, setLabel: set.label, setSatOut: set.hunterSatOut, setSaid: setAbsenceSaid(set) }),
     }),
   );
   return { sets: out, talk };
