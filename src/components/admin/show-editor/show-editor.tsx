@@ -59,7 +59,6 @@ const NO_MARKS: ProposalMarks = { marks: new Map(), rows: new Map() };
  * from the show the page reads next, as an undo does.
  */
 function useProposal(showId: number, proposals: ShowProposal[], draft: ReturnType<typeof useShowDraft>) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const shown = open ? proposals[Math.min(index, proposals.length - 1)] : undefined;
@@ -75,10 +74,8 @@ function useProposal(showId: number, proposals: ShowProposal[], draft: ReturnTyp
         index={index}
         onIndex={setIndex}
         unsaved={draft.changes.length > 0}
-        onApplied={() => {
-          draft.afterUndo();
-          router.refresh();
-        }}
+        // The save already reads the page again.
+        onApplied={draft.afterUndo}
         onClose={() => setOpen(false)}
       />
     ),

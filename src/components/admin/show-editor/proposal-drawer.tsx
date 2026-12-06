@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { applyProposalAction, discardProposalAction } from "@/app/admin/changes/pending/actions";
 import { PreviewWarnings } from "@/components/admin/preview-warnings";
 import { ReadoutView } from "@/components/admin/readout-view";
@@ -22,7 +22,9 @@ const utc = (date: Date) => `${new Date(date).toISOString().slice(0, 16).replace
 /** The notice's words: "An agent proposes 3 changes", or the number of proposals when there are several. */
 export function proposalNotice(proposals: ShowProposal[]): string {
   if (proposals.length > 1) return `${proposals.length} agent proposals`;
-  const n = proposals[0]?.records.length ?? 0;
+  // The drawer's cards, one per change: the same number the drawer lists. With no readout, the records it writes.
+  const first = proposals[0];
+  const n = first?.readout ? first.readout.groups.reduce((sum, group) => sum + group.cards.length, 0) : (first?.records.length ?? 0);
   return n === 0 ? "An agent proposes changes" : `An agent proposes ${n} ${n === 1 ? "change" : "changes"}`;
 }
 
@@ -51,10 +53,22 @@ export function ProposalDrawer({ showId, proposals, index, onIndex, unsaved, onA
   const applier = useAdminSave(applyProposalAction);
   const [discarding, startDiscard] = useTransition();
   const [problem, setProblem] = useState<string | null>(null);
+  // The proposal the last apply tried: a refusal belongs to it, not to the next one.
+  const [tried, setTried] = useState<number | null>(null);
   const proposal = proposals[Math.min(index, proposals.length - 1)];
+  const refused = tried === proposal?.id && (applier.messages.length > 0 || applier.conflicts.length > 0);
+  // A refused apply spends the preview's token: read the proposals again, so the dead one leaves.
+  useEffect(() => {
+    if (refused) router.refresh();
+  }, [refused, router]);
   if (!proposal) return null;
   const busy = applier.pending || discarding;
-  const refused = applier.messages.length > 0 || applier.conflicts.length > 0;
+  // A refusal on one proposal must not keep Apply disabled on the next.
+  const next = () => {
+    applier.clear();
+    setProblem(null);
+    onIndex((index + 1) % proposals.length);
+  };
   const discard = () => {
     applier.clear();
     setProblem(null);
@@ -72,7 +86,7 @@ export function ProposalDrawer({ showId, proposals, index, onIndex, unsaved, onA
           The agent&apos;s proposal{proposals.length > 1 ? ` (${index + 1} of ${proposals.length})` : ""}
         </h2>
         {proposals.length > 1 ? (
-          <button type="button" disabled={busy} className={BUTTON_CLASS.secondary} onClick={() => onIndex((index + 1) % proposals.length)}>
+          <button type="button" disabled={busy} className={BUTTON_CLASS.secondary} onClick={() => next()}>
             Next proposal
           </button>
         ) : null}
@@ -100,7 +114,10 @@ export function ProposalDrawer({ showId, proposals, index, onIndex, unsaved, onA
           type="button"
           disabled={busy || unsaved || refused || !proposal.readout}
           className={BUTTON_CLASS.save}
-          onClick={() => applier.save({ changesetId: proposal.id, showId }, () => (onIndex(0), onApplied()))}
+          onClick={() => {
+            setTried(proposal.id);
+            applier.save({ changesetId: proposal.id, showId }, () => (onIndex(0), onApplied()));
+          }}
         >
           {applier.pending ? "Applying…" : "Apply this proposal"}
         </button>
