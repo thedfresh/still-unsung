@@ -22,7 +22,7 @@ import type { PublicCertainty, PublicLineupLine, PublicSegment, PublicSet } from
 import { isTalk } from "@/lib/data/setlist/numbers";
 import { setLabelOf } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
-import { titleOf } from "@/lib/shows/setlist";
+import { setAbsenceSaid, titleOf } from "@/lib/shows/setlist";
 import { singersOfItem } from "@/lib/shows/singers";
 
 export interface NoteSong {
@@ -129,7 +129,8 @@ function walkSet(set: PublicSet, notes: Notes, found: Found): boolean {
     if (isTalk(segment)) continue;
     const song = songOf(segment);
     if (song.fragment || song.aborted) found.fragments.push(song);
-    if (!set.hunterSatOut && segment.hunterSatOut) addSong(found.satOut, song);
+    // A set the lineup line already says he sat out needs no list; a set only a private entry says it of lists every song.
+    if (set.hunterSatOut ? !setAbsenceSaid(set) : segment.hunterSatOut) addSong(found.satOut, song);
     const singers = singersOfItem(segment);
     anyOther ||= singers.byOther;
     if (singers.people.some((singer) => !singer.isHunter && singer.name === null)) addSong(found.unnamedSung, song);

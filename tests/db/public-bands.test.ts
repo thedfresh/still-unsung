@@ -13,8 +13,8 @@ import { seedPublicBands, type PublicBandFixture } from "../support/public-band-
 
 const db = getPrisma();
 
-/** The queries of one band page with its page of show cards (HSA-316): 11 before the cards (P13), 16 with them. */
-const BAND_PAGE_QUERIES = 16;
+/** The queries of one band page with its page of show cards (HSA-316): 11 before the cards (P13), 17 with them (one is the sets and segments Hunter sat out, HSA-400). */
+const BAND_PAGE_QUERIES = 17;
 
 let fixture: PublicBandFixture;
 

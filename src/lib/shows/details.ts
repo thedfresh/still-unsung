@@ -23,7 +23,7 @@ import { publicHref } from "@/lib/record-links";
 
 import { EMPTY, songLines, type DetailLine } from "@/lib/shows/details-lines";
 import { buildReadingPiece, type ReadingPiece } from "@/lib/shows/reading-piece";
-import { asideOf, lineupText, songNotes, titleOf } from "@/lib/shows/setlist";
+import { asideOf, lineupText, setAbsenceSaid, songNotes, titleOf } from "@/lib/shows/setlist";
 import { NO_SINGERS, singersOfItem, type ItemSingers } from "@/lib/shows/singers";
 
 export type { DetailLine } from "@/lib/shows/details-lines";
@@ -89,14 +89,21 @@ interface Builder {
   details: Map<number, PublicSegmentDetails>;
   /** The gap, debut and mark of the one row of each counted song, by segment id (`showStats`). */
   stats: Map<number, GapFacts>;
-  /** Hunter sat out the whole set: its rows are grey, and no row repeats the footnote. */
+  /** Hunter sat out the whole set: its rows are grey. */
   setSatOut: boolean;
+  /** The set's own lineup line says so (`setAbsenceSaid`): then no row repeats the footnote. */
+  setSaid: boolean;
 }
 
-/** The facts of a row (`songNotes`). In a set Hunter sat out, the set says so once, not each row. */
+/**
+ * The facts of a row (`songNotes`). When the set's lineup line says Hunter sat out, the set says so
+ * once, not each row. When only a private entry says it, each song row keeps the footnote.
+ */
 function factsOf(segment: PublicSegment, b: Builder): string[] {
   const facts = songNotes(segment);
-  return b.setSatOut ? facts.filter((fact) => fact !== HUNTER_SAT_OUT_NOTE) : facts;
+  if (b.setSaid) return facts.filter((fact) => fact !== HUNTER_SAT_OUT_NOTE);
+  if (b.setSatOut && !isTalk(segment) && !facts.includes(HUNTER_SAT_OUT_NOTE)) return [...facts, HUNTER_SAT_OUT_NOTE];
+  return facts;
 }
 
 function buildRow(segment: PublicSegment, b: Builder, piece: ImprovisedPiece | null = null): DetailsRow {
@@ -168,6 +175,6 @@ export function buildDetailsRows(
     notes: set.notes,
     lineup: set.lineup.map(lineupText),
     incomplete: incompleteNote(set.incompleteReason),
-    rows: buildSetRows(set.segments, { numbers, details, stats, setSatOut: set.hunterSatOut }),
+    rows: buildSetRows(set.segments, { numbers, details, stats, setSatOut: set.hunterSatOut, setSaid: setAbsenceSaid(set) }),
   }));
 }

@@ -53,8 +53,10 @@ export interface SetlistSet {
   lineup: PublicLineupLine[];
   /** Why the setlist of the set is incomplete, in words; null when nothing is claimed. */
   incomplete: string | null;
-  /** Hunter sat out the whole set: every row is grey, with no footnote of its own. */
+  /** Hunter sat out the whole set: every row is grey. */
   satOut: boolean;
+  /** The set's own lineup line says it (`setAbsenceSaid`): then no row repeats the footnote. */
+  absenceSaid: boolean;
   items: SetlistItem[];
 }
 
@@ -156,6 +158,15 @@ function peopleNotes(segment: PublicSegment): string[] {
   return out;
 }
 
+/**
+ * Whether the set's own lineup line says Hunter was absent. The counting module decides that he
+ * sat out (`PublicSet.hunterSatOut`), private entries too; only a public line says it on the page.
+ * With no such line, each row of the set keeps its own footnote.
+ */
+export function setAbsenceSaid(set: PublicSet): boolean {
+  return set.lineup.some((line) => line.isHunter && line.role === "absent");
+}
+
 /** The plain-text footnotes of one song, in a fixed order. */
 export function songNotes(segment: PublicSegment): string[] {
   const out = [...extentNotes(segment), ...deliveryNotes(segment)];
@@ -181,6 +192,8 @@ interface Builder {
   talkWords: Map<number, string>;
   setLabel: string;
   setSatOut: boolean;
+  /** The set's lineup line says Hunter was absent: its rows need no footnote. */
+  setSaid: boolean;
 }
 
 /** The title of the nearest song before or after a talk in its set, or null at the edge. */
@@ -232,7 +245,8 @@ export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, strin
       lineup: set.lineup,
       incomplete: incompleteNote(set.incompleteReason),
       satOut: set.hunterSatOut,
-      items: buildItems(set.segments, { talk, talkWords, setLabel: set.label, setSatOut: set.hunterSatOut }),
+      absenceSaid: setAbsenceSaid(set),
+      items: buildItems(set.segments, { talk, talkWords, setLabel: set.label, setSatOut: set.hunterSatOut, setSaid: setAbsenceSaid(set) }),
     }),
   );
   return { sets: out, talk };

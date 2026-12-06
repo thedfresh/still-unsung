@@ -11,9 +11,9 @@ const db = getPrisma();
 
 /**
  * The queries of one place page with its page of show cards (HSA-316), outside a request, so the
- * place tree is read more than once: 13 before the cards (P13), 19 with them.
+ * place tree is read more than once: 13 before the cards (P13), 20 with them (one is the sets and segments Hunter sat out, HSA-400).
  */
-const PLACE_PAGE_QUERIES = 19;
+const PLACE_PAGE_QUERIES = 20;
 
 let fixture: PublicPlaceFixture;
 

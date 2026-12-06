@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PublicSegmentDetails } from "@/lib/data/public/show-types";
 import { buildDetailsRows } from "./details";
 import { passagesSung } from "./details-lines";
-import { details, hunterOut, passage, reference, set, song, vocal } from "./test-objects";
+import { details, hunterOut, passage, reference, set, song, talk, vocal } from "./test-objects";
 
 const byId = (...list: PublicSegmentDetails[]) => new Map(list.map((d) => [d.segmentId, d]));
 
@@ -111,6 +111,14 @@ describe("rows Hunter sat out (HSA-400, item 153)", () => {
     ]);
     expect(satOutSet.rows.map((row) => [row.satOut, row.facts])).toEqual([
       [true, []],
+      [true, []],
+    ]);
+  });
+
+  it("a set only a private entry says he sat out: every song row keeps the footnote, a talk row does not", () => {
+    const [privateSet] = buildDetailsRows([set([song(1, "One"), talk("Hello")], { hunterSatOut: true })], new Map());
+    expect(privateSet.rows.map((row) => [row.satOut, row.facts])).toEqual([
+      [true, ["Hunter did not perform on this song."]],
       [true, []],
     ]);
   });

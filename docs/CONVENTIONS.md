@@ -1280,10 +1280,12 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   in the muted grey (`text-muted`, which passes axe). The Complete view gives its row the footnote
   `HUNTER_SAT_OUT_NOTE` ("Hunter did not perform on this song."), in place of "Without Robert
   Hunter."; the Compact view lists the song in the Performance notes (`HUNTER_SAT_OUT_LEAD`) and
-  gives the footnote to screen readers. A set he sat out greys all its rows, with no footnote per
-  row: the set's lineup line says so. The counting module decides both (`hunterSatOutIds`,
-  on `HUNTER_ABSENT`, private entries too) and the page reads `hunterSatOut` on the set and the
-  segment: the page never decides absence, so the grey and the counts agree. A
+  gives the footnote to screen readers. A set he sat out greys all its rows. When the set's public
+  lineup line says it (`setAbsenceSaid`), no row repeats the footnote; when only a private entry
+  says it, each song row keeps the footnote. The counting module decides both (`hunterSatOutIds`,
+  on `HUNTER_ABSENT`, private entries too; one query for one show or a page of cards) and the page
+  reads `hunterSatOut` on the set and the segment: the page never decides absence, so the grey and
+  the counts agree. A
   show he sat out is public, with no setlist and its credited public note (item 127); the legacy
   import makes every show on its reviewed list `SHOWS_WITHOUT_HUNTER` public. (test:
   `src/lib/shows/setlist.test.ts`, `src/lib/shows/details.test.ts`, `tests/db/counting.test.ts`,

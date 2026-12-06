@@ -123,4 +123,11 @@ describe("a song or a set Hunter sat out (HSA-400, item 153)", () => {
     expect(buildShowSetlist([set([other])]).sets[0].items[0].satOut).toBe(false);
     expect(songNotes(other)).toEqual(["Without Gone Member."]);
   });
+
+  it("says whether the set's own lineup line holds the absence; a private entry does not", () => {
+    const publicSet = buildShowSetlist([set([song(1, "One")], { lineup: [hunterOut()], hunterSatOut: true })]).sets[0];
+    const privateSet = buildShowSetlist([set([song(1, "One")], { hunterSatOut: true })]).sets[0];
+    expect([publicSet.satOut, publicSet.absenceSaid]).toEqual([true, true]);
+    expect([privateSet.satOut, privateSet.absenceSaid]).toEqual([true, false]);
+  });
 });

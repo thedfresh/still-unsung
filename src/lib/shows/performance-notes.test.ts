@@ -95,4 +95,9 @@ describe("buildPerformanceNotes", () => {
     const notes = buildPerformanceNotes([set([row, song(3, "Between"), { ...row }])], []);
     expect(titles(notes.satOut)).toEqual(["Split"]);
   });
+
+  it("lists every song of a set only a private entry says he sat out (no lineup line explains the grey)", () => {
+    const notes = buildPerformanceNotes([set([song(1, "One"), song(2, "Two")], { hunterSatOut: true })], []);
+    expect(titles(notes.satOut)).toEqual(["One", "Two"]);
+  });
 });

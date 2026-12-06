@@ -51,20 +51,21 @@ async function showFacts(db: PrismaClient, where: Prisma.ShowWhereInput): Promis
   return new Map(rows.map((row) => [row.id, { status: row.status, hunterAbsent: row.lineup.length > 0 }]));
 }
 
-/** The sets and segments of one show that Hunter sat out (items 125, 153). */
+/** The sets and segments that Hunter sat out (items 125, 153). IDs are unique across shows. */
 export interface HunterSatOutIds {
   sets: Set<number>;
   segments: Set<number>;
 }
 
 /**
- * The sets and segments of the show that carry an absent entry for Hunter, private entries too: the
- * same rule (`HUNTER_ABSENT`) that keeps them out of every count. The show page greys these rows,
- * so the page never decides absence itself. One query.
+ * The sets and segments of these shows that carry an absent entry for Hunter, private entries too:
+ * the same rule (`HUNTER_ABSENT`) that keeps them out of every count. The show page and the show
+ * cards grey these rows, so no page decides absence itself. One query, whatever the number of shows.
  */
-export async function hunterSatOutIds(db: PrismaClient, showId: number): Promise<HunterSatOutIds> {
+export async function hunterSatOutIds(db: PrismaClient, showIds: number[]): Promise<HunterSatOutIds> {
+  if (showIds.length === 0) return { sets: new Set(), segments: new Set() };
   const sets = await db.set.findMany({
-    where: { showId },
+    where: { showId: { in: showIds } },
     select: {
       id: true,
       lineup: { where: HUNTER_ABSENT, select: { id: true }, take: 1 },

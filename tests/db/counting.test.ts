@@ -11,8 +11,11 @@ import {
 } from "@/lib/data/counting";
 import { filterShows } from "@/lib/data/shows/public-list";
 import { showIndex } from "@/lib/data/order";
+import { getShowCards } from "@/lib/data/public/cards";
 import { getPublicShow } from "@/lib/data/public/show";
 import { numberSongs } from "@/lib/data/setlist";
+import { buildDetailsRows } from "@/lib/shows/details";
+import { buildPerformanceNotes } from "@/lib/shows/performance-notes";
 import { buildShowSetlist } from "@/lib/shows/setlist";
 import { getPrisma } from "@/lib/db";
 import { query } from "../support/auth-fixtures";
@@ -417,5 +420,59 @@ describe("every count leaves out every level Hunter sat out", () => {
     expect((await allWorkSummaries(db)).has(hidden)).toBe(false);
     expect((await allWorkSummaries(db)).get(kept)?.timesPlayed).toBe(1);
     expect([...(await countedIn(db, [showId])).keys()]).toEqual([keptSegment]);
+  });
+  // A PRIVATE absent entry on a whole set: the page has no lineup line for it, so each row keeps
+  // its own footnote and the Performance notes list the songs. The cards grey them too.
+  it("a private absent entry on a set greys its rows, keeps the footnotes and greys the cards", async () => {
+    const song = await songWorkKind();
+    const mainSet = await listValue("set_types", "name", `set ${tag}`, { displayName: "" });
+    const hunter = (await db.person.findFirstOrThrow({ where: { key: "robert-hunter" }, select: { id: true } })).id;
+    const kept = await work("Set Kept", song);
+    const hidden = await work("Set Absent", song);
+    const showId = await addShow({ slug: `1997-2-1-${tag}`, year: 1997, month: 2, day: 1 });
+    const keptSet = await addSet(showId, mainSet);
+    const outSet = await addSet(showId, mainSet);
+    const keptSegment = await addSegment(keptSet, "a", { workId: kept });
+    await addSegment(outSet, "a", { workId: hidden });
+    const entryId = await entity("LINEUP_ENTRY", false);
+    await row("lineup_entries", ["id", "personId", "setId", "absent"], [entryId, hunter, outSet, true]);
+
+    const page = await getPublicShow(`1997-2-1-${tag}`, db);
+    const sets = page?.sets ?? [];
+    expect(sets.map((one) => [one.id, one.lineup.length, one.hunterSatOut])).toEqual([[keptSet, 0, false], [outSet, 0, true]]);
+    // No public line says it, so the setlist keeps the screen-reader note and the Complete view keeps the footnote.
+    expect(buildShowSetlist(sets).sets.map((one) => [one.satOut, one.absenceSaid])).toEqual([[false, false], [true, false]]);
+    const facts = buildDetailsRows(sets, new Map()).map((one) => one.rows.flatMap((item) => item.facts));
+    expect(facts).toEqual([[], ["Hunter did not perform on this song."]]);
+    expect(buildPerformanceNotes(sets, []).satOut.map((one) => one.title)).toEqual([`Set Absent ${tag}`]);
+
+    expect(await workPlays(db, hidden, { includeHeard: true })).toEqual([]);
+    expect([...(await countedIn(db, [showId])).keys()]).toEqual([keptSegment]);
+
+    const [card] = await getShowCards([showId], db);
+    expect(card.setlist.sets.flatMap((one) => one.songs.map((one2) => one2.id))).toEqual([keptSegment]);
+  });
+
+  // The cards read the same ids, in one query for the whole page (`hunterSatOutIds` takes many
+  // shows). A song or set Hunter sat out is not a counted song, so the compact line leaves it out.
+  it("a show card leaves out a song and a set Hunter sat out, for a page of shows", async () => {
+    const song = await songWorkKind();
+    const mainSet = await listValue("set_types", "name", `set ${tag}`, { displayName: "" });
+    const hunter = (await db.person.findFirstOrThrow({ where: { key: "robert-hunter" }, select: { id: true } })).id;
+    const first = await addShow({ slug: `1997-3-1-${tag}`, year: 1997, month: 3, day: 1 });
+    const second = await addShow({ slug: `1997-3-2-${tag}`, year: 1997, month: 3, day: 2 });
+    const firstSet = await addSet(first, mainSet);
+    const secondSet = await addSet(second, mainSet);
+    const plain = await addSegment(firstSet, "a", { workId: await work("Card Plain", song) });
+    const segmentOut = await addSegment(firstSet, "b", { workId: await work("Card Segment Out", song) });
+    await addSegment(secondSet, "a", { workId: await work("Card Set Out", song) });
+    const segmentEntry = await entity("LINEUP_ENTRY", false);
+    await row("lineup_entries", ["id", "personId", "segmentId", "absent"], [segmentEntry, hunter, segmentOut, true]);
+    const setEntry = await entity("LINEUP_ENTRY", false);
+    await row("lineup_entries", ["id", "personId", "setId", "absent"], [setEntry, hunter, secondSet, true]);
+
+    const cards = await getShowCards([first, second], db);
+    expect(cards.map((card) => card.setlist.sets.flatMap((one) => one.songs.map((s) => s.id)))).toEqual([[plain], []]);
+    expect(cards.map((card) => card.count.songs)).toEqual([1, 0]);
   });
 });

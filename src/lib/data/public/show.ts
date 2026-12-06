@@ -106,7 +106,7 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
     countedIn(db, [show.id]),
     isShown(show.place) ? placeChain(db, show.placeId) : Promise.resolve([]),
     uncountedShowFacts(db, [show.id]),
-    hunterSatOutIds(db, show.id),
+    hunterSatOutIds(db, [show.id]),
   ]);
   // The evidence behind the show and its public parts. A band member's entry is the band's, not the show's.
   const citedIds = [
