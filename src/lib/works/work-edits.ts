@@ -3,7 +3,8 @@ import { newPeopleOf, newPersonEdit, newPersonRef, personValue } from "@/lib/peo
 import { panelEdits, panelValues } from "@/lib/records/panel-edits";
 import type { Edit } from "@/lib/shows/edit-edits";
 import { coverColumns } from "./credit-cover";
-import type { CreditRow, NameRow, WorkDraft, WorkFields } from "./edit-types";
+import { sourceWorkColumns } from "@/lib/sources/source-work-values";
+import type { AppearanceRow, CreditRow, NameRow, WorkDraft, WorkFields } from "./edit-types";
 
 /**
  * The edits that turn the stored work (`base`) into the form's draft: one `update` of the work
@@ -71,6 +72,22 @@ function creditEdits(workId: number, base: WorkDraft, draft: WorkDraft, problems
   return [...made.map(newPersonEdit), ...credits];
 }
 
+/**
+ * The work's rows on sources: the same `SourceWork` rows the source editor's Contents writes. A
+ * new row has no order in the source, and a changed row keeps its order. A kept draft from before
+ * this section has no list.
+ */
+function appearanceEdits(workId: number, base: WorkDraft, draft: WorkDraft, problems: string[]): Edit[] {
+  const values = (row: AppearanceRow, index: number) => {
+    if (row.sourceId === null) {
+      if (!row.removed) problems.push(`Appears on ${index + 1} needs a source.`);
+      return null;
+    }
+    return sourceWorkColumns({ sourceId: row.sourceId, workId, versionId: row.versionId, place: row.place });
+  };
+  return rowEdits("SourceWork", draft.appearances ?? [], base.appearances ?? [], values, true);
+}
+
 /** Every edit of one save. The singers go through the same row helper as the credits. */
 export function buildWorkEdits(workId: number, rev: number, base: WorkDraft, draft: WorkDraft): BuiltEdits {
   const problems: string[] = [];
@@ -79,6 +96,7 @@ export function buildWorkEdits(workId: number, rev: number, base: WorkDraft, dra
     ...workEdit(workId, rev, base, draft, problems),
     ...creditEdits(workId, base, draft, problems),
     ...singers,
+    ...appearanceEdits(workId, base, draft, problems),
     ...panelEdits(workId, base, draft, problems),
   ];
   return { edits, problems: [...new Set(problems)] };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NoteRow } from "@/lib/records/edit-types";
 import { coverPatch, coverValue } from "./credit-cover";
-import type { CreditRow,WorkDraft } from "./edit-types";
+import type { AppearanceRow, CreditRow, WorkDraft } from "./edit-types";
 import { buildWorkEdits, nameLists } from "./work-edits";
 
 const date = { year: "", month: "", day: "", endYear: "", endMonth: "", endDay: "", asWritten: "", certainty: "CONFIRMED" };
@@ -30,6 +30,7 @@ function baseDraft(): WorkDraft {
     names: [],
     credits: [],
     singers: [],
+    appearances: [],
     notes: [],
     citations: [],
     externalIds: [],
@@ -122,6 +123,19 @@ describe("the work editor's edits", () => {
     expect(buildWorkEdits(5, 1, base, toVersion).edits).toEqual([{ op: "update", type: "Credit", id: 1, rev: 3, fields: { workId: null, versionId: 8 } }]);
     const back = { ...base, credits: [credit({})] };
     expect(buildWorkEdits(5, 1, toVersion, back).edits).toEqual([{ op: "update", type: "Credit", id: 1, rev: 3, fields: { workId: 5, versionId: null } }]);
+  });
+
+  it("adds, changes and removes a row on a source, as the source's own rows are written", () => {
+    const row = (patch: Partial<AppearanceRow>): AppearanceRow => ({ key: "appearance-1", id: 4, rev: 2, removed: false, sourceId: 11, sourceLabel: "An Album", sourceKind: "album", versionId: null, place: "Track 3", ...patch });
+    const base = { ...baseDraft(), appearances: [row({})] };
+    const added = { ...base, appearances: [...base.appearances, row({ key: "appearance-new-1", id: null, rev: 1, sourceId: 12, place: "" })] };
+    expect(buildWorkEdits(5, 1, base, added).edits).toEqual([{ op: "create", type: "SourceWork", fields: { sourceId: 12, workId: 5, versionId: null, place: null } }]);
+    const moved = { ...base, appearances: [row({ place: "Track 4", versionId: 8 })] };
+    expect(buildWorkEdits(5, 1, base, moved).edits).toEqual([{ op: "update", type: "SourceWork", id: 4, rev: 2, fields: { place: "Track 4", versionId: 8 } }]);
+    const removed = { ...base, appearances: [row({ removed: true })] };
+    expect(buildWorkEdits(5, 1, base, removed).edits).toEqual([{ op: "delete", type: "SourceWork", id: 4, rev: 2 }]);
+    const noSource = { ...base, appearances: [row({ key: "appearance-new-2", id: null, sourceId: null })] };
+    expect(buildWorkEdits(5, 1, base, noSource).problems).toEqual(["Appears on 1 needs a source."]);
   });
 
   it("reads a cover value and gives its patch back", () => {

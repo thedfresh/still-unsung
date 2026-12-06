@@ -2,6 +2,7 @@ import { changedFields, cleanNames, dateParts, orNull, rowEdits, type BuiltEdits
 import { panelEdits, panelValues } from "@/lib/records/panel-edits";
 import type { Edit } from "@/lib/shows/edit-edits";
 import { SOURCE_TEXT_MAX, SOURCE_TEXT_TOO_LONG } from "@/lib/validation/source-text";
+import { sourceWorkColumns } from "./source-work-values";
 import type { ContentRow, CreatorRow, SourceDraft } from "./edit-types";
 
 /**
@@ -48,7 +49,7 @@ function contentEdits(sourceId: number, base: SourceDraft, draft: SourceDraft, p
     }
     const versionId = whole(row.versionId, problems, `The version of content ${index + 1}`);
     const position = whole(row.position, problems, `The order of content ${index + 1}`);
-    return { sourceId, workId: row.workId, versionId, place: orNull(row.place), position };
+    return sourceWorkColumns({ sourceId, workId: row.workId, versionId, place: row.place }, position);
   };
   return rowEdits("SourceWork", draft.contents, base.contents, values, true);
 }
