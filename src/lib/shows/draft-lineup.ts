@@ -250,10 +250,13 @@ export function guestsOn(doc: DraftDoc, levels: readonly LineupLevel[], brought:
 /**
  * Take a person off each of these levels in one step: their present entry at each level goes,
  * through `removeEntry` (a new entry is dropped, a stored one is marked removed until the save).
- * An absent mark stays. A level with no present entry of the person is left.
+ * An absent mark stays. A level with no present entry of the person is left. A level whose
+ * `brought` set holds the person is left too: the set or show brings them there, so `guestsOn`
+ * did not count it, and the message does not count it.
  */
-export function removePersonFromAll(doc: DraftDoc, levels: readonly LineupLevel[], personId: number): DraftDoc {
+export function removePersonFromAll(doc: DraftDoc, levels: readonly LineupLevel[], personId: number, brought: ReadonlyMap<LineupLevel, ReadonlySet<number>> = new Map()): DraftDoc {
   return levels.reduce((d, level) => {
+    if (brought.get(level)?.has(personId)) return d;
     const entry = entryOfPerson(d, level, personId);
     return entry && !entry.absent ? removeEntry(d, level, entry.key) : d;
   }, doc);

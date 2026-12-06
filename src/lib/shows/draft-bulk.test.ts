@@ -170,6 +170,21 @@ describe("the rest of the ticked rows' lineup (HSA-235)", () => {
     expect(isAbsentAt(left, "seg-34", 12)).toBe(true);
   });
 
+  it("removes only from the rows that guestsOn counted: a row whose set brings the person is left (two sets)", () => {
+    const one = doc();
+    const second = { ...one.sets[0], key: "set-21", id: 21, segments: [{ ...one.sets[0].segments[0], key: "seg-40", id: 40, lineup: [] }] };
+    const base: DraftDoc = { ...one, sets: [one.sets[0], second] };
+    const ticked = ["seg-30", "seg-31", "seg-40"];
+    const work = addGuestToAll(base, ticked, guest, []);
+    // The second set brings the person, so its row is no guest row.
+    const brought = new Map<string, Set<number>>([["seg-40", new Set([12])]]);
+    expect(guestsOn(work, ticked, brought)).toEqual([{ id: 12, name: "Test Guest", rows: 2 }]);
+    const left = removePersonFromAll(work, ticked, 12, brought);
+    expect(entryOfPerson(left, "seg-30", 12)).toBeUndefined();
+    expect(entryOfPerson(left, "seg-31", 12)).toBeUndefined();
+    expect(entryOfPerson(left, "seg-40", 12)).toBeDefined();
+  });
+
   it("finds the set when the ticked rows are all its rows, and none otherwise", () => {
     const all = ids.map((id) => `seg-${id}`);
     expect(wholeSetOf(doc(), all)).toEqual({ key: "set-20", number: 1 });

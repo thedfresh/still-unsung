@@ -87,7 +87,7 @@ export function BulkLineup({ keys, onClose }: { keys: readonly string[]; onClose
               <li key={guest.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small">
                 <span className="font-semibold">{guest.name}</span>
                 {guest.rows < levels.length ? <span>on {guest.rows} of the {rows}</span> : null}
-                <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => bulk(`Removed ${guest.name} from ${plural(guest.rows, "row", "rows")}.`, (d) => removePersonFromAll(d, levels, guest.id))}>
+                <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => bulk(`Removed ${guest.name} from ${plural(guest.rows, "row", "rows")}.`, (d) => removePersonFromAll(d, levels, guest.id, brought))}>
                   {`Remove from the ticked rows: ${guest.name}`}
                 </button>
               </li>
