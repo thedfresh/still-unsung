@@ -1,5 +1,8 @@
 import { placeLinesOf, rowLinesOf } from "../labels/row-line.ts";
 import { passageUses } from "../lyrics/uses.ts";
+// The passage label comparison of rule 34; a relative path, because the import runs this under Node.
+// eslint-disable-next-line no-restricted-imports
+import { passageLabelKey } from "../../lyrics/labels.ts";
 import { passageInUseHead, passageLabelClashWords, variantInUseHead, versionInUseWords } from "../wording/passages.ts";
 import type { Written } from "./save-scope.ts";
 import { idsIn, type Check, type RuleDb, type Scope, type Violation } from "./types.ts";
@@ -178,7 +181,7 @@ export const passageLabels: Check = async (db, scope) => {
   const out: Violation[] = [];
   const seen = new Map<string, { id: number; label: string }>();
   for (const passage of passages) {
-    const key = `${passage.workId}:${passage.label.trim().toLowerCase()}`;
+    const key = `${passage.workId}:${passageLabelKey(passage.label)}`;
     const first = seen.get(key);
     if (!first) {
       seen.set(key, passage);
