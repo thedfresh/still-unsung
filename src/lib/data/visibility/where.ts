@@ -58,6 +58,14 @@ export function visibleWhere(kind: VisibleKind, viewer: Viewer = "public"): Visi
 }
 
 /**
+ * The records of `kind` that the public may not see: the opposite of `visibleWhere`. The admin
+ * show list's "not public" filter (HSA-404).
+ */
+export function hiddenWhere(kind: VisibleKind): object {
+  return { NOT: { AND: conditions(kind) } };
+}
+
+/**
  * The same, for a relation read inside a parent that the same query already limits with
  * `visibleWhere` (the vocal entries of a public segment): the parent `inside` is not tested again.
  */

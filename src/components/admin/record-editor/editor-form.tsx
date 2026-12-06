@@ -36,9 +36,10 @@ function KeptNote({ draft, busy }: { draft: RecordDraft<unknown>; busy: boolean 
  * device. `build` gives the edits of the draft. A draft of one edit saves at once, unless it
  * changes an address: the server then returns its preview. A larger one opens the review step:
  * the server's preview of the edits, which Save then applies as it is. The form is locked while
- * the review is open; Back to editing unlocks it.
+ * the review is open; Back to editing unlocks it. `top` goes above the sections: the song
+ * editor's previous and next links (HSA-404).
  */
-export function EditorForm<D>({ draft, build, recent, children }: { draft: RecordDraft<D>; build: () => BuiltEdits; recent: RecentEvidence[]; children: ReactNode }) {
+export function EditorForm<D>({ draft, build, recent, top, children }: { draft: RecordDraft<D>; build: () => BuiltEdits; recent: RecentEvidence[]; top?: ReactNode; children: ReactNode }) {
   const [problems, setProblems] = useState<string[]>([]);
   const [count, setCount] = useState(0);
   const [notes, setNotes] = useState<string[]>([]);
@@ -76,6 +77,7 @@ export function EditorForm<D>({ draft, build, recent, children }: { draft: Recor
         save();
       }}
     >
+      {top}
       <fieldset disabled={locked} className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0">
         <KeptNote draft={draft as RecordDraft<unknown>} busy={busy} />
         {children}

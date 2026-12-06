@@ -31,6 +31,8 @@ export interface RecordDraft<D> {
   rev: number;
   evidence: EvidenceChoice;
   setEvidence: (choice: EvidenceChoice) => void;
+  /** True while the draft differs from the record it read: a step to another record waits (HSA-404). */
+  unsaved: boolean;
   /** True when the page opened a kept draft with a change in it. */
   restored: boolean;
   /** True when the stored record is newer than the draft. A save then shows both versions. */
@@ -66,6 +68,7 @@ export function useRecordDraft<D>(kind: DraftKind, data: { id: number; rev: numb
     rev: read.rev,
     evidence,
     setEvidence,
+    unsaved: !empty,
     restored: restored && !empty,
     // A part of the record (a name, a member) has its own `rev`: compare the whole read too.
     stale: read.rev !== data.rev || JSON.stringify(read.base) !== JSON.stringify(data.draft),

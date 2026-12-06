@@ -30,12 +30,14 @@ interface Props<T extends Stored> extends RecordEditorProps<T> {
   /** The edits of the draft. `rev` and `base` are the record as the draft read it. */
   build: (rev: number, base: T["draft"], work: T["draft"]) => BuiltEdits;
   children: (props: SectionProps<T["draft"], T>) => ReactNode;
+  /** What goes above the sections, given whether the draft has unsaved changes (HSA-404). */
+  top?: (unsaved: boolean) => ReactNode;
 }
 
-function Form<T extends Stored>({ kind, data, recent, kept, build, children }: Props<T>) {
+function Form<T extends Stored>({ kind, data, recent, kept, build, top, children }: Props<T>) {
   const record = useRecordDraft<T["draft"]>(kind, data, kept);
   return (
-    <EditorForm draft={record} build={() => build(record.rev, record.base, record.work)} recent={recent}>
+    <EditorForm draft={record} build={() => build(record.rev, record.base, record.work)} recent={recent} top={top?.(record.unsaved)}>
       {children({ draft: record.work, update: record.setWork, data })}
     </EditorForm>
   );

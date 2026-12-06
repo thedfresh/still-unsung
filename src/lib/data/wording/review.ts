@@ -20,6 +20,22 @@ const SHOW_STATUS: Record<string, string> = {
   UNKNOWN: "not known",
 };
 
+/**
+ * The show statuses as a choice list, in the editor's words: the show editor's status field and
+ * the admin show list's status filter (HSA-404).
+ */
+export const SHOW_STATUS_OPTIONS = [
+  { value: "TOOK_PLACE", label: "Took place" },
+  { value: "CANCELED", label: "Canceled" },
+  { value: "SPURIOUS", label: "Spurious (never happened)" },
+  { value: "UNKNOWN", label: "Not known" },
+] as const;
+
+export type ShowStatusValue = (typeof SHOW_STATUS_OPTIONS)[number]["value"];
+
+/** The stored status values, for a schema that reads one. */
+export const SHOW_STATUS_VALUES = SHOW_STATUS_OPTIONS.map((option) => option.value) as [ShowStatusValue, ...ShowStatusValue[]];
+
 export function showStatusWords(value: string): string {
   return SHOW_STATUS[value] ?? value.toLowerCase();
 }

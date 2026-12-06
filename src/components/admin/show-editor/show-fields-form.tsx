@@ -3,6 +3,7 @@
 import { RecordPicker } from "@/components/admin/record-picker";
 import { Line, LineHint } from "@/components/admin/ui/compact";
 import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS } from "@/components/admin/ui/styles";
+import { SHOW_STATUS_OPTIONS } from "@/lib/data/wording/review";
 import { NEW_RECORD_ID, typedName } from "@/lib/records/new-records";
 import { isAbsentAt, setAbsent } from "@/lib/shows/draft-lineup";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
@@ -12,12 +13,7 @@ import { Cite } from "./cite";
 import { RecordFooter } from "./record-footer";
 import { DateFields, TimeFields } from "./show-time-fields";
 
-const STATUS = [
-  ["TOOK_PLACE", "Took place"],
-  ["CANCELED", "Canceled"],
-  ["SPURIOUS", "Spurious (never happened)"],
-  ["UNKNOWN", "Not known"],
-] as const;
+const STATUS = SHOW_STATUS_OPTIONS.map((option) => [option.value, option.label] as const);
 
 /**
  * The show's own fields: date and time, place and its name, billed as, the event, band, show type, status,

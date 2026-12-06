@@ -27,6 +27,24 @@ interface SearchProps {
   };
   /** Filters of the page that the form sends again, so a search keeps them (HSA-186), for example `place`. */
   hidden?: Record<string, string>;
+  /** More choices, each under its own name in the address; the empty value is left out (HSA-404: the show list's public mark and status). */
+  choices?: ReadonlyArray<{ name: string; label: string; value: string; options: ReadonlyArray<{ value: string; label: string }> }>;
+}
+
+/** One labelled select of the form. A choice applies at once. */
+function Choice({ name, label, value, options, onChange }: { name: string; label: string; value: string; options: ReadonlyArray<{ value: string; label: string }>; onChange: () => void }) {
+  return (
+    <label className={FIELD_CLASS}>
+      <span className={LABEL_CLASS}>{label}</span>
+      <select name={name} defaultValue={value} className={INPUT_CLASS} onChange={onChange}>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 }
 
 /**
@@ -34,7 +52,7 @@ interface SearchProps {
  * at once. Every choice stays in the address. Without scripts it is a plain GET form: Enter submits it,
  * and a Search button appears.
  */
-export function SearchForm({ action, label, q, sort, defaultSort, sortOptions, filter, hidden }: SearchProps) {
+export function SearchForm({ action, label, q, sort, defaultSort, sortOptions, filter, hidden, choices = [] }: SearchProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const form = useRef<HTMLFormElement>(null);
@@ -53,7 +71,7 @@ export function SearchForm({ action, label, q, sort, defaultSort, sortOptions, f
       { q: text("q").trim(), sort: text("sort") || defaultSort, type: filter ? text(filter.name) : undefined, page: 1 },
       defaultSort,
       filter?.defaultValue ?? "",
-      hidden,
+      { ...hidden, ...Object.fromEntries(choices.map((choice) => [choice.name, text(choice.name)]).filter(([, value]) => value !== "")) },
     );
     // Replace the history entry, so typing adds no step for the back button.
     startTransition(() => router.replace(href, { scroll: false }));
@@ -83,28 +101,11 @@ export function SearchForm({ action, label, q, sort, defaultSort, sortOptions, f
           }}
         />
       </label>
-      {filter ? (
-        <label className={FIELD_CLASS}>
-          <span className={LABEL_CLASS}>{filter.label}</span>
-          <select name={filter.name} defaultValue={filter.value} className={INPUT_CLASS} onChange={apply}>
-            {filter.options.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
-      <label className={FIELD_CLASS}>
-        <span className={LABEL_CLASS}>Sort by</span>
-        <select name="sort" defaultValue={sort} className={INPUT_CLASS} onChange={apply}>
-          {sortOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      {filter ? <Choice name={filter.name} label={filter.label} value={filter.value} options={filter.options} onChange={apply} /> : null}
+      {choices.map((choice) => (
+        <Choice key={choice.name} {...choice} onChange={apply} />
+      ))}
+      <Choice name="sort" label="Sort by" value={sort} options={sortOptions} onChange={apply} />
       <noscript>
         <button type="submit" className="self-start">
           Search

@@ -24,7 +24,6 @@ export const EXCEPTIONS = {
   ],
   stats: [],
   showStatus: [
-    "src/components/admin/show-editor/show-fields-form.tsx", // the editor's choice list of statuses
     "src/lib/data/public/show.ts", // the show page's notice for a show not confirmed to take place
     "src/lib/data/shows/review.ts", // the admin review's line for a show not confirmed to take place
   ],

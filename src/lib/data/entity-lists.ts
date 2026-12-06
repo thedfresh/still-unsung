@@ -5,7 +5,7 @@ import { chainOf } from "@/lib/data/places";
 import { idsByName } from "@/lib/data/picker";
 import { holdsName } from "@/lib/data/search/fold";
 import { DEFAULT_PLACE_TYPE, ENTITIES_PER_PAGE, type EntityKind, type EntitySort } from "@/lib/entity-lists";
-import { compareNames } from "@/lib/order/names";
+import { compareNamedRecords } from "@/lib/order/names";
 
 export interface EntityRow {
   id: number;
@@ -104,7 +104,7 @@ const LOADERS: Record<EntityKind, Loader> = {
 export function sortRows(rows: EntityRow[], sort: EntitySort): EntityRow[] {
   const copy = [...rows];
   if (sort === "recent") return copy.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || a.id - b.id);
-  copy.sort((a, b) => compareNames(a.name, b.name) || a.id - b.id);
+  copy.sort(compareNamedRecords);
   return sort === "name-desc" ? copy.reverse() : copy;
 }
 
