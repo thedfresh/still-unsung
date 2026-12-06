@@ -10,7 +10,10 @@ import { undoItems, undoTargetOf, UndoRefused } from "@/lib/data/changes/undo-it
 import { findShowLinks, type ShowLink } from "@/lib/data/changes/show-links";
 import { CHANGES_PAGE_SIZE, describeChangeEvidence, EVIDENCE_INCLUDE } from "@/lib/data/changes/list";
 import { ConflictAbort, writeEdits, type VersionConflict } from "@/lib/data/changes/write-edits";
+import { getShowEditData } from "@/lib/data/shows/edit";
 import { AppError } from "@/lib/errors";
+import type { StoredEvidence } from "@/lib/evidence-choice";
+import type { ShowEditData } from "@/lib/shows/edit-types";
 import { writePathOf, type Actor } from "@/lib/roles";
 
 /** The most previews that the list shows. A user may hold at most 20 open previews at once. */
@@ -271,6 +274,57 @@ export async function openProposalsForShow(showId: number): Promise<ShowProposal
     out.push({ ...previewFacts(row, items ? buildReadout(items) : null, rebuilt.warnings), records: (items ?? []).map(proposedRecord) });
   }
   return out;
+}
+
+/**
+ * What "Copy into my draft" reads of a proposal (HSA-395): the show before and after it, its
+ * evidence and the records it writes; or why it cannot be copied.
+ */
+export type ProposalOutcome =
+  | { ok: true; before: ShowEditData; after: ShowEditData; evidence: StoredEvidence; records: ProposedRecord[] }
+  | { ok: false; reasons: string[] };
+
+/** Thrown at the end of the copy's trial run to roll back everything it wrote. */
+class CopyRollback extends Error {
+  constructor(readonly outcome: ProposalOutcome) {
+    super("rollback");
+  }
+}
+
+/**
+ * HSA-395: the show as stored now and as the proposal would leave it, read inside one trial run
+ * that always rolls back, so the draft can take the proposal's changes as its own. The records it
+ * writes come too: the draft checks that it holds each one (`copyProposal`). Refused, with the
+ * reasons, when the proposal cannot be applied now. Nothing is written.
+ */
+export async function proposalOutcome(changesetId: number, showId: number): Promise<ProposalOutcome> {
+  const row = await getPrisma().changeset.findFirst({ where: { ...openPreviewWhere(), id: changesetId, path: "MCP" }, include: { user: { select: { role: true } } } });
+  if (!row) return { ok: false, reasons: ["This proposal is no longer open."] };
+  if (undoTargetOf(row.plan) !== null) return { ok: false, reasons: ["An undo is applied or discarded whole."] };
+  const evidence: StoredEvidence = { ownKnowledge: row.ownKnowledge, sourceId: row.sourceId, recordingId: row.recordingId, contributorId: row.contributorId, place: row.place };
+  const edits = parseEdits(row.plan, writePathOf({ id: row.userId, role: row.user.role }), { built: true });
+  try {
+    await getPrisma().$transaction(
+      async (tx) => {
+        const read = (db: typeof tx) => getShowEditData(showId, db as unknown as Parameters<typeof getShowEditData>[1]);
+        const before = await read(tx);
+        if (!before) throw new CopyRollback({ ok: false, reasons: ["The show does not exist."] });
+        const { warnings } = await trialRun(tx, edits);
+        if (warnings.length > 0) throw new CopyRollback({ ok: false, reasons: warnings });
+        const records = (await describeItems(tx, await writeEdits(tx, edits))).map(proposedRecord);
+        const after = await read(tx);
+        if (!after) throw new CopyRollback({ ok: false, reasons: ["It deletes the show."] });
+        throw new CopyRollback({ ok: true, before, after, evidence, records });
+      },
+      { timeout: 30_000 },
+    );
+  } catch (err) {
+    if (err instanceof CopyRollback) return err.outcome;
+    if (err instanceof AppError) return { ok: false, reasons: [err.message] };
+    if (err instanceof ConflictAbort) return { ok: false, reasons: err.conflicts.map(conflictMessage) };
+    throw err;
+  }
+  throw new Error("The trial run always rolls back.");
 }
 
 export interface PendingLine {

@@ -180,7 +180,19 @@ export function TopBar({ show, showMenu, draft, recent, rail, railButton, propos
           {draft.draftProblem ? <Message tone="error">{draft.draftProblem}</Message> : null}
           <SaveProblems messages={draft.problems} conflicts={draft.conflicts} />
           {proposing ? proposal.drawer : null}
-          {reviewing ? <ReviewPanel evidence={choiceWords(draft.choice)} changes={draft.changes} ticked={draft.ticked} onToggle={draft.toggle} review={draft.review} onSave={draft.saveReviewed} onBack={draft.closeReview} /> : null}
+          {reviewing ? (
+            <ReviewPanel
+              evidence={choiceWords(draft.choice)}
+              changes={draft.changes}
+              ticked={draft.ticked}
+              onToggle={draft.toggle}
+              conflicts={draft.proposalConflicts}
+              onSettle={draft.settle}
+              review={draft.review}
+              onSave={draft.saveReviewed}
+              onBack={draft.closeReview}
+            />
+          ) : null}
         </div>
       ) : null}
     </div>

@@ -5,7 +5,9 @@ import { saveAdminChangesAction } from "@/app/admin/save-action";
 import { useKeptDraft } from "@/components/admin/drafts/use-kept-draft";
 import { useServerReview } from "@/components/admin/drafts/use-server-review";
 import { useAdminSave } from "@/components/admin/use-admin-save";
-import { OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
+import type { ProposalOutcome } from "@/lib/data/changes/pending";
+import { choiceOfEvidence, OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
+import { copyProposal, settleConflict } from "@/lib/shows/draft-proposal";
 import { chosenJoinedEdits, rebaseLyricParts, resetKeepingLyricParts, showDraftChanges } from "@/lib/drafts/joined";
 import { describeStaleness, draftOfData, marksOf, staleSince, toggleChange, type Change, type DraftDoc } from "@/lib/shows/draft";
 import { openKeptShowDraft, type KeptShowDraft } from "@/lib/shows/draft-kept";
@@ -15,11 +17,68 @@ import { recordDraftKey } from "@/lib/validation/drafts";
 
 type Docs = Pick<KeptShowDraft, "base" | "work">;
 
+/** What the server read of a proposal that can be copied (HSA-395). */
+export type CopiedOutcome = Extract<ProposalOutcome, { ok: true }>;
+
+const SETTLE_FIRST = "Settle each conflict first: keep yours or take the agent's.";
+
+/** One conflict in the review's words: the draft's change of the record, and the change it makes with the agent's values. */
+export interface ConflictView {
+  key: string;
+  title: string;
+  mine: Change | null;
+  theirs: Change | null;
+}
+
+function conflictViews(show: ShowEditData, docs: Docs, changes: Change[]): ConflictView[] {
+  return (docs.work.conflicts ?? []).map((conflict) => {
+    const mine = changes.find((c) => c.key === conflict.key) ?? null;
+    const theirs = showDraftChanges(show, { base: docs.base, work: settleConflict(docs.work, conflict.key, "theirs") }).find((c) => c.key === conflict.key) ?? null;
+    return { key: conflict.key, title: mine?.title ?? theirs?.title ?? "A record", mine, theirs };
+  });
+}
+
 /** What a save needs to bring the draft up to date once the page reads the stored show again. */
 interface Saved extends Docs {
   changes: Change[];
   keys: Set<string>;
   showAtSave: ShowEditData;
+}
+
+interface CopySetters {
+  setDocs: (docs: Docs | ((d: Docs) => Docs)) => void;
+  setChoice: (choice: EvidenceChoice) => void;
+  /** Clear the ticks and the problems shown. */
+  reset: () => void;
+  openReview: () => void;
+}
+
+/**
+ * HSA-395: an agent's proposal copied into the draft. `copyIn` takes it with the agent's evidence;
+ * a draft with no change starts again from the show as stored now. It returns why the draft cannot
+ * take it, or null. With a conflict, the review opens on it; `settle` keeps the draft's values or
+ * takes the agent's.
+ */
+function useCopiedProposal(show: ShowEditData, docs: Docs, changes: Change[], set: CopySetters) {
+  // Each conflict with both sides in the review's words.
+  const proposalConflicts = useMemo(() => conflictViews(show, docs, changes), [show, docs, changes]);
+  return {
+    proposalConflicts,
+    settle: (key: string, side: "mine" | "theirs") => {
+      set.reset();
+      set.setDocs((d) => ({ ...d, work: settleConflict(d.work, key, side) }));
+    },
+    copyIn: (outcome: CopiedOutcome): string[] | null => {
+      const fresh = changes.length === 0 ? { base: draftOfData(outcome.before), work: draftOfData(outcome.before) } : docs;
+      const result = copyProposal(fresh.base, fresh.work, outcome.before, outcome.after, outcome.records);
+      if (!result.ok) return result.reasons;
+      set.setDocs({ base: fresh.base, work: result.work });
+      set.setChoice(choiceOfEvidence(outcome.evidence));
+      set.reset();
+      if ((result.work.conflicts ?? []).length > 0) set.openReview();
+      return null;
+    },
+  };
 }
 
 /** The draft as the page opened it: the kept one, or a fresh copy of the stored show. */
@@ -66,8 +125,13 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
   const body = useMemo(() => ({ v: 1, base: docs.base, work: docs.work, choice }), [docs, choice]);
   const keeper = useKeptDraft(ref, body, changes.length === 0, kept);
 
+  const reset = () => (setUnticked(new Set()), setFormError(null), form.clear());
+  const copied = useCopiedProposal(show, docs, changes, { setDocs, setChoice, reset, openReview: () => (keeper.flush(), setReviewing(true)) });
+  const { proposalConflicts } = copied;
+
   // The review shows the server's preview of the ticked changes, made again when they change.
-  const asked = reviewing ? chosenJoinedEdits(changes, ticked, choice) : null;
+  // Nothing saves while a conflict waits to be settled.
+  const asked = reviewing ? (proposalConflicts.length > 0 ? { error: SETTLE_FIRST } : chosenJoinedEdits(changes, ticked, choice)) : null;
   const askError = asked && "error" in asked ? (asked.error ?? null) : null;
   const askedKey = asked && !askError ? JSON.stringify(asked) : null;
   useEffect(() => {
@@ -152,6 +216,7 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
     fail: setFormError,
     /** Save a draft of one change straight from the bar. */
     saveOne: () => {
+      if (proposalConflicts.length > 0) return setFormError(SETTLE_FIRST);
       const sent = chosenJoinedEdits(changes, ticked, choice);
       if ("error" in sent) return setFormError(sent.error ?? null);
       setFormError(null);
@@ -166,6 +231,7 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
       undone.current = show;
       setSettling(true);
     },
+    ...copied,
     /** Apply the preview the review shows. */
     saveReviewed: () => review.apply(afterSave(ticked), remainderOf()),
     /** One plain message while the server could not keep the draft; null otherwise. */

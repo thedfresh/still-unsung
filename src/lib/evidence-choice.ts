@@ -14,6 +14,32 @@ const ID_FIELD = { source: "sourceId", recording: "recordingId", contributor: "c
 
 export const OTHER_LABEL = { source: "Source", recording: "Recording", contributor: "Contributor" } as const;
 
+/** The evidence a changeset stores, as its columns hold it. */
+export interface StoredEvidence {
+  ownKnowledge: boolean;
+  sourceId: number | null;
+  recordingId: number | null;
+  contributorId: number | null;
+  place: string | null;
+}
+
+/**
+ * The picker's choice for a stored evidence (HSA-395: an agent's proposal copied into a draft
+ * keeps the agent's evidence). One source, recording or contributor is the "other" choice, so the
+ * picker shows it; own knowledge is the quick choice; anything else is kept as it is.
+ */
+export function choiceOfEvidence(stored: StoredEvidence): EvidenceChoice {
+  const named = (["source", "recording", "contributor"] as const).filter((type) => stored[ID_FIELD[type]] !== null);
+  if (stored.ownKnowledge && named.length === 0) return OWN_KNOWLEDGE;
+  if (!stored.ownKnowledge && named.length === 1) return { kind: "other", type: named[0], id: String(stored[ID_FIELD[named[0]]]), place: stored.place ?? "" };
+  const evidence: Evidence = {
+    ...(stored.ownKnowledge ? { ownKnowledge: true } : {}),
+    ...Object.fromEntries(named.map((type) => [ID_FIELD[type], stored[ID_FIELD[type]]])),
+    ...(stored.place ? { place: stored.place } : {}),
+  };
+  return { kind: "recent", evidence };
+}
+
 /**
  * Turn the choice into the evidence of a save, or into a message for the form. The server checks
  * it again: this only keeps an obvious mistake from costing a round trip.

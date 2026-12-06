@@ -44,6 +44,16 @@ async function propose(request: APIRequestContext, token: string, s: Seeded): Pr
   expect(made.isError, made.text).toBe(false);
 }
 
+/** The stored songs of the set, in order. */
+const savedTitles = async (setId: number) =>
+  (await query<{ title: string }>(`SELECT w.title FROM segments g JOIN works w ON w.id = g."workId" WHERE g."setId" = $1 ORDER BY g."sortKey"`, [setId])).map((r) => r.title);
+
+/** Save every change of the open review; wait until the review closes. */
+async function saveReviewed(page: Page) {
+  await page.getByRole("button", { name: /^Save \d+ changes$/ }).click();
+  await expect(page.getByRole("button", { name: /^Save \d+ changes$/ })).toBeHidden();
+}
+
 async function openProposal(page: Page, showId: number) {
   await page.goto(`/admin/shows/${showId}`);
   await page.getByRole("button", { name: "An agent proposes 3 changes · View" }).click();
@@ -78,7 +88,7 @@ test.describe("an agent's proposal in the show editor (HSA-232)", () => {
     const eventName = page.getByLabel("Event", { exact: true });
     await eventName.fill("My own name");
     await expect(drawer.getByRole("button", { name: "Apply this proposal" })).toBeDisabled();
-    await expect(drawer).toContainText("Save or discard your draft first.");
+    await expect(drawer).toContainText("Save or discard your draft first, or copy the proposal into it.");
     await eventName.fill("");
     await expect(drawer.getByRole("button", { name: "Apply this proposal" })).toBeEnabled();
 
@@ -90,9 +100,55 @@ test.describe("an agent's proposal in the show editor (HSA-232)", () => {
     await expect(page.getByRole("button", { name: /An agent proposes/ })).toBeHidden();
     await expect(page.getByLabel("Event", { exact: true })).toHaveValue(`Invented Fest ${s.tag}`);
     await expect(page.getByRole("article", { name: `segment 2 Swift ${s.tag}` })).toBeVisible();
-    const stored = await query<{ title: string }>(`SELECT w.title FROM segments g JOIN works w ON w.id = g."workId" WHERE g."setId" = $1 ORDER BY g."sortKey"`, [s.setId]);
-    expect(stored.map((r) => r.title)).toEqual([`Lark ${s.tag}`, `Swift ${s.tag}`]);
+    expect(await savedTitles(s.setId)).toEqual([`Lark ${s.tag}`, `Swift ${s.tag}`]);
   });
+
+  // HSA-395: "Copy into my draft" makes the proposal the admin's own draft edits, then discards it.
+  test("Copy into an empty draft: the proposal's changes are the draft's, and one save writes them", async ({ page, request }) => {
+    const s = await seed();
+    await propose(request, token, s);
+    const drawer = await openProposal(page, s.showId);
+    await drawer.getByRole("button", { name: "Copy into my draft" }).click();
+    await expect(page.getByRole("button", { name: /An agent proposes/ })).toBeHidden();
+    await expect(page.getByLabel("Event", { exact: true })).toHaveValue(`Invented Fest ${s.tag}`);
+    await expect(page.getByRole("article", { name: `segment 2 Swift ${s.tag}` })).toBeVisible();
+    await expect(page.locator("[data-column=setlist]")).toContainText(`Plover ${s.tag}`);
+    // The proposal is discarded; nothing is saved yet.
+    expect(await savedTitles(s.setId)).toEqual([`Lark ${s.tag}`, `Plover ${s.tag}`]);
+    await expectCleanHere(page, "the show editor with a copied proposal");
+
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await saveReviewed(page);
+    await expect.poll(() => savedTitles(s.setId)).toEqual([`Lark ${s.tag}`, `Swift ${s.tag}`]);
+    expect((await query<{ eventName: string | null }>(`SELECT "eventName" FROM shows WHERE id = $1`, [s.showId]))[0].eventName).toBe(`Invented Fest ${s.tag}`);
+  });
+
+  for (const side of ["Keep mine", "Take the agent's"] as const) {
+    test(`Copy into an open draft shows the conflict; "${side}" settles it`, async ({ page, request }) => {
+      const s = await seed();
+      await propose(request, token, s);
+      const drawer = await openProposal(page, s.showId);
+      await page.getByLabel("Event", { exact: true }).fill("My own name");
+      await expect(drawer.getByRole("button", { name: "Apply this proposal" })).toBeDisabled();
+      await drawer.getByRole("button", { name: "Copy into my draft" }).click();
+      await expect(page.getByRole("button", { name: /An agent proposes/ })).toBeHidden();
+
+      // The draft keeps its own value until the conflict is settled; Save waits.
+      const conflict = page.getByRole("group", { name: /^Conflict: / });
+      await expect(conflict).toContainText("My own name");
+      await expect(conflict).toContainText(`Invented Fest ${s.tag}`);
+      await expect(page.getByLabel("Event", { exact: true })).toHaveValue("My own name");
+      await expect(page.getByText("Settle each conflict first")).toBeVisible();
+      await conflict.getByRole("button", { name: side }).click();
+      await expect(conflict).toBeHidden();
+      const kept = side === "Keep mine" ? "My own name" : `Invented Fest ${s.tag}`;
+      await expect(page.getByLabel("Event", { exact: true })).toHaveValue(kept);
+
+      await saveReviewed(page);
+      await expect.poll(async () => (await query<{ eventName: string | null }>(`SELECT "eventName" FROM shows WHERE id = $1`, [s.showId]))[0].eventName).toBe(kept);
+      expect(await savedTitles(s.setId)).toEqual([`Lark ${s.tag}`, `Swift ${s.tag}`]);
+    });
+  }
 
   test("Discard drops the whole proposal and saves nothing", async ({ page, request }) => {
     const s = await seed();

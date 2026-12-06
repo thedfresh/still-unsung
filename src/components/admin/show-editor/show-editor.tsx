@@ -76,6 +76,9 @@ function useProposal(showId: number, proposals: ShowProposal[], draft: ReturnTyp
         unsaved={draft.changes.length > 0}
         // The save already reads the page again.
         onApplied={draft.afterUndo}
+        // HSA-395: the draft takes the proposal as its own edits; the drawer then discards it.
+        onCopy={draft.copyIn}
+        conflicts={draft.proposalConflicts.length > 0}
         onClose={() => setOpen(false)}
       />
     ),
