@@ -49,6 +49,7 @@ describe("sourceTitles", () => {
     kind({ sourceKind: "poster", sourceTitle: "Test Poster" }),
     kind({ recordingType: "AUD", hasContributor: true, contributor: "Jane Doe" }),
     kind({ sourceKind: "flyer", sourceTitle: "Test Flyer", hasContributor: true, contributor: "John Roe" }),
+    // A repeat of the first title: it is here to test de-duplication.
     kind({ sourceKind: "", sourceTitle: "Test Poster" }),
   ];
 

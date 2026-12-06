@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
+import { HOME_DESCRIPTION } from "@/lib/site-config";
 import { query } from "../support/auth-fixtures";
 import { expect, test, type Page } from "../support/e2e";
 import { seedShowList } from "../support/public-show-list-seed";
 import { seedPublicShow } from "../support/public-show-seed";
 import { seedPublicSongs } from "../support/public-song-seed";
-import { row } from "../support/show-builder";
+import { entity, row } from "../support/show-builder";
 
 // The SEO rules of the public pages (HSA-397): content in the server HTML, real status codes,
 // structured data that matches the page, and the index rules. The checks read the HTML, not the
@@ -106,13 +107,20 @@ test.describe("SEO", () => {
 
   test("no lyric text is in the page head or in any JSON-LD block, even when the wording is public", async ({ page }) => {
     const songs = await seedPublicSongs();
-    // The seed's standard version gets an invented, public line of words.
-    const lyric = `Invented lyric line ${songs.tag} under a paper moon`;
+    // The seed's standard version gets an invented, public line of seven words.
+    const lyric = `Invented line ${songs.tag} under a paper moon`;
     const [version] = await query<{ id: number }>(`SELECT "displayVersionId" AS id FROM works WHERE slug = $1`, [songs.slugs.main]);
     await query(`UPDATE versions SET "wordingPublic" = true WHERE id = $1`, [version.id]);
     await query(`UPDATE version_passages SET wording = $1 WHERE "versionId" = $2`, [lyric, version.id]);
+    // The page reads the wording only for a passage of a segment, and only when the passage label is a code ("V1").
+    const [passage] = await query<{ passageId: number }>(`SELECT "passageId" FROM version_passages WHERE "versionId" = $1`, [version.id]);
+    await query(`UPDATE passages SET label = 'V1' WHERE id = $1`, [passage.passageId]);
+    await row("portion_entries", ["id", "segmentId", "position", "passageId"], [await entity("PORTION_ENTRY"), songs.firstSegmentId, 1, passage.passageId]);
 
-    for (const path of [`/songs/${songs.slugs.main}`, `/shows/${songs.showSlugs[0]}`]) {
+    // The Complete view of the show is the one page that reads the wording: it must show the line in the body.
+    await page.goto(`/shows/${songs.showSlugs[0]}?view=complete`);
+    await expect(page.locator("body")).toContainText(lyric);
+    for (const path of [`/shows/${songs.showSlugs[0]}?view=complete`, `/songs/${songs.slugs.main}`]) {
       await page.goto(path);
       await expect(page.locator("h1"), path).toBeVisible();
       expect(await page.locator("head").innerHTML(), path).not.toContain(lyric);
@@ -124,7 +132,6 @@ test.describe("SEO", () => {
     const songs = await seedPublicSongs();
     await page.goto("/songs");
     const positions = (blockOf(await jsonLdOf(page), "ItemList").itemListElement as { position: number }[]).map((entry) => entry.position);
-    expect(positions[0]).toBe(1);
     expect(positions).toEqual(positions.map((_, i) => i + 1));
 
     // A search is not indexed, so it carries no ItemList.
@@ -154,5 +161,8 @@ test.describe("SEO", () => {
       await expect(page.locator('meta[property="og:title"]'), path).toHaveAttribute("content", await page.title());
       await expect(page.locator('meta[name="description"]'), path).toHaveAttribute("content", /\S/);
     }
+    await page.goto("/");
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", HOME_DESCRIPTION);
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", HOME_DESCRIPTION);
   });
 });
