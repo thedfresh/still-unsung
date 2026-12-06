@@ -140,15 +140,17 @@ export async function importSegmentFixes(ctx: Ctx): Promise<void> {
     const rows = ctx.proposals.get("15-old-uncertain-flags");
     if (rows) rows.splice(0, rows.length, ...rows.filter((r) => r.legacyId !== legacyId));
   }
-  // Shows Hunter did not perform at: kept, with Hunter absent (item 125). Public or private stays
-  // as on the old site until the user decides.
+  // Shows Hunter did not perform at: kept, with Hunter absent (item 125), and public, whatever the
+  // old site said (item 127). The absent entry keeps the show out of every count, not its flag.
+  // Its public note, credited to its source, comes from SHOW_FIXES like any other show's.
   for (const [oldEvent, why] of ctx.settings.nameFixes.showsWithoutHunter) {
     const showId = ctx.showByEvent.get(oldEvent);
     if (showId === undefined) continue;
     ctx.useFix("SHOWS_WITHOUT_HUNTER", oldEvent);
     const [id] = await newEntities(ctx.db, "LINEUP_ENTRY", [true]);
     await ctx.db.lineupEntry.create({ data: { id, showId, personId: ctx.fixedPerson.hunter, absent: true, legacyId: `events:${oldEvent}:hunterAbsent` } });
-    ctx.line("Shows without Hunter, listed (reviewed list)", `events:${oldEvent}: ${why}`);
+    await ctx.db.entity.update({ where: { id: showId }, data: { isPublic: true } });
+    ctx.line("Shows without Hunter, listed and made public (reviewed list)", `events:${oldEvent}: ${why}`);
   }
   // Guests a source reports but the setlist does not confirm: a show-level lineup entry with its
   // certainty (item 129, HSA-211).

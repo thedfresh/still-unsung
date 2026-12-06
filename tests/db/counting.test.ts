@@ -5,9 +5,11 @@ import {
   countedIn,
   countedShowIds,
   playIndex,
+  showsWithPlays,
   workPlays,
   workSummary,
 } from "@/lib/data/counting";
+import { filterShows } from "@/lib/data/shows/public-list";
 import { showIndex } from "@/lib/data/order";
 import { getPublicShow } from "@/lib/data/public/show";
 import { numberSongs } from "@/lib/data/setlist";
@@ -332,5 +334,61 @@ describe("the counting rule of HSA-292", () => {
   it("a show of unknown status never counts", async () => {
     expect(await countedShowIds(db)).not.toContain(rule.unknownShow);
     expect((await allWorkSummaries(db)).has(rule.unknownStatusSong)).toBe(false);
+  });
+});
+
+// HSA-400 (items 125, 127, 153): every count leaves out a show, a set and a segment that Hunter sat
+// out. One public show he missed, and one he played with a set and a song he sat out, in 1996.
+describe("every count leaves out every level Hunter sat out", () => {
+  const all = { workId: 0, segmentOnly: 0, setOnly: 0, missedShow: 0, playedShow: 0 };
+  const noFilter = { all: false, date: null, onDay: null, placeIds: null, workIds: null, who: null, bands: null };
+
+  beforeAll(async () => {
+    const song = await songWorkKind();
+    const mainSet = await listValue("set_types", "name", `set ${tag}`, { displayName: "" });
+    const hunter = (await db.person.findFirstOrThrow({ where: { key: "robert-hunter" }, select: { id: true } })).id;
+    const absent = (level: "showId" | "setId" | "segmentId", id: number) => entity("LINEUP_ENTRY").then((entryId) => row("lineup_entries", ["id", "personId", level, "absent"], [entryId, hunter, id, true]));
+    all.workId = await work("Every Count", song);
+    all.segmentOnly = await work("Sat Out Song", song);
+    all.setOnly = await work("Sat Out Set Song", song);
+
+    // The show he missed: public, with a setlist, and an absent entry at show level.
+    all.missedShow = await addShow({ slug: `1996-3-1-${tag}`, year: 1996, month: 3, day: 1 });
+    await addSegment(await addSet(all.missedShow, mainSet), "a", { workId: all.workId });
+    await absent("showId", all.missedShow);
+
+    // The show he played: one counted song, one song he sat out, then a set he sat out.
+    all.playedShow = await addShow({ slug: `1996-4-1-${tag}`, year: 1996, month: 4, day: 1 });
+    const first = await addSet(all.playedShow, mainSet, 1);
+    await addSegment(first, "a", { workId: all.workId });
+    await absent("segmentId", await addSegment(first, "b", { workId: all.segmentOnly }));
+    const second = await addSet(all.playedShow, mainSet, 2);
+    await addSegment(second, "a", { workId: all.setOnly });
+    await absent("setId", second);
+  });
+
+  it("the show list, its year count and its song filter leave them out", async () => {
+    const list = await filterShows(db, noFilter);
+    const listed = list.shows.map((show) => show.id);
+    expect(listed).toContain(all.playedShow);
+    expect(listed).not.toContain(all.missedShow);
+    expect(list.years.find((one) => one.year === 1996)?.count).toBe(1);
+    expect(await countedShowIds(db)).not.toContain(all.missedShow);
+    expect((await playIndex(db)).places.has(all.missedShow)).toBe(false);
+    expect(await showsWithPlays(db, [all.segmentOnly, all.setOnly])).toEqual([]);
+    expect((await filterShows(db, { ...noFilter, workIds: [all.workId] })).shows.map((show) => show.id)).toEqual([all.playedShow]);
+  });
+
+  it("every time played, the song list and the show page's marks leave them out", async () => {
+    expect((await workPlays(db, all.workId, { includeHeard: true })).map((one) => one.showId)).toEqual([all.playedShow]);
+    expect(await workPlays(db, all.segmentOnly, { includeHeard: true })).toEqual([]);
+    expect(await workPlays(db, all.setOnly, { includeHeard: true })).toEqual([]);
+    const summaries = await allWorkSummaries(db);
+    expect(summaries.get(all.workId)?.timesPlayed).toBe(1);
+    expect(summaries.has(all.segmentOnly)).toBe(false);
+    expect(summaries.has(all.setOnly)).toBe(false);
+    expect((await workSummary(db, all.workId)).timesPlayed).toBe(1);
+    const marks = await countedIn(db, [all.playedShow, all.missedShow]);
+    expect([...marks.values()]).toEqual(["played"]);
   });
 });

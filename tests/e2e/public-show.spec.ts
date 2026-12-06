@@ -4,7 +4,7 @@ import { expect, test } from "../support/e2e";
 import { checkPage } from "../support/public-page";
 import { addRegionAboveTestville, seedShowList } from "../support/public-show-list-seed";
 import { seedPublicShow } from "../support/public-show-seed";
-import { addShow, entity } from "../support/show-builder";
+import { addSegment, addSet, addShow, entity, freeDate, row, songWorkKind, testSetType } from "../support/show-builder";
 
 /**
  * The six band themes and their bar colours from globals.css: the 6 px bar (the hero's top border)
@@ -231,4 +231,57 @@ test.describe("public show page", () => {
       expect(style.shadow, theme.theme).toContain(`${theme.bar2} 0px 2px 0px 0px inset`);
     }
   });
+
+  test("a song Hunter sat out stays in its place in grey with its footnote; a set he sat out is grey with no footnote per row; axe is clean (HSA-400)", async ({ page }) => {
+    const tag = randomBytes(4).toString("hex");
+    const hunter = await hunterId();
+    const song = await songWorkKind();
+    const work = async (title: string) => {
+      const id = await entity("WORK");
+      await row("works", ["id", "title", "slug", "workKindId"], [id, `${title} ${tag}`, `test-${title.toLowerCase()}-${tag}`, song]);
+      return `${title} ${tag}`;
+    };
+    const [kept, satOut, setSong] = [await work("Kept"), await work("Sat Out"), await work("Set Song")];
+    const workId = async (title: string) => (await query<{ id: number }>(`SELECT id FROM works WHERE title = $1`, [title]))[0].id;
+    const date = await freeDate();
+    const slug = `sat-out-${tag}`;
+    const showId = await addShow({ slug, ...date });
+    const first = await addSet(showId, await testSetType(tag), 1);
+    await addSegment(first, "a", { workId: await workId(kept) });
+    const satOutId = await addSegment(first, "b", { workId: await workId(satOut) });
+    const absent = async (level: "segmentId" | "setId", id: number) => row("lineup_entries", ["id", "personId", level, "absent"], [await entity("LINEUP_ENTRY"), hunter, id, true]);
+    await absent("segmentId", satOutId);
+    const second = await addSet(showId, await testSetType(`${tag}b`), 2);
+    const setSongId = await addSegment(second, "a", { workId: await workId(setSong) });
+    await absent("setId", second);
+    const MUTED = "rgb(107, 114, 128)";
+
+    await page.goto(`/shows/${slug}`);
+    const setlist = page.locator('section[aria-labelledby="setlist"]');
+    await expect(setlist).toContainText(new RegExp(`${kept}, ${satOut}`));
+    await expect(setlist.locator(`#segment-${satOutId}`)).toHaveAttribute("data-sat-out", "true");
+    await expect(setlist.getByRole("link", { name: satOut, exact: true })).toHaveCSS("color", MUTED);
+    await expect(setlist.getByRole("link", { name: kept, exact: true })).not.toHaveCSS("color", MUTED);
+    await expect(setlist.getByRole("link", { name: setSong, exact: true })).toHaveCSS("color", MUTED);
+    await expect(page.locator("[data-sat-out-line]")).toHaveText(`Hunter did not perform on: ${satOut}.`);
+    await checkPage(page, `/shows/${slug}`);
+
+    await page.goto(`/shows/${slug}?view=complete`);
+    const satOutRow = page.locator(`tr#segment-${satOutId}`);
+    await expect(satOutRow).toHaveAttribute("data-muted", "true");
+    await expect(satOutRow).toContainText("Hunter did not perform on this song.");
+    const setRow = page.locator(`tr#segment-${setSongId}`);
+    await expect(setRow).toHaveAttribute("data-muted", "true");
+    await expect(setRow).not.toContainText("Hunter did not perform");
+    await checkPage(page, `/shows/${slug}?view=complete`);
+  });
 });
+
+/** Robert Hunter's person record by his key, made once when the database has none. */
+async function hunterId(): Promise<number> {
+  const found = await query<{ id: number }>(`SELECT id FROM people WHERE key = 'robert-hunter'`);
+  if (found.length > 0) return found[0].id;
+  const id = await entity("PERSON");
+  await query(`INSERT INTO people (id, name, key, "updatedAt") VALUES ($1, 'Robert Hunter', 'robert-hunter', now()) ON CONFLICT (key) DO NOTHING`, [id]);
+  return (await query<{ id: number }>(`SELECT id FROM people WHERE key = 'robert-hunter'`))[0].id;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { set, song, talk, vocal } from "@/lib/shows/test-objects";
+import { hunterOut, set, song, talk, vocal } from "@/lib/shows/test-objects";
 import { buildShowSetlist, songNotes } from "./setlist";
 
 describe("buildShowSetlist", () => {
@@ -95,5 +95,24 @@ describe("songNotes", () => {
     expect(songNotes(song(1, "A", { extent: "PARTIAL", portionNote: "First verse only." }))).toEqual(["Partial: First verse only."]);
     expect(songNotes(song(1, "A", { extent: "FRAGMENT", portionNote: "A few bars." }))).toEqual(["A fragment or tease: A few bars. It is not counted as a song."]);
     expect(songNotes(song(1, "A", { extent: "COMPLETE", portionNote: "Second half." }))).toEqual(["Portion: Second half."]);
+  });
+});
+
+describe("a song or a set Hunter sat out (HSA-400, item 153)", () => {
+  it("keeps the song in its place, greyed, with the footnote in place of 'Without Robert Hunter'", () => {
+    const out = song(2, "Sat Out", { lineup: [hunterOut()] });
+    const built = buildShowSetlist([set([song(1, "Kept"), out, song(3, "After")])]).sets[0];
+    expect(built.items.map((item) => [item.title, item.satOut])).toEqual([["Kept", false], ["Sat Out", true], ["After", false]]);
+    expect(built.satOut).toBe(false);
+    expect(songNotes(out)).toEqual(["Hunter did not perform on this song."]);
+  });
+
+  it("greys every row of a set Hunter sat out; another absent member keeps the old note and no grey", () => {
+    const built = buildShowSetlist([set([song(1, "One"), talk("Hello"), song(2, "Two")], { lineup: [hunterOut()] })]).sets[0];
+    expect(built.satOut).toBe(true);
+    expect(built.items.every((item) => item.satOut)).toBe(true);
+    const other = song(3, "Other", { lineup: [{ id: 9, name: "Gone Member", instruments: [], role: "absent", certainty: "CONFIRMED" }] });
+    expect(buildShowSetlist([set([other])]).sets[0].items[0].satOut).toBe(false);
+    expect(songNotes(other)).toEqual(["Without Gone Member."]);
   });
 });

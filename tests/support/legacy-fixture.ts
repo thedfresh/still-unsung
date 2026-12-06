@@ -132,6 +132,9 @@ const DATA: Array<[string, string[], Value[][]]> = [
     // HSA-329: 29 is a duplicate of 30, which the reviewed list merges; 30's set gets a move.
     [29, 1994, 1, 1, "1994-01-01", F, 1, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e29"],
     [30, 1994, 1, 2, "1994-01-02", F, 1, F, 1, 1, 1, F, null, null, F, F, null, null, T, null, "e30"],
+    // HSA-400: a show Hunter did not perform at, private on the old site, with no setlist. The
+    // reviewed list names it, so the import makes it public (item 127).
+    [31, 1995, 6, 6, "1995-06-06", F, 1, F, 1, 1, 1, F, null, null, F, F, null, null, F, null, "e31"],
   ]],
   ["event_musicians", ["id", "event_id", "musician_id", "instrument_id", "includes_vocals", "private_notes"], [
     [1, 1, 2, 1, F, null],

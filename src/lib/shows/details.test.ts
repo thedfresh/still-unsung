@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PublicSegmentDetails } from "@/lib/data/public/show-types";
 import { buildDetailsRows } from "./details";
 import { passagesSung } from "./details-lines";
-import { details, passage, reference, set, song, vocal } from "./test-objects";
+import { details, hunterOut, passage, reference, set, song, vocal } from "./test-objects";
 
 const byId = (...list: PublicSegmentDetails[]) => new Map(list.map((d) => [d.segmentId, d]));
 
@@ -93,5 +93,22 @@ describe("the reading view of an improvised piece", () => {
     );
     expect(piece.notes.map((note) => note.text)).toEqual(["Jo President (person). Mentions.", "Old Song (work). Alludes to."]);
     expect(JSON.stringify(piece)).not.toMatch(/\b(V1|CH)\b/);
+  });
+});
+
+describe("rows Hunter sat out (HSA-400, item 153)", () => {
+  it("greys a song he sat out and gives it the footnote; in a set he sat out, every row is grey and none repeats it", () => {
+    const [played, satOutSet] = buildDetailsRows(
+      [set([song(1, "Kept"), song(2, "Sat Out", { lineup: [hunterOut()] })]), set([song(3, "Set Song"), song(4, "Also Out", { lineup: [hunterOut()] })], { lineup: [hunterOut()] })],
+      new Map(),
+    );
+    expect(played.rows.map((row) => [row.title, row.satOut, row.facts])).toEqual([
+      ["Kept", false, []],
+      ["Sat Out", true, ["Hunter did not perform on this song."]],
+    ]);
+    expect(satOutSet.rows.map((row) => [row.satOut, row.facts])).toEqual([
+      [true, []],
+      [true, []],
+    ]);
   });
 });

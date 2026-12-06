@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicLineupLine } from "@/lib/data/public/show-types";
 import { buildPerformanceNotes, hasPerformanceNotes } from "./performance-notes";
-import { set, song, talk, vocal } from "./test-objects";
+import { hunterOut, set, song, talk, vocal } from "./test-objects";
 
 function line(name: string, over: Partial<PublicLineupLine> = {}): PublicLineupLine {
   return { id: 1, name, personSlug: null, instruments: [], role: "guest", certainty: "CONFIRMED", ...over };
@@ -75,5 +75,15 @@ describe("buildPerformanceNotes", () => {
   it("names a guest of a whole set by the set's label, with the shared fallback", () => {
     const notes = buildPerformanceNotes([set([song(1, "Alpha")], { label: "", lineup: [line("Set Guest")] })], []);
     expect(notes.people[0].playedIn).toEqual(["Set"]);
+  });
+
+  it("lists the songs Hunter sat out inside a set he played, not those of a set he sat out (HSA-400)", () => {
+    const notes = buildPerformanceNotes(
+      [set([song(1, "Kept"), song(2, "Sat Out", { lineup: [hunterOut()] })]), set([song(3, "Set Song", { lineup: [hunterOut()] })], { lineup: [hunterOut()] })],
+      [],
+    );
+    expect(titles(notes.satOut)).toEqual(["Sat Out"]);
+    expect(notes.people).toEqual([]);
+    expect(hasPerformanceNotes(notes)).toBe(true);
   });
 });

@@ -1,4 +1,5 @@
 import type {
+  PublicLineupLine,
   PublicPassage,
   PublicReference,
   PublicSegment,
@@ -194,6 +195,11 @@ export function details(segmentId: number, over: Partial<PublicSegmentDetails> =
 /** A reference from a segment: "mentions" a person unless given. */
 export function reference(name: string, over: Partial<PublicReference> = {}): PublicReference {
   return { id: (nextId += 1), kind: "mentions", ruleKey: null, name, what: "person", showSlug: null, certainty: "CONFIRMED", note: null, ...over };
+}
+
+/** An absent lineup line for Hunter, on a segment or a set: he sat out (items 125, 153). */
+export function hunterOut(): PublicLineupLine {
+  return { id: (nextId += 1), name: "Robert Hunter", personSlug: null, isHunter: true, instruments: [], role: "absent", certainty: "CONFIRMED" };
 }
 
 export function set(segments: PublicSegment[], over: Partial<PublicSet> = {}): PublicSet {
