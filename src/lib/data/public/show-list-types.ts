@@ -56,6 +56,8 @@ export interface PublicShowIndex {
   years: { year: number; count: number }[];
   /** The counted shows under the chosen groups. */
   total: number;
+  /** The counted shows with a year: what the bars in `years` add up to. `total` also counts undated shows. */
+  datedTotal: number;
   chips: BandChip[];
   /** All counted shows, under every group. */
   allBands: number;
