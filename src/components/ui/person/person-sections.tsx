@@ -1,19 +1,50 @@
-import { Facts } from "@/components/ui/record/facts";
+import { Fragment } from "react";
+import { DataTable, type DataColumn } from "@/components/ui/data-table";
+import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
 import { NamedLines } from "@/components/ui/record/named-lines";
 import { ListSection } from "@/components/ui/list/list-section";
 import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
 import { RecordName } from "@/components/ui/list/record-name";
-import { ShowLine } from "@/components/ui/list/show-date";
-import type { PublicPersonPage } from "@/lib/data/public/band-types";
-import { certaintyWords, membershipText, publicDate, showSpanText } from "@/lib/data/wording";
+import { ShowDateLink } from "@/components/ui/list/show-date";
+import { VenueLine } from "@/components/ui/list/venue-line";
+import type { PublicPersonPage, PublicPersonShow } from "@/lib/data/public/band-types";
+import {
+  PERSON_FACT_LABELS,
+  PERSON_SHOW_COLUMNS,
+  appearanceRoleText,
+  bandsText,
+  certaintyWords,
+  instrumentsText,
+  membershipText,
+  personRolesText,
+  showsText,
+} from "@/lib/data/wording";
 
-/** The facts about the person: instruments, and the first and last show. */
-export function PersonFacts({ person }: { person: PublicPersonPage }) {
-  const facts: [string, string][] = [];
-  if (person.instruments.length > 0) facts.push(["Instruments", person.instruments.join(", ")]);
-  if (person.first && person.last) facts.push(["Shows from", showSpanText(publicDate(person.first.date).text, publicDate(person.last.date).text)]);
-  if (facts.length === 0) return null;
-  return <Facts id="about-person" title="About this person" facts={facts} />;
+/**
+ * The key facts of the person page (round 3, HSA-388): shows played, the first and the last
+ * appearance, and the bands. The counts come from the lineup rules of the read; the tiles only show
+ * them. One show is "Only appearance", never first and last. A person with no show has no show tiles.
+ */
+export function PersonTiles({ person }: { person: PublicPersonPage }) {
+  const tiles: FactTile[] = [];
+  if (person.totalShows > 0 && person.first && person.last) {
+    tiles.push({ label: PERSON_FACT_LABELS.shows, value: showsText(person.totalShows), note: personRolesText(person.asMember, person.asGuest) });
+    if (person.totalShows === 1) tiles.push({ label: PERSON_FACT_LABELS.only, value: <ShowDateLink show={person.first} /> });
+    else tiles.push({ label: PERSON_FACT_LABELS.first, value: <ShowDateLink show={person.first} /> }, { label: PERSON_FACT_LABELS.last, value: <ShowDateLink show={person.last} /> });
+  }
+  if (person.bandCount > 0) tiles.push({ label: PERSON_FACT_LABELS.bands, value: bandsText(person.bandCount) });
+  return <FactTiles tiles={tiles} />;
+}
+
+/** The person's instruments as plain words, under the name. Nothing when none is recorded. */
+export function PersonInstruments({ person }: { person: PublicPersonPage }) {
+  const words = instrumentsText(person.instruments);
+  if (!words) return null;
+  return (
+    <p className="text-body">
+      <span className="font-semibold text-ink">{PERSON_SHOW_COLUMNS.instruments}:</span> {words}
+    </p>
+  );
 }
 
 /** The bands the person was in, with the dates, the instruments and whether they sing. */
@@ -31,25 +62,53 @@ export function PersonBands({ person }: { person: PublicPersonPage }) {
   );
 }
 
-/** Every counted show the person played at, with the part they had (member or guest), in date order. */
+const SHOW_COLUMNS: DataColumn[] = [
+  { key: "date", label: PERSON_SHOW_COLUMNS.date, className: "whitespace-nowrap" },
+  { key: "band", label: PERSON_SHOW_COLUMNS.band },
+  { key: "venue", label: PERSON_SHOW_COLUMNS.venue },
+  { key: "role", label: PERSON_SHOW_COLUMNS.role },
+  { key: "instruments", label: PERSON_SHOW_COLUMNS.instruments },
+  { key: "sang", label: PERSON_SHOW_COLUMNS.sang },
+];
+
+/** The songs sung at one show, each a link to its song page, joined by commas. Empty when none. */
+function SangCell({ row }: { row: PublicPersonShow }) {
+  return row.sang.map((song, i) => (
+    <Fragment key={song.workId}>
+      {i > 0 && ", "}
+      <RecordName kind="Work" name={song.title} slug={song.slug} small />
+    </Fragment>
+  ));
+}
+
+/** One appearance as the cells of a table row. */
+function showCells(row: PublicPersonShow) {
+  return {
+    date: <ShowDateLink show={row.show} />,
+    band: row.band ? <RecordName kind="Band" name={row.band.name} slug={row.band.slug} small /> : "",
+    venue: <VenueLine line={row.show.placeLine} certainty={row.show.placeCertainty} />,
+    role: appearanceRoleText(row.role, row.certainty),
+    instruments: instrumentsText(row.instruments),
+    sang: row.sang.length > 0 ? <SangCell row={row} /> : "",
+  };
+}
+
+/**
+ * Every counted show the person played at (round 3, HSA-388), in date order, in a full-width
+ * table: the date, the band, the venue line with its town, member or guest, the instruments and
+ * the songs sung there. Under 640 px each row is a block (`DataTable`). All rows come from the
+ * page's one read: no query per row.
+ */
 export function PersonShows({ person }: { person: PublicPersonPage }) {
   return (
     <ListSection
       id="shows-section"
-      title="Shows"
+      title="Appearances"
       record={{ kind: "Person", slug: person.slug }}
       total={person.totalShows}
       empty="The archive records no show with this person yet."
-      intro={`${person.totalShows} ${person.totalShows === 1 ? "show" : "shows"}: ${person.asMember} as a member of a band, ${person.asGuest} as a guest. They come from the band lineups and from the lineup of each show. ${UNCOUNTED_SHOWS}`}
-      rows={person.shows.rows.map((row) => (
-        <ShowLine
-          key={row.show.id}
-          show={row.show}
-          details={[row.role === "guest" ? "guest" : "member", row.band?.name ?? "", row.instruments.join(", "), row.sings ? "sang" : "", certaintyWords(row.certainty)]
-            .filter(Boolean)
-            .join(" · ")}
-        />
-      ))}
+      intro={`One line per show. They come from the band lineups and from the lineup of each show. ${UNCOUNTED_SHOWS}`}
+      table={<DataTable caption="Appearances" columns={SHOW_COLUMNS} rows={person.shows.rows.map((row) => ({ key: String(row.show.id), cells: showCells(row) }))} />}
       page={person.shows.page}
       pages={person.shows.pages}
       label="Pages of shows"

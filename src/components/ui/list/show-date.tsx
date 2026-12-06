@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { SMALL_LINK } from "@/components/ui/styles";
-import { publicDate } from "@/lib/data/wording";
+import { SMALL_LINK, TITLE_LINK } from "@/components/ui/styles";
+import { isoDateText, publicDate } from "@/lib/data/wording";
 import type { ReactNode } from "react";
 import type { PlaceLinePart } from "@/lib/data/labels";
 import type { PublicCertainty } from "@/lib/data/public/show-types";
@@ -20,6 +20,26 @@ export function ShowDate({ show }: { show: ShowDateFacts }) {
     </Link>
   ) : (
     label
+  );
+}
+
+/** A show's date: the quotable `YYYY-MM-DD` form, else the date in words. */
+export const showDateText = (show: ShowDateFacts) => isoDateText(show.date) ?? publicDate(show.date).text;
+
+/**
+ * A show's date in a table or a fact tile (round 3): the ISO form as a plain title link to the
+ * show, at one song when `segmentId` is given. Plain text when the show has no page.
+ */
+export function ShowDateLink({ show, segmentId }: { show: ShowDateFacts; segmentId?: number }) {
+  const href = publicHref("Show", show.slug);
+  const iso = publicDate(show.date).iso;
+  const label = iso ? <time dateTime={iso}>{showDateText(show)}</time> : showDateText(show);
+  if (!href) return label;
+  return (
+    <Link href={segmentId ? `${href}#segment-${segmentId}` : href} className={`${TITLE_LINK} inline-flex min-h-6 items-center`}>
+      {label}
+      {segmentId !== undefined && <span className="sr-only">, open the show at this song</span>}
+    </Link>
   );
 }
 

@@ -124,6 +124,8 @@ export interface PublicPersonShow {
   instruments: string[];
   sings: boolean;
   certainty: PublicCertainty;
+  /** The songs the person sang at this show (the membership module's "sang at"), by title. */
+  sang: { workId: number; title: string; slug: string | null }[];
 }
 
 /** A work the person sang, with the number of shows and the parts sung. */
@@ -153,6 +155,8 @@ export interface PublicPersonPage extends PublicRecordTail {
   totalShows: number;
   asMember: number;
   asGuest: number;
+  /** The number of public bands the person was a member of (the bands list, each band once). */
+  bandCount: number;
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
   shows: { rows: PublicPersonShow[]; page: number; pages: number };

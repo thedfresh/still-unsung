@@ -29,7 +29,7 @@ import { loadPublicNotes } from "./show-queries";
 import type { PublicCertainty } from "./show-types";
 import { buildLinks } from "./work";
 import { loadWorkLinks } from "./work-queries";
-import { sangAt, type SangAtRow } from "@/lib/data/membership";
+import { sangAt, songsSungByShow, type SangAtRow } from "@/lib/data/membership";
 import { showIndex } from "@/lib/data/order";
 import { isShown } from "@/lib/data/visibility";
 import { billLinesFor } from "@/lib/data/bills";
@@ -50,7 +50,7 @@ export function uniqueInOrder(values: string[]): string[] {
 
 /** What a person sang (the counting module's `sangAt`): most shows first, then by title. */
 function buildSang(rows: SangAtRow[]): PublicSungWork[] {
-  return rows.map((row) => ({ ...row })).sort((a, b) => b.shows - a.shows || compareNames(a.title, b.title));
+  return rows.map(({ workId, title, slug, shows, roles }) => ({ workId, title, slug, shows, roles })).sort((a, b) => b.shows - a.shows || compareNames(a.title, b.title));
 }
 
 function buildCredits(rows: PersonCreditRow[]): PublicPersonCredit[] {
@@ -66,7 +66,7 @@ function buildCredits(rows: PersonCreditRow[]): PublicPersonCredit[] {
 /**
  * Everything a person page needs, by slug. Null when no public person has the slug. The shows come
  * from the lineup rules (`appearancesOf`): a member of a band on the show's date, or a guest; one
- * page of them, in date order. A fixed number of queries (twelve at most), whatever the number of
+ * page of them, in date order. A fixed number of queries (13 on a person who is not Hunter), whatever the number of
  * shows. The email is never selected.
  */
 async function readPublicPersonPage(slug: string, page: number, db: PrismaClient): Promise<PublicPersonPage | null> {
@@ -97,10 +97,13 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
   for (const id of billLines.sharedShowIds) wanted.add(id);
   const labelRows = await loadBandShowLabels(db, [...wanted]);
   const labels = await showLabelsFor(db, labelRows);
+  // The songs on each row come from the "sang at" read above: no query per row.
+  const sungAt = songsSungByShow(sungRows);
   const rowFor = (row: Appearance): PublicPersonShow[] => {
     const show = labels.get(row.showId);
     if (!show) return [];
-    return [{ show, role: row.role, band: bandLink(bands.get(row.bandId ?? -1)), instruments: row.instruments, sings: row.sings, certainty: row.certainty as PublicCertainty }];
+    const band = bandLink(bands.get(row.bandId ?? -1));
+    return [{ show, role: row.role, band, instruments: row.instruments, sings: row.sings, certainty: row.certainty as PublicCertainty, sang: sungAt.get(row.showId) ?? [] }];
   };
   const memberOf: PublicPersonBand[] = entries.flatMap((entry) => {
     const band = bandLink(bands.get(entry.bandId ?? -1));
@@ -122,6 +125,7 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
     totalShows: appearances.length,
     asMember: appearances.filter((row) => row.role === "member").length,
     asGuest: appearances.filter((row) => row.role === "guest").length,
+    bandCount: new Set(memberOf.map((entry) => entry.band.id)).size,
     first: labels.get(appearances[0]?.showId ?? -1) ?? null,
     last: labels.get(appearances.at(-1)?.showId ?? -1) ?? null,
     shows: { rows: shown.flatMap(rowFor), page: current, pages },

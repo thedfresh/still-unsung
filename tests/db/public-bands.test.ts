@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { getPublicBandPage } from "@/lib/data/public/band";
 import { getPublicPersonPage } from "@/lib/data/public/person";
 import { getPrisma } from "@/lib/db";
+import { queryCounter } from "../support/query-counter";
 import { resetDatabase } from "../support/reset-database";
 import { seedPublicBands, type PublicBandFixture } from "../support/public-band-seed";
 
@@ -67,5 +68,41 @@ describe("the person pages: the lineup rules (item 84)", () => {
     expect(jane.asGuest).toBe(0);
     expect(jane.shows.rows[0]).toMatchObject({ role: "member", sings: true, instruments: [`guitar ${fixture.tag}`] });
     expect(jane.shows.rows[0]?.band?.name).toBe(fixture.names.bandA);
+  });
+
+  it("puts a guest's instruments and the one song the guest sang on that show's row, and a member's song on the member's row", async () => {
+    // Gus, a possible guest on flute at 1978-05, sang one of its three songs and played on the other two.
+    const gus = await personPage(fixture.slugs.gus);
+    expect(gus.shows.rows).toHaveLength(1);
+    expect(gus.shows.rows[0]).toMatchObject({
+      show: { slug: fixture.showSlugs.guest },
+      role: "guest",
+      band: null,
+      certainty: "POSSIBLE",
+      instruments: [`flute ${fixture.tag}`],
+      sang: [{ title: fixture.names.duet }],
+    });
+    expect(gus).toMatchObject({ totalShows: 1, asGuest: 1, asMember: 0, bandCount: 0 });
+    // Jane sang at the first show only; her row at Gus's show lists no song of his.
+    const jane = await personPage(fixture.slugs.jane);
+    expect(jane.shows.rows.map((row) => row.sang.map((song) => song.title))).toEqual([[fixture.names.song], []]);
+    expect(jane.bandCount).toBe(1);
+  });
+
+  it("reads the person page in a fixed number of queries, whatever the number of rows", async () => {
+    const counter = queryCounter();
+    try {
+      const counts: number[] = [];
+      for (const slug of [fixture.slugs.gus, fixture.slugs.jane]) {
+        counter.reset();
+        expect(await getPublicPersonPage(slug, 1, counter.client)).not.toBeNull();
+        counts.push(counter.count());
+      }
+      // One show and two shows: the same reads. The songs on each row add no query.
+      expect(counts[0]).toBe(counts[1]);
+      expect(counts[0]).toBeLessThanOrEqual(13);
+    } finally {
+      await counter.client.$disconnect();
+    }
   });
 });

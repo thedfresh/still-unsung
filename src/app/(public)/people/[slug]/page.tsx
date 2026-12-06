@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { PersonBands, PersonCredits, PersonFacts, PersonSang, PersonShows } from "@/components/ui/person/person-sections";
+import { PersonBands, PersonCredits, PersonInstruments, PersonSang, PersonShows, PersonTiles } from "@/components/ui/person/person-sections";
 import { RecordNotes } from "@/components/ui/record-notes";
 import { BillSection } from "@/components/ui/record/bill-section";
 import { RecordPage, SideBySide, recordMetadata, recordRoute } from "@/components/ui/record/record-page";
@@ -23,7 +23,8 @@ export async function generateMetadata(props: Props) {
 /**
  * The person page (A5.4, HSA-254). `src/proxy.ts` gives an unknown or private slug a real 404
  * before the page renders. A person has no band theme of their own, so the page uses Robert
- * Hunter's. The page text (item 144) shows at the top. The email is never read.
+ * Hunter's. The page text (item 144) shows at the top. The email is never read. Round 3 (HSA-388):
+ * the instruments under the name, the fact tiles, then the appearances table and the public notes.
  */
 async function PersonPage(props: Props) {
   const person = await readPerson(props);
@@ -47,16 +48,17 @@ async function PersonPage(props: Props) {
       jsonLd={(url) => personJsonLd(person, url)}
       theme={bandThemeClass({ slug: "robert-hunter" })}
       about="the person"
+      header={<PersonInstruments person={person} />}
+      facts={<PersonTiles person={person} />}
     >
+      <PersonShows person={person} />
+      <RecordNotes notes={person.notes} id="person-notes" />
       <SideBySide>
-        <PersonFacts person={person} />
         <PersonBands person={person} />
+        <PersonSang person={person} />
       </SideBySide>
-      <PersonSang person={person} />
       <PersonCredits person={person} />
       <BillSection bill={person.bill} id="person-bill" />
-      <RecordNotes notes={person.notes} id="person-notes" />
-      <PersonShows person={person} />
     </RecordPage>
   );
 }
