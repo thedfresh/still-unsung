@@ -165,6 +165,8 @@ export const removeExternalId = (panel: DraftPanel, key: string, removed = true)
  * The changes of the record's outside IDs, one for each row that differs: the edits come from the
  * shared builder of every record editor (`externalIdEdits`). `systems` words a system's ID.
  */
+const sameId = (row: ExternalIdRow): string => `${row.linkSystemId}:${row.value.trim()}`;
+
 function externalIdChanges(entityId: number, base: ExternalIdRow[], work: ExternalIdRow[], where: string, systems: Choice[]): Change[] {
   const baseOf = new Map(base.map((row) => [row.key, row]));
   const system = (id: number) => systems.find((s) => s.id === id)?.label ?? `System ${id}`;
@@ -172,12 +174,16 @@ function externalIdChanges(entityId: number, base: ExternalIdRow[], work: Extern
     ["System", row ? system(row.linkSystemId) : null],
     ["Value", row ? orNull(row.value) : null],
   ];
+  // The database keeps one outside ID for a system and value of a record: a repeat anywhere in the draft is an error.
+  const seen = new Map<string, number>();
+  for (const row of work) if (!row.removed) seen.set(sameId(row), (seen.get(sameId(row)) ?? 0) + 1);
   const out: Change[] = [];
   work.forEach((row, at) => {
     const old = baseOf.get(row.key);
     if ((row.id !== null && !old) || (row.id === null && row.removed)) return;
     const problems: string[] = [];
     const edits = externalIdEdits(entityId, old ? [old] : [], [row], problems);
+    if (edits.length > 0 && !row.removed && seen.get(sameId(row))! > 1) problems.push(`Outside ID ${at + 1} on ${where} repeats another: the same system and value.`);
     const kind = row.id === null ? "new" : row.removed ? "removed" : "changed";
     if (kind === "changed" && edits.length === 0 && problems.length === 0) return;
     const [was, now] = [rows(old), rows(row.removed ? undefined : row)];

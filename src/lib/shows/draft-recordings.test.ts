@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { recordingInUseWords } from "@/lib/data/wording/evidence";
 import { addExternalId, patchExternalId, removeExternalId } from "@/lib/records/record-panel";
-import { draftOfData, type DraftDoc } from "./draft";
+import { draftOfData, staleSince, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { withPanel } from "./draft-panels";
 import { rebaseAfterSave } from "./draft-rebase";
@@ -135,6 +135,23 @@ describe("the outside IDs of a record in the show editor", () => {
     // A blank value cannot save.
     const blank = withPanel(base, "show", (p, newKey) => addExternalId(p, newKey("external"), 1));
     expect(build(base, blank)[0].error).toBe("Enter the value of each outside ID.");
+  });
+
+  it("refuses a repeat of a system and value anywhere in the record's rows, takes a removal back, and counts them as stale", () => {
+    const base = draftOfData(show());
+    // A new row that repeats the stored one: the error is on the new row only.
+    let work = withPanel(base, "show", (p, newKey) => addExternalId(p, newKey("external"), 1));
+    work = withPanel(work, "show", (p) => patchExternalId(p, "external-new1", { value: " inv-1980 " }));
+    expect(build(base, work).map((c) => [c.key, c.error])).toEqual([["external-new1", "Outside ID 2 on the show repeats another: the same system and value."]]);
+    // Another system, or the repeat removed, is fine.
+    expect(build(base, withPanel(work, "show", (p) => patchExternalId(p, "external-new1", { linkSystemId: 2 })))[0].error).toBeUndefined();
+    // A removed stored row comes back with Keep: no change is left.
+    const removed = withPanel(base, "show", (p) => removeExternalId(p, "external-90"));
+    expect(removed.panels.show.externalIds![0].removed).toBe(true);
+    expect(build(base, withPanel(removed, "show", (p) => removeExternalId(p, "external-90", false)))).toEqual([]);
+    // A saved change of an outside ID makes a kept draft stale.
+    const later = draftOfData(show({ panels: { show: panel(1, { externalIds: [{ key: "external-90", id: 90, rev: 4, linkSystemId: 1, value: "inv-1980", removed: false }] }), "rec-80": panel(80), "rec-81": panel(81) } }));
+    expect(staleSince(base, later)).toMatchObject({ externalIds: 1 });
   });
 
   it("a recording that is deleted takes its outside IDs, and its panel makes no change of its own", () => {

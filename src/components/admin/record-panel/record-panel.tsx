@@ -53,6 +53,7 @@ function PanelExternalIds({ panel, name, update, linkSystems }: { panel: DraftPa
         onAdd={() => update((p, newKey) => addExternalId(p, newKey("external"), linkSystems[0].id))}
         onPatch={(key, patch) => update((p) => patchExternalId(p, key, patch))}
         onRemove={(key) => update((p) => removeExternalId(p, key))}
+        onKeep={(key) => update((p) => removeExternalId(p, key, false))}
       />
     </div>
   );

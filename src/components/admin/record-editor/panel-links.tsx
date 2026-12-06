@@ -65,26 +65,43 @@ export interface ExternalIdListProps {
   onAdd: () => void;
   onPatch: (key: string, patch: Partial<Pick<ExternalIdRow, "linkSystemId" | "value">>) => void;
   onRemove: (key: string) => void;
+  /** Take back the removal of a stored row. */
+  onKeep: (key: string) => void;
 }
 
 /**
  * The outside IDs of a record: each row's system and value, both editable, and its Remove (a
- * stored row is marked for deletion, a new row leaves the list); then "Add an outside ID". Every
- * record editor uses it, and the show editor's record panel (HSA-360).
+ * stored row is marked for deletion, with Keep to take it back; a new row leaves the list); then
+ * "Add an outside ID". A row's number is its place in the whole list, so the form and the review
+ * of a draft number the rows the same way. Every record editor uses it, and the show editor's
+ * record panel (HSA-360).
  */
-export function ExternalIdList({ rows, systems, of = "", onAdd, onPatch, onRemove }: ExternalIdListProps) {
-  const shown = rows.filter((row) => !row.removed);
+export function ExternalIdList({ rows, systems, of = "", onAdd, onPatch, onRemove, onKeep }: ExternalIdListProps) {
   return (
     <>
-      {shown.length === 0 ? <p>No outside IDs.</p> : null}
+      {rows.length === 0 ? <p>No outside IDs.</p> : null}
       <ul className="flex flex-col gap-3">
-        {shown.map((row, index) => (
+        {rows.map((row, index) => (
           <li key={row.key} className={CARD}>
-            <SelectField label={`System of outside ID ${index + 1}${of}`} value={String(row.linkSystemId)} onChange={(v) => onPatch(row.key, { linkSystemId: Number(v) })} options={choiceOptions(systems)} />
-            <TextField label={`Value of outside ID ${index + 1}${of}`} value={row.value} onChange={(value) => onPatch(row.key, { value })} />
-            <button type="button" className={`${REMOVE_BUTTON_CLASS} self-start`} aria-label={`Remove outside ID ${index + 1}${of}`} title={`Remove outside ID ${index + 1}${of}`} onClick={() => onRemove(row.key)}>
-              ×
-            </button>
+            {row.removed ? (
+              <>
+                <span className="line-through">
+                  Outside ID {index + 1}
+                  {of}: {row.value}
+                </span>
+                <button type="button" className="self-start underline" aria-label={`Keep outside ID ${index + 1}${of}`} onClick={() => onKeep(row.key)}>
+                  Keep
+                </button>
+              </>
+            ) : (
+              <>
+                <SelectField label={`System of outside ID ${index + 1}${of}`} value={String(row.linkSystemId)} onChange={(v) => onPatch(row.key, { linkSystemId: Number(v) })} options={choiceOptions(systems)} />
+                <TextField label={`Value of outside ID ${index + 1}${of}`} value={row.value} onChange={(value) => onPatch(row.key, { value })} />
+                <button type="button" className={`${REMOVE_BUTTON_CLASS} self-start`} aria-label={`Remove outside ID ${index + 1}${of}`} title={`Remove outside ID ${index + 1}${of}`} onClick={() => onRemove(row.key)}>
+                  ×
+                </button>
+              </>
+            )}
           </li>
         ))}
       </ul>
@@ -129,6 +146,7 @@ export function LinksSection<D extends PanelDraft>(props: PanelProps<D>) {
         onAdd={() => update((d) => ({ ...d, externalIds: [...d.externalIds, { ...fresh("externalIds"), linkSystemId: data.linkSystems[0]?.id ?? 0, value: "" }] }))}
         onPatch={(key, patch) => update((d) => ({ ...d, externalIds: patchRow<ExternalIdRow>(d.externalIds, key, patch) }))}
         onRemove={(key) => update((d) => ({ ...d, externalIds: dropRow(d.externalIds, key) }))}
+        onKeep={(key) => update((d) => ({ ...d, externalIds: dropRow(d.externalIds, key, false) }))}
       />
       <h3 className="text-lg font-semibold">References</h3>
       {refs.length === 0 ? <p>No references.</p> : null}

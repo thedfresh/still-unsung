@@ -2,7 +2,7 @@ import type { Change, ChangeKind } from "@/lib/changes/draft-change";
 import { draftOfSegment, draftOfShow, type Edit, type SegmentDraft, type ShowDraft } from "./edit-edits";
 import { allLineup, draftOfLineup, type DraftLineupEntry } from "./draft-lineup";
 import { allVocals, draftOfVocals, type DraftVocal } from "./draft-vocals";
-import { allPanelCitations, allPanelMentions, allPanelNotes, panelsOfData } from "./draft-panels";
+import { allPanelCitations, allPanelExternalIds, allPanelMentions, allPanelNotes, panelsOfData } from "./draft-panels";
 import { draftOfRecordings, type DraftRecording } from "./draft-recordings";
 import type { DraftPanel } from "@/lib/records/record-panel";
 import type { PanelFields } from "@/lib/records/edit-types";
@@ -186,6 +186,7 @@ export interface Staleness {
   mentions: number;
   citations: number;
   recordings: number;
+  externalIds: number;
 }
 
 function differing<T>(was: T[], now: T[], keyOf: (x: T) => string, revOf: (x: T) => number): number {
@@ -211,8 +212,9 @@ export function staleSince(base: DraftDoc, current: DraftDoc): Staleness | null 
     mentions: differing(allPanelMentions(base), allPanelMentions(current), (m) => m.key, (m) => m.rev),
     citations: differing(allPanelCitations(base), allPanelCitations(current), (c) => c.key, (c) => c.rev),
     recordings: differing(base.recordings ?? [], current.recordings ?? [], (r) => r.key, (r) => r.rev),
+    externalIds: differing(allPanelExternalIds(base), allPanelExternalIds(current), (e) => e.key, (e) => e.rev),
   };
-  return found.show || found.bill || found.sets || found.segments || found.lineup || found.vocals || found.notes || found.mentions || found.citations || found.recordings ? found : null;
+  return found.show || found.bill || found.sets || found.segments || found.lineup || found.vocals || found.notes || found.mentions || found.citations || found.recordings || found.externalIds ? found : null;
 }
 
 /** The words for a staleness: "2 segments and the show changed since this draft began". */
@@ -228,6 +230,7 @@ export function describeStaleness(s: Staleness): string {
     ...(s.mentions ? [count(s.mentions, "mention", "mentions")] : []),
     ...(s.citations ? [count(s.citations, "citation", "citations")] : []),
     ...(s.recordings ? [count(s.recordings, "recording", "recordings")] : []),
+    ...(s.externalIds ? [count(s.externalIds, "outside ID", "outside IDs")] : []),
     ...(s.show ? ["the show"] : []),
   ];
   const text = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
