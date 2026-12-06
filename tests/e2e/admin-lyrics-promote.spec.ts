@@ -148,7 +148,9 @@ test.describe("a version made from variants on the lyric page", () => {
     await page.getByRole("button", { name: "Later words", exact: true }).click();
     await expect(page.getByRole("heading", { level: 2, name: "Later words", exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "History" }).click();
-    await page.getByRole("button", { name: /^Undo change \d+$/ }).first().click();
+    const undo = page.getByRole("button", { name: /^Undo change \d+$/ });
+    await expect(undo).toHaveCount(1);
+    await undo.click();
     await expect(page).toHaveURL(/\/admin\/changes\/\d+\/undo$/);
     await page.getByRole("button", { name: "Confirm undo" }).click();
     await expect.poll(async () => (await versionsOf(seeded.workId)).map((v) => v.name)).toEqual(["Book text"]);
