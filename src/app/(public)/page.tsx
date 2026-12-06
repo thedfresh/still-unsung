@@ -1,7 +1,8 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { HomeHero } from "@/components/ui/home/home-hero";
-import { BandTiles, HomeCards, HomeSection, MoreLink, SectionLinks, YearLinks } from "@/components/ui/home/home-sections";
+import { BandTiles, HomeCards, HomeSection, MoreLink, SectionLinks } from "@/components/ui/home/home-sections";
+import { YearBars } from "@/components/ui/home/year-bars";
 import { NewsletterForm } from "@/components/ui/newsletter-form";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicHome } from "@/lib/data/public/home";
@@ -38,8 +39,8 @@ async function HomeBody() {
         <BandTiles chips={index.chips} />
       </HomeSection>
       {index.years.length > 0 && (
-        <HomeSection id="browse-year" title="Browse by year" sub="Each year with its number of shows. The counts are provisional.">
-          <YearLinks years={index.years} />
+        <HomeSection id="browse-year" title="Browse by year">
+          <YearBars years={index.years} total={index.total} />
         </HomeSection>
       )}
     </>

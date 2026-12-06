@@ -3,7 +3,7 @@ import { expect, test } from "../support/e2e";
 import { checkPage } from "../support/public-page";
 import { seedShowList } from "../support/public-show-list-seed";
 
-// The homepage (HSA-387). Each test runs at phone, tablet and desktop widths (the projects in
+// The homepage (HSA-387; the hero and the year bars, HSA-390). Each test runs at phone, tablet and desktop widths (the projects in
 // playwright.config.ts); `checkPage` adds 1440 px and 390 px. Other tests write shows too, so a
 // test reads only its own invented names. No browser test creates a show through a saved change,
 // so Recently added has no show here.
@@ -31,6 +31,41 @@ test.describe("the homepage", () => {
     await expect(years.locator("[aria-current]")).toHaveCount(0);
     const sections = page.getByRole("region", { name: "Browse by section" });
     for (const name of ["Songs", "People", "Places"]) await expect(sections.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
+  });
+
+  test("at 1440 px the hero's text column and photo are about as high as each other; on a phone the photo follows the text", async ({ page }) => {
+    // Not on today's date: On this day shows at most 10 cards, and the first test needs its own among them.
+    await seedShowList();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    const hero = page.getByRole("region", { name: "Welcome" });
+    await expect(hero.getByRole("link", { name: "get in touch" })).toHaveAttribute("href", "/contact");
+    await expect(hero.getByRole("button", { name: "Search" })).toBeVisible();
+    await expect(hero.getByRole("link", { name: "Comfort" })).toHaveAttribute("href", "/search?q=Comfort");
+    const text = (await hero.locator("[data-hero-text]").boundingBox())!;
+    const photo = (await hero.getByRole("figure").getByRole("img").boundingBox())!;
+    expect(Math.abs(text.height - photo.height) / Math.max(text.height, photo.height)).toBeLessThanOrEqual(0.15);
+    expect(photo.x).toBeGreaterThan(text.x + text.width);
+
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto("/");
+    const phoneText = (await hero.locator("[data-hero-text]").boundingBox())!;
+    const phonePhoto = (await hero.getByRole("figure").getByRole("img").boundingBox())!;
+    expect(phonePhoto.y).toBeGreaterThanOrEqual(phoneText.y + phoneText.height);
+    expect(phonePhoto.height).toBeGreaterThan(200);
+  });
+
+  test("Browse by year draws a bar per year; each year is a link named with its count", async ({ page }) => {
+    const fixture = await seedShowList();
+    await page.goto("/");
+    const section = page.getByRole("region", { name: "Browse by year" });
+    const years = section.getByRole("navigation", { name: "Years with shows" });
+    const link = years.getByRole("link", { name: new RegExp(`^${fixture.year}, \\d+ shows?$`) });
+    await expect(link).toHaveAttribute("href", `/shows/${fixture.year}`);
+    // The bar is hidden from screen readers and has a height.
+    const bar = link.locator('[aria-hidden="true"] > span');
+    expect((await bar.boundingBox())!.height).toBeGreaterThan(0);
+    await expect(section.getByText(/^\d+ shows? in \d+ years?; each bar is the number of shows that year\. The counts are provisional\.$/)).toBeVisible();
   });
 
   test("axe passes and nothing scrolls sideways at both widths", async ({ page }) => {
