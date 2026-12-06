@@ -4,6 +4,7 @@
  * name, no private note.
  */
 import type { PublicCertainty, PublicDateParts, PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
+import type { PublicShowCard } from "./card-types";
 import type { PublicOuterLink, PublicShowLabel } from "./work-types";
 
 /** A band named in a line, with its counted shows. */
@@ -73,10 +74,13 @@ export interface PublicBandPage extends PublicRecordTail {
   name: string;
   isHunterBand: boolean;
   members: PublicBandMember[];
+  /** The people who were ever a member: one person with two memberships counts once. */
+  memberCount: number;
   totalShows: number;
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
-  shows: { rows: { show: PublicShowLabel; billedAs: string | null }[]; page: number; pages: number };
+  /** One page of shows as show cards (`getShowCards`, as the year list), in show order. */
+  shows: { rows: PublicShowCard[]; page: number; pages: number };
   worksWrittenFor: PublicBandWork[];
   bill: PublicBill;
 }

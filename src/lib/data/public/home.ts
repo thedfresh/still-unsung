@@ -2,8 +2,10 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { addedShowIds } from "@/lib/data/changes/added";
 import { PLAIN_SHOW_LIST, monthDayText, type MonthDay } from "@/lib/shows/show-list";
-import { getShowCards, listPublicShowIndex, listPublicShows } from "./show-list";
-import type { PublicShowCard, PublicShowIndex } from "./show-list-types";
+import { getShowCards } from "./cards";
+import { listPublicShowIndex, listPublicShows } from "./show-list";
+import type { PublicShowCard } from "./card-types";
+import type { PublicShowIndex } from "./show-list-types";
 
 /** At most this many shows on today's date show on the homepage; the rest are one link away. */
 export const TODAY_LIMIT = 10;

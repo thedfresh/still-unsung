@@ -1,18 +1,23 @@
 import type { PublicBandMember, PublicBandPage } from "@/lib/data/public/band-types";
-import { certaintyWords, membershipText, publicDate, showSpanText } from "@/lib/data/wording";
+import { RECORD_FACT_LABELS, certaintyWords, membershipText, showsText, yearSpanText } from "@/lib/data/wording";
 import { ListSection } from "@/components/ui/list/list-section";
 import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
 import { RecordName } from "@/components/ui/list/record-name";
-import { ShowLine } from "@/components/ui/list/show-date";
-import { Facts } from "@/components/ui/record/facts";
+import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
 import { NamedLines } from "@/components/ui/record/named-lines";
+import { ShowsByYear } from "@/components/ui/cards/shows-by-year";
 import { HEADING } from "@/components/ui/styles";
 
-/** The facts about the band: its kind, the members and the first and last show. */
-export function BandFacts({ band }: { band: PublicBandPage }) {
-  const facts: [string, string][] = [["Kind", band.isHunterBand ? "One of Hunter's own bands" : "A band he sat in with"]];
-  if (band.first && band.last) facts.push(["Shows from", showSpanText(publicDate(band.first.date).text, publicDate(band.last.date).text)]);
-  return <Facts id="about-band" title="About the band" facts={facts} />;
+/**
+ * The band's stat tiles (P13): the counted shows (counting module), the years active from the first
+ * and last show, and the people in its lineup.
+ */
+export function BandTiles({ band }: { band: PublicBandPage }) {
+  const tiles: FactTile[] = [{ label: RECORD_FACT_LABELS.shows, value: showsText(band.totalShows) }];
+  const years = yearSpanText(band.first?.date.dateYear ?? null, band.last?.date.dateYear ?? null);
+  if (years) tiles.push({ label: RECORD_FACT_LABELS.yearsActive, value: years });
+  if (band.memberCount > 0) tiles.push({ label: RECORD_FACT_LABELS.members, value: String(band.memberCount) });
+  return <FactTiles tiles={tiles} />;
 }
 
 /** The members with their dates, instruments and whether they sing. */
@@ -53,7 +58,10 @@ export function BandWorks({ band }: { band: PublicBandPage }) {
   );
 }
 
-/** Every counted show of the band, one line each, in date order. */
+/**
+ * Every counted show of the band, in date order, grouped by year (P13): the year list's cards
+ * (`TimelineCard`), each year heading a link to that year's page.
+ */
 export function BandShows({ band }: { band: PublicBandPage }) {
   return (
     <ListSection
@@ -62,10 +70,8 @@ export function BandShows({ band }: { band: PublicBandPage }) {
       record={{ kind: "Band", slug: band.slug }}
       total={band.totalShows}
       empty="The archive records no show by this band yet."
-      intro={`${band.totalShows} ${band.totalShows === 1 ? "show" : "shows"} by ${band.name}. ${UNCOUNTED_SHOWS}`}
-      rows={band.shows.rows.map(({ show, billedAs }) => (
-        <ShowLine key={show.id} show={show} extra={billedAs && <span className="text-small italic text-body">billed as {billedAs}</span>} />
-      ))}
+      intro={`${showsText(band.totalShows)} by ${band.name}. ${UNCOUNTED_SHOWS}`}
+      table={<ShowsByYear cards={band.shows.rows} />}
       page={band.shows.page}
       pages={band.shows.pages}
       label="Pages of shows"

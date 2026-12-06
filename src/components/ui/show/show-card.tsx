@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
-import type { PublicShowCard } from "@/lib/data/public/show-list-types";
+import type { PublicShowCard } from "@/lib/data/public/card-types";
 import { publicHref } from "@/lib/record-links";
 import type { CompactSet } from "@/lib/data/setlist/compact";
 import { countWords, placeLineText, publicDate } from "@/lib/data/wording";
