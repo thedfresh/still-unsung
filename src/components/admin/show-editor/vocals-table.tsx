@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
-import { COMPACT_INPUT_CLASS, REMOVE_BUTTON_CLASS, TABLE_CLASS, TABLE_WRAP_CLASS, TD_CLASS, TEXT_BUTTON_CLASS, TH_CLASS } from "@/components/admin/ui/styles";
+import { IconAction } from "@/components/admin/ui/icon-action";
+import { COMPACT_INPUT_CLASS, TABLE_CLASS, TABLE_WRAP_CLASS, TD_CLASS, TEXT_BUTTON_CLASS, TH_CLASS } from "@/components/admin/ui/styles";
 import type { DraftSegment } from "@/lib/shows/draft";
 import { vocalWords } from "@/lib/shows/draft-panels";
 import { addSinger, clashesAsSaved, hasLead, removeVocal, setVocalDelivery, setVocalRole, setVocalScope, singerName, VOCAL_ROLES, type DraftVocal, type VocalScope } from "@/lib/shows/draft-vocals";
@@ -144,9 +145,7 @@ function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSeg
           <td className={TD_CLASS}>
             <div className="flex flex-wrap items-center gap-1">
               <VocalMarks vocal={vocal} where={name} line={line} />
-              <button type="button" disabled={pending} className={REMOVE_BUTTON_CLASS} aria-label={`Remove ${on} from the vocals`} title={`Remove ${on} from the vocals`} onClick={() => update((d) => removeVocal(d, segment.key, vocal.key))}>
-                <span aria-hidden="true">×</span>
-              </button>
+              <IconAction icon="remove" words={`Remove ${on} from the vocals`} disabled={pending} onClick={() => update((d) => removeVocal(d, segment.key, vocal.key))} />
             </div>
           </td>
         </>

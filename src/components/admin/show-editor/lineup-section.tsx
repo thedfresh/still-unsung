@@ -4,7 +4,7 @@ import { useState } from "react";
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { RecordLink } from "@/components/admin/ui/components";
-import { IconRemove } from "@/components/admin/ui/icon-remove";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import { COMPACT_CHOICE_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { isNewPerson, newPersonNamed } from "@/lib/people/new-person";
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
@@ -136,7 +136,7 @@ export function PersonLine({ level, person, noun, where }: { level: LineupLevel;
       <button type="button" disabled={pending} aria-pressed={absent} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => toggleAbsent(d, level, who))}>
         {`${absentWords(noun, absent)}: ${person.name}`}
       </button>
-      {entry && !entry.absent ? <IconRemove words={`Clear what is set for ${person.name} here`} disabled={pending} onClick={() => update((d) => removeEntry(d, level, entry.key))} /> : null}
+      {entry && !entry.absent ? <IconAction icon="remove" words={`Clear what is set for ${person.name} here`} disabled={pending} onClick={() => update((d) => removeEntry(d, level, entry.key))} /> : null}
       {!entry && taken && !taken.absent ? (
         <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => removeEntry(d, level, taken.key, false))}>
           Keep {person.name} at this {noun}
@@ -180,7 +180,7 @@ export function GuestLine({ level, entry, noun, where }: { level: LineupLevel; e
       <PersonName id={entry.personId} name={name} struck={false} />
       <Plays name={name} picks={entry.instruments} stored={entry.stored} startOpen={entry.id === null} onChange={(instruments) => set({ instruments })} />
       <Facts name={name} sings={entry.sings} memberOverride={entry.memberOverride ?? null} certainty={entry.certainty} set={set} />
-      <IconRemove words={`Remove ${name}`} disabled={pending} onClick={() => update((d) => removeEntry(d, level, entry.key))} />
+      <IconAction icon="remove" words={`Remove ${name}`} disabled={pending} onClick={() => update((d) => removeEntry(d, level, entry.key))} />
       <LineEnd entry={entry} where={where} marks={[mark, offer]} />
     </li>
   );

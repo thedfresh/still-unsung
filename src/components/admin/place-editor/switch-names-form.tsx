@@ -5,6 +5,7 @@ import { switchShowNamesAction } from "@/app/admin/shows/switch-name-action";
 import { EvidencePicker } from "@/components/admin/evidence-picker";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Button } from "@/components/admin/ui/components";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import { useAdminSave } from "@/components/admin/use-admin-save";
 import { SelectField } from "@/components/admin/record-editor/controls";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
@@ -50,13 +51,11 @@ export function SwitchNamesForm({ names, current, recent }: { names: Array<{ id:
       <p className="text-small">Tick shows in the list. They keep their place and take the name you pick. One save is one change, with an Undo.</p>
       <form id={SWITCH_FORM_ID} onSubmit={submit} className="flex flex-col gap-3">
         <SelectField label="Switch to the name" value={target} onChange={setTarget} options={options.map((n) => [String(n.id), n.label])} />
-        <p className="flex flex-wrap gap-2">
+        <p className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="quiet" onClick={() => tickAll(true)}>
             Tick every show on this page
           </Button>
-          <Button type="button" variant="quiet" onClick={() => tickAll(false)}>
-            Clear the ticks
-          </Button>
+          <IconAction icon="remove" words="Clear the ticks" onClick={() => tickAll(false)} />
         </p>
         <EvidencePicker value={choice} onChange={setChoice} recent={recent} />
         <SaveProblems messages={[...(formError ? [formError] : []), ...form.messages]} conflicts={form.conflicts} />

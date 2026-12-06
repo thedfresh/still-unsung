@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { IconRemove } from "@/components/admin/ui/icon-remove";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import { BUTTON_CLASS, COMPACT_CHOICE_INPUT_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { PROMOTE_WORDS } from "@/lib/data/wording/promote";
 
@@ -56,7 +56,7 @@ export function PromoteBar({ ticking, locked }: { ticking: PromoteTicking; locke
         >
           {PROMOTE_WORDS.make}
         </button>
-        <IconRemove words={PROMOTE_WORDS.clearTicks(n)} disabled={locked || ticking.pending} onClick={ticking.clear} />
+        <IconAction icon="remove" words={PROMOTE_WORDS.clearTicks(n)} disabled={locked || ticking.pending} onClick={ticking.clear} />
       </div>
       {ticking.waits ? (
         <p id={waitsId} className={HINT_CLASS}>

@@ -1,6 +1,7 @@
 "use client";
 
 import { CARD, ListButton, SelectField, Section, TextField } from "@/components/admin/record-editor/controls";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import type { NameMark } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
 
@@ -22,7 +23,7 @@ export function NamesSection({ draft, update }: EditorProps) {
           <li key={index} className={CARD}>
             <TextField label={`Name ${index + 1}`} value={name.text} onChange={(text) => change(index, { text })} />
             <SelectField label={`Use of name ${index + 1}`} value={name.mark} onChange={(mark) => change(index, { mark: mark as NameMark })} options={MARKS} />
-            <ListButton label={`Remove name ${index + 1}`} onClick={() => update((d) => ({ ...d, names: d.names.filter((_, at) => at !== index) }))} />
+            <IconAction icon="remove" words={`Remove name ${index + 1}`} className="self-start" onClick={() => update((d) => ({ ...d, names: d.names.filter((_, at) => at !== index) }))} />
           </li>
         ))}
       </ul>

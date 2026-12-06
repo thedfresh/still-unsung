@@ -4,7 +4,8 @@ import { useId } from "react";
 import { markClass, MarkWord } from "@/components/admin/drafts/marks";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { CERTAINTIES, SelectField, TextField } from "@/components/admin/record-editor/controls";
-import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, REMOVE_BUTTON_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import type { PickerKind } from "@/lib/data/picker";
 import { dateBoxPreview } from "@/lib/partial-date";
 import { RecordFooter } from "./record-footer";
@@ -106,9 +107,7 @@ function MentionCard({ mention, index, props }: { mention: PanelMention; index: 
       {/* A stored mention cites its own record (HSA-358); a new one cites once it is saved. */}
       {mentionCite && mention.id !== null ? <div>{mentionCite(mention, title)}</div> : null}
       <RecordFooter name={title} value={mention} pending={pending} onChange={set}>
-        <button type="button" disabled={pending} className={REMOVE_BUTTON_CLASS} aria-label={`Remove the ${title}`} title={`Remove the ${title}`} onClick={() => update((p) => removeMention(p, mention.key))}>
-          <span aria-hidden="true">×</span>
-        </button>
+        <IconAction icon="remove" words={`Remove the ${title}`} disabled={pending} onClick={() => update((p) => removeMention(p, mention.key))} />
       </RecordFooter>
     </li>
   );

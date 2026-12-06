@@ -85,6 +85,11 @@ export const MESSAGE_CLASS = {
 } as const;
 export type MessageTone = keyof typeof MESSAGE_CLASS;
 
-/** The × button of a line: 28 px square, in place at all times. Its words are its name and its tooltip. A trash icon, not ×, deletes a record. */
-export const REMOVE_BUTTON_CLASS =
-  "inline-flex size-7 shrink-0 items-center justify-center rounded-control border border-line text-base leading-none text-ink hover:bg-surface focus-visible:border-ink disabled:cursor-not-allowed disabled:opacity-60";
+/**
+ * The icon button of `IconAction` (HSA-364): × takes something off a line, a trash icon deletes a
+ * record. 28 px square, in place at all times. Like the row controls: at 1280 px and wider, muted
+ * at rest and at full strength on hover, on focus or while its line (`group/row`) is hovered or
+ * holds the focus; under 1280 px at full strength always. Use it only through `IconAction`.
+ */
+export const ICON_ACTION_CLASS =
+  "inline-flex size-7 shrink-0 items-center justify-center rounded-control border border-transparent text-base leading-none text-muted transition-colors hover:border-line hover:bg-surface hover:text-ink focus-visible:border-ink focus-visible:text-ink group-hover/row:border-line group-hover/row:text-ink group-focus-within/row:border-line group-focus-within/row:text-ink max-xl:border-line max-xl:text-ink disabled:cursor-not-allowed disabled:opacity-60";

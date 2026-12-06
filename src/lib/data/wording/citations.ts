@@ -43,6 +43,38 @@ export function aspectWords(aspect: string | null): string | null {
   return aspect ? (ASPECT[aspect] ?? aspect.toLowerCase().replaceAll("_", " ")) : null;
 }
 
+/**
+ * A fact of a named record, where "<words> of <record>" reads badly (HSA-364): "that the show took
+ * place", not "that it took place of the show". Any other aspect reads "<words> of <record>".
+ */
+const FACT_OF: Record<string, (name: string) => string> = {
+  SHOW_STATUS: (n) => `that ${n} took place`,
+  SHOW_HUNTER_PERFORMED: (n) => `whether Hunter performed at ${n}`,
+  SET_BAND: (n) => `the band of ${n}`,
+  SET_INCOMPLETE_REASON: (n) => `why the setlist of ${n} is incomplete`,
+  SEGMENT_IDENTIFICATION: (n) => `which song ${n} is`,
+  SEGMENT_PLAYED: (n) => `that ${n} was played`,
+  SEGMENT_EXTENT: (n) => `how much of ${n} was played`,
+  SEGMENT_CUT_MARKS: (n) => `the cuts in the recording of ${n}`,
+  SEGMENT_JOIN: (n) => `how ${n} runs into the next`,
+  SEGMENT_VOCALS: (n) => `the vocals of ${n}`,
+  SEGMENT_DELIVERED_BY: (n) => `who spoke or performed ${n}`,
+  WORK_DATE: (n) => `the date of ${n}`,
+  VERSION_FIRST_KNOWN_FROM: (n) => `where ${n} is first known from`,
+  VERSION_CHANGED_BY: (n) => `who changed ${n}`,
+  VARIANT_FIRST_KNOWN_FROM: (n) => `where ${n} is first known from`,
+  VARIANT_ORIGIN: (n) => `the origin of ${n}`,
+  RENDITION_FIRST_KNOWN_FROM: (n) => `where ${n} is first known from`,
+  RENDITION_ORIGIN: (n) => `the origin of ${n}`,
+};
+
+/** One fact of a named record in words: "the date of the show", "the band of set 1", "the whole of set 2" (aspect null). */
+export function factOfRecord(aspect: string | null, name: string): string {
+  if (aspect === null) return `the whole of ${name}`;
+  const phrase = FACT_OF[aspect];
+  return phrase ? phrase(name) : `${aspectWords(aspect)} of ${name}`;
+}
+
 function sentence(text: string): string {
   return /[.!?…]$/.test(text) ? text : `${text}.`;
 }

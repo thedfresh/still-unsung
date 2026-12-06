@@ -1,6 +1,6 @@
 "use client";
 
-import { REMOVE_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import type { Choice, CitationRow, ExternalIdRow, PanelDraft, ReferenceRow } from "@/lib/records/edit-types";
 import { AddRow, CARD, CERTAINTIES, choiceOptions, dropRow, fresh, ListButton, patchRow, RemoveRow, SelectField, Section, TextField, words, type Update } from "./controls";
 import type { PanelProps } from "./panel-props";
@@ -117,9 +117,7 @@ export function ExternalIdList({ rows, systems, of = "", onAdd, onPatch, onRemov
               <>
                 <SelectField label={`System of outside ID ${index + 1}${of}`} value={String(row.linkSystemId)} onChange={(v) => onPatch(row.key, { linkSystemId: Number(v) })} options={choiceOptions(systems)} />
                 <TextField label={`Value of outside ID ${index + 1}${of}`} value={row.value} onChange={(value) => onPatch(row.key, { value })} />
-                <button type="button" className={`${REMOVE_BUTTON_CLASS} self-start`} aria-label={`Remove outside ID ${index + 1}${of}`} title={`Remove outside ID ${index + 1}${of}`} onClick={() => onRemove(row.key)}>
-                  ×
-                </button>
+                <IconAction icon="remove" words={`Remove outside ID ${index + 1}${of}`} className="self-start" onClick={() => onRemove(row.key)} />
               </>
             )}
           </li>

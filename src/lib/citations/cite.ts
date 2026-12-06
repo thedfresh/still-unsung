@@ -1,5 +1,5 @@
 import { partialDateProblem } from "@/lib/dates/validity";
-import { aspectWords } from "@/lib/data/wording/citations";
+import { aspectWords, factOfRecord } from "@/lib/data/wording/citations";
 import { evidenceWords } from "@/lib/data/wording/evidence";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
 import { diffLines, type Change, type Edit } from "@/lib/changes/draft-change";
@@ -72,8 +72,8 @@ export const CITED_FACTS = {
 /** The fact in words: "the date", "who sang", "the whole record". */
 export const factWords = (aspect: string | null): string => aspectWords(aspect) ?? "the whole record";
 
-/** The fact of a named record in words: "the date of the show", "the whole of set 2". */
-export const factOf = (aspect: string | null, name: string): string => (aspect === null ? `the whole of ${name}` : `${factWords(aspect)} of ${name}`);
+/** The fact of a named record in words: "the date of the show", "the band of set 1", "the whole of set 2". The wording module decides. */
+export const factOf = (aspect: string | null, name: string): string => factOfRecord(aspect, name);
 
 /** The citations of one fact that stay in the draft. */
 export const citationsOf = (citations: readonly PanelCitation[], aspect: string | null): PanelCitation[] => citations.filter((c) => c.aspect === aspect && !c.removed);

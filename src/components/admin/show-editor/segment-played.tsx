@@ -95,11 +95,10 @@ export function HowItWasPlayed({ setKey, segment, name }: DetailProps) {
           <Cite recordKey={segment.key} name={name} aspect="SEGMENT_CUT_MARKS" />
         </Line>
       </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-        <span className="inline-flex items-center gap-2">
-          <InlineChoice label="How sure it was played" options={CERTAINTY} value={values.playedCertainty} onChange={(v) => set({ playedCertainty: v })} className={values.playedCertainty === "CONFIRMED" ? "text-muted" : "font-semibold"} />
-          <Cite recordKey={segment.key} name={name} aspect="SEGMENT_PLAYED" />
-        </span>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <InlineChoice label="How sure it was played" options={CERTAINTY} value={values.playedCertainty} onChange={(v) => set({ playedCertainty: v })} className={values.playedCertainty === "CONFIRMED" ? "text-muted" : "font-semibold"} />
+        {/* The mark sits in the wrapping line, so its form opens on a line of its own, not squeezed beside the choice. */}
+        <Cite recordKey={segment.key} name={name} aspect="SEGMENT_PLAYED" />
         {talk ? null : <PortionNote value={values.portionNote} onChange={(portionNote) => set({ portionNote })} />}
       </div>
     </section>

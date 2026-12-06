@@ -5,7 +5,7 @@ import { CiteMark } from "@/components/admin/citations/cite-mark";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { Choices, HowSure } from "@/components/admin/ui/choice-select";
 import { Line, LineHint, Segmented } from "@/components/admin/ui/compact";
-import { IconRemove } from "@/components/admin/ui/icon-remove";
+import { IconAction } from "@/components/admin/ui/icon-action";
 import { COMPACT_INPUT_CLASS } from "@/components/admin/ui/styles";
 import { WORDS_FROM_OPTIONS } from "@/lib/data/wording/passages";
 import { addBasis, basisChoices, removeBasis, versionName, type FirstKnown, type VersionFields } from "@/lib/lyrics/draft";
@@ -124,7 +124,7 @@ export function BasedOn({ draft, version }: VersionProps) {
         return (
           <span key={basis.key} className="inline-flex items-center gap-1 rounded-control border border-line px-2 py-0.5 text-small">
             {name}
-            <IconRemove words={`Remove based on ${name}`} disabled={false} onClick={() => draft.update((d) => removeBasis(d, version.key, basis.key))} />
+            <IconAction icon="remove" words={`Remove based on ${name}`} disabled={false} onClick={() => draft.update((d) => removeBasis(d, version.key, basis.key))} />
           </span>
         );
       })}
