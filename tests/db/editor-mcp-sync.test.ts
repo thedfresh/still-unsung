@@ -820,7 +820,7 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
 
     // Delete it: its outside ID and its note go with it.
     const [removal] = await save((doc) => removeRecording(doc, `rec-${recordingId}`));
-    expect(removal.lines).toContainEqual({ field: "Also deleted", before: "1 note", after: null });
+    expect(removal.lines).toContainEqual({ field: "Also deleted", before: "1 note, 1 outside ID", after: null });
     expect(await db.recording.count({ where: { showId } })).toBe(0);
     expect(await db.externalId.count({ where: { entityId: recordingId } })).toBe(0);
     expect(await db.note.count()).toBe(0);
