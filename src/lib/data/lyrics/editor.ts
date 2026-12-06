@@ -86,6 +86,9 @@ const firstKnownOf = (record: { firstKnownFrom: Named; firstKnownFromBand: Named
       ? { kind: "band", id: record.firstKnownFromBand.id, label: record.firstKnownFromBand.name }
       : null;
 
+/** A row's link to the show editor, at the row. */
+export const rowHref = (row: { showId: number; segmentId: number }) => `/admin/shows/${row.showId}#segment-${row.segmentId}`;
+
 /** A work's lyric page data, or null when the work does not exist. */
 export async function getLyricsEditData(workId: number, db: PrismaClient = getPrisma()): Promise<LyricsEditData | null> {
   const lyrics = await getLyricsData(workId, db);
@@ -152,7 +155,6 @@ export async function getLyricsEditData(workId: number, db: PrismaClient = getPr
     uses: { rows: rowCount(version.id), places: version.places.length, variants: version.variants.length },
     carriedBy: carried.filter((row) => row.versionId === version.id).map((row) => ({ sourceId: row.source.id, label: row.source.title, place: row.place })),
   }));
-  const rowHref = (row: { showId: number; segmentId: number }) => `/admin/shows/${row.showId}#segment-${row.segmentId}`;
   const variants: StoredVariant[] = lyrics.versions.flatMap((version) =>
     version.variants.map((variant) => ({
       id: variant.id,

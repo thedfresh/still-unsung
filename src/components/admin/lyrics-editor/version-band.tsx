@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 import { CiteForm } from "@/components/admin/citations/cite-form";
 import { MarkWord } from "@/components/admin/drafts/marks";
 import { LyricRecordPanel } from "./lyric-record-panel";
@@ -16,23 +16,10 @@ import { deleteRefusal, patchVersion, removeVersion, restoreVersion, versionName
 import { dateBoxPreview } from "@/lib/partial-date";
 import { citeProps, versionRecordName, type VersionProps } from "./version-cite";
 import { BasedOn, ChangedBy, EvidenceKind, FirstKnownFrom, TextLine, WordsFrom } from "./version-facts";
+import type { PromoteTicking } from "./promote-ticks";
 import { VariantList, type VariantOpen } from "./variant-list";
 import { VersionPlaces } from "./version-places";
-
-const BAND_HEADING = "text-label font-semibold uppercase tracking-wide text-muted";
-
-/** One band of the version: a small heading, then its facts. */
-function Band({ label, children }: { label: string; children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-2 border-t border-line pt-3">
-      <h3 id={id} className={BAND_HEADING}>
-        {label}
-      </h3>
-      {children}
-    </section>
-  );
-}
+import { Band } from "./lyric-controls";
 
 /** The version's ⋯: cite the whole version, and delete it. Delete waits, with its reason, while a row, place or variant uses it. */
 function VersionMenu(props: VersionProps & { onCite: () => void }) {
@@ -138,7 +125,7 @@ function CarriedBy({ data, version }: VersionProps) {
  * The opened version, in the centre of the lyric page (HSA-369): its facts in bands, each with its
  * cite mark, then its record panel and footer. Every change goes into the page's draft.
  */
-export function VersionBand({ variantOpen, ...props }: VersionProps & { variantOpen: VariantOpen }) {
+export function VersionBand({ variantOpen, promote, ...props }: VersionProps & { variantOpen: VariantOpen; promote?: PromoteTicking }) {
   const { data, draft, version, marks, locked } = props;
   const [citing, setCiting] = useState(false);
   const headingId = useId();
@@ -205,7 +192,7 @@ export function VersionBand({ variantOpen, ...props }: VersionProps & { variantO
 
       {version.versionOf === "WORDS" ? (
         <Band label="Variants of this version">
-          <VariantList {...props} open={variantOpen} />
+          <VariantList {...props} open={variantOpen} promote={promote} />
         </Band>
       ) : null}
 

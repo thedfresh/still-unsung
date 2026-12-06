@@ -13,12 +13,14 @@ interface Props {
   marks: ReadonlyMap<string, ChangeKind>;
   openKey: string | null;
   onOpen: (key: string) => void;
+  /** A version being made from variants (HSA-376), listed as "<name> (new)" and open in the centre; null when none. */
+  promoted?: string | null;
 }
 
 export const HEADING = "text-label font-semibold uppercase tracking-wide text-muted";
 
 /** One list of versions: of the words or of the tune. Words versions carry the "Shown by default" radio. */
-function VersionGroup({ doc, update, marks, openKey, onOpen, of }: Omit<Props, "data"> & { of: VersionOf }) {
+function VersionGroup({ doc, update, marks, openKey, onOpen, of, promoted = null }: Omit<Props, "data"> & { of: VersionOf }) {
   const words = of === "WORDS";
   const heading = words ? "Versions of the words" : "Versions of the tune";
   const id = `versions-${of.toLowerCase()}`;
@@ -39,6 +41,11 @@ function VersionGroup({ doc, update, marks, openKey, onOpen, of }: Omit<Props, "
         {versions.map((version) => (
           <VersionItem key={version.key} version={version} doc={doc} update={update} mark={marks.get(version.key)} open={version.key === openKey} onOpen={onOpen} withDefault={words} />
         ))}
+        {words && promoted !== null ? (
+          <li aria-current="true" className="rounded-control border border-gold-darker bg-surface px-2 py-1 text-small font-semibold">
+            {promoted}
+          </li>
+        ) : null}
       </ul>
       <button type="button" className={`${TEXT_BUTTON_CLASS} self-start`} onClick={add}>
         + Add a version of the {words ? "words" : "tune"}

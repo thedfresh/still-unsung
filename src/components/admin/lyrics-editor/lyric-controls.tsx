@@ -13,6 +13,33 @@ import { versionName, type VersionDraft } from "@/lib/lyrics/draft";
 /** The value of a passage picker that makes a new passage. */
 export const NEW_PASSAGE = "new";
 
+const BAND_HEADING = "text-label font-semibold uppercase tracking-wide text-muted";
+
+/** One band of a version, or of a step of the promote flow (HSA-376): a small heading, then its facts. */
+export function Band({ label, children }: { label: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2 border-t border-line pt-3">
+      <h3 id={id} className={BAND_HEADING}>
+        {label}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+/** A list of what a step waits for, which its button names as its description. */
+export function WaitList({ id, problems }: { id: string; problems: readonly string[] }) {
+  if (problems.length === 0) return null;
+  return (
+    <ul id={id} className="flex flex-col gap-1 text-small text-danger">
+      {problems.map((problem) => (
+        <li key={problem}>{problem}</li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * A record's delete: a trash button with its words beside it. While `refusal` says why it waits,
  * the button is greyed out and described by the reason, then by `children` (the rows that hold it).

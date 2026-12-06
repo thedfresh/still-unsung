@@ -23,6 +23,8 @@ import { declareVariant, patchVariant, removeVariant, variantDeleteRefusal } fro
 import { draftVariantsOf, joinedChanges, withLyricsPart } from "@/lib/drafts/joined";
 import { buildActionEdits } from "@/lib/data/compound/actions";
 import { convertRendition } from "@/lib/data/lyrics/rendition-variant";
+import { promotionForm, savePromotion } from "@/lib/data/lyrics/promote";
+import { promoteInputOf, setRendition, setRow, startChoices } from "@/lib/lyrics/promote-flow";
 import { addExternalId, addMention, addNote, attachNote, patchExternalId, patchMention, patchNote, removeExternalId, removeMention, removeNote } from "@/lib/records/record-panel";
 import { addRecording, patchRecording, removeRecording } from "@/lib/shows/draft-recordings";
 import { findNotes, NOTE_SEARCH_LIMIT } from "@/lib/data/shows/note-search";
@@ -1232,5 +1234,126 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     const words = 'Variant "Other change" does not change the passage of the rendition. Choose a variant that does, or make a new variant.';
     expect(await convertRendition({ ...onPage, evidence }, async () => admin)).toEqual({ status: "blocked", messages: [words] });
     await expect(buildActionEdits({ action: "rendition_to_variant", ...onAgent })).rejects.toMatchObject({ code: "invalid_input", message: words });
+  });
+
+  it("a promotion: the lyric page's flow and the agent's promote_variants with the same choices build the same edits, leave the same records, and refuse in the same words (HSA-376)", async () => {
+    const adminRow = await addUser({ email: "admin@example.test", role: "ADMIN" });
+    const admin: CurrentUser = { id: adminRow.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
+    const bandId = (await db.band.create({ data: { id: await entity("BAND"), name: "Test Band" } })).id;
+    /** A work with "first change" (verse 1), "second change" and "other change" (both verse 2); two rows tick the first two, one row the first only. */
+    const promotable = async (title: string, day: number) => {
+      const work = await lyricWork(title);
+      const variant = async (name: string, passageId: number, wording: string) => {
+        const id = (await db.variant.create({ data: { id: await entity("VARIANT"), versionId: work.book, name } })).id;
+        await db.variantPassage.create({ data: { id: await entity("VARIANT_PASSAGE"), variantId: id, passageId, change: "CHANGED", wording } });
+        return id;
+      };
+      const [first, second, other] = [await variant("first change", work.v1, "a new line for verse one"), await variant("second change", work.v2, "a new line for verse two"), await variant("other change", work.v2, "another line for verse two")];
+      const showId = await addShow({ slug: `1981-03-${day}`, year: 1981, month: 3, day, bandId });
+      const setId = await addSet(showId, await setTypeId());
+      const row = async (key: string, ticks: number[]) => {
+        const segmentId = await addSegment(setId, key, { workId: work.id });
+        await db.segment.update({ where: { id: segmentId }, data: { wordsVersionId: work.book } });
+        for (const variantId of ticks) await db.segmentVariant.create({ data: { id: await entity("SEGMENT_VARIANT"), segmentId, variantId } });
+        return segmentId;
+      };
+      const rows = [await row("a", [first, second]), await row("b", [first, second]), await row("c", [first])];
+      const recordingId = (await db.recording.create({ data: { id: await entity("RECORDING"), showId } })).id;
+      return { ...work, first, second, other, rows, recordingId };
+    };
+    const [byPage, byAgent] = [await promotable("Test Song", 14), await promotable("Test Song Two", 15)];
+
+    // The page: step 2 reads the form, with a recording of the full rows' show suggested at the first row.
+    const form = await promotionForm([byPage.first, byPage.second]);
+    expect(form.suggested).toEqual([{ recordingId: byPage.recordingId, place: "set 1, row 1", label: expect.stringContaining("set 1, row 1") }]);
+    let choices = { ...startChoices([byPage.first, byPage.second], form.suggested), name: "Later words", standard: true };
+    choices = setRendition(setRow(choices, byPage.rows[2], true), byPage.rows[2], byPage.v2, "sang the old verse two");
+    const pageInput = promoteInputOf(form.source, choices);
+    const agentAction = {
+      action: "promote_variants" as const,
+      variantIds: [byAgent.first, byAgent.second],
+      version: { name: "Later words", recordings: [{ recordingId: byAgent.recordingId, place: "set 1, row 1" }], standard: true },
+      choices: { [byAgent.rows[2]]: { move: true as const, renditions: [{ passageId: byAgent.v2, description: "sang the old verse two" }] } },
+    };
+
+    // The same builder on both routes: the edits differ only by the records' IDs, met in the same order.
+    const shape = (edits: Edit[]) => {
+      const tokens = new Map<string, string>();
+      return JSON.parse(
+        JSON.stringify(edits, (key, value: unknown) => {
+          if (typeof value !== "number" || ["rev", "position"].includes(key)) return value;
+          const at = `${key}:${value}`;
+          if (!tokens.has(at)) tokens.set(at, `${key} ${tokens.size}`);
+          return tokens.get(at);
+        }),
+      );
+    };
+    const pageEdits = await buildActionEdits({ action: "promote_variants", ...pageInput });
+    const agentEdits = await buildActionEdits(agentAction);
+    expect(shape(pageEdits)).toEqual(shape(agentEdits));
+
+    // The save is pinned to the rows reviewed: other rows are refused, in the same words, on both routes.
+    const stale = { full: [...pageInput.reviewed!.full, byPage.rows[2]], partial: [] };
+    const staleRefusal = await savePromotion({ ...pageInput, reviewed: stale, evidence }, async () => admin);
+    expect(staleRefusal).toEqual({ status: "blocked", messages: [expect.stringContaining("The rows changed since the review; look again.")] });
+    await expect(buildActionEdits({ ...agentAction, reviewed: { full: [byAgent.rows[0], byAgent.rows[1], byAgent.rows[2]], partial: [] } })).rejects.toMatchObject({
+      code: "invalid_input",
+      message: (staleRefusal as { messages: string[] }).messages.join("\n"),
+    });
+    expect(await db.version.count({ where: { workId: byPage.id } })).toBe(1);
+
+    // The page's Server Action saves through the admin's path; the agent previews and applies.
+    const saved = await savePromotion({ ...pageInput, evidence }, async () => admin);
+    expect(saved.status).toBe("saved");
+    // One promotion is one changeset, and the lyric page's History data lists it once.
+    const savedId = (saved as { changesetId: number }).changesetId;
+    expect(await db.changeset.findMany({ where: { status: "APPLIED" }, select: { id: true } })).toEqual([{ id: savedId }]);
+    expect((await getLyricsEditData(byPage.id))!.history.map((line) => line.changesetId)).toEqual([savedId]);
+    const preview = await previewChanges(agentId, { evidence, edits: agentEdits, counted: 1 });
+    expect((await applyChanges(agentId, preview.token as string)).ok).toBe(true);
+
+    const stateOf = async (work: Awaited<ReturnType<typeof promotable>>) => {
+      const data = (await getLyricsEditData(work.id))!;
+      const made = data.versions.find((v) => v.name === "Later words");
+      return {
+        standard: data.versions.find((v) => v.id === data.displayVersionId)?.name,
+        made: made && { rows: made.uses.rows, wordsFrom: made.wordsFrom, places: made.places.map((p) => p.wording), basedOn: made.basedOn.length },
+        variants: data.variants.map((v) => ({ name: v.name, usedAt: v.usedAt.length })),
+        renditions: data.renditions.map((r) => r.description),
+      };
+    };
+    expect(await stateOf(byPage)).toEqual(await stateOf(byAgent));
+    expect(await stateOf(byPage)).toEqual({
+      standard: "Later words",
+      made: { rows: 3, wordsFrom: "PERFORMANCES", places: ["a new line for verse one", "line one of place 2", "a new line for verse two", "line one of place 4", "line one of place 5"], basedOn: 1 },
+      variants: [
+        { name: "first change", usedAt: 0 },
+        { name: "second change", usedAt: 0 },
+        { name: "other change", usedAt: 0 },
+      ],
+      renditions: ["sang the old verse two"],
+    });
+    expect(await db.citation.count({ where: { aspect: "VERSION_WORDING", recordingId: byPage.recordingId, place: "set 1, row 1" } })).toBe(1);
+
+    // A second save of the same promotion makes no second version: the name is taken.
+    const again = await savePromotion({ ...pageInput, evidence }, async () => admin);
+    expect(again.status).toBe("blocked");
+    expect(await db.version.count({ where: { workId: byPage.id } })).toBe(2);
+
+    // One Undo of a promotion with `standard: true` brings the old standard version back, with the rows.
+    expect((await undoAsAdmin(admin, (saved as { changesetId: number }).changesetId)).status).toBe("undone");
+    const undone = (await getLyricsEditData(byPage.id))!;
+    expect(undone.versions.find((v) => v.id === undone.displayVersionId)?.name).toBe("Book text");
+    expect(undone.versions.map((v) => v.name)).toEqual(["Book text"]);
+    expect((await db.segment.findMany({ where: { id: { in: byPage.rows } } })).every((r) => r.wordsVersionId === byPage.book)).toBe(true);
+
+    // A refusal reads the same on both routes: two variants give verse 2 different words, with no choice.
+    const clash = { variantIds: [byPage.second, byPage.other], version: { name: "Clashing words" } };
+    const refusal = await savePromotion({ ...clash, evidence }, async () => admin);
+    expect(refusal.status).toBe("blocked");
+    await expect(buildActionEdits({ action: "promote_variants", variantIds: [byAgent.second, byAgent.other], version: { name: "Clashing words" } })).rejects.toMatchObject({
+      code: "invalid_input",
+      message: (refusal as { messages: string[] }).messages.join("\n"),
+    });
   });
 });

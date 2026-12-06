@@ -11,7 +11,8 @@ import { promotionRefusal, type PromotionNames } from "@/lib/data/wording/promot
  *   words, with each promoted variant's words put in at its passage. A passage a variant leaves
  *   out gets no place. Two variants that give one passage different words need a choice (`words`).
  * - It is based on the old version, with words taken from his performances, cited by recording.
- *   Nothing else is copied, so it starts private. The standard version does not change.
+ *   Nothing else is copied, so it starts private. The standard version changes only when the
+ *   input asks for it (`standard`, HSA-376); that moves no other row.
  * - A full row ticks every promoted variant and no other variant of the old version: it moves,
  *   and the promoted ticks go. A partial row ticks only some of them, or all of them and another
  *   variant: it stays ("leave") unless the choice moves it with a rendition for each passage where
@@ -51,7 +52,11 @@ export interface SourceRow {
 /** What the plan reads of the old version. */
 export interface PromoteSource {
   workId: number;
+  /** The work's `rev`: "make this the standard version" updates the work. */
+  workRev: number;
   versionId: number;
+  /** The names of the work's versions: a new version takes a name none of them has. */
+  versionNames?: readonly string[];
   places: readonly SourcePlace[];
   /** Every variant of the old version. */
   variants: readonly SourceVariant[];
@@ -90,6 +95,14 @@ export interface NewVersionInput {
   displayName?: string;
   /** The recordings his words are cited from (VERSION_WORDING), each with its place ("set n, row n"). */
   recordings?: ReadonlyArray<{ recordingId: number; place?: string }>;
+  /** True: the new version becomes the work's standard version (HSA-376). Off by default; it moves no other row. */
+  standard?: boolean;
+}
+
+/** The rows a promotion was reviewed with, by segment ID: the save refuses when its plan has other rows. */
+export interface ReviewedRows {
+  full: readonly number[];
+  partial: readonly number[];
 }
 
 export interface PromotionPlan {
@@ -203,6 +216,11 @@ export function unusedAfter(plan: PromotionPlan, variantIds: readonly number[], 
   return variantIds.filter((id) => !stillTicked.has(id));
 }
 
+const sameIds = (a: readonly number[], b: readonly number[]) => a.length === b.length && [...a].sort((x, y) => x - y).every((id, i) => id === [...b].sort((x, y) => x - y)[i]);
+
+/** True when the plan's full and partial rows are the rows that were reviewed. */
+const sameRows = (reviewed: ReviewedRows, plan: PromotionPlan) => sameIds(reviewed.full, plan.full.map((r) => r.segmentId)) && sameIds(reviewed.partial, plan.partial.map((r) => r.segmentId));
+
 /**
  * Why the promotion cannot be built, in words (`promotionRefusal`); empty when it can. `names`
  * reads a passage's label, a variant's name and a row's line from the records.
@@ -210,17 +228,21 @@ export function unusedAfter(plan: PromotionPlan, variantIds: readonly number[], 
 export function promotionProblems(
   source: PromoteSource,
   plan: PromotionPlan,
-  input: { variantIds: readonly number[]; version: NewVersionInput; words: ReadonlyMap<number, string>; choices: ReadonlyMap<number, RowChoice> },
+  input: { variantIds: readonly number[]; version: NewVersionInput; words: ReadonlyMap<number, string>; choices: ReadonlyMap<number, RowChoice>; reviewed?: ReviewedRows },
   names: PromotionNames,
 ): string[] {
   const problems: string[] = [];
-  if (input.version.name.trim() === "") problems.push(promotionRefusal.noName());
+  const name = input.version.name.trim();
+  if (name === "") problems.push(promotionRefusal.noName());
+  else if ((source.versionNames ?? []).some((taken) => taken.trim().toLowerCase() === name.toLowerCase())) problems.push(promotionRefusal.nameTaken(name));
+  if (input.reviewed && !sameRows(input.reviewed, plan)) problems.push(promotionRefusal.rowsChanged());
   for (const clash of plan.clashes) {
     problems.push(promotionRefusal.clash(clash.variantIds.map(names.variant), names.passage(clash.passageId)));
   }
   const known = new Set([...source.places.map((p) => p.passageId), ...source.variants.filter((v) => input.variantIds.includes(v.id)).flatMap((v) => v.passages.map((p) => p.passageId))]);
-  for (const passageId of input.words.keys()) {
+  for (const [passageId, text] of input.words) {
     if (!known.has(passageId)) problems.push(promotionRefusal.wordsForUnknownPassage(names.passage(passageId)));
+    else if (text.trim() === "") problems.push(promotionRefusal.emptyWords(names.passage(passageId)));
   }
   const partial = new Map(plan.partial.map((row) => [row.segmentId, row]));
   for (const [segmentId, choice] of input.choices) {
@@ -246,7 +268,7 @@ export function promotionProblems(
 
 /**
  * The edits of the promotion, in the shape of the shared save, for one changeset: the new version
- * and its "based on" entry, its places, its citations, then each moved row (its ticks removed, its
+ * and its "based on" entry, the work's standard version when asked, its places, its citations, then each moved row (its ticks removed, its
  * words version set, and its renditions). Nothing else changes.
  */
 export function promotionEdits(source: PromoteSource, plan: PromotionPlan, version: NewVersionInput, choices: ReadonlyMap<number, RowChoice>): Edit[] {
@@ -260,6 +282,7 @@ export function promotionEdits(source: PromoteSource, plan: PromotionPlan, versi
     fields: { workId: source.workId, name: version.name.trim(), versionOf: "WORDS", wordsFrom: "PERFORMANCES", ...(displayName === "" ? {} : { displayName }) },
   });
   edits.push({ op: "create", type: "VersionBasis", fields: { versionId: ref, basedOnId: source.versionId } });
+  if (version.standard === true) edits.push({ op: "update", type: "Work", id: source.workId, rev: source.workRev, fields: { displayVersionId: ref } });
   plan.places.forEach((place, i) => {
     edits.push({ op: "create", type: "VersionPassage", fields: { versionId: ref, position: i + 1, passageId: place.passageId, wording: place.wording, startsStanza: place.startsStanza } });
   });
