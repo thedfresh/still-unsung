@@ -87,6 +87,7 @@ export function ShowDelete({ showId, onClose }: { showId: number; onClose: () =>
           ) : (
             <p>{plan.goes.length > 0 ? `These go with it, in the same save: ${plan.goes.join(", ")}.` : "Nothing else goes with it."}</p>
           )}
+          {plan.stays ? <p>{plan.stays}.</p> : null}
           {showAddressWords(plan.slug) ? <p>{showAddressWords(plan.slug)}</p> : null}
           {unsaved ? (
             <Message tone="info">

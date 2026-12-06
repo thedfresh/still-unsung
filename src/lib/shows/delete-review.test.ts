@@ -8,6 +8,7 @@ const plan = (over: Partial<ShowDeletePlan> = {}): ShowDeletePlan => ({
   slug: "1980-11-14",
   name: "the show of 1980-11-14, Test Band, Test Radio",
   goes: ["2 sets", "3 rows"],
+  stays: null,
   refusal: null,
   ...over,
 });

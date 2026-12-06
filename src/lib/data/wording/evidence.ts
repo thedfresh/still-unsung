@@ -59,6 +59,9 @@ export function showInUseWords(name: string, uses: ShowUses): string | null {
   return first ? `${first} ${evidence}` : `${head}. ${evidence}`;
 }
 
+/** The review's line about notes that stay when a show goes (HSA-393): a record outside the show also carries them. */
+export const notesStayWords = (count: number, alsoOn: string[]): string => `${count} ${count === 1 ? "note stays: it is" : "notes stay: they are"} also on ${alsoOn.join("; ")}`;
+
 /** The review's line about the show's public address after a delete (HSA-393); null when the show has no address. */
 export const showAddressWords = (slug: string | null): string | null => (slug ? `Its address /shows/${slug} will then say the page was removed.` : null);
 

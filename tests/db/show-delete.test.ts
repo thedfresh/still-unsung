@@ -136,7 +136,8 @@ describe("a show's delete from the show editor (HSA-393)", () => {
       rev: 1,
       slug: "1978-07-19",
       name: NAME,
-      goes: ["2 sets", "3 rows", "1 bill row", "1 recording", "1 passage covered", "1 rendition", "1 motif heard", "1 variant tick", "1 vocal entry", "3 lineup entries with 3 instruments", "2 citations", "1 mention", "1 outside ID", "1 note"],
+      goes: ["2 sets", "3 rows", "1 bill row", "1 recording", "1 passage covered", "1 rendition", "1 motif heard", "1 variant tick", "1 vocal entry", "3 lineup entries with 3 instruments", "2 citations", "1 mention", "1 outside ID", "3 notes"],
+      stays: '1 note stays: it is also on person "Invented Bob"',
       refusal: null,
     });
 
