@@ -2,7 +2,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { cutPage } from "@/lib/lists/pages";
 import { cardStatusWords, timeText } from "@/lib/data/wording";
-import { countedIn } from "@/lib/data/counting";
+import { countedIn, hunterSatOutIds } from "@/lib/data/counting";
 import { isShown, publicName } from "@/lib/data/visibility";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
 import { setLabelOf } from "@/lib/data/labels";
@@ -34,7 +34,7 @@ export async function cardPage(order: readonly { showId: number }[], page: numbe
 
 /** The public sets of each show, with their segments built by the show page's rules. */
 async function setsByShow(db: PrismaClient, showIds: number[]): Promise<Map<number, PublicSet[]>> {
-  const [sets, counted] = await Promise.all([loadCardSets(db, showIds), countedIn(db, showIds)]);
+  const [sets, counted, satOut] = await Promise.all([loadCardSets(db, showIds), countedIn(db, showIds), hunterSatOutIds(db, showIds)]);
   const structure = await loadSegmentStructure(db, sets.map((set) => set.id));
   const details = await loadPublicSegments(db, sets.map((set) => set.id));
   const detailById = new Map(details.map((row) => [row.id, row]));
@@ -46,9 +46,10 @@ async function setsByShow(db: PrismaClient, showIds: number[]): Promise<Map<numb
       label: setLabelOf(set.setType),
       band: publicName(set.band),
       lineup: [],
+      hunterSatOut: satOut.sets.has(set.id),
       notes: [],
       incompleteReason: set.incompleteReason?.name ?? null,
-      segments: flatRows(structureOf.get(set.id) ?? [], { details: detailById, notes: new Map(), lineup: new Map(), singers: new Map(), counted }),
+      segments: flatRows(structureOf.get(set.id) ?? [], { details: detailById, notes: new Map(), lineup: new Map(), singers: new Map(), counted, satOut: satOut.segments }),
     };
   };
   for (const set of sets) out.set(set.showId, [...(out.get(set.showId) ?? []), built(set)]);
@@ -63,7 +64,7 @@ function incompleteReasonsOf(sets: readonly PublicSet[]): string[] {
 /**
  * The show cards of these shows, in the order given. A fixed number of queries, whatever the
  * number of shows: one for the shows with their bill and first note, one for the sets, two for
- * the segments, plus the counting marks and the place tree. A show that is not public drops out.
+ * the segments, plus the counting marks, the sets and segments Hunter sat out, and the place tree. A show that is not public drops out.
  */
 export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()): Promise<PublicShowCard[]> {
   if (ids.length === 0) return [];

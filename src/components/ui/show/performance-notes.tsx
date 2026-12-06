@@ -5,6 +5,7 @@ import { SectionHeading } from "@/components/ui/section-heading";
 import { TITLE_LINK } from "@/components/ui/styles";
 import {
   FRAGMENT_OF,
+  HUNTER_SAT_OUT_LEAD,
   OTHER_SINGER_LINE,
   PERFORMANCE_NOTES_TITLE,
   PLAYED_IN_LABEL,
@@ -110,6 +111,11 @@ export function PerformanceNotesSection({ notes }: { notes: PerformanceNotes }) 
       {notes.unnamedSung.length > 0 && (
         <p className="mt-1 text-small text-body">
           {UNNAMED_SINGER_LEAD} <Songs songs={notes.unnamedSung} />.
+        </p>
+      )}
+      {notes.satOut.length > 0 && (
+        <p className="mt-1 text-small text-body" data-sat-out-line>
+          {HUNTER_SAT_OUT_LEAD} <Songs songs={notes.satOut} />.
         </p>
       )}
       {notes.fragments.length > 0 && (

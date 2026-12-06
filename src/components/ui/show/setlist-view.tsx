@@ -1,5 +1,5 @@
 import { runs } from "@/lib/data/setlist";
-import { FRAGMENT_OF, STOPPED_WORD, TALK_MARK, setLabelOf, talkMarkLabel } from "@/lib/data/wording";
+import { FRAGMENT_OF, HUNTER_SAT_OUT_NOTE, STOPPED_WORD, TALK_MARK, setLabelOf, talkMarkLabel } from "@/lib/data/wording";
 import { lineupText, type SetlistItem, type SetlistSet, type ShowSetlist } from "@/lib/shows/setlist";
 import { SongTitle } from "./song-title";
 
@@ -32,42 +32,48 @@ function TalkMark({ number }: { number: number }) {
   );
 }
 
-function Item({ item, last }: { item: SetlistItem; last: boolean }) {
+/**
+ * One item of the line. A song Hunter sat out (item 153) is muted grey, and a screen reader hears
+ * the footnote after it; inside a set he sat out, the set's lineup line says so once.
+ */
+function Item({ item, last, setSaid }: { item: SetlistItem; last: boolean; setSaid: boolean }) {
   if (item.kind === "talk") {
     return (
-      <span>
+      <span className={item.satOut ? "text-muted" : undefined} data-sat-out={item.satOut || undefined}>
         <TalkMark number={item.talkNumber ?? 0} />
         <Separator joins={item.joinsNext} last={last} />
       </span>
     );
   }
-  const title = <SongTitle title={item.title} href={item.href} singers={item.singers} fragment={item.fragment || item.aborted} />;
+  const title = <SongTitle title={item.title} href={item.href} singers={item.singers} fragment={item.fragment || item.aborted} satOut={item.satOut} />;
+  const lineColour = item.satOut ? "text-muted" : "text-body";
   // The id lets a song page link to the show at that song (HSA-252).
   return (
-    <span id={`segment-${item.id}`}>
+    <span id={`segment-${item.id}`} className={item.satOut ? "text-muted" : undefined} data-sat-out={item.satOut || undefined}>
       {item.fragment ? (
-        <span className="text-body italic">
+        <span className={`${lineColour} italic`}>
           {FRAGMENT_OF} {title}
         </span>
       ) : item.aborted ? (
-        <span className="text-body italic">
+        <span className={`${lineColour} italic`}>
           {title}, {STOPPED_WORD}
         </span>
       ) : (
         title
       )}
-      {item.aside && <span className="text-small text-body"> ({item.aside})</span>}
+      {item.aside && <span className={`text-small ${lineColour}`}> ({item.aside})</span>}
+      {item.satOut && !setSaid && <span className="sr-only"> ({HUNTER_SAT_OUT_NOTE})</span>}
       <Separator joins={item.joinsNext} last={last} />
     </span>
   );
 }
 
 /** One run of joined rows, drawn as one piece (the setlist module's `runs`). A comma follows the run. */
-function Run({ run, lastRun }: { run: SetlistItem[]; lastRun: boolean }) {
+function Run({ run, lastRun, setSaid }: { run: SetlistItem[]; lastRun: boolean; setSaid: boolean }) {
   return (
     <li className="inline" data-run={run.length > 1 ? "joined" : undefined}>
       {run.map((item, i) => (
-        <Item key={item.id} item={item} last={i === run.length - 1 && lastRun} />
+        <Item key={item.id} item={item} last={i === run.length - 1 && lastRun} setSaid={setSaid} />
       ))}
     </li>
   );
@@ -91,7 +97,7 @@ function SetRow({ set }: { set: SetlistSet }) {
       {set.items.length > 0 ? (
         <ol role="list" className="text-setlist-phone text-ink sm:text-setlist">
           {runs(set.items).map((run, i, all) => (
-            <Run key={run[0].id} run={run} lastRun={i === all.length - 1} />
+            <Run key={run[0].id} run={run} lastRun={i === all.length - 1} setSaid={set.absenceSaid} />
           ))}
         </ol>
       ) : (

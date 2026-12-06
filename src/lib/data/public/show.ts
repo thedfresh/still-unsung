@@ -17,7 +17,7 @@ import {
 } from "./show-queries";
 import { flatRows, groupNotes, structureBySet } from "@/lib/data/setlist";
 import type { PublicDateParts, PublicRecording, PublicSet, PublicShow, PublicShowLink } from "./show-types";
-import { countedIn, uncountedShowFacts } from "@/lib/data/counting";
+import { countedIn, hunterSatOutIds, uncountedShowFacts } from "@/lib/data/counting";
 import { showIndex, type IndexedShow } from "@/lib/data/order";
 import { isShown, publicName, visibleWhere } from "@/lib/data/visibility";
 
@@ -97,7 +97,7 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
   );
   const bandIds = [...new Set([bandId, ...[...setBands.values()].map((band) => band.bandId)].filter((id): id is number => id !== null))];
   const recordingIds = show.recordings.map((rec) => rec.id);
-  const [noteRows, linkRows, lineupRows, aboutRows, mentionRows, counted, chain, uncounted] = await Promise.all([
+  const [noteRows, linkRows, lineupRows, aboutRows, mentionRows, counted, chain, uncounted, satOut] = await Promise.all([
     loadPublicNotes(db, [show.id, ...setIds, ...publicIds]),
     loadRecordingLinks(db, recordingIds),
     loadLineup(db, { bandIds, showId: show.id, setIds, segmentIds: publicIds }),
@@ -106,6 +106,7 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
     countedIn(db, [show.id]),
     isShown(show.place) ? placeChain(db, show.placeId) : Promise.resolve([]),
     uncountedShowFacts(db, [show.id]),
+    hunterSatOutIds(db, [show.id]),
   ]);
   // The evidence behind the show and its public parts. A band member's entry is the band's, not the show's.
   const citedIds = [
@@ -132,9 +133,10 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
       label: setLabelOf(set.setType),
       band: bandName && bandName !== show.band?.name ? bandName : null,
       lineup: lineup.bySet.get(set.id) ?? [],
+      hunterSatOut: satOut.sets.has(set.id),
       notes: notes.get(set.id) ?? [],
       incompleteReason: set.incompleteReason?.name ?? null,
-      segments: flatRows(structureOf.get(set.id) ?? [], { details: detailById, notes, lineup: lineup.bySegment, singers, counted }),
+      segments: flatRows(structureOf.get(set.id) ?? [], { details: detailById, notes, lineup: lineup.bySegment, singers, counted, satOut: satOut.segments }),
     };
   });
 

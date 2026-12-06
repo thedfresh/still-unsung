@@ -109,7 +109,10 @@ export interface NameFixes {
   droppedEvents: ReadonlyMap<number, string>;
   /** DROPPED_SETS. Old set ID → why it is not imported. */
   droppedSets: ReadonlyMap<number, string>;
-  /** SHOWS_WITHOUT_HUNTER. Old event ID → why; the show is kept with Hunter absent (data-model item 125). */
+  /**
+   * SHOWS_WITHOUT_HUNTER. Old event ID → why; the show is kept with Hunter absent (data-model item
+   * 125) and made public (item 127), even when the old site kept it private.
+   */
   showsWithoutHunter: ReadonlyMap<number, string>;
   /**
    * SHOW_GUESTS. Old event ID → guests a source reports but the setlist does not confirm (item 129,

@@ -82,7 +82,7 @@ function TalkWhat({ row }: { row: DetailsRow }) {
         <SourceMarks notes={row.sourceNotes} />
       </span>
       {row.text ? (
-        <p className={`text-ink ${row.isWords ? "whitespace-pre-line" : ""}`.trim()}>{row.isWords ? quotedWords(row.text) : row.text}</p>
+        <p className={`${row.satOut ? "text-muted" : "text-ink"} ${row.isWords ? "whitespace-pre-line" : ""}`.trim()}>{row.isWords ? quotedWords(row.text) : row.text}</p>
       ) : (
         <p className="italic">No summary yet.</p>
       )}
@@ -93,7 +93,7 @@ function TalkWhat({ row }: { row: DetailsRow }) {
 
 /** What a song row holds: its title (a link when the song has a page), with what follows it. */
 function SongWhat({ row }: { row: DetailsRow }) {
-  const title = <SongTitle title={row.title} href={row.href} singers={row.singers} fragment={row.fragment} />;
+  const title = <SongTitle title={row.title} href={row.href} singers={row.singers} fragment={row.fragment} satOut={row.satOut} />;
   return (
     <div className="text-base">
       {row.fragment ? (
@@ -124,6 +124,8 @@ function tableRow(row: DetailsRow): DataRow {
       notes: <Notes row={row} />,
     },
     detail: row.piece ? <ReadingView id={row.id} piece={row.piece} /> : undefined,
+    // A song Hunter sat out, or a row of a set he sat out, is grey (item 153).
+    muted: row.satOut,
   };
 }
 
