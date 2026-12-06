@@ -80,4 +80,14 @@ test.describe("a new record from its admin list page (HSA-401)", () => {
     await page.getByRole("button", { name: "Confirm undo" }).click();
     await expect.poll(async () => (await query(kind.find, [name])).length).toBe(0);
   });
+  // The proxy's 404 for a source now runs through the shared catalogue branch (`entityExists`).
+  test("a missing source ID is still a real 404, and a saved source opens", async ({ page }) => {
+    const missing = await page.goto("/admin/sources/999999999");
+    expect(missing?.status()).toBe(404);
+    const kind = KINDS[4];
+    const name = `Invented source ${randomBytes(4).toString("hex")}`;
+    const id = await make(page, kind, name);
+    const found = await page.goto(`/admin/sources/${id}`);
+    expect(found?.status()).toBe(200);
+  });
 });
