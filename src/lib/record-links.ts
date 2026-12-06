@@ -4,6 +4,7 @@
  * with no page yet gives `null`; the page shows plain text, and the link follows when the page
  * arrives (docs/CONVENTIONS.md, section 14).
  */
+import type { ShowStatusValue } from "@/lib/data/wording/review";
 
 /** The admin path segment of each record type that has an admin page. */
 const ADMIN_PATH: Record<string, string> = {
@@ -37,6 +38,10 @@ export interface ShowsFilter {
   work?: number;
   /** Shows that carry this name of their place (HSA-245). The list then offers to switch ticked shows to another name. */
   placeName?: number;
+  /** Only the shows the public may not see (HSA-404). */
+  notPublic?: boolean;
+  /** Only the shows with this status: a value of the show status list (HSA-404). */
+  status?: ShowStatusValue;
 }
 
 /** The admin shows list with a filter set. This is where a count of shows links to. */
@@ -47,6 +52,8 @@ export function showsListHref(filter: ShowsFilter): string {
   if (filter.band !== undefined) query.set("band", String(filter.band));
   if (filter.work !== undefined) query.set("work", String(filter.work));
   if (filter.placeName !== undefined) query.set("placeName", String(filter.placeName));
+  if (filter.notPublic) query.set("notPublic", "1");
+  if (filter.status !== undefined) query.set("status", filter.status);
   const text = query.toString();
   return text ? `/admin/shows?${text}` : "/admin/shows";
 }

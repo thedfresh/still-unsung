@@ -3,6 +3,7 @@ import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { orderedShowIds } from "@/lib/data/order";
 import { insideOf, showsOfNameWhere, tree } from "@/lib/data/places";
+import { hiddenWhere } from "@/lib/data/visibility";
 import { publicHref, type ShowsFilter } from "@/lib/record-links";
 import { shortDate } from "@/lib/data/wording";
 import { parseShowSearch } from "@/lib/shows/search";
@@ -77,6 +78,8 @@ async function filterWhere(filter: ShowsFilter, db: PrismaClient): Promise<Prism
   if (filter.placeName !== undefined) and.push(await showsOfNameWhere(db, filter.placeName));
   if (filter.band !== undefined) and.push({ bandId: filter.band });
   if (filter.work !== undefined) and.push(showsWithWork(filter.work));
+  if (filter.notPublic) and.push(hiddenWhere("show"));
+  if (filter.status !== undefined) and.push({ status: filter.status });
   return and.length > 0 ? { AND: and } : {};
 }
 

@@ -13,6 +13,7 @@ import { ROW_CLASS } from "@/components/admin/ui/styles";
 import { listShows, type ShowListFilterNames } from "@/lib/data/shows/list";
 import { adminHref, type ShowsFilter } from "@/lib/record-links";
 import { showListParamsSchema } from "@/lib/validation/shows";
+import { SHOW_STATUS_OPTIONS } from "@/lib/data/wording/review";
 
 export const metadata = { title: "Shows" };
 
@@ -21,7 +22,24 @@ const SORT_OPTIONS = [
   { value: "oldest", label: "Date, oldest first" },
 ];
 
-/** The filters of the page as query values, for the search form and the pager. */
+/** The public-mark filter's choices (HSA-404): every show, or only those the public may not see. */
+const PUBLIC_OPTIONS = [
+  { value: "", label: "Public and not public" },
+  { value: "1", label: "Not public only" },
+];
+
+/** The status filter's choices (HSA-404): any status, or one value of the show status list. */
+const STATUS_OPTIONS = [{ value: "", label: "Any status" }, ...SHOW_STATUS_OPTIONS];
+
+/** The choices of the form as query values: the form keeps them itself; the pager sends them on. */
+function choiceValues(filter: ShowsFilter): Record<string, string> {
+  return {
+    ...(filter.notPublic ? { notPublic: "1" } : {}),
+    ...(filter.status !== undefined ? { status: filter.status } : {}),
+  };
+}
+
+/** The record filters of the page as query values, for the search form and the pager. */
 function filterValues(filter: ShowsFilter): Record<string, string> {
   return {
     ...(filter.place !== undefined ? { place: String(filter.place) } : {}),
@@ -90,7 +108,15 @@ async function Shows({ searchParams }: { searchParams: PageProps<"/admin/shows">
   // Sign-in first: nothing is read before this call.
   const user = await requireAdminPage();
   const query = showListParamsSchema.parse(await searchParams);
-  const filter: ShowsFilter = { place: query.place, direct: query.direct === "1", band: query.band, work: query.work, placeName: query.placeName };
+  const filter: ShowsFilter = {
+    place: query.place,
+    direct: query.direct === "1",
+    band: query.band,
+    work: query.work,
+    placeName: query.placeName,
+    notPublic: query.notPublic === "1",
+    status: query.status,
+  };
   // A list of the shows attached to one place offers to switch ticked shows to another of its names (HSA-245).
   const switching = filter.place !== undefined && filter.direct === true;
   const [list, recent, names] = await Promise.all([
@@ -99,6 +125,8 @@ async function Shows({ searchParams }: { searchParams: PageProps<"/admin/shows">
     switching ? placeNameChoices(filter.place as number) : Promise.resolve([]),
   ]);
   const extra = filterValues(filter);
+  // The pager keeps the record filters and the form's choices.
+  const pageHref = (page: number) => listHref("/admin/shows", { ...query, page }, "newest", "", { ...extra, ...choiceValues(filter) });
   return (
     <AdminShell title="Shows">
       {query.deleted !== undefined ? <DeletedLine changesetId={query.deleted} /> : null}
@@ -111,6 +139,10 @@ async function Shows({ searchParams }: { searchParams: PageProps<"/admin/shows">
         defaultSort="newest"
         sortOptions={SORT_OPTIONS}
         hidden={extra}
+        choices={[
+          { name: "notPublic", label: "Public mark", value: query.notPublic ?? "", options: PUBLIC_OPTIONS },
+          { name: "status", label: "Status", value: query.status ?? "", options: STATUS_OPTIONS },
+        ]}
       />
       <FilterNote names={list.filters} direct={filter.direct === true} />
       {switching && list.rows.length > 0 ? <SwitchNamesForm names={names} current={filter.placeName ?? null} recent={recent} /> : null}
@@ -162,7 +194,7 @@ async function Shows({ searchParams }: { searchParams: PageProps<"/admin/shows">
           ))}
         </ul>
       )}
-      <Pager page={list.page} pageCount={list.pageCount} href={(page) => listHref("/admin/shows", { ...query, page }, "newest", "", extra)} />
+      <Pager href={pageHref} page={list.page} pageCount={list.pageCount} />
     </AdminShell>
   );
 }

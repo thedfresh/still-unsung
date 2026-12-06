@@ -4,7 +4,7 @@ import { choices, byPosition, readPanel } from "@/lib/data/records/panel";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { showsWithWork } from "@/lib/data/shows/list";
 import { dateTextOf } from "@/lib/records/panel-rows";
-import { sortByName } from "@/lib/order/names";
+import { nameNeighbours, sortByName } from "@/lib/order/names";
 import { showsListHref } from "@/lib/record-links";
 import type { WorkEditData, WorkFields } from "@/lib/works/edit-types";
 import { passageWords, versionChoiceLabel } from "@/lib/data/wording/passages";
@@ -59,7 +59,7 @@ function fieldsOf(work: Work): WorkFields {
 export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()): Promise<WorkEditData | null> {
   const work = await readWork(db, id);
   if (!work) return null;
-  const [panel, kinds, roles, played, credits, passages] = await Promise.all([
+  const [panel, kinds, roles, played, credits, passages, titles] = await Promise.all([
     readPanel(db, id, "work"),
     db.workKind.findMany(byPosition),
     db.creditRole.findMany(byPosition),
@@ -71,7 +71,14 @@ export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()
       include: { person: { select: { name: true } } },
     }),
     db.passage.findMany({ where: { workId: id }, orderBy: { id: "asc" }, select: { id: true, label: true, role: true } }),
+    // Every work's title, for the previous and next song in the works list's order (HSA-404).
+    db.work.findMany({ select: { id: true, title: true } }),
   ]);
+  const { previous, next } = nameNeighbours(
+    titles.map((row) => ({ id: row.id, name: row.title })),
+    id,
+  );
+  const choiceOf = (row: { id: number; name: string } | null) => (row ? { id: row.id, label: row.name } : null);
   return {
     ...panel.data,
     id: work.id,
@@ -94,5 +101,6 @@ export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()
     creditPassages: passages.map((p) => ({ id: p.id, label: passageWords({ id: p.id, label: p.label, role: p.role, shownWording: null }) })),
     workKinds: choices(kinds),
     creditRoles: choices(roles),
+    neighbours: { previous: choiceOf(previous), next: choiceOf(next) },
   };
 }

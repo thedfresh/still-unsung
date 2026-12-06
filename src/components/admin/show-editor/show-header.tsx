@@ -1,47 +1,31 @@
 "use client";
 
 import { CopyButton } from "@/components/admin/copy-button";
-import { ButtonLink } from "@/components/admin/ui/components";
+import { NeighbourLinks } from "@/components/admin/ui/neighbour-links";
 import { adminHref } from "@/lib/record-links";
 import type { EditChoice, ShowEditData } from "@/lib/shows/edit-types";
 
 /** What a previous or next link says on hover: the draft stays (architecture 3.8). */
 const DRAFT_STAYS = "Your unsaved changes stay in this show's draft on the server. It opens again when you come back.";
 
-/**
- * One link to the show before or after this one, short on the top bar: an arrow and a word (only
- * the arrow from 900 to 1279 px). Its name says the whole show. Plain words at an end of the archive.
- */
-function NeighbourLink({ show, word, onLeave }: { show: EditChoice | null; word: "Previous" | "Next"; onLeave: () => void }) {
-  if (!show) {
-    const end = word === "Previous" ? "No earlier show: this is the first." : "No later show: this is the last.";
-    return (
-      <span title={end} className="inline-flex min-h-11 items-center px-2 text-small text-muted">
-        <span aria-hidden="true">{word === "Previous" ? "← First" : "Last →"}</span>
-        <span className="sr-only">{end}</span>
-      </span>
-    );
-  }
-  const name = word === "Previous" ? `← Previous show: ${show.label}` : `Next → show: ${show.label}`;
-  return (
-    <ButtonLink href={adminHref("Show", show.id) ?? `/admin/shows/${show.id}`} aria-label={name} title={`${show.label}. ${DRAFT_STAYS}`} onClick={onLeave} className="split:max-xl:px-3">
-      {/* From 900 to 1279 px only the arrow shows, so the top bar stays one line (HSA-362). */}
-      <span aria-hidden="true">
-        {word === "Previous" ? "← " : null}
-        <span className="split:max-xl:hidden">{word}</span>
-        {word === "Next" ? " →" : null}
-      </span>
-    </ButtonLink>
-  );
-}
+const linkOf = (show: EditChoice | null) => (show ? { href: adminHref("Show", show.id) ?? `/admin/shows/${show.id}`, label: show.label } : null);
 
-/** The shows before and after this one in the one show order (S15), on the top bar. `onLeave` keeps the draft on the server before the link opens the other show. */
+/**
+ * The shows before and after this one in the one show order (S15), on the top bar: an arrow and a
+ * word, only the arrow from 900 to 1279 px, so the top bar stays one line (HSA-362). They never
+ * wait: `onLeave` keeps the draft on the server before the link opens the other show.
+ */
 export function ShowNeighbours({ show, onLeave }: { show: Pick<ShowEditData, "neighbours">; onLeave: () => void }) {
   return (
-    <nav aria-label="Shows in date order" className="flex shrink-0 items-center gap-1">
-      <NeighbourLink show={show.neighbours.previous} word="Previous" onLeave={onLeave} />
-      <NeighbourLink show={show.neighbours.next} word="Next" onLeave={onLeave} />
-    </nav>
+    <NeighbourLinks
+      label="Shows in date order"
+      noun="show"
+      previous={linkOf(show.neighbours.previous)}
+      next={linkOf(show.neighbours.next)}
+      hover={DRAFT_STAYS}
+      onLeave={onLeave}
+      wordClass="split:max-xl:hidden"
+    />
   );
 }
 

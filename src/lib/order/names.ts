@@ -23,6 +23,32 @@ export function compareNames(a: string, b: string): number {
   return bySort !== 0 ? bySort : a.localeCompare(b, "en");
 }
 
+/** A record in a list of names: its ID and the name it sorts by. */
+export interface NamedRecord {
+  id: number;
+  name: string;
+}
+
+/**
+ * The order of the admin's record lists (HSA-404): by name with the one name sort, then by ID,
+ * so two records with the same name keep one order.
+ */
+export function compareNamedRecords(a: NamedRecord, b: NamedRecord): number {
+  return compareNames(a.name, b.name) || a.id - b.id;
+}
+
+/**
+ * The records just before and just after one record in the list order (`compareNamedRecords`):
+ * the song editor's previous and next links (HSA-404). Null at an end of the list, and both null
+ * when the record is not in `rows`.
+ */
+export function nameNeighbours<T extends NamedRecord>(rows: readonly T[], id: number): { previous: T | null; next: T | null } {
+  const sorted = [...rows].sort(compareNamedRecords);
+  const at = sorted.findIndex((row) => row.id === id);
+  if (at < 0) return { previous: null, next: null };
+  return { previous: sorted[at - 1] ?? null, next: sorted[at + 1] ?? null };
+}
+
 /** Sort records by a name, with the one name sort. Returns a new array. */
 export function sortByName<T>(rows: readonly T[], name: (row: T) => string): T[] {
   return [...rows].sort((a, b) => compareNames(name(a), name(b)));

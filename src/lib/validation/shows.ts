@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { idSchema } from "@/lib/ids";
+import { SHOW_STATUS_VALUES } from "@/lib/data/wording/review";
 
 /** How the show list sorts: by date, newest or oldest first. */
 export const SHOW_SORTS = ["newest", "oldest"] as const;
@@ -18,6 +19,10 @@ export const showListParamsSchema = z.object({
   work: idSchema.optional().catch(undefined),
   /** With `place`: only the shows that carry this name of the place (HSA-245). */
   placeName: idSchema.optional().catch(undefined),
+  /** Only the shows the public may not see (HSA-404). */
+  notPublic: z.enum(["1"]).optional().catch(undefined),
+  /** Only the shows with this status (HSA-404). An unknown value is ignored. */
+  status: z.enum(SHOW_STATUS_VALUES).optional().catch(undefined),
   /** The change that deleted a show (HSA-393): the list says what went, with an Undo link. */
   deleted: idSchema.optional().catch(undefined),
 });
