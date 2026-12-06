@@ -11,6 +11,25 @@ const TARGETS: Array<[string, string]> = [
   ["contributor", "Contributor"],
 ];
 
+/**
+ * The citations of a part of a record that has its own (a place's name, a band's member): the
+ * cards of the kept ones, then the button that cites a source. `noun` names the part in the labels ("member 2").
+ */
+export function PartCitations<D extends Pick<PanelDraft, "citations">>({ rows, noun, update, aspects }: { rows: CitationRow[]; noun: string; update: Update<D>; aspects: Array<[string, string]> }) {
+  return (
+    <>
+      <ul className="flex flex-col gap-3">
+        {rows
+          .filter((citation) => !citation.removed)
+          .map((citation, i) => (
+            <CitationCard key={citation.key} row={citation} index={i} update={update} aspects={aspects} />
+          ))}
+      </ul>
+      <AddRow list="citations" label={`Cite a source for ${noun}`} update={update} row={{ aspect: "", kind: "source", target: "", targetLabel: "", place: "", citedOn: "", excerpt: "", note: "" }} />
+    </>
+  );
+}
+
 /** One citation of a record, or of a part of a record that has its own citations (a place's name). */
 export function CitationCard<D extends Pick<PanelDraft, "citations">>({ row, index, update, aspects }: { row: CitationRow; index: number; update: Update<D>; aspects: Array<[string, string]> }) {
   const set = (patch: Partial<CitationRow>) => update((d) => ({ ...d, citations: patchRow(d.citations, row.key, patch) }));

@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
 import { buildBandEdits } from "@/lib/bands/band-edits";
-import type { BandDraft } from "@/lib/bands/edit-types";
+import type { BandDraft, MemberRow } from "@/lib/bands/edit-types";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { undoAsAdmin } from "@/lib/data/changes/undo";
 import { getBandEditData } from "@/lib/data/bands/edit";
@@ -66,7 +66,7 @@ async function saveBand(change: (draft: BandDraft) => void) {
   const data = (await getBandEditData(bandId))!;
   const draft: BandDraft = structuredClone(data.draft);
   change(draft);
-  const built = buildBandEdits(bandId, data.rev, data.draft, draft);
+  const built = buildBandEdits(bandId, data.rev, data.draft, draft, { shows: data.shows, hunterId: data.hunterId });
   expect(built.problems).toEqual([]);
   const result = await save(built);
   if (result.status !== "saved") throw new Error(`not saved: ${JSON.stringify(result)}`);
@@ -135,6 +135,7 @@ describe("the band editor", () => {
           certainty: "POSSIBLE",
           sings: true,
           instruments: [{ instrumentId: guitarId, id: null }],
+          citations: [],
         },
       ];
     });
@@ -154,7 +155,7 @@ describe("the band editor", () => {
 
   it("changes a member's certainty and instruments, then removes the member", async () => {
     await saveBand((draft) => {
-      draft.members = [{ key: "member-new-1", id: null, rev: 1, removed: false, personId, personLabel: "Test Writer", date: NO_DATE, certainty: "CONFIRMED", sings: false, instruments: [{ instrumentId: guitarId, id: null }] }];
+      draft.members = [{ key: "member-new-1", id: null, rev: 1, removed: false, personId, personLabel: "Test Writer", date: NO_DATE, certainty: "CONFIRMED", sings: false, instruments: [{ instrumentId: guitarId, id: null }], citations: [] }];
     });
     await saveBand((draft) => {
       draft.members[0].certainty = "PROBABLE";
@@ -167,6 +168,96 @@ describe("the band editor", () => {
     });
     expect((await getBandEditData(bandId))!.draft.members).toEqual([]);
     expect(await db.lineupInstrument.count()).toBe(0);
+  });
+
+  const member = (patch: Partial<MemberRow>): MemberRow => ({ key: "member-new-1", id: null, rev: 1, removed: false, personId, personLabel: "Test Writer", date: NO_DATE, certainty: "CONFIRMED", sings: false, instruments: [], citations: [], ...patch });
+  const makeShow = async (year: number, month: number | null = null) => {
+    const entity = await db.entity.create({ data: { kind: "SHOW" } });
+    await db.show.create({ data: { id: entity.id, bandId, dateYear: year, dateMonth: month, showTypeId: (await db.showType.findFirstOrThrow()).id } });
+    return entity.id;
+  };
+
+  it("makes a person in the same save as the member, and one undo takes both", async () => {
+    const changeId = await saveBand((draft) => {
+      draft.members = [member({ personId: -1, personLabel: "Invented Newcomer" })];
+    });
+    const made = await db.person.findFirstOrThrow({ where: { name: "Invented Newcomer" } });
+    expect(made.key).toBe("invented-newcomer");
+    expect((await getBandEditData(bandId))!.draft.members[0].personId).toBe(made.id);
+    expect((await undoAsAdmin(admin, changeId)).status).toBe("undone");
+    expect(await db.person.count({ where: { name: "Invented Newcomer" } })).toBe(0);
+    expect(await db.lineupEntry.count()).toBe(0);
+  });
+
+  it("cites a member, and removing the member takes its instruments and citations in one change that undo brings back", async () => {
+    const source = await db.entity.create({ data: { kind: "SOURCE" } });
+    await db.source.create({ data: { id: source.id, key: "invented-notebook", title: "Invented notebook" } });
+    await saveBand((draft) => {
+      draft.members = [member({ instruments: [{ instrumentId: guitarId, id: null }] })];
+    });
+    await saveBand((draft) => {
+      draft.members[0].citations = [{ key: "citation-new1", id: null, rev: 0, removed: false, aspect: "", kind: "source", target: String(source.id), targetLabel: "", place: "p. 2", citedOn: "", excerpt: "", note: "" }];
+    });
+    const entryId = (await db.lineupEntry.findFirstOrThrow()).id;
+    expect(await db.citation.count({ where: { entityId: entryId } })).toBe(1);
+    expect((await getBandEditData(bandId))!.draft.members[0].citations).toMatchObject([{ kind: "source", place: "p. 2" }]);
+    const changeId = await saveBand((draft) => {
+      draft.members[0].removed = true;
+    });
+    expect(await db.lineupEntry.count()).toBe(0);
+    expect(await db.lineupInstrument.count()).toBe(0);
+    expect(await db.citation.count()).toBe(0);
+    expect((await undoAsAdmin(admin, changeId)).status).toBe("undone");
+    expect(await db.lineupEntry.count()).toBe(1);
+    expect(await db.lineupInstrument.count()).toBe(1);
+    expect(await db.citation.count()).toBe(1);
+  });
+
+  it("reads the strip, the shows outside every member's dates, the members with no dates and the shows by year", async () => {
+    await makeShow(1976);
+    await makeShow(1978, 5);
+    await makeShow(1981);
+    await saveBand((draft) => {
+      draft.members = [member({ date: { ...NO_DATE, year: "1977", endYear: "1979" } }), member({ key: "member-new-2", personId: hunterId, personLabel: "Robert Hunter" })];
+    });
+    // Hunter's band: he is a member throughout, so he alone has no dates; his band flag is off by default.
+    const data = (await getBandEditData(bandId))!;
+    expect(data.undated).toEqual(["Robert Hunter"]);
+    expect(data.hunterId).toBe(hunterId);
+    expect(data.showsByYear).toEqual([
+      { year: 1976, count: 1 },
+      { year: 1978, count: 1 },
+      { year: 1981, count: 1 },
+    ]);
+    // The undated member covers every show, so none is outside.
+    expect(data.outside.count).toBe(0);
+    expect(data.strip?.unit).toBe("year");
+    expect(data.strip?.rows.map((r) => r.label)).toEqual(["Test Writer"]);
+    // With the undated member gone, the shows the dates do not reach show up, in date order.
+    await saveBand((draft) => {
+      draft.members[1].removed = true;
+    });
+    const outside = (await getBandEditData(bandId))!.outside;
+    expect(outside).toMatchObject({ count: 2, shows: [{ label: "1976" }, { label: "1981" }] });
+    expect(outside.shows[0].href).toMatch(/^\/admin\/shows\/\d+$/);
+  });
+
+  it("counts the shows a date change touches in the review", async () => {
+    await makeShow(1976);
+    await makeShow(1978);
+    await saveBand((draft) => {
+      draft.members = [member({ date: { ...NO_DATE, year: "1976", endYear: "1978" } })];
+    });
+    const data = (await getBandEditData(bandId))!;
+    const draft: BandDraft = structuredClone(data.draft);
+    draft.members[0].date.year = "1977";
+    const built = buildBandEdits(bandId, data.rev, data.draft, draft, { shows: data.shows, hunterId: data.hunterId });
+    expect(built.notes).toEqual(["This change gives 1 show of the band another lineup: the lineup of a show starts from the band's members."]);
+  });
+
+  it("gives the default instruments of each person, for the grey pick", async () => {
+    await db.personInstrument.create({ data: { personId, instrumentId: bassId } });
+    expect((await getBandEditData(bandId))!.personInstruments).toEqual({ [personId]: [bassId] });
   });
 
   it("edits a stored outside ID of a person in place: the same row changes, with its version", async () => {

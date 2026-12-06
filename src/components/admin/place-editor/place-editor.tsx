@@ -3,7 +3,7 @@
 import { AddRow, BUTTON, CARD, choiceOptions, patchRow, RemoveRow, SelectField, Section, TextField, type Update } from "@/components/admin/record-editor/controls";
 import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
-import { CitationCard } from "@/components/admin/record-editor/panel-links";
+import { PartCitations } from "@/components/admin/record-editor/panel-links";
 import { PanelSections } from "@/components/admin/record-editor/panel-sections";
 import { NoteCard } from "@/components/admin/record-editor/panel-text";
 import { RecordPicker } from "@/components/admin/record-picker";
@@ -71,12 +71,7 @@ function NameDetails({ row, index, aspects, update }: { row: PlaceNameRow; index
           ))}
         </ul>
         <AddRow list="notes" label={`Add a note to name ${index + 1}`} update={part} row={{ attachmentId: null, body: "", publicMark: false, alsoAttachedTo: 0 }} />
-        <ul className="flex flex-col gap-3">
-          {citations.map((citation, i) => (
-            <CitationCard key={citation.key} row={citation} index={i} update={part} aspects={aspects} />
-          ))}
-        </ul>
-        <AddRow list="citations" label={`Cite a source for name ${index + 1}`} update={part} row={{ aspect: "", kind: "source", target: "", targetLabel: "", place: "", citedOn: "", excerpt: "", note: "" }} />
+        <PartCitations rows={row.citations} noun={`name ${index + 1}`} update={part} aspects={aspects} />
       </div>
     </details>
   );

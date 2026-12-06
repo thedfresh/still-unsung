@@ -8,6 +8,8 @@ import { PanelSections } from "@/components/admin/record-editor/panel-sections";
 import { OtherNamesSection } from "@/components/admin/record-editor/text-list-section";
 import type { PersonDraft, PersonEditData, PersonFields } from "@/lib/people/edit-types";
 import { buildPersonEdits } from "@/lib/people/person-edits";
+import { TextLink } from "@/components/admin/ui/components";
+import { adminHref } from "@/lib/record-links";
 
 interface Props {
   draft: PersonDraft;
@@ -56,6 +58,26 @@ function Instruments({ draft, update, data }: Props) {
   );
 }
 
+/** The bands the person is a member of, each with an "Edit" link to the band's editor (the members are edited there). */
+function BandLinks({ bands }: { bands: PersonEditData["bands"] }) {
+  return (
+    <div>
+      <h3 className="text-lg font-semibold">Bands (edit the members on the band)</h3>
+      {bands.length === 0 ? (
+        <p>Not a member of a band.</p>
+      ) : (
+        <ul className="list-disc pl-6">
+          {bands.map((band) => (
+            <li key={band.bandId} className="break-words">
+              {band.line} <TextLink href={adminHref("Band", band.bandId) ?? "/admin/lists"}>Edit<span className="sr-only"> the band: {band.line}</span></TextLink>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** The person editor. */
 export function PersonEditor(props: RecordEditorProps<PersonEditData>) {
   const { data } = props;
@@ -67,7 +89,7 @@ export function PersonEditor(props: RecordEditorProps<PersonEditData>) {
           <Instruments {...sections} />
           <PanelSections {...sections} />
           <FactsSection data={data} record="person">
-            <FactList label="Bands (edit the members on the band)" items={data.bands.map((band) => band.line)} empty="Not a member of a band." />
+            <BandLinks bands={data.bands} />
             <FactList label="Where the person appears" items={data.appearances} empty="No appearances." />
             <FactList label="Credited in sources" items={data.creditedIn} empty="Not a source creator." />
           </FactsSection>
