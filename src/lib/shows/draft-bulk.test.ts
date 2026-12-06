@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CitedBy } from "@/lib/citations/cite";
 import { draftOfData, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
-import { absentAtAll, addGuest, addGuestToAll, entryOfPerson, guestsOn, isAbsentAt, levelsWith, removePersonFromAll, toggleAbsentAll, wholeSetOf } from "./draft-lineup";
+import { patchEntry, absentAtAll, addGuest, addGuestToAll, addGuestToSet, rowEntriesOf, entryOfPerson, guestsOn, isAbsentAt, levelsWith, removePersonFromAll, toggleAbsentAll, wholeSetOf } from "./draft-lineup";
 import { joinRun, moveTogether, removeRows, splitRun, ticksTogether } from "./draft-moves";
 import { citable, citeEach } from "./draft-panels";
 import { addBlankRow } from "./draft-rows";
@@ -184,6 +184,22 @@ describe("the rest of the ticked rows' lineup (HSA-235)", () => {
     const base = doc();
     const work = addGuest(base, "set-20", guest, [1]);
     expect(build(base, work).filter((c) => c.kind === "new").map((c) => c.title)).toEqual(["Also at set 1: Test Guest"]);
+  });
+
+  it("adds to the whole set and takes off the row entries that say nothing beyond it", () => {
+    const all = ids.map((id) => `seg-${id}`);
+    const base = doc();
+    // Plain entries on all four rows, and one row with its own instrument.
+    const rows = addGuestToAll(base, all, guest, [1]);
+    const own = patchEntry(rows, "seg-32", entryOfPerson(rows, "seg-32", 12)!.key, { instruments: [{ instrumentId: 2, id: null }], follows: false });
+    expect(rowEntriesOf(own, all, 12, [1])).toEqual({ plain: ["seg-30", "seg-31", "seg-33", "seg-34"], own: ["seg-32"] });
+    const work = addGuestToSet(own, "set-20", all, guest, [1]);
+    expect(entryOfPerson(work, "set-20", 12)).toBeDefined();
+    expect(all.map((key) => entryOfPerson(work, key, 12) !== undefined)).toEqual([false, false, true, false, false]);
+    // All plain: only the set entry is left, so the save is one entry.
+    const plainWork = addGuestToSet(rows, "set-20", all, guest, [1]);
+    expect(all.some((key) => entryOfPerson(plainWork, key, 12))).toBe(false);
+    expect(build(base, plainWork).filter((c) => c.kind === "new").map((c) => c.title)).toEqual(["Also at set 1: Test Guest"]);
   });
 });
 

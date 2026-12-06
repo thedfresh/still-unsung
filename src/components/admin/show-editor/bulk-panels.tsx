@@ -6,7 +6,7 @@ import { HINT_CLASS, LABEL_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/u
 import { newPersonNamed } from "@/lib/people/new-person";
 import { citable, citeEach } from "@/lib/shows/draft-panels";
 import { inheritedAt } from "@/lib/shows/draft-inherited";
-import { absentAtAll, addGuest, addGuestToAll, entryOfPerson, guestsOn, isAbsentAt, levelsWith, newPeopleInDraft, peopleAt, removePersonFromAll, toggleAbsentAll, wholeSetOf } from "@/lib/shows/draft-lineup";
+import { absentAtAll, addGuestToAll, addGuestToSet, entryOfPerson, guestsOn, isAbsentAt, levelsWith, newPeopleInDraft, peopleAt, removePersonFromAll, rowEntriesOf, toggleAbsentAll, wholeSetOf } from "@/lib/shows/draft-lineup";
 import { headsOf } from "@/lib/shows/draft-moves";
 import { rowState } from "@/lib/shows/setlist-row";
 import { BulkCiteForm, FlowPanel } from "./cite";
@@ -47,7 +47,10 @@ export function BulkLineup({ keys, onClose }: { keys: readonly string[]; onClose
   const addToSet = (set: { key: string; number: number }, person: { id: number; label: string }, defaults: number[]) => {
     setHeld(null);
     if (entryOfPerson(doc, set.key, person.id)) return fail(`${person.label} is already in the lineup of set ${set.number}.`);
-    bulk(`Added ${person.label} to set ${set.number}.`, (d) => addGuest(d, set.key, person, defaults));
+    const { plain, own } = rowEntriesOf(doc, levels, person.id, defaults);
+    const took = plain.length > 0 ? `; took off their ${plural(plain.length, "row entry", "row entries")}` : "";
+    const kept = own.length > 0 ? `${plain.length > 0 ? ", " : "; "}kept ${own.length} with its own facts (instruments, sings or how sure)` : "";
+    bulk(`Added ${person.label} to set ${set.number}${took}${kept}.`, (d) => addGuestToSet(d, set.key, levels, person, defaults));
   };
   // Every row of a set is ticked: the pick waits for a choice between the set and each row.
   const pick = (person: { id: number; label: string }, defaults: number[]) => (whole ? setHeld({ person, defaults }) : addToRows(person, defaults));

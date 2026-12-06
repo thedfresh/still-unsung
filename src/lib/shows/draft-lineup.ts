@@ -200,6 +200,36 @@ export function addGuestToAll(doc: DraftDoc, levels: readonly LineupLevel[], per
 export const levelsWith = (doc: DraftDoc, levels: readonly LineupLevel[], personId: number): number => levels.filter((level) => entryOfPerson(doc, level, personId)).length;
 
 /**
+ * The person's present entries on these rows, told apart: those that say nothing beyond a
+ * set-level entry (no instruments of their own, no sings, no how sure, no counts-as, no page
+ * text), and those with facts of their own. `defaults` are the instruments a set entry would copy.
+ */
+export function rowEntriesOf(doc: DraftDoc, levels: readonly LineupLevel[], personId: number, defaults: number[]): { plain: LineupLevel[]; own: LineupLevel[] } {
+  const out: { plain: LineupLevel[]; own: LineupLevel[] } = { plain: [], own: [] };
+  for (const level of levels) {
+    const entry = entryOfPerson(doc, level, personId);
+    if (!entry || entry.absent) continue;
+    const nothing = !entry.sings && entry.certainty === "CONFIRMED" && (entry.memberOverride ?? null) === null && !entry.pageText && (entry.follows === true || entry.instruments.length === 0 || sameIds(entry.instruments, defaults));
+    (nothing ? out.plain : out.own).push(level);
+  }
+  return out;
+}
+
+/**
+ * Add the person to a whole set as one set-level entry. In the same step, the person's row
+ * entries on `levels` that say nothing beyond it go (`rowEntriesOf`); a row entry with facts of
+ * its own stays.
+ */
+export function addGuestToSet(doc: DraftDoc, setKey: LineupLevel, levels: readonly LineupLevel[], person: { id: number; label: string }, defaults: number[]): DraftDoc {
+  const { plain } = rowEntriesOf(doc, levels, person.id, defaults);
+  const cleared = plain.reduce((d, level) => {
+    const entry = entryOfPerson(d, level, person.id);
+    return entry ? removeEntry(d, level, entry.key) : d;
+  }, doc);
+  return addGuest(cleared, setKey, person, defaults);
+}
+
+/**
  * The guests of these rows: each person with a present entry of their own on at least one row
  * who is not brought to that row (by the band or the set). Each person once, in the order found,
  * with the number of rows that list them.
