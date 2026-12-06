@@ -15,16 +15,28 @@ async function seedWork() {
 }
 
 /** A rendition of verse 2 on the row. */
-async function addRendition(segmentId: number, passageId: number) {
+async function addRendition(segmentId: number, passageId: number, description: string | null = "sings verse 2 another way") {
   const id = await entity("RENDITION");
   await query(`INSERT INTO renditions (id, "segmentId", "passageId", change, description, wording, "updatedAt") VALUES ($1, $2, $3, 'CHANGED', $4, $5, now())`, [
     id,
     segmentId,
     passageId,
-    "sings verse 2 another way",
+    description,
     "line one of verse 2, changed",
   ]);
   return id;
+}
+
+/** A variant "Test change" of the book text that changes verse 2. */
+async function seedVariant(work: Awaited<ReturnType<typeof seedWork>>) {
+  const variantId = await entity("VARIANT");
+  await query(`INSERT INTO variants (id, "versionId", name, "updatedAt") VALUES ($1, $2, 'Test change', now())`, [variantId, work.book]);
+  await query(`INSERT INTO variant_passages (id, "variantId", "passageId", change, wording, "updatedAt") VALUES ($1, $2, $3, 'CHANGED', 'line one of verse 2, changed', now())`, [
+    await entity("VARIANT_PASSAGE"),
+    variantId,
+    work.passages[1],
+  ]);
+  return variantId;
 }
 
 const renditionsOf = (segmentId: number) => query<{ id: number }>(`SELECT id FROM renditions WHERE "segmentId" = $1`, [segmentId]);
@@ -76,14 +88,9 @@ test.describe("a rendition made a variant on the lyric page", () => {
 
   test("a row with no words version chooses one; an existing variant of the same passage is used instead", async ({ page }) => {
     const work = await seedWork();
-    const variantId = await entity("VARIANT");
-    await query(`INSERT INTO variants (id, "versionId", name, "updatedAt") VALUES ($1, $2, 'Test change', now())`, [variantId, work.book]);
-    await query(`INSERT INTO variant_passages (id, "variantId", "passageId", change, wording, "updatedAt") VALUES ($1, $2, $3, 'CHANGED', 'line one of verse 2, changed', now())`, [
-      await entity("VARIANT_PASSAGE"),
-      variantId,
-      work.passages[1],
-    ]);
-    await addRendition(work.segmentId, work.passages[1]);
+    const variantId = await seedVariant(work);
+    // Only parts that move (its words match the variant's): nothing is lost.
+    await addRendition(work.segmentId, work.passages[1], null);
     await page.goto(`/admin/works/${work.workId}/lyrics`);
 
     await page.getByRole("region", { name: "Renditions, by show date" }).getByRole("button", { name: /^More for the rendition / }).click();
@@ -103,4 +110,21 @@ test.describe("a rendition made a variant on the lyric page", () => {
     expect(await query(`SELECT id FROM variants WHERE "versionId" = $1`, [work.book])).toEqual([{ id: variantId }]);
     expect(await renditionsOf(work.segmentId)).toEqual([]);
   });
+
+  test("an existing variant that would lose the rendition's description is refused, with no button", async ({ page }) => {
+    const work = await seedWork();
+    await seedVariant(work);
+    const renditionId = await addRendition(work.segmentId, work.passages[1]);
+    await page.goto(`/admin/works/${work.workId}/lyrics`);
+
+    await page.getByRole("region", { name: "Renditions, by show date" }).getByRole("button", { name: /^More for the rendition / }).click();
+    await page.getByRole("menuitem", { name: "Make a variant…" }).click();
+    const form = page.getByRole("region", { name: "Make a variant from this rendition" });
+    await form.getByRole("combobox", { name: "Words version" }).selectOption({ label: "Book text" });
+    await expect(form.getByText(/would lose its description of the rendition/)).toBeVisible();
+    await expect(form.getByText(/"Make a new variant" keeps them/)).toBeVisible();
+    await expect(form.getByRole("button", { name: 'Use variant "Test change" instead' })).toHaveCount(0);
+    expect((await renditionsOf(work.segmentId)).map((r) => r.id)).toEqual([renditionId]);
+  });
 });
+
