@@ -146,4 +146,24 @@ describe("citing every ticked row at once", () => {
     expect(three.map((key) => work.panels[key].citations.map((c) => c.aspect))).toEqual([[null], [null], [null]]);
     expect(work.panels[newKey]).toBeUndefined();
   });
+
+  it("adds nothing when a row already has the same live citation, and returns the doc when every row is left", () => {
+    const base = doc();
+    const once = citeEach(base, three, "SEGMENT_JOIN", values);
+    expect(citeEach(once, three, "SEGMENT_JOIN", { ...values, place: " side A " })).toBe(once);
+    // A row with the citation already gets no second one; the others get theirs.
+    const partly = citeEach(base, ["seg-31"], "SEGMENT_JOIN", values);
+    const work = citeEach(partly, three, "SEGMENT_JOIN", values);
+    expect(three.map((key) => work.panels[key].citations.length)).toEqual([1, 1, 1]);
+    // Another fact, source or place is a different citation.
+    const more = citeEach(citeEach(once, three, null, values), three, "SEGMENT_JOIN", { ...values, place: "side B" });
+    expect(three.map((key) => more.panels[key].citations.length)).toEqual([3, 3, 3]);
+  });
+
+  it("does not count a removed stored citation as already there", () => {
+    const base = doc();
+    const once = citeEach(base, ["seg-31"], "SEGMENT_JOIN", values);
+    const stored = { ...once, panels: { ...once.panels, "seg-31": { ...once.panels["seg-31"], citations: once.panels["seg-31"].citations.map((c) => ({ ...c, id: 5, removed: true })) } } };
+    expect(citeEach(stored, ["seg-31"], "SEGMENT_JOIN", values).panels["seg-31"].citations.filter((c) => !c.removed)).toHaveLength(1);
+  });
 });

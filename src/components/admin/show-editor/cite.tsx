@@ -3,8 +3,8 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { CiteForm, type CiteProps } from "@/components/admin/citations/cite-form";
 import { CiteMark } from "@/components/admin/citations/cite-mark";
-import { addCitation, CITED_FACTS, editCitation, removeCitation, type CitationValues } from "@/lib/citations/cite";
-import { withPanel } from "@/lib/shows/draft-panels";
+import { CITED_FACTS, editCitation, removeCitation, type CitationValues } from "@/lib/citations/cite";
+import { citeEach, withPanel } from "@/lib/shows/draft-panels";
 import { citableRecordings } from "@/lib/shows/draft-recordings";
 import { useEditor } from "./editor-context";
 
@@ -18,7 +18,7 @@ function useCite(recordKey: string, name: string): Omit<CiteProps, "aspects"> {
     recent: recentEvidence,
     recordings: citableRecordings(recordings, doc.recordings),
     pending,
-    onAdd: (aspect, values) => update((d) => withPanel(d, recordKey, (p, newKey) => ({ ...p, citations: addCitation(p.citations, newKey("cite"), aspect, values) }))),
+    onAdd: (aspect, values) => update((d) => citeEach(d, [recordKey], aspect, values)),
     onEdit: (key, values) => update((d) => withPanel(d, recordKey, (p) => ({ ...p, citations: editCitation(p.citations, key, values) }))),
     onRemove: (key, removed) => update((d) => withPanel(d, recordKey, (p) => ({ ...p, citations: removeCitation(p.citations, key, removed) }))),
   };

@@ -40,10 +40,19 @@ export function withPanel(doc: DraftDoc, recordKey: string, change: (panel: Draf
 /**
  * Add the same citation, of one fact or of the whole record, to each of these records at once
  * (HSA-359: "Cite ticked…"). A record with no panel, a new row, is left: a citation hangs from a
- * saved record. `citable` says which records take it.
+ * saved record. `citable` says which records take it. A record that already has the same live
+ * citation (same fact, support and place) is left, so a repeat adds nothing. The doc is returned
+ * unchanged when every record is left.
  */
 export function citeEach(doc: DraftDoc, recordKeys: readonly string[], aspect: string | null, values: CitationValues): DraftDoc {
-  return recordKeys.reduce((d, key) => withPanel(d, key, (panel, newKey) => ({ ...panel, citations: addCitation(panel.citations, newKey("cite"), aspect, values) })), doc);
+  const place = values.place.trim();
+  const { sourceId, recordingId, contributorId } = values.by;
+  const has = (citations: readonly PanelCitation[]) =>
+    citations.some((c) => !c.removed && c.aspect === aspect && c.sourceId === sourceId && c.recordingId === recordingId && c.contributorId === contributorId && c.place.trim() === place);
+  return recordKeys.reduce((d, key) => {
+    if (!d.panels[key] || has(d.panels[key].citations)) return d;
+    return withPanel(d, key, (panel, newKey) => ({ ...panel, citations: addCitation(panel.citations, newKey("cite"), aspect, values) }));
+  }, doc);
 }
 
 /** The records of these keys that can take a citation now: the stored ones, with a panel. */
