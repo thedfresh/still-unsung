@@ -75,6 +75,19 @@ describe("Recently added", () => {
     for (const { id } of [...imported, byImport]) expect(recent.map((card) => card.id)).not.toContain(id);
   });
 
+  it("does not list an imported show whose delete was undone", async () => {
+    const slug = fixture.shows[3];
+    const show = await db.show.findUniqueOrThrow({ where: { slug }, select: { id: true, rev: true } });
+    const deleted = await saveAdminChanges(
+      { edits: [{ op: "delete", type: "Show", id: show.id, rev: show.rev, withParts: true }], evidence: { ownKnowledge: true } },
+      async () => admin,
+    );
+    if (deleted.status !== "saved") throw new Error(`not saved: ${JSON.stringify(deleted)}`);
+    expect((await undoAsAdmin(admin, deleted.changesetId)).status).toBe("undone");
+    expect(await db.show.findUnique({ where: { id: show.id } })).not.toBeNull();
+    expect(await addedShowIds(RECENT_LIMIT, db)).not.toContain(show.id);
+  });
+
   it("reads the whole homepage in a fixed number of queries", async () => {
     const counter = queryCounter();
     try {

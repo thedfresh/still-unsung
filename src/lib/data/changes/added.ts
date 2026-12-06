@@ -12,7 +12,11 @@ const SCAN = 50;
  * A show is added when an applied changeset created it, and the import did not make that
  * changeset. The import writes its shows with no changeset, and its reviewed actions run as
  * `IMPORT_ACTOR_EMAIL`, so an imported show is never added. An undone creation does not count.
- * Only public shows (the show index) stay, at most `limit`. Two queries: the changes and the index.
+ * The undo of a delete also writes a CREATE item, so a changeset that undoes another never counts:
+ * the first CREATE of a record is its addition. Only public shows (the show index) stay, at most
+ * `limit`. Two queries: the changes and the index. The scan reads the newest `SCAN` creations
+ * before it drops the shows that are not public or are deleted, so the list can come back short
+ * when most of the newest creations are private or deleted.
  */
 export async function addedShowIds(limit: number, db: PrismaClient = getPrisma()): Promise<number[]> {
   const [items, index] = await Promise.all([
@@ -23,6 +27,8 @@ export async function addedShowIds(limit: number, db: PrismaClient = getPrisma()
         changeset: {
           status: "APPLIED",
           path: { not: "IMPORT" },
+          // An undo of a delete writes a CREATE item for the same record. It is a restore, not an addition.
+          undoesId: null,
           user: { OR: [{ email: null }, { email: { not: IMPORT_ACTOR_EMAIL } }] },
         },
       },
