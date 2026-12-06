@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { draftOfData } from "./draft";
 import { buildChanges } from "./draft-changes";
+import { addNewPassage, lyricsOf } from "./draft-lyrics";
 import { addGuest } from "./draft-lineup";
 import { rebaseAfterSave } from "./draft-rebase";
 import { patchRecording } from "./draft-recordings";
@@ -69,5 +70,21 @@ describe("the recordings after a partial save (HSA-360)", () => {
     const ten = next.work.recordings!.find((r) => r.key === "rec-10")!;
     expect(ten).toMatchObject({ citedAt: [], evidenceOf: 0 });
     expect(next.base.recordings!.find((r) => r.key === "rec-10")).toMatchObject({ citedAt: [], evidenceOf: 0 });
+  });
+});
+
+describe("the lyric records after a partial save (HSA-372)", () => {
+  it("keeps the draft when a new passage saved but the passage covered that uses it did not", () => {
+    const base = draftOfData(show());
+    const work = addNewPassage(base, "seg-30", "VERSE", []);
+    const changes = build(base, work);
+    expect(changes.map((c) => c.key)).toEqual(["psg-new1", "pe-new2"]);
+    // Only the passage saved: no saved record names it, so it is found by its work and label.
+    const fresh = { ...show(), workPassageRows: [{ id: 99, workId: 4, label: "verse 1" }] };
+    const next = rebaseAfterSave(base, work, changes, new Set(["psg-new1"]), fresh);
+    expect(next).not.toBeNull();
+    const lyrics = lyricsOf(next!.work.sets[0].segments[0]);
+    expect(lyrics.newPassages).toEqual([]);
+    expect(lyrics.portion).toMatchObject([{ key: "pe-new2", id: null, passage: { ref: "p-99", label: "verse 1" } }]);
   });
 });

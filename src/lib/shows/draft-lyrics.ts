@@ -215,8 +215,7 @@ export const keepEntry = (doc: DraftDoc, segmentKey: string, entryKey: string): 
     portion: l.portion.map((e) => (e.key === entryKey ? { ...e, removed: false } : e)),
     renditions: l.renditions.map((r) => {
       if (r.clearedEntryKey !== entryKey) return r;
-      const { clearedEntryKey: _cleared, ...rest } = r;
-      return r.entryKey === null ? { ...rest, entryKey } : rest;
+      return { ...r, clearedEntryKey: undefined, entryKey: r.entryKey ?? entryKey };
     }),
   }));
 

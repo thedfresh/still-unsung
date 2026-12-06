@@ -343,6 +343,8 @@ export interface ShowEditData {
   recordings: EditChoice[];
   /** The show's recordings with every field, oldest first, for the Recordings section (HSA-360). */
   recordingRows: EditRecording[];
+  /** The passages of the rows' works (id, work, label), to find a passage that saved with a partial save (HSA-372). */
+  workPassageRows?: Array<{ id: number; workId: number; label: string }>;
   /** The recording types to pick from (AUD, SBD …). */
   recordingTypes: EditChoice[];
   /** The systems an outside ID can name (HSA-360). */

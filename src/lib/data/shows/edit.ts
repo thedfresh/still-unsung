@@ -198,6 +198,8 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
   const portion = segments.flatMap((row) => row.portion.map((entry) => entry.id));
   const renditions = segments.flatMap((row) => row.renditions.map((rendition) => rendition.id));
   const { panels, referenceKinds } = await readPanels(db, show.id, sets.map((set) => set.id), segments.map((row) => row.id), { bill: show.bill.map((entry) => entry.id), lineup: lineupIds, vocals: vocalIds, recordings: recordings.rows.map((r) => r.id), portion, renditions });
+  const workIds = [...new Set(segments.flatMap((row) => (row.workId === null ? [] : [row.workId])))];
+  const workPassageRows = await db.passage.findMany({ where: { workId: { in: workIds } }, select: { id: true, workId: true, label: true } });
   return {
     id: show.id,
     rev: show.rev,
@@ -229,6 +231,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     referenceKinds,
     recordings: recordings.choices,
     recordingRows: recordings.rows,
+    workPassageRows,
     recordingTypes: recordings.recordingTypes,
     linkSystems: recordings.linkSystems,
     setTypes: setTypes.map((type) => ({ id: type.id, label: type.displayName || type.name })),

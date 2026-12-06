@@ -4,7 +4,7 @@ import { isNewRecord, NEW_RECORD_ID } from "@/lib/records/new-records";
 import { settleNewRecords } from "./draft-show";
 import { allVocals, type DraftVocal } from "./draft-vocals";
 import { createdInPanels, rebasePanels } from "./draft-panels";
-import type { LyricPassage, SegmentLyricsDraft } from "./draft-lyrics";
+import { storedPassage, type LyricPassage, type SegmentLyricsDraft } from "./draft-lyrics";
 import type { ShowEditData } from "./edit-types";
 
 const allSegments = (doc: DraftDoc) => doc.sets.flatMap((s) => s.segments);
@@ -37,7 +37,7 @@ function baseLyricsOf(oldBase: DraftDoc, unsaved: (key: string) => boolean) {
  * of a saved entry or rendition that named it; the unsaved ones that named it point at it now.
  * Null when a saved new passage cannot be found.
  */
-function rebaseLyrics(work: DraftDoc, stored: DraftDoc, changes: Change[], ticked: ReadonlySet<string>, remap: (key: string | null) => string | null) {
+function rebaseLyrics(work: DraftDoc, stored: DraftDoc, savedPassages: ShowEditData["workPassageRows"], changes: Change[], ticked: ReadonlySet<string>, remap: (key: string | null) => string | null) {
   const gone = new Set(changes.filter((c) => c.kind === "removed" && ticked.has(c.key)).map((c) => c.key));
   const storedPortion = new Map(lyricList(stored, "portion").map((e) => [e.key, e]));
   const storedTicks = new Map(lyricList(stored, "ticks").map((t) => [t.key, t]));
@@ -46,7 +46,14 @@ function rebaseLyrics(work: DraftDoc, stored: DraftDoc, changes: Change[], ticke
   for (const change of changes.filter((c) => c.kind === "new" && ticked.has(c.key) && kindOf(c.key) === "psg")) {
     const entry = lyricList(work, "portion").find((e) => e.passage.ref === change.key && ticked.has(e.key));
     const rendition = lyricList(work, "renditions").find((r) => r.passage?.ref === change.key && ticked.has(r.key));
-    const found = entry ? storedPortion.get(remap(entry.key)!)?.passage : rendition ? storedRenditions.get(remap(rendition.key)!)?.passage : undefined;
+    const named = entry ? storedPortion.get(remap(entry.key)!)?.passage : rendition ? storedRenditions.get(remap(rendition.key)!)?.passage : undefined;
+    // No saved record names it (its entry was not ticked): find the saved passage by its work and label.
+    const row = allSegments(work).find((g) => g.lyrics?.newPassages.some((p) => p.key === change.key));
+    const label = row?.lyrics?.newPassages.find((p) => p.key === change.key)?.label;
+    const savedRow = row && ticked.has(row.key) ? allSegments(stored).find((g) => g.key === remap(row.key)) : undefined;
+    const workId = Number((savedRow ?? row)?.values.workId);
+    const byLabel = label ? savedPassages?.find((p) => p.workId === workId && p.label === label) : undefined;
+    const found = named ?? (byLabel ? storedPassage({ id: byLabel.id, label: byLabel.label }) : undefined);
     if (!found) return null;
     passageOf.set(change.key, found);
   }
@@ -108,7 +115,7 @@ export function rebaseAfterSave(
     pair(savedNew("external"), created.externalIds) &&
     (["pe", "tick", "rd"] as const).every((kind) => pair(savedNew(kind), createdSince(lyricList(stored, LYRIC_KINDS[kind]), lyricList(oldBase, LYRIC_KINDS[kind]))));
   const remap = (key: string | null) => (key === null ? null : (map.get(key) ?? key));
-  const lyricsRebase = matches ? rebaseLyrics(work, stored, changes, ticked, remap) : null;
+  const lyricsRebase = matches ? rebaseLyrics(work, stored, fresh.workPassageRows, changes, ticked, remap) : null;
   if (lyricsRebase === null) return null;
   const gone = new Set(changes.filter((c) => c.kind === "removed" && ticked.has(c.key)).map((c) => c.key));
   const storedBill = new Map(stored.bill.map((e) => [e.key, e]));
