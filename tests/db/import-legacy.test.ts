@@ -535,6 +535,28 @@ describe("legacy import: works, people and places", () => {
   });
 });
 
+describe("legacy import: venue fixes (HSA-412)", () => {
+  it("gives a fixed venue its new name, town and parent chain, with another name on a parent", async () => {
+    const venue = await prisma.place.findFirstOrThrow({ where: { legacyId: "venues:6" }, include: { names: true } });
+    expect(venue.names.map((n) => n.name)).toEqual(["Test Theatre"]);
+    const chain: string[] = [];
+    let id: number | null = venue.parentId;
+    while (id !== null) {
+      const place = await prisma.place.findUniqueOrThrow({ where: { id }, include: { names: { orderBy: { position: "asc" } } } });
+      chain.push(place.names.map((n) => n.name).join(" / "));
+      id = place.parentId;
+    }
+    expect(chain).toEqual(["Test Arts Center", "Test College / TC", "Fixville", "CA", "United States"]);
+  });
+
+  it("leaves an unfixed venue unchanged and counts the fix as used", async () => {
+    const hall = await prisma.place.findFirstOrThrow({ where: { legacyId: "venues:7" }, include: { names: true } });
+    expect(hall.names.map((n) => n.name)).toEqual(["Leus Park"]);
+    const json = JSON.parse(await readFile(path.join(outputDir, "report.json"), "utf8")) as { unmatchedFixes: string[] };
+    expect(json.unmatchedFixes).not.toContain("VENUE_FIXES 6");
+  });
+});
+
 describe("legacy import: albums and suites (item 121)", () => {
 
   it("orders a fixed suite's parts from the reviewed list, with a part no tag names and a new work (review list 09)", async () => {

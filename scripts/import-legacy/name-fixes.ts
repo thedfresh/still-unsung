@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { PLACE_KINDS } from "./lists.ts";
 import { duplicateFixKeys } from "./fix-source.ts";
 import { pathToFileURL } from "node:url";
 import { dateOf, dateParts, normalizeName, type Row } from "./rules.ts";
@@ -39,6 +40,14 @@ export interface FestivalEdition {
   certainty?: "CONFIRMED" | "PROBABLE";
 }
 
+/** HSA-412: a fix to an old venue row. The old name is a misspelling unless the list says otherwise. */
+export interface VenueFix {
+  name?: string;
+  city?: string;
+  /** Places between the town and the venue, from the outermost: a campus, then a building. They replace the old context. */
+  parents?: readonly { kind: string | null; name: string; otherNames?: readonly string[] }[];
+}
+
 export interface NameFixes {
   /** CREDIT_FULL_NAMES. Old song ID → (surname as written, lower case → full name). */
   creditFullNames: ReadonlyMap<number, ReadonlyMap<string, string>>;
@@ -64,6 +73,8 @@ export interface NameFixes {
   venueGroups: ReadonlyMap<string, { name?: string; kind?: FestivalEdition["kind"] }>;
   /** CONTEXT_PLACES. "context|town" as the old venue row gives them → the full name of the place made from it. */
   contextPlaces: ReadonlyMap<string, string>;
+  /** VENUE_FIXES. Old venue ID → a new name, town or chain of parent places (HSA-412). */
+  venueFixes: ReadonlyMap<number, VenueFix>;
   /** BILLED_AS. Old event ID → how the show was billed, when only the notes say it. */
   billedAs: ReadonlyMap<number, string>;
   /** SEGMENT_FIXES. Old performance ID → fixes to its segment from the review lists. */
@@ -348,6 +359,7 @@ const EXPORTS: Record<keyof NameFixes, string> = {
   festivalEditions: "FESTIVAL_EDITIONS",
   venueGroups: "VENUE_GROUPS",
   contextPlaces: "CONTEXT_PLACES",
+  venueFixes: "VENUE_FIXES",
   billedAs: "BILLED_AS",
   segmentFixes: "SEGMENT_FIXES",
   creditCitations: "CREDIT_CITATIONS",
@@ -503,6 +515,13 @@ export function checkNameFixes(fixes: NameFixes): string[] {
   ];
   for (const act of new Set(acts)) {
     if (!fixes.billActs.has(act)) problems.push(`"${act}" is on a bill but not in BILL_ACTS`);
+  }
+  for (const [id, fix] of fixes.venueFixes) {
+    if (fix.name === undefined && fix.city === undefined && !fix.parents?.length) problems.push(`VENUE_FIXES ${id}: no name, town or parents`);
+    for (const parent of fix.parents ?? []) {
+      if (!parent.name.trim()) problems.push(`VENUE_FIXES ${id}: a parent has no name`);
+      if (parent.kind !== null && !PLACE_KINDS.includes(parent.kind)) problems.push(`VENUE_FIXES ${id}: "${parent.kind}" is not a place kind`);
+    }
   }
   for (const [id, fix] of fixes.stageTalk) {
     if (fix.summary && fix.pieces) problems.push(`STAGE_TALK ${id}: both summary and pieces`);

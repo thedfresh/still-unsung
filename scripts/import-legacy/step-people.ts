@@ -291,13 +291,19 @@ export async function importPlaces(ctx: Ctx): Promise<void> {
   // HSA-297: a place made from text has one name, its latest. A show placed there takes it too.
   const nameOfPlace = new Map<number, number>();
 
-  const ensure = async (kind: string | null, name: string, parentId: number | null, legacyId: string) => {
+  const ensure = async (kind: string | null, name: string, parentId: number | null, legacyId: string, otherNames: readonly string[] = []) => {
     const key = `${kind}|${parentId ?? 0}|${normalizeName(name)}`;
     const found = shared.get(key);
     if (found !== undefined) return found;
     const made = await makePlace(ctx, { kind, name, parentId, slug: null, legacyId });
     shared.set(key, made.placeId);
     nameOfPlace.set(made.placeId, made.nameId);
+    // HSA-412: other names of a place from the reviewed list follow its name, in order.
+    for (const [index, other] of otherNames.entries()) {
+      const [otherId] = await newEntities(ctx.db, "PLACE_NAME", [true]);
+      await ctx.db.placeName.create({ data: { id: otherId!, placeId: made.placeId, name: other, position: index + 2, legacyId } });
+      ctx.stamp("PLACE_NAME", otherId!, null);
+    }
     ctx.line("Places made from text", `place ${made.placeId} (${kind ?? "no kind"}) from ${legacyId}`);
     return made.placeId;
   };
@@ -313,12 +319,17 @@ export async function importPlaces(ctx: Ctx): Promise<void> {
     const region = str(row, "state_province");
     // Item 121: the United States sits above the US states, also where the old row has no country.
     const country = countryOf(str(row, "country"), region);
-    const city = str(row, "city");
+    // HSA-412: the reviewed list can give a venue its right name, town and chain of parents.
+    const venueFix = ctx.settings.nameFixes.venueFixes.get(id);
+    const city = venueFix?.city ?? str(row, "city");
     let context = str(row, "context");
-    let venueName = str(row, "name") ?? `Venue ${id}`;
+    let venueName = venueFix?.name ?? str(row, "name") ?? `Venue ${id}`;
     if (country) parent = await ensure("country", country, parent, `venues:${id}:country`);
     if (region) parent = await ensure("region", region, parent, `venues:${id}:stateProvince`);
     if (city) parent = await ensure("city", city, parent, `venues:${id}:city`);
+    for (const [index, fixed] of (venueFix?.parents ?? []).entries()) {
+      parent = await ensure(fixed.kind, fixed.name, parent, `venues:${id}:parent${index + 1}`, fixed.otherNames);
+    }
 
     // Item 121: a show at "Unknown Venue" or "Unknown Studio Location" sits at its town. No venue
     // place is made. A row with no town at all leaves its shows with no place.
@@ -345,7 +356,7 @@ export async function importPlaces(ctx: Ctx): Promise<void> {
       ctx.line("Venues with the name and context reversed (swapped by the script)", `venues:${id}`);
     }
     if (festival) ctx.festivalByVenue.set(id, festival);
-    else if (context) {
+    else if (context && !venueFix?.parents) {
       // HSA-63 (user, 2026-11-30): a place made from a context stands alone, so the reviewed list
       // can give it its full name ("SUNY" at Oswego is "SUNY Oswego"); two contexts given one name
       // in one town become one place. Its kind follows its name: a campus or a park.

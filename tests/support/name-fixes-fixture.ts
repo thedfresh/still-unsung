@@ -23,6 +23,8 @@ export const TEST_NAME_FIXES = nameFixesFrom({
   ]),
   // HSA-63: the context "Test Campus" in Testville gets its full name.
   CONTEXT_PLACES: new Map([["Test Campus|Testville", "Test Campus University"]]),
+  // HSA-412: venue 6 gets a new name, a new town and two parents, one with another name. Venue 7 is not fixed.
+  VENUE_FIXES: new Map([[6, { name: "Test Theatre", city: "Fixville", parents: [{ kind: "campus", name: "Test College", otherNames: ["TC"] }, { kind: null, name: "Test Arts Center" }] }]]),
   CONTENT_TYPES: new Map([[18, "Concert"]]),
   SHOW_TYPES: new Map([[18, "Studio Session"]]),
   SHOW_CERTAINTY: new Map([[3, { status: "CONFIRMED", date: "PROBABLE" }]]),
