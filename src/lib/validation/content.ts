@@ -184,8 +184,10 @@ function addIssues(fields: Record<string, string[]>, prefix: string, error: z.Zo
  * and the field (`edits.0.fields.title`). It does not check the database; the caller checks the
  * records exist and the versions match.
  */
-export function parseEdits(input: unknown, path: "MCP" | "ADMIN" = "MCP"): ParsedEdit[] {
-  const list = (path === "ADMIN" ? adminEditsSchema : editsSchema).safeParse(input);
+export function parseEdits(input: unknown, path: "MCP" | "ADMIN" = "MCP", options: { built?: boolean } = {}): ParsedEdit[] {
+  // A list the server built (a compound action, an expanded delete, a stored plan) has no length
+  // limit: the agent's cap counts what the agent sent (`counted` in `previewChanges`).
+  const list = (path === "ADMIN" || options.built ? adminEditsSchema : editsSchema).safeParse(input);
   const problems: Record<string, string[]> = {};
   if (!list.success) {
     addIssues(problems, "edits", list.error);

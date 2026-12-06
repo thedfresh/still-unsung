@@ -55,7 +55,7 @@ export async function changesetExists(id: number): Promise<boolean> {
 /** The stored edits, run again as the preview ran them, in a transaction that always rolls back. */
 async function rebuildItems(plan: unknown, actor: Actor): Promise<{ items: PreviewItem[] | null; warnings: string[] }> {
   const undoOf = undoTargetOf(plan);
-  const edits = undoOf === null ? parseEdits(plan, writePathOf(actor)) : [];
+  const edits = undoOf === null ? parseEdits(plan, writePathOf(actor), { built: true }) : [];
   try {
     return await getPrisma().$transaction(async (tx) => {
       if (undoOf !== null) throw new Rollback(await describeItems(tx, await undoItems(tx, undoOf, actor)));
