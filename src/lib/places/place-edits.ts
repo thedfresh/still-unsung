@@ -2,7 +2,8 @@ import { changedFields, rowEdits, type BuiltEdits } from "@/lib/records/edit-val
 import { uniquePositions } from "@/lib/order/list-positions";
 import { citationEdits, noteEdits, panelEdits, panelValues } from "@/lib/records/panel-edits";
 import type { Edit } from "@/lib/shows/edit-edits";
-import type { PlaceDraft } from "./edit-types";
+import { latestNameChangeWords, nameInUseWords } from "@/lib/data/wording/places";
+import type { PlaceDraft, PlaceNameUse } from "./edit-types";
 
 /**
  * The edits that turn the stored place (`base`) into the form's draft: one `update` of the place
@@ -19,8 +20,9 @@ function placeValues(draft: PlaceDraft): Record<string, unknown> {
 }
 
 /** Every edit of one save. */
-export function buildPlaceEdits(placeId: number, rev: number, base: PlaceDraft, draft: PlaceDraft): BuiltEdits {
+export function buildPlaceEdits(placeId: number, rev: number, base: PlaceDraft, draft: PlaceDraft, uses: readonly PlaceNameUse[] = []): BuiltEdits {
   const problems: string[] = [];
+  const notes: string[] = [];
   const fields = changedFields(placeValues(draft), placeValues(base));
   const place: Edit[] = Object.keys(fields).length === 0 ? [] : [{ op: "update", type: "Place", id: placeId, rev, fields }];
   const kept = draft.names.filter((row) => !row.removed);
@@ -33,9 +35,21 @@ export function buildPlaceEdits(placeId: number, rev: number, base: PlaceDraft, 
     // A removed name goes with its notes and citations: one delete that takes its parts.
     .map((edit): Edit => (edit.op === "delete" ? { ...edit, withParts: true } : edit));
   const baseOf = new Map(base.names.map((row) => [row.key, row]));
+  // A name that shows use, or that holds an outside ID or a mention, stays: its delete would take them (`uses` is by name).
+  for (const row of draft.names.filter((n) => n.removed && n.id !== null)) {
+    const use = uses.find((u) => u.nameId === row.id);
+    const words = use && nameInUseWords(baseOf.get(row.key)?.name ?? row.name, use);
+    if (words) problems.push(words);
+  }
+  // A show with no name of its own shows the latest name: say what a new latest name does to them.
+  const was = base.names.at(-1);
+  const now = kept.at(-1);
+  const unnamed = uses.find((u) => u.nameId === was?.id)?.unnamed ?? 0;
+  const change = was && now && was.key !== now.key ? latestNameChangeWords(unnamed, was.name, now.name.trim()) : null;
+  if (change) notes.push(change);
   const parts = kept.flatMap((row) => {
     const old = baseOf.get(row.key);
     return row.id === null || !old ? [] : [...noteEdits(row.id, old, row, problems), ...citationEdits(row.id, old, row, problems)];
   });
-  return { edits: [...place, ...names, ...parts, ...panelEdits(placeId, base, draft, problems)], problems: [...new Set(problems)] };
+  return { edits: [...place, ...names, ...parts, ...panelEdits(placeId, base, draft, problems)], problems: [...new Set(problems)], ...(notes.length === 0 ? {} : { notes }) };
 }

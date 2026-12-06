@@ -41,6 +41,7 @@ function KeptNote({ draft, busy }: { draft: RecordDraft<unknown>; busy: boolean 
 export function EditorForm<D>({ draft, build, recent, children }: { draft: RecordDraft<D>; build: () => BuiltEdits; recent: RecentEvidence[]; children: ReactNode }) {
   const [problems, setProblems] = useState<string[]>([]);
   const [count, setCount] = useState(0);
+  const [notes, setNotes] = useState<string[]>([]);
   const review = useServerReview();
   // A save that changes an address writes nothing: its preview opens the review.
   const saver = useAdminSave(saveAdminChangesAction, (made) => review.adopt(made, draft.ref));
@@ -61,7 +62,9 @@ export function EditorForm<D>({ draft, build, recent, children }: { draft: Recor
     draft.flush();
     const input = { edits: built.edits, evidence: "evidence" in proof ? proof.evidence : undefined, draft: draft.ref };
     setCount(built.edits.length);
-    if (built.edits.length === 1) saver.save(input);
+    setNotes(built.notes ?? []);
+    // A draft with a note for the review always opens it: the note says what the change does beyond its edits.
+    if (built.edits.length === 1 && !built.notes?.length) saver.save(input);
     else review.open(input);
   }
 
@@ -90,6 +93,13 @@ export function EditorForm<D>({ draft, build, recent, children }: { draft: Recor
           </Message>
         ) : null}
         <SaveProblems messages={[...saver.messages, ...review.messages]} conflicts={[...saver.conflicts, ...review.conflicts]} />
+        {review.readout && notes.length > 0 ? (
+          <Message tone="info">
+            {notes.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </Message>
+        ) : null}
         {review.readout || review.pending ? (
           <ServerReviewPanel review={review} saveLabel={`Save ${changesWords(count)}`} onSave={() => review.apply()} onBack={review.close} />
         ) : (

@@ -4,7 +4,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { isTownKind, isVenueKind } from "@/lib/data/wording";
 import { compareNames } from "@/lib/order/names";
 import { countedShowsAtPlaces, type PlaceShowRow } from "@/lib/data/counting";
-import { insideOf, placeCounts, publicChain, tree } from "@/lib/data/places";
+import { insideOf, nameUse, placeCounts, publicChain, tree } from "@/lib/data/places";
 import { currentName, lineOf, treeLineOf } from "./place-lines";
 import {
   loadChildPlaces,
@@ -36,20 +36,23 @@ function buildNames(
   labels: Map<number, PublicShowLabel>,
   notes: Map<number, { id: number; body: string }[]>,
 ): PublicPlaceName[] {
-  const latestId = place.names.at(-1)?.id ?? null;
+  const uses = new Map(placeNameUses(place, direct).map((use) => [use.nameId, use]));
   return place.names.map((name) => {
-    const shows = direct.filter((row) => (row.placeNameId ?? latestId) === name.id);
+    const use = uses.get(name.id);
     return {
       id: name.id,
       name: name.name,
-      latest: name.id === latestId,
-      shows: shows.length,
-      first: labels.get(shows[0]?.showId ?? -1) ?? null,
-      last: labels.get(shows.at(-1)?.showId ?? -1) ?? null,
+      latest: use?.latest ?? false,
+      shows: use?.shows ?? 0,
+      first: labels.get(use?.firstShowId ?? -1) ?? null,
+      last: labels.get(use?.lastShowId ?? -1) ?? null,
       notes: notes.get(name.id) ?? [],
     };
   });
 }
+
+/** The use of each name from the counted shows at the place: the one rule of the place editor too (`nameUse`). */
+const placeNameUses = (place: PublicPlaceRowData, direct: PlaceShowRow[]) => nameUse(place.names.map((n) => n.id), direct);
 
 /**
  * Everything a place page needs, by slug. Null when no public place has the slug. One page of
@@ -75,11 +78,9 @@ async function readPublicPlacePage(slug: string, page: number, db: PrismaClient)
   const direct = order.filter((row) => row.placeId === place.id);
 
   // The shows that need a label: the first and last, and the first and last of each name. The page's shows are cards.
-  const latestId = place.names.at(-1)?.id ?? null;
   const wanted = new Set(endShowIds(order));
-  for (const name of place.names) {
-    const used = direct.filter((row) => (row.placeNameId ?? latestId) === name.id);
-    for (const row of [used[0], used.at(-1)]) if (row) wanted.add(row.showId);
+  for (const use of placeNameUses(place, direct)) {
+    for (const showId of [use.firstShowId, use.lastShowId]) if (showId !== null) wanted.add(showId);
   }
   const [labelRows, shows] = await Promise.all([loadPlaceShowLabels(db, [...wanted]), cardPage(order, page, db)]);
   const labelByShow = await showLabelsFor(db, labelRows);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PlaceDraft } from "./edit-types";
+import type { PlaceDraft, PlaceNameUse } from "./edit-types";
 import { buildPlaceEdits } from "./place-edits";
 
 function baseDraft(): PlaceDraft {
@@ -83,5 +83,37 @@ describe("buildPlaceEdits", () => {
       }).problems,
     ).toEqual(["A place keeps at least one name."]);
     expect(build((d) => (d.names[1].name = "  ")).problems).toEqual(["Enter each name, or remove the empty one."]);
+  });
+
+  const usage = (nameId: number, extra: Partial<PlaceNameUse> = {}): PlaceNameUse => ({ nameId, shows: 0, unnamed: 0, firstYear: null, lastYear: null, outsideIds: 0, mentionedOn: [], ...extra });
+
+  it("says what a new latest name does to the shows with no name of their own", () => {
+    const base = baseDraft();
+    const draft = structuredClone(base);
+    draft.names = [draft.names[1], draft.names[0]];
+    const uses = [usage(1), usage(2, { shows: 3, unnamed: 3 })];
+    expect(buildPlaceEdits(7, 3, base, draft, uses).notes).toEqual(['3 shows without their own name will show "Old Hall" instead of "New Hall".']);
+    // The same order, or no unnamed show: no line.
+    expect(buildPlaceEdits(7, 3, base, structuredClone(base), uses).notes).toBeUndefined();
+    expect(buildPlaceEdits(7, 3, base, draft, [usage(1), usage(2, { shows: 3 })]).notes).toBeUndefined();
+    const one = buildPlaceEdits(7, 3, base, draft, [usage(1), usage(2, { shows: 1, unnamed: 1 })]);
+    expect(one.notes).toEqual(['1 show without its own name will show "Old Hall" instead of "New Hall".']);
+  });
+
+  it("refuses to remove a name that shows use, that holds an outside ID, or that is mentioned", () => {
+    const base = baseDraft();
+    const removed = (nameUse: PlaceNameUse) => {
+      const draft = structuredClone(base);
+      draft.names[0].removed = true;
+      return buildPlaceEdits(7, 3, base, draft, [nameUse, usage(2)]).problems;
+    };
+    expect(removed(usage(1))).toEqual([]);
+    expect(removed(usage(1, { shows: 2 }))[0]).toContain('The name "Old Hall" cannot be removed: 2 shows use it');
+    expect(removed(usage(1, { outsideIds: 1 }))[0]).toContain("it holds 1 outside ID");
+    expect(removed(usage(1, { mentionedOn: ["Show of 1971"] }))[0]).toContain("1 mention names it (Show of 1971)");
+    // The latest name with shows that have no name of their own is in use too.
+    const latest = structuredClone(base);
+    latest.names[1].removed = true;
+    expect(buildPlaceEdits(7, 3, base, latest, [usage(1), usage(2, { shows: 2, unnamed: 2 })]).problems[0]).toContain("2 shows use it (2 with no name of their own take the latest name)");
   });
 });

@@ -3,6 +3,8 @@ import { getPrisma } from "@/lib/db";
 import { choices, byPosition, readPanel } from "@/lib/data/records/panel";
 import { chainOf } from "@/lib/places/tree";
 import { placeCounts, tree } from "./tree";
+import { placeNameUse } from "./name-use";
+import { placeNameLinks } from "@/lib/data/compound/place-name-uses";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import type { PlaceEditData, PlaceNameRow } from "@/lib/places/edit-types";
 import { sortByName } from "@/lib/order/names";
@@ -33,12 +35,14 @@ export async function getPlaceEditData(id: number, db: PrismaClient = getPrisma(
   const place = await readPlace(db, id);
   if (!place) return null;
   const nameIds = place.names.map((row) => row.id);
-  const [panel, kinds, places, used, counts, nameNotes, nameCitations] = await Promise.all([
+  const [panel, kinds, places, used, links, counts, nameNotes, nameCitations] = await Promise.all([
     readPanel(db, id, "place"),
     db.placeKind.findMany(byPosition),
     tree(db),
-    // Derived, never typed: how many shows carry each name, and from which year to which.
-    db.show.groupBy({ by: ["placeNameId"], where: { placeId: id, placeNameId: { not: null } }, _count: { _all: true }, _min: { dateYear: true }, _max: { dateYear: true } }),
+    // Derived, never typed: how many shows carry each name, and from which year to which. The public page reads the same rule.
+    placeNameUse(db, id),
+    // What a delete of a name would also take: its outside IDs and the mentions of it.
+    placeNameLinks(db, nameIds),
     placeCounts(db, "every"),
     // A name is its own record: its notes and citations hang from its own entity.
     db.noteAttachment.findMany({ where: { entityId: { in: nameIds } }, orderBy: { id: "asc" }, include: { note: { include: { _count: { select: { attachments: true } } } } } }),
@@ -72,7 +76,15 @@ export async function getPlaceEditData(id: number, db: PrismaClient = getPrisma(
       place.children.map((child) => `${labelOf(child.id)}${kindWords(child.placeKind?.name)}`),
       (line) => line,
     ),
-    namesUsed: used.flatMap((row) => (row.placeNameId === null ? [] : [{ nameId: row.placeNameId, shows: row._count._all, firstYear: row._min.dateYear, lastYear: row._max.dateYear }])),
+    namesUsed: used.map((use) => ({
+      nameId: use.nameId,
+      shows: use.shows,
+      unnamed: use.unnamed,
+      firstYear: use.firstYear,
+      lastYear: use.lastYear,
+      outsideIds: links.get(use.nameId)?.outsideIds ?? 0,
+      mentionedOn: links.get(use.nameId)?.mentionedOn ?? [],
+    })),
     showCount: counts.get(id)?.total ?? 0,
     showsHref: showsListHref({ place: id }),
     directCount: counts.get(id)?.direct ?? 0,

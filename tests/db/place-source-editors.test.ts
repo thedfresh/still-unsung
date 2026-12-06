@@ -1,10 +1,16 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { undoAsAdmin } from "@/lib/data/changes/undo";
 import { getPlaceEditData } from "@/lib/data/places/edit";
+import { getPublicPlacePage } from "@/lib/data/public/place";
 import { switchShowNames } from "@/lib/data/places/switch-name";
+import { buildActionEdits } from "@/lib/data/compound/actions";
+import { createContentMcpServer } from "@/lib/mcp/server";
 import { getSourceEditData } from "@/lib/data/sources/edit";
+import { addUser } from "@/lib/data/users";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import type { PlaceDraft } from "@/lib/places/edit-types";
@@ -42,7 +48,7 @@ async function savePlace(id: number, change: (draft: PlaceDraft) => void) {
   const data = (await getPlaceEditData(id))!;
   const draft: PlaceDraft = structuredClone(data.draft);
   change(draft);
-  const built = buildPlaceEdits(id, data.rev, data.draft, draft);
+  const built = buildPlaceEdits(id, data.rev, data.draft, draft, data.namesUsed);
   expect(built.problems).toEqual([]);
   return save(built);
 }
@@ -110,7 +116,7 @@ describe("the place editor", () => {
     const showId = await addShow({ slug: "1975-02-02", year: 1975, month: 2, day: 2, placeId: hall.id });
     await db.show.update({ where: { id: showId }, data: { placeNameId: hall.nameIds[0] } });
     const data = (await getPlaceEditData(hall.id))!;
-    expect(data.namesUsed).toEqual([{ nameId: hall.nameIds[0], shows: 1, firstYear: 1975, lastYear: 1975 }]);
+    expect(data.namesUsed.map((u) => [u.nameId, u.shows, u.firstYear, u.lastYear])).toEqual([[hall.nameIds[0], 1, 1975, 1975], [hall.nameIds[1], 0, null, null]]);
     await expect(savePlace(hall.id, (draft) => (draft.names[0].removed = true))).rejects.toThrow();
     expect(await db.placeName.count({ where: { placeId: hall.id } })).toBe(2);
     await savePlace(hall.id, (draft) => (draft.names[1].removed = true));
@@ -137,8 +143,7 @@ describe("the place editor", () => {
       await db.show.update({ where: { id: showId }, data: { placeNameId: hall.nameIds[nameIndex] } });
     }
     const used = (await getPlaceEditData(hall.id))!.namesUsed;
-    expect(used).toContainEqual({ nameId: hall.nameIds[0], shows: 2, firstYear: 1971, lastYear: 1985 });
-    expect(used).toContainEqual({ nameId: hall.nameIds[1], shows: 1, firstYear: 1990, lastYear: 1990 });
+    expect(used.map((u) => [u.nameId, u.shows, u.firstYear, u.lastYear])).toEqual([[hall.nameIds[0], 2, 1971, 1985], [hall.nameIds[1], 1, 1990, 1990]]);
   });
 
   it("saves a name's note and citation with the rest, reads them back, and deletes the name with what hangs from it", async () => {
@@ -184,10 +189,65 @@ describe("the place editor", () => {
     const shows = await db.show.findMany({ where: { id: { in: [first, second] } }, select: { placeId: true, placeNameId: true } });
     expect(shows).toEqual([{ placeId: hall.id, placeNameId: hall.nameIds[1] }, { placeId: hall.id, placeNameId: hall.nameIds[1] }]);
     expect(await db.changeset.count()).toBe(1);
-    expect((await getPlaceEditData(hall.id))!.namesUsed).toEqual([{ nameId: hall.nameIds[1], shows: 2, firstYear: 1971, lastYear: 1972 }]);
+    expect((await getPlaceEditData(hall.id))!.namesUsed.map((u) => [u.nameId, u.shows, u.firstYear, u.lastYear])).toEqual([[hall.nameIds[0], 0, null, null], [hall.nameIds[1], 2, 1971, 1972]]);
 
     expect((await undoAsAdmin(admin, result.changesetId)).status).toBe("undone");
     expect((await db.show.findMany({ where: { id: { in: [first, second] } }, select: { placeNameId: true } })).map((s) => s.placeNameId)).toEqual([hall.nameIds[0], hall.nameIds[0]]);
+  });
+
+  it("counts a show with no name of its own under the latest name, as the public page does, and says so on a reorder", async () => {
+    const hall = await makePlace(["Invented Hall", "Invented Hall Annex"]);
+    await addShow({ slug: "1971-01-01", year: 1971, month: 1, day: 1, placeId: hall.id });
+    await addShow({ slug: "1980-01-01", year: 1980, month: 1, day: 1, placeId: hall.id });
+    const named = await addShow({ slug: "1975-01-01", year: 1975, month: 1, day: 1, placeId: hall.id });
+    await db.show.update({ where: { id: named }, data: { placeNameId: hall.nameIds[0] } });
+    const data = (await getPlaceEditData(hall.id))!;
+    expect(data.namesUsed.map((u) => [u.nameId, u.shows, u.unnamed, u.firstYear, u.lastYear])).toEqual([[hall.nameIds[0], 1, 0, 1975, 1975], [hall.nameIds[1], 2, 2, 1971, 1980]]);
+    // The editor and the public page read the one rule: the latest name has the same count.
+    await db.place.update({ where: { id: hall.id }, data: { slug: "invented-hall-annex" } });
+    const page = (await getPublicPlacePage("invented-hall-annex"))!;
+    expect(page.names.map((n) => [n.latest, n.shows])).toEqual([[false, 1], [true, 2]]);
+
+    // A reorder makes the first name the latest: the two unnamed shows change their name, and the review says so.
+    const draft: PlaceDraft = structuredClone(data.draft);
+    draft.names = [draft.names[1], draft.names[0]];
+    const built = buildPlaceEdits(hall.id, data.rev, data.draft, draft, data.namesUsed);
+    expect(built.notes).toEqual(['2 shows without their own name will show "Invented Hall" instead of "Invented Hall Annex".']);
+    // Removing the latest name is blocked while those shows use it.
+    const removing: PlaceDraft = structuredClone(data.draft);
+    removing.names[1].removed = true;
+    expect(buildPlaceEdits(hall.id, data.rev, data.draft, removing, data.namesUsed).problems.join(" ")).toContain("2 shows use it");
+    // The save refuses it too, for a delete that does not come from the editor.
+    const placeName = await db.placeName.findUniqueOrThrow({ where: { id: hall.nameIds[1] } });
+    await expect(save({ edits: [{ op: "delete", type: "PlaceName", id: placeName.id, rev: placeName.rev, withParts: true }], problems: [] })).rejects.toThrow(/2 shows use it/);
+    expect(await db.placeName.count({ where: { placeId: hall.id } })).toBe(2);
+  });
+
+  it("refuses to remove a name that holds an outside ID or that another record mentions, and says why", async () => {
+    const hall = await makePlace(["Invented Hall", "Invented Hall Annex"]);
+    const other = await makePlace(["Invented Barn"]);
+    const link = await db.linkSystem.create({ data: { name: "Invented Wiki", purpose: "IDENTIFY", urlTemplate: "https://example.test/{value}" } });
+    const kind = await db.referenceKind.create({ data: { name: "invented mention" } });
+    const gone = (id: number) => db.placeName.findUniqueOrThrow({ where: { id } }).then((n) => save({ edits: [{ op: "delete", type: "PlaceName", id, rev: n.rev, withParts: true }], problems: [] }));
+
+    // An outside ID.
+    const outside = await db.externalId.create({ data: { entityId: hall.nameIds[0], linkSystemId: link.id, value: "invented-1" } });
+    const withId = (await getPlaceEditData(hall.id))!;
+    expect(withId.namesUsed[0]).toMatchObject({ outsideIds: 1, mentionedOn: [] });
+    const removing: PlaceDraft = structuredClone(withId.draft);
+    removing.names[0].removed = true;
+    expect(buildPlaceEdits(hall.id, withId.rev, withId.draft, removing, withId.namesUsed).problems.join(" ")).toContain("holds 1 outside ID");
+    await expect(gone(hall.nameIds[0])).rejects.toThrow(/holds 1 outside ID/);
+    expect(await db.externalId.count()).toBe(1);
+    await db.externalId.delete({ where: { id: outside.id } });
+
+    // A mention of the name on another record (here, the other place).
+    await db.reference.create({ data: { id: await entity("REFERENCE"), fromId: other.id, toId: hall.nameIds[0], referenceKindId: kind.id } });
+    const mentioned = (await getPlaceEditData(hall.id))!;
+    expect(mentioned.namesUsed[0].mentionedOn).toHaveLength(1);
+    await expect(gone(hall.nameIds[0])).rejects.toThrow(/1 mention names it/);
+    expect(await db.reference.count()).toBe(1);
+    expect(await db.placeName.count({ where: { placeId: hall.id } })).toBe(2);
   });
 
   it("returns both versions when the place changed since the form opened", async () => {
@@ -286,5 +346,33 @@ describe("the source editor", () => {
     await saveSource(id, (draft) => (draft.contents = moveContent(draft.contents, draft.contents[0].key, "down")));
     const rows = await db.sourceWork.findMany({ where: { sourceId: id }, orderBy: { position: "asc" } });
     expect(rows.map((row) => row.workId)).toEqual([b.id, a.id]);
+  });
+});
+
+describe("the shows of a place name, through the agent's tool", () => {
+  it("refuses switch_place_name with the name of another place, in preview_action and in buildAction", async () => {
+    const hall = await makePlace(["Invented Hall", "Invented Hall Annex"]);
+    const barn = await makePlace(["Invented Barn"]);
+    const show = await addShow({ slug: "1971-01-01", year: 1971, month: 1, day: 1, placeId: hall.id });
+    await expect(buildActionEdits({ action: "switch_place_name", showIds: [show], placeNameId: barn.nameIds[0] })).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining("A show keeps its place") });
+    await expect(buildActionEdits({ action: "switch_place_name", showIds: [show], placeNameId: hall.nameIds[1] })).resolves.toEqual([expect.objectContaining({ op: "update", type: "Show", id: show, fields: { placeNameId: hall.nameIds[1] } })]);
+
+    const agent: CurrentUser = { id: (await addUser({ email: "agent@example.test", role: "AGENT" })).id, email: "agent@example.test", name: null, role: "AGENT", via: "token" };
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "0" });
+    await Promise.all([createContentMcpServer(agent).connect(serverSide), client.connect(clientSide)]);
+    try {
+      const call = async (placeNameId: number) =>
+        (await client.callTool({ name: "preview_action", arguments: { evidence: { ownKnowledge: true }, action: "switch_place_name", showIds: [show], placeNameId } })) as { content: Array<{ text: string }>; isError?: boolean };
+      const refused = await call(barn.nameIds[0]);
+      expect(refused.isError).toBe(true);
+      expect(refused.content[0].text).toContain("A show keeps its place");
+      expect((await db.show.findUniqueOrThrow({ where: { id: show } })).placeNameId).toBeNull();
+      expect(await db.changeset.count()).toBe(0);
+      const allowed = await call(hall.nameIds[1]);
+      expect(allowed.isError ?? false).toBe(false);
+    } finally {
+      await client.close();
+    }
   });
 });

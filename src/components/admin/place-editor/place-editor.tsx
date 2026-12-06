@@ -8,9 +8,10 @@ import { PanelSections } from "@/components/admin/record-editor/panel-sections";
 import { NoteCard } from "@/components/admin/record-editor/panel-text";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { TextLink } from "@/components/admin/ui/components";
-import { nameYearsText } from "@/lib/data/wording/places";
+import { nameInUseWords, nameYearsText } from "@/lib/data/wording/places";
 import { moveItem } from "@/lib/order/move-item";
 import type { PlaceDraft, PlaceEditData, PlaceNameRow, PlaceNameUse } from "@/lib/places/edit-types";
+import { keptPlaceDraft } from "@/lib/places/kept-draft";
 import { buildPlaceEdits } from "@/lib/places/place-edits";
 import { showsListHref } from "@/lib/record-links";
 import type { CitationRow, NoteRow } from "@/lib/records/edit-types";
@@ -95,13 +96,14 @@ function NameCard({ row, index, count, use, aspects, update }: CardProps) {
   /** Move among the names that stay; a removed name keeps its place at the end of the list. */
   const move = (to: number) =>
     update((d) => ({ ...d, names: [...moveItem(d.names.filter((n) => !n.removed), index, to), ...d.names.filter((n) => n.removed)] }));
-  const inUse = row.id !== null && (use?.shows ?? 0) > 0;
+  /** Why the name stays: a show uses it, or its delete would take an outside ID or a mention. */
+  const blocked = row.id !== null && use ? nameInUseWords(row.name, use) : null;
   const latest = index === count - 1;
   return (
     <li className={CARD}>
       <TextField label={`Name ${index + 1}`} value={row.name} onChange={(name) => set({ name })} hint={row.id === null ? "A new name is added after the latest name." : undefined} />
       <p className="text-small">
-        {row.id === null ? null : nameYearsText(use ?? { shows: 0, firstYear: null, lastYear: null })} {latest ? <strong>Latest name: the default for new shows.</strong> : null}
+        {row.id === null ? null : nameYearsText(use ?? { shows: 0, unnamed: 0, firstYear: null, lastYear: null })} {latest ? <strong>Latest name: the default for new shows.</strong> : null}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={BUTTON} disabled={index === 0} aria-label={`Move name ${index + 1} up`} onClick={() => move(index - 1)}>
@@ -110,10 +112,8 @@ function NameCard({ row, index, count, use, aspects, update }: CardProps) {
         <button type="button" className={BUTTON} disabled={latest} aria-label={`Move name ${index + 1} down`} onClick={() => move(index + 1)}>
           ↓
         </button>
-        {inUse ? (
-          <span className="text-small text-muted">
-            This name cannot be removed: {use?.shows} {use?.shows === 1 ? "show uses" : "shows use"} it. Switch those shows to another name first.
-          </span>
+        {blocked ? (
+          <span className="text-small text-muted">{blocked}</span>
         ) : (
           <RemoveRow list="names" rowKey={row.key} label={`Remove name ${index + 1}`} update={update} />
         )}
@@ -165,7 +165,7 @@ function ShowsByName({ draft, data }: { draft: PlaceDraft; data: PlaceEditData }
 export function PlaceEditor(props: RecordEditorProps<PlaceEditData>) {
   const { data } = props;
   return (
-    <RecordEditor kind="place" {...props} build={(rev, base, work) => buildPlaceEdits(data.id, rev, base, work)}>
+    <RecordEditor kind="place" {...props} kept={keptPlaceDraft(props.kept)} build={(rev, base, work) => buildPlaceEdits(data.id, rev, base, work, data.namesUsed)}>
       {(sections) => (
         <>
           <Basics {...sections} />

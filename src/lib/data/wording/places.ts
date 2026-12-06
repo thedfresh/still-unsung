@@ -71,15 +71,71 @@ export function nameUseText(use: UseFacts): string {
   return `Used at ${use.shows === 1 ? "one show" : `${use.shows} shows`}, ${when}.`;
 }
 
+/** What the shows and the records outside say of one name of a place: the numbers from `nameUse` and the name's links. */
+export interface NameUseFacts {
+  shows: number;
+  /** Of `shows`, those with no name of their own: they take the latest name. */
+  unnamed?: number;
+  firstYear: number | null;
+  lastYear: number | null;
+}
+
 /**
  * What the place editor says of a name's use, by years (HSA-245): "3 shows use this name, from 1971
- * to 1985." A show with no year adds to the count and to no year. Derived from the shows.
+ * to 1985." A show with no year adds to the count and to no year. A show with no name of its own
+ * counts under the latest name, as on the place page, and the line says so.
  */
-export function nameYearsText(use: { shows: number; firstYear: number | null; lastYear: number | null }): string {
+export function nameYearsText(use: NameUseFacts): string {
   if (use.shows === 0) return "No show uses this name.";
   const who = use.shows === 1 ? "One show uses" : `${use.shows} shows use`;
-  if (use.firstYear === null || use.lastYear === null) return `${who} this name.`;
-  return use.firstYear === use.lastYear ? `${who} this name, in ${use.firstYear}.` : `${who} this name, from ${use.firstYear} to ${use.lastYear}.`;
+  const unnamed = use.unnamed ?? 0;
+  const own = unnamed === 0 ? "" : unnamed === 1 ? " One has no name of its own, so it takes the latest name." : ` ${unnamed} have no name of their own, so they take the latest name.`;
+  if (use.firstYear === null || use.lastYear === null) return `${who} this name.${own}`;
+  return `${use.firstYear === use.lastYear ? `${who} this name, in ${use.firstYear}.` : `${who} this name, from ${use.firstYear} to ${use.lastYear}.`}${own}`;
+}
+
+/** What blocks the remove of a name (HSA-245): the shows that use it, and the links that its delete would take. */
+export interface NameBlockFacts {
+  shows: number;
+  unnamed?: number;
+  /** How many outside IDs the name holds. */
+  outsideIds: number;
+  /** The records that mention the name, each named by where it is. */
+  mentionedOn: string[];
+}
+
+/**
+ * Why a name cannot be removed, in words; null when nothing blocks it. The place editor's name
+ * card and the save's refusal say it the same way. Outside IDs and mentions would go with the
+ * name without a word, so they are listed and must go first (as rule 36 does for a show).
+ */
+export function nameInUseWords(name: string, use: NameBlockFacts): string | null {
+  const found: string[] = [];
+  const first: string[] = [];
+  const unnamed = use.unnamed ?? 0;
+  if (use.shows > 0) {
+    found.push(`${use.shows} ${use.shows === 1 ? "show uses" : "shows use"} it${unnamed > 0 ? ` (${unnamed} with no name of their own take the latest name)` : ""}`);
+    first.push("switch those shows to another name");
+  }
+  if (use.outsideIds > 0) {
+    found.push(`it holds ${use.outsideIds} outside ${use.outsideIds === 1 ? "ID" : "IDs"}`);
+    first.push("remove the outside IDs");
+  }
+  if (use.mentionedOn.length > 0) {
+    found.push(`${use.mentionedOn.length} ${use.mentionedOn.length === 1 ? "mention names" : "mentions name"} it (${use.mentionedOn.join("; ")})`);
+    first.push("remove the mentions");
+  }
+  if (found.length === 0) return null;
+  return `The name "${name}" cannot be removed: ${found.join(", and ")}. First ${first.join(", and ")}.`;
+}
+
+/**
+ * The review's line when the latest name changes (a reorder, a removal, a new name): a show with no
+ * name of its own shows the latest name, so these shows change their name on the place page.
+ */
+export function latestNameChangeWords(unnamed: number, was: string, now: string): string | null {
+  if (unnamed === 0) return null;
+  return `${unnamed} ${unnamed === 1 ? "show without its own name will show" : "shows without their own name will show"} "${now}" instead of "${was}".`;
 }
 
 interface SummaryFacts {

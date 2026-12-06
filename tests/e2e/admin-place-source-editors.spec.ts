@@ -63,7 +63,7 @@ test.describe("place and source editors", () => {
     await expect(page.getByText("Latest name: the default for new shows.")).toHaveCount(1);
     await expect(page.getByText(`One show uses this name, in ${year}.`)).toBeVisible();
     await expect(page.getByRole("button", { name: "Remove name 2" })).toHaveCount(0);
-    await expect(page.getByText("This name cannot be removed")).toBeVisible();
+    await expect(page.getByText(`The name "${first} Annex" cannot be removed: 1 show uses it`)).toBeVisible();
     await expect(page.getByRole("button", { name: "Move name 1 up" })).toBeDisabled();
 
     await page.getByRole("button", { name: "Move name 2 up" }).click();
