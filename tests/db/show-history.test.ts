@@ -71,6 +71,14 @@ describe("the show's history (HSA-357)", () => {
     const person = (await db.person.create({ data: { id: await entity("PERSON"), key: "invented-guest", name: "Invented Guest" } })).id;
     const kindId = (await db.referenceKind.findFirstOrThrow()).id;
     const made: Record<string, number> = {};
+    // What hangs from a row: its words version (a variant is ticked only from it), a verse and a motif.
+    const workId = (await db.segment.findUniqueOrThrow({ where: { id: segmentId }, select: { workId: true } })).workId as number;
+    const version = (await db.version.create({ data: { id: await entity("VERSION"), workId, name: "invented version" } })).id;
+    await db.segment.update({ where: { id: segmentId }, data: { wordsVersionId: version } });
+    const variant = (await db.variant.create({ data: { id: await entity("VARIANT"), versionId: version, name: "invented ending" } })).id;
+    const verse = (await db.passage.create({ data: { id: await entity("PASSAGE"), workId, label: "verse 1" } })).id;
+    const motif = (await db.passage.create({ data: { id: await entity("PASSAGE"), workId, label: "lantern", kind: "MOTIF", motifKey: "lantern" } })).id;
+    const instrument = await db.instrument.create({ data: { name: "invented-kazoo", displayName: "Invented kazoo" } });
     made.show = await save(admin, [{ op: "update", type: "Show", id: showId, rev: await rev("Show", showId), fields: { billedAs: "Invented Name" } }]);
     made.other = await save(admin, [{ op: "update", type: "Show", id: otherShowId, rev: await rev("Show", otherShowId), fields: { billedAs: "Elsewhere" } }]);
     made.set = await save(admin, [{ op: "update", type: "Set", id: setId, rev: await rev("Set", setId), fields: { pageText: "About the set." } }]);
@@ -91,13 +99,27 @@ describe("the show's history (HSA-357)", () => {
     const note = await db.note.findFirstOrThrow();
     made.noteEdit = await save(admin, [{ op: "update", type: "Note", id: note.id, rev: note.rev, fields: { body: "An edited note." } }]);
 
+    // What hangs from a row or a lineup entry, and the lineup entries of a set and of a row.
+    made.portion = await save(admin, [{ op: "create", type: "PortionEntry", fields: { segmentId, position: 1, passageId: verse } }]);
+    made.variant = await save(admin, [{ op: "create", type: "SegmentVariant", fields: { segmentId, variantId: variant } }]);
+    made.rendition = await save(admin, [{ op: "create", type: "Rendition", fields: { segmentId, description: "Sung slower." } }]);
+    made.appearance = await save(admin, [{ op: "create", type: "Appearance", fields: { segmentId, passageId: motif } }]);
+    made.setLineup = await save(admin, [{ op: "create", type: "LineupEntry", fields: { setId, personId: person } }]);
+    made.rowLineup = await save(admin, [{ op: "create", type: "LineupEntry", fields: { segmentId, personId: person } }]);
+    const rowLineup = await db.lineupEntry.findFirstOrThrow({ where: { segmentId } });
+    const setLineup = await db.lineupEntry.findFirstOrThrow({ where: { setId } });
+    made.instrument = await save(admin, [{ op: "create", type: "LineupInstrument", fields: { lineupEntryId: rowLineup.id, instrumentId: instrument.id } }]);
+
     const { other, ...mine } = made;
     expect(await ids()).toEqual(Object.values(mine).sort((a, b) => b - a));
     expect(await ids()).not.toContain(other);
 
     // One record: its own changes and what hangs from it.
-    expect(await ids({ recordId: segmentId })).toEqual([made.noteEdit, made.citation, made.note, made.segment]);
+    const newest = (...changes: number[]) => changes.sort((a, b) => b - a);
+    expect(await ids({ recordId: segmentId })).toEqual(newest(made.noteEdit, made.citation, made.note, made.segment, made.portion, made.variant, made.rendition, made.appearance));
     expect(await ids({ recordId: setId })).toEqual([made.mention, made.set]);
+    expect(await ids({ recordId: setLineup.id })).toEqual([made.setLineup]);
+    expect(await ids({ recordId: rowLineup.id })).toEqual([made.instrument, made.rowLineup]);
     expect(await ids({ recordId: bill.id })).toEqual([made.deleted, made.bill]);
     expect(await ids({ recordId: showId })).toEqual([made.show]);
   });

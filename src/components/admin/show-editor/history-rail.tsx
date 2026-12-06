@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { showHistoryAction } from "@/app/admin/shows/history-action";
 import { Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS } from "@/components/admin/ui/styles";
@@ -50,6 +50,10 @@ export function HistoryRail({ showId, record, onClearRecord, stamp, unsaved, onU
   const [said, setSaid] = useState<string | null>(null);
   const recordId = record?.id ?? null;
   const key = JSON.stringify([who, recordId]);
+  const keyNow = useRef(key);
+  useEffect(() => {
+    keyNow.current = key;
+  });
   useEffect(() => {
     let live = true;
     void showHistoryAction({ showId, who, recordId, offset: 0 }).then((result) => {
@@ -63,11 +67,18 @@ export function HistoryRail({ showId, record, onClearRecord, stamp, unsaved, onU
 
   const showMore = async () => {
     if (!loaded) return;
+    const asked = key;
     setMore(true);
     const result = await showHistoryAction({ showId, who, recordId, offset: loaded.entries.length });
     setMore(false);
-    if (result.ok) setLoaded({ ...loaded, entries: [...loaded.entries, ...result.data.entries], total: result.data.total });
-    else setLoaded({ ...loaded, error: result.error.message });
+    // Ignore an answer to filters that changed meanwhile.
+    if (asked !== keyNow.current) return;
+    setLoaded((now) => {
+      if (!now || now.key !== asked) return now;
+      if (!result.ok) return { ...now, error: result.error.message };
+      const listed = new Set(now.entries.map((entry) => entry.changesetId));
+      return { ...now, entries: [...now.entries, ...result.data.entries.filter((entry) => !listed.has(entry.changesetId))], total: result.data.total };
+    });
   };
   const current = loaded?.key === key ? loaded : null;
   return (

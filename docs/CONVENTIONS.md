@@ -61,7 +61,7 @@ entry; move the code instead.
     known (`dateYear === null`) is not an order and is allowed everywhere.
   - *Raw SQL:* `$queryRaw`, `$executeRaw` (and their `Unsafe` forms), `Prisma.sql`,
     `Prisma.raw` and `Prisma.join` only in the foundation folders under `src/lib/data/`.
-  (The raw SQL owner folders are `counting`, `visibility`, `order` and `search` under `src/lib/data/`.)
+  (The raw SQL owner folders are `counting`, `visibility`, `order` and `search` under `src/lib/data/`. One file is also an owner: `src/lib/data/shows/edit-history.ts`, whose one query reads the show's change items by parent ID in a fixed query length.)
 - **Agreement test** (`tests/db/agreement.test.ts`, fixture `tests/support/agreement-seed.ts`).
   One seeded database with the hard cases. Each foundation adds the assertion that every
   surface (song page, show list filter, show page, admin) gives the same answer. It needs a

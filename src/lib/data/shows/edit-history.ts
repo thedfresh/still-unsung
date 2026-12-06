@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { authorMatches, changeAuthor, type AuthorFilter, type ChangeAuthor } from "@/lib/changes/authors";
 import { modelInfo } from "@/lib/content-access";
 import { changeLine } from "@/lib/data/records/change-lines";
@@ -67,6 +67,8 @@ const HANGS_FROM: Record<string, string> = {
   LineupInstrument: "lineupEntryId",
   PortionEntry: "segmentId",
   SegmentVariant: "segmentId",
+  Rendition: "segmentId",
+  Appearance: "segmentId",
 };
 
 /** The show's records by kind, as entity IDs. */
@@ -89,37 +91,45 @@ async function showRecords(db: PrismaClient, showId: number) {
 
 type Records = NonNullable<Awaited<ReturnType<typeof showRecords>>>;
 
-/** Items of the table whose record has one of `ids`. */
-const byId = (type: string, ids: number[]): Prisma.ChangesetItemWhereInput[] => (ids.length === 0 ? [] : [{ tableName: table(type), recordId: { in: ids } }]);
+/** The condition for the items of the table whose record has one of `ids`. One condition per table. */
+const byId = (type: string, ids: number[]): Prisma.Sql[] => (ids.length === 0 ? [] : [Prisma.sql`("tableName" = ${table(type)} AND "recordId" = ANY(${ids}::int[]))`]);
 
-/** Items of the table whose stored state, before or after, has `field` equal to one of `ids`. */
-const pointsAt = (type: string, field: string, ids: number[]): Prisma.ChangesetItemWhereInput[] =>
-  ids.length === 0 ? [] : [{ tableName: table(type), OR: ids.flatMap((id) => [{ before: { path: [field], equals: id } }, { after: { path: [field], equals: id } }]) }];
+/** The condition for the items of the table whose stored state (after, else before) has `field` equal to one of `ids`. */
+const pointsAt = (type: string, field: string, ids: number[]): Prisma.Sql[] =>
+  ids.length === 0 ? [] : [Prisma.sql`("tableName" = ${table(type)} AND (COALESCE(NULLIF("after", 'null'::jsonb), "before")->>${field})::int = ANY(${ids}::int[]))`];
 
-/** Every item of a standing or undone change to the show's records. */
-function readItems(db: PrismaClient, showId: number, records: Records, refIds: number[], noteIds: number[]) {
-  const { all, sets, segments, lineup } = records;
-  return db.changesetItem.findMany({
-    where: {
-      changeset: { status: { in: ["APPLIED", "UNDONE"] } },
-      OR: [
-        ...byId("Show", [showId]),
-        ...byId("Entity", [...all, ...refIds]),
-        ...byId("Note", noteIds),
-        ...["Set", "BillEntry", "LineupEntry"].flatMap((type) => pointsAt(type, "showId", [showId])),
-        ...["Segment", "LineupEntry"].flatMap((type) => pointsAt(type, "setId", sets)),
-        ...["VocalEntry", "LineupEntry", "PortionEntry", "SegmentVariant"].flatMap((type) => pointsAt(type, "segmentId", segments)),
-        ...pointsAt("Reference", "fromId", all),
-        ...pointsAt("Citation", "entityId", [...all, ...refIds]),
-        ...pointsAt("NoteAttachment", "entityId", all),
-        ...pointsAt("LineupInstrument", "lineupEntryId", lineup),
-      ],
-    },
-    select: { changesetId: true, tableName: true, recordId: true, before: true, after: true },
-  });
+interface ItemRow {
+  changesetId: number;
+  tableName: string;
+  recordId: number;
+  before: Prisma.JsonValue | null;
+  after: Prisma.JsonValue | null;
 }
 
-type Item = Awaited<ReturnType<typeof readItems>>[number];
+/** Every item of a standing or undone change to the show's records: one query, whatever the number of records. */
+async function readItems(db: PrismaClient, showId: number, records: Records, refIds: number[], noteIds: number[]): Promise<ItemRow[]> {
+  const { all, sets, segments, lineup } = records;
+  const conditions = [
+    ...byId("Show", [showId]),
+    ...byId("Entity", [...all, ...refIds]),
+    ...byId("Note", noteIds),
+    ...["Set", "BillEntry", "LineupEntry"].flatMap((type) => pointsAt(type, "showId", [showId])),
+    ...["Segment", "LineupEntry"].flatMap((type) => pointsAt(type, "setId", sets)),
+    ...["VocalEntry", "LineupEntry", "PortionEntry", "SegmentVariant", "Rendition", "Appearance"].flatMap((type) => pointsAt(type, "segmentId", segments)),
+    ...pointsAt("Reference", "fromId", all),
+    ...pointsAt("Citation", "entityId", [...all, ...refIds]),
+    ...pointsAt("NoteAttachment", "entityId", all),
+    ...pointsAt("LineupInstrument", "lineupEntryId", lineup),
+  ];
+  return db.$queryRaw<ItemRow[]>(Prisma.sql`
+    SELECT i."changesetId", i."tableName", i."recordId", i."before", i."after"
+    FROM "changeset_items" i
+    JOIN "changesets" c ON c."id" = i."changesetId"
+    WHERE c."status" IN ('APPLIED', 'UNDONE') AND (${Prisma.join(conditions, " OR ")})
+  `);
+}
+
+type Item = ItemRow;
 
 const fieldOf = (item: Item, field: string): number | null => {
   const state = (item.after ?? item.before) as Record<string, unknown> | null;
