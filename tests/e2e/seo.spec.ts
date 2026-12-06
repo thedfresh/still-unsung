@@ -102,8 +102,35 @@ test.describe("SEO", () => {
     const song = blockOf(await jsonLdOf(page), "MusicComposition");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(song.name as string);
     for (const creator of (song.creator as { name: string }[] | undefined) ?? []) await expect(page.getByText(creator.name).first()).toBeVisible();
-    // No lyric text: the block holds no words of the song.
-    expect(Object.keys(song)).not.toContain("lyrics");
+  });
+
+  test("no lyric text is in the page head or in any JSON-LD block, even when the wording is public", async ({ page }) => {
+    const songs = await seedPublicSongs();
+    // The seed's standard version gets an invented, public line of words.
+    const lyric = `Invented lyric line ${songs.tag} under a paper moon`;
+    const [version] = await query<{ id: number }>(`SELECT "displayVersionId" AS id FROM works WHERE slug = $1`, [songs.slugs.main]);
+    await query(`UPDATE versions SET "wordingPublic" = true WHERE id = $1`, [version.id]);
+    await query(`UPDATE version_passages SET wording = $1 WHERE "versionId" = $2`, [lyric, version.id]);
+
+    for (const path of [`/songs/${songs.slugs.main}`, `/shows/${songs.showSlugs[0]}`]) {
+      await page.goto(path);
+      await expect(page.locator("h1"), path).toBeVisible();
+      expect(await page.locator("head").innerHTML(), path).not.toContain(lyric);
+      expect(JSON.stringify(await jsonLdOf(page)), path).not.toContain(lyric);
+    }
+  });
+
+  test("the song list's ItemList is on the plain list only, numbered from 1", async ({ page }) => {
+    const songs = await seedPublicSongs();
+    await page.goto("/songs");
+    const positions = (blockOf(await jsonLdOf(page), "ItemList").itemListElement as { position: number }[]).map((entry) => entry.position);
+    expect(positions[0]).toBe(1);
+    expect(positions).toEqual(positions.map((_, i) => i + 1));
+
+    // A search is not indexed, so it carries no ItemList.
+    await page.goto(`/songs?q=${encodeURIComponent(songs.titles.main)}`);
+    await expect(page.getByRole("link", { name: songs.titles.main }).first()).toBeVisible();
+    expect((await jsonLdOf(page)).filter((block) => block["@type"] === "ItemList")).toHaveLength(0);
   });
 
   test("a month list and the admin are not indexed; a show's Complete and Sources views point to the Show view; pages carry an Open Graph card", async ({ page, request }) => {

@@ -5,6 +5,9 @@
 export const SITE_NAME = "StillUnsung";
 export const SITE_DESCRIPTION = "The Robert Hunter Performance Archive";
 
+/** The home page's description in search results and link cards (its description meta tag). */
+export const HOME_DESCRIPTION = "Robert Hunter's shows, setlists and songs, with the sources for each fact.";
+
 /**
  * The homepage's second paragraph under the welcome (HSA-390): the archive is a work in
  * progress, and readers can send information, recordings and corrections. The link text leads

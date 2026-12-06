@@ -5,7 +5,7 @@ import type { PersonListQuery } from "@/lib/validation/people-list";
 import type { ShowListQuery } from "@/lib/validation/show-list";
 import { isPlainList, listHref, pagedHref } from "./address";
 import { LIST_CONFIGS } from "./config";
-import { cutPage } from "./pages";
+import { cutPage, firstRowNumber } from "./pages";
 import { pageOnlyParamsSchema, parseQuery } from "./query";
 
 describe("the editable lists", () => {
@@ -19,6 +19,10 @@ describe("the list kit", () => {
   it("cuts the last page for a page past the end, and gives an empty list one page", () => {
     expect(cutPage([1, 2, 3, 4, 5], 9, 2)).toEqual({ rows: [5], total: 5, page: 3, pages: 3 });
     expect(cutPage([], 1, 2)).toEqual({ rows: [], total: 0, page: 1, pages: 1 });
+  });
+
+  it("numbers a page's first row in the whole list", () => {
+    expect([1, 2, 3].map((page) => firstRowNumber(page, 100))).toEqual([1, 101, 201]);
   });
 
   it("leaves every default value out of an address, in the order of the defaults", () => {

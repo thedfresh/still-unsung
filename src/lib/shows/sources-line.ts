@@ -23,13 +23,18 @@ export function sourcesLine(citations: PublicCitationKind[]): string[] {
   return [...new Set(citations.map(evidenceLabel))];
 }
 
+/** The title of the citation's source when the source is public: none or one. Both lists below read it. */
+function titleOf(citation: PublicCitationKind): string[] {
+  return citation.sourceTitle ? [citation.sourceTitle] : [];
+}
+
 /**
  * The title of each public source the citations name, once each, in the order the citations first
  * give them: the source list of the show's JSON-LD. The Sources and credits card names the same
  * titles (`sourceCredits`).
  */
 export function sourceTitles(citations: PublicCitationKind[]): string[] {
-  return [...new Set(citations.flatMap((citation) => (citation.sourceTitle ? [citation.sourceTitle] : [])))];
+  return [...new Set(citations.flatMap(titleOf))];
 }
 
 /**
@@ -39,7 +44,7 @@ export function sourceTitles(citations: PublicCitationKind[]): string[] {
  */
 export function sourceCredits(citations: PublicCitationKind[]): string[] {
   const out = citations.flatMap((citation) => [
-    ...(citation.sourceTitle ? [citation.sourceTitle] : []),
+    ...titleOf(citation),
     ...(citation.contributor ? [contributorCredit(citation.contributor)] : []),
   ]);
   return [...new Set(out)];
