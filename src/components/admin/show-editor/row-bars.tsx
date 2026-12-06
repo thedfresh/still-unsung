@@ -1,12 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
-import { canJoinAbove, liveSets, moveToNewSet, nextSetTypeId, relocate, stepRows, type DeletedRun } from "@/lib/shows/draft-moves";
+import { canJoinAbove, joinRun, liveSets, moveTogether, moveToNewSet, nextSetTypeId, relocate, splitRun, stepRows, ticksTogether, type DeletedRun } from "@/lib/shows/draft-moves";
+import { BulkCite, BulkLineup } from "./bulk-panels";
 import { BUTTON, SECTION_CARD, useEditor } from "./editor-context";
 import { RowMenu } from "@/components/admin/ui/row-menu";
-import { stripUndoId, useRowTools } from "./row-tools";
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+import { plural, stripUndoId, useRowTools } from "./row-tools";
 
 /**
  * The question before a set delete (HSA-356): it lists what goes, in the same save. When a set is
@@ -92,12 +92,20 @@ export function UndoLine() {
   );
 }
 
-/** The bar for the ticked rows: Up, Down, Move to, Delete and Clear. */
+/**
+ * The bar for the ticked rows: Up, Down, Join into a run, Split run, Move to, Lineup, Cite ticked,
+ * Delete and Clear (HSA-359). When the ticked rows are not next to each other, Join is off and
+ * "Move ticked together" comes first. Each action is one step of the draft, with one Undo.
+ */
 export function SelectionBar() {
   const { doc, update, setTypes, pending } = useEditor();
-  const { selected, clear, remove } = useRowTools();
+  const { selected, clear, remove, bulk } = useRowTools();
+  const [panel, setPanel] = useState<"lineup" | "cite" | null>(null);
   if (selected.size === 0) return null;
   const keys = [...selected];
+  const count = plural(selected.size, "row", "rows");
+  const together = ticksTogether(doc, keys);
+  const toggle = (which: "lineup" | "cite") => setPanel(panel === which ? null : which);
   const typeName = (id: number) => setTypes.find((t) => t.id === id)?.label ?? "";
   const items = [
     ...liveSets(doc).map((set, index) => ({
@@ -108,22 +116,47 @@ export function SelectionBar() {
   ];
   return (
     <div role="region" aria-label="Ticked rows" className={`${SECTION_CARD} sticky top-0 z-20 flex flex-wrap items-center gap-2`}>
-      <span className="font-semibold">{plural(selected.size, "row", "rows")} ticked</span>
+      <span className="font-semibold">{count} ticked</span>
       <button type="button" disabled={pending} className={BUTTON} onClick={() => update((d) => stepRows(d, keys, -1))}>
         Up
       </button>
       <button type="button" disabled={pending} className={BUTTON} onClick={() => update((d) => stepRows(d, keys, 1))}>
         Down
       </button>
+      {!together && selected.size > 1 ? (
+        <button type="button" disabled={pending} className={BUTTON} onClick={() => bulk(`Moved ${count} together.`, (d) => moveTogether(d, keys))}>
+          Move ticked together
+        </button>
+      ) : null}
+      <button
+        type="button"
+        disabled={pending || !together || selected.size < 2}
+        title={together ? undefined : "The ticked rows are not next to each other. Move them together first."}
+        className={BUTTON}
+        onClick={() => bulk(`Joined ${count} into a run.`, (d) => joinRun(d, keys))}
+      >
+        Join into a run
+      </button>
+      <button type="button" disabled={pending} className={BUTTON} onClick={() => bulk(`Split the run of ${count}.`, (d) => splitRun(d, keys))}>
+        Split run
+      </button>
       <RowMenu label="Move to… the ticked rows" items={items} disabled={pending}>
         Move to…
       </RowMenu>
+      <button type="button" disabled={pending} aria-expanded={panel === "lineup"} className={BUTTON} onClick={() => toggle("lineup")}>
+        Lineup…
+      </button>
+      <button type="button" disabled={pending} aria-expanded={panel === "cite"} className={BUTTON} onClick={() => toggle("cite")}>
+        Cite ticked…
+      </button>
       <button type="button" disabled={pending} className={BUTTON_CLASS.danger} onClick={() => remove(keys)}>
         Delete
       </button>
       <button type="button" className={BUTTON} onClick={clear}>
         Clear
       </button>
+      {panel === "lineup" ? <BulkLineup keys={keys} onClose={() => setPanel(null)} /> : null}
+      {panel === "cite" ? <BulkCite keys={keys} onClose={() => setPanel(null)} /> : null}
     </div>
   );
 }

@@ -24,6 +24,8 @@ export interface CiteProps {
   onAdd: (aspect: string | null, values: CitationValues) => void;
   onEdit: (key: string, values: CitationValues) => void;
   onRemove: (key: string, removed: boolean) => void;
+  /** Bulk mode (HSA-359, "Cite ticked…"): the form adds one citation to many records, so it lists none. */
+  bulk?: boolean;
 }
 
 const NO_SUPPORT: CitedBy = { sourceId: null, recordingId: null, contributorId: null, label: "" };
@@ -133,7 +135,7 @@ export function CiteForm(props: CiteProps) {
           </select>
         </label>
       ) : null}
-      <CitedList
+      {props.bulk ? null : <CitedList
         what={what}
         aspect={aspect}
         props={props}
@@ -143,7 +145,7 @@ export function CiteForm(props: CiteProps) {
           setEditing(null);
           setAdded((n) => n + 1);
         }}
-      />
+      />}
       {editing === null ? (
         <section aria-label={`Add a citation of ${what}`} className="flex flex-col gap-3">
           <h4 className={LABEL_CLASS}>Add a citation</h4>

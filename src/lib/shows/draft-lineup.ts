@@ -187,6 +187,26 @@ export function setAbsent(doc: DraftDoc, level: LineupLevel, person: { id: numbe
   return isAbsentAt(doc, level, person.id) === absent ? doc : toggleAbsent(doc, level, person);
 }
 
+// --- Ticked rows (HSA-359) ---
+
+/** Add a guest to each of these levels in one step. A level that already lists the person is left. */
+export function addGuestToAll(doc: DraftDoc, levels: readonly LineupLevel[], person: { id: number; label: string }, defaults: number[]): DraftDoc {
+  return levels.reduce((d, level) => (entryOfPerson(d, level, person.id) ? d : addGuest(d, level, person, defaults)), doc);
+}
+
+/** True when the draft marks the person absent at every one of these levels. */
+export const absentAtAll = (doc: DraftDoc, levels: readonly LineupLevel[], personId: number): boolean => levels.length > 0 && levels.every((level) => isAbsentAt(doc, level, personId));
+
+/**
+ * Mark the person absent at every one of these levels in one step, through `setAbsent`, so each
+ * is the same entry as a click on one row. When the person is absent at all of them already, the
+ * absence comes off all of them.
+ */
+export function toggleAbsentAll(doc: DraftDoc, levels: readonly LineupLevel[], person: { id: number; label: string }): DraftDoc {
+  const absent = !absentAtAll(doc, levels, person.id);
+  return levels.reduce((d, level) => setAbsent(d, level, person, absent), doc);
+}
+
 /** Fill the lineup of a draft kept before the lineup existed, from the stored show. */
 export function fillLineup(doc: Omit<DraftDoc, "lineup"> & { lineup?: DraftLineupEntry[] }, stored: DraftDoc): DraftDoc {
   return {
