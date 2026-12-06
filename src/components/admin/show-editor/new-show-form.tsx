@@ -61,7 +61,7 @@ export function NewShowForm({ recent }: { recent: RecentEvidence[] }) {
       <h2 id="new-show" className="text-xl font-semibold">
         New show
       </h2>
-      <p className="text-small">Give the date as known, and the place or the band as known. Add the rest in the show&rsquo;s editor, which opens after the save. {VISIBILITY_HINT}</p>
+      <p className="text-small">Give the date as known, and the place or the band as known. Add the rest in the show&rsquo;s editor, which opens after the save. If a show on the same full date has no time, the save numbers the shows of that day (1, 2, …), that show too. {VISIBILITY_HINT}</p>
       <form onSubmit={submit} aria-labelledby="new-show" className="flex flex-col gap-3">
         <DateFields draft={fields} set={set} />
         <RecordPicker

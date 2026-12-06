@@ -30,8 +30,9 @@ export async function createShow(input: NewShowFields & { evidence: unknown }, g
   const orders = await ordersForNewShow(getPrisma(), read.span.start);
   const edits = newShowEdits(input, read.span, showTypeId, orders);
   const result = await saveAdminChanges({ edits, evidence: input.evidence }, getUser);
-  // A new show changes no stored address, so the save never stops at a review.
-  if (result.status !== "saved") return result.status === "preview" ? { status: "blocked", messages: ["Nothing was saved."] } : result;
+  // A new show changes no stored address, so the save never stops at a review: a preview here is a bug.
+  if (result.status === "preview") throw new Error("A new show's save stopped at a review; nothing was saved.");
+  if (result.status !== "saved") return result;
   const item = await getPrisma().changesetItem.findFirstOrThrow({
     where: { changesetId: result.changesetId, tableName: modelInfo("Show").table, action: "CREATE" },
     select: { recordId: true },
