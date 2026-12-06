@@ -134,7 +134,11 @@ describe("show and work counts", () => {
   });
 
   it("a work's summary comes from the same rows as its plays", async () => {
-    expect(await workSummary(db, ids.songB)).toEqual({ timesPlayed: 2, first: ids.main, last: ids.atHiddenVenue, firstHeard: ids.main, heardCount: 0, segmentCount: 3 });
+    const summary = await workSummary(db, ids.songB);
+    expect(summary).toMatchObject({ timesPlayed: 2, first: ids.main, last: ids.atHiddenVenue, firstHeard: ids.main, heardCount: 0, segmentCount: 3 });
+    // The longest gap is the gap of the play that ends it, as `workPlays` gives it.
+    const plays = await workPlays(db, ids.songB);
+    expect(summary.longestGap).toEqual({ gap: plays[1].gap, showId: ids.atHiddenVenue });
   });
 });
 

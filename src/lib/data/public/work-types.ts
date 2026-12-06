@@ -2,6 +2,7 @@
  * The shape of a public work (a song page) and of the song list, as the public read layer returns
  * them (HSA-252). Every value is safe to show: no match spelling, no wording, no lyrics.
  */
+import type { PlayMark } from "@/lib/counting";
 import type { PlaceLinePart } from "@/lib/data/labels/place-line";
 import type { PublicCertainty, PublicDateParts, PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
 
@@ -71,6 +72,8 @@ export interface PublicOuterLink {
   url: string;
   /** A link that says what the work is (an encyclopedia page), for `sameAs`. */
   identifies: boolean;
+  /** A page to read the work's words on (Whitegum, item 121): the song page shows it under the title. */
+  forReading: boolean;
 }
 
 /** A suite (item 35, 143): its official order, and the works also part of it at times. */
@@ -121,6 +124,12 @@ export interface PublicPerformance {
   kind: "played" | "fragment" | "aborted" | "soundcheck" | "quote";
   /** The song was only probably played here (item 126); it counts and is marked. */
   probable: boolean;
+  /** Only, first or final: the counting module's `playMark`. Null for any other row. */
+  mark: PlayMark;
+  /** The band of the set the row is in (`bandOfSet`): its name and page. Null when no public band. */
+  band: { name: string; slug: string | null } | null;
+  /** The name of the set the row is in ("Set 1", "Encore"). */
+  set: string | null;
 }
 
 /** The first time a song was heard or played, and how. */
@@ -139,6 +148,8 @@ export interface PublicPerformances {
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
   firstHeard: PublicFirstHeard | null;
+  /** The longest gap between two plays (the counting module's `longestGap`), and the show that ends it. */
+  longestGap: { gap: number; show: PublicShowLabel } | null;
   /** The checkbox is on: the rows hold the heard rows too. */
   includesHeard: boolean;
   /** The rows of this page, in the asked order. */

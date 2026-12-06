@@ -26,9 +26,11 @@ export interface FramedRecord {
 }
 
 /**
- * The record-page frame (architecture 4.0): the JSON-LD, the breadcrumb, the card with its header
- * and summary, the page's own sections in `children`, the foot (written about, elsewhere) and the
- * cite block. The page gives only what is its own.
+ * The record-page frame (architecture 4.0; round 3, P10): the JSON-LD, the breadcrumb, the header
+ * (the kind's label, the name in the heading serif, the page's own lines) over a neutral rule, the
+ * facts row, then the body: page text, summary and the page's own sections in `children`. Then the
+ * foot (written about, elsewhere) and the cite block. The band theme colours only the label and the
+ * section headings. The page gives only what is its own.
  */
 export async function RecordPage({
   kind,
@@ -41,6 +43,7 @@ export async function RecordPage({
   theme,
   about,
   chain = [],
+  facts,
   foot,
   children,
 }: {
@@ -61,6 +64,8 @@ export async function RecordPage({
   about: string;
   /** The steps between the list page and the record: a place's chain. */
   chain?: Crumb[];
+  /** The facts row under the header: a page's key facts (`FactTiles`). */
+  facts?: ReactNode;
   /** The two columns of the foot. By default, "written about" and the outside links. */
   foot?: { start: ReactNode; end: ReactNode };
   children: ReactNode;
@@ -76,30 +81,29 @@ export async function RecordPage({
   };
 
   return (
-    <article className={`${theme} mx-auto w-full max-w-site px-0 py-4 sm:px-6 sm:py-6`}>
+    <article className={`${theme} mx-auto w-full max-w-site px-4 py-4 sm:px-6 sm:py-6`}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(jsonLd(url)) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(crumbs) }} />
-      <Breadcrumbs steps={steps} current={name} className="mb-3 px-4 sm:px-0" />
-      <div className="overflow-hidden border-y border-l-8 border-band-border bg-paper shadow-card sm:rounded-card sm:border-r">
-        <header className="flex flex-col gap-1 border-b border-band-border bg-band-bg px-4 py-4 sm:px-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-semibold text-band-ink">{label}</p>
-            <EditLink type={kind} id={record.id} />
-          </div>
-          <h1 className="break-words text-section font-semibold text-ink">{name}</h1>
-          {header}
-        </header>
-        <div className="flex flex-col gap-4 px-4 py-4 sm:px-5">
-          {record.pageText ? <PublicText source={record.pageText} /> : null}
-          <p className="text-body">{summary}</p>
-          {children}
+      <Breadcrumbs steps={steps} current={name} className="mb-3" />
+      <header className="flex flex-col gap-2 border-b border-line pb-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-label font-semibold uppercase tracking-wider text-band-ink">{label}</p>
+          <EditLink type={kind} id={record.id} />
         </div>
+        <h1 className="break-words font-display text-title font-semibold text-ink sm:text-5xl">{name}</h1>
+        {header}
+      </header>
+      {facts ? <div className="mt-5">{facts}</div> : null}
+      <div className="mt-6 flex flex-col gap-6">
+        {record.pageText ? <PublicText source={record.pageText} /> : null}
+        <p className="text-body">{summary}</p>
+        {children}
       </div>
-      <div className="mt-6 grid grid-cols-1 gap-6 px-4 sm:px-0 md:grid-cols-2">
+      <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
         {columns.start}
         {columns.end}
       </div>
-      <div className="mt-6 flex flex-col gap-4 px-4 sm:px-0">
+      <div className="mt-6 flex flex-col gap-4">
         <CiteBlock facts={{ url, title: name, updatedAt: record.updatedAt, accessed: new Date() }} />
       </div>
     </article>

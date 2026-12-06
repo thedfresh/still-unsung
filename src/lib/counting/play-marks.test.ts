@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUSTOUT_GAP, isBustout, markPlays, playMark } from "./play-marks";
+import { BUSTOUT_GAP, isBustout, longestGap, markPlays, playMark } from "./play-marks";
 
 // The rows are in the show order. The play index gives the place of each show that has a counted play.
 const PLACES = new Map([[10, 0], [11, 1], [12, 2], [13, 3], [14, 4]]);
@@ -46,5 +46,25 @@ describe("playMark", () => {
     expect(marked.map((one) => [one.mark, isBustout(one.gap)])).toEqual([["first", false], ["final", true]]);
     const once = markPlays([row(2, true)], places)[0];
     expect([once.mark, isBustout(once.gap)]).toEqual(["only", false]);
+  });
+});
+
+describe("longestGap", () => {
+  it("finds the longest gap and the show that ends it; the earliest wins a tie", () => {
+    const marked = markPlays([row(10, true), row(12, true), row(13, true), row(14, false)], PLACES);
+    expect(longestGap(marked)).toEqual({ gap: 1, showId: 12 });
+    expect(longestGap(markPlays([row(10, true), row(11, true), row(14, true)], PLACES))).toEqual({ gap: 2, showId: 14 });
+  });
+
+  it("gives the earlier gap when two gaps are equal", () => {
+    // Shows 11 and 13 hold other songs: the gaps before shows 12 and 14 are both 1.
+    const marked = markPlays([row(10, true), row(12, true), row(14, true)], PLACES);
+    expect(marked.map((one) => one.gap)).toEqual([null, 1, 1]);
+    expect(longestGap(marked)).toEqual({ gap: 1, showId: 12 });
+  });
+
+  it("is null for a song played once, or only heard", () => {
+    expect(longestGap(markPlays([row(12, true)], PLACES))).toBeNull();
+    expect(longestGap(markPlays([row(12, false)], PLACES))).toBeNull();
   });
 });

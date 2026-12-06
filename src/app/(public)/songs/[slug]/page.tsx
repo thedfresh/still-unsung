@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
 import { RecordNotes } from "@/components/ui/record-notes";
 import { OutsideLinks } from "@/components/ui/record/outside-links";
-import { RecordPage, SideBySide, recordMetadata, recordRoute } from "@/components/ui/record/record-page";
+import { RecordPage, recordMetadata, recordRoute } from "@/components/ui/record/record-page";
 import { WrittenAbout } from "@/components/ui/show/show-foot";
-import { Performances, PlaySummary } from "@/components/ui/song/performances";
-import { Credits, Releases, SongFacts, SuiteParts, Versions } from "@/components/ui/song/song-sections";
+import { Performances, PlaySummary, SongTiles } from "@/components/ui/song/performances";
+import { CreditsLine, Releases, SongFacts, SuiteParts, Versions } from "@/components/ui/song/song-sections";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicWorkPage } from "@/lib/data/public/work";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
@@ -43,7 +43,7 @@ async function SongPage({ params, searchParams }: Props) {
       <div className="flex flex-col gap-6">
         <Releases sources={work.sources} />
         <WrittenAbout writtenAbout={work.writtenAbout} mentionedIn={work.mentionedIn} />
-        <OutsideLinks links={work.links} about="the song" />
+        <OutsideLinks links={work.links.filter((link) => !link.forReading)} about="the song" />
       </div>
     ),
   };
@@ -53,18 +53,21 @@ async function SongPage({ params, searchParams }: Props) {
       record={work}
       name={work.title}
       label={<span className="capitalize">{work.kind}</span>}
-      header={work.alsoKnownAs.length > 0 && <p className="text-small text-body">Also known as: {work.alsoKnownAs.join("; ")}</p>}
+      header={
+        <>
+          {work.alsoKnownAs.length > 0 && <p className="text-small text-body">Also known as: {work.alsoKnownAs.join("; ")}</p>}
+          <CreditsLine work={work} />
+        </>
+      }
+      facts={<SongTiles plays={plays} />}
       summary={songSummary(work, plays)}
       jsonLd={(url) => workJsonLd(work, url)}
       theme={bandThemeClass({ slug: "robert-hunter" })}
       about="the song"
       foot={foot}
     >
-      <SideBySide>
-        <Credits work={work} />
-        <SongFacts work={work} />
-      </SideBySide>
       <PlaySummary plays={plays} />
+      <SongFacts work={work} />
       <Performances plays={plays} slug={work.slug} query={query} />
     </RecordPage>
   );
