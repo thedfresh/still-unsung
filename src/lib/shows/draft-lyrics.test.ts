@@ -165,6 +165,18 @@ describe("the passages covered", () => {
     expect(takenLabels(other, other.sets[0].segments[1], []).map((p) => p.label)).toEqual([]);
   });
 
+  it("flags two new passages of one work with one label in the review", () => {
+    const one = open();
+    const two = { ...one, sets: one.sets.map((set) => ({ ...set, segments: [...set.segments, { ...set.segments[0], key: "seg-31", id: 31 }] })) };
+    // Each row made "verse 3" before the other, as two curators' stale drafts would; here by hand.
+    const first = addNewPassage(two, SEG, "VERSE", WORK_PASSAGES);
+    const clash = { ...first, sets: first.sets.map((set) => ({ ...set, segments: set.segments.map((s) => (s.key === "seg-31" ? { ...s, lyrics: { ...lyricsOf(s), newPassages: [{ key: "psg-new9", label: " Verse 3 ", role: "VERSE" as const }], portion: [{ key: "pe-new9", id: null, rev: 0, position: 0, passage: { ref: "psg-new9", label: " Verse 3 " }, removed: false }] } } : s)) })) };
+    const flagged = changes(two, clash).filter((c) => c.key.startsWith("psg-"));
+    expect(flagged.map((c) => c.error)).toEqual(['Two passages of one work both have the label "verse 3". Give one of them another label.', 'Two passages of one work both have the label "Verse 3". Give one of them another label.']);
+    // The same passage on two rows is no clash, and a lone one is clean.
+    expect(changes(two, first).filter((c) => c.key.startsWith("psg-")).every((c) => c.error === undefined)).toBe(true);
+  });
+
   it("offers another row's new passage, and the save makes it once", () => {
     const one = open();
     const two = { ...one, sets: one.sets.map((set) => ({ ...set, segments: [...set.segments, { ...set.segments[0], key: "seg-31", id: 31 }] })) };

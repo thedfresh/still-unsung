@@ -1,10 +1,10 @@
 import { diffLines, word, wordsLine, type Change, type ChangeLine, type Edit } from "@/lib/changes/draft-change";
-import { PASSAGE_CHANGE_OPTIONS, roleWords, whichTimeWords } from "@/lib/data/wording/passages";
+import { PASSAGE_CHANGE_OPTIONS, passageLabelClashWords, roleWords, whichTimeWords } from "@/lib/data/wording/passages";
 import { uniquePositions } from "@/lib/order/list-positions";
 import { orNull, same } from "@/lib/records/edit-values";
 import type { DraftDoc, DraftSegment } from "./draft";
 import { pageUpdate } from "./draft-entry-page";
-import { dropUnusedPassages, lyricsOf, NO_LYRICS, type DraftRendition, type LyricPassage, type SegmentLyricsDraft } from "./draft-lyrics";
+import { dropUnusedPassages, lyricsOf, NO_LYRICS, rowWork, type DraftRendition, type LyricPassage, type SegmentLyricsDraft } from "./draft-lyrics";
 import { rowRemoval } from "./draft-panels";
 import type { SegmentPlace } from "./draft-vocals";
 import type { EditKnownFrom } from "./edit-types";
@@ -75,8 +75,27 @@ interface RowContext {
   work: DraftDoc;
 }
 
-/** The new passages that a live entry or rendition names. A new work saves with its row, so its passage waits for it. */
-function passageChanges({ segment, lyrics }: RowContext): Change[] {
+/** The label as rule 34 compares it: trimmed, ignoring case. */
+const labelKey = (label: string) => label.trim().toLowerCase();
+
+/**
+ * True when another new passage of the same work in the draft, in this row or another live one,
+ * has the same label under another key (rule 34): the save would refuse it.
+ */
+function clashes(work: DraftDoc, segment: DraftSegment, passage: { key: string; label: string }): boolean {
+  const mine = rowWork(segment);
+  return work.sets
+    .filter((set) => !set.removed)
+    .flatMap((set) => set.segments)
+    .filter((row) => !row.removed && rowWork(row) === mine)
+    .some((row) => dropUnusedPassages(lyricsOf(row)).newPassages.some((other) => other.key !== passage.key && labelKey(other.label) === labelKey(passage.label)));
+}
+
+/**
+ * The new passages that a live entry or rendition names. A new work saves with its row, so its
+ * passage waits for it. Two new passages of one work with one label are an error (rule 34).
+ */
+function passageChanges({ segment, lyrics, work: doc }: RowContext): Change[] {
   const newWork = !!segment.newWork;
   const workId = newWork ? { ref: `work-${segment.key}` } : segment.values.workId;
   return dropUnusedPassages(lyrics).newPassages.map((passage) => ({
@@ -86,7 +105,7 @@ function passageChanges({ segment, lyrics }: RowContext): Change[] {
     lines: [{ field: "Passage", before: null, after: passage.label }, { field: "Role", before: null, after: roleWords(passage.role) }],
     edits: [{ op: "create", type: "Passage", ref: passage.key, fields: { workId, label: passage.label, role: passage.role } }],
     needs: newWork ? [segment.key] : [],
-    ...(workId === null ? { error: "Pick the row's work first: a new passage belongs to a work." } : {}),
+    ...(workId === null ? { error: "Pick the row's work first: a new passage belongs to a work." } : clashes(doc, segment, passage) ? { error: passageLabelClashWords(passage.label.trim()) } : {}),
   }));
 }
 
