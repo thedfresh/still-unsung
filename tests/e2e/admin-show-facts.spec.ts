@@ -159,8 +159,8 @@ test.describe("the show's own facts in the show editor", () => {
     const form = page.getByRole("region", { name: "The show", exact: true });
     const makeNew = async (label: string, name: string) => {
       await form.getByRole("button", { name: `Find ${label}` }).click();
-      await form.getByRole("textbox", { name: `Search ${label} by name` }).fill(name);
-      await form.getByRole("button", { name: `+ new ${label}: ${name}` }).click();
+      await form.getByRole("combobox", { name: `Search ${label} by name` }).fill(name);
+      await form.getByRole("option", { name: `+ new ${label}: ${name}` }).click();
       await expect(form.getByText(`${name} (new ${label})`)).toBeVisible();
     };
 

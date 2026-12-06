@@ -1,18 +1,17 @@
 import type { ReactNode } from "react";
-import { BUTTON, CONTROL, FIELD } from "@/components/ui/styles";
+import { LiveForm } from "@/components/ui/list/live-form";
+import { CONTROL, FIELD } from "@/components/ui/styles";
 
 /**
- * A list's search, sort and filter: a plain GET form, so every view is an address and works with
- * no JavaScript. The fields go in `children`.
+ * A list's search, sort and filter. The list filters as you type (HSA-406) and the address keeps
+ * every choice. It is still a plain GET form, so every view is an address and it works with no
+ * JavaScript (a Search button then shows). The fields go in `children`.
  */
 export function ListForm({ action, label, submit, children }: { action: string; label: string; submit: string; children: ReactNode }) {
   return (
-    <form action={action} method="get" role="search" aria-label={label} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+    <LiveForm action={action} label={label} submit={submit}>
       {children}
-      <button type="submit" className={BUTTON}>
-        {submit}
-      </button>
-    </form>
+    </LiveForm>
   );
 }
 

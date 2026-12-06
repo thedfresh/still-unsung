@@ -90,9 +90,8 @@ test.describe("public band and people pages", () => {
     await expect(page.getByRole("link", { name: fixture.names.tim, exact: true })).toHaveCount(0);
     await checkPage(page, `/people?q=${fixture.tag}&sort=shows`);
 
-    // The form is a plain GET form: the search and the group become part of the address.
+    // The list filters at once, and the search and the group become part of the address (HSA-406).
     await page.getByLabel("Show", { exact: true }).selectOption("all");
-    await page.getByRole("button", { name: "Show people" }).click();
     await expect(page).toHaveURL(/who=all/);
     // Tim has no show and no credit, so even the "all" view leaves him out; his page still exists.
     await expect(page.getByRole("link", { name: fixture.names.jane, exact: true })).toHaveAttribute("href", `/people/${fixture.slugs.jane}`);

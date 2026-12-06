@@ -69,18 +69,16 @@ test.describe("who played and sang on one song (HSA-234)", () => {
 
     // A guest of the song, with the person's default instrument, who sings.
     await who.getByRole("button", { name: "Find person to add to the song" }).click();
-    await who.getByRole("textbox", { name: "Search person to add to the song by name" }).fill(seeded.guestName);
-    await who.getByRole("button", { name: "Search", exact: true }).click();
-    await who.getByRole("button", { name: `Use ${seeded.guestName}` }).click();
+    await who.getByRole("combobox", { name: "Search person to add to the song by name" }).fill(seeded.guestName);
+    await who.getByRole("option", { name: new RegExp(`^${seeded.guestName}`) }).click();
     await expect(who.getByRole("checkbox", { name: seeded.instrumentName })).toBeChecked();
     await who.getByRole("checkbox", { name: `${seeded.guestName} sings` }).check();
 
     // The lead vocal: with no lead yet, the next singer is added as lead (HSA-353).
     await expect(who.getByRole("combobox", { name: "Add the next singer as" })).toHaveValue("LEAD");
     await who.getByRole("button", { name: "Find singer to add" }).click();
-    await who.getByRole("textbox", { name: "Search singer to add by name" }).fill(seeded.guestName);
-    await who.getByRole("button", { name: "Search", exact: true }).click();
-    await who.getByRole("button", { name: `Use ${seeded.guestName}` }).click();
+    await who.getByRole("combobox", { name: "Search singer to add by name" }).fill(seeded.guestName);
+    await who.getByRole("option", { name: new RegExp(`^${seeded.guestName}`) }).click();
 
     const chips = row.getByRole("list", { name: "Facts of segment 1" });
     await expect(chips.getByText(`+ ${seeded.guestName}`)).toBeVisible();
@@ -126,16 +124,16 @@ test.describe("the lineup in the show editor", () => {
     await page.goto(`/admin/shows/${seeded.showId}`);
     const section = page.getByRole("region", { name: "Lineup for the show" });
     await section.getByRole("button", { name: "Find person to add to the show" }).click();
-    await section.getByRole("textbox", { name: "Search person to add to the show by name" }).fill(name);
-    await section.getByRole("button", { name: `+ new person: ${name}` }).click();
+    await section.getByRole("combobox", { name: "Search person to add to the show by name" }).fill(name);
+    await section.getByRole("option", { name: `+ new person: ${name}` }).click();
     await expect(section.getByText(`${name} (new person)`)).toBeVisible();
 
     // The same name on the bill is the same new person.
     const bill = page.getByRole("region", { name: "The bill" });
     await bill.getByRole("combobox", { name: "The act is" }).selectOption("person");
     await bill.getByRole("button", { name: "Find act" }).click();
-    await bill.getByRole("textbox", { name: "Search act by name" }).fill(name);
-    await bill.getByRole("button", { name: `+ new person: ${name}` }).click();
+    await bill.getByRole("combobox", { name: "Search act by name" }).fill(name);
+    await bill.getByRole("option", { name: `+ new person: ${name}` }).click();
     await bill.getByRole("button", { name: "Add to the bill" }).click();
 
     await page.getByRole("button", { name: "Review and save" }).click();
@@ -165,9 +163,8 @@ test.describe("the lineup in the show editor", () => {
 
     // A guest: the person's default instrument is copied in.
     await section.getByRole("button", { name: "Find person to add to the show" }).click();
-    await section.getByRole("textbox", { name: "Search person to add to the show by name" }).fill(seeded.guestName);
-    await section.getByRole("button", { name: "Search", exact: true }).click();
-    await section.getByRole("button", { name: `Use ${seeded.guestName}` }).click();
+    await section.getByRole("combobox", { name: "Search person to add to the show by name" }).fill(seeded.guestName);
+    await section.getByRole("option", { name: new RegExp(`^${seeded.guestName}`) }).click();
     await expect(section.getByRole("checkbox", { name: seeded.instrumentName })).toBeChecked();
     await section.getByRole("checkbox", { name: `${seeded.guestName} sings` }).check();
     await section.getByRole("combobox", { name: `How sure about ${seeded.guestName}` }).selectOption("PROBABLE");
@@ -176,9 +173,8 @@ test.describe("the lineup in the show editor", () => {
     const set = page.getByRole("region", { name: /Set 1/ });
     await set.getByText("Someone for this whole set").click();
     await set.getByRole("button", { name: "Find person to add to the set" }).click();
-    await set.getByRole("textbox", { name: "Search person to add to the set by name" }).fill(seeded.guestName);
-    await set.getByRole("button", { name: "Search", exact: true }).click();
-    await set.getByRole("button", { name: `Use ${seeded.guestName}` }).click();
+    await set.getByRole("combobox", { name: "Search person to add to the set by name" }).fill(seeded.guestName);
+    await set.getByRole("option", { name: new RegExp(`^${seeded.guestName}`) }).click();
 
     await page.getByRole("button", { name: "Review and save" }).click();
     await expect(page.getByText(`Not at the show: ${seeded.memberName}`).first()).toBeVisible();
@@ -217,8 +213,8 @@ test.describe("the lineup in the show editor", () => {
     // A band the archive does not have yet, made on the bill.
     const bill = page.getByRole("region", { name: "The bill" });
     await bill.getByRole("button", { name: "Find act" }).click();
-    await bill.getByRole("textbox", { name: "Search act by name" }).fill(bandName);
-    await bill.getByRole("button", { name: `+ new band: ${bandName}` }).click();
+    await bill.getByRole("combobox", { name: "Search act by name" }).fill(bandName);
+    await bill.getByRole("option", { name: `+ new band: ${bandName}` }).click();
     await bill.getByRole("button", { name: "Add to the bill" }).click();
     await expect(bill.getByText(`${bandName} (new band)`)).toBeVisible();
 

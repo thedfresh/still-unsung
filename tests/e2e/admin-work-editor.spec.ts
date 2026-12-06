@@ -34,8 +34,8 @@ test.describe("work editor", () => {
     await page.goto(`/admin/works/${work.id}`);
     await page.getByRole("button", { name: "Add a credit" }).click();
     await page.getByRole("button", { name: "Find person of credit 1" }).click();
-    await page.getByRole("textbox", { name: "Search person of credit 1 by name" }).fill(name);
-    await page.getByRole("button", { name: `+ new person: ${name}` }).click();
+    await page.getByRole("combobox", { name: "Search person of credit 1 by name" }).fill(name);
+    await page.getByRole("option", { name: `+ new person: ${name}` }).click();
     await expect(page.getByText(`${name} (new person)`)).toBeVisible();
     await page.getByRole("button", { name: "Save", exact: true }).click();
     // The review lists the new person and the credit as two parts of one change.

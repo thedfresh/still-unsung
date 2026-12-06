@@ -35,12 +35,11 @@ async function openForm(page: Page) {
 /** Pick a stored record, or make a new one with `+ new`. */
 async function pick(form: ReturnType<Page["getByRole"]>, label: string, name: string, make = false) {
   await form.getByRole("button", { name: `Find ${label}` }).click();
-  await form.getByRole("textbox", { name: `Search ${label} by name` }).fill(name);
+  await form.getByRole("combobox", { name: `Search ${label} by name` }).fill(name);
   if (make) {
-    await form.getByRole("button", { name: `+ new ${label}: ${name}` }).click();
+    await form.getByRole("option", { name: `+ new ${label}: ${name}` }).click();
   } else {
-    await form.getByRole("button", { name: "Search", exact: true }).click();
-    await form.getByRole("button", { name: `Use ${name}` }).click();
+    await form.getByRole("option", { name: new RegExp(`^${name}`) }).click();
   }
 }
 

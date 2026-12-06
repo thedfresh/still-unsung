@@ -82,9 +82,8 @@ test.describe("the entry menu of the show editor (HSA-352)", () => {
     const mention = `mention 1 on ${guest}`;
     await guestPanel.getByRole("combobox", { name: `Kind of ${mention}` }).selectOption({ label: `names ${tag}` });
     await guestPanel.getByRole("button", { name: `Find record of ${mention}` }).click();
-    await guestPanel.getByRole("textbox", { name: `Search record of ${mention} by name` }).fill(`Quin ${tag}`);
-    await guestPanel.getByRole("button", { name: "Search", exact: true }).click();
-    await guestPanel.getByRole("button", { name: `Use Quin ${tag}` }).click();
+    await guestPanel.getByRole("combobox", { name: `Search record of ${mention} by name` }).fill(`Quin ${tag}`);
+    await guestPanel.getByRole("option", { name: `Quin ${tag}` }).click();
 
     // The singer entry, in the opened row: its own cite mark of who sang, and a note.
     await page.getByRole("button", { name: `Details of ${seeded.row}` }).click();
@@ -108,7 +107,7 @@ test.describe("the entry menu of the show editor (HSA-352)", () => {
     // On reload, each entry's panel shows what saved.
     await page.reload();
     await expect((await open(bill)).getByRole("textbox", { name: `Text of note 1 on ${bill}` })).toHaveValue("Opened the night.");
-    await expect((await open(guest)).getByRole("button", { name: `Use Quin ${tag}` })).toHaveCount(0);
+    await expect((await open(guest)).getByRole("option", { name: `Quin ${tag}` })).toHaveCount(0);
     await expect(page.getByRole("region", { name: `Notes, mentions and changes of ${guest}` }).getByText(`Quin ${tag}`).first()).toBeVisible();
   });
 });
