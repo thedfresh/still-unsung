@@ -58,7 +58,7 @@ const NO_MARKS: ProposalMarks = { marks: new Map(), rows: new Map() };
  * open, the editor marks what the shown proposal writes. A good apply starts the draft again
  * from the show the page reads next, as an undo does.
  */
-function useProposal(proposals: ShowProposal[], draft: ReturnType<typeof useShowDraft>) {
+function useProposal(showId: number, proposals: ShowProposal[], draft: ReturnType<typeof useShowDraft>) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
@@ -70,6 +70,7 @@ function useProposal(proposals: ShowProposal[], draft: ReturnType<typeof useShow
     onToggle: () => setOpen(!open),
     drawer: (
       <ProposalDrawer
+        showId={showId}
         proposals={proposals}
         index={index}
         onIndex={setIndex}
@@ -98,7 +99,7 @@ function useProposal(proposals: ShowProposal[], draft: ReturnType<typeof useShow
  */
 export function ShowEditor({ show, recent, kept, stored, proposals = [] }: { show: ShowEditData; recent: RecentEvidence[]; kept: unknown; stored: ReactNode; proposals?: ShowProposal[] }) {
   const draft = useShowDraft(show, kept);
-  const proposal = useProposal(proposals, draft);
+  const proposal = useProposal(show.id, proposals, draft);
   const wanted = useRef<string | null>(null);
   const [focus] = useState(() => ({
     request: (key: string | null) => {

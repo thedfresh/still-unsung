@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
 import { applyPendingPreview, previewAdminChanges } from "@/lib/data/changes/admin-save";
 import { applyPreviewById, discardPreview } from "@/lib/data/changes/apply";
-import { getPendingPreview, listPendingPreviews, openProposalsForShow, proposalNamesShow } from "@/lib/data/changes/pending";
+import { getPendingPreview, listPendingPreviews, openProposalsForShow, proposalNamesShow, requireProposalOnShow } from "@/lib/data/changes/pending";
 import { addUser } from "@/lib/data/users";
 import { getPrisma } from "@/lib/db";
 import { applyChanges, previewChanges } from "../support/agent-writes";
@@ -160,6 +160,11 @@ describe("pending preview page (HSA-169)", () => {
     expect(await proposalNamesShow(id, other.id)).toBe(false);
     const admin = await previewAdminChanges({ evidence: own, edits: [{ op: "update", type: "Show", id: mine.id, rev: 1, fields: { eventName: "Mine" } }] }, async () => ({ id: (await addUser({ email: "admin5@example.test", role: "ADMIN" })).id, email: "admin5@example.test", name: null, role: "ADMIN" as const, via: "session" as const }));
     expect(await proposalNamesShow((admin as { changesetId: number }).changesetId, mine.id)).toBe(false);
+
+    // The editor's Apply and Discard refuse a proposal of another show, and a changeset of another path.
+    await expect(requireProposalOnShow(id, mine.id)).resolves.toBeUndefined();
+    await expect(requireProposalOnShow(id, other.id)).rejects.toMatchObject({ code: "not_found" });
+    await expect(requireProposalOnShow((admin as { changesetId: number }).changesetId, mine.id)).rejects.toMatchObject({ code: "not_found" });
   });
 
   it("reads an expired preview as expired and an applied one as applied, and lists neither", async () => {

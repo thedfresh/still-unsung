@@ -244,6 +244,11 @@ export async function proposalNamesShow(changesetId: number, showId: number): Pr
   return row !== null && (await planIdsOnShow([row], showId)).has(row.id);
 }
 
+/** The editor acts only on an agent's proposal whose stored plan names the show it holds. */
+export async function requireProposalOnShow(changesetId: number, showId: number): Promise<void> {
+  if (!(await proposalNamesShow(changesetId, showId))) throw new AppError("not_found", "This proposal is not on this show.");
+}
+
 /**
  * The open proposals of agents that touch one show, oldest first (HSA-232): the show editor's
  * notice, drawer and marks. One batched lookup over the stored plans finds the previews that name

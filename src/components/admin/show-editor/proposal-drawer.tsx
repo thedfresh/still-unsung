@@ -27,6 +27,8 @@ export function proposalNotice(proposals: ShowProposal[]): string {
 }
 
 interface Props {
+  /** The show the editor holds: the server refuses a proposal that does not name it. */
+  showId: number;
   proposals: ShowProposal[];
   /** The proposal shown, and its marks in the editor. */
   index: number;
@@ -44,7 +46,7 @@ interface Props {
  * evidence; the editor marks the same records in place. Apply and Discard take the whole
  * proposal. Apply waits while the draft has unsaved changes.
  */
-export function ProposalDrawer({ proposals, index, onIndex, unsaved, onApplied, onClose }: Props) {
+export function ProposalDrawer({ showId, proposals, index, onIndex, unsaved, onApplied, onClose }: Props) {
   const router = useRouter();
   const applier = useAdminSave(applyProposalAction);
   const [discarding, startDiscard] = useTransition();
@@ -57,7 +59,7 @@ export function ProposalDrawer({ proposals, index, onIndex, unsaved, onApplied, 
     applier.clear();
     setProblem(null);
     startDiscard(async () => {
-      const result = await discardProposalAction({ changesetId: proposal.id });
+      const result = await discardProposalAction({ changesetId: proposal.id, showId });
       if (!result.ok) return setProblem(result.error.message);
       onIndex(0);
       router.refresh();
@@ -98,7 +100,7 @@ export function ProposalDrawer({ proposals, index, onIndex, unsaved, onApplied, 
           type="button"
           disabled={busy || unsaved || refused || !proposal.readout}
           className={BUTTON_CLASS.save}
-          onClick={() => applier.save({ changesetId: proposal.id }, () => (onIndex(0), onApplied()))}
+          onClick={() => applier.save({ changesetId: proposal.id, showId }, () => (onIndex(0), onApplied()))}
         >
           {applier.pending ? "Applying…" : "Apply this proposal"}
         </button>
