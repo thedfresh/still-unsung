@@ -46,6 +46,7 @@ export const SAVE_RULES: readonly SaveRule[] = [
   { number: 32, text: "A passage that a row uses cannot be deleted; the refusal lists each row.", reads: [], heldBy: "the save (findAttached, through rowsUsingPassage) and the database (every link refuses a delete)" },
   { number: 33, text: "A version that a row, a place or a variant uses cannot be deleted, with its parts or without, unless its work is deleted in the same save.", reads: [], heldBy: "the save (versionInUseRefusal, in the expansion of a delete with parts; findAttached for a plain delete) and the database (every link refuses a delete)" },
   { number: 34, text: "The passages of one work have distinct labels, compared trimmed and ignoring case.", reads: ["Passage"], check: passageLabels },
+  { number: 35, text: "A variant that a row ticks cannot be deleted; the refusal lists each row.", reads: [], heldBy: "the save (findAttached, through rowsTickingVariant) and the database (every link refuses a delete)" },
 ];
 
 /** True when the save touched a record of a type the rule reads. */

@@ -1,11 +1,11 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { markClass, MarkWord } from "@/components/admin/drafts/marks";
 import { RecordFooter } from "@/components/admin/record-panel/record-footer";
 import { LyricRecordPanel } from "./lyric-record-panel";
+import { AddButton, DeleteWithReason } from "./lyric-controls";
 import { TextLink } from "@/components/admin/ui/components";
-import { IconDelete } from "@/components/admin/ui/icon-delete";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { ChangeKind } from "@/lib/changes/draft-change";
 import { creditCountWords, PASSAGE_ROLE_OPTIONS, PASSAGE_USE_LABELS } from "@/lib/data/wording/passages";
@@ -79,7 +79,6 @@ function WhereUsed({ data, draft, passage, onOpenVersion }: Props & { passage: P
 /** The opened passage: label with the proposed one beside it, role, description, where it is used, delete, then its record panel. */
 function PassagePanel(props: Props & { passage: PassageDraft }) {
   const { data, draft, marks, locked, passage } = props;
-  const reasonId = useId();
   const set = (patch: Partial<PassageDraft>) => draft.update((d) => patchPassage(d, passage.key, patch));
   const proposed = draft.relabels.find((r) => r.key === passage.key);
   const name = `passage "${passageName(passage, draft.relabels)}"`;
@@ -116,23 +115,14 @@ function PassagePanel(props: Props & { passage: PassageDraft }) {
       </fieldset>
       <TextLine label="Description" value={passage.description} placeholder="optional" onChange={(description) => set({ description })} />
       <WhereUsed {...props} />
-      <span className="flex items-center gap-2">
-        <IconDelete words={`Delete passage ${passageName(passage, draft.relabels)}`} disabled={refusal !== null || locked} reasonId={refusal ? reasonId : undefined} onClick={() => draft.update((d) => removePassage(d, passage.key))} />
-        <span aria-hidden="true" className="text-small">
-          Delete passage
-        </span>
-      </span>
-      {refusal ? (
-        <div id={reasonId} className={`${HINT_CLASS} flex flex-col`}>
-          <span>{refusal}</span>
-          {rows.map((row) => (
-            <TextLink key={row.segmentId} href={row.href}>
-              {row.line}
-            </TextLink>
-          ))}
-          {rows.length > 0 ? <span>Take it off those rows first.</span> : null}
-        </div>
-      ) : null}
+      <DeleteWithReason words={`Delete passage ${passageName(passage, draft.relabels)}`} label="Delete passage" refusal={refusal} locked={locked} onDelete={() => draft.update((d) => removePassage(d, passage.key))}>
+        {rows.map((row) => (
+          <TextLink key={row.segmentId} href={row.href}>
+            {row.line}
+          </TextLink>
+        ))}
+        {rows.length > 0 ? <span>Take it off those rows first.</span> : null}
+      </DeleteWithReason>
       {passage.id !== null && draft.doc.panels[passage.key] ? (
         <>
           <LyricRecordPanel data={data} draft={draft} recordKey={passage.key} name={name} changesHeading="Changes to this passage" marks={marks} locked={locked} />
@@ -183,18 +173,15 @@ export function PassageList(props: Props) {
           );
         })}
       </ul>
-      <button
-        type="button"
-        disabled={locked}
-        className={`${TEXT_BUTTON_CLASS} self-start`}
+      <AddButton
+        label="+ Add a passage"
+        locked={locked}
         onClick={() => {
           const { key } = addPassage(draft.doc);
           draft.update((d) => addPassage(d).doc);
           setOpenKey(key);
         }}
-      >
-        + Add a passage
-      </button>
+      />
     </section>
   );
 }

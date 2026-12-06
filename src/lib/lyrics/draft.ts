@@ -2,6 +2,9 @@ import { versionInUseWords } from "@/lib/data/wording/passages";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import type { ChangeLine, Choice, PanelFields } from "@/lib/records/edit-types";
 import type { DraftPanel, PanelFacts } from "@/lib/records/record-panel";
+import type { RailRendition, StoredVariant, VariantDraft } from "./variant-types";
+
+export type { PassageChange, RailRendition, StoredVariant, UsedAtRow, VariantDraft, VariantFields, VariantPassageDraft } from "./variant-types";
 
 /**
  * The draft of a work's lyric page (HSA-369): its versions of the words and of the tune, what
@@ -116,7 +119,9 @@ export interface LyricsDoc {
   versions: VersionDraft[];
   /** The work's passages (HSA-370). */
   passages: PassageDraft[];
-  /** The record panel of each stored version, place and passage, by its key: notes, mentions and citations. */
+  /** The variants of its words versions (HSA-371). */
+  variants: VariantDraft[];
+  /** The record panel of each stored version, place, passage and variant, by its key: notes, mentions and citations. */
   panels: Record<string, DraftPanel>;
   /** Counts the new records, so each new key is unique. */
   seq: number;
@@ -168,8 +173,6 @@ export interface StoredVersion extends VersionFields {
   uses: { rows: number; places: number; variants: number };
   /** The sources that carry the version, each with its place (`SourceWork`). Read-only. */
   carriedBy: Array<{ sourceId: number; label: string; place: string | null }>;
-  /** Its variants, for the rail: each with where it is used. */
-  variants: Array<{ id: number; name: string; usedAtWords: string }>;
 }
 
 /** What the lyric page reads: the work, its versions with their panels, and the choices. */
@@ -181,7 +184,11 @@ export interface LyricsEditData {
   versions: StoredVersion[];
   /** The fixed passages of the work (HSA-370); motifs are not edited here. */
   passages: StoredPassage[];
-  /** The panel of each stored version, place and passage, under `ver-<id>`, `place-<id>` and `pas-<id>`. */
+  /** The variants of its versions (HSA-371), in the order they were made. */
+  variants: StoredVariant[];
+  /** The renditions of its rows, by show date (HSA-371). */
+  renditions: RailRendition[];
+  /** The panel of each stored version, place, passage and variant, under `ver-<id>`, `place-<id>`, `pas-<id>` and `var-<id>`. */
   panels: Record<string, DraftPanel & { facts: PanelFacts }>;
   referenceKinds: Choice[];
   evidenceKinds: Choice[];
@@ -198,10 +205,16 @@ export const versionKey = (id: number): string => `ver-${id}`;
 const basisKey = (id: number): string => `basis-${id}`;
 export const placeKey = (id: number): string => `place-${id}`;
 export const passageKey = (id: number): string => `pas-${id}`;
+export const variantKey = (id: number): string => `var-${id}`;
+export const variantPassageKey = (id: number): string => `vpas-${id}`;
 
-/** A kept draft from before places and passages joined the page (HSA-370) is not restored. */
+/** A kept draft from before places and passages (HSA-370) or variants (HSA-371) joined the page is not restored. */
 export const isCurrentDoc = (doc: unknown): boolean =>
-  doc !== null && typeof doc === "object" && Array.isArray((doc as LyricsDoc).passages) && ((doc as LyricsDoc).versions ?? []).every((version) => Array.isArray(version.places));
+  doc !== null &&
+  typeof doc === "object" &&
+  Array.isArray((doc as LyricsDoc).passages) &&
+  Array.isArray((doc as LyricsDoc).variants) &&
+  ((doc as LyricsDoc).versions ?? []).every((version) => Array.isArray(version.places));
 
 /** A version's name in words: its name, or "the new version" while it has none. */
 export const versionName = (version: Pick<VersionDraft, "name">): string => version.name.trim() || "the new version";
@@ -239,6 +252,21 @@ export function draftOfLyrics(data: LyricsEditData): LyricsDoc {
       description: passage.description,
       pageText: passage.pageText,
       publicMark: passage.publicMark,
+      removed: false,
+    })),
+    variants: data.variants.map((variant) => ({
+      key: variantKey(variant.id),
+      id: variant.id,
+      rev: variant.rev,
+      versionKey: versionKey(variant.versionId),
+      name: variant.name,
+      description: variant.description,
+      firstKnownFrom: variant.firstKnownFrom,
+      origin: variant.origin,
+      originCertainty: variant.originCertainty,
+      pageText: variant.pageText,
+      publicMark: variant.publicMark,
+      passages: variant.passages.map((change) => ({ key: variantPassageKey(change.id), id: change.id, rev: change.rev, passageKey: passageKey(change.passageId), change: change.change, wording: change.wording })),
       removed: false,
     })),
     panels: Object.fromEntries(Object.entries(data.panels).map(([key, panel]) => [key, { entityId: panel.entityId, notes: panel.notes, mentions: panel.mentions, citations: panel.citations }])),
@@ -342,7 +370,9 @@ export function removeVersion(doc: LyricsDoc, key: string): LyricsDoc {
     const basedOn = version.basedOn.flatMap((b) => (b.basedOnKey !== key || b.removed ? [b] : b.id === null ? [] : [{ ...b, removed: true, removedWith: key }]));
     return [{ ...version, basedOn }];
   });
-  return { ...doc, versions, displayKey: doc.displayKey === key ? null : doc.displayKey };
+  // A new variant of the version goes with it; a stored version with variants waits (`deleteRefusal`).
+  const variants = doc.variants.filter((variant) => variant.versionKey !== key || variant.id !== null);
+  return { ...doc, versions, variants, displayKey: doc.displayKey === key ? null : doc.displayKey };
 }
 
 /** Bring back a stored version deleted in the draft, with the "based on" entries its delete took. */

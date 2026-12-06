@@ -21,11 +21,14 @@ export interface VersionProps {
 export const versionRecordName = (version: VersionDraft): string => `version "${versionName(version)}"`;
 
 /** The cite form's ties to the draft, for the opened version. A new version has none until it saves. */
-export function citeProps({ draft, version, recent, data, locked }: VersionProps) {
-  const onPanel = (change: Parameters<typeof patchPanel>[2]) => draft.update((d) => patchPanel(d, version.key, change));
+export const citeProps = (props: VersionProps) => recordCiteProps(props, props.version.key, versionRecordName(props.version));
+
+/** The cite form's ties to the draft, for one record of the page by its key: a version, or a variant (HSA-371). */
+export function recordCiteProps({ draft, recent, data, locked }: Pick<VersionProps, "draft" | "recent" | "data" | "locked">, key: string, name: string) {
+  const onPanel = (change: Parameters<typeof patchPanel>[2]) => draft.update((d) => patchPanel(d, key, change));
   return {
-    name: versionRecordName(version),
-    citations: draft.doc.panels[version.key]?.citations,
+    name,
+    citations: draft.doc.panels[key]?.citations,
     evidence: draft.evidence,
     recent,
     recordings: data.recordings,

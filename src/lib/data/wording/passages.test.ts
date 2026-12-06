@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { passageWords, usedAtWords, versionOfWords, wordsFromWords } from "@/lib/data/wording";
+import { variantInUseHead, variantMoveLockWords, variantRecordName } from "@/lib/data/wording/passages";
 import { passage } from "@/lib/shows/test-objects";
 
 describe("passageWords", () => {
@@ -10,6 +11,16 @@ describe("passageWords", () => {
     expect(passageWords(passage("C2", { role: "CHORUS" }))).toBe("chorus");
     expect(passageWords(passage("X7"))).toBe("passage 7");
     expect(passageWords(passage("B"))).toBe("passage");
+  });
+});
+
+describe("a variant's lock and refused delete (HSA-371)", () => {
+  it("counts the rows that tick it, and says nothing while none does", () => {
+    expect(variantMoveLockWords(0)).toBeNull();
+    expect(variantMoveLockWords(1)).toBe("It can move to another words version only while no row uses it. 1 row uses it.");
+    expect(variantMoveLockWords(2)).toBe("It can move to another words version only while no row uses it. 2 rows use it.");
+    expect(variantInUseHead(variantRecordName("Test change"), 1)).toBe('Variant "Test change" cannot be deleted. 1 row ticks it:');
+    expect(variantInUseHead(variantRecordName("Test change"), 3)).toBe('Variant "Test change" cannot be deleted. 3 rows tick it:');
   });
 });
 
