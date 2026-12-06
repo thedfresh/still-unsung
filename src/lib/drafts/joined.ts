@@ -4,7 +4,7 @@ import { lyricsChanges } from "@/lib/lyrics/draft-changes";
 import { variantName } from "@/lib/lyrics/draft-variants";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
 import type { Choice } from "@/lib/records/edit-types";
-import { tickLeftOutWording } from "@/lib/data/wording/joined";
+import { LYRIC_RECORD_GONE, rowPlaceWording, tickLeftOutWording } from "@/lib/data/wording/joined";
 import { chosenEdits, numberSegments, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
 import { liveSets } from "@/lib/shows/draft-moves";
@@ -32,9 +32,6 @@ export const joinedKey = (workId: number, key: string): string => `lyrics${workI
 const JOINED_KEY = /^lyrics(\d+):/;
 /** The work whose lyric part a joined key belongs to; null for a key of the show. */
 const workOfKey = (key: string): string | null => JOINED_KEY.exec(key)?.[1] ?? null;
-
-/** What a show change says when it names a new lyric record that its lyric page's draft no longer has. */
-export const LYRIC_RECORD_GONE = "It names a variant that the lyric page's draft no longer has. Untick it on the row.";
 
 /** Every `{ ref }` value in edit fields, renamed into the show's draft. */
 function joinedRefs(value: unknown, rename: (ref: string) => string): unknown {
@@ -173,7 +170,7 @@ export function rowPlaceWords(doc: DraftDoc, rowKey: string): string | null {
   const at = sets.findIndex((set) => set.segments.some((s) => s.key === rowKey && !s.removed));
   if (at < 0) return null;
   const number = numberSegments(sets[at].segments).get(rowKey)?.number;
-  return number ? `set ${at + 1}, row ${number}` : null;
+  return number ? rowPlaceWording(at + 1, number) : null;
 }
 
 /** The key of a show row in an address: `seg-12`, or `seg-new3` for a row of the draft. */

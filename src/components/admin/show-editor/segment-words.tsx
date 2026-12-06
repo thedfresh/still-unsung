@@ -1,5 +1,6 @@
 "use client";
 
+import { NEW_VARIANT_NOTE } from "@/lib/data/wording/joined";
 import { useId, type DragEvent, type ReactNode } from "react";
 import { KeptDraftLink } from "@/components/admin/drafts/kept-draft-link";
 import { draftVariantsOf, joinedLyricsHref } from "@/lib/drafts/joined";
@@ -78,7 +79,7 @@ function VariantsUsed({ segment, name, found }: { segment: DraftSegment; name: s
                   <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} disabled={pending} checked={!!tick} onChange={(e) => update((d) => tickVariant(d, segment.key, choice, e.target.checked, variant.ref))} />
                   {variant.label}
                 </label>
-                {variant.ref ? <span className={HINT_CLASS}>new variant, made in this save</span> : null}
+                {variant.ref ? <span className={HINT_CLASS}>{NEW_VARIANT_NOTE}</span> : null}
                 {tick ? <MarkWord kind={marks.get(tick.key)} /> : null}
                 {other ? <span className={HINT_CLASS}>Not a variant of the words version: the save refuses it.</span> : null}
                 {tick ? <IconRemove words={`Untick the variant ${variant.label}`} disabled={pending} onClick={() => update((d) => tickVariant(d, segment.key, choice, false, variant.ref))} /> : null}

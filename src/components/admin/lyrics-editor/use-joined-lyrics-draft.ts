@@ -1,5 +1,6 @@
 "use client";
 
+import { STANDALONE_NOT_CHANGED } from "@/lib/data/wording/joined";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { discardDraftAction } from "@/app/admin/draft-action";
 import { useKeptDraft } from "@/components/admin/drafts/use-kept-draft";
@@ -28,8 +29,6 @@ export interface JoinedOpen {
   standalone: unknown;
 }
 
-/** What the page says when the show's draft or the page's own draft could not be changed. */
-const STANDALONE_NOT_CHANGED = "The lyric page's own draft could not be changed. Try again.";
 
 /** The base and working copy of a kept lyric page draft on its own, when it has a change; null otherwise. */
 function standaloneOf(kept: unknown, labels: Parameters<typeof lyricsChanges>[2]): { base: LyricsDoc; work: LyricsDoc; count: number } | null {

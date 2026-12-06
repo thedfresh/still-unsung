@@ -1,5 +1,6 @@
 "use client";
 
+import { CARRY_STANDALONE, DISCARD_STANDALONE, discardDraftWording, draftLabelWording, standaloneNoticeWording } from "@/lib/data/wording/joined";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { KeptDraftLink } from "@/components/admin/drafts/kept-draft-link";
 import { ServerReviewPanel } from "@/components/admin/drafts/server-review-panel";
@@ -101,11 +102,11 @@ function TopBar({ data, draft, onReview }: { data: LyricsEditData; draft: Lyrics
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line pb-2">
       <Whereabouts data={data} draft={draft} />
       <span role="status" className={`ml-auto text-small ${count > 0 ? "font-semibold" : "text-muted"}`}>
-        {count > 0 ? `${draft.joined ? "Show's draft" : "Draft"} · ${changesWords(count)} not saved` : "No unsaved changes"}
+        {count > 0 ? `${draftLabelWording(!!draft.joined)} · ${changesWords(count)} not saved` : "No unsaved changes"}
       </span>
       {draft.changes.length > 0 ? (
         <button type="button" disabled={draft.busy} className={BUTTON_CLASS.secondary} onClick={draft.discard}>
-          {draft.joined ? "Discard the lyric changes" : "Discard the draft"}
+          {discardDraftWording(!!draft.joined)}
         </button>
       ) : null}
       <button type="button" disabled={draft.busy} className={BUTTON_CLASS.primary} onClick={onReview}>
@@ -124,15 +125,14 @@ function StandaloneDraft({ draft }: { draft: LyricsDraft }) {
       {found ? (
         <>
           <p>
-            This work also has a draft from its lyric page on its own, with {changesWords(found.count)}. The show&apos;s draft does not hold it.
-            {draft.changes.length > 0 ? " Carrying it in replaces the lyric changes in the show's draft." : ""}
+            {standaloneNoticeWording(changesWords(found.count), draft.changes.length > 0)}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" disabled={draft.busy} className={BUTTON_CLASS.secondary} onClick={found.carry}>
-              Carry it into the show&apos;s draft
+              {CARRY_STANDALONE}
             </button>
             <button type="button" disabled={draft.busy} className={BUTTON_CLASS.secondary} onClick={found.discard}>
-              Discard it
+              {DISCARD_STANDALONE}
             </button>
           </div>
         </>

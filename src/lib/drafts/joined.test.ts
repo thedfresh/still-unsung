@@ -6,7 +6,8 @@ import { draftOfData, editsOf, toggleChange, type DraftDoc } from "@/lib/shows/d
 import { buildChanges } from "@/lib/shows/draft-changes";
 import { tickVariant } from "@/lib/shows/draft-lyrics";
 import { editSegment, editShowData } from "@/lib/shows/test-objects";
-import { chosenJoinedEdits, draftVariantsOf, joinedChanges, joinedKey, joinedLyricsHref, LYRIC_RECORD_GONE, lyricsPartOf, rebaseLyricParts, resetKeepingLyricParts, rowPlaceWords, showRowHref, withLyricsPart } from "./joined";
+import { chosenJoinedEdits, draftVariantsOf, joinedChanges, joinedKey, joinedLyricsHref, lyricsPartOf, rebaseLyricParts, resetKeepingLyricParts, rowPlaceWords, showRowHref, withLyricsPart } from "./joined";
+import { LYRIC_RECORD_GONE } from "@/lib/data/wording/joined";
 
 // HSA-373: one draft for a show and the lyric page opened from its row. Invented data only: the
 // work 4 "Song", its words version "book words" and the variant "Test change".
