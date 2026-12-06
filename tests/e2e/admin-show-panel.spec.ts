@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
-import { addNote, addSetlist, addShow, entity, listValue, row, songWorkKind } from "../support/show-builder";
+import { addNote, addSetlist, addShow, entity, listValue, row, songWorkKind, freeDate } from "../support/show-builder";
 
 // HSA-337: the record panel of the show editor, on the show, on each set and on the opened row:
 // notes with a preview, public or private; mentions; outside links. The saved changes, with Undo,
@@ -18,7 +18,7 @@ async function seedPanel() {
   await row("people", ["id", "name", "key"], [person, `Quinn Quoted ${tag}`, `quinn-quoted-${tag}`]);
   const band = await entity("BAND");
   await row("bands", ["id", "name"], [band, `Shared Band ${tag}`]);
-  const showId = await addShow({ slug: `panel-${tag}`, year: 1982, month: 4, day: 9 });
+  const showId = await addShow({ slug: `panel-${tag}`, ...(await freeDate()) });
   const setType = await listValue("set_types", "name", `Set ${tag}`, { displayName: "First set" });
   const { segmentIds } = await addSetlist(showId, setType, [{ workId: work }]);
   // A note the show shares with a band, and an outside link of the show.

@@ -63,6 +63,21 @@ export interface SongSpec {
   delivery?: string | null;
 }
 
+/**
+ * A date with no show on it. The editor refuses to save a show that shares its date with a show
+ * that has no time (the order rule), and the browser tests share one database, so each seeded show
+ * takes its own date. The years are old, so no other test uses them.
+ */
+export async function freeDate(): Promise<{ year: number; month: number; day: number }> {
+  for (;;) {
+    const year = 1900 + Math.floor(Math.random() * 70);
+    const month = 1 + Math.floor(Math.random() * 12);
+    const day = 1 + Math.floor(Math.random() * 28);
+    const taken = await query(`SELECT 1 FROM shows WHERE "dateYear" = $1 AND "dateMonth" = $2 AND "dateDay" = $3`, [year, month, day]);
+    if (taken.length === 0) return { year, month, day };
+  }
+}
+
 export async function addShow(spec: ShowSpec): Promise<number> {
   const id = await entity("SHOW", spec.isPublic ?? true);
   await query(

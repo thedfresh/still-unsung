@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
-import { addSetlist, addShow, entity, listValue, row, songWorkKind } from "../support/show-builder";
+import { addSetlist, addShow, entity, listValue, row, songWorkKind, freeDate } from "../support/show-builder";
 
 // HSA-357: the History tab of the show editor's rail. Every saved change to the show and its
 // records, newest first, 20 at a time, filtered by who made it and by record, with Undo in place.
@@ -12,7 +12,7 @@ async function seedShow() {
   const tag = randomBytes(4).toString("hex");
   const work = await entity("WORK");
   await row("works", ["id", "title", "workKindId"], [work, `Lantern ${tag}`, await songWorkKind()]);
-  const showId = await addShow({ slug: `history-${tag}`, year: 1982, month: 4, day: 9 });
+  const showId = await addShow({ slug: `history-${tag}`, ...(await freeDate()) });
   const setType = await listValue("set_types", "name", `Set ${tag}`, { displayName: "First set" });
   const { segmentIds } = await addSetlist(showId, setType, [{ workId: work }]);
   return { tag, showId, segmentId: segmentIds[0], row: `segment 1 Lantern ${tag}` };
