@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { songCountCell, yearBarsText, yearShowsText, yearSpanText } from "@/lib/data/wording";
+import { membershipText, songCountCell, yearBarsText, yearShowsText, yearSpanText } from "@/lib/data/wording";
 
 describe("the words of the homepage's year bars", () => {
   it("name a year with its number of shows", () => {
@@ -10,6 +10,17 @@ describe("the words of the homepage's year bars", () => {
   it("say how many shows in how many years, and what a bar is", () => {
     expect(yearBarsText(712, 28)).toBe("712 shows in 28 years; each bar is the number of shows that year.");
     expect(yearBarsText(1, 1)).toBe("1 show in 1 year; each bar is the number of shows that year.");
+  });
+});
+
+describe("the dates of a band membership", () => {
+  const none = { dateYear: null, dateMonth: null, dateDay: null, dateEndYear: null, dateEndMonth: null, dateEndDay: null, dateAsWritten: null, dateCertainty: "EXACT" };
+  it("say nothing when the membership has no dates", () => {
+    expect(membershipText(none)).toBe("");
+  });
+
+  it("keep the dates when they exist", () => {
+    expect(membershipText({ ...none, dateYear: 1977, dateEndYear: 1978 })).toContain("1977");
   });
 });
 

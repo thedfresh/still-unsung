@@ -67,7 +67,7 @@ export function songSummary(work: Pick<PublicWorkPage, "title" | "kind" | "credi
 
 /** The gap before a performance in words. */
 export function gapText(gap: number | null): string {
-  if (gap === null) return "First time in the archive";
+  if (gap === null) return FIRST_LABEL;
   if (gap === 0) return "Gap: none (also played at the show before)";
   return `Gap: ${gap} ${gap === 1 ? "show" : "shows"}`;
 }
