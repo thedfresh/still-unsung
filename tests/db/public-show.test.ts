@@ -6,6 +6,8 @@ import { buildShowSources, withSourceMarks } from "@/lib/shows/sources";
 import { getPrisma } from "@/lib/db";
 import { buildDetailsRows } from "@/lib/shows/details";
 import { numberSongs } from "@/lib/data/setlist/numbers";
+import { buildShowSetlist } from "@/lib/shows/setlist";
+import { buildPerformanceNotes } from "@/lib/shows/performance-notes";
 import { resetDatabase } from "../support/reset-database";
 import { seedPublicShow, type PublicShowFixture } from "../support/public-show-seed";
 
@@ -37,6 +39,28 @@ describe("getPublicShow (the facts of the Show view)", () => {
     expect(show.sets[1].incompleteReason).toBeNull();
     const numbers = [...numberSongs(show.sets).values()].map((one) => one.number);
     expect(numbers.filter((n) => n !== null).length).toBeGreaterThan(0);
+  });
+});
+
+describe("the Compact view's singers and Performance notes (HSA-382)", () => {
+  it("gives a guest singer a card with the song, colours that item, and gives the song's and the show's guests cards", async () => {
+    const { singer, songGuest, showGuest, instrument } = fixture.people;
+    await db.person.updateMany({ where: { name: singer }, data: { slug: "test-guest-singer" } });
+    const show = await load();
+    const setlist = buildShowSetlist(show.sets);
+    const notes = buildPerformanceNotes(show.sets, show.lineup);
+    const alpha = setlist.sets.flatMap((set) => set.items).find((item) => item.title === fixture.workTitles.alpha);
+    expect(alpha?.singers).toEqual({ people: [{ name: singer, personSlug: "test-guest-singer", isHunter: false }], byOther: true });
+    const sang = notes.people.find((person) => person.name === singer);
+    expect(sang?.personSlug).toBe("test-guest-singer");
+    expect(sang?.sang.map((song) => song.title)).toEqual([fixture.workTitles.alpha]);
+    expect(notes.people.find((person) => person.name === songGuest)).toMatchObject({ role: "guest", instruments: [instrument], sang: [] });
+    expect(notes.people.find((person) => person.name === songGuest)?.playedOn.map((song) => song.title)).toEqual([fixture.workTitles.alpha]);
+    expect(notes.people.find((person) => person.name === showGuest)).toMatchObject({ role: "guest", sang: [], playedOn: [] });
+    expect(notes.anyOtherSinger).toBe(true);
+    // Every other song keeps the plain title, and no private person gets a card.
+    expect(setlist.sets.flatMap((set) => set.items).filter((item) => item.singers.byOther)).toHaveLength(1);
+    for (const secret of fixture.secret) expect(JSON.stringify(notes), secret).not.toContain(secret);
   });
 });
 

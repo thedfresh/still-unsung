@@ -2,6 +2,7 @@
  * The words of the show page's Show view (HSA-325): the headings of its sections, and the lines of
  * the Stats and Stage talk sections. Pure: no database, no React.
  */
+import { certaintyNote } from "./dates";
 
 /** The plain headings of the sections after the setlist, in the order the page shows them. */
 export const SHOW_SECTION_TITLES = {
@@ -49,7 +50,45 @@ export function interviewNote(title: string): string {
   return `from the interview ${title}`;
 }
 
-/** The text of a footnote's number in the Notes section: "[1]". */
-export function footnoteMark(number: number): string {
-  return `[${number}]`;
+/** The visible mark of a stage talk in the Compact setlist, in its place. */
+export const TALK_MARK = "talk";
+
+/** What a screen reader hears for the talk mark: "stage talk 2, read it below". */
+export function talkMarkLabel(number: number): string {
+  return `stage talk ${number}, read it below`;
+}
+
+/** The words before a fragment's title in the Compact setlist and the Performance notes: "fragment of Test Song". */
+export const FRAGMENT_OF = "fragment of";
+
+/** The short word after a Compact title when only part of the song was performed. */
+export const PARTIAL_WORD = "partial";
+
+/** The screen reader's words for a singer whose entry names no public person. */
+export const UNNAMED_SINGER = "a singer who is not named";
+
+/** "sung by Jane Doe, John Roe" after a title that someone other than Hunter sang. Null names an unnamed singer. */
+export function sungByText(names: readonly (string | null)[]): string {
+  return `sung by ${names.map((name) => name ?? UNNAMED_SINGER).join(", ")}`;
+}
+
+/** The heading of the Compact view's cards of singers and guests. */
+export const PERFORMANCE_NOTES_TITLE = "Performance notes";
+
+/** The labels of a Performance notes card: the songs a person sang, played on, or the sets they played in. */
+export const SANG_LABEL = "Sang";
+export const PLAYED_ON_LABEL = "Played on";
+export const PLAYED_IN_LABEL = "Played in";
+
+/** The line under the Performance notes that explains the title colour. */
+export const OTHER_SINGER_LINE = "Titles in color were sung by someone other than Robert Hunter.";
+
+/** The lead of the Performance notes' line of fragments, before their titles. */
+export function fragmentsLead(count: number): string {
+  return count === 1 ? "A fragment or tease is not counted as a song:" : "Fragments and teases are not counted as songs:";
+}
+
+/** A person's part on a Performance notes card: "guest", "member", "guest (possible)". */
+export function performerRole(role: "member" | "guest", certainty: string): string {
+  return `${role}${certaintyNote(certainty)}`;
 }

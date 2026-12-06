@@ -20,6 +20,8 @@ export interface PublicLineupLine {
   name: string;
   /** The address of the person's page, when the person is public and has a slug. */
   personSlug?: string | null;
+  /** True for Robert Hunter: the Performance notes never give him a card. */
+  isHunter?: boolean;
   instruments: string[];
   role: "member" | "guest" | "absent";
   certainty: PublicCertainty;
@@ -30,6 +32,10 @@ export interface PublicVocal {
   id: number;
   /** Null when the singer is not known, or not public. */
   name: string | null;
+  /** The address of the singer's page, when the singer is public and has a slug. */
+  personSlug: string | null;
+  /** True when the singer is Robert Hunter: his songs keep the plain title colour. */
+  isHunter: boolean;
   role: "LEAD" | "HARMONY" | "BACKING";
   /** True when the entry is a lead of the whole row (`isSongLead`): the song's singer. */
   songLead: boolean;

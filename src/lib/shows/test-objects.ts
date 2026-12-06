@@ -5,6 +5,7 @@ import type {
   PublicSegmentDetails,
   PublicSet,
   PublicShow,
+  PublicVocal,
 } from "@/lib/data/public/show-types";
 import type { DraftDoc } from "./draft";
 import { addSinger, leadOf, removeVocal } from "./draft-vocals";
@@ -122,6 +123,11 @@ export function segment(over: Partial<PublicSegment> = {}): PublicSegment {
 /** A song of a work: the same `workId` means the same work. */
 export function song(workId: number, title: string, over: Partial<PublicSegment> = {}): PublicSegment {
   return segment({ workId, workTitle: title, ...over });
+}
+
+/** A vocal entry: a lead of the whole row (the song's singer) unless given; not Hunter, no page. */
+export function vocal(name: string | null, over: Partial<PublicVocal> = {}): PublicVocal {
+  return { id: (nextId += 1), name, personSlug: null, isHunter: false, role: "LEAD", songLead: true, partWords: null, ...over };
 }
 
 /** Spoken talk with no work. */

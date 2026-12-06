@@ -2,17 +2,17 @@ import Link from "next/link";
 import { PublicText } from "@/components/ui/public-text";
 import { HEADING, LINK } from "@/components/ui/styles";
 import type { PublicNote } from "@/lib/data/public/show-types";
-import { COMEBACK_LABEL, FINAL_LABEL, FIRST_LABEL, ONLY_LABEL, SHOW_SECTION_TITLES, comebackGapText, footnoteMark, setNoteLead } from "@/lib/data/wording";
-import type { Footnote, SetlistSet } from "@/lib/shows/setlist";
+import { COMEBACK_LABEL, FINAL_LABEL, FIRST_LABEL, ONLY_LABEL, SHOW_SECTION_TITLES, comebackGapText, setNoteLead } from "@/lib/data/wording";
+import type { SetlistSet } from "@/lib/shows/setlist";
 import { hasShowStats, type ShowStatLines, type StatSong } from "@/lib/shows/show-stats";
 
 /**
- * Notes (Show view): the show's notes, the notes of each set, then the numbered footnotes
- * ("[1] …") behind the markers in the setlist. One section, one plain heading.
+ * Notes (Compact view): the show's notes, then the notes of each set. One section, one plain
+ * heading. A song's own notes are in the Complete view, on its row (HSA-382).
  */
-export function ShowNotes({ notes, sets, footnotes }: { notes: PublicNote[]; sets: SetlistSet[]; footnotes: Footnote[] }) {
+export function ShowNotes({ notes, sets }: { notes: PublicNote[]; sets: SetlistSet[] }) {
   const setNotes = sets.filter((set) => set.notes.length > 0);
-  if (notes.length === 0 && setNotes.length === 0 && footnotes.length === 0) return null;
+  if (notes.length === 0 && setNotes.length === 0) return null;
   return (
     <section aria-labelledby="show-notes" className="flex flex-col gap-3">
       <h2 id="show-notes" className={HEADING}>
@@ -28,16 +28,6 @@ export function ShowNotes({ notes, sets, footnotes }: { notes: PublicNote[]; set
             <PublicText source={note.body} />
           </div>
         )),
-      )}
-      {footnotes.length > 0 && (
-        <ol role="list" className="flex flex-col gap-1 text-small">
-          {footnotes.map((note) => (
-            <li key={note.number} id={`footnote-${note.number}`} className="flex gap-2">
-              <span className="min-w-8 font-semibold">{footnoteMark(note.number)}</span>
-              <div>{note.markdown ? <PublicText source={note.text} /> : note.text}</div>
-            </li>
-          ))}
-        </ol>
       )}
     </section>
   );

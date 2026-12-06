@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCitation, PublicSegmentSources, PublicShowSources } from "@/lib/data/public/show-types";
 import { buildShowSources } from "./sources";
-import { set, show, song } from "./test-objects";
+import { set, show, song, vocal } from "./test-objects";
 
 let nextId = 5000;
 
@@ -93,7 +93,7 @@ describe("buildShowSources", () => {
   });
 
   it("lists a citation on a singer entry under its song, by the singer's name", () => {
-    const alpha = song(1, "Alpha", { vocals: [{ id: 700, name: "Test Singer", role: "HARMONY", songLead: false, partWords: null }] });
+    const alpha = song(1, "Alpha", { vocals: [vocal("Test Singer", { id: 700, role: "HARMONY", songLead: false })] });
     const view = buildShowSources(show({ sets: [set([alpha])] }), evidence([citation(700, { aspect: "SEGMENT_VOCALS", source: notebook })]));
     expect(view.segments.get(alpha.id)?.notes).toHaveLength(1);
     expect(view.notes.find((n) => n.claim === "Alpha")?.lines).toContain("Test Singer, harmony vocal: Test Notebook (journal).");

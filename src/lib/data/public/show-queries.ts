@@ -113,7 +113,8 @@ export function loadPublicSegments(db: PrismaClient, setIds: number[]) {
       vocals: {
         where: visibleWithin("vocalEntry", "segment"),
         orderBy: { id: "asc" },
-        select: { id: true, role: true, personId: true, passageId: true, scopeNote: true, person: NAMED, passage: { select: { id: true, label: true, role: true, ...ENTITY_FLAG } } },
+        // The slug links the singer's name; the key only tells the builder who Hunter is and never leaves it.
+        select: { id: true, role: true, personId: true, passageId: true, scopeNote: true, person: { select: { ...NAMED.select, slug: true, key: true } }, passage: { select: { id: true, label: true, role: true, ...ENTITY_FLAG } } },
       },
     },
   });

@@ -69,6 +69,12 @@
   --text-hero-phone: 2.5rem;
   --text-hero-phone--line-height: 1.05;
 
+  /* The songs of the Compact setlist, the page's hero (round 3: 19 px; 18 px on a phone). */
+  --text-setlist: 1.1875rem;
+  --text-setlist--line-height: 1.8;
+  --text-setlist-phone: 1.125rem;
+  --text-setlist-phone--line-height: 1.75;
+
   /* The show editor's columns start here (900 px): tablet landscape, HSA-362. */
   --breakpoint-split: 56.25rem;
 }
