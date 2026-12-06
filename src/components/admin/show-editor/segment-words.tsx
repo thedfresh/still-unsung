@@ -9,12 +9,12 @@ import type { LabelledRole } from "@/lib/lyrics/labels";
 import { addEntry, addNewPassage, addOtherNewPassage, fillFromVersion, keepEntry, liveEntries, lyricsOf, moveEntry, moveEntryTo, leaveOut, nextPassageLabel, otherNewPassages, storedPassage, tickVariant, type DraftPortionEntry, type LyricPassage } from "@/lib/shows/draft-lyrics";
 import { entryWords } from "@/lib/shows/draft-panels";
 import type { DraftSegment } from "@/lib/shows/draft";
-import type { EditPassage } from "@/lib/shows/edit-types";
+import type { EditPassage, EditVersionLyrics } from "@/lib/shows/edit-types";
 import { markClass, MarkWord, useEditor } from "./editor-context";
 import { EntryMenu } from "./entry-menu";
 import type { DetailProps } from "./segment-played";
 import { Renditions } from "./segment-renditions";
-import { useVersionLyrics, useWorkPassages } from "./use-work-passages";
+import { useVersionLyrics } from "./use-work-passages";
 
 /** The roles a new passage can take from the row, each labelled by the next free number. */
 const NEW_ROLES: readonly LabelledRole[] = ["VERSE", "CHORUS", "REFRAIN", "BRIDGE"];
@@ -24,10 +24,9 @@ const NEW_PREFIX = "new:";
 const ENTRY_DRAG_TYPE = "application/x-portion-entry";
 
 /** "Variants used, of <words version>": a tick for each variant of the row's words version (rule 28). */
-function VariantsUsed({ segment, name }: { segment: DraftSegment; name: string }) {
+function VariantsUsed({ segment, name, found }: { segment: DraftSegment; name: string; found: EditVersionLyrics | null }) {
   const { update, pending, marks } = useEditor();
   const version = segment.values.wordsVersion;
-  const found = useVersionLyrics(version?.id ?? null);
   const ticks = lyricsOf(segment).ticks.filter((t) => !t.removed);
   const ofVersion = found?.variants ?? [];
   // A ticked variant stays listed while the read runs, and a tick of another version stays until it is taken off.
@@ -190,9 +189,8 @@ function LeftOut({ segment, name }: { segment: DraftSegment; name: string }) {
  * "Passages covered, in order" (item 79): empty means not listed. "Fill in from the words version"
  * lists its places; removing an entry (×) records that passage as left out.
  */
-function PassagesCovered({ segment, name, passages }: { segment: DraftSegment; name: string; passages: EditPassage[] | null }) {
+function PassagesCovered({ segment, name, passages, found }: { segment: DraftSegment; name: string; passages: EditPassage[] | null; found: EditVersionLyrics | null }) {
   const { update, pending } = useEditor();
-  const found = useVersionLyrics(segment.values.wordsVersion?.id ?? null);
   const live = liveEntries(segment);
   const hasWork = segment.values.workId !== null || !!segment.newWork;
   const places = found?.places ?? [];
@@ -236,12 +234,12 @@ function PassagesCovered({ segment, name, passages }: { segment: DraftSegment; n
  * row's words version, the passages covered in order, and the renditions. The words and tune
  * versions stay in the What band. Every change goes into the draft at once.
  */
-export function SegmentWords({ segment, name }: DetailProps) {
-  const passages = useWorkPassages(segment.values.workId);
+export function SegmentWords({ segment, name, passages }: DetailProps & { passages: EditPassage[] | null }) {
+  const found = useVersionLyrics(segment.values.wordsVersion?.id ?? null);
   return (
     <div className="flex flex-col gap-3">
-      <VariantsUsed segment={segment} name={name} />
-      <PassagesCovered segment={segment} name={name} passages={passages} />
+      <VariantsUsed segment={segment} name={name} found={found} />
+      <PassagesCovered segment={segment} name={name} passages={passages} found={found} />
       <Renditions segment={segment} name={name} passages={passages} />
     </div>
   );

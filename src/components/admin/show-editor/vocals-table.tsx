@@ -6,8 +6,7 @@ import { COMPACT_INPUT_CLASS, REMOVE_BUTTON_CLASS, TABLE_CLASS, TABLE_WRAP_CLASS
 import type { DraftSegment } from "@/lib/shows/draft";
 import { vocalWords } from "@/lib/shows/draft-panels";
 import { addSinger, clashesAsSaved, hasLead, removeVocal, setVocalDelivery, setVocalRole, setVocalScope, singerName, VOCAL_ROLES, type DraftVocal, type VocalScope } from "@/lib/shows/draft-vocals";
-import type { EditChoice } from "@/lib/shows/edit-types";
-import { useWorkPassages } from "./use-work-passages";
+import type { EditChoice, EditPassage } from "@/lib/shows/edit-types";
 import { CellChoice, InlineChoice } from "@/components/admin/ui/choice-select";
 import { Cite } from "./cite";
 import { markClass, MarkWord, useEditor } from "./editor-context";
@@ -162,9 +161,8 @@ function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSeg
  * "how sure" on a singer: the model has none, and doubt goes in the singer's note. No entry: the
  * work's default singer sings it.
  */
-export function VocalsTable({ segment, name }: { segment: DraftSegment; name: string }) {
+export function VocalsTable({ segment, name, passages }: { segment: DraftSegment; name: string; passages: EditPassage[] | null }) {
   const { doc, update, fail, pending } = useEditor();
-  const passages = useWorkPassages(segment.values.workId);
   const [picked, setRole] = useState<string | null>(null);
   const role = picked ?? (hasLead(doc, segment.key) ? "HARMONY" : "LEAD");
   const vocals = segment.vocals ?? [];
