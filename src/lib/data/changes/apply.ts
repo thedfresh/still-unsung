@@ -6,6 +6,7 @@ import { writePathOf, type Actor } from "@/lib/roles";
 import { hashToken } from "@/lib/tokens";
 import { parseEdits } from "@/lib/validation/content";
 import { withType, type Row } from "@/lib/changes/labels";
+import type { Tx } from "@/lib/data/changes/rows";
 import { describeItems, itemDetail } from "@/lib/data/changes/describe";
 import { findRulesPageRefusals, touchesRulesPage } from "@/lib/data/changes/rules-page";
 import { markUndone, undoItems, undoTargetOf, UndoRefused } from "@/lib/data/changes/undo-items";
@@ -74,11 +75,11 @@ const proposerOf = (changeset: Claimed): Actor => ({ id: changeset.userId, role:
  * Discard an open preview without applying it: the admin's "Discard" on an agent's proposal.
  * Its token and edits are dropped; the row stays, read as discarded.
  */
-export async function discardPreview(actor: Actor, changesetId: number): Promise<void> {
+export async function discardPreview(actor: Actor, changesetId: number, db: Pick<Tx, "changeset"> = getPrisma()): Promise<void> {
   if (actor.role !== "ADMIN") throw new AppError("forbidden");
   // One conditional write: the token, the plan and the expiry change together, and only for an open
   // preview. The expiry stays set, so the page can tell a discard from an apply that did not finish.
-  const dropped = await getPrisma().changeset.updateMany({
+  const dropped = await db.changeset.updateMany({
     where: { id: changesetId, status: "PREVIEWED", previewToken: { not: null }, previewExpiresAt: { gte: new Date() } },
     data: { previewToken: null, plan: Prisma.DbNull, previewExpiresAt: new Date() },
   });

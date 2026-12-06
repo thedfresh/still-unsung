@@ -1,3 +1,7 @@
+import { same } from "@/lib/same-value";
+import { saveDraft } from "@/lib/data/drafts";
+import { discardPreview } from "@/lib/data/changes/apply";
+import { recordDraftKey } from "@/lib/validation/drafts";
 import { getPrisma } from "@/lib/db";
 import type { Row } from "@/lib/changes/labels";
 import type { PreviewItem } from "@/lib/changes/preview-format";
@@ -9,8 +13,12 @@ import { countsOfSummary, trialRun } from "@/lib/data/changes/preview";
 import { undoItems, undoTargetOf, UndoRefused } from "@/lib/data/changes/undo-items";
 import { findShowLinks, type ShowLink } from "@/lib/data/changes/show-links";
 import { CHANGES_PAGE_SIZE, describeChangeEvidence, EVIDENCE_INCLUDE } from "@/lib/data/changes/list";
+import type { Tx } from "@/lib/data/changes/rows";
 import { ConflictAbort, writeEdits, type VersionConflict } from "@/lib/data/changes/write-edits";
+import { getShowEditData } from "@/lib/data/shows/edit";
 import { AppError } from "@/lib/errors";
+import type { StoredEvidence } from "@/lib/evidence-choice";
+import type { ShowEditData } from "@/lib/shows/edit-types";
 import { writePathOf, type Actor } from "@/lib/roles";
 
 /** The most previews that the list shows. A user may hold at most 20 open previews at once. */
@@ -42,29 +50,46 @@ export interface PendingPreview {
 }
 
 /** Thrown at the end of the trial run to roll back everything it wrote. */
-class Rollback extends Error {
-  constructor(readonly items: PreviewItem[]) {
+class Rollback<T> extends Error {
+  constructor(readonly result: Trial<T>) {
     super("rollback");
   }
+}
+
+/**
+ * What a trial run of the stored plan found. `items` is null when the plan does not fit now: the
+ * reasons are in `warnings`. `before` and `after` are what the caller's read saw, when it gave one.
+ */
+interface Trial<T> {
+  items: PreviewItem[] | null;
+  warnings: string[];
+  before?: T;
+  after?: T;
 }
 
 export async function changesetExists(id: number): Promise<boolean> {
   return (await getPrisma().changeset.count({ where: { id } })) > 0;
 }
 
-/** The stored edits, run again as the preview ran them, in a transaction that always rolls back. */
-async function rebuildItems(plan: unknown, actor: Actor): Promise<{ items: PreviewItem[] | null; warnings: string[] }> {
+/**
+ * The stored edits, run again as the preview ran them, in a transaction that always rolls back.
+ * The one trial run of a stored plan: the preview's page reads its items from it, and "Copy into
+ * my draft" (HSA-395) gives it `read`, to read the show before the edits and after them.
+ */
+async function trialOf<T = never>(plan: unknown, actor: Actor, read?: (tx: Tx) => Promise<T>): Promise<Trial<T>> {
   const undoOf = undoTargetOf(plan);
   const edits = undoOf === null ? parseEdits(plan, writePathOf(actor), { built: true }) : [];
   try {
     return await getPrisma().$transaction(async (tx) => {
-      if (undoOf !== null) throw new Rollback(await describeItems(tx, await undoItems(tx, undoOf, actor)));
+      const before = read ? await read(tx) : undefined;
+      if (undoOf !== null) throw new Rollback<T>({ items: await describeItems(tx, await undoItems(tx, undoOf, actor)), warnings: [], before });
       const { warnings } = await trialRun(tx, edits);
       if (warnings.length > 0) return { items: null, warnings };
-      throw new Rollback(await describeItems(tx, await writeEdits(tx, edits)));
+      const items = await describeItems(tx, await writeEdits(tx, edits));
+      throw new Rollback<T>({ items, warnings: [], before, after: read ? await read(tx) : undefined });
     }, { timeout: 30_000 });
   } catch (err) {
-    if (err instanceof Rollback) return { items: err.items, warnings: [] };
+    if (err instanceof Rollback) return (err as Rollback<T>).result;
     if (err instanceof UndoRefused) return { items: null, warnings: err.messages };
     // The records changed since the preview: the plan no longer fits. Say so on the page.
     if (err instanceof AppError) return { items: null, warnings: [err.message] };
@@ -138,7 +163,7 @@ export async function getPendingPreview(id: number): Promise<PendingPreview | nu
   let readout: Readout | null = null;
   let warnings: string[] = [];
   if (state === "open") {
-    const rebuilt = await rebuildItems(row.plan, { id: row.userId, role: row.user.role });
+    const rebuilt = await trialOf(row.plan, { id: row.userId, role: row.user.role });
     warnings = rebuilt.warnings;
     if (rebuilt.items) readout = await previewReadout(rebuilt.items);
   }
@@ -184,6 +209,14 @@ export interface ProposedRecord {
   label: string;
   /** The fields that say where the record hangs, and a row's place in its set. */
   parent: { showId?: number; setId?: number; segmentId?: number; entityId?: number; fromId?: number; sortKey?: string };
+}
+
+/** The columns one create or update of the plan writes (HSA-395). A new record has no ID yet. */
+export interface WrittenFields {
+  op: "create" | "update";
+  type: string;
+  id: number | null;
+  fields: string[];
 }
 
 /** An agent's open proposal on one show, as the show editor shows it (HSA-232). */
@@ -250,6 +283,21 @@ export async function requireProposalOnShow(changesetId: number, showId: number)
 }
 
 /**
+ * HSA-395: keep the draft that holds a copied proposal and discard the proposal, in one
+ * transaction. If the draft cannot be kept, or the proposal is no longer open, nothing changes:
+ * the proposal is never gone while the copy exists only in the editor's memory.
+ */
+export async function keepCopiedProposal(actor: Actor, changesetId: number, showId: number, body: unknown): Promise<void> {
+  await requireProposalOnShow(changesetId, showId);
+  const doc = (body ?? {}) as { v?: unknown; work?: { showId?: unknown }; base?: { showId?: unknown } };
+  if (!(doc.v === 1 && doc.work?.showId === showId && doc.base?.showId === showId)) throw new AppError("invalid_input", "The draft is not a draft of this show.");
+  await getPrisma().$transaction(async (tx) => {
+    await saveDraft(actor, { kind: "show", key: recordDraftKey(showId) }, body, tx);
+    await discardPreview(actor, changesetId, tx);
+  });
+}
+
+/**
  * The open proposals of agents that touch one show, oldest first (HSA-232): the show editor's
  * notice, drawer and marks. One batched lookup over the stored plans finds the previews that name
  * this show; only those are rebuilt (at most PROPOSAL_LIMIT), as the pending page rebuilds them,
@@ -265,12 +313,46 @@ export async function openProposalsForShow(showId: number): Promise<ShowProposal
   const rows = all.filter((row) => named.has(row.id)).slice(0, PROPOSAL_LIMIT);
   const out: ShowProposal[] = [];
   for (const row of rows) {
-    const rebuilt = await rebuildItems(row.plan, { id: row.userId, role: row.user.role });
+    const rebuilt = await trialOf(row.plan, { id: row.userId, role: row.user.role });
     const items = rebuilt.items ? await withShowIds(rebuilt.items) : null;
     if (items && !items.some((item) => item.showId === showId)) continue;
     out.push({ ...previewFacts(row, items ? buildReadout(items) : null, rebuilt.warnings), records: (items ?? []).map(proposedRecord) });
   }
   return out;
+}
+
+/**
+ * What "Copy into my draft" reads of a proposal (HSA-395): the show before and after it, its
+ * evidence and the records it writes; or why it cannot be copied.
+ */
+export type ProposalOutcome =
+  | { ok: true; before: ShowEditData; after: ShowEditData; evidence: StoredEvidence; records: ProposedRecord[]; written: WrittenFields[] }
+  | { ok: false; reasons: string[] };
+
+/**
+ * HSA-395: the show as stored now and as the proposal would leave it, read inside one trial run
+ * that always rolls back (`trialOf`), so the draft can take the proposal's changes as its own. The
+ * records and fields it writes come too: the draft checks that it holds each one (`copyProposal`).
+ * Refused, with the reasons, when the proposal cannot be applied now. Nothing is written.
+ */
+export async function proposalOutcome(changesetId: number, showId: number): Promise<ProposalOutcome> {
+  const row = await getPrisma().changeset.findFirst({ where: { ...openPreviewWhere(), id: changesetId, path: "MCP" }, include: { user: { select: { role: true } } } });
+  if (!row) return { ok: false, reasons: ["This proposal is no longer open."] };
+  if (undoTargetOf(row.plan) !== null) return { ok: false, reasons: ["An undo is applied or discarded whole."] };
+  const actor = { id: row.userId, role: row.user.role };
+  const evidence: StoredEvidence = { ownKnowledge: row.ownKnowledge, sourceId: row.sourceId, recordingId: row.recordingId, contributorId: row.contributorId, place: row.place };
+  const trial = await trialOf(row.plan, actor, (tx) => getShowEditData(showId, tx as unknown as Parameters<typeof getShowEditData>[1]));
+  if (!trial.items) return { ok: false, reasons: trial.warnings };
+  if (!trial.before) return { ok: false, reasons: ["The show does not exist."] };
+  if (!trial.after) return { ok: false, reasons: ["It deletes the show."] };
+  // The columns each create or update writes: an update names only the ones that change a value.
+  const written: WrittenFields[] = parseEdits(row.plan, writePathOf(actor), { built: true }).flatMap((edit) => {
+    if (edit.op === "delete") return [];
+    const item = edit.op === "update" ? trial.items?.find((i) => i.type === edit.type && Number((i.after as Row).id) === edit.id) : undefined;
+    const fields = Object.keys(edit.fields).filter((f) => (edit.op === "create" ? edit.fields[f] !== null : !same(item?.before?.[f], (item?.after as Row | undefined)?.[f])));
+    return [{ op: edit.op, type: edit.type, id: edit.id ?? null, fields }];
+  });
+  return { ok: true, before: trial.before, after: trial.after, evidence, records: trial.items.map(proposedRecord), written };
 }
 
 export interface PendingLine {

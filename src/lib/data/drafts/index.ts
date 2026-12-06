@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
+import type { Tx } from "@/lib/data/changes/rows";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/roles";
 import { MAX_DRAFT_LENGTH, type DraftRef } from "@/lib/validation/drafts";
@@ -28,14 +29,14 @@ export async function loadDraft(actor: Actor, ref: DraftRef): Promise<unknown> {
 }
 
 /** Keep the actor's draft of this record, in place of the one kept before. */
-export async function saveDraft(actor: Actor, ref: DraftRef, body: unknown): Promise<void> {
+export async function saveDraft(actor: Actor, ref: DraftRef, body: unknown, db: Pick<Tx, "draft"> = getPrisma()): Promise<void> {
   assertEditor(actor);
   const text = JSON.stringify(body ?? null);
   if (body === null || body === undefined || text.length > MAX_DRAFT_LENGTH) {
     throw new AppError("invalid_input", "The draft is empty or too large to keep.");
   }
   const value = JSON.parse(text) as Prisma.InputJsonValue;
-  await getPrisma().draft.upsert({
+  await db.draft.upsert({
     where: whereOf(actor, ref),
     create: { userId: actor.id, kind: ref.kind, recordKey: ref.key, body: value },
     update: { body: value },

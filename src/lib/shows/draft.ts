@@ -113,8 +113,21 @@ export interface DraftDoc {
    * holds them; each part carries its own base. The type is opaque here: `src/lib/drafts/joined.ts` owns the shape and narrows it.
    */
   lyrics?: Record<string, unknown>;
+  /**
+   * HSA-395: the records where an agent's proposal, copied into this draft, and the draft's own
+   * changes give different values (`draft-proposal.ts`). The draft keeps its own until each is settled.
+   */
+  conflicts?: ProposalConflict[];
   /** Counts the new records, so each new key is unique. */
   seq: number;
+}
+
+/** One record of the draft that an agent's proposal changes another way than the draft does (HSA-395). */
+export interface ProposalConflict {
+  /** The record's key in the draft: `show`, or the key of a bill entry, set, row, entry, note … */
+  key: string;
+  /** The proposal's value at each place inside the record where the two differ, by its path. */
+  theirs: Array<{ path: string[]; value: unknown }>;
 }
 
 export function draftOfData(data: ShowEditData): DraftDoc {

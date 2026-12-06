@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { applyProposalAction, discardProposalAction } from "@/app/admin/changes/pending/actions";
+import { applyProposalAction, discardProposalAction, keepCopiedProposalAction, readProposalForCopyAction } from "@/app/admin/changes/pending/actions";
 import { PreviewWarnings } from "@/components/admin/preview-warnings";
 import { ReadoutView } from "@/components/admin/readout-view";
 import { SaveProblems } from "@/components/admin/save-problems";
@@ -10,11 +10,14 @@ import { Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { useAdminSave } from "@/components/admin/use-admin-save";
 import type { ShowProposal } from "@/lib/data/changes/pending";
+import type { CopiedOutcome, PreparedCopy } from "./use-show-draft";
 
 export const PROPOSAL_DRAWER_ID = "proposal-drawer";
 
 /** Why Apply waits while the draft has unsaved changes (decision 3: an unsaved draft is never touched). */
-export const DRAFT_OPEN_REASON = "Save or discard your draft first.";
+export const DRAFT_OPEN_REASON = "Save or discard your draft first, or copy the proposal into it.";
+/** Why Copy waits while an earlier copy left conflicts (HSA-395). */
+const CONFLICTS_OPEN_REASON = "Settle the conflicts in your draft first.";
 const NEW_PREVIEW = "Nothing was saved. The agent must make a new preview.";
 
 const utc = (date: Date) => `${new Date(date).toISOString().slice(0, 16).replace("T", " ")} UTC`;
@@ -39,7 +42,42 @@ interface Props {
   unsaved: boolean;
   /** A good apply: the editor starts its draft again from the show the page reads next. */
   onApplied: () => void;
+  /** HSA-395: merge the proposal into the draft. Changes nothing until the server keeps the result. */
+  onCopy: (outcome: CopiedOutcome) => PreparedCopy;
+  /** True while the draft has conflicts to settle from an earlier copy: Copy waits. */
+  conflicts: boolean;
   onClose: () => void;
+}
+
+/**
+ * HSA-395: "Copy into my draft". The server reads the show before and after the proposal; the
+ * editor merges the proposal's changes into its draft with the agent's evidence; then one server
+ * action keeps that draft and discards the proposal in one transaction. Only after it succeeds
+ * does the editor adopt the draft. If it fails, nothing is discarded and the drawer says why. A
+ * proposal the draft cannot take stays, with the reasons.
+ */
+function useCopy(showId: number, onCopy: Props["onCopy"], done: () => void) {
+  const router = useRouter();
+  const [copying, start] = useTransition();
+  const [refusal, setRefusal] = useState<{ id: number; reasons: string[] } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const copy = (changesetId: number) => {
+    setRefusal(null);
+    setProblem(null);
+    start(async () => {
+      const read = await readProposalForCopyAction({ changesetId, showId });
+      if (!read.ok) return setProblem(read.error.message);
+      const prepared = read.data.ok ? onCopy(read.data) : { reasons: read.data.reasons };
+      if (prepared.reasons) return setRefusal({ id: changesetId, reasons: prepared.reasons });
+      const kept = await keepCopiedProposalAction({ changesetId, showId, body: prepared.body });
+      if (!kept.ok) return setProblem(`Nothing was copied and the proposal is still open: ${kept.error.message}`);
+      prepared.adopt();
+      done();
+      router.refresh();
+    });
+  };
+  const clear = () => (setRefusal(null), setProblem(null));
+  return { copying, refusal, problem, copy, clear };
 }
 
 /**
@@ -48,11 +86,12 @@ interface Props {
  * evidence; the editor marks the same records in place. Apply and Discard take the whole
  * proposal. Apply waits while the draft has unsaved changes.
  */
-export function ProposalDrawer({ showId, proposals, index, onIndex, unsaved, onApplied, onClose }: Props) {
+export function ProposalDrawer({ showId, proposals, index, onIndex, unsaved, onApplied, onCopy, conflicts, onClose }: Props) {
   const router = useRouter();
   const applier = useAdminSave(applyProposalAction);
   const [discarding, startDiscard] = useTransition();
   const [problem, setProblem] = useState<string | null>(null);
+  const copier = useCopy(showId, onCopy, () => (onIndex(0), onClose()));
   // The proposal the last apply tried: a refusal belongs to it, not to the next one.
   const [tried, setTried] = useState<number | null>(null);
   const proposal = proposals[Math.min(index, proposals.length - 1)];
@@ -62,15 +101,18 @@ export function ProposalDrawer({ showId, proposals, index, onIndex, unsaved, onA
     if (refused) router.refresh();
   }, [refused, router]);
   if (!proposal) return null;
-  const busy = applier.pending || discarding;
+  const busy = applier.pending || discarding || copier.copying;
   // A refusal on one proposal must not keep Apply disabled on the next.
   const next = () => {
     applier.clear();
+    copier.clear();
     setProblem(null);
     onIndex((index + 1) % proposals.length);
   };
+  const copyRefused = copier.refusal?.id === proposal.id ? copier.refusal.reasons : null;
   const discard = () => {
     applier.clear();
+    copier.clear();
     setProblem(null);
     startDiscard(async () => {
       const result = await discardProposalAction({ changesetId: proposal.id, showId });
@@ -95,7 +137,10 @@ export function ProposalDrawer({ showId, proposals, index, onIndex, unsaved, onA
         By {proposal.userEmail ?? "an agent"}. Evidence: {proposal.evidence}. Made {utc(proposal.createdAt)}
         {proposal.expiresAt ? `; it expires at ${utc(proposal.expiresAt)}` : ""}.
       </p>
-      <p>The editor marks what it adds, changes or removes in this colour, with the word &ldquo;Proposed&rdquo; for a screen reader. Nothing is saved until you apply it.</p>
+      <p>
+        The editor marks what it adds, changes or removes in this colour, with the word &ldquo;Proposed&rdquo; for a screen reader. Nothing is saved until you apply it. Copy puts it into your draft
+        with the agent&apos;s evidence, so you can trim it and save it as your own.
+      </p>
       <PreviewWarnings warnings={proposal.warnings} noun="proposal" />
       {proposal.readout ? (
         // Folded, the drawer is short, and the marked rows under it show.
@@ -106,9 +151,20 @@ export function ProposalDrawer({ showId, proposals, index, onIndex, unsaved, onA
       ) : (
         <p>{proposal.counts}</p>
       )}
-      {problem ? <Message tone="error">{problem}</Message> : null}
+      {problem ?? copier.problem ? <Message tone="error">{problem ?? copier.problem}</Message> : null}
+      {copyRefused ? (
+        <Message tone="error">
+          <p>Your draft cannot take this proposal. Apply it whole or discard it.</p>
+          <ul className="list-disc pl-5">
+            {copyRefused.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+        </Message>
+      ) : null}
       <SaveProblems messages={refused ? [...applier.messages, NEW_PREVIEW] : []} conflicts={applier.conflicts} />
       {unsaved ? <p className="font-semibold">{DRAFT_OPEN_REASON}</p> : null}
+      {conflicts ? <p className="font-semibold">{CONFLICTS_OPEN_REASON}</p> : null}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -120,6 +176,9 @@ export function ProposalDrawer({ showId, proposals, index, onIndex, unsaved, onA
           }}
         >
           {applier.pending ? "Applying…" : "Apply this proposal"}
+        </button>
+        <button type="button" disabled={busy || refused || conflicts || copyRefused !== null || !proposal.readout} className={BUTTON_CLASS.proposed} onClick={() => copier.copy(proposal.id)}>
+          {copier.copying ? "Copying…" : "Copy into my draft"}
         </button>
         <button type="button" disabled={busy} className={BUTTON_CLASS.danger} onClick={discard}>
           {discarding ? "Discarding…" : "Discard this proposal"}
