@@ -10,11 +10,16 @@ async function opens(page: Page, path: string): Promise<void> {
   await expect(page.getByRole("heading", { level: 1 }), path).toHaveCount(1);
 }
 
-/** The first link on the open page whose address matches `pattern`. */
+/** The first link on the open page whose address matches `pattern`. A list can arrive after the heading, so this waits. */
 async function firstLink(page: Page, pattern: RegExp): Promise<string> {
-  const hrefs = await page.locator("main a[href]").evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
-  const found = hrefs.find((href) => pattern.test(href));
-  expect(found, `a link like ${pattern} on ${page.url()}`).toBeTruthy();
+  let found: string | undefined;
+  await expect
+    .poll(async () => {
+      const hrefs = await page.locator("main a[href]").evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
+      found = hrefs.find((href) => pattern.test(href));
+      return found;
+    }, { message: `a link like ${pattern} on ${page.url()}`, timeout: 15_000 })
+    .toBeTruthy();
   return found as string;
 }
 
