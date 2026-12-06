@@ -360,7 +360,10 @@ proxy cache, missing revalidation calls, or both.
   review: R9)
 - Every page meets WCAG 2.2 AA: keyboard use, visible focus, labels on every form field,
   errors in text, contrast, tap targets of at least 24 by 24 CSS pixels, and nothing shown by
-  color alone. (test: axe in the e2e tests; review: R9 for the rest)- Colors and fonts come only from the tokens in `src/app/globals.css`. Each band theme has bg,
+  color alone. (test: axe in the e2e tests; review: R9 for the rest)
+  One exception: on screen, color alone marks a song that someone other than Hunter sang
+  ("Colour alone marks another singer, with '(sung by …)' for screen readers, and the
+  Performance notes name the singers", user, 2026-12-05). (test: `tests/e2e/public-show.spec.ts`)- Colors and fonts come only from the tokens in `src/app/globals.css`. Each band theme has bg,
   bar, bar2, border, ink and sing; text colors reach 4.5:1, bars and borders 3:1. The
   self-hosted serif (`font-display`) is for headings only: dates, venue lines, page and section
   headings. Content stays in the sans. (test: `src/app/band-colors.test.ts`,
