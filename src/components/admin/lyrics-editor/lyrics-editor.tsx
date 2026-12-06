@@ -236,10 +236,11 @@ function LyricsPage({ data, recent, declare, draft }: { data: LyricsEditData; re
       {reviewing ? <ReviewDrawer draft={draft} recent={recent} onBack={back} /> : null}
       <fieldset disabled={locked} className="m-0 grid min-w-0 gap-6 border-0 p-0 xl:grid-cols-[18rem_minmax(0,1fr)_18rem]">
         <div className="min-w-0" data-column="versions">
-          <div className="flex flex-col gap-5">
+          {/* While a promotion is open, the versions and the passages wait: a change here would move under it. */}
+          <fieldset disabled={promotion.panel !== null} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
             <VersionList data={data} doc={draft.doc} update={draft.update} marks={marks} openKey={promotion.listed === null ? openKey : null} onOpen={setOpenKey} promoted={promotion.listed} />
             <PassageList data={data} draft={draft} marks={marks} locked={locked} onOpenVersion={setOpenKey} />
-          </div>
+          </fieldset>
         </div>
         <div className="min-w-0" data-column="version">
           {/* Keyed by the version: its menu and cite form close when another version opens. */}

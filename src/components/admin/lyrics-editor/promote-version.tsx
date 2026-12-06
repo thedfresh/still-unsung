@@ -6,7 +6,7 @@ import { IconRemove } from "@/components/admin/ui/icon-remove";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { PromotionForm } from "@/lib/data/lyrics/promote";
 import { PASSAGE_CHANGE_OPTIONS } from "@/lib/data/wording/passages";
-import { PROMOTE_WORDS, STANDARD_LATER_WORDS, standardWords } from "@/lib/data/wording/promote";
+import { PROMOTE_WORDS, promoteCountWords, STANDARD_LATER_WORDS, standardWords } from "@/lib/data/wording/promote";
 import type { NewPlace, PromotionPlan } from "@/lib/lyrics/promote";
 import { clashTexts, editWords, type PromoteChoices } from "@/lib/lyrics/promote-flow";
 import { Band, WaitList } from "./lyric-controls";
@@ -221,7 +221,7 @@ function Wording(props: PromoteStepProps) {
   return (
     <Band label="Wording">
       <p className={HINT_CLASS}>
-        {plan.places.length} {plan.places.length === 1 ? "place" : "places"} · {changed} {changed === 1 ? "line" : "lines"} changed. A passage placed twice takes the same words at both places.
+        {promoteCountWords.places(plan.places.length)} · {promoteCountWords.linesChanged(changed)} changed. A passage placed twice takes the same words at both places.
       </p>
       <ol aria-label="Wording of the new version, place by place" className="flex flex-col">
         {items}
@@ -242,7 +242,7 @@ export function PromoteVersion({ problems, onCancel, onNext, recordings, ...prop
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3 rounded-card border-2 border-gold-darker p-3">
       <h2 id={headingId} className="text-lg font-semibold">
-        New version of the words, from {n} {n === 1 ? "variant" : "variants"}
+        New version of the words, from {promoteCountWords.variants(n)}
       </h2>
       <VersionFacts {...props} />
       <WordsTakenFrom {...props} recordings={recordings} />

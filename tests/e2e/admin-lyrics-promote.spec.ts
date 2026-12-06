@@ -41,6 +41,34 @@ async function seedPromotion() {
 
 type Seeded = Awaited<ReturnType<typeof seedPromotion>>;
 
+/**
+ * The book text with three variants that clash and leave out: "Test clash a" and "Test clash b"
+ * give verse 1 different words, "Test no verse 3" leaves verse 3 out. One row ticks all three; two
+ * rows tick the first two only, so each needs a rendition at verse 3 to move.
+ */
+async function seedClash() {
+  const work = await seedBookText();
+  const variants: number[] = [];
+  const add = async (name: string, passageId: number, change: "CHANGED" | "LEFT_OUT", wording: string | null) => {
+    const id = await entity("VARIANT");
+    await query(`INSERT INTO variants (id, "versionId", name, "updatedAt") VALUES ($1, $2, $3, now())`, [id, work.book, name]);
+    await query(`INSERT INTO variant_passages (id, "variantId", "passageId", change, wording, "updatedAt") VALUES ($1, $2, $3, $4::"PassageChange", $5, now())`, [await entity("VARIANT_PASSAGE"), id, passageId, change, wording]);
+    variants.push(id);
+  };
+  await add("Test clash a", work.passages[0], "CHANGED", "line one of verse 1, as a");
+  await add("Test clash b", work.passages[0], "CHANGED", "line one of verse 1, as b");
+  await add("Test no verse 3", work.passages[2], "LEFT_OUT", null);
+  const [{ setId }] = await query<{ setId: number }>(`SELECT "setId" FROM segments WHERE id = $1`, [work.segmentId]);
+  const rows: number[] = [];
+  for (const [i, ticks] of [variants, variants.slice(0, 2), variants.slice(0, 2)].entries()) {
+    const id = await entity("SEGMENT");
+    await query(`INSERT INTO segments (id, "setId", "sortKey", "workId", "wordsVersionId", "updatedAt") VALUES ($1, $2, $3, $4, $5, now())`, [id, setId, `d${i}`, work.workId, work.book]);
+    for (const variantId of ticks) await query(`INSERT INTO segment_variants (id, "segmentId", "variantId") VALUES ($1, $2, $3)`, [await entity("SEGMENT_VARIANT"), id, variantId]);
+    rows.push(id);
+  }
+  return { ...work, variants, rows };
+}
+
 const versionsOf = (workId: number) => query<{ id: number; name: string }>(`SELECT id, name FROM versions WHERE "workId" = $1 ORDER BY id`, [workId]);
 const wordsVersions = (rows: number[]) => query<{ id: number; wordsVersionId: number }>(`SELECT id, "wordsVersionId" FROM segments WHERE id = ANY($1) ORDER BY "sortKey"`, [rows]);
 
@@ -97,7 +125,11 @@ test.describe("a version made from variants on the lyric page", () => {
     expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
     await save.click();
 
-    // Saved: the five rows point at the new version, row 9 stays, and row 8 has its rendition.
+    // Saved: the flow closes, so a second click cannot make a second version.
+    await expect(review).toBeHidden();
+    await expect(page.getByRole("toolbar", { name: "Ticked variants" })).toHaveCount(0);
+
+    // The five rows point at the new version, row 9 stays, and row 8 has its rendition.
     await expect.poll(async () => (await versionsOf(seeded.workId)).map((v) => v.name)).toEqual(["Book text", "Later words"]);
     const made = (await versionsOf(seeded.workId))[1].id;
     expect((await wordsVersions(seeded.rows)).map((r) => r.wordsVersionId)).toEqual([made, made, made, made, made, seeded.book]);
@@ -133,6 +165,7 @@ test.describe("a version made from variants on the lyric page", () => {
     // An unsaved edit of the show, kept in its draft.
     await page.goto(`/admin/shows/${seeded.showId}`);
     await page.getByRole("region", { name: "The show", exact: true }).getByRole("textbox", { name: /^Event/ }).fill(`Test Folk Festival ${tag}`);
+    const showChoice = async () => JSON.stringify(((await query<{ body: { choice?: unknown } }>(`SELECT body FROM drafts WHERE kind = 'show' AND "recordKey" = $1`, [String(seeded.showId)]))[0]?.body ?? {}).choice ?? null);
     const showDraft = async () => JSON.stringify((await query<{ body: unknown }>(`SELECT body FROM drafts WHERE kind = 'show' AND "recordKey" = $1`, [String(seeded.showId)]))[0]?.body ?? null);
     await expect.poll(showDraft).toContain(`Test Folk Festival ${tag}`);
 
@@ -143,12 +176,72 @@ test.describe("a version made from variants on the lyric page", () => {
     await version.getByRole("button", { name: "Next: review the rows" }).click();
     const review = page.getByRole("region", { name: "Review and save the new version" });
     await expect(review.getByText(/The show's changes stay in its draft, unsaved/)).toBeVisible();
+    // The promotion has its own evidence: choosing it here leaves the show draft's choice as it was.
+    const choiceBefore = await showChoice();
+    await review.getByRole("radio", { name: "A source, a recording or a contributor" }).check();
+    await review.getByLabel("Kind").selectOption("recording");
+    await review.getByLabel("Recording ID").fill(String(seeded.recordingId));
+    expect(await showChoice()).toBe(choiceBefore);
     await review.getByRole("button", { name: "Save", exact: true }).click();
 
     // Back on the show: the promotion is saved, and the show's edit is still in its draft, not saved.
     await expect(page).toHaveURL(new RegExp(`/admin/shows/${seeded.showId}`));
     await expect.poll(async () => (await versionsOf(seeded.workId)).map((v) => v.name)).toEqual(["Book text", "Later words"]);
     expect(await showDraft()).toContain(`Test Folk Festival ${tag}`);
+    expect(await showChoice()).toBe(choiceBefore);
     expect(await query(`SELECT "eventName" FROM shows WHERE id = $1`, [seeded.showId])).toEqual([{ eventName: null }]);
+  });
+
+  test("a clash needs one text, a left-out place is struck through, and Move all and Leave all set every partial row", async ({ page }) => {
+    const seeded = await seedClash();
+    await page.goto(`/admin/works/${seeded.workId}/lyrics`);
+    for (const name of ["Test clash a", "Test clash b", "Test no verse 3"]) await page.getByRole("checkbox", { name: `Tick ${name}` }).check();
+    await page.getByRole("toolbar", { name: "Ticked variants" }).getByRole("button", { name: "Make a version from these…" }).click();
+    const version = page.getByRole("region", { name: "New version of the words, from 3 variants" });
+    await version.getByRole("textbox", { name: "Name (needed)" }).fill("Clash words");
+    const next = version.getByRole("button", { name: "Next: review the rows" });
+
+    // Two variants give verse 1 different words: Next waits for one text; an empty text does not count.
+    const place1 = version.getByRole("listitem", { name: "Place 1: verse 1" });
+    await expect(place1.getByText("The variants give verse 1 different words. Give one text for the new version.")).toBeVisible();
+    await expect(next).toBeDisabled();
+    await place1.getByRole("button", { name: 'Use the words of "Test clash b"' }).click();
+    await expect(place1.getByRole("textbox", { name: "Place 1: words" })).toHaveValue("line one of verse 1, as b");
+    await expect(next).toBeEnabled();
+    await place1.getByRole("textbox", { name: "Place 1: words" }).fill("");
+    await expect(next).toBeDisabled();
+    await place1.getByRole("textbox", { name: "Place 1: words" }).fill("line one of verse 1, one text");
+    await expect(next).toBeEnabled();
+
+    // Verse 3 is left out: struck through, with the variant that leaves it out, and no place for it.
+    const out = version.getByRole("listitem", { name: "Left out: verse 3" });
+    await expect(out.locator("del")).toHaveText("verse 3");
+    await expect(out.getByText('left out by the variant "Test no verse 3"')).toBeVisible();
+    await next.click();
+
+    // Review: one row moves; two tick only some. "Move all" and "Leave all" set both.
+    const review = page.getByRole("region", { name: "Review and save the new version" });
+    await expect(review.getByRole("heading", { name: "1 row will move to it" })).toBeVisible();
+    const partial = review.getByRole("list", { name: "Rows that tick only some" });
+    const save = review.getByRole("button", { name: "Save", exact: true });
+    await review.getByRole("button", { name: "Move all" }).click();
+    await expect(partial.getByRole("radio", { name: "Move it" })).toHaveCount(2);
+    for (const radio of await partial.getByRole("radio", { name: "Move it" }).all()) await expect(radio).toBeChecked();
+    await expect(save).toBeDisabled();
+    await review.getByRole("button", { name: "Leave all" }).click();
+    for (const radio of await partial.getByRole("radio", { name: "Leave it on Book text" }).all()) await expect(radio).toBeChecked();
+    await expect(save).toBeEnabled();
+    await review.getByRole("button", { name: "Move all" }).click();
+    for (const box of await partial.getByRole("textbox", { name: /^Rendition at verse 3/ }).all()) await box.fill("sang the old verse 3");
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(review).toBeHidden();
+
+    // Saved: every row moved, the new version has two places with the one text, and each moved row has its rendition.
+    await expect.poll(async () => (await versionsOf(seeded.workId)).map((v) => v.name)).toEqual(["Book text", "Clash words"]);
+    const made = (await versionsOf(seeded.workId))[1].id;
+    expect((await wordsVersions(seeded.rows)).map((r) => r.wordsVersionId)).toEqual([made, made, made]);
+    expect(await query(`SELECT wording FROM version_passages WHERE "versionId" = $1 ORDER BY position`, [made])).toEqual([{ wording: "line one of verse 1, one text" }, { wording: "line one of verse 2" }]);
+    expect(await query(`SELECT description FROM renditions WHERE "segmentId" = ANY($1)`, [seeded.rows])).toEqual([{ description: "sang the old verse 3" }, { description: "sang the old verse 3" }]);
   });
 });

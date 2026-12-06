@@ -177,3 +177,52 @@ describe("planPromotion", () => {
     ]);
   });
 });
+
+describe("promotionProblems: words, names and reviewed rows (HSA-376)", () => {
+  const rows = [{ segmentId: 7, rev: 3, ticks: [tick(70, 1), tick(71, 2)] }];
+  const problems = (over: {
+    name?: string;
+    words?: Map<number, string>;
+    reviewed?: { full: number[]; partial: number[] };
+    taken?: string[];
+  }) => {
+    const src = { ...source(rows), versionNames: over.taken };
+    const words = over.words ?? none;
+    return promotionProblems(
+      src,
+      planPromotion(src, [1, 2], words),
+      {
+        variantIds: [1, 2],
+        version: { name: over.name ?? "Later words" },
+        words,
+        choices: new Map(),
+        reviewed: over.reviewed,
+      },
+      names,
+    );
+  };
+
+  it("refuses empty words for a passage, as a cleared clash text would leave it", () => {
+    expect(problems({ words: new Map([[V1, "  "]]) })).toEqual([
+      expect.stringContaining("label 11"),
+    ]);
+    expect(problems({ words: new Map([[V1, "one line"]]) })).toEqual([]);
+  });
+
+  it("refuses a name that the work's versions already have, in any case", () => {
+    expect(problems({ taken: ["Book text", "later WORDS"] })).toEqual([
+      'The work already has a version named "Later words". Give the new version another name.',
+    ]);
+    expect(problems({ taken: ["Book text"] })).toEqual([]);
+  });
+
+  it("refuses when the plan has other rows than the rows reviewed", () => {
+    expect(problems({ reviewed: { full: [7], partial: [] } })).toEqual([]);
+    expect(problems({ reviewed: { full: [7, 8], partial: [] } })).toEqual([
+      "The rows changed since the review; look again.",
+    ]);
+    expect(problems({ reviewed: { full: [], partial: [7] } })).toEqual([
+      "The rows changed since the review; look again.",
+    ]);
+  });
+});

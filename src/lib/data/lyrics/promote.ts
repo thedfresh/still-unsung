@@ -2,8 +2,10 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { saveBuiltEdits, type SaveResult } from "@/lib/data/changes/admin-save";
 import type { Tx } from "@/lib/data/changes/rows";
 import { promoteSource, promoteVariantsEdits } from "@/lib/data/compound/lyrics";
+import { suggestedRecordingWords } from "@/lib/data/wording/promote";
 import { recordingName } from "@/lib/data/wording/review";
 import { getPrisma } from "@/lib/db";
+import { rowHref } from "./editor";
 import { planRows, type PromoteSource } from "@/lib/lyrics/promote";
 import type { CitedRecording } from "@/lib/lyrics/promote-flow";
 import type { CurrentUser, Role } from "@/lib/roles";
@@ -57,7 +59,7 @@ export async function promotionForm(variantIds: readonly number[], db: PrismaCli
     const found = recordings.find((r) => r.showId === showOf(row.segmentId));
     if (!found || suggested.some((s) => s.recordingId === found.id) || suggested.length >= SUGGESTED_MOST) continue;
     const line = read.rowLines.get(row.segmentId) ?? "";
-    suggested.push({ recordingId: found.id, place: read.rowPlaces.get(row.segmentId) ?? "", label: `${line} · ${recordingName(found.recordingType?.name ?? null)} #${found.id}` });
+    suggested.push({ recordingId: found.id, place: read.rowPlaces.get(row.segmentId) ?? "", label: suggestedRecordingWords(line, recordingName(found.recordingType?.name ?? null), found.id) });
   }
   return {
     source: read.source,
@@ -65,7 +67,7 @@ export async function promotionForm(variantIds: readonly number[], db: PrismaCli
     standard,
     passageLabels: record(read.passageLabels),
     variantNames: record(read.variantNames),
-    rows: Object.fromEntries(read.source.rows.map((row) => [String(row.segmentId), { line: read.rowLines.get(row.segmentId) ?? `segment ${row.segmentId}`, href: `/admin/shows/${showOf(row.segmentId)}#segment-${row.segmentId}` }])),
+    rows: Object.fromEntries(read.source.rows.map((row) => [String(row.segmentId), { line: read.rowLines.get(row.segmentId) ?? `segment ${row.segmentId}`, href: rowHref({ showId: showOf(row.segmentId), segmentId: row.segmentId }) }])),
     suggested,
   };
 }

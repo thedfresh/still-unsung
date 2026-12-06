@@ -41,6 +41,8 @@ export const promoteFields = {
     .strict(),
   words: z.record(idKey, z.string().max(10_000)).optional(),
   choices: z.record(idKey, rowChoiceSchema).optional(),
+  /** The full and partial rows the curator reviewed, by segment ID; the save is refused when they differ. */
+  reviewed: z.object({ full: z.array(id).max(5000), partial: z.array(id).max(5000) }).strict().optional(),
 };
 
 /** The lyric page's promotion, sent to its Server Action with the evidence (HSA-376). */

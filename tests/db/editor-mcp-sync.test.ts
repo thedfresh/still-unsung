@@ -1292,8 +1292,19 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     const agentEdits = await buildActionEdits(agentAction);
     expect(shape(pageEdits)).toEqual(shape(agentEdits));
 
+    // The save is pinned to the rows reviewed: other rows are refused, in the same words, on both routes.
+    const stale = { full: [...pageInput.reviewed!.full, byPage.rows[2]], partial: [] };
+    const staleRefusal = await savePromotion({ ...pageInput, reviewed: stale, evidence }, async () => admin);
+    expect(staleRefusal).toEqual({ status: "blocked", messages: [expect.stringContaining("The rows changed since the review; look again.")] });
+    await expect(buildActionEdits({ ...agentAction, reviewed: { full: [byAgent.rows[0], byAgent.rows[1], byAgent.rows[2]], partial: [] } })).rejects.toMatchObject({
+      code: "invalid_input",
+      message: (staleRefusal as { messages: string[] }).messages.join("\n"),
+    });
+    expect(await db.version.count({ where: { workId: byPage.id } })).toBe(1);
+
     // The page's Server Action saves through the admin's path; the agent previews and applies.
-    expect((await savePromotion({ ...pageInput, evidence }, async () => admin)).status).toBe("saved");
+    const saved = await savePromotion({ ...pageInput, evidence }, async () => admin);
+    expect(saved.status).toBe("saved");
     const preview = await previewChanges(agentId, { evidence, edits: agentEdits, counted: 1 });
     expect((await applyChanges(agentId, preview.token as string)).ok).toBe(true);
 
@@ -1319,6 +1330,18 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
       renditions: ["sang the old verse two"],
     });
     expect(await db.citation.count({ where: { aspect: "VERSION_WORDING", recordingId: byPage.recordingId, place: "set 1, row 1" } })).toBe(1);
+
+    // A second save of the same promotion makes no second version: the name is taken.
+    const again = await savePromotion({ ...pageInput, evidence }, async () => admin);
+    expect(again.status).toBe("blocked");
+    expect(await db.version.count({ where: { workId: byPage.id } })).toBe(2);
+
+    // One Undo of a promotion with `standard: true` brings the old standard version back, with the rows.
+    expect((await undoAsAdmin(admin, (saved as { changesetId: number }).changesetId)).status).toBe("undone");
+    const undone = (await getLyricsEditData(byPage.id))!;
+    expect(undone.versions.find((v) => v.id === undone.displayVersionId)?.name).toBe("Book text");
+    expect(undone.versions.map((v) => v.name)).toEqual(["Book text"]);
+    expect((await db.segment.findMany({ where: { id: { in: byPage.rows } } })).every((r) => r.wordsVersionId === byPage.book)).toBe(true);
 
     // A refusal reads the same on both routes: two variants give verse 2 different words, with no choice.
     const clash = { variantIds: [byPage.second, byPage.other], version: { name: "Clashing words" } };

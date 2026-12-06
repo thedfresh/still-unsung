@@ -68,7 +68,7 @@ export async function buildAction(tx: Tx, action: CompoundAction): Promise<RawEd
 
 type PromoteAction = Extract<CompoundAction, { action: "promote_variants" }>;
 
-const promoteInputOf = (action: PromoteAction): PromoteInput => ({ variantIds: action.variantIds, version: action.version, words: action.words, choices: action.choices });
+const promoteInputOf = (action: PromoteAction): PromoteInput => ({ variantIds: action.variantIds, version: action.version, words: action.words, choices: action.choices, reviewed: action.reviewed });
 
 /** A promotion's plan with its edits, for the MCP tool's readout. Reads outside any open transaction. */
 export const buildPromotion = (action: PromoteAction): Promise<Promotion> => promoteVariants(getPrisma() as unknown as Tx, promoteInputOf(action));

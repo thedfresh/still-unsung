@@ -73,6 +73,8 @@ export function promoteInputOf(source: PromoteSource, choices: PromoteChoices): 
       ...(choices.recordings.length > 0 ? { recordings: choices.recordings.map((r) => ({ recordingId: r.recordingId, ...(r.place.trim() === "" ? {} : { place: r.place.trim() }) })) } : {}),
       ...(choices.standard ? { standard: true } : {}),
     },
+    // The rows the curator reviewed: the save is refused when its plan has others.
+    reviewed: { full: plan.full.map((row) => row.segmentId), partial: plan.partial.map((row) => row.segmentId) },
     ...(Object.keys(choices.words).length > 0 ? { words: { ...choices.words } } : {}),
     ...(moves.size > 0 ? { choices: Object.fromEntries([...moves].map(([segmentId, choice]) => [String(segmentId), choice])) } : {}),
   };

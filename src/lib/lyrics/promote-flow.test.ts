@@ -35,7 +35,9 @@ describe("the promote flow's input", () => {
   it("sends the same fields as the agent's promote_variants: name, recordings with their place, the standard only when asked, and only the moved rows", () => {
     let choices = startChoices([1, 2], [{ recordingId: 5, place: "set 1, row 2", label: "1981-03-14 · Test Band · set 1, row 2" }]);
     choices = { ...choices, name: "Later words" };
-    expect(promoteInputOf(source(), choices)).toEqual({ variantIds: [1, 2], version: { name: "Later words", recordings: [{ recordingId: 5, place: "set 1, row 2" }] } });
+    // The rows reviewed go with the input: the builder refuses when its plan has others.
+    const reviewed = { full: [7], partial: [8, 9] };
+    expect(promoteInputOf(source(), choices)).toEqual({ variantIds: [1, 2], version: { name: "Later words", recordings: [{ recordingId: 5, place: "set 1, row 2" }] }, reviewed });
 
     // Row 8 misses variant 2: a move needs a rendition at verse 2. Row 9 stays (no choice sent).
     choices = setRendition(setRow({ ...choices, standard: true }, 8, true), 8, V2, "sang the old verse two");
@@ -43,6 +45,7 @@ describe("the promote flow's input", () => {
     expect(promoteInputOf(source(), choices)).toEqual({
       variantIds: [1, 2],
       version: { name: "Later words", recordings: [{ recordingId: 5, place: "set 1, row 2" }], standard: true },
+      reviewed,
       choices: { "8": { move: true, renditions: [{ passageId: V2, description: "sang the old verse two" }] } },
     });
   });

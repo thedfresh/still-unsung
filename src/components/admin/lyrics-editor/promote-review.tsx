@@ -6,15 +6,12 @@ import { SaveProblems } from "@/components/admin/save-problems";
 import { TextLink } from "@/components/admin/ui/components";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import type { RecentEvidence, SaveConflict } from "@/lib/data/changes/admin-save";
-import { onSaveWords, PROMOTE_WORDS, rowsMoveWords, rowsTickSomeWords, standardWords } from "@/lib/data/wording/promote";
+import { onSaveWords, PROMOTE_WORDS, promoteCountWords, rowsMoveWords, rowsTickSomeWords, standardWords } from "@/lib/data/wording/promote";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
 import type { RowPlan } from "@/lib/lyrics/promote";
 import { setAllRows, setRendition, setRow } from "@/lib/lyrics/promote-flow";
 import { Band, WaitList } from "./lyric-controls";
 import type { PromoteStepProps } from "./promote-version";
-
-
-const ticksWords = (n: number) => `${n} ${n === 1 ? "tick" : "ticks"} removed`;
 
 /** A row by its line, linked to the row in the show editor. */
 function RowLink({ form, segmentId }: { form: PromoteStepProps["form"]; segmentId: number }) {
@@ -49,7 +46,7 @@ function PartialRow({ props, row }: { props: PromoteStepProps; row: RowPlan }) {
       {move ? (
         <div className="flex flex-col gap-1">
           <span className={HINT_CLASS}>
-            {ticksWords(row.promotedTicks.length + row.lost.length)}.
+            {promoteCountWords.ticksRemoved(row.promotedTicks.length + row.lost.length)}.
             {row.lost.length > 0 ? ` It loses the tick on ${row.lost.map((t) => `"${names.variant(t.variantId)}"`).join(", ")}: a variant belongs to one version.` : ""}
           </span>
           {row.renditionPassages.map((passageId) => (
@@ -117,7 +114,7 @@ export function PromoteReview(props: ReviewProps) {
       <h2 id={headingId} className="text-lg font-semibold">
         Review and save the new version
       </h2>
-      <p className={HINT_CLASS}>One change: a version made from {variantNames.length === 1 ? "1 variant" : `${variantNames.length} variants`}. It saves as one, and undoes as one.</p>
+      <p className={HINT_CLASS}>One change: a version made from {promoteCountWords.variants(variantNames.length)}. It saves as one, and undoes as one.</p>
       {joined ? <p className="text-small">{PROMOTE_WORDS.joined}</p> : null}
 
       <Band label="The new version">
@@ -125,8 +122,7 @@ export function PromoteReview(props: ReviewProps) {
           + <strong>{name}</strong>, a version of the words of {title}
         </p>
         <p className={HINT_CLASS}>
-          Based on {form.version.name} · words taken from his performances, {choices.recordings.length} {choices.recordings.length === 1 ? "recording" : "recordings"} cited · {plan.places.length}{" "}
-          {plan.places.length === 1 ? "place" : "places"}, {changed} {changed === 1 ? "line" : "lines"} changed by: {variantNames.join(", ")}
+          Based on {form.version.name} · words taken from his performances, {promoteCountWords.recordingsCited(choices.recordings.length)} cited · {promoteCountWords.places(plan.places.length)}, {promoteCountWords.linesChanged(changed)} changed by: {variantNames.join(", ")}
         </p>
         <p className={HINT_CLASS}>{standardWords(choices.standard, name, form.standard?.name ?? null)}</p>
       </Band>
@@ -139,7 +135,7 @@ export function PromoteReview(props: ReviewProps) {
           {plan.full.map((row) => (
             <li key={row.segmentId} className="flex flex-wrap justify-between gap-2 border-b border-line py-1 text-small">
               <RowLink form={form} segmentId={row.segmentId} />
-              <span className="text-muted">{ticksWords(row.promotedTicks.length)}</span>
+              <span className="text-muted">{promoteCountWords.ticksRemoved(row.promotedTicks.length)}</span>
             </li>
           ))}
         </ul>

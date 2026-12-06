@@ -6,7 +6,7 @@ import { useAdminSave } from "@/components/admin/use-admin-save";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { PromotionForm } from "@/lib/data/lyrics/promote";
 import { PROMOTE_WORDS } from "@/lib/data/wording/promote";
-import { evidenceOf } from "@/lib/evidence-choice";
+import { evidenceOf, OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
 import type { LyricsEditData } from "@/lib/lyrics/draft";
 import { promotionProblems, unusedAfter } from "@/lib/lyrics/promote";
 import { planOf, promoteInputOf, rowChoicesOf, startChoices, tickCounts, type PromoteChoices } from "@/lib/lyrics/promote-flow";
@@ -48,6 +48,11 @@ export function usePromotion({ data, draft, versionKey, versionId, recent, locke
   const variants = useMemo(() => data.variants.filter((v) => v.versionId === versionId), [data.variants, versionId]);
   const counts = useMemo(() => tickCounts(variants, ticked), [variants, ticked]);
 
+  const finish = () => {
+    setOpen(null);
+    setTicks({ versionKey, ids: [] });
+  };
+
   const start = () => {
     setProblem(null);
     startReading(async () => {
@@ -70,10 +75,12 @@ export function usePromotion({ data, draft, versionKey, versionId, recent, locke
   };
 
   if (!open) return { ticking, listed: null, panel: null };
-  return { ticking, listed: `${open.choices.name.trim() || "New version of the words"} (new)`, panel: <PromoteSteps key="promote" open={open} setOpen={setOpen} data={data} draft={draft} recent={recent} locked={locked} save={save} /> };
+  return { ticking, listed: `${open.choices.name.trim() || "New version of the words"} (new)`, panel: <PromoteSteps key="promote" open={open} setOpen={setOpen} data={data} draft={draft} recent={recent} locked={locked} save={save} onSaved={finish} /> };
 }
 
-function PromoteSteps({ open, setOpen, data, draft, recent, locked, save }: { open: Open; setOpen: (open: Open | null) => void; data: LyricsEditData; draft: LyricsDraft; recent: RecentEvidence[]; locked: boolean; save: ReturnType<typeof useAdminSave<Parameters<typeof promoteVariantsAction>[0]>> }) {
+function PromoteSteps({ open, setOpen, data, draft, recent, locked, save, onSaved }: { open: Open; setOpen: (open: Open | null) => void; data: LyricsEditData; draft: LyricsDraft; recent: RecentEvidence[]; locked: boolean; save: ReturnType<typeof useAdminSave<Parameters<typeof promoteVariantsAction>[0]>>; onSaved: () => void }) {
+  // The promotion's own evidence: opened from a show, the draft's choice is the show's.
+  const [evidence, setEvidence] = useState<EvidenceChoice>(OWN_KNOWLEDGE);
   const { form, choices } = open;
   const plan = useMemo(() => planOf(form.source, choices), [form.source, choices]);
   const names = useMemo(
@@ -97,13 +104,16 @@ function PromoteSteps({ open, setOpen, data, draft, recent, locked, save }: { op
   }
 
   const submit = async () => {
-    const proof = evidenceOf(draft.evidence);
+    // The page's own changes would save apart from the promotion: check again, not only at the start.
+    if (draft.changes.length > 0) return save.report({ ok: false, error: { code: "invalid_input", message: PROMOTE_WORDS.unsaved } });
+    const proof = evidenceOf(evidence);
     if ("error" in proof) return save.report({ ok: false, error: { code: "invalid_input", message: proof.error } });
     // Opened from a show: keep the show's draft first, so its edits are safe while the page saves and goes back.
     if (draft.joined && !(await draft.keep())) return;
     const back = draft.joined?.back.href ?? null;
     save.save({ ...promoteInputOf(form.source, choices), evidence: proof.evidence }, () => {
       if (back) window.location.assign(back);
+      else onSaved();
     });
   };
 
@@ -112,8 +122,8 @@ function PromoteSteps({ open, setOpen, data, draft, recent, locked, save }: { op
       {...props}
       title={data.title}
       problems={allProblems}
-      evidence={draft.evidence}
-      setEvidence={draft.setEvidence}
+      evidence={evidence}
+      setEvidence={setEvidence}
       recent={recent}
       save={save}
       joined={draft.joined !== null}

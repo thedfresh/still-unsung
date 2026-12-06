@@ -55,6 +55,8 @@ export interface PromoteSource {
   /** The work's `rev`: "make this the standard version" updates the work. */
   workRev: number;
   versionId: number;
+  /** The names of the work's versions: a new version takes a name none of them has. */
+  versionNames?: readonly string[];
   places: readonly SourcePlace[];
   /** Every variant of the old version. */
   variants: readonly SourceVariant[];
@@ -95,6 +97,12 @@ export interface NewVersionInput {
   recordings?: ReadonlyArray<{ recordingId: number; place?: string }>;
   /** True: the new version becomes the work's standard version (HSA-376). Off by default; it moves no other row. */
   standard?: boolean;
+}
+
+/** The rows a promotion was reviewed with, by segment ID: the save refuses when its plan has other rows. */
+export interface ReviewedRows {
+  full: readonly number[];
+  partial: readonly number[];
 }
 
 export interface PromotionPlan {
@@ -208,6 +216,11 @@ export function unusedAfter(plan: PromotionPlan, variantIds: readonly number[], 
   return variantIds.filter((id) => !stillTicked.has(id));
 }
 
+const sameIds = (a: readonly number[], b: readonly number[]) => a.length === b.length && [...a].sort((x, y) => x - y).every((id, i) => id === [...b].sort((x, y) => x - y)[i]);
+
+/** True when the plan's full and partial rows are the rows that were reviewed. */
+const sameRows = (reviewed: ReviewedRows, plan: PromotionPlan) => sameIds(reviewed.full, plan.full.map((r) => r.segmentId)) && sameIds(reviewed.partial, plan.partial.map((r) => r.segmentId));
+
 /**
  * Why the promotion cannot be built, in words (`promotionRefusal`); empty when it can. `names`
  * reads a passage's label, a variant's name and a row's line from the records.
@@ -215,17 +228,21 @@ export function unusedAfter(plan: PromotionPlan, variantIds: readonly number[], 
 export function promotionProblems(
   source: PromoteSource,
   plan: PromotionPlan,
-  input: { variantIds: readonly number[]; version: NewVersionInput; words: ReadonlyMap<number, string>; choices: ReadonlyMap<number, RowChoice> },
+  input: { variantIds: readonly number[]; version: NewVersionInput; words: ReadonlyMap<number, string>; choices: ReadonlyMap<number, RowChoice>; reviewed?: ReviewedRows },
   names: PromotionNames,
 ): string[] {
   const problems: string[] = [];
-  if (input.version.name.trim() === "") problems.push(promotionRefusal.noName());
+  const name = input.version.name.trim();
+  if (name === "") problems.push(promotionRefusal.noName());
+  else if ((source.versionNames ?? []).some((taken) => taken.trim().toLowerCase() === name.toLowerCase())) problems.push(promotionRefusal.nameTaken(name));
+  if (input.reviewed && !sameRows(input.reviewed, plan)) problems.push(promotionRefusal.rowsChanged());
   for (const clash of plan.clashes) {
     problems.push(promotionRefusal.clash(clash.variantIds.map(names.variant), names.passage(clash.passageId)));
   }
   const known = new Set([...source.places.map((p) => p.passageId), ...source.variants.filter((v) => input.variantIds.includes(v.id)).flatMap((v) => v.passages.map((p) => p.passageId))]);
-  for (const passageId of input.words.keys()) {
+  for (const [passageId, text] of input.words) {
     if (!known.has(passageId)) problems.push(promotionRefusal.wordsForUnknownPassage(names.passage(passageId)));
+    else if (text.trim() === "") problems.push(promotionRefusal.emptyWords(names.passage(passageId)));
   }
   const partial = new Map(plan.partial.map((row) => [row.segmentId, row]));
   for (const [segmentId, choice] of input.choices) {

@@ -36,6 +36,7 @@ export function registerActionTool(server: McpServer, user: CurrentUser, run: (w
         version: z.record(z.string(), z.unknown()).optional().describe("promote_variants: the new version's name, displayName, recordings and standard."),
         words: z.record(z.string(), z.string()).optional().describe("promote_variants: a passage's words, by passage ID."),
         choices: z.record(z.string(), z.unknown()).optional().describe('promote_variants: by segment ID, "leave" or { "move": true, "renditions": [...] }.'),
+        reviewed: z.object({ full: z.array(z.number().int().positive()), partial: z.array(z.number().int().positive()) }).optional().describe("promote_variants: the full and partial segment IDs the plan showed; the apply is refused if the rows differ. Optional."),
         renditionId: z.number().int().positive().optional(),
         name: z.string().max(300).optional().describe("rendition_to_variant: the new variant's name."),
         versionId: z.number().int().positive().optional().describe("rendition_to_variant: the words version, when the row names none."),

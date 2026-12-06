@@ -17,6 +17,7 @@ import {
   type NewVersionInput,
   type PromoteSource,
   type PromotionPlan,
+  type ReviewedRows,
   type RowChoice,
 } from "@/lib/lyrics/promote";
 
@@ -59,6 +60,8 @@ export interface PromoteInput {
   words?: Record<string, string>;
   /** What happens to each partial row, by segment ID. A row left out stays ("leave"). */
   choices?: Record<string, RowChoice>;
+  /** The rows the curator reviewed: the build is refused when its plan has other rows (HSA-376). */
+  reviewed?: ReviewedRows;
 }
 
 export interface Promotion {
@@ -112,11 +115,15 @@ export async function promoteSource(tx: Tx, variantIds: readonly number[]) {
   const facts = await rowFactsOf(tx, segments.map((s) => s.id));
   const order = new Map(facts.map((f, i) => [f.segmentId, i]));
   segments.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-  const passages = await tx.passage.findMany({ where: { workId: version.workId }, select: { id: true, label: true } });
+  const [passages, versions] = await Promise.all([
+    tx.passage.findMany({ where: { workId: version.workId }, select: { id: true, label: true } }),
+    tx.version.findMany({ where: { workId: version.workId }, select: { name: true } }),
+  ]);
   const source: PromoteSource = {
     workId: version.workId,
     workRev: version.work.rev,
     versionId: version.id,
+    versionNames: versions.map((v) => v.name),
     places: version.passages,
     variants: version.variants,
     rows: segments.map((s) => ({ segmentId: s.id, rev: s.rev, ticks: s.variants })),
@@ -151,7 +158,7 @@ export async function promoteVariants(tx: Tx, input: PromoteInput): Promise<Prom
   const passage = (id: number) => read.passageLabels.get(id) ?? `passage ${id}`;
   const variant = (id: number) => read.variantNames.get(id) ?? `variant ${id}`;
   const row = (id: number) => read.rowLines.get(id) ?? `segment ${id}`;
-  const problems = promotionProblems(read.source, plan, { variantIds, version: input.version, words, choices }, { passage, variant, row });
+  const problems = promotionProblems(read.source, plan, { variantIds, version: input.version, words, choices, reviewed: input.reviewed }, { passage, variant, row });
   if (problems.length > 0) throw new AppError("invalid_input", problems.join("\n"));
   const edits: RawEdit[] = promotionEdits(read.source, plan, input.version, choices).map((edit) => ({ ...edit }));
   return { plan, edits, unused: unusedAfter(plan, variantIds, choices), ...read };

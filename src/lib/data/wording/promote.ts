@@ -18,6 +18,11 @@ const joined = (names: readonly string[]) => names.join(", ");
 /** Every refusal of a promotion, in words: each names a record as `passageRecordName` and `variantRecordName` do. */
 export const promotionRefusal = {
   noName: (): string => "Give the new version a name.",
+  /** The work has a version of that name: a second click on Save, or a name taken. */
+  nameTaken: (name: string): string => `The work already has a version named "${name}". Give the new version another name.`,
+  emptyWords: (passageLabel: string): string => `${passageRecordName(passageLabel)} has empty words. Give its words for the new version.`,
+  /** The rows the save would move are not the rows that were reviewed. */
+  rowsChanged: (): string => "The rows changed since the review; look again.",
   clash: (variantNames: readonly string[], passageLabel: string): string =>
     `${variantNames.map(variantRecordName).join(" and ")} give ${passageRecordName(passageLabel)} different words. Choose its words for the new version in words.`,
   wordsForUnknownPassage: (passageLabel: string): string =>
@@ -50,7 +55,8 @@ export interface PromotionFacts {
   variant: (variantId: number) => string;
 }
 
-const rows = (n: number) => `${n} ${n === 1 ? "row" : "rows"}`;
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const rows = (n: number) => count(n, "row", "rows");
 /** The names as given: `variant` and `passage` say each one in full. */
 const quoted = (names: readonly string[]) => names.join(", ");
 
@@ -66,6 +72,18 @@ export function standardWords(standard: boolean, newName: string, current: strin
   if (standard) return `"${newName}" becomes the standard version. No other row moves.`;
   return current === null ? "The standard version does not change." : `"${current}" stays the standard version.`;
 }
+
+/** Counts on the lyric page's promote steps (HSA-376). */
+export const promoteCountWords = {
+  ticksRemoved: (n: number): string => `${count(n, "tick", "ticks")} removed`,
+  recordingsCited: (n: number): string => count(n, "recording", "recordings"),
+  places: (n: number): string => count(n, "place", "places"),
+  linesChanged: (n: number): string => count(n, "line", "lines"),
+  variants: (n: number): string => count(n, "variant", "variants"),
+};
+
+/** A suggested recording, as step 2 lists it: the row's line, the recording's type and its ID. */
+export const suggestedRecordingWords = (rowLine: string, typeName: string, recordingId: number): string => `${rowLine} · ${typeName} #${recordingId}`;
 
 /** The hint under "Make this the standard version" (HSA-376). */
 export const STANDARD_LATER_WORDS = "Changing it later moves no row.";
@@ -94,7 +112,7 @@ export const PROMOTE_WORDS = {
 
 /** The review's "On save" lines (HSA-376). */
 export function onSaveWords(f: { newName: string; places: number; citations: number; full: number; moved: number; staying: number; oldName: string; variants: number; unusedNames: readonly string[] }): string[] {
-  const lines = [`+ The version "${f.newName}", with ${f.places} ${f.places === 1 ? "place" : "places"} and ${f.citations} ${f.citations === 1 ? "citation" : "citations"}`];
+  const lines = [`+ The version "${f.newName}", with ${count(f.places, "place", "places")} and ${count(f.citations, "citation", "citations")}`];
   const total = f.full + f.moved;
   lines.push(`~ ${rows(total)} ${total === 1 ? "moves" : "move"} to it${f.moved > 0 ? `: the ${f.full} that tick all, and ${f.moved} by your choice` : ""}`);
   if (f.staying > 0) lines.push(`· ${rows(f.staying)} ${f.staying === 1 ? "stays" : "stay"} on ${f.oldName} with ${f.staying === 1 ? "its ticks" : "their ticks"}`);
