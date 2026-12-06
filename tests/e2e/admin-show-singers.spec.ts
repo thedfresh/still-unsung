@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
-import { addSetlist, addShow, entity, listValue, row, songWorkKind } from "../support/show-builder";
+import { addSetlist, addShow, entity, row, songWorkKind, testSetType } from "../support/show-builder";
 
 // HSA-353: "Sung by" in the opened row, a table with one line per singer: the person or a singer
 // who is not known, the role, the scope (whole row, a passage of the work, or a description) and
@@ -18,7 +18,7 @@ async function seedSong() {
   const singer = await entity("PERSON");
   await row("people", ["id", "name", "key"], [singer, `Wren ${tag}`, `singer-wren-${tag}`]);
   const showId = await addShow({ slug: `singers-${tag}`, year: 1984, month: 8, day: 4 });
-  const setType = await listValue("set_types", "name", `Set ${tag}`, { displayName: "First set" });
+  const setType = await testSetType(tag);
   const { segmentIds } = await addSetlist(showId, setType, [{ workId: work }]);
   return { tag, showId, segmentId: segmentIds[0], chorus, singer, singerName: `Wren ${tag}`, row: `segment 1 Lantern ${tag}` };
 }

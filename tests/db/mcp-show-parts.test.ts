@@ -80,7 +80,11 @@ describe("get_record on a show", () => {
     expect(read.mentions).toEqual([expect.objectContaining({ kind: kind.name, saidBy: "Ann Inventa", rev: 1 })]);
     const [set] = read.sets;
     expect(set.lineup).toEqual([expect.objectContaining({ person: "Bo Madeup", absent: true })]);
+    // HSA-348: the set's and segment's own fields come from the same read, by column name.
+    expect(set).toMatchObject({ id: expect.any(Number), rev: 1, showId: show.id, position: 1, setTypeId, bandId: null, incompleteReasonId: null });
     const [segment] = set.segments;
+    const work = await db.work.findFirstOrThrow({ where: { title: "Invented Ballad" } });
+    expect(segment).toMatchObject({ rev: 1, setId: set.id, sortKey: "a0", workId: work.id, extent: "COMPLETE", joinsNext: "STOPS", wordsVersionId: null });
     expect(segment.workTitle).toBe("Invented Ballad");
     expect(segment.lineup).toEqual([expect.objectContaining({ person: "Bo Madeup" })]);
     expect(segment.vocals).toEqual([
@@ -117,6 +121,29 @@ describe("get_record on a show", () => {
     expect(after.lineup).toEqual([]);
     expect(after.mentions).toEqual([]);
     expect(after.sets[0].segments[0].vocals.map((v) => v.person)).toEqual(["Ann Inventa"]);
+  });
+
+  it("reads a stored talk segment as stored, with its legacy ID, and agrees with get_record on the Segment (HSA-348)", async () => {
+    const showTypeId = (await db.showType.findFirstOrThrow()).id;
+    const setTypeId = (await db.setType.findFirstOrThrow()).id;
+    await apply([
+      { op: "create", type: "Show", ref: "show", fields: { showTypeId, dateYear: 1982, dateMonth: 5, dateDay: 6 } },
+      { op: "create", type: "Set", ref: "set", fields: { showId: { ref: "show" }, setTypeId, position: 1 } },
+      { op: "create", type: "Segment", fields: { setId: { ref: "set" }, sortKey: "a0", delivery: "SPOKEN" } },
+    ]);
+    // Stored by hand: the save would tidy these, an old import did not.
+    const show = await db.show.findFirstOrThrow();
+    const set = await db.set.update({ where: { id: (await db.set.findFirstOrThrow({ where: { showId: show.id } })).id }, data: { legacyId: "set:invented-1" } });
+    const row = await db.segment.update({
+      where: { id: (await db.segment.findFirstOrThrow({ where: { setId: set.id } })).id },
+      data: { extent: "PARTIAL", portionNote: " the opening lines ", summary: "  A made-up joke  ", wordsAsHeard: "   ", legacyId: "segment:invented-2" },
+    });
+    const read = (await getRecord("Show", { id: show.id })) as unknown as { sets: Array<{ legacyId: string | null; segments: Array<Record<string, unknown>> }> };
+    expect(read.sets[0].legacyId).toBe("set:invented-1");
+    const [segment] = read.sets[0].segments;
+    expect(segment).toMatchObject({ legacyId: "segment:invented-2", extent: "PARTIAL", portionNote: " the opening lines ", summary: "  A made-up joke  ", wordsAsHeard: "   ", delivery: "SPOKEN" });
+    const own = (await getRecord("Segment", { id: row.id })) as unknown as Record<string, unknown>;
+    for (const name of ["extent", "portionNote", "summary", "wordsAsHeard", "delivery", "legacyId"]) expect(segment[name]).toEqual(own[name]);
   });
 
   it("reads each segment's passages covered in order, its variant ticks and its renditions, and unticks by the id and rev (HSA-368)", async () => {

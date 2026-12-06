@@ -344,6 +344,18 @@ describe("citing one fact (HSA-230)", () => {
     expect(await db.lineupEntry.count({ where: { id: showEntry } })).toBe(0);
     expect(await db.citation.count({ where: { entityId: { in: [billId, showEntry] } } })).toBe(0);
     expect(await db.citation.count({ where: { sourceId } })).toBe(3);
+
+    // HSA-348: deleting a row takes its cited lineup entry and the citation; Undo brings both back.
+    const { set: rowDelete } = await change((d) => patchSegment(d, setKey, segKey, { removed: true }));
+    expect(await db.lineupEntry.count({ where: { id: segEntry } })).toBe(0);
+    expect(await db.citation.count({ where: { entityId: segEntry } })).toBe(0);
+    expect((await undoAsAdmin(admin, rowDelete.id)).status).toBe("undone");
+    expect(await db.citation.findMany({ where: { entityId: segEntry }, select: { aspect: true, sourceId: true } })).toEqual([{ aspect: "SHOW_LINEUP", sourceId }]);
+
+    // Deleting the set takes its own lineup citation, its cited entry and the row's, with their citations.
+    await change((d) => patchSet(d, setKey, { removed: true }));
+    expect(await db.lineupEntry.count({ where: { id: { in: [setEntry, segEntry] } } })).toBe(0);
+    expect(await db.citation.count({ where: { sourceId } })).toBe(0);
   });
 });
 

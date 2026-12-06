@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
-import { addSet, addShow, entity, listValue, row } from "../support/show-builder";
+import { addSet, addShow, entity, listValue, row, testSetType } from "../support/show-builder";
 
 // HSA-360: the show editor's Recordings section and the outside IDs of the show and of each
 // recording. Invented data only. The editor is for desktop and tablet landscape; these tests run
@@ -22,7 +22,7 @@ async function seedRecordings() {
   // A second recording that a citation of the set names: it cannot be deleted.
   const cited = await entity("RECORDING");
   await row("recordings", ["id", "showId", "recordingTypeId"], [cited, showId, typeId]);
-  const setType = await listValue("set_types", "name", `Set ${tag}`, { displayName: "First set" });
+  const setType = await testSetType(tag);
   const setId = await addSet(showId, setType);
   await row("citations", ["entityId", "recordingId"], [setId, cited]);
   return { tag, showId, type, system, systemId, plain, cited };

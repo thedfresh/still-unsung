@@ -1,12 +1,13 @@
+import { publicMarkField } from "@/lib/data/visibility/filters";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import type { EditBillEntry, EditChoice, EditLineupEntry, EditPanel, EditVocal, SegmentLyricRecords } from "@/lib/shows/edit-types";
+import type { EditBillEntry, EditSegment, EditChoice, EditLineupEntry, EditPanel, EditVocal, SegmentLyricRecords } from "@/lib/shows/edit-types";
 import { getShowEditData } from "./edit";
 import { LYRIC_RECORDS_SELECT, lyricRecordsOf } from "./edit-segments";
 
 /**
- * What hangs from a show that the MCP `get_record` gives the agent (HSA-345): the bill, the
- * lineup entries of the show, each set and each segment, each segment's vocal entries and lyric
+ * What hangs from a show that the MCP `get_record` gives the agent (HSA-345): the sets and their
+ * segments in order, with their own fields (HSA-348), the bill, the lineup entries of the show, each set and each segment, each segment's vocal entries and lyric
  * records (HSA-368), and the mentions (references) of the show, each set and each segment. Each comes with the `id` and
  * `rev` an update or a delete takes, and plain names next to the IDs. It reads through the show
  * editor's read (`getShowEditData`), so the editor and the agent see the same records.
@@ -56,13 +57,29 @@ export interface AgentMention {
  */
 export interface AgentSegmentParts extends SegmentLyricRecords {
   id: number;
+  rev: number;
+  setId: number;
+  sortKey: string;
+  workTitle: string | null;
+  /** The segment's stored columns (`workId`, `extent`, `wordsVersionId`…), as stored, not as the save would write them. */
+  [column: string]: unknown;
   lineup: AgentLineupEntry[];
   vocals: AgentVocal[];
   mentions: AgentMention[];
 }
 
+/** HSA-348: a set's own fields, by column name, with the names of its type and band. */
 export interface AgentSetParts {
   id: number;
+  rev: number;
+  legacyId: string | null;
+  showId: number;
+  position: number;
+  setTypeId: number;
+  setType: string;
+  bandId: number | null;
+  band: string | null;
+  incompleteReasonId: number | null;
   lineup: AgentLineupEntry[];
   mentions: AgentMention[];
   segments: AgentSegmentParts[];
@@ -114,6 +131,37 @@ function mentionsOf(panel: EditPanel | undefined, kinds: Map<number, string>): A
   );
 }
 
+/** A segment's stored columns by name, straight from the editor's read: no tidying, no talk reset. */
+function storedColumns(segment: EditSegment): Record<string, unknown> {
+  const d = segment.details;
+  return {
+    workId: segment.workId,
+    workCertainty: d.workCertainty,
+    wordsFromWorkId: d.wordsFrom?.id ?? null,
+    wordsFromCertainty: d.wordsFromCertainty,
+    tuneFromWorkId: d.tuneFrom?.id ?? null,
+    tuneFromCertainty: d.tuneFromCertainty,
+    wordsVersionId: d.wordsVersion?.id ?? null,
+    tuneVersionId: d.tuneVersion?.id ?? null,
+    delivery: segment.delivery,
+    deliveredById: d.deliveredBy?.id ?? null,
+    deliveredByCertainty: d.deliveredByCertainty,
+    playedCertainty: d.playedCertainty,
+    extent: segment.extent,
+    cutAtStart: segment.cutAtStart,
+    cutAtEnd: segment.cutAtEnd,
+    hasGaps: segment.hasGaps,
+    joinsNext: segment.joinsNext ? "RUNS_INTO" : "STOPS",
+    portionNote: segment.portionNote,
+    summary: segment.summary,
+    wordsAsHeard: d.wordsAsHeard,
+    transcribedById: d.transcribedBy?.id ?? null,
+    wordsPublic: d.wordsPublic,
+    pageText: segment.pageText === "" ? null : segment.pageText,
+    ...publicMarkField(segment.publicMark),
+  };
+}
+
 /** The parts of one show for the agent, or null when the show does not exist. */
 export async function showPartsForAgent(id: number, db: PrismaClient = getPrisma()): Promise<AgentShowParts | null> {
   const data = await getShowEditData(id, db);
@@ -130,10 +178,25 @@ export async function showPartsForAgent(id: number, db: PrismaClient = getPrisma
     mentions: mentionsOf(data.panels.show, kinds),
     sets: data.sets.map((set) => ({
       id: set.id,
+      rev: set.rev,
+      legacyId: set.legacyId ?? null,
+      showId: id,
+      position: set.position,
+      setTypeId: set.setTypeId,
+      setType: set.setTypeName,
+      bandId: set.band?.id ?? null,
+      band: set.band?.label ?? null,
+      incompleteReasonId: set.incompleteReasonId,
       lineup: lineupOf(set.lineup, instruments),
       mentions: mentionsOf(data.panels[`set-${set.id}`], kinds),
       segments: set.segments.map((segment) => ({
+        ...storedColumns(segment),
         id: segment.id,
+        rev: segment.rev,
+        legacyId: segment.legacyId ?? null,
+        setId: set.id,
+        sortKey: segment.sortKey,
+        workTitle: segment.workTitle,
         lineup: lineupOf(segment.lineup, instruments),
         vocals: segment.vocals.map(vocalOf),
         mentions: mentionsOf(data.panels[`seg-${segment.id}`], kinds),

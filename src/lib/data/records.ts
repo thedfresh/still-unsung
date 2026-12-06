@@ -22,47 +22,13 @@ function assertReadable(type: string): void {
 }
 
 /**
- * The sets of a show in order, and the segments of each set in order. A segment carries its
- * work title, so the agent can read the setlist. A set is a flat list (item 148). The bill, the
- * lineup entries, the vocal entries, the mentions and a segment's lyric records (passages
- * covered, variant ticks, renditions) come from the show editor's read (`showPartsForAgent`):
- * each set and segment gets its own, by ID.
+ * The sets of a show in order, and the segments of each set in order (a set is a flat list, item
+ * 148), with the bill, the lineup entries, the vocal entries, the mentions and each segment's
+ * lyric records. All of it comes from the show editor's one read (`showPartsForAgent`, HSA-348).
  */
 async function readShowParts(showId: number): Promise<Row> {
-  const db = getPrisma();
-  const [sets, parts] = await Promise.all([
-    db.set.findMany({
-      where: { showId },
-      orderBy: [{ position: "asc" }, { id: "asc" }],
-      include: { segments: { orderBy: [{ sortKey: "asc" }, { id: "asc" }], include: { work: { select: { title: true } } } } },
-    }),
-    showPartsForAgent(showId, db),
-  ]);
-  const setParts = new Map((parts?.sets ?? []).map((set) => [set.id, set]));
-  const segmentParts = new Map((parts?.sets ?? []).flatMap((set) => set.segments.map((segment) => [segment.id, segment] as const)));
-  return {
-    bill: parts?.bill ?? [],
-    lineup: parts?.lineup ?? [],
-    mentions: parts?.mentions ?? [],
-    sets: sets.map(({ segments, ...set }) => ({
-      ...set,
-      lineup: setParts.get(set.id)?.lineup ?? [],
-      mentions: setParts.get(set.id)?.mentions ?? [],
-      segments: segments.map(({ work, ...segment }) => {
-        const own = segmentParts.get(segment.id);
-        return {
-          ...segment,
-          workTitle: work?.title ?? null,
-          lineup: own?.lineup ?? [],
-          vocals: own?.vocals ?? [],
-          mentions: own?.mentions ?? [],
-          portion: own?.portion ?? [],
-          variants: own?.variants ?? [],
-          renditions: own?.renditions ?? [],
-        };
-      }),
-    })),
-  };
+  const parts = await showPartsForAgent(showId);
+  return { bill: parts?.bill ?? [], lineup: parts?.lineup ?? [], mentions: parts?.mentions ?? [], sets: parts?.sets ?? [] };
 }
 
 /** The most changesets "where this came from" lists for one record. */

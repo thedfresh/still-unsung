@@ -20,6 +20,15 @@ export async function listValue(table: string, key: string, value: string, extra
   return (await query<{ id: number }>(`SELECT id FROM ${table} WHERE "${key}" = $1`, [value]))[0].id;
 }
 
+/**
+ * A set type of one test's own, shown as "First set". Its name never reads as a numbered set
+ * (`setNumberOf`): a random tag of digits only, "Set 21019047", would be set 21019047, and save
+ * rule 9 then refuses every save of the show (HSA-348).
+ */
+export async function testSetType(tag: string): Promise<number> {
+  return listValue("set_types", "name", `Set t${tag}`, { displayName: "First set" });
+}
+
 /** Every show has a type (Q5). The fixtures give a show "Public performance": take it, or make it. */
 export async function showTypeId(): Promise<number> {
   return listValue("show_types", "name", "Public performance");

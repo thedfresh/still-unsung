@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { checkPage, expectCleanHere } from "../support/public-page";
-import { addNote, addSegment, addSet, addShow, entity, freeDate, listValue, row, songWorkKind } from "../support/show-builder";
+import { addNote, addSegment, addSet, addShow, entity, freeDate, row, songWorkKind, testSetType } from "../support/show-builder";
 
 // HSA-393: "Delete this show…" in the show editor's Show ⋯ menu. The review lists what goes with
 // the show by kind and count; one save deletes it all; the show list says what went, with an Undo
@@ -20,7 +20,7 @@ async function seed() {
   await row("places", ["id"], [placeId]);
   await row("place_names", ["id", "placeId", "name", "position"], [await entity("PLACE_NAME"), placeId, placeName, 1]);
   const showId = await addShow({ slug: `show-delete-${tag}`, ...date, bandId, placeId });
-  const setId = await addSet(showId, await listValue("set_types", "name", `Set ${tag}`, { displayName: "First set" }));
+  const setId = await addSet(showId, await testSetType(tag));
   const workId = await entity("WORK");
   await row("works", ["id", "title", "workKindId"], [workId, `Wren ${tag}`, await songWorkKind()]);
   await addSegment(setId, "a", { workId });

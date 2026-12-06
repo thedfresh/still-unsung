@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
 import { getPrisma } from "@/lib/db";
 import { addCitation, editCitation, removeCitation, valuesOf, type CitationValues, type CitedBy } from "@/lib/citations/cite";
+import { formatPreview } from "@/lib/changes/preview-format";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { dryRunUndo, undoAsAdmin } from "@/lib/data/changes/undo";
 import { createShow } from "@/lib/data/shows/new-show";
@@ -126,7 +127,13 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
   it("clears the extent and portion note of a talk segment, on a create and on an update", async () => {
     const showId = await addShow({ slug: "1984-05-06", year: 1984, month: 5, day: 6 });
     const setId = await addSet(showId, await setTypeId());
-    await apply([{ op: "create", type: "Segment", fields: { setId, sortKey: "m", delivery: "SPOKEN", extent: "PARTIAL", portionNote: "the first verse" } }]);
+    const talkEdits = [{ op: "create", type: "Segment", fields: { setId, sortKey: "m", delivery: "SPOKEN", extent: "PARTIAL", portionNote: "the first verse" } }];
+    // HSA-348: the preview says what the save drops, and does not block the apply.
+    const preview = await previewChanges(agentId, { evidence, edits: talkEdits });
+    expect(preview.notes).toEqual([`Edit 0: the segment is talk (spoken, with no work), which keeps no extent or portion note. The save drops the extent "PARTIAL" and the portion note "the first verse".`]);
+    expect(formatPreview(preview)).toContain("NOTES (the save stores this differently from what you sent):");
+    expect(preview.token).not.toBeNull();
+    await apply(talkEdits);
     expect(await db.segment.findFirstOrThrow({ where: { setId, sortKey: "m" }, select: { extent: true, portionNote: true } })).toEqual({ extent: "COMPLETE", portionNote: null });
     // A stored song with a part noted turns into talk: the update clears what the row still holds.
     const workId = (await db.work.create({ data: { id: await entity("WORK"), title: "Invented Song", workKindId: await songWorkKind() } })).id;
@@ -135,7 +142,9 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     await apply([{ op: "update", type: "Segment", id: song, rev: 1, fields: { workId: null, delivery: "SPOKEN" } }]);
     expect(await db.segment.findUniqueOrThrow({ where: { id: song }, select: { extent: true, portionNote: true } })).toEqual({ extent: "COMPLETE", portionNote: null });
     // A recitation (spoken, with a work) keeps its extent.
-    await apply([{ op: "create", type: "Segment", fields: { setId, sortKey: "t", workId, delivery: "SPOKEN", extent: "PARTIAL" } }]);
+    const recitation = [{ op: "create", type: "Segment", fields: { setId, sortKey: "t", workId, delivery: "SPOKEN", extent: "PARTIAL" } }];
+    expect((await previewChanges(agentId, { evidence, edits: recitation })).notes).toBeUndefined();
+    await apply(recitation);
     expect((await db.segment.findFirstOrThrow({ where: { setId, sortKey: "t" } })).extent).toBe("PARTIAL");
   });
 
@@ -729,7 +738,7 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     expect(await db.noteAttachment.count()).toBe(1);
   });
 
-  it("trims names, titles, note text and a portion note; a blank display name is none", async () => {
+  it("trims names, titles, note text, a portion note and a summary; a blank display name or summary is none", async () => {
     await apply([
       { op: "create", type: "Band", fields: { name: "  Invented Band  ", displayName: "   " } },
       { op: "create", type: "Work", ref: "work", fields: { title: " Invented Song ", workKindId: await songWorkKind() } },
@@ -743,6 +752,12 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     const workId = (await db.work.findFirstOrThrow()).id;
     await apply([{ op: "create", type: "Segment", fields: { setId, sortKey: "m", workId, extent: "PARTIAL", portionNote: " the first verse " } }]);
     expect((await db.segment.findFirstOrThrow({ where: { setId } })).portionNote).toBe("the first verse");
+    // HSA-348: a summary is trimmed on the agent's path as the editor trims it; blanks are none.
+    const talk = await addSegment(setId, "t", { workId: null, delivery: "SPOKEN" });
+    await apply([{ op: "update", type: "Segment", id: talk, rev: 1, fields: { summary: "  Hunter tunes the guitar.  " } }]);
+    expect((await db.segment.findUniqueOrThrow({ where: { id: talk } })).summary).toBe("Hunter tunes the guitar.");
+    await apply([{ op: "update", type: "Segment", id: talk, rev: 2, fields: { summary: "   " } }]);
+    expect((await db.segment.findUniqueOrThrow({ where: { id: talk } })).summary).toBeNull();
   });
 
   it("where a version's words are taken from sets, reloads, changes and clears through the agent's path; its book cannot be deleted (HSA-366)", async () => {

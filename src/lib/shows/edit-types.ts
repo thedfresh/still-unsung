@@ -13,6 +13,8 @@ export interface EditChoice {
 export interface EditSegment extends PanelFields {
   id: number;
   rev: number;
+  /** The old app's ID, for the agent's reads. Null for a segment with none. */
+  legacyId?: string | null;
   sortKey: string;
   /** The position as shown: "1", "2". A set is a flat list (item 148). */
   number: string;
@@ -215,6 +217,8 @@ export interface EditPassage extends EditChoice {
 export interface EditSet extends PanelFields {
   id: number;
   rev: number;
+  /** The old app's ID, for the agent's reads. Null for a set with none. */
+  legacyId?: string | null;
   position: number;
   setTypeId: number;
   setTypeName: string;

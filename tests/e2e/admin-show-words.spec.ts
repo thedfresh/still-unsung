@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { expectCleanPage } from "../support/clean-page";
 import { expect, test } from "../support/e2e";
-import { addSetlist, addShow, entity, listValue, songWorkKind } from "../support/show-builder";
+import { addSetlist, addShow, entity, songWorkKind, testSetType } from "../support/show-builder";
 
 // HSA-372: the opened row's Words & notes band: the variants used of the row's words version,
 // the passages covered in order, and the renditions. Invented data only: "Test Song" with a
@@ -27,7 +27,7 @@ async function seedSong() {
   const variant = await entity("VARIANT");
   await query(`INSERT INTO variants (id, "versionId", name, "updatedAt") VALUES ($1, $2, 'Test change', now())`, [variant, book]);
   const showId = await addShow({ slug: `words-${tag}`, year: 1981, month: 3, day: 14 });
-  const setType = await listValue("set_types", "name", `Set ${tag}`, { displayName: "First set" });
+  const setType = await testSetType(tag);
   const { segmentIds } = await addSetlist(showId, setType, [{ workId: work }, { workId: work }]);
   await query(`UPDATE segments SET "wordsVersionId" = $1 WHERE id = $2`, [book, segmentIds[0]]);
   return { showId, work, segmentId: segmentIds[0], chorus, variant, row: `segment 1 Test Song ${tag}`, other: `segment 2 Test Song ${tag}` };

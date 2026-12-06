@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
-import { addSetlist, addShow, entity, listValue, row, songWorkKind, freeDate } from "../support/show-builder";
+import { addSetlist, addShow, entity, row, songWorkKind, freeDate, testSetType } from "../support/show-builder";
 
 // HSA-351: the record footer of the show, a set and the opened row: the "Public" check box and
 // "+ Page text", which opens the Markdown page text with a preview. Invented data only. The
@@ -13,7 +13,7 @@ async function seedShow() {
   const workId = await entity("WORK");
   await row("works", ["id", "title", "workKindId"], [workId, `Lantern ${tag}`, await songWorkKind()]);
   const showId = await addShow({ slug: `footer-${tag}`, ...(await freeDate()) });
-  const setType = await listValue("set_types", "name", `Set ${tag}`, { displayName: "First set" });
+  const setType = await testSetType(tag);
   const { setId, segmentIds } = await addSetlist(showId, setType, [{ workId }]);
   return { showId, setId, segmentId: segmentIds[0], row: `segment 1 Lantern ${tag}` };
 }

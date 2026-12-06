@@ -10,6 +10,8 @@ export interface PreviewData {
   evidence: string;
   isPublic: boolean;
   warnings: string[];
+  /** HSA-348: what the save stores differently from what the call sent. They do not block the apply. */
+  notes?: string[];
   expiresAt: Date | null;
   token: string | null;
 }
@@ -24,6 +26,11 @@ export function formatPreview(preview: PreviewData, pageUrl?: string | null): st
   if (preview.warnings.length > 0) {
     lines.push("WARNINGS (nothing can be applied until these are fixed):");
     for (const warning of preview.warnings) lines.push(`- ${warning}`);
+    lines.push("");
+  }
+  if (preview.notes && preview.notes.length > 0) {
+    lines.push("NOTES (the save stores this differently from what you sent):");
+    for (const note of preview.notes) lines.push(`- ${note}`);
     lines.push("");
   }
   if (preview.items.length > 0) {

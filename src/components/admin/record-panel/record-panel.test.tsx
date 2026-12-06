@@ -1,0 +1,54 @@
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { DraftPanel } from "@/lib/records/record-panel";
+import { RecordPanel } from "./record-panel";
+
+// HSA-348: the record panel's outside IDs wait while a save runs. Invented data only.
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
+vi.mock("@/app/admin/changes/undo-action", () => ({ checkUndoAction: async () => ({ ok: true, data: [] }) }));
+
+afterEach(cleanup);
+
+const panel: DraftPanel = {
+  entityId: 1,
+  notes: [],
+  mentions: [],
+  citations: [],
+  externalIds: [
+    { key: "external-1", id: 1, rev: 1, linkSystemId: 7, value: "invented-tape-1", removed: true },
+    { key: "external-2", id: 2, rev: 1, linkSystemId: 7, value: "invented-tape-2", removed: false },
+  ],
+};
+
+const renderPanel = (pending: boolean) =>
+  render(
+    <RecordPanel
+      name="the show"
+      panel={panel}
+      facts={{ links: [], changes: [] }}
+      referenceKinds={[]}
+      marks={new Map()}
+      pending={pending}
+      update={() => {}}
+      linkSystems={[{ id: 7, label: "Test Archive" }]}
+      onChanges={() => {}}
+      changesLabel="Changes to this show"
+    />,
+  );
+
+describe("RecordPanel outside IDs", () => {
+  it("disables Keep, ×, the fields and Add while a save runs", () => {
+    const { getByRole } = renderPanel(true);
+    for (const name of ["Keep outside ID 1 of the show", "Remove outside ID 2 of the show", "Add an outside ID of the show"]) {
+      expect((getByRole("button", { name }) as HTMLButtonElement).matches(":disabled")).toBe(true);
+    }
+    expect((getByRole("textbox", { name: "Value of outside ID 2 of the show" }) as HTMLInputElement).matches(":disabled")).toBe(true);
+  });
+
+  it("enables them when no save runs", () => {
+    const { getByRole } = renderPanel(false);
+    expect((getByRole("button", { name: "Keep outside ID 1 of the show" }) as HTMLButtonElement).matches(":disabled")).toBe(false);
+    expect(getByRole("group", { name: "Outside IDs" })).toBeTruthy();
+  });
+});

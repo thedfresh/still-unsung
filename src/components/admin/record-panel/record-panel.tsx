@@ -41,11 +41,14 @@ export interface RecordPanelProps {
   linkSystems?: Choice[];
 }
 
-/** The record's outside IDs in the draft, with the shared control of every record editor (HSA-360). */
-function PanelExternalIds({ panel, name, update, linkSystems }: { panel: DraftPanel; name: string; update: PanelUpdate; linkSystems: Choice[] }) {
+/**
+ * The record's outside IDs in the draft, with the shared control of every record editor (HSA-360).
+ * While a save runs, every control of the list waits: Keep, ×, the fields and Add (HSA-348).
+ */
+function PanelExternalIds({ panel, name, update, linkSystems, pending }: { panel: DraftPanel; name: string; update: PanelUpdate; linkSystems: Choice[]; pending: boolean }) {
   return (
-    <div className="flex flex-col gap-2">
-      <h4 className="font-semibold">Outside IDs</h4>
+    <fieldset disabled={pending} className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+      <legend className="mb-2 font-semibold">Outside IDs</legend>
       <ExternalIdList
         rows={panel.externalIds ?? []}
         systems={linkSystems}
@@ -55,7 +58,7 @@ function PanelExternalIds({ panel, name, update, linkSystems }: { panel: DraftPa
         onRemove={(key) => update((p) => removeExternalId(p, key))}
         onKeep={(key) => update((p) => removeExternalId(p, key, false))}
       />
-    </div>
+    </fieldset>
   );
 }
 
@@ -100,7 +103,7 @@ function PanelFactsView({ facts, ...props }: { facts: PanelFacts } & RecordPanel
   return (
     <>
       {panel?.externalIds && linkSystems ? (
-        <PanelExternalIds panel={panel} name={name} update={props.update} linkSystems={linkSystems} />
+        <PanelExternalIds panel={panel} name={name} update={props.update} linkSystems={linkSystems} pending={props.pending} />
       ) : (
         <div className="flex flex-col gap-2">
           <h4 className="font-semibold">Outside links</h4>
