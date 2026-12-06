@@ -1,0 +1,57 @@
+import { roleWords } from "@/lib/data/wording/passages";
+
+/**
+ * The labels a work's passages should have (HSA-370; user, 2026-12-05, question 3): code proposes
+ * them, and Review and save (or the MCP preview of `relabel_passages`) lists them before anything
+ * is renamed. Rows point at the passage record, not its label, so a renamed passage keeps its rows.
+ * Pure: no database, no React. The lyric page's draft and the relabel builder both call it.
+ */
+
+/** The roles that take a label from their order. A passage with no role, or "other", keeps its label. */
+export type LabelledRole = "VERSE" | "CHORUS" | "REFRAIN" | "BRIDGE";
+const LABELLED: ReadonlySet<string> = new Set<LabelledRole>(["VERSE", "CHORUS", "REFRAIN", "BRIDGE"]);
+
+/** A passage as the proposal reads it: its key (an ID or a draft key), its label and its role. */
+export interface LabelPassage<K> {
+  key: K;
+  label: string;
+  role: string | null;
+}
+
+/** One label that changes. */
+export interface Relabel<K> {
+  key: K;
+  from: string;
+  to: string;
+}
+
+/**
+ * The labels that change. Each passage placed in the standard version (the version shown by
+ * default) is labelled by its role and the order in which it is first sung there: "verse 1" to
+ * "verse n"; "chorus" when the version has one chorus, else "chorus 1" to "chorus n"; the same for
+ * a refrain and a bridge. A verse always has its number. A passage with no role, with the role
+ * "other", or not placed in the standard version keeps its label. `places` is the passage key of
+ * each place of the standard version, in order; a repeat names its passage again.
+ */
+export function proposeLabels<K>(passages: ReadonlyArray<LabelPassage<K>>, places: readonly K[]): Array<Relabel<K>> {
+  const firstSung: K[] = [];
+  for (const key of places) if (!firstSung.includes(key)) firstSung.push(key);
+  const byKey = new Map(passages.map((passage) => [passage.key, passage]));
+  const ofRole = new Map<string, K[]>();
+  for (const key of firstSung) {
+    const role = byKey.get(key)?.role ?? null;
+    if (role === null || !LABELLED.has(role)) continue;
+    ofRole.set(role, [...(ofRole.get(role) ?? []), key]);
+  }
+  const out: Array<Relabel<K>> = [];
+  for (const [role, keys] of ofRole) {
+    keys.forEach((key, index) => {
+      const words = roleWords(role as LabelledRole);
+      const to = keys.length === 1 && role !== "VERSE" ? words : `${words} ${index + 1}`;
+      const from = byKey.get(key)!.label;
+      if (from.trim() !== to) out.push({ key, from, to });
+    });
+  }
+  // In the order the passages are first sung, so the review reads top to bottom.
+  return out.sort((a, b) => firstSung.indexOf(a.key) - firstSung.indexOf(b.key));
+}

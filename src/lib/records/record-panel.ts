@@ -2,8 +2,7 @@ import { citationChanges, type PanelCitation } from "@/lib/citations/cite";
 import type { PickerKind } from "@/lib/data/picker";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { dateTextOf, parseDateText, spanColumns, type DateBox, type DateSpan } from "@/lib/partial-date";
-import { diffLines, type Change } from "@/lib/changes/draft-change";
-import { pageRows, word } from "@/lib/changes/draft-change";
+import { diffLines, pageRows, whoSees, word, type Change } from "@/lib/changes/draft-change";
 import type { ChangeLine, Choice, PanelFields } from "./edit-types";
 import { changedFields, orNull, rowEdits } from "./edit-values";
 import { noteStepEdits, noteText, type NoteStep } from "./note-edits";
@@ -146,8 +145,6 @@ export function setTargetKind(panel: DraftPanel, key: string, kind: PickerKind |
 
 export const removeMention = (panel: DraftPanel, key: string, removed = true): DraftPanel => ({ ...panel, mentions: dropRow(panel.mentions, key, (m) => m.id === null, removed) });
 
-const who = (publicMark: boolean) => (publicMark ? "Public" : "Private");
-
 /**
  * What the whole draft decides about a note that other records share. A shared note is one Note:
  * its text and who sees it are one value, so one copy makes the update; a removal that leaves the
@@ -189,7 +186,7 @@ function noteChanges(entityId: number, base: DraftPanel | undefined, work: Draft
       if (note.removed) return;
       const lines = [
         { field: "Text", before: null, after: body },
-        { field: "Who sees it", before: null, after: who(note.publicMark) },
+        { field: "Who sees it", before: null, after: whoSees(note.publicMark) },
       ];
       out.push({ key: note.key, kind: "new", title, lines, edits, needs: [], ...problem });
     } else if (note.removed) {
@@ -197,7 +194,7 @@ function noteChanges(entityId: number, base: DraftPanel | undefined, work: Draft
     } else if (edits.length > 0) {
       const lines = diffLines([
         ["Text", noteText(old!), body],
-        ["Who sees it", who(old!.publicMark), who(note.publicMark)],
+        ["Who sees it", whoSees(old!.publicMark), whoSees(note.publicMark)],
       ]);
       out.push({ key: note.key, kind: "changed", title, lines, edits, needs: [], ...problem });
     }

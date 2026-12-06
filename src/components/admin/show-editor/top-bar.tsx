@@ -11,7 +11,7 @@ import { useCopy } from "@/components/admin/copy-button";
 import { showReference } from "@/lib/data/labels/agent-reference";
 import { choiceWords, DraftBar } from "./draft-bar";
 import { useEditor } from "./editor-context";
-import { MoreMenu, type MenuItem } from "./row-menu";
+import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { RAIL_ID } from "./editor-rail";
 import { ReviewPanel } from "./review-panel";
 import { ShowNeighbours } from "./show-header";

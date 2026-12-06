@@ -1,6 +1,6 @@
 import { rowFactsOf, rowLine, rowLinesOf } from "../labels/row-line.ts";
 import { passageUses } from "../lyrics/uses.ts";
-import { versionInUseWords } from "../wording/passages.ts";
+import { passageInUseHead, versionInUseWords } from "../wording/passages.ts";
 import type { Written } from "./save-scope.ts";
 import { idsIn, type Check, type RuleDb, type Scope, type Violation } from "./types.ts";
 
@@ -131,8 +131,7 @@ export async function rowsUsingPassage(db: RuleDb, passageId: number): Promise<s
 
 /** Rule 32's refusal: the passage (`name`), then each row that uses it on its own line. */
 export function passageInUseRefusal(name: string, rows: readonly string[]): string {
-  const use = rows.length === 1 ? "1 row uses it" : `${rows.length} rows use it`;
-  return `${name} cannot be deleted. ${use}:\n${rows.join("\n")}\nTake it off those rows first, in the same call.`;
+  return `${passageInUseHead(name, rows.length)}\n${rows.join("\n")}\nTake it off those rows first, in the same call.`;
 }
 
 /**

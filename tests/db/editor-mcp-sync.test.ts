@@ -11,6 +11,9 @@ import { getShowEditData } from "@/lib/data/shows/edit";
 import { getLyricsEditData } from "@/lib/data/lyrics/editor";
 import { addBasis, addVersion, draftOfLyrics, patchVersion, setDisplay } from "@/lib/lyrics/draft";
 import { lyricsChanges, lyricsEdits } from "@/lib/lyrics/draft-changes";
+import { LABELS_CHANGE_KEY } from "@/lib/lyrics/draft-place-changes";
+import { draftRelabels, passageDeleteRefusal, patchPassage, rowsOfPassage } from "@/lib/lyrics/draft-places";
+import { buildActionEdits } from "@/lib/data/compound/actions";
 import { addMention, addNote, attachNote, patchMention, patchNote, removeMention, removeNote } from "@/lib/records/record-panel";
 import { findNotes, NOTE_SEARCH_LIMIT } from "@/lib/data/shows/note-search";
 import { patchEntryPage } from "@/lib/shows/draft-entry-page";
@@ -801,5 +804,71 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     };
     expect(await rowsOf(byDraft.id)).toEqual(await rowsOf(byAgent.id));
     expect((await rowsOf(byDraft.id)).work.displayVersion?.name).toBe("Sung text");
+  });
+
+  /** A work whose standard version sings verse 1, the chorus, verse 2, the chorus and verse 3. */
+  async function lyricWork(title: string) {
+    const id = (await db.work.create({ data: { id: await entity("WORK"), title, workKindId: await songWorkKind() } })).id;
+    const book = (await db.version.create({ data: { id: await entity("VERSION"), workId: id, name: "Book text" } })).id;
+    await db.work.update({ where: { id }, data: { displayVersionId: book } });
+    const passage = async (label: string, role: "VERSE" | "CHORUS") => (await db.passage.create({ data: { id: await entity("PASSAGE"), workId: id, label, role } })).id;
+    const [v1, chorus, v2, v3] = [await passage("verse 1", "VERSE"), await passage("chorus", "CHORUS"), await passage("verse 2", "VERSE"), await passage("verse 3", "VERSE")];
+    for (const [i, passageId] of [v1, chorus, v2, chorus, v3].entries()) {
+      await db.versionPassage.create({ data: { id: await entity("VERSION_PASSAGE"), versionId: book, position: i + 1, passageId, wording: `line one of place ${i + 1}` } });
+    }
+    return { id, book, v1, chorus, v2, v3 };
+  }
+
+  it("relabelling: the lyric page's draft and the agent's relabel_passages propose the same labels and leave the same passages (HSA-370)", async () => {
+    const [byDraft, byAgent] = [await lyricWork("Test Song"), await lyricWork("Test Song Two")];
+    const adminRow = await addUser({ email: "admin@example.test", role: "ADMIN" });
+    const admin: CurrentUser = { id: adminRow.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
+
+    // The lyric page: verse 2 becomes a bridge. The draft proposes the labels that follow, in one change.
+    const data = (await getLyricsEditData(byDraft.id))!;
+    const base = draftOfLyrics(data);
+    const doc = patchPassage(base, `pas-${byDraft.v2}`, { role: "BRIDGE" });
+    const changes = lyricsChanges(base, doc, { evidenceKinds: data.evidenceKinds, referenceKinds: data.referenceKinds });
+    const proposed = draftRelabels(base, doc).map(({ from, to }) => ({ from, to }));
+    expect(changes.find((c) => c.key === LABELS_CHANGE_KEY)?.title).toBe("Labels: verse 2 becomes bridge; verse 3 becomes verse 2");
+    expect((await saveAdminChanges({ edits: lyricsEdits(changes), evidence }, async () => admin)).status).toBe("saved");
+
+    // The agent: the role change, then the relabel action, which builds the same renames.
+    await apply([{ op: "update", type: "Passage", id: byAgent.v2, rev: 1, fields: { role: "BRIDGE" } }]);
+    const edits = await buildActionEdits({ action: "relabel_passages", workId: byAgent.id });
+    const labelOf = new Map((await db.passage.findMany({ where: { workId: byAgent.id } })).map((p) => [p.id, p.label]));
+    expect(edits.map((e) => ({ from: labelOf.get(e.id as number), to: (e.fields as { label: string }).label }))).toEqual(proposed);
+    const preview = await previewChanges(agentId, { evidence, edits, counted: 1 });
+    expect((await applyChanges(agentId, preview.token as string)).ok).toBe(true);
+
+    const passagesOf = async (workId: number) => db.passage.findMany({ where: { workId }, orderBy: { id: "asc" }, select: { label: true, role: true } });
+    expect(await passagesOf(byDraft.id)).toEqual(await passagesOf(byAgent.id));
+    expect((await passagesOf(byDraft.id)).map((p) => p.label)).toEqual(["verse 1", "chorus", "bridge", "verse 2"]);
+    // Nothing left to rename: the action says so.
+    await expect(buildActionEdits({ action: "relabel_passages", workId: byAgent.id })).rejects.toMatchObject({ code: "invalid_input" });
+  });
+
+  it("a passage that a row uses: the lyric page's greyed-out delete and the agent's refusal say the same words (HSA-370)", async () => {
+    const work = await lyricWork("Test Song");
+    const bandId = (await db.band.create({ data: { id: await entity("BAND"), name: "Test Band" } })).id;
+    const setId = await addSet(await addShow({ slug: "1981-03-14", year: 1981, month: 3, day: 14, bandId }), await setTypeId());
+    const segmentId = await addSegment(setId, "m", { workId: work.id });
+    await db.portionEntry.create({ data: { id: await entity("PORTION_ENTRY"), segmentId, position: 1, passageId: work.v3 } });
+    await db.rendition.create({ data: { id: await entity("RENDITION"), segmentId, passageId: work.v3, description: "sings line one of verse three twice" } });
+
+    const data = (await getLyricsEditData(work.id))!;
+    const doc = draftOfLyrics(data);
+    const verse3 = doc.passages.find((p) => p.id === work.v3)!;
+    const head = passageDeleteRefusal(doc, verse3, data.passages);
+    const lines = rowsOfPassage(data.passages.find((p) => p.id === work.v3)).map((row) => row.line);
+    expect(head).toBe('Passage "verse 3" cannot be deleted. 1 row uses it:');
+    expect(lines).toEqual(["1981-03-14 · Test Band · Test Song"]);
+    // The agent's delete, and the same delete sent from the page, are refused in those words.
+    const words = `${head}\n${lines.join("\n")}\nTake it off those rows first`;
+    const edits = [{ op: "delete", type: "Passage", id: work.v3, rev: 1, withParts: true }];
+    await refuses(edits, words);
+    const adminRow = await addUser({ email: "admin@example.test", role: "ADMIN" });
+    const admin: CurrentUser = { id: adminRow.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
+    await expect(saveAdminChanges({ edits, evidence }, async () => admin)).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining(words) });
   });
 });

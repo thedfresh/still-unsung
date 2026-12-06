@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS, ROW_CLASS, ROW_CONTROL_CLASS } from "@/components/admin/ui/styles";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
 import type { PanelFacts } from "@/lib/records/record-panel";
@@ -72,12 +72,6 @@ export const SAVE = BUTTON_CLASS.save;
 export const FIELD = FIELD_CLASS;
 export const CHOICE = CHOICE_CLASS;
 export const CHOICE_INPUT = CHOICE_INPUT_CLASS;
-/**
- * A control on the one line of a setlist row (HSA-349): 28 px square, in place at all times.
- * At 1280 px and wider: muted at rest, at full strength while the row is hovered or holds the
- * focus. Under 1280 px (tablets, HSA-362): at full strength always, as a touch screen has no
- * hover. The row is the `group/row`.
- */
-export const ROW_CONTROL =
-  "inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-control border border-transparent px-1 text-small text-muted transition-colors hover:bg-surface group-hover/row:border-line group-hover/row:text-ink group-focus-within/row:border-line group-focus-within/row:text-ink focus-visible:border-ink focus-visible:text-ink max-xl:border-line max-xl:text-ink disabled:cursor-not-allowed disabled:opacity-60";
+/** A control on the one line of a setlist row (HSA-349): the shared `ROW_CONTROL_CLASS`. */
+export const ROW_CONTROL = ROW_CONTROL_CLASS;
 export { markClass, MarkWord } from "@/components/admin/drafts/marks";

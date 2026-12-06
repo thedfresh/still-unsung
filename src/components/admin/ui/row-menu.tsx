@@ -2,7 +2,10 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useCloseOutside } from "@/components/admin/ui/use-close-outside";
-import { BUTTON, ROW_CONTROL } from "./editor-context";
+import { BUTTON_CLASS, ROW_CONTROL_CLASS } from "./styles";
+
+const BUTTON = BUTTON_CLASS.secondary;
+const ROW_CONTROL = ROW_CONTROL_CLASS;
 
 export interface MenuItem {
   label: string;

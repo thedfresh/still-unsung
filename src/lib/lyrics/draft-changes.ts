@@ -7,11 +7,14 @@ import { changedFields, orNull } from "@/lib/records/edit-values";
 import { panelValues } from "@/lib/records/panel-edits";
 import { panelChanges } from "@/lib/records/record-panel";
 import { NEW_VERSION_FIELDS, versionName, type BasisDraft, type LyricsDoc, type VersionDraft, type VersionFields } from "./draft";
+import { passageChanges, placeChanges } from "./draft-place-changes";
+import { draftRelabels } from "./draft-places";
 
 /**
  * The changes of a lyric page's draft (HSA-369), in the order the edits must run: the new
- * versions, the changed ones, their "based on" entries, the version shown by default, the
- * deleted versions, then the notes, mentions and citations of each version's panel. Each change
+ * versions and passages, the changed ones, the proposed labels and the places (HSA-370), the
+ * "based on" entries, the version shown by default, the deleted versions and passages, then the
+ * notes, mentions and citations of each version's, place's and passage's panel. Each change
  * has the edits of the shared save in the shape of the MCP tools; a new version is a `create`
  * with a `ref` (its key), and what points at it uses that `ref`. Pure: no database, no React.
  */
@@ -206,8 +209,28 @@ export function lyricsChanges(base: LyricsDoc, work: LyricsDoc, labels: LyricsLa
   const bases = kept.flatMap((v) => basisChanges(base, work, v));
   const display = displayChange(base, work);
   const removals = work.versions.filter((v) => v.removed && baseOf.has(v.key)).map((v) => versionRemoval(base, baseOf.get(v.key)!));
-  const panels = kept.flatMap((v) => (v.id === null || !work.panels[v.key] ? [] : panelChanges(base.panels[v.key], work.panels[v.key], `version "${versionName(v)}"`, labels.referenceKinds)));
-  return [...versions.filter((c) => c.kind === "new"), ...versions.filter((c) => c.kind !== "new"), ...bases, ...(display ? [display] : []), ...removals, ...panels];
+  const relabels = draftRelabels(base, work);
+  const passages = passageChanges(base, work, relabels);
+  const places = placeChanges(base, work, relabels);
+  const panelOf = (key: string, where: string) => (work.panels[key] ? panelChanges(base.panels[key], work.panels[key], where, labels.referenceKinds) : []);
+  const panels = [
+    ...kept.flatMap((v) => (v.id === null ? [] : panelOf(v.key, `version "${versionName(v)}"`))),
+    ...kept.flatMap((v) => v.places.flatMap((place, i) => (place.id === null ? [] : panelOf(place.key, `place ${i + 1} of ${versionName(v)}`)))),
+    ...work.passages.flatMap((p) => (p.id === null || p.removed ? [] : panelOf(p.key, `passage "${p.label}"`))),
+  ];
+  return [
+    ...versions.filter((c) => c.kind === "new"),
+    ...passages.passages.filter((c) => c.kind === "new"),
+    ...versions.filter((c) => c.kind !== "new"),
+    ...passages.passages.filter((c) => c.kind !== "new"),
+    ...(passages.labels ? [passages.labels] : []),
+    ...places,
+    ...bases,
+    ...(display ? [display] : []),
+    ...removals,
+    ...passages.removals,
+    ...panels,
+  ];
 }
 
 /** The edits of the changes, in order. A change with a problem blocks the save: see `changeProblems`. */

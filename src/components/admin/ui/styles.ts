@@ -16,6 +16,15 @@ export const BUTTON_CLASS = {
 
 export type ButtonVariant = keyof typeof BUTTON_CLASS;
 
+/**
+ * A control on the one line of a setlist row (HSA-349) or of a lyric place (HSA-370): 28 px
+ * square, in place at all times. At 1280 px and wider: muted at rest, at full strength while the
+ * line is hovered or holds the focus. Under 1280 px (tablets, HSA-362): at full strength always,
+ * as a touch screen has no hover. The line is the `group/row`.
+ */
+export const ROW_CONTROL_CLASS =
+  "inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-control border border-transparent px-1 text-small text-muted transition-colors hover:bg-surface group-hover/row:border-line group-hover/row:text-ink group-focus-within/row:border-line group-focus-within/row:text-ink focus-visible:border-ink focus-visible:text-ink max-xl:border-line max-xl:text-ink disabled:cursor-not-allowed disabled:opacity-60";
+
 /** Text input, select and textarea. */
 export const INPUT_CLASS =
   "min-h-11 w-full min-w-0 rounded-control border-2 border-muted bg-paper px-3 py-2 text-base font-normal text-ink placeholder:text-muted focus-visible:border-gold-darker disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted aria-invalid:border-danger";

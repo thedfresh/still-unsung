@@ -5,7 +5,7 @@ import { newKey } from "@/lib/shows/draft";
 import { breakBefore, canBreakBefore, canStep, liveSets, moveToNewSet, nextSetTypeId, relocate, setOfRow, stepRow } from "@/lib/shows/draft-moves";
 import { addBlankRow, chooseTalk } from "@/lib/shows/draft-rows";
 import { ROW_CONTROL, useEditor } from "./editor-context";
-import { MoreMenu, type MenuItem } from "./row-menu";
+import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { useRowTools } from "./row-tools";
 
 /**

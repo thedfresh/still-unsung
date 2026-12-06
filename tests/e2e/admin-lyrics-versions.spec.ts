@@ -1,31 +1,18 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
-import { seedShowForReview } from "../support/show-review-seed";
+import { seedLyricWork, WCAG } from "../support/lyric-work-seed";
 
 // HSA-369: a work's lyric page. Invented data only: "Test Song" with a random suffix.
 
-const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-
-async function entity(kind: string): Promise<number> {
-  return (await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ($1::"EntityKind") RETURNING id`, [kind]))[0].id;
-}
-
 /** A work with two words versions: "Book text", the standard, and "Used text", which a row takes its words from. */
 async function seedWork() {
-  const seeded = await seedShowForReview();
-  const [work] = await query<{ id: number }>(`SELECT id FROM works WHERE title = $1`, [seeded.workTitle]);
-  const version = async (name: string) => {
-    const id = await entity("VERSION");
-    await query(`INSERT INTO versions (id, "workId", name, "updatedAt") VALUES ($1, $2, $3, now())`, [id, work.id, name]);
-    return id;
-  };
-  const book = await version("Book text");
-  const used = await version("Used text");
-  await query(`UPDATE works SET "displayVersionId" = $1 WHERE id = $2`, [book, work.id]);
-  const [row] = await query<{ id: number }>(`SELECT s.id FROM segments s JOIN sets t ON t.id = s."setId" WHERE t."showId" = $1 ORDER BY s."sortKey" LIMIT 1`, [seeded.showId]);
-  await query(`UPDATE segments SET "wordsVersionId" = $1 WHERE id = $2`, [used, row.id]);
-  return { workId: work.id, title: seeded.workTitle, book, used };
+  const work = await seedLyricWork();
+  const book = await work.addVersion("Book text");
+  const used = await work.addVersion("Used text");
+  await work.makeStandard(book);
+  await query(`UPDATE segments SET "wordsVersionId" = $1 WHERE id = $2`, [used, work.segmentId]);
+  return { workId: work.workId, title: work.title, book, used };
 }
 
 test.describe("the lyric page", () => {

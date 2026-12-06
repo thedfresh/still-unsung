@@ -25,6 +25,51 @@ const ROLE: Record<NonNullable<PublicPassage["role"]>, string> = {
   OTHER: "passage",
 };
 
+/** A role as a label starts: "verse", "chorus", "refrain", "bridge" (HSA-370, `proposeLabels`). */
+export const roleWords = (role: "VERSE" | "CHORUS" | "REFRAIN" | "BRIDGE"): string => ROLE[role];
+
+/** The choices of a passage's role on the lyric page: not set, then the five roles (HSA-370). */
+export const PASSAGE_ROLE_OPTIONS: ReadonlyArray<readonly ["" | NonNullable<PublicPassage["role"]>, string]> = [
+  ["", "not set"],
+  ["VERSE", "verse"],
+  ["CHORUS", "chorus"],
+  ["REFRAIN", "refrain"],
+  ["BRIDGE", "bridge"],
+  ["OTHER", "other"],
+];
+
+/**
+ * The labels that change, in words, for the review (HSA-370): a run of numbered labels of one role
+ * that all move by the same step reads as one, "verse 7 to verse 12 become verse 6 to verse 11";
+ * any other change reads "chorus becomes chorus 1". Runs are joined by "; ".
+ */
+export function relabelWords(relabels: ReadonlyArray<{ from: string; to: string }>): string {
+  const numbered = (label: string) => label.trim().match(/^(.*\S)\s+(\d+)$/);
+  const runs: Array<Array<{ from: string; to: string }>> = [];
+  for (const relabel of relabels) {
+    const run = runs.at(-1);
+    const last = run?.at(-1);
+    const [a, b, c, d] = [last && numbered(last.from), last && numbered(last.to), numbered(relabel.from), numbered(relabel.to)];
+    const follows = a && b && c && d && a[1] === c[1] && b[1] === d[1] && Number(c[2]) === Number(a[2]) + 1 && Number(d[2]) === Number(b[2]) + 1;
+    if (run && follows) run.push(relabel);
+    else runs.push([relabel]);
+  }
+  return runs
+    .map((run) => (run.length === 1 ? `${run[0].from} becomes ${run[0].to}` : `${run[0].from} to ${run.at(-1)!.from} become ${run[0].to} to ${run.at(-1)!.to}`))
+    .join("; ");
+}
+
+/**
+ * The start of the refusal to delete a passage that rows use (rule 32, HSA-367): the passage's name,
+ * then the count. The save's refusal and the lyric page's greyed-out delete both say it (HSA-370).
+ */
+export function passageInUseHead(name: string, rowCount: number): string {
+  return `${name} cannot be deleted. ${rowCount === 1 ? "1 row uses it" : `${rowCount} rows use it`}:`;
+}
+
+/** A passage named as the save names it in a refusal: `Passage "verse 1"`. */
+export const passageRecordName = (label: string): string => `Passage "${label}"`;
+
 /** The passage in words for a reader: its opening words, or its role and number. Never a code. */
 export function passageWords(passage: PublicPassage): string {
   if (passage.label === null) return "a passage that is not public";
@@ -72,8 +117,27 @@ export function wordsFromWords(wordsFrom: "BOOK" | "PERFORMANCES" | "" | null): 
  * reason and the save's refusal (rule 33) both say it (HSA-369).
  */
 export function versionInUseWords(uses: { rows: number; places: number; variants: number }): string | null {
-  const count = (n: number, one: string) => (n === 0 ? [] : [`${n} ${n === 1 ? one : `${one}s`}`]);
-  const parts = [...count(uses.rows, "row"), ...count(uses.places, "place"), ...count(uses.variants, "variant")];
+  return inUseWords([
+    [uses.rows, "row"],
+    [uses.places, "place"],
+    [uses.variants, "variant"],
+  ]);
+}
+
+/**
+ * Why the lyric page cannot delete a passage that no row uses (HSA-370): the places of the draft,
+ * the variants and the credits that hold it; null when nothing does. Rows are rule 32's: `passageInUseHead`.
+ */
+export function passageInUseWords(uses: { places: number; variants: number; credits: number }): string | null {
+  return inUseWords([
+    [uses.places, "place"],
+    [uses.variants, "variant"],
+    [uses.credits, "credit"],
+  ]);
+}
+
+function inUseWords(counts: Array<[number, string]>): string | null {
+  const parts = counts.flatMap(([n, one]) => (n === 0 ? [] : [`${n} ${n === 1 ? one : `${one}s`}`]));
   if (parts.length === 0) return null;
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
   return `It cannot be deleted while it is used by ${list}.`;

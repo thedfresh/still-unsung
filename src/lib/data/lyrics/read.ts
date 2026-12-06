@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { rowFactsOf } from "@/lib/data/labels/row-line";
+import { rowFactsOf, rowLine } from "@/lib/data/labels/row-line";
 import { agentRow, lyricUses, passageUses, type AgentRow, type LyricUse, type LyricUseType } from "@/lib/data/lyrics/uses";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { usedAtWords } from "@/lib/data/wording";
@@ -36,7 +36,7 @@ const VERSION_INCLUDE = {
   changedBy: PERSON,
   entity: { select: { ...PANEL_ENTITY_SELECT, citations: { select: { aspect: true } } } },
   basedOn: { orderBy: { id: "asc" }, select: { id: true, rev: true, basedOnId: true, basedOn: { select: { name: true, displayName: true } } } },
-  passages: { orderBy: { position: "asc" }, select: { id: true, rev: true, position: true, passageId: true, passage: { select: { label: true } }, wording: true, startsStanza: true } },
+  passages: { orderBy: { position: "asc" }, select: { id: true, rev: true, position: true, passageId: true, passage: { select: { label: true } }, wording: true, startsStanza: true, entity: { select: PANEL_ENTITY_SELECT } } },
   variants: {
     orderBy: { id: "asc" },
     include: {
@@ -58,6 +58,7 @@ const PASSAGE_SELECT = {
   motifKey: true,
   description: true,
   searchWords: true,
+  entity: { select: PANEL_ENTITY_SELECT },
   _count: { select: { inVersions: true, inVariants: true, renditions: true, vocalScopes: true, credits: true } },
 } as const;
 
@@ -98,9 +99,9 @@ export async function getLyricsData(workId: number, db: PrismaClient = getPrisma
     include: { passage: { select: { label: true } }, firstKnownFrom: PERSON, firstKnownFromBand: BAND, origin: PERSON },
   });
   const ticks = work.versions.flatMap((version) => version.variants.flatMap((variant) => variant.segments));
-  // Every row the read names, in one pass, in show order: the rows that tick a variant and the rows of the renditions.
-  const facts = await rowFactsOf(db, [...ticks.map((tick) => tick.segmentId), ...renditions.map((rendition) => rendition.segmentId)]);
-  const rows = new Map(facts.map((row, index) => [row.segmentId, { row: agentRow(row), index }] as const));
+  // Every row the read names, in one pass, in show order: the rows that tick a variant, the rows of the renditions and the rows that use a passage.
+  const facts = await rowFactsOf(db, [...ticks.map((tick) => tick.segmentId), ...renditions.map((rendition) => rendition.segmentId), ...uses.map((use) => use.segmentId)]);
+  const rows = new Map(facts.map((row, index) => [row.segmentId, { row: agentRow(row), songLine: rowLine(row, "song"), index }] as const));
   const inShowOrder = (a: { segmentId: number }, b: { segmentId: number }) => (rows.get(a.segmentId)?.index ?? 0) - (rows.get(b.segmentId)?.index ?? 0);
 
   const rowsOfPassage = new Map<number, Set<number>>();
@@ -120,7 +121,7 @@ export async function getLyricsData(workId: number, db: PrismaClient = getPrisma
       ...panelFieldsOf(entity),
       citationCounts: countByAspect(entity.citations),
       basedOn: basedOn.map((basis) => ({ id: basis.id, rev: basis.rev, basedOnId: basis.basedOnId, basedOnName: basis.basedOn.displayName || basis.basedOn.name })),
-      places: passages.map(({ passage, ...place }) => ({ ...place, passage: passage.label })),
+      places: passages.map(({ passage, entity: placeEntity, ...place }) => ({ ...place, passage: passage.label, ...panelFieldsOf(placeEntity) })),
       variants: variants.map(({ segments, passages: changes, ...variant }) => {
         const usedAt = usedAtOf(segments);
         return {
@@ -131,8 +132,17 @@ export async function getLyricsData(workId: number, db: PrismaClient = getPrisma
         };
       }),
     })),
-    passages: work.passages.map(({ _count, ...passage }) => ({
+    passages: work.passages.map(({ _count, entity, ...passage }) => ({
       ...passage,
+      ...panelFieldsOf(entity),
+      // The rows that use it (HSA-370), in show order, each with the record that links it and its line by song (rule 32's words).
+      rows: uses
+        .filter((use) => use.passageId === passage.id)
+        .sort(inShowOrder)
+        .flatMap((use) => {
+          const found = rows.get(use.segmentId);
+          return found ? [{ ...found.row, through: use.link.type, songLine: found.songLine }] : [];
+        }),
       used: {
         places: _count.inVersions,
         variants: _count.inVariants,
