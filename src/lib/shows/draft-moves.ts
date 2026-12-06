@@ -2,6 +2,7 @@ import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { newKey, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
 import { titleText } from "./setlist-row";
 import { liveRows, segmentSpots } from "./draft-ops";
+import { setSegue } from "./draft-rows";
 import type { Placement } from "./edit-edits";
 import type { EditAttached, EditChoice } from "./edit-types";
 import { planMove, type Destination as PlanDestination, type SegmentRow } from "@/lib/compound/moves";
@@ -189,17 +190,6 @@ export function ticksTogether(doc: DraftDoc, keys: Iterable<string>): boolean {
   return heads.every((h, i) => rows[first + i]?.key === h.segment.key);
 }
 
-/** Set "runs into the next" on some live rows of the draft. */
-function withJoins(doc: DraftDoc, keys: ReadonlySet<string>, on: boolean): DraftDoc {
-  let changed = false;
-  const sets = doc.sets.map((set) => {
-    if (!set.segments.some((s) => keys.has(s.key) && live(s) && s.values.joinsNext !== on)) return set;
-    changed = true;
-    return { ...set, segments: set.segments.map((s) => (keys.has(s.key) && live(s) && s.values.joinsNext !== on ? { ...s, values: { ...s.values, joinsNext: on } } : s)) };
-  });
-  return changed ? { ...doc, sets } : doc;
-}
-
 /**
  * Join the ticked rows into a run: each ticked row except the last runs into the next. The last
  * keeps its own value. A set is a flat list (item 148): a run is only these marks on the rows.
@@ -208,11 +198,11 @@ function withJoins(doc: DraftDoc, keys: ReadonlySet<string>, on: boolean): Draft
 export function joinRun(doc: DraftDoc, keys: Iterable<string>): DraftDoc {
   const heads = headsOf(doc, keys);
   if (heads.length < 2 || !ticksTogether(doc, heads.map((h) => h.segment.key))) return doc;
-  return withJoins(doc, new Set(heads.slice(0, -1).map((h) => h.segment.key)), true);
+  return heads.slice(0, -1).reduce((now, h) => setSegue(now, h.set.key, h.segment.key, true), doc);
 }
 
 /** Split a run: no ticked row runs into the next any more. */
-export const splitRun = (doc: DraftDoc, keys: Iterable<string>): DraftDoc => withJoins(doc, new Set(headsOf(doc, keys).map((h) => h.segment.key)), false);
+export const splitRun = (doc: DraftDoc, keys: Iterable<string>): DraftDoc => headsOf(doc, keys).reduce((now, h) => setSegue(now, h.set.key, h.segment.key, false), doc);
 
 /**
  * Move the ticked rows together: the others go right under the first ticked row, in their order,
