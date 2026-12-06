@@ -29,6 +29,9 @@ const LIST_MATCH_LIMIT = 5000;
 
 const match = (q: string) => ({ contains: q, mode: "insensitive" }) as const;
 
+/** The line under a row's name: its known parts, joined. */
+const detailOf = (parts: Array<string | null>, separator: string): string => parts.filter(Boolean).join(separator);
+
 const LOADERS: Record<EntityKind, Loader> = {
   works: async (db, q) => {
     const rows = await db.work.findMany({
@@ -39,7 +42,7 @@ const LOADERS: Record<EntityKind, Loader> = {
     return rows.map((row) => ({
       id: row.id,
       name: row.title,
-      detail: [row.workKind.name, row.titleStatus === "WORKING_TITLE" ? "working title" : null].filter(Boolean).join(", "),
+      detail: detailOf([row.workKind.name, row.titleStatus === "WORKING_TITLE" ? "working title" : null], ", "),
       updatedAt: row.updatedAt,
     }));
   },
@@ -56,6 +59,15 @@ const LOADERS: Record<EntityKind, Loader> = {
       select: { id: true, name: true, displayName: true, updatedAt: true },
     });
     return rows.map((row) => ({ id: row.id, name: row.name, detail: row.displayName, updatedAt: row.updatedAt }));
+  },
+  sources: async (db, q) => {
+    // The title and other names find a source (the one name search), and so does its short key.
+    const sources = await db.source.findMany({
+      where: q ? { OR: [{ id: { in: await idsByName(db, "source", q, LIST_MATCH_LIMIT) } }, { key: match(q) }] } : {},
+      select: { id: true, title: true, key: true, zoteroKey: true, sourceKind: { select: { name: true } }, updatedAt: true },
+    });
+    const noZotero = (key: string | null) => (key === null ? "no Zotero record" : null);
+    return sources.map(({ id, title, key, zoteroKey, sourceKind, updatedAt }) => ({ id, name: title, detail: detailOf([`Key: ${key}`, sourceKind?.name ?? null, noZotero(zoteroKey)], " · "), updatedAt }));
   },
   places: async (db, q, type) => {
     // All places in one query (a few hundred rows): each row shows its full path (venue, city,
@@ -118,7 +130,7 @@ export async function listEntities(kind: EntityKind, q: string, sort: EntitySort
   return { ...cut, pageCount: pages };
 }
 
-const DELEGATE = { works: "work", people: "person", bands: "band", places: "place" } as const;
+const DELEGATE = { works: "work", people: "person", bands: "band", places: "place", sources: "source" } as const;
 
 /** The choices of the places list's kind filter: venues first, then the other kinds, all, none. */
 export async function placeTypeOptions(db: PrismaClient = getPrisma()): Promise<Array<{ value: string; label: string }>> {

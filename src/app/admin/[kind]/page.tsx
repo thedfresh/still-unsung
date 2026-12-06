@@ -2,7 +2,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
 import { listHref, Pager } from "@/components/admin/list-controls";
+import { NewRecordForm } from "@/components/admin/new-record-form";
 import { SearchForm } from "@/components/admin/search-form";
+import { recentEvidence } from "@/lib/data/changes/admin-save";
 import { TextLink } from "@/components/admin/ui/components";
 import { ROW_CLASS } from "@/components/admin/ui/styles";
 import { listEntities, placeTypeOptions } from "@/lib/data/entity-lists";
@@ -14,7 +16,7 @@ const SORT_OPTIONS = SORTS.map((value) => ({ value, label: SORT_LABEL[value] }))
 
 async function EntityListPage({ params, searchParams }: PageProps<"/admin/[kind]">) {
   // Sign-in first: nothing is read before this call.
-  await requireAdminPage();
+  const user = await requireAdminPage();
   const kind = entityKindOf((await params).kind);
   if (!kind) notFound();
   const config = ENTITY_CONFIGS[kind];
@@ -26,10 +28,12 @@ async function EntityListPage({ params, searchParams }: PageProps<"/admin/[kind]
   // Venues by default; if the kind list has no "venue" (an unseeded database), all places.
   const fallback = known(DEFAULT_PLACE_TYPE) ? DEFAULT_PLACE_TYPE : "all";
   const type = typeOptions ? (known(query.type) ? query.type : fallback) : "";
-  const list = await listEntities(kind, query.q, query.sort, query.page, type);
+  const [list, recent] = await Promise.all([listEntities(kind, query.q, query.sort, query.page, type), recentEvidence(user.id)]);
   const typeLabel = typeOptions?.find((o) => o.value === type)?.label.toLowerCase();
   return (
     <AdminShell title={config.plural}>
+      {/* A record made before any show uses it (HSA-401). */}
+      <NewRecordForm kind={config.newKind} word={config.newWord} editorPath={path} recent={recent} />
       <SearchForm
         action={path}
         label={config.searchLabel}

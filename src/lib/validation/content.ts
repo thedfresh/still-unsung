@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SOURCE_TEXT_MAX, SOURCE_TEXT_TOO_LONG } from "@/lib/validation/source-text";
 import { AGENT_FORBIDDEN_FIELDS, isUpdatable, MODEL, modelInfo, SYSTEM_FIELDS, writeRefusal } from "@/lib/content-access";
-import { followsSlugRule } from "@/lib/data/addresses/slugs";
+import { followsSlugRule, keyMadeBySave } from "@/lib/data/addresses/slugs";
 import type { FieldInfo } from "@/lib/content-model-types";
 import { isMergeable } from "@/lib/compound/kinds";
 import { isTrimmedText } from "@/lib/records/stored-text";
@@ -102,10 +102,9 @@ function fieldSchema(type: string, name: string, info: FieldInfo, forCreate: boo
   if (info.fk) schema = z.union([schema, refSchema]);
   const nullable = !info.required;
   if (nullable) schema = schema.nullable();
-  // On create, a field with a default or no requirement may be left out. A new person's key may be
-  // left out too: the save makes it from the name (item 152).
-  const keyMadeBySave = type === "Person" && name === "key";
-  return forCreate && (info.hasDefault || nullable || keyMadeBySave) ? schema.optional() : schema;
+  // On create, a field with a default or no requirement may be left out. A new person's or
+  // source's key may be left out too: the save makes it from the name or title (item 152, HSA-401).
+  return forCreate && (info.hasDefault || nullable || keyMadeBySave(type, name)) ? schema.optional() : schema;
 }
 
 /** The fields an agent may send for a type, with the rules for each. */

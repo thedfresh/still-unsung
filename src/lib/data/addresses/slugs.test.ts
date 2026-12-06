@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseSlug, followsSlugRule, keyFor, slugFor, type ShowSlugFacts, type ShowTie } from "./slugs";
+import { baseSlug, followsSlugRule, keyFor, keyMadeBySave, slugFor, type ShowSlugFacts, type ShowTie } from "./slugs";
 
 const show = (facts: Partial<ShowSlugFacts>): ShowSlugFacts => ({
   kind: "Show",
@@ -85,6 +85,11 @@ describe("the key of a new person (item 152)", () => {
   it("adds the first free number to a taken key", async () => {
     expect(await keyFor("Gus Smith", taken("gus-smith"))).toBe("gus-smith-2");
     expect(await keyFor("Gus Smith", taken("gus-smith", "gus-smith-2"))).toBe("gus-smith-3");
+  });
+
+  it("is made by the save for a person and a source only, so their create may leave the key out (HSA-401)", () => {
+    expect([keyMadeBySave("Person", "key"), keyMadeBySave("Source", "key")]).toEqual([true, true]);
+    expect([keyMadeBySave("Band", "key"), keyMadeBySave("Source", "title"), keyMadeBySave("toString", "key")]).toEqual([false, false, false]);
   });
 });
 

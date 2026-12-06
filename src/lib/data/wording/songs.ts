@@ -191,11 +191,24 @@ function aHeard(word: string): string {
   return `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
 }
 
+/** True for the usual work kind, a song, compared without regard to case. */
+export function isUsualWorkKind(kindName: string): boolean {
+  return kindName.trim().toLowerCase() === "song";
+}
+
+/**
+ * The kind a new work takes: the usual one, else the first of the list (in list order). The show
+ * editor's new work in a row and the admin's "New song" both take it (HSA-401).
+ */
+export function usualWorkKindId(kinds: ReadonlyArray<{ id: number; name: string }>): number | null {
+  return (kinds.find((kind) => isUsualWorkKind(kind.name)) ?? kinds[0])?.id ?? null;
+}
+
 /**
  * The "Kind" fact of a work page (HSA-391): left out for a plain song, where "Kind: song" says
  * nothing; kept for a poem, a suite, an instrumental and any other kind, and for a working title.
  */
 export function songKindFacts(kind: string, workingTitle: boolean): [string, string][] {
-  if (kind.trim().toLowerCase() === "song" && !workingTitle) return [];
+  if (isUsualWorkKind(kind) && !workingTitle) return [];
   return [["Kind", kind + (workingTitle ? " (a working title)" : "")]];
 }

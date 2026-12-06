@@ -30,6 +30,7 @@ test.describe("admin look", () => {
       "/admin/people",
       "/admin/bands",
       "/admin/places",
+      "/admin/sources",
       "/admin/changes",
       "/admin/changes/pending",
       "/admin/users",
