@@ -1,5 +1,5 @@
 import { diffLines, pageRows, word, wordsLine, type Change, type Edit } from "@/lib/changes/draft-change";
-import { PASSAGE_CHANGE_OPTIONS } from "@/lib/data/wording/passages";
+import { PASSAGE_CHANGE_OPTIONS, SWAP_REFUSAL } from "@/lib/data/wording/passages";
 import { changedFields, orNull } from "@/lib/records/edit-values";
 import { panelValues } from "@/lib/records/panel-edits";
 import { valueOf, versionName, type LyricsDoc, type PassageChange, type VariantDraft, type VariantFields, type VariantPassageDraft } from "./draft";
@@ -101,7 +101,41 @@ function lineRows(doc: LyricsDoc, line: VariantPassageDraft, relabels: ReadonlyA
   ];
 }
 
-/** The changes of one variant's passage lines: removed ones first, so a passage taken off and named again never meets itself. */
+/** A stored line whose passage changes, with the update that does it and the change that shows it. */
+interface Move {
+  line: VariantPassageDraft;
+  /** The key of the passage the line names now, and the one it will name. */
+  from: string;
+  to: string;
+  change: Change;
+}
+
+/**
+ * Put the moved lines in an order that never meets `@@unique([variantId, passageId])` (HSA-374): a
+ * line moves when the passage it takes is free, so a chain of moves saves as updates in place and
+ * every line keeps its citations, mentions, notes and page text. Lines that wait for each other (a
+ * swap, or a longer ring) would need a record changed twice in one save, which the save refuses;
+ * they get a problem that says to save the move in steps, and a line is never deleted and made again.
+ */
+function moveInOrder(moves: Move[], held: Map<string, string>): Change[] {
+  const pending = [...moves];
+  const out: Change[] = [];
+  while (pending.length > 0) {
+    const at = pending.findIndex((move) => !held.has(move.to));
+    if (at < 0) return [...out, ...pending.map((move) => ({ ...move.change, error: SWAP_REFUSAL }))];
+    const [move] = pending.splice(at, 1);
+    if (held.get(move.from) === move.line.key) held.delete(move.from);
+    held.set(move.to, move.line.key);
+    out.push(move.change);
+  }
+  return out;
+}
+
+/**
+ * The changes of one variant's passage lines, in the order their edits run: removed lines first,
+ * so a passage taken off and named again never meets itself; then the lines changed in place (those
+ * that take another passage in an order that is safe, `moveInOrder`); then the new lines.
+ */
 function lineChanges(base: LyricsDoc, work: LyricsDoc, v: VariantDraft, relabels: ReadonlyArray<Relabel<string>>): Change[] {
   const baseLines = base.variants.find((other) => other.key === v.key)?.passages ?? [];
   const baseOf = new Map(baseLines.map((line) => [line.key, line]));
@@ -119,7 +153,9 @@ function lineChanges(base: LyricsDoc, work: LyricsDoc, v: VariantDraft, relabels
       needs: [],
     });
   }
-  const out: Change[] = [];
+  const updated: Change[] = [];
+  const moves: Move[] = [];
+  const created: Change[] = [];
   v.passages.forEach((line, i) => {
     const passage = work.passages.find((p) => p.key === line.passageKey);
     const twice = line.passageKey !== null && v.passages.findIndex((other) => other.passageKey === line.passageKey) < i;
@@ -130,7 +166,7 @@ function lineChanges(base: LyricsDoc, work: LyricsDoc, v: VariantDraft, relabels
     const needs = [v, ...(passage ? [passage] : [])].filter((r) => r.id === null).map((r) => r.key);
     if (line.id === null) {
       const lines = diffLines(lineRows(work, line, relabels).map(([field, after]) => [field, null, after]));
-      out.push({ key: line.key, kind: "new", title, lines, edits: [{ op: "create", type: "VariantPassage", fields: { variantId: valueOf(v), ...columns } }], needs, ...error });
+      created.push({ key: line.key, kind: "new", title, lines, edits: [{ op: "create", type: "VariantPassage", fields: { variantId: valueOf(v), ...columns } }], needs, ...error });
       return;
     }
     const old = baseOf.get(line.key);
@@ -139,10 +175,15 @@ function lineChanges(base: LyricsDoc, work: LyricsDoc, v: VariantDraft, relabels
     if (Object.keys(fields).length === 0 && !("error" in error)) return;
     const was = lineRows(base, old, []);
     const now = lineRows(work, line, relabels);
+    const lines = diffLines(was.map(([field, before], j) => [field, before, now[j][1]]));
     const edits: Edit[] = Object.keys(fields).length === 0 ? [] : [{ op: "update", type: "VariantPassage", id: line.id, rev: old.rev, fields }];
-    out.push({ key: line.key, kind: "changed", title, lines: diffLines(was.map(([field, before], j) => [field, before, now[j][1]])), edits, needs, ...error });
+    const change: Change = { key: line.key, kind: "changed", title, lines, edits, needs, ...error };
+    if (edits.length > 0 && old.passageKey !== null && line.passageKey !== null && line.passageKey !== old.passageKey) moves.push({ line, from: old.passageKey, to: line.passageKey, change });
+    else updated.push(change);
   });
-  return [...removed, ...out];
+  // Which passages the lines hold, now: the lines that stay, by their stored passage.
+  const held = new Map(baseLines.filter((line) => kept.has(line.key) && line.passageKey !== null).map((line) => [line.passageKey!, line.key]));
+  return [...removed, ...updated, ...moveInOrder(moves, held), ...created];
 }
 
 /** The delete of a stored variant, with its passage lines, notes and citations. */

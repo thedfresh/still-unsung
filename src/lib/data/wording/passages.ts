@@ -205,6 +205,15 @@ export function variantMoveLockWords(rowCount: number): string | null {
   return `It can move to another words version only while no row uses it. ${rowsWords(rowCount)} ${rowCount === 1 ? "uses" : "use"} it.`;
 }
 
+/**
+ * Save rule 29's refusal (HSA-367, HSA-374): a variant that rows tick keeps its version. The rows
+ * follow, one per line, then what to do. One count of rows with `variantMoveLockWords`.
+ */
+export function variantMoveRefusal(variantId: number, rowLines: readonly string[]): string {
+  const count = rowLines.length;
+  return `Variant ${variantId} cannot move to another version: ${rowsWords(count)} ${count === 1 ? "ticks" : "tick"} it.\n${rowLines.join("\n")}\nUntick it on those rows first.`;
+}
+
 /** A variant named as the save names it in a refusal: `Variant "Test change"`. */
 export const variantRecordName = (name: string): string => `Variant "${name}"`;
 
@@ -245,3 +254,7 @@ export const NEW_PASSAGE_NEEDS_WORK = "Pick the row's work first: a new passage 
 
 /** The review's error for a rendition with no description (HSA-372). */
 export const RENDITION_NEEDS_DESCRIPTION = "A rendition needs a description: say in a few words what changed.";
+
+/** Why variant lines that take each other's passages cannot save in one step (HSA-374): the save changes a record once. */
+export const SWAP_REFUSAL =
+  "These lines take each other's passages. A variant names a passage once, and the save changes a line once. Move one line to a passage the variant does not name and save; then move the other line, and the first one again.";

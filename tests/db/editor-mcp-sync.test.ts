@@ -22,6 +22,7 @@ import { draftRelabels, passageDeleteRefusal, patchPassage, rowsOfPassage } from
 import { declareVariant, patchVariant, removeVariant, variantDeleteRefusal } from "@/lib/lyrics/draft-variants";
 import { draftVariantsOf, joinedChanges, withLyricsPart } from "@/lib/drafts/joined";
 import { buildActionEdits } from "@/lib/data/compound/actions";
+import { convertRendition } from "@/lib/data/lyrics/rendition-variant";
 import { addExternalId, addMention, addNote, attachNote, patchExternalId, patchMention, patchNote, removeExternalId, removeMention, removeNote } from "@/lib/records/record-panel";
 import { addRecording, patchRecording, removeRecording } from "@/lib/shows/draft-recordings";
 import { findNotes, NOTE_SEARCH_LIMIT } from "@/lib/data/shows/note-search";
@@ -1176,5 +1177,60 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     const fresh = draftOfData(again);
     expect(joinedChanges(fresh, buildChanges(fresh, fresh, again.setTypes), again.referenceKinds)).toEqual([]);
     expect((await getLyricsEditData(work.id))!.variants.map((v) => v.usedAt.length)).toEqual([1, 1]);
+  });
+
+  it("a rendition made a variant: the lyric page's form and the agent's rendition_to_variant build the same edits and leave the same records (HSA-374)", async () => {
+    const [byPage, byAgent] = [await lyricWork("Test Song"), await lyricWork("Test Song Two")];
+    const bandId = (await db.band.create({ data: { id: await entity("BAND"), name: "Test Band" } })).id;
+    const adminRow = await addUser({ email: "admin@example.test", role: "ADMIN" });
+    const admin: CurrentUser = { id: adminRow.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
+    const taper = (await db.person.create({ data: { id: await entity("PERSON"), key: "invented-taper", name: "Invented Taper" } })).id;
+    /** A row of the work on the book text with a rendition of verse 2 that cites its first known from. */
+    const rendition = async (work: Awaited<ReturnType<typeof lyricWork>>, day: number) => {
+      const setId = await addSet(await addShow({ slug: `1981-03-${day}`, year: 1981, month: 3, day, bandId }), await setTypeId());
+      const segmentId = await addSegment(setId, "m", { workId: work.id });
+      await db.segment.update({ where: { id: segmentId }, data: { wordsVersionId: work.book } });
+      const id = (await db.rendition.create({ data: { id: await entity("RENDITION"), segmentId, passageId: work.v2, change: "CHANGED", description: "sings verse 2 another way", wording: "line one of verse two, changed" } })).id;
+      const citationId = (await db.citation.create({ data: { entityId: id, aspect: "RENDITION_FIRST_KNOWN_FROM", contributorId: taper, place: "set 1, row 1" } })).id;
+      return { id, segmentId, citationId };
+    };
+    const [page, agent] = [await rendition(byPage, 14), await rendition(byAgent, 15)];
+    const input = { name: "Test change" };
+
+    // The same builder on both routes: the edits differ only by the records' IDs.
+    const shape = (edits: Edit[], ids: Record<number, string>) => JSON.parse(JSON.stringify(edits, (key, value: unknown) => (key !== "rev" && typeof value === "number" && ids[value] ? ids[value] : value)));
+    const pageEdits = await buildActionEdits({ action: "rendition_to_variant", renditionId: page.id, ...input });
+    const agentEdits = await buildActionEdits({ action: "rendition_to_variant", renditionId: agent.id, ...input });
+    expect(shape(pageEdits, { [page.id]: "rendition", [page.segmentId]: "row", [page.citationId]: "citation", [byPage.book]: "book", [byPage.v2]: "verse 2" })).toEqual(
+      shape(agentEdits, { [agent.id]: "rendition", [agent.segmentId]: "row", [agent.citationId]: "citation", [byAgent.book]: "book", [byAgent.v2]: "verse 2" }),
+    );
+
+    // The page's Server Action saves through the admin's path; the agent previews and applies.
+    expect((await convertRendition({ renditionId: page.id, ...input, evidence }, async () => admin)).status).toBe("saved");
+    const preview = await previewChanges(agentId, { evidence, edits: agentEdits, counted: 1 });
+    expect((await applyChanges(agentId, preview.token as string)).ok).toBe(true);
+
+    const stateOf = async (work: Awaited<ReturnType<typeof lyricWork>>) => {
+      const data = (await getLyricsEditData(work.id))!;
+      return {
+        renditions: data.renditions.length,
+        variants: data.variants.map((v) => ({ name: v.name, description: v.description, usedAt: v.usedAt.length, passages: v.passages.map((p) => ({ change: p.change, wording: p.wording })) })),
+      };
+    };
+    expect(await stateOf(byPage)).toEqual(await stateOf(byAgent));
+    expect(await stateOf(byPage)).toEqual({ renditions: 0, variants: [{ name: "Test change", description: "sings verse 2 another way", usedAt: 1, passages: [{ change: "CHANGED", wording: "line one of verse two, changed" }] }] });
+    // A refusal reads the same on both routes: the page shows the builder's words.
+    expect(await convertRendition({ renditionId: page.id, ...input, evidence }, async () => admin)).toEqual({ status: "blocked", messages: [`Rendition ${page.id} does not exist.`] });
+    await expect(buildActionEdits({ action: "rendition_to_variant", renditionId: agent.id, ...input })).rejects.toMatchObject({ message: `Rendition ${agent.id} does not exist.` });
+
+    // An existing variant must change the rendition's passage, on both routes, in the same words.
+    const lacking = async (work: Awaited<ReturnType<typeof lyricWork>>, segmentId: number) => ({
+      renditionId: (await db.rendition.create({ data: { id: await entity("RENDITION"), segmentId, passageId: work.v2, change: "CHANGED" } })).id,
+      existingVariantId: (await db.variant.create({ data: { id: await entity("VARIANT"), versionId: work.book, name: "Other change" } })).id,
+    });
+    const [onPage, onAgent] = [await lacking(byPage, page.segmentId), await lacking(byAgent, agent.segmentId)];
+    const words = 'Variant "Other change" does not change the passage of the rendition. Choose a variant that does, or make a new variant.';
+    expect(await convertRendition({ ...onPage, evidence }, async () => admin)).toEqual({ status: "blocked", messages: [words] });
+    await expect(buildActionEdits({ action: "rendition_to_variant", ...onAgent })).rejects.toMatchObject({ code: "invalid_input", message: words });
   });
 });

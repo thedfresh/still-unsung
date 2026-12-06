@@ -1,34 +1,16 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { seedLists } from "../../prisma/seed/index.ts";
-import { applyChanges } from "@/lib/data/changes/apply";
-import { previewChanges } from "@/lib/data/changes/preview";
-import { previewUndo } from "@/lib/data/changes/undo";
+import { describe, expect, it } from "vitest";
 import { buildActionEdits, type CompoundAction } from "@/lib/data/compound/actions";
-import { getPrisma } from "@/lib/db";
 import { createContentMcpServer } from "@/lib/mcp/server";
-import type { CurrentUser } from "@/lib/roles";
-import { resetDatabase } from "../support/reset-database";
-import { seedAgentSource } from "../support/seed-basics";
+import { agentApplies as applies, agentUndoes as undoes, freshAgentDatabase } from "../support/agent-actions";
 import { addSegment, addSet, addShow, entity, songWorkKind } from "../support/show-builder";
 
 // HSA-375: promote variants into a new version, through the agent's `preview_action`
 // (`promote_variants`): one changeset, one undo. Invented data only: "Test Song".
 
-const db = getPrisma();
-let agent: CurrentUser;
+const { db, agent: currentAgent } = freshAgentDatabase();
 const own = { ownKnowledge: true };
-
-beforeEach(async () => {
-  await resetDatabase(db);
-  await seedLists(db);
-  const { agentId } = await seedAgentSource(db);
-  agent = { id: agentId, email: "agent@example.test", name: null, role: "AGENT", via: "token" };
-});
-afterAll(async () => {
-  await db.$disconnect();
-});
 
 const setTypeId = async () => (await db.setType.findUniqueOrThrow({ where: { name: "Set" } })).id;
 
@@ -93,21 +75,8 @@ async function snapshot() {
   };
 }
 
-/** Preview one action as the agent, and apply it. Returns the changeset. */
-async function agentApplies(action: CompoundAction): Promise<number> {
-  const preview = await previewChanges(agent, { evidence: own, edits: await buildActionEdits(action), counted: 1 });
-  expect(preview.warnings).toEqual([]);
-  const result = await applyChanges(agent, preview.token!);
-  if (!result.ok) throw new Error(`not applied: ${JSON.stringify(result)}`);
-  return result.changesetId;
-}
-
-async function agentUndoes(changesetId: number): Promise<void> {
-  const preview = await previewUndo(agent, changesetId);
-  expect(preview.warnings).toEqual([]);
-  const result = await applyChanges(agent, preview.token!);
-  if (!result.ok) throw new Error(`not undone: ${JSON.stringify(result)}`);
-}
+const agentApplies = (action: CompoundAction) => applies(currentAgent(), action);
+const agentUndoes = (changesetId: number) => undoes(currentAgent(), changesetId);
 
 const newVersionOf = async (song: Song, name: string) => db.version.findFirstOrThrow({ where: { workId: song.workId, name }, include: { passages: { orderBy: { position: "asc" } }, basedOn: true } });
 
@@ -211,7 +180,7 @@ describe("promote_variants", () => {
     const song = await testSong();
     const [full] = await rows(song, 14, 1, [song.first, song.second]);
     const [missing] = await rows(song, 15, 1, [song.first]);
-    const server = createContentMcpServer(agent);
+    const server = createContentMcpServer(currentAgent());
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "test", version: "0" });
     await Promise.all([server.connect(serverSide), client.connect(clientSide)]);

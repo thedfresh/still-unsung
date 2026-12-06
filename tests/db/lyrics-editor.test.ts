@@ -450,6 +450,36 @@ describe("the lyric page's variants (HSA-371)", () => {
     expect((await read()).variants[0].passages).toHaveLength(2);
   });
 
+  it("two lines that take each other's passages save in steps as updates in place: each line keeps its citation and note (HSA-374)", async () => {
+    const { book, passageOf } = await songWithVersions();
+    await saveLyrics(declared(`ver-${book.id}`, passageOf));
+    const variant = (await read()).variants[0];
+    const [one, two] = variant.passages;
+    const note = await db.note.create({ data: { body: "Checked against a tape." } });
+    await db.noteAttachment.create({ data: { noteId: note.id, entityId: one.id } });
+    await db.citation.create({ data: { entityId: one.id, contributorId: personId } });
+    const [lineOne, lineTwo] = [`vpas-${one.id}`, `vpas-${two.id}`];
+    const move = (key: string, passageId: number) => (doc: LyricsDoc) => patchVariantPassage(doc, `var-${variant.id}`, key, { passageKey: passageKey(passageId) });
+
+    // In one save, the swap is a problem: no line is deleted.
+    const base = draftOfLyrics(await read());
+    const together = move(lineTwo, one.passageId)(move(lineOne, two.passageId)(base));
+    expect(changeProblems(lyricsChanges(base, together, { evidenceKinds: [], referenceKinds: [] }))).not.toEqual([]);
+
+    // In steps: line one to verse 1 (free), line two to line one's old passage, line one to line two's.
+    const free = (await db.passage.findFirstOrThrow({ where: { workId, label: "verse 1" } })).id;
+    await saveLyrics(move(lineOne, free));
+    await saveLyrics(move(lineTwo, one.passageId));
+    await saveLyrics(move(lineOne, two.passageId));
+    const lines = await db.variantPassage.findMany({ where: { id: { in: [one.id, two.id] } }, orderBy: { id: "asc" } });
+    expect(lines.map((line) => [line.id, line.passageId])).toEqual([
+      [one.id, two.passageId],
+      [two.id, one.passageId],
+    ]);
+    expect(await db.citation.count({ where: { entityId: one.id } })).toBe(1);
+    expect(await db.noteAttachment.count({ where: { entityId: one.id } })).toBe(1);
+  });
+
   it("a variant that a row ticks: Used at lists the row, its version is locked, and the save refuses its move and its delete with the row named", async () => {
     const { book, sung, passageOf } = await songWithVersions();
     await saveLyrics(declared(`ver-${book.id}`, passageOf));

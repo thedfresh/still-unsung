@@ -1,7 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { ChangeItem } from "@/components/admin/record-panel/record-panel";
 import { TextLink } from "@/components/admin/ui/components";
+import { MoreMenu } from "@/components/admin/ui/row-menu";
+import type { RecentEvidence } from "@/lib/data/changes/admin-save";
+import type { EvidenceChoice } from "@/lib/evidence-choice";
+import { RenditionVariantForm } from "./rendition-variant-form";
 import { HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { Tabs } from "@/components/admin/ui/tabs";
 import { versionName, type LyricsDoc, type LyricsEditData, type VersionDraft } from "@/lib/lyrics/draft";
@@ -52,8 +57,19 @@ function VersionVariants({ data, doc, version, onOpenVariant }: VariedProps & { 
   );
 }
 
-/** The renditions of the work's rows, by show date, each linked to its row in the show editor (HSA-371). */
-function Renditions({ data }: { data: LyricsEditData }) {
+/** What the rail's "Make a variant" form needs from the page (HSA-374). */
+export interface ConvertContext {
+  evidence: EvidenceChoice;
+  setEvidence: (choice: EvidenceChoice) => void;
+  recent: RecentEvidence[];
+}
+
+/**
+ * The renditions of the work's rows, by show date, each linked to its row in the show editor
+ * (HSA-371). Each has a ⋯ with "Make a variant…" (HSA-374), which opens the form under it.
+ */
+function Renditions({ data, convert, unsaved }: { data: LyricsEditData; convert: ConvertContext; unsaved: boolean }) {
+  const [converting, setConverting] = useState<number | null>(null);
   return (
     <section aria-label="Renditions, by show date" className="flex flex-col gap-2">
       <h2 className="font-semibold">Renditions, by show date</h2>
@@ -62,9 +78,15 @@ function Renditions({ data }: { data: LyricsEditData }) {
       ) : (
         <ul className="flex flex-col gap-2">
           {data.renditions.map((rendition) => (
-            <li key={rendition.id} className="flex flex-col text-small">
-              <TextLink href={rendition.href}>{rendition.line}</TextLink>
-              <span className={HINT_CLASS}>{rendition.description}</span>
+            <li key={rendition.id} className="flex flex-col gap-1 text-small">
+              <span className="flex items-start gap-2">
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <TextLink href={rendition.href}>{rendition.line}</TextLink>
+                  <span className={HINT_CLASS}>{rendition.description}</span>
+                </span>
+                <MoreMenu name={`the rendition ${rendition.line}`} items={[{ label: "Make a variant…", onSelect: () => setConverting(rendition.id) }]} />
+              </span>
+              {converting === rendition.id ? <RenditionVariantForm renditionId={rendition.id} {...convert} unsaved={unsaved} onClose={() => setConverting(null)} /> : null}
             </li>
           ))}
         </ul>
@@ -74,11 +96,11 @@ function Renditions({ data }: { data: LyricsEditData }) {
 }
 
 /** "Where it varied": the opened version's variants, then the renditions. */
-function WhereItVaried(props: VariedProps) {
+function WhereItVaried({ convert, unsaved, ...props }: VariedProps & { convert: ConvertContext; unsaved: boolean }) {
   return (
     <div className="flex flex-col gap-4">
       {props.version ? <VersionVariants {...props} version={props.version} /> : <p>Open a version to see its variants.</p>}
-      <Renditions data={props.data} />
+      <Renditions data={props.data} convert={convert} unsaved={unsaved} />
     </div>
   );
 }
@@ -106,11 +128,11 @@ function History({ data, leave, unsaved }: { data: LyricsEditData; leave: () => 
  * version and the renditions (HSA-371), and "History", the saved changes with Undo. ← and → move
  * between the tabs.
  */
-export function LyricsRail({ leave, unsaved, ...props }: VariedProps & { leave: () => void; unsaved: boolean }) {
+export function LyricsRail({ leave, unsaved, convert, ...props }: VariedProps & { leave: () => void; unsaved: boolean; convert: ConvertContext }) {
   return (
     <div className="flex flex-col gap-3">
       <Tabs tabs={TABS} label="Beside the versions" initial="varied">
-        {(tab) => (tab === "varied" ? <WhereItVaried {...props} /> : <History data={props.data} leave={leave} unsaved={unsaved} />)}
+        {(tab) => (tab === "varied" ? <WhereItVaried {...props} convert={convert} unsaved={unsaved} /> : <History data={props.data} leave={leave} unsaved={unsaved} />)}
       </Tabs>
     </div>
   );

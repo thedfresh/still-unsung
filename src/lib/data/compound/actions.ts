@@ -3,7 +3,7 @@ import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import type { Tx } from "@/lib/data/changes/rows";
 import type { RawEdit } from "@/lib/data/compound/delete";
-import { promoteVariants, promoteVariantsEdits, relabelEdits, type PromoteInput, type Promotion } from "@/lib/data/compound/lyrics";
+import { promoteVariants, promoteVariantsEdits, relabelEdits, renditionToVariantEdits, type PromoteInput, type Promotion } from "@/lib/data/compound/lyrics";
 import { switchPlaceNameEdits } from "@/lib/data/compound/place-names";
 import { joinSetsEdits, moveSegmentEdits, splitSetEdits } from "@/lib/data/compound/moves";
 
@@ -45,6 +45,16 @@ export const actionSchema = z.discriminatedUnion("action", [
       choices: z.record(idKey, rowChoice).optional(),
     })
     .strict(),
+  z
+    .object({
+      action: z.literal("rendition_to_variant"),
+      renditionId: id,
+      name: z.string().max(300).optional(),
+      versionId: id.optional(),
+      existingVariantId: id.optional(),
+      description: z.string().max(2000).optional(),
+    })
+    .strict(),
 ]);
 
 export type CompoundAction = z.infer<typeof actionSchema>;
@@ -70,6 +80,8 @@ export async function buildAction(tx: Tx, action: CompoundAction): Promise<RawEd
       return relabelEdits(tx, action.workId);
     case "promote_variants":
       return promoteVariantsEdits(tx, promoteInputOf(action));
+    case "rendition_to_variant":
+      return renditionToVariantEdits(tx, action.renditionId, { name: action.name, versionId: action.versionId, existingVariantId: action.existingVariantId, description: action.description });
   }
 }
 

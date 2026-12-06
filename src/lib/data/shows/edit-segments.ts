@@ -1,8 +1,8 @@
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import type { EditAttached, EditChoice, EditKnownFrom, EditLineupEntry, EditRendition, EditSegment, EditSegmentDetails, EditVocal, SegmentLyricRecords } from "@/lib/shows/edit-types";
 
-/** The columns of a rendition that the agent reads beside its passage (HSA-368). */
-const RENDITION_FIELDS = {
+/** The columns of a rendition that the agent reads beside its passage (HSA-368), and that its conversion to a variant reads (HSA-374). */
+export const RENDITION_FIELDS = {
   id: true,
   rev: true,
   passageId: true,

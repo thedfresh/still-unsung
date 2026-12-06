@@ -247,7 +247,15 @@ function LyricsPage({ data, recent, declare, draft }: { data: LyricsEditData; re
           )}
         </div>
         <div className="min-w-0" data-column="rail">
-          <LyricsRail data={data} doc={draft.doc} version={opened} onOpenVariant={setOpenVariant} leave={draft.keep} unsaved={draft.reviewChanges.length > 0} />
+          <LyricsRail
+            data={data}
+            doc={draft.doc}
+            version={opened}
+            onOpenVariant={setOpenVariant}
+            leave={draft.keep}
+            unsaved={draft.reviewChanges.length > 0}
+            convert={{ evidence: draft.evidence, setEvidence: draft.setEvidence, recent }}
+          />
         </div>
       </fieldset>
     </div>

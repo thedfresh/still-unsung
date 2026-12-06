@@ -4,10 +4,10 @@ import { useId } from "react";
 import { MarkWord } from "@/components/admin/drafts/marks";
 import { Segmented } from "@/components/admin/ui/compact";
 import { IconRemove } from "@/components/admin/ui/icon-remove";
-import { COMPACT_TEXTAREA_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
+import { COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { PASSAGE_CHANGE_OPTIONS } from "@/lib/data/wording/passages";
 import { versionName, type PassageChange, type VariantDraft, type VariantPassageDraft } from "@/lib/lyrics/draft";
-import { linesOf, passageName } from "@/lib/lyrics/draft-places";
+import { linesOf, passageName, patchPassage } from "@/lib/lyrics/draft-places";
 import { addNewPassageTo, addVariantPassage, patchVariantPassage, removeVariantPassage, variantName } from "@/lib/lyrics/draft-variants";
 import { AddButton, PassageSelect } from "./lyric-controls";
 import type { VersionProps } from "./version-cite";
@@ -24,15 +24,33 @@ function LinePassage({ draft, variant, line, number }: LineProps) {
   const choices = draft.doc.passages
     .filter((p) => !p.removed && (line.change === "ADDED" || sung.has(p.key) || p.key === line.passageKey))
     .map((p) => ({ key: p.key, text: `${passageName(p, draft.relabels)}${sung.has(p.key) ? "" : ` · not in ${version ? versionName(version) : "the version"}`}` }));
+  const picked = draft.doc.passages.find((p) => p.key === line.passageKey);
   return (
-    <PassageSelect
-      label={`Passage at line ${number} of ${variantName(variant)}`}
-      value={line.passageKey}
-      choices={choices}
-      withNew={line.change === "ADDED"}
-      onPick={(passageKey) => draft.update((d) => patchVariantPassage(d, variant.key, line.key, { passageKey }))}
-      onNew={() => draft.update((d) => addNewPassageTo(d, variant.key, line.key))}
-    />
+    <>
+      <PassageSelect
+        label={`Passage at line ${number} of ${variantName(variant)}`}
+        value={line.passageKey}
+        choices={choices}
+        withNew={line.change === "ADDED"}
+        onPick={(passageKey) => draft.update((d) => patchVariantPassage(d, variant.key, line.key, { passageKey }))}
+        onNew={() => draft.update((d) => addNewPassageTo(d, variant.key, line.key))}
+      />
+      {/* HSA-374: a new passage needs a label before the save; code proposes one. */}
+      {picked && picked.id === null ? <NewPassageLabel draft={draft} passageKey={picked.key} label={picked.label} number={number} variant={variant} /> : null}
+    </>
+  );
+}
+
+/** The label of a new passage made on a line, filled in with the label code proposes. */
+function NewPassageLabel({ draft, passageKey, label, number, variant }: Pick<LineProps, "draft" | "number" | "variant"> & { passageKey: string; label: string }) {
+  const id = useId();
+  return (
+    <span className="flex flex-col">
+      <label htmlFor={id} className="sr-only">
+        Label of the new passage at line {number} of {variantName(variant)}
+      </label>
+      <input id={id} value={label} placeholder="label, for example verse 4" className={COMPACT_INPUT_CLASS} onChange={(e) => draft.update((d) => patchPassage(d, passageKey, { label: e.target.value }))} />
+    </span>
   );
 }
 
