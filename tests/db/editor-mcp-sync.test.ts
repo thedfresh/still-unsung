@@ -1305,6 +1305,10 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     // The page's Server Action saves through the admin's path; the agent previews and applies.
     const saved = await savePromotion({ ...pageInput, evidence }, async () => admin);
     expect(saved.status).toBe("saved");
+    // One promotion is one changeset, and the lyric page's History data lists it once.
+    const savedId = (saved as { changesetId: number }).changesetId;
+    expect(await db.changeset.findMany({ where: { status: "APPLIED" }, select: { id: true } })).toEqual([{ id: savedId }]);
+    expect((await getLyricsEditData(byPage.id))!.history.map((line) => line.changesetId)).toEqual([savedId]);
     const preview = await previewChanges(agentId, { evidence, edits: agentEdits, counted: 1 });
     expect((await applyChanges(agentId, preview.token as string)).ok).toBe(true);
 

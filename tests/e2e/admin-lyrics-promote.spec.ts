@@ -148,7 +148,8 @@ test.describe("a version made from variants on the lyric page", () => {
     await page.getByRole("button", { name: "Later words", exact: true }).click();
     await expect(page.getByRole("heading", { level: 2, name: "Later words", exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "History" }).click();
-    const undo = page.getByRole("button", { name: /^Undo change \d+$/ });
+    // The History tab lists the change once. (The version's own panel also lists it, with its own Undo.)
+    const undo = page.getByRole("tabpanel").getByRole("button", { name: /^Undo change \d+$/ });
     await expect(undo).toHaveCount(1);
     await undo.click();
     await expect(page).toHaveURL(/\/admin\/changes\/\d+\/undo$/);
