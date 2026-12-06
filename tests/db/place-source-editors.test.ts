@@ -3,6 +3,7 @@ import { seedLists } from "../../prisma/seed/index.ts";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { undoAsAdmin } from "@/lib/data/changes/undo";
 import { getPlaceEditData } from "@/lib/data/places/edit";
+import { switchShowNames } from "@/lib/data/places/switch-name";
 import { getSourceEditData } from "@/lib/data/sources/edit";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
@@ -73,7 +74,7 @@ describe("the place editor", () => {
       draft.fields = { ...draft.fields, placeKindId: String(cityKind), pageText: "A hall.", publicMark: false };
       draft.parentId = county.id;
       draft.names[0].name = "Invented Hall East";
-      draft.names.push({ key: "name-new-1", id: null, rev: 1, removed: false, name: "Invented Hall West", position: 2 });
+      draft.names.push({ key: "name-new-1", id: null, rev: 1, removed: false, name: "Invented Hall West", position: 2, notes: [], citations: [] });
     });
     if (result.status !== "saved") throw new Error(JSON.stringify(result));
     const back = (await getPlaceEditData(hall.id))!;
@@ -109,11 +110,84 @@ describe("the place editor", () => {
     const showId = await addShow({ slug: "1975-02-02", year: 1975, month: 2, day: 2, placeId: hall.id });
     await db.show.update({ where: { id: showId }, data: { placeNameId: hall.nameIds[0] } });
     const data = (await getPlaceEditData(hall.id))!;
-    expect(data.namesUsed).toEqual([{ nameId: hall.nameIds[0], shows: 1 }]);
+    expect(data.namesUsed).toEqual([{ nameId: hall.nameIds[0], shows: 1, firstYear: 1975, lastYear: 1975 }]);
     await expect(savePlace(hall.id, (draft) => (draft.names[0].removed = true))).rejects.toThrow();
     expect(await db.placeName.count({ where: { placeId: hall.id } })).toBe(2);
     await savePlace(hall.id, (draft) => (draft.names[1].removed = true));
     expect((await db.placeName.findMany({ where: { placeId: hall.id } })).map((n) => n.name)).toEqual(["Invented Hall"]);
+  });
+
+  it("reorders the names, so the last one is the latest, and one undo puts the order back", async () => {
+    const hall = await makePlace(["Invented Hall", "Invented Hall Annex", "Invented Hall Last"]);
+    const result = await savePlace(hall.id, (draft) => {
+      draft.names = [draft.names[2], draft.names[0], draft.names[1]];
+    });
+    if (result.status !== "saved") throw new Error(JSON.stringify(result));
+    const back = (await getPlaceEditData(hall.id))!;
+    expect(back.draft.names.map((n) => n.name)).toEqual(["Invented Hall Last", "Invented Hall", "Invented Hall Annex"]);
+    expect(back.name).toBe("Invented Hall Annex");
+    expect((await undoAsAdmin(admin, result.changesetId)).status).toBe("undone");
+    expect((await getPlaceEditData(hall.id))!.draft.names.map((n) => n.name)).toEqual(["Invented Hall", "Invented Hall Annex", "Invented Hall Last"]);
+  });
+
+  it("derives the first and last year of each name from the shows", async () => {
+    const hall = await makePlace(["Invented Hall", "Invented Hall Annex"]);
+    for (const [year, nameIndex] of [[1971, 0], [1985, 0], [1990, 1]] as const) {
+      const showId = await addShow({ slug: `${year}-01-01`, year, month: 1, day: 1, placeId: hall.id });
+      await db.show.update({ where: { id: showId }, data: { placeNameId: hall.nameIds[nameIndex] } });
+    }
+    const used = (await getPlaceEditData(hall.id))!.namesUsed;
+    expect(used).toContainEqual({ nameId: hall.nameIds[0], shows: 2, firstYear: 1971, lastYear: 1985 });
+    expect(used).toContainEqual({ nameId: hall.nameIds[1], shows: 1, firstYear: 1990, lastYear: 1990 });
+  });
+
+  it("saves a name's note and citation with the rest, reads them back, and deletes the name with what hangs from it", async () => {
+    const hall = await makePlace(["Invented Hall", "Invented Hall Annex"]);
+    const source = await db.source.create({ data: { id: await entity("SOURCE"), key: "invented-article", title: "Invented article" } });
+    const result = await savePlace(hall.id, (draft) => {
+      draft.names[1].notes.push({ key: "note-new-1", id: null, rev: 1, removed: false, attachmentId: null, body: "Renamed after a sale.", publicMark: true, alsoAttachedTo: 0 });
+      draft.names[1].citations.push({ key: "citation-new-1", id: null, rev: 1, removed: false, aspect: "", kind: "source", target: String(source.id), targetLabel: "", place: "p. 4", citedOn: "", excerpt: "", note: "" });
+    });
+    if (result.status !== "saved") throw new Error(JSON.stringify(result));
+    const back = (await getPlaceEditData(hall.id))!;
+    expect(back.draft.names[0].notes).toEqual([]);
+    expect(back.draft.names[1].notes.map((n) => [n.body, n.publicMark])).toEqual([["Renamed after a sale.", true]]);
+    expect(back.draft.names[1].citations.map((c) => [c.target, c.place])).toEqual([[String(source.id), "p. 4"]]);
+    // The note is on the name's own record, not on the place.
+    expect(back.draft.notes).toEqual([]);
+
+    const gone = await savePlace(hall.id, (draft) => (draft.names[1].removed = true));
+    if (gone.status !== "saved") throw new Error(JSON.stringify(gone));
+    expect(await db.placeName.count({ where: { placeId: hall.id } })).toBe(1);
+    expect(await db.note.count()).toBe(0);
+    expect(await db.citation.count()).toBe(0);
+    expect((await undoAsAdmin(admin, gone.changesetId)).status).toBe("undone");
+    const restored = (await getPlaceEditData(hall.id))!;
+    expect(restored.draft.names[1].notes.map((n) => n.body)).toEqual(["Renamed after a sale."]);
+    expect(restored.draft.names[1].citations).toHaveLength(1);
+  });
+
+  it("switches ticked shows to another name of their place in one change, and one undo brings the old name back", async () => {
+    const hall = await makePlace(["Invented Hall", "Invented Hall Annex"]);
+    const other = await makePlace(["Invented Barn"]);
+    const first = await addShow({ slug: "1971-01-01", year: 1971, month: 1, day: 1, placeId: hall.id });
+    const second = await addShow({ slug: "1972-01-01", year: 1972, month: 1, day: 1, placeId: hall.id });
+    await db.show.updateMany({ where: { id: { in: [first, second] } }, data: { placeNameId: hall.nameIds[0] } });
+    const elsewhere = await addShow({ slug: "1973-01-01", year: 1973, month: 1, day: 1, placeId: other.id });
+
+    // A show keeps its place: the name must be a name of the place the show is at.
+    const refused = await switchShowNames({ showIds: [elsewhere], placeNameId: hall.nameIds[1], evidence: { ownKnowledge: true } }, asUser(admin));
+    expect(refused).toMatchObject({ status: "blocked" });
+
+    const result = await switchShowNames({ showIds: [first, second], placeNameId: hall.nameIds[1], evidence: { ownKnowledge: true } }, asUser(admin));
+    if (result.status !== "saved") throw new Error(JSON.stringify(result));
+    const shows = await db.show.findMany({ where: { id: { in: [first, second] } }, select: { placeId: true, placeNameId: true } });
+    expect(shows).toEqual([{ placeId: hall.id, placeNameId: hall.nameIds[1] }, { placeId: hall.id, placeNameId: hall.nameIds[1] }]);
+    expect(await db.changeset.count()).toBe(1);
+    expect((await getPlaceEditData(hall.id))!.namesUsed).toEqual([{ nameId: hall.nameIds[1], shows: 2, firstYear: 1971, lastYear: 1972 }]);
+
+    expect((await undoAsAdmin(admin, result.changesetId)).status).toBe("undone");
+    expect((await db.show.findMany({ where: { id: { in: [first, second] } }, select: { placeNameId: true } })).map((s) => s.placeNameId)).toEqual([hall.nameIds[0], hall.nameIds[0]]);
   });
 
   it("returns both versions when the place changed since the form opened", async () => {

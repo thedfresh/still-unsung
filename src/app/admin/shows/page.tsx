@@ -2,6 +2,9 @@ import { Suspense } from "react";
 import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
 import { listHref, Pager } from "@/components/admin/list-controls";
 import { SearchForm } from "@/components/admin/search-form";
+import { SWITCH_FORM_ID } from "@/components/admin/place-editor/switch-form-id";
+import { SwitchNamesForm } from "@/components/admin/place-editor/switch-names-form";
+import { placeNameChoices } from "@/lib/data/places/switch-name";
 import { NewShowForm } from "@/components/admin/show-editor/new-show-form";
 import { recentEvidence } from "@/lib/data/changes/admin-save";
 import { ButtonLink, Message, RecordLink, TextLink } from "@/components/admin/ui/components";
@@ -25,6 +28,7 @@ function filterValues(filter: ShowsFilter): Record<string, string> {
     ...(filter.place !== undefined && filter.direct ? { direct: "1" } : {}),
     ...(filter.band !== undefined ? { band: String(filter.band) } : {}),
     ...(filter.work !== undefined ? { work: String(filter.work) } : {}),
+    ...(filter.placeName !== undefined ? { placeName: String(filter.placeName) } : {}),
   };
 }
 
@@ -86,8 +90,14 @@ async function Shows({ searchParams }: { searchParams: PageProps<"/admin/shows">
   // Sign-in first: nothing is read before this call.
   const user = await requireAdminPage();
   const query = showListParamsSchema.parse(await searchParams);
-  const filter: ShowsFilter = { place: query.place, direct: query.direct === "1", band: query.band, work: query.work };
-  const [list, recent] = await Promise.all([listShows(query.q, query.page, undefined, query.sort, filter), recentEvidence(user.id)]);
+  const filter: ShowsFilter = { place: query.place, direct: query.direct === "1", band: query.band, work: query.work, placeName: query.placeName };
+  // A list of the shows attached to one place offers to switch ticked shows to another of its names (HSA-245).
+  const switching = filter.place !== undefined && filter.direct === true;
+  const [list, recent, names] = await Promise.all([
+    listShows(query.q, query.page, undefined, query.sort, filter),
+    recentEvidence(user.id),
+    switching ? placeNameChoices(filter.place as number) : Promise.resolve([]),
+  ]);
   const extra = filterValues(filter);
   return (
     <AdminShell title="Shows">
@@ -103,6 +113,7 @@ async function Shows({ searchParams }: { searchParams: PageProps<"/admin/shows">
         hidden={extra}
       />
       <FilterNote names={list.filters} direct={filter.direct === true} />
+      {switching && list.rows.length > 0 ? <SwitchNamesForm names={names} current={filter.placeName ?? null} recent={recent} /> : null}
       <p role="status">
         {list.total} {list.total === 1 ? "show" : "shows"}. Page {list.page} of {list.pageCount}.
       </p>
@@ -112,6 +123,12 @@ async function Shows({ searchParams }: { searchParams: PageProps<"/admin/shows">
         <ul className="flex flex-col gap-3">
           {list.rows.map((show) => (
             <li key={show.id} className={ROW_CLASS}>
+              {switching ? (
+                <label className="flex items-center gap-2 text-small font-semibold">
+                  <input type="checkbox" name="show" value={show.id} form={SWITCH_FORM_ID} className="size-6" />
+                  Tick show {show.date}
+                </label>
+              ) : null}
               <TextLink href={`/admin/shows/${show.id}`}>
                 {show.date}
                 {show.placeName ? `, ${show.placeName}` : ""}

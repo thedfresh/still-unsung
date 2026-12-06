@@ -35,6 +35,8 @@ export interface ShowsFilter {
   band?: number;
   /** Shows that have a segment of this work. */
   work?: number;
+  /** Shows that carry this name of their place (HSA-245). The list then offers to switch ticked shows to another name. */
+  placeName?: number;
 }
 
 /** The admin shows list with a filter set. This is where a count of shows links to. */
@@ -44,6 +46,7 @@ export function showsListHref(filter: ShowsFilter): string {
   if (filter.place !== undefined && filter.direct) query.set("direct", "1");
   if (filter.band !== undefined) query.set("band", String(filter.band));
   if (filter.work !== undefined) query.set("work", String(filter.work));
+  if (filter.placeName !== undefined) query.set("placeName", String(filter.placeName));
   const text = query.toString();
   return text ? `/admin/shows?${text}` : "/admin/shows";
 }

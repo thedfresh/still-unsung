@@ -1,4 +1,4 @@
-import type { Choice, PanelData, PanelDraft, PanelFields, Stored } from "@/lib/records/edit-types";
+import type { Choice, CitationRow, NoteRow, PanelData, PanelDraft, PanelFields, Stored } from "@/lib/records/edit-types";
 
 /**
  * What the place editor reads and what its form holds, beyond the shared parts in
@@ -14,6 +14,18 @@ export interface PlaceFields extends PanelFields {
 export interface PlaceNameRow extends Stored {
   name: string;
   position: number;
+  /** The name's own notes and citations: a name is its own record. A new name has none until it is saved. */
+  notes: NoteRow[];
+  citations: CitationRow[];
+}
+
+/** What the shows say about one stored name. Derived from the shows, never typed. */
+export interface PlaceNameUse {
+  nameId: number;
+  shows: number;
+  /** The year of the earliest and of the latest show that has a year; null when none has one. */
+  firstYear: number | null;
+  lastYear: number | null;
 }
 
 export interface PlaceDraft extends PanelDraft {
@@ -36,8 +48,8 @@ export interface PlaceEditData extends PanelData {
   chain: string[];
   /** The places directly inside this one, with their kind. Read-only. */
   inside: string[];
-  /** How many shows each stored name carries (a show with no name of its own is not counted). Read-only. */
-  namesUsed: Array<{ nameId: number; shows: number }>;
+  /** How many shows each stored name carries, and their first and last year (a show with no name of its own is not counted). Read-only. */
+  namesUsed: PlaceNameUse[];
   /** The shows at the place and inside it, and the address of their list. Read-only. */
   showCount: number;
   showsHref: string;

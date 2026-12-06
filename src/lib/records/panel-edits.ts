@@ -17,7 +17,8 @@ export const panelValues = (fields: PanelDraft["fields"]) => ({ pageText: orNull
 /** A note is attached by its own row. A note that no other record uses is deleted with its attachment. */
 const noteStep = (note: NoteRow): NoteStep => ({ key: note.key, noteId: note.id, noteRev: note.rev, attachmentId: note.attachmentId, body: note.body, publicMark: note.publicMark, removed: note.removed });
 
-function noteEdits(recordId: number, base: PanelDraft, draft: PanelDraft, problems: string[]): Edit[] {
+/** The edits of a record's notes. A part of a record with its own notes (a place's name) calls it too. */
+export function noteEdits(recordId: number, base: Pick<PanelDraft, "notes">, draft: Pick<PanelDraft, "notes">, problems: string[]): Edit[] {
   const baseOf = new Map(base.notes.map((note) => [note.key, note]));
   return draft.notes.flatMap((note) => {
     const old = baseOf.get(note.key);
@@ -28,7 +29,8 @@ function noteEdits(recordId: number, base: PanelDraft, draft: PanelDraft, proble
 
 const TARGET_FIELD = { source: "sourceId", recording: "recordingId", contributor: "contributorId" } as const;
 
-function citationEdits(recordId: number, base: PanelDraft, draft: PanelDraft, problems: string[]): Edit[] {
+/** The edits of a record's citations. A part of a record with its own citations (a place's name) calls it too. */
+export function citationEdits(recordId: number, base: Pick<PanelDraft, "citations">, draft: Pick<PanelDraft, "citations">, problems: string[]): Edit[] {
   const values = (row: CitationRow) => {
     const target = Number(row.target.trim());
     if (!Number.isInteger(target) || target <= 0) {

@@ -752,9 +752,17 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   (`src/lib/places/place-edits.ts`) and `buildSourceEdits` (`src/lib/sources/source-edits.ts`, pure) build
   the edits of the shared save. A place has its kind, the place it sits inside (a picker) and its names in
   order: a rename and a removal use the name's own `rev`, a new name goes after the latest, and the
-  database refuses to remove a name a show uses. A place inside itself, at any depth, is refused by
-  save rule 19. Each name's own note and citations, a move of shows to another name, and a reorder of
-  names are not built. A source has its key, kind, other names, contents (work, version ID, place in
+  database refuses to remove a name a show uses (the button says why). A removal is one delete
+  with `withParts`, so the name's notes and citations go with it. A reorder is the new `position`
+  of each name from `uniquePositions`, moved with `moveItem` (↑ ↓). The editor shows each name's
+  show count and first and last year, derived in `getPlaceEditData`, and marks the last name as
+  the default for new shows. Each stored name has its own notes and citations (a name is its own
+  record), saved with `noteEdits` and `citationEdits` of `src/lib/records/panel-edits.ts`; a new
+  name gets them after its first save. Shows move to another name of their place with the compound
+  action `switch_place_name` (`src/lib/data/compound/place-names.ts`): the admin shows list, opened
+  for the shows attached to one place, offers it with ticks (`switchShowNames`), and the MCP
+  `preview_action` tool calls the same builder. A place inside itself, at any depth, is refused by
+  save rule 19. A source has its key, kind, other names, contents (work, version ID, place in
   the source, order), creators, the five rights fields, and, when it has no Zotero link, its title and
   date. A linked source shows title, date and creators read-only, and the form never sends them (rule
   22 also refuses them in the save). A creator has no `rev`, so the save cannot update one: a changed

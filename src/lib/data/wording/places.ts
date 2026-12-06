@@ -71,6 +71,17 @@ export function nameUseText(use: UseFacts): string {
   return `Used at ${use.shows === 1 ? "one show" : `${use.shows} shows`}, ${when}.`;
 }
 
+/**
+ * What the place editor says of a name's use, by years (HSA-245): "3 shows use this name, from 1971
+ * to 1985." A show with no year adds to the count and to no year. Derived from the shows.
+ */
+export function nameYearsText(use: { shows: number; firstYear: number | null; lastYear: number | null }): string {
+  if (use.shows === 0) return "No show uses this name.";
+  const who = use.shows === 1 ? "One show uses" : `${use.shows} shows use`;
+  if (use.firstYear === null || use.lastYear === null) return `${who} this name.`;
+  return use.firstYear === use.lastYear ? `${who} this name, in ${use.firstYear}.` : `${who} this name, from ${use.firstYear} to ${use.lastYear}.`;
+}
+
 interface SummaryFacts {
   name: string;
   kind: string | null;

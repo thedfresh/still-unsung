@@ -1,13 +1,19 @@
 "use client";
 
-import { AddRow, CARD, choiceOptions, patchRow, RemoveRow, SelectField, Section, TextField, type Update } from "@/components/admin/record-editor/controls";
+import { AddRow, BUTTON, CARD, choiceOptions, patchRow, RemoveRow, SelectField, Section, TextField, type Update } from "@/components/admin/record-editor/controls";
 import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
+import { CitationCard } from "@/components/admin/record-editor/panel-links";
 import { PanelSections } from "@/components/admin/record-editor/panel-sections";
+import { NoteCard } from "@/components/admin/record-editor/panel-text";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { TextLink } from "@/components/admin/ui/components";
-import type { PlaceDraft, PlaceEditData, PlaceNameRow } from "@/lib/places/edit-types";
+import { nameYearsText } from "@/lib/data/wording/places";
+import { moveItem } from "@/lib/order/move-item";
+import type { PlaceDraft, PlaceEditData, PlaceNameRow, PlaceNameUse } from "@/lib/places/edit-types";
 import { buildPlaceEdits } from "@/lib/places/place-edits";
+import { showsListHref } from "@/lib/record-links";
+import type { CitationRow, NoteRow } from "@/lib/records/edit-types";
 
 interface Props {
   draft: PlaceDraft;
@@ -32,23 +38,87 @@ function Basics({ draft, update, data }: Props) {
           value={draft.parentId === null ? null : { id: draft.parentId, label: draft.parentLabel }}
           onChange={(choice) => update((d) => ({ ...d, parentId: choice?.id ?? null, parentLabel: choice?.label ?? "" }))}
         />
+        {data.chain.length > 0 ? <p className="text-small">Chain: {[data.name, ...data.chain].join(" › ")}</p> : null}
         <p className="text-small text-muted">A place cannot sit inside itself, or inside a place that is inside it. The save refuses a loop.</p>
       </div>
     </Section>
   );
 }
 
-function NameCard({ row, index, used, update }: { row: PlaceNameRow; index: number; used: number; update: Update<PlaceDraft> }) {
+/** The notes and the citations of one name: a name is its own record. */
+interface NameParts {
+  notes: NoteRow[];
+  citations: CitationRow[];
+}
+
+/** A name's own notes and citations. A new name has no record yet, so it gets them after its save. */
+function NameDetails({ row, index, aspects, update }: { row: PlaceNameRow; index: number; aspects: Array<[string, string]>; update: Update<PlaceDraft> }) {
+  if (row.id === null) return <p className="text-small text-muted">Save the new name first. Then add its note or citation.</p>;
+  /** The draft of the one name, so the shared note and citation cards work on it as on a record. */
+  const part: Update<NameParts> = (change) => update((d) => ({ ...d, names: d.names.map((n) => (n.key === row.key ? { ...n, ...change({ notes: n.notes, citations: n.citations }) } : n)) }));
+  const notes = row.notes.filter((n) => !n.removed);
+  const citations = row.citations.filter((c) => !c.removed);
+  return (
+    <details className="flex flex-col gap-3">
+      <summary className="cursor-pointer text-small font-semibold">
+        Note and citations of name {index + 1} ({notes.length} {notes.length === 1 ? "note" : "notes"}, {citations.length} {citations.length === 1 ? "citation" : "citations"})
+      </summary>
+      <div className="mt-3 flex flex-col gap-3">
+        <ul className="flex flex-col gap-3">
+          {notes.map((note, i) => (
+            <NoteCard key={note.key} row={note} index={i} update={part} />
+          ))}
+        </ul>
+        <AddRow list="notes" label={`Add a note to name ${index + 1}`} update={part} row={{ attachmentId: null, body: "", publicMark: false, alsoAttachedTo: 0 }} />
+        <ul className="flex flex-col gap-3">
+          {citations.map((citation, i) => (
+            <CitationCard key={citation.key} row={citation} index={i} update={part} aspects={aspects} />
+          ))}
+        </ul>
+        <AddRow list="citations" label={`Cite a source for name ${index + 1}`} update={part} row={{ aspect: "", kind: "source", target: "", targetLabel: "", place: "", citedOn: "", excerpt: "", note: "" }} />
+      </div>
+    </details>
+  );
+}
+
+interface CardProps {
+  row: PlaceNameRow;
+  index: number;
+  count: number;
+  use: PlaceNameUse | undefined;
+  aspects: Array<[string, string]>;
+  update: Update<PlaceDraft>;
+}
+
+function NameCard({ row, index, count, use, aspects, update }: CardProps) {
   const set = (patch: Partial<PlaceNameRow>) => update((d) => ({ ...d, names: patchRow(d.names, row.key, patch) }));
+  /** Move among the names that stay; a removed name keeps its place at the end of the list. */
+  const move = (to: number) =>
+    update((d) => ({ ...d, names: [...moveItem(d.names.filter((n) => !n.removed), index, to), ...d.names.filter((n) => n.removed)] }));
+  const inUse = row.id !== null && (use?.shows ?? 0) > 0;
+  const latest = index === count - 1;
   return (
     <li className={CARD}>
-      <TextField
-        label={`Name ${index + 1}`}
-        value={row.name}
-        onChange={(name) => set({ name })}
-        hint={row.id === null ? "A new name is the latest name." : used > 0 ? `${used} ${used === 1 ? "show uses" : "shows use"} this name, so it cannot be removed.` : undefined}
-      />
-      <RemoveRow list="names" rowKey={row.key} label={`Remove name ${index + 1}`} update={update} />
+      <TextField label={`Name ${index + 1}`} value={row.name} onChange={(name) => set({ name })} hint={row.id === null ? "A new name is added after the latest name." : undefined} />
+      <p className="text-small">
+        {row.id === null ? null : nameYearsText(use ?? { shows: 0, firstYear: null, lastYear: null })} {latest ? <strong>Latest name: the default for new shows.</strong> : null}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={BUTTON} disabled={index === 0} aria-label={`Move name ${index + 1} up`} onClick={() => move(index - 1)}>
+          ↑
+        </button>
+        <button type="button" className={BUTTON} disabled={latest} aria-label={`Move name ${index + 1} down`} onClick={() => move(index + 1)}>
+          ↓
+        </button>
+        {inUse ? (
+          <span className="text-small text-muted">
+            This name cannot be removed: {use?.shows} {use?.shows === 1 ? "show uses" : "shows use"} it. Switch those shows to another name first.
+          </span>
+        ) : (
+          <RemoveRow list="names" rowKey={row.key} label={`Remove name ${index + 1}`} update={update} />
+        )}
+      </div>
+      <NameDetails row={row} index={index} aspects={aspects} update={update} />
     </li>
   );
 }
@@ -57,16 +127,36 @@ function NameCard({ row, index, used, update }: { row: PlaceNameRow; index: numb
 function Names({ draft, update, data }: Props) {
   const shown = draft.names.filter((n) => !n.removed);
   const next = Math.max(0, ...draft.names.map((n) => n.position)) + 1;
-  const used = new Map(data.namesUsed.map((n) => [n.nameId, n.shows]));
+  const used = new Map(data.namesUsed.map((n) => [n.nameId, n]));
   return (
     <Section id="names" title="Names">
-      <p>The names are in order, oldest first. The last name is the latest. A new show at the place takes the latest name.</p>
+      <p>The names are in order, oldest first. The last name is the latest. A new show at the place takes the latest name. When a name was in use comes from the shows.</p>
       <ul className="flex flex-col gap-3">
         {shown.map((row, index) => (
-          <NameCard key={row.key} row={row} index={index} used={used.get(row.id ?? -1) ?? 0} update={update} />
+          <NameCard key={row.key} row={row} index={index} count={shown.length} use={used.get(row.id ?? -1)} aspects={data.aspects} update={update} />
         ))}
       </ul>
-      <AddRow list="names" label="Add a name" update={update} row={{ name: "", position: next }} />
+      <AddRow list="names" label="Add a name" update={update} row={{ name: "", position: next, notes: [], citations: [] }} />
+    </Section>
+  );
+}
+
+/** Each stored name with its shows, and the list where ticked shows switch to another name. */
+function ShowsByName({ draft, data }: { draft: PlaceDraft; data: PlaceEditData }) {
+  const used = new Map(data.namesUsed.map((n) => [n.nameId, n.shows]));
+  const stored = draft.names.filter((n) => n.id !== null);
+  return (
+    <Section id="shows-by-name" title="Shows here, by name">
+      <ul className="flex flex-col gap-2">
+        {stored.map((row) => (
+          <li key={row.key}>
+            <TextLink href={showsListHref({ place: data.id, direct: true, placeName: row.id as number })}>
+              {row.name}: {used.get(row.id as number) ?? 0} {used.get(row.id as number) === 1 ? "show" : "shows"}
+            </TextLink>
+          </li>
+        ))}
+      </ul>
+      <p className="text-small text-muted">Open a list to tick shows and switch them to another name of this place. Each show keeps its place.</p>
     </Section>
   );
 }
@@ -80,6 +170,7 @@ export function PlaceEditor(props: RecordEditorProps<PlaceEditData>) {
         <>
           <Basics {...sections} />
           <Names {...sections} />
+          <ShowsByName draft={sections.draft} data={data} />
           <PanelSections {...sections} />
           <FactsSection data={data} record="place">
             <FactList label="Places above this one" items={data.chain} empty="No place above this one." />
