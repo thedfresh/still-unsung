@@ -1,12 +1,12 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import type { EditBillEntry, EditChoice, EditLineupEntry, EditPanel, EditVocal } from "@/lib/shows/edit-types";
+import type { EditBillEntry, EditChoice, EditLineupEntry, EditPanel, EditVocal, SegmentLyricRecords } from "@/lib/shows/edit-types";
 import { getShowEditData } from "./edit";
 
 /**
  * What hangs from a show that the MCP `get_record` gives the agent (HSA-345): the bill, the
- * lineup entries of the show, each set and each segment, each segment's vocal entries, and the
- * mentions (references) of the show, each set and each segment. Each comes with the `id` and
+ * lineup entries of the show, each set and each segment, each segment's vocal entries and lyric
+ * records (HSA-368), and the mentions (references) of the show, each set and each segment. Each comes with the `id` and
  * `rev` an update or a delete takes, and plain names next to the IDs. It reads through the show
  * editor's read (`getShowEditData`), so the editor and the agent see the same records.
  * Private records are included, as in every MCP read.
@@ -48,7 +48,12 @@ export interface AgentMention {
   certainty: string;
 }
 
-export interface AgentSegmentParts {
+/**
+ * HSA-368: a segment's lyric records. `portion`: the passages covered, in the order sung;
+ * `variants`: the ticks (`SegmentVariant`; an untick deletes the tick); `renditions`: the changes
+ * in this row only, with their private wording.
+ */
+export interface AgentSegmentParts extends SegmentLyricRecords {
   id: number;
   lineup: AgentLineupEntry[];
   vocals: AgentVocal[];
@@ -127,6 +132,7 @@ export async function showPartsForAgent(id: number, db: PrismaClient = getPrisma
         lineup: lineupOf(segment.lineup, instruments),
         vocals: segment.vocals.map(vocalOf),
         mentions: mentionsOf(data.panels[`seg-${segment.id}`], kinds),
+        ...segment.lyricRecords,
       })),
     })),
   };

@@ -176,7 +176,7 @@ function SetHeader({ set, index }: { set: DraftSet; index: number }) {
           </div>
         </details>
       </div>
-      <DeleteConfirm anchor={set.key} />
+      <DeleteConfirm setKey={set.key} />
     </div>
   );
 }

@@ -24,6 +24,8 @@ export interface PublicShowFixture {
   /** The passage codes in the data: no view may print them. */
   passageCodes: string[];
   workTitles: { alpha: string; beta: string; gamma: string; delta: string; tease: string };
+  /** The invented people around Alpha: its guest singer (a lead vocal entry), its guest player and a guest of the whole show. */
+  people: { singer: string; songGuest: string; showGuest: string; instrument: string };
 }
 
 async function entity(kind: string, isPublic = true): Promise<number> {
@@ -236,6 +238,7 @@ export async function seedPublicShow(): Promise<PublicShowFixture> {
     ],
     secret: [...Object.values(secret), ...forDetails.secret, ...forSources.secret],
     workTitles: titles,
+    people: more.people,
   };
 }
 
@@ -502,7 +505,7 @@ interface AroundInput {
  * evidence of each kind, a source written about the show and a note that mentions it. Each has a
  * private twin that must stay hidden.
  */
-async function seedAroundTheSetlist(input: AroundInput): Promise<{ visible: string[] }> {
+async function seedAroundTheSetlist(input: AroundInput): Promise<{ visible: string[]; people: PublicShowFixture["people"] }> {
   const { tag, secret, showId, bandId, alphaId } = input;
   const member = `Band Member ${tag}`;
   const guest = `Show Guest ${tag}`;
@@ -559,6 +562,7 @@ async function seedAroundTheSetlist(input: AroundInput): Promise<{ visible: stri
   await query(`INSERT INTO backlinks ("fromNoteId", "toEntityId") VALUES ($1, $2)`, [privateNote, showId]);
 
   return {
-    visible: [member, instrument, guest, songGuest, `Sung by ${singer}.`, `${eventName} 1980`, posterKind, aboutTitle, referenceKind, "March 2, 1981"],
+    visible: [member, instrument, guest, songGuest, singer, `${eventName} 1980`, posterKind, aboutTitle, referenceKind, "March 2, 1981"],
+    people: { singer, songGuest, showGuest: guest, instrument },
   };
 }

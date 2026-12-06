@@ -1,6 +1,8 @@
 import type { PlaceLinePart } from "@/lib/data/labels/place-line";
+import type { ShowBill } from "@/lib/bills/lines";
 import type { CompactSetlist } from "@/lib/data/setlist/compact";
-import type { PublicCertainty, PublicDateParts } from "./show-types";
+import type { SongCount } from "@/lib/data/setlist/numbers";
+import type { PublicCertainty, PublicDateParts, PublicShow } from "./show-types";
 
 /** One show in a list: the show card (A2.1, A2.7), with its compact setlist. */
 export interface PublicShowCard {
@@ -16,10 +18,19 @@ export interface PublicShowCard {
   placeSlug: string | null;
   placeCertainty: PublicCertainty;
   billedAs: string | null;
-  band: { name: string; slug: string | null } | null;
+  /** The show's band, when it is public; its group picks the card's colours. */
+  band: PublicShow["band"];
   /** "Canceled", "Spurious (probable)"; null for a show that took place. */
   statusWords: string | null;
   setlist: CompactSetlist;
+  /** The show's count of songs and fragments, by the counting rules (`countSongs`). */
+  count: SongCount;
+  /** The first line of the show's first public note, as plain words, cut short (`noteLead`). Null with no public note. */
+  noteLead: string | null;
+  /** Why a set's setlist is incomplete, once per reason, in set order. */
+  incompleteReasons: string[];
+  /** The other acts on the bill (`showBillOf`); null when no other public act shares it. */
+  bill: ShowBill | null;
 }
 
 /** A record that a text filter matched, named and linked on the list. */
@@ -56,6 +67,8 @@ export interface PublicShowList {
   page: number;
   pages: number;
   cards: PublicShowCard[];
+  /** Every year with its count of shows under the band choice, whatever the date filter: the year strip. */
+  years: { year: number; count: number }[];
   chips: BandChip[];
   /** The shows under every filter but the chips: the "All bands" count. */
   allBands: number;

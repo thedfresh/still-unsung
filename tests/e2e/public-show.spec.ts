@@ -52,6 +52,143 @@ test.describe("public show page", () => {
     await expect(page.locator('section[aria-labelledby="setlist"]')).toContainText(/1\.\s*Alpha/);
   });
 
+  test("Compact: a guest-sung title is in the singer colour with '(sung by …)' in its name; no title is underlined until hover or focus; Performance notes name the singer", async ({ page }) => {
+    const fixture = await seedPublicShow();
+    const tag = fixture.slug.split("-").pop();
+    // The seeded works have no song page: give two of them one, so their titles are links.
+    for (const [key, title] of [["alpha", fixture.workTitles.alpha], ["beta", fixture.workTitles.beta]]) {
+      await query(`UPDATE works SET slug = $2 WHERE title = $1`, [title, `test-${key}-${tag}`]);
+    }
+    await page.goto(`/shows/${fixture.slug}`);
+    const setlist = page.locator('section[aria-labelledby="setlist"]');
+    const alpha = setlist.getByRole("link", { name: new RegExp(`^${fixture.workTitles.alpha} \\(sung by ${fixture.people.singer}\\)$`) }).first();
+    await expect(alpha).toBeVisible();
+    const [colour, singerColour] = await alpha.evaluate((node) => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--band-sing)";
+      node.parentElement!.appendChild(probe);
+      const out = [getComputedStyle(node).color, getComputedStyle(probe).color];
+      probe.remove();
+      return out;
+    });
+    expect(colour).toBe(singerColour);
+    const beta = setlist.getByRole("link", { name: fixture.workTitles.beta, exact: true }).first();
+    await expect(beta).not.toHaveAttribute("data-sung-by-other");
+    const titles = setlist.locator('a[href^="/songs/"]');
+    expect(await titles.count()).toBeGreaterThan(1);
+    for (const line of await titles.evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).textDecorationLine))) expect(line).toBe("none");
+    await beta.focus();
+    await expect.poll(() => beta.evaluate((node) => getComputedStyle(node).textDecorationLine)).toBe("underline");
+    const notes = page.locator('section[aria-labelledby="performance-notes"]');
+    await expect(notes.getByRole("listitem").filter({ hasText: fixture.people.singer })).toContainText(`Sang ${fixture.workTitles.alpha}`);
+    await expect(notes.getByRole("listitem").filter({ hasText: fixture.people.songGuest })).toContainText(`Played on ${fixture.workTitles.alpha}`);
+    await expect(page.locator("sup")).toHaveCount(0);
+    await checkPage(page, `/shows/${fixture.slug}`);
+  });
+
+  test("Compact: at 390 px the cards come after Performance notes and before Show notes; at 1440 px they sit beside the setlist", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "This test sets its own widths: 390 px and 1440 px.");
+    const fixture = await seedPublicShow();
+    const top = async (name: string) => (await page.getByRole("heading", { level: 2, name, exact: true }).boundingBox())!;
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto(`/shows/${fixture.slug}`);
+    const narrow = { notes: await top("Performance notes"), stats: await top("Statistics"), showNotes: await top("Show notes"), talk: await top("Stage talk") };
+    expect(narrow.notes.y).toBeLessThan(narrow.stats.y);
+    expect(narrow.stats.y).toBeLessThan(narrow.showNotes.y);
+    expect(narrow.showNotes.y).toBeLessThan(narrow.talk.y);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/shows/${fixture.slug}`);
+    const [setlist, stats, showNotes] = [await top("Setlist"), await top("Statistics"), await top("Show notes")];
+    expect(stats.x).toBeGreaterThan(setlist.x + setlist.width);
+    expect(stats.y).toBeLessThan(showNotes.y);
+    expect(showNotes.x).toBe(setlist.x);
+  });
+
+  test("Compact: the cards of a rich show (Statistics, Recordings with a badge, Who played, Sources and credits, the citation)", async ({ page }) => {
+    const fixture = await seedPublicShow();
+    const tag = fixture.slug.split("-").pop();
+    await page.goto(`/shows/${fixture.slug}`);
+    const cards = page.locator("[data-show-cards]");
+    const card = (id: string) => cards.locator(`section[aria-labelledby="${id}"]`);
+    await expect(card("show-stats")).toContainText("From the archive's one counting module. The counts are provisional.");
+    await expect(card("recordings").getByText(`SBD ${tag} recording`, { exact: true })).toHaveClass(/sr-only/);
+    await expect(card("recordings").getByRole("link", { name: `Test Archive ${tag} (opens another site)` })).toBeVisible();
+    await expect(card("lineup").getByRole("listitem").filter({ hasText: fixture.people.showGuest })).toContainText("guest");
+    await expect(card("sources-and-credits")).toContainText(`Poster ${tag}`);
+    await expect(card("sources-and-credits")).toContainText(`From Listener ${tag}`);
+    await expect(card("sources-and-credits")).not.toContainText("No source is cited");
+    await expect(card("sources-and-credits").getByRole("link", { name: "Where each fact comes from" })).toHaveAttribute("href", `/shows/${fixture.slug}?view=sources`);
+    await expect(cards.getByRole("heading", { name: "How to cite this page" })).toBeVisible();
+    for (const secret of fixture.secret) expect(await page.content()).not.toContain(secret);
+  });
+
+  test("Compact: a sparse show has no Recordings heading, says it has no statistics and no source, and passes checkPage", async ({ page }) => {
+    const tag = randomBytes(4).toString("hex");
+    const slug = `1983-04-05-sparse-${tag}`;
+    await addShow({ slug, year: 1983, month: 4, day: 5 });
+    await page.goto(`/shows/${slug}`);
+    await expect(page.getByRole("heading", { level: 2, name: "Statistics", exact: true })).toBeVisible();
+    await expect(page.getByText("No first performances or comebacks at this show.")).toBeVisible();
+    await expect(page.getByText("No source is cited for this show yet.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Where each fact comes from" })).toHaveAttribute("href", `/shows/${slug}?view=sources`);
+    await expect(page.getByRole("heading", { name: "Recordings" })).toHaveCount(0);
+    await checkPage(page, `/shows/${slug}`);
+  });
+
+  test("Complete: the segment table is as wide as the page column at 1440 px; at 390 px every row is a block and nothing scrolls sideways", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "This test sets its own widths: 1440 px and 390 px.");
+    const fixture = await seedPublicShow();
+    const path = `/shows/${fixture.slug}?view=complete`;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(path);
+    const table = page.locator("[data-segment-table] table").first();
+    // Wait for the streamed body before measuring the column.
+    await expect(table.getByRole("columnheader")).toHaveText(["No.", "What", "Who and what", "Gap", "Notes"]);
+    const column = await page.locator("[data-show-body]").evaluate((el) => {
+      const style = getComputedStyle(el);
+      return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    });
+    const box = (await table.boundingBox())!;
+    expect(column).toBeGreaterThan(1000);
+    // The table's card border takes one pixel on each side.
+    expect(Math.abs(box.width - column)).toBeLessThanOrEqual(2);
+    // The cards sit below the table, not beside it.
+    const whoPlayed = (await page.getByRole("heading", { level: 2, name: "Who played", exact: true }).boundingBox())!;
+    expect(whoPlayed.y).toBeGreaterThan(box.y + box.height);
+
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto(path);
+    const displays = await page.locator("[data-segment-table] tbody tr").evaluateAll((rows) => rows.map((row) => getComputedStyle(row).display));
+    expect(displays.length).toBeGreaterThan(0);
+    expect(new Set(displays)).toEqual(new Set(["block"]));
+    // A row with no gap shows no "Gap:" label: its empty cell is hidden (HSA-384).
+    const gaps = await page
+      .locator('[data-segment-table] tbody td[data-label="Gap"]')
+      .evaluateAll((cells) => cells.map((cell) => ({ empty: (cell.textContent ?? "").trim() === "", display: getComputedStyle(cell).display })));
+    expect(gaps.some((cell) => cell.empty)).toBe(true);
+    expect(gaps.filter((cell) => cell.empty).every((cell) => cell.display === "none")).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test("Sources: the claims card with the evidence comes first, then the source notes; no Who played heading", async ({ page }) => {
+    const fixture = await seedPublicShow();
+    await page.goto(`/shows/${fixture.slug}?view=sources`);
+    const claims = page.locator('section[aria-labelledby="claims"]');
+    await expect(claims.getByRole("heading", { level: 2, name: "The claims and where they come from" })).toBeVisible();
+    await expect(claims.locator("dt").first()).toHaveText("Date");
+    await expect(claims).toContainText("Evidence:");
+    await expect(page.getByRole("heading", { name: "Sources", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Who played" })).toHaveCount(0);
+    const [top, notes] = [(await claims.boundingBox())!, (await page.locator('section[aria-labelledby="sources"]').boundingBox())!];
+    expect(top.y).toBeLessThan(notes.y);
+    // Every footnote has a mark on the page (HSA-384).
+    const numbers = await page.locator('section[aria-labelledby="sources"] ol > li').evaluateAll((items) => items.map((item) => item.id.replace("source-", "")));
+    for (const n of numbers) {
+      await expect(page.locator(`a[href="#source-${n}"]`).first()).toBeAttached();
+    }
+  });
+
   test("the old ?view=details answers one 301 to ?view=complete", async ({ page }) => {
     const fixture = await seedPublicShow();
     const answer = await page.request.get(`/shows/${fixture.slug}?view=details`, { maxRedirects: 0 });

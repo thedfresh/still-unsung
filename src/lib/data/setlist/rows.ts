@@ -3,6 +3,7 @@ import type { PublicNoteRow, PublicSegmentRow, SegmentStructureRow } from "@/lib
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSinger, PublicVocal } from "@/lib/data/public/show-types";
 import type { CountingMark } from "@/lib/data/counting";
 import { isShown, publicName } from "@/lib/data/visibility";
+import { isHunterKey } from "@/lib/people/hunter";
 import { isSongLead } from "@/lib/membership/singers";
 import { partWordsOfVocal } from "@/lib/data/membership/part-words";
 
@@ -34,6 +35,8 @@ function vocalsOf(row: PublicSegmentRow): PublicVocal[] {
   return row.vocals.map((vocal) => ({
     id: vocal.id,
     name: publicName(vocal.person),
+    personSlug: isShown(vocal.person) ? vocal.person.slug : null,
+    isHunter: vocal.person !== null && isHunterKey(vocal.person.key),
     role: vocal.role,
     songLead: isSongLead(vocal),
     partWords: partWordsOfVocal(vocal),

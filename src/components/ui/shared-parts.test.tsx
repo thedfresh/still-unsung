@@ -127,6 +127,27 @@ describe("DataTable", () => {
     expect(table.querySelector("thead")!.className).toContain("max-sm:sr-only");
     expect(cells[1].className).toContain("sm:text-right");
   });
+
+  it("puts a row's detail in one full-width cell under it, and hides an empty cell on a phone", () => {
+    const { getByRole } = render(
+      <DataTable
+        caption="Invented segments"
+        columns={[
+          { key: "what", label: "What" },
+          { key: "gap", label: "Gap" },
+        ]}
+        rows={[{ key: "1", id: "segment-1", cells: { what: "Invented song", gap: null }, detail: <p>Invented reading</p> }]}
+      />,
+    );
+    const table = getByRole("table", { name: "Invented segments" });
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(3);
+    expect(rows[1].id).toBe("segment-1");
+    const detail = within(rows[2]).getByRole("cell");
+    expect(detail.getAttribute("colspan")).toBe("2");
+    expect(detail.textContent).toBe("Invented reading");
+    expect(within(rows[1]).getAllByRole("cell")[1].className).toContain("max-sm:empty:hidden");
+  });
 });
 
 describe("SectionHeading", () => {

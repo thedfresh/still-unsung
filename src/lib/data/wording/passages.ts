@@ -55,6 +55,12 @@ export function versionChoiceLabel(version: { name: string; versionOf: "WORDS" |
   return `${version.name} (${version.versionOf === "TUNE" ? "tune" : "words"})`;
 }
 
+/** Where a variant is used, by the count of shows whose rows tick it: "used at no show", "used at 3 shows" (HSA-368). */
+export function usedAtWords(showCount: number): string {
+  if (showCount === 0) return "used at no show";
+  return `used at ${showCount} ${showCount === 1 ? "show" : "shows"}`;
+}
+
 /** The part a vocal entry covers, in words: its passage, else its description. Null for the whole row. */
 export function vocalScopeWords(vocal: { passage: PublicPassage | null; scopeNote: string | null }): string | null {
   if (vocal.passage) return passageWords(vocal.passage);

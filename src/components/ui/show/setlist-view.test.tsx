@@ -1,10 +1,10 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { set, song, talk } from "@/lib/shows/test-objects";
+import { set, song, talk, vocal } from "@/lib/shows/test-objects";
 import { buildShowSetlist } from "@/lib/shows/setlist";
 import { SetlistView } from "./setlist-view";
 
-// The Show view's setlist has no song numbers (HSA-325): a set is its label, then one line of songs.
+// The Compact setlist has no song numbers (HSA-325) and no footnote numbers (HSA-382).
 describe("SetlistView", () => {
   it("renders no song numbers, a comma between songs and a segue mark where a song runs into the next", () => {
     const setlist = buildShowSetlist([
@@ -14,14 +14,29 @@ describe("SetlistView", () => {
     const text = container.textContent ?? "";
     expect(text).not.toMatch(/\d+\.\s/);
     expect(text).not.toContain("continued");
-    expect(text).toMatch(/Alpha\s*>\s*runs into\s*Beta, Gamma, Alpha/);
+    expect(text).toMatch(/Alpha\s*>\s*runs into\s*Beta, Gamma, Alpha \(partial\)/);
     expect(container.querySelectorAll("h3")).toHaveLength(1);
   });
 
-  it("keeps footnote markers as small numbers after a song, and the Talk marker", () => {
-    const setlist = buildShowSetlist([set([song(1, "Alpha", { extent: "PARTIAL" }), talk("Said hello"), song(2, "Beta")])]);
+  it("has no footnote numbers; talk is a small mark in place; a fragment reads 'fragment of'; another singer is named for screen readers", () => {
+    const setlist = buildShowSetlist([
+      set([song(1, "Alpha", { extent: "PARTIAL", cutAtStart: true }), talk("Said hello"), song(2, "Beta", { counting: "fragment" }), song(3, "Gamma", { workSlug: "gamma", vocals: [vocal("Jane Doe")] })]),
+    ]);
     const { container } = render(<SetlistView setlist={setlist} />);
-    expect(container.querySelector('sup a[href="#footnote-1"]')).not.toBeNull();
-    expect(container.querySelector('a[href="#talk-1"]')?.textContent).toContain("Talk 1");
+    expect(container.querySelector("sup")).toBeNull();
+    expect(container.querySelector('a[href^="#footnote"]')).toBeNull();
+    expect(container.querySelector('a[href="#talk-1"]')?.textContent).toBe("talkstage talk 1, read it below");
+    expect(container.textContent).toContain("fragment of Beta");
+    const gamma = container.querySelector('a[href="/songs/gamma"]');
+    expect(gamma?.textContent).toBe("Gamma (sung by Jane Doe)");
+    expect(gamma?.className).toContain("text-band-sing");
+    expect(gamma?.className).not.toMatch(/(^| )underline( |$)/);
+  });
+
+  it("shows an aborted song in grey italics as 'X, stopped'", () => {
+    const setlist = buildShowSetlist([set([song(1, "Alpha"), song(2, "Beta", { extent: "ABORTED", counting: "aborted" })])]);
+    const { container } = render(<SetlistView setlist={setlist} />);
+    expect(container.textContent).toContain("Beta, stopped");
+    expect(container.querySelector("li .italic")?.textContent).toBe("Beta, stopped");
   });
 });

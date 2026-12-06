@@ -13,6 +13,7 @@ function line(row: LineupRow, role: PublicLineupLine["role"], instruments?: stri
     id: row.id,
     name: publicName(row.person) ?? "",
     personSlug: isShown(row.person) ? row.person.slug : null,
+    isHunter: isHunterKey(row.person.key),
     instruments: instruments ?? row.instruments.map((item) => item.instrument.displayName),
     role,
     certainty: row.certainty,
@@ -128,7 +129,8 @@ export function buildCitationKinds(rows: CitationKindRow[]): PublicCitationKind[
     const hasContributor = row.contributorId !== null;
     // A citation whose only evidence is private says nothing on a public page.
     if (sourceKind === null && recordingType === null && !(hasContributor && !row.source && !row.recording)) return [];
-    return [{ sourceKind, recordingType, hasContributor }];
+    const sourceTitle = isShown(row.source) ? row.source.title : null;
+    return [{ sourceKind, recordingType, hasContributor, sourceTitle, contributor: publicName(row.contributor) }];
   });
 }
 

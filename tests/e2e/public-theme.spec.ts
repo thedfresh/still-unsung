@@ -43,8 +43,11 @@ test.describe("public theme", () => {
       await page.setViewportSize({ width, height: 900 });
       const fixture = await seedPublicShow();
       await page.goto(`/shows/${fixture.slug}`);
-      // The old serif was on the inner words span, so check that span, not the list item.
-      await expectSans(page.locator("#stage-talk ~ ol li span").filter({ hasText: fixture.talkWords }));
+      // Stage talk is a quote in the sans (HSA-383); the words as heard are in curly quotes, once.
+      const quote = page.locator("#stage-talk ~ ol blockquote").filter({ hasText: fixture.talkWords });
+      await expectSans(quote);
+      await expectSans(quote.locator("p").first());
+      await expect(quote).toHaveText(`“${fixture.talkWords}”`);
       await expectCleanHere(page);
 
       await page.goto(`/shows/${fixture.slug}?view=complete`);

@@ -40,6 +40,8 @@ export interface ShowListResult {
   shows: IndexedShow[];
   /** The shows that pass every filter but the band choice: what each band chip counts from. */
   beforeBands: IndexedShow[];
+  /** Each year's count of shows after the band choice, before the date filter: the year strip. */
+  years: { year: number; count: number }[];
   /** The public bands of each show (billed, and by a public set). */
   bandsOfShow: Map<number, Set<number>>;
   /** The public bands by ID. */
@@ -92,18 +94,22 @@ export async function filterShows(db: PrismaClient, filter: ShowListFilter, know
     filter.who ? showsOfPeople(db, filter.who.personIds, base.map((show) => ({ ...show, isHunterBand: bands.get(show.bandId ?? -1)?.isHunterBand ?? false }))) : null,
   ]);
   const { date, onDay, who } = filter;
-  const beforeBands = base.filter((show) => {
-    if (date === "never") return false;
-    if (date && !liesWithin({ year: show.dateYear, month: show.dateMonth, day: show.dateDay }, date.from, date.to)) return false;
-    if (onDay && !fallsOnDay(show, onDay.month, onDay.day)) return false;
+  // Every filter but the date and the band choice.
+  const undated = base.filter((show) => {
     if (inPlaces && !(show.placeId !== null && inPlaces.has(show.placeId))) return false;
     if (played && !played.has(show.id)) return false;
     if (who && !(ofPeople?.has(show.id) || [...(bandsOfShow.get(show.id) ?? [])].some((id) => who.bandIds.includes(id)))) return false;
     return true;
   });
+  const beforeBands = undated.filter((show) => {
+    if (date === "never") return false;
+    if (date && !liesWithin({ year: show.dateYear, month: show.dateMonth, day: show.dateDay }, date.from, date.to)) return false;
+    return !(onDay && !fallsOnDay(show, onDay.month, onDay.day));
+  });
   const choice = filter.bands;
-  const shows = choice ? beforeBands.filter((show) => choice.some((group) => groupsOfShow(bandsOfShow.get(show.id), bands).has(group))) : beforeBands;
-  return { shows, beforeBands, bandsOfShow, bands };
+  const inChoice = (show: IndexedShow) => !choice || choice.some((group) => groupsOfShow(bandsOfShow.get(show.id), bands).has(group));
+  const shows = beforeBands.filter(inChoice);
+  return { shows, beforeBands, years: countByYear(undated.filter(inChoice)), bandsOfShow, bands };
 }
 
 /** How many of the shows each band group has (a show with several bands counts once in each group). */

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { PublicSegmentDetails } from "@/lib/data/public/show-types";
-import { buildDetailsRows, passagesSung } from "./details";
-import { details, passage, reference, set, song } from "./test-objects";
+import { buildDetailsRows } from "./details";
+import { passagesSung } from "./details-lines";
+import { details, passage, reference, set, song, vocal } from "./test-objects";
 
 const byId = (...list: PublicSegmentDetails[]) => new Map(list.map((d) => [d.segmentId, d]));
 
@@ -31,7 +32,7 @@ describe("passagesSung", () => {
 describe("buildDetailsRows", () => {
 
   it("shows the version and variants when not the usual ones, quotes, motifs and scoped vocals", () => {
-    const a = song(1, "Alpha", { vocals: [{ id: 5, name: "Sam Singer", role: "LEAD", songLead: true, partWords: null }] });
+    const a = song(1, "Alpha", { vocals: [vocal("Sam Singer", { id: 5 })] });
     const d = details(a.id, {
       wordsVersion: "the 1983 words",
       variants: [{ id: 1, name: "the long ending", description: "two more lines" }],

@@ -5,6 +5,8 @@
 
 /** The heading of a section on a record page. */
 export const HEADING = "mb-2 text-lead font-semibold text-band-ink";
+/** The small heading of a card in a side column (round 3): capitals, spaced out, in the muted grey. */
+export const CARD_HEADING = "mb-3 text-label font-semibold uppercase tracking-wider text-muted";
 export const LINK = "text-gold-darker underline";
 /** A link in a short line of facts: at least 24 pixels high, so it is a large enough tap target. */
 export const SMALL_LINK = `${LINK} inline-flex min-h-6 items-center`;
@@ -15,6 +17,14 @@ export const SMALL_LINK = `${LINK} inline-flex min-h-6 items-center`;
  * passes axe `link-in-text-block`; the text around it must stay at the normal weight.
  */
 export const TITLE_LINK = "font-medium text-ink underline-offset-3 hover:underline focus-visible:underline";
+
+/**
+ * `TITLE_LINK` in another text colour: the band's singer colour for a song that someone other
+ * than Hunter sang, or the body grey of a fragment. The weight still sets it apart.
+ */
+export function titleLinkIn(colour: "text-band-sing" | "text-body"): string {
+  return TITLE_LINK.replace("text-ink", colour);
+}
 
 /** A text box or a select in a list's form: at least 44 pixels high. */
 export const CONTROL = "min-h-11 rounded-control border border-line bg-paper px-3 py-2 text-ink";
