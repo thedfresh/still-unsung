@@ -1,7 +1,7 @@
 import { entryCreateEdits, entryUpdateEdits } from "@/lib/records/lineup-entry-edits";
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
 import { isNewPerson, newPeopleOf, newPersonChangeKey, personValue, type PersonPick } from "@/lib/people/new-person";
-import { newKey, numberSegments, type Change, type DraftDoc, type DraftSegment } from "./draft";
+import { newKey, numberSegments, type Change, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
 import { rowRemoval } from "./draft-panels";
 import type { SegmentPlace } from "./draft-vocals";
 import { diffLines, word, yesNo } from "@/lib/changes/draft-change";
@@ -192,6 +192,55 @@ export function setAbsent(doc: DraftDoc, level: LineupLevel, person: { id: numbe
 /** Add a guest to each of these levels in one step. A level that already lists the person is left. */
 export function addGuestToAll(doc: DraftDoc, levels: readonly LineupLevel[], person: { id: number; label: string }, defaults: number[]): DraftDoc {
   return levels.reduce((d, level) => (entryOfPerson(d, level, person.id) ? d : addGuest(d, level, person, defaults)), doc);
+}
+
+// --- Ticked rows, the rest (HSA-235) ---
+
+/** How many of these levels list the person already. `addGuestToAll` leaves those levels as they are. */
+export const levelsWith = (doc: DraftDoc, levels: readonly LineupLevel[], personId: number): number => levels.filter((level) => entryOfPerson(doc, level, personId)).length;
+
+/**
+ * The guests of these rows: each person with a present entry of their own on at least one row
+ * who is not brought to that row (by the band or the set). Each person once, in the order found,
+ * with the number of rows that list them.
+ */
+export function guestsOn(doc: DraftDoc, levels: readonly LineupLevel[], brought: ReadonlyMap<LineupLevel, ReadonlySet<number>>): Array<{ id: number; name: string; rows: number }> {
+  const found = new Map<number, { id: number; name: string; rows: number }>();
+  for (const level of levels) {
+    for (const entry of entriesAt(doc, level)) {
+      if (entry.removed || entry.absent || brought.get(level)?.has(entry.personId)) continue;
+      const seen = found.get(entry.personId);
+      if (seen) seen.rows += 1;
+      else found.set(entry.personId, { id: entry.personId, name: entry.personLabel, rows: 1 });
+    }
+  }
+  return [...found.values()];
+}
+
+/**
+ * Take a person off each of these levels in one step: their present entry at each level goes,
+ * through `removeEntry` (a new entry is dropped, a stored one is marked removed until the save).
+ * An absent mark stays. A level with no present entry of the person is left.
+ */
+export function removePersonFromAll(doc: DraftDoc, levels: readonly LineupLevel[], personId: number): DraftDoc {
+  return levels.reduce((d, level) => {
+    const entry = entryOfPerson(d, level, personId);
+    return entry && !entry.absent ? removeEntry(d, level, entry.key) : d;
+  }, doc);
+}
+
+/**
+ * The set whose every row that can hold a lineup (not deleted, not blank) is one of these rows,
+ * when all of these rows are in that one set. Then one set-level entry can stand for them all.
+ */
+export function wholeSetOf(doc: DraftDoc, keys: readonly string[]): { key: string; number: number } | null {
+  const wanted = new Set(keys);
+  const shown = doc.sets.filter((set) => !set.removed);
+  const rowsOf = (set: DraftSet) => set.segments.filter((segment) => !segment.removed && rowState(segment) !== "blank");
+  const sets = shown.filter((set) => rowsOf(set).some((segment) => wanted.has(segment.key)));
+  if (sets.length !== 1) return null;
+  const [set] = sets;
+  return rowsOf(set).every((segment) => wanted.has(segment.key)) ? { key: set.key, number: shown.indexOf(set) + 1 } : null;
 }
 
 /** True when the draft marks the person absent at every one of these levels. */

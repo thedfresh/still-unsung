@@ -228,7 +228,8 @@ test.describe("the ticked rows' bar: runs, lineup and citations for all (HSA-359
     await lineup.getByRole("textbox", { name: "Search person to add to the ticked rows by name" }).fill(seeded.guestName);
     await lineup.getByRole("button", { name: "Search", exact: true }).click();
     await lineup.getByRole("button", { name: `Use ${seeded.guestName}` }).click();
-    await expect(page.getByRole("status").filter({ hasText: `Added ${seeded.guestName} to 3 rows.` })).toBeVisible();
+    // HSA-235: the add counts the row it leaves.
+    await expect(page.getByRole("status").filter({ hasText: `Added ${seeded.guestName} to 2 rows; already on 1 of 3 rows.` })).toBeVisible();
 
     await saveAll(page);
     const rows = seeded.segmentIds.slice(1, 4);
@@ -237,5 +238,57 @@ test.describe("the ticked rows' bar: runs, lineup and citations for all (HSA-359
     const entries = await query<{ id: number; segmentId: number }>(`SELECT id, "segmentId" FROM lineup_entries WHERE "personId" = $1 AND "segmentId" = ANY($2::int[])`, [seeded.guest, rows]);
     expect(new Set(entries.map((r) => r.segmentId)).size).toBe(3);
     expect(entries.find((r) => r.segmentId === tidelineId)?.id).toBe(existing);
+  });
+
+  test("removes a guest from the ticked rows in one step, with one Undo, and the save deletes the stored entries (HSA-235)", async ({ page }) => {
+    const seeded = await seedShow();
+    const [, ember, tideline, bramble] = seeded.titles;
+    const [, emberId, tidelineId] = seeded.segmentIds;
+    const stored: number[] = [];
+    for (const segmentId of [emberId, tidelineId]) {
+      const id = await entity("LINEUP_ENTRY");
+      await row("lineup_entries", ["id", "personId", "segmentId"], [id, seeded.guest, segmentId]);
+      stored.push(id);
+    }
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    for (const title of [ember, tideline, bramble]) await page.getByRole("checkbox", { name: new RegExp(`^Tick segment \\d+ ${title}$`) }).check();
+    await page.getByRole("region", { name: "Ticked rows" }).getByRole("button", { name: "Lineup…" }).click();
+    const lineup = page.getByRole("region", { name: "Lineup of the 3 rows ticked" });
+    await expect(lineup).toContainText("on 2 of the 3 rows");
+    await expectCleanPage(page);
+    const remove = lineup.getByRole("button", { name: `Remove from the ticked rows: ${seeded.guestName}` });
+    await remove.click();
+    const undo = page.getByRole("status").filter({ hasText: `Removed ${seeded.guestName} from 2 rows.` });
+    await expect(remove).toHaveCount(0);
+    // Undo brings the guest back on both rows; remove again and save.
+    await undo.getByRole("button", { name: "Undo" }).click();
+    await expect(remove).toBeVisible();
+    await remove.click();
+
+    await saveAll(page);
+    await expect.poll(async () => (await query(`SELECT 1 FROM lineup_entries WHERE id = ANY($1::int[])`, [stored])).length).toBe(0);
+  });
+
+  test("with every row of a set ticked, adds a person to the set as one set-level entry (HSA-235)", async ({ page }) => {
+    const seeded = await seedShow();
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    for (const [n, title] of seeded.titles.entries()) await page.getByRole("checkbox", { name: `Tick segment ${n + 1} ${title}` }).check();
+    await page.getByRole("region", { name: "Ticked rows" }).getByRole("button", { name: "Lineup…" }).click();
+    const lineup = page.getByRole("region", { name: "Lineup of the 4 rows ticked" });
+    await expect(lineup).toContainText("These are all the rows of set 1.");
+    await lineup.getByRole("button", { name: "Find person to add to the ticked rows" }).click();
+    await lineup.getByRole("textbox", { name: "Search person to add to the ticked rows by name" }).fill(seeded.guestName);
+    await lineup.getByRole("button", { name: "Search", exact: true }).click();
+    await lineup.getByRole("button", { name: `Use ${seeded.guestName}` }).click();
+    const where = lineup.getByRole("group", { name: `Where to add ${seeded.guestName}` });
+    await expect(where.getByRole("button", { name: "Each of the 4 rows (one entry per row)" })).toBeVisible();
+    await expectCleanPage(page);
+    await where.getByRole("button", { name: "The whole set 1 (one entry)" }).click();
+    await expect(page.getByRole("status").filter({ hasText: `Added ${seeded.guestName} to set 1.` })).toBeVisible();
+
+    // One new entry: the bar saves it without a review.
+    await page.getByRole("region", { name: "Unsaved changes" }).getByRole("button", { name: "Save 1 change" }).click();
+    await expect.poll(async () => (await query(`SELECT 1 FROM lineup_entries WHERE "personId" = $1 AND "setId" = $2`, [seeded.guest, seeded.setId])).length).toBe(1);
+    expect(await query(`SELECT 1 FROM lineup_entries WHERE "personId" = $1 AND "segmentId" = ANY($2::int[])`, [seeded.guest, seeded.segmentIds])).toHaveLength(0);
   });
 });
