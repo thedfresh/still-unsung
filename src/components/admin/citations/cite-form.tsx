@@ -112,13 +112,15 @@ export function CiteForm(props: CiteProps) {
     if (added > 0) group.current?.focus();
   }, [added]);
   if (!citations) return <p>Save {name} first: a citation hangs from a saved record.</p>;
-  const what = factOf(aspect, name);
+  const bulk = !!props.bulk;
+  // Bulk mode names the rows, not one fact of a record: "Add to the 3 ticked rows".
+  const what = bulk ? name : factOf(aspect, name);
   const fromDraft = citedByOfEvidence(evidence, null);
   return (
-    <div ref={group} tabIndex={-1} role="group" aria-label={`Cite ${what}`} className="flex flex-col gap-3 focus-visible:outline-2 focus-visible:outline-ink">
+    <div ref={group} tabIndex={-1} role="group" aria-label={bulk ? `Cite for ${name}` : `Cite ${what}`} className="flex flex-col gap-3 focus-visible:outline-2 focus-visible:outline-ink">
       {aspects.length > 1 ? (
         <label className={FIELD_CLASS}>
-          Fact of {name} to cite
+          {bulk ? "Cite for each ticked row:" : `Fact of ${name} to cite`}
           <select
             value={aspect ?? ""}
             onChange={(e) => {
@@ -147,7 +149,7 @@ export function CiteForm(props: CiteProps) {
         }}
       />}
       {editing === null ? (
-        <section aria-label={`Add a citation of ${what}`} className="flex flex-col gap-3">
+        <section aria-label={bulk ? `Add a citation to ${name}` : `Add a citation of ${what}`} className="flex flex-col gap-3">
           <h4 className={LABEL_CLASS}>Add a citation</h4>
           <CitationFields
             key={added}
@@ -156,7 +158,7 @@ export function CiteForm(props: CiteProps) {
             recent={recent}
             recordings={recordings}
             pending={pending}
-            done="Add the citation of"
+            done={bulk ? "Add to" : "Add the citation of"}
             onReset={() => setAdded((n) => n + 1)}
             onDone={(values) => {
               onAdd(aspect, values);

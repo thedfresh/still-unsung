@@ -145,7 +145,7 @@ test.describe("the ticked rows' bar: runs, lineup and citations for all (HSA-359
     await bar.getByRole("button", { name: "Lineup…" }).click();
     const lineup = page.getByRole("region", { name: "Lineup of the 3 rows ticked" });
     await lineup.getByRole("button", { name: `Not on the ticked rows: ${seeded.memberName}` }).click();
-    await expect(lineup.getByRole("button", { name: `Back on the ticked rows: ${seeded.memberName}` })).toHaveAttribute("aria-pressed", "true");
+    await expect(lineup.getByRole("button", { name: `Back on the ticked rows: ${seeded.memberName}` })).toBeVisible();
     await lineup.getByRole("button", { name: "Find person to add to the ticked rows" }).click();
     await lineup.getByRole("textbox", { name: "Search person to add to the ticked rows by name" }).fill(seeded.guestName);
     await lineup.getByRole("button", { name: "Search", exact: true }).click();
@@ -161,8 +161,8 @@ test.describe("the ticked rows' bar: runs, lineup and citations for all (HSA-359
     await cite.getByRole("textbox", { name: "Search source by name" }).fill(seeded.sourceTitle);
     await cite.getByRole("button", { name: "Search", exact: true }).click();
     await cite.getByRole("button", { name: `Use ${seeded.sourceTitle}` }).click();
-    await cite.getByRole("button", { name: "Add the citation of the whole of each of the 3 ticked rows" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Cited the whole record on 3 ticked rows." })).toBeVisible();
+    await cite.getByRole("button", { name: "Add to the 3 ticked rows" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Cited 3 rows." })).toBeVisible();
 
     await saveAll(page);
     const rows = seeded.segmentIds.slice(1);

@@ -2,7 +2,6 @@
 
 import { RecordPicker } from "@/components/admin/record-picker";
 import { HINT_CLASS, LABEL_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
-import { factWords } from "@/lib/citations/cite";
 import { newPersonNamed } from "@/lib/people/new-person";
 import { citable, citeEach } from "@/lib/shows/draft-panels";
 import { inheritedAt } from "@/lib/shows/draft-inherited";
@@ -50,7 +49,7 @@ export function BulkLineup({ keys, onClose }: { keys: readonly string[]; onClose
               <li key={id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small">
                 <span className={all ? "line-through" : "font-semibold"}>{name}</span>
                 {some > 0 && !all ? <span>not on {some} of the {rows}</span> : null}
-                <button type="button" disabled={pending || levels.length === 0} aria-pressed={all} className={TEXT_BUTTON_CLASS} onClick={() => bulk(`${all ? "Back on" : "Not on"} ${rows}: ${name}.`, (d) => toggleAbsentAll(d, levels, { id, label: name }))}>
+                <button type="button" disabled={pending || levels.length === 0} className={TEXT_BUTTON_CLASS} onClick={() => bulk(`${all ? "Back on" : "Not on"} ${rows}: ${name}.`, (d) => toggleAbsentAll(d, levels, { id, label: name }))}>
                   {words}
                 </button>
               </li>
@@ -93,9 +92,9 @@ export function BulkCite({ keys, onClose }: { keys: readonly string[]; onClose: 
       {left > 0 ? <p className={HINT_CLASS}>{plural(left, "new row is", "new rows are")} left out. Save a new row first: a citation hangs from a saved record.</p> : null}
       {records.length === 0 ? null : (
         <BulkCiteForm
-          name={`each of the ${rows}`}
+          name={`the ${rows}`}
           onAdd={(aspect, values) => {
-            bulk(`Cited ${factWords(aspect)} on ${rows}.`, (d) => citeEach(d, records, aspect, values));
+            bulk(`Cited ${plural(records.length, "row", "rows")}.`, (d) => citeEach(d, records, aspect, values));
             onClose();
           }}
         />
