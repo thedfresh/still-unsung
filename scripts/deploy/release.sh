@@ -41,12 +41,13 @@ read_state() { # read_state live|previous  ->  sets ID and PORT (empty when ther
 other_port() { if [ "$1" = "$PORT_A" ]; then echo "$PORT_B"; else echo "$PORT_A"; fi; }
 valid_id() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; }
 
-stop_port() { pm2 delete "$NAME-$1" >/dev/null 2>&1 || true; }
+# Every pm2 call closes the lock (9>&-): a PM2 daemon started here must not inherit it.
+stop_port() { pm2 delete "$NAME-$1" >/dev/null 2>&1 9>&- || true; }
 
 start_release() { # start_release <id> <port>
   stop_port "$2"
   NODE_ENV=production pm2 start node_modules/next/dist/bin/next --name "$NAME-$2" --cwd "$RELEASES/$1" \
-    --max-memory-restart 700M -- start -H 127.0.0.1 -p "$2" >/dev/null
+    --max-memory-restart 700M -- start -H 127.0.0.1 -p "$2" >/dev/null 9>&-
 }
 
 healthy() { # healthy <port>: the health check and the home page both answer within 60 seconds
@@ -81,7 +82,7 @@ switch_to() { # switch_to <id> <port> <old-id> <old-port>
     sleep 10 # open requests finish on the old port
     stop_port "$4"
   fi
-  pm2 save >/dev/null
+  pm2 save >/dev/null 9>&-
 }
 
 prune() { # keep the live release, the previous one and the newest $KEEP
