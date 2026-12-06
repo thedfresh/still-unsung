@@ -39,7 +39,7 @@ describe("buildShowSources", () => {
       ],
     });
     const lineup = buildShowSources(s, evidence([citation(110, { aspect: "SHOW_LINEUP", source: notebook })])).claims.find((c) => c.label === "Lineup");
-    expect(lineup?.value).toBe("Jane Doe (guitar); John Roe, guest (possible)");
+    expect(lineup?.value).toBe("Jane Doe (guitar); John Roe, guest, possible");
     expect(lineup?.value).not.toContain("Who played");
     expect(lineup?.notes).toHaveLength(1);
   });
@@ -57,7 +57,7 @@ describe("buildShowSources", () => {
     const lineup = view.claims.find((c) => c.label === "Lineup");
     expect(lineup?.parts).toEqual([
       { text: "Jane Doe (guitar)", notes: [] },
-      { text: "John Roe, guest (possible)", notes: [1] },
+      { text: "John Roe, guest, possible", notes: [1] },
     ]);
     expect(lineup?.extra).toBe("From the band's lineup on this date.");
     expect(view.notes[0].claim).toBe("Lineup: John Roe");
