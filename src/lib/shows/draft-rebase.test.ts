@@ -3,6 +3,7 @@ import { draftOfData } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { addGuest } from "./draft-lineup";
 import { rebaseAfterSave } from "./draft-rebase";
+import { patchRecording } from "./draft-recordings";
 import { addVocal, setVocalRole } from "./draft-vocals";
 import type { EditSegment, ShowEditData } from "./edit-types";
 import { editSegmentDetails, editShowExtras, leadAs } from "./test-objects";
@@ -49,5 +50,24 @@ describe("the lead vocal of a song", () => {
     const out = setVocalRole(doc, "seg-30", harmony.key, "LEAD");
     expect(out.sets[0].segments[0].vocals!.filter((v) => v.role === "LEAD")).toHaveLength(1);
     expect(out.sets[0].segments[0].vocals!.find((v) => v.key === harmony.key)!.role).toBe("HARMONY");
+  });
+});
+
+describe("the recordings after a partial save (HSA-360)", () => {
+  const rec = (id: number, citedAt: string[], evidenceOf: number) => ({
+    id, rev: 1, recordingTypeId: 1, taper: null, lengthMinutes: 60, inCirculation: true, featured: false, featuredText: null, citedAt, evidenceOf, pageText: "", publicMark: true,
+  });
+  it("takes what names each surviving recording from the stored data", () => {
+    const before = { ...show(), recordingRows: [rec(10, ["a citation"], 1), rec(11, [], 0)] };
+    const base = draftOfData(before);
+    const work = patchRecording(patchRecording(base, "rec-11", { length: "75" }), "rec-10", { length: "30" });
+    const changes = build(base, work);
+    // The save changed recording 11 only; the edit of recording 10 stays unsaved. Recording 10 lost its citation and its evidence elsewhere.
+    const fresh = { ...show(), recordingRows: [rec(10, [], 0), { ...rec(11, [], 0), rev: 2, lengthMinutes: 75 }] };
+    const next = rebaseAfterSave(base, work, changes, new Set(["rec-11"]), fresh)!;
+    expect(next).not.toBeNull();
+    const ten = next.work.recordings!.find((r) => r.key === "rec-10")!;
+    expect(ten).toMatchObject({ citedAt: [], evidenceOf: 0 });
+    expect(next.base.recordings!.find((r) => r.key === "rec-10")).toMatchObject({ citedAt: [], evidenceOf: 0 });
   });
 });

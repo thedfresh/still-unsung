@@ -110,8 +110,16 @@ export function rebaseAfterSave(
       return s ? { ...set, key: s.key, id: s.id, rev: s.rev, position: s.position, segments, lineup } : { ...set, segments, lineup };
     }),
     lineup: rebaseLineup(work.lineup),
-    // A recording that saved takes the stored key, ID and version, and what names it (HSA-360).
-    recordings: rebaseEntries(work.recordings ?? [], storedRecordings, (s) => ({ key: s.key, id: s.id, rev: s.rev, citedAt: s.citedAt, evidenceOf: s.evidenceOf })),
+    // A recording that saved takes the stored key, ID and version (HSA-360). Every recording that
+    // is still stored takes what names it now: a saved change may have removed a citation.
+    recordings: (work.recordings ?? [])
+      .filter((r) => !gone.has(r.key))
+      .map((r) => {
+        const saved = ticked.has(r.key) ? storedRecordings.get(remap(r.key)!) : undefined;
+        const now = saved ?? storedRecordings.get(r.key);
+        const names = now ? { citedAt: now.citedAt, evidenceOf: now.evidenceOf } : {};
+        return saved ? { ...r, key: saved.key, id: saved.id, rev: saved.rev, ...names } : { ...r, ...names };
+      }),
     panels: panels.work,
   };
 
@@ -136,7 +144,10 @@ export function rebaseAfterSave(
       lineup: baseLineup(set.lineup),
     })),
     lineup: baseLineup(stored.lineup),
-    recordings: (stored.recordings ?? []).map((r) => (unsaved(r.key) ? (oldRecordings.get(r.key) ?? r) : r)),
+    recordings: (stored.recordings ?? []).map((r) => {
+      const old = unsaved(r.key) ? oldRecordings.get(r.key) : undefined;
+      return old ? { ...old, citedAt: r.citedAt, evidenceOf: r.evidenceOf } : r;
+    }),
     panels: panels.base,
   };
   return { base: nextBase, work: nextWork };
