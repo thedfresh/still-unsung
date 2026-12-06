@@ -3,6 +3,7 @@ import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import type { Tx } from "@/lib/data/changes/rows";
 import type { RawEdit } from "@/lib/data/compound/delete";
+import { relabelEdits } from "@/lib/data/compound/lyrics";
 import { joinSetsEdits, moveSegmentEdits, splitSetEdits } from "@/lib/data/compound/moves";
 
 /**
@@ -19,6 +20,7 @@ export const actionSchema = z.discriminatedUnion("action", [
     .strict(),
   z.object({ action: z.literal("split_set"), setId: id, beforeSegmentId: id }).strict(),
   z.object({ action: z.literal("join_sets"), setId: id }).strict(),
+  z.object({ action: z.literal("relabel_passages"), workId: id }).strict(),
 ]);
 
 export type CompoundAction = z.infer<typeof actionSchema>;
@@ -38,6 +40,8 @@ export async function buildAction(tx: Tx, action: CompoundAction): Promise<RawEd
       return splitSetEdits(tx, action.setId, action.beforeSegmentId);
     case "join_sets":
       return joinSetsEdits(tx, action.setId);
+    case "relabel_passages":
+      return relabelEdits(tx, action.workId);
   }
 }
 

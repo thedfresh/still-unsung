@@ -11,6 +11,7 @@ import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import { DISPLAY_CHANGE_KEY, ROWS_KEEP_THEIR_VERSION } from "@/lib/lyrics/draft-changes";
 import type { LyricsEditData } from "@/lib/lyrics/draft";
 import { LyricsRail } from "./lyrics-rail";
+import { PassageList } from "./passage-list";
 import { useLyricsDraft, type LyricsDraft } from "./use-lyrics-draft";
 import { VersionBand } from "./version-band";
 import { VersionList } from "./version-list";
@@ -137,7 +138,10 @@ export function LyricsEditor({ data, recent, kept }: { data: LyricsEditData; rec
       {reviewing ? <ReviewDrawer draft={draft} recent={recent} onBack={back} /> : null}
       <fieldset disabled={locked} className="m-0 grid min-w-0 gap-6 border-0 p-0 xl:grid-cols-[18rem_minmax(0,1fr)_18rem]">
         <div className="min-w-0" data-column="versions">
-          <VersionList data={data} doc={draft.doc} update={draft.update} marks={marks} openKey={openKey} onOpen={setOpenKey} />
+          <div className="flex flex-col gap-5">
+            <VersionList data={data} doc={draft.doc} update={draft.update} marks={marks} openKey={openKey} onOpen={setOpenKey} />
+            <PassageList data={data} draft={draft} marks={marks} locked={locked} onOpenVersion={setOpenKey} />
+          </div>
         </div>
         <div className="min-w-0" data-column="version">
           {/* Keyed by the version: its menu and cite form close when another version opens. */}
