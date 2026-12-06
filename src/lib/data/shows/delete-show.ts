@@ -28,6 +28,8 @@ export interface ShowDeletePlan {
   name: string;
   /** What goes with the show, for example "2 sets", "5 rows", in the order of the review. */
   goes: string[];
+  /** The show's public address segment; the delete turns /shows/<slug> into a removed page. Null when it has none. */
+  slug: string | null;
   /** Rule 36: why the show cannot be deleted now; null when it can. */
   refusal: string | null;
 }
@@ -44,12 +46,12 @@ function showPartsWords(parts: readonly Pick<Part, "type" | "id">[]): string[] {
 /** The review of a show's delete; null when the show does not exist. A fixed number of queries per level of the walk. */
 export async function showDeletePlan(showId: number, db: PrismaClient = getPrisma()): Promise<ShowDeletePlan | null> {
   const tx = db as unknown as Tx;
-  const show = await db.show.findUnique({ where: { id: showId }, select: { rev: true } });
+  const show = await db.show.findUnique({ where: { id: showId }, select: { rev: true, slug: true } });
   const name = await showDeleteName(tx, showId);
   if (!show || name === null) return null;
   const parts = (await collectParts(tx, [{ type: "Show", id: showId }])).get(rootKey("Show", showId)) ?? [];
   const refusal = await showInUseRefusal(tx, showId, [{ type: "Show", id: showId }, ...parts]);
-  return { showId, rev: show.rev, name, goes: showPartsWords(parts), refusal };
+  return { showId, rev: show.rev, slug: show.slug, name, goes: showPartsWords(parts), refusal };
 }
 
 /** Delete the show with its parts, as one change. The editor's kept draft of the show goes too. */

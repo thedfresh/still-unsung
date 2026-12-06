@@ -134,6 +134,7 @@ describe("a show's delete from the show editor (HSA-393)", () => {
     expect(plan).toEqual({
       showId: ids.showId,
       rev: 1,
+      slug: "1978-07-19",
       name: NAME,
       goes: ["2 sets", "3 rows", "1 bill row", "1 recording", "1 passage covered", "1 rendition", "1 motif heard", "1 variant tick", "1 vocal entry", "3 lineup entries with 3 instruments", "2 citations", "1 mention", "1 outside ID", "1 note"],
       refusal: null,

@@ -5,6 +5,7 @@ import { sameDeleteReview } from "./delete-review";
 const plan = (over: Partial<ShowDeletePlan> = {}): ShowDeletePlan => ({
   showId: 1,
   rev: 3,
+  slug: "1980-11-14",
   name: "the show of 1980-11-14, Test Band, Test Radio",
   goes: ["2 sets", "3 rows"],
   refusal: null,

@@ -8,6 +8,7 @@ import { Button, Message } from "@/components/admin/ui/components";
 import { TrashIcon } from "@/components/admin/ui/icon-delete";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { useAdminSave } from "@/components/admin/use-admin-save";
+import { showAddressWords } from "@/lib/data/wording/evidence";
 import type { ShowDeletePlan } from "@/lib/data/shows/delete-show";
 import { evidenceOf } from "@/lib/evidence-choice";
 import { sameDeleteReview } from "@/lib/shows/delete-review";
@@ -86,6 +87,7 @@ export function ShowDelete({ showId, onClose }: { showId: number; onClose: () =>
           ) : (
             <p>{plan.goes.length > 0 ? `These go with it, in the same save: ${plan.goes.join(", ")}.` : "Nothing else goes with it."}</p>
           )}
+          {showAddressWords(plan.slug) ? <p>{showAddressWords(plan.slug)}</p> : null}
           {unsaved ? (
             <Message tone="info">
               <p>The draft has unsaved changes. Save or discard them first: the delete saves on its own.</p>

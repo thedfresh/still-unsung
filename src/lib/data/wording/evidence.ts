@@ -59,6 +59,9 @@ export function showInUseWords(name: string, uses: ShowUses): string | null {
   return first ? `${first} ${evidence}` : `${head}. ${evidence}`;
 }
 
+/** The review's line about the show's public address after a delete (HSA-393); null when the show has no address. */
+export const showAddressWords = (slug: string | null): string | null => (slug ? `Its address /shows/${slug} will then say the page was removed.` : null);
+
 /**
  * Why a recording cannot be deleted, in words; null when nothing blocks it. A citation that names
  * it can go first. A change that names it as evidence stays, so the words differ (HSA-360).
