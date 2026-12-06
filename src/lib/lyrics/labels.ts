@@ -1,4 +1,5 @@
-import { roleWords } from "@/lib/data/wording/passages";
+// Relative imports: save rule 34 calls `passageLabelKey`, and the save rules run under plain Node for the import.
+import { roleWords } from "../data/wording/passages.ts";
 
 /**
  * The labels a work's passages should have (HSA-370; user, 2026-12-05, question 3): code proposes
@@ -6,6 +7,12 @@ import { roleWords } from "@/lib/data/wording/passages";
  * is renamed. Rows point at the passage record, not its label, so a renamed passage keeps its rows.
  * Pure: no database, no React. The lyric page's draft and the relabel builder both call it.
  */
+
+/**
+ * The form in which two labels of one work's passages are compared: trimmed and ignoring case
+ * (rule 34). The save rule, the label proposals and the legacy import's lyric file all call it.
+ */
+export const passageLabelKey = (label: string): string => label.trim().toLowerCase();
 
 /** The roles that take a label from their order. A passage with no role, or "other", keeps its label. */
 export type LabelledRole = "VERSE" | "CHORUS" | "REFRAIN" | "BRIDGE";
@@ -33,7 +40,7 @@ export interface Relabel<K> {
  */
 export function newPassageLabel(role: LabelledRole, taken: ReadonlyArray<{ label: string; role?: string | null }>): string {
   const words = roleWords(role);
-  const used = new Set(taken.map((passage) => passage.label.trim().toLowerCase()));
+  const used = new Set(taken.map((passage) => passageLabelKey(passage.label)));
   if (role !== "VERSE" && !used.has(words)) return words;
   let n = role === "VERSE" ? taken.filter((passage) => passage.role === "VERSE").length + 1 : 2;
   while (used.has(`${words} ${n}`)) n += 1;
@@ -48,7 +55,7 @@ export function newPassageLabel(role: LabelledRole, taken: ReadonlyArray<{ label
  */
 export function labelClash<K>(relabels: ReadonlyArray<Relabel<K>>, kept: ReadonlyArray<{ key: K; label: string }>): Relabel<K> | null {
   for (const relabel of relabels) {
-    if (kept.some((passage) => passage.key !== relabel.key && passage.label.trim().toLowerCase() === relabel.to.toLowerCase())) return relabel;
+    if (kept.some((passage) => passage.key !== relabel.key && passageLabelKey(passage.label) === passageLabelKey(relabel.to))) return relabel;
   }
   return null;
 }

@@ -4,6 +4,7 @@ import pg from "pg";
 import { PrismaClient } from "../../src/generated/prisma/client.ts";
 import { runImport } from "./index.ts";
 import { readImportRulesFile } from "../../prisma/seed/index.ts";
+import { readLyricsFile } from "./lyrics-file.ts";
 import { loadNameFixes } from "./name-fixes.ts";
 import { assertOutsideRepo, assertSafeTarget, readSettings } from "./settings.ts";
 
@@ -19,6 +20,9 @@ const nameFixes = await loadNameFixes(settings.nameFixesFile);
 // HSA-219: the agent import rules are policy, kept in a private file outside this repository.
 if (settings.importRulesFile) assertOutsideRepo(settings.importRulesFile, path.resolve(import.meta.dirname, "../.."), "IMPORT_RULES_FILE");
 const importRules = await readImportRulesFile(process.env);
+// HSA-396: the lyric texts are private, kept in a file outside this repository.
+if (settings.lyricsFile) assertOutsideRepo(settings.lyricsFile, path.resolve(import.meta.dirname, "../.."), "IMPORT_LYRICS_FILE");
+const lyrics = await readLyricsFile(settings.lyricsFile);
 
 const legacyPool = new pg.Pool({
   connectionString: settings.legacyUrl,
@@ -31,7 +35,7 @@ try {
     legacyPool,
     legacySchema: settings.legacySchema,
     db,
-    settings: { ...settings, nameFixes, importRules },
+    settings: { ...settings, nameFixes, importRules, lyrics },
     outputDir: settings.outputDir,
   });
   console.log(`Import done. Report: ${reportPath}`);

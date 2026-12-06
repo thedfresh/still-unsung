@@ -3,6 +3,7 @@ import { markFixUsed, trackFixUse, type FixUse, type NameFixes } from "./name-fi
 import type { EntityKind } from "@/generated/prisma/enums";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { chunk, type NoteHint, type Row } from "./rules.ts";
+import type { LyricsFile } from "./lyrics-file.ts";
 
 // Shared state of one import run: the old database (read only), the new database, the id maps
 // from old rows to new records, and the collectors that feed the report and the proposals.
@@ -17,6 +18,8 @@ export interface Settings {
   agentEmail: string | null;
   /** HSA-219: the agent import rules, read from the private file IMPORT_RULES_FILE; null for the placeholder. */
   importRules?: string | null;
+  /** HSA-396: the lyric texts, read from the private file IMPORT_LYRICS_FILE; null or absent when it is not set. */
+  lyrics?: LyricsFile | null;
 }
 
 // The old schema stores timestamps without a zone, in UTC. Read them as UTC, whatever the zone
@@ -226,6 +229,8 @@ export class Ctx {
   // Old id to new id, one map per kind of old row.
   readonly personByMusician = new Map<number, number | null>();
   readonly personByName = new Map<string, number>();
+  /** Normalized names that more than one person holds. `personByName` keeps one of them. */
+  readonly ambiguousNames = new Set<string>();
   readonly lineupByBandMusician = new Map<number, number>();
   readonly bandByBand = new Map<number, number>();
   /** The place of a venue, and the place's latest name. An unknown venue is its town, with the town's name. */
