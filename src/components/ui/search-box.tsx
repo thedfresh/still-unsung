@@ -48,6 +48,16 @@ export function SearchBox({ name = "Site", large = false }: { name?: string; lar
     };
   }, [text]);
 
+  // A press anywhere outside the box closes the list (HSA-405).
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      if (!form.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+
   const list = text.trim() !== "" && open && shown ? shown : null;
   const rows = list ? [...(list.date ? [{ kindWord: "Date", label: `Shows in ${list.date.words}`, href: list.date.href }] : []), ...list.items] : [];
 
@@ -63,7 +73,11 @@ export function SearchBox({ name = "Site", large = false }: { name?: string; lar
         if (event.key === "Escape") setOpen(false);
       }}
       onBlur={(event) => {
-        if (!form.current?.contains(event.relatedTarget)) setOpen(false);
+        // Close only when focus moves to something outside the box. Safari does not focus a link
+        // when it is tapped, so its blur has no target: closing then would drop the tap (HSA-405).
+        // A press outside the box closes the list instead (the effect below).
+        const next = event.relatedTarget;
+        if (next && !form.current?.contains(next)) setOpen(false);
       }}
     >
       <label htmlFor={id} className="sr-only">
