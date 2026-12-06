@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
@@ -9,7 +10,8 @@ import { CITED_FACTS } from "@/lib/citations/cite";
 import { BillSection } from "./bill-section";
 import { RecordCite } from "./cite";
 import { EditorProvider } from "./editor-context";
-import { EditorRail, RAIL_ID } from "./editor-rail";
+import { EditorRail, RAIL_ID, type RailTab } from "./editor-rail";
+import { HistoryRail, type HistoryRecord } from "./history-rail";
 import { LineupSection } from "./lineup-section";
 import { ShowPanel } from "./show-panel";
 import { SetsSection } from "./sets-section";
@@ -28,6 +30,21 @@ const COLUMN = "flex min-w-0 flex-col gap-6 split:relative split:min-h-0 split:o
  */
 const railClass = (open: boolean) =>
   `${COLUMN} bg-paper ${open ? "split:max-xl:absolute split:max-xl:inset-y-0 split:max-xl:right-0 split:max-xl:z-20 split:max-xl:w-[22.5rem] split:max-xl:border-l-2 split:max-xl:border-ink split:max-xl:px-3 split:max-xl:shadow-raised" : "split:max-xl:hidden"}`;
+
+/** The rail's open tab, and its History tab (HSA-357): a "Changes to this …" link opens it on one record. */
+function useRailTabs(toggleRail: (open: boolean) => void) {
+  const [railTab, setRailTab] = useState<RailTab>("old");
+  const [historyRecord, setHistoryRecord] = useState<HistoryRecord | null>(null);
+  const openHistory = useCallback(
+    (record: HistoryRecord | null) => {
+      setHistoryRecord(record);
+      setRailTab("history");
+      toggleRail(true);
+    },
+    [toggleRail],
+  );
+  return { railTab, setRailTab, historyRecord, setHistoryRecord, openHistory };
+}
 
 /**
  * The show editor. Every part writes into one draft that the page holds, and the server keeps it
@@ -65,27 +82,25 @@ export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData;
       else railButton.current?.focus();
     });
   }, []);
+  const router = useRouter();
+  const { railTab, setRailTab, historyRecord, setHistoryRecord, openHistory } = useRailTabs(toggleRail);
   // The Show ⋯ menu (HSA-355): "Cite the whole show…" opens the show's cite form at the top of the
-  // left column; "Changes to this show" goes to the show's panel. Closed, the focus goes back to the menu.
+  // left column; "Changes to this show" opens the History tab on the show. Closed, the focus goes back to the menu.
   const [citingShow, setCitingShow] = useState(false);
   const showMenuButton = useRef<HTMLButtonElement>(null);
-  const showPanelHeading = useRef<HTMLHeadingElement>(null);
   const showMenu = {
     onCite: () => setCitingShow(true),
-    onChanges: () => {
-      showPanelHeading.current?.scrollIntoView({ block: "start" });
-      showPanelHeading.current?.focus();
-    },
+    onChanges: () => openHistory({ id: show.id, name: "the show" }),
     buttonRef: showMenuButton,
   };
   const closeShowCite = () => {
     setCitingShow(false);
     showMenuButton.current?.focus();
   };
-  // A save reads the show again, so the recent changes follow it.
+  // A save reads the show again, so the outside links follow it.
   const panelFacts = useMemo(() => Object.fromEntries(Object.entries(show.panels).map(([key, panel]) => [key, panel.facts])), [show.panels]);
   return (
-    <EditorProvider value={{ doc: draft.doc, showSlug: show.slug, recordings: show.recordings, update: draft.update, marks: draft.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, fail: draft.fail, focus }}>
+    <EditorProvider value={{ doc: draft.doc, showSlug: show.slug, recordings: show.recordings, update: draft.update, marks: draft.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, openHistory, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, fail: draft.fail, focus }}>
       <div className="show-editor flex flex-col gap-3 split:min-h-0 split:flex-1 split:gap-0">
         <TopBar show={show} showMenu={showMenu} draft={draft} recent={recent} rail={{ open: railOpen, onToggle: () => toggleRail(!railOpen) }} railButton={railButton} />
         <div className={COLUMNS_CLASS}>
@@ -107,10 +122,10 @@ export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData;
             <BillSection />
             <LineupSection />
             <section aria-labelledby="show-panel" className="flex flex-col gap-3">
-              <h2 ref={showPanelHeading} id="show-panel" tabIndex={-1} className="scroll-mt-16 text-xl font-semibold">
+              <h2 id="show-panel" className="text-xl font-semibold">
                 Notes, mentions and changes of the show
               </h2>
-              <ShowPanel recordKey="show" name="the show" />
+              <ShowPanel recordKey="show" name="the show" changesLabel="Changes to this show" />
             </section>
             {/* The reference for an agent and the draft's note close the column, so the show's facts come first (HSA-361). */}
             <ShowReference show={show} count={count} />
@@ -131,7 +146,27 @@ export function ShowEditor({ show, recent, kept, stored }: { show: ShowEditData;
               }
             }}
           >
-            <EditorRail legacy={show.legacy} publicHref={show.publicHref} stored={stored} onClose={railOpen ? () => toggleRail(false) : null} />
+            <EditorRail
+              tab={railTab}
+              onTab={setRailTab}
+              history={
+                <HistoryRail
+                  showId={show.id}
+                  record={historyRecord}
+                  onClearRecord={() => setHistoryRecord(null)}
+                  stamp={show}
+                  unsaved={count > 0}
+                  onUndone={() => {
+                    draft.afterUndo();
+                    router.refresh();
+                  }}
+                />
+              }
+              legacy={show.legacy}
+              publicHref={show.publicHref}
+              stored={stored}
+              onClose={railOpen ? () => toggleRail(false) : null}
+            />
           </section>
         </div>
       </div>
