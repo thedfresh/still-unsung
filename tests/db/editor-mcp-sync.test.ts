@@ -5,6 +5,7 @@ import { addCitation, editCitation, removeCitation, valuesOf, type CitationValue
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { dryRunUndo, undoAsAdmin } from "@/lib/data/changes/undo";
 import { createShow } from "@/lib/data/shows/new-show";
+import { deleteShow, showDeletePlan } from "@/lib/data/shows/delete-show";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { BLANK_NEW_SHOW } from "@/lib/shows/new-show";
 import { addUser } from "@/lib/data/users";
@@ -1026,6 +1027,41 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     const head = variantDeleteRefusal(base.variants[0], data.variants);
     await bothRefuse([{ op: "delete", type: "Variant", id: variantId, rev: 1, withParts: true }], removeVariant(base, `var-${variantId}`), `${head}\n${line}\nUntick it on those rows first`);
     expect(await db.variant.count()).toBe(1);
+  });
+
+  it("a show's delete from the editor and an agent's delete Show with parts take the same records, and are refused in the same words (HSA-393)", async () => {
+    const showId = await addShow({ slug: "1985-06-01", year: 1985, month: 6, day: 1 });
+    const { workId, segmentId } = await seedEntries(showId, "-del");
+    const recordingId = await entity("RECORDING");
+    await db.recording.create({ data: { id: recordingId, showId } });
+    await apply([{ op: "create", type: "Note", ref: "n", fields: { body: "Invented remark." } }, { op: "create", type: "NoteAttachment", fields: { noteId: { ref: "n" }, entityId: segmentId } }]);
+    const adminRow = await addUser({ email: "admin@example.test", role: "ADMIN" });
+    const admin: CurrentUser = { id: adminRow.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
+    /** The records a change deleted, by table and ID, in order. */
+    const deleted = async (changesetId: number) =>
+      (await db.changesetItem.findMany({ where: { changesetId, action: "DELETE" }, select: { tableName: true, recordId: true } })).map((i) => `${i.tableName}:${i.recordId}`).sort();
+    const rev = async () => (await db.show.findUniqueOrThrow({ where: { id: showId } })).rev;
+
+    const plan = (await showDeletePlan(showId))!;
+    expect(plan.goes).toEqual(["1 set", "1 row", "1 bill row", "1 recording", "1 vocal entry", "1 lineup entry", "1 note"]);
+    const fromEditor = await deleteShow({ showId, rev: plan.rev, evidence }, async () => admin);
+    if (fromEditor.status !== "saved") throw new Error(`not saved: ${JSON.stringify(fromEditor)}`);
+    const editorTook = await deleted(fromEditor.changesetId);
+    expect((await undoAsAdmin(admin, fromEditor.changesetId)).status).toBe("undone");
+
+    await apply([{ op: "delete", type: "Show", id: showId, rev: await rev(), withParts: true }]);
+    const agentChange = await db.changeset.findFirstOrThrow({ where: { userId: agentId, status: "APPLIED" }, orderBy: { id: "desc" }, select: { id: true } });
+    expect(await deleted(agentChange.id)).toEqual(editorTook);
+    expect(await db.show.count()).toBe(0);
+    expect((await undoAsAdmin(admin, agentChange.id)).status).toBe("undone");
+
+    // A citation on a work outside the show names its recording: both routes refuse in rule 36's words.
+    await db.citation.create({ data: { entityId: workId, recordingId } });
+    const words = (await showDeletePlan(showId))!.refusal!;
+    expect(words).toBe('The show of 1985-06-01 cannot be deleted: 1 citation names a recording of it (work "Invented Song"). Remove it first.');
+    expect(await deleteShow({ showId, rev: await rev(), evidence }, async () => admin)).toEqual({ status: "blocked", messages: [words] });
+    await refuses([{ op: "delete", type: "Show", id: showId, rev: await rev(), withParts: true }], words);
+    expect(await db.show.count()).toBe(1);
   });
 
   it("the agent's ticks, passages covered and renditions reload in the show editor; another version's variant and a blank rendition are refused on both routes (HSA-372)", async () => {

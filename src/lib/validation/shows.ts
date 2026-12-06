@@ -16,6 +16,15 @@ export const showListParamsSchema = z.object({
   direct: z.enum(["1"]).optional().catch(undefined),
   band: idSchema.optional().catch(undefined),
   work: idSchema.optional().catch(undefined),
+  /** The change that deleted a show (HSA-393): the list says what went, with an Undo link. */
+  deleted: idSchema.optional().catch(undefined),
+});
+
+/** What the show editor's delete sends (HSA-393): the show, the version its review read, and the evidence. */
+export const deleteShowInputSchema = z.object({
+  showId: idSchema,
+  rev: z.number().int().min(1),
+  evidence: z.unknown(),
 });
 
 /** A record the new-show form picked (a positive ID), or the new one it makes (`NEW_RECORD_ID`, -1). */

@@ -227,23 +227,34 @@ export function joinWithAbove(doc: DraftDoc, setKey: string, setTypes: EditChoic
 /** What a delete takes with it: how many rows and what hangs from them. */
 export interface RemovalSummary {
   rows: number;
-  /** For example "2 lyrics entries", in a fixed order. */
+  /** For example "2 passages covered", in a fixed order. */
   attached: string[];
 }
 
+/**
+ * The words of each kind of record a delete takes, in the order the review lists them. A row's
+ * delete, a set's delete and a show's delete (HSA-393) all read this one table. A show's sets,
+ * rows, bill rows and recordings come first; a row never holds them, so its words start lower.
+ */
 const PHRASES: Array<[EditAttached["type"][], string, string]> = [
-  [["PortionEntry", "Appearance", "Rendition"], "lyrics entry", "lyrics entries"],
-  [["SegmentVariant"], "variant", "variants"],
+  [["Set"], "set", "sets"],
+  [["Segment"], "row", "rows"],
+  [["BillEntry"], "bill row", "bill rows"],
+  [["Recording"], "recording", "recordings"],
+  [["PortionEntry"], "passage covered", "passages covered"],
+  [["Rendition"], "rendition", "renditions"],
+  [["Appearance"], "motif heard", "motifs heard"],
+  [["SegmentVariant"], "variant tick", "variant ticks"],
   [["VocalEntry"], "vocal entry", "vocal entries"],
   [["LineupEntry"], "lineup entry", "lineup entries"],
   [["Citation"], "citation", "citations"],
-  [["Reference"], "reference", "references"],
-  [["ExternalId"], "external ID", "external IDs"],
+  [["Reference"], "mention", "mentions"],
+  [["ExternalId"], "outside ID", "outside IDs"],
   [["NoteAttachment"], "note", "notes"],
   [["LineupInstrument"], "instrument", "instruments"],
 ];
 
-/** Words for what hangs from rows, for example "2 lyrics entries", in a fixed order. */
+/** Words for what a delete takes, for example "2 rows, 1 rendition", in a fixed order. */
 export function describeAttached(attached: EditAttached[]): string[] {
   const words = PHRASES.map(([types, one, many]) => [attached.filter((a) => types.includes(a.type)).length, one, many] as const)
     .filter(([count]) => count > 0)

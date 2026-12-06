@@ -1,6 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import type { Row } from "@/lib/changes/labels";
-import { MODEL, modelInfo, usesEntityPublicFlag } from "@/lib/content-access";
+import { modelInfo, typeOfTable as modelOfTable, usesEntityPublicFlag } from "@/lib/content-access";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/roles";
 import type { FieldValue, ParsedEdit } from "@/lib/validation/content";
@@ -40,9 +40,7 @@ interface Group {
 /** Columns the undo never copies back: the database sets them. */
 const SKIPPED = new Set(["id", "rev", "createdAt", "updatedAt"]);
 
-function typeOfTable(table: string): string {
-  return Object.keys(MODEL.models).find((type) => MODEL.models[type].table === table) ?? table;
-}
+const typeOfTable = (table: string): string => modelOfTable(table) ?? table;
 
 /**
  * JSON text with the keys of every object in sorted order. Postgres `jsonb` stores object keys in

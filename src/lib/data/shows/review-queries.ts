@@ -70,6 +70,10 @@ export function loadSegments(db: PrismaClient, setIds: number[]) {
   });
 }
 
+/** The show an entry belongs to, for its owner's words: its date and its band. */
+const OWNER_SHOW = { select: { ...DATE_SELECT, band: NAME } } as const;
+const OWNER_SET = { select: { position: true, showId: true, show: OWNER_SHOW } } as const;
+
 /** What `describeTarget` (review-map.ts) reads of any record to name it. */
 export const TARGET_SELECT = {
   id: true,
@@ -92,6 +96,9 @@ export const TARGET_SELECT = {
   subject: NAME,
   guidePage: TITLE,
   version: NAME,
+  // A lineup or vocal entry has no name of its own: it reads through its owner (HSA-393).
+  lineupEntry: { select: { showId: true, person: NAME, band: NAME, show: OWNER_SHOW, set: OWNER_SET, segment: { select: { summary: true, work: TITLE, set: OWNER_SET } } } },
+  vocalEntry: { select: { person: NAME, segment: { select: { summary: true, work: TITLE, set: OWNER_SET } } } },
 } as const;
 
 export function loadReferences(db: PrismaClient, fromIds: number[]) {

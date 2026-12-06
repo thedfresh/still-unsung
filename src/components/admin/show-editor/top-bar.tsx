@@ -73,17 +73,19 @@ function PublicLink({ href }: { href: string | null }) {
   );
 }
 
-/** What the Show ⋯ menu asks the editor to do: open the show's cite form, or show its changes. */
+/** What the Show ⋯ menu asks the editor to do: open the show's cite form, show its changes, or delete it. */
 export interface ShowMenuActions {
   onCite: () => void;
   onChanges: () => void;
+  /** Open the review of the show's delete (HSA-393). */
+  onDelete: () => void;
   /** The menu's button, so the focus comes back to it when the cite form closes. */
   buttonRef: RefObject<HTMLButtonElement | null>;
 }
 
 /**
  * The Show ⋯ menu of the top bar (HSA-355): cite the whole show, copy the reference an agent's
- * tools take, and the show's changes. "Copied" says that the copy worked.
+ * tools take, the show's changes, and its delete (HSA-393). "Copied" says that the copy worked.
  */
 function ShowMenu({ show, actions }: { show: Pick<ShowEditData, "id" | "slug">; actions: ShowMenuActions }) {
   const { doc, pending } = useEditor();
@@ -93,6 +95,7 @@ function ShowMenu({ show, actions }: { show: Pick<ShowEditData, "id" | "slug">; 
     ...(doc.panels.show ? [{ label: "Cite the whole show…", onSelect: actions.onCite }] : []),
     { label: `Copy reference: ${reference}`, onSelect: () => copy(reference) },
     { label: "Changes to this show", onSelect: actions.onChanges },
+    { label: "Delete this show…", onSelect: actions.onDelete },
   ];
   return (
     <span className="flex shrink-0 items-center gap-1">
