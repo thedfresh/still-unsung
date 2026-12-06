@@ -10,6 +10,7 @@ import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { useAdminSave } from "@/components/admin/use-admin-save";
 import type { ShowDeletePlan } from "@/lib/data/shows/delete-show";
 import { evidenceOf } from "@/lib/evidence-choice";
+import { sameDeleteReview } from "@/lib/shows/delete-review";
 import { choiceWords } from "./draft-bar";
 import { useEditor } from "./editor-context";
 
@@ -24,24 +25,28 @@ export const deletedListHref = (changesetId: number) => `/admin/shows?deleted=${
  */
 export function ShowDelete({ showId, onClose }: { showId: number; onClose: () => void }) {
   const router = useRouter();
-  const { evidence, unsaved, pending: editorBusy } = useEditor();
+  const { evidence, unsaved, doc, pending: editorBusy } = useEditor();
   const [plan, setPlan] = useState<ShowDeletePlan | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
   const form = useAdminSave(deleteShowAction);
   const titleId = useId();
 
+  // Read the review again whenever the editor's stored show changes: a save of the draft turns
+  // `unsaved` false, and the rows the delete takes are then not the ones the review listed.
   useEffect(() => {
     let live = true;
     void showDeletePlanAction({ showId }).then((result) => {
       if (!live) return;
-      if (result.ok) setPlan(result.data);
-      else setProblem(result.error.message);
+      if (result.ok) {
+        setPlan(result.data);
+        setProblem(null);
+      } else setProblem(result.error.message);
     });
     return () => {
       live = false;
     };
-  }, [showId]);
+  }, [showId, unsaved, doc]);
 
   const remove = () => {
     if (!plan) return;
@@ -50,6 +55,14 @@ export function ShowDelete({ showId, onClose }: { showId: number; onClose: () =>
     setProblem(null);
     form.clear();
     startSaving(async () => {
+      // Read the review again just before the delete: if it changed, show the new list and stop.
+      const fresh = await showDeletePlanAction({ showId });
+      if (!fresh.ok) return setProblem(fresh.error.message);
+      if (!sameDeleteReview(plan, fresh.data)) {
+        setPlan(fresh.data);
+        setProblem("What goes with the show changed while this panel was open. Read the new list, then delete again.");
+        return;
+      }
       const result = await deleteShowAction({ showId, rev: plan.rev, evidence: picked.evidence });
       if (result.ok && result.data.status === "saved") return router.push(deletedListHref(result.data.changesetId));
       form.report(result);
