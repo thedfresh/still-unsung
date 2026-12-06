@@ -1,6 +1,6 @@
 import { passageInUseHead, passageInUseWords, passageRecordName } from "@/lib/data/wording/passages";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
-import type { LyricsDoc, PassageDraft, PassageRole, PlaceDraft, StoredPassage, VersionDraft } from "./draft";
+import type { LyricsDoc, PassageDraft, PassageRole, PlaceDraft, StoredPassage, VariantDraft, VersionDraft } from "./draft";
 import { proposeLabels, type Relabel } from "./labels";
 
 /**
@@ -169,8 +169,12 @@ export function passageDeleteRefusal(doc: LyricsDoc, passage: PassageDraft, stor
   const own = passage.id === null ? undefined : stored.find((s) => s.id === passage.id);
   const rows = rowsOfPassage(own);
   if (rows.length > 0) return passageInUseHead(passageRecordName(own!.label), rows.length);
-  return passageInUseWords({ places: placesOfPassage(doc, passage.key).length, variants: own?.uses.variants.length ?? 0, credits: own?.uses.credits ?? 0 });
+  return passageInUseWords({ places: placesOfPassage(doc, passage.key).length, variants: variantsOfPassage(doc, passage.key).length, credits: own?.uses.credits ?? 0 });
 }
+
+/** The draft's variants whose passage lines hold a passage (HSA-371): they keep it from being deleted. */
+export const variantsOfPassage = (doc: LyricsDoc, key: string): VariantDraft[] =>
+  doc.variants.filter((variant) => !variant.removed && variant.passages.some((line) => line.passageKey === key));
 
 /** The key of the version whose order labels the passages: the version shown by default. */
 const standardOf = (doc: LyricsDoc): VersionDraft | undefined => doc.versions.find((v) => v.key === doc.displayKey && !v.removed);

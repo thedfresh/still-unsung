@@ -40,6 +40,8 @@ const VERSION_INCLUDE = {
   variants: {
     orderBy: { id: "asc" },
     include: {
+      // The variant's page text and public mark (HSA-371): the public lists the variant, never its words.
+      entity: { select: PANEL_ENTITY_SELECT },
       firstKnownFrom: PERSON,
       firstKnownFromBand: BAND,
       origin: PERSON,
@@ -122,10 +124,11 @@ export async function getLyricsData(workId: number, db: PrismaClient = getPrisma
       citationCounts: countByAspect(entity.citations),
       basedOn: basedOn.map((basis) => ({ id: basis.id, rev: basis.rev, basedOnId: basis.basedOnId, basedOnName: basis.basedOn.displayName || basis.basedOn.name })),
       places: passages.map(({ passage, entity: placeEntity, ...place }) => ({ ...place, passage: passage.label, ...panelFieldsOf(placeEntity) })),
-      variants: variants.map(({ segments, passages: changes, ...variant }) => {
+      variants: variants.map(({ segments, passages: changes, entity: variantEntity, ...variant }) => {
         const usedAt = usedAtOf(segments);
         return {
           ...variant,
+          ...panelFieldsOf(variantEntity),
           passages: changes.map(({ passage, ...change }) => ({ ...change, passage: passage.label })),
           usedAt,
           usedAtWords: usedAtWords(new Set(usedAt.map((use) => use.showId)).size),

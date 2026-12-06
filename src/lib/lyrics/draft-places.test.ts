@@ -38,6 +38,8 @@ function data(): LyricsEditData {
     displayVersionId: 20,
     versions: [version()],
     passages: [passage(1, "verse 1", "VERSE"), passage(2, "verse 2", "VERSE", { rows: [row, { ...row, through: "Rendition" }] }), passage(3, "chorus", "CHORUS")],
+    variants: [],
+    renditions: [],
     panels: {},
     referenceKinds: [],
     evidenceKinds: [],
