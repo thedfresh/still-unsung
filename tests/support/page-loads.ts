@@ -119,7 +119,11 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Shows index (years and the six groups)", kind: "pass", load: () => listPublicShowIndex({ band: [] }, db) },
     { name: "Show list, filtered by a band group", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, band: ["ad-hoc"] }, db) },
     { name: "Show list, filtered by a person", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, who: plan.people[person].name }, db) },
-    { name: "Year page (1980)", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, date: "1980" }, db) },
+    {
+      name: "Year page (1980; the timeline's cards and the year strip)",
+      kind: "pass",
+      load: () => listPublicShows({ ...PLAIN_SHOW_LIST, date: "1980" }, db),
+    },
     { name: `Show page, Compact view (${shows[0][1]} segments)`, kind: "record", load: () => showPage(biggestShow.slug, "compact") },
     { name: "Show page, Compact view (typical)", kind: "record", load: () => showPage(typicalShow.slug, "compact") },
     { name: "Show page, Complete view", kind: "record", load: () => showPage(biggestShow.slug, "complete") },
