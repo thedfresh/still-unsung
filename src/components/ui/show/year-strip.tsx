@@ -15,7 +15,7 @@ export function YearStrip({
   href,
 }: {
   years: readonly { year: number; count: number }[];
-  /** The year on view; null where no year is on view (the homepage, HSA-387). */
+  /** The year on view; null where no year is on view. */
   current: number | null;
   /** True on the year's own page; false on a month or day list inside the year. */
   currentIsPage?: boolean;

@@ -13,6 +13,7 @@ import { countByGroup, countByYear, filterShows, showYears, type ShowListFilter 
 import { findPlaces, findWho, findWorks, type NameMatchRow } from "@/lib/data/shows/public-list-find";
 import { isShown, publicName } from "@/lib/data/visibility";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
+import { setLabelOf } from "@/lib/data/labels";
 import { loadCardSets, loadCardShows, type CardSetRow, type CardShowRow } from "./show-card-queries";
 import type { PublicShowCard, PublicShowIndex, PublicShowList, ShowListMatch, BandChip } from "./show-list-types";
 import { loadPublicSegments, loadSegmentStructure } from "./show-queries";
@@ -91,7 +92,7 @@ async function setsByShow(db: PrismaClient, showIds: number[]): Promise<Map<numb
   const built = (set: CardSetRow): PublicSet => {
     return {
       id: set.id,
-      label: set.setType.displayName || set.setType.name,
+      label: setLabelOf(set.setType),
       band: publicName(set.band),
       lineup: [],
       notes: [],
@@ -166,9 +167,11 @@ function bandChips(counts: Map<BandGroup, number>, chosen: readonly BandGroup[])
 export async function listPublicShowIndex(query: Pick<ShowListQuery, "band">, db: PrismaClient = getPrisma()): Promise<PublicShowIndex> {
   const filter = { all: false, date: null, onDay: null, placeIds: null, workIds: null, who: null, bands: query.band.length > 0 ? query.band : null };
   const { shows, beforeBands, bandsOfShow, bands } = await filterShows(db, filter);
+  const years = countByYear(shows);
   return {
-    years: countByYear(shows),
+    years,
     total: shows.length,
+    datedTotal: years.reduce((sum, one) => sum + one.count, 0),
     chips: bandChips(countByGroup(beforeBands, bandsOfShow, bands), query.band),
     allBands: beforeBands.length,
   };

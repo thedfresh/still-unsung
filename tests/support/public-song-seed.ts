@@ -159,6 +159,9 @@ export async function seedPublicSongs(): Promise<PublicSongFixture> {
   await row("references", ["id", "fromId", "toId", "referenceKindId"], [await entity("REFERENCE"), book, main, about]);
   const linkSystem = await listValue("link_systems", "name", `Test Wiki ${tag}`, { purpose: "IDENTIFY", urlTemplate: "https://example.test/wiki/{value}" });
   await query(`INSERT INTO external_ids ("entityId", "linkSystemId", value, "updatedAt") VALUES ($1, $2, $3, now())`, [main, linkSystem, `main-${tag}`]);
+  // A page to read the words on (purpose READ, like Whitegum): shown under the title.
+  const lyricsSystem = await listValue("link_systems", "name", `Lyrics Site ${tag}`, { purpose: "READ", urlTemplate: "https://lyrics.example.test/{value}" });
+  await query(`INSERT INTO external_ids ("entityId", "linkSystemId", value, "updatedAt") VALUES ($1, $2, $3, now())`, [main, lyricsSystem, `main-${tag}`]);
 
   // The suite: an official order (the main song, part two) and a work also part of it at times.
   await row("suite_parts", ["id", "suiteWorkId", "partWorkId", "position"], [await entity("SUITE_PART"), suite, main, 1]);

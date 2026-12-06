@@ -1,8 +1,9 @@
-import type { PublicSourceContent, PublicSuite, PublicVersion, PublicWorkLink, PublicWorkPage } from "@/lib/data/public/work-types";
-import { certaintyNote, creditView, deliveryWords, publicDate } from "@/lib/data/wording";
+import { Fragment, type ReactNode } from "react";
+import type { PublicOuterLink, PublicSourceContent, PublicSuite, PublicVersion, PublicWorkLink, PublicWorkPage } from "@/lib/data/public/work-types";
+import { OPENS_ANOTHER_SITE, certaintyNote, creditView, deliveryWords, lyricsLinkText, publicDate } from "@/lib/data/wording";
 import { RecordName } from "@/components/ui/list/record-name";
-import { FactLines, Facts } from "@/components/ui/record/facts";
-import { HEADING } from "@/components/ui/styles";
+import { Facts } from "@/components/ui/record/facts";
+import { HEADING, LINK } from "@/components/ui/styles";
 
 /**
  * The sections of the song page (HSA-252), in the style of the show page. Plain server HTML. A
@@ -15,27 +16,50 @@ export function WorkName({ work }: { work: PublicWorkLink }) {
   return <RecordName kind="Work" name={work.title} slug={work.slug} />;
 }
 
-/** Credits as attributed, with "credited as …" where the printed credit differs (item 67). */
-export function Credits({ work }: { work: PublicWorkPage }) {
-  const view = creditView(work.credits);
+/** A link to a page with the song's words on another site (Whitegum), with its screen-reader note. */
+function LyricsLink({ link }: { link: PublicOuterLink }) {
   return (
-    <section aria-labelledby="credits">
-      <h2 id="credits" className={HEADING}>
-        Credits
-      </h2>
-      {work.traditional && <p>Traditional{view.main.length > 0 ? ", with:" : "."}</p>}
-      {view.main.length > 0 ? (
-        <FactLines facts={view.main.map((line) => [line.role, line.names])} />
-      ) : (
-        !work.traditional && <p className="italic text-body">No credit is recorded yet.</p>
-      )}
-      {view.mainIsCredited && <p className="mt-1 text-small text-body">As printed on a release or in a book.</p>}
+    <a href={link.url} rel="noopener noreferrer" className={`${LINK} inline-flex min-h-6 items-center font-semibold`}>
+      {lyricsLinkText(link.label)}
+      <span className="sr-only"> {OPENS_ANOTHER_SITE}</span>
+      <span aria-hidden="true">&nbsp;↗</span>
+    </a>
+  );
+}
+
+/**
+ * The credits under the song's title (P10): the stored credits as attributed, "Words: … · Music:
+ * …", with "credited as …" where the printed credit differs (item 67), then the links to read the
+ * words on another site. The credits are what the curators recorded; the page adds no rule of its own.
+ */
+export function CreditsLine({ work }: { work: PublicWorkPage }) {
+  const view = creditView(work.credits);
+  const reading = work.links.filter((link) => link.forReading);
+  const parts: ReactNode[] = [
+    ...(work.traditional ? ["Traditional"] : []),
+    ...view.main.map((line) => (
+      <span key={line.role}>
+        {line.role}: <span className="font-semibold text-ink">{line.names}</span>
+      </span>
+    )),
+    ...(view.main.length === 0 && !work.traditional ? [<span key="none" className="italic">No credit is recorded yet.</span>] : []),
+    ...reading.map((link) => <LyricsLink key={link.url} link={link} />),
+  ];
+  return (
+    <div className="flex flex-col gap-1 text-body">
+      <p className="flex flex-wrap items-center gap-x-2">
+        {parts.map((part, i) => (
+          <Fragment key={i}>
+            {i > 0 && <span aria-hidden="true">·</span>}
+            {part}
+          </Fragment>
+        ))}
+      </p>
+      {view.mainIsCredited && <p className="text-small">As printed on a release or in a book.</p>}
       {view.creditedAs.length > 0 && (
-        <p className="mt-2 text-small text-body">
-          Credited as: {view.creditedAs.map((line) => `${line.role.toLowerCase()}, ${line.names}`).join("; ")}.
-        </p>
+        <p className="text-small">Credited as: {view.creditedAs.map((line) => `${line.role.toLowerCase()}, ${line.names}`).join("; ")}.</p>
       )}
-    </section>
+    </div>
   );
 }
 

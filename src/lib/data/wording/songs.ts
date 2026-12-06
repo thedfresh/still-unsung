@@ -5,7 +5,7 @@
 import type { PublicCredit, PublicPerformances, PublicWorkPage } from "@/lib/data/public/work-types";
 import { certaintyNote, publicDate } from "./dates";
 import { joinWords } from "./shows";
-import { ONLY_LABEL } from "./show-page";
+import { FINAL_LABEL, FIRST_LABEL, ONLY_LABEL } from "./show-page";
 import type { PlayMark } from "@/lib/counting";
 
 /** One line of credits: a role and the people in it, "Words: Robert Hunter and Jane Doe (probable)". */
@@ -83,6 +83,61 @@ export function gapLine(stat: { gap: number | null; debut: boolean; mark: PlayMa
   return stat.gap === null ? null : gapText(stat.gap);
 }
 
+/** The labels of the song page's four fact tiles (P10). A song played once has one "only" tile in place of first and last. */
+export const SONG_FACT_LABELS = {
+  played: "Times played",
+  first: "First played",
+  last: "Last played",
+  only: ONLY_LABEL,
+  gap: "Longest gap",
+  /** The note after the longest gap, before the date of the play that ends it: "before 1980-02-26". */
+  gapEnds: "before",
+} as const;
+
+/** The headings of the song page's performance table (P10), by column key. */
+export const PERFORMANCE_COLUMNS = {
+  date: "Date",
+  band: "Band",
+  venue: "Venue",
+  set: "Set",
+  before: "Previous song",
+  after: "Next song",
+  gap: "Gap",
+  notes: "Notes",
+} as const;
+
+/** The link under a song's title to a page with its words (item 121): "Lyrics and notes on Whitegum". */
+export function lyricsLinkText(site: string): string {
+  return `Lyrics and notes on ${site}`;
+}
+
+/** What a screen reader hears after a link to another site. */
+export const OPENS_ANOTHER_SITE = "(opens another site)";
+
+/** A play's mark (the counting module's `playMark`) in words. */
+export function playMarkText(mark: PlayMark): string | null {
+  if (mark === "only") return ONLY_LABEL;
+  if (mark === "first") return FIRST_LABEL;
+  if (mark === "final") return FINAL_LABEL;
+  return null;
+}
+
+/** The word for a row that is not a plain play: heard only ("fragment", "aborted start"), or probably played. */
+export function performanceKindText(row: { kind: string; probable: boolean }): string | null {
+  if (row.kind !== "played") return row.kind === "aborted" ? "aborted start" : row.kind;
+  return row.probable ? "probably played" : null;
+}
+
+/** The notes of a row of the performance table: its mark, then how it was heard. Empty for a plain play. */
+export function performanceNotes(row: { kind: string; probable: boolean; mark: PlayMark }): string[] {
+  return [playMarkText(row.mark), performanceKindText(row)].filter((note): note is string => note !== null);
+}
+
+/** A gap in the table's Gap column: the number of shows, or a dash when the row has none (a debut, a heard row). */
+export function gapCellText(gap: number | null): string {
+  return gap === null ? "—" : String(gap);
+}
+
 /** "Played at 42 shows" for a row of the song list. */
 export function playsText(plays: number): string {
   return `Played at ${plays} ${plays === 1 ? "show" : "shows"}`;
@@ -105,9 +160,10 @@ const times = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 /**
  * The lines under the song page's summary (P8): the layers in one line ("at 84 shows, in 102
  * segments, and once more as a fragment"), the debut and last play, and "first heard as a
- * fragment, 1978-09-22" when the song was heard before it was played. Pure.
+ * fragment, 1978-09-22" when the song was heard before it was played. With `dates: false` the
+ * debut and last play line is left out: the song page's fact tiles show them. Pure.
  */
-export function playSummaryLines(facts: PlaySummaryFacts): string[] {
+export function playSummaryLines(facts: PlaySummaryFacts, { dates: withDates = true }: { dates?: boolean } = {}): string[] {
   if (facts.timesPlayed === 0 || facts.debut === null) {
     return facts.firstHeard ? [`Never played whole. First heard as ${aHeard(facts.firstHeard.how)}, ${facts.firstHeard.date}.`] : [];
   }
@@ -115,7 +171,9 @@ export function playSummaryLines(facts: PlaySummaryFacts): string[] {
   if (facts.segmentCount > facts.timesPlayed) layers.push(`in ${times(facts.segmentCount, "segment", "segments")}`);
   const heard = facts.heardCount > 0 ? `, and ${facts.heardCount === 1 ? "once" : `${facts.heardCount} times`} more heard only (a fragment, quote, tease or soundcheck)` : "";
   const dates = facts.timesPlayed === 1 ? `${ONLY_LABEL}: ${facts.debut}.` : `Debut: ${facts.debut}. Last played: ${facts.last}.`;
-  const lines = [`Played ${layers.join(", ")}${heard}.`, dates];
+  // Without the dates the tiles give the count, so the layers line shows only when it adds a layer.
+  const addsLayer = layers.length > 1 || heard !== "";
+  const lines = withDates ? [`Played ${layers.join(", ")}${heard}.`, dates] : addsLayer ? [`Played ${layers.join(", ")}${heard}.`] : [];
   if (facts.firstHeard && facts.firstHeard.how !== "played") lines.push(`First heard as ${aHeard(facts.firstHeard.how)}, ${facts.firstHeard.date}.`);
   return lines;
 }

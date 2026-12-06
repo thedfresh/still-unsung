@@ -4,6 +4,7 @@ export * from "./place-name";
 export * from "./place-line";
 export * from "./show-label";
 export * from "./show-title";
+export * from "./set-label";
 export * from "./card";
 export * from "./work-title";
 export * from "./agent-reference";

@@ -1,6 +1,6 @@
 import { cache } from "react";
 import type { Certainty, PrismaClient } from "@/generated/prisma/client";
-import { isBustout, markPlays, type PlayMark } from "@/lib/counting";
+import { isBustout, longestGap, markPlays, type LongestGap, type PlayMark } from "@/lib/counting";
 import { getPrisma } from "@/lib/db";
 import { segmentOrderBy, showIndex } from "@/lib/data/order";
 import { allOf, visibleWhere } from "@/lib/data/visibility";
@@ -204,11 +204,12 @@ export interface WorkSummary {
   heardCount: number;
   /** The counted segments of the work: a split song has more segments than shows. */
   segmentCount: number;
+  /** The longest gap between two plays, and the show of the play that ends it (`longestGap`). Null with fewer than two plays. */
+  longestGap: LongestGap | null;
 }
 
-/** The summary of one work, from the same rows as `workPlays`. */
-export async function workSummary(db: PrismaClient, workId: number, options: Pick<WorkPlayOptions, "anyKind"> = {}): Promise<WorkSummary> {
-  const { plays, playedSegments } = await readWork(db, workId, { ...options, includeHeard: true });
+/** The summary of rows read with the heard rows: the one builder of `WorkSummary`. */
+function summaryOf(plays: WorkPlay[], playedSegments: number): WorkSummary {
   const played = plays.filter((row) => row.kind === "played");
   return {
     timesPlayed: played.length,
@@ -217,7 +218,23 @@ export async function workSummary(db: PrismaClient, workId: number, options: Pic
     firstHeard: plays[0]?.showId ?? null,
     heardCount: plays.length - played.length,
     segmentCount: playedSegments,
+    longestGap: longestGap(played),
   };
+}
+
+/** The summary of one work, from the same rows as `workPlays`. */
+export async function workSummary(db: PrismaClient, workId: number, options: Pick<WorkPlayOptions, "anyKind"> = {}): Promise<WorkSummary> {
+  const { plays, playedSegments } = await readWork(db, workId, { ...options, includeHeard: true });
+  return summaryOf(plays, playedSegments);
+}
+
+/**
+ * The work's plays with the heard rows, and its summary, from one read: the song page needs both,
+ * so it never reads the rows twice.
+ */
+export async function workPlaysAndSummary(db: PrismaClient, workId: number, options: Pick<WorkPlayOptions, "anyKind"> = {}): Promise<{ plays: WorkPlay[]; summary: WorkSummary }> {
+  const { plays, playedSegments } = await readWork(db, workId, { ...options, includeHeard: true });
+  return { plays, summary: summaryOf(plays, playedSegments) };
 }
 
 /** The IDs of the shows with a counted play of any of these works: the show list's song filter. One query. */

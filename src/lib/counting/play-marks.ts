@@ -38,6 +38,24 @@ export function playMark(row: { debut: boolean; lastPlay: boolean }): PlayMark {
   return null;
 }
 
+/** The longest gap of a work: its size in counted shows, and the show of the play that ends it. */
+export interface LongestGap {
+  gap: number;
+  showId: number;
+}
+
+/**
+ * The longest gap among a work's marked rows (`markPlays`): only a counted play has a gap. The
+ * earliest wins a tie. Null when no play has a gap (never played, or played once).
+ */
+export function longestGap(rows: readonly { showId: number; gap: number | null }[]): LongestGap | null {
+  let best: LongestGap | null = null;
+  for (const row of rows) {
+    if (row.gap !== null && (best === null || row.gap > best.gap)) best = { gap: row.gap, showId: row.showId };
+  }
+  return best;
+}
+
 /** One row per work per show: is it a counted play, and was the work heard or played there. */
 export interface PlayRow {
   showId: number;
