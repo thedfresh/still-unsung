@@ -1,5 +1,7 @@
-import type { ProposedRecord } from "@/lib/data/changes/pending";
+import type { ProposedRecord, WrittenFields } from "@/lib/data/changes/pending";
 import { draftOfData, newKey, type DraftDoc, type ProposalConflict } from "./draft";
+import { buildChanges } from "./draft-changes";
+import { same } from "@/lib/same-value";
 import type { ShowEditData } from "./edit-types";
 
 /**
@@ -23,15 +25,6 @@ const isRecord = (v: unknown): v is KeyedObj => isObj(v) && typeof v.key === "st
 /** A list of records of the draft: each item has its own key (`seg-12`, `lu-new3`, `note-40`). */
 const isRecordList = (...lists: unknown[]) => lists.some((l) => Array.isArray(l) && l.some(isRecord));
 const recordsIn = (v: unknown): KeyedObj[] => (Array.isArray(v) ? v.filter(isRecord) : []);
-
-/** A value as text with its keys sorted, so two equal values compare equal whatever order built them. */
-function canon(v: unknown): string {
-  if (v === undefined) return "undefined";
-  if (Array.isArray(v)) return `[${v.map(canon).join(",")}]`;
-  if (isObj(v)) return `{${Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canon(v[k])}`).join(",")}}`;
-  return JSON.stringify(v);
-}
-const same = (a: unknown, b: unknown) => canon(a) === canon(b);
 
 /**
  * The values of a record that describe the stored record the draft began from, or the draft's own
@@ -154,6 +147,19 @@ function removedByTheirs(w: KeyedObj, b: KeyedObj, ctx: Context): KeyedObj {
   return { ...w, removed: true };
 }
 
+/**
+ * A record the proposal changes. A record the draft removed stays removed when the proposal only
+ * leaves it as it is; where the proposal changes it, the change is a conflict to settle: the
+ * agent's side restores the record with the agent's values.
+ */
+function updatedByTheirs(w: KeyedObj, b: KeyedObj, c: KeyedObj, t: KeyedObj, ctx: Context): KeyedObj {
+  const merged = mergeRecord(w, b, c, t, ctx);
+  if (w.removed !== true || same(merged, w)) return merged;
+  const changed = Object.keys(merged).filter((p) => p !== "removed" && !same(merged[p], w[p]));
+  addConflict(ctx, w.key, [{ path: ["removed"], value: false }, ...changed.map((p) => ({ path: [p], value: merged[p] }))]);
+  return w;
+}
+
 /** A record the proposal adds, and every record under it: new records of the draft, with new keys. */
 function fresh(node: unknown, ctx: Context): unknown {
   if (Array.isArray(node)) return node.map((x) => fresh(x, ctx));
@@ -197,7 +203,7 @@ function mergeList(wv: unknown, bv: unknown, cv: unknown, tv: unknown, ctx: Cont
     const stored = c.get(r.key);
     if (!stored) return r;
     const theirs = tBy.get(r.key);
-    if (theirs) return mergeRecord(r, b.get(r.key) ?? stored, stored, theirs, ctx);
+    if (theirs) return updatedByTheirs(r, b.get(r.key) ?? stored, stored, theirs, ctx);
     return ctx.theirs.has(r.key) ? r : removedByTheirs(r, b.get(r.key) ?? stored, ctx);
   });
   const both = (list: KeyedObj[]) => list.filter((r) => c.has(r.key) && tBy.has(r.key) && w.some((x) => x.key === r.key)).map((r) => r.key);
@@ -205,6 +211,16 @@ function mergeList(wv: unknown, bv: unknown, cv: unknown, tv: unknown, ctx: Cont
   if (same(mine, now) && !same(theirs, now)) {
     const queue = theirs.map((key) => out.find((r) => r.key === key)!);
     out = out.map((r) => (theirs.includes(r.key) ? queue.shift()! : r));
+  } else if (!same(mine, now) && !same(theirs, now) && !same(mine, theirs)) {
+    // Both put the rows in another order: the draft keeps its own, and the agent's is a conflict to settle.
+    addConflict(ctx, theirs.find((key, i) => now[i] !== key)!, [{ path: ["order"], value: theirs }]);
+    // The proposal's moves wait for the choice: the rows keep the draft's own mark.
+    out = out.map((r) => {
+      const rest: KeyedObj = { ...r };
+      delete rest.moved;
+      const mark = w.find((x) => x.key === r.key)?.moved;
+      return mark === undefined ? rest : { ...rest, moved: mark };
+    });
   }
   t.forEach((r, i) => {
     if (ctx.current.has(r.key)) return;
@@ -265,6 +281,30 @@ function refusals(current: DraftDoc, theirs: DraftDoc, now: Map<string, Placed>,
   return [...new Set(out)];
 }
 
+/** The draft's own key of a stored record, or null when its type has no key in the draft. */
+const draftKeyOf = (type: string, id: number | null): string | null => (type === "Show" ? "show" : id !== null && type in PREFIX ? `${PREFIX[type]}-${id}` : null);
+
+/**
+ * The fields the proposal writes that the merged draft would not save: the draft's own edits are
+ * built (`buildChanges`, the one differ) and each written field is looked for in them. An update
+ * of a record in conflict is skipped: the draft keeps its value there until it is settled.
+ */
+function lostFields(base: DraftDoc, merged: DraftDoc, setTypes: ShowEditData["setTypes"], written: WrittenFields[], conflicts: ProposalConflict[]): string[] {
+  const edits = buildChanges(base, merged, setTypes).flatMap((change) => change.edits as unknown as Array<{ op: string; type: string; id?: number; fields?: Record<string, unknown> }>);
+  const used = new Set<unknown>();
+  const out: string[] = [];
+  for (const w of written) {
+    if (w.fields.length === 0) continue;
+    const key = draftKeyOf(w.type, w.id);
+    if (w.op === "update" && key !== null && conflicts.some((c) => c.key === key)) continue;
+    const mine = edits.filter((e) => e.op === w.op && e.type === w.type && (w.op === "create" || e.id === w.id) && !used.has(e));
+    const found = w.op === "create" ? (mine.find((e) => w.fields.every((f) => f in (e.fields ?? {}))) ?? mine[0]) : mine[0];
+    if (found) used.add(found);
+    for (const f of w.fields) if (!found || !(f in (found.fields ?? {}))) out.push(`It writes the ${w.type} field "${f}", which the show draft does not edit.`);
+  }
+  return [...new Set(out)];
+}
+
 export type CopyResult = { ok: true; work: DraftDoc; conflicts: number } | { ok: false; reasons: string[] };
 
 /**
@@ -272,9 +312,10 @@ export type CopyResult = { ok: true; work: DraftDoc; conflicts: number } | { ok:
  * show as stored now and as the proposal would leave it; `records` what the proposal writes.
  * Refused, with the reasons, when the proposal writes a record the draft does not hold (a new
  * work, person, band, place, passage or variant; another show), moves a record to another list,
- * or puts notes on a record it adds. The draft's earlier conflicts stay.
+ * puts notes on a record it adds, or writes a field the draft does not edit (`written`). The
+ * draft's earlier conflicts stay.
  */
-export function copyProposal(base: DraftDoc, work: DraftDoc, before: ShowEditData, after: ShowEditData, records: ProposedRecord[]): CopyResult {
+export function copyProposal(base: DraftDoc, work: DraftDoc, before: ShowEditData, after: ShowEditData, records: ProposedRecord[], written: WrittenFields[] = []): CopyResult {
   const current = draftOfData(before);
   const theirs = draftOfData(after);
   const now = recordsOf(current);
@@ -299,6 +340,8 @@ export function copyProposal(base: DraftDoc, work: DraftDoc, before: ShowEditDat
   const out: DraftDoc = { ...next, lyrics: work.lyrics, seq: ctx.seq, conflicts: ctx.conflicts.length > 0 ? ctx.conflicts : undefined };
   if (out.lyrics === undefined) delete out.lyrics;
   if (out.conflicts === undefined) delete out.conflicts;
+  const lost = lostFields(base, out, before.setTypes, written, ctx.conflicts);
+  if (lost.length > 0) return { ok: false, reasons: lost };
   return { ok: true, work: out, conflicts: ctx.conflicts.length - (work.conflicts?.length ?? 0) };
 }
 
@@ -307,6 +350,11 @@ function setAt(node: unknown, path: string[], value: unknown): unknown {
   if (path.length === 0) return value;
   const obj = isObj(node) ? node : {};
   return { ...obj, [path[0]]: setAt(obj[path[0]], path.slice(1), value) };
+}
+
+/** The draft with `walk` run over each list of records of the draft that can hold a record. */
+function walked(doc: DraftDoc, walk: (node: unknown) => unknown): DraftDoc {
+  return { ...doc, bill: walk(doc.bill), lineup: walk(doc.lineup), sets: walk(doc.sets), recordings: walk(doc.recordings), panels: walk(doc.panels) } as DraftDoc;
 }
 
 /** The draft with the record of this key changed by `change`, wherever it is. */
@@ -318,7 +366,7 @@ function withRecord(doc: DraftDoc, key: string, change: (record: Obj) => Obj): D
     if (isRecord(node) && node.key === key) return change(node);
     return Object.fromEntries(Object.entries(node).map(([p, v]) => [p, walk(v)]));
   };
-  return { ...doc, bill: walk(doc.bill), lineup: walk(doc.lineup), sets: walk(doc.sets), recordings: walk(doc.recordings), panels: walk(doc.panels) } as DraftDoc;
+  return walked(doc, walk);
 }
 
 /**
@@ -332,5 +380,26 @@ export function settleConflict(doc: DraftDoc, key: string, side: "mine" | "their
   const next: DraftDoc = { ...doc, conflicts: rest };
   if (rest.length === 0) delete next.conflicts;
   if (side === "mine") return next;
-  return withRecord(next, key, (record) => conflict.theirs.reduce<Obj>((r, { path, value }) => setAt(r, path, value) as Obj, record));
+  const order = conflict.theirs.find((t) => t.path[0] === "order");
+  const reordered = order ? reorder(next, order.value as string[]) : next;
+  const values = conflict.theirs.filter((t) => t.path[0] !== "order");
+  if (values.length === 0) return reordered;
+  return withRecord(reordered, key, (record) => values.reduce<Obj>((r, { path, value }) => setAt(r, path, value) as Obj, record));
+}
+
+/** The rows of these keys in this order, in the list that holds them; each row that changed place is marked moved. */
+function reorder(doc: DraftDoc, keys: string[]): DraftDoc {
+  const walk = (node: unknown): unknown => {
+    if (!Array.isArray(node)) return isObj(node) ? Object.fromEntries(Object.entries(node).map(([p, v]) => [p, walk(v)])) : node;
+    const items = node.map(walk);
+    const have = new Set(recordsIn(items).map((r) => r.key));
+    if (!keys.every((k) => have.has(k))) return items;
+    const queue = keys.map((k) => items.find((r) => isRecord(r) && r.key === k) as KeyedObj);
+    return items.map((r) => {
+      if (!isRecord(r) || !keys.includes(r.key)) return r;
+      const placed = queue.shift()!;
+      return placed.key !== r.key && "sortKey" in placed ? { ...placed, moved: true } : placed;
+    });
+  };
+  return walked(doc, walk);
 }

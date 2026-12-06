@@ -43,10 +43,10 @@ function Conflicts({ conflicts, onSettle }: { conflicts: ConflictView[]; onSettl
           <li key={conflict.key} role="group" aria-label={`Conflict: ${conflict.title}`} className="flex flex-col gap-1 rounded-control border border-line p-2">
             <span className="font-semibold">{conflict.title}</span>
             <p>
-              <span className="font-semibold">Yours:</span> {sideWords(conflict.mine, conflict.theirs).join("; ")}
+              <span className="font-semibold">Yours:</span> {conflict.evidence ? conflict.evidence.mine : sideWords(conflict.mine, conflict.theirs).join("; ")}
             </p>
             <p>
-              <span className="font-semibold">The agent&apos;s:</span> {sideWords(conflict.theirs, conflict.mine).join("; ")}
+              <span className="font-semibold">The agent&apos;s:</span> {conflict.evidence ? conflict.evidence.theirs : sideWords(conflict.theirs, conflict.mine).join("; ")}
             </p>
             <div className="flex flex-wrap gap-2">
               <button type="button" className={BUTTON_CLASS.secondary} onClick={() => onSettle(conflict.key, "mine")}>

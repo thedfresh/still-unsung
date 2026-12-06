@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { applyProposalAction, discardProposalAction, readProposalForCopyAction } from "@/app/admin/changes/pending/actions";
+import { applyProposalAction, discardProposalAction, keepCopiedProposalAction, readProposalForCopyAction } from "@/app/admin/changes/pending/actions";
 import { PreviewWarnings } from "@/components/admin/preview-warnings";
 import { ReadoutView } from "@/components/admin/readout-view";
 import { SaveProblems } from "@/components/admin/save-problems";
@@ -10,7 +10,7 @@ import { Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { useAdminSave } from "@/components/admin/use-admin-save";
 import type { ShowProposal } from "@/lib/data/changes/pending";
-import type { CopiedOutcome } from "./use-show-draft";
+import type { CopiedOutcome, PreparedCopy } from "./use-show-draft";
 
 export const PROPOSAL_DRAWER_ID = "proposal-drawer";
 
@@ -42,8 +42,8 @@ interface Props {
   unsaved: boolean;
   /** A good apply: the editor starts its draft again from the show the page reads next. */
   onApplied: () => void;
-  /** HSA-395: put the proposal into the draft. Returns why the draft cannot take it, or null. */
-  onCopy: (outcome: CopiedOutcome) => string[] | null;
+  /** HSA-395: merge the proposal into the draft. Changes nothing until the server keeps the result. */
+  onCopy: (outcome: CopiedOutcome) => PreparedCopy;
   /** True while the draft has conflicts to settle from an earlier copy: Copy waits. */
   conflicts: boolean;
   onClose: () => void;
@@ -51,8 +51,10 @@ interface Props {
 
 /**
  * HSA-395: "Copy into my draft". The server reads the show before and after the proposal; the
- * draft takes the proposal's changes as its own, with the agent's evidence; then the proposal is
- * discarded. A proposal the draft cannot take stays, with the reasons.
+ * editor merges the proposal's changes into its draft with the agent's evidence; then one server
+ * action keeps that draft and discards the proposal in one transaction. Only after it succeeds
+ * does the editor adopt the draft. If it fails, nothing is discarded and the drawer says why. A
+ * proposal the draft cannot take stays, with the reasons.
  */
 function useCopy(showId: number, onCopy: Props["onCopy"], done: () => void) {
   const router = useRouter();
@@ -65,10 +67,11 @@ function useCopy(showId: number, onCopy: Props["onCopy"], done: () => void) {
     start(async () => {
       const read = await readProposalForCopyAction({ changesetId, showId });
       if (!read.ok) return setProblem(read.error.message);
-      const reasons = read.data.ok ? onCopy(read.data) : read.data.reasons;
-      if (reasons) return setRefusal({ id: changesetId, reasons });
-      const dropped = await discardProposalAction({ changesetId, showId });
-      if (!dropped.ok) return setProblem(`The proposal is in your draft, but it could not be discarded: ${dropped.error.message}`);
+      const prepared = read.data.ok ? onCopy(read.data) : { reasons: read.data.reasons };
+      if (prepared.reasons) return setRefusal({ id: changesetId, reasons: prepared.reasons });
+      const kept = await keepCopiedProposalAction({ changesetId, showId, body: prepared.body });
+      if (!kept.ok) return setProblem(`Nothing was copied and the proposal is still open: ${kept.error.message}`);
+      prepared.adopt();
       done();
       router.refresh();
     });

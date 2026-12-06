@@ -32,9 +32,9 @@ type Seeded = Awaited<ReturnType<typeof seed>>;
 const revOf = async (table: "shows" | "segments", id: number) => (await query<{ rev: number }>(`SELECT rev FROM ${table} WHERE id = $1`, [id]))[0].rev;
 
 /** The agent proposes three changes through the MCP tool: an event name, a new row after the first, and the second row's delete. */
-async function propose(request: APIRequestContext, token: string, s: Seeded): Promise<void> {
+async function propose(request: APIRequestContext, token: string, s: Seeded, evidence: Record<string, unknown> = { ownKnowledge: true }): Promise<void> {
   const made = await callTool(request, token, "preview_changes", {
-    evidence: { ownKnowledge: true },
+    evidence,
     edits: [
       { op: "update", type: "Show", id: s.showId, rev: await revOf("shows", s.showId), fields: { eventName: `Invented Fest ${s.tag}` } },
       { op: "create", type: "Segment", fields: { setId: s.setId, sortKey: "am", workId: s.added } },
@@ -121,6 +121,48 @@ test.describe("an agent's proposal in the show editor (HSA-232)", () => {
     await saveReviewed(page);
     await expect.poll(() => savedTitles(s.setId)).toEqual([`Lark ${s.tag}`, `Swift ${s.tag}`]);
     expect((await query<{ eventName: string | null }>(`SELECT "eventName" FROM shows WHERE id = $1`, [s.showId]))[0].eventName).toBe(`Invented Fest ${s.tag}`);
+  });
+
+  // HSA-395: the copy is kept on the server with the discard, so closing the tab right after it loses nothing.
+  test("Copy is kept on the server: a reload right after it still has the copied draft and no proposal", async ({ page, request }) => {
+    const s = await seed();
+    await propose(request, token, s);
+    const drawer = await openProposal(page, s.showId);
+    await drawer.getByRole("button", { name: "Copy into my draft" }).click();
+    await expect(page.getByRole("button", { name: /An agent proposes/ })).toBeHidden();
+    // No wait for the editor's own delayed keep: the copy was kept by the copy itself.
+    await page.reload();
+    await expect(page.getByLabel("Event", { exact: true })).toHaveValue(`Invented Fest ${s.tag}`);
+    await expect(page.getByRole("article", { name: `segment 2 Swift ${s.tag}` })).toBeVisible();
+    await expect(page.locator("[data-column=setlist]")).toContainText(`Plover ${s.tag}`);
+    await expect(page.getByRole("button", { name: /An agent proposes/ })).toBeHidden();
+    expect(await savedTitles(s.setId)).toEqual([`Lark ${s.tag}`, `Plover ${s.tag}`]);
+
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await saveReviewed(page);
+    await expect.poll(() => savedTitles(s.setId)).toEqual([`Lark ${s.tag}`, `Swift ${s.tag}`]);
+  });
+
+  test("Copy into a draft with other evidence shows the evidence as a conflict to settle", async ({ page, request }) => {
+    const s = await seed();
+    const sourceId = await entity("SOURCE");
+    await row("sources", ["id", "key", "title"], [sourceId, `key-${s.tag}`, `Invented notebook ${s.tag}`]);
+    await propose(request, token, s, { sourceId, place: "p. 7" });
+    const drawer = await openProposal(page, s.showId);
+    await page.getByLabel("Event", { exact: true }).fill("My own name");
+    await drawer.getByRole("button", { name: "Copy into my draft" }).click();
+    await expect(page.getByRole("button", { name: /An agent proposes/ })).toBeHidden();
+
+    // The draft keeps its own evidence until the curator settles it; Save waits.
+    const evidence = page.getByRole("group", { name: "Conflict: Evidence" });
+    await expect(evidence).toContainText("my own knowledge");
+    await expect(evidence).toContainText(`source ${sourceId} (p. 7)`);
+    await expect(page.getByText("Settle each conflict first")).toBeVisible();
+    await evidence.getByRole("button", { name: "Take the agent's" }).click();
+    await expect(evidence).toBeHidden();
+    await page.getByRole("group", { name: /^Conflict: / }).getByRole("button", { name: "Take the agent's" }).click();
+    await saveReviewed(page);
+    await expect.poll(async () => (await query<{ sourceId: number | null }>(`SELECT "sourceId" FROM changesets WHERE status = 'APPLIED' ORDER BY id DESC LIMIT 1`))[0]?.sourceId).toBe(sourceId);
   });
 
   for (const side of ["Keep mine", "Take the agent's"] as const) {

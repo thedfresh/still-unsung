@@ -52,3 +52,12 @@ export function evidenceOf(choice: EvidenceChoice): { evidence: Evidence } | { e
   const place = choice.place.trim();
   return { evidence: { [ID_FIELD[choice.type]]: id, ...(place ? { place } : {}) } };
 }
+
+/** The choice in full words, for a conflict the curator settles: which source, recording or contributor, and the place. */
+export function evidenceWords(choice: EvidenceChoice): string {
+  if (choice.kind === "own") return "my own knowledge";
+  const evidence = choice.kind === "recent" ? choice.evidence : (evidenceOf(choice) as { evidence?: Evidence }).evidence;
+  if (!evidence) return `${OTHER_LABEL[(choice as { type: "source" | "recording" | "contributor" }).type].toLowerCase()} ${(choice as { id: string }).id}`;
+  const named = (["source", "recording", "contributor"] as const).filter((type) => evidence[ID_FIELD[type]] !== undefined).map((type) => `${type} ${String(evidence[ID_FIELD[type]])}`);
+  return [...(evidence.ownKnowledge ? ["my own knowledge"] : []), ...named].join(", ") + (evidence.place ? ` (${evidence.place})` : "");
+}

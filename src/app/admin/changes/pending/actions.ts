@@ -5,7 +5,7 @@ import { z } from "zod";
 import { defineAction, type ActionResult } from "@/lib/actions";
 import { applyPendingPreview, type SaveResult } from "@/lib/data/changes/admin-save";
 import { discardPreview } from "@/lib/data/changes/apply";
-import { proposalOutcome, requireProposalOnShow, type ProposalOutcome } from "@/lib/data/changes/pending";
+import { keepCopiedProposal, proposalOutcome, requireProposalOnShow, type ProposalOutcome } from "@/lib/data/changes/pending";
 import { idSchema } from "@/lib/ids";
 
 const input = z.object({ changesetId: idSchema });
@@ -73,6 +73,23 @@ const readOnShow = onShow((changesetId, _user, showId) => proposalOutcome(change
  */
 export async function readProposalForCopyAction(input: { changesetId: number; showId: number }): Promise<ActionResult<ProposalOutcome>> {
   return readOnShow(input);
+}
+
+const keepCopyInput = proposalInput.extend({ body: z.unknown() });
+
+const keepCopy = defineAction({
+  input: keepCopyInput,
+  roles: ["ADMIN"],
+  run: (value, user) => keepCopiedProposal(user, value.changesetId, value.showId, value.body),
+});
+
+/**
+ * HSA-395: keep the show draft that holds the copied proposal and discard the proposal, in one
+ * transaction. If the draft is not kept, the proposal stays open. The editor adopts the draft
+ * only after this succeeds.
+ */
+export async function keepCopiedProposalAction(input: { changesetId: number; showId: number; body: unknown }): Promise<ActionResult<void>> {
+  return keepCopy(input);
 }
 
 /** HSA-232: discard an agent's proposal from the show editor's drawer. Nothing is saved. Refused as the apply is. */

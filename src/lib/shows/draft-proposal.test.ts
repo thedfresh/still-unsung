@@ -141,3 +141,143 @@ describe("a proposal the draft cannot take (HSA-395)", () => {
     expect(result).toEqual({ ok: false, reasons: ["It moves a record to another set or row. Copy does not follow a move."] });
   });
 });
+
+describe("a proposal that reorders or changes a removed row (HSA-395)", () => {
+  const third = editSegment({ id: 32, sortKey: "c", workId: 7, workTitle: "Curlew" });
+  const three = (order: EditSegment[]) => show({ segments: order });
+  const was = three([lark, plover, third]);
+  const now = three([lark, plover, third]);
+  // The agent puts Plover first: its sort key falls before Lark's.
+  const swapped = three([{ ...plover, sortKey: "0", rev: 2 }, lark, third]);
+  const move: ProposedRecord[] = [{ op: "update", type: "Segment", id: 31, label: "Plover", parent: { setId: 20, sortKey: "0" } }];
+  const order = (doc: DraftDoc) => doc.sets[0].segments.map((s) => s.key);
+
+  it("takes the agent's order when the draft kept the stored one", () => {
+    const base = draftOfData(was);
+    const result = copyProposal(base, base, now, swapped, move);
+    if (!result.ok) throw new Error(result.reasons.join(" "));
+    expect(order(result.work)).toEqual(["seg-31", "seg-30", "seg-32"]);
+    expect(result.work.conflicts).toBeUndefined();
+  });
+
+  it("keeps the draft's order as a conflict when both put the rows in another order; taking the agent's reorders", () => {
+    const base = draftOfData(was);
+    const mine: DraftDoc = { ...base, sets: [{ ...base.sets[0], segments: ["seg-32", "seg-30", "seg-31"].map((key) => base.sets[0].segments.find((s) => s.key === key)!) }] };
+    const result = copyProposal(base, mine, now, swapped, move);
+    if (!result.ok) throw new Error(result.reasons.join(" "));
+    expect(order(result.work)).toEqual(["seg-32", "seg-30", "seg-31"]);
+    expect(result.work.conflicts).toEqual([{ key: "seg-31", theirs: [{ path: ["order"], value: ["seg-31", "seg-30", "seg-32"] }] }]);
+    // The proposal's move waits: no row carries its mark yet.
+    expect(result.work.sets[0].segments.some((s) => s.moved)).toBe(false);
+
+    const kept = settleConflict(result.work, "seg-31", "mine");
+    expect(order(kept)).toEqual(["seg-32", "seg-30", "seg-31"]);
+    expect(kept.conflicts).toBeUndefined();
+    const theirs = settleConflict(result.work, "seg-31", "theirs");
+    expect(order(theirs)).toEqual(["seg-31", "seg-30", "seg-32"]);
+    expect(theirs.conflicts).toBeUndefined();
+    expect(theirs.sets[0].segments.find((s) => s.key === "seg-31")!.moved).toBe(true);
+  });
+
+  it("keeps a row the draft removed as a conflict when the proposal changes it; taking the agent's brings it back with the agent's values", () => {
+    const base = draftOfData(was);
+    const mine: DraftDoc = { ...base, sets: [{ ...base.sets[0], segments: base.sets[0].segments.map((s) => (s.key === "seg-31" ? { ...s, removed: true } : s)) }] };
+    const noted = three([lark, { ...plover, rev: 2, summary: "Sung twice" }, third]);
+    const result = copyProposal(base, mine, now, noted, [{ op: "update", type: "Segment", id: 31, label: "Plover", parent: { setId: 20 } }]);
+    if (!result.ok) throw new Error(result.reasons.join(" "));
+    const row = (doc: DraftDoc) => doc.sets[0].segments.find((s) => s.key === "seg-31")!;
+    expect(row(result.work).removed).toBe(true);
+    expect(result.work.conflicts?.map((c) => c.key)).toEqual(["seg-31"]);
+    expect(result.work.conflicts?.[0].theirs.map((t) => t.path[0])).toEqual(expect.arrayContaining(["removed"]));
+
+    expect(row(settleConflict(result.work, "seg-31", "mine")).removed).toBe(true);
+    const theirs = row(settleConflict(result.work, "seg-31", "theirs"));
+    expect(theirs.removed).toBe(false);
+    expect(JSON.stringify(theirs)).toContain("Sung twice");
+  });
+
+  it("leaves a removed row removed, with no conflict, when the proposal does not change it", () => {
+    const base = draftOfData(was);
+    const mine: DraftDoc = { ...base, sets: [{ ...base.sets[0], segments: base.sets[0].segments.map((s) => (s.key === "seg-30" ? { ...s, removed: true } : s)) }] };
+    const result = copyProposal(base, mine, now, after3(), records);
+    if (!result.ok) throw new Error(result.reasons.join(" "));
+    expect(result.work.sets[0].segments.find((s) => s.key === "seg-30")!.removed).toBe(true);
+    expect(result.work.conflicts).toBeUndefined();
+  });
+
+  function after3(): ShowEditData {
+    return show({ eventName: "Invented Fest", rev: 2, segments: [lark, editSegment({ id: 900, sortKey: "am", workId: 6, workTitle: "Swift" })] });
+  }
+});
+
+describe("a proposal that writes a field the draft does not edit (HSA-395)", () => {
+  const eventName = { op: "update" as const, type: "Show", id: 1, fields: ["eventName"] };
+  const newRow = { op: "create" as const, type: "Segment", id: null, fields: ["setId", "sortKey", "workId"] };
+
+  it("is taken when the merged draft's edits hold each written field", () => {
+    const base = draftOfData(before);
+    const result = copyProposal(base, base, before, after, records, [eventName, newRow]);
+    expect(result.ok).toBe(true);
+  });
+
+  it("is refused, naming the field, when a written field would be lost", () => {
+    const base = draftOfData(before);
+    const result = copyProposal(base, base, before, after, records, [{ ...eventName, fields: ["eventName", "mysteryColumn"] }, newRow]);
+    expect(result).toEqual({ ok: false, reasons: ['It writes the Show field "mysteryColumn", which the show draft does not edit.'] });
+  });
+
+  it("is refused when a new row's written field is not in the draft's create", () => {
+    const base = draftOfData(before);
+    const result = copyProposal(base, base, before, after, records, [eventName, { ...newRow, fields: [...newRow.fields, "mysteryColumn"] }]);
+    expect(result).toEqual({ ok: false, reasons: ['It writes the Segment field "mysteryColumn", which the show draft does not edit.'] });
+  });
+
+  it("does not look for the field of a record in conflict, where the draft keeps its own value", () => {
+    const base = draftOfData(before);
+    const result = copyProposal(base, patchShow(base, { eventName: "My own name" }), before, after, records, [eventName, newRow]);
+    expect(result.ok).toBe(true);
+  });
+});
+
+describe("new records that point at each other (HSA-395)", () => {
+  const verse = { id: 7, label: "Verse 1" };
+
+  it("gives a new rendition the new key of the new entry it names", () => {
+    const entry = { id: 910, rev: 1, position: 1, passage: verse, pageText: "", publicMark: true };
+    const rendition = { id: 911, rev: 1, description: "sings heart for flame", passage: null, portionEntryId: 910, change: "CHANGED", wording: "", firstKnownFrom: null, origin: null, originCertainty: "CONFIRMED", pageText: "", publicMark: true };
+    const withLyrics = show({ segments: [{ ...lark, portion: [entry], renditions: [rendition] }, plover] });
+    const base = draftOfData(before);
+    const result = copyProposal(base, base, before, withLyrics, [
+      { op: "create", type: "PortionEntry", id: 910, label: "Verse 1", parent: { segmentId: 30 } },
+      { op: "create", type: "Rendition", id: 911, label: "sings heart for flame", parent: { segmentId: 30 } },
+    ]);
+    if (!result.ok) throw new Error(result.reasons.join(" "));
+    const lyrics = result.work.sets[0].segments[0].lyrics!;
+    expect(lyrics.portion).toEqual([expect.objectContaining({ key: "pe-new1", id: null, rev: 0 })]);
+    expect(lyrics.renditions).toEqual([expect.objectContaining({ key: "rd-new2", id: null, rev: 0, entryKey: "pe-new1" })]);
+    // The saved edits make the entry first and let the rendition point at it.
+    const edits = changesOf(base, result.work).flatMap((c) => c.edits);
+    const entryEdit = edits.find((e) => e.type === "PortionEntry")!;
+    const renditionEdit = edits.find((e) => e.type === "Rendition")!;
+    expect(edits.indexOf(entryEdit)).toBeLessThan(edits.indexOf(renditionEdit));
+    expect(renditionEdit.fields?.portionEntryId).toEqual({ ref: entryEdit.ref });
+  });
+
+  it("gives new rows in a new set the new set and its own new keys", () => {
+    const swift = editSegment({ id: 951, sortKey: "a", workId: 6, workTitle: "Swift" });
+    const added = { ...before.sets[0], id: 950, rev: 1, position: 2, segments: [swift] };
+    const base = draftOfData(before);
+    const result = copyProposal(base, base, before, { ...before, sets: [...before.sets, added] }, [
+      { op: "create", type: "Set", id: 950, label: "Set 2", parent: { showId: 1 } },
+      { op: "create", type: "Segment", id: 951, label: "Swift", parent: { setId: 950, sortKey: "a" } },
+    ]);
+    if (!result.ok) throw new Error(result.reasons.join(" "));
+    expect(result.work.sets.map((s) => [s.key, s.id])).toEqual([["set-20", 20], ["set-new2", null]]);
+    expect(result.work.sets[1].segments).toEqual([expect.objectContaining({ key: "seg-new1", id: null, workLabel: "Swift" })]);
+    const edits = changesOf(base, result.work).flatMap((c) => c.edits);
+    const setEdit = edits.find((e) => e.type === "Set" && e.op === "create")!;
+    const rowEdit = edits.find((e) => e.type === "Segment" && e.op === "create")!;
+    expect(edits.indexOf(setEdit)).toBeLessThan(edits.indexOf(rowEdit));
+    expect(rowEdit.fields?.setId).toEqual({ ref: setEdit.ref });
+  });
+});
