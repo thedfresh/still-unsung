@@ -1,4 +1,4 @@
-import { bandGroup, type GroupedBand } from "@/lib/band-group";
+import { bandGroup, type BandGroup, type GroupedBand } from "@/lib/band-group";
 
 /**
  * The six band themes, as on the old site (`lib/config/bands.ts` in the planning repo). Each is one
@@ -19,5 +19,10 @@ export type ThemedBand = GroupedBand;
 
 /** The theme class for a band record: `band-` and its group (`bandGroup`, `band-group.ts`). */
 export function bandThemeClass(band: ThemedBand | null | undefined): string {
-  return `band-${bandGroup(band)}`;
+  return groupThemeClass(bandGroup(band));
+}
+
+/** The theme class of one band group: `band-` and the group, as the homepage's band tiles use it. */
+export function groupThemeClass(group: BandGroup): string {
+  return `band-${group}`;
 }

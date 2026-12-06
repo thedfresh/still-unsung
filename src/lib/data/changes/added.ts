@@ -1,0 +1,37 @@
+import type { PrismaClient } from "@/generated/prisma/client";
+import { IMPORT_ACTOR_EMAIL } from "@/lib/changes/import-actor";
+import { modelInfo } from "@/lib/content-access";
+import { getPrisma } from "@/lib/db";
+import { showIndex } from "@/lib/data/order";
+
+/** How many newest show creations one read looks at before it drops the shows that are not public. */
+const SCAN = 50;
+
+/**
+ * The shows added after the import, newest first (HSA-387): the one rule of "Recently added".
+ * A show is added when an applied changeset created it, and the import did not make that
+ * changeset. The import writes its shows with no changeset, and its reviewed actions run as
+ * `IMPORT_ACTOR_EMAIL`, so an imported show is never added. An undone creation does not count.
+ * Only public shows (the show index) stay, at most `limit`. Two queries: the changes and the index.
+ */
+export async function addedShowIds(limit: number, db: PrismaClient = getPrisma()): Promise<number[]> {
+  const [items, index] = await Promise.all([
+    db.changesetItem.findMany({
+      where: {
+        tableName: modelInfo("Show").table,
+        action: "CREATE",
+        changeset: {
+          status: "APPLIED",
+          path: { not: "IMPORT" },
+          user: { OR: [{ email: null }, { email: { not: IMPORT_ACTOR_EMAIL } }] },
+        },
+      },
+      orderBy: [{ changeset: { appliedAt: "desc" } }, { changesetId: "desc" }, { position: "asc" }],
+      take: SCAN,
+      select: { recordId: true },
+    }),
+    showIndex(db),
+  ]);
+  const ids = [...new Set(items.map((item) => item.recordId))];
+  return ids.filter((id) => index.get(id) !== undefined).slice(0, limit);
+}
