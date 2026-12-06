@@ -151,6 +151,10 @@ export interface PublicCitationKind {
   recordingType: string | null;
   /** The citation names a contributor (for a recording: "I listened"). */
   hasContributor: boolean;
+  /** The public source's title, for the Sources and credits card. Null when it names no public source. */
+  sourceTitle: string | null;
+  /** The contributor's name, only when the person is public: the credit on the Sources and credits card. */
+  contributor: string | null;
 }
 
 /** A public source that points at the show ("main subject", "mentions"). */

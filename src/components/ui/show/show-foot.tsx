@@ -51,15 +51,23 @@ export function WrittenAbout({ writtenAbout, mentionedIn }: { writtenAbout: Publ
   );
 }
 
-/** The one sources line, worked out from the citations, with a link to the Sources view. */
-export function SourcesLine({ labels, href }: { labels: string[]; href: string }) {
+/**
+ * The one sources line, worked out from the citations, with a link to the Sources view. Without
+ * `href` (the Sources and credits card, which has its own link) the line ends with the kinds.
+ */
+export function SourcesLine({ labels, href }: { labels: string[]; href?: string }) {
   if (labels.length === 0) return null;
   return (
-    <p className="border-t border-line pt-3 text-small text-body">
-      <span className="font-semibold">Sources:</span> {labels.join(" · ")} ·{" "}
-      <Link href={href} className={LINK}>
-        full sources ›
-      </Link>
+    <p className={`text-small text-body ${href ? "border-t border-line pt-3" : ""}`.trim()}>
+      <span className="font-semibold">Sources:</span> {labels.join(" · ")}
+      {href && (
+        <>
+          {" · "}
+          <Link href={href} className={LINK}>
+            full sources ›
+          </Link>
+        </>
+      )}
     </p>
   );
 }

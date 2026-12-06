@@ -1,31 +1,45 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { PublicText } from "@/components/ui/public-text";
+import { SectionHeading } from "@/components/ui/section-heading";
 import type { PublicLineupLine, PublicRecording } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
-import { SHOW_SECTION_TITLES } from "@/lib/data/wording";
-import { lineupText, type StageTalkEntry } from "@/lib/shows/setlist";
+import { OUTSIDE_LINK_NOTE, SHOW_SECTION_TITLES, certaintyWords, performerRole, quotedWords, recordingTypeName } from "@/lib/data/wording";
+import { type StageTalkEntry } from "@/lib/shows/setlist";
 import type { RecordingSources } from "@/lib/shows/sources";
-import { HEADING } from "@/components/ui/styles";
+import { CARD_HEADING, HEADING, TITLE_LINK } from "@/components/ui/styles";
+import { Card } from "@/components/ui/card";
 import { SourceMarks } from "./source-marks";
 
 /**
- * Stage talk and interview segments, each named by the songs beside it ("Before A:", "After A:",
- * "Between A and B:"). A talk shows its words as heard when they are public, else its summary.
- * The "Talk n" marker in the setlist links to its entry.
+ * Stage talk and interview segments (round 3): each a quote in the sans, with a band-coloured rule
+ * on its left. A plain lead line names the songs beside it ("Between A and B"), then the interview in italics; the colon stays when there is no interview.
+ * A talk shows its words as heard when they are public, in curly quotes, else its summary. Both go
+ * through the shared text renderer, so a link in them is a link. The "talk" mark in the setlist
+ * links to its entry.
  */
 export function StageTalk({ entries }: { entries: StageTalkEntry[] }) {
   if (entries.length === 0) return null;
   return (
     <section aria-labelledby="stage-talk">
-      <h2 id="stage-talk" className={HEADING}>
-        {SHOW_SECTION_TITLES.stageTalk}
-      </h2>
-      <ol role="list" className="flex flex-col gap-2">
+      <SectionHeading id="stage-talk">{SHOW_SECTION_TITLES.stageTalk}</SectionHeading>
+      <ol role="list" className="flex flex-col gap-5">
         {entries.map((entry) => (
-          <li key={entry.id} id={`talk-${entry.number}`} className="border-l-4 border-band-border pl-3">
-            <span className="font-semibold text-ink">{entry.lead}</span>
-            {entry.interview && <span className="text-small text-body"> ({entry.interview})</span>}{" "}
-            {entry.text &&
-              (entry.isWords ? <span className="whitespace-pre-line break-words italic">{`“${entry.text}”`}</span> : entry.text)}
+          <li key={entry.id} id={`talk-${entry.number}`} className="border-l-3 border-band-bar py-0.5 pl-4">
+            <p className="text-small font-semibold text-body">
+              {entry.interview ? entry.lead.replace(/:$/, "") : entry.lead}
+              {entry.interview && (
+                <span className="font-normal">
+                  {" "}
+                  · <em>{entry.interview}</em>
+                </span>
+              )}
+            </p>
+            {entry.text && (
+              <blockquote className={`mt-1.5 text-lead text-ink ${entry.isWords ? "whitespace-pre-line" : ""}`.trim()}>
+                <PublicText source={entry.isWords ? quotedWords(entry.text) : entry.text} />
+              </blockquote>
+            )}
           </li>
         ))}
       </ol>
@@ -33,68 +47,115 @@ export function StageTalk({ entries }: { entries: StageTalkEntry[] }) {
   );
 }
 
-/** A lineup line in words, with the name linked to the person's page when the person has one (HSA-254). */
+/**
+ * A part of the show page with its heading: a card with a small heading in the Compact view's side
+ * column (`card`), else a plain section, as the Complete and Sources views show it.
+ */
+export function ShowPart({ id, title, card, children }: { id: string; title: string; card: boolean; children: ReactNode }) {
+  const heading = (
+    <h2 id={id} className={card ? CARD_HEADING : HEADING}>
+      {title}
+    </h2>
+  );
+  return card ? (
+    <Card as="section" aria-labelledby={id}>
+      {heading}
+      {children}
+    </Card>
+  ) : (
+    <section aria-labelledby={id}>
+      {heading}
+      {children}
+    </section>
+  );
+}
+
+/** A lineup person's name, linked to the person's page when the person has one (HSA-254). */
 function LineupName({ line }: { line: PublicLineupLine }) {
   const href = publicHref("Person", line.personSlug);
-  const text = lineupText(line);
-  if (!href || !text.startsWith(line.name)) return <>{text}</>;
+  return href ? (
+    <Link href={href} className={TITLE_LINK}>
+      {line.name}
+    </Link>
+  ) : (
+    <span className="font-medium text-ink">{line.name}</span>
+  );
+}
+
+/** One line per person: the name, then the instruments and the part ("guest, possible"). */
+function LineupLine({ line, notes }: { line: PublicLineupLine; notes: number[] }) {
+  // A sure member needs no part word; every other part is named.
+  const sureMember = line.role === "member" && certaintyWords(line.certainty) === null;
+  const facts = [line.instruments.join(", "), sureMember ? "" : performerRole(line.role, line.certainty)].filter((fact) => fact !== "");
   return (
-    <>
-      <Link href={href} className="text-gold-darker underline">
-        {line.name}
-      </Link>
-      {text.slice(line.name.length)}
-    </>
+    <li className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line py-1.5 first:border-t-0 first:pt-0">
+      <span>
+        <LineupName line={line} />
+        <SourceMarks notes={notes} />
+      </span>
+      {facts.length > 0 && <span className="text-small text-body">{facts.join(" · ")}</span>}
+    </li>
   );
 }
 
 /**
- * Who played, with instruments. "From the band's lineup" when the show has no lineup entry of its
- * own. The Sources view passes each line's footnotes.
+ * Who played: one line per person. "From the band's lineup" when the show has no lineup entry of
+ * its own. The Sources view passes each line's footnotes. `card` gives the card's small heading.
  */
-export function Lineup({ lineup, fromBand, notes }: { lineup: PublicLineupLine[]; fromBand: boolean; notes?: Map<number, number[]> }) {
+export function Lineup({ lineup, fromBand, notes, card = false }: { lineup: PublicLineupLine[]; fromBand: boolean; notes?: Map<number, number[]>; card?: boolean }) {
   if (lineup.length === 0) return null;
   return (
-    <section aria-labelledby="lineup">
-      <h2 id="lineup" className={HEADING}>
-        {SHOW_SECTION_TITLES.whoPlayed}
-      </h2>
-      <ul role="list" className="flex flex-col gap-1">
+    <ShowPart id="lineup" title={SHOW_SECTION_TITLES.whoPlayed} card={card}>
+      <ul role="list" className="flex flex-col">
         {lineup.map((line) => (
-          <li key={line.id}>
-            <LineupName line={line} />
-            <SourceMarks notes={notes?.get(line.id) ?? []} />
-          </li>
+          <LineupLine key={line.id} line={line} notes={notes?.get(line.id) ?? []} />
         ))}
       </ul>
       {fromBand && <p className="mt-1 text-small text-body">From the band&apos;s lineup on this date.</p>}
-    </section>
+    </ShowPart>
+  );
+}
+
+/** The type of a recording as a badge, with its full name for a screen reader. */
+function TypeBadge({ type }: { type: string | null }) {
+  if (!type) return <span className="text-small font-semibold text-ink">Recording</span>;
+  return (
+    <span>
+      <span aria-hidden="true" className="rounded-full bg-sand px-2 py-1 text-label font-bold uppercase tracking-wide text-ink">
+        {type}
+      </span>
+      <span className="sr-only">{recordingTypeName(type)}</span>
+    </span>
   );
 }
 
 function RecordingLine({ recording, sources }: { recording: PublicRecording; sources: RecordingSources | undefined }) {
   const facts = [
-    recording.type ?? "Recording",
     recording.lengthMinutes !== null ? `${recording.lengthMinutes} minutes` : null,
     recording.inCirculation ? "in circulation" : "not in circulation",
     // The taper belongs to the Sources view (the view-level grid).
     sources && recording.taper ? `taped by ${recording.taper}` : null,
   ].filter(Boolean);
   return (
-    <li>
-      {facts.join("; ")}
-      {sources && <SourceMarks notes={sources.notes} />}
-      {recording.links.map((link) => (
-        <span key={link.url}>
-          {" "}
-          <a href={link.url} rel="noopener noreferrer" className="text-gold-darker underline">
-            {link.label}
-            <span className="sr-only"> (opens the page of the recording)</span>
-          </a>
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 border-t border-line py-2 first:border-t-0 first:pt-0">
+      <TypeBadge type={recording.type} />
+      <span className="text-ink">
+        {facts.join("; ")}
+        {sources && <SourceMarks notes={sources.notes} />}
+      </span>
+      {recording.links.length > 0 && (
+        <span className="col-start-2 flex flex-wrap gap-x-3.5 gap-y-1 text-small">
+          {recording.links.map((link) => (
+            <a key={link.url} href={link.url} rel="noopener noreferrer" className="text-gold-darker underline underline-offset-3">
+              {link.label}
+              <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
+              <span aria-hidden="true"> ↗</span>
+            </a>
+          ))}
         </span>
-      ))}
+      )}
       {sources && sources.supports.length > 0 && (
-        <span className="block text-small text-body">
+        <span className="col-start-2 text-small text-body">
           Supports:{" "}
           {sources.supports.map((item, i) => (
             <span key={item.note}>
@@ -110,21 +171,19 @@ function RecordingLine({ recording, sources }: { recording: PublicRecording; sou
 }
 
 /**
- * The recordings: type, length, in circulation, with links. The Sources view passes `sources`:
- * then each recording also names its taper and the claims it supports.
+ * The recordings: a type badge, the length and whether it is in circulation, with links to other
+ * sites. Nothing when the show has none: recordings launch empty. The Sources view passes
+ * `sources`: then each recording also names its taper and the claims it supports.
  */
-export function Recordings({ recordings, sources }: { recordings: PublicRecording[]; sources?: RecordingSources[] }) {
+export function Recordings({ recordings, sources, card = false }: { recordings: PublicRecording[]; sources?: RecordingSources[]; card?: boolean }) {
   if (recordings.length === 0) return null;
   return (
-    <section aria-labelledby="recordings">
-      <h2 id="recordings" className={HEADING}>
-        Recordings
-      </h2>
-      <ul role="list" className="flex flex-col gap-2">
+    <ShowPart id="recordings" title={SHOW_SECTION_TITLES.recordings} card={card}>
+      <ul role="list" className="flex flex-col">
         {recordings.map((recording) => (
           <RecordingLine key={recording.id} recording={recording} sources={sources?.find((one) => one.id === recording.id)} />
         ))}
       </ul>
-    </section>
+    </ShowPart>
   );
 }

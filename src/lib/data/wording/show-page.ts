@@ -1,16 +1,66 @@
 /**
- * The words of the show page's Show view (HSA-325): the headings of its sections, and the lines of
- * the Stats and Stage talk sections. Pure: no database, no React.
+ * The words of the show page (HSA-325, HSA-383): the headings of its sections, the lines of the
+ * Statistics and Stage talk sections, the cards' labels and empty lines, a recording type's name,
+ * a person's part (`performerRole`) and words as heard. Pure: no database, no React.
  */
 import { certaintyWords } from "./dates";
 
 /** The plain headings of the sections after the setlist, in the order the page shows them. */
 export const SHOW_SECTION_TITLES = {
-  notes: "Notes",
-  stats: "Stats",
+  notes: "Show notes",
+  stats: "Statistics",
   stageTalk: "Stage talk",
   whoPlayed: "Who played",
+  recordings: "Recordings",
+  sources: "Sources and credits",
 } as const;
+
+/** The Statistics card's label of the songs whose one play is at this show (a list: plural). */
+export const ONLY_LIST_LABEL = "Only documented performances";
+
+/** The Statistics card's label of the songs whose last play is at this show (a list: plural). */
+export const FINAL_LIST_LABEL = "Final documented performances";
+
+/** The footnote of the Statistics card. */
+export const STATS_FOOTNOTE = "From the archive's one counting module. The counts are provisional.";
+
+/** The Statistics card's line when the show has no first, comeback, only or final play. */
+export const NO_STATS_LINE = "No first performances or comebacks at this show.";
+
+/** The Sources and credits card's line when no public citation is on the show. */
+export const NO_SOURCE_LINE = "No source is cited for this show yet.";
+
+/** The Sources and credits card's link to the Sources view. */
+export const SOURCES_VIEW_LINK = "Where each fact comes from";
+
+/** What a screen reader hears after a link to another site. */
+export const OUTSIDE_LINK_NOTE = "(opens another site)";
+
+/** A contributor's credit on the Sources and credits card: "From Jane Doe". */
+export function contributorCredit(name: string): string {
+  return `From ${name}`;
+}
+
+const RECORDING_TYPE_NAMES: Record<string, string> = {
+  AUD: "audience recording",
+  SBD: "soundboard recording",
+  FM: "FM broadcast recording",
+  MATRIX: "matrix recording",
+  VIDEO: "video recording",
+};
+
+/** The full name of a recording type, for a screen reader beside its badge: "AUD" is "audience recording". */
+export function recordingTypeName(type: string): string {
+  return RECORDING_TYPE_NAMES[type.trim().toUpperCase()] ?? `${type} recording`;
+}
+
+/**
+ * Words as heard, in curly quotes once: quote marks the text already has at its ends are
+ * replaced, never doubled.
+ */
+export function quotedWords(text: string): string {
+  return `“${text.trim().replace(/^["“”]+/, "").replace(/["“”]+$/, "")}”`;
+}
 
 /** The label of the songs that have their first counted play at this show, and are played again. */
 export const FIRST_LABEL = "First documented performance";
@@ -101,8 +151,8 @@ export function fragmentsLead(count: number, stopped = 0): string {
 /** The lead of the Performance notes' line of songs sung by a singer who is not named. */
 export const UNNAMED_SINGER_LEAD = "Sung by a singer who is not named:";
 
-/** A person's part on a Performance notes card: "guest", "member", "guest, possible". No nested brackets. */
-export function performerRole(role: "member" | "guest", certainty: string): string {
+/** A person's part on the Performance notes and Who played cards: "guest", "member", "absent", "guest, possible". No nested brackets. */
+export function performerRole(role: "member" | "guest" | "absent", certainty: string): string {
   const words = certaintyWords(certainty);
   return words ? `${role}, ${words}` : role;
 }
