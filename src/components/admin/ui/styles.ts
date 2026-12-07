@@ -39,7 +39,7 @@ export const ERROR_CLASS = "text-small font-semibold text-danger";
 
 /** A checkbox or radio with its label: the whole row is the touch target. */
 export const CHOICE_CLASS = "flex min-h-11 items-center gap-3 text-base";
-export const CHOICE_INPUT_CLASS = "size-6shrink-0 accent-gold-darker";
+export const CHOICE_INPUT_CLASS = "size-6 shrink-0 accent-gold-darker";
 
 // Compact controls (HSA-361), for dense editors on a wide screen: 32 px tall, sized to their
 // content, never under the 24 px target of WCAG 2.2. The 44 px controls above stay the default.
