@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { BandMembers, BandShows, BandTiles, BandWorks } from "@/components/ui/band/band-sections";
+import { BandMembers, BandSetOnlyShows, BandShows, BandTiles, BandWorks } from "@/components/ui/band/band-sections";
 import { RecordNotes } from "@/components/ui/record-notes";
 import { RecordPage, SideBySide, recordMetadata, recordRoute } from "@/components/ui/record/record-page";
 import { BillSection } from "@/components/ui/record/bill-section";
@@ -63,6 +63,7 @@ async function BandPage(props: Props) {
       <BillSection bill={band.bill} id="band-bill" />
       <RecordNotes notes={band.notes} id="band-notes" />
       <BandShows band={band} />
+      <BandSetOnlyShows band={band} />
     </RecordPage>
   );
 }

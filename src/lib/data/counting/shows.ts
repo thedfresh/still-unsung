@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import type { ShowFact } from "@/lib/people/appearances";
 import { showIndex } from "@/lib/data/order";
-import { allOf, visibleSql, visibleWhere } from "@/lib/data/visibility";
+import { allOf, visibleWhere } from "@/lib/data/visibility";
 import { playedOrHeardMark, type HeardWord } from "./heard";
 import type { ShowStatus } from "@/generated/prisma/enums";
 import { countedShowWhere, HUNTER_ABSENT, playedOrHeardWhere, showThatWasNotWhere } from "./where";
@@ -124,37 +124,29 @@ async function countedShowsInOrder(db: PrismaClient, where: Prisma.ShowWhereInpu
   return index.sort(rows, (row) => row.id);
 }
 
-/**
- * `WITH ... pairs("showId", "bandId")`: each counted show with each public band it belongs to: the
- * band the show is billed as, and the band of each public set (a guest set). Once per pair.
- */
-function bandShowPairsSql(countedIds: number[]): Prisma.Sql {
-  return Prisma.sql`
-    WITH counted AS (SELECT sh.id, sh."bandId" FROM shows sh WHERE sh.id = ANY(${countedIds}::int[])),
-    pairs AS (
-      SELECT c.id AS "showId", c."bandId" AS "bandId" FROM counted c WHERE ${visibleSql("band", 'c."bandId"')}
-      UNION
-      SELECT c.id, st."bandId" FROM counted c JOIN sets st ON st."showId" = c.id
-      WHERE ${visibleSql("set", "st.id")} AND ${visibleSql("band", 'st."bandId"')}
-    )`;
-}
-
 export interface BandCountRow {
   bandId: number;
   total: number;
 }
 
-/** Shows by a band, as billed and in sets: the counted shows of every public band. Two queries. */
+/**
+ * The counted shows of every public band (HSA-425). A show counts once, under the band the show is
+ * billed as. A set by another band (a guest set, a Hunter solo set at a Comfort show) gives that
+ * band no count. One query.
+ */
 export async function showsByBand(db: PrismaClient): Promise<BandCountRow[]> {
-  return db.$queryRaw<BandCountRow[]>(Prisma.sql`
-    ${bandShowPairsSql(await countedShowIds(db))}
-    SELECT "bandId", count(*)::int AS total FROM pairs GROUP BY "bandId"`);
+  const rows = await db.show.groupBy({
+    by: ["bandId"],
+    where: allOf(countedShowWhere(), { bandId: { not: null }, band: visibleWhere("band") }),
+    _count: { _all: true },
+  });
+  return rows.flatMap((row) => (row.bandId === null ? [] : [{ bandId: row.bandId, total: row._count._all }]));
 }
 
 /**
- * The public band of each public set, with the set's show: a guest set gives its show to a second
- * band. A show gets a band from a public set only, and a private band gets none. One query. The
- * show's own band is read from the show index (`IndexedShow.bandId`).
+ * The public band of each public set, with the set's show. It feeds the "who" filter only, never a
+ * count: a show counts under its own band. A band comes from a public set only, and a private band
+ * gives none. One query. The show's own band is read from the show index (`IndexedShow.bandId`).
  */
 export async function setBandPairs(db: PrismaClient): Promise<{ showId: number; bandId: number }[]> {
   const sets = await db.set.findMany({
@@ -164,10 +156,22 @@ export async function setBandPairs(db: PrismaClient): Promise<{ showId: number; 
   return sets.flatMap((set) => (set.bandId === null ? [] : [{ showId: set.showId, bandId: set.bandId }]));
 }
 
-/** The counted shows of one public band, as billed and in sets, in the show order. One query and the show index. */
+/** The counted shows of one public band, as billed, in the show order. One query and the show index. */
 export async function bandShowIds(db: PrismaClient, bandId: number): Promise<number[]> {
-  const band = { bandId, band: visibleWhere("band") };
-  const rows = await countedShowsInOrder(db, { OR: [band, { sets: { some: allOf(visibleWhere("set"), band) } }] });
+  const rows = await countedShowsInOrder(db, { bandId, band: visibleWhere("band") });
+  return rows.map((row) => row.id);
+}
+
+/**
+ * The counted shows of another band where this public band played a public set, in the show order.
+ * They do not count toward the band's totals; the band page lists them apart. One query and the
+ * show index.
+ */
+export async function bandSetOnlyShowIds(db: PrismaClient, bandId: number): Promise<number[]> {
+  const rows = await countedShowsInOrder(db, {
+    OR: [{ bandId: null }, { bandId: { not: bandId } }],
+    sets: { some: allOf(visibleWhere("set"), { bandId, band: visibleWhere("band") }) },
+  });
   return rows.map((row) => row.id);
 }
 

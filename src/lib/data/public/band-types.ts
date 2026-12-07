@@ -81,6 +81,8 @@ export interface PublicBandPage extends PublicRecordTail {
   last: PublicShowLabel | null;
   /** One page of shows as show cards (`getShowCards`, as the year list), in show order. */
   shows: { rows: PublicShowCard[]; page: number; pages: number };
+  /** Counted shows of another band where this band played a set only. They are not in `totalShows`. */
+  setOnlyShows: PublicShowLabel[];
   worksWrittenFor: PublicBandWork[];
   bill: PublicBill;
 }

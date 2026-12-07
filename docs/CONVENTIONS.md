@@ -1359,7 +1359,9 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
     decides nothing), `countedShowIds` and
     `countedShowFacts`, `showsAttachedToPlaces` (per place, not rolled up; the places module
     rolls them up) and `countedShowsAtPlaces` (the places come from the place tree),
-    `showsByBand` and `bandShowIds` (as billed and in sets), `personAppearances`. A
+    `showsByBand` and `bandShowIds` (a show counts once, under the band it is billed as; a guest
+    set counts for no band), `bandSetOnlyShowIds` (shows where a band only played a set: listed
+    apart, never counted), `personAppearances`. A
     count of a work reads only a public work. "Sang at" is in the membership module.
   - **Gap.** The gap of a counted play is the number of shows in the play index between it and
     the work's previous counted play. The play index is the counted shows with at least one
@@ -1413,7 +1415,9 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   `src/lib/places/*.test.ts`)
 
 - **Band and people pages** (HSA-254). `/bands` lists the public bands in two groups, Hunter's own
-  and the bands he sat in with, each with its members and its count of shows. `/bands/<slug>` shows
+  and the bands he sat in with, each with its members and its count of shows. A band with no show of its own (it only played
+  sets at other bands' shows) is not on the list; its page still works and lists those shows apart
+  (HSA-425). `/bands/<slug>` shows
   the members with dates, instruments and the sings flag, the works written for the band, the notes,
   its shows, "written about in" and the outside links, on the band's theme. `/people` lists the
   public people with a page (the musicians by default; `who=all` adds the rest), with instruments,

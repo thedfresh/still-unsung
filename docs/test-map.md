@@ -249,7 +249,9 @@ so that the copy detector finds no new copy.
 | 2.11-n | A work's summary comes from the same rows as its plays. | `tests/db/counting.test.ts` → "a work's summary comes from the same rows as its plays" | db |
 | 2.11-o | A private work is in no public count. | `tests/db/counting.test.ts` → "a private work is in no public count" | db |
 | 2.11-p | One count gives one answer on every page: song list and song page agree. | `tests/db/agreement.test.ts` → "the song list: the same times played, first and last as the song page" | db |
-| 2.11-q | Shows by a band: its own shows, and those where one of its sets played. | `tests/db/public-bands.test.ts` → "counts the shows of a band: its own, and those where one of its sets played" | db |
+| 2.11-q | Shows by a band: a show counts once, under its own band. A set by another band gives that band no count; the band lists the show apart. | `tests/db/public-bands.test.ts:41` → "counts a show once, under its own band; a band that only played a set lists it apart (HSA-425)" | db |
+| 2.11-q2 | The band counts sum to the counted shows that have a public band. | `tests/db/public-bands.test.ts:55` → "gives a show with a set by another band to its own band only; the band counts add up to the counted shows" | db |
+| 2.11-q3 | A band that only played sets at other bands' shows is not on the band list; its page works and lists those shows apart. | `tests/db/public-bands.test.ts` → "keeps a band that only played sets off the band list; its page still lists those shows apart" | db |
 | 2.11-r | Shows with a person: from the band's lineup on the date, less the shows the person missed. | `tests/db/public-bands.test.ts` → "counts a member from the band's lineup on the show's date, and drops a show where the member was absent" | db |
 | 2.11-s | Show stats: the firsts, the comebacks (a gap of 50 or more), the onlys and the finals, grouped from the counting module's marks; a once-played song is in the onlys only. | `tests/db/show-stats.test.ts` → "marks each play only, first or final, and the Stats lists group them: a once-played song is in onlys only" | db |
 | 2.11-z1 | The mark of a play: a song played once is only, never first or final. | `src/lib/counting/play-marks.test.ts` → "marks a song played once as only, never first or final" | unit |
@@ -271,7 +273,7 @@ so that the copy detector finds no new copy.
 | 2.12-a | The show list is the counted public shows, in the one order. | `tests/db/public-show-list.test.ts` → "lists the counted public shows in date order, a year-only date first" | db |
 | 2.12-b | Each card has its compact setlist. | `tests/db/public-show-list.test.ts` → "gives each show its compact setlist: once per run, fragments apart, private titles hidden" | db |
 | 2.12-c | Shows that do not count come only on request, with their status. | `tests/db/public-show-list.test.ts` → "adds the shows that do not count on request, with their status" | db |
-| 2.12-d | Filter by band group: every band in the group, as billed or in a set (Q9a). | `tests/db/public-show-list.test.ts` → "filters by band group: every band in the group, as billed or in a set (design 2.12, Q9a)" | db |
+| 2.12-d | Filter by band group: every band in the group, by the show's own band (Q9a, HSA-414). | `tests/db/public-show-list.test.ts` → "filters by band group: every band in the group, by the show's own band (design 2.12, Q9a)" | db |
 | 2.12-e | Filter by date, month, year, range and day of the year (on this day). | `tests/db/public-show-list.test.ts` → "filters by date, month, year, range and day of the year (A2.3, A2.7)" | db |
 | 2.12-f | Filter by place, with every place inside it. | `tests/db/public-show-list.test.ts` → "filters by place, with every place inside it (A2.4)" | db |
 | 2.12-g | Filter by band or person, as a member or a guest. | `tests/db/public-show-list.test.ts` → "filters by band or person, as a member or a guest (A2.5)" | db |

@@ -50,7 +50,7 @@ describe("the show list", () => {
     expect(result.cards.find((card) => card.slug === fixture.shows[6])?.statusWords).toBe("Canceled");
   });
 
-  it("filters by band group: every band in the group, as billed or in a set (design 2.12, Q9a)", async () => {
+  it("filters by band group: every band in the group, by the show's own band (design 2.12, Q9a)", async () => {
     const all = { all: false, date: null, onDay: null, placeIds: null, workIds: null, who: null } as const;
     const slugsIn = async (groups: BandGroup[]) => {
       const { shows } = await filterShows(db, { ...all, bands: groups });

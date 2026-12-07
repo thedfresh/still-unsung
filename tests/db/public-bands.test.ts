@@ -1,20 +1,21 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { getPublicBandPage } from "@/lib/data/public/band";
+import { getPublicBandPage, listPublicBands } from "@/lib/data/public/band";
 import { getPublicPersonPage } from "@/lib/data/public/person";
 import { getPrisma } from "@/lib/db";
+import { visibleWhere } from "@/lib/data/visibility";
 import { cardGroups } from "@/components/ui/show/card-groups";
 import { yearSpanText } from "@/lib/data/wording";
 import { queryCounter } from "../support/query-counter";
 import { resetDatabase } from "../support/reset-database";
-import { countedShowIds } from "@/lib/data/counting";
+import { countedShowIds, showsByBand } from "@/lib/data/counting";
 import { HUNTER_KEY } from "@/lib/people/hunter";
-import { addShow, entity, row } from "../support/show-builder";
+import { addSet, addShow, entity, row, testSetType } from "../support/show-builder";
 import { seedPublicBands, type PublicBandFixture } from "../support/public-band-seed";
 
 const db = getPrisma();
 
-/** The queries of one band page with its page of show cards (HSA-316): 11 before the cards (P13), 17 with them (one is the sets and segments Hunter sat out, HSA-400). */
-const BAND_PAGE_QUERIES = 17;
+/** The queries of one band page with its page of show cards (HSA-316): 13 before the cards (P13, HSA-425), 19 with them (one is the sets and segments Hunter sat out, HSA-400). */
+const BAND_PAGE_QUERIES = 19;
 
 let fixture: PublicBandFixture;
 
@@ -37,21 +38,52 @@ async function personPage(slug: string, page = 1) {
 }
 
 describe("the band pages: one counting rule (item 80)", () => {
-  it("counts the shows of a band: its own, and those where one of its sets played", async () => {
-    // Four counted shows with the band named, and one show of another band with a set of this band.
-    // A spurious show and a private show do not count.
+  it("counts a show once, under its own band; a band that only played a set lists it apart (HSA-425)", async () => {
+    // Four counted shows with band A named. A spurious show and a private show do not count.
+    // The show of band B has one set by band A: it counts for B, and A lists it, uncounted.
     const a = await bandPage(fixture.slugs.bandA);
-    expect(a.totalShows).toBe(5);
-    expect(a.shows.rows.map((row) => row.slug)).toEqual([
-      fixture.showSlugs.first,
-      fixture.showSlugs.sitIn,
-      fixture.showSlugs.guest,
-      fixture.showSlugs.absent,
-      fixture.showSlugs.late,
-    ]);
+    expect(a.totalShows).toBe(4);
+    expect(a.shows.rows.map((row) => row.slug)).toEqual([fixture.showSlugs.first, fixture.showSlugs.guest, fixture.showSlugs.absent, fixture.showSlugs.late]);
     expect(a.first?.slug).toBe(fixture.showSlugs.first);
     expect(a.last?.slug).toBe(fixture.showSlugs.late);
-    expect((await bandPage(fixture.slugs.bandB)).totalShows).toBe(1);
+    expect(a.setOnlyShows.map((show) => show.slug)).toEqual([fixture.showSlugs.sitIn]);
+    const b = await bandPage(fixture.slugs.bandB);
+    expect(b.totalShows).toBe(1);
+    expect(b.setOnlyShows).toEqual([]);
+  });
+
+  it("gives a show with a set by another band to its own band only; the band counts add up to the counted shows", async () => {
+    const own = await entity("BAND");
+    await row("bands", ["id", "name", "slug", "isHunterBand"], [own, `Band X ${fixture.tag}`, `band-x-${fixture.tag}`, true]);
+    const slug = `1980-03-01-band-x-${fixture.tag}`;
+    const showId = await addShow({ slug, year: 1980, month: 3, day: 1, bandId: own });
+    const guestBand = (await db.band.findFirstOrThrow({ where: { slug: fixture.slugs.bandB } })).id;
+    const guestSet = await addSet(showId, await testSetType(fixture.tag));
+    await db.set.update({ where: { id: guestSet }, data: { bandId: guestBand } });
+    const guest = await bandPage(fixture.slugs.bandB);
+    expect(guest.totalShows).toBe(1);
+    expect(guest.setOnlyShows.map((show) => show.slug)).toEqual([slug]);
+    expect((await bandPage(`band-x-${fixture.tag}`)).totalShows).toBe(1);
+    const total = (await showsByBand(db)).reduce((sum, count) => sum + count.total, 0);
+    expect(total).toBe(await db.show.count({ where: { id: { in: await countedShowIds(db) }, bandId: { not: null }, band: visibleWhere("band") } }));
+  });
+
+  it("keeps a band that only played sets off the band list; its page still lists those shows apart", async () => {
+    const own = await entity("BAND");
+    await row("bands", ["id", "name", "slug", "isHunterBand"], [own, `Band Y ${fixture.tag}`, `band-y-${fixture.tag}`, true]);
+    const guest = await entity("BAND");
+    await row("bands", ["id", "name", "slug", "isHunterBand"], [guest, `Band Z ${fixture.tag}`, `band-z-${fixture.tag}`, false]);
+    const slug = `1981-04-01-band-y-${fixture.tag}`;
+    const showId = await addShow({ slug, year: 1981, month: 4, day: 1, bandId: own });
+    const guestSet = await addSet(showId, await testSetType(fixture.tag));
+    await db.set.update({ where: { id: guestSet }, data: { bandId: guest } });
+    const list = await listPublicBands(db);
+    const listed = [...list.own, ...list.sitIn, ...list.acts].map((band) => band.slug);
+    expect(listed).toContain(`band-y-${fixture.tag}`);
+    expect(listed).not.toContain(`band-z-${fixture.tag}`);
+    const page = await bandPage(`band-z-${fixture.tag}`);
+    expect(page.totalShows).toBe(0);
+    expect(page.setOnlyShows.map((show) => show.slug)).toEqual([slug]);
   });
 
   it("lists the public members with their dates, instruments and the sings flag, and leaves out a private person", async () => {
@@ -73,7 +105,7 @@ describe("a band page in the round 3 style (P13)", () => {
     expect(a.memberCount).toBe(1);
     const years = cardGroups(a.shows.rows, "year").map((group) => [group.title, group.cards.map((card) => card.slug)]);
     expect(years).toEqual([
-      ["1977", [fixture.showSlugs.first, fixture.showSlugs.sitIn]],
+      ["1977", [fixture.showSlugs.first]],
       ["1978", [fixture.showSlugs.guest, fixture.showSlugs.absent]],
       ["1979", [fixture.showSlugs.late]],
     ]);

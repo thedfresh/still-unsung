@@ -1,5 +1,6 @@
 import type { PublicBandMember, PublicBandPage } from "@/lib/data/public/band-types";
 import { RECORD_FACT_LABELS, certaintyWords, membershipText, showsText, yearSpanText } from "@/lib/data/wording";
+import { ShowLine } from "@/components/ui/list/show-date";
 import { ListSection } from "@/components/ui/list/list-section";
 import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
 import { RecordName } from "@/components/ui/list/record-name";
@@ -32,6 +33,24 @@ export function BandMembers({ members }: { members: PublicBandMember[] }) {
         facts: [membershipText(member.date), member.instruments.join(", "), member.sings ? "sings" : "", certaintyWords(member.certainty)],
       }))}
     />
+  );
+}
+
+/** The shows of another band where this band played a set only. They do not count in the band's totals (HSA-425). */
+export function BandSetOnlyShows({ band }: { band: PublicBandPage }) {
+  if (band.setOnlyShows.length === 0) return null;
+  return (
+    <section aria-labelledby="band-set-only" className="flex flex-col gap-2">
+      <h2 id="band-set-only" className={HEADING}>
+        Also played a set at
+      </h2>
+      <p>These shows belong to another band. They do not count in the totals above.</p>
+      <ul role="list">
+        {band.setOnlyShows.map((show) => (
+          <ShowLine key={show.id} show={show} />
+        ))}
+      </ul>
+    </section>
   );
 }
 
