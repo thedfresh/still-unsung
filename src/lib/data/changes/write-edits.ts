@@ -307,7 +307,7 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false } =
   const order = [...all.filter(([, e]) => e.op !== "delete"), ...(await orderDeletes(tx, all.filter(([, e]) => e.op === "delete")))];
   // A merge moves the detail rows of the loser before any record is updated: a show that keeps its
   // place name needs the name row at the survivor first. Each moved row is an item of the change,
-  // listed at the delete, after the updates, so an undo puts the rows back first.
+  // listed once, after the updates and before the first delete, so an undo puts the rows back first.
   const moved = new Map<number, AppliedItem[]>();
   for (const [index, edit] of all) {
     if (edit.op !== "delete" || edit.mergeInto === undefined) continue;
@@ -319,11 +319,15 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false } =
       throw mapDbError(err, index, edit);
     }
   }
+  // The moved rows are listed once, before the first delete: a row that goes (a twin) is restored by
+  // an undo before the rows that pointed at it move back.
+  let movedListed = false;
   for (const [index, edit] of order) {
     try {
       if (edit.op === "delete") {
         await named.note(tx, index, edit, {});
-        items.push(...(moved.get(index) ?? []));
+        if (!movedListed) items.push(...[...moved.values()].flat());
+        movedListed = true;
         items.push(await deleteRecord(tx, index, edit, same));
         continue;
       }

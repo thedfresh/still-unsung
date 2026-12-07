@@ -92,11 +92,19 @@ export const mergedLineWords = (loser: string, noun: string): string => `Merged 
 /** The line after an undo of the merge. */
 export const mergeUndoneWords = (loser: string): string => `The ${loser} is back: the merge was undone.`;
 
-/**
- * The refusal of a merge whose record that goes is the evidence of saved changes: the change
- * history is never edited. The other way round may work: keep this record and merge the other one into it.
- */
-export function mergeEvidenceWords(name: string, count: number): string {
-  const changes = count === 1 ? "1 saved change names it" : `${count} saved changes name it`;
-  return `The ${name} cannot be merged away: ${changes} as evidence, and the change history is never edited. Keep it instead: open the other record and merge that one into it.`;
+/** The review's line for the evidence that moves: `2 saved changes now name the person "A" as their evidence.` */
+export const evidenceWords = (survivor: string, count: number): string => `${count === 1 ? "1 saved change now names" : `${count} saved changes now name`} the ${survivor} as ${count === 1 ? "its" : "their"} evidence. One Undo points ${count === 1 ? "it" : "them"} back.`;
+
+/** A link that goes because it would join the record that stays to itself: `the link between "A" and its part "P" goes`. */
+export function selfLinkWord(model: string, first: string, second: string): string {
+  return model === "SuitePart" ? `the link between "${first}" and its part "${second}" goes` : `the mention between "${first}" and "${second}" goes`;
 }
+
+/** The review's line for the links that go. */
+export const linksWords = (links: readonly string[]): string => `A record cannot be linked to itself, so ${links.join("; ")}.`;
+
+/** The refusal when a unique value is taken twice: the review found it in its trial, so nothing was saved. */
+export const UNIQUE_CLASH_WORDS = "The merge cannot go ahead: two rows would end up with a value that must be unique, and the merge cannot tell which one to keep. Change one of them by hand first, then merge.";
+
+/** The refusal when a record changed while the review read it. */
+export const CHANGED_WHILE_READING_WORDS = "A record changed while the review was read. Pick the record again.";

@@ -113,7 +113,10 @@ async function readCurrent(tx: Tx, groups: Group[], original: Original): Promise
   const messages: string[] = [];
   for (const group of groups) {
     const left = group.last.after as Row | null;
-    const now = await readRow(tx, group.type, group.id);
+    const read = await readRow(tx, group.type, group.id);
+    // A changeset the merge pointed at another record (its evidence) is compared by the columns the merge wrote:
+    // the rest of it (its status, an undo that came later) is history the merge never owned.
+    const now = read && left && group.type === "Changeset" ? Object.fromEntries(Object.entries(read).filter(([name]) => name in left)) : read;
     current.set(group, now);
     const later = await laterChangesOf(tx, group, original);
     if (later.length > 0) {

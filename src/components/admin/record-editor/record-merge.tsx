@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { mergeRecordAction, recordMergePlanAction } from "@/app/admin/[kind]/merge-record-action";
 import { EvidencePicker } from "@/components/admin/evidence-picker";
 import { RecordPicker } from "@/components/admin/record-picker";
@@ -15,8 +15,10 @@ import type { RecordMergePlan } from "@/lib/data/records/merge-record";
 import {
   ADDRESSES_HEAD,
   addressWords,
+  evidenceWords,
   KEEP_BOTH_WORDS,
   keepPickWords,
+  linksWords,
   mergeButtonWords,
   mergeChangedWords,
   mergeHeadWords,
@@ -61,25 +63,35 @@ export function RecordMerge({ type, id, noun, listPath, recent }: { type: string
     changedWords: mergeChangedWords(noun),
     action: mergeRecordAction,
     inputOf: (p: RecordMergePlan, chosen) => ({ type, id, rev: p.rev, survivorId: p.survivorId, evidence: chosen }),
-    onSaved: (changesetId) => router.push(mergedRecordHref(`${listPath}/${survivorId}`, changesetId)),
+    // The review the curator read names the record that stays: open that one, never the picker's latest pick.
+    onSaved: (changesetId) => router.push(mergedRecordHref(`${listPath}/${plan?.survivorId ?? survivorId}`, changesetId)),
   });
   const reasonId = useId();
 
   const openReview = () => {
     setOpen(true);
+    current.current = null;
     setKeep(null);
     setPlan(null);
     setProblem(null);
     form.clear();
   };
 
+  // The pick the review is for: a reply for an earlier pick is ignored.
+  const current = useRef<number | null>(null);
+
   const pick = (choice: { id: number; label: string } | null) => {
+    current.current = choice?.id ?? null;
     setKeep(choice);
     setPlan(null);
     setProblem(null);
     form.clear();
     if (!choice) return;
-    void recordMergePlanAction({ type, id, survivorId: choice.id }).then((result) => (result.ok ? setPlan(result.data) : setProblem(result.error.message)));
+    void recordMergePlanAction({ type, id, survivorId: choice.id }).then((result) => {
+      if (current.current !== choice.id) return;
+      if (result.ok) setPlan(result.data);
+      else setProblem(result.error.message);
+    });
   };
 
   // Read the review again just before the merge: if it changed, show the new review and stop.
@@ -109,6 +121,8 @@ export function RecordMerge({ type, id, noun, listPath, recent }: { type: string
                 <p>{mergeHeadWords(plan.name, plan.survivorName ?? "")}</p>
                 <p>{movesWords(plan.moves)}</p>
                 {plan.twins.length > 0 ? <p>{twinsWords(plan.survivorName ?? "", plan.twins)}</p> : null}
+                {plan.links.length > 0 ? <p>{linksWords(plan.links)}</p> : null}
+                {plan.evidence > 0 ? <p>{evidenceWords(plan.survivorName ?? "", plan.evidence)}</p> : null}
                 {plan.names.length > 0 ? <p>{namesWords(plan.survivorName ?? "", plan.names)}</p> : null}
                 {plan.addresses.length > 0 ? (
                   <>

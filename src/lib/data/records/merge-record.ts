@@ -4,23 +4,24 @@ import { addressOf } from "@/lib/data/addresses/paths";
 import { saveAndApply, type SaveResult } from "@/lib/data/changes/admin-save";
 import { derivedOf } from "@/lib/data/changes/derived";
 import { readRow, type Tx } from "@/lib/data/changes/rows";
-import type { AppliedItem } from "@/lib/data/changes/write-edits";
-import type { RawEdit } from "@/lib/data/compound/delete";
-import { repointDetailRows } from "@/lib/data/compound/detail-rows";
-import { mergeEdits } from "@/lib/data/compound/merge";
+import { ConflictAbort, writeEdits, type AppliedItem } from "@/lib/data/changes/write-edits";
+import { expandEdits } from "@/lib/data/compound/expand";
+import { droppedRows, selfLinkEnds } from "@/lib/data/compound/merge-twins";
 import { deletesFromEditor, recordDeleteName } from "@/lib/data/compound/record-uses";
 import { DRAFT_OF, editorChangeRoot } from "@/lib/data/records/delete-record";
-import { moveCounts } from "@/lib/data/wording/record-merge";
+import { CHANGED_WHILE_READING_WORDS, moveCounts, selfLinkWord, UNIQUE_CLASH_WORDS } from "@/lib/data/wording/record-merge";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
+import { parseEdits } from "@/lib/validation/content";
 import { recordDraftKey } from "@/lib/validation/drafts";
 
 /**
  * Merge a work, person, band, place or source into another of its kind, from its editor (HSA-403).
- * The review reads `recordMergePlan`: the shared merge (`mergeEdits`) and the detail rows the save
- * moves (`repointDetailRows`) run in a transaction that is rolled back, so the review lists exactly
- * what the save will move, and refuses in the save's words. The save is one `delete` with
+ * The review reads `recordMergePlan`: the save itself (the shared expansion of the delete, then
+ * `writeEdits`) runs in a transaction that is rolled back, so the review lists exactly what the
+ * save will move, and refuses in the save's words. A clash that only the database finds comes back
+ * as a refusal too. The save is one `delete` with
  * `mergeInto`, which the shared save expands and checks again. One changeset, so one Undo puts
  * both records back. The MCP tools have no merge: it stays an admin action.
  */
@@ -51,31 +52,65 @@ export interface RecordMergePlan {
   twins: string[];
   /** The names that become other names of the record that stays. */
   names: string[];
+  /** The links that go because they would join the record that stays to itself: "the link between "A" and its part "P" goes". */
+  links: string[];
+  /** How many saved changes name the record that goes as their evidence: they now name the record that stays. */
+  evidence: number;
   /** The addresses of the record that goes, each now a redirect to the record that stays. */
   addresses: MergeAddress[];
   /** The save's refusal in words; null when the merge can go ahead. */
   refusal: string | null;
 }
 
-/** The signal that ends the trial run: its transaction is rolled back. */
-class TrialDone extends Error {}
+/** What the trial of a merge found: what the save wrote, and the links that go because they would join a record to itself. */
+interface Trial {
+  items: AppliedItem[];
+  links: string[];
+}
 
-/** The merge's edits and the detail rows it moves, from a trial that is rolled back; or the save's refusal. */
-async function trialMerge(db: PrismaClient, type: string, id: number, survivorId: number): Promise<{ edits: RawEdit[]; detail: AppliedItem[]; refusal: string | null }> {
-  let edits: RawEdit[] = [];
-  let detail: AppliedItem[] = [];
+/** The signal that ends the trial run: its transaction is rolled back. */
+class TrialDone extends Error {
+  constructor(readonly trial: Trial) {
+    super("trial done");
+  }
+}
+
+/** A refusal in plain words: no edit number, and a clash on a unique value in the merge's own words. */
+function refusalWords(err: AppError): string {
+  return err.code === "conflict" ? UNIQUE_CLASH_WORDS : err.message.replace(/^Edit \d+: /, "");
+}
+
+/** The links of the record that goes that would join the record that stays to itself, in words. */
+async function selfLinkWords(tx: Tx, type: string, id: number, survivorId: number): Promise<string[]> {
+  const words: string[] = [];
+  const bare = async (record: unknown) => ((await recordDeleteName(tx, { type, id: record as number })) ?? "").replace(/^[a-z]+ "(.*)"$/, "$1");
+  for (const row of (await droppedRows(tx, type, id, survivorId)).filter((dropped) => dropped.keep === null)) {
+    const ends = selfLinkEnds(row.model, row.before);
+    if (ends) words.push(selfLinkWord(row.model, await bare(ends[0]), await bare(ends[1])));
+  }
+  return words;
+}
+
+/**
+ * The merge as the save would write it, in a transaction that is rolled back: the shared expansion
+ * of the delete, then `writeEdits`. So every refusal of the save, a clash on a unique value too,
+ * comes back as words and never as an error.
+ */
+async function trialMerge(db: PrismaClient, type: string, id: number, survivorId: number): Promise<{ trial: Trial; refusal: null } | { trial: null; refusal: string }> {
   try {
     await db.$transaction(async (t) => {
       const tx = t as unknown as Tx;
-      edits = await mergeEdits(tx, { type, loserId: id, survivorId });
-      detail = await repointDetailRows(tx, 0, type, id, survivorId);
-      throw new TrialDone();
+      const links = await selfLinkWords(tx, type, id, survivorId);
+      const edits = parseEdits(await expandEdits(tx, [{ op: "delete", type, id, mergeInto: survivorId }], "ADMIN"), "ADMIN", { built: true });
+      throw new TrialDone({ items: await writeEdits(tx, edits), links });
     }, { timeout: 30_000 }); // a record with many rows moves each one: allow 30 seconds, as the preview does
   } catch (err) {
-    if (err instanceof AppError && (err.code === "invalid_input" || err.code === "not_found")) return { edits: [], detail: [], refusal: err.message };
-    if (!(err instanceof TrialDone)) throw err;
+    if (err instanceof TrialDone) return { trial: err.trial, refusal: null };
+    if (err instanceof AppError && ["invalid_input", "not_found", "conflict"].includes(err.code)) return { trial: null, refusal: refusalWords(err) };
+    if (err instanceof ConflictAbort) return { trial: null, refusal: CHANGED_WHILE_READING_WORDS };
+    throw err;
   }
-  return { edits, detail, refusal: null };
+  return { trial: null, refusal: CHANGED_WHILE_READING_WORDS };
 }
 
 /** The addresses of the record that goes: its old paths and its own path, each sent to the record that stays. */
@@ -92,17 +127,21 @@ export async function recordMergePlan(type: string, id: number, survivorId: numb
   const tx = db as unknown as Tx;
   const [loser, survivor, name, survivorName] = await Promise.all([readRow(tx, type, id), readRow(tx, type, survivorId), recordDeleteName(tx, { type, id }), recordDeleteName(tx, { type, id: survivorId })]);
   if (!loser || name === null) return null;
-  const base = { type, id, rev: loser.rev as number, name, survivorId, survivorName, moves: [], twins: [], names: [], addresses: [] };
-  const trial = await trialMerge(db, type, id, survivorId);
-  if (trial.refusal !== null || !survivor || survivorName === null) return { ...base, refusal: trial.refusal ?? `The ${type.toLowerCase()} to keep does not exist.` };
+  const base = { type, id, rev: loser.rev as number, name, survivorId, survivorName, moves: [], twins: [], names: [], links: [], evidence: 0, addresses: [] };
+  const { trial, refusal } = await trialMerge(db, type, id, survivorId);
+  if (trial === null || !survivor || survivorName === null) return { ...base, refusal: refusal ?? `The ${type.toLowerCase()} to keep does not exist.` };
   // The survivor's own update (its other names, or its place inside the loser) is not a move.
-  const others = trial.edits.filter((edit) => !(edit.type === type && (edit.id === survivorId || edit.id === id)));
-  const items = [...others.map((edit) => ({ op: edit.op as string, type: edit.type as string })), ...trial.detail];
+  const others = trial.items.filter((item) => !(item.type === type && (item.id === survivorId || item.id === id)));
+  // A link that goes is told in its own line: not as a copy.
+  const goes = new Set(trial.links.length === 0 ? [] : (await droppedRows(tx, type, id, survivorId)).filter((row) => row.keep === null).map((row) => `${row.model}:${row.id}`));
+  const moved = others.filter((item) => item.type !== "Changeset");
   return {
     ...base,
-    moves: moveCounts(items.filter((item) => item.op === "update")),
-    twins: moveCounts(items.filter((item) => item.op === "delete")),
+    moves: moveCounts(moved.filter((item) => item.op === "update")),
+    twins: moveCounts(moved.filter((item) => item.op === "delete" && !goes.has(`${item.type}:${item.id}`))),
     names: addedNames(type, loser, survivor),
+    links: trial.links,
+    evidence: others.filter((item) => item.type === "Changeset").length,
     addresses: await addressesOf(db, type, loser, survivor, survivorName),
     refusal: null,
   };
