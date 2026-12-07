@@ -16,6 +16,11 @@ function BarFrame({ children }: { children: ReactNode }) {
 
 interface Props {
   count: number;
+  /** Changes wait that build no edit yet: the bar still lets the user discard or review. */
+  unsaved?: boolean;
+  /** How many problems the last save left, and the way to them: the notices scroll in the record pane, the bar does not. */
+  problemCount?: number;
+  onShowProblems?: () => void;
   choice: EvidenceChoice;
   onChoice: (choice: EvidenceChoice) => void;
   recent: RecentEvidence[];
@@ -33,9 +38,17 @@ interface Props {
  * rail. It holds the evidence picker, "N unsaved changes", Discard, and "Review and save". An
  * editor that uses it adds `SAVE_BAR_ROOM` to its record pane, so the bar never hides a control.
  */
-export function SaveBar({ pending = false, reviewing = false, ...rest }: Props) {
+export function SaveBar({ pending = false, reviewing = false, problemCount = 0, onShowProblems, ...rest }: Props) {
   return (
     <BarFrame>
+      {problemCount > 0 && onShowProblems ? (
+        <p role="alert" className="mb-1 flex flex-wrap items-center gap-2 text-small font-semibold text-danger">
+          {problemCount} {problemCount === 1 ? "problem" : "problems"} with the last save.
+          <button type="button" className="inline-flex min-h-11 items-center underline underline-offset-2" onClick={onShowProblems}>
+            Show {problemCount === 1 ? "it" : "them"}
+          </button>
+        </p>
+      ) : null}
       <DraftBar pending={pending} reviewing={reviewing} {...rest} />
     </BarFrame>
   );

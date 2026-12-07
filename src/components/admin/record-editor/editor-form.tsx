@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { saveAdminChangesAction } from "@/app/admin/save-action";
 import { ServerReviewPanel } from "@/components/admin/drafts/server-review-panel";
 import { useServerReview } from "@/components/admin/drafts/use-server-review";
@@ -73,6 +73,22 @@ export function EditorForm<D>({ draft, build, recent, top, head, children }: { d
     else review.open(input);
   }
 
+  // The notices sit at the top of the scrolling cards: the bar says how many there are and the way to them.
+  const noticesRef = useRef<HTMLDivElement>(null);
+  const serverLines = reviewing ? 0 : saver.messages.length + review.messages.length + saver.conflicts.length + review.conflicts.length;
+  const problemCount = problems.length + serverLines + (draft.problem ? 1 : 0);
+  const showNotices = () => {
+    noticesRef.current?.scrollIntoView({ block: "start" });
+    noticesRef.current?.focus({ preventScroll: true });
+  };
+  // After a save fails, bring the notices into view once: a new problem, not each render.
+  const problemKey = [...problems, ...saver.messages, ...review.messages].join("|") + `#${saver.conflicts.length + review.conflicts.length}`;
+  useEffect(() => {
+    if (head && problemCount > 0) showNotices();
+    // Only a change in what the problems say runs this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [problemKey]);
+
   // What the draft and the save have to say: the same lines in the plain form and in the record frame.
   const messages = (
     <>
@@ -91,13 +107,9 @@ export function EditorForm<D>({ draft, build, recent, top, head, children }: { d
 
   if (head) {
     // In the record frame (HSA-437): the shared save bar holds the evidence, the count, Discard and the way to save.
+    // The frame has no submit button, so the form has no submit handler.
     return (
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          save();
-        }}
-      >
+      <form onSubmit={(e) => e.preventDefault()}>
         <RecordFrame
           head={head}
           unsaved={draft.unsaved}
@@ -105,7 +117,9 @@ export function EditorForm<D>({ draft, build, recent, top, head, children }: { d
           notices={
             <>
               <KeptNote draft={draft as RecordDraft<unknown>} busy={busy} />
-              {messages}
+              <div id="record-notices" ref={noticesRef} tabIndex={-1} className="flex scroll-mt-32 flex-col gap-4 outline-none">
+                {messages}
+              </div>
             </>
           }
         >
@@ -113,6 +127,9 @@ export function EditorForm<D>({ draft, build, recent, top, head, children }: { d
         </RecordFrame>
         <SaveBar
           count={build().edits.length}
+          unsaved={draft.unsaved}
+          problemCount={problemCount}
+          onShowProblems={showNotices}
           choice={draft.evidence}
           onChoice={draft.setEvidence}
           recent={recent}
