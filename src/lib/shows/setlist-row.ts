@@ -1,7 +1,7 @@
 import { entryRole } from "@/lib/membership/members";
 import type { DraftSegment } from "./draft";
 import { isWholeRow, scopeWords } from "./draft-vocals";
-import { certaintyNote } from "@/lib/data/wording/dates";
+import { adminCertaintyNote as certaintyNote } from "@/lib/data/wording/dates";
 import type { SegmentDraft } from "./edit-edits";
 import { liveRenditions } from "./draft-lyrics";
 import { renditionCountWords } from "@/lib/data/wording/passages";

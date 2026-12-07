@@ -1,7 +1,7 @@
 /** Plain words for the public show page. Pure functions: no database, no React. */
 import type { PublicCertainty, PublicShow } from "@/lib/data/public/show-types";
 import { countSongs, type SongCount } from "@/lib/data/setlist/numbers";
-import { certaintyNote, publicDate } from "./dates";
+import { certaintyNote, certaintyWords, publicDate } from "./dates";
 import { placeLineText } from "./places";
 
 /**
@@ -39,9 +39,10 @@ export function isUsualShowType(typeName: string): boolean {
   return typeName.trim().toLowerCase() === "public performance";
 }
 
-/** Hunter's part, said only when it is not confirmed (item 65): "Hunter's part: probable". */
+/** Hunter's part, said only when it is not confirmed (item 65): "Hunter's part: possible". */
 export function hunterPartNote(certainty: PublicCertainty): string | null {
-  return certainty === "CONFIRMED" ? null : `Hunter's part: ${certainty.toLowerCase()}`;
+  const words = certaintyWords(certainty);
+  return words ? `Hunter's part: ${words}` : null;
 }
 
 /** Why a set's setlist is incomplete (item 97): "Setlist incomplete: inferred from the tape". */
@@ -73,13 +74,13 @@ export function showFacts(show: Pick<PublicShow, "sets">): string[] {
 
 /**
  * The event and the bill on one line: "Test Fest 1990 (festival) · Bill: Act (opener), Other
- * (co-bill, probable)". Null when the show has neither.
+ * (co-bill, possible)". Null when the show has neither.
  */
 export function showBillLine(show: Pick<PublicShow, "event" | "bill">): string | null {
   const parts: string[] = [];
   if (show.event) parts.push(`${show.event.label}${show.event.kind ? ` (${show.event.kind})` : ""}`);
   if (show.bill.length > 0) {
-    const acts = show.bill.map((entry) => `${entry.name} (${entry.role}${entry.certainty === "CONFIRMED" ? "" : `, ${entry.certainty.toLowerCase()}`})`);
+    const acts = show.bill.map((entry) => `${entry.name} (${entry.role}${certaintyNote(entry.certainty).replace(/^ \((.*)\)$/, ", $1")})`);
     parts.push(`Bill: ${acts.join(", ")}`);
   }
   return parts.length > 0 ? parts.join(" · ") : null;

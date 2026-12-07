@@ -141,14 +141,14 @@ export function playMarkText(mark: PlayMark): string | null {
   return null;
 }
 
-/** The word for a row that is not a plain play: heard only ("fragment", "aborted start"), or probably played. */
-export function performanceKindText(row: { kind: string; probable: boolean }): string | null {
+/** The word for a row that is not a plain play: heard only ("fragment", "aborted start"). A probable play is a plain play (HSA-411). */
+export function performanceKindText(row: { kind: string }): string | null {
   if (row.kind !== "played") return row.kind === "aborted" ? "aborted start" : row.kind;
-  return row.probable ? "probably played" : null;
+  return null;
 }
 
 /** The notes of a row of the performance table: its mark, then how it was heard. Empty for a plain play. */
-export function performanceNotes(row: { kind: string; probable: boolean; mark: PlayMark }): string[] {
+export function performanceNotes(row: { kind: string; mark: PlayMark }): string[] {
   return [playMarkText(row.mark), performanceKindText(row)].filter((note): note is string => note !== null);
 }
 

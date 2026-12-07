@@ -102,7 +102,6 @@ export function lineupText(line: PublicLineupLine): string {
 }
 
 const PLAYED: Record<string, string> = {
-  PROBABLE: "Probably played: reported, but not on the known recording.",
   POSSIBLE: "Possibly played: reported, but not on the known recording.",
   UNKNOWN: "Not known if it was played.",
 };

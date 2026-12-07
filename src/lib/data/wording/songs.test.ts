@@ -49,10 +49,9 @@ describe("playSummaryLines (P8)", () => {
 
 describe("the performance table's words (P10)", () => {
   it("marks a song played once as only, never first or final, and words a heard row", () => {
-    expect(performanceNotes({ kind: "played", probable: false, mark: "only" })).toEqual(["Only documented performance"]);
-    expect(performanceNotes({ kind: "played", probable: true, mark: "final" })).toEqual(["Final documented performance", "probably played"]);
-    expect(performanceNotes({ kind: "aborted", probable: false, mark: null })).toEqual(["aborted start"]);
-    expect(performanceNotes({ kind: "played", probable: false, mark: null })).toEqual([]);
+    expect(performanceNotes({ kind: "played", mark: "only" })).toEqual(["Only documented performance"]);
+    expect(performanceNotes({ kind: "aborted", mark: null })).toEqual(["aborted start"]);
+    expect(performanceNotes({ kind: "played", mark: null })).toEqual([]);
     expect([gapCellText(null), gapCellText(0), gapCellText(12)]).toEqual(["—", "0", "12"]);
   });
 });

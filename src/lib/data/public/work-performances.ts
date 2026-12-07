@@ -58,7 +58,6 @@ export async function getPublicWorkPerformances(workId: number, options: Perform
     after: sides.get(play.segmentId)?.after ?? null,
     gap: play.gap,
     kind: play.kind,
-    probable: play.playedCertainty === "PROBABLE",
     mark: play.mark,
     ...setFacts(segmentById.get(play.segmentId), bands.get(play.showId)),
   }));

@@ -46,8 +46,8 @@ function MentionTarget({ mention, title, set, update }: { mention: PanelMention;
   );
 }
 
-/** The "date not certain" tick offers these; a stored "not known" stays offered while it is the value. */
-const DOUBTS = (value: string) => CERTAINTIES.filter(([v]) => v === "PROBABLE" || v === "POSSIBLE" || (v === "UNKNOWN" && value === "UNKNOWN"));
+/** The "date not certain" tick offers these. */
+const DOUBTS = CERTAINTIES.filter(([v]) => v === "PROBABLE" || v === "POSSIBLE");
 
 /** The mention's date (HSA-358): one box like the show's date, with its preview, "as written" and "date not certain". */
 function MentionDate({ mention, title, set }: { mention: PanelMention; title: string; set: (patch: Parameters<typeof patchMention>[2]) => void }) {
@@ -73,7 +73,7 @@ function MentionDate({ mention, title, set }: { mention: PanelMention; title: st
           <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} checked={uncertain} onChange={(e) => set({ dateCertainty: e.target.checked ? "PROBABLE" : "CONFIRMED" })} />
           Date not certain, {title}
         </label>
-        {uncertain ? <SelectField label={`How sure is the date of ${title}`} value={mention.dateCertainty} options={DOUBTS(mention.dateCertainty)} onChange={(dateCertainty) => set({ dateCertainty })} /> : null}
+        {uncertain ? <SelectField label={`How sure is the date of ${title}`} value={mention.dateCertainty} options={DOUBTS} onChange={(dateCertainty) => set({ dateCertainty })} /> : null}
       </div>
     </fieldset>
   );

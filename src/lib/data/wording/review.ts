@@ -1,4 +1,5 @@
 /** Plain words for the admin and the show review page. Pure functions: no database, no React. */
+import { certaintyNote } from "./dates";
 
 const DELIVERY: Record<string, string> = {
   SUNG: "sung",
@@ -41,13 +42,13 @@ export function showStatusWords(value: string): string {
 }
 
 /**
- * A show card's status line: "Canceled", "Spurious (probable)". Null for a show that took place
+ * A show card's status line: "Canceled", "Spurious (possible)". Null for a show that took place
  * and is confirmed: the card says nothing.
  */
 export function cardStatusWords(status: string, certainty: string): string | null {
-  if (status === "TOOK_PLACE" && certainty === "CONFIRMED") return null;
-  const words = showStatusWords(status);
-  return `${capitalize(words)}${certainty === "CONFIRMED" ? "" : ` (${certainty.toLowerCase()})`}`;
+  const note = certaintyNote(certainty);
+  if (status === "TOOK_PLACE" && note === "") return null;
+  return `${capitalize(showStatusWords(status))}${note}`;
 }
 
 /** The extent in words. COMPLETE is the presumed default and shows as nothing. */

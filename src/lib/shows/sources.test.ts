@@ -88,7 +88,7 @@ describe("buildShowSources", () => {
     const s = show({
       id: 100,
       placeName: "Test Hall",
-      bill: [{ id: 300, role: "opener", name: "Test Opener", certainty: "PROBABLE" }],
+      bill: [{ id: 300, role: "opener", name: "Test Opener", certainty: "POSSIBLE" }],
       sets: [set([alpha, beta], { id: 200 })],
     });
     const view = buildShowSources(
@@ -108,7 +108,7 @@ describe("buildShowSources", () => {
       ["Setlist", [3]],
     ]);
     expect(view.claims[2].value).toBe("Test Hall (the name this show used)");
-    expect(view.notes[1].lines).toEqual(["This bill entry: probable, the curator's judgment; no source is recorded."]);
+    expect(view.notes[1].lines).toEqual(["This bill entry: possible, the curator's judgment; no source is recorded."]);
     expect(view.segments.get(alpha.id)?.notes).toEqual([4]);
     expect(view.notes[3]).toEqual({ number: 4, claim: "Alpha", lines: ["Which song it is: Test Notebook (journal)."] });
     expect(view.segments.get(beta.id)?.notes).toEqual([]);

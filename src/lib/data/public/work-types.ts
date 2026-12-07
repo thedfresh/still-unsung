@@ -122,8 +122,6 @@ export interface PublicPerformance {
   gap: number | null;
   /** "played", or the word for a heard row: fragment, aborted, soundcheck, quote. */
   kind: "played" | "fragment" | "aborted" | "soundcheck" | "quote";
-  /** The song was only probably played here (item 126); it counts and is marked. */
-  probable: boolean;
   /** Only, first or final: the counting module's `playMark`. Null for any other row. */
   mark: PlayMark;
   /** The band of the set the row is in (`bandOfSet`): its name and page. Null when no public band. */

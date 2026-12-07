@@ -70,7 +70,9 @@ describe("whoPlayed", () => {
     const mixed = [set([song(1, "Song A", { lineup: [line(7, "Jane Doe")] }), song(2, "Song B", { lineup: [line(7, "Jane Doe")] }), song(3, "Song C", { lineup: [line(7, "Jane Doe", { certainty: "POSSIBLE" })] })])];
     expect(whoPlayed([], mixed).map(lineupText)).toEqual(["with Jane Doe, on Song A and Song B, and possibly on Song C"]);
     const all = [set([song(1, "Song A", { lineup: [line(7, "Jane Doe", { certainty: "PROBABLE" })] }), song(2, "Song B", { lineup: [line(7, "Jane Doe", { certainty: "POSSIBLE" })] })])];
-    expect(whoPlayed([], all).map(lineupText)).toEqual(["possibly with Jane Doe, on Song A and Song B"]);
+    expect(whoPlayed([], all).map(lineupText)).toEqual(["with Jane Doe, on Song A, and possibly on Song B"]);
+    const both = [set([song(1, "Song A", { lineup: [line(7, "Jane Doe", { certainty: "POSSIBLE" })] }), song(2, "Song B", { lineup: [line(7, "Jane Doe", { certainty: "POSSIBLE" })] })])];
+    expect(whoPlayed([], both).map(lineupText)).toEqual(["possibly with Jane Doe, on Song A and Song B"]);
   });
 
   it("lists a show-wide guest once, with no place, when they also have a set or song entry", () => {

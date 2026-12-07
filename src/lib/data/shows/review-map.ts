@@ -5,8 +5,8 @@ import { pathFor } from "@/lib/data/addresses/paths";
 import { adminShowName } from "@/lib/data/labels";
 import {
   capitalize,
-  certaintyNote,
-  certaintyWords,
+  adminCertaintyNote as certaintyNote,
+  adminCertaintyWords as certaintyWords,
   cutWords,
   deliveryWords,
   enumWords,

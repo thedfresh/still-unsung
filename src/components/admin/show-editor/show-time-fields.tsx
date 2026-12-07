@@ -10,9 +10,8 @@ import { CERTAINTY, HowSure } from "@/components/admin/ui/choice-select";
 
 // When the show was: its date and its time. They write into the draft through `set`.
 
-/** The doubt a "not certain" tick offers. A stored "not known" stays offered while it is the value. */
+/** The doubt a "not certain" tick offers. */
 const DOUBT = CERTAINTY.filter(([value]) => value === "PROBABLE" || value === "POSSIBLE");
-const doubtsFor = (value: string) => (value === "UNKNOWN" ? CERTAINTY.filter(([v]) => v !== "CONFIRMED") : DOUBT);
 
 type Patch = (patch: Partial<ShowDraft>) => void;
 
@@ -52,7 +51,7 @@ export function DateFields({ draft, set, cite = null }: { draft: DateBox; set: (
           <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} checked={uncertain} onChange={(e) => set({ dateCertainty: e.target.checked ? "PROBABLE" : "CONFIRMED" })} />
           Date not certain
         </label>
-        {uncertain ? <HowSure label="How sure is the date" options={doubtsFor(draft.dateCertainty)} value={draft.dateCertainty} onChange={(dateCertainty) => set({ dateCertainty })} /> : null}
+        {uncertain ? <HowSure label="How sure is the date" options={DOUBT} value={draft.dateCertainty} onChange={(dateCertainty) => set({ dateCertainty })} /> : null}
       </Line>
     </fieldset>
   );

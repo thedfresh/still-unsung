@@ -6,7 +6,7 @@ describe("buildShowSetlist", () => {
 
   it("marks certainty in the title, never only in a footnote", () => {
     const items = buildShowSetlist([set([song(1, "Maybe", { workCertainty: "PROBABLE" }), song(2, "Unsure", { workCertainty: "POSSIBLE" })])]).sets[0].items;
-    expect(items.map((item) => item.title)).toEqual(["Maybe (probable)", "Unsure (possible)"]);
+    expect(items.map((item) => item.title)).toEqual(["Maybe", "Unsure (possible)"]);
   });
 
   it("has no footnote numbers: a song's notes stay off the Compact item (HSA-382)", () => {
@@ -17,15 +17,17 @@ describe("buildShowSetlist", () => {
     expect(JSON.stringify(setlist)).not.toContain("A public note");
   });
 
-  it("keeps partial, probable and the tune as short words after the title; the rest is for the Complete view", () => {
+  it("keeps partial, possible and the tune as short words after the title; a probable play says nothing", () => {
     const items = buildShowSetlist([
       set([
-        song(1, "A", { extent: "PARTIAL", playedCertainty: "PROBABLE" }),
+        song(1, "A", { extent: "PARTIAL", playedCertainty: "POSSIBLE" }),
         song(2, "B", { playedCertainty: "UNKNOWN", cutAtEnd: true }),
         song(3, "C", { tuneFrom: { title: "Old Tune", certainty: "CONFIRMED" } }),
       ]),
     ]).sets[0].items;
-    expect(items.map((item) => item.aside)).toEqual(["partial, probable", null, "to the tune of Old Tune"]);
+    expect(items.map((item) => item.aside)).toEqual(["partial, possible", null, "to the tune of Old Tune"]);
+    const probable = buildShowSetlist([set([song(1, "P", { playedCertainty: "PROBABLE" })])]).sets[0].items;
+    expect(probable[0].aside).toBeNull();
   });
 
   it("marks a fragment from the counting mark, and who sang from singersOfItem", () => {
@@ -67,7 +69,7 @@ describe("songNotes", () => {
         portionNote: "last verse only",
         cutAtStart: true,
         hasGaps: true,
-        playedCertainty: "PROBABLE",
+        playedCertainty: "POSSIBLE",
         vocals: [
           vocal("Jane Doe"),
           vocal("Scoped Singer", { songLead: false, partWords: "lead on the bridge" }),
@@ -81,13 +83,13 @@ describe("songNotes", () => {
     );
     expect(notes).toEqual([
       "Partial: last verse only.",
-      "Probably played: reported, but not on the known recording.",
+      "Possibly played: reported, but not on the known recording.",
       "The recording starts after the song began.",
       "The recording has a gap in this song.",
       "Sung by Jane Doe.",
       "lead on the bridge: Scoped Singer.",
       "With Guest Player on bass.",
-      "Without Gone Member, probable.",
+      "Without Gone Member.",
     ]);
   });
 

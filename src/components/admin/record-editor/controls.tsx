@@ -112,7 +112,6 @@ export const CERTAINTIES: Array<[string, string]> = [
   ["CONFIRMED", "Confirmed"],
   ["PROBABLE", "Probable"],
   ["POSSIBLE", "Possible"],
-  ["UNKNOWN", "Unknown"],
 ];
 
 /** The partial date fields of a form: year, month, day, an end, the text as written and how sure. */

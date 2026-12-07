@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { idSchema } from "@/lib/ids";
 import { SHOW_STATUS_VALUES } from "@/lib/data/wording/review";
+import { CERTAINTY_CHOICES, CERTAINTY_UNKNOWN_REFUSED } from "@/lib/validation/content";
 
 /** How the show list sorts: by date, newest or oldest first. */
 export const SHOW_SORTS = ["newest", "oldest"] as const;
@@ -41,7 +42,7 @@ const pickedSchema = z.object({ id: z.union([idSchema, z.literal(-1)]), label: z
 export const newShowInputSchema = z.object({
   date: z.string().max(100),
   dateAsWritten: z.string().max(500),
-  dateCertainty: z.enum(["CONFIRMED", "PROBABLE", "POSSIBLE", "UNKNOWN"]),
+  dateCertainty: z.enum(CERTAINTY_CHOICES, { error: CERTAINTY_UNKNOWN_REFUSED }),
   place: pickedSchema,
   band: pickedSchema,
   evidence: z.unknown(),
