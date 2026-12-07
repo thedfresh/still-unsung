@@ -318,12 +318,12 @@ describe("a rename rewrites the wikilinks to the old name (HSA-433)", () => {
   it("names a page text of a record by the record, not by an ID", async () => {
     const work = await makeWork("Invented Tune");
     const band = await entity("BAND");
-    await db.band.create({ data: { id: band, name: "Roadhog" } });
+    await db.band.create({ data: { id: band, name: "Invented Band" } });
     await db.entity.update({ where: { id: band }, data: { pageText: "Played [[song:Invented Tune]]." } });
     await save([{ op: "update", type: "Band", id: band, rev: 1, fields: { pageText: "Played [[song:Invented Tune]]." } }]);
     const review = await previewAdminChanges({ edits: [{ op: "update", type: "Work", id: work, rev: 1, fields: { title: "Tune [live]" } }] as never, evidence }, asAdmin);
     if (review.status !== "preview") throw new Error("no review");
-    expect(review.readout.notes?.[0]).toContain("the page text of Roadhog");
+    expect(review.readout.notes?.[0]).toContain("the page text of Invented Band");
   });
 
   it("changes nothing when only the case of the name changes", async () => {

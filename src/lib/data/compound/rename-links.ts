@@ -133,7 +133,7 @@ function chainOf(renames: Rename[]): string | null {
   for (const a of renames) {
     for (const b of renames) {
       if (a !== b && a.kind === b.kind && lower(a.newName) === lower(b.oldName)) {
-        return `The renames in this call depend on each other: ${a.type} ${a.id} "${a.oldName}" becomes "${a.newName}", which is the old name of ${b.type} ${b.id} "${b.oldName}" ("${b.newName}"). The links to each name would change hands. Save the renames one at a time.`;
+        return `The renames in this call depend on each other: "${a.oldName}" becomes "${a.newName}", and another record in this call is renamed from "${b.oldName}" to "${b.newName}". The links to each name would change hands. Save the renames one at a time.`;
       }
     }
   }
@@ -159,7 +159,7 @@ async function blockOf(tx: Tx, rename: Rename): Promise<{ block: "unwritable" | 
   return (await wouldWin(tx, rename, winner)) ? { block: null, takesFrom: winner } : { block: "taken", takesFrom: null };
 }
 
-/** Name the texts for the review, by what they are attached to: "the note on 1978-12-07, Jerry Garcia Band", "the page text of Roadhog". */
+/** Name the texts for the review, by what they are attached to: "the note on 1990-01-01, Invented Band", "the page text of Invented Band". */
 async function nameHolders(tx: Tx, holders: TextHolder[]): Promise<void> {
   if (holders.length === 0) return;
   const noteIds = holders.filter((h) => h.type === "Note").map((h) => h.id);

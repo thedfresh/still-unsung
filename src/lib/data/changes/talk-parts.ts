@@ -51,7 +51,7 @@ export async function talkNotes(
   return notes;
 }
 
-/** "Set 1 of the show 1984-05-06, Keystone, " for a segment, or "" when its set is unknown. */
+/** "Set 1 of the show 1990-01-01, Test Hall, " for a segment, or "" when its set is unknown. */
 async function placeOfSegment(tx: Tx, segment: Record<string, unknown>, described: PreviewItem | undefined): Promise<string> {
   const set = typeof segment.setId === "number" ? await setRowOf(tx, segment.setId) : null;
   const where = typeof set?.position === "number" ? `Set ${set.position}` : "The set";
