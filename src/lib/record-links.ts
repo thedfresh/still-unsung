@@ -27,6 +27,12 @@ export function adminHref(type: string, id: number): string | null {
   return path ? `/admin/${path}/${id}` : null;
 }
 
+/** The record type of an admin path segment that has a record editor ("works" is Work), or null. */
+export function typeOfAdminPath(path: string): string | null {
+  const paths: Record<string, string> = { ...ADMIN_PATH, Source: "sources" };
+  return Object.keys(paths).find((type) => paths[type] === path) ?? null;
+}
+
 /** The filters of the admin shows list that a count of shows can link to. */
 export interface ShowsFilter {
   /** Shows at this place and at every place inside it (HSA-185). */

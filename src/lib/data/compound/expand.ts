@@ -5,6 +5,7 @@ import { versionInUseRefusal } from "@/lib/data/rules/lyrics-rules";
 import { mergeEdits } from "@/lib/data/compound/merge";
 import { placeNameInUseRefusal } from "@/lib/data/compound/place-name-uses";
 import { showInUseRefusal } from "@/lib/data/compound/show-uses";
+import { deletesFromEditor, recordInUseRefusal } from "@/lib/data/compound/record-uses";
 
 /**
  * A delete in the shape of the MCP tool may ask for more than one record. `withParts: true` deletes
@@ -45,6 +46,13 @@ export async function expandEdits(tx: Tx, input: unknown, path: "MCP" | "ADMIN")
   const gone = walked.map((edit) => ({ type: edit.type as string, id: edit.id as number }));
   for (const edit of roots.filter((root) => root.type === "Show")) {
     const refusal = await showInUseRefusal(tx, edit.id as number, gone);
+    if (refusal) throw new AppError("invalid_input", refusal);
+  }
+  // A work, person, band, place or source is not deleted with its parts while a record outside the
+  // delete points at it or at a part (HSA-402). A record the same call deletes or changes does not block.
+  const deletedAlso = input.filter((edit) => isObject(edit) && edit.op === "delete" && typeof edit.type === "string" && Number.isInteger(edit.id)).map((edit) => ({ type: (edit as Record<string, unknown>).type as string, id: (edit as Record<string, unknown>).id as number }));
+  for (const edit of roots.filter((root) => deletesFromEditor(root.type as string))) {
+    const refusal = await recordInUseRefusal(tx, { type: edit.type as string, id: edit.id as number }, [...gone, ...deletedAlso], keep);
     if (refusal) throw new AppError("invalid_input", refusal);
   }
   // A place name is not deleted with its parts while a show uses it, or it holds an outside ID or a mention.

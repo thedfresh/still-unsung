@@ -18,7 +18,7 @@ import { evidenceRefusal, findAttached } from "@/lib/data/changes/attached";
 import { linkedCreatorRefusal, linkedSourceRefusal } from "@/lib/data/rules/record-rules";
 import { saveScope } from "@/lib/data/rules/save-scope";
 import { fillPlaceName } from "@/lib/data/rules/show-rules";
-import { HUNTER_KEY, isHunterKey } from "@/lib/people/hunter";
+import { HUNTER_DELETE_WORDS, HUNTER_KEY, isHunterKey } from "@/lib/people/hunter";
 import { repointDetailRows } from "@/lib/data/compound/detail-rows";
 import { checkMerge } from "@/lib/data/compound/merge";
 import { clearDisplayVersions } from "@/lib/data/compound/display-version";
@@ -210,6 +210,8 @@ async function deleteRecord(tx: Tx, index: number, edit: ParsedEdit, same: SameC
   const id = edit.id as number;
   const before = await readRow(tx, edit.type, id);
   if (!before) throw new AppError("not_found", `Edit ${index}: ${edit.type} ${id} does not exist.`);
+  // Robert Hunter's person record never goes, on any path (HSA-402).
+  if (edit.type === "Person" && typeof before.key === "string" && isHunterKey(before.key)) throw new AppError("invalid_input", `Edit ${index}: ${HUNTER_DELETE_WORDS}`);
   // A linked source's creators go with the source when the same call deletes the source.
   const linked = await linkedCreatorRefusal(tx, edit.type, [before], same.deletedSources);
   if (linked) throw new AppError("invalid_input", `Edit ${index}: ${linked}`);

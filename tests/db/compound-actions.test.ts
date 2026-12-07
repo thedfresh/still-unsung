@@ -166,7 +166,8 @@ describe("delete with parts", () => {
     await db.segment.update({ where: { id: ids.segments[1] }, data: { workId } });
     const work = await db.work.findUniqueOrThrow({ where: { id: workId } });
     const words = await refusal([{ op: "delete", type: "Work", id: workId, rev: work.rev, withParts: true }]);
-    expect(words).toContain(`Segment ${ids.segments[1]}`);
+    // HSA-402: the row is named by its song and show date, in the words of the admin's review.
+    expect(words).toMatch(/^The work "Invented Song" cannot be deleted: 1 row plays it \(Invented Song, .+\)\. Move them to another record or delete them first\.$/);
     expect(await db.work.count()).toBe(1);
   });
 

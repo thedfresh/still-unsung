@@ -132,7 +132,7 @@ test.describe("the ticked rows' bar: runs, lineup and citations for all (HSA-359
     const bar = page.getByRole("region", { name: "Ticked rows" });
     await bar.getByRole("button", { name: "Lineup…" }).click();
     await expect(page.getByRole("region", { name: "Lineup of the 1 row ticked" })).toBeVisible();
-    await bar.getByRole("button", { name: "Clear" }).click();
+    await bar.getByRole("button", { name: "Clear the ticks" }).click();
     await expect(bar).toHaveCount(0);
 
     const tick = page.getByRole("checkbox", { name: `Tick segment 2 ${ember}` });

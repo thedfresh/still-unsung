@@ -1,16 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState, useTransition } from "react";
+import { useEffect, useId, useState } from "react";
 import { deleteShowAction, showDeletePlanAction } from "@/app/admin/shows/delete-show-action";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Button, Message } from "@/components/admin/ui/components";
 import { TrashIcon } from "@/components/admin/ui/icon-action";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
-import { useAdminSave } from "@/components/admin/use-admin-save";
+import { useCheckedDelete } from "@/components/admin/use-checked-delete";
 import { showAddressWords } from "@/lib/data/wording/evidence";
 import type { ShowDeletePlan } from "@/lib/data/shows/delete-show";
-import { evidenceOf } from "@/lib/evidence-choice";
 import { sameDeleteReview } from "@/lib/shows/delete-review";
 import { choiceWords } from "./draft-bar";
 import { useEditor } from "./editor-context";
@@ -28,9 +27,14 @@ export function ShowDelete({ showId, onClose }: { showId: number; onClose: () =>
   const router = useRouter();
   const { evidence, unsaved, doc, pending: editorBusy } = useEditor();
   const [plan, setPlan] = useState<ShowDeletePlan | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [saving, startSaving] = useTransition();
-  const form = useAdminSave(deleteShowAction);
+  const { saving, problem, setProblem, form, run } = useCheckedDelete({
+    readPlan: () => showDeletePlanAction({ showId }),
+    same: sameDeleteReview,
+    changedWords: "What goes with the show changed while this panel was open. Read the new list, then delete again.",
+    action: deleteShowAction,
+    inputOf: (p: ShowDeletePlan, evidence) => ({ showId, rev: p.rev, evidence }),
+    onSaved: (changesetId) => router.push(deletedListHref(changesetId)),
+  });
   const titleId = useId();
   const reasonId = useId();
 
@@ -48,27 +52,11 @@ export function ShowDelete({ showId, onClose }: { showId: number; onClose: () =>
     return () => {
       live = false;
     };
-  }, [showId, unsaved, doc]);
+  }, [showId, unsaved, doc, setProblem]);
 
+  // Read the review again just before the delete: if it changed, show the new list and stop.
   const remove = () => {
-    if (!plan) return;
-    const picked = evidenceOf(evidence);
-    if ("error" in picked) return setProblem(picked.error);
-    setProblem(null);
-    form.clear();
-    startSaving(async () => {
-      // Read the review again just before the delete: if it changed, show the new list and stop.
-      const fresh = await showDeletePlanAction({ showId });
-      if (!fresh.ok) return setProblem(fresh.error.message);
-      if (!sameDeleteReview(plan, fresh.data)) {
-        setPlan(fresh.data);
-        setProblem("What goes with the show changed while this panel was open. Read the new list, then delete again.");
-        return;
-      }
-      const result = await deleteShowAction({ showId, rev: plan.rev, evidence: picked.evidence });
-      if (result.ok && result.data.status === "saved") return router.push(deletedListHref(result.data.changesetId));
-      form.report(result);
-    });
+    if (plan) run(plan, evidence, setPlan);
   };
 
   const words = plan ? `Delete ${plan.name}` : "Delete this show";
