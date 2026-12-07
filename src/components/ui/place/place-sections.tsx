@@ -23,14 +23,14 @@ import {
   yearSpanText,
 } from "@/lib/data/wording";
 
-function NameLine({ name }: { name: PublicPlaceName }) {
+function NameLine({ name, several }: { name: PublicPlaceName; several: boolean }) {
   const first = name.first ? publicDate(name.first.date).text : null;
   const last = name.last ? publicDate(name.last.date).text : null;
   return (
     <li className="flex flex-col gap-1">
       <span>
         <span className="font-medium text-ink">{name.name}</span>
-        {name.latest && <span className="text-small text-body"> (the latest name)</span>}
+        {several && name.latest && <span className="text-small text-body"> (the latest name)</span>}
       </span>
       <span className="text-small text-body">
         {nameUseText({ name: name.name, latest: name.latest, shows: name.shows, first, last })}
@@ -65,7 +65,7 @@ export function PlaceNames({ names }: { names: PublicPlaceName[] }) {
       {names.length > 1 && <p className="mb-2 text-small text-body">The dates come from the shows that used each name. No date is typed.</p>}
       <ol role="list" className="flex flex-col gap-3">
         {names.map((name) => (
-          <NameLine key={name.id} name={name} />
+          <NameLine key={name.id} name={name} several={names.length > 1} />
         ))}
       </ol>
     </section>
