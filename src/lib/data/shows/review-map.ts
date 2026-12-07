@@ -78,14 +78,15 @@ function ownedTarget(to: NamedRecord, dateIn: (showId: number, show: DateRow) =>
   return null;
 }
 
-/** A record as `TARGET_SELECT` reads it; the record a mention is on has no mention of its own to read. */
-export type NamedRecord = Omit<ReferenceRow["to"], "reference"> & { reference: { fromId: number; from: Omit<ReferenceRow["to"], "reference"> } | null };
+/** A record as `TARGET_SELECT` reads it. `MENTION_TARGET_SELECT` adds the record a mention is on, which may be a mention too. */
+export type NamedRecord = ReferenceRow["to"] & { reference?: { from: NamedRecord } | null };
 
 /** The target of a reference by name, with the admin page when it has one. */
 export function describeTarget(to: NamedRecord, pageShowId?: number): { name: string; href: string | null } {
   // A mention has no name of its own: it reads through the record it is on, with that record's link (HSA-402).
+  // A mention can be on a mention, so this recurses as far as the select read.
   if (to.reference) {
-    const on = describeTarget({ ...to.reference.from, reference: null }, pageShowId);
+    const on = describeTarget(to.reference.from, pageShowId);
     return { name: `mention on ${on.name}`, href: on.href };
   }
   if (to.show) return { name: adminShowName(to.show),href: `/admin/shows/${to.id}` };

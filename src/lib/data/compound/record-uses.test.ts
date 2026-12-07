@@ -84,7 +84,7 @@ const BY_KIND: Record<string, object> = {
   RENDITION: { rendition: { segmentId: 9, segment: SEGMENT } },
   APPEARANCE: { appearance: { segmentId: 9, segment: SEGMENT } },
   // A mention reads through the record it is on: "mention on work …", with that record's link.
-  REFERENCE: { reference: { fromId: 3, from: { ...Object.fromEntries(Object.keys(NAMING_SELECT).map((key) => [key, null])), id: 3, kind: "WORK", work: { title: "Invented Song" } } } },
+  REFERENCE: { reference: { from: { ...Object.fromEntries(Object.keys(NAMING_SELECT).map((key) => [key, null])), id: 3, kind: "WORK", work: { title: "Invented Song" } } } },
   SUBJECT: { subject: { name: "Invented subject" } },
   SOURCE: { source: { title: "Invented Book" } },
   SOURCE_WORK: { sourceWork: { workId: 3, work: { title: "Invented Song" }, source: { title: "Invented Book" } } },
@@ -110,6 +110,12 @@ describe("a mention and a period with no band", () => {
   it("a mention reads through the record it is on, in lower case, and links to it", () => {
     const to = { ...empty, id: 11, kind: "REFERENCE", ...BY_KIND.REFERENCE } as unknown as Parameters<typeof describeTarget>[0];
     expect(describeTarget(to)).toEqual({ name: 'mention on work "Invented Song"', href: "/admin/works/3" });
+  });
+  it("a mention on a mention reads through both, and links to the record at the end", () => {
+    const inner = BY_KIND.REFERENCE as { reference: { from: object } };
+    const middle = { ...empty, id: 13, kind: "REFERENCE", reference: { from: { ...empty, id: 14, kind: "REFERENCE", ...inner } } };
+    // A mention can be on a mention: the schema says any record to any record (Reference model).
+    expect(describeTarget(middle as unknown as Parameters<typeof describeTarget>[0])).toEqual({ name: 'mention on mention on work "Invented Song"', href: "/admin/works/3" });
   });
   it("a period with no band reads by its name, with no link", () => {
     const to = { ...empty, id: 12, kind: "PERIOD", period: { name: "Invented tour", bandId: null } } as unknown as Parameters<typeof describeTarget>[0];

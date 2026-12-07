@@ -119,10 +119,24 @@ export const NAMING_SELECT = {
   billEntry: { select: { showId: true, show: { select: { ...DATE_SELECT, placeNameId: true, placeName: NAME, place: { include: LATEST_PLACE_NAME } } } } },
 } as const;
 
-/** What `describeTarget` (review-map.ts) reads of any record to name it. A mention reads through the record it is on (HSA-402), one level deep. */
-export const TARGET_SELECT = {
+/** What `describeTarget` (review-map.ts) reads of any record to name it. The hot paths use this narrow select; a mention then reads "Reference #id". */
+export const TARGET_SELECT = NAMING_SELECT;
+
+/**
+ * `TARGET_SELECT` plus the record a mention is on, for the places that name a blocker (HSA-402). The
+ * schema allows a mention on a mention ("any record to any record"), so it reads two levels: a
+ * mention on a mention on a record. Deeper chains fall back to "Reference #id". Do not use it on a
+ * hot path: it doubles the joins.
+ */
+export const MENTION_TARGET_SELECT = {
   ...NAMING_SELECT,
-  reference: { select: { fromId: true, from: { select: NAMING_SELECT } } },
+  reference: {
+    select: {
+      from: {
+        select: { ...NAMING_SELECT, reference: { select: { from: { select: NAMING_SELECT } } } },
+      },
+    },
+  },
 } as const;
 
 export function loadReferences(db: PrismaClient, fromIds: number[]) {

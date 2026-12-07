@@ -2,7 +2,7 @@ import { modelInfo } from "@/lib/content-access";
 import type { Tx } from "@/lib/data/changes/rows";
 import { showOfWords } from "@/lib/data/labels/show-title";
 import { describeTarget } from "@/lib/data/shows/review-map";
-import { LATEST_PLACE_NAME, TARGET_SELECT } from "@/lib/data/shows/review-queries";
+import { LATEST_PLACE_NAME, MENTION_TARGET_SELECT } from "@/lib/data/shows/review-queries";
 import { showInUseWords, type ShowUses } from "@/lib/data/wording/evidence";
 import type { Part } from "./parts";
 
@@ -26,8 +26,8 @@ export async function showUses(tx: Tx, showId: number, gone: readonly Pick<Part,
   const [citations, mentions, evidenceOf] = await Promise.all([
     recordingIds.length === 0
       ? []
-      : tx.citation.findMany({ where: { recordingId: { in: recordingIds }, id: { notIn: goneCitations } }, orderBy: { id: "asc" }, select: { entity: { select: TARGET_SELECT } } }),
-    tx.reference.findMany({ where: { toId: { in: entityIds }, fromId: { notIn: entityIds } }, orderBy: { id: "asc" }, select: { from: { select: TARGET_SELECT } } }),
+      : tx.citation.findMany({ where: { recordingId: { in: recordingIds }, id: { notIn: goneCitations } }, orderBy: { id: "asc" }, select: { entity: { select: MENTION_TARGET_SELECT } } }),
+    tx.reference.findMany({ where: { toId: { in: entityIds }, fromId: { notIn: entityIds } }, orderBy: { id: "asc" }, select: { from: { select: MENTION_TARGET_SELECT } } }),
     recordingIds.length === 0 ? 0 : tx.changeset.count({ where: { recordingId: { in: recordingIds } } }),
   ]);
   return {

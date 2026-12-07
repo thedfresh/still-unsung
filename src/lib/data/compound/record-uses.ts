@@ -1,7 +1,7 @@
 import { modelInfo } from "@/lib/content-access";
 import { delegateOf, type Tx } from "@/lib/data/changes/rows";
 import { describeTarget } from "@/lib/data/shows/review-map";
-import { TARGET_SELECT } from "@/lib/data/shows/review-queries";
+import { MENTION_TARGET_SELECT, TARGET_SELECT } from "@/lib/data/shows/review-queries";
 import { recordInUseWords, type BlockGroup } from "@/lib/data/wording/record-delete";
 import { HUNTER_DELETE_WORDS, isHunterKey } from "@/lib/people/hunter";
 import { PARTS, type Part, type Root } from "./parts";
@@ -93,7 +93,7 @@ export interface Named {
 export async function namesOf(tx: Tx, ids: readonly number[]): Promise<Map<number, Named>> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return new Map();
-  const entities = await tx.entity.findMany({ where: { id: { in: unique } }, select: TARGET_SELECT });
+  const entities = await tx.entity.findMany({ where: { id: { in: unique } }, select: MENTION_TARGET_SELECT });
   return new Map(entities.map((e) => [e.id, describeTarget(e)]));
 }
 
