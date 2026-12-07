@@ -75,6 +75,28 @@ describe("the show list", () => {
     ]);
   });
 
+  it("counts a show once, under its own band's group, whatever the bands of its sets (HSA-414)", async () => {
+    // Show 2 is billed as band A (Ad Hoc); its only set is by band C (Guest Appearances).
+    const guest = await db.band.findFirstOrThrow({ where: { slug: fixture.slugs.bandC } });
+    const show = await db.show.findFirstOrThrow({ where: { slug: fixture.shows[2] } });
+    await db.set.updateMany({ where: { showId: show.id }, data: { bandId: guest.id } });
+    const result = await list();
+    expect(result.chips.map((chip) => [chip.value, chip.count])).toEqual([
+      ["robert-hunter", 0],
+      ["roadhog", 0],
+      ["comfort", 0],
+      ["dinosaurs", 0],
+      ["ad-hoc", 4],
+      ["guest-appearances", 1],
+    ]);
+    expect(result.chips.reduce((sum, chip) => sum + chip.count, 0)).toBe(result.allBands);
+    expect(await slugsOf({ band: ["guest-appearances"] })).toEqual(shows(4));
+    expect(await slugsOf({ band: ["ad-hoc"] })).toEqual(shows(1, 2, 3, 5));
+    const index = await listPublicShowIndex({ band: [] }, db, { cards: true });
+    expect(index.chips.reduce((sum, chip) => sum + chip.count, 0)).toBe(index.allBands);
+    expect(index.cards.map((card) => card.slug)).toEqual(shows(1, 2, 3, 4, 5));
+  });
+
   it("lists a show with no band under Ad Hoc, as its theme is", async () => {
     await db.show.updateMany({ where: { slug: fixture.shows[4] }, data: { bandId: null } });
     expect(await slugsOf({ band: ["ad-hoc"] })).toEqual(shows(1, 2, 3, 4, 5));

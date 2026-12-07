@@ -62,7 +62,7 @@ async function showsOfPeople(db: PrismaClient, personIds: number[], facts: ShowF
   return out;
 }
 
-/** The public bands of each visible show: the billed band, and the band of each public set. */
+/** The public bands of each visible show: the billed band, and the band of each public set. Only the "who" filter reads them; the chips use the show's own band. */
 function bandsOfShows(shows: readonly IndexedShow[], sets: { showId: number; bandId: number }[], bands: Map<number, PublicBand>) {
   const out = new Map<number, Set<number>>();
   const add = (showId: number, bandId: number) => out.set(showId, (out.get(showId) ?? new Set<number>()).add(bandId));
@@ -72,9 +72,13 @@ function bandsOfShows(shows: readonly IndexedShow[], sets: { showId: number; ban
   return out;
 }
 
-/** The groups of a show, from its public bands. */
-function groupsOfShow(bandIds: Set<number> | undefined, bands: Map<number, PublicBand>): Set<BandGroup> {
-  return groupsOfBands([...(bandIds ?? [])].map((id) => bands.get(id) ?? {}));
+/**
+ * The one band group of a show: the group of the show's own band. One show is one performance, so
+ * the bands of its sets add no group. A show with no public band is Ad Hoc.
+ */
+function groupOfShow(show: IndexedShow, bands: Map<number, PublicBand>): BandGroup {
+  const own = show.bandId === null ? undefined : bands.get(show.bandId);
+  return [...groupsOfBands(own ? [own] : [])][0];
 }
 
 /** The shows that pass the filter, in the show order. The filter runs in memory on the show index. */
@@ -107,16 +111,17 @@ export async function filterShows(db: PrismaClient, filter: ShowListFilter, know
     return !(onDay && !fallsOnDay(show, onDay.month, onDay.day));
   });
   const choice = filter.bands;
-  const inChoice = (show: IndexedShow) => !choice || choice.some((group) => groupsOfShow(bandsOfShow.get(show.id), bands).has(group));
+  const inChoice = (show: IndexedShow) => !choice || choice.includes(groupOfShow(show, bands));
   const shows = beforeBands.filter(inChoice);
   return { shows, beforeBands, years: countByYear(undated.filter(inChoice)), bandsOfShow, bands };
 }
 
-/** How many of the shows each band group has (a show with several bands counts once in each group). */
-export function countByGroup(shows: readonly IndexedShow[], bandsOfShow: Map<number, Set<number>>, bands: Map<number, PublicBand>): Map<BandGroup, number> {
+/** How many of the shows each band group has. A show counts once, under its own band's group, so the groups add up to the shows. */
+export function countByGroup(shows: readonly IndexedShow[], bands: Map<number, PublicBand>): Map<BandGroup, number> {
   const out = new Map<BandGroup, number>();
   for (const show of shows) {
-    for (const group of groupsOfShow(bandsOfShow.get(show.id), bands)) out.set(group, (out.get(group) ?? 0) + 1);
+    const group = groupOfShow(show, bands);
+    out.set(group, (out.get(group) ?? 0) + 1);
   }
   return out;
 }

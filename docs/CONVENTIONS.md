@@ -1435,8 +1435,10 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   `tests/e2e/public-bands.spec.ts`, `src/lib/people/*.test.ts`)
 
 - **The shows index, the show list and the period pages** (HSA-251, HSA-306). `/shows` is the
-  index: each year with its number of counted shows, and the six band-group chips with their counts
-  (`listPublicShowIndex`). With a text filter in the address (anything but `band` and `page`),
+  index (HSA-414): every counted show in one list in date order, with no paging. The six band-group chips
+  filter it in place, and each year is a jump link to its place. The year pages stay (`listPublicShowIndex`).
+  **One show is one performance:** a show is in the one band group of its own band (`groupOfShow`). The bands of
+  its sets add no group, so the chip counts add up to "All bands". The set bands serve only the band-or-person text filter. With a text filter in the address (anything but `band` and `page`),
   `/shows` is the filtered list: the public shows with a page, in
   the show order (section 4), 100 to a page, under a heading per year. Each show is a **show card**
   (`src/components/ui/show/show-card.tsx`): the date, the place, the band, the status and the
