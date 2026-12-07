@@ -2,7 +2,8 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { applyChanges } from "@/lib/data/changes/apply";
-import { previewChanges } from "@/lib/data/changes/preview";
+import { previewAdminChanges } from "@/lib/data/changes/admin-save";
+import { getPendingPreview } from "@/lib/data/changes/pending";
 import { undoAsAdmin } from "@/lib/data/changes/undo";
 import { addUser } from "@/lib/data/users";
 import { getPrisma } from "@/lib/db";
@@ -184,12 +185,108 @@ describe("a rename rewrites the wikilinks to the old name (HSA-433)", () => {
     await save([{ op: "update", type: "Band", id: band, rev: 1, fields: { pageText: "Played [[song:Invented Tune]]." } }]);
     await save([{ op: "update", type: "GuidePage", id: guide, rev: 1, fields: { body: "Try [[song:invented tune]]." } }]);
 
-    const preview = await previewChanges(admin, { evidence, edits: [{ op: "update", type: "Work", id: work, rev: 1, fields: { title: "New Tune" } }] });
-    expect(preview.notes?.[0]).toBe('1 note and 2 pages link to the new name "New Tune": the save rewrites their wikilinks.');
+    // The line reaches the admin review, and the stored proposal shows the same line.
+    const review = await previewAdminChanges({ edits: [{ op: "update", type: "Work", id: work, rev: 1, fields: { title: "New Tune" } }] as never, evidence }, asAdmin);
+    if (review.status !== "preview") throw new Error(`review failed: ${JSON.stringify(review)}`);
+    const line = '1 note and 2 pages link to the new name "New Tune": the save rewrites their wikilinks.';
+    expect(review.readout.notes).toEqual([line]);
+    expect((await getPendingPreview(review.changesetId))?.readout?.notes).toEqual([line]);
 
     await save([{ op: "update", type: "Work", id: work, rev: 1, fields: { title: "New Tune" } }]);
     expect((await db.entity.findUniqueOrThrow({ where: { id: band } })).pageText).toBe("Played [[song:New Tune]].");
     expect((await db.guidePage.findUniqueOrThrow({ where: { id: guide } })).body).toBe("Try [[song:New Tune]].");
+  });
+
+  const workKind = async () => (await db.workKind.findFirstOrThrow()).id;
+  const makeWork = async (title: string) => {
+    const id = await entity("WORK");
+    await db.work.create({ data: { id, title, workKindId: await workKind() } });
+    return id;
+  };
+  const rowsTo = async (id: number) => (await db.backlink.findMany({ where: { toEntityId: id }, select: { fromNoteId: true } })).map((r) => r.fromNoteId).sort();
+
+  it("does not rewrite links to a new name that an older record holds, and says which texts keep the old name", async () => {
+    const alpha = await makeWork("Alpha");
+    const bravo = await makeWork("Bravo");
+    const body = "See [[song:Bravo]].";
+    const note = await addNote(body);
+    expect(await rowsTo(bravo)).toEqual([note]);
+
+    const edits = [{ op: "update", type: "Work", id: bravo, rev: 1, fields: { title: "Alpha" } }];
+    const review = await previewAdminChanges({ edits: edits as never, evidence }, asAdmin);
+    if (review.status !== "preview") throw new Error("no review");
+    expect(review.readout.notes?.[0]).toContain(`Note ${note}`);
+    expect(review.readout.notes?.[0]).toContain('keeps the old name "Bravo"');
+    await save(edits);
+
+    // The link stays as written and no longer points at any record: it does not move to the older song.
+    expect(await bodyOf(note)).toBe(body);
+    expect(await rowsTo(alpha)).toEqual([]);
+    expect(await rowsTo(bravo)).toEqual([]);
+  });
+
+  it("rebuilds the backlinks of texts that name a shared name, when the renamed record is older", async () => {
+    const older = await makeWork("Bravo");
+    const younger = await makeWork("Alpha");
+    const holder = await addNote("Already [[song:Alpha]].");
+    const linker = await addNote("See [[song:Bravo]].");
+    expect(await rowsTo(younger)).toEqual([holder]);
+
+    const changesetId = await save([{ op: "update", type: "Work", id: older, rev: 1, fields: { title: "Alpha" } }]);
+    expect(await bodyOf(linker)).toBe("See [[song:Alpha]].");
+    // The oldest record wins "Alpha" now: both texts link it, and none links the younger one.
+    expect(await rowsTo(older)).toEqual([holder, linker].sort());
+    expect(await rowsTo(younger)).toEqual([]);
+
+    await undoAsAdmin(admin, changesetId);
+    expect(await bodyOf(linker)).toBe("See [[song:Bravo]].");
+    expect(await rowsTo(older)).toEqual([linker]);
+    expect(await rowsTo(younger)).toEqual([holder]);
+  });
+
+  it("warns, and leaves the links, when the new name cannot go inside a wikilink", async () => {
+    const work = await makeWork("Invented Tune");
+    const body = "See [[song:Invented Tune]].";
+    const note = await addNote(body);
+    const edits = [{ op: "update", type: "Work", id: work, rev: 1, fields: { title: "Tune [live]" } }];
+    const review = await previewAdminChanges({ edits: edits as never, evidence }, asAdmin);
+    if (review.status !== "preview") throw new Error("no review");
+    expect(review.readout.notes?.[0]).toContain(`Note ${note}`);
+    expect(review.readout.notes?.[0]).toContain("cannot go inside a wikilink");
+    await save(edits);
+    expect(await bodyOf(note)).toBe(body);
+  });
+
+  it("merges the rewrite into an edit of a text that the same call writes", async () => {
+    const work = await makeWork("Invented Tune");
+    const note = await addNote("See [[song:Invented Tune]].");
+    const rev = (await db.note.findUniqueOrThrow({ where: { id: note } })).rev;
+    await save([
+      { op: "update", type: "Work", id: work, rev: 1, fields: { title: "New Tune" } },
+      { op: "update", type: "Note", id: note, rev, fields: { body: "More words: [[song:Invented Tune]] and [[song:Invented Tune|shown]]." } },
+    ]);
+    expect(await bodyOf(note)).toBe("More words: [[song:New Tune]] and [[song:New Tune|shown]].");
+    expect(await rowsTo(work)).toEqual([note]);
+  });
+
+  it("refuses a call with two renames that swap names", async () => {
+    const x = await makeWork("Xray");
+    const y = await makeWork("Yankee");
+    const note = await addNote("[[song:Xray]] and [[song:Yankee]]");
+    const result = await saveAdminChanges(
+      {
+        edits: [
+          { op: "update", type: "Work", id: x, rev: 1, fields: { title: "Yankee" } },
+          { op: "update", type: "Work", id: y, rev: 1, fields: { title: "Xray" } },
+        ] as never,
+        evidence,
+      },
+      asAdmin,
+    );
+    expect(result.status).toBe("blocked");
+    if (result.status === "blocked") expect(result.messages[0]).toContain("swap names");
+    expect((await db.work.findUniqueOrThrow({ where: { id: x } })).title).toBe("Xray");
+    expect(await bodyOf(note)).toBe("[[song:Xray]] and [[song:Yankee]]");
   });
 
   it("changes nothing when only the case of the name changes", async () => {

@@ -11,6 +11,7 @@ import { NamedPlaces } from "@/lib/data/changes/place-slugs";
 import { placeSegment } from "@/lib/data/changes/placement";
 import { clearTalkParts } from "@/lib/data/changes/talk-parts";
 import { readDerived, syncBacklinks, type DerivedLinks } from "@/lib/data/changes/derived";
+import { changesName, rescanAfterRename } from "@/lib/data/compound/rename-links";
 import { checkRules } from "@/lib/data/rules";
 import { databaseWords } from "@/lib/data/rules/database-words";
 import { passageInUseRefusal, variantInUseRefusal, variantMoves } from "@/lib/data/rules/lyrics-rules";
@@ -350,12 +351,8 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false } =
   if (!undo) await named.follow(tx, items);
   // A rename and the rewrite of the wikilinks that name it are one call (HSA-433). An edit scans its
   // text when it is written, and the name it links may change later in the call (an undo puts the
-  // texts back before the name). Scan each written text again, once, now that every name is set.
-  if (items.length > 1) {
-    for (const item of items) {
-      if (item.op !== "delete" && item.after) await syncBacklinks(tx, item.type, item.after, true);
-    }
-  }
+  // texts back before the name). Scan the texts again, once, only for a call that renames or undoes.
+  if (undo || changesName(items)) await rescanAfterRename(tx, items);
   // The rules of architecture 3.2, once, after every edit, on the records the call touched: one
   // call can set the order of each show of a date, or add a place and its first name.
   const restored = new Set(undo ? items.map((item) => `${item.type} ${item.id}`) : []);

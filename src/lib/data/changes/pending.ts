@@ -15,6 +15,7 @@ import { findShowLinks, type ShowLink } from "@/lib/data/changes/show-links";
 import { CHANGES_PAGE_SIZE, describeChangeEvidence, EVIDENCE_INCLUDE } from "@/lib/data/changes/list";
 import type { Tx } from "@/lib/data/changes/rows";
 import { ConflictAbort, writeEdits, type VersionConflict } from "@/lib/data/changes/write-edits";
+import { rewriteRenamedLinks } from "@/lib/data/compound/rename-links";
 import { getShowEditData } from "@/lib/data/shows/edit";
 import { AppError } from "@/lib/errors";
 import type { StoredEvidence } from "@/lib/evidence-choice";
@@ -63,6 +64,8 @@ class Rollback<T> extends Error {
 interface Trial<T> {
   items: PreviewItem[] | null;
   warnings: string[];
+  /** What a rename leaves unchanged (HSA-433), found again from the stored plan. */
+  notes?: string[];
   before?: T;
   after?: T;
 }
@@ -85,8 +88,10 @@ async function trialOf<T = never>(plan: unknown, actor: Actor, read?: (tx: Tx) =
       if (undoOf !== null) throw new Rollback<T>({ items: await describeItems(tx, await undoItems(tx, undoOf, actor)), warnings: [], before });
       const { warnings } = await trialRun(tx, edits);
       if (warnings.length > 0) return { items: null, warnings };
+      // The stored plan has the text updates already; this finds the texts a rename leaves as they are.
+      const { notes } = await rewriteRenamedLinks(tx, plan);
       const items = await describeItems(tx, await writeEdits(tx, edits));
-      throw new Rollback<T>({ items, warnings: [], before, after: read ? await read(tx) : undefined });
+      throw new Rollback<T>({ items, warnings: [], notes, before, after: read ? await read(tx) : undefined });
     }, { timeout: 30_000 });
   } catch (err) {
     if (err instanceof Rollback) return (err as Rollback<T>).result;
@@ -123,8 +128,10 @@ async function withShowIds(items: PreviewItem[]): Promise<PreviewItem[]> {
  * The cards of a preview, as the admin reviews it: an editor's review step and an agent's open
  * preview both show this, so the admin reads one description of a change before it applies.
  */
-export async function previewReadout(items: PreviewItem[]): Promise<Readout> {
-  return buildReadout(await withShowIds(items));
+export async function previewReadout(items: PreviewItem[], notes: readonly string[] = []): Promise<Readout> {
+  const readout = buildReadout(await withShowIds(items));
+  // The notes of the preview (what the save leaves unchanged, HSA-433) go under the lines the items give.
+  return notes.length > 0 ? { ...readout, notes: [...(readout.notes ?? []), ...notes] } : readout;
 }
 
 /** The page of the Changes log that holds an applied change: the log is newest first. */
@@ -165,7 +172,7 @@ export async function getPendingPreview(id: number): Promise<PendingPreview | nu
   if (state === "open") {
     const rebuilt = await trialOf(row.plan, { id: row.userId, role: row.user.role });
     warnings = rebuilt.warnings;
-    if (rebuilt.items) readout = await previewReadout(rebuilt.items);
+    if (rebuilt.items) readout = await previewReadout(rebuilt.items, rebuilt.notes);
   }
   return {
     ...previewFacts(row, readout, warnings),

@@ -136,7 +136,7 @@ export async function previewChanges(actor: Actor, input: PreviewInput): Promise
   const sent = input.counted ?? (Array.isArray(input.edits) ? input.edits.length : 0);
   const expanded = await expandEdits(db as unknown as Tx, input.edits, path);
   // A rename also rewrites the wikilinks that name the old name, in the same changeset (HSA-433).
-  const { plan, notes: renameNotes } = await rewriteRenamedLinks(db as unknown as Tx, expanded);
+  const { plan, notes: renameNotes, refusals } = await rewriteRenamedLinks(db as unknown as Tx, expanded);
   const edits = parseEdits(plan, path, { built: input.counted !== undefined || plan !== input.edits });
   const evidence = parseEvidence(input.evidence);
   // A change to the import rules page is always private, whatever the caller passes.
@@ -147,6 +147,7 @@ export async function previewChanges(actor: Actor, input: PreviewInput): Promise
   let evidenceText = "";
   let warnings: string[] = [];
   let conflicts: PreviewConflict[] = [];
+  if (refusals.length > 0) return { ...base, evidence: "", warnings: refusals };
   // The cap binds agents only, and counts the edits they sent: one delete with its parts, or one compound action, is one edit.
   if (path === "MCP" && sent > MAX_EDITS) {
     return { ...base, evidence: "", warnings: [`The call has ${sent} edits. The limit is ${MAX_EDITS}. Split it into smaller calls.`] };
