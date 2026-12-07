@@ -3,7 +3,7 @@ import { getPrisma } from "@/lib/db";
 import type { Tx } from "@/lib/data/changes/rows";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/roles";
-import { MAX_DRAFT_LENGTH, type DraftRef } from "@/lib/validation/drafts";
+import { MAX_DRAFT_LENGTH, type DraftKind, type DraftRef } from "@/lib/validation/drafts";
 
 /**
  * Server drafts (architecture 3.8; Q14). An editor's unsaved work is kept here, one draft per
@@ -47,4 +47,28 @@ export async function saveDraft(actor: Actor, ref: DraftRef, body: unknown, db: 
 export async function discardDraft(actor: Actor, ref: DraftRef): Promise<void> {
   assertEditor(actor);
   await getPrisma().draft.deleteMany({ where: { userId: actor.id, kind: ref.kind, recordKey: ref.key } });
+}
+
+/** One kept draft, for the Drafts tab: which editor, which record, and when it was last kept. */
+export interface DraftLine {
+  kind: DraftKind;
+  key: string;
+  updatedAt: Date;
+}
+
+/** The actor's kept drafts, the newest first. The body is not read. */
+export async function listDrafts(actor: Actor): Promise<DraftLine[]> {
+  assertEditor(actor);
+  const rows = await getPrisma().draft.findMany({
+    where: { userId: actor.id },
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+    select: { kind: true, recordKey: true, updatedAt: true },
+  });
+  return rows.map((row) => ({ kind: row.kind as DraftKind, key: row.recordKey, updatedAt: row.updatedAt }));
+}
+
+/** How many drafts the actor keeps. One query. */
+export async function countKeptDrafts(actor: Actor): Promise<number> {
+  assertEditor(actor);
+  return getPrisma().draft.count({ where: { userId: actor.id } });
 }

@@ -74,12 +74,10 @@ test.describe("a new record from its admin list page (HSA-401)", () => {
     const [change] = await query<{ id: number }>(`SELECT "changesetId" AS id FROM changeset_items WHERE "tableName" = 'bands' AND "recordId" = $1 AND action = 'CREATE'`, [id]);
     expect(await query(`SELECT 1 FROM changeset_items WHERE "changesetId" = $1`, [change.id])).toHaveLength(1);
 
-    await page.goto("/admin/changes");
-    // One line says the new band: open it, then its Undo.
-    const line = page.locator(`#change-${change.id}`);
-    await line.getByText("Added 1 band;").click();
-    await line.getByRole("link", { name: `Undo change ${change.id}` }).click();
-    await page.getByRole("button", { name: "Confirm undo" }).click();
+    // The log opens the change: its Undo asks to confirm in the modal.
+    await page.goto(`/admin/changes?change=${change.id}`);
+    await page.getByRole("button", { name: `Undo change ${change.id}` }).click();
+    await page.getByRole("button", { name: `Confirm undo of change ${change.id}` }).click();
     await expect.poll(async () => (await query(kind.find, [name])).length).toBe(0);
   });
   // The proxy's 404 for a source now runs through the shared catalogue branch (`entityExists`).

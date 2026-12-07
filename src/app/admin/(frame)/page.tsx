@@ -6,6 +6,7 @@ import { TextLink } from "@/components/admin/ui/components";
 import { ROW_CLASS } from "@/components/admin/ui/styles";
 import { ADMIN_JOBS } from "@/lib/admin-nav";
 import { listChangesets } from "@/lib/data/changes/list";
+import { changeHref } from "@/lib/record-links";
 
 export const metadata = { title: "Admin" };
 
@@ -27,7 +28,7 @@ async function AdminHome() {
           <ul className="flex flex-col gap-2">
             {changes.map((change) => (
               <li key={change.id} className={ROW_CLASS}>
-                <TextLink href={`/admin/changes#change-${change.id}`}>{change.counts}</TextLink>{" "}
+                <TextLink href={changeHref(change.id)}>{change.counts}</TextLink>{" "}
                 By {change.userEmail ?? "unknown"} ({change.userRole}).{" "}
                 {change.appliedAt ? `${change.appliedAt.toISOString().slice(0, 16).replace("T", " ")} UTC.` : ""}
               </li>

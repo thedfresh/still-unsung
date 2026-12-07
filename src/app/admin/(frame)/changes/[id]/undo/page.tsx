@@ -8,6 +8,7 @@ import { UndoRefusal } from "@/components/admin/undo-refusal";
 import { changesetExists } from "@/lib/data/changes/pending";
 import { dryRunUndo } from "@/lib/data/changes/undo";
 import { parseId } from "@/lib/ids";
+import { changeHref } from "@/lib/record-links";
 import { undoChangeAction } from "@/app/admin/(frame)/changes/undo-action";
 
 export const metadata = { title: "Undo a change" };
@@ -35,7 +36,7 @@ async function UndoView({ params }: { params: PageProps<"/admin/changes/[id]/und
         </>
       )}
       <p>
-        <TextLink href={`/admin/changes#change-${id}`}>Back to the changes</TextLink>
+        <TextLink href={changeHref(id)}>Back to the changes</TextLink>
       </p>
     </AdminShell>
   );

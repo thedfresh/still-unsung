@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { defineAction, type ActionResult } from "@/lib/actions";
 import { discardDraft, saveDraft } from "@/lib/data/drafts";
@@ -14,7 +15,12 @@ const keep = defineAction({
 const drop = defineAction({
   input: z.object({ ref: draftRefSchema }),
   roles: ["ADMIN"],
-  run: (input, user) => discardDraft(user, input.ref),
+  run: async (input, user) => {
+    await discardDraft(user, input.ref);
+    // The rail badge counts the kept drafts: read the admin frame again. Keeping a draft does not,
+    // because an editor keeps often; the badge follows at the next page load.
+    revalidatePath("/admin", "layout");
+  },
 });
 
 /** Keep the editor's draft on the server (architecture 3.8). */

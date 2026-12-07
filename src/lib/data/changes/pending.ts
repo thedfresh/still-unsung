@@ -146,6 +146,12 @@ async function pageOfApplied(row: { id: number; appliedAt: Date | null }): Promi
   return Math.floor(newer / CHANGES_PAGE_SIZE) + 1;
 }
 
+/** The page of the Changes log that holds one change, or 1 when there is no such applied change. */
+export async function pageOfChange(id: number): Promise<number> {
+  const row = await getPrisma().changeset.findFirst({ where: { id, status: { in: ["APPLIED", "UNDONE"] } }, select: { id: true, appliedAt: true } });
+  return row ? pageOfApplied(row) : 1;
+}
+
 /**
  * One preview, for its page. An open preview is rebuilt from the stored edits: the same trial run
  * as the preview, rolled back, then described. This never writes. Null when no such changeset exists.
@@ -205,7 +211,7 @@ function previewFacts(row: PreviewRow, readout: Readout | null, warnings: string
 }
 
 /** A changeset that is an open preview now: not applied, its token unused, not expired. */
-const openPreviewWhere = () => ({ status: "PREVIEWED" as const, previewToken: { not: null }, previewExpiresAt: { gt: new Date() } });
+export const openPreviewWhere = () => ({ status: "PREVIEWED" as const, previewToken: { not: null }, previewExpiresAt: { gt: new Date() } });
 
 /** One record an agent's proposal writes, for the marks in the show editor (HSA-232). */
 export interface ProposedRecord {
@@ -360,6 +366,11 @@ export async function proposalOutcome(changesetId: number, showId: number): Prom
     return [{ op: edit.op, type: edit.type, id: edit.id ?? null, fields }];
   });
   return { ok: true, before: trial.before, after: trial.after, evidence, records: trial.items.map(proposedRecord), written };
+}
+
+/** How many previews are open now: the same `openPreviewWhere` as the list. One query. */
+export function countOpenPreviews(): Promise<number> {
+  return getPrisma().changeset.count({ where: openPreviewWhere() });
 }
 
 export interface PendingLine {

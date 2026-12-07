@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { checkUndoAction } from "@/app/admin/(frame)/changes/undo-action";
 import { TextLink } from "@/components/admin/ui/components";
+import { changeHref } from "@/lib/record-links";
 import { UndoRefusal } from "@/components/admin/undo-refusal";
 import { BUTTON_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { ExternalIdList } from "@/components/admin/record-editor/panel-links";
@@ -82,7 +83,7 @@ export function ChangeItem({ line, leave, unsaved }: { line: PanelChangeLine; le
         <span>
           {line.when}: {line.summary} ({line.action})
         </span>
-        <TextLink href={`/admin/changes#change-${line.changesetId}`}>Change {line.changesetId}</TextLink>
+        <TextLink href={changeHref(line.changesetId)}>Change {line.changesetId}</TextLink>
         <button type="button" disabled={busy || unsaved} aria-describedby={unsaved ? `undo-wait-${line.changesetId}` : undefined} className={BUTTON_CLASS.secondary} onClick={tryUndo}>
           Undo change {line.changesetId}
         </button>

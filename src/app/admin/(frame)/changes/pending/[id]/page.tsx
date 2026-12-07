@@ -20,7 +20,7 @@ function Status({ preview }: { preview: PendingPreview }) {
       <Message tone="success">
         <p>
           This change was applied.{" "}
-          <TextLink href={`/admin/changes?page=${preview.appliedPage ?? 1}#change-${preview.id}`}>Read it in the applied changes</TextLink>
+          <TextLink href={`/admin/changes?page=${preview.appliedPage ?? 1}&change=${preview.id}`}>Read it in the applied changes</TextLink>
         </p>
       </Message>
     );
@@ -59,16 +59,13 @@ async function PendingPreviewView({ params }: { params: PageProps<"/admin/change
   const preview = await getPendingPreview(id);
   if (!preview) notFound();
   return (
-    <AdminShell title={`Preview ${preview.id}`}>
+    <AdminShell title={`Preview ${preview.id}`} paned>
       <Status preview={preview} />
       <p>
         By {preview.userEmail ?? "unknown"} ({preview.userRole}). Evidence: {preview.evidence}. Made {utc(preview.createdAt)}.
       </p>
       {preview.readout ? <ReadoutView readout={preview.readout} /> : <p>{preview.counts}</p>}
       {preview.state === "open" ? <Decide id={preview.id} canApply={preview.readout !== null} /> : null}
-      <p>
-        <TextLink href="/admin/changes/pending">All open previews</TextLink>
-      </p>
     </AdminShell>
   );
 }

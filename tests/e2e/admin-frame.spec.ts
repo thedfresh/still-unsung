@@ -50,8 +50,8 @@ for (const size of ADMIN_SIZES) {
         await link.focus();
         await expect(link).toHaveCSS("outline-style", "solid");
       }
-      // The badge keeps its slot and its name.
-      await expect(page.getByRole("link", { name: /^Changes\s*0 open previews to review/ })).toBeVisible();
+      // The badge hides at 0 (HSA-438); with something waiting, it says what it counts. A fresh admin keeps no drafts.
+      await expect(page.getByRole("link", { name: /^Changes(\s*\d+ open previews and kept drafts)?$/ })).toBeVisible();
       await expectCleanPage(page);
     });
 

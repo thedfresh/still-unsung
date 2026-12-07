@@ -1,4 +1,5 @@
 import { modelInfo } from "@/lib/content-access";
+import { changeHref } from "@/lib/record-links";
 import { delegateOf, type Tx } from "@/lib/data/changes/rows";
 import { describeTarget } from "@/lib/data/shows/review-map";
 import { MENTION_TARGET_SELECT, TARGET_SELECT } from "@/lib/data/shows/review-queries";
@@ -157,7 +158,7 @@ async function groupBlockers(tx: Tx, blockers: Blocker[]): Promise<BlockGroup[]>
   const groups = new Map<string, BlockGroup>();
   for (const b of blockers) {
     const target = b.target === "it" ? "it" : (named.get(Number(b.target.split(":")[1]))?.name ?? b.target);
-    const place = b.at === null ? { name: `change ${b.id}`, href: `/admin/changes#change-${b.id}` } : (named.get(b.at) ?? { name: `${b.model} ${b.id}`, href: null });
+    const place = b.at === null ? { name: `change ${b.id}`, href: changeHref(b.id) } : (named.get(b.at) ?? { name: `${b.model} ${b.id}`, href: null });
     const key = `${b.link}|${target}`;
     const group = groups.get(key) ?? { link: b.link, target, count: 0, places: [] };
     group.count += 1;
