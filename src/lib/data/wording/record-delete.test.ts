@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockHead, blockPlacesWords, deletedRecordWords, recordGoesWords, recordInUseWords } from "./record-delete";
+import { blockAdvice, blockHead, blockPlacesWords, deletedRecordWords, linkLossTail, recordGoesWords, recordInUseWords, wikilinkLossWords } from "./record-delete";
 
 describe("the words of a record's delete (HSA-402)", () => {
   it("counts what goes by kind, in a fixed order, and leaves notes to their attachments", () => {
@@ -25,5 +25,29 @@ describe("the words of a record's delete (HSA-402)", () => {
   it("words the list's line after a delete", () => {
     expect(deletedRecordWords('the band "Test Band"', ["1 period", "2 citations"])).toBe('Deleted the band "Test Band", with 1 period, 2 citations.');
     expect(deletedRecordWords('the band "Test Band"', [])).toBe('Deleted the band "Test Band".');
+  });
+
+  it("says a record named in the change history cannot be deleted, and suggests a merge", () => {
+    const places = [{ name: "change 4", href: "/admin/changes#change-4" }];
+    const history = { link: "Changeset.contributorId", target: "it", count: 1, places };
+    expect(blockAdvice([history])).toBe("The change history names it, so it cannot be deleted. Merge it into another record instead.");
+    const rows = { link: "Segment.workId", target: "it", count: 1, places };
+    expect(blockAdvice([rows])).toBe("Move them to another record or delete them first.");
+    // One advice for the whole refusal: the history decides.
+    expect(blockAdvice([rows, history])).toContain("Merge it into another record instead.");
+    expect(recordInUseWords('person "Test Person"', [history])).toBe(
+      'The person "Test Person" cannot be deleted: 1 saved change has it as its evidence (change 4). The change history names it, so it cannot be deleted. Merge it into another record instead.',
+    );
+  });
+
+  it("names the other record of a link that goes, and the notes and pages that link to the record", () => {
+    expect(linkLossTail("suite-has-part", 'work "Song A"')).toBe('loses its part work "Song A"');
+    expect(linkLossTail("part-of-suite", 'work "Song A"')).toBe('is no longer a part of work "Song A"');
+    expect(linkLossTail("source-work", 'work "Song A"')).toBe('loses its link to work "Song A"');
+    expect(linkLossTail("has-basis", 'version "Words"')).toBe('loses its basis version "Words"');
+    expect(linkLossTail("is-basis", 'version "Words"')).toBe('is no longer the basis of version "Words"');
+    expect(wikilinkLossWords(2, 0)).toBe("2 notes link to it; their links will stop working:");
+    expect(wikilinkLossWords(1, 1)).toBe("1 note and 1 page link to it; their links will stop working:");
+    expect(wikilinkLossWords(0, 1)).toBe("1 page links to it; its link will stop working:");
   });
 });

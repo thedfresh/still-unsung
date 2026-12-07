@@ -3,11 +3,11 @@ import { MODEL, typeOfTable } from "@/lib/content-access";
 import { saveAndApply, type SaveResult } from "@/lib/data/changes/admin-save";
 import { delegateOf, type Tx } from "@/lib/data/changes/rows";
 import { collectParts, rootKey } from "@/lib/data/compound/parts";
-import { deletesFromEditor, recordDeleteName, recordInUseRefusal, recordUses } from "@/lib/data/compound/record-uses";
+import { NO_LOSSES, recordLosses, type RecordLosses } from "@/lib/data/compound/record-losses";
+import { deletesFromEditor, recordBlocks, recordDeleteName } from "@/lib/data/compound/record-uses";
 import { recordGoesWords, type BlockGroup } from "@/lib/data/wording/record-delete";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
-import { HUNTER_DELETE_WORDS } from "@/lib/people/hunter";
 import type { CurrentUser, Role } from "@/lib/roles";
 import { recordDraftKey, type DraftKind } from "@/lib/validation/drafts";
 
@@ -37,6 +37,8 @@ export interface RecordDeletePlan {
   blocks: BlockGroup[];
   /** The save's refusal in words; null when the record can go. */
   refusal: string | null;
+  /** What else changes when the record goes, without blocking: the other end of a link, the notes and pages that link to it. */
+  losses: RecordLosses;
 }
 
 /** The review of a record's delete; null when the record does not exist. A fixed number of queries for each type of part. */
@@ -49,10 +51,13 @@ export async function recordDeletePlan(type: string, id: number, db: PrismaClien
   if (!row || name === null) return null;
   const parts = (await collectParts(tx, [root])).get(rootKey(type, id)) ?? [];
   const gone = [root, ...parts];
-  const refusal = await recordInUseRefusal(tx, root, gone);
+  // One read of what blocks: the refusal and the groups come from it together.
+  const { refusal, groups } = await recordBlocks(tx, root, gone, {}, name);
   // Robert Hunter: the refusal stands alone, and the review lists nothing that goes.
-  if (refusal === HUNTER_DELETE_WORDS) return { type, id, rev: row.rev, name, goes: [], blocks: [], refusal };
-  return { type, id, rev: row.rev, name, goes: recordGoesWords(parts), blocks: refusal ? await recordUses(tx, root, gone) : [], refusal };
+  if (refusal !== null && groups.length === 0) return { type, id, rev: row.rev, name, goes: [], blocks: [], refusal, losses: NO_LOSSES };
+  const goes = recordGoesWords(parts);
+  if (refusal !== null) return { type, id, rev: row.rev, name, goes, blocks: groups, refusal, losses: NO_LOSSES };
+  return { type, id, rev: row.rev, name, goes, blocks: [], refusal: null, losses: await recordLosses(tx, gone) };
 }
 
 /** Delete the record with its parts, as one change. The editor's kept draft of the record goes too. */

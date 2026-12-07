@@ -89,15 +89,16 @@ export const TARGET_SELECT = {
   place: { include: FIRST_PLACE_NAME },
   placeName: NAME,
   period: NAME,
-  variant: NAME,
-  passage: { select: { label: true } },
+  // A version, variant or passage links to its work's lyric page: it reads the work's ID.
+  variant: { select: { name: true, version: { select: { workId: true } } } },
+  passage: { select: { label: true, workId: true } },
   source: TITLE,
   recording: { select: { recordingType: NAME, showId: true, show: { select: DATE_SELECT } } },
   subject: NAME,
   guidePage: TITLE,
-  version: NAME,
+  version: { select: { name: true, workId: true } },
   // A lineup or vocal entry has no name of its own: it reads through its owner (HSA-393).
-  lineupEntry: { select: { showId: true, person: NAME, band: NAME, show: OWNER_SHOW, set: OWNER_SET, segment: { select: { summary: true, work: TITLE, set: OWNER_SET } } } },
+  lineupEntry: { select: { showId: true, bandId: true, person: NAME, band: NAME, show: OWNER_SHOW, set: OWNER_SET, segment: { select: { summary: true, work: TITLE, set: OWNER_SET } } } },
   vocalEntry: { select: { person: NAME, segment: { select: { summary: true, work: TITLE, set: OWNER_SET } } } },
 } as const;
 

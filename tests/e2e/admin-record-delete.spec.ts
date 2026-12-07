@@ -122,7 +122,8 @@ test.describe("deleting a record from its editor (HSA-402)", () => {
     await addSegment(setId, "a", { workId: seeded.id });
     const review = await openDelete(page, "works", seeded.id, "work");
     const alert = review.getByRole("alert");
-    await expect(alert).toContainText(`The ${seeded.name} cannot be deleted while these point at it.`);
+    await expect(alert).toContainText(`The ${seeded.name} cannot be deleted while these point at it:`);
+    await expect(alert).toContainText("Move them to another record or delete them first.");
     await expect(alert).toContainText("1 row plays it:");
     await expect(alert.getByRole("link", { name: new RegExp(`^Wren ${tag}, `) })).toHaveAttribute("href", new RegExp(`^/admin/shows/${showId}#segment-\\d+$`));
     await expect(review.getByRole("button", { name: `Delete the ${seeded.name}` })).toBeDisabled();
@@ -140,6 +141,12 @@ test.describe("deleting a record from its editor (HSA-402)", () => {
     const confirm = page.getByRole("dialog", { name: `Remove ${email}?` });
     await expect(confirm).toBeVisible();
     await expectCleanHere(page, "the users page with the confirm step open");
+    // Escape closes the confirm step and removes no one.
+    await page.keyboard.press("Escape");
+    await expect(confirm).toBeHidden();
+    expect((await query<{ n: number }>(`SELECT count(*)::int AS n FROM users WHERE email = $1`, [email]))[0].n).toBe(1);
+
+    await page.getByRole("button", { name: `Remove ${email}` }).click();
     await confirm.getByRole("button", { name: "Keep the user" }).click();
     await expect(confirm).toBeHidden();
     expect((await query<{ n: number }>(`SELECT count(*)::int AS n FROM users WHERE email = $1`, [email]))[0].n).toBe(1);

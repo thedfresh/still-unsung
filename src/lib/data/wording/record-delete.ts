@@ -119,6 +119,9 @@ const BLOCKS: Readonly<Record<string, readonly [one: string, many: string]>> = {
   "Changeset.sourceId": ["{n} saved change has {t} as its evidence", "{n} saved changes have {t} as their evidence"],
 };
 
+/** True when a link has its own words in the table: no blocking link may read by its model's name only (HSA-402). */
+export const hasBlockWords = (link: string): boolean => link in BLOCKS;
+
 /** One group of records that block a delete: the same link to the same record. */
 export interface BlockGroup {
   /** "Segment.workId": the model and field of the link. */
@@ -148,6 +151,19 @@ export function blockPlacesWords(group: Pick<BlockGroup, "places">): string {
   return more > 0 ? `${shown.join("; ")}; and ${more} more` : shown.join("; ");
 }
 
+/** True for a link of the change history: the saved changes that name the record as their evidence. */
+const isHistory = (group: Pick<BlockGroup, "link">): boolean => group.link.startsWith("Changeset.");
+
+/** What to do about records that block the delete. A change history cannot be edited: merge the record instead. */
+export function blockAdvice(groups: readonly Pick<BlockGroup, "link">[]): string {
+  return groups.some(isHistory)
+    ? "The change history names it, so it cannot be deleted. Merge it into another record instead."
+    : "Move them to another record or delete them first.";
+}
+
+/** The line above the review's list of blockers: `The work "Test Song" cannot be deleted while these point at it:`. */
+export const blockedIntroWords = (name: string): string => `The ${name} cannot be deleted while these point at it:`;
+
 /**
  * The refusal of a delete with parts while records outside it point at it or at one of its parts:
  * `The work "Test Song" cannot be deleted: 12 rows play it (…). Move them to another record or
@@ -156,7 +172,7 @@ export function blockPlacesWords(group: Pick<BlockGroup, "places">): string {
 export function recordInUseWords(name: string, groups: readonly BlockGroup[]): string | null {
   if (groups.length === 0) return null;
   const lines = groups.map((g) => `${blockHead(g)} (${blockPlacesWords(g)})`);
-  return `The ${name} cannot be deleted: ${lines.join("; ")}. Move them to another record or delete them first.`;
+  return `The ${name} cannot be deleted: ${lines.join("; ")}. ${blockAdvice(groups)}`;
 }
 
 /** The words of the delete button and the review's title: `Delete the work "Test Song"`. */
@@ -169,3 +185,60 @@ export const deleteThisWords = (noun: string): string => `Delete this ${noun}…
 export function deletedRecordWords(name: string, goes: readonly string[]): string {
   return `Deleted ${name}${goes.length > 0 ? `, with ${goes.join(", ")}` : ""}.`;
 }
+
+/** The review's title and the delete button's words, before the record is read: `Delete this work`. */
+export const deleteTitleWords = (noun: string): string => `Delete this ${noun}`;
+
+/** The review's status line while it reads. */
+export const readingWords = (noun: string): string => `Reading what goes with the ${noun}…`;
+
+/** The message when the review changed while it was open. */
+export const reviewChangedWords = (noun: string): string => `What goes with the ${noun} changed while this review was open. Read the new list, then delete again.`;
+
+/** What goes with the record, in the review. */
+export const goesWords = (goes: readonly string[]): string => (goes.length > 0 ? `These go with it, in the same save: ${goes.join(", ")}.` : "Nothing else goes with it.");
+
+/** The note under the list of what goes: the draft goes too, and one Undo brings it all back. */
+export const undoNoteWords = (noun: string): string => `Unsaved changes in this editor go too. One Undo in the changes brings the ${noun} back with everything that went.`;
+
+/** The button that closes the review without deleting. */
+export const keepRecordWords = (noun: string): string => `Keep the ${noun}`;
+
+/** The delete button while the save runs. */
+export const DELETING_WORDS = "Deleting…";
+
+/** The words above the other records that change when the record goes. */
+export const OTHERS_CHANGE_WORDS = "These other records change, in the same save:";
+
+/**
+ * The tail of a line about a link between two records that goes with the delete. The other record
+ * comes first, with its link: `work "B"` + `loses its part work "A"`. `mine` names the record that goes.
+ */
+export type LinkLoss = "suite-has-part" | "part-of-suite" | "source-work" | "has-basis" | "is-basis";
+
+export function linkLossTail(loss: LinkLoss, mine: string): string {
+  switch (loss) {
+    case "suite-has-part":
+      return `loses its part ${mine}`;
+    case "part-of-suite":
+      return `is no longer a part of ${mine}`;
+    case "source-work":
+      return `loses its link to ${mine}`;
+    case "has-basis":
+      return `loses its basis ${mine}`;
+    case "is-basis":
+      return `is no longer the basis of ${mine}`;
+  }
+}
+
+/** The head of the list of notes and pages whose wikilinks point at the record: "2 notes link to it; their links will stop working". */
+export function wikilinkLossWords(notes: number, pages: number): string {
+  const parts = [notes > 0 ? count(notes, "note", "notes") : null, pages > 0 ? count(pages, "page", "pages") : null].filter(Boolean);
+  return notes + pages === 1 ? `${parts.join(" and ")} links to it; its link will stop working:` : `${parts.join(" and ")} link to it; their links will stop working:`;
+}
+
+/** The users page's confirm step (HSA-402). */
+export const removeUserTitleWords = (email: string): string => `Remove ${email}?`;
+export const removeUserWords = (email: string): string => `Remove ${email}`;
+export const REMOVE_USER_NOTE = "This user can then no longer sign in. A user who has saved changes cannot be removed.";
+export const KEEP_USER_WORDS = "Keep the user";

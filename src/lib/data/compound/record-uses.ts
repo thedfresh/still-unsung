@@ -27,13 +27,43 @@ export const deletesFromEditor = (type: string): boolean => DELETE_WITH_PARTS_TY
 const keyOf = (type: string, id: number) => `${type}:${id}`;
 
 /** The links the walk always takes with their owner: a part's own field, and what is attached to a record. */
-function alwaysGone(type: string, model: string, field: string): boolean {
+export function alwaysGone(type: string, model: string, field: string): boolean {
   if ((PARTS[type] ?? []).some(([m, f]) => m === model && f === field)) return true;
   return (model === "Citation" || model === "NoteAttachment" || model === "ExternalId") && field === "entityId" || (model === "Reference" && field === "fromId");
 }
 
-/** The field of a blocking row that says where it is: its row, its show, its source, the record it is on. */
-const WHERE_FIELDS = ["segmentId", "showId", "entityId", "fromId", "sourceId"] as const;
+/**
+ * Where a blocking row is, by its model: the field of the record that says it, in order. A model
+ * not listed reads as itself (`describeTarget` names it and links it), and a saved change by its
+ * own ID. A row with no name of its own reads by its row, its show, its work or the record it is on.
+ */
+const PLACE_OF: Readonly<Record<string, readonly string[]>> = {
+  PortionEntry: ["segmentId"],
+  SegmentVariant: ["segmentId"],
+  Rendition: ["segmentId"],
+  Appearance: ["segmentId"],
+  BillEntry: ["showId"],
+  Recording: ["showId"],
+  WorkSinger: ["workId"],
+  Credit: ["workId", "versionId", "passageId"],
+  SuitePart: ["suiteWorkId", "partWorkId"],
+  SourceWork: ["workId", "sourceId"],
+  SourceCreator: ["sourceId"],
+  Citation: ["entityId"],
+  Reference: ["fromId"],
+};
+
+/**
+ * How a blocking row of a model is placed: the fields that say where it is, "self" when it reads
+ * as itself, "change" for a saved change; null when no way is known (a test fails on it, so no
+ * blocker can read "Model #id").
+ */
+export function placeOf(model: string): readonly string[] | "self" | "change" | null {
+  if (model === "Changeset") return "change";
+  const fields = PLACE_OF[model];
+  if (fields) return fields.filter((f) => f in modelInfo(model).fields);
+  return modelInfo(model).entityKind ? "self" : null;
+}
 
 interface Blocker {
   model: string;
@@ -45,17 +75,41 @@ interface Blocker {
   at: number | null;
 }
 
+/** What the same call does outside the walk: it may delete other records, and move pointers off the record. */
+export interface SameCall {
+  /** Records the same call deletes. They do not block, and a mention made on them does not either. */
+  deleted?: readonly Root[];
+  /** Records the same call updates, with the fields it sets: an update blocks no more only if it moves the pointer off the record. */
+  updates?: ReadonlyArray<Root & { fields?: unknown }>;
+}
+
+/** A name and the admin page of a record. */
+export interface Named {
+  name: string;
+  href: string | null;
+}
+
+/** The name and admin page of each entity, as `describeTarget` reads them. One query. */
+export async function namesOf(tx: Tx, ids: readonly number[]): Promise<Map<number, Named>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return new Map();
+  const entities = await tx.entity.findMany({ where: { id: { in: unique } }, select: TARGET_SELECT });
+  return new Map(entities.map((e) => [e.id, describeTarget(e)]));
+}
+
 /**
  * The records outside `gone` that point at the root or at one of its parts, in groups by link and
  * target, each named by where it is, with its admin page. `gone` is every record the delete takes,
- * the root too. `keep` names records the same call changes first (an agent moves the rows to
- * another work, then deletes the work): they do not block. A fixed number of queries for each
+ * the root too. `same` names what the same call does first (an agent moves the rows to another
+ * work, then deletes the work): a record it deletes does not block, and a record it updates does
+ * not block only if the update moves the pointer off the record. A fixed number of queries for each
  * type of part.
  */
-export async function recordUses(tx: Tx, root: Root, gone: readonly Pick<Part, "type" | "id">[], keep: readonly Root[] = []): Promise<BlockGroup[]> {
+export async function recordUses(tx: Tx, root: Root, gone: readonly Pick<Part, "type" | "id">[], same: SameCall = {}): Promise<BlockGroup[]> {
   const goneKeys = new Set(gone.map((p) => keyOf(p.type, p.id)));
-  const keptKeys = new Set(keep.map((p) => keyOf(p.type, p.id)));
-  const goneEntities = gone.filter((p) => modelInfo(p.type).entityKind).map((p) => p.id);
+  const deletedKeys = new Set((same.deleted ?? []).map((p) => keyOf(p.type, p.id)));
+  const updates = new Map((same.updates ?? []).map((u) => [keyOf(u.type, u.id), u.fields && typeof u.fields === "object" ? (u.fields as Record<string, unknown>) : {}]));
+  const goneEntities = [...gone, ...(same.deleted ?? [])].filter((p) => modelInfo(p.type).entityKind).map((p) => p.id);
   const byType = new Map<string, number[]>();
   // The root first: a record that blocks through the root and through a part counts under the root.
   for (const p of [{ type: root.type, id: root.id }, ...gone]) {
@@ -70,7 +124,8 @@ export async function recordUses(tx: Tx, root: Root, gone: readonly Pick<Part, "
       for (const field of fields) {
         if (alwaysGone(type, model, field)) continue;
         const info = modelInfo(model);
-        const where = WHERE_FIELDS.filter((f) => f in info.fields);
+        const place = placeOf(model);
+        const where = Array.isArray(place) ? place : [];
         const select = Object.fromEntries(["id", field, ...where].map((f) => [f, true]));
         // A mention is a part of both ends: it blocks when the record it is on stays.
         const mention = model === "Reference" && field === "toId";
@@ -79,10 +134,13 @@ export async function recordUses(tx: Tx, root: Root, gone: readonly Pick<Part, "
         for (const row of rows) {
           const id = row.id as number;
           const key = keyOf(model, id);
-          if (seen.has(key) || keptKeys.has(key) || (!mention && goneKeys.has(key))) continue;
+          if (seen.has(key) || deletedKeys.has(key) || (!mention && goneKeys.has(key))) continue;
+          // An update in the same call that moves the pointer off the record ends the block.
+          const set = updates.get(key);
+          if (set && field in set && !ids.includes(set[field] as number)) continue;
           seen.add(key);
           const targetId = row[field] as number;
-          const at = model === "Changeset" ? null : where.map((f) => row[f] as number | null).find((v) => typeof v === "number") ?? (info.entityKind ? id : null);
+          const at = place === "change" ? null : where.map((f) => row[f] as number | null).find((v) => typeof v === "number") ?? (info.entityKind ? id : null);
           blockers.push({ model, id, link: `${model}.${field}`, target: targetId === root.id && type === root.type ? "it" : keyOf(type, targetId), at });
         }
       }
@@ -94,10 +152,8 @@ export async function recordUses(tx: Tx, root: Root, gone: readonly Pick<Part, "
 /** Name each target and each place, then group by link and target, in the order found. Two queries. */
 async function groupBlockers(tx: Tx, blockers: Blocker[]): Promise<BlockGroup[]> {
   if (blockers.length === 0) return [];
-  const targetIds = [...new Set(blockers.map((b) => b.target).filter((t) => t !== "it").map((t) => Number(t.split(":")[1])))];
-  const atIds = [...new Set(blockers.map((b) => b.at).filter((v): v is number => v !== null))];
-  const entities = await tx.entity.findMany({ where: { id: { in: [...new Set([...targetIds, ...atIds])] } }, select: TARGET_SELECT });
-  const named = new Map(entities.map((e) => [e.id, describeTarget(e)]));
+  const targetIds = blockers.map((b) => b.target).filter((t) => t !== "it").map((t) => Number(t.split(":")[1]));
+  const named = await namesOf(tx, [...targetIds, ...blockers.map((b) => b.at).filter((v): v is number => v !== null)]);
   const groups = new Map<string, BlockGroup>();
   for (const b of blockers) {
     const target = b.target === "it" ? "it" : (named.get(Number(b.target.split(":")[1]))?.name ?? b.target);
@@ -105,7 +161,8 @@ async function groupBlockers(tx: Tx, blockers: Blocker[]): Promise<BlockGroup[]>
     const key = `${b.link}|${target}`;
     const group = groups.get(key) ?? { link: b.link, target, count: 0, places: [] };
     group.count += 1;
-    if (!group.places.some((p) => p.name === place.name)) group.places.push(place);
+    // One place for each record that blocks: two rows in one show keep both links.
+    group.places.push(place);
     groups.set(key, group);
   }
   return [...groups.values()];
@@ -124,13 +181,27 @@ async function isHunter(tx: Tx, root: Root): Promise<boolean> {
   return typeof person?.key === "string" && isHunterKey(person.key);
 }
 
+/** What stops a record's delete: Robert Hunter, or the records that point at it. Read once. */
+export interface RecordBlocks {
+  /** The refusal in words; null when the record can go. */
+  refusal: string | null;
+  /** The groups of records that block, each place linked. Empty for Hunter's record and when nothing blocks. */
+  groups: BlockGroup[];
+}
+
 /**
- * Why a delete with parts of a catalogue record is refused, in words; null when it can go. Robert
- * Hunter first, then every record outside the delete that points at it (`recordUses`).
+ * Why a delete with parts of a catalogue record is refused (HSA-402): Robert Hunter first, then
+ * every record outside the delete that points at it (`recordUses`), read once. `name` is the
+ * record as its delete names it, when the caller has it already.
  */
-export async function recordInUseRefusal(tx: Tx, root: Root, gone: readonly Pick<Part, "type" | "id">[], keep: readonly Root[] = []): Promise<string | null> {
-  if (await isHunter(tx, root)) return HUNTER_DELETE_WORDS;
-  const groups = await recordUses(tx, root, gone, keep);
-  if (groups.length === 0) return null;
-  return recordInUseWords((await recordDeleteName(tx, root)) ?? `${root.type} ${root.id}`, groups);
+export async function recordBlocks(tx: Tx, root: Root, gone: readonly Pick<Part, "type" | "id">[], same: SameCall = {}, name?: string): Promise<RecordBlocks> {
+  if (await isHunter(tx, root)) return { refusal: HUNTER_DELETE_WORDS, groups: [] };
+  const groups = await recordUses(tx, root, gone, same);
+  if (groups.length === 0) return { refusal: null, groups };
+  return { refusal: recordInUseWords(name ?? (await recordDeleteName(tx, root)) ?? `${root.type} ${root.id}`, groups), groups };
+}
+
+/** The refusal of `recordBlocks`, in words; null when the record can go. */
+export async function recordInUseRefusal(tx: Tx, root: Root, gone: readonly Pick<Part, "type" | "id">[], same: SameCall = {}): Promise<string | null> {
+  return (await recordBlocks(tx, root, gone, same)).refusal;
 }

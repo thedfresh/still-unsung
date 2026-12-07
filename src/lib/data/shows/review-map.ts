@@ -1,6 +1,6 @@
 import { describeRecord, segmentLabel, setLabel } from "@/lib/changes/labels";
 import { typeOfKind } from "@/lib/data/changes/describe";
-import { adminHref } from "@/lib/record-links";
+import { adminHref, lyricsHref } from "@/lib/record-links";
 import { adminShowName } from "@/lib/data/labels";
 import {
   capitalize,
@@ -61,8 +61,8 @@ export function describeTarget(to: ReferenceRow["to"], pageShowId?: number): { n
     const name = segmentLabel(work?.title ?? null, dateIn(set.showId, set.show), { summary });
     return { name, href: `/admin/shows/${set.showId}#segment-${to.id}` };
   }
-  // A work, person, band or place links to its admin page (HSA-186); the ID of the shared record is its own.
-  const linked = to.work ? "Work" : to.person ? "Person" : to.band ? "Band" : to.place ? "Place" : null;
+  // A work, person, band, place or source links to its admin page (HSA-186, HSA-402); the ID of the shared record is its own.
+  const linked = to.work ? "Work" : to.person ? "Person" : to.band ? "Band" : to.place ? "Place" : to.source ? "Source" : null;
   const named =
     to.work?.title ??
     to.person?.name ??
@@ -79,7 +79,9 @@ export function describeTarget(to: ReferenceRow["to"], pageShowId?: number): { n
     to.period?.name ??
     to.variant?.name ??
     to.passage?.label;
-  if (named) return { name: `${enumWords(to.kind)} "${named}"`, href: linked ? adminHref(linked, to.id) : null };
+  // A version, variant or passage has no page of its own: it links to the lyric page of its work (HSA-402).
+  const lyricsWork = to.version?.workId ?? to.passage?.workId ?? to.variant?.version.workId ?? null;
+  if (named) return { name: `${enumWords(to.kind)} "${named}"`, href: linked ? adminHref(linked, to.id) : lyricsWork !== null ? lyricsHref(lyricsWork) : null };
   // A lineup or vocal entry reads through its owner: person, then row, set, show date and band (HSA-393).
   const entry = to.lineupEntry ?? to.vocalEntry;
   if (entry) {
@@ -87,7 +89,9 @@ export function describeTarget(to: ReferenceRow["to"], pageShowId?: number): { n
     const who = entry.person?.name;
     const label = to.lineupEntry ? "Lineup entry" : "Vocal entry";
     const showId = to.lineupEntry?.showId ?? owner.showId;
-    return { name: `${label}${who ? ` "${who}"` : ""}${owner.words ? ` of ${owner.words}` : ""}`, href: showId === null ? null : `/admin/shows/${showId}` };
+    // A member entry of a band has no show: it links to the band.
+    const bandId = to.lineupEntry?.bandId ?? null;
+    return { name: `${label}${who ? ` "${who}"` : ""}${owner.words ? ` of ${owner.words}` : ""}`, href: showId !== null ? `/admin/shows/${showId}` : bandId !== null ? adminHref("Band", bandId) : null };
   }
   // A kind with no name field reads by the shared label helper: its type and ID.
   return { name: describeRecord(typeOfKind(to.kind) ?? enumWords(to.kind), { id: to.id }), href: null };

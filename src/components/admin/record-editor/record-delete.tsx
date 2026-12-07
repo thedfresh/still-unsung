@@ -12,14 +12,30 @@ import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { useCheckedDelete } from "@/components/admin/use-checked-delete";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { RecordDeletePlan } from "@/lib/data/records/delete-record";
-import { BLOCK_PLACES_SHOWN, blockHead, deleteRecordWords, deleteThisWords } from "@/lib/data/wording/record-delete";
+import {
+  BLOCK_PLACES_SHOWN,
+  blockAdvice,
+  blockedIntroWords,
+  blockHead,
+  deleteRecordWords,
+  deleteThisWords,
+  deleteTitleWords,
+  DELETING_WORDS,
+  goesWords,
+  keepRecordWords,
+  OTHERS_CHANGE_WORDS,
+  readingWords,
+  reviewChangedWords,
+  undoNoteWords,
+  wikilinkLossWords,
+} from "@/lib/data/wording/record-delete";
 import { OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
 
 /** The address of a record list after a delete: it says what went, with an Undo link. */
 export const deletedRecordHref = (listPath: string, changesetId: number) => `${listPath}?deleted=${changesetId}`;
 
-/** True when two reads of the review say the same: the same version, refusal and list of what goes. */
-const sameReview = (a: RecordDeletePlan, b: RecordDeletePlan) => a.rev === b.rev && a.refusal === b.refusal && a.goes.join("|") === b.goes.join("|");
+/** True when two reads of the review say the same: the same version, refusal, list of what goes and other records that change. */
+const sameReview = (a: RecordDeletePlan, b: RecordDeletePlan) => a.rev === b.rev && a.refusal === b.refusal && a.goes.join("|") === b.goes.join("|") && JSON.stringify(a.losses) === JSON.stringify(b.losses);
 
 /**
  * "Delete this work…" (and person, band, place, source) in a record editor (HSA-402): a trash
@@ -37,7 +53,7 @@ export function RecordDelete({ type, id, noun, listPath, recent }: { type: strin
   const { saving, problem, setProblem, form, run } = useCheckedDelete({
     readPlan,
     same: sameReview,
-    changedWords: `What goes with the ${noun} changed while this review was open. Read the new list, then delete again.`,
+    changedWords: reviewChangedWords(noun),
     action: deleteRecordAction,
     inputOf: (p: RecordDeletePlan, chosen) => ({ type, id, rev: p.rev, evidence: chosen }),
     onSaved: (changesetId) => router.push(deletedRecordHref(listPath, changesetId)),
@@ -57,14 +73,14 @@ export function RecordDelete({ type, id, noun, listPath, recent }: { type: strin
     if (plan) run(plan, evidence, setPlan);
   };
 
-  const words = plan ? deleteRecordWords(plan.name) : deleteThisWords(noun).replace("…", "");
+  const words = plan ? deleteRecordWords(plan.name) : deleteTitleWords(noun);
   const blocked = !plan || plan.refusal !== null;
   return (
     <>
       <IconAction icon="delete" words={deleteThisWords(noun)} onClick={openReview} />
       {open ? (
-        <Modal title={deleteThisWords(noun).replace("…", "")} busy={saving} onClose={() => setOpen(false)}>
-          {plan === null && problem === null ? <p role="status">Reading what goes with the {noun}…</p> : null}
+        <Modal title={deleteTitleWords(noun)} busy={saving} onClose={() => setOpen(false)}>
+          {plan === null && problem === null ? <p role="status">{readingWords(noun)}</p> : null}
           {plan ? (
             plan.refusal ? (
               <Message tone="error">
@@ -73,13 +89,13 @@ export function RecordDelete({ type, id, noun, listPath, recent }: { type: strin
                     <p>{plan.refusal}</p>
                   ) : (
                     <>
-                      <p>The {plan.name} cannot be deleted while these point at it. Move them to another record or delete them first.</p>
+                      <p>{blockedIntroWords(plan.name)}</p>
                       <ul className="flex list-disc flex-col gap-1 pl-5">
                         {plan.blocks.map((group) => (
                           <li key={`${group.link}|${group.target}`}>
                             {blockHead(group)}:{" "}
                             {group.places.slice(0, BLOCK_PLACES_SHOWN).map((place, i) => (
-                              <span key={place.name}>
+                              <span key={`${place.href ?? place.name}|${i}`}>
                                 {i > 0 ? "; " : ""}
                                 {place.href ? <TextLink href={place.href}>{place.name}</TextLink> : place.name}
                               </span>
@@ -88,14 +104,37 @@ export function RecordDelete({ type, id, noun, listPath, recent }: { type: strin
                           </li>
                         ))}
                       </ul>
+                      <p>{blockAdvice(plan.blocks)}</p>
                     </>
                   )}
                 </div>
               </Message>
             ) : (
               <>
-                <p>{plan.goes.length > 0 ? `These go with it, in the same save: ${plan.goes.join(", ")}.` : "Nothing else goes with it."}</p>
-                <p className="text-small">Unsaved changes in this editor go too. One Undo in the changes brings the {noun} back with everything that went.</p>
+                <p>{goesWords(plan.goes)}</p>
+                {plan.losses.links.length > 0 ? (
+                  <>
+                    <p>{OTHERS_CHANGE_WORDS}</p>
+                    <ul className="flex list-disc flex-col gap-1 pl-5">
+                      {plan.losses.links.map((line, i) => (
+                        <li key={`${line.other.href ?? line.other.name}|${i}`}>
+                          {line.other.href ? <TextLink href={line.other.href}>{line.other.name}</TextLink> : line.other.name} {line.tail}.
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : null}
+                {plan.losses.wikilinks ? (
+                  <>
+                    <p>{wikilinkLossWords(plan.losses.wikilinks.notes, plan.losses.wikilinks.pages)}</p>
+                    <ul className="flex list-disc flex-col gap-1 pl-5">
+                      {plan.losses.wikilinks.places.map((place, i) => (
+                        <li key={`${place.href ?? place.name}|${i}`}>{place.href ? <TextLink href={place.href}>{place.name}</TextLink> : place.name}</li>
+                      ))}
+                    </ul>
+                  </>
+                ) : null}
+                <p className="text-small">{undoNoteWords(noun)}</p>
                 <EvidencePicker value={evidence} onChange={setEvidence} recent={recent} />
               </>
             )
@@ -104,10 +143,10 @@ export function RecordDelete({ type, id, noun, listPath, recent }: { type: strin
           <p className="flex flex-wrap gap-2">
             <button type="button" disabled={blocked || saving} aria-busy={saving || undefined} aria-label={words} aria-describedby={plan?.refusal ? reasonId : undefined} title={words} className={`${BUTTON_CLASS.danger} inline-flex items-center gap-2`} onClick={remove}>
               <TrashIcon />
-              {saving ? "Deleting…" : words}
+              {saving ? DELETING_WORDS : words}
             </button>
             <Button type="button" variant="quiet" disabled={saving} onClick={() => setOpen(false)} data-autofocus>
-              Keep the {noun}
+              {keepRecordWords(noun)}
             </Button>
           </p>
         </Modal>
