@@ -1286,7 +1286,11 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   The views are Compact, Complete and Sources (round 3, HSA-381). The plain address is the
   Compact view, the only indexed one; `?view=complete` and `?view=sources` are the other views
   (plain links in the band hero's tab row), and each carries a canonical link to the plain
-  address. The old `?view=details` gets one 301 to `?view=complete` in the proxy. The sitemap
+  address. The Sources view, its tab and the links to it are for a signed-in admin only (HSA-419):
+  the tab and links are `CuratorOnly` (they ask `/api/viewer` after load, so the Compact and
+  Complete pages stay the same for every reader), and `?view=sources` calls `mayViewSources`
+  (`src/lib/shows/sources-access.ts`, on `getCurrentUser`); a reader who may not gets the Compact
+  view. The old `?view=details` gets one 301 to `?view=complete` in the proxy. The sitemap
   (`src/app/sitemap.ts`) lists only plain addresses. The views, their labels and addresses:
   `src/lib/shows/show-views.ts` (one list). The header is `ShowHeader` on `BandHero`: the heading
   is the date in words (`publicDate`), the breadcrumb's last step the ISO `headingDate`, the pills `showFacts`, the bill and event line `showBillLine` (wording).

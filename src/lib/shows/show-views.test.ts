@@ -9,7 +9,9 @@ describe("the show page's views", () => {
     expect(showViewOf("sources")).toBe("sources");
     expect(showViewOf("details")).toBe("compact");
     expect(showViewOf(["complete"])).toBe("compact");
-    expect(SHOW_VIEWS_HINT).toBe("Compact: the setlist · Complete: every row · Sources: each claim");
+    // The public hint leaves out the Sources view: only a signed-in curator sees it (HSA-419).
+    expect(SHOW_VIEWS.filter((item) => item.curatorOnly).map((item) => item.view)).toEqual(["sources"]);
+    expect(SHOW_VIEWS_HINT).toBe("Compact: the setlist · Complete: every row");
   });
 
   it("give the Compact view the plain address, and the others a ?view= address", () => {

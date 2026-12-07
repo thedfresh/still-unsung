@@ -6,6 +6,7 @@ import type { ShowSetlist } from "@/lib/shows/setlist";
 import { whoPlayed } from "@/lib/shows/who-played";
 import type { ShowStatLines } from "@/lib/shows/show-stats";
 import { sourceCredits, sourcesLine } from "@/lib/shows/sources-line";
+import { CuratorOnly } from "@/components/ui/curator-only";
 import { LINK } from "@/components/ui/styles";
 import { PerformanceNotesSection } from "./performance-notes";
 import { SetlistView } from "./setlist-view";
@@ -30,11 +31,13 @@ export function SourcesCard({ citations, href }: { citations: PublicShow["citati
         </ul>
       )}
       {kinds.length > 0 ? <SourcesLine labels={kinds} /> : <p className="text-body">{NO_SOURCE_LINE}</p>}
-      <p className="mt-2.5">
-        <Link href={href} className={`${LINK} text-small font-semibold`}>
-          {SOURCES_VIEW_LINK}
-        </Link>
-      </p>
+      <CuratorOnly>
+        <p className="mt-2.5">
+          <Link href={href} className={`${LINK} text-small font-semibold`}>
+            {SOURCES_VIEW_LINK}
+          </Link>
+        </p>
+      </CuratorOnly>
     </ShowPart>
   );
 }

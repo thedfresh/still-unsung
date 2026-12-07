@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { adminHref } from "@/lib/record-links";
+import { useViewerRole } from "./use-viewer-role";
 
 /**
  * The "Edit" link of a public page (architecture 6.4). The page never reads the session, so the
@@ -10,21 +10,7 @@ import { adminHref } from "@/lib/record-links";
  * link to the record's editor. Signed out, it stays empty.
  */
 export function EditLink({ type, id }: { type: string; id: number }) {
-  const [isAdmin, setIsAdmin] = useState(false);
-
-  useEffect(() => {
-    let current = true;
-    fetch("/api/viewer", { cache: "no-store", credentials: "same-origin" })
-      .then(async (response) => (response.ok ? ((await response.json()) as { role: string | null }) : null))
-      .then((me) => {
-        if (current && me?.role === "ADMIN") setIsAdmin(true);
-      })
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, []);
-
+  const isAdmin = useViewerRole() === "ADMIN";
   const href = adminHref(type, id);
   if (!isAdmin || !href) return null;
   return (

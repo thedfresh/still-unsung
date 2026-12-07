@@ -3,6 +3,7 @@ import type { PublicMention, PublicWrittenAbout } from "@/lib/data/public/show-t
 import { publicHref } from "@/lib/record-links";
 import { certaintyWords } from "@/lib/data/wording";
 import { LICENSE_TEXT, LICENSE_URL, SITE_NAME } from "@/lib/site-config";
+import { CuratorOnly } from "@/components/ui/curator-only";
 import { HEADING, LINK } from "@/components/ui/styles";
 
 
@@ -61,12 +62,12 @@ export function SourcesLine({ labels, href }: { labels: string[]; href?: string 
     <p className={`text-small text-body ${href ? "border-t border-line pt-3" : ""}`.trim()}>
       <span className="font-semibold">Sources:</span> {labels.join(" · ")}
       {href && (
-        <>
+        <CuratorOnly>
           {" · "}
           <Link href={href} className={LINK}>
             full sources ›
           </Link>
-        </>
+        </CuratorOnly>
       )}
     </p>
   );

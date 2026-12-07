@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { query } from "../support/auth-fixtures";
+import type { BrowserContext } from "@playwright/test";
+import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { expect, test } from "../support/e2e";
 import { checkPage } from "../support/public-page";
 import { addRegionAboveTestville, seedShowList } from "../support/public-show-list-seed";
@@ -46,8 +47,15 @@ async function themedBand(slug: string | null, hunter: boolean, tag: string): Pr
   return id;
 }
 
+/** Sign the browser in as an invented admin: the Sources view, its tab and its link are for curators (HSA-419). */
+async function signInAsCurator(context: BrowserContext, baseURL: string | undefined): Promise<void> {
+  const admin = await seedSignedInUser("ADMIN");
+  await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
+}
+
 test.describe("public show page", () => {
-  test("the Compact, Complete and Sources views pass checkPage at both widths, each with the canonical link to the plain address", async ({ page }) => {
+  test("the Compact, Complete and Sources views pass checkPage at both widths, each with the canonical link to the plain address", async ({ page, context, baseURL }) => {
+    await signInAsCurator(context, baseURL);
     const fixture = await seedPublicShow();
     for (const view of ["", "?view=complete", "?view=sources"]) {
       await page.goto(`/shows/${fixture.slug}${view}`);
@@ -145,7 +153,8 @@ test.describe("public show page", () => {
     await expect(card("sources-and-credits")).toContainText(`Poster ${tag}`);
     await expect(card("sources-and-credits")).toContainText(`From Listener ${tag}`);
     await expect(card("sources-and-credits")).not.toContainText("No source is cited");
-    await expect(card("sources-and-credits").getByRole("link", { name: "Where each fact comes from" })).toHaveAttribute("href", `/shows/${fixture.slug}?view=sources`);
+    // Signed out: no link to the Sources view (HSA-419).
+    await expect(page.getByRole("link", { name: "Where each fact comes from" })).toHaveCount(0);
     await expect(cards.getByRole("heading", { name: "How to cite this page" })).toBeVisible();
     for (const secret of fixture.secret) expect(await page.content()).not.toContain(secret);
   });
@@ -158,7 +167,6 @@ test.describe("public show page", () => {
     await expect(page.getByRole("heading", { level: 2, name: "Statistics", exact: true })).toBeVisible();
     await expect(page.getByText("No first performances or comebacks at this show.")).toBeVisible();
     await expect(page.getByText("No source is cited for this show yet.")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Where each fact comes from" })).toHaveAttribute("href", `/shows/${slug}?view=sources`);
     await expect(page.getByRole("heading", { name: "Recordings" })).toHaveCount(0);
     await checkPage(page, `/shows/${slug}`);
   });
@@ -203,7 +211,8 @@ test.describe("public show page", () => {
     for (const text of words) expect(text).toMatch(/^(\d+|First known performance|Only documented performance|Final documented performance|Comeback)$/);
   });
 
-  test("Sources: the claims card with the evidence comes first, then the source notes; no Who played heading", async ({ page }) => {
+  test("Sources: the claims card with the evidence comes first, then the source notes; no Who played heading", async ({ page, context, baseURL }) => {
+    await signInAsCurator(context, baseURL);
     const fixture = await seedPublicShow();
     await page.goto(`/shows/${fixture.slug}?view=sources`);
     const claims = page.locator('section[aria-labelledby="claims"]');
@@ -219,6 +228,39 @@ test.describe("public show page", () => {
     for (const n of numbers) {
       await expect(page.locator(`a[href="#source-${n}"]`).first()).toBeAttached();
     }
+  });
+
+  test("signed out: no Sources tab and no link to it, and ?view=sources shows the Compact view", async ({ page }) => {
+    const fixture = await seedPublicShow();
+    for (const path of [`/shows/${fixture.slug}`, `/shows/${fixture.slug}?view=complete`, `/shows/${fixture.slug}?view=sources`]) {
+      const answer = await page.goto(path);
+      expect(answer!.status(), path).toBe(200);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      // Let the viewer answer arrive: a signed-out reader must still see nothing of the Sources view.
+      await page.waitForLoadState("networkidle");
+      await expect(page.getByRole("link", { name: "Sources", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("link", { name: /Where each fact comes from|full sources/ })).toHaveCount(0);
+      await expect(page.locator('section[aria-labelledby="claims"]')).toHaveCount(0);
+    }
+    // ?view=sources is the default view: the Compact tab is the current one.
+    await page.goto(`/shows/${fixture.slug}?view=sources`);
+    await expect(page.getByRole("link", { name: "Compact", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.locator('section[aria-labelledby="setlist"]')).toBeVisible();
+    const html = await (await page.request.get(`/shows/${fixture.slug}?view=sources`)).text();
+    expect(html).not.toContain("The claims and where they come from");
+  });
+
+  test("signed in: the link, the tab and the Sources view work", async ({ page, context, baseURL }) => {
+    await signInAsCurator(context, baseURL);
+    const fixture = await seedPublicShow();
+    await page.goto(`/shows/${fixture.slug}`);
+    await expect(page.getByRole("link", { name: "Where each fact comes from" })).toHaveAttribute("href", `/shows/${fixture.slug}?view=sources`);
+    await page.goto(`/shows/${fixture.slug}?view=complete`);
+    await expect(page.getByRole("link", { name: "full sources ›" })).toHaveAttribute("href", `/shows/${fixture.slug}?view=sources`);
+    await page.getByRole("link", { name: "Sources", exact: true }).click();
+    await expect(page).toHaveURL(/view=sources/);
+    await expect(page.locator('section[aria-labelledby="claims"]')).toBeVisible();
+    await expect(page.getByRole("link", { name: "Sources", exact: true })).toHaveAttribute("aria-current", "page");
   });
 
   test("the old ?view=details answers one 301 to ?view=complete", async ({ page }) => {
