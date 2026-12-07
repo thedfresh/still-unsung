@@ -70,6 +70,10 @@ test.describe("public show lists", () => {
     await page.getByRole("link", { name: /^Guest Appearances \(\d+\)$/ }).click();
     await expect(page).toHaveURL(/band=guest-appearances/);
     await expect(page.locator(`a[href="/shows/${fixture.shows[2]}"]`)).toHaveCount(0);
+    // A year heading keeps the chosen band: the year page shows only that band (HSA-424).
+    await page.locator(`#shows-${fixture.year} a`).click();
+    await expect(page).toHaveURL(new RegExp(`/shows/${fixture.year}\\?band=guest-appearances$`));
+    await expect(page.getByText(`The archive records one show in ${fixture.year}.`)).toBeVisible();
     await page.goto("/shows");
     await checkPage(page, "/shows");
     // With a group chosen the index is a view of it, not indexed; with a text filter it is the filtered list.

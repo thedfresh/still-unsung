@@ -54,7 +54,7 @@ async function Index({ searchParams }: Pick<PageProps<"/shows">, "searchParams">
           ))}
         </ul>
       </nav>
-      <ShowTimeline cards={index.cards} by="year" />
+      <ShowTimeline cards={index.cards} by="year" band={query.band} />
     </>
   );
 }
