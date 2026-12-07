@@ -37,6 +37,7 @@ test.describe("admin look", () => {
       "/admin/tokens",
       "/admin/import-rules",
       "/admin/rules",
+      "/admin/account",
     ];
     for (const path of paths) {
       await page.goto(path);

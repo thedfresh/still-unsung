@@ -176,7 +176,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
     expect(after.doc).toBeLessThanOrEqual(0);
     expect(after.main).toBeLessThanOrEqual(0);
     await expect(page.getByRole("tab", { name: "Old site" })).toBeInViewport();
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeInViewport();
+    await expect(page.getByText(/^Signed in as /)).toBeInViewport();
   });
 
   test("keeps an opened row and the show's facts compact: one line per fact, small controls, the first screen (HSA-361)", async ({ page }) => {

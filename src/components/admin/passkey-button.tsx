@@ -7,14 +7,22 @@ import { Button, Message } from "@/components/admin/ui/components";
 /**
  * A button that starts a passkey (WebAuthn) flow. "authenticate" signs in with a passkey the
  * user has. "register" adds a passkey to the user who is already signed in; Auth.js refuses it
- * for anyone else.
+ * for anyone else. After the flow, the browser goes to `redirectTo`.
  */
-export function PasskeyButton({ action, children }: { action: "authenticate" | "register"; children: string }) {
+export function PasskeyButton({
+  action,
+  redirectTo = "/admin",
+  children,
+}: {
+  action: "authenticate" | "register";
+  redirectTo?: string;
+  children: string;
+}) {
   const [failed, setFailed] = useState(false);
   async function start() {
     setFailed(false);
     try {
-      await signIn("passkey", { action, redirectTo: "/admin" });
+      await signIn("passkey", { action, redirectTo });
     } catch {
       // The user closed the browser prompt, or no passkey matched.
       setFailed(true);

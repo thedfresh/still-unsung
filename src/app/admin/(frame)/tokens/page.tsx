@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import { RecordLoading } from "@/components/admin/pane";
-import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
+import { requireAdminPage } from "@/components/admin/admin-shell";
+import { SettingsShell } from "@/components/admin/settings-shell";
 import { TokenForm } from "@/components/admin/token-form";
-import { Badge, Button, DataTable, Message, Td, Th } from "@/components/admin/ui/components";
+import { Badge, Button, DataTable, Td, Th } from "@/components/admin/ui/components";
 import { listAgentTokens } from "@/lib/data/agent-tokens";
 import { listUsers } from "@/lib/data/users";
 import { createTokenAction, revokeTokenAction } from "./actions";
@@ -26,10 +27,7 @@ async function Tokens({ error }: { error: Promise<string | undefined> }) {
   const [tokens, users] = await Promise.all([listAgentTokens(), listUsers()]);
   const agents = users.filter((user) => user.role === "AGENT").map(({ id, email }) => ({ id, email }));
   return (
-    <AdminShell title="Agent tokens">
-      {code ? (
-        <Message tone="error">{ERRORS[code] ?? "Something went wrong."}</Message>
-      ) : null}
+    <SettingsShell title="Agent tokens" code={code} messages={ERRORS}>
       <p>An agent signs in with a token. A token acts as its agent user and never as an admin.</p>
       <TokenForm action={createTokenAction} agents={agents} />
       <DataTable label="Tokens">
@@ -64,7 +62,7 @@ async function Tokens({ error }: { error: Promise<string | undefined> }) {
           ))}
         </tbody>
       </DataTable>
-    </AdminShell>
+    </SettingsShell>
   );
 }
 

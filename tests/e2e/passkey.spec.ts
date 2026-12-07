@@ -22,9 +22,10 @@ test("a signed-in user adds a passkey, then signs in with it", async ({ page, co
   const admin = await seedSignedInUser("ADMIN");
   await addVirtualAuthenticator(page);
   await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
-  await page.goto("/admin");
+  await page.goto("/admin/account");
   await page.getByRole("button", { name: "Add a passkey" }).click();
-  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page).toHaveURL(/\/admin\/account\?passkey=added$/);
+  await expect(page.getByText("The passkey is added.")).toBeVisible();
   await expect.poll(() => countPasskeys(admin.id)).toBe(1);
 
   // Sign out by dropping the session, then sign in with the passkey alone.
