@@ -111,7 +111,8 @@ jobs:
 
       - name: Unit and database tests
         run: npm test
-        timeout-minutes: 5
+        # The suite now takes 4-5 minutes; 10 leaves room for it to grow before it fails a PR.
+        timeout-minutes: 10
 
       - name: Playwright and accessibility tests
         if: needs.changes.outputs.app == 'true'
