@@ -11,12 +11,12 @@ import { TimelineCard } from "./timeline-card";
  * known"; a month-only show comes first in its month (the show order). A heading links to the
  * list of that month or year.
  */
-export function ShowTimeline({ cards, by = "month" }: { cards: readonly PublicShowCard[]; by?: "month" | "year" }) {
+export function ShowTimeline({ cards, by = "month", band = [] }: { cards: readonly PublicShowCard[]; by?: "month" | "year"; band?: readonly string[] }) {
   const byMonth = by === "month";
   return (
     <div className={`flex flex-col ${byMonth ? "gap-8" : "gap-6"}`}>
       <CardSections
-        groups={byMonth ? cardGroups(cards, "month", "Month not known") : cardGroups(cards, "year")}
+        groups={byMonth ? cardGroups(cards, "month", "Month not known") : cardGroups(cards, "year", undefined, band)}
         sectionClass={`grid gap-3 lg:gap-6 ${byMonth ? "lg:grid-cols-[12rem_minmax(0,1fr)]" : "lg:grid-cols-[8rem_minmax(0,1fr)]"}`}
         headingClass="font-display text-section font-semibold text-ink lg:sticky lg:top-4 lg:self-start"
         linkClass={TITLE_LINK}
