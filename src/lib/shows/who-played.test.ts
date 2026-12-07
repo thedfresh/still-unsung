@@ -40,7 +40,37 @@ describe("whoPlayed", () => {
       set([song(4, "Song D")], { label: "Set 2", lineup: [line(7, "Jane Doe")] }),
     ];
     const lines = whoPlayed([], sets);
-    expect(lines.map(lineupText)).toEqual(["possibly with Jane Doe on guitar and harp, in Set 2, on Song A, Song B and Song C"]);
+    expect(lines.map(lineupText)).toEqual(["with Jane Doe on guitar and harp, on Song A and Song B, possibly on Song C, in Set 2"]);
+  });
+
+  it("lists the places in setlist order: songs of Set 1 come before a guest's Set 2", () => {
+    const sets = [
+      set([song(1, "Song A", { lineup: [line(7, "Jane Doe")] }), song(2, "Song B", { lineup: [line(7, "Jane Doe")] })], { label: "Set 1" }),
+      set([song(3, "Song C")], { label: "Set 2", lineup: [line(7, "Jane Doe")] }),
+    ];
+    expect(whoPlayed([], sets).map(lineupText)).toEqual(["with Jane Doe, on Song A and Song B, in Set 2"]);
+  });
+
+  it("drops a song that its set covers, and keeps one that is less doubtful than its set", () => {
+    const covered = [
+      set([song(1, "Song A", { lineup: [line(7, "Jane Doe")] }), song(2, "Song B", { lineup: [line(7, "Jane Doe", { certainty: "POSSIBLE" })] })], { label: "Set 1", lineup: [line(7, "Jane Doe")] }),
+      set([]),
+    ];
+    expect(whoPlayed([], covered).map(lineupText)).toEqual(["with Jane Doe, in Set 1"]);
+    const kept = [set([song(1, "Song A", { lineup: [line(7, "Jane Doe")] })], { label: "Set 1", lineup: [line(7, "Jane Doe", { certainty: "POSSIBLE" })] }), set([])];
+    expect(whoPlayed([], kept).map(lineupText)).toEqual(["with Jane Doe, possibly in Set 1, on Song A"]);
+  });
+
+  it("covers every place with the set entry of a one-set show: the guest is the show's", () => {
+    const sets = [set([song(1, "Song A", { lineup: [line(7, "Jane Doe")] })], { lineup: [line(7, "Jane Doe", { certainty: "POSSIBLE" })] })];
+    expect(whoPlayed([], sets).map(lineupText)).toEqual(["possibly with Jane Doe"]);
+  });
+
+  it("names the doubt of each place, and of the whole line when every place is doubtful", () => {
+    const mixed = [set([song(1, "Song A", { lineup: [line(7, "Jane Doe")] }), song(2, "Song B", { lineup: [line(7, "Jane Doe")] }), song(3, "Song C", { lineup: [line(7, "Jane Doe", { certainty: "POSSIBLE" })] })])];
+    expect(whoPlayed([], mixed).map(lineupText)).toEqual(["with Jane Doe, on Song A and Song B, and possibly on Song C"]);
+    const all = [set([song(1, "Song A", { lineup: [line(7, "Jane Doe", { certainty: "PROBABLE" })] }), song(2, "Song B", { lineup: [line(7, "Jane Doe", { certainty: "POSSIBLE" })] })])];
+    expect(whoPlayed([], all).map(lineupText)).toEqual(["possibly with Jane Doe, on Song A and Song B"]);
   });
 
   it("lists a show-wide guest once, with no place, when they also have a set or song entry", () => {
