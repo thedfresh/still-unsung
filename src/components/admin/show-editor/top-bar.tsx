@@ -1,6 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import type { ReactNode, RefObject } from "react";
+import { adminHref } from "@/lib/record-links";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Message } from "@/components/admin/ui/components";
 import { BADGE_CLASS, BUTTON_CLASS } from "@/components/admin/ui/styles";
@@ -36,7 +38,7 @@ export interface RailToggle {
 }
 
 interface Props {
-  show: Pick<ShowEditData, "id" | "slug" | "title" | "neighbours" | "publicHref">;
+  show: Pick<ShowEditData, "id" | "slug" | "title" | "neighbours" | "publicHref" | "place">;
   showMenu: ShowMenuActions;
   draft: ReturnType<typeof useShowDraft>;
   recent: RecentEvidence[];
@@ -95,12 +97,16 @@ export interface ShowMenuActions {
  * The Show ⋯ menu of the top bar (HSA-355): cite the whole show, copy the reference an agent's
  * tools take, the show's changes, and its delete (HSA-393). "Copied" says that the copy worked.
  */
-function ShowMenu({ show, actions }: { show: Pick<ShowEditData, "id" | "slug">; actions: ShowMenuActions }) {
+function ShowMenu({ show, actions }: { show: Pick<ShowEditData, "id" | "slug" | "place">; actions: ShowMenuActions }) {
   const { doc, pending } = useEditor();
   const { said, copy } = useCopy();
+  const router = useRouter();
   const reference = showReference(show);
+  const placeHref = show.place ? adminHref("Place", show.place.id) : null;
   const items: MenuItem[] = [
     ...(doc.panels.show ? [{ label: "Cite the whole show…", onSelect: actions.onCite }] : []),
+    // The place of the show: the list's rows no longer carry this link (HSA-439). The draft stays on the server.
+    ...(placeHref ? [{ label: "Open the place", onSelect: () => router.push(placeHref) }] : []),
     { label: `Copy reference: ${reference}`, onSelect: () => copy(reference) },
     { label: "Changes to this show", onSelect: actions.onChanges },
     { label: "Delete this show…", onSelect: actions.onDelete },

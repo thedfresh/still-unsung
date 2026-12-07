@@ -81,7 +81,7 @@ test.describe("an admin list narrows as you type and remembers its search (HSA-4
     await query(`INSERT INTO show_types (name) VALUES ('Public performance') ON CONFLICT (name) DO NOTHING`);
     await page.goto("/admin/shows");
     const open = async (): Promise<ReturnType<Page["getByRole"]>> => {
-      await page.getByRole("button", { name: "+ New show" }).click();
+      await page.getByRole("link", { name: "+ New show" }).click();
       return page.getByRole("region", { name: "New show" });
     };
 
@@ -129,7 +129,7 @@ test.describe("an admin list narrows as you type and remembers its search (HSA-4
     await query(`INSERT INTO show_types (name) VALUES ('Public performance') ON CONFLICT (name) DO NOTHING`);
     const before = await query<{ n: string }>(`SELECT count(*)::text AS n FROM shows`);
     await page.goto("/admin/shows");
-    await page.getByRole("button", { name: "+ New show" }).click();
+    await page.getByRole("link", { name: "+ New show" }).click();
     const form = page.getByRole("region", { name: "New show" });
     await form.getByRole("button", { name: "Find band" }).click();
     const box = form.getByRole("combobox", { name: "Search band by name" });

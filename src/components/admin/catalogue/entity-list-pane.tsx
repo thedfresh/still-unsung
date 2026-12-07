@@ -2,8 +2,6 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { useListVersion } from "@/components/admin/catalogue/list-changed";
 import { CatalogueTabs } from "@/components/admin/catalogue/catalogue-tabs";
 import { DeletedLine } from "@/components/admin/deleted-line";
 import { listHref, Pager } from "@/components/admin/list-controls";
@@ -11,6 +9,7 @@ import { SAVE_BAR_ROOM } from "@/components/admin/save-bar";
 import { SearchForm } from "@/components/admin/search-form";
 import { ButtonLink, TextLink } from "@/components/admin/ui/components";
 import { ROW_CLASS } from "@/components/admin/ui/styles";
+import { useListRead } from "@/components/admin/use-list-read";
 import { ENTITY_CONFIGS, entityListParamsSchema, SORT_LABEL, sortsOf, type EntityKind, type ListPaneData } from "@/lib/entity-lists";
 import { parseId } from "@/lib/ids";
 
@@ -34,27 +33,10 @@ export function EntityListPane({ kind }: { kind: EntityKind }) {
   const deleted = deletedParam === null ? null : parseId(deletedParam);
   // The record page's own query (`?show=…&row=…`, `?new=1`, `?declare=1`): a search keeps it.
   const carry = Object.fromEntries([...params].filter(([name]) => !LIST_PARAMS.includes(name)));
-  const [data, setData] = useState<ListPaneData | null>(null);
-  const [failed, setFailed] = useState(false);
-
   const { q, sort, page, type } = query;
-  const saves = useListVersion();
-  useEffect(() => {
-    const controller = new AbortController();
-    const search = new URLSearchParams({ kind, q, sort, page: String(page), type });
-    if (deleted !== null) search.set("deleted", String(deleted));
-    fetch(`/api/admin/list?${search}`, { signal: controller.signal, cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("The list did not load.");
-        setData((await response.json()) as ListPaneData);
-        setFailed(false);
-      })
-      .catch((err: unknown) => {
-        // A read that a newer one replaced is not a failure.
-        if (!(err instanceof DOMException && err.name === "AbortError")) setFailed(true);
-      });
-    return () => controller.abort();
-  }, [kind, q, sort, page, type, deleted, saves]);
+  const search = new URLSearchParams({ kind, q, sort, page: String(page), type });
+  if (deleted !== null) search.set("deleted", String(deleted));
+  const { data, failed } = useListRead<ListPaneData>(`/api/admin/list?${search}`);
 
   const typeValue = data?.types?.value ?? type;
   const defaultType = data?.types?.defaultValue ?? "";

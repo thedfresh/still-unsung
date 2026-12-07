@@ -50,6 +50,8 @@ async function saveCitations(page: Page, changes: number, source: number, total:
 }
 
 test.describe("citing one fact in the show editor (HSA-230)", () => {
+  // 1324 px: the editor keeps the 1280 px it had before the list became a 44 px strip beside it (HSA-439).
+  test.use({ viewport: { width: 1324, height: 720 } });
   test.beforeEach(async ({ context, baseURL }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "These tests run at desktop width; the tablet layout has its own tests.");
     const admin = await seedSignedInUser("ADMIN");
