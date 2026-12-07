@@ -254,7 +254,7 @@ export function PromoteVersion({ problems, onCancel, onNext, recordings, ...prop
         <button type="button" className={BUTTON_CLASS.secondary} onClick={onCancel}>
           Cancel
         </button>
-        <button type="button" className={BUTTON_CLASS.primary} disabled={problems.length > 0 || props.locked} aria-describedby={problems.length > 0 ? waitId : undefined} onClick={onNext}>
+        <button type="button" data-promote-next className={BUTTON_CLASS.primary} disabled={problems.length > 0 || props.locked} aria-describedby={problems.length > 0 ? waitId : undefined} onClick={onNext}>
           {PROMOTE_WORDS.next}
         </button>
       </p>

@@ -49,6 +49,8 @@ export function EditorForm<D>({ draft, build, recent, top, children }: { draft: 
   const busy = saver.pending || review.pending;
   // The form is locked while a save or the review is open, so Save applies exactly what was sent.
   const locked = review.readout !== null || review.pending || saver.pending;
+  // While the review is open, its modal shows the save's errors: the form behind does not repeat them.
+  const reviewing = review.readout !== null || review.pending;
 
   function save() {
     const built = build();
@@ -94,7 +96,7 @@ export function EditorForm<D>({ draft, build, recent, top, children }: { draft: 
             ))}
           </Message>
         ) : null}
-        <SaveProblems messages={[...saver.messages, ...review.messages]} conflicts={[...saver.conflicts, ...review.conflicts]} />
+        {reviewing ? null : <SaveProblems messages={[...saver.messages, ...review.messages]} conflicts={[...saver.conflicts, ...review.conflicts]} />}
         {review.readout && notes.length > 0 ? (
           <Message tone="info">
             {notes.map((line) => (
@@ -106,7 +108,7 @@ export function EditorForm<D>({ draft, build, recent, top, children }: { draft: 
         <button type="submit" disabled={busy} aria-busy={busy || undefined} className={`${BUTTON_CLASS.save} self-start`}>
           {busy ? "Saving…" : "Save"}
         </button>
-        {review.readout || review.pending ? <ServerReviewPanel review={review} saveLabel={`Save ${changesWords(count)}`} onSave={() => review.apply()} onBack={review.close} /> : null}
+        {reviewing ? <ServerReviewPanel review={review} saveLabel={`Save ${changesWords(count)}`} onSave={() => review.apply()} onBack={review.close} /> : null}
       </div>
     </form>
   );

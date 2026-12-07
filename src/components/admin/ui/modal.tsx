@@ -52,14 +52,19 @@ export function Modal({ title, onClose, busy = false, bodyClassName = "flex flex
   const titleId = useId();
 
   const placed = useRef(false);
+  const working = useRef(busy);
+  // True from the owner's unmount: the dialog's own `close` event then needs no answer.
+  const leaving = useRef(false);
 
   // Open first: an effect that runs later in the same pass may then focus a control.
   useEffect(() => {
     const el = dialog.current;
     if (!el) return;
     const opener = lastControl;
+    leaving.current = false;
     if (!el.open) el.showModal();
     return () => {
+      leaving.current = true;
       if (el.open) el.close();
       if (opener?.isConnected) opener.focus();
     };
@@ -67,6 +72,7 @@ export function Modal({ title, onClose, busy = false, bodyClassName = "flex flex
 
   useEffect(() => {
     closer.current = onClose;
+    working.current = busy;
     // A control that is disabled when the modal opens (Save, while the preview is made) takes
     // focus when it becomes enabled, unless focus has already settled on a control.
     if (!placed.current && body.current) {
@@ -86,6 +92,15 @@ export function Modal({ title, onClose, busy = false, bodyClassName = "flex flex
       onCancel={(event) => {
         event.preventDefault();
         if (!busy) closer.current();
+      }}
+      // Chrome cannot cancel a second Escape: it closes the dialog while this component stays
+      // mounted. While `busy`, open it again, so the save's errors are never in a hidden dialog.
+      // Otherwise the dialog is closed, and the owner learns of it.
+      onClose={(event) => {
+        const el = event.currentTarget;
+        if (leaving.current || el.open) return;
+        if (working.current) el.showModal();
+        else closer.current();
       }}
       className="m-auto max-h-[90vh] w-[min(96vw,52rem)] overflow-y-auto rounded-card border-2 border-gold-darker bg-paper p-0 text-ink backdrop:bg-ink/50 backdrop:backdrop-blur-[2px]"
     >

@@ -48,3 +48,61 @@ for (const size of [
     await expect(modal).toBeHidden();
   });
 }
+
+// Chrome cannot cancel a second Escape: the dialog closes by itself. While a preview or a save
+// runs, the modal must open again, so its errors are never in a hidden dialog.
+for (const phase of ["Making the preview…", "the save"]) {
+  test(`Escape twice during ${phase} keeps the modal open`, async ({ page, context, baseURL }) => {
+    const admin = await seedSignedInUser("ADMIN");
+    const [entity] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ('PERSON') RETURNING id`);
+    const suffix = randomBytes(4).toString("hex");
+    await query(`INSERT INTO people (id, name, key, slug, "updatedAt") VALUES ($1, $2, $3, $4, now())`, [entity.id, "Modal Test Person", `modal-${suffix}`, `modal-test-person-${suffix}`]);
+    await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
+
+    // While `gate` is set, the server actions (the draft's keep, the preview, the save) wait.
+    let gate: Promise<void> | null = null;
+    let release: () => void = () => {};
+    let held = 0;
+    const hold = () => {
+      gate = new Promise<void>((resolve) => (release = resolve));
+    };
+    await page.route(`**/admin/people/${entity.id}`, async (route) => {
+      if (route.request().method() === "POST" && gate) {
+        held++;
+        await gate;
+      }
+      await route.continue();
+    });
+
+    await page.goto(`/admin/people/${entity.id}`);
+    // A renamed person and a new note make a draft of two edits: its review asks the server for a preview.
+    await page.getByRole("textbox", { name: "Name", exact: true }).fill("Modal Renamed Person");
+    await page.getByRole("button", { name: "Add a note" }).click();
+    await page.getByRole("textbox", { name: "Text of note 1" }).fill("An invented note.");
+    if (phase !== "the save") hold();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    const modal = page.getByRole("dialog", { name: "Review the changes" });
+    await expect(modal).toBeVisible();
+
+    if (phase === "the save") {
+      // The preview is made: Save, and hold the save.
+      const save = modal.getByRole("button", { name: /^Save/ });
+      await expect(save).toBeEnabled();
+      hold();
+      await save.click();
+    } else {
+      await expect(modal.getByText("Making the preview…")).toBeVisible();
+    }
+    await expect.poll(() => held).toBeGreaterThan(0);
+    await expect(modal.getByRole("button", { name: "Close" })).toBeDisabled();
+
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    // Playwright's browser may cancel both Escapes. Close the dialog as Chrome does for a second one, with no cancel.
+    await page.evaluate(() => document.querySelector("dialog")?.close());
+    // Still open: the dialog closed, and the modal opened it again.
+    await expect(modal).toBeVisible();
+    expect(await page.evaluate(() => document.querySelector("dialog")?.matches(":modal"))).toBe(true);
+    release();
+  });
+}
