@@ -41,11 +41,12 @@ export async function loadLineupFacts(db: PrismaClient, who: number | readonly n
 }
 
 /**
- * A person's appearances: the counted shows where the lineup rules put the person on stage, as a
- * member of a band on the show's date or as a guest, and never at a show the person missed.
+ * A person's appearances: the shows where the lineup rules put the person on stage, as a member of
+ * a band on the show's date or as a guest, and never at a show the person missed. By default only
+ * the counted shows; with `every`, every show and entry counts, public or not (the admin header's pill, HSA-437).
  */
-export async function personAppearances(db: PrismaClient, personId: number): Promise<Appearance[]> {
-  const [entries, shows] = await Promise.all([loadLineupFacts(db, personId), countedShowFacts(db)]);
+export async function personAppearances(db: PrismaClient, personId: number, rule: ShowRule = "counted"): Promise<Appearance[]> {
+  const [entries, shows] = await Promise.all([loadLineupFacts(db, personId, rule), countedShowFacts(db, rule)]);
   return appearancesOf(entries, showsByBand(shows), new Set(shows.map((show) => show.id)));
 }
 
@@ -69,7 +70,5 @@ export async function personShowCounts(db: PrismaClient, rule: ShowRule = "count
  * `personShowCounts(db, "every")`.
  */
 export async function personShowCount(db: PrismaClient, personId: number): Promise<number> {
-  const [entries, shows] = await Promise.all([loadLineupFacts(db, personId, "every"), countedShowFacts(db, "every")]);
-  return appearancesOf(entries, showsByBand(shows), new Set(shows.map((show) => show.id))).length;
+  return (await personAppearances(db, personId, "every")).length;
 }
-
