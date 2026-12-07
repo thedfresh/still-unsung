@@ -3,91 +3,106 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { RecordLoading } from "@/components/admin/pane";
 import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
-import { CARD, ReadoutView } from "@/components/admin/readout-view";
-import { ButtonLink, TextLink } from "@/components/admin/ui/components";
+import { ChangesList } from "@/components/admin/changes/changes-list";
+import { UndoModal } from "@/components/admin/changes/undo-modal";
+import { ReadoutView } from "@/components/admin/readout-view";
+import { TextLink } from "@/components/admin/ui/components";
 import { CHANGES_PAGE_SIZE, listChangesets, type ChangesetRow } from "@/lib/data/changes/list";
+import { pageOfChange } from "@/lib/data/changes/pending";
 import { adminHref } from "@/lib/record-links";
 
 export const metadata = { title: "Changes" };
 
-function Change({ change }: { change: ChangesetRow }) {
-  const when = change.appliedAt ? change.appliedAt.toISOString().slice(0, 16).replace("T", " ") : "not applied";
+const utc = (change: ChangesetRow) => (change.appliedAt ? `${change.appliedAt.toISOString().slice(0, 16).replace("T", " ")} UTC` : "not applied");
+
+/** One change in the record pane: who, when, what it did, and Undo. */
+function ChangeDetail({ change }: { change: ChangesetRow }) {
   // A show that heads a group of the readout links from its heading already: list only the others.
   const headed = new Set(change.readoutData.groups.map((group) => group.href));
   const shows = change.shows.filter((show) => !headed.has(adminHref("Show", show.id) ?? undefined));
   return (
-    <li id={`change-${change.id}`} className={CARD}>
-      <details>
-        <summary className="min-h-11 cursor-pointer py-2">
-          {change.status === "UNDONE" ? "Undone. " : ""}
-          {change.counts} By {change.userEmail ?? "unknown"} ({change.userRole}). Evidence: {change.evidence}. {when} UTC.
-        </summary>
-        {shows.length > 0 ? (
-          <p className="mt-3">
-            Shows:{" "}
-            {shows.map((show, index) => (
-              <span key={show.id}>
-                {index > 0 ? ", " : ""}
-                <Link href={`/admin/shows/${show.id}`} className="font-semibold text-gold-darker underline">
-                  {show.label}
-                </Link>
-              </span>
-            ))}
-          </p>
-        ) : null}
-        {/* The summary line above says the counts: the readout does not say them again. */}
-        <ReadoutView readout={change.readoutData} counts={false} />
-        {change.undoesId !== null ? <p className="mt-3">This change undid change {change.undoesId}.</p> : null}
-        {change.status === "UNDONE" ? <p className="mt-3">This change was undone.</p> : null}
-        {change.status === "APPLIED" ? (
-          <p className="mt-3">
-            <ButtonLink href={`/admin/changes/${change.id}/undo`} variant="danger">
-              Undo<span className="sr-only"> change {change.id}</span>
-            </ButtonLink>
-          </p>
-        ) : null}
-      </details>
-    </li>
+    <>
+      <p>
+        {change.status === "UNDONE" ? "Undone. " : ""}
+        {change.counts} By {change.userEmail ?? "unknown"} ({change.userRole}). Evidence: {change.evidence}. {utc(change)}.
+      </p>
+      {shows.length > 0 ? (
+        <p>
+          Shows:{" "}
+          {shows.map((show, index) => (
+            <span key={show.id}>
+              {index > 0 ? ", " : ""}
+              <Link href={`/admin/shows/${show.id}`} className="font-semibold text-gold-darker underline">
+                {show.label}
+              </Link>
+            </span>
+          ))}
+        </p>
+      ) : null}
+      {/* The line above says the counts: the readout does not say them again. */}
+      <ReadoutView readout={change.readoutData} counts={false} />
+      {change.undoesId !== null ? <p>This change undid change {change.undoesId}.</p> : null}
+      {change.status === "UNDONE" ? <p>This change was undone.</p> : null}
+      {change.status === "APPLIED" ? (
+        <div>
+          <UndoModal id={change.id} />
+        </div>
+      ) : null}
+    </>
   );
 }
 
 function Pager({ page, pages }: { page: number; pages: number }) {
   return (
-    <nav aria-label="Pages of changes" className="flex flex-wrap items-center gap-4">
-      {page > 1 && <TextLink href={`/admin/changes?page=${page - 1}`}>Newer changes</TextLink>}
+    <nav aria-label="Pages of changes" className="flex flex-wrap items-center gap-x-4">
+      {page > 1 && <TextLink href={`/admin/changes?page=${page - 1}`}>Newer</TextLink>}
       <span>
         Page {page} of {pages}
       </span>
-      {page < pages && <TextLink href={`/admin/changes?page=${page + 1}`}>Older changes</TextLink>}
+      {page < pages && <TextLink href={`/admin/changes?page=${page + 1}`}>Older</TextLink>}
     </nav>
   );
 }
 
-async function Changes({ pageParam }: { pageParam: Promise<number> }) {
+const positive = (value: string | string[] | undefined): number | null => {
+  const n = typeof value === "string" ? Number.parseInt(value, 10) : NaN;
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+
+async function Changes({ query }: { query: Promise<{ page: number | null; change: number | null }> }) {
   // Sign-in first: nothing is read before this call.
   await requireAdminPage();
-  const requested = await pageParam;
+  const { page: asked, change: openId } = await query;
+  // A link to one change names no page: find the page that holds it.
+  const requested = asked ?? (openId !== null ? await pageOfChange(openId) : 1);
   const { changes, total, page } = await listChangesets(requested);
   const pages = pageCount(total, CHANGES_PAGE_SIZE);
+  const open = changes.find((change) => change.id === openId) ?? null;
+  const list = (
+    <ChangesList
+      active="log"
+      intro="One line for each applied change, newest first. An undo is a change too."
+      empty="No changes yet."
+      rows={changes.map((change) => ({
+        id: String(change.id),
+        href: `/admin/changes?page=${page}&change=${change.id}`,
+        title: `${change.status === "UNDONE" ? "Undone. " : ""}${change.counts}`,
+        meta: `By ${change.userEmail ?? "unknown"}. ${utc(change)}.`,
+        current: change.id === open?.id,
+      }))}
+      footer={changes.length > 0 ? <Pager page={page} pages={pages} /> : undefined}
+    />
+  );
   return (
-    <AdminShell title="Changes">
-      <p>One line for each applied change, newest first. An undo is a change too. Open a line to read what it added and changed.</p>
-      <p>
-        <TextLink href="/admin/changes/pending">Open previews: changes an agent proposed and nobody applied yet</TextLink>
-      </p>
-      <p>
-        <TextLink href="/admin/import-rules">Import rules: the text an agent receives</TextLink>
-      </p>
-      {changes.length === 0 ? (
-        <p>No changes yet.</p>
+    <AdminShell title={open ? `Change ${open.id}` : "Log of changes"} list={list}>
+      {open ? (
+        <ChangeDetail change={open} />
       ) : (
         <>
-          <ul className="flex list-none flex-col gap-3 p-0">
-            {changes.map((change) => (
-              <Change key={change.id} change={change} />
-            ))}
-          </ul>
-          <Pager page={page} pages={pages} />
+          <p>Pick a change in the list to read what it added and changed. An applied change has Undo.</p>
+          <p>
+            <TextLink href="/admin/import-rules">Import rules: the text an agent receives</TextLink>
+          </p>
         </>
       )}
     </AdminShell>
@@ -95,13 +110,10 @@ async function Changes({ pageParam }: { pageParam: Promise<number> }) {
 }
 
 export default function ChangesPage({ searchParams }: PageProps<"/admin/changes">) {
-  const pageParam = searchParams.then((p) => {
-    const n = typeof p.page === "string" ? Number.parseInt(p.page, 10) : 1;
-    return Number.isInteger(n) && n > 0 ? n : 1;
-  });
+  const query = searchParams.then((p) => ({ page: positive(p.page), change: positive(p.change) }));
   return (
     <Suspense fallback={<RecordLoading />}>
-      <Changes pageParam={pageParam} />
+      <Changes query={query} />
     </Suspense>
   );
 }

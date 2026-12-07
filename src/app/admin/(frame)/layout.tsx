@@ -1,13 +1,36 @@
+import { unstable_rethrow } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { AdminFrameProvider } from "@/components/admin/admin-frame-context";
 import { AdminHeader } from "@/components/admin/admin-header";
 import { AdminRail } from "@/components/admin/admin-rail";
 import { requireAdminPage } from "@/components/admin/admin-shell";
+import { getCurrentUser } from "@/lib/current-user";
+import { adminCounts } from "@/lib/data/admin-counts";
 
 /** The signed-in account in the header. It checks the sign-in, so a visitor leaves the frame. Sign out is in Your account. */
 async function Account() {
   const user = await requireAdminPage();
   return <span className="min-w-0 truncate">Signed in as {user.email}</span>;
+}
+
+/**
+ * The rail with the badge of what waits: the open previews and the admin's kept drafts, from the
+ * one counts module. A visitor who is not an admin sees no number. Server actions that change a
+ * preview or a draft read this layout again, so the number follows.
+ */
+async function Rail() {
+  let count = 0;
+  try {
+    const user = await getCurrentUser();
+    if (user && user.role === "ADMIN" && user.via === "session") count = (await adminCounts(user)).total;
+  } catch (err) {
+    // Next's own signals (a prerender that waits for the request) go on; only a real failure becomes 0.
+    unstable_rethrow(err);
+    // A badge fails to 0: a failing count must not take down the rail on every admin page.
+    console.error("The rail badge count failed", err);
+    count = 0;
+  }
+  return <AdminRail changesCount={count} />;
 }
 
 /**
@@ -24,7 +47,7 @@ export default function AdminFrameLayout({ children }: { children: ReactNode }) 
       <div className="flex min-h-dvh split:h-dvh split:overflow-hidden">
         {/* The rail and the header read the path, which a route with a parameter knows only at run time. */}
         <Suspense fallback={<div aria-hidden className="w-[var(--spacing-rail)] shrink-0 bg-rail" />}>
-          <AdminRail />
+          <Rail />
         </Suspense>
         <div className="flex min-w-0 flex-1 flex-col">
           <Suspense fallback={<div aria-hidden className="min-h-[var(--spacing-header)] border-b border-line bg-paper" />}>

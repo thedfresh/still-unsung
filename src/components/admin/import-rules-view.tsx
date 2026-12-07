@@ -29,7 +29,7 @@ export function ImportRulesPage({ rules }: { rules: ImportRulesView | null }) {
           <dt className="font-semibold">Last change</dt>
           <dd>
             {lastChange ? (
-              <Link href={`/admin/changes?page=${lastChange.page}#change-${lastChange.id}`} className={LINK_CLASS}>
+              <Link href={`/admin/changes?page=${lastChange.page}&change=${lastChange.id}`} className={LINK_CLASS}>
                 Read the change
               </Link>
             ) : (

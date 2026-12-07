@@ -1,4 +1,5 @@
 import { Message, TextLink } from "@/components/admin/ui/components";
+import { changeHref } from "@/lib/record-links";
 import { deletedRecordWords } from "@/lib/data/wording/record-delete";
 
 /**
@@ -7,7 +8,7 @@ import { deletedRecordWords } from "@/lib/data/wording/record-delete";
  * The delete's line below and the merge's (`MergedLine`, HSA-403) both read it.
  */
 export function ChangeLine({ changesetId, done, back, undoName, undone }: { changesetId: number; done: string; back: string; undoName: string; undone: boolean }) {
-  const change = <TextLink href={`/admin/changes#change-${changesetId}`}>{changesetId}</TextLink>;
+  const change = <TextLink href={changeHref(changesetId)}>{changesetId}</TextLink>;
   if (undone) {
     return (
       <Message tone="info">

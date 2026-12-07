@@ -1,6 +1,6 @@
-import { Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { requireAdminPage } from "@/components/admin/admin-shell";
-import { PaneGrid } from "@/components/admin/pane-grid";
+import { ListLayout } from "@/components/admin/list-layout";
 import { ListsPane } from "@/components/admin/catalogue/lists-pane";
 import { countLists } from "@/lib/data/lists";
 
@@ -16,15 +16,5 @@ async function ListsPaneData() {
  * values in the record pane. The pane stays while the user opens one list after another.
  */
 export default function ListsLayout({ children }: { children: ReactNode }) {
-  return (
-    <PaneGrid
-      list={
-        <Suspense fallback={<p className="p-4">Loading…</p>}>
-          <ListsPaneData />
-        </Suspense>
-      }
-    >
-      {children}
-    </PaneGrid>
-  );
+  return <ListLayout pane={<ListsPaneData />}>{children}</ListLayout>;
 }

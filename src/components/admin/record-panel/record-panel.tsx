@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { checkUndoAction } from "@/app/admin/(frame)/changes/undo-action";
+import { undoRefusals } from "@/components/admin/undo-refusals";
 import { TextLink } from "@/components/admin/ui/components";
+import { changeHref } from "@/lib/record-links";
 import { UndoRefusal } from "@/components/admin/undo-refusal";
 import { BUTTON_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { ExternalIdList } from "@/components/admin/record-editor/panel-links";
@@ -69,10 +70,9 @@ export function ChangeItem({ line, leave, unsaved }: { line: PanelChangeLine; le
   const [refused, setRefused] = useState<string[] | null>(null);
   async function tryUndo() {
     setBusy(true);
-    const result = await checkUndoAction({ changesetId: line.changesetId });
+    const messages = await undoRefusals(line.changesetId);
     setBusy(false);
-    const messages = result.ok ? result.data : [result.error.message];
-    if (messages.length > 0) return setRefused(messages);
+    if (messages) return setRefused(messages);
     leave();
     router.push(`/admin/changes/${line.changesetId}/undo`);
   }
@@ -82,7 +82,7 @@ export function ChangeItem({ line, leave, unsaved }: { line: PanelChangeLine; le
         <span>
           {line.when}: {line.summary} ({line.action})
         </span>
-        <TextLink href={`/admin/changes#change-${line.changesetId}`}>Change {line.changesetId}</TextLink>
+        <TextLink href={changeHref(line.changesetId)}>Change {line.changesetId}</TextLink>
         <button type="button" disabled={busy || unsaved} aria-describedby={unsaved ? `undo-wait-${line.changesetId}` : undefined} className={BUTTON_CLASS.secondary} onClick={tryUndo}>
           Undo change {line.changesetId}
         </button>

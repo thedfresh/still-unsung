@@ -28,6 +28,9 @@ export function adminHref(type: string, id: number): string | null {
   return path ? `/admin/${path}/${id}` : null;
 }
 
+/** The Log tab of the Changes job, open on one change (HSA-438). The log finds the page that holds it. */
+export const changeHref = (changesetId: number): string => `/admin/changes?change=${changesetId}`;
+
 /** The lyric page of a work: the admin page of its versions, variants and passages (HSA-369). */
 export const lyricsHref = (workId: number): string => `/admin/works/${workId}/lyrics`;
 

@@ -43,7 +43,8 @@ const ICONS: Record<AdminJobId, ReactNode> = {
 
 /**
  * The admin rail: a dark column that is always in view. Each item is a job; the current job has a
- * gold bar. Changes carries a count badge, which reads 0 until the open previews are counted.
+ * gold bar. Changes carries a count badge of the open previews and the kept drafts (HSA-438); it
+ * is hidden at 0.
  */
 export function AdminRail({ changesCount = 0 }: { changesCount?: number }) {
   const current = adminJobOf(usePathname());
@@ -59,10 +60,10 @@ export function AdminRail({ changesCount = 0 }: { changesCount?: number }) {
           {here ? <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-gold" /> : null}
           {ICONS[job.id]}
           {job.label}
-          {job.id === "changes" ? (
-            <span className="absolute left-1/2 top-1.5 ml-1.5 min-w-4 rounded-pill bg-gold px-1 text-center text-[0.6875rem] font-bold leading-4 text-ink">
+          {job.id === "changes" && changesCount > 0 ? (
+            <span data-testid="changes-badge" className="absolute left-1/2 top-1.5 ml-1.5 min-w-4 rounded-pill bg-gold px-1 text-center text-[0.6875rem] font-bold leading-4 text-ink">
               <span aria-hidden>{changesCount}</span>
-              <span className="sr-only">{changesCount} open previews to review</span>
+              <span className="sr-only">{changesCount} open previews and kept drafts</span>
             </span>
           ) : null}
         </Link>

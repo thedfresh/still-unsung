@@ -39,10 +39,11 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: "/admin/lists", label: "Lists", purpose: "Short lists that other records pick from: set types, instruments and more.", job: "catalogue" },
   { href: "/admin/changes", label: "Changes", purpose: "The log of every saved change, newest first.", job: "changes" },
   { href: "/admin/changes/pending", label: "Open previews", purpose: "Changes an agent proposed and nobody applied yet.", job: "changes" },
+  { href: "/admin/changes/drafts", label: "Drafts", purpose: "The unsaved work that you kept, to open or discard.", job: "changes" },
+  { href: "/admin/rules", label: "Save rules", purpose: "Every save rule over the whole database, with the records that break it. It runs when you ask.", job: "changes" },
   { href: "/admin/users", label: "Users", purpose: "Who can sign in, and with which role.", job: "settings" },
   { href: "/admin/tokens", label: "Agent tokens", purpose: "The access tokens of the agents.", job: "settings" },
   { href: "/admin/import-rules", label: "Import rules", purpose: "The rules an agent follows when it imports.", job: "settings" },
-  { href: "/admin/rules", label: "Save rules", purpose: "Every save rule over the whole database, with the records that break it.", job: "settings" },
   { href: "/admin/design", label: "Design", purpose: "The colors, type and parts that the site uses.", job: "settings" },
   { href: "/admin/account", label: "Your account", purpose: "Add a passkey, or sign out.", job: "settings" },
 ];

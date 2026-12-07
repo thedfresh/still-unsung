@@ -145,8 +145,8 @@ test.describe("the citation form in the show editor (HSA-407)", () => {
 
     // The Changes page lists the citation with its source and the person who relayed it.
     await page.goto("/admin/changes");
-    const line = page.locator("details").first();
-    await line.locator("summary").click();
+    await page.getByRole("complementary", { name: "List" }).locator("li a").first().click();
+    const line = page.getByRole("main");
     await expect(line).toContainText(`New source: ${hotline}`);
     await expect(line).toContainText(`New person: ${person}`);
     await expect(line).toContainText(`source: (new) Source "${hotline}"`);

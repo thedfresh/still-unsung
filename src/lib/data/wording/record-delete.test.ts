@@ -28,7 +28,7 @@ describe("the words of a record's delete (HSA-402)", () => {
   });
 
   it("says a record named in the change history cannot be deleted, and suggests a merge", () => {
-    const places = [{ name: "change 4", href: "/admin/changes#change-4" }];
+    const places = [{ name: "change 4", href: "/admin/changes?change=4" }];
     const history = { link: "Changeset.contributorId", target: "it", count: 1, places };
     expect(blockAdvice([history])).toBe("The change history names it, so it cannot be deleted. Merge it into another record instead.");
     const rows = { link: "Segment.workId", target: "it", count: 1, places };

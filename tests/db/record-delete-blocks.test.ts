@@ -184,7 +184,7 @@ describe("what blocks a record's delete from its editor (HSA-402)", () => {
     const bySource = await db.changeset.create({ data: { ...base, sourceId: source } });
     const personPlan = await blockedPlan("Person", person);
     expect(personPlan.refusal).toBe(`The person "Invented Player" cannot be deleted: 1 saved change has it as its evidence (change ${byPerson.id}). The change history names it, so it cannot be deleted. Merge it into another record instead.`);
-    expect(personPlan.blocks[0].places).toEqual([{ name: `change ${byPerson.id}`, href: `/admin/changes#change-${byPerson.id}` }]);
+    expect(personPlan.blocks[0].places).toEqual([{ name: `change ${byPerson.id}`, href: `/admin/changes?change=${byPerson.id}` }]);
     const sourcePlan = await blockedPlan("Source", source);
     expect(sourcePlan.refusal).toContain("The change history names it, so it cannot be deleted. Merge it into another record instead.");
     expect(sourcePlan.blocks[0].places[0].name).toBe(`change ${bySource.id}`);

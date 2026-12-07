@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { defineAction, type ActionResult } from "@/lib/actions";
@@ -12,7 +13,15 @@ const input = z.object({ changesetId: idSchema });
 
 const apply = defineAction({ input, roles: ["ADMIN"], run: (value, user) => applyPendingPreview(value.changesetId, async () => user) });
 
-const discard = defineAction({ input, roles: ["ADMIN"], run: (value, user) => discardPreview(user, value.changesetId) });
+const discard = defineAction({
+  input,
+  roles: ["ADMIN"],
+  run: async (value, user) => {
+    await discardPreview(user, value.changesetId);
+    // The rail badge counts open previews: read the admin frame again.
+    revalidatePath("/admin", "layout");
+  },
+});
 
 const pageOf = (formData: FormData) => {
   const id = formData.get("changesetId");
@@ -33,7 +42,10 @@ const NEW_PREVIEW = "Nothing was saved. The agent must make a new preview.";
  */
 export async function applyPendingPreviewAction(_previous: ApplyState, formData: FormData): Promise<ApplyState> {
   const result = await apply(formData);
-  if (result.ok && result.data.status === "saved") redirect("/admin/changes");
+  if (result.ok && result.data.status === "saved") {
+    revalidatePath("/admin", "layout");
+    redirect("/admin/changes");
+  }
   const reasons = !result.ok ? [result.error.message] : "messages" in result.data ? result.data.messages : [];
   return { messages: [...reasons, NEW_PREVIEW] };
 }

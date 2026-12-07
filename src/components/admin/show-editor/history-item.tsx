@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { checkUndoAction, undoInPlaceAction } from "@/app/admin/(frame)/changes/undo-action";
+import { undoInPlaceAction } from "@/app/admin/(frame)/changes/undo-action";
+import { undoRefusals } from "@/components/admin/undo-refusals";
 import { TextLink } from "@/components/admin/ui/components";
 import { UndoRefusal } from "@/components/admin/undo-refusal";
 import { BUTTON_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
+import { changeHref } from "@/lib/record-links";
 import { authorWords } from "@/lib/data/wording/authors";
 import type { HistoryEntry } from "@/lib/data/shows/edit-history";
 
@@ -28,10 +30,9 @@ export function HistoryItem({ entry, unsaved, onUndone }: Props) {
   async function ask() {
     setStep("busy");
     setRefused(null);
-    const result = await checkUndoAction({ changesetId: id });
-    const messages = result.ok ? result.data : [result.error.message];
-    setRefused(messages.length > 0 ? messages : null);
-    setStep(messages.length > 0 ? "idle" : "confirm");
+    const messages = await undoRefusals(id);
+    setRefused(messages);
+    setStep(messages ? "idle" : "confirm");
   }
   async function confirm() {
     setStep("busy");
@@ -43,7 +44,7 @@ export function HistoryItem({ entry, unsaved, onUndone }: Props) {
   return (
     <li className="flex flex-col gap-1 border-b border-line pb-2">
       <p className="text-small text-muted">
-        {entry.when} · by {authorWords(entry.author, entry.email)} · <TextLink href={`/admin/changes#change-${id}`}>Change {id}</TextLink>
+        {entry.when} · by {authorWords(entry.author, entry.email)} · <TextLink href={changeHref(id)}>Change {id}</TextLink>
       </p>
       <p>{entry.summary}</p>
       {entry.undoneBy !== null ? <p className={HINT_CLASS}>Undone by change {entry.undoneBy}.</p> : !entry.applied ? <p className={HINT_CLASS}>Undone.</p> : null}

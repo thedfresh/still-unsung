@@ -15,7 +15,6 @@ const SETTINGS = [
   { name: "Users", path: "/admin/users" },
   { name: "Agent tokens", path: "/admin/tokens" },
   { name: "Import rules", path: "/admin/import-rules" },
-  { name: "Save rules", path: "/admin/rules" },
   { name: "Design", path: "/admin/design" },
   { name: "Your account", path: "/admin/account" },
 ];
