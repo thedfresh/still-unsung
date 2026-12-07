@@ -167,26 +167,60 @@ export function performerRole(role: "member" | "guest" | "absent", certainty: st
   return words ? `${role}, ${words}` : role;
 }
 
-/** Where a guest played, when it is not the whole show: a set, a song or a stage talk. */
+/**
+ * Where a guest played, when it is not the whole show: a set, a song or a stage talk. The doubt
+ * is the place's own. A place with none has the doubt of the line.
+ */
 export interface GuestPlace {
   kind: "set" | "song" | "talk";
   label: string;
+  certainty?: string;
 }
+
+/** The word before a doubtful claim: "probably", "possibly", or none when the claim is firm. */
+function doubtWord(certainty: string): string {
+  return certainty === "PROBABLE" ? "probably" : certainty === "POSSIBLE" || certainty === "UNKNOWN" ? "possibly" : "";
+}
+
+/** How doubtful a certainty is: 0 when firm, 1 when probable, 2 when possible, 3 when unknown. The one ranking of doubt. */
+export const doubtRank = (certainty: string): number => Math.max(0, ["CONFIRMED", "PROBABLE", "POSSIBLE", "UNKNOWN"].indexOf(certainty));
 
 /**
  * A guest's line on the show page, in two parts around the name (the name may be a link): "with"
- * and " on guitar, in Set 2". One person's places go in one line: "on Song A, Song B and Song C". Doubt comes first: "possibly with". The one wording of a guest
- * everywhere the page names one.
+ * and " on guitar, in Set 2". The places keep their order, the setlist order: "on Song A and
+ * Song B, in Set 2". Doubt names only the doubtful places: "on Song A, and possibly on Song B".
+ * A firm place after a doubtful one starts with "and", so the doubt word stops: "possibly in
+ * Set 1, and on Song A". Stage talk is named once for each doubt.
+ * When every place is doubtful, or the guest has no place, doubt comes first: "possibly with".
+ * The one wording of a guest everywhere the page names one.
  */
 export function guestLineParts(instruments: readonly string[], certainty: string, places: readonly GuestPlace[] = []): { lead: string; tail: string } {
-  const doubt = certainty === "PROBABLE" ? "probably " : certainty === "POSSIBLE" || certainty === "UNKNOWN" ? "possibly " : "";
   const on = instruments.length > 0 ? ` on ${instrumentsText(instruments)}` : "";
-  const labels = (kind: GuestPlace["kind"]) => [...new Set(places.filter((place) => place.kind === kind).map((place) => place.label))];
-  const sets = labels("set");
-  const songs = labels("song");
-  const clauses = [sets.length > 0 ? `in ${instrumentsText(sets)}` : "", songs.length > 0 ? `on ${instrumentsText(songs)}` : "", places.some((place) => place.kind === "talk") ? "in stage talk" : ""].filter(Boolean);
-  const where = clauses.map((clause) => `, ${clause}`).join("");
-  return { lead: `${doubt}with `, tail: `${on}${where}` };
+  const doubts = places.map((place) => place.certainty ?? certainty);
+  const worst = doubts.reduce((one, other) => (doubtRank(other) > doubtRank(one) ? other : one), certainty);
+  const firstDoubt = places.length === 0 || doubts.every((one) => doubtRank(one) > 0);
+  const lead = `${firstDoubt && doubtWord(worst) ? `${doubtWord(worst)} ` : ""}with `;
+  // Places next to each other, of one kind and one doubt, share a clause.
+  const runs: { kind: GuestPlace["kind"]; doubt: string; labels: string[] }[] = [];
+  places.forEach((place, index) => {
+    const doubt = firstDoubt ? "" : doubtWord(doubts[index]);
+    const last = runs[runs.length - 1];
+    if (last && last.kind === place.kind && last.doubt === doubt) {
+      if (!last.labels.includes(place.label)) last.labels.push(place.label);
+    } else runs.push({ kind: place.kind, doubt, labels: [place.label] });
+  });
+  const seenTalk = new Set<string>();
+  const kept = runs.filter((run) => run.kind !== "talk" || (!seenTalk.has(run.doubt) && seenTalk.add(run.doubt)));
+  const where = kept
+    .map((run, index) => {
+      const words = run.kind === "talk" ? "in stage talk" : `${run.kind === "set" ? "in" : "on"} ${instrumentsText(run.labels)}`;
+      const clause = run.doubt ? `${run.doubt} ${words}` : words;
+      // "and" ends the doubt before a firm clause, and joins the last clause when the doubt changes.
+      const changes = index > 0 && kept[index - 1].doubt !== run.doubt;
+      return `${changes && (!run.doubt || index === kept.length - 1) ? ", and " : ", "}${clause}`;
+    })
+    .join("");
+  return { lead, tail: `${on}${where}` };
 }
 
 /** A guest's whole line as one string: "with Jane Doe on guitar, in Set 2", "possibly with Jane Doe on guitar". */
