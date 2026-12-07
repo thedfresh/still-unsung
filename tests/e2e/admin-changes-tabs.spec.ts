@@ -59,9 +59,12 @@ test.describe("the Changes job beside its detail (HSA-438)", () => {
     expect(await badge(page)).toBe(before + 1);
 
     const list = page.getByRole("complementary", { name: "List" });
-    await expect(list.getByRole("link", { name: `Show ${showId}`, exact: true })).toHaveAttribute("href", `/admin/shows/${showId}`);
+    // The row is named by the show's date, not its ID (HSA-438).
+    const row = list.getByRole("listitem").filter({ has: page.locator(`a[href="/admin/shows/${showId}"]`) });
+    await expect(row.getByRole("link").first()).toHaveText(/^Show \d{4}-\d{2}-\d{2}/);
+    await expect(row.getByRole("link").first()).toHaveAttribute("href", `/admin/shows/${showId}`);
     await expectCleanHere(page, "/admin/changes/drafts with one draft");
-    await list.getByRole("button", { name: `Discard the draft of Show ${showId}` }).click();
+    await row.getByRole("button", { name: /^Discard the draft of Show / }).click();
     await expect(list.getByText("You keep no drafts.")).toBeVisible();
     await expect.poll(() => badge(page)).toBe(before);
     expect(await query(`SELECT 1 FROM drafts WHERE "userId" = $1`, [adminId])).toHaveLength(0);

@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { AdminFrameProvider } from "@/components/admin/admin-frame-context";
 import { AdminHeader } from "@/components/admin/admin-header";
@@ -23,6 +24,8 @@ async function Rail() {
     const user = await getCurrentUser();
     if (user && user.role === "ADMIN" && user.via === "session") count = (await adminCounts(user)).total;
   } catch (err) {
+    // Next's own signals (a prerender that waits for the request) go on; only a real failure becomes 0.
+    unstable_rethrow(err);
     // A badge fails to 0: a failing count must not take down the rail on every admin page.
     console.error("The rail badge count failed", err);
     count = 0;
