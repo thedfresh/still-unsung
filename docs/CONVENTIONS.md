@@ -1287,8 +1287,8 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   (plain links in the band hero's tab row), and each carries a canonical link to the plain
   address. The old `?view=details` gets one 301 to `?view=complete` in the proxy. The sitemap
   (`src/app/sitemap.ts`) lists only plain addresses. The views, their labels and addresses:
-  `src/lib/shows/show-views.ts` (one list). The header is `ShowHeader` on `BandHero`: the ISO
-  date is `headingDate`, the pills `showFacts`, the bill and event line `showBillLine` (wording).
+  `src/lib/shows/show-views.ts` (one list). The header is `ShowHeader` on `BandHero`: the heading
+  is the date in words (`publicDate`), the breadcrumb's last step the ISO `headingDate`, the pills `showFacts`, the bill and event line `showBillLine` (wording).
   Older comments that say "Show view" and "Details view" mean Compact and Complete.
   The Show view's setlist rules live in `src/lib/shows/setlist.ts`; the song numbers in the
   setlist module (`src/lib/data/setlist/numbers.ts`), from the counting module's marks. Only a
