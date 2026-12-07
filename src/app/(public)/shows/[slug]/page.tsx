@@ -100,7 +100,6 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
   const rows = details ? buildDetailsRows(show.sets, details, gaps) : null;
   const origin = siteOriginFromHeaders(requestHeaders);
   const url = `${origin}${showViewHref(show.slug, "compact")}`;
-  const sourcesHref = showViewHref(show.slug, "sources");
   const cite = { url, title: `${showTitle(show)}, ${publicDate(show.date).text}`, updatedAt: show.updatedAt, accessed: new Date() };
 
   return (
@@ -113,9 +112,9 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
         {sources && rows ? (
           <SourcesView show={show} sets={withSourceMarks(rows, sources.segments)} sources={sources} cite={cite} />
         ) : rows ? (
-          <CompleteView show={show} sets={rows} cite={cite} sourcesHref={sourcesHref} />
+          <CompleteView show={show} sets={rows} cite={cite} />
         ) : (
-          <CompactView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} sourcesHref={sourcesHref} cite={cite} />
+          <CompactView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} cite={cite} />
         )}
       </div>
     </article>

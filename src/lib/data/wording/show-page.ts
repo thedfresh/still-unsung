@@ -42,6 +42,9 @@ export const NO_SOURCE_LINE = "No source is cited for this show yet.";
 /** The Sources and credits card's link to the Sources view. */
 export const SOURCES_VIEW_LINK = "Where each fact comes from";
 
+/** The short link to the Sources view, at the end of the Sources line. */
+export const FULL_SOURCES_LINK = "full sources ›";
+
 /** What a screen reader hears after a link to another site. */
 export const OUTSIDE_LINK_NOTE = "(opens another site)";
 

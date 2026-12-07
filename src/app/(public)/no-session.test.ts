@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -6,17 +6,64 @@ import { describe, expect, it } from "vitest";
 const FOLDERS = ["src/app/(public)", "src/components/ui"];
 
 /** The modules that read the signed-in user or the session. */
-const SESSION_READERS = /from\s+["'](?:@\/lib\/current-user|@\/auth|next-auth(?:\/[^"']*)?)["']/;
+const SESSION_MODULES = /^(?:@\/lib\/current-user|@\/auth|next-auth(?:\/.*)?)$/;
+
+/**
+ * The one exception (HSA-419): the show page asks `mayViewSources` for `?view=sources` only, so a
+ * reader who may not see the Sources view gets the Compact view. Only that request reads the
+ * session; the Compact and Complete views stay the same for every reader. Any other import of a
+ * module that reaches the session fails the test. Each entry is "importer -> imported".
+ */
+const ALLOWED = new Set(["src/app/(public)/shows/[slug]/page.tsx -> src/lib/shows/sources-access.ts"]);
 
 function sourceFiles(folder: string): string[] {
   return readdirSync(folder, { withFileTypes: true, recursive: true })
     .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name))
-    .map((entry) => path.join(entry.parentPath, entry.name));
+    .map((entry) => path.join(entry.parentPath, entry.name).split(path.sep).join("/"));
+}
+
+/** The specifiers a file imports or re-exports (static, and `import()`). */
+function specifiers(file: string): string[] {
+  const text = readFileSync(file, "utf8");
+  return [...text.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map((match) => match[1]);
+}
+
+/** The source file a specifier points to, or null for a package or a file outside `src`. */
+function resolve(from: string, specifier: string): string | null {
+  const base = specifier.startsWith("@/") ? path.join("src", specifier.slice(2)) : specifier.startsWith(".") ? path.join(path.dirname(from), specifier) : null;
+  if (!base) return null;
+  const clean = base.split(path.sep).join("/");
+  for (const candidate of [`${clean}.ts`, `${clean}.tsx`, `${clean}/index.ts`, `${clean}/index.tsx`]) if (existsSync(candidate)) return candidate;
+  return null;
 }
 
 describe("public pages", () => {
-  it("never read the session: no public page, frame or footer imports a session reader", () => {
-    const readers = FOLDERS.flatMap(sourceFiles).filter((file) => SESSION_READERS.test(readFileSync(file, "utf8")));
-    expect(readers).toEqual([]);
+  it("never reach the session: no public page, frame or footer imports a module that reads it, but the one allowed exception", () => {
+    const all = sourceFiles("src");
+    const imports = new Map<string, { specifier: string; target: string | null }[]>(
+      all.map((file) => [file, specifiers(file).map((specifier) => ({ specifier, target: resolve(file, specifier) }))]),
+    );
+    // A module reaches the session when it imports a session module, or a module that does (the allowed edge not counted).
+    const reaching = new Set<string>();
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const [file, list] of imports) {
+        if (reaching.has(file)) continue;
+        const reads = list.some(
+          ({ specifier, target }) => SESSION_MODULES.test(specifier) || (target !== null && reaching.has(target) && !ALLOWED.has(`${file} -> ${target}`)),
+        );
+        if (reads) {
+          reaching.add(file);
+          changed = true;
+        }
+      }
+    }
+    const offenders = FOLDERS.flatMap(sourceFiles).filter((file) => reaching.has(file));
+    expect(offenders).toEqual([]);
+    // The exception is still in use: an allowlist entry for an import that is gone would hide a later one.
+    for (const entry of ALLOWED) {
+      const [importer, imported] = entry.split(" -> ");
+      expect(imports.get(importer)?.some(({ target }) => target === imported), entry).toBe(true);
+    }
   });
 });

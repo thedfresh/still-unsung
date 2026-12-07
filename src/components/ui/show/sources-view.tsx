@@ -117,7 +117,7 @@ export function SourcesView({ show, sets, sources, cite }: { show: PublicShow; s
       <Claims claims={sources.claims} evidence={sources.evidence} />
       <SegmentTable sets={sets} />
       <SourceList view={sources} />
-      <BelowTable show={show} cite={cite} sourcesHref={null} lineup={false} recordingSources={sources.recordings} />
+      <BelowTable show={show} cite={cite} withSourcesLink={false} lineup={false} recordingSources={sources.recordings} />
     </div>
   );
 }

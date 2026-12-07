@@ -135,6 +135,7 @@ test.describe("public show page", () => {
   test("Compact: the cards of a rich show (Statistics, Recordings with a badge, Who played, Sources and credits, the citation)", async ({ page }) => {
     const fixture = await seedPublicShow();
     const tag = fixture.slug.split("-").pop();
+    const viewer = page.waitForResponse((response) => response.url().includes("/api/viewer"));
     await page.goto(`/shows/${fixture.slug}`);
     const cards = page.locator("[data-show-cards]");
     const card = (id: string) => cards.locator(`section[aria-labelledby="${id}"]`);
@@ -153,7 +154,8 @@ test.describe("public show page", () => {
     await expect(card("sources-and-credits")).toContainText(`Poster ${tag}`);
     await expect(card("sources-and-credits")).toContainText(`From Listener ${tag}`);
     await expect(card("sources-and-credits")).not.toContainText("No source is cited");
-    // Signed out: no link to the Sources view (HSA-419).
+    // Signed out: no link to the Sources view (HSA-419). Wait for the viewer answer first, or the check passes before the page could show it.
+    await viewer;
     await expect(page.getByRole("link", { name: "Where each fact comes from" })).toHaveCount(0);
     await expect(cards.getByRole("heading", { name: "How to cite this page" })).toBeVisible();
     for (const secret of fixture.secret) expect(await page.content()).not.toContain(secret);

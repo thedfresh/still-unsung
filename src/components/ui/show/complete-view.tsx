@@ -154,19 +154,19 @@ function SetTable({ set }: { set: DetailsSet }) {
  * What sits below the table on the Complete and Sources views (round 3): Show notes, then Who
  * played and Recordings as cards in a row, then Written about, the Sources line and the citation.
  * The Sources view leaves out Who played (`lineup: false`), gives the recordings their footnotes,
- * and has the full source list in place of the Sources line (`sourcesHref: null`). Each set's
+ * and has the full source list in place of the Sources line (`withSourcesLink: false`). Each set's
  * notes sit above its table, so Show notes holds only the show's own notes.
  */
 export function BelowTable({
   show,
   cite,
-  sourcesHref,
+  withSourcesLink,
   lineup = true,
   recordingSources,
 }: {
   show: PublicShow;
   cite: CiteFacts;
-  sourcesHref: string | null;
+  withSourcesLink: boolean;
   lineup?: boolean;
   recordingSources?: RecordingSources[];
 }) {
@@ -181,7 +181,7 @@ export function BelowTable({
       )}
       <WrittenAbout writtenAbout={show.writtenAbout} mentionedIn={show.mentionedIn} />
       <div className="flex flex-col gap-4">
-        {sourcesHref && <SourcesLine labels={sourcesLine(show.citations)} href={sourcesHref} />}
+        {withSourcesLink && <SourcesLine labels={sourcesLine(show.citations)} slug={show.slug} />}
         <CiteBlock facts={cite} />
       </div>
     </div>
@@ -189,11 +189,11 @@ export function BelowTable({
 }
 
 /** The Complete view's body: the segment table at the full width of the page column, then the cards below it. */
-export function CompleteView({ show, sets, cite, sourcesHref }: { show: PublicShow; sets: DetailsSet[]; cite: CiteFacts; sourcesHref: string }) {
+export function CompleteView({ show, sets, cite }: { show: PublicShow; sets: DetailsSet[]; cite: CiteFacts }) {
   return (
     <div className="flex flex-col gap-8">
       <SegmentTable sets={sets} />
-      <BelowTable show={show} cite={cite} sourcesHref={sourcesHref} />
+      <BelowTable show={show} cite={cite} withSourcesLink />
     </div>
   );
 }

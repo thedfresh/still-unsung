@@ -1287,8 +1287,9 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   Compact view, the only indexed one; `?view=complete` and `?view=sources` are the other views
   (plain links in the band hero's tab row), and each carries a canonical link to the plain
   address. The Sources view, its tab and the links to it are for a signed-in admin only (HSA-419):
-  the tab and links are `CuratorOnly` (they ask `/api/viewer` after load, so the Compact and
-  Complete pages stay the same for every reader), and `?view=sources` calls `mayViewSources`
+  the tab and links are `CuratorOnly` or `SourcesViewLink` (they ask `/api/viewer` after load, so
+  the Compact and Complete pages stay the same for every reader; the page passes only the slug, and
+  the link's text and address are built on the client), and `?view=sources` calls `mayViewSources`
   (`src/lib/shows/sources-access.ts`, on `getCurrentUser`); a reader who may not gets the Compact
   view. The old `?view=details` gets one 301 to `?view=complete` in the proxy. The sitemap
   (`src/app/sitemap.ts`) lists only plain addresses. The views, their labels and addresses:
@@ -1488,8 +1489,11 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   (`listShowsThatWereNot`). The not-found page (`src/app/not-found.tsx`), the removed page
   (`/gone`) and the public error page share `ErrorBody` and show no record data. `robots.txt`
   disallows `/admin` and `/api/`; `next.config.ts` sends `X-Robots-Tag: noindex` on both. The
-  public footer reads no session, so there is no "Admin" link in it (test:
-  `src/app/(public)/no-session.test.ts`).
+  public footer reads no session, so there is no "Admin" link in it. No public page, frame or
+  footer imports a module that reaches the session (`@/lib/current-user`, `@/auth`, `next-auth`),
+  directly or through other modules. The one exception is the show page's import of
+  `src/lib/shows/sources-access.ts`, called for `?view=sources` only (HSA-419). Add no other
+  (test: `src/app/(public)/no-session.test.ts`).
 
 - **Work names** (item 142). A work has three kinds of name. `otherNames` lists all other names,
   shown or not. `shownOtherNames` is the "show on the page" switch: the names in it, which must
