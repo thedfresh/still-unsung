@@ -1,7 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS } from "@/components/admin/ui/styles";
+import { createContext, useContext, type ReactNode } from "react";
+import { BUTTON_CLASS, CARD_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS } from "@/components/admin/ui/styles";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import type { Choice, DateText } from "@/lib/records/edit-types";
 
@@ -84,15 +84,26 @@ export function RemoveRow<D, L extends keyof D>({ list, rowKey, label, update }:
   return <IconAction icon="remove" words={label} className="self-start" onClick={() => update((d) => ({ ...d, [list]: dropRow(d[list] as unknown as RowKey[], rowKey) }))} />;
 }
 
+/** True inside the record frame (HSA-437): a section is then a card, so the boxes inside it fall away. */
+const CardsContext = createContext(false);
+export const CardSections = CardsContext.Provider;
+
+/** A section of an editor. In the record frame it is a card, and `scroll-mt` keeps its heading clear of the sticky header and jump bar. */
 export function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  const card = useContext(CardsContext);
   return (
-    <section aria-labelledby={id} className={SECTION}>
+    <section aria-labelledby={id} data-section={id} className={card ? `${CARD_CLASS} ${SECTION} scroll-mt-32` : SECTION}>
       <h2 id={id} className="text-xl font-semibold">
         {title}
       </h2>
       {children}
     </section>
   );
+}
+
+/** The class of the box round the fields of one section: a box of its own in a plain editor, no second box inside a card. */
+export function useFieldBox(): string {
+  return useContext(CardsContext) ? SECTION : CARD;
 }
 
 /** Update one row of a list by its key. */

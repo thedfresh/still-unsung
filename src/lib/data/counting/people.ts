@@ -63,3 +63,13 @@ export async function personShowCounts(db: PrismaClient, rule: ShowRule = "count
   return new Map([...entriesOf].map(([personId, own]) => [personId, appearancesOf(own, byBand, countedIds).length] as const));
 }
 
+/**
+ * The shows of one person on the lineup rules of `personAppearances`, with every show counted,
+ * public or not (the `every` rule): the admin record header's pill (HSA-437). It agrees with
+ * `personShowCounts(db, "every")`.
+ */
+export async function personShowCount(db: PrismaClient, personId: number): Promise<number> {
+  const [entries, shows] = await Promise.all([loadLineupFacts(db, personId, "every"), countedShowFacts(db, "every")]);
+  return appearancesOf(entries, showsByBand(shows), new Set(shows.map((show) => show.id))).length;
+}
+

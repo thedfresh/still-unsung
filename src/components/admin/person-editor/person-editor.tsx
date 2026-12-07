@@ -1,10 +1,14 @@
 "use client";
 
-import { CARD, Section, TextField, type Update } from "@/components/admin/record-editor/controls";
+import { Section, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
+import type { ReactNode } from "react";
 import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
+import type { JumpSection } from "@/components/admin/record-editor/record-frame";
+import { appearedAtWords, publicPillWords } from "@/lib/data/wording";
+import type { Choice } from "@/lib/records/edit-types";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
-import { PanelSections } from "@/components/admin/record-editor/panel-sections";
+import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
 import { OtherNamesSection } from "@/components/admin/record-editor/text-list-section";
 import type { PersonDraft, PersonEditData, PersonFields } from "@/lib/people/edit-types";
 import { buildPersonEdits } from "@/lib/people/person-edits";
@@ -20,10 +24,11 @@ interface Props {
 function Basics({ draft, update, data }: Props) {
   const set = (patch: Partial<PersonFields>) => update((d) => ({ ...d, fields: { ...d.fields, ...patch } }));
   const { fields } = draft;
+  const fieldBox = useFieldBox();
   return (
     <>
       <Section id="fields" title="The person">
-        <div className={CARD}>
+        <div className={fieldBox}>
           <TextField label="Name" value={fields.name} onChange={(name) => set({ name })} />
           <TextField label="First name" value={fields.firstName} onChange={(firstName) => set({ firstName })} />
           <TextField label="Last name" value={fields.lastName} onChange={(lastName) => set({ lastName })} />
@@ -42,9 +47,10 @@ function Basics({ draft, update, data }: Props) {
 }
 
 function Instruments({ draft, update, data }: Props) {
+  const fieldBox = useFieldBox();
   return (
     <Section id="instruments" title="Default instruments">
-      <div className={CARD}>
+      <div className={fieldBox}>
         <p>An aid when a lineup is entered. A lineup can name other instruments.</p>
         <InstrumentChecks
           legend="Instruments"
@@ -78,11 +84,42 @@ function BandLinks({ bands }: { bands: PersonEditData["bands"] }) {
   );
 }
 
-/** The person editor. */
-export function PersonEditor(props: RecordEditorProps<PersonEditData>) {
+/** The jump bar of the person editor, in the order of its cards. */
+export const PERSON_SECTIONS: JumpSection[] = [
+  { id: "fields", label: "The person" },
+  { id: "names", label: "Other names" },
+  { id: "instruments", label: "Instruments" },
+  ...PANEL_JUMP,
+];
+
+const linkOf = (person: Choice | null) => (person ? { href: `/admin/people/${person.id}`, label: person.label } : null);
+
+/** The person editor, in the record frame (HSA-437). */
+export function PersonEditor({ merged, ...props }: RecordEditorProps<PersonEditData> & { merged?: ReactNode }) {
   const { data } = props;
   return (
-    <RecordEditor kind="person" {...props} build={(rev, base, work) => buildPersonEdits(data.id, rev, base, work)}>
+    <RecordEditor
+      kind="person"
+      {...props}
+      build={(rev, base, work) => buildPersonEdits(data.id, rev, base, work)}
+      head={{
+        kind: "Person",
+        name: data.name,
+        pills: [publicPillWords(data.draft.fields.publicMark), appearedAtWords(data.shows)],
+        type: "Person",
+        noun: "person",
+        listPath: "/admin/people",
+        id: data.id,
+        navLabel: "People in the people list's order",
+        navNoun: "person",
+        previous: linkOf(data.neighbours.previous),
+        next: linkOf(data.neighbours.next),
+        publicHref: data.publicHref,
+        sections: PERSON_SECTIONS,
+        recent: props.recent,
+        merged,
+      }}
+    >
       {(sections) => (
         <>
           <Basics {...sections} />

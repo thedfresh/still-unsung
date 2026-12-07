@@ -12,7 +12,9 @@ import { useAdminSave } from "@/components/admin/use-admin-save";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import { evidenceOf } from "@/lib/evidence-choice";
 import type { BuiltEdits } from "@/lib/records/edit-values";
+import { RecordFrame, type RecordHead } from "./record-frame";
 import type { RecordDraft } from "./use-record-draft";
+import { SaveBar } from "@/components/admin/save-bar";
 
 const changesWords = (count: number) => `${count} ${count === 1 ? "change" : "changes"}`;
 
@@ -39,7 +41,7 @@ function KeptNote({ draft, busy }: { draft: RecordDraft<unknown>; busy: boolean 
  * the review is open; Back to editing unlocks it. `top` goes above the sections: the song
  * editor's previous and next links (HSA-404).
  */
-export function EditorForm<D>({ draft, build, recent, top, children }: { draft: RecordDraft<D>; build: () => BuiltEdits; recent: RecentEvidence[]; top?: ReactNode; children: ReactNode }) {
+export function EditorForm<D>({ draft, build, recent, top, head, children }: { draft: RecordDraft<D>; build: () => BuiltEdits; recent: RecentEvidence[]; top?: ReactNode; head?: RecordHead; children: ReactNode }) {
   const [problems, setProblems] = useState<string[]>([]);
   const [count, setCount] = useState(0);
   const [notes, setNotes] = useState<string[]>([]);
@@ -52,7 +54,7 @@ export function EditorForm<D>({ draft, build, recent, top, children }: { draft: 
   // While the review is open, its modal shows the save's errors: the form behind does not repeat them.
   const reviewing = review.readout !== null || review.pending;
 
-  function save() {
+  function save(forceReview = false) {
     const built = build();
     const proof = evidenceOf(draft.evidence);
     const found = [...built.problems, ...("error" in proof ? [proof.error] : [])];
@@ -67,8 +69,62 @@ export function EditorForm<D>({ draft, build, recent, top, children }: { draft: 
     setCount(built.edits.length);
     setNotes(built.notes ?? []);
     // A draft with a note for the review always opens it: the note says what the change does beyond its edits.
-    if (built.edits.length === 1 && !built.notes?.length) saver.save(input);
+    if (built.edits.length === 1 && !built.notes?.length && !forceReview) saver.save(input);
     else review.open(input);
+  }
+
+  // What the draft and the save have to say: the same lines in the plain form and in the record frame.
+  const messages = (
+    <>
+      {draft.problem ? <Message tone="error">{draft.problem}</Message> : null}
+      <SaveProblems messages={problems} conflicts={[]} />
+      {reviewing ? null : <SaveProblems messages={[...saver.messages, ...review.messages]} conflicts={[...saver.conflicts, ...review.conflicts]} />}
+      {review.readout && notes.length > 0 ? (
+        <Message tone="info">
+          {notes.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </Message>
+      ) : null}
+    </>
+  );
+
+  if (head) {
+    // In the record frame (HSA-437): the shared save bar holds the evidence, the count, Discard and the way to save.
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        <RecordFrame
+          head={head}
+          unsaved={draft.unsaved}
+          locked={locked}
+          notices={
+            <>
+              <KeptNote draft={draft as RecordDraft<unknown>} busy={busy} />
+              {messages}
+            </>
+          }
+        >
+          {children}
+        </RecordFrame>
+        <SaveBar
+          count={build().edits.length}
+          choice={draft.evidence}
+          onChoice={draft.setEvidence}
+          recent={recent}
+          pending={busy}
+          reviewing={reviewing}
+          onDiscard={draft.discard}
+          onSaveOne={() => save()}
+          onReview={() => save(true)}
+        />
+        {reviewing ? <ServerReviewPanel review={review} saveLabel={`Save ${changesWords(count)}`} onSave={() => review.apply()} onBack={review.close} /> : null}
+      </form>
+    );
   }
 
   return (
@@ -88,22 +144,7 @@ export function EditorForm<D>({ draft, build, recent, top, children }: { draft: 
         <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
           <EvidencePicker value={draft.evidence} onChange={draft.setEvidence} recent={recent} />
         </fieldset>
-        {draft.problem ? <Message tone="error">{draft.problem}</Message> : null}
-        {problems.length > 0 ? (
-          <Message tone="error">
-            {problems.map((message) => (
-              <p key={message}>{message}</p>
-            ))}
-          </Message>
-        ) : null}
-        {reviewing ? null : <SaveProblems messages={[...saver.messages, ...review.messages]} conflicts={[...saver.conflicts, ...review.conflicts]} />}
-        {review.readout && notes.length > 0 ? (
-          <Message tone="info">
-            {notes.map((line) => (
-              <p key={line}>{line}</p>
-            ))}
-          </Message>
-        ) : null}
+        {messages}
         {/* The button stays under the modal: it is where focus returns when the modal closes. */}
         <button type="submit" disabled={busy || !saver.ready} aria-busy={busy || undefined} className={`${BUTTON_CLASS.save} self-start`}>
           {busy ? "Saving…" : "Save"}

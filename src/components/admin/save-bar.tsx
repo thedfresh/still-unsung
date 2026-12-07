@@ -22,6 +22,8 @@ interface Props {
   pending?: boolean;
   reviewing?: boolean;
   onDiscard: () => void;
+  /** Saves a draft of one change at once. Without it, every draft goes through the review. */
+  onSaveOne?: () => void;
   /** Opens the review modal (HSA-408). */
   onReview: () => void;
 }

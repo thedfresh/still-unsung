@@ -2,10 +2,10 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { choices, byPosition, readPanel } from "@/lib/data/records/panel";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
-import { showsWithWork } from "@/lib/data/shows/list";
+import { workShowCount } from "@/lib/data/counting";
 import { dateTextOf } from "@/lib/records/panel-rows";
-import { compareNames, nameNeighbours, sortByName } from "@/lib/order/names";
-import { showsListHref } from "@/lib/record-links";
+import { compareNames, nameNeighbourChoices, sortByName } from "@/lib/order/names";
+import { publicHref, showsListHref } from "@/lib/record-links";
 import type { WorkEditData, WorkFields } from "@/lib/works/edit-types";
 import { passageWords, versionChoiceLabel } from "@/lib/data/wording/passages";
 import { datePartsOf, startKey } from "@/lib/order/date-range";
@@ -64,7 +64,7 @@ export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()
     readPanel(db, id, "work"),
     db.workKind.findMany(byPosition),
     db.creditRole.findMany(byPosition),
-    db.show.count({ where: showsWithWork(id) }),
+    workShowCount(db, id),
     // The work's own credits (whole work or a passage) and the credits of its versions.
     db.credit.findMany({
       where: { OR: [{ workId: id }, { version: { workId: id } }] },
@@ -85,11 +85,6 @@ export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()
   const byDate = (a: OnSource, b: OnSource) =>
     (startKey(datePartsOf(a.source)) ?? Infinity) - (startKey(datePartsOf(b.source)) ?? Infinity) || compareNames(a.source.title, b.source.title) || a.id - b.id;
   const appearances = appearanceRows([...onSources].sort(byDate));
-  const { previous, next } = nameNeighbours(
-    titles.map((row) => ({ id: row.id, name: row.title })),
-    id,
-  );
-  const choiceOf = (row: { id: number; name: string } | null) => (row ? { id: row.id, label: row.name } : null);
   return {
     ...panel.data,
     id: work.id,
@@ -108,11 +103,15 @@ export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()
     partOf: sortByName(work.partOfSuites.map((p) => ({ id: p.suiteWork.id, label: p.suiteWork.title })), (c) => c.label),
     playedAtShows: played,
     playedAtHref: showsListHref({ work: id }),
+    publicHref: panelFieldsOf(work.entity).publicMark ? publicHref("Work", work.slug) : null,
     versions: sortByName(work.versions.map((v) => ({ id: v.id, label: v.name })), (c) => c.label),
     creditVersions: sortByName(work.versions.map((v) => ({ id: v.id, label: versionChoiceLabel(v) })), (c) => c.label),
     creditPassages: passages.map((p) => ({ id: p.id, label: passageWords({ id: p.id, label: p.label, role: p.role, shownWording: null }) })),
     workKinds: choices(kinds),
     creditRoles: choices(roles),
-    neighbours: { previous: choiceOf(previous), next: choiceOf(next) },
+    neighbours: nameNeighbourChoices(
+      titles.map((row) => ({ id: row.id, name: row.title })),
+      id,
+    ),
   };
 }

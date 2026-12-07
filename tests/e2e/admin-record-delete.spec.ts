@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "../support/e2e";
 import { query, seedUser, uniqueEmail } from "../support/auth-fixtures";
-import { countRecord, signInAdminAtDesktop } from "../support/record-editor-e2e";
+import { chooseFromMenu, countRecord, signInAdminAtDesktop } from "../support/record-editor-e2e";
 import { checkPage, expectCleanHere } from "../support/public-page";
 import { addNote, addSegment, addSet, addShow, entity, freeDate, row, songWorkKind, testSetType } from "../support/show-builder";
 
@@ -84,7 +84,9 @@ const count = countRecord;
 /** Open the record's editor and its delete review. */
 async function openDelete(page: Page, path: string, id: number, noun: string) {
   await page.goto(`/admin/${path}/${id}`);
-  await page.getByRole("button", { name: `Delete this ${noun}…` }).click();
+  // A work and a person open it from the record frame's ⋯ menu (HSA-437); the others have a trash button.
+  if (path === "works" || path === "people") await chooseFromMenu(page, noun, `Delete this ${noun}…`);
+  else await page.getByRole("button", { name: `Delete this ${noun}…` }).click();
   return page.getByRole("dialog", { name: `Delete this ${noun}` });
 }
 

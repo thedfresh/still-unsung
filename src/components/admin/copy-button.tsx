@@ -25,6 +25,15 @@ export function useCopy(): { said: string; copy: (value: string) => void } {
   return { said, copy };
 }
 
+/** The live line after a ⋯ menu's copy: "Copied", or what to do when the browser refuses. Nothing while `said` is empty. */
+export function CopiedStatus({ said }: { said: string }) {
+  return said ? (
+    <span role="status" className="text-small">
+      {said}
+    </span>
+  ) : null;
+}
+
 /**
  * A button that copies one value to the clipboard, and says in words that it did. The status line
  * is a live region, so a screen reader hears "Copied" too. When the browser refuses, it says so.

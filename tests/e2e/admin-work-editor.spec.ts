@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
+import { saveFrameDraft } from "../support/record-editor-e2e";
 import { seedShowForReview } from "../support/show-review-seed";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -21,7 +22,7 @@ test.describe("work editor", () => {
 
     const pageText = page.getByRole("textbox", { name: /^Page text/ });
     await pageText.fill("A note for readers.");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await saveFrameDraft(page);
     await expect(page.getByRole("link", { name: /Undo/ }).first()).toBeVisible();
     await expect(pageText).toHaveValue("A note for readers.");
   });
@@ -37,7 +38,7 @@ test.describe("work editor", () => {
     await page.getByRole("combobox", { name: "Search person of credit 1 by name" }).fill(name);
     await page.getByRole("option", { name: `+ new person: ${name}` }).click();
     await expect(page.getByText(`${name} (new person)`)).toBeVisible();
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await saveFrameDraft(page);
     // The review lists the new person and the credit as two parts of one change.
     await page.getByRole("button", { name: "Save 2 changes" }).click();
     // After the save the credit links to the stored person.
@@ -59,22 +60,24 @@ test.describe("work editor", () => {
     await page.getByRole("combobox", { name: "Search source of appearance 1 by name" }).fill(title);
     await page.getByRole("option", { name: new RegExp(`^${title}`) }).click();
     await page.getByRole("textbox", { name: "Where in the source, appearance 1" }).fill("Track 4");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await saveFrameDraft(page);
     // The link is not a change of the work's own row, so the work's Changes list does not show it: read the table.
     await expect.poll(async () => (await query(`SELECT 1 FROM source_works WHERE "workId" = $1 AND "sourceId" = $2 AND place = 'Track 4'`, [work.id, entity.id])).length).toBe(1);
-    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+    await expect(page.getByRole("region", { name: "Unsaved changes" }).getByText("No unsaved changes")).toBeVisible();
 
     await page.getByRole("button", { name: "Remove appearance 1" }).click();
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await saveFrameDraft(page);
     await expect(page.getByText("Not on any source.")).toBeVisible();
     await expect.poll(async () => (await query(`SELECT 1 FROM source_works WHERE "workId" = $1`, [work.id])).length).toBe(0);
   });
 
-  test("says when nothing changed", async ({ page }) => {
+  test("has nothing to save when nothing changed", async ({ page }) => {
     const seeded = await seedShowForReview();
     const [work] = await query<{ id: number }>(`SELECT id FROM works WHERE title = $1`, [seeded.workTitle]);
     await page.goto(`/admin/works/${work.id}`);
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "Nothing changed." })).toBeVisible();
+    // The save bar says so and offers nothing to save: its button waits for a change.
+    const bar = page.getByRole("region", { name: "Unsaved changes" });
+    await expect(bar.getByText("No unsaved changes")).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Review and save" })).toBeDisabled();
   });
 });

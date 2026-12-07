@@ -93,6 +93,8 @@ export interface WorkEditData extends PanelData {
   /** How many shows played the work, and the address of the list of those shows. */
   playedAtShows: number;
   playedAtHref: string;
+  /** The public page, or null when readers do not see the record. */
+  publicHref: string | null;
   versions: Choice[];
   /** The versions a credit may cover, each named with tune or words. */
   creditVersions: Choice[];

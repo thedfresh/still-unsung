@@ -61,7 +61,7 @@ test("the form is locked while the review is open, and Back to editing unlocks i
   await page.goto(`/admin/people/${id}`);
   // A new name changes the person's address, so even one edit opens the review step.
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Renamed Lock Person");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save 1 change" }).click();
   await expect(page.getByRole("heading", { name: "Review the changes" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Name", exact: true })).toBeDisabled();
   await expect(page.getByRole("textbox", { name: "First name" })).toBeDisabled();

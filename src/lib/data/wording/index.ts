@@ -17,3 +17,4 @@ export * from "./evidence";
 export * from "./promote";
 export * from "./joined";
 export * from "./rendition-variant";
+export * from "./record-frame";

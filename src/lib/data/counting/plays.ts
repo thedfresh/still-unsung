@@ -291,3 +291,11 @@ export async function allWorkSummaries(db: PrismaClient, rule: ShowRule = "count
   }
   return out;
 }
+
+/**
+ * How many shows have a segment of the work, public or not (the `every` rule): the admin record
+ * header's "Played at N shows" (HSA-437). A show counts once, however many segments.
+ */
+export async function workShowCount(db: PrismaClient, workId: number): Promise<number> {
+  return db.show.count({ where: { sets: { some: { segments: { some: { workId } } } } } });
+}

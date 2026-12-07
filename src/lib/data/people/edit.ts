@@ -1,7 +1,10 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { instrumentChoices } from "@/lib/data/records/instruments";
+import { personShowCount } from "@/lib/data/counting";
 import { readPanel } from "@/lib/data/records/panel";
+import { nameNeighbourChoices } from "@/lib/order/names";
+import { publicHref } from "@/lib/record-links";
 import { getPrisma } from "@/lib/db";
 import { publicDate } from "@/lib/data/wording/dates";
 import { isHunterKey } from "@/lib/people/hunter";
@@ -44,7 +47,13 @@ function appearanceLines(person: Person): string[] {
 export async function getPersonEditData(id: number, db: PrismaClient = getPrisma()): Promise<PersonEditData | null> {
   const person = await readPerson(db, id);
   if (!person) return null;
-  const [panel, instruments] = await Promise.all([readPanel(db, id, "person"), instrumentChoices(db)]);
+  const [panel, instruments, shows, names] = await Promise.all([
+    readPanel(db, id, "person"),
+    instrumentChoices(db),
+    personShowCount(db, id),
+    // Every person's name, for the previous and next person in the people list's order.
+    db.person.findMany({ select: { id: true, name: true } }),
+  ]);
   return {
     ...panel.data,
     id: person.id,
@@ -65,6 +74,9 @@ export async function getPersonEditData(id: number, db: PrismaClient = getPrisma
       instruments: person.defaultInstruments.map((row) => ({ instrumentId: row.instrumentId, id: row.id })),
     },
     instrumentChoices: instruments,
+    shows,
+    publicHref: panelFieldsOf(person.entity).publicMark ? publicHref("Person", person.slug) : null,
+    neighbours: nameNeighbourChoices(names, id),
     bands: person.lineup.map((entry) => ({ bandId: entry.band?.id as number, line: `${entry.band?.name}, ${publicDate(entry).text}` })),
     appearances: appearanceLines(person),
     creditedIn: person.sourceCreators.map((c) => `${c.source.title ?? c.source.key} (${c.creatorType.toLowerCase().replaceAll("_", " ")}, as "${c.name}")`),

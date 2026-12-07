@@ -22,7 +22,8 @@ for (const size of [
 
     await page.goto(`/admin/people/${entity.id}`);
     await page.getByRole("textbox", { name: "Name", exact: true }).fill("Modal Renamed Person");
-    const opener = page.getByRole("button", { name: "Save", exact: true });
+    // One edit: the save bar's "Save 1 change". A new name changes the address, so the server asks for the review.
+    const opener = page.getByRole("button", { name: "Save 1 change" });
     await opener.click();
 
     const modal = page.getByRole("dialog", { name: "Review the changes" });
@@ -83,7 +84,7 @@ for (const phase of ["Making the preview…", "the save"]) {
     await page.getByRole("button", { name: "Add a note" }).click();
     await page.getByRole("textbox", { name: "Text of note 1" }).fill("An invented note.");
     if (phase !== "the save") hold();
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
     const modal = page.getByRole("dialog", { name: "Review the changes" });
     await expect(modal).toBeVisible();
 

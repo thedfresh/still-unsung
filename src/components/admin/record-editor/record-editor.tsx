@@ -6,6 +6,7 @@ import type { BuiltEdits } from "@/lib/records/edit-values";
 import type { DraftKind } from "@/lib/validation/drafts";
 import type { Update } from "./controls";
 import { EditorForm } from "./editor-form";
+import type { RecordHead } from "./record-frame";
 import { useRecordDraft } from "./use-record-draft";
 
 /** What the page gives a record editor: the stored record, the recent evidence and the kept draft. */
@@ -32,12 +33,14 @@ interface Props<T extends Stored> extends RecordEditorProps<T> {
   children: (props: SectionProps<T["draft"], T>) => ReactNode;
   /** What goes above the sections, given whether the draft has unsaved changes (HSA-404). */
   top?: (unsaved: boolean) => ReactNode;
+  /** The record frame's header and jump bar (HSA-437). Without it, the editor keeps its plain form with a Save button. */
+  head?: RecordHead;
 }
 
-function Form<T extends Stored>({ kind, data, recent, kept, build, top, children }: Props<T>) {
+function Form<T extends Stored>({ kind, data, recent, kept, build, top, head, children }: Props<T>) {
   const record = useRecordDraft<T["draft"]>(kind, data, kept);
   return (
-    <EditorForm draft={record} build={() => build(record.rev, record.base, record.work)} recent={recent} top={top?.(record.unsaved)}>
+    <EditorForm draft={record} build={() => build(record.rev, record.base, record.work)} recent={recent} top={top?.(record.unsaved)} head={head}>
       {children({ draft: record.work, update: record.setWork, data })}
     </EditorForm>
   );
