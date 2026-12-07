@@ -67,6 +67,19 @@ for (const size of SIZES) {
       await expectCleanPage(page);
     });
 
+    test("keeps the rail and the header in place while the user moves between pages", async ({ page }) => {
+      await page.goto("/admin/shows");
+      const rail = page.getByRole("navigation", { name: "Admin", exact: true });
+      await rail.evaluate((el) => el.setAttribute("data-same-node", "yes"));
+      await rail.getByRole("link", { name: /^Catalogue/ }).click();
+      await expect(page).toHaveURL(/\/admin\/catalogue$/);
+      await expect(page.getByRole("navigation", { name: "Admin", exact: true })).toHaveAttribute("data-same-node", "yes");
+      await page.getByRole("navigation", { name: "Admin", exact: true }).getByRole("link", { name: /^Settings/ }).click();
+      await expect(page).toHaveURL(/\/admin\/settings$/);
+      await expect(page.getByRole("navigation", { name: "Admin", exact: true })).toHaveAttribute("data-same-node", "yes");
+      await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeVisible();
+    });
+
     test("reaches the sources and the open previews from the catalogue page", async ({ page }) => {
       await page.goto("/admin/works");
       await page.getByRole("navigation", { name: "Admin", exact: true }).getByRole("link", { name: /^Catalogue/ }).click();

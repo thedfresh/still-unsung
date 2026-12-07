@@ -31,8 +31,10 @@ for (const size of [
     // The page behind is inert: a click on its link does nothing, and no field takes focus.
     await expect(page.getByRole("textbox", { name: "Name", exact: true })).toBeDisabled();
     expect(await page.evaluate(() => document.querySelector("dialog")?.matches(":modal"))).toBe(true);
-    await expect(page.getByRole("link", { name: "People" }).first()).not.toBeFocused();
-    await page.getByRole("link", { name: "People" }).first().click({ force: true });
+    // The rail's "Shows" link is behind the modal.
+    const behind = page.getByRole("navigation", { name: "Admin", exact: true }).getByRole("link", { name: "Shows" });
+    await expect(behind).not.toBeFocused();
+    await behind.click({ force: true });
     await expect(page).toHaveURL(new RegExp(`/admin/people/${entity.id}$`));
     await expect(modal).toBeVisible();
     expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
