@@ -35,6 +35,15 @@ export const ATTACHMENT_PHRASES: KindPhrases = [
   [["NoteAttachment"], "note", "notes"],
 ];
 
+/** The links of a work, a person or a source to other records: a delete takes them, a merge moves them (HSA-403). */
+export const LINK_PHRASES: KindPhrases = [
+  [["WorkSinger"], "usual singer", "usual singers"],
+  [["Credit"], "credit", "credits"],
+  [["SuitePart"], "suite link", "suite links"],
+  [["SourceWork"], "link between a source and a work", "links between sources and works"],
+  [["SourceCreator"], "creator", "creators"],
+];
+
 /** What goes with a deleted record, in the order of the review. Each model of a part has one phrase. */
 const GOES: KindPhrases = [
   [["PlaceName"], "name", "names"],
@@ -44,11 +53,7 @@ const GOES: KindPhrases = [
   [["Variant"], "variant", "variants"],
   [["VariantPassage"], "line of a variant", "lines of variants"],
   [["VersionBasis"], "link between versions", "links between versions"],
-  [["WorkSinger"], "usual singer", "usual singers"],
-  [["Credit"], "credit", "credits"],
-  [["SuitePart"], "suite link", "suite links"],
-  [["SourceWork"], "link between a source and a work", "links between sources and works"],
-  [["SourceCreator"], "creator", "creators"],
+  ...LINK_PHRASES,
   [["Period"], "period", "periods"],
   [["LineupEntry"], "member entry", "member entries"],
   [["PersonInstrument", "LineupInstrument"], "instrument", "instruments"],

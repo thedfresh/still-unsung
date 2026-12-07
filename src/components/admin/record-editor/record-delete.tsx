@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { deleteRecordAction, recordDeletePlanAction } from "@/app/admin/[kind]/delete-record-action";
 import { EvidencePicker } from "@/components/admin/evidence-picker";
-import { SaveProblems } from "@/components/admin/save-problems";
-import { Button, Message, TextLink } from "@/components/admin/ui/components";
+import { ReviewButtons } from "@/components/admin/review-buttons";
+import { Message, TextLink } from "@/components/admin/ui/components";
 import { IconAction, TrashIcon } from "@/components/admin/ui/icon-action";
 import { Modal } from "@/components/admin/ui/modal";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
@@ -139,16 +139,12 @@ export function RecordDelete({ type, id, noun, listPath, recent }: { type: strin
               </>
             )
           ) : null}
-          <SaveProblems messages={[...(problem ? [problem] : []), ...form.messages]} conflicts={form.conflicts} />
-          <p className="flex flex-wrap gap-2">
+          <ReviewButtons problem={problem} form={form} saving={saving} closeWords={keepRecordWords(noun)} onClose={() => setOpen(false)}>
             <button type="button" disabled={blocked || saving} aria-busy={saving || undefined} aria-label={words} aria-describedby={plan?.refusal ? reasonId : undefined} title={words} className={`${BUTTON_CLASS.danger} inline-flex items-center gap-2`} onClick={remove}>
               <TrashIcon />
               {saving ? DELETING_WORDS : words}
             </button>
-            <Button type="button" variant="quiet" disabled={saving} onClick={() => setOpen(false)} data-autofocus>
-              {keepRecordWords(noun)}
-            </Button>
-          </p>
+          </ReviewButtons>
         </Modal>
       ) : null}
     </>

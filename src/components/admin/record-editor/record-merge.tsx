@@ -1,0 +1,138 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useId, useState } from "react";
+import { mergeRecordAction, recordMergePlanAction } from "@/app/admin/[kind]/merge-record-action";
+import { EvidencePicker } from "@/components/admin/evidence-picker";
+import { RecordPicker } from "@/components/admin/record-picker";
+import { ReviewButtons } from "@/components/admin/review-buttons";
+import { Button, Message } from "@/components/admin/ui/components";
+import { Modal } from "@/components/admin/ui/modal";
+import { useCheckedDelete } from "@/components/admin/use-checked-delete";
+import type { RecentEvidence } from "@/lib/data/changes/admin-save";
+import type { PickerKind } from "@/lib/data/picker";
+import type { RecordMergePlan } from "@/lib/data/records/merge-record";
+import {
+  ADDRESSES_HEAD,
+  addressWords,
+  KEEP_BOTH_WORDS,
+  keepPickWords,
+  mergeButtonWords,
+  mergeChangedWords,
+  mergeHeadWords,
+  MERGING_WORDS,
+  mergeThisWords,
+  mergeTitleWords,
+  mergeUndoWords,
+  movesWords,
+  namesWords,
+  ownFieldsWords,
+  pickFirstWords,
+  readingMergeWords,
+  twinsWords,
+} from "@/lib/data/wording/record-merge";
+import { OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
+
+/** The address of the kept record's editor after a merge: it says which record went, with an Undo link. */
+export const mergedRecordHref = (editorPath: string, changesetId: number) => `${editorPath}?merged=${changesetId}`;
+
+/** True when two reads of the review say the same. */
+const sameReview = (a: RecordMergePlan, b: RecordMergePlan) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * "Merge into another work…" (and person, band, place, source) in a record editor (HSA-403). It
+ * opens the review in the shared modal: pick the record to keep with the shared record picker,
+ * then read what moves to it, what goes because it already has the same, the names it takes as
+ * other names and the addresses that send readers on, or why the merge cannot go ahead. The merge
+ * is one save with its own evidence; one Undo puts both records back. After the save the kept
+ * record's editor opens, with a line that says which record went.
+ */
+export function RecordMerge({ type, id, noun, listPath, recent }: { type: string; id: number; noun: string; listPath: string; recent: RecentEvidence[] }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [keep, setKeep] = useState<{ id: number; label: string } | null>(null);
+  const [plan, setPlan] = useState<RecordMergePlan | null>(null);
+  const [evidence, setEvidence] = useState<EvidenceChoice>(OWN_KNOWLEDGE);
+  const survivorId = keep?.id ?? 0;
+  const readPlan = () => recordMergePlanAction({ type, id, survivorId });
+  const { saving, problem, setProblem, form, run } = useCheckedDelete({
+    readPlan,
+    same: sameReview,
+    changedWords: mergeChangedWords(noun),
+    action: mergeRecordAction,
+    inputOf: (p: RecordMergePlan, chosen) => ({ type, id, rev: p.rev, survivorId: p.survivorId, evidence: chosen }),
+    onSaved: (changesetId) => router.push(mergedRecordHref(`${listPath}/${survivorId}`, changesetId)),
+  });
+  const reasonId = useId();
+
+  const openReview = () => {
+    setOpen(true);
+    setKeep(null);
+    setPlan(null);
+    setProblem(null);
+    form.clear();
+  };
+
+  const pick = (choice: { id: number; label: string } | null) => {
+    setKeep(choice);
+    setPlan(null);
+    setProblem(null);
+    form.clear();
+    if (!choice) return;
+    void recordMergePlanAction({ type, id, survivorId: choice.id }).then((result) => (result.ok ? setPlan(result.data) : setProblem(result.error.message)));
+  };
+
+  // Read the review again just before the merge: if it changed, show the new review and stop.
+  const merge = () => {
+    if (plan) run(plan, evidence, setPlan);
+  };
+
+  const words = mergeButtonWords(plan?.survivorName ?? null, noun);
+  const blocked = !plan || plan.refusal !== null;
+  return (
+    <>
+      <Button type="button" onClick={openReview}>
+        {mergeThisWords(noun)}
+      </Button>
+      {open ? (
+        <Modal title={mergeTitleWords(noun)} busy={saving} onClose={() => setOpen(false)}>
+          <RecordPicker kind={type.toLowerCase() as PickerKind} label={keepPickWords(noun)} noun={noun} value={keep} onChange={pick} emptyText="None picked yet" />
+          {keep === null ? <p>{pickFirstWords(noun)}</p> : null}
+          {keep !== null && plan === null && problem === null ? <p role="status">{readingMergeWords}</p> : null}
+          {plan ? (
+            plan.refusal ? (
+              <Message tone="error">
+                <p id={reasonId}>{plan.refusal}</p>
+              </Message>
+            ) : (
+              <>
+                <p>{mergeHeadWords(plan.name, plan.survivorName ?? "")}</p>
+                <p>{movesWords(plan.moves)}</p>
+                {plan.twins.length > 0 ? <p>{twinsWords(plan.survivorName ?? "", plan.twins)}</p> : null}
+                {plan.names.length > 0 ? <p>{namesWords(plan.survivorName ?? "", plan.names)}</p> : null}
+                {plan.addresses.length > 0 ? (
+                  <>
+                    <p>{ADDRESSES_HEAD}</p>
+                    <ul className="flex list-disc flex-col gap-1 pl-5">
+                      {plan.addresses.map((address) => (
+                        <li key={address.from}>{addressWords(address.from, address.to)}</li>
+                      ))}
+                    </ul>
+                  </>
+                ) : null}
+                <p>{ownFieldsWords(plan.name, plan.survivorName ?? "")}</p>
+                <EvidencePicker value={evidence} onChange={setEvidence} recent={recent} />
+                <p className="text-small">{mergeUndoWords(noun)}</p>
+              </>
+            )
+          ) : null}
+          <ReviewButtons problem={problem} form={form} saving={saving} closeWords={KEEP_BOTH_WORDS} onClose={() => setOpen(false)}>
+            <Button type="button" variant="primary" disabled={blocked || saving} busy={saving} aria-describedby={plan?.refusal ? reasonId : undefined} onClick={merge}>
+              {saving ? MERGING_WORDS : words}
+            </Button>
+          </ReviewButtons>
+        </Modal>
+      ) : null}
+    </>
+  );
+}

@@ -22,7 +22,8 @@ interface Options<P, I> {
 
 /**
  * The save of a delete that the curator reviewed first (a show, HSA-393; a work, person, band,
- * place or source, HSA-402). It reads the review again just before the delete: if it changed, it
+ * place or source, HSA-402; and the merge of one, HSA-403, which deletes the record that goes). It
+ * reads the review again just before the delete: if it changed, it
  * shows the new review and stops. Otherwise it saves with the chosen evidence.
  */
 export function useCheckedDelete<P, I>({ readPlan, same, changedWords, action, inputOf, onSaved }: Options<P, I>) {
