@@ -13,6 +13,7 @@ const ADMIN_PATH: Record<string, string> = {
   Person: "people",
   Band: "bands",
   Place: "places",
+  Source: "sources",
 };
 
 /**
@@ -25,6 +26,14 @@ export { pathFor as publicHref } from "@/lib/data/addresses/paths";
 export function adminHref(type: string, id: number): string | null {
   const path = ADMIN_PATH[type];
   return path ? `/admin/${path}/${id}` : null;
+}
+
+/** The lyric page of a work: the admin page of its versions, variants and passages (HSA-369). */
+export const lyricsHref = (workId: number): string => `/admin/works/${workId}/lyrics`;
+
+/** The record type of an admin path segment that has a record editor ("works" is Work), or null. */
+export function typeOfAdminPath(path: string): string | null {
+  return Object.keys(ADMIN_PATH).find((type) => ADMIN_PATH[type] === path) ?? null;
 }
 
 /** The filters of the admin shows list that a count of shows can link to. */

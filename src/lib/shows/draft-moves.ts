@@ -1,4 +1,5 @@
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
+import { ATTACHMENT_PHRASES, countsByKind, type KindPhrases } from "@/lib/data/wording/record-delete";
 import { newKey, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
 import { titleText } from "./setlist-row";
 import { liveRows, segmentSpots } from "./draft-ops";
@@ -278,7 +279,7 @@ export interface RemovalSummary {
  * delete, a set's delete and a show's delete (HSA-393) all read this one table. A show's sets,
  * rows, bill rows and recordings come first; a row never holds them, so its words start lower.
  */
-const PHRASES: Array<[EditAttached["type"][], string, string]> = [
+const PHRASES: KindPhrases = [
   [["Set"], "set", "sets"],
   [["Segment"], "row", "rows"],
   [["BillEntry"], "bill row", "bill rows"],
@@ -289,18 +290,13 @@ const PHRASES: Array<[EditAttached["type"][], string, string]> = [
   [["SegmentVariant"], "variant tick", "variant ticks"],
   [["VocalEntry"], "vocal entry", "vocal entries"],
   [["LineupEntry"], "lineup entry", "lineup entries"],
-  [["Citation"], "citation", "citations"],
-  [["Reference"], "mention", "mentions"],
-  [["ExternalId"], "outside ID", "outside IDs"],
-  [["NoteAttachment"], "note", "notes"],
+  ...ATTACHMENT_PHRASES,
   [["LineupInstrument"], "instrument", "instruments"],
 ];
 
 /** Words for what a delete takes, for example "2 rows, 1 rendition", in a fixed order. */
 export function describeAttached(attached: EditAttached[]): string[] {
-  const words = PHRASES.map(([types, one, many]) => [attached.filter((a) => types.includes(a.type)).length, one, many] as const)
-    .filter(([count]) => count > 0)
-    .map(([count, one, many]) => `${count} ${count === 1 ? one : many}`);
+  const words = countsByKind(PHRASES, attached);
   // The instruments belong to the lineup entries: "3 lineup entries with 4 instruments".
   const entries = words.findIndex((w) => /lineup entr(y|ies)$/.test(w));
   const instruments = words.findIndex((w) => /instruments?$/.test(w));

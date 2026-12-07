@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { placeNameUse } from "@/lib/data/places/name-use";
 import { describeTarget } from "@/lib/data/shows/review-map";
-import { TARGET_SELECT } from "@/lib/data/shows/review-queries";
+import { MENTION_TARGET_SELECT } from "@/lib/data/shows/review-queries";
 import { nameInUseWords } from "@/lib/data/wording/places";
 
 /**
@@ -22,7 +22,7 @@ export interface PlaceNameLinks {
 export async function placeNameLinks(db: Db, nameIds: readonly number[]): Promise<Map<number, PlaceNameLinks>> {
   const [ids, mentions] = await Promise.all([
     db.externalId.findMany({ where: { entityId: { in: [...nameIds] } }, orderBy: { id: "asc" }, select: { entityId: true } }),
-    db.reference.findMany({ where: { toId: { in: [...nameIds] } }, orderBy: { id: "asc" }, select: { toId: true, from: { select: TARGET_SELECT } } }),
+    db.reference.findMany({ where: { toId: { in: [...nameIds] } }, orderBy: { id: "asc" }, select: { toId: true, from: { select: MENTION_TARGET_SELECT } } }),
   ]);
   return new Map(
     nameIds.map((nameId) => [

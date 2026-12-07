@@ -5,6 +5,7 @@ import { BandEditor } from "@/components/admin/band-editor/band-editor";
 import { PersonEditor } from "@/components/admin/person-editor/person-editor";
 import { PlaceEditor } from "@/components/admin/place-editor/place-editor";
 import { SourceEditor } from "@/components/admin/source-editor/source-editor";
+import { RecordDelete } from "@/components/admin/record-editor/record-delete";
 import { ButtonLink } from "@/components/admin/ui/components";
 import { WorkEditor } from "@/components/admin/work-editor/work-editor";
 import { recentEvidence } from "@/lib/data/changes/admin-save";
@@ -14,7 +15,9 @@ import { getPlaceEditData } from "@/lib/data/places/edit";
 import { getSourceEditData } from "@/lib/data/sources/edit";
 import { getWorkEditData } from "@/lib/data/works/edit";
 import { loadDraft } from "@/lib/data/drafts";
+import { ENTITY_CONFIGS, entityKindOf } from "@/lib/entity-lists";
 import { parseId } from "@/lib/ids";
+import { typeOfAdminPath } from "@/lib/record-links";
 import { recordDraftKey, type DraftKind } from "@/lib/validation/drafts";
 
 export const metadata = { title: "Edit record" };
@@ -57,14 +60,19 @@ async function EditRecord({ params }: { params: PageProps<"/admin/[kind]/[id]">[
   const draftKind = Object.hasOwn(DRAFT_KIND_OF, kind) ? DRAFT_KIND_OF[kind] : null;
   if (!draftKind || id === null) notFound();
   const kept = await loadDraft(user, { kind: draftKind, key: recordDraftKey(id) });
-  const found = await editorOf(kind, id, await recentEvidence(user.id), kept);
-  if (!found) notFound();
+  const recent = await recentEvidence(user.id);
+  const found = await editorOf(kind, id, recent, kept);
+  const type = typeOfAdminPath(kind);
+  const entityKind = entityKindOf(kind);
+  if (!found || !type || !entityKind) notFound();
   return (
     <AdminShell title={`Edit ${found.title}`}>
-      <p className="flex flex-wrap gap-2">
+      <p className="flex flex-wrap items-center gap-2">
         <ButtonLink href={`/admin/${kind}`}>Back to the list</ButtonLink>
         {/* A work's versions, passages and variants are on its lyric page (HSA-369). */}
         {kind === "works" ? <ButtonLink href={`/admin/works/${id}/lyrics`}>Lyrics ↗</ButtonLink> : null}
+        {/* The record with everything that hangs from it, in one change (HSA-402). */}
+        <RecordDelete type={type} id={id} noun={ENTITY_CONFIGS[entityKind].singular} listPath={`/admin/${kind}`} recent={recent} />
       </p>
       <p>One save is one change on the Changes page, with its evidence. You can undo it there.</p>
       {found.editor}

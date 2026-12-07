@@ -1,6 +1,7 @@
 import { describeRecord, segmentLabel, setLabel } from "@/lib/changes/labels";
 import { typeOfKind } from "@/lib/data/changes/describe";
-import { adminHref } from "@/lib/record-links";
+import { adminHref, lyricsHref } from "@/lib/record-links";
+import { pathFor } from "@/lib/data/addresses/paths";
 import { adminShowName } from "@/lib/data/labels";
 import {
   capitalize,
@@ -47,8 +48,47 @@ function ownerWords(owner: { show?: OwnerSet["show"] | null; set?: OwnerSet | nu
   return { words: parts.filter(Boolean).join(", "), showId };
 }
 
+/**
+ * A row with no name of its own, named through its owner with a link to it (HSA-402): a credit, a
+ * usual singer, a suite link or a source link by its work; a basis, a place in the words or a line of
+ * a variant by its version or variant, on the lyric page; a row of a segment by that row in its show;
+ * a bill entry by its show. Null for any other kind.
+ */
+function ownedTarget(to: NamedRecord, dateIn: (showId: number, show: DateRow) => string | null): { name: string; href: string | null } | null {
+  const kind = capitalize(enumWords(to.kind).toLowerCase());
+  const ofWork = (title: string, id: number | null) => ({ name: `${kind} of work "${title}"`, href: id !== null ? adminHref("Work", id) : null });
+  const row = to.portionEntry ?? to.segmentVariant ?? to.rendition ?? to.appearance;
+  if (row) {
+    const { set, work, summary } = row.segment;
+    return { name: `${kind} of ${segmentLabel(work?.title ?? null, dateIn(set.showId, set.show), { summary })}`, href: `/admin/shows/${set.showId}#segment-${row.segmentId}` };
+  }
+  if (to.credit) {
+    const c = to.credit;
+    if (c.work) return ofWork(c.work.title, c.workId);
+    const inner = c.version ? { what: "version", name: c.version.name, workId: c.version.workId } : c.passage ? { what: "passage", name: c.passage.label, workId: c.passage.workId } : null;
+    return inner ? { name: `${kind} of ${inner.what} "${inner.name}"`, href: lyricsHref(inner.workId) } : null;
+  }
+  if (to.workSinger) return ofWork(to.workSinger.work.title, to.workSinger.workId);
+  if (to.suitePart) return ofWork(to.suitePart.suiteWork.title, to.suitePart.suiteWorkId);
+  if (to.sourceWork) return { name: `${kind} of source "${to.sourceWork.source.title}" to work "${to.sourceWork.work.title}"`, href: adminHref("Work", to.sourceWork.workId) };
+  const version = to.versionBasis?.version ?? to.versionPassage?.version;
+  if (version) return { name: `${kind} of version "${version.name}"`, href: lyricsHref(version.workId) };
+  if (to.variantPassage) return { name: `${kind} of variant "${to.variantPassage.variant.name}"`, href: lyricsHref(to.variantPassage.variant.version.workId) };
+  if (to.billEntry) return { name: `${kind} of ${adminShowName(to.billEntry.show)}`, href: `/admin/shows/${to.billEntry.showId}` };
+  return null;
+}
+
+/** A record as `TARGET_SELECT` reads it. `MENTION_TARGET_SELECT` adds the record a mention is on, which may be a mention too. */
+export type NamedRecord = ReferenceRow["to"] & { reference?: { from: NamedRecord } | null };
+
 /** The target of a reference by name, with the admin page when it has one. */
-export function describeTarget(to: ReferenceRow["to"], pageShowId?: number): { name: string; href: string | null } {
+export function describeTarget(to: NamedRecord, pageShowId?: number): { name: string; href: string | null } {
+  // A mention has no name of its own: it reads through the record it is on, with that record's link (HSA-402).
+  // A mention can be on a mention, so this recurses as far as the select read.
+  if (to.reference) {
+    const on = describeTarget(to.reference.from, pageShowId);
+    return { name: `mention on ${on.name}`, href: on.href };
+  }
   if (to.show) return { name: adminShowName(to.show),href: `/admin/shows/${to.id}` };
   // A set or segment of the page's own show leaves the show's date out: the page header says it.
   const dateIn = (showId: number, show: DateRow) => (showId === pageShowId ? null : shortDate(show));
@@ -61,8 +101,8 @@ export function describeTarget(to: ReferenceRow["to"], pageShowId?: number): { n
     const name = segmentLabel(work?.title ?? null, dateIn(set.showId, set.show), { summary });
     return { name, href: `/admin/shows/${set.showId}#segment-${to.id}` };
   }
-  // A work, person, band or place links to its admin page (HSA-186); the ID of the shared record is its own.
-  const linked = to.work ? "Work" : to.person ? "Person" : to.band ? "Band" : to.place ? "Place" : null;
+  // A work, person, band, place or source links to its admin page (HSA-186, HSA-402); the ID of the shared record is its own.
+  const linked = to.work ? "Work" : to.person ? "Person" : to.band ? "Band" : to.place ? "Place" : to.source ? "Source" : null;
   const named =
     to.work?.title ??
     to.person?.name ??
@@ -79,7 +119,13 @@ export function describeTarget(to: ReferenceRow["to"], pageShowId?: number): { n
     to.period?.name ??
     to.variant?.name ??
     to.passage?.label;
-  if (named) return { name: `${enumWords(to.kind)} "${named}"`, href: linked ? adminHref(linked, to.id) : null };
+  // A version, variant or passage has no page of its own: it links to the lyric page of its work (HSA-402).
+  const lyricsWork = to.version?.workId ?? to.passage?.workId ?? to.variant?.version.workId ?? null;
+  if (named) {
+    // A name with no page of its own links to its owner: its place, its band, its show (HSA-402). A subject has no admin page.
+    const owner = to.placeName ? adminHref("Place", to.placeName.placeId) : to.period?.bandId != null ? adminHref("Band", to.period.bandId) : to.recording ? `/admin/shows/${to.recording.showId}` : to.guidePage ? pathFor("GuidePage", to.guidePage.slug) : null;
+    return { name: `${enumWords(to.kind)} "${named}"`, href: linked ? adminHref(linked, to.id) : lyricsWork !== null ? lyricsHref(lyricsWork) : owner };
+  }
   // A lineup or vocal entry reads through its owner: person, then row, set, show date and band (HSA-393).
   const entry = to.lineupEntry ?? to.vocalEntry;
   if (entry) {
@@ -87,8 +133,12 @@ export function describeTarget(to: ReferenceRow["to"], pageShowId?: number): { n
     const who = entry.person?.name;
     const label = to.lineupEntry ? "Lineup entry" : "Vocal entry";
     const showId = to.lineupEntry?.showId ?? owner.showId;
-    return { name: `${label}${who ? ` "${who}"` : ""}${owner.words ? ` of ${owner.words}` : ""}`, href: showId === null ? null : `/admin/shows/${showId}` };
+    // A member entry of a band has no show: it links to the band.
+    const bandId = to.lineupEntry?.bandId ?? null;
+    return { name: `${label}${who ? ` "${who}"` : ""}${owner.words ? ` of ${owner.words}` : ""}`, href: showId !== null ? `/admin/shows/${showId}` : bandId !== null ? adminHref("Band", bandId) : null };
   }
+  const owned = ownedTarget(to, dateIn);
+  if (owned) return owned;
   // A kind with no name field reads by the shared label helper: its type and ID.
   return { name: describeRecord(typeOfKind(to.kind) ?? enumWords(to.kind), { id: to.id }), href: null };
 }

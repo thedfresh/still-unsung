@@ -74,8 +74,12 @@ export function loadSegments(db: PrismaClient, setIds: number[]) {
 const OWNER_SHOW = { select: { ...DATE_SELECT, band: NAME } } as const;
 const OWNER_SET = { select: { position: true, showId: true, show: OWNER_SHOW } } as const;
 
+/** A row of a segment with no name of its own: its segment, which reads with its set's show. */
+const SEGMENT_ROW = { select: { segmentId: true, segment: { select: { summary: true, work: TITLE, set: { select: { showId: true, show: { select: DATE_SELECT } } } } } } } as const;
+
 /** What `describeTarget` (review-map.ts) reads of any record to name it. */
-export const TARGET_SELECT = {
+/** The fields that name a record by itself; a mention adds the record it is on. */
+export const NAMING_SELECT = {
   id: true,
   kind: true,
   show: { select: { ...DATE_SELECT, placeNameId: true, placeName: NAME, place: { include: LATEST_PLACE_NAME } } },
@@ -87,18 +91,52 @@ export const TARGET_SELECT = {
   person: NAME,
   band: NAME,
   place: { include: FIRST_PLACE_NAME },
-  placeName: NAME,
-  period: NAME,
-  variant: NAME,
-  passage: { select: { label: true } },
+  placeName: { select: { name: true, placeId: true } },
+  period: { select: { name: true, bandId: true } },
+  // A version, variant or passage links to its work's lyric page: it reads the work's ID.
+  variant: { select: { name: true, version: { select: { workId: true } } } },
+  passage: { select: { label: true, workId: true } },
   source: TITLE,
   recording: { select: { recordingType: NAME, showId: true, show: { select: DATE_SELECT } } },
   subject: NAME,
-  guidePage: TITLE,
-  version: NAME,
+  guidePage: { select: { title: true, slug: true } },
+  version: { select: { name: true, workId: true } },
   // A lineup or vocal entry has no name of its own: it reads through its owner (HSA-393).
-  lineupEntry: { select: { showId: true, person: NAME, band: NAME, show: OWNER_SHOW, set: OWNER_SET, segment: { select: { summary: true, work: TITLE, set: OWNER_SET } } } },
+  lineupEntry: { select: { showId: true, bandId: true, person: NAME, band: NAME, show: OWNER_SHOW, set: OWNER_SET, segment: { select: { summary: true, work: TITLE, set: OWNER_SET } } } },
   vocalEntry: { select: { person: NAME, segment: { select: { summary: true, work: TITLE, set: OWNER_SET } } } },
+  // A row with no name of its own reads through its owner, with a link to it (HSA-402): its work, its row in a show, its show.
+  credit: { select: { workId: true, work: TITLE, version: { select: { name: true, workId: true } }, passage: { select: { label: true, workId: true } } } },
+  workSinger: { select: { workId: true, work: TITLE } },
+  suitePart: { select: { suiteWorkId: true, suiteWork: TITLE } },
+  sourceWork: { select: { workId: true, work: TITLE, source: TITLE } },
+  versionBasis: { select: { version: { select: { name: true, workId: true } } } },
+  versionPassage: { select: { version: { select: { name: true, workId: true } } } },
+  variantPassage: { select: { variant: { select: { name: true, version: { select: { workId: true } } } } } },
+  portionEntry: SEGMENT_ROW,
+  segmentVariant: SEGMENT_ROW,
+  rendition: SEGMENT_ROW,
+  appearance: SEGMENT_ROW,
+  billEntry: { select: { showId: true, show: { select: { ...DATE_SELECT, placeNameId: true, placeName: NAME, place: { include: LATEST_PLACE_NAME } } } } },
+} as const;
+
+/** What `describeTarget` (review-map.ts) reads of any record to name it. The hot paths use this narrow select; a mention then reads "Reference #id". */
+export const TARGET_SELECT = NAMING_SELECT;
+
+/**
+ * `TARGET_SELECT` plus the record a mention is on, for the places that name a blocker (HSA-402). The
+ * schema allows a mention on a mention ("any record to any record"), so it reads two levels: a
+ * mention on a mention on a record. Deeper chains fall back to "Reference #id". Do not use it on a
+ * hot path: it doubles the joins.
+ */
+export const MENTION_TARGET_SELECT = {
+  ...NAMING_SELECT,
+  reference: {
+    select: {
+      from: {
+        select: { ...NAMING_SELECT, reference: { select: { from: { select: NAMING_SELECT } } } },
+      },
+    },
+  },
 } as const;
 
 export function loadReferences(db: PrismaClient, fromIds: number[]) {

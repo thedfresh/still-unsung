@@ -5,6 +5,7 @@ import { versionInUseRefusal } from "@/lib/data/rules/lyrics-rules";
 import { mergeEdits } from "@/lib/data/compound/merge";
 import { placeNameInUseRefusal } from "@/lib/data/compound/place-name-uses";
 import { showInUseRefusal } from "@/lib/data/compound/show-uses";
+import { deletesFromEditor, recordInUseRefusal } from "@/lib/data/compound/record-uses";
 
 /**
  * A delete in the shape of the MCP tool may ask for more than one record. `withParts: true` deletes
@@ -22,6 +23,8 @@ const asksToExpand = (edit: unknown): edit is Record<string, unknown> => isObjec
 export async function expandEdits(tx: Tx, input: unknown, path: "MCP" | "ADMIN"): Promise<unknown> {
   if (!Array.isArray(input) || !input.some(asksToExpand)) return input;
   const delivered = new Set<string>();
+  // A record the call deletes by itself (a mention an agent deletes before the work) is not deleted a second time by a walk.
+  for (const edit of input) if (isObject(edit) && edit.op === "delete" && edit.withParts === undefined && edit.mergeInto === undefined) delivered.add(`${String(edit.type)}:${String(edit.id)}`);
   const roots = input.filter(asksToExpand).filter((edit) => edit.withParts === true && edit.mergeInto === undefined);
   for (const edit of input.filter(asksToExpand)) {
     if (edit.mergeInto !== undefined && path !== "ADMIN") throw new AppError("invalid_input", "There is no merge through the MCP tools. Ask the user to merge the records in the admin.");
@@ -45,6 +48,16 @@ export async function expandEdits(tx: Tx, input: unknown, path: "MCP" | "ADMIN")
   const gone = walked.map((edit) => ({ type: edit.type as string, id: edit.id as number }));
   for (const edit of roots.filter((root) => root.type === "Show")) {
     const refusal = await showInUseRefusal(tx, edit.id as number, gone);
+    if (refusal) throw new AppError("invalid_input", refusal);
+  }
+  // A work, person, band, place or source is not deleted with its parts while a record outside the
+  // delete points at it or at a part (HSA-402). A record the same call deletes does not block, nor
+  // does a mention made on it. A record the same call updates blocks no more only if the update
+  // moves the pointer off the record.
+  const deleted = input.filter((edit) => isObject(edit) && edit.op === "delete" && typeof edit.type === "string" && Number.isInteger(edit.id)).map((edit) => ({ type: (edit as Record<string, unknown>).type as string, id: (edit as Record<string, unknown>).id as number }));
+  const updates = input.filter((edit) => isObject(edit) && edit.op === "update" && typeof edit.type === "string" && Number.isInteger(edit.id)).map((edit) => ({ type: (edit as Record<string, unknown>).type as string, id: (edit as Record<string, unknown>).id as number, fields: (edit as Record<string, unknown>).fields }));
+  for (const edit of roots.filter((root) => deletesFromEditor(root.type as string))) {
+    const refusal = await recordInUseRefusal(tx, { type: edit.type as string, id: edit.id as number }, gone, { deleted, updates });
     if (refusal) throw new AppError("invalid_input", refusal);
   }
   // A place name is not deleted with its parts while a show uses it, or it holds an outside ID or a mention.

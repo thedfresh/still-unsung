@@ -7,7 +7,8 @@ import { SwitchNamesForm } from "@/components/admin/place-editor/switch-names-fo
 import { placeNameChoices } from "@/lib/data/places/switch-name";
 import { NewShowForm } from "@/components/admin/show-editor/new-show-form";
 import { recentEvidence } from "@/lib/data/changes/admin-save";
-import { ButtonLink, Message, RecordLink, TextLink } from "@/components/admin/ui/components";
+import { DeletedLine } from "@/components/admin/deleted-line";
+import { ButtonLink, RecordLink, TextLink } from "@/components/admin/ui/components";
 import { deletedShowLine } from "@/lib/data/shows/delete-show";
 import { ROW_CLASS } from "@/components/admin/ui/styles";
 import { listShows, type ShowListFilterNames } from "@/lib/data/shows/list";
@@ -54,30 +55,9 @@ function filterValues(filter: ShowsFilter): Record<string, string> {
  * The line after a show's delete (HSA-393): what went, with an Undo link to the change in the
  * changes. After an undo it says the show is back.
  */
-async function DeletedLine({ changesetId }: { changesetId: number }) {
+async function ShowDeletedLine({ changesetId }: { changesetId: number }) {
   const line = await deletedShowLine(changesetId);
-  if (!line) return null;
-  const name = `${line.name.charAt(0).toUpperCase()}${line.name.slice(1)}`;
-  if (line.undone) {
-    return (
-      <Message tone="info">
-        <p>
-          {name} is back: change <TextLink href={`/admin/changes#change-${line.changesetId}`}>{line.changesetId}</TextLink> was undone.
-        </p>
-      </Message>
-    );
-  }
-  return (
-    <Message tone="success">
-      <p>
-        Deleted {line.name}
-        {line.goes.length > 0 ? `, with ${line.goes.join(", ")}` : ""}. It is change <TextLink href={`/admin/changes#change-${line.changesetId}`}>{line.changesetId}</TextLink> in the changes.{" "}
-        <TextLink href={`/admin/changes/${line.changesetId}/undo`} aria-label={`Undo the delete of ${line.name}`}>
-          Undo
-        </TextLink>
-      </p>
-    </Message>
-  );
+  return line ? <DeletedLine {...line} /> : null;
 }
 
 /** Says what the list is filtered by. Each name links to its record. */
@@ -129,7 +109,7 @@ async function Shows({ searchParams }: { searchParams: PageProps<"/admin/shows">
   const pageHref = (page: number) => listHref("/admin/shows", { ...query, page }, "newest", "", { ...extra, ...choiceValues(filter) });
   return (
     <AdminShell title="Shows">
-      {query.deleted !== undefined ? <DeletedLine changesetId={query.deleted} /> : null}
+      {query.deleted !== undefined ? <ShowDeletedLine changesetId={query.deleted} /> : null}
       <NewShowForm recent={recent} />
       <SearchForm
         action="/admin/shows"
