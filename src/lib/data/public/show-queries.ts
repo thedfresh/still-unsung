@@ -115,6 +115,9 @@ const VOCAL_SELECT = {
   passage: { select: { id: true, label: true, role: true, ...ENTITY_FLAG } },
 } as const;
 
+/** Which vocal entries both reads take, and their order: the public ones of a public segment. */
+const PUBLIC_VOCALS = { where: visibleWithin("vocalEntry", "segment"), orderBy: { id: "asc" } } as const;
+
 /** Which segments both reads take, and their order: the public segments of the sets (the segment's flag, its set's and its show's). */
 const publicSegmentsOf = (setIds: number[]) => ({ where: { setId: { in: setIds }, ...visibleWhere("segment") }, orderBy: { id: "asc" } }) as const;
 
@@ -128,7 +131,7 @@ export function loadPublicSegments(db: PrismaClient, setIds: number[]) {
       work: { select: WORK_SELECT },
       tuneFromWork: { select: { title: true, ...ENTITY_FLAG } },
       deliveredBy: NAMED,
-      vocals: { where: visibleWithin("vocalEntry", "segment"), orderBy: { id: "asc" }, select: VOCAL_SELECT },
+      vocals: { ...PUBLIC_VOCALS, select: VOCAL_SELECT },
     },
   });
 }
@@ -152,7 +155,7 @@ export async function loadPublicSegmentsBatched(db: PrismaClient, setIds: number
     workIds.length > 0 ? db.work.findMany({ where: { id: { in: workIds } }, select: WORK_SELECT }) : [],
     singerIds.length > 0 ? db.person.findMany({ where: { id: { in: singerIds } }, select: { id: true, ...NAMED.select } }) : [],
     segments.length > 0
-      ? db.vocalEntry.findMany({ where: { segmentId: { in: segments.map((row) => row.id) }, ...visibleWithin("vocalEntry", "segment") }, orderBy: { id: "asc" }, select: { segmentId: true, ...VOCAL_SELECT } })
+      ? db.vocalEntry.findMany({ where: { segmentId: { in: segments.map((row) => row.id) }, ...PUBLIC_VOCALS.where }, orderBy: PUBLIC_VOCALS.orderBy, select: { segmentId: true, ...VOCAL_SELECT } })
       : [],
   ]);
   const workById = new Map(works.map((work) => [work.id, work]));
