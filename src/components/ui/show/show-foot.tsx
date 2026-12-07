@@ -2,7 +2,6 @@ import Link from "next/link";
 import type { PublicMention, PublicWrittenAbout } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import { certaintyWords } from "@/lib/data/wording";
-import { LICENSE_TEXT, LICENSE_URL, SITE_NAME } from "@/lib/site-config";
 import { SourcesViewLink } from "./sources-view-link";
 import { HEADING, LINK } from "@/components/ui/styles";
 
@@ -66,41 +65,3 @@ export function SourcesLine({ labels, slug }: { labels: string[]; slug?: string 
   );
 }
 
-export interface CiteFacts {
-  /** The canonical, absolute address of the page. */
-  url: string;
-  title: string;
-  updatedAt: Date;
-  accessed: Date;
-}
-
-const day = (date: Date) => date.toISOString().slice(0, 10);
-
-/** "How to cite this page": the permanent address, a one-line citation, the last change and the license. */
-export function CiteBlock({ facts }: { facts: CiteFacts }) {
-  return (
-    <section aria-labelledby="cite" className="rounded-card border border-line bg-surface p-3 text-small text-body">
-      <h2 id="cite" className="mb-1 font-semibold text-ink">
-        How to cite this page
-      </h2>
-      <p className="break-words">
-        Permanent address:{" "}
-        <a href={facts.url} className={LINK}>
-          {facts.url}
-        </a>
-      </p>
-      <p className="break-words">
-        {SITE_NAME}, &ldquo;{facts.title}&rdquo;, {SITE_NAME}, {facts.url}, accessed {day(facts.accessed)}.
-      </p>
-      <p>
-        Last changed: <time dateTime={day(facts.updatedAt)}>{day(facts.updatedAt)}</time>
-      </p>
-      <p>
-        License:{" "}
-        <a href={LICENSE_URL} rel="license" className={LINK}>
-          {LICENSE_TEXT}
-        </a>
-      </p>
-    </section>
-  );
-}

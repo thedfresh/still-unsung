@@ -8,7 +8,7 @@ import type { RecordingSources } from "@/lib/shows/sources";
 import { sourcesLine } from "@/lib/shows/sources-line";
 import { whoPlayed } from "@/lib/shows/who-played";
 import { ReadingView } from "./reading-view";
-import { CiteBlock, SourcesLine, WrittenAbout, type CiteFacts } from "./show-foot";
+import { SourcesLine, WrittenAbout } from "./show-foot";
 import { Lineup, Recordings } from "./show-sections";
 import { ShowNotes } from "./show-view-sections";
 import { SongTitle } from "./song-title";
@@ -159,13 +159,11 @@ function SetTable({ set }: { set: DetailsSet }) {
  */
 export function BelowTable({
   show,
-  cite,
   withSourcesLink,
   lineup = true,
   recordingSources,
 }: {
   show: PublicShow;
-  cite: CiteFacts;
   withSourcesLink: boolean;
   lineup?: boolean;
   recordingSources?: RecordingSources[];
@@ -182,18 +180,17 @@ export function BelowTable({
       <WrittenAbout writtenAbout={show.writtenAbout} mentionedIn={show.mentionedIn} />
       <div className="flex flex-col gap-4">
         {withSourcesLink && <SourcesLine labels={sourcesLine(show.citations)} slug={show.slug} />}
-        <CiteBlock facts={cite} />
       </div>
     </div>
   );
 }
 
 /** The Complete view's body: the segment table at the full width of the page column, then the cards below it. */
-export function CompleteView({ show, sets, cite }: { show: PublicShow; sets: DetailsSet[]; cite: CiteFacts }) {
+export function CompleteView({ show, sets }: { show: PublicShow; sets: DetailsSet[] }) {
   return (
     <div className="flex flex-col gap-8">
       <SegmentTable sets={sets} />
-      <BelowTable show={show} cite={cite} withSourcesLink />
+      <BelowTable show={show} withSourcesLink />
     </div>
   );
 }

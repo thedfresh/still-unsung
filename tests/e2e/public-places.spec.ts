@@ -27,6 +27,12 @@ test.describe("public place pages", () => {
     // A venue page has no venue column: every show is at the venue.
     await page.goto(`/places/${fixture.slugs.hall}`);
     await expect(page.getByRole("table").getByRole("columnheader", { name: "Venue" })).toHaveCount(0);
+    // "(the latest name)" shows only for a place with several names (HSA-416); the cite line is in the footer.
+    await expect(page.getByText("(the latest name)")).toHaveCount(1);
+    await expect(page.getByRole("contentinfo").getByTestId("cite-line")).toContainText(`/places/${fixture.slugs.hall}`);
+    await page.goto(`/places/${fixture.slugs.club}`);
+    await expect(page.getByRole("heading", { level: 1, name: fixture.names.club })).toBeVisible();
+    await expect(page.getByText("(the latest name)")).toHaveCount(0);
   });
 
   test("the place list has no WCAG 2.2 AA violations and no sideways scroll", async ({ page }) => {

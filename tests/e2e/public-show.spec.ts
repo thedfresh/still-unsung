@@ -157,7 +157,9 @@ test.describe("public show page", () => {
     // Signed out: no link to the Sources view (HSA-419). Wait for the viewer answer first, or the check passes before the page could show it.
     await viewer;
     await expect(page.getByRole("link", { name: "Where each fact comes from" })).toHaveCount(0);
-    await expect(cards.getByRole("heading", { name: "How to cite this page" })).toBeVisible();
+    // The cite line is in the shared footer, not in a card (HSA-416).
+    await expect(cards.getByRole("heading", { name: "How to cite this page" })).toHaveCount(0);
+    await expect(page.getByRole("contentinfo").getByTestId("cite-line")).toContainText(`/shows/${fixture.slug}`);
     for (const secret of fixture.secret) expect(await page.content()).not.toContain(secret);
   });
 

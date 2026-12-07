@@ -7,7 +7,7 @@ import type { ShowStatLines } from "@/lib/shows/show-stats";
 import { sourceCredits, sourcesLine } from "@/lib/shows/sources-line";
 import { PerformanceNotesSection } from "./performance-notes";
 import { SetlistView } from "./setlist-view";
-import { CiteBlock, SourcesLine, WrittenAbout, type CiteFacts } from "./show-foot";
+import { SourcesLine, WrittenAbout } from "./show-foot";
 import { SourcesViewLink } from "./sources-view-link";
 import { Lineup, Recordings, ShowPart, StageTalk } from "./show-sections";
 import { ShowNotes, StatsCard } from "./show-view-sections";
@@ -44,12 +44,10 @@ export function CompactView({
   show,
   setlist,
   stats,
-  cite,
 }: {
   show: PublicShow;
   setlist: ShowSetlist;
   stats: ShowStatLines;
-  cite: CiteFacts;
 }) {
   return (
     <div className="grid grid-cols-1 gap-y-10 pb-10 lg:grid-cols-[minmax(0,1fr)_21.25rem] lg:grid-rows-[auto_1fr] lg:gap-x-14">
@@ -67,7 +65,6 @@ export function CompactView({
         <Recordings recordings={show.recordings} card />
         <Lineup lineup={whoPlayed(show.lineup, show.sets)} card />
         <SourcesCard citations={show.citations} slug={show.slug} />
-        <CiteBlock facts={cite} />
       </aside>
       <div className="flex min-w-0 flex-col gap-10 lg:[grid-area:2/1]">
         <ShowNotes notes={show.notes} sets={setlist.sets} />

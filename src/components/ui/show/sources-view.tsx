@@ -5,7 +5,6 @@ import { SHOW_SECTION_TITLES } from "@/lib/data/wording";
 import type { DetailsSet } from "@/lib/shows/details";
 import type { ClaimLine, ShowSourcesView } from "@/lib/shows/sources";
 import { BelowTable, SegmentTable } from "./complete-view";
-import type { CiteFacts } from "./show-foot";
 import { SourceMarks, sourceNoteId } from "./source-marks";
 
 /**
@@ -111,13 +110,13 @@ export function SourceList({ view }: { view: ShowSourcesView }) {
  * claim's source notes and the full source list, then the cards below. No Who played card: the
  * Lineup claim names the people, each with their own footnote. The source list replaces the Sources line.
  */
-export function SourcesView({ show, sets, sources, cite }: { show: PublicShow; sets: DetailsSet[]; sources: ShowSourcesView; cite: CiteFacts }) {
+export function SourcesView({ show, sets, sources }: { show: PublicShow; sets: DetailsSet[]; sources: ShowSourcesView }) {
   return (
     <div className="flex flex-col gap-8">
       <Claims claims={sources.claims} evidence={sources.evidence} />
       <SegmentTable sets={sets} />
       <SourceList view={sources} />
-      <BelowTable show={show} cite={cite} withSourcesLink={false} lineup={false} recordingSources={sources.recordings} />
+      <BelowTable show={show} withSourcesLink={false} lineup={false} recordingSources={sources.recordings} />
     </div>
   );
 }

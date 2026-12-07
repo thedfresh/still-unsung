@@ -100,7 +100,6 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
   const rows = details ? buildDetailsRows(show.sets, details, gaps) : null;
   const origin = siteOriginFromHeaders(requestHeaders);
   const url = `${origin}${showViewHref(show.slug, "compact")}`;
-  const cite = { url, title: `${showTitle(show)}, ${publicDate(show.date).text}`, updatedAt: show.updatedAt, accessed: new Date() };
 
   return (
     <article className={`${bandThemeClass(show.band)} w-full bg-paper`}>
@@ -110,11 +109,11 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
         {show.pageText ? <PublicText source={show.pageText} /> : null}
         <AlsoAt event={event} year={show.date.dateYear} />
         {sources && rows ? (
-          <SourcesView show={show} sets={withSourceMarks(rows, sources.segments)} sources={sources} cite={cite} />
+          <SourcesView show={show} sets={withSourceMarks(rows, sources.segments)} sources={sources} />
         ) : rows ? (
-          <CompleteView show={show} sets={rows} cite={cite} />
+          <CompleteView show={show} sets={rows} />
         ) : (
-          <CompactView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} cite={cite} />
+          <CompactView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} />
         )}
       </div>
     </article>

@@ -4,7 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
 import { EditLink } from "@/components/ui/edit-link";
 import { PublicText } from "@/components/ui/public-text";
-import { CiteBlock, WrittenAbout } from "@/components/ui/show/show-foot";
+import { WrittenAbout } from "@/components/ui/show/show-foot";
 import type { PublicMention, PublicWrittenAbout } from "@/lib/data/public/show-types";
 import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
 import { publicHref } from "@/lib/record-links";
@@ -107,9 +107,6 @@ export async function RecordPage({
       <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
         {columns.start}
         {columns.end}
-      </div>
-      <div className="mt-6 flex flex-col gap-4">
-        <CiteBlock facts={{ url, title: name, updatedAt: record.updatedAt, accessed: new Date() }} />
       </div>
     </article>
   );

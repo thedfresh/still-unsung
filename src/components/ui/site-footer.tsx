@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { CiteLine } from "@/components/ui/cite-line";
 import { NewsletterForm } from "@/components/ui/newsletter-form";
 import { COUNTS_NOTE, FOOTER_NAV, LICENSE_TEXT, LICENSE_URL } from "@/lib/site-config";
 
@@ -38,6 +40,9 @@ export function SiteFooter() {
             </a>
             . {COUNTS_NOTE}
           </p>
+          <Suspense fallback={null}>
+            <CiteLine />
+          </Suspense>
         </div>
         <div className="max-w-md">
           <NewsletterForm idPrefix="footer-newsletter" />
