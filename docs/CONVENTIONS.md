@@ -1304,6 +1304,11 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   (`src/app/sitemap.ts`) lists only plain addresses. The views, their labels and addresses:
   `src/lib/shows/show-views.ts` (one list). The header is `ShowHeader` on `BandHero`: the heading
   is the date in words (`publicDate`), the breadcrumb's last step the ISO `headingDate`, the pills `showFacts`, the bill and event line `showBillLine` (wording).
+  Previous and next show (HSA-441): `getAdjacentPublicShows` walks the show index (the one show
+  order; private and page-less shows skipped; no query of its own, as the same-event list reads
+  the same per-request index) and names the two targets with `neighbourName` (labels module:
+  "1983-12-17, Corte Madera"). `ShowNeighbours` draws them at the top and the foot; a missing end
+  is left out. Checks: `tests/db/public-show-neighbours.test.ts`; `tests/e2e/public-show-neighbours.spec.ts`.
   Older comments that say "Show view" and "Details view" mean Compact and Complete.
   The Show view's setlist rules live in `src/lib/shows/setlist.ts`; the song numbers in the
   setlist module (`src/lib/data/setlist/numbers.ts`), from the counting module's marks. Only a

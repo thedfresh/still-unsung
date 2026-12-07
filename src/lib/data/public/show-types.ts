@@ -356,7 +356,8 @@ export interface PublicShowSources {
   segments: Map<number, PublicSegmentSources>;
 }
 
-/** The link to a neighbour in date order. */
+/** The link to a neighbour in date order: its address and its short name (`neighbourName`). */
 export interface PublicShowLink {
   slug: string;
+  label: string;
 }

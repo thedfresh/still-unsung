@@ -1,4 +1,4 @@
-import { placeLineText, placeText, publicDate, shortDate } from "@/lib/data/wording";
+import { headingDate, placeLineText, placeText, publicDate, shortDate } from "@/lib/data/wording";
 import type { DateParts } from "@/lib/data/wording";
 import type { PublicCertainty } from "@/lib/data/public/show-types";
 import { chosenPlaceName, type ShowPlaceChoice } from "./place-name";
@@ -73,6 +73,17 @@ export function showTitle(show: { band: { name: string } | null; placeLine: read
 export function showDateLine(show: { date: DateParts; placeName: string | null; placeCertainty: PublicCertainty }): string {
   const place = placeText(show.placeName, show.placeCertainty);
   const date = publicDate(show.date).text;
+  return place ? `${date}, ${place}` : date;
+}
+
+/**
+ * A show in a few words, for a link that names its target (the previous and next show): the date
+ * in the short form, then the name the show used for its place: "1983-12-17, Corte Madera". A
+ * partial date shows as far as it is known; a show with no public place is the date alone.
+ */
+export function neighbourName(show: { date: DateParts; placeName: string | null; placeCertainty: PublicCertainty }): string {
+  const place = placeText(show.placeName, show.placeCertainty);
+  const date = headingDate(show.date);
   return place ? `${date}, ${place}` : date;
 }
 

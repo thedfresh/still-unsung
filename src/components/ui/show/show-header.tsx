@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { BandHero } from "@/components/ui/band-hero";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { EditLink } from "@/components/ui/edit-link";
@@ -9,32 +8,8 @@ import type { PublicShow, PublicShowLink } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import { showCrumbs, type ShowView } from "@/lib/shows/show-views";
 import { headingDate, hunterAbsentNote, hunterPartNote, publicDate, showBillLine, showFacts, showTypeNote } from "@/lib/data/wording";
+import { ShowNeighbours } from "./show-neighbours";
 import { ViewSwitch } from "./view-switch";
-
-const NAV_PILL =
-  "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-paper px-3.5 text-small font-medium text-body shadow-card hover:border-band-bar hover:text-ink";
-
-/** Previous and next show in date order, as pills. A missing neighbour is plain text, not a dead link. */
-function Neighbours({ prev, next }: { prev: PublicShowLink | null; next: PublicShowLink | null }) {
-  return (
-    <nav aria-label="Neighbouring shows" className="flex gap-2">
-      {prev ? (
-        <Link href={publicHref("Show", prev.slug) ?? "/"} rel="prev" className={NAV_PILL}>
-          <span aria-hidden="true">‹</span> Previous show
-        </Link>
-      ) : (
-        <span className="inline-flex h-9 items-center px-2 text-small text-body">No earlier show</span>
-      )}
-      {next ? (
-        <Link href={publicHref("Show", next.slug) ?? "/"} rel="next" className={NAV_PILL}>
-          Next show <span aria-hidden="true">›</span>
-        </Link>
-      ) : (
-        <span className="inline-flex h-9 items-center px-2 text-small text-body">No later show</span>
-      )}
-    </nav>
-  );
-}
 
 /**
  * The header of the show page (round 3): the band hero at full width. It holds the band and the
@@ -63,8 +38,8 @@ export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev:
       bandHref={publicHref("Band", show.band?.slug)}
       kind={showTypeNote(show.showType)}
       actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <Neighbours prev={prev} next={next} />
+        <div className="flex w-full min-w-0 items-center gap-2">
+          <ShowNeighbours prev={prev} next={next} where="top" />
           <EditLink type="Show" id={show.id} />
         </div>
       }
