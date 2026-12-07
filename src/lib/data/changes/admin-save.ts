@@ -93,7 +93,7 @@ export async function saveAdminChanges(input: SaveInput, getUser: GetUser = requ
   const made = await adminPreview(input, getUser);
   if (!("token" in made)) return made;
   // A change of an address is never applied unseen: return the preview, and the editor opens the review.
-  const readout = await previewReadout(made.preview.items);
+  const readout = await previewReadout(made.preview.items, made.preview.notes);
   if (changesAddress(readout)) return { status: "preview", token: made.token, changesetId: made.changesetId, readout };
   return finishApply(made.user, await applyChanges(made.user, made.token), input.draft, input.remainder);
 }
@@ -156,7 +156,7 @@ async function finishApply(user: CurrentUser, result: ApplyResult, draft: DraftR
 export async function previewAdminChanges(input: SaveInput, getUser: GetUser = requireAdmin): Promise<ReviewResult> {
   const made = await adminPreview(input, getUser);
   if (!("token" in made)) return made;
-  return { status: "preview", token: made.token, changesetId: made.changesetId, readout: await previewReadout(made.preview.items) };
+  return { status: "preview", token: made.token, changesetId: made.changesetId, readout: await previewReadout(made.preview.items, made.preview.notes) };
 }
 
 /** Apply the preview that the review step showed. */

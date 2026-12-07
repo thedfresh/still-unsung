@@ -87,6 +87,9 @@ export function ReadoutView({ readout, counts = true }: { readout: Readout; coun
   return (
     <div className="mt-3 flex flex-col gap-4">
       {counts ? <p>{readout.counts}</p> : null}
+      {(readout.notes ?? []).map((note, index) => (
+        <p key={index}>{note}</p>
+      ))}
       {readout.unusual.length > 0 && (
         <section>
           <h3 className="font-semibold">Look at these first</h3>

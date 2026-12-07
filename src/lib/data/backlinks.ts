@@ -12,7 +12,7 @@ export type BacklinkSource = { fromNoteId: number } | { fromGuidePageId: number 
 export type BacklinkTarget = { toEntityId: number } | { url: string };
 
 /** The ID of the record a wikilink names, or null when no record matches (it then has no row). */
-async function resolveWikilink(db: BacklinkDb, link: Wikilink): Promise<number | null> {
+export async function resolveWikilink(db: BacklinkDb, link: Wikilink): Promise<number | null> {
   const same = { equals: link.target, mode: "insensitive" as const };
   switch (link.kind) {
     case "show": {
