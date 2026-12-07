@@ -30,7 +30,10 @@ async function Account() {
 /**
  * The frame of every admin page (HSA-434), kept across navigation: the rail on the left, a header
  * line of 40 px, and under it the page. `/admin/sign-in` is outside this group. A page fills the
- * header line through `AdminShell`. The page checks the sign-in too.
+ * header line through `AdminShell`.
+ *
+ * Each page's own `requireAdminPage` is the gate. The layout's check is not: it streams inside
+ * Suspense, so the page may render first. A job layout must not rely on it.
  */
 export default function AdminFrameLayout({ children }: { children: ReactNode }) {
   return (

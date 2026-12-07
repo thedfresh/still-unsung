@@ -12,6 +12,30 @@ import { useKeptDraft } from "./use-kept-draft";
 
 const ref = { kind: "show", key: "1" } as never;
 
+describe("useKeptDraft leaving", () => {
+  beforeEach(() => {
+    saveDraftAction.mockReset();
+    discardDraftAction.mockReset();
+  });
+
+  it("sends the pending edit when the editor closes before the keep delay", () => {
+    saveDraftAction.mockResolvedValue({ ok: true });
+    const { rerender, unmount } = renderHook(({ body }) => useKeptDraft(ref, body, false, null), { initialProps: { body: { a: 1 } } });
+    saveDraftAction.mockClear();
+    rerender({ body: { a: 2 } });
+    expect(saveDraftAction).not.toHaveBeenCalled();
+    unmount();
+    expect(saveDraftAction).toHaveBeenCalledTimes(1);
+    expect(saveDraftAction).toHaveBeenCalledWith({ ref: { kind: "show", key: "1" }, body: { a: 2 } });
+  });
+
+  it("sends nothing on close when the server already holds the state", () => {
+    const { unmount } = renderHook(() => useKeptDraft(ref, { a: 1 }, false, { a: 1 }));
+    unmount();
+    expect(saveDraftAction).not.toHaveBeenCalled();
+  });
+});
+
 describe("useKeptDraft flush", () => {
   beforeEach(() => {
     saveDraftAction.mockReset();
