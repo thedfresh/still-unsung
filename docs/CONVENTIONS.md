@@ -1393,10 +1393,12 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   module: Hunter alone, Hunter with others, others, traditional), `sang` (`singersByWork`, membership
   module: `singersOf` over the counted segments, the rule `sangAt` uses) and `with` (the shows of the show list's band and
   lineup filter, `filterShows`). A typed name finds people and bands through `findWho`. The title
-  sort ignores a leading article. Only the plain list is indexed. `/songs/<slug>` takes `?all=1`
-  and `?sort=gap` (`songPageParamsSchema`). It loads plays and summary from `workPlays` and
-  `workSummary`: the layers line, the debut and last play, "first heard as a fragment" and, with the
-  checkbox (a link), the heard rows, each marked and with no gap (`playSummaryLines`, wording).
+  sort ignores a leading article. Only the plain list is indexed. `/songs/<slug>` takes `?sort=date|band|gap`
+  and `?dir=desc` (`songPageParamsSchema`; a header click sorts, a second click reverses). It loads plays and summary from `workPlays` and
+  `workSummary`: the layers line, the debut and last play, "first heard as a fragment" and every
+  instance in one table: the rows that do not count (fragments, quotes, teases, soundchecks, aborted
+  starts) are muted, say their kind and have no gap (`playSummaryLines`, wording). The page has no
+  "Song" label, no "is a song" sentence and no Kind fact; a working title says so under the title.
   The page does not yet show the shows played while Hunter sat out, nor "used as a tune". `/songs/<slug>` reads through `getPublicWorkPage`
   (`work.ts`, `work-queries.ts`): the other names from `getPublicWork`, credits, usual singer,
   notes, versions and variants by name (no wording is selected), the sources that carry the work,

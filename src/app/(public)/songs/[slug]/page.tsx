@@ -8,7 +8,7 @@ import { CreditsLine, Releases, SongFacts, SuiteParts, Versions } from "@/compon
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicWorkPage } from "@/lib/data/public/work";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
-import { songLead, songSummary } from "@/lib/data/wording";
+import { WORKING_TITLE_NOTE, songLead, songSummary } from "@/lib/data/wording";
 import { workJsonLd } from "@/lib/json-ld";
 import { parseQuery } from "@/lib/lists/query";
 import { songPageParamsSchema } from "@/lib/validation/song-list";
@@ -52,9 +52,9 @@ async function SongPage({ params, searchParams }: Props) {
       kind="Work"
       record={work}
       name={work.title}
-      label={<span className="capitalize">{work.kind}</span>}
       header={
         <>
+          {work.workingTitle && <p className="text-small text-body">{WORKING_TITLE_NOTE}</p>}
           {work.alsoKnownAs.length > 0 && <p className="text-small text-body">Also known as: {work.alsoKnownAs.join("; ")}</p>}
           <CreditsLine work={work} />
         </>

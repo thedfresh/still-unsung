@@ -150,11 +150,9 @@ export interface PublicPerformances {
   firstHeard: PublicFirstHeard | null;
   /** The longest gap between two plays (the counting module's `longestGap`), and the show that ends it. */
   longestGap: { gap: number; show: PublicShowLabel } | null;
-  /** The checkbox is on: the rows hold the heard rows too. */
-  includesHeard: boolean;
-  /** The rows of this page, in the asked order. */
+  /** The rows of this page, in the asked order: every instance, counted or not. */
   rows: PublicPerformance[];
-  /** The rows on every page: the plays, and with the checkbox the heard rows. */
+  /** The rows on every page. */
   rowCount: number;
   page: number;
   pages: number;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCredit } from "@/lib/data/public/work-types";
-import { creditView, gapCellText, performanceNotes, playSummaryLines, songKindFacts } from "@/lib/data/wording";
+import { creditView, gapCellText, performanceNotes, playSummaryLines, songSummary } from "@/lib/data/wording";
 import { usualWorkKindId } from "@/lib/data/wording/songs";
 
 let nextId = 1;
@@ -57,15 +57,14 @@ describe("the performance table's words (P10)", () => {
   });
 });
 
-describe("the Kind fact of a work page", () => {
-  it("is left out for a plain song", () => {
-    expect(songKindFacts("song", false)).toEqual([]);
-    expect(songKindFacts(" Song ", false)).toEqual([]);
-  });
+describe("the song page's summary", () => {
+  const show = (month: number) => ({ id: 1, slug: null, date: { dateYear: 1978, dateMonth: month, dateDay: 1 } }) as never;
 
-  it("is kept for another kind, and for a working title", () => {
-    expect(songKindFacts("poem", false)).toEqual([["Kind", "poem"]]);
-    expect(songKindFacts("song", true)).toEqual([["Kind", "song (a working title)"]]);
+  it("counts the shows and has no sentence about what the work is", () => {
+    const summary = songSummary({ title: "Test Song" }, { total: 2, first: show(1), last: show(4) });
+    expect(summary).toContain("at 2 shows");
+    expect(summary).not.toContain(" is a ");
+    expect(songSummary({ title: "Test Song" }, { total: 0, first: null, last: null })).toBe("The archive records no performance of “Test Song” yet.");
   });
 });
 

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { WRITER_KINDS } from "@/lib/data/labels";
 import { pageParam, searchParam } from "@/lib/lists/query";
-import { PERFORMANCE_SORTS } from "@/lib/works/performance-order";
+import { PERFORMANCE_DIRECTIONS, PERFORMANCE_SORTS } from "@/lib/works/performance-order";
 
 /** How the song list sorts: by title (a leading article ignored), most played, first or last played. */
 export const SONG_SORTS = ["title", "plays", "first", "last"] as const;
@@ -22,11 +22,11 @@ export const songListParamsSchema = z.object({
 
 export type SongListQuery = z.infer<typeof songListParamsSchema>;
 
-/** The query string of a song page: the page of plays, the checkbox (`all=1`) and the sort. */
+/** The query string of a song page: the page of plays, the sort column and its direction. */
 export const songPageParamsSchema = z.object({
   page: pageParam,
-  all: z.literal("1").transform(() => true).catch(false),
   sort: z.enum(PERFORMANCE_SORTS).catch("date"),
+  dir: z.enum(PERFORMANCE_DIRECTIONS).catch("asc"),
 });
 
 export type SongPageQuery = z.infer<typeof songPageParamsSchema>;

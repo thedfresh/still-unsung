@@ -10,10 +10,32 @@ test.describe("public song pages", () => {
     await page.goto(`/songs/${fixture.slugs.main}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await checkPage(page, `/songs/${fixture.slugs.main}`);
-    // The checkbox is a link: the heard rows show, marked, and the page stays accessible.
-    await page.getByRole("link", { name: /Include fragments, quotes, teases and soundchecks/ }).click();
-    await expect(page).toHaveURL(/all=1/);
+    // Every instance is in the list: the fragment and the soundcheck show with their kind word.
     await expect(page.getByRole("cell", { name: "fragment", exact: true })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "soundcheck", exact: true })).toBeVisible();
+    await expect(page.getByRole("checkbox")).toHaveCount(0);
+  });
+
+  test("the Date, Band and Gap headings sort; a second click reverses; a row that does not count has no gap", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "The headings are hidden under 640 px; a line of links stands in for them.");
+    const fixture = await seedPublicSongs();
+    const path = `/songs/${fixture.slugs.main}`;
+    await page.goto(path);
+    const table = page.getByRole("table", { name: "Every time played" });
+    const kinds = () => table.locator("tbody tr").evaluateAll((rows) => rows.map((row) => row.querySelector("td:nth-child(8)")?.textContent ?? ""));
+    // Date order by default: the fragment sits between the two counted plays and has a dash in the Gap cell.
+    const fragment = table.locator("tbody tr").filter({ hasText: "fragment" });
+    await expect(fragment.locator("td").nth(6)).toHaveText("—");
+    await expect(fragment).toHaveAttribute("data-muted", "true");
+    expect((await kinds())[1]).toContain("fragment");
+    await table.getByRole("columnheader", { name: "Date" }).getByRole("link").click();
+    await expect(page).toHaveURL(/dir=desc/);
+    await expect(table.getByRole("columnheader", { name: "Date" })).toHaveAttribute("aria-sort", "descending");
+    expect((await kinds())[0]).toContain("soundcheck");
+    await table.getByRole("columnheader", { name: "Gap" }).getByRole("link").click();
+    await expect(page).toHaveURL(/sort=gap/);
+    // The only counted play with a gap comes first; the rows with a dash follow.
+    await expect(table.locator("tbody tr").first().locator("td").nth(6)).toHaveText(/^\d+$/);
     await checkPage(page, new URL(page.url()).pathname + new URL(page.url()).search);
   });
 
@@ -37,7 +59,7 @@ test.describe("public song pages", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(path);
     const table = page.getByRole("table", { name: "Every time played" });
-    await expect(table.getByRole("row")).toHaveCount(3);
+    await expect(table.getByRole("row")).toHaveCount(5);
     const tableBox = (await table.boundingBox())!;
     const headerBox = (await page.locator("article > header").boundingBox())!;
     // The table spans the whole column of the page, with no side column beside it.
@@ -49,8 +71,8 @@ test.describe("public song pages", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(path);
     const rows = page.getByRole("table", { name: "Every time played" }).locator("tbody tr");
-    await expect(rows).toHaveCount(2);
-    expect(await rows.evaluateAll((all) => all.map((row) => getComputedStyle(row).display))).toEqual(["block", "block"]);
+    await expect(rows).toHaveCount(4);
+    expect(await rows.evaluateAll((all) => all.map((row) => getComputedStyle(row).display))).toEqual(["block", "block", "block", "block"]);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });

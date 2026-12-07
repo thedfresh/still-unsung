@@ -37,7 +37,7 @@ test.describe("SEO", () => {
     const page = await context.newPage();
     const pages = [
       { path: `/shows/${show.slug}`, heading: /November 14, 1980/, text: show.workTitles.alpha },
-      { path: `/songs/${songs.slugs.main}`, heading: songs.titles.main, text: `The archive records it at` },
+      { path: `/songs/${songs.slugs.main}`, heading: songs.titles.main, text: `The archive records “${songs.titles.main}” at` },
       { path: `/shows/${list.year}`, heading: `Shows in ${list.year}`, text: list.names.hall },
     ];
     for (const one of pages) {

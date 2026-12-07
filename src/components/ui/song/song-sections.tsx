@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import type { PublicOuterLink, PublicSourceContent, PublicSuite, PublicVersion, PublicWorkLink, PublicWorkPage } from "@/lib/data/public/work-types";
-import { OPENS_ANOTHER_SITE, certaintyNote, creditView, deliveryWords, lyricsLinkText, publicDate, songKindFacts } from "@/lib/data/wording";
+import { OPENS_ANOTHER_SITE, certaintyNote, creditView, deliveryWords, lyricsLinkText, publicDate } from "@/lib/data/wording";
 import { RecordName } from "@/components/ui/list/record-name";
 import { Facts } from "@/components/ui/record/facts";
 import { HEADING, LINK } from "@/components/ui/styles";
@@ -63,18 +63,18 @@ export function CreditsLine({ work }: { work: PublicWorkPage }) {
   );
 }
 
-/** The facts about the work: kind (unless a plain song), written, written for, default singer and delivery. */
+/** The facts about the work: written, written for, default singer and delivery. With none, the section and its heading are left out. */
 export function SongFacts({ work }: { work: PublicWorkPage }) {
   const written = work.written.dateYear !== null || work.written.dateAsWritten ? publicDate(work.written).text : null;
   const delivery = work.defaultDelivery && work.defaultDelivery !== "SUNG" ? deliveryWords(work.defaultDelivery) : null;
   const facts: [string, string][] = [
-    ...songKindFacts(work.kind, work.workingTitle),
     ...(written ? [["Written", written] as [string, string]] : []),
     ...(work.writtenFor ? [["Written for", `${work.writtenFor.name}${certaintyNote(work.writtenFor.certainty)}`] as [string, string]] : []),
     ...work.singers.map((singer): [string, string] => ["Usual singer", singer.name ?? "not known"]),
     ...(delivery ? [["Usually", delivery] as [string, string]] : []),
   ];
-  return <Facts id="about-song" title="About the song" facts={facts} />
+  if (facts.length === 0) return null;
+  return <Facts id="about-song" title="About the song" facts={facts} />;
 }
 
 function versionFacts(version: PublicVersion): string {

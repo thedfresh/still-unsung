@@ -17,6 +17,11 @@ beforeEach(async () => {
 });
 
 
+/** The rows that count as plays: the list also holds the fragments and soundchecks. */
+function counted(plays: Awaited<ReturnType<typeof getPublicWorkPerformances>>) {
+  return plays.rows.filter((row) => row.kind === "played");
+}
+
 async function mainPage() {
   const work = await getPublicWorkPage(fixture.slugs.main, db);
   expect(work).not.toBeNull();
@@ -27,21 +32,30 @@ describe("every time played (A3.3) and the counting rules (item 80)", () => {
   it("counts once per show; partials count; fragments, soundchecks, private shows and records on air do not", async () => {
     const plays = await getPublicWorkPerformances((await mainPage()).id, {}, db);
     expect(plays.total).toBe(2);
-    expect(plays.rows.map((row) => row.show.slug)).toEqual([fixture.showSlugs[0], fixture.showSlugs[3]]);
+    expect(counted(plays).map((row) => row.show.slug)).toEqual([fixture.showSlugs[0], fixture.showSlugs[3]]);
     expect(plays.first?.slug).toBe(fixture.showSlugs[0]);
     expect(plays.last?.slug).toBe(fixture.showSlugs[3]);
   });
 
-  it("adds the heard rows by date with the checkbox, each marked, with no gap and no effect on the next gap", async () => {
-    const id = (await mainPage()).id;
-    const all = await getPublicWorkPerformances(id, { all: true }, db);
+  it("lists every instance by date: a fragment between two counted plays has no gap, and the next counted play ignores it", async () => {
+    const all = await getPublicWorkPerformances((await mainPage()).id, {}, db);
     expect(all.rows.map((row) => [row.show.slug, row.kind, row.gap])).toEqual([
       [fixture.showSlugs[0], "played", null],
       [fixture.showSlugs[2], "fragment", null],
       [fixture.showSlugs[3], "played", 2],
       [fixture.showSlugs[4], "soundcheck", null],
     ]);
-    expect([all.total, all.heardCount]).toEqual([2, 2]);
+    expect([all.total, all.heardCount, all.rowCount]).toEqual([2, 2, 4]);
+  });
+
+  it("sorts by gap with the rows that have no gap last, and reverses the date order", async () => {
+    const id = (await mainPage()).id;
+    const slugsOf = async (options: Parameters<typeof getPublicWorkPerformances>[1]) => (await getPublicWorkPerformances(id, options, db)).rows.map((row) => row.show.slug);
+    const [first, fragment, second, soundcheck] = [0, 2, 3, 4].map((i) => fixture.showSlugs[i]);
+    // The only gap number is the second play's: the debut, the fragment and the soundcheck have none and follow it in date order.
+    expect(await slugsOf({ sort: "gap" })).toEqual([second, first, fragment, soundcheck]);
+    expect(await slugsOf({ sort: "gap", dir: "desc" })).toEqual([second, first, fragment, soundcheck]);
+    expect(await slugsOf({ dir: "desc" })).toEqual([soundcheck, second, fragment, first]);
   });
 });
 
@@ -56,10 +70,10 @@ describe("the song page's facts and table (P10)", () => {
   it("gives the longest gap and the show that ends it, marks the first and the final play, and names each row's set", async () => {
     const plays = await getPublicWorkPerformances((await mainPage()).id, {}, db);
     expect(plays.longestGap).toMatchObject({ gap: 2, show: { slug: fixture.showSlugs[3] } });
-    expect(plays.rows.map((row) => row.mark)).toEqual(["first", "final"]);
-    expect(plays.rows.map((row) => row.set)).toEqual([`set ${fixture.tag}`, `set ${fixture.tag}`]);
+    expect(counted(plays).map((row) => row.mark)).toEqual(["first", "final"]);
+    expect(counted(plays).map((row) => row.set)).toEqual([`set ${fixture.tag}`, `set ${fixture.tag}`]);
     // No band in the fixture: the band column says none rather than guess.
-    expect(plays.rows.map((row) => row.band)).toEqual([null, null]);
+    expect(counted(plays).map((row) => row.band)).toEqual([null, null]);
   });
 
   it("gives the set's own band when it has one, else the show's band", async () => {
@@ -71,7 +85,7 @@ describe("the song page's facts and table (P10)", () => {
     await query(`UPDATE shows SET "bandId" = $1 WHERE slug = ANY($2)`, [showBand, [fixture.showSlugs[0], fixture.showSlugs[3]]]);
     await query(`UPDATE sets SET "bandId" = $1 WHERE "showId" = (SELECT id FROM shows WHERE slug = $2)`, [setBand, fixture.showSlugs[3]]);
     const plays = await getPublicWorkPerformances((await mainPage()).id, {}, db);
-    expect(plays.rows.map((row) => row.band)).toEqual([
+    expect(counted(plays).map((row) => row.band)).toEqual([
       { name: `Show Band ${fixture.tag}`, slug: `show-band-${fixture.tag}` },
       { name: `Set Band ${fixture.tag}`, slug: `set-band-${fixture.tag}` },
     ]);

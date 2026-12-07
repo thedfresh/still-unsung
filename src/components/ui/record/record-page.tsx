@@ -54,8 +54,8 @@ export async function RecordPage({
   record: FramedRecord;
   /** The record's name: the `<h1>`, the last breadcrumb step and the citation's title. */
   name: string;
-  /** The line above the name: "Band", "Venue". */
-  label: ReactNode;
+  /** The line above the name: "Band", "Venue". A song page has none. */
+  label?: ReactNode;
   /** More lines in the header, under the name. */
   header?: ReactNode;
   summary: string;
@@ -92,7 +92,7 @@ export async function RecordPage({
       <Breadcrumbs steps={steps} current={name} className="mb-3" />
       <header className={`flex flex-col gap-2 pb-5 ${bandRule ? "border-b-4 border-band-bar" : "border-b border-line"}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-label font-semibold uppercase tracking-wider text-band-ink">{label}</p>
+          {label ? <p className="text-label font-semibold uppercase tracking-wider text-band-ink">{label}</p> : <span />}
           <EditLink type={kind} id={record.id} />
         </div>
         <h1 className="break-words font-display text-title font-semibold text-ink sm:text-5xl">{name}</h1>
