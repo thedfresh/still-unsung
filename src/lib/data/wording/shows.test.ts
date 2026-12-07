@@ -27,7 +27,9 @@ describe("the page's notes on a show", () => {
     expect(showTypeNote(" public performance ")).toBeNull();
     expect(showTypeNote("Radio session")).toBe("Radio session");
     expect(hunterPartNote("CONFIRMED")).toBeNull();
-    expect(hunterPartNote("PROBABLE")).toBe("Hunter's part: probable");
+    expect(hunterPartNote("PROBABLE")).toBeNull();
+    expect(hunterPartNote("POSSIBLE")).toBe("Hunter's part: possible");
+    expect(hunterPartNote("UNKNOWN")).toBe("Hunter's part: not known");
     expect(incompleteNote(null)).toBeNull();
     expect(incompleteNote("Inferred from the tape")).toBe("Setlist incomplete: inferred from the tape");
   });
@@ -55,7 +57,8 @@ describe("publicDate", () => {
   });
 
   it("gives no ISO value for a date that is not confirmed, and says so in words", () => {
-    expect(publicDate(date({ dateCertainty: "PROBABLE" }))).toEqual({ text: "November 14, 1980 (probable)", iso: null });
+    expect(publicDate(date({ dateCertainty: "POSSIBLE" }))).toEqual({ text: "November 14, 1980 (possible)", iso: null });
+    expect(publicDate(date({ dateCertainty: "PROBABLE" }))).toEqual({ text: "November 14, 1980", iso: null });
   });
 });
 
@@ -79,9 +82,10 @@ describe("the facts under a show's heading", () => {
     const bill = [
       { id: 1, role: "opener", name: "Invented Act", certainty: "CONFIRMED" as const },
       { id: 2, role: "co-bill", name: "Other Act", certainty: "PROBABLE" as const },
+      { id: 3, role: "co-bill", name: "Third Act", certainty: "POSSIBLE" as const },
     ];
     expect(showBillLine(show({ event: { label: "Test Fest 1980", kind: "festival" }, bill }))).toBe(
-      "Test Fest 1980 (festival) · Bill: Invented Act (opener), Other Act (co-bill, probable)",
+      "Test Fest 1980 (festival) · Bill: Invented Act (opener), Other Act (co-bill), Third Act (co-bill, possible)",
     );
     expect(showBillLine(show())).toBeNull();
   });
@@ -112,9 +116,10 @@ describe("showNotice", () => {
 });
 
 describe("placeLineText", () => {
-  it("puts the certainty after the venue only, so a screen reader hears 'Hall (probable), Town, ST'", () => {
+  it("puts the certainty after the venue only, so a screen reader hears 'Hall (possible), Town, ST'", () => {
     const line = [{ name: "Invented Hall" }, { name: "Testburg" }, { name: "ZZ" }];
-    expect(placeLineText(line, "PROBABLE")).toBe("Invented Hall (probable), Testburg, ZZ");
+    expect(placeLineText(line, "POSSIBLE")).toBe("Invented Hall (possible), Testburg, ZZ");
+    expect(placeLineText(line, "PROBABLE")).toBe("Invented Hall, Testburg, ZZ");
     expect(placeLineText(line, "CONFIRMED")).toBe("Invented Hall, Testburg, ZZ");
     expect(placeLineText(line)).toBe("Invented Hall, Testburg, ZZ");
     expect(placeLineText([], "PROBABLE")).toBe("");

@@ -20,7 +20,7 @@ import type { PublicCitation, PublicSegment, PublicSegmentSources, PublicShow, P
 import type { DetailLine, DetailsRow, DetailsSet } from "@/lib/shows/details";
 import { titleOf } from "@/lib/shows/setlist";
 import { isTalk } from "@/lib/data/setlist/numbers";
-import { aspectWords, certaintyLine, certaintyNote, citedLine, recordingHeading } from "@/lib/data/wording";
+import { aspectWords, certaintyLine, publicCertaintyNote, citedLine, recordingHeading } from "@/lib/data/wording";
 import type { ClaimLine } from "@/lib/shows/sources-claims";
 import { billClaims, claimNote, lineupCertainty, showClaims } from "@/lib/shows/sources-claims";
 import { Notes, byEntity, notesOf, type SourceListEntry, type SourceNote } from "@/lib/shows/sources-notes";
@@ -60,7 +60,7 @@ export interface ShowSourcesView {
 
 function firstKnownLine(sources: PublicSegmentSources): DetailLine[] {
   const items = sources.firstKnown.flatMap((f) => {
-    const parts = [f.from ? `first known from ${f.from}` : null, f.origin ? `origin: ${f.origin}${certaintyNote(f.originCertainty)}` : null].filter(Boolean);
+    const parts = [f.from ? `first known from ${f.from}` : null, f.origin ? `origin: ${f.origin}${publicCertaintyNote(f.originCertainty)}` : null].filter(Boolean);
     return parts.length > 0 ? [`${f.label}: ${parts.join("; ")}`] : [];
   });
   return items.length > 0 ? [{ label: "First known from", items }] : [];

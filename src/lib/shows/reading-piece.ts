@@ -4,7 +4,7 @@
  */
 import type { PublicReference, PublicSegment, PublicSegmentDetails } from "@/lib/data/public/show-types";
 import type { ImprovisedPiece } from "@/lib/data/setlist";
-import { certaintyNote, isOpeningWords, isRefrain, joinWords, passageWords } from "@/lib/data/wording";
+import { publicCertaintyNote, isOpeningWords, isRefrain, joinWords, passageWords } from "@/lib/data/wording";
 import { EMPTY, lyricVariationParts, type LyricVariation } from "@/lib/shows/details-lines";
 import { songNotes, titleOf } from "@/lib/shows/setlist";
 
@@ -74,7 +74,7 @@ function deliveryLabel(segment: PublicSegment): string {
 /** The generated words of a note of the reading view: "Jimmy Carter (person). Mentions." The curator's note is kept apart. */
 function readingNote(ref: PublicReference): ReadingNote["text"] {
   const kind = `${ref.kind.charAt(0).toUpperCase()}${ref.kind.slice(1)}`;
-  return `${ref.name} (${ref.what}${certaintyNote(ref.certainty).replace(/^ \((.*)\)$/, ", $1")}). ${kind}.`;
+  return `${ref.name} (${ref.what}${publicCertaintyNote(ref.certainty).replace(/^ \((.*)\)$/, ", $1")}). ${kind}.`;
 }
 
 /** One of this night's changes, in generated words: the passage and the public words. The description is the curator's. */

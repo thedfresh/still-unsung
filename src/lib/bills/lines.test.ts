@@ -46,9 +46,10 @@ describe("the bill line of one show", () => {
   });
 
   it("adds the certainty note after a name that is not confirmed", () => {
-    const probable = { ...act("HEADLINER", "Big Band"), certainty: "PROBABLE" };
+    const possible = { ...act("HEADLINER", "Big Band"), certainty: "POSSIBLE" };
+    const probable = { ...act("CO_BILL", "Mid Band"), certainty: "PROBABLE" };
     const sure = { ...act("CO_BILL", "Third Band"), certainty: "CONFIRMED" };
-    expect(showBillOf([act("OPENER", "Hunter's band", true), probable, sure])).toEqual({ openedFor: ["Big Band (probable)"], with: ["Third Band"] });
+    expect(showBillOf([act("OPENER", "Hunter's band", true), possible, probable, sure])).toEqual({ openedFor: ["Big Band (possible)"], with: ["Mid Band", "Third Band"] });
   });
 
   it("leaves out the show's own band, as a guest appearance's card is that band's", () => {

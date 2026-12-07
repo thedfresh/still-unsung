@@ -3,7 +3,7 @@
  * Statistics and Stage talk sections, the cards' labels and empty lines, a recording type's name,
  * a person's part (`performerRole`) and words as heard. Pure: no database, no React.
  */
-import { certaintyWords } from "./dates";
+import { publicCertaintyWords } from "./dates";
 import { instrumentsText } from "./people";
 
 /** The plain headings of the sections after the setlist, in the order the page shows them. */
@@ -163,7 +163,7 @@ export const UNNAMED_SINGER_LEAD = "Sung by a singer who is not named:";
 
 /** A person's part on the Performance notes and Who played cards: "guest", "member", "absent", "guest, possible". No nested brackets. */
 export function performerRole(role: "member" | "guest" | "absent", certainty: string): string {
-  const words = certaintyWords(certainty);
+  const words = publicCertaintyWords(certainty);
   return words ? `${role}, ${words}` : role;
 }
 
@@ -177,13 +177,13 @@ export interface GuestPlace {
   certainty?: string;
 }
 
-/** The word before a doubtful claim: "probably", "possibly", or none when the claim is firm. */
+/** The word before a doubtful claim: "possibly", or none when the claim is firm or probable. */
 function doubtWord(certainty: string): string {
-  return certainty === "PROBABLE" ? "probably" : certainty === "POSSIBLE" || certainty === "UNKNOWN" ? "possibly" : "";
+  return certainty === "POSSIBLE" || certainty === "UNKNOWN" ? "possibly" : "";
 }
 
-/** How doubtful a certainty is: 0 when firm, 1 when probable, 2 when possible, 3 when unknown. The one ranking of doubt. */
-export const doubtRank = (certainty: string): number => Math.max(0, ["CONFIRMED", "PROBABLE", "POSSIBLE", "UNKNOWN"].indexOf(certainty));
+/** How doubtful a certainty is on a public page: 0 when firm or probable, 1 when possible, 2 when unknown. The one ranking of doubt. */
+export const doubtRank = (certainty: string): number => ["POSSIBLE", "UNKNOWN"].indexOf(certainty) + 1;
 
 /**
  * A guest's line on the show page, in two parts around the name (the name may be a link): "with"

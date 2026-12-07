@@ -1,5 +1,5 @@
 import type { PublicBandMember, PublicBandPage } from "@/lib/data/public/band-types";
-import { RECORD_FACT_LABELS, certaintyWords, membershipText, showsText, yearSpanText } from "@/lib/data/wording";
+import { RECORD_FACT_LABELS, publicCertaintyWords, membershipText, showsText, yearSpanText } from "@/lib/data/wording";
 import { ShowLine } from "@/components/ui/list/show-date";
 import { ListSection } from "@/components/ui/list/list-section";
 import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
@@ -30,7 +30,7 @@ export function BandMembers({ members }: { members: PublicBandMember[] }) {
       lines={members.map((member) => ({
         key: member.id,
         name: <RecordName kind="Person" name={member.person.name} slug={member.person.slug} />,
-        facts: [membershipText(member.date), member.instruments.join(", "), member.sings ? "sings" : "", certaintyWords(member.certainty)],
+        facts: [membershipText(member.date), member.instruments.join(", "), member.sings ? "sings" : "", publicCertaintyWords(member.certainty)],
       }))}
     />
   );
@@ -64,7 +64,7 @@ export function BandWorks({ band }: { band: PublicBandPage }) {
       </h2>
       <ul role="list" className="flex flex-col gap-1">
         {band.worksWrittenFor.map((work) => {
-          const doubt = certaintyWords(work.certainty);
+          const doubt = publicCertaintyWords(work.certainty);
           return (
             <li key={work.id}>
               <RecordName kind="Work" name={work.title} slug={work.slug} small />

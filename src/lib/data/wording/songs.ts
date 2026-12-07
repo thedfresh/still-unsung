@@ -3,12 +3,12 @@
  * sentence is built from the data, never by a model (SEO rules).
  */
 import type { PublicCredit, PublicPerformances, PublicWorkPage } from "@/lib/data/public/work-types";
-import { certaintyNote, publicDate } from "./dates";
+import { publicCertaintyNote, publicDate } from "./dates";
 import { joinWords } from "./shows";
 import { FINAL_LABEL, FIRST_LABEL, ONLY_LABEL } from "./show-page";
 import type { PlayMark } from "@/lib/counting";
 
-/** One line of credits: a role and the people in it, "Words: Robert Hunter and Jane Doe (probable)". */
+/** One line of credits: a role and the people in it, "Words: Robert Hunter and Jane Doe (possible)". */
 export interface CreditLine {
   role: string;
   names: string;
@@ -17,7 +17,7 @@ export interface CreditLine {
 function linesOf(credits: PublicCredit[]): CreditLine[] {
   const roles = new Map<string, string[]>();
   for (const credit of credits) {
-    const name = `${credit.name}${credit.partOnly ? " (for one part)" : ""}${credit.kind === "ATTRIBUTED" ? certaintyNote(credit.certainty) : ""}`;
+    const name = `${credit.name}${credit.partOnly ? " (for one part)" : ""}${credit.kind === "ATTRIBUTED" ? publicCertaintyNote(credit.certainty) : ""}`;
     roles.set(credit.role, [...(roles.get(credit.role) ?? []), name]);
   }
   return [...roles].map(([role, names]) => ({ role: role.charAt(0).toUpperCase() + role.slice(1), names: joinWords(names) }));
@@ -141,14 +141,14 @@ export function playMarkText(mark: PlayMark): string | null {
   return null;
 }
 
-/** The word for a row that is not a plain play: heard only ("fragment", "aborted start"), or probably played. */
-export function performanceKindText(row: { kind: string; probable: boolean }): string | null {
+/** The word for a row that is not a plain play: heard only ("fragment", "aborted start"). A probable play is a plain play (HSA-411). */
+export function performanceKindText(row: { kind: string }): string | null {
   if (row.kind !== "played") return row.kind === "aborted" ? "aborted start" : row.kind;
-  return row.probable ? "probably played" : null;
+  return null;
 }
 
 /** The notes of a row of the performance table: its mark, then how it was heard. Empty for a plain play. */
-export function performanceNotes(row: { kind: string; probable: boolean; mark: PlayMark }): string[] {
+export function performanceNotes(row: { kind: string; mark: PlayMark }): string[] {
   return [playMarkText(row.mark), performanceKindText(row)].filter((note): note is string => note !== null);
 }
 

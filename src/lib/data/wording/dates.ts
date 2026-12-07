@@ -1,7 +1,7 @@
 /** Dates and certainty in words (architecture 2.4). Pure functions: no database, no React. */
 import type { DateRangeParts } from "@/lib/people/appearances";
 
-/** The words for a certainty, or null when the value is CONFIRMED (the default shows as nothing). */
+/** The words for a certainty with every value kept, or null when the value is CONFIRMED. Admin callers use this. */
 export function certaintyWords(value: string | null | undefined): string | null {
   switch (value) {
     case "PROBABLE":
@@ -18,6 +18,21 @@ export function certaintyWords(value: string | null | undefined): string | null 
 /** A short note such as "(probable)", or an empty string for a confirmed value. */
 export function certaintyNote(value: string | null | undefined): string {
   const words = certaintyWords(value);
+  return words ? ` (${words})` : "";
+}
+
+/**
+ * The words for a certainty on a public page, or null for CONFIRMED and PROBABLE (HSA-411): a
+ * probable value reads as a firm one, and only "possible" and "not known" are flagged. Every
+ * public caller uses this, never `certaintyWords`.
+ */
+export function publicCertaintyWords(value: string | null | undefined): string | null {
+  return value === "PROBABLE" ? null : certaintyWords(value);
+}
+
+/** A short public note such as "(possible)", or an empty string for a confirmed or probable value. */
+export function publicCertaintyNote(value: string | null | undefined): string {
+  const words = publicCertaintyWords(value);
   return words ? ` (${words})` : "";
 }
 
@@ -79,7 +94,7 @@ export function publicDate(date: DateParts): PublicDate {
     return { text: date.dateAsWritten ? `${date.dateAsWritten} (date as written)` : "Date not known", iso: null };
   }
   const end = dateWords(date.dateEndYear, date.dateEndMonth, date.dateEndDay);
-  const text = `${end ? `${start} to ${end}` : start}${certaintyNote(date.dateCertainty)}`;
+  const text = `${end ? `${start} to ${end}` : start}${publicCertaintyNote(date.dateCertainty)}`;
   const confirmed = date.dateCertainty === "CONFIRMED";
   return { text, iso: confirmed && !end ? isoOf(date.dateYear, date.dateMonth, date.dateDay) : null };
 }
@@ -93,7 +108,7 @@ export function headingDate(date: DateParts): string {
   const start = isoOf(date.dateYear, date.dateMonth, date.dateDay);
   if (start === null) return publicDate(date).text;
   const end = isoOf(date.dateEndYear, date.dateEndMonth, date.dateEndDay);
-  return `${end ? `${start} to ${end}` : start}${certaintyNote(date.dateCertainty)}`;
+  return `${end ? `${start} to ${end}` : start}${publicCertaintyNote(date.dateCertainty)}`;
 }
 
 /** The date in the quotable `YYYY-MM-DD` form, as far as it is known. */

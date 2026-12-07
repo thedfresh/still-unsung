@@ -4,7 +4,7 @@
  * Hunter's act and one for the act. "Hunter opened for them" means Hunter's entry is an opener and
  * the act's entry is a headliner.
  */
-import { certaintyNote } from "@/lib/data/wording/dates";
+import { publicCertaintyNote } from "@/lib/data/wording/dates";
 
 /** The roles of an act on a bill (the schema's `BillRole`). */
 export type BillRole = "HEADLINER" | "OPENER" | "CO_BILL" | "SET_BREAK";
@@ -101,7 +101,7 @@ export function showBillOf(acts: readonly NamedBillAct[], ownBandId: number | nu
   for (const act of acts) {
     if (act.isHunter || act.name === null) continue;
     if (ownBandId !== null && act.bandId === ownBandId) continue;
-    const named = `${act.name}${certaintyNote(act.certainty)}`;
+    const named = `${act.name}${publicCertaintyNote(act.certainty)}`;
     if (hunterOpened && act.role === "HEADLINER") out.openedFor.push(named);
     else out.with.push(named);
   }

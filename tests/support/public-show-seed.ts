@@ -403,7 +403,7 @@ interface SourcesInput {
 
 /**
  * The records only the Sources view shows: a citation's place and note, a taper, a bill row that
- * is probable with its flyer, who transcribed the talk, where a variant was first known from, and
+ * is possible with its flyer, who transcribed the talk, where a variant was first known from, and
  * a fixed suite that lists no parts. Private twins: a private contributor, and a citation whose
  * only source is private, with a place.
  */
@@ -427,10 +427,10 @@ async function seedSources(input: SourcesInput): Promise<{ visible: string[]; se
   const taper = `Test Taper ${tag}`;
   await query(`UPDATE recordings SET "taperId" = $2 WHERE id = $1`, [input.recording, await person(taper)]);
 
-  // A probable bill row, cited to a flyer; the date reported by a private contributor.
+  // A possible bill row, cited to a flyer; the date reported by a private contributor.
   const flyerTitle = `Test Flyer ${tag}`;
   const flyer = await source(flyerTitle, true, `flyer ${tag}`);
-  await query(`UPDATE bill_entries SET certainty = 'PROBABLE'::"Certainty" WHERE id = $1`, [input.billId]);
+  await query(`UPDATE bill_entries SET certainty = 'POSSIBLE'::"Certainty" WHERE id = $1`, [input.billId]);
   await cite({ entityId: input.billId, aspect: "SHOW_BILLING", sourceId: flyer });
   await cite({ entityId: showId, aspect: "SHOW_DATE", sourceId: flyer, contributorId: await person(secret.contributor, false) });
   // Only private evidence: the citation says nothing, not even its place.
@@ -458,7 +458,7 @@ async function seedSources(input: SourcesInput): Promise<{ visible: string[]; se
       why,
       taper,
       flyerTitle,
-      "This bill entry: probable, judged from the sources in this note.",
+      "This bill entry: possible, judged from the sources in this note.",
       "reported by a contributor",
       `Words transcribed by ${transcriber}.`,
       `first known from ${variantFrom}`,

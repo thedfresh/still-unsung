@@ -41,7 +41,7 @@ describe("the one date box", () => {
   it("shows how the date reads on the page, with its doubt, or says what is wrong", () => {
     const fields = open().show.fields;
     expect(datePreview(fields)).toEqual({ text: "February 4, 1980" });
-    expect(datePreview({ ...fields, date: "1980-02-04 to 1980-02-06", dateCertainty: "PROBABLE" })).toEqual({ text: "February 4, 1980 to February 6, 1980 (probable)" });
+    expect(datePreview({ ...fields, date: "1980-02-04 to 1980-02-06", dateCertainty: "POSSIBLE" })).toEqual({ text: "February 4, 1980 to February 6, 1980 (possible)" });
     expect(datePreview({ ...fields, date: "1980" })).toEqual({ text: "1980" });
     expect(datePreview({ ...fields, date: "", dateAsWritten: "spring 1980" })).toEqual({ text: "spring 1980 (date as written)" });
     expect(datePreview({ ...fields, date: "Feb 4" })).toEqual({ error: expect.stringMatching(/Type the date as/) });

@@ -1,7 +1,7 @@
 import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { showStatusWords, timeText } from "@/lib/data/wording";
+import { publicCertaintyNote, showStatusWords, timeText } from "@/lib/data/wording";
 import { bandOfSet, eventLabel, placeLine, placeNameUsed, setLabelOf } from "@/lib/data/labels";
 import { placeChain } from "@/lib/data/labels/place-chain";
 import { buildCitationKinds, buildLineup, buildMentions, buildWrittenAbout, singersOfShow } from "./show-more";import { loadCitationKinds, loadLineup, loadMentions, loadPublicShowAddresses, loadWrittenAbout } from "./show-more-queries";
@@ -69,8 +69,9 @@ function dateOf(show: PublicShowRow): PublicDateParts {
 }
 
 function statusWordsOf(show: PublicShowRow): string | null {
-  if (show.status === "TOOK_PLACE" && show.statusCertainty === "CONFIRMED") return null;
-  return `${showStatusWords(show.status)}${show.statusCertainty === "CONFIRMED" ? "" : ` (${show.statusCertainty.toLowerCase()})`}`;
+  const note = publicCertaintyNote(show.statusCertainty);
+  if (show.status === "TOOK_PLACE" && note === "") return null;
+  return `${showStatusWords(show.status)}${note}`;
 }
 
 /**
