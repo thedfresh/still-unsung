@@ -3,8 +3,8 @@ import { expect, type Page } from "./e2e";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-/** The widths every public page is checked at: the desktop and the phone of the round 3 design. */
-export const PAGE_WIDTHS = [1440, 390] as const;
+/** The widths every page is checked at: the desktop, the tablet and the phone of the round 3 design. */
+export const PAGE_WIDTHS = [1440, 768, 390] as const;
 
 /** The page as it is now has no WCAG 2.2 AA violation and no sideways scroll. */
 export async function expectCleanHere(page: Page, where = page.url()): Promise<void> {
@@ -14,7 +14,7 @@ export async function expectCleanHere(page: Page, where = page.url()): Promise<v
 }
 
 /**
- * Open `path` at the project's own size (phone, tablet or desktop), then at 1440 px and 390 px,
+ * Open `path` at the project's own size (phone, tablet or desktop), then at each of `PAGE_WIDTHS`,
  * and check each time: axe (the WCAG tags) and no sideways scroll. A width already checked is
  * not checked twice. The page keeps its own size afterwards.
  */
