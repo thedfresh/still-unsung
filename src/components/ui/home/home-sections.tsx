@@ -62,7 +62,7 @@ export function BandTiles({ chips }: { chips: readonly BandChip[] }) {
 }
 
 const SECTIONS = [
-  { href: "/songs", label: "Songs", text: "Every song, and where it was played." },
+  { href: "/songs", label: "Songs", text: "Every song, and where it is documented." },
   { href: "/people", label: "People", text: "The musicians who played with him." },
   { href: "/places", label: "Places", text: "Venues, cities and countries." },
 ];

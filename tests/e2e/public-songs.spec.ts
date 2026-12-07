@@ -21,8 +21,8 @@ test.describe("public song pages", () => {
     const fixture = await seedPublicSongs();
     const path = `/songs/${fixture.slugs.main}`;
     await page.goto(path);
-    const table = page.getByRole("table", { name: "Every time played" });
-    const kinds = () => table.locator("tbody tr").evaluateAll((rows) => rows.map((row) => row.querySelector("td:nth-child(8)")?.textContent ?? ""));
+    const table = page.getByRole("table", { name: "Every documented performance" });
+    const kinds =() => table.locator("tbody tr").evaluateAll((rows) => rows.map((row) => row.querySelector("td:nth-child(8)")?.textContent ?? ""));
     // Date order by default: the fragment sits between the two counted plays and has a dash in the Gap cell.
     const fragment = table.locator("tbody tr").filter({ hasText: "fragment" });
     await expect(fragment.locator("td").nth(6)).toHaveText("—");
@@ -46,7 +46,7 @@ test.describe("public song pages", () => {
     await expect(header.getByText(`Writer ${fixture.tag}`, { exact: true })).toBeVisible();
     const lyrics = header.getByRole("link", { name: `Lyrics and notes on Lyrics Site ${fixture.tag} (opens another site)` });
     await expect(lyrics).toHaveAttribute("href", `https://lyrics.example.test/main-${fixture.tag}`);
-    for (const label of ["Times played", "First played", "Last played", "Longest gap"]) await expect(page.getByRole("term").filter({ hasText: label })).toBeVisible();
+    for (const label of ["Documented performances", "First documented performance", "Last documented performance", "Longest gap"]) await expect(page.getByRole("term").filter({ hasText: label })).toBeVisible();
     // Shows of tests running in parallel can widen the gap, so check only the play that ends it.
     await expect(page.getByRole("definition").filter({ hasText: /\d+ shows? before 1978-04-01/ })).toBeVisible();
   });
@@ -58,7 +58,7 @@ test.describe("public song pages", () => {
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(path);
-    const table = page.getByRole("table", { name: "Every time played" });
+    const table = page.getByRole("table", { name: "Every documented performance" });
     await expect(table.getByRole("row")).toHaveCount(5);
     const tableBox = (await table.boundingBox())!;
     const headerBox = (await page.locator("article > header").boundingBox())!;
@@ -66,11 +66,11 @@ test.describe("public song pages", () => {
     expect(Math.abs(tableBox.width - headerBox.width)).toBeLessThanOrEqual(2);
     expect(await table.locator("tbody tr").first().evaluate((row) => getComputedStyle(row).display)).toBe("table-row");
     await expect(table.getByRole("cell", { name: "Only documented performance" })).toHaveCount(0);
-    await expect(table.getByRole("cell", { name: "Final documented performance" })).toBeVisible();
+    await expect(table.getByRole("cell", { name: "Last documented performance" })).toBeVisible();
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(path);
-    const rows = page.getByRole("table", { name: "Every time played" }).locator("tbody tr");
+    const rows = page.getByRole("table", { name: "Every documented performance" }).locator("tbody tr");
     await expect(rows).toHaveCount(4);
     expect(await rows.evaluateAll((all) => all.map((row) => getComputedStyle(row).display))).toEqual(["block", "block", "block", "block"]);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -82,5 +82,26 @@ test.describe("public song pages", () => {
     await page.goto(`/songs?q=${fixture.tag}`);
     await expect(page.getByRole("link", { name: fixture.titles.main, exact: true })).toBeVisible();
     await checkPage(page, `/songs?q=${fixture.tag}`);
+  });
+
+  test("no public page says last played, first played, times played, debut or performed at N shows (HSA-442)", async ({ page }) => {
+    const fixture = await seedPublicSongs();
+    // Plays are "documented": the hedged words stay, and the old words never come back.
+    const forbidden = /last played|first played|most played|times played|\bdebut\b|performed at \d+|played at \d+/i;
+    const paths = [
+      "/",
+      `/songs?q=${fixture.tag}`,
+      `/songs/${fixture.slugs.main}`,
+      `/songs/${fixture.slugs.never}`,
+      ...fixture.showSlugs.flatMap((slug) => [`/shows/${slug}`, `/shows/${slug}?view=complete`, `/shows/${slug}?view=sources`]),
+    ];
+    for (const path of paths) {
+      const response = await page.goto(path);
+      if (!response?.ok()) continue; // a private show has no public page
+      const text = await page.locator("body").innerText();
+      expect(text, path).not.toMatch(forbidden);
+    }
+    await page.goto(`/songs/${fixture.slugs.main}`);
+    await expect(page.locator("#play-summary")).toContainText("documented setlist");
   });
 });

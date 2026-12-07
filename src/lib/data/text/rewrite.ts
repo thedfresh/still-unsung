@@ -56,3 +56,26 @@ export function replaceWikilinks(markdown: string, answerFor: (link: Wikilink) =
     return answer.path ? `[${label}](${answer.path})` : label;
   });
 }
+
+/**
+ * The text with the target of some wikilinks changed (a rename, HSA-433). `newNameOf` gets each
+ * link and answers the new name, or null to leave the link as it is. The type prefix, the heading
+ * (`#`) and the link text (`|`) stay as the author wrote them. A name that would break the link
+ * (a bracket, a bar, a hash or a line break) is never written.
+ */
+export function retargetWikilinks(markdown: string, newNameOf: (link: Wikilink) => string | null): string {
+  return markdown.replace(WIKILINK, (raw, inner: string) => {
+    const link = parseWikilink(raw, inner);
+    const name = link.prefix === null ? null : newNameOf(link);
+    if (name === null || /[[\]|#\n]/.test(name)) return raw;
+    const bar = inner.search(/(?<!\\)\|/);
+    const headEnd = bar === -1 ? inner.length : bar;
+    const hash = inner.slice(0, headEnd).indexOf("#");
+    const targetEnd = hash === -1 ? headEnd : hash;
+    const colon = inner.indexOf(":");
+    const afterColon = inner.slice(colon + 1, targetEnd);
+    const start = colon + 1 + (afterColon.length - afterColon.trimStart().length);
+    const end = start + inner.slice(start, targetEnd).trimEnd().length;
+    return `[[${inner.slice(0, start)}${name}${inner.slice(end)}]]`;
+  });
+}

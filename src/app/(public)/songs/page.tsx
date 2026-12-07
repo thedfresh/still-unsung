@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { Suspense } from "react";
 import { SongListForm, SongListView } from "@/components/ui/song/song-list-view";
 import { listPublicSongs } from "@/lib/data/public/work-list";
+import { SONG_LIST_WORDS } from "@/lib/data/wording";
 import { bandThemeClass } from "@/lib/band-theme";
 import { jsonLdText, songListJsonLd } from "@/lib/json-ld";
 import { pageMetadata } from "@/lib/seo/page-metadata";
@@ -22,7 +23,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/songs">): P
   const query = parseQuery(songListParamsSchema, await searchParams);
   return pageMetadata({
     title: `Songs – ${SITE_NAME}`,
-    description: "Every song in the archive, with the times played and the first and last show.",
+    description: SONG_LIST_WORDS.description,
     path: "/songs",
     index: isPlainList(SONGS_LIST, query),
   });

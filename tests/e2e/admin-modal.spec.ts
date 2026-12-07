@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
+import { waitForHydration } from "../support/hydrated";
 import { entity, seedBookText, WCAG } from "../support/lyric-work-seed";
 
 // HSA-408: Review and save opens in one modal frame. The page behind is dimmed and inert, Escape
@@ -119,7 +120,9 @@ test("the lyric review stays open while the evidence is incomplete", async ({ pa
   await query(`INSERT INTO recordings (id, "showId", "updatedAt") VALUES ($1, $2, now())`, [recordingId, work.showId]);
 
   await page.goto(`/admin/works/${work.workId}/lyrics`);
-  await page.getByRole("textbox", { name: "Words at place 1" }).fill("line one of verse 1, changed");
+  const words = page.getByRole("textbox", { name: "Words at place 1" });
+  await waitForHydration(words);
+  await words.fill("line one of verse 1, changed");
   const opener = page.getByRole("button", { name: /^Review and save \(\d+\)$/ });
   await opener.click();
   const modal = page.getByRole("dialog", { name: "Review the changes" });

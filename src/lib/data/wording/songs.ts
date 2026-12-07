@@ -69,10 +69,10 @@ export function songLead(work: Pick<PublicWorkPage, "title" | "kind" | "credits"
  */
 export function songSummary(work: Pick<PublicWorkPage, "title">, plays: Pick<PublicPerformances, "total" | "first" | "last">): string {
   const title = `“${work.title}”`;
-  if (plays.total === 0 || !plays.first || !plays.last) return `The archive records no performance of ${title} yet.`;
+  if (plays.total === 0 || !plays.first || !plays.last) return `The archive documents no performance of ${title} yet.`;
   const first = publicDate(plays.first.date).text;
-  if (plays.total === 1) return `The archive records ${title} at one show, on ${first}.`;
-  return `The archive records ${title} at ${plays.total} shows, from ${first} to ${publicDate(plays.last.date).text}.`;
+  if (plays.total === 1) return `The archive documents ${title} in one setlist, on ${first}.`;
+  return `The archive documents ${title} in ${plays.total} setlists, from ${first} to ${publicDate(plays.last.date).text}.`;
 }
 
 /** The gap before a performance as a table cell: the number alone, because the column heading says "Gap". */
@@ -94,9 +94,9 @@ export function gapLine(stat: { gap: number | null; debut: boolean; mark: PlayMa
 
 /** The labels of the song page's four fact tiles (P10). A song played once has one "only" tile in place of first and last. */
 export const SONG_FACT_LABELS = {
-  played: "Times played",
-  first: "First played",
-  last: "Last played",
+  played: "Documented performances",
+  first: FIRST_LABEL,
+  last: FINAL_LABEL,
   only: ONLY_LABEL,
   gap: "Longest gap",
   /** The note after the longest gap, before the date of the play that ends it: "before 1980-02-26". */
@@ -116,11 +116,24 @@ export const PERFORMANCE_COLUMNS = {
 } as const;
 
 /** The heading of the song page's list of every instance, and the table's caption. */
-export const PERFORMANCES_TITLE = "Every time played";
+export const PERFORMANCES_TITLE = "Every documented performance";
 
 /** The line under that heading: what a row that does not count is, and what the gap counts. */
 export const PERFORMANCES_INTRO =
-  "Every instance of the song, one line each. A muted line does not count as a play: it says what it was and has no gap. Gap: the number of counted shows in the archive since the song was last played.";
+  "Every instance of the song, one line each. A muted line is not a documented performance: it says what it was and has no gap. Gap: the number of shows with a documented setlist since the last documented performance.";
+
+/** The empty line of the song page's table of performances. */
+export const NO_PERFORMANCE_LINE = "The archive documents no performance of this song yet.";
+
+/** The sort choices, the row labels and the description of the song list: all say "documented". */
+export const SONG_LIST_WORDS = {
+  sortMost: "Most documented",
+  sortFirst: "First documented",
+  sortLast: "Last documented",
+  rowFirst: "First documented",
+  rowLast: "Last documented",
+  description: "Every song in the archive, with the number of documented setlists and the first and last documented show.",
+} as const;
 
 /** The lead of the line of sort links shown under 640 px, where the table headings are hidden. */
 export const SORT_BY_LABEL = "Sort by:";
@@ -157,9 +170,14 @@ export function gapCellText(gap: number | null): string {
   return gap === null ? "—" : String(gap);
 }
 
-/** "Played at 42 shows" for a row of the song list. */
+/** "42 documented setlists": a count of plays, which are counted over documented setlists, never over dates. */
+export function setlistsText(count: number): string {
+  return `${count} documented ${count === 1 ? "setlist" : "setlists"}`;
+}
+
+/** "Documented in 42 setlists" for a row of the song list. */
 export function playsText(plays: number): string {
-  return `Played at ${plays} ${plays === 1 ? "show" : "shows"}`;
+  return `Documented in ${plays} ${plays === 1 ? "setlist" : "setlists"}`;
 }
 
 /** The facts of the play summary of a song page, as the counting module gives them. */
@@ -184,15 +202,15 @@ const times = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
  */
 export function playSummaryLines(facts: PlaySummaryFacts, { dates: withDates = true }: { dates?: boolean } = {}): string[] {
   if (facts.timesPlayed === 0 || facts.debut === null) {
-    return facts.firstHeard ? [`Never played whole. First heard as ${aHeard(facts.firstHeard.how)}, ${facts.firstHeard.date}.`] : [];
+    return facts.firstHeard ? [`No documented whole performance. First heard as ${aHeard(facts.firstHeard.how)}, ${facts.firstHeard.date}.`] : [];
   }
-  const layers = [`at ${times(facts.timesPlayed, "show", "shows")}`];
+  const layers = [`in ${times(facts.timesPlayed, "setlist", "setlists")}`];
   if (facts.segmentCount > facts.timesPlayed) layers.push(`in ${times(facts.segmentCount, "segment", "segments")}`);
   const heard = facts.heardCount > 0 ? `, and ${facts.heardCount === 1 ? "once" : `${facts.heardCount} times`} more heard only (a fragment, quote, tease or soundcheck)` : "";
-  const dates = facts.timesPlayed === 1 ? `${ONLY_LABEL}: ${facts.debut}.` : `Debut: ${facts.debut}. Last played: ${facts.last}.`;
+  const dates = facts.timesPlayed === 1 ? `${ONLY_LABEL}: ${facts.debut}.` : `${FIRST_LABEL}: ${facts.debut}. ${FINAL_LABEL}: ${facts.last}.`;
   // Without the dates the tiles give the count, so the layers line shows only when it adds a layer.
   const addsLayer = layers.length > 1 || heard !== "";
-  const lines = withDates ? [`Played ${layers.join(", ")}${heard}.`, dates] : addsLayer ? [`Played ${layers.join(", ")}${heard}.`] : [];
+  const lines = withDates ? [`Documented ${layers.join(", ")}${heard}.`, dates] : addsLayer ? [`Documented ${layers.join(", ")}${heard}.`] : [];
   if (facts.firstHeard && facts.firstHeard.how !== "played") lines.push(`First heard as ${aHeard(facts.firstHeard.how)}, ${facts.firstHeard.date}.`);
   return lines;
 }

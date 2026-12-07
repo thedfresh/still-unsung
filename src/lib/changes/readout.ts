@@ -1,6 +1,7 @@
 import { LIST_TABLES, modelInfo } from "@/lib/content-access";
 import { bareLabel, changedFields, fieldValueText, filledFields, isPrivateText, notKeyFields, withType, type Row } from "@/lib/changes/labels";
 import { fieldLink, groupHref, hrefPart, linksOf, pushAddress, recordHref, targetType, type ReadoutLink } from "@/lib/changes/readout-links";
+import { renameNotesOf } from "@/lib/changes/rename-notes";
 import { compareNames } from "@/lib/order/names";
 import { evidenceCountWords } from "@/lib/data/wording/record-merge";
 
@@ -86,6 +87,8 @@ export interface ReadoutCard {
 
 export interface Readout {
   counts: string;
+  /** Plain lines under the counts: a rename that rewrites wikilinks, and what the save leaves unchanged (HSA-433). */
+  notes?: string[];
   unusual: ReadoutCard[];
   /** How many unusual cards are left out of `unusual`. */
   unusualMore: number;
@@ -371,8 +374,10 @@ function groupItems(items: ReadoutItem[]): Array<{ key: string; heading: string;
 /** The readout as a structure: the counts, the unusual cards, then one heading per parent with its cards. */
 export function buildReadout(items: ReadoutItem[]): Readout {
   const unusual = unusualCards(items);
+  const notes = renameNotesOf(items);
   return {
     counts: countsSentence(items),
+    ...(notes.length > 0 ? { notes } : {}),
     unusual: unusual.slice(0, MAX_UNUSUAL),
     unusualMore: Math.max(0, unusual.length - MAX_UNUSUAL),
     groups: groupItems(items).map((group) => ({ heading: group.heading, ...(group.href ? { href: group.href } : {}), cards: group.items.map((item) => groupCard(item, group.key)) })),
@@ -396,8 +401,8 @@ function cardLines(card: ReadoutCard): string[] {
  * its cards. This is the one place that words a set of changes: change it here only.
  */
 export function renderReadout(readout: Readout): string {
-  const lines = [readout.counts];
-  if (readout.groups.length === 0) return lines[0];
+  const lines = [readout.counts, ...(readout.notes ?? [])];
+  if (readout.groups.length === 0) return lines.join("\n");
   lines.push("");
   if (readout.unusual.length === 0) {
     lines.push("Nothing unusual.");
