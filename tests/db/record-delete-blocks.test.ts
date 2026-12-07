@@ -295,4 +295,15 @@ describe("what blocks a record's delete from its editor (HSA-402)", () => {
     const personPlan = await blockedPlan("Person", person);
     expect(placesOf(personPlan)["Reference.toId"]).toEqual([{ name: 'Credit of work "Invented Helper Song"', href: `/admin/works/${h.work}` }]);
   });
+
+  it("a citation on a mention blocks a source delete, and the mention reads \"mention on work …\" with the link of the work", async () => {
+    const h = await helpers();
+    const source = await richSource(h);
+    const mention = await entity("REFERENCE");
+    await db.reference.create({ data: { id: mention, fromId: h.work, toId: h.person, referenceKindId: await mentionKind() } });
+    await db.citation.create({ data: { entityId: mention, sourceId: source } });
+    const plan = await blockedPlan("Source", source);
+    expect(placesOf(plan)["Citation.sourceId"]).toEqual([{ name: 'mention on work "Invented Helper Song"', href: `/admin/works/${h.work}` }]);
+    await agentRefused("Source", source, plan.refusal!);
+  });
 });

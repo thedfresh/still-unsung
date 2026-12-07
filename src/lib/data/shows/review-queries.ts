@@ -78,7 +78,8 @@ const OWNER_SET = { select: { position: true, showId: true, show: OWNER_SHOW } }
 const SEGMENT_ROW = { select: { segmentId: true, segment: { select: { summary: true, work: TITLE, set: { select: { showId: true, show: { select: DATE_SELECT } } } } } } } as const;
 
 /** What `describeTarget` (review-map.ts) reads of any record to name it. */
-export const TARGET_SELECT = {
+/** The fields that name a record by itself; a mention adds the record it is on. */
+export const NAMING_SELECT = {
   id: true,
   kind: true,
   show: { select: { ...DATE_SELECT, placeNameId: true, placeName: NAME, place: { include: LATEST_PLACE_NAME } } },
@@ -116,8 +117,12 @@ export const TARGET_SELECT = {
   rendition: SEGMENT_ROW,
   appearance: SEGMENT_ROW,
   billEntry: { select: { showId: true, show: { select: { ...DATE_SELECT, placeNameId: true, placeName: NAME, place: { include: LATEST_PLACE_NAME } } } } },
-  // A mention reads through the record it is on: `namesOf` (record-uses.ts) names that record.
-  reference: { select: { fromId: true } },
+} as const;
+
+/** What `describeTarget` (review-map.ts) reads of any record to name it. A mention reads through the record it is on (HSA-402), one level deep. */
+export const TARGET_SELECT = {
+  ...NAMING_SELECT,
+  reference: { select: { fromId: true, from: { select: NAMING_SELECT } } },
 } as const;
 
 export function loadReferences(db: PrismaClient, fromIds: number[]) {

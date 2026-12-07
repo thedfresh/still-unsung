@@ -4,7 +4,7 @@ import { alwaysGone, DELETE_WITH_PARTS_TYPES, placeOf } from "./record-uses";
 import { referrersOf } from "./referrers";
 import { EntityKind } from "@/generated/prisma/enums";
 import { describeTarget } from "@/lib/data/shows/review-map";
-import { TARGET_SELECT } from "@/lib/data/shows/review-queries";
+import { NAMING_SELECT, TARGET_SELECT } from "@/lib/data/shows/review-queries";
 import { hasBlockWords } from "@/lib/data/wording/record-delete";
 
 // HSA-402: no blocker of a record's delete reads "Credit #123". Every link that can block the
@@ -83,8 +83,8 @@ const BY_KIND: Record<string, object> = {
   VARIANT_PASSAGE: { variantPassage: { variant: { name: "Invented variant", version: { workId: 3 } } } },
   RENDITION: { rendition: { segmentId: 9, segment: SEGMENT } },
   APPEARANCE: { appearance: { segmentId: 9, segment: SEGMENT } },
-  // A mention reads through the record it is on: `namesOf` does that, and the db tests cover it.
-  REFERENCE: { work: { title: "Invented Song" } },
+  // A mention reads through the record it is on: "mention on work …", with that record's link.
+  REFERENCE: { reference: { fromId: 3, from: { ...Object.fromEntries(Object.keys(NAMING_SELECT).map((key) => [key, null])), id: 3, kind: "WORK", work: { title: "Invented Song" } } } },
   SUBJECT: { subject: { name: "Invented subject" } },
   SOURCE: { source: { title: "Invented Book" } },
   SOURCE_WORK: { sourceWork: { workId: 3, work: { title: "Invented Song" }, source: { title: "Invented Book" } } },
@@ -103,4 +103,16 @@ describe("every kind of record is named through its owner, with a link", () => {
       if (kind !== "SUBJECT") expect(named.href, named.name).not.toBeNull();
     });
   }
+});
+
+describe("a mention and a period with no band", () => {
+  const empty = Object.fromEntries(Object.keys(TARGET_SELECT).map((key) => [key, null]));
+  it("a mention reads through the record it is on, in lower case, and links to it", () => {
+    const to = { ...empty, id: 11, kind: "REFERENCE", ...BY_KIND.REFERENCE } as unknown as Parameters<typeof describeTarget>[0];
+    expect(describeTarget(to)).toEqual({ name: 'mention on work "Invented Song"', href: "/admin/works/3" });
+  });
+  it("a period with no band reads by its name, with no link", () => {
+    const to = { ...empty, id: 12, kind: "PERIOD", period: { name: "Invented tour", bandId: null } } as unknown as Parameters<typeof describeTarget>[0];
+    expect(describeTarget(to)).toEqual({ name: 'period "Invented tour"', href: null });
+  });
 });

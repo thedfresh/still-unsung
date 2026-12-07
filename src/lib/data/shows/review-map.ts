@@ -54,7 +54,7 @@ function ownerWords(owner: { show?: OwnerSet["show"] | null; set?: OwnerSet | nu
  * a variant by its version or variant, on the lyric page; a row of a segment by that row in its show;
  * a bill entry by its show. Null for any other kind.
  */
-function ownedTarget(to: ReferenceRow["to"], dateIn: (showId: number, show: DateRow) => string | null): { name: string; href: string | null } | null {
+function ownedTarget(to: NamedRecord, dateIn: (showId: number, show: DateRow) => string | null): { name: string; href: string | null } | null {
   const kind = capitalize(enumWords(to.kind).toLowerCase());
   const ofWork = (title: string, id: number | null) => ({ name: `${kind} of work "${title}"`, href: id !== null ? adminHref("Work", id) : null });
   const row = to.portionEntry ?? to.segmentVariant ?? to.rendition ?? to.appearance;
@@ -78,8 +78,16 @@ function ownedTarget(to: ReferenceRow["to"], dateIn: (showId: number, show: Date
   return null;
 }
 
+/** A record as `TARGET_SELECT` reads it; the record a mention is on has no mention of its own to read. */
+export type NamedRecord = Omit<ReferenceRow["to"], "reference"> & { reference: { fromId: number; from: Omit<ReferenceRow["to"], "reference"> } | null };
+
 /** The target of a reference by name, with the admin page when it has one. */
-export function describeTarget(to: ReferenceRow["to"], pageShowId?: number): { name: string; href: string | null } {
+export function describeTarget(to: NamedRecord, pageShowId?: number): { name: string; href: string | null } {
+  // A mention has no name of its own: it reads through the record it is on, with that record's link (HSA-402).
+  if (to.reference) {
+    const on = describeTarget({ ...to.reference.from, reference: null }, pageShowId);
+    return { name: `mention on ${on.name}`, href: on.href };
+  }
   if (to.show) return { name: adminShowName(to.show),href: `/admin/shows/${to.id}` };
   // A set or segment of the page's own show leaves the show's date out: the page header says it.
   const dateIn = (showId: number, show: DateRow) => (showId === pageShowId ? null : shortDate(show));

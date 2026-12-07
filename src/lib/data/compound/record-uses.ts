@@ -90,21 +90,11 @@ export interface Named {
 }
 
 /** The name and admin page of each entity, as `describeTarget` reads them. One query. */
-export async function namesOf(tx: Tx, ids: readonly number[], depth = 0): Promise<Map<number, Named>> {
+export async function namesOf(tx: Tx, ids: readonly number[]): Promise<Map<number, Named>> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return new Map();
   const entities = await tx.entity.findMany({ where: { id: { in: unique } }, select: TARGET_SELECT });
-  const named = new Map(entities.map((e) => [e.id, describeTarget(e)]));
-  // A mention reads through the record it is on: "Mention on work "…"" (one more query, only for mentions).
-  const mentions = entities.filter((e) => e.reference && depth < 3);
-  if (mentions.length > 0) {
-    const on = await namesOf(tx, mentions.map((e) => e.reference!.fromId), depth + 1);
-    for (const e of mentions) {
-      const from = on.get(e.reference!.fromId);
-      if (from) named.set(e.id, { name: `Mention on ${from.name}`, href: from.href });
-    }
-  }
-  return named;
+  return new Map(entities.map((e) => [e.id, describeTarget(e)]));
 }
 
 /**
