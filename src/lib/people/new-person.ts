@@ -30,7 +30,7 @@ export interface PersonPick {
  * The person for a typed name: the new person the draft already has with that name (one person
  * for one name), else a new placeholder. `existing` are the new people already in the draft.
  */
-export const newPersonNamed = (name: string, existing: PersonPick[]): PersonPick => newNamed(name, existing);
+export const newPersonNamed = (name: string, existing: PersonPick[], made?: PersonPick[]): PersonPick => newNamed(name, existing, made);
 
 /** The new people among the rows' persons, each once, in order of first use. */
 export const newPeopleOf = (rows: Array<{ id: number | null | undefined; label: string }>): PersonPick[] => newOf(rows);

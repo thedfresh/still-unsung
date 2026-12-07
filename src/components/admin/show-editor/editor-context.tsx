@@ -55,6 +55,11 @@ export interface EditorApi {
   unsaved: boolean;
   /** True while a save runs: disable every control that changes the draft. */
   pending: boolean;
+  /**
+   * The new people and new sources made so far in this editor session, also those a form still
+   * holds outside the draft. A new placeholder ID goes below all of them (`newNamed`).
+   */
+  madeNew: { people: Array<{ id: number; label: string }>; sources: Array<{ id: number; label: string }> };
   /** Show a message in the alert region, for a mistake found before the draft changes. */
   fail: (message: string) => void;
   /**

@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Modal } from "@/components/admin/ui/modal";
 import { citationLine, citationsOf, factOf } from "@/lib/citations/cite";
+import type { KeptEntries } from "./citation-fields";
 import { CiteForm, type CiteProps } from "./cite-form";
 
 interface Props extends Omit<CiteProps, "aspects"> {
@@ -26,6 +27,8 @@ export function CiteMark({ aspect, context, ...props }: Props) {
   const formId = useId();
   const wrap = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  // The add form's unsaved entries stay here when Escape closes the modal: only Cancel discards them.
+  const [kept, setKept] = useState<KeptEntries | null>(null);
   const cited = citationsOf(props.citations ?? [], aspect);
   const what = `${factOf(aspect, props.name)}${context ? ` (${context})` : ""}`;
 
@@ -72,7 +75,7 @@ export function CiteMark({ aspect, context, ...props }: Props) {
         ? createPortal(
             <Modal title={`Cite ${what}`} onClose={() => setOpen(false)}>
               <div id={formId} className="text-base font-normal">
-                <CiteForm {...props} aspects={[aspect]} />
+                <CiteForm {...props} aspects={[aspect]} kept={kept} onKeep={setKept} />
               </div>
             </Modal>,
             document.body,

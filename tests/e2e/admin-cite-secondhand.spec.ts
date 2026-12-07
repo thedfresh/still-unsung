@@ -41,8 +41,11 @@ test.describe("the citation form in the show editor (HSA-407)", () => {
     expect(add.x).toBeGreaterThanOrEqual(frame.x);
     expect(add.x + add.width).toBeLessThanOrEqual(frame.x + frame.width);
     expect(add.width).toBeGreaterThan(100);
-    // The "Relayed by" field sits beside the picked source, not lower down.
+    // The "Relayed by" field sits beside the picked source, not lower down. With a recording, it reads "Listened by".
     await expect(modal.getByText("Relayed by (optional):")).toBeVisible();
+    await modal.getByRole("radio", { name: "Recording" }).check();
+    await expect(modal.getByText("Listened by (optional):")).toBeVisible();
+    await expect(modal.getByText("Relayed by (optional):")).toBeHidden();
     await expectCleanPage(page);
   });
 
@@ -62,6 +65,41 @@ test.describe("the citation form in the show editor (HSA-407)", () => {
     await page.keyboard.press("Escape");
     await expect(modal).toBeHidden();
     await expect(page.getByRole("button", { name: "Cite the date of the show" })).toBeFocused();
+  });
+
+  test("Escape keeps the entries of a partly filled add form, and only Cancel discards them", async ({ page }) => {
+    const { showId } = await seedShow();
+    await page.goto(`/admin/shows/${showId}`);
+    const open = () => page.getByRole("button", { name: "Cite the date of the show" }).click();
+    await open();
+    const modal = page.getByRole("dialog", { name: "Cite the date of the show" });
+    const note = modal.getByRole("textbox", { name: "How strong is it? A note (optional)" });
+    await modal.getByRole("button", { name: "Find source" }).click();
+    await modal.getByRole("combobox", { name: "Search source by name" }).fill("Kept Flyer");
+    await modal.getByRole("option", { name: "+ new source: Kept Flyer" }).click();
+    await note.fill("a partly filled note");
+    // The first Escape closes the modal, and the fields are not reset.
+    await page.keyboard.press("Escape");
+    await expect(modal).toBeHidden();
+    await open();
+    await expect(modal.getByText("Kept Flyer (new source)")).toBeVisible();
+    await expect(note).toHaveValue("a partly filled note");
+    // Escape with a picker list open closes only the list, and the note stays.
+    await modal.getByRole("button", { name: "Find person who relayed it" }).click();
+    await modal.getByRole("combobox", { name: "Search person who relayed it by name" }).fill("Kept");
+    const list = modal.getByRole("listbox", { name: "Matching person who relayed it" });
+    await expect(list).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(list).toBeHidden();
+    await expect(modal).toBeVisible();
+    await expect(note).toHaveValue("a partly filled note");
+    // Only Cancel discards.
+    await modal.getByRole("button", { name: "Cancel the new citation of the date of the show" }).click();
+    await expect(note).toHaveValue("");
+    await expect(modal.getByText("Kept Flyer (new source)")).toBeHidden();
+    await page.keyboard.press("Escape");
+    await open();
+    await expect(note).toHaveValue("");
   });
 
   test("cites a date from a new source relayed by a new person, and shows both once saved", async ({ page }) => {

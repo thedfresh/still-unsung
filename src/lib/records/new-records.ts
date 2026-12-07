@@ -45,11 +45,18 @@ export const typedName = (text: string): string => text.trim().replace(/\s+/g, "
  * The record for a typed name, for a kind whose placeholders count down from -1 (a person, a
  * source): the new record the draft already has with that name (one record for one name), else a
  * new placeholder below all others. `existing` are the draft's new records of that kind.
+ *
+ * A form keeps its pick outside the draft until it is added, so two forms of one editor session
+ * could both take -1. `made` is the session's list of every record made so far: it is searched
+ * too, and the result is added to it, so the next placeholder is below all that were ever used.
  */
-export function newNamed(name: string, existing: Array<{ id: number; label: string }>): { id: number; label: string } {
+export function newNamed(name: string, existing: Array<{ id: number; label: string }>, made: Array<{ id: number; label: string }> = []): { id: number; label: string } {
   const label = typedName(name);
-  const same = existing.find((record) => record.label.toLowerCase() === label.toLowerCase());
-  return same ?? { id: Math.min(0, ...existing.map((record) => record.id)) - 1, label };
+  const known = [...existing, ...made];
+  const same = known.find((record) => record.label.toLowerCase() === label.toLowerCase());
+  const record = same ?? { id: Math.min(0, ...known.map((r) => r.id)) - 1, label };
+  if (!made.some((r) => r.id === record.id)) made.push(record);
+  return record;
 }
 
 /** The new records (a negative ID) among these rows, each once, in order of first use: a person, a source. */

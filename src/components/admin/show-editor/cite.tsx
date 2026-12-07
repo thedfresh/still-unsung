@@ -13,7 +13,7 @@ import { useEditor } from "./editor-context";
 
 /** The cite form's ties to the draft, for one record of the show by its key (`show`, `set-<id>`, `seg-<id>`). */
 function useCite(recordKey: string, name: string): Omit<CiteProps, "aspects"> {
-  const { doc, update, pending, evidence, recentEvidence, recordings } = useEditor();
+  const { doc, update, pending, evidence, recentEvidence, recordings, madeNew } = useEditor();
   return {
     name,
     citations: doc.panels[recordKey]?.citations,
@@ -21,8 +21,8 @@ function useCite(recordKey: string, name: string): Omit<CiteProps, "aspects"> {
     recent: recentEvidence,
     recordings: citableRecordings(recordings, doc.recordings),
     pending,
-    makeSource: (title) => newSourceNamed(title, newSourcesInDraft(doc)),
-    makePerson: (name) => newPersonNamed(name, newPeopleInDraft(doc)),
+    makeSource: (title) => newSourceNamed(title, newSourcesInDraft(doc), madeNew.sources),
+    makePerson: (name) => newPersonNamed(name, newPeopleInDraft(doc), madeNew.people),
     onAdd: (aspect, values) => update((d) => citeEach(d, [recordKey], aspect, values)),
     onEdit: (key, values) => update((d) => withPanel(d, recordKey, (p) => ({ ...p, citations: editCitation(p.citations, key, values) }))),
     onRemove: (key, removed) => update((d) => withPanel(d, recordKey, (p) => ({ ...p, citations: removeCitation(p.citations, key, removed) }))),

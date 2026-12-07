@@ -27,7 +27,7 @@ export interface SourcePick {
 }
 
 /** The source for a typed title: the new source the draft already has with that title, else a new placeholder. */
-export const newSourceNamed = (title: string, existing: SourcePick[]): SourcePick => newNamed(title, existing);
+export const newSourceNamed = (title: string, existing: SourcePick[], made?: SourcePick[]): SourcePick => newNamed(title, existing, made);
 
 /** The new sources among these citations, each once, in order of first use. */
 export const newSourcesOf = (rows: Array<{ id: number | null | undefined; label: string }>): SourcePick[] => newOf(rows);

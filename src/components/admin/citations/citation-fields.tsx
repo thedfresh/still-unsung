@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useState } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS } from "@/components/admin/ui/styles";
 import { citedByLabel, citedOnProblem, lastUsedSources, supportIds, type CitationValues, type CitedBy } from "@/lib/citations/cite";
@@ -12,7 +12,13 @@ export interface Choice {
   label: string;
 }
 
-type Kind = "source" | "recording" | "contributor";
+export type Kind = "source" | "recording" | "contributor";
+
+/** The unsaved entries of an add form: what it holds, and which support it offers. */
+export interface KeptEntries {
+  values: CitationValues;
+  kind: Kind;
+}
 
 const KINDS: Array<[Kind, string]> = [
   ["source", "Source"],
@@ -45,10 +51,10 @@ function RecordingSelect({ choices, value, onChange }: { choices: readonly Choic
  * place, cited on, contributor, the private excerpt and how strong it is. `done` names the button
  * that adds or saves it.
  */
-export function CitationFields({ what, start, recent, recordings, pending, done, onDone, onCancel, onReset, makeSource, makePerson }: { what: string; start: CitationValues; recent: readonly RecentEvidence[]; recordings: readonly Choice[]; pending: boolean; done: string; onDone: (values: CitationValues) => void; onCancel?: () => void; onReset?: () => void; makeSource?: (title: string) => { id: number; label: string }; makePerson?: (name: string) => { id: number; label: string } }) {
+export function CitationFields({ what, start, recent, recordings, pending, done, onDone, onCancel, onReset, kept, onKeep, makeSource, makePerson }: { what: string; start: CitationValues; recent: readonly RecentEvidence[]; recordings: readonly Choice[]; pending: boolean; done: string; onDone: (values: CitationValues) => void; onCancel?: () => void; onReset?: () => void; kept?: KeptEntries | null; onKeep?: (entries: KeptEntries | null) => void; makeSource?: (title: string) => { id: number; label: string }; makePerson?: (name: string) => { id: number; label: string } }) {
   const id = useId();
   const by = start.by;
-  const [kind, setKind] = useState<Kind>(kindOf(by));
+  const [kind, setKind] = useState<Kind>(kept?.kind ?? kindOf(by));
   const [source, setSource] = useState<{ id: number; label: string | null } | null>(by.sourceId ? { id: by.sourceId, label: by.sourceTitle ?? null } : null);
   const [recordingId, setRecordingId] = useState<number | null>(by.recordingId);
   const [contributor, setContributor] = useState<{ id: number; label: string | null } | null>(by.contributorId ? { id: by.contributorId, label: by.contributorName ?? null } : null);
@@ -65,17 +71,16 @@ export function CitationFields({ what, start, recent, recordings, pending, done,
   const dateProblem = citedOnProblem(citedOn);
   const recordingChoices = recordingId !== null && !recordings.some((r) => r.id === recordingId) ? [...recordings, { id: recordingId, label: `recording #${recordingId}` }] : recordings;
   const pickerValue = (pick: { id: number; label: string | null } | null, word: string) => (pick ? { id: pick.id, label: pick.label ?? `${word} #${pick.id}` } : null);
-  const dirty = !sameSupport || place !== start.place || citedOn !== start.citedOn || excerpt !== start.excerpt || note !== start.note;
-  // Escape ends the open edit, or clears an add that has unsaved fields; the form closes on the next Escape.
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
-    const end = onCancel ?? (dirty ? onReset : undefined);
-    if (!end) return;
-    event.preventDefault();
-    end();
-  };
+  const dirty = !!kept || !sameSupport || place !== start.place || citedOn !== start.citedOn || excerpt !== start.excerpt || note !== start.note;
+  // Escape never changes the fields: it closes the open list, then the modal. Only Cancel discards.
+  // The add form's unsaved entries are handed up, so a modal that closes keeps them for its next opening.
+  const entries: KeptEntries = { values: { by: { ...ids, label, sourceTitle: ids.sourceId ? (source?.label ?? null) : null, contributorName: contributor?.label ?? null }, place, citedOn, excerpt, note }, kind };
+  useEffect(() => {
+    onKeep?.(dirty ? entries : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `entries` is rebuilt each render from the fields below.
+  }, [dirty, kind, source, recordingId, contributor, place, citedOn, excerpt, note]);
   return (
-    <div className="flex flex-col gap-3" onKeyDown={onKeyDown}>
+    <div className="flex flex-col gap-3">
       <fieldset className="flex flex-col gap-2">
         <legend className={LABEL_CLASS}>Supported by</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
@@ -112,8 +117,8 @@ export function CitationFields({ what, start, recent, recordings, pending, done,
         {/* A secondhand report (item 132): the source, and the person who relayed it. */}
         <RecordPicker
           kind="person"
-          label={kind === "contributor" ? "Contributor" : "Relayed by (optional)"}
-          noun={kind === "contributor" ? undefined : "person who relayed it"}
+          label={kind === "contributor" ? "Contributor" : kind === "recording" ? "Listened by (optional)" : "Relayed by (optional)"}
+          noun={kind === "contributor" ? undefined : kind === "recording" ? "person who listened" : "person who relayed it"}
           value={pickerValue(contributor, "contributor")}
           emptyText={kind === "contributor" ? "No contributor picked yet" : "Nobody relayed it"}
           onChange={(choice) => setContributor(choice ? { id: choice.id, label: choice.label } : null)}
@@ -142,13 +147,17 @@ export function CitationFields({ what, start, recent, recordings, pending, done,
           type="button"
           disabled={pending || !complete || dateProblem !== null}
           className={BUTTON_CLASS.primary}
-          onClick={() => onDone({ by: { ...ids, label, sourceTitle: ids.sourceId ? (source?.label ?? null) : null, contributorName: contributor?.label ?? null }, place, citedOn, excerpt, note })}
+          onClick={() => onDone(entries.values)}
         >
           {done} {what}
         </button>
         {onCancel ? (
           <button type="button" className={BUTTON_CLASS.secondary} onClick={onCancel}>
             Cancel the edit of the citation of {what}
+          </button>
+        ) : onReset ? (
+          <button type="button" className={BUTTON_CLASS.secondary} onClick={onReset}>
+            Cancel the new citation of {what}
           </button>
         ) : null}
       </div>

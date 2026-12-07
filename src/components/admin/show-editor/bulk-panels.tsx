@@ -23,7 +23,7 @@ import { plural, useRowTools } from "./row-tools";
  * the set instead.
  */
 export function BulkLineup({ keys, onClose }: { keys: readonly string[]; onClose: () => void }) {
-  const { doc, lineupBands, pending, fail } = useEditor();
+  const { doc, lineupBands, pending, fail, madeNew } = useEditor();
   const { bulk } = useRowTools();
   const [heldRaw, setHeld] = useState<{ person: { id: number; label: string }; defaults: number[]; keys: string } | null>(null);
   // A held choice belongs to the ticks it was made for: other ticks drop it.
@@ -110,7 +110,7 @@ export function BulkLineup({ keys, onClose }: { keys: readonly string[]; onClose
           if (choice && levels.length > 0) pick({ id: choice.id, label: choice.label }, choice.instrumentIds ?? []);
         }}
         onNew={(name) => {
-          if (levels.length > 0) pick(newPersonNamed(name, newPeopleInDraft(doc)), []);
+          if (levels.length > 0) pick(newPersonNamed(name, newPeopleInDraft(doc), madeNew.people), []);
         }}
       />
       {held && whole ? (
