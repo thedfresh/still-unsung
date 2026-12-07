@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { searchWorkSuggestionsAction } from "@/app/admin/picker-action";
 import { altMoveStep } from "@/components/admin/ui/alt-move";
 import { HINT_CLASS } from "@/components/admin/ui/styles";
+import { useSuggestions } from "@/components/ui/combobox";
 import type { WorkSuggestion } from "@/lib/data/work-suggestions";
 import type { DraftDoc, DraftSegment } from "@/lib/shows/draft";
 import { stepRow } from "@/lib/shows/draft-moves";
@@ -25,39 +26,30 @@ interface Answer {
   list: WorkSuggestion[];
 }
 
+const ask = async (q: string): Promise<WorkSuggestion[]> => {
+  const result = await searchWorkSuggestionsAction({ q });
+  return result.ok ? result.data : [];
+};
+
 /**
- * The suggestions for the text of a title field. A new answer replaces the old one only when its
- * text is still the text in the field. `ensure` gives the answer for a text now, asking again
- * when the one held is for other text.
+ * The work suggestions for the text of a title field. The fetching, the wait and the drop of a
+ * stale answer are the shared `useSuggestions` (HSA-421). `ensure` gives the answer for a text
+ * now, asking again when the one held is for other text.
  */
-function useSuggestions(text: string, enabled: boolean) {
-  const [answer, setAnswer] = useState<Answer>({ text: "", list: [] });
-  const held = useRef<Answer>(answer);
-  const ask = async (q: string): Promise<WorkSuggestion[]> => {
-    const result = await searchWorkSuggestionsAction({ q });
-    return result.ok ? result.data : [];
-  };
-  useEffect(() => {
-    if (!enabled || text.trim() === "") return;
-    let current = true;
-    const timer = setTimeout(async () => {
-      const list = await ask(text);
-      if (!current) return;
-      held.current = { text, list };
-      setAnswer(held.current);
-    }, 120);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [text, enabled]);
+function useWorkSuggestions(text: string, enabled: boolean) {
+  const held = useRef<Answer>({ text: "", list: [] });
+  const { items } = useSuggestions(enabled ? text : "", async (q) => {
+    const list = await ask(q);
+    held.current = { text: q, list };
+    return list;
+  });
   const ensure = async (q: string) => {
     if (held.current.text === q) return held.current.list;
     const list = await ask(q);
     held.current = { text: q, list };
     return list;
   };
-  return { list: enabled && answer.text === text ? answer.list : [], ensure };
+  return { list: enabled ? (items ?? []) : [], ensure };
 }
 
 interface Props {
@@ -83,7 +75,7 @@ export function TitleField({ setKey, segment, name }: Props) {
   const [focused, setFocused] = useState(false);
   const [closed, setClosed] = useState(false);
   const [active, setActive] = useState(0);
-  const { list, ensure } = useSuggestions(text, typing && focused);
+  const { list, ensure } = useWorkSuggestions(text, typing && focused);
   const open = typing && focused && !closed && list.length > 0;
 
   // Take the focus when a key press asked for this row.

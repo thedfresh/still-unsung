@@ -14,11 +14,12 @@ export const SUGGEST_WAIT_MS = 150;
 
 /**
  * The matches for the typed text, asked for after a short pause. A newer text drops an older answer.
- * `items` is null until the first answer, and always null for a blank text. The last answer stays
- * while a newer one is on its way, so the list does not blink.
+ * `items` is null while the answer for the current text is on its way, and always null for a blank
+ * text. An answer for older text is never returned (HSA-421): a key or a click cannot pick from a
+ * list that does not match the box. The list closes for a moment while a newer answer loads.
  */
 export function useSuggestions<T>(text: string, fetcher: (text: string, signal: AbortSignal) => Promise<T[]>, wait = SUGGEST_WAIT_MS): { items: T[] | null; problem: string | null } {
-  const [got, setGot] = useState<{ items: T[] | null; problem: string | null }>({ items: null, problem: null });
+  const [got, setGot] = useState<{ text: string; items: T[] | null; problem: string | null }>({ text: "", items: null, problem: null });
   const latest = useRef(fetcher);
   useEffect(() => {
     latest.current = fetcher;
@@ -31,10 +32,10 @@ export function useSuggestions<T>(text: string, fetcher: (text: string, signal: 
       latest
         .current(text, controller.signal)
         .then((items) => {
-          if (!controller.signal.aborted) setGot({ items, problem: null });
+          if (!controller.signal.aborted) setGot({ text, items, problem: null });
         })
         .catch((error: unknown) => {
-          if (!controller.signal.aborted) setGot({ items: null, problem: error instanceof Error ? error.message : "The search failed." });
+          if (!controller.signal.aborted) setGot({ text, items: null, problem: error instanceof Error ? error.message : "The search failed." });
         });
     }, wait);
     return () => {
@@ -42,7 +43,7 @@ export function useSuggestions<T>(text: string, fetcher: (text: string, signal: 
       controller.abort();
     };
   }, [text, blank, wait]);
-  return blank ? { items: null, problem: null } : got;
+  return blank || got.text !== text ? { items: null, problem: null } : { items: got.items, problem: got.problem };
 }
 
 interface Props {

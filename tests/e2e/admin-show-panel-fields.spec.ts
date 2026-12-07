@@ -26,6 +26,8 @@ async function seed() {
   const referenceId = await entity("REFERENCE");
   await row("references", ["id", "fromId", "toId", "referenceKindId"], [referenceId, showId, people[1], kind]);
   await addNote(`Remark from the other night ${tag}`, false, otherShow);
+  // A second note that shares the words "night <tag>", so the finder's list can narrow from two to one.
+  await addNote(`Remark from the late night ${tag}`, false, otherShow);
   return { tag, showId, lineupId, referenceId };
 }
 
@@ -59,10 +61,17 @@ test.describe("the record panel's mention fields, entry footer and attached note
     // A note from another show, found by its text.
     await show.getByRole("button", { name: "Attach a note from elsewhere to the show" }).click();
     const finder = show.getByRole("group", { name: "Attach a note from elsewhere to the show" });
-    await finder.getByRole("textbox", { name: "Text in the note" }).fill(`other night ${tag}`);
-    await finder.getByRole("button", { name: "Find notes" }).click();
-    // The button names the note by its opening words, never by a bare ID (HSA-364).
-    await finder.getByRole("button", { name: `Attach the note "Remark from the other night ${tag}" to the show` }).click();
+    const box = finder.getByRole("combobox", { name: "Text in the note" });
+    // Too short a text asks for nothing; the list narrows as you type (HSA-421).
+    const list = finder.getByRole("listbox", { name: "Notes found" });
+    await box.fill("re");
+    await expect(list).toHaveCount(0);
+    await box.fill(`night ${tag}`);
+    await expect(list.getByRole("option")).toHaveCount(2);
+    await box.fill(`other night ${tag}`);
+    await expect(list.getByRole("option")).toHaveCount(1);
+    // The option names the note by its opening words, never by a bare ID (HSA-364).
+    await finder.getByRole("option", { name: new RegExp(`^Remark from the other night ${tag}`) }).click();
     await expect(show.getByText(`Remark from the other night ${tag}`).first()).toBeVisible();
 
     // The lineup entry's footer, in its ⋯ panel.

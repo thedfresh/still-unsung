@@ -562,6 +562,9 @@ Not built (left to later work). No rule to keep.
 | 3.8-ag | A secondhand citation shows its source and the person who relayed it on the Changes page and on the public page (HSA-407). | `tests/e2e/admin-cite-secondhand.spec.ts` → "cites a date from a new source relayed by a new person, and shows both once saved" | e2e |
 | 3.8-ah | Two new sources or people made in two open forms of one editor session never share a placeholder ID (HSA-407). | `src/lib/records/new-records.test.ts` → "gives two titles made in two open forms two IDs, though the draft holds neither" | unit |
 | 3.8-ai | Escape in a partly filled add form closes the list or the modal and keeps the entries; only Cancel discards them (HSA-407). | `tests/e2e/admin-cite-secondhand.spec.ts` → "Escape keeps the entries of a partly filled add form, and only Cancel discards them" | e2e |
+| 3.8-aj | A box that picks a record never offers a list for older text: the shared hook returns an answer only for the text now in the box (HSA-421). | `src/components/ui/use-suggestions.test.tsx` → "offers no old answer once the text has changed, and offers the new one when it arrives" | unit |
+| 3.8-ak | The note finder "Attach a note from elsewhere" lists nothing for a short text, narrows from two notes to one as you type, and a pick attaches the note (HSA-421). | `tests/e2e/admin-show-panel-fields.spec.ts` → "sets a mention's date and note, an entry's footer, and attaches a note from elsewhere, in one save" | e2e |
+| 3.8-al | In a setlist row's title field, ↓ and Enter typed straight after more text pick from the list of the new text (HSA-421). | `tests/e2e/admin-show-title-field.spec.ts` → "↓ and Enter typed straight after more text pick from the list of the new text, not an older one" | e2e |
 
 ## 4.0 Lists and the page frame
 

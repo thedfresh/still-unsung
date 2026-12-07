@@ -120,7 +120,7 @@ export function CitationFields({ what, start, recent, recordings, pending, done,
           label={kind === "contributor" ? "Contributor" : kind === "recording" ? "Listened by (optional)" : "Relayed by (optional)"}
           noun={kind === "contributor" ? undefined : kind === "recording" ? "person who listened" : "person who relayed it"}
           value={pickerValue(contributor, "contributor")}
-          emptyText={kind === "contributor" ? "No contributor picked yet" : "Nobody relayed it"}
+          emptyText={kind === "contributor" ? "No contributor picked yet" : kind === "recording" ? "Nobody named" : "Nobody relayed it"}
           onChange={(choice) => setContributor(choice ? { id: choice.id, label: choice.label } : null)}
           onNew={makePerson ? (name) => setContributor(makePerson(name)) : undefined}
         />
