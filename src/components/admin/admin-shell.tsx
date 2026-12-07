@@ -1,15 +1,11 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { signOut } from "@/auth";
-import { Button, PageHeader } from "@/components/admin/ui/components";
-import { ADMIN_NAV } from "@/lib/admin-nav";
+import { AdminHeading } from "@/components/admin/admin-frame-context";
+import { Pane } from "@/components/admin/pane";
+import { PageHeader } from "@/components/admin/ui/components";
 import { getCurrentUser } from "@/lib/current-user";
 import { AppError } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/roles";
-
-const NAV_LINK =
-  "inline-flex min-h-11 items-center font-semibold text-body underline-offset-4 hover:text-gold-darker hover:underline";
 
 /** The admin page user: an ADMIN who signed in with a session. Anyone else leaves the page. */
 export async function requireAdminPage(): Promise<CurrentUser> {
@@ -25,38 +21,63 @@ export async function requireAdminPage(): Promise<CurrentUser> {
   return user;
 }
 
+interface ShellProps {
+  title: string;
+  /** The page draws its own h1 and fills the record pane. */
+  wide?: boolean;
+  /** The public page of this record: the header shows "Public page ↗". */
+  publicHref?: string;
+  /** The list pane, left of the record. A page with no list uses the full width. */
+  list?: ReactNode;
+  /** The third column, from 1800 px: history and facts kept elsewhere. */
+  side?: ReactNode;
+  children: ReactNode;
+}
+
+// Static class names, so Tailwind finds them. List 320 px on an iPad, 340 px from 1400 px, 360 px
+// from 1800 px. The third column of 340 px shows from 1800 px.
+const GRID = {
+  record: "grid-cols-1",
+  list: "split:grid-cols-[20rem_minmax(0,1fr)] min-[1400px]:grid-cols-[21.25rem_minmax(0,1fr)] min-[1800px]:grid-cols-[22.5rem_minmax(0,1fr)]",
+  side: "min-[1800px]:grid-cols-[minmax(0,1fr)_21.25rem]",
+  both: "split:grid-cols-[20rem_minmax(0,1fr)] min-[1400px]:grid-cols-[21.25rem_minmax(0,1fr)] min-[1800px]:grid-cols-[22.5rem_minmax(0,1fr)_21.25rem]",
+} as const;
+
 /**
- * The frame of every admin page: heading, navigation and the sign-out button. A `wide` page (the
- * show editor) uses the whole screen width and a header of one line, and draws its own h1.
+ * The panes of one admin page (HSA-434). The rail, the header and the sign-in check of the frame
+ * are in `(frame)/layout.tsx` and stay while the user moves between pages. This fills the header
+ * line and draws the optional list, the record and an optional side column. From 900 px the
+ * window does not scroll; each pane does. A `wide` page draws its own h1.
  */
-export async function AdminShell({ title, wide = false, children }: { title: string; wide?: boolean; children: ReactNode }) {
-  const user = await requireAdminPage();
+export async function AdminShell({ title, wide = false, publicHref, list, side, children }: ShellProps) {
+  // The page keeps its own sign-in check: nothing is read before this call.
+  await requireAdminPage();
+  const grid = list ? (side ? GRID.both : GRID.list) : side ? GRID.side : GRID.record;
   return (
-    <main className={wide ? "flex w-full flex-1 flex-col gap-3 px-4 py-3 sm:px-6 split:relative split:h-dvh split:flex-none split:overflow-hidden" : "mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8"}>
-      <header className={wide ? "flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b-2 border-line pb-1" : "flex flex-col gap-3 border-b-2 border-line pb-4"}>
-        <nav aria-label="Admin" className="flex flex-wrap gap-x-4 gap-y-0">
-          <Link href="/admin" className={NAV_LINK}>
-            Admin home
-          </Link>
-          {ADMIN_NAV.filter((item) => item.href !== "/admin/changes/pending" && item.inBar !== false).map((item) => (
-            <Link key={item.href} href={item.href} className={NAV_LINK}>
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-        {wide ? null : <PageHeader title={title} />}
-        <form
-          action={async () => {
-            "use server";
-            await signOut({ redirectTo: "/admin/sign-in" });
-          }}
-          className="flex flex-wrap items-center gap-3 text-small text-muted"
-        >
-          <span>Signed in as {user.email}</span>
-          <Button type="submit">Sign out</Button>
-        </form>
-      </header>
-      {children}
-    </main>
+    <>
+      <AdminHeading title={title} publicHref={publicHref} />
+      <div className={`grid min-h-0 flex-1 split:grid-rows-[minmax(0,1fr)] ${grid}`}>
+        {list ? (
+          <Pane as="aside" label="List" className="border-b border-line bg-surface split:border-b-0 split:border-r">
+            {list}
+          </Pane>
+        ) : null}
+        <Pane as="main" id="record" label="Record" className="flex flex-col">
+          {wide ? (
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 py-3 sm:px-6 split:relative split:overflow-hidden">{children}</div>
+          ) : (
+            <div className="flex flex-col gap-6 px-4 py-6 sm:px-8 split:py-5">
+              <PageHeader title={title} />
+              {children}
+            </div>
+          )}
+        </Pane>
+        {side ? (
+          <Pane as="aside" label="History and facts" className="hidden border-l border-line bg-surface min-[1800px]:block">
+            {side}
+          </Pane>
+        ) : null}
+      </div>
+    </>
   );
 }

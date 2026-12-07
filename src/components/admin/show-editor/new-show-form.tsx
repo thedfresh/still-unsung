@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { createShowAction } from "@/app/admin/shows/new-show-action";
+import { createShowAction } from "@/app/admin/(frame)/shows/new-show-action";
 import { NewRecordFrame } from "@/components/admin/new-record-frame";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { useAdminSave } from "@/components/admin/use-admin-save";

@@ -71,7 +71,7 @@ function ChangeList({ changes }: { changes: Change[] }) {
   );
 }
 
-/** Where the page is: the breadcrumb, or, opened from a show row, the way back to that row (HSA-373). */
+/** Where the page is: the way back to the work, or, opened from a show row, the way back to that row (HSA-373). */
 function Whereabouts({ data, draft }: { data: LyricsEditData; draft: LyricsDraft }) {
   if (draft.joined) {
     return (
@@ -85,12 +85,12 @@ function Whereabouts({ data, draft }: { data: LyricsEditData; draft: LyricsDraft
     );
   }
   return (
-    <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-small">
-      <TextLink href="/admin/works">Works</TextLink>
-      <span aria-hidden="true">›</span>
-      <TextLink href={`/admin/works/${data.workId}`}>{data.title}</TextLink>
-      <span aria-hidden="true">›</span>
-      <span className="font-semibold">Lyrics</span>
+    // The header line is the breadcrumb; this is only the way back to the work.
+    <nav aria-label="Back to the work" className="text-small">
+      <TextLink href={`/admin/works/${data.workId}`}>
+        <span aria-hidden="true">← </span>
+        {data.title}
+      </TextLink>
     </nav>
   );
 }

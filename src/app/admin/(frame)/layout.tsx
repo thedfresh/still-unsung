@@ -1,0 +1,61 @@
+import { Suspense, type ReactNode } from "react";
+import { signOut } from "@/auth";
+import { AdminFrameProvider } from "@/components/admin/admin-frame-context";
+import { AdminHeader } from "@/components/admin/admin-header";
+import { AdminRail } from "@/components/admin/admin-rail";
+import { requireAdminPage } from "@/components/admin/admin-shell";
+
+/** The signed-in account in the header. It checks the sign-in, so a visitor leaves the frame. */
+async function Account() {
+  const user = await requireAdminPage();
+  return (
+    <form
+      action={async () => {
+        "use server";
+        await signOut({ redirectTo: "/admin/sign-in" });
+      }}
+      className="flex min-w-0 items-center gap-3"
+    >
+      <span className="min-w-0 truncate">Signed in as {user.email}</span>
+      <button
+        type="submit"
+        className="relative inline-flex h-9 shrink-0 items-center rounded-control border-2 border-muted bg-paper px-3 text-small font-semibold text-body after:absolute after:-inset-y-1 after:inset-x-0 hover:border-ink hover:bg-surface"
+      >
+        Sign out
+      </button>
+    </form>
+  );
+}
+
+/**
+ * The frame of every admin page (HSA-434), kept across navigation: the rail on the left, a header
+ * line of 40 px, and under it the page. `/admin/sign-in` is outside this group. A page fills the
+ * header line through `AdminShell`.
+ *
+ * Each page's own `requireAdminPage` is the gate. The layout's check is not: it streams inside
+ * Suspense, so the page may render first. A job layout must not rely on it.
+ */
+export default function AdminFrameLayout({ children }: { children: ReactNode }) {
+  return (
+    <AdminFrameProvider>
+      <div className="flex min-h-dvh split:h-dvh split:overflow-hidden">
+        {/* The rail and the header read the path, which a route with a parameter knows only at run time. */}
+        <Suspense fallback={<div aria-hidden className="w-[var(--spacing-rail)] shrink-0 bg-rail" />}>
+          <AdminRail />
+        </Suspense>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Suspense fallback={<div aria-hidden className="min-h-[var(--spacing-header)] border-b border-line bg-paper" />}>
+            <AdminHeader
+              account={
+                <Suspense fallback={null}>
+                  <Account />
+                </Suspense>
+              }
+            />
+          </Suspense>
+          {children}
+        </div>
+      </div>
+    </AdminFrameProvider>
+  );
+}

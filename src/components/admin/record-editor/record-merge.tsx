@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
-import { mergeRecordAction, recordMergePlanAction } from "@/app/admin/[kind]/merge-record-action";
+import { mergeRecordAction, recordMergePlanAction } from "@/app/admin/(frame)/[kind]/merge-record-action";
 import { EvidencePicker } from "@/components/admin/evidence-picker";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { ReviewButtons } from "@/components/admin/review-buttons";

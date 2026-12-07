@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { switchShowNamesAction } from "@/app/admin/shows/switch-name-action";
+import { switchShowNamesAction } from "@/app/admin/(frame)/shows/switch-name-action";
 import { EvidencePicker } from "@/components/admin/evidence-picker";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Button } from "@/components/admin/ui/components";

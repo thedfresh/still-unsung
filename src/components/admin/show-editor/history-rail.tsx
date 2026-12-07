@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { showHistoryAction } from "@/app/admin/shows/history-action";
+import { showHistoryAction } from "@/app/admin/(frame)/shows/history-action";
 import { Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS } from "@/components/admin/ui/styles";
 import { AUTHOR_FILTERS, type AuthorFilter } from "@/lib/changes/authors";

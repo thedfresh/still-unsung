@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { checkUndoAction, undoInPlaceAction } from "@/app/admin/changes/undo-action";
+import { checkUndoAction, undoInPlaceAction } from "@/app/admin/(frame)/changes/undo-action";
 import { TextLink } from "@/components/admin/ui/components";
 import { UndoRefusal } from "@/components/admin/undo-refusal";
 import { BUTTON_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";

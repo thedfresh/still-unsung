@@ -83,6 +83,12 @@
   --text-welcome-phone: 1.15625rem;
   --text-welcome-phone--line-height: 1.5;
 
+  /* The admin frame (HSA-434): the rail's warm near-black, its text, and its width (60 px targets and an edge). */
+  --color-rail: #23211d;
+  --color-rail-ink: #d9d3c7;
+  --spacing-rail: 4.5rem;
+  --spacing-header: 2.5rem;
+
   /* The show editor's columns start here (900 px): tablet landscape, HSA-362. */
   --breakpoint-split: 56.25rem;
 }

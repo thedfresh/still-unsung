@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
-import { deleteShowAction, showDeletePlanAction } from "@/app/admin/shows/delete-show-action";
+import { deleteShowAction, showDeletePlanAction } from "@/app/admin/(frame)/shows/delete-show-action";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Button, Message } from "@/components/admin/ui/components";
 import { TrashIcon } from "@/components/admin/ui/icon-action";
@@ -11,7 +11,7 @@ import { useCheckedDelete } from "@/components/admin/use-checked-delete";
 import { showAddressWords } from "@/lib/data/wording/evidence";
 import type { ShowDeletePlan } from "@/lib/data/shows/delete-show";
 import { sameDeleteReview } from "@/lib/shows/delete-review";
-import { choiceWords } from "./draft-bar";
+import { choiceWords } from "@/components/admin/drafts/draft-bar";
 import { useEditor } from "./editor-context";
 
 /** The address of the show list after a delete: it says what went, with an Undo link. */
