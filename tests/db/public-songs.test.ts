@@ -5,7 +5,7 @@ import { getPrisma } from "@/lib/db";
 import { resetDatabase } from "../support/reset-database";
 import { seedPublicSongs, type PublicSongFixture } from "../support/public-song-seed";
 import { query } from "../support/auth-fixtures";
-import { entity, row } from "../support/show-builder";
+import { addSet, addShow, addSegment, entity, row, testSetType } from "../support/show-builder";
 
 const db = getPrisma();
 
@@ -96,5 +96,27 @@ describe("the song page's facts and table (P10)", () => {
     expect(work.links.map((link) => [link.label, link.forReading])).toEqual(
       expect.arrayContaining([[`Lyrics Site ${fixture.tag}`, true], [`Test Wiki ${fixture.tag}`, false]]),
     );
+  });
+});
+
+describe("the row's colour (HSA-420)", () => {
+  it("follows the show's band, while the Band column names the set's band", async () => {
+    const band = async (name: string, slug: string, isHunterBand: boolean) => {
+      const id = await entity("BAND");
+      await row("bands", ["id", "name", "slug", "isHunterBand"], [id, name, slug, isHunterBand]);
+      return id;
+    };
+    const a = await band(`Band A ${fixture.tag}`, `roadhog`, true);
+    const b = await band(`Band B ${fixture.tag}`, `band-b-${fixture.tag}`, false);
+    const slug = `1979-01-01-colour-${fixture.tag}`;
+    const showId = await addShow({ slug, year: 1979, month: 1, day: 1, bandId: a });
+    const setId = await addSet(showId, await testSetType(fixture.tag));
+    await db.set.update({ where: { id: setId }, data: { bandId: b } });
+    const work = await mainPage();
+    await addSegment(setId, "a", { workId: work.id });
+    const plays = await getPublicWorkPerformances(work.id, {}, db);
+    const play = plays.rows.find((r) => r.show.slug === slug);
+    expect(play?.showBand).toEqual({ slug: "roadhog", isHunterBand: true });
+    expect(play?.band).toMatchObject({ name: `Band B ${fixture.tag}` });
   });
 });

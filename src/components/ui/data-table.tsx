@@ -86,7 +86,7 @@ export function DataTable({ caption, columns, rows }: { caption: ReactNode; colu
                 ))}
               </tr>
               {row.detail && (
-                <tr role="row" className="border-b border-line last:border-b-0 max-sm:block max-sm:px-3.5 max-sm:pb-2.5">
+                <tr role="row" className={`${row.band === undefined ? "" : bandStripeClass(row.band)} border-b border-line last:border-b-0 max-sm:block max-sm:px-3.5 max-sm:pb-2.5`}>
                   <td role="cell" colSpan={columns.length} className={`px-3 pb-3 align-top ${row.muted ? "text-muted" : "text-body"} max-sm:block max-sm:p-0`}>
                     {row.detail}
                   </td>

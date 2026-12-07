@@ -5,7 +5,7 @@ import { neighboursOf } from "@/lib/works/neighbours";
 import { orderPerformances, type PerformanceDirection, type PerformanceSort } from "@/lib/works/performance-order";
 import { workPlaysAndSummary } from "@/lib/data/counting";
 import { bandOfSet, setLabelOf } from "@/lib/data/labels";
-import { isShown } from "@/lib/data/visibility";
+import { showBandTheme } from "@/lib/band-theme";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
 import { loadPerformanceShows, loadShowSegments, type ShowSegmentRow } from "./work-plays";
 import type { PublicPerformance, PublicPerformances } from "./work-types";
@@ -25,11 +25,6 @@ type ShowBand = Awaited<ReturnType<typeof loadPerformanceShows>>[number]["band"]
 function setFacts(segment: ShowSegmentRow | undefined, showBand: ShowBand | undefined): Pick<PublicPerformance, "band" | "set"> {
   const band = bandOfSet(segment?.set.band, showBand);
   return { band: band && { name: band.name, slug: band.slug }, set: segment ? setLabelOf(segment.set.setType) : null };
-}
-
-/** The show's own public band, for the row's colour: one show is one performance. */
-export function showBandOf(showBand: ShowBand | undefined): PublicPerformance["showBand"] {
-  return isShown(showBand) ? { slug: showBand.slug, isHunterBand: showBand.isHunterBand } : null;
 }
 
 /**
@@ -66,7 +61,7 @@ export async function getPublicWorkPerformances(workId: number, options: Perform
     kind: play.kind,
     mark: play.mark,
     ...setFacts(segmentById.get(play.segmentId), bands.get(play.showId)),
-    showBand: showBandOf(bands.get(play.showId)),
+    showBand: showBandTheme(bands.get(play.showId)),
   }));
   const wanted = orderPerformances(everyRow, { sort, dir });
   const { rows: shown, page: current, pages } = cutPage(wanted, page, PERFORMANCES_PER_PAGE);

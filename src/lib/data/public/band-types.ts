@@ -128,7 +128,7 @@ export interface PublicPersonShow {
   role: "member" | "guest";
   band: PublicBandLink | null;
   /** The show's own band, for the row's colour (not the band the person played in). */
-  showBand: PublicBandLink | null;
+  showBand: { slug: string | null; isHunterBand: boolean } | null;
   instruments: string[];
   sings: boolean;
   certainty: PublicCertainty;

@@ -198,3 +198,22 @@ describe("Robert Hunter's own person page (item 127)", () => {
     expect(hunterPage.asMember + hunterPage.asGuest).toBe(hunterPage.totalShows);
   });
 });
+
+describe("the person page's row colour (HSA-420)", () => {
+  it("follows the show's band, not the band of a set in the show", async () => {
+    const ownBand = await entity("BAND");
+    await row("bands", ["id", "name", "slug", "isHunterBand"], [ownBand, `Band C ${fixture.tag}`, `roadhog`, true]);
+    const setBand = await entity("BAND");
+    await row("bands", ["id", "name", "slug", "isHunterBand"], [setBand, `Band D ${fixture.tag}`, `band-d-${fixture.tag}`, false]);
+    const showId = await addShow({ slug: `1981-02-01-colour-${fixture.tag}`, year: 1981, month: 2, day: 1, bandId: ownBand });
+    const setId = await addSet(showId, await testSetType(fixture.tag));
+    await db.set.update({ where: { id: setId }, data: { bandId: setBand } });
+    const personId = await entity("PERSON");
+    await row("people", ["id", "name", "key", "slug"], [personId, `Pat Colour ${fixture.tag}`, `pat-${fixture.tag}`, `pat-${fixture.tag}`]);
+    await row("lineup_entries", ["id", "personId", "bandId", "dateYear"], [await entity("LINEUP_ENTRY"), personId, ownBand, 1981]);
+    const found = await personPage(`pat-${fixture.tag}`);
+    expect(found.shows.rows).toHaveLength(1);
+    expect(found.shows.rows[0].showBand).toEqual({ slug: "roadhog", isHunterBand: true });
+    expect(found.shows.rows[0].band?.slug).toBe("roadhog");
+  });
+});
