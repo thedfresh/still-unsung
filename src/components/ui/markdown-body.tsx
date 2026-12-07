@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef } from "react";
+import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -43,14 +43,45 @@ function PublicLink({ href, children }: ComponentPropsWithoutRef<"a">) {
   return <span className="underline">{children}</span>;
 }
 
+/** The tree is a hast root: just the parts the trailing plugin reads and writes. */
+interface HastNode {
+  type: string;
+  tagName?: string;
+  properties?: Record<string, string>;
+  children?: HastNode[];
+}
+
+/** An empty marker element, where `trailing` goes. */
+const marker = (): HastNode => ({ type: "element", tagName: "span", properties: { dataTrailing: "" }, children: [] });
+
+/** Put the marker at the end of the last paragraph; when the text ends with another block, in a paragraph of its own. */
+function rehypeTrailing() {
+  return (tree: HastNode) => {
+    const children = tree.children ?? [];
+    const last = [...children].reverse().find((node) => node.type === "element");
+    if (last?.tagName === "p") last.children = [...(last.children ?? []), marker()];
+    else children.push({ type: "element", tagName: "p", properties: {}, children: [marker()] });
+    tree.children = children;
+  };
+}
+
 /**
  * Markdown as formatted text. Raw HTML in the source is not parsed: it shows as plain text.
  * With `links` (public pages) a link is live; without it (admin) a link shows as text.
+ * With `trailing`, that node sits inline at the end of the last paragraph, such as footnote marks.
  */
-export function MarkdownBody({ source, links = false }: { source: string; links?: boolean }) {
+export function MarkdownBody({ source, links = false, trailing }: { source: string; links?: boolean; trailing?: ReactNode }) {
+  const base = links ? { ...components, a: PublicLink } : components;
+  const parts =
+    trailing === undefined
+      ? { components: base, rehypePlugins: [] }
+      : {
+          components: { ...base, span: (props: ComponentPropsWithoutRef<"span">) => ("data-trailing" in props ? <>{trailing}</> : <span {...props} />) },
+          rehypePlugins: [rehypeTrailing],
+        };
   return (
     <div className="flex flex-col gap-3 break-words">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={links ? { ...components, a: PublicLink } : components}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={parts.rehypePlugins} components={parts.components}>
         {source}
       </ReactMarkdown>
     </div>

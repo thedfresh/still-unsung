@@ -4,7 +4,7 @@
  * This file only reads text. It never looks at the database.
  */
 
-export type WikilinkKind = "show" | "work" | "band" | "person" | "place" | "guide";
+export type WikilinkKind = "show" | "work" | "band" | "person" | "place" | "source" | "guide";
 
 /** One wikilink: what it points at, as written. The target is trimmed and has no link text. */
 export interface Wikilink {
@@ -18,14 +18,32 @@ export interface TextLinks {
   urls: string[];
 }
 
-/** The type prefixes that name one kind of record. */
-const PREFIX_KIND: Record<string, WikilinkKind> = {
+/**
+ * The one table of link type names: each prefix and the kind of record it names. The save scan,
+ * the backlinks, the delete review and the text renderer all read it, so they cannot drift apart.
+ * A link with no prefix is a date: it names a show.
+ */
+export const PREFIX_KIND: Readonly<Record<string, WikilinkKind>> = {
+  // A segment or an old performance link names the show of its date (and may name a song).
+  segment: "show",
+  performance: "show",
   song: "work",
   band: "band",
   musician: "person",
+  person: "person",
   venue: "place",
+  place: "place",
+  // An album or a book is a source kind: the three names are the same link.
+  source: "source",
+  album: "source",
+  book: "source",
   guide: "guide",
 };
+
+/** The kind of record a type prefix names, or null for an unknown type. */
+export function kindOfPrefix(prefix: string): WikilinkKind | null {
+  return Object.hasOwn(PREFIX_KIND, prefix) ? PREFIX_KIND[prefix] : null;
+}
 
 const DATE_LINK = /^(\d{4})-(\d{2})-(\d{2})(?:\s+(early|late))?$/i;
 
@@ -50,8 +68,8 @@ function targetOf(inner: string): string {
 
 /**
  * The wikilinks of a text that name one record we can find. A date links a show. A
- * `segment:` or old `performance:` link links the show of its date. Partial dates, `album:`,
- * `recording:`, `source:` and unknown types give no row: the page resolves them when it renders.
+ * `segment:` or old `performance:` link links the show of its date. Partial dates, `recording:`
+ * and unknown types give no row: the page resolves them when it renders.
  */
 export function findWikilinks(text: string): Wikilink[] {
   const found: Wikilink[] = [];
@@ -67,13 +85,13 @@ export function findWikilinks(text: string): Wikilink[] {
     const prefix = target.slice(0, colon).trim().toLowerCase();
     const rest = target.slice(colon + 1).trim();
     if (rest === "") continue;
-    if (prefix === "segment" || prefix === "performance") {
+    const kind = kindOfPrefix(prefix);
+    if (kind === "show") {
       const date = rest.split("/")[0].trim();
-      if (parseShowDate(date)) found.push({ kind: "show", target: date });
-      continue;
+      if (parseShowDate(date)) found.push({ kind, target: date });
+    } else if (kind) {
+      found.push({ kind, target: rest });
     }
-    const kind = PREFIX_KIND[prefix];
-    if (kind) found.push({ kind, target: rest });
   }
   return found;
 }

@@ -3,13 +3,13 @@
  * source list. Pure: no database, no React. Split from `sources.ts` (HSA-384) to keep files under 300 lines.
  */
 import type { PublicCitation } from "@/lib/data/public/show-types";
-import { sourceKeys } from "@/lib/data/wording";
+import { sourceKeys, type SourceLine } from "@/lib/data/wording";
 
 /** One footnote: the claim, then one line per reason (a certainty, a citation, a transcriber). */
 export interface SourceNote {
   number: number;
   claim: string;
-  lines: string[];
+  lines: SourceLine[];
 }
 
 /** One entry of the full source list: a source, a recording or a contributor, with its footnotes. */
@@ -26,8 +26,8 @@ export class Notes {
   readonly supports = new Map<number, { claim: string; note: number }[]>();
 
   /** Add a footnote when it has lines. Returns its number, or null for none. */
-  add(claim: string, lines: (string | null)[], citations: PublicCitation[]): number | null {
-    const kept = lines.filter((line): line is string => Boolean(line));
+  add(claim: string, lines: (SourceLine | null)[], citations: PublicCitation[]): number | null {
+    const kept = lines.filter((line): line is SourceLine => Boolean(line));
     if (kept.length === 0) return null;
     const number = this.list.length + 1;
     this.list.push({ number, claim, lines: kept });

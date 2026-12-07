@@ -83,7 +83,9 @@ function TalkWhat({ row }: { row: DetailsRow }) {
         <SourceMarks notes={row.sourceNotes} />
       </span>
       {row.text ? (
-        <p className={`${row.satOut ? "text-muted" : "text-ink"} ${row.isWords ? "whitespace-pre-line" : ""}`.trim()}>{row.isWords ? quotedWords(row.text) : row.text}</p>
+        <div className={`${row.satOut ? "text-muted" : "text-ink"} ${row.isWords ? "whitespace-pre-line" : ""}`.trim()}>
+          <PublicText source={row.isWords ? quotedWords(row.text) : row.text} />
+        </div>
       ) : (
         <p className="italic">No summary yet.</p>
       )}

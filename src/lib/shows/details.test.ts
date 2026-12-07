@@ -74,7 +74,7 @@ describe("the reading view of an improvised piece", () => {
         { id: 2, passage: chorus },
       ],
     }),
-    details(spoken.id, { references: [reference("Jo President"), reference("Old Song", { kind: "alludes to", what: "work" })] }),
+    details(spoken.id, { references: [reference("Jo President"), reference("Old Song", { kind: "alludes to", what: "work", note: "Heard in the bridge, see [[song:Old Song]]." })] }),
     details(woven2.id, {
       portion: [{ id: 3, passage: verse1 }],
       renditions: [{ id: 4, passage: verse1, portionEntryId: 3, change: "CHANGED", description: "sings “heart” for “flame”", words: null }],
@@ -88,10 +88,12 @@ describe("the reading view of an improvised piece", () => {
     expect(piece.blocks[1]).toMatchObject({ title: "River Tune", sung: "“When the river rises…” + chorus" });
     expect(piece.blocks[2]).toMatchObject({ delivery: "Spoken", notes: [1, 2] });
     expect(piece.blocks[3]).toMatchObject({ sung: "verse 1" });
-    expect(piece.blocks[3].kind === "woven" && piece.blocks[3].extra).toEqual(
-      expect.arrayContaining(["This night: verse 1: sings “heart” for “flame”", "The recording has a gap in this song."]),
-    );
+    // The generated words and the curator's description are kept apart: the page shows the description through PublicText.
+    const woven = piece.blocks[3].kind === "woven" ? piece.blocks[3] : null;
+    expect(woven?.extra).toEqual(expect.arrayContaining(["This night: verse 1", "The recording has a gap in this song."]));
+    expect(woven?.curatorNotes).toEqual(["sings “heart” for “flame”"]);
     expect(piece.notes.map((note) => note.text)).toEqual(["Jo President (person). Mentions.", "Old Song (work). Alludes to."]);
+    expect(piece.notes.map((note) => note.note)).toEqual([null, "Heard in the bridge, see [[song:Old Song]]."]);
     expect(JSON.stringify(piece)).not.toMatch(/\b(V1|CH)\b/);
   });
 });

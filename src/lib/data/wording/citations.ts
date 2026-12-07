@@ -83,8 +83,14 @@ export function recordingHeading(type: string | null): string {
   return capitalize(recordingTitle(type));
 }
 
-/** One citation in words: the source or the recording, its place, the contributor, the date and the note. */
-export function citationText(c: PublicCitation): string {
+/**
+ * One line of a footnote of the Sources view. Plain words are generated. A line with a `note` holds
+ * the curator's own note on the citation: Markdown, shown through `PublicText`.
+ */
+export type SourceLine = string | { text: string; note: string };
+
+/** One citation in words: the source or the recording, its place, the contributor and the date. The curator's note is not in it. */
+function citationFacts(c: PublicCitation): string {
   const parts: string[] = [];
   if (c.source) parts.push(`${c.source.title}${c.source.kind ? ` (${c.source.kind})` : ""}`);
   if (c.recording) parts.push(recordingHeading(c.recording.type));
@@ -94,14 +100,21 @@ export function citationText(c: PublicCitation): string {
     text += `${c.recording ? ": listened by" : "; reported by"} ${c.contributor ?? "a contributor"}`;
   }
   if (c.citedOn) text += `, on ${c.citedOn}`;
-  text = sentence(text);
-  return c.note ? `${text} ${sentence(c.note.trim())}` : text;
+  return sentence(text);
+}
+
+/** One citation as a footnote line: its facts, and the curator's note kept apart. */
+export function citationText(c: PublicCitation): SourceLine {
+  const note = c.note?.trim();
+  return note ? { text: citationFacts(c), note: sentence(note) } : citationFacts(c);
 }
 
 /** A citation line with its claim in front, when the footnote holds more than one claim. */
-export function citedLine(c: PublicCitation, prefix: string | null): string {
-  const text = citationText(c);
-  return prefix ? `${capitalize(prefix)}: ${text}` : text;
+export function citedLine(c: PublicCitation, prefix: string | null): SourceLine {
+  const line = citationText(c);
+  if (!prefix) return line;
+  const head = `${capitalize(prefix)}: `;
+  return typeof line === "string" ? `${head}${line}` : { ...line, text: `${head}${line.text}` };
 }
 
 /** "Which song it is: probable, judged from the sources in this note." Null for a confirmed claim. */

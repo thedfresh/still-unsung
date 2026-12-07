@@ -290,6 +290,18 @@ test.describe("public show page", () => {
     await expect(page.getByRole("link", { name: "Sources", exact: true })).toHaveAttribute("aria-current", "page");
   });
 
+  test("a wikilink in a talk summary is a live link in the Complete view, as in the Show view (HSA-410)", async ({ page }) => {
+    const fixture = await seedPublicShow();
+    const slug = `linked-${fixture.slug}`;
+    await query(`UPDATE works SET slug = $1 WHERE title = $2`, [slug, fixture.workTitles.beta]);
+    await query(`UPDATE segments SET summary = $1 WHERE summary LIKE 'A talk about the weather%'`, [`He plays [[song:${fixture.workTitles.beta}]] next.`]);
+    for (const view of ["", "?view=complete"]) {
+      await page.goto(`/shows/${fixture.slug}${view}`);
+      await expect(page.getByRole("link", { name: fixture.workTitles.beta, exact: true }).and(page.locator(`a[href="/songs/${slug}"]`)).first()).toBeVisible();
+      await expect(page.getByText("[[song:")).toHaveCount(0);
+    }
+  });
+
   test("the old ?view=details answers one 301 to ?view=complete", async ({ page }) => {
     const fixture = await seedPublicShow();
     const answer = await page.request.get(`/shows/${fixture.slug}?view=details`, { maxRedirects: 0 });

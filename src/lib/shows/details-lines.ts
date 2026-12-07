@@ -55,14 +55,24 @@ export function passagesSung(portion: PublicPortionEntry[], renditions: PublicRe
   return [...sung, ...leftOut];
 }
 
-/** Lyric variations: each rendition with a description or public words, by its passage. */
-export function lyricVariations(renditions: PublicRendition[]): string[] {
+/** One lyric variation: the passage and public words are generated text; the description is the curator's. */
+export interface LyricVariation {
+  where: string | null;
+  description: string | null;
+  words: string | null;
+}
+
+/** Each rendition with a description or public words, by its passage. */
+export function lyricVariationParts(renditions: PublicRendition[]): LyricVariation[] {
   return renditions.flatMap((r) => {
     if (!r.description && !r.words) return [];
-    const where = r.passage ? `${passageWords(r.passage)}: ` : "";
-    const words = r.words ? `“${r.words}”` : null;
-    return [`${where}${[r.description, words].filter(Boolean).join(" ")}`];
+    return [{ where: r.passage ? passageWords(r.passage) : null, description: r.description || null, words: r.words || null }];
   });
+}
+
+/** Lyric variations: each rendition with a description or public words, by its passage. */
+export function lyricVariations(renditions: PublicRendition[]): string[] {
+  return lyricVariationParts(renditions).map((v) => `${v.where ? `${v.where}: ` : ""}${[v.description, v.words && `“${v.words}”`].filter(Boolean).join(" ")}`);
 }
 
 /** A reference under a song: "quotes Not Fade Away (possible)". */

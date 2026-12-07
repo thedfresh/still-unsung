@@ -20,6 +20,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:deploy:test": "node --env-file=.env.test node_modules/prisma/build/index.js migrate deploy",
     "db:seed": "node --env-file=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON prisma/seed/run.ts",
+    "db:rebuild-backlinks": "node --env-file=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=DEP0205 --import ./scripts/import-legacy/register-alias.mjs scripts/rebuild-backlinks.ts",
     "db:create-admin": "node --env-file=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/create-admin.ts",
     "db:import-legacy": "node --env-file=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=DEP0205 --import ./scripts/import-legacy/register-alias.mjs scripts/import-legacy/run.ts",
     "recordings:propose": "node --env-file=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/recordings/propose.ts",

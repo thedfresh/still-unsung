@@ -4,7 +4,7 @@
  */
 import type { PublicCertainty, PublicCitation, PublicLineupLine, PublicShow } from "@/lib/data/public/show-types";
 import { lineupText } from "@/lib/shows/setlist";
-import { CLAIM_NOT_KNOWN, aspectWords, certaintyLine, citationText, citedLine, lineupNoteLabel, publicDate } from "@/lib/data/wording";
+import { CLAIM_NOT_KNOWN, type SourceLine, aspectWords, certaintyLine, citationText, citedLine, lineupNoteLabel, publicDate } from "@/lib/data/wording";
 import { notesOf, type Notes } from "@/lib/shows/sources-notes";
 
 /** A claim in the claims list: "Date: November 14, 1980", with its footnote. */
@@ -31,7 +31,7 @@ interface Claim {
   /** The certainty's subject in words, for "the date: probable". */
   what: string;
   /** Lines before the citations, such as a set's lineup. */
-  prefixed?: { line: string; citation: PublicCitation }[];
+  prefixed?: { line: SourceLine; citation: PublicCitation }[];
   /** The Lineup claim: the people, each with a footnote of their own (HSA-384). */
   people?: PublicLineupLine[];
 }

@@ -8,7 +8,7 @@
 export interface Wikilink {
   /** The whole `[[…]]`, as written. */
   raw: string;
-  /** `song`, `band`, `musician`, `venue`, `guide`, `segment`, …; null for a date. */
+  /** `song`, `band`, `person`, `place`, `source`, `guide`, `segment`, …; null for a date. */
   prefix: string | null;
   target: string;
   /** The text after `|`, when the author wrote it. */
