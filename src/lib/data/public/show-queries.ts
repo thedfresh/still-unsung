@@ -76,47 +76,99 @@ export function loadSegmentStructure(db: PrismaClient, setIds: number[]) {
   });
 }
 
-/** The public segments of these sets: the segment's flag, its set's and its show's. */
+/** The columns of a segment's own row that the public pages read. */
+const SEGMENT_OWN = {
+  id: true,
+  setId: true,
+  delivery: true,
+  extent: true,
+  portionNote: true,
+  summary: true,
+  playedCertainty: true,
+  cutAtStart: true,
+  cutAtEnd: true,
+  hasGaps: true,
+  workCertainty: true,
+  tuneFromCertainty: true,
+  deliveredByCertainty: true,
+} as const;
+
+/** The work of a segment. The default singers are the ones who are people and public; the one singer rule reads them. */
+const WORK_SELECT = {
+  id: true,
+  title: true,
+  slug: true,
+  defaultDelivery: true,
+  defaultSingers: { where: { personId: { not: null }, ...visibleWhere("workSinger"), person: visibleWhere("person") }, orderBy: { id: "asc" }, select: { personId: true } },
+  workKind: { select: { tickedByDefault: true } },
+  ...ENTITY_FLAG,
+} as const;
+
+/** A vocal entry. The slug links the singer's name; the key only tells the builder who Hunter is and never leaves it. */
+const VOCAL_SELECT = {
+  id: true,
+  role: true,
+  personId: true,
+  passageId: true,
+  scopeNote: true,
+  person: { select: { ...NAMED.select, slug: true, key: true } },
+  passage: { select: { id: true, label: true, role: true, ...ENTITY_FLAG } },
+} as const;
+
+/** Which segments both reads take, and their order: the public segments of the sets (the segment's flag, its set's and its show's). */
+const publicSegmentsOf = (setIds: number[]) => ({ where: { setId: { in: setIds }, ...visibleWhere("segment") }, orderBy: { id: "asc" } }) as const;
+
+/** The public segments of these sets, with their relations. One query, for a single show. */
 export function loadPublicSegments(db: PrismaClient, setIds: number[]) {
   return db.segment.findMany({
     ...JOIN,
-    where: { setId: { in: setIds }, ...visibleWhere("segment") },
-    orderBy: { id: "asc" },
+    ...publicSegmentsOf(setIds),
     select: {
-      id: true,
-      setId: true,
-      delivery: true,
-      extent: true,
-      portionNote: true,
-      summary: true,
-      playedCertainty: true,
-      cutAtStart: true,
-      cutAtEnd: true,
-      hasGaps: true,
-      workCertainty: true,
-      work: {
-        select: {
-          id: true,
-          title: true,
-          slug: true,
-          defaultDelivery: true,
-          // The default singers who are people and public; the one singer rule reads them.
-          defaultSingers: { where: { personId: { not: null }, ...visibleWhere("workSinger"), person: visibleWhere("person") }, orderBy: { id: "asc" }, select: { personId: true } },
-          workKind: { select: { tickedByDefault: true } },
-          ...ENTITY_FLAG,
-        },
-      },
-      tuneFromCertainty: true,
+      ...SEGMENT_OWN,
+      work: { select: WORK_SELECT },
       tuneFromWork: { select: { title: true, ...ENTITY_FLAG } },
       deliveredBy: NAMED,
-      deliveredByCertainty: true,
-      vocals: {
-        where: visibleWithin("vocalEntry", "segment"),
-        orderBy: { id: "asc" },
-        // The slug links the singer's name; the key only tells the builder who Hunter is and never leaves it.
-        select: { id: true, role: true, personId: true, passageId: true, scopeNote: true, person: { select: { ...NAMED.select, slug: true, key: true } }, passage: { select: { id: true, label: true, role: true, ...ENTITY_FLAG } } },
-      },
+      vocals: { where: visibleWithin("vocalEntry", "segment"), orderBy: { id: "asc" }, select: VOCAL_SELECT },
     },
+  });
+}
+
+/**
+ * The same rows as `loadPublicSegments`, for many shows (HSA-440). The join form runs a lateral
+ * sub-query for each relation on every segment: about 0.4 s for the segments of every show. This
+ * form reads the plain segments, then the works, the people and the vocal entries each in one
+ * query by ID, and joins them in memory: 4 queries, about 20 ms for the same segments.
+ */
+export async function loadPublicSegmentsBatched(db: PrismaClient, setIds: number[]): Promise<PublicSegmentRow[]> {
+  const segments = await db.segment.findMany({
+    ...JOIN,
+    ...publicSegmentsOf(setIds),
+    select: { ...SEGMENT_OWN, workId: true, tuneFromWorkId: true, deliveredById: true },
+  });
+  const unique = (ids: (number | null)[]) => [...new Set(ids.filter((id): id is number => id !== null))];
+  const workIds = unique(segments.flatMap((row) => [row.workId, row.tuneFromWorkId]));
+  const singerIds = unique(segments.map((row) => row.deliveredById));
+  const [works, people, vocals] = await Promise.all([
+    workIds.length > 0 ? db.work.findMany({ where: { id: { in: workIds } }, select: WORK_SELECT }) : [],
+    singerIds.length > 0 ? db.person.findMany({ where: { id: { in: singerIds } }, select: { id: true, ...NAMED.select } }) : [],
+    segments.length > 0
+      ? db.vocalEntry.findMany({ where: { segmentId: { in: segments.map((row) => row.id) }, ...visibleWithin("vocalEntry", "segment") }, orderBy: { id: "asc" }, select: { segmentId: true, ...VOCAL_SELECT } })
+      : [],
+  ]);
+  const workById = new Map(works.map((work) => [work.id, work]));
+  const personById = new Map(people.map((person) => [person.id, person]));
+  const vocalsOf = new Map<number, typeof vocals>();
+  for (const vocal of vocals) vocalsOf.set(vocal.segmentId, [...(vocalsOf.get(vocal.segmentId) ?? []), vocal]);
+  return segments.map(({ workId, tuneFromWorkId, deliveredById, ...own }) => {
+    const tuneFrom = tuneFromWorkId === null ? undefined : workById.get(tuneFromWorkId);
+    const singer = deliveredById === null ? undefined : personById.get(deliveredById);
+    return {
+      ...own,
+      work: (workId === null ? undefined : workById.get(workId)) ?? null,
+      tuneFromWork: tuneFrom ? { title: tuneFrom.title, entity: tuneFrom.entity } : null,
+      deliveredBy: singer ? { name: singer.name, entity: singer.entity } : null,
+      vocals: vocalsOf.get(own.id) ?? [],
+    };
   });
 }
 

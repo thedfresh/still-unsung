@@ -89,7 +89,7 @@ export async function listPublicShowIndex(query: Pick<ShowListQuery, "band">, db
     years,
     total: shows.length,
     datedTotal: years.reduce((sum, one) => sum + one.count, 0),
-    cards: options.cards ? await getShowCards(shows.map((show) => show.id), db) : [],
+    cards: options.cards ? await getShowCards(shows.map((show) => show.id), db, { batched: true }) : [],
     chips: bandChips(countByGroup(beforeBands, bands), query.band),
     allBands: beforeBands.length,
   };
