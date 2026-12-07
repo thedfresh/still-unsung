@@ -1359,7 +1359,9 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
     decides nothing), `countedShowIds` and
     `countedShowFacts`, `showsAttachedToPlaces` (per place, not rolled up; the places module
     rolls them up) and `countedShowsAtPlaces` (the places come from the place tree),
-    `showsByBand` and `bandShowIds` (as billed and in sets), `personAppearances`. A
+    `showsByBand` and `bandShowIds` (a show counts once, under the band it is billed as; a guest
+    set counts for no band), `bandSetOnlyShowIds` (shows where a band only played a set: listed
+    apart, never counted), `personAppearances`. A
     count of a work reads only a public work. "Sang at" is in the membership module.
   - **Gap.** The gap of a counted play is the number of shows in the play index between it and
     the work's previous counted play. The play index is the counted shows with at least one

@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
-import { bandShowIds, type BandCountRow } from "@/lib/data/counting";
+import { bandSetOnlyShowIds, bandShowIds, type BandCountRow } from "@/lib/data/counting";
 import { startDateOrderBy } from "@/lib/data/order";
 import { ENTITY_FLAG, PAGE_TEXT, visibleSql, visibleWhere } from "@/lib/data/visibility";
 import { sortByName } from "@/lib/order/names";
@@ -10,7 +10,8 @@ import { DATE_PARTS, INSTRUMENT_NAMES, JOIN, publicRead, SHOW_LINE } from "./sel
  * explicit and lists public fields only.
  *
  * The shows of a band are counted once, in the counting module (`src/lib/data/counting/`): a
- * counted show is the band's when the show names the band, or one of its public sets does.
+ * counted show is the band's when the show names the band (HSA-425). A show where the band only
+ * played a set is listed apart and never counted.
  */
 export { showsByBand as loadBandCounts, type BandCountRow } from "@/lib/data/counting";
 
@@ -31,6 +32,11 @@ export interface BandShowOrderRow {
 /** The counted shows of one band, in the show order. */
 export async function loadBandShowOrder(db: PrismaClient, bandId: number): Promise<BandShowOrderRow[]> {
   return (await bandShowIds(db, bandId)).map((showId) => ({ showId }));
+}
+
+/** The IDs of the counted shows of another band where this band played a set only, in the show order. */
+export function loadBandSetOnlyShowIds(db: PrismaClient, bandId: number): Promise<number[]> {
+  return bandSetOnlyShowIds(db, bandId);
 }
 
 /** The band's name and flags. Public fields only. */

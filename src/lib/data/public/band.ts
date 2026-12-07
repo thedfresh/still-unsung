@@ -8,6 +8,7 @@ import {
   loadBandMemberCounts,
   loadBandMembers,
   loadBandShowLabels,
+  loadBandSetOnlyShowIds,
   loadBandShowOrder,
   loadPublicBandAddresses,
   loadPublicBandRow,
@@ -68,8 +69,9 @@ export async function listPublicBands(db: PrismaClient = getPrisma()): Promise<P
 async function readPublicBandPage(slug: string, page: number, db: PrismaClient): Promise<PublicBandPage | null> {
   const band = await loadPublicBandRow(db, slug);
   if (!band || band.slug === null) return null;
-  const [order, memberRows, works, billLines, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
+  const [order, setOnlyIds, memberRows, works, billLines, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
     loadBandShowOrder(db, band.id),
+    loadBandSetOnlyShowIds(db, band.id),
     loadBandMembers(db, band.id),
     loadWorksWrittenFor(db, band.id),
     billLinesFor(db, { bandId: band.id }),
@@ -79,7 +81,7 @@ async function readPublicBandPage(slug: string, page: number, db: PrismaClient):
     loadWorkLinks(db, band.id),
   ]);
   // The shows that need a label: the first and last, and the shared bills. The page's shows are cards.
-  const wanted = new Set([...endShowIds(order), ...billLines.sharedShowIds]);
+  const wanted = new Set([...endShowIds(order), ...billLines.sharedShowIds, ...setOnlyIds]);
   const [labelRows, shows] = await Promise.all([loadBandShowLabels(db, [...wanted]), cardPage(order, page, db)]);
   const labels = await showLabelsFor(db, labelRows);
   const labelOf1 = (id: number | undefined) => labels.get(id ?? -1) ?? null;
@@ -101,6 +103,10 @@ async function readPublicBandPage(slug: string, page: number, db: PrismaClient):
     first: labelOf1(order[0]?.showId),
     last: labelOf1(order.at(-1)?.showId),
     shows,
+    setOnlyShows: setOnlyIds.flatMap((id) => {
+      const show = labelOf1(id);
+      return show ? [show] : [];
+    }),
     worksWrittenFor: works.map((work) => ({ id: work.id, title: work.title, slug: work.slug, certainty: work.writtenForCertainty })),
     bill: buildBill(billLines, labelOf1),
     notes: noteRows.map((row) => row.note),

@@ -13,10 +13,11 @@ import { addNote, entity, listValue, showTypeId } from "./show-builder";
  *   flute, sings one of its three songs and plays on the other two),
  *   1978-09 (counted; Jane is marked absent), 1979-01 (counted; after Jane's dates);
  * - 1977-06 spurious and 1977-08 private (not counted).
- * Band B has the show 1977-07, with one set played by band A: it counts for both bands.
+ * Band B has the show 1977-07, with one set played by band A: it counts for band B only (HSA-425).
+ * Band A lists it under "Also played a set at".
  * The private band has the show 1979-06, with a private set played by band A: it counts for
  * neither (HSA-269: a private set and a private band give no show).
- * So band A counts 4 + 1 = 5 shows and band B counts 1. Jane is a member of band A from 1977 to
+ * So band A counts 4 shows and band B counts 1. Jane is a member of band A from 1977 to
  * 1978, so she played 2 shows (1977-03 and 1978-05), both as a member. Gus played 1, as a guest.
  */
 export interface PublicBandFixture {
