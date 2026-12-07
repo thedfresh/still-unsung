@@ -51,8 +51,7 @@ export function ReadingView({ id, piece }: { id: number; piece: ReadingPiece }) 
                 </span>
                 {block.text ? (
                   <div className={`whitespace-pre-line text-ink ${block.delivery === "Spoken" ? "italic" : ""}`}>
-                    <PublicText source={block.text} />
-                    <NoteMarks pieceId={id} notes={block.notes} />
+                    <PublicText source={block.text} trailing={block.notes.length > 0 ? <NoteMarks pieceId={id} notes={block.notes} /> : undefined} />
                   </div>
                 ) : (
                   <p className="italic text-body">
@@ -75,6 +74,11 @@ export function ReadingView({ id, piece }: { id: number; piece: ReadingPiece }) 
                     {text}
                   </span>
                 ))}
+                {block.curatorNotes.map((note) => (
+                  <div key={note} className="text-body">
+                    <PublicText source={note} />
+                  </div>
+                ))}
               </div>
               <Margin motifs={block.motifs} />
             </li>
@@ -88,7 +92,10 @@ export function ReadingView({ id, piece }: { id: number; piece: ReadingPiece }) 
             {piece.notes.map((note) => (
               <li key={note.number} id={`piece-${id}-note-${note.number}`} className="flex gap-2">
                 <span className="min-w-6 font-semibold">{note.number}.</span>
-                <span>{note.text}</span>
+                <div className="min-w-0">
+                  <span>{note.text}</span>
+                  {note.note && <PublicText source={note.note} />}
+                </div>
               </li>
             ))}
           </ol>

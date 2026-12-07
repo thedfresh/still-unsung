@@ -5,7 +5,7 @@
 import type { PublicReference, PublicSegment, PublicSegmentDetails } from "@/lib/data/public/show-types";
 import type { ImprovisedPiece } from "@/lib/data/setlist";
 import { certaintyNote, isOpeningWords, isRefrain, joinWords, passageWords } from "@/lib/data/wording";
-import { EMPTY, lyricVariations } from "@/lib/shows/details-lines";
+import { EMPTY, lyricVariationParts, type LyricVariation } from "@/lib/shows/details-lines";
 import { songNotes, titleOf } from "@/lib/shows/setlist";
 
 /** A stretch of the piece's own words, with its delivery. */
@@ -30,8 +30,10 @@ export interface ReadingWoven {
   title: string;
   /** What was sung: "“When they come…” + chorus", or "passages not noted". */
   sung: string;
-  /** This night's changes, and other facts (a gap on the tape). */
+  /** This night's changes, and other facts (a gap on the tape). Generated words. */
   extra: string[];
+  /** The curator's description of each of this night's changes: Markdown, shown through `PublicText`. */
+  curatorNotes: string[];
   motifs: string[];
   notes: number[];
   /** The Sources view's footnote numbers; empty in Details. */
@@ -40,7 +42,10 @@ export interface ReadingWoven {
 
 export interface ReadingNote {
   number: number;
+  /** Generated words: the name, what it is, the kind and the certainty. */
   text: string;
+  /** The curator's note on the reference: Markdown, shown through `PublicText`. Null with none. */
+  note: string | null;
 }
 
 export interface ReadingPiece {
@@ -66,10 +71,16 @@ function deliveryLabel(segment: PublicSegment): string {
   }
 }
 
-/** A note of the reading view: "Jimmy Carter, a person. Mentions." */
-function readingNote(ref: PublicReference): string {
+/** The generated words of a note of the reading view: "Jimmy Carter (person). Mentions." The curator's note is kept apart. */
+function readingNote(ref: PublicReference): ReadingNote["text"] {
   const kind = `${ref.kind.charAt(0).toUpperCase()}${ref.kind.slice(1)}`;
-  return `${ref.name} (${ref.what}${certaintyNote(ref.certainty).replace(/^ \((.*)\)$/, ", $1")}). ${kind}.${ref.note ? ` ${ref.note}` : ""}`;
+  return `${ref.name} (${ref.what}${certaintyNote(ref.certainty).replace(/^ \((.*)\)$/, ", $1")}). ${kind}.`;
+}
+
+/** One of this night's changes, in generated words: the passage and the public words. The description is the curator's. */
+function variationLine(v: LyricVariation): string {
+  const head = [v.where, v.words && `“${v.words}”`].filter(Boolean).join(": ");
+  return head ? `This night: ${head}` : "This night";
 }
 
 /** The opening words of what a woven song sang, from its portion. */
@@ -92,7 +103,7 @@ export function buildReadingPiece(piece: ImprovisedPiece, details: Map<number, P
   const notes: ReadingNote[] = [];
   const noteFor = (refs: PublicReference[]) =>
     refs.map((ref) => {
-      notes.push({ number: notes.length + 1, text: readingNote(ref) });
+      notes.push({ number: notes.length + 1, text: readingNote(ref), note: ref.note?.trim() || null });
       return notes.length;
     });
   const woven = new Set<string>();
@@ -113,13 +124,15 @@ export function buildReadingPiece(piece: ImprovisedPiece, details: Map<number, P
       };
     }
     const title = titleOf(child);
+    const variations = lyricVariationParts(d.renditions);
     woven.add(title);
     return {
       kind: "woven",
       id: child.id,
       title,
       sung: wovenSung(child, d),
-      extra: [...lyricVariations(d.renditions).map((text) => `This night: ${text}`), ...songNotes(child)],
+      extra: [...variations.map(variationLine), ...songNotes(child)],
+      curatorNotes: variations.flatMap((v) => (v.description ? [v.description] : [])),
       motifs,
       notes: noteFor(d.references),
       sourceNotes: [],

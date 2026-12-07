@@ -39,4 +39,16 @@ describe("renderText", () => {
     // The address of a source is not built yet (HSA-113, HSA-60), so no link: the title only.
     expect(await renderText("[[album:invented album]] [[source:Invented Album|the disc]] [[book:Invented Album]]", db)).toBe("Invented Album the disc Invented Album");
   });
+
+  it("keeps a private source as plain words: the page never shows that it exists", async () => {
+    const entity = await db.entity.create({ data: { kind: "SOURCE", isPublic: false } });
+    await db.source.create({ data: { id: entity.id, key: "secret-album", title: "Secret Album", slug: "secret-album" } });
+    expect(await renderText("[[album:Secret Album]] and [[source:Secret Album|the disc]]", db)).toBe("Secret Album and the disc");
+  });
+
+  it("keeps a public source with no slug as plain words, with its own title", async () => {
+    const entity = await db.entity.create({ data: { kind: "SOURCE" } });
+    await db.source.create({ data: { id: entity.id, key: "no-slug", title: "Invented No-Slug Album", slug: null } });
+    expect(await renderText("[[album:invented no-slug album]]", db)).toBe("Invented No-Slug Album");
+  });
 });

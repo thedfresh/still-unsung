@@ -1,4 +1,5 @@
 import { Card } from "@/components/ui/card";
+import { PublicText } from "@/components/ui/public-text";
 import { HEADING } from "@/components/ui/styles";
 import type { PublicShow } from "@/lib/data/public/show-types";
 import { SHOW_SECTION_TITLES } from "@/lib/data/wording";
@@ -80,9 +81,16 @@ export function SourceList({ view }: { view: ShowSourcesView }) {
               <span className="min-w-6 font-semibold">{note.number}.</span>
               <div className="min-w-0 break-words">
                 <p className="font-semibold text-ink">{note.claim}</p>
-                {note.lines.map((line, i) => (
-                  <p key={i}>{line}</p>
-                ))}
+                {note.lines.map((line, i) =>
+                  typeof line === "string" ? (
+                    <p key={i}>{line}</p>
+                  ) : (
+                    <div key={i}>
+                      <p>{line.text}</p>
+                      <PublicText source={line.note} />
+                    </div>
+                  ),
+                )}
               </div>
             </li>
           ))}

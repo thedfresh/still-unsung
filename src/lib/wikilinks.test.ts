@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findWikilinks } from "@/lib/wikilinks";
+import { PREFIX_KIND, findWikilinks, kindOfPrefix } from "@/lib/wikilinks";
 
 describe("wikilinks", () => {
   it("reads dates, typed links and link text", () => {
@@ -17,6 +17,21 @@ describe("wikilinks", () => {
       { kind: "source", target: "An Album" },
       { kind: "source", target: "A Book" },
       { kind: "source", target: "A Source" },
+    ]);
+  });
+
+  it("has one table of type names; an unknown name, or one of Object, has no kind", () => {
+    expect(kindOfPrefix("album")).toBe("source");
+    expect(kindOfPrefix("segment")).toBe("show");
+    expect(kindOfPrefix("constructor")).toBeNull();
+    expect(kindOfPrefix("recording")).toBeNull();
+    expect(Object.keys(PREFIX_KIND).sort()).toEqual(["album", "band", "book", "guide", "musician", "performance", "person", "place", "segment", "song", "source", "venue"]);
+  });
+
+  it("reads a segment or performance link as the show of its date", () => {
+    expect(findWikilinks("[[segment:1978-10-14/Ripple]] [[performance:1979-01-02 late]] [[segment:not a date]]")).toEqual([
+      { kind: "show", target: "1978-10-14" },
+      { kind: "show", target: "1979-01-02 late" },
     ]);
   });
 });

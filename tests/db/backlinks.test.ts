@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
+import { rebuildBacklinks } from "@/lib/data/backlinks";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { addUser } from "@/lib/data/users";
 import { getPrisma } from "@/lib/db";
@@ -67,5 +68,36 @@ describe("backlinks are written at save (item 52)", () => {
     expect((await rowsOf({ fromNoteId: note.id })).map((r) => r.toEntityId)).toEqual([bandId]);
     await save([{ op: "update", type: "Note", id: note.id, rev: note.rev, fields: { body: "Now: [[song:Invented Tune]]." } }]);
     expect((await rowsOf({ fromNoteId: note.id })).map((r) => r.toEntityId)).toEqual([workId]);
+  });
+});
+
+describe("rebuildBacklinks (HSA-410)", () => {
+  it("records a source link from a note saved before, and a second run changes nothing", async () => {
+    const entity = await db.entity.create({ data: { kind: "SOURCE" } });
+    await db.source.create({ data: { id: entity.id, key: "invented-album", title: "Invented Album" } });
+    // A note saved before source links were read: no row yet.
+    const note = await db.note.create({ data: { body: "Heard on [[album:Invented Album]] and [[band:Invented Band]]; see https://example.test/page." } });
+    const pageEntity = await db.entity.create({ data: { kind: "GUIDE_PAGE" } });
+    const page = await db.guidePage.create({ data: { id: pageEntity.id, slug: "invented-guide", title: "Invented Guide", body: "See [[source:Invented Album]]." } });
+    expect(await rowsOf({ fromNoteId: note.id })).toEqual([]);
+
+    const counts = await rebuildBacklinks(db);
+    expect(counts.notes).toBe(1);
+    expect(counts.guidePages).toBeGreaterThanOrEqual(1);
+    const rows = await rowsOf({ fromNoteId: note.id });
+    expect(rows.map((r) => r.toEntityId).filter((id) => id !== null).sort()).toEqual([bandId, entity.id].sort());
+    expect(rows.filter((r) => r.url !== null).map((r) => r.url)).toEqual(["https://example.test/page"]);
+    expect((await rowsOf({ fromGuidePageId: page.id })).map((r) => r.toEntityId)).toEqual([entity.id]);
+
+    await rebuildBacklinks(db);
+    expect((await rowsOf({ fromNoteId: note.id })).map((r) => [r.toEntityId, r.url])).toEqual(rows.map((r) => [r.toEntityId, r.url]));
+    expect(await db.backlink.count()).toBe(4);
+  });
+
+  it("removes a row whose link is no longer in the text", async () => {
+    const note = await db.note.create({ data: { body: "No links now." } });
+    await db.backlink.create({ data: { fromNoteId: note.id, toEntityId: bandId } });
+    await rebuildBacklinks(db);
+    expect(await rowsOf({ fromNoteId: note.id })).toEqual([]);
   });
 });

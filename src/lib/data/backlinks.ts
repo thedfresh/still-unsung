@@ -1,4 +1,4 @@
-import type { Prisma } from "@/generated/prisma/client";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 // A relative path with the extension: the import script runs under Node, which has no "@/" alias.
 import { parseShowDate, readLinks, type Wikilink } from "../wikilinks.ts";
 import { orderedShowIds } from "./order/show-order.ts";
@@ -67,4 +67,50 @@ export async function rewriteBacklinks(db: BacklinkDb, from: BacklinkSource, bod
   const targets = await backlinkTargets(db, body);
   if (targets.length === 0) return;
   await db.backlink.createMany({ data: targets.map((target) => ({ ...from, ...target })) });
+}
+
+const REBUILD_BATCH = 200;
+
+/** How many texts of each kind `rebuildBacklinks` rewrote. */
+export interface RebuildCounts {
+  notes: number;
+  guidePages: number;
+  pageTexts: number;
+}
+
+/** Rewrite the rows of every text a reader gives, one batch of ids to a transaction. Returns how many texts. */
+async function rewriteBatches(
+  db: PrismaClient,
+  read: (after: number) => Promise<{ id: number; body: string | null }[]>,
+  from: (id: number) => BacklinkSource,
+): Promise<number> {
+  let total = 0;
+  for (let after = 0; ; ) {
+    const batch = await read(after);
+    if (batch.length === 0) return total;
+    await db.$transaction(async (tx) => {
+      for (const text of batch) await rewriteBacklinks(tx, from(text.id), text.body ?? "");
+    });
+    total += batch.length;
+    after = batch[batch.length - 1].id;
+  }
+}
+
+/**
+ * Rescan every text and rewrite its backlink rows from its current body: each note, each guide
+ * page and each record's page text. A text saved before a link type existed gets its rows. It is
+ * safe to run again: each text's rows are removed and written anew, so a second run changes
+ * nothing. Each batch is one transaction. A text with no links ends with no rows.
+ */
+export async function rebuildBacklinks(db: PrismaClient): Promise<RebuildCounts> {
+  const page = { orderBy: { id: "asc" as const }, take: REBUILD_BATCH };
+  return {
+    notes: await rewriteBatches(db, (after) => db.note.findMany({ ...page, where: { id: { gt: after } }, select: { id: true, body: true } }), (id) => ({ fromNoteId: id })),
+    guidePages: await rewriteBatches(db, (after) => db.guidePage.findMany({ ...page, where: { id: { gt: after } }, select: { id: true, body: true } }), (id) => ({ fromGuidePageId: id })),
+    pageTexts: await rewriteBatches(
+      db,
+      async (after) => (await db.entity.findMany({ ...page, where: { id: { gt: after }, pageText: { not: null } }, select: { id: true, pageText: true } })).map((e) => ({ id: e.id, body: e.pageText })),
+      (id) => ({ fromEntityId: id }),
+    ),
+  };
 }

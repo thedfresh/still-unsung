@@ -4,7 +4,7 @@ import { pathFor } from "@/lib/data/addresses";
 import { orderedShowIds } from "@/lib/data/order/show-order";
 import { allOf, visibleWhere } from "@/lib/data/visibility/where";
 import { dateWords } from "@/lib/data/wording";
-import { parseShowDate } from "@/lib/wikilinks";
+import { kindOfPrefix, parseShowDate } from "@/lib/wikilinks";
 import { replaceWikilinks, wikilinksOf, type Resolution, type Wikilink } from "./rewrite";
 
 const PARTIAL_DATE = /^(\d{4})(?:-(\d{2}))?$/;
@@ -42,20 +42,24 @@ async function placeOf(db: PrismaClient, name: string): Promise<Resolution | nul
   return { label: current?.name ?? name, path: pathFor("Place", found.place.slug) };
 }
 
-/** The answer for one link, read from public records only. Null: unknown type or no public record. */
+/**
+ * The answer for one link, read from public records only. It switches on the kind of record the
+ * type names (`PREFIX_KIND`), never on a prefix. Null: unknown type or no public record.
+ */
 async function answerFor(db: PrismaClient, link: Wikilink): Promise<Resolution | null> {
   const same = { equals: link.target, mode: "insensitive" as const };
-  switch (link.prefix) {
-    case null:
-      return showOf(db, link.target);
-    case "segment":
-    case "performance": {
+  // A link with no prefix is a date.
+  const kind = link.prefix === null ? "show" : kindOfPrefix(link.prefix);
+  switch (kind) {
+    case "show": {
+      if (link.prefix === null) return showOf(db, link.target);
+      // A segment or old performance link: "date/Song title".
       const [date] = link.target.split("/");
       const shown = await showOf(db, date.trim());
       const song = link.target.slice(date.length + 1).trim();
       return shown && { path: shown.path, label: song ? `${song} (${shown.label})` : shown.label };
     }
-    case "song": {
+    case "work": {
       const work = await db.work.findFirst({ where: allOf(visibleWhere("work"), { title: same }), orderBy: { id: "asc" }, select: { title: true, slug: true } });
       return work && { label: work.title, path: pathFor("Work", work.slug) };
     }
@@ -63,18 +67,14 @@ async function answerFor(db: PrismaClient, link: Wikilink): Promise<Resolution |
       const band = await db.band.findFirst({ where: allOf(visibleWhere("band"), { name: same }), orderBy: { id: "asc" }, select: { name: true, slug: true } });
       return band && { label: band.name, path: pathFor("Band", band.slug) };
     }
-    case "person":
-    case "musician": {
+    case "person": {
       const person = await db.person.findFirst({ where: allOf(visibleWhere("person"), { name: same }), orderBy: { id: "asc" }, select: { name: true, slug: true } });
       return person && { label: person.name, path: pathFor("Person", person.slug) };
     }
     case "place":
-    case "venue":
       return placeOf(db, link.target);
     // An album and a book are source kinds. A source has no public address yet (`pathFor` gives null), so its title shows as plain words.
-    case "source":
-    case "album":
-    case "book": {
+    case "source": {
       const source = await db.source.findFirst({ where: allOf(visibleWhere("source"), { title: same }), orderBy: { id: "asc" }, select: { title: true, slug: true } });
       return source && { label: source.title, path: pathFor("Source", source.slug) };
     }
