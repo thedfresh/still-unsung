@@ -110,7 +110,7 @@ test.describe("a version made from variants on the lyric page", () => {
     await version.getByRole("button", { name: "Next: review the rows" }).click();
 
     // Step 3: four rows move; two tick only some, and each stays unless moved.
-    const review = page.getByRole("region", { name: "Review and save the new version" });
+    const review = page.getByRole("dialog", { name: "Review and save the new version" });
     await expect(review.getByRole("heading", { name: "4 rows will move to it" })).toBeVisible();
     await expect(review.getByRole("list", { name: "Rows that move" }).getByRole("link")).toHaveCount(4);
     await expect(review.getByRole("heading", { name: "2 rows tick only some" })).toBeVisible();
@@ -177,7 +177,7 @@ test.describe("a version made from variants on the lyric page", () => {
     const version = await tickAndStart(page);
     await version.getByRole("textbox", { name: "Name (needed)" }).fill("Later words");
     await version.getByRole("button", { name: "Next: review the rows" }).click();
-    const review = page.getByRole("region", { name: "Review and save the new version" });
+    const review = page.getByRole("dialog", { name: "Review and save the new version" });
     await expect(review.getByText(/The show's changes stay in its draft, unsaved/)).toBeVisible();
     // The promotion has its own evidence: choosing it here leaves the show draft's choice as it was.
     const choiceBefore = await showChoice();
@@ -223,7 +223,7 @@ test.describe("a version made from variants on the lyric page", () => {
     await next.click();
 
     // Review: one row moves; two tick only some. "Move all" and "Leave all" set both.
-    const review = page.getByRole("region", { name: "Review and save the new version" });
+    const review = page.getByRole("dialog", { name: "Review and save the new version" });
     await expect(review.getByRole("heading", { name: "1 row will move to it" })).toBeVisible();
     const partial = review.getByRole("list", { name: "Rows that tick only some" });
     const save = review.getByRole("button", { name: "Save", exact: true });

@@ -4,6 +4,7 @@ import { useId } from "react";
 import { EvidencePicker } from "@/components/admin/evidence-picker";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { TextLink } from "@/components/admin/ui/components";
+import { Modal } from "@/components/admin/ui/modal";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import type { RecentEvidence, SaveConflict } from "@/lib/data/changes/admin-save";
 import { onSaveWords, PROMOTE_WORDS, promoteCountWords, rowsMoveWords, rowsTickSomeWords, standardWords } from "@/lib/data/wording/promote";
@@ -102,7 +103,6 @@ interface ReviewProps extends PromoteStepProps {
  */
 export function PromoteReview(props: ReviewProps) {
   const { form, choices, setChoices, plan, names, title, problems, evidence, setEvidence, recent, save, joined, unused, onBack, onSave, locked } = props;
-  const headingId = useId();
   const waitId = useId();
   const name = choices.name.trim();
   const changed = plan.places.filter((p) => p.changedBy.length > 0).length;
@@ -110,10 +110,7 @@ export function PromoteReview(props: ReviewProps) {
   const variantNames = choices.variantIds.map(names.variant);
   const busy = locked || save.pending;
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3 rounded-card border-2 border-ink p-3">
-      <h2 id={headingId} className="text-lg font-semibold">
-        Review and save the new version
-      </h2>
+    <Modal title="Review and save the new version" onClose={onBack} busy={save.pending}>
       <p className={HINT_CLASS}>One change: a version made from {promoteCountWords.variants(variantNames.length)}. It saves as one, and undoes as one.</p>
       {joined ? <p className="text-small">{PROMOTE_WORDS.joined}</p> : null}
 
@@ -188,10 +185,10 @@ export function PromoteReview(props: ReviewProps) {
         <button type="button" className={BUTTON_CLASS.secondary} disabled={save.pending} onClick={onBack}>
           Back
         </button>
-        <button type="button" className={BUTTON_CLASS.save} disabled={busy || problems.length > 0} aria-busy={save.pending || undefined} aria-describedby={problems.length > 0 ? waitId : undefined} onClick={onSave}>
+        <button type="button" data-autofocus className={BUTTON_CLASS.save} disabled={busy || problems.length > 0} aria-busy={save.pending || undefined} aria-describedby={problems.length > 0 ? waitId : undefined} onClick={onSave}>
           {save.pending ? "Saving…" : "Save"}
         </button>
       </p>
-    </section>
+    </Modal>
   );
 }

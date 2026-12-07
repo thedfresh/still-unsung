@@ -102,13 +102,11 @@ export function EditorForm<D>({ draft, build, recent, top, children }: { draft: 
             ))}
           </Message>
         ) : null}
-        {review.readout || review.pending ? (
-          <ServerReviewPanel review={review} saveLabel={`Save ${changesWords(count)}`} onSave={() => review.apply()} onBack={review.close} />
-        ) : (
-          <button type="submit" disabled={busy} aria-busy={busy || undefined} className={`${BUTTON_CLASS.save} self-start`}>
-            {busy ? "Saving…" : "Save"}
-          </button>
-        )}
+        {/* The button stays under the modal: it is where focus returns when the modal closes. */}
+        <button type="submit" disabled={busy} aria-busy={busy || undefined} className={`${BUTTON_CLASS.save} self-start`}>
+          {busy ? "Saving…" : "Save"}
+        </button>
+        {review.readout || review.pending ? <ServerReviewPanel review={review} saveLabel={`Save ${changesWords(count)}`} onSave={() => review.apply()} onBack={review.close} /> : null}
       </div>
     </form>
   );
