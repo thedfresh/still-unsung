@@ -13,7 +13,7 @@ import { showBillFrom } from "@/lib/data/bills";
 import { noteLead } from "@/lib/data/text";
 import type { PublicShowCard } from "./card-types";
 import { loadCardSets, loadCardShows, type CardSetRow } from "./show-card-queries";
-import { loadPublicSegments, loadSegmentStructure } from "./show-queries";
+import { loadPublicSegments, loadPublicSegmentsBatched, loadSegmentStructure } from "./show-queries";
 import type { PublicSet } from "./show-types";
 
 // The show cards: the one read behind every list of shows as cards (the year list, the homepage,
@@ -34,10 +34,11 @@ export async function cardPage(order: readonly { showId: number }[], page: numbe
 }
 
 /** The public sets of each show, with their segments built by the show page's rules. */
-async function setsByShow(db: PrismaClient, showIds: number[]): Promise<Map<number, PublicSet[]>> {
+async function setsByShow(db: PrismaClient, showIds: number[], batched: boolean): Promise<Map<number, PublicSet[]>> {
   const [sets, counted, satOut] = await Promise.all([loadCardSets(db, showIds), countedIn(db, showIds), hunterSatOutIds(db, showIds)]);
   const structure = await loadSegmentStructure(db, sets.map((set) => set.id));
-  const details = await loadPublicSegments(db, sets.map((set) => set.id));
+  const setIds = sets.map((set) => set.id);
+  const details = await (batched ? loadPublicSegmentsBatched(db, setIds) : loadPublicSegments(db, setIds));
   const detailById = new Map(details.map((row) => [row.id, row]));
   const structureOf = structureBySet(structure);
   const out = new Map<number, PublicSet[]>();
@@ -65,11 +66,14 @@ function incompleteReasonsOf(sets: readonly PublicSet[]): string[] {
 /**
  * The show cards of these shows, in the order given. A fixed number of queries, whatever the
  * number of shows: one for the shows with their bill and first note, one for the sets, two for
- * the segments, plus the counting marks, the sets and segments Hunter sat out, and the place tree. A show that is not public drops out.
+ * the segments, plus the counting marks, the sets and segments Hunter sat out, and the place tree.
+ * A show that is not public drops out. With `options.batched`, the segment details take four
+ * plain queries instead of one with a sub-query per relation: it is faster for hundreds of shows
+ * (the full shows index, HSA-440) and costs two more queries for a page of a few.
  */
-export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()): Promise<PublicShowCard[]> {
+export async function getShowCards(ids: number[], db: PrismaClient = getPrisma(), options: { batched?: boolean } = {}): Promise<PublicShowCard[]> {
   if (ids.length === 0) return [];
-  const [rows, sets] = await Promise.all([loadCardShows(db, ids), setsByShow(db, ids)]);
+  const [rows, sets] = await Promise.all([loadCardShows(db, ids), setsByShow(db, ids, options.batched ?? false)]);
   const byId = new Map(rows.map((row) => [row.id, row]));
   const labels = await showLabelsFor(db, rows);
   return ids.flatMap((id): PublicShowCard[] => {
