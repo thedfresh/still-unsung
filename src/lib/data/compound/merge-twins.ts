@@ -8,25 +8,28 @@ export const NOT_COMPARED = new Set(["id", "rev", "createdAt", "updatedAt", "leg
 /**
  * What makes a row of the loser the twin of a row the survivor already has (HSA-403). An identical
  * row is a twin: the survivor's row stays, the loser's goes, and what hangs from it (notes,
- * citations, outside IDs) moves to the survivor's row. A row that differs in its role or its
- * instrument is not a twin: both move.
+ * citations, outside IDs) moves to the survivor's row. A row that differs in its role is not a
+ * twin: both move. Two lineup entries of one context are twins even when their instruments differ:
+ * the kept entry takes the union of the instruments (and sings if either sings).
  * - `ignore`: columns that say where a row stands, not what it is.
+ * - `ignoreWhenMoved`: columns ignored only when this field is the one that moves to the survivor.
+ *   A suite link ignores its position when the suite merges; when the part merges, a link at
+ *   another position is a repeated part, and both stay.
  * - `only`: the columns that decide (a motif passage is the same passage by its key).
- * - `instruments`: the instruments of two entries must be the same.
  */
 interface TwinRule {
   ignore?: readonly string[];
+  ignoreWhenMoved?: Readonly<Record<string, readonly string[]>>;
   only?: readonly string[];
-  instruments?: boolean;
 }
 
 const TWIN_RULES: Readonly<Record<string, TwinRule>> = {
   Credit: { ignore: ["position"] },
-  LineupEntry: { instruments: true },
+  LineupEntry: { ignore: ["sings"] },
   WorkSinger: {},
   SourceWork: { ignore: ["position"] },
   Citation: {},
-  SuitePart: { ignore: ["position"] },
+  SuitePart: { ignoreWhenMoved: { suiteWorkId: ["position"] } },
   Passage: { only: ["workId", "motifKey"] },
 };
 
@@ -53,31 +56,25 @@ type Row = Record<string, unknown>;
 export const hasTwinRule = (model: string): boolean => model in TWIN_RULES || model in SELF_LINKS;
 
 /** The columns two rows are compared by. */
-function comparedColumns(model: string, row: Row): Row {
+function comparedColumns(model: string, row: Row, moving: readonly string[]): Row {
   const rule = TWIN_RULES[model];
-  const kept = Object.entries(row).filter(([name]) => (rule?.only ? rule.only.includes(name) : !NOT_COMPARED.has(name) && !(rule?.ignore ?? []).includes(name)));
+  const skipped = [...(rule?.ignore ?? []), ...moving.flatMap((field) => rule?.ignoreWhenMoved?.[field] ?? [])];
+  const kept = Object.entries(row).filter(([name]) => (rule?.only ? rule.only.includes(name) : !NOT_COMPARED.has(name) && !skipped.includes(name)));
   return Object.fromEntries(kept);
 }
 
-/** The instruments of one lineup entry, sorted. */
-async function instrumentsOf(tx: Tx, entryId: number): Promise<number[]> {
-  const rows = await delegateOf(tx, "LineupInstrument").findMany({ where: { lineupEntryId: entryId } });
-  return rows.map((row) => row.instrumentId as number).sort((a, b) => a - b);
-}
-
-/** The survivor's row that is the twin of this row (with the survivor in its pointing columns), or null. */
-export async function twinOf(tx: Tx, model: string, row: Row): Promise<number | null> {
+/**
+ * The survivor's row that is the twin of this row (with the survivor in its pointing columns), or
+ * null. `moving` names the columns that point at the loser and now point at the survivor.
+ */
+export async function twinOf(tx: Tx, model: string, row: Row, moving: readonly string[] = []): Promise<number | null> {
   const rule = TWIN_RULES[model];
   if (!rule) return null;
-  const columns = comparedColumns(model, row);
+  const columns = comparedColumns(model, row, moving);
   // A motif passage with no key is not matched by its key: it is a passage of its own.
   if (rule.only && rule.only.some((name) => columns[name] === null)) return null;
-  const found = await delegateOf(tx, model).findMany({ where: { ...columns, NOT: { id: row.id } }, orderBy: { id: "asc" } });
-  for (const candidate of found) {
-    if (rule.instruments && (await instrumentsOf(tx, candidate.id as number)).join() !== (await instrumentsOf(tx, row.id as number)).join()) continue;
-    return candidate.id as number;
-  }
-  return null;
+  const found = await delegateOf(tx, model).findFirst({ where: { ...columns, NOT: { id: row.id } }, orderBy: { id: "asc" }, select: { id: true } });
+  return found ? (found.id as number) : null;
 }
 
 /**
@@ -98,7 +95,7 @@ export async function droppedRows(tx: Tx, type: string, loserId: number, survivo
         dropped.push({ model, id: row.id as number, rev: row.rev as number, keep: null, before: row });
         continue;
       }
-      const keep = await twinOf(tx, model, moved);
+      const keep = await twinOf(tx, model, moved, fields.filter((field) => row[field] === loserId));
       if (keep !== null) dropped.push({ model, id: row.id as number, rev: row.rev as number, keep, before: row });
     }
   }
@@ -110,3 +107,23 @@ export const selfLinkEnds = (model: string, row: Row): [unknown, unknown] | null
   const ends = SELF_LINKS[model];
   return ends ? [row[ends[0]], row[ends[1]]] : null;
 };
+
+/** What a lineup entry that joins the kept one adds to it: the instruments it lacked, and singing. */
+export interface LineupJoin {
+  /** The names of the instruments the kept entry did not have. */
+  instruments: string[];
+  /** True when the entry that goes sings and the kept one did not. */
+  sings: boolean;
+}
+
+/** What a dropped lineup entry adds to the entry that takes its place. Null when it adds nothing: a plain copy. */
+export async function lineupJoin(tx: Tx, row: DroppedRow): Promise<LineupJoin | null> {
+  if (row.model !== "LineupEntry" || row.keep === null) return null;
+  const idsOf = async (entryId: number) => (await delegateOf(tx, "LineupInstrument").findMany({ where: { lineupEntryId: entryId } })).map((item) => item.instrumentId as number);
+  const have = new Set(await idsOf(row.keep));
+  const added = (await idsOf(row.id)).filter((id) => !have.has(id));
+  const names = (await delegateOf(tx, "Instrument").findMany({ where: { id: { in: added } }, orderBy: { position: "asc" } })).map((item) => (item.displayName ?? item.name) as string);
+  const kept = await delegateOf(tx, "LineupEntry").findUnique({ where: { id: row.keep } });
+  const sings = row.before.sings === true && kept?.sings !== true;
+  return names.length > 0 || sings ? { instruments: names, sings } : null;
+}

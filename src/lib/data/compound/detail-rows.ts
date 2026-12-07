@@ -9,7 +9,7 @@ import { referrersOf } from "@/lib/data/compound/referrers";
 const POSITIONED: Readonly<Record<string, string>> = { SourceCreator: "sourceId" };
 
 /** The columns of a changeset the merge writes: the evidence it names. The undo compares only these. */
-const EVIDENCE_COLUMNS = ["id", "sourceId", "recordingId", "contributorId"] as const;
+export const EVIDENCE_COLUMNS =["id", "sourceId", "recordingId", "contributorId"] as const;
 const evidenceOf = (row: Record<string, unknown>) => Object.fromEntries(EVIDENCE_COLUMNS.map((name) => [name, row[name]]));
 
 /**

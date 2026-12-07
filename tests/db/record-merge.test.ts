@@ -180,7 +180,7 @@ describe("a record's merge from its editor (HSA-403)", () => {
       const changesBefore = await db.changeset.count();
 
       const plan = await recordMergePlan(kind.type, id, keeper);
-      expect(plan).toEqual({ type: kind.type, id, rev: expect.any(Number), name: kind.name, survivorId: keeper, survivorName: kind.keeperName, moves: kind.moves, twins: [], names: kind.names, links: [], evidence: 0, addresses: [{ from: kind.from, to: kind.to }], refusal: null });
+      expect(plan).toEqual({ type: kind.type, id, rev: expect.any(Number), name: kind.name, survivorId: keeper, survivorName: kind.keeperName, moves: kind.moves, twins: [], joins: [], names: kind.names, links: [], evidence: 0, addresses: [{ from: kind.from, to: kind.to }], refusal: null });
       // The review is a trial: nothing was written.
       expect(await snapshot()).toEqual(before);
       expect(await db.changeset.count()).toBe(changesBefore);
@@ -369,8 +369,8 @@ describe("a record's merge from its editor (HSA-403)", () => {
     const plan = (await recordMergePlan("Work", loser, keeper))!;
     expect(plan.refusal).toBe(UNIQUE_CLASH_WORDS);
     expect(await snapshot()).toEqual(before);
-    // Were the save to run anyway, it stops on the same clash and writes nothing.
-    await expect(mergeRecord({ type: "Work", id: loser, rev: plan.rev, survivorId: keeper, evidence: own }, asAdmin)).rejects.toMatchObject({ code: "conflict" });
+    // Were the save to run anyway, it stops on the same clash, in the same plain words, and writes nothing.
+    expect(await mergeRecord({ type: "Work", id: loser, rev: plan.rev, survivorId: keeper, evidence: own }, asAdmin)).toEqual({ status: "blocked", messages: [UNIQUE_CLASH_WORDS] });
     expect(await snapshot()).toEqual(before);
   });
 
@@ -411,7 +411,7 @@ describe("a record's merge from its editor (HSA-403)", () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  it("drops an identical lineup entry and keeps one that differs in its instrument", async () => {
+  it("drops an identical lineup entry and keeps one of another period", async () => {
     const h = await helpers();
     const keeper = await KINDS[1].keeper();
     const loser = await richPerson(h);
@@ -426,7 +426,7 @@ describe("a record's merge from its editor (HSA-403)", () => {
     };
     await lineup(keeper, instruments[0].id, 1970);
     const copy = await lineup(loser, instruments[0].id, 1970);
-    const differs = await lineup(loser, instruments[1].id, 1970);
+    const differs = await lineup(loser, instruments[1].id, 1975);
     const before = await snapshot();
 
     const plan = (await recordMergePlan("Person", loser, keeper))!;
@@ -470,6 +470,104 @@ describe("a record's merge from its editor (HSA-403)", () => {
     expect(await db.suitePart.count()).toBe(0);
     await undone(changesetId);
     expect(await snapshot()).toEqual(before);
+  });
+
+  it("keeps a repeated part: merging a part into another part of the same suite leaves both links", async () => {
+    await helpers();
+    const suite = await KINDS[0].keeper();
+    const mk = async (title: string) => {
+      const id = await entity("WORK");
+      await db.work.create({ data: { id, title, slug: title.toLowerCase().replaceAll(" ", "-"), workKindId: await songWorkKind() } });
+      return id;
+    };
+    const [p, q, again] = [await mk("Invented Part P"), await mk("Invented Part Q"), await mk("Invented Part P again")];
+    for (const [position, partWorkId] of [[1, p], [2, q], [3, again]]) await db.suitePart.create({ data: { id: await entity("SUITE_PART"), suiteWorkId: suite, partWorkId, position } });
+    const before = await snapshot();
+
+    const plan = (await recordMergePlan("Work", again, p))!;
+    expect(plan.refusal).toBeNull();
+    expect(plan.moves).toContain("1 suite link");
+    expect(plan.twins).toEqual([]);
+    const changesetId = await merged(plan);
+    expect((await db.suitePart.findMany({ where: { suiteWorkId: suite }, orderBy: { position: "asc" } })).map((link) => [link.position, link.partWorkId])).toEqual([[1, p], [2, q], [3, p]]);
+    await undone(changesetId);
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it("joins two lineup entries of one show for the same person: the kept one takes the instruments, the singing and what hangs from the copy", async () => {
+    const h = await helpers();
+    const keeper = await KINDS[1].keeper();
+    const loser = await richPerson(h);
+    const { showId } = await showWithRow(h, { year: 1982, month: 3, day: 4 });
+    const instruments = await db.instrument.findMany({ orderBy: { id: "asc" }, take: 3 });
+    const entry = async (personId: number, instrumentIds: number[], sings: boolean) => {
+      const id = await entity("LINEUP_ENTRY");
+      await db.lineupEntry.create({ data: { id, showId, personId, sings } });
+      for (const instrumentId of instrumentIds) await db.lineupInstrument.create({ data: { lineupEntryId: id, instrumentId } });
+      return id;
+    };
+    const kept = await entry(keeper, [instruments[0].id, instruments[1].id], false);
+    const copy = await entry(loser, [instruments[1].id, instruments[2].id], true);
+    await attach(copy, h, "lineup-copy");
+    const before = await snapshot();
+
+    const plan = (await recordMergePlan("Person", loser, keeper))!;
+    expect(plan.refusal).toBeNull();
+    expect(plan.joins).toEqual([expect.stringMatching(/^1 lineup entry is joined with the kept one, which now also has .+ and vocals$/)]);
+    expect(plan.twins).not.toContain("1 lineup entry");
+    expect(plan.moves).not.toContain("1 lineup entry");
+    const changesetId = await merged(plan);
+    expect(await db.lineupEntry.count({ where: { id: copy } })).toBe(0);
+    expect(await db.lineupEntry.count({ where: { showId, personId: keeper } })).toBe(1);
+    expect(await db.lineupEntry.findUniqueOrThrow({ where: { id: kept } })).toMatchObject({ sings: true });
+    expect((await db.lineupInstrument.findMany({ where: { lineupEntryId: kept } })).map((row) => row.instrumentId).sort()).toEqual(instruments.map((row) => row.id).sort());
+    expect(await db.citation.count({ where: { entityId: kept, place: "p. lineup-copy" } })).toBe(1);
+    expect(await db.noteAttachment.count({ where: { entityId: kept } })).toBe(1);
+    expect(await db.externalId.count({ where: { entityId: kept } })).toBe(1);
+    await undone(changesetId);
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it("keeps two lineup entries of one person when their certainty differs", async () => {
+    const h = await helpers();
+    const keeper = await KINDS[1].keeper();
+    const loser = await richPerson(h);
+    const { showId } = await showWithRow(h, { year: 1983, month: 4, day: 5 });
+    await db.lineupEntry.create({ data: { id: await entity("LINEUP_ENTRY"), showId, personId: keeper } });
+    await db.lineupEntry.create({ data: { id: await entity("LINEUP_ENTRY"), showId, personId: loser, certainty: "POSSIBLE" } });
+    const plan = (await recordMergePlan("Person", loser, keeper))!;
+    expect(plan.joins).toEqual([]);
+    await merged(plan);
+    expect(await db.lineupEntry.count({ where: { showId, personId: keeper } })).toBe(2);
+  });
+
+  it("a redo after the evidence changed its status works: only the evidence columns are compared", async () => {
+    const h = await helpers();
+    const id = await KINDS[1].build(h);
+    const keeper = await KINDS[1].keeper();
+    const evidence = await db.changeset.create({ data: { userId: ctx.admin.id, path: "ADMIN", status: "APPLIED", appliedAt: new Date(), contributorId: id, summary: "Invented change" } });
+    const plan = (await recordMergePlan("Person", id, keeper))!;
+    const mergeId = await merged(plan);
+    const undo = await undoAsAdmin(ctx.admin, mergeId);
+    if (undo.status !== "undone") throw new Error(`undo refused: ${JSON.stringify(undo)}`);
+    expect((await db.changeset.findUniqueOrThrow({ where: { id: evidence.id } })).contributorId).toBe(id);
+    // The saved change is undone later: its status is not the merge's to keep.
+    await db.changeset.update({ where: { id: evidence.id }, data: { status: "UNDONE", undoneAt: new Date() } });
+    const redo = await undoAsAdmin(ctx.admin, undo.changesetId);
+    if (redo.status !== "undone") throw new Error(`redo refused: ${JSON.stringify(redo)}`);
+    expect((await db.changeset.findUniqueOrThrow({ where: { id: evidence.id } })).contributorId).toBe(keeper);
+  });
+
+  it("words the evidence in a change summary as the review does, never as a changeset that changed", async () => {
+    const h = await helpers();
+    const id = await KINDS[1].build(h);
+    const keeper = await KINDS[1].keeper();
+    await db.changeset.create({ data: { userId: ctx.admin.id, path: "ADMIN", status: "APPLIED", appliedAt: new Date(), contributorId: id, summary: "Invented change" } });
+    const mergeId = await merged((await recordMergePlan("Person", id, keeper))!);
+    const { summary } = await db.changeset.findUniqueOrThrow({ where: { id: mergeId } });
+    expect(summary).toContain("1 saved change now names the person");
+    expect(summary).toContain("as its evidence");
+    expect(summary).not.toMatch(/changeset/i);
   });
 
   for (const kind of [{ type: "Person", column: "contributorId", keeper: 1 }, { type: "Source", column: "sourceId", keeper: 4 }] as const) {

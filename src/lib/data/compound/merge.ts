@@ -6,7 +6,7 @@ import { delegateOf, readRow, type Tx } from "@/lib/data/changes/rows";
 import { linkedMergeRefusal } from "@/lib/data/rules/record-rules";
 import { referrersOf } from "@/lib/data/compound/referrers";
 import type { RawEdit } from "@/lib/data/compound/delete";
-import { droppedRows, twinOf } from "@/lib/data/compound/merge-twins";
+import { droppedRows, lineupJoin, twinOf } from "@/lib/data/compound/merge-twins";
 
 /**
  * The edits that merge a record into another of its kind (architecture 3.1, `merge`): every record
@@ -77,10 +77,15 @@ export async function mergeEdits(tx: Tx, input: { type: string; loserId: number;
       for (const child of attached) {
         if (goes.has(`${model}:${child.id}`) || edits.some((edit) => edit.op === "delete" && edit.type === model && edit.id === child.id)) continue;
         const moved = { ...child, ...Object.fromEntries(fields.filter((field) => child[field] === row.id).map((field) => [field, row.keep])) };
-        const same = row.keep !== null && (model === "ExternalId" ? await delegateOf(tx, model).findFirst({ where: { entityId: row.keep, linkSystemId: child.linkSystemId, value: child.value }, select: { id: true } }) : await twinOf(tx, model, moved));
+        const same = row.keep !== null && (model === "ExternalId" ? await delegateOf(tx, model).findFirst({ where: { entityId: row.keep, linkSystemId: child.linkSystemId, value: child.value }, select: { id: true } }) : await twinOf(tx, model, moved, fields.filter((field) => child[field] === row.id)));
         if (row.keep === null || same) edits.push({ op: "delete", type: model, id: child.id, rev: child.rev });
         else update(model, child, Object.fromEntries(fields.filter((field) => child[field] === row.id).map((field) => [field, row.keep])));
       }
+    }
+    // The kept lineup entry sings when the copy sings; its instruments are joined with the detail rows.
+    if (row.keep !== null && (await lineupJoin(tx, row))?.sings) {
+      const kept = await delegateOf(tx, row.model).findUnique({ where: { id: row.keep } });
+      if (kept) update(row.model, kept, { sings: true });
     }
     edits.push({ op: "delete", type: row.model, id: row.id, rev: row.rev });
   }

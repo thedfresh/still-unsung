@@ -18,6 +18,7 @@ import {
   evidenceWords,
   KEEP_BOTH_WORDS,
   keepPickWords,
+  joinsWords,
   linksWords,
   mergeButtonWords,
   mergeChangedWords,
@@ -121,6 +122,7 @@ export function RecordMerge({ type, id, noun, listPath, recent }: { type: string
                 <p>{mergeHeadWords(plan.name, plan.survivorName ?? "")}</p>
                 <p>{movesWords(plan.moves)}</p>
                 {plan.twins.length > 0 ? <p>{twinsWords(plan.survivorName ?? "", plan.twins)}</p> : null}
+                {plan.joins.length > 0 ? <p>{joinsWords(plan.joins)}</p> : null}
                 {plan.links.length > 0 ? <p>{linksWords(plan.links)}</p> : null}
                 {plan.evidence > 0 ? <p>{evidenceWords(plan.survivorName ?? "", plan.evidence)}</p> : null}
                 {plan.names.length > 0 ? <p>{namesWords(plan.survivorName ?? "", plan.names)}</p> : null}

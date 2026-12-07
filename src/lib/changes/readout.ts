@@ -2,6 +2,7 @@ import { LIST_TABLES, modelInfo } from "@/lib/content-access";
 import { bareLabel, changedFields, fieldValueText, filledFields, isPrivateText, notKeyFields, withType, type Row } from "@/lib/changes/labels";
 import { fieldLink, groupHref, hrefPart, linksOf, pushAddress, recordHref, targetType, type ReadoutLink } from "@/lib/changes/readout-links";
 import { compareNames } from "@/lib/order/names";
+import { evidenceCountWords } from "@/lib/data/wording/record-merge";
 
 /**
  * The readout: one plain-words view of what a set of changes adds and changes. The MCP preview
@@ -303,11 +304,19 @@ function unusualCards(items: ReadoutItem[]): ReadoutCard[] {
   return cards;
 }
 
+/** The record that a saved change now names as its evidence, as `person "A"`; "kept record" when the item stores no name. */
+function evidenceOwner(item: ReadoutItem): string {
+  const link = ["sourceId", "contributorId", "recordingId"].map((field) => item.links.after[field]).find((info) => info && !info.deleted && info.label);
+  return link ? `${link.label.charAt(0).toLowerCase()}${link.label.slice(1)}` : "kept record";
+}
+
 /** The counts sentence, for the top of the readout and for each line of the Changes page. */
 export function countsSentence(items: ReadoutItem[]): string {
   if (items.length === 0) return "No changes.";
   const created = items.filter((i) => i.op === "create");
-  const updated = items.filter((i) => i.op === "update");
+  // A saved change that a merge points at the kept record is not "a changeset changed": say what it means (HSA-403).
+  const evidence = items.filter((i) => i.op === "update" && i.type === "Changeset");
+  const updated = items.filter((i) => i.op === "update" && i.type !== "Changeset");
   const deleted = items.filter((i) => i.op === "delete");
   const madeHere = new Set(created.map((i) => `${i.type}:${String(i.after.id)}`));
   const parents = new Map<string, ParentInfo>();
@@ -322,6 +331,7 @@ export function countsSentence(items: ReadoutItem[]): string {
   }
   if (updated.length > 0) sentences.push(`changed ${countList(tally(updated.map((i) => i.type)))}`);
   if (deleted.length > 0) sentences.push(`deleted ${countList(tally(deleted.map((i) => i.type)))}`);
+  for (const [survivor, count] of tally(evidence.map(evidenceOwner))) sentences.push(evidenceCountWords(survivor, count));
   const fresh = created.filter((i) => NEW_RECORD_TYPES.has(i.type)).length;
   if (fresh > 0) sentences.push(`${fresh} new ${fresh === 1 ? "record" : "records"}`);
   const text = sentences.join("; ");

@@ -93,12 +93,27 @@ export const mergedLineWords = (loser: string, noun: string): string => `Merged 
 export const mergeUndoneWords = (loser: string): string => `The ${loser} is back: the merge was undone.`;
 
 /** The review's line for the evidence that moves: `2 saved changes now name the person "A" as their evidence.` */
-export const evidenceWords = (survivor: string, count: number): string => `${count === 1 ? "1 saved change now names" : `${count} saved changes now name`} the ${survivor} as ${count === 1 ? "its" : "their"} evidence. One Undo points ${count === 1 ? "it" : "them"} back.`;
+export const evidenceCountWords = (survivor: string, count: number): string => `${count === 1 ? "1 saved change now names" : `${count} saved changes now name`} the ${survivor} as ${count === 1 ? "its" : "their"} evidence`;
+
+/** The same line with its Undo note, in the review. */
+export const evidenceWords = (survivor: string, count: number): string => `${evidenceCountWords(survivor, count)}. One Undo points ${count === 1 ? "it" : "them"} back.`;
 
 /** A link that goes because it would join the record that stays to itself: `the link between "A" and its part "P" goes`. */
 export function selfLinkWord(model: string, first: string, second: string): string {
   return model === "SuitePart" ? `the link between "${first}" and its part "${second}" goes` : `the mention between "${first}" and "${second}" goes`;
 }
+
+/**
+ * Lineup entries of one context that are joined with the kept one: `1 lineup entry is joined with
+ * the kept one, which now also has vocals`. `adds` is what the kept entry gains.
+ */
+export function joinWords(count: number, adds: readonly string[]): string {
+  const list = adds.length < 2 ? adds.join("") : `${adds.slice(0, -1).join(", ")} and ${adds[adds.length - 1]}`;
+  return count === 1 ? `1 lineup entry is joined with the kept one, which now also has ${list}` : `${count} lineup entries are joined with the kept ones, which now also have ${list}`;
+}
+
+/** The review's line for the joined lineup entries. */
+export const joinsWords = (joins: readonly string[]): string => `${joins.join("; ")}.`;
 
 /** The review's line for the links that go. */
 export const linksWords = (links: readonly string[]): string => `A record cannot be linked to itself, so ${links.join("; ")}.`;

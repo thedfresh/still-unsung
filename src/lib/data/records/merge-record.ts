@@ -6,10 +6,10 @@ import { derivedOf } from "@/lib/data/changes/derived";
 import { readRow, type Tx } from "@/lib/data/changes/rows";
 import { ConflictAbort, writeEdits, type AppliedItem } from "@/lib/data/changes/write-edits";
 import { expandEdits } from "@/lib/data/compound/expand";
-import { droppedRows, selfLinkEnds } from "@/lib/data/compound/merge-twins";
+import { droppedRows, lineupJoin, selfLinkEnds } from "@/lib/data/compound/merge-twins";
 import { deletesFromEditor, recordDeleteName } from "@/lib/data/compound/record-uses";
 import { DRAFT_OF, editorChangeRoot } from "@/lib/data/records/delete-record";
-import { CHANGED_WHILE_READING_WORDS, moveCounts, selfLinkWord, UNIQUE_CLASH_WORDS } from "@/lib/data/wording/record-merge";
+import { CHANGED_WHILE_READING_WORDS, joinWords, moveCounts, selfLinkWord, UNIQUE_CLASH_WORDS } from "@/lib/data/wording/record-merge";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
@@ -50,6 +50,8 @@ export interface RecordMergePlan {
   moves: string[];
   /** What goes because the record that stays already has the same: "1 outside ID". */
   twins: string[];
+  /** Lineup entries joined with the kept one, which gains their instruments: "1 lineup entry is joined with the kept one, which now also has vocals". */
+  joins: string[];
   /** The names that become other names of the record that stays. */
   names: string[];
   /** The links that go because they would join the record that stays to itself: "the link between "A" and its part "P" goes". */
@@ -127,18 +129,28 @@ export async function recordMergePlan(type: string, id: number, survivorId: numb
   const tx = db as unknown as Tx;
   const [loser, survivor, name, survivorName] = await Promise.all([readRow(tx, type, id), readRow(tx, type, survivorId), recordDeleteName(tx, { type, id }), recordDeleteName(tx, { type, id: survivorId })]);
   if (!loser || name === null) return null;
-  const base = { type, id, rev: loser.rev as number, name, survivorId, survivorName, moves: [], twins: [], names: [], links: [], evidence: 0, addresses: [] };
+  const base = { type, id, rev: loser.rev as number, name, survivorId, survivorName, moves: [], twins: [], joins: [], names: [], links: [], evidence: 0, addresses: [] };
   const { trial, refusal } = await trialMerge(db, type, id, survivorId);
   if (trial === null || !survivor || survivorName === null) return { ...base, refusal: refusal ?? `The ${type.toLowerCase()} to keep does not exist.` };
-  // The survivor's own update (its other names, or its place inside the loser) is not a move.
-  const others = trial.items.filter((item) => !(item.type === type && (item.id === survivorId || item.id === id)));
-  // A link that goes is told in its own line: not as a copy.
-  const goes = new Set(trial.links.length === 0 ? [] : (await droppedRows(tx, type, id, survivorId)).filter((row) => row.keep === null).map((row) => `${row.model}:${row.id}`));
+  const dropped = await droppedRows(tx, type, id, survivorId);
+  // A kept lineup entry that gains the instruments of its copy is told in its own line.
+  const joined = new Map<string, string[]>();
+  for (const row of dropped) {
+    const join = await lineupJoin(tx, row);
+    if (join) joined.set(`${row.model}:${row.id}`, [...join.instruments, ...(join.sings ? ["vocals"] : [])]);
+  }
+  const keeps = new Set(dropped.filter((row) => row.keep !== null).map((row) => `${row.model}:${row.keep}`));
+  // The survivor's own update (its other names, or its place inside the loser) and a kept row that gains from its copy are not moves.
+  const others = trial.items.filter((item) => !(item.type === type && (item.id === survivorId || item.id === id)) && !(item.op === "update" && keeps.has(`${item.type}:${item.id}`)));
+  // A link that goes, and a copy that joins the kept row, are told in their own lines: not as plain copies.
+  const goes = new Set([...dropped.filter((row) => row.keep === null).map((row) => `${row.model}:${row.id}`), ...joined.keys()]);
+  const adds = [...new Set([...joined.values()].flat())];
   const moved = others.filter((item) => item.type !== "Changeset");
   return {
     ...base,
     moves: moveCounts(moved.filter((item) => item.op === "update")),
     twins: moveCounts(moved.filter((item) => item.op === "delete" && !goes.has(`${item.type}:${item.id}`))),
+    joins: joined.size > 0 ? [joinWords(joined.size, adds)] : [],
     names: addedNames(type, loser, survivor),
     links: trial.links,
     evidence: others.filter((item) => item.type === "Changeset").length,
@@ -152,7 +164,13 @@ export async function mergeRecord(input: { type: string; id: number; rev: number
   if (!deletesFromEditor(input.type)) throw new AppError("invalid_input", `A ${input.type} is not merged from a record editor.`);
   const draft = { kind: DRAFT_OF[input.type], key: recordDraftKey(input.id) };
   // The review already showed what moves, so apply it. A refusal is words for the review, not an error page.
-  return saveAndApply(() => ({ edits: [{ op: "delete", type: input.type, id: input.id, rev: input.rev, mergeInto: input.survivorId }], evidence: input.evidence, draft }), getUser);
+  try {
+    return await saveAndApply(() => ({ edits: [{ op: "delete", type: input.type, id: input.id, rev: input.rev, mergeInto: input.survivorId }], evidence: input.evidence, draft }), getUser);
+  } catch (err) {
+    // A clash the review did not find: say it in the merge's own words, with no edit number.
+    if (err instanceof AppError && err.code === "conflict") return { status: "blocked", messages: [UNIQUE_CLASH_WORDS] };
+    throw err;
+  }
 }
 
 /** The line the kept record's editor shows after a merge: which record went, and whether an undo brought it back. */
