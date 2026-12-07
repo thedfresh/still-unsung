@@ -18,7 +18,8 @@ describe("SetlistView", () => {
     expect(text).not.toMatch(/\d+\.\s/);
     expect(text).not.toContain("continued");
     expect(text).toMatch(/Alpha\s*>\s*runs into\s*Beta, Gamma, Alpha \(partial\)/);
-    expect(container.querySelectorAll("h3")).toHaveLength(1);
+    expect(container.querySelectorAll("h3")).toHaveLength(0);
+    expect(container.querySelector("[id^=set-]")?.textContent).toBe("Set 1");
   });
 
   it("has no footnote numbers; talk is a small mark in place; a fragment reads 'fragment of'; another singer is named for screen readers", () => {

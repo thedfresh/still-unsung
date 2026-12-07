@@ -41,7 +41,7 @@ export function BandHero({
     <header data-band-hero="" className={`${theme} border-t-6 border-band-bar bg-band-bg shadow-[inset_0_2px_0_var(--band-bar2)]`}>
       <div className="mx-auto flex w-full max-w-page flex-col gap-4 px-4 pt-5 sm:px-6 sm:pt-7 lg:px-10">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <p className="flex flex-wrap items-center gap-3 text-small font-semibold uppercase tracking-wider">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-display text-lead font-semibold text-band-ink sm:text-section">
             {bandHref ? (
               <Link href={bandHref} className="inline-flex min-h-6 items-center gap-2 text-band-ink underline underline-offset-3">
                 {name}
@@ -49,7 +49,7 @@ export function BandHero({
             ) : (
               <span className="inline-flex items-center gap-2 text-band-ink">{name}</span>
             )}
-            {kind ? <span className="font-medium text-body">{kind}</span> : null}
+            {kind ? <span className="font-sans text-small font-medium text-body">{kind}</span> : null}
           </p>
           {actions}
         </div>

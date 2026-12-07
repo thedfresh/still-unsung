@@ -36,7 +36,7 @@ test.describe("SEO", () => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
     const pages = [
-      { path: `/shows/${show.slug}`, heading: /1980-11-14/, text: show.workTitles.alpha },
+      { path: `/shows/${show.slug}`, heading: /November 14, 1980/, text: show.workTitles.alpha },
       { path: `/songs/${songs.slugs.main}`, heading: songs.titles.main, text: `The archive records it at` },
       { path: `/shows/${list.year}`, heading: `Shows in ${list.year}`, text: list.names.hall },
     ];
@@ -48,7 +48,7 @@ test.describe("SEO", () => {
       expect((await jsonLdOf(page)).length, one.path).toBeGreaterThan(0);
       // A plain request with no browser gets the same facts in the HTML.
       const html = await (await page.request.get(one.path)).text();
-      expect(html, one.path).toContain(typeof one.heading === "string" ? one.heading : "1980-11-14");
+      expect(html, one.path).toContain(typeof one.heading === "string" ? one.heading : "November 14, 1980");
       expect(html, one.path).toContain("application/ld+json");
     }
     await context.close();
@@ -81,7 +81,7 @@ test.describe("SEO", () => {
     expect(new URL(event.url as string).pathname).toBe(`/shows/${show.slug}`);
     const placeName = show.visible.find((text) => text.startsWith("Test Radio "))!;
     expect(event.location).toMatchObject({ name: placeName });
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("1980-11-14");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("November 14, 1980");
     await expect(page.getByText(placeName).first()).toBeVisible();
     // Each set's songs are on the page, and no private title is in the list.
     const lists = blocks.filter((block) => block["@type"] === "ItemList");

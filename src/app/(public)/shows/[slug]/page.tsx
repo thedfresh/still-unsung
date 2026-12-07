@@ -106,7 +106,6 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
       <div data-show-body className="mx-auto flex w-full max-w-page flex-col gap-4 px-4 pt-6 sm:px-6 lg:px-10">
         {show.pageText ? <PublicText source={show.pageText} /> : null}
         <AlsoAt event={event} year={show.date.dateYear} />
-        <p className="text-body">{showSummary(show)}</p>
         {sources && rows ? (
           <SourcesView show={show} sets={withSourceMarks(rows, sources.segments)} sources={sources} cite={cite} />
         ) : rows ? (

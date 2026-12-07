@@ -111,7 +111,7 @@ test.describe("public show page", () => {
     await page.goto(`/shows/${fixture.slug}`);
     const cards = page.locator("[data-show-cards]");
     const card = (id: string) => cards.locator(`section[aria-labelledby="${id}"]`);
-    await expect(card("show-stats")).toContainText("From the archive's one counting module. The counts are provisional.");
+    await expect(card("show-stats")).not.toContainText("provisional");
     await expect(card("recordings").getByText(`SBD ${tag} recording`, { exact: true })).toHaveClass(/sr-only/);
     await expect(card("recordings").getByRole("link", { name: `Test Archive ${tag} (opens another site)` })).toBeVisible();
     await expect(card("lineup").getByRole("listitem").filter({ hasText: fixture.people.showGuest })).toContainText("guest");
@@ -196,17 +196,19 @@ test.describe("public show page", () => {
     expect(answer.headers().location).toMatch(new RegExp(`/shows/${fixture.slug}\\?view=complete$`));
   });
 
-  test("the header: the ISO date in the heading serif, the date in words under it, and the venue and town as links", async ({ page }) => {
+  test("the header: the date once, in words, in the heading serif, and the venue and town as links", async ({ page }) => {
     const fixture = await seedShowList();
     await addRegionAboveTestville(fixture);
     await page.goto(`/shows/${fixture.shows[2]}`);
     const heading = page.getByRole("heading", { level: 1 });
-    await expect(heading).toHaveText(`${fixture.year}-03-01`);
+    await expect(heading).toHaveText(`March 1, ${fixture.year}`);
     const fonts = await heading.evaluate((node) => [getComputedStyle(node).fontFamily, getComputedStyle(document.documentElement).getPropertyValue("--font-source-serif")]);
     const first = (family: string) => family.split(",")[0].trim().replace(/^["']|["']$/g, "");
     expect(first(fonts[0])).toBe(first(fonts[1]));
     const hero = page.locator("[data-band-hero]");
-    await expect(hero.getByText(`March 1, ${fixture.year}`, { exact: true })).toBeVisible();
+    await expect(hero.getByText(`March 1, ${fixture.year}`)).toHaveCount(1);
+    await expect(hero.getByText(/[0-9]+ songs?/)).toHaveCount(0);
+    await expect(page.getByText(/^The archive records /)).toHaveCount(0);
     await expect(hero.getByText(`${fixture.names.hall}, ${fixture.names.testville}, TS`).first()).toBeVisible();
     await expect(hero.getByRole("link", { name: fixture.names.hall, exact: true })).toHaveAttribute("href", `/places/${fixture.slugs.hall}`);
     await expect(hero.getByRole("link", { name: fixture.names.testville, exact: true })).toHaveAttribute("href", `/places/testville-${fixture.tag}`);
