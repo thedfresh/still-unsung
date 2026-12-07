@@ -10,6 +10,7 @@
 #                          release.yml.
 # Pull requests and main run the same jobs, every width: a phone or tablet failure shows up on
 # the pull request, not after the merge (2026-12-07, when main broke that way).
+# THE PLAYWRIGHT JOBS ARE OFF FOR NOW (user, 2026-12-07), until the browser suite is green again.
 #
 # A change that touches only docs (Markdown files, docs/, LICENSE) skips every job but
 # "Build and test", which then passes. A change that touches nothing a page can depend on (the
@@ -167,7 +168,9 @@ jobs:
   e2e:
     name: Playwright (${{ matrix.width }})
     needs: [changes, build]
-    if: needs.changes.outputs.app == 'true'
+    # OFF for now (user, 2026-12-07: get main clean first, then the browser suite). To turn them
+    # back on, drop `false &&` here and set E2E_ON=true in the "Build and test" job.
+    if: false && needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -252,7 +255,8 @@ jobs:
           if [ "$CODE" != true ]; then echo "Docs only: nothing to build or test."; exit 0; fi
           [ "$BUILD" = success ] || { echo "::error::Build: $BUILD"; exit 1; }
           [ "$UNIT" = success ] || { echo "::error::Unit and database tests: $UNIT"; exit 1; }
-          if [ "$APP" = true ]; then
+          E2E_ON=false  # the Playwright jobs are off for now (see the e2e job)
+          if [ "$E2E_ON" = true ] && [ "$APP" = true ]; then
             [ "$E2E" = success ] || { echo "::error::Playwright: $E2E"; exit 1; }
           else
             [ "$E2E" = skipped ] || { echo "::error::Playwright: $E2E"; exit 1; }
