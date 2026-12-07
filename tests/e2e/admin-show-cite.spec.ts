@@ -179,8 +179,6 @@ test.describe("citing one fact in the show editor (HSA-230)", () => {
     await page.getByRole("menuitem", { name: "Changes to this set" }).click();
     await expect(page.getByRole("tab", { name: "History" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByText("Only changes to set 1.")).toBeVisible();
-    // A 1280 px window leaves the editor's pane under 1160 px, so the rail is a drawer over the setlist (HSA-439): close it.
-    await page.getByRole("button", { name: /^Close the old site/ }).click();
 
     // The row ⋯: cite the whole row from a source found by its title.
     await page.getByRole("button", { name: `More for ${seeded.row}` }).click();

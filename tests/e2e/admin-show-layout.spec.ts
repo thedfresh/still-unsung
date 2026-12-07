@@ -35,7 +35,8 @@ async function seedLongShow(longLegacy = false, withBand = false) {
 }
 
 test.describe("the show editor's layout (HSA-349)", () => {
-  test.use({ viewport: { width: 1440, height: 900 } });
+  // 1440 px plus the 44 px strip of the show list (HSA-439): the setlist keeps the width that its budgets below were set for.
+  test.use({ viewport: { width: 1440 + 44, height: 900 } });
 
   test.beforeEach(async ({ context, baseURL }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "The three columns are for 1280 px and wider.");

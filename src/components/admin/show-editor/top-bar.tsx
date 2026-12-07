@@ -23,14 +23,14 @@ import type { useShowDraft } from "./use-show-draft";
 
 /**
  * The editor's columns follow the width of the editor's own pane (a container query, HSA-439), not
- * the window. From 1160 px of pane: three, the left and right ones 300 px. Narrower, from 900 px of
+ * the window. From 1100 px of pane: three, the left and right ones 272 px (300 px from 1160 px). Narrower, from 900 px of
  * window (HSA-362): two, the left one 280 px, and the rail is a drawer over the setlist. The
  * drawer under the top bar lines up with the setlist.
  */
 export const COLUMNS_CLASS =
-  "flex flex-col gap-6 split:relative split:grid split:min-h-0 split:flex-1 split:grid-rows-[minmax(0,1fr)] split:grid-cols-[17.5rem_minmax(0,1fr)] split:gap-4 @editor:grid-cols-[18.75rem_minmax(0,1fr)_18.75rem]";
+  "flex flex-col gap-6 split:relative split:grid split:min-h-0 split:flex-1 split:grid-rows-[minmax(0,1fr)] split:grid-cols-[17.5rem_minmax(0,1fr)] split:gap-4 @editor:grid-cols-[17rem_minmax(0,1fr)_17rem] @editor-wide:grid-cols-[18.75rem_minmax(0,1fr)_18.75rem]";
 const DRAWER_CLASS =
-  "flex max-h-[60dvh] flex-col gap-2 overflow-y-auto bg-paper py-2 split:absolute split:top-full split:right-0 split:left-[18.5rem] split:z-40 split:max-h-[70dvh] split:rounded-card split:border-2 split:border-ink split:p-3 split:shadow-raised @editor:right-[19.75rem] @editor:left-[19.75rem]";
+  "flex max-h-[60dvh] flex-col gap-2 overflow-y-auto bg-paper py-2 split:absolute split:top-full split:right-0 split:left-[18.5rem] split:z-40 split:max-h-[70dvh] split:rounded-card split:border-2 split:border-ink split:p-3 split:shadow-raised @editor:right-[18rem] @editor:left-[18rem] @editor-wide:right-[19.75rem] @editor-wide:left-[19.75rem]";
 
 /** The button that opens the rail as a drawer, from 900 to 1279 px. */
 export interface RailToggle {
