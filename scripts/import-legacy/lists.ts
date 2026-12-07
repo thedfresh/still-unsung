@@ -39,7 +39,7 @@ const REFERENCE_KINDS: Array<{ name: string; ruleKey: string | null }> = [
 const RECORDING_TYPE_NAMES = ["SBD", "FM", "Matrix", "Video", "Aud"];
 // Item 147: the five event kinds in use. Tours, runs and residencies are a later decision.
 const EVENT_KINDS = ["festival", "benefit", "rally", "tribute", "ceremony"];
-const PLACE_KINDS = ["country", "region", "city", "campus", "park", "venue", "stage"];
+export const PLACE_KINDS = ["country", "region", "city", "campus", "park", "venue", "stage"];
 const SOURCE_KINDS = [
   "album", "article", "book", "tape list", "ticket", "poster", "advertisement", "review", "website",
   "letter", "email", "image",

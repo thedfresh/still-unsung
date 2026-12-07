@@ -65,6 +65,24 @@ describe("fixes to shows, labels, addresses, bands and sets (HSA-297)", () => {
     expect(nameFixesFrom({}).setFixes.size).toBe(0);
   });
 
+  it("reports a blank or empty venue fix (HSA-412)", () => {
+    const bad = nameFixesFrom({
+      VENUE_FIXES: new Map([
+        [1, { name: " " }],
+        [2, { city: "" }],
+        [3, { name: "Test Hall", parents: [] }],
+        [4, { parents: [{ kind: "campus", name: "Test College", otherNames: [" "] }] }],
+        [5, { name: "Test Hall", city: "Fixville", parents: [{ kind: "campus", name: "Test College", otherNames: ["TC"] }] }],
+      ]),
+    });
+    const problems = checkNameFixes(bad).join("\n");
+    expect(problems).toMatch(/VENUE_FIXES 1: the name is blank/);
+    expect(problems).toMatch(/VENUE_FIXES 2: the town is blank/);
+    expect(problems).toMatch(/VENUE_FIXES 3: parents is empty/);
+    expect(problems).toMatch(/VENUE_FIXES 4: "Test College" has a blank other name/);
+    expect(problems).not.toMatch(/VENUE_FIXES 5/);
+  });
+
   it("reports a bad status, an empty label and a path with no slash", () => {
     const bad = nameFixesFrom({
       SHOW_FIXES: new Map([[1, { status: "GONE" }], [2, { dateMonth: 5 }], [3, { dateYear: 1980, dateMonth: 13 }], [4, { publicNote: " " }]]),
