@@ -21,7 +21,9 @@ type Kind = (typeof KINDS)[number];
 /** Open the form on a list page. */
 async function openForm(page: Page, kind: Kind) {
   await page.goto(`/admin/${kind.path}`);
-  await page.getByRole("button", { name: `+ New ${kind.word}` }).click();
+  // "+ New" opens the form in the record pane, beside the list (HSA-435).
+  await page.getByRole("link", { name: `+ New ${kind.word}` }).click();
+  await expect(page).toHaveURL(new RegExp(`/admin/${kind.path}\\?new=1`));
   return page.getByRole("region", { name: `New ${kind.word}` });
 }
 

@@ -2,7 +2,7 @@ import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { appearancesOf, showsByBand, type Appearance, type LineupFact } from "@/lib/people/appearances";
 import { HUNTER_KEY } from "@/lib/people/hunter";
 import { visibleOrNoneSql, visibleSql } from "@/lib/data/visibility";
-import { countedShowFacts } from "./shows";
+import { countedShowFacts, type ShowRule } from "./shows";
 
 /**
  * The counts of a person (HSA-265, HSA-292): appearances, on the counting rules ("sang at" is in the membership module). The lineup
@@ -15,9 +15,9 @@ type LineupRaw = Omit<LineupFact, "instruments"> & { instruments: string[] | nul
  * The public lineup entries of one person, or of everyone with `null`. An entry is public through
  * the visibility rule (its own flag and its show, set or segment), and with its person and its band.
  * A set or segment entry names the show of its set (`targetShowId`). One query, with the
- * instruments gathered in it.
+ * instruments gathered in it. With `every`, private entries are read too (the admin list, HSA-435).
  */
-export async function loadLineupFacts(db: PrismaClient, who: number | readonly number[] | null): Promise<LineupFact[]> {
+export async function loadLineupFacts(db: PrismaClient, who: number | readonly number[] | null, rule: ShowRule = "counted"): Promise<LineupFact[]> {
   // `null` is everyone; a number or a list limits the read to those people.
   const personIds = who === null ? null : typeof who === "number" ? [who] : [...who];
   const rows = await db.$queryRaw<LineupRaw[]>(Prisma.sql`
@@ -34,8 +34,7 @@ export async function loadLineupFacts(db: PrismaClient, who: number | readonly n
     LEFT JOIN lineup_instruments li ON li."lineupEntryId" = le.id
     LEFT JOIN instruments i ON i.id = li."instrumentId"
     WHERE (${personIds}::int[] IS NULL OR le."personId" = ANY(${personIds}::int[]))
-      AND ${visibleSql("lineupEntry", "le.id")} AND ${visibleSql("person", 'le."personId"')}
-      AND ${visibleOrNoneSql("band", 'le."bandId"')}
+      AND ${rule === "counted" ? Prisma.sql`${visibleSql("lineupEntry", "le.id")} AND ${visibleSql("person", 'le."personId"')} AND ${visibleOrNoneSql("band", 'le."bandId"')}` : Prisma.sql`TRUE`}
     GROUP BY le.id, p.key, s1."showId", s2."showId"
     ORDER BY le.id`);
   return rows.map((row) => ({ ...row, instruments: row.instruments ?? [] }));
@@ -48,5 +47,19 @@ export async function loadLineupFacts(db: PrismaClient, who: number | readonly n
 export async function personAppearances(db: PrismaClient, personId: number): Promise<Appearance[]> {
   const [entries, shows] = await Promise.all([loadLineupFacts(db, personId), countedShowFacts(db)]);
   return appearancesOf(entries, showsByBand(shows), new Set(shows.map((show) => show.id)));
+}
+
+/**
+ * The shows of every person (HSA-435), on the same lineup rules as `personAppearances`, in one
+ * pass for the admin people list. With `every`, every entry and every show count, public or not.
+ * A person with no lineup entry is absent.
+ */
+export async function personShowCounts(db: PrismaClient, rule: ShowRule = "counted"): Promise<Map<number, number>> {
+  const [entries, shows] = await Promise.all([loadLineupFacts(db, null, rule), countedShowFacts(db, rule)]);
+  const byBand = showsByBand(shows);
+  const countedIds = new Set(shows.map((show) => show.id));
+  const entriesOf = new Map<number, LineupFact[]>();
+  for (const entry of entries) entriesOf.set(entry.personId, [...(entriesOf.get(entry.personId) ?? []), entry]);
+  return new Map([...entriesOf].map(([personId, own]) => [personId, appearancesOf(own, byBand, countedIds).length] as const));
 }
 

@@ -10,6 +10,8 @@ import { useLiveForm } from "@/components/ui/list/live-form";
 interface SearchProps {
   /** The page path, for example "/admin/works". */
   action: string;
+  /** The key that keeps the last search, when `action` is not the list's own path (a record open beside the list, HSA-435). */
+  storeAs?: string;
   label: string;
   q: string;
   sort: string;
@@ -26,6 +28,11 @@ interface SearchProps {
   };
   /** Filters of the page that the form sends again, so a search keeps them (HSA-186), for example `place`. */
   hidden?: Record<string, string>;
+  /**
+   * Params of the page beside the list that a search keeps in the address but never stores: a record's
+   * own query (`?show=…&row=…`, `?new=1`). Restoring them with the list's search would open the wrong page (HSA-435).
+   */
+  carry?: Record<string, string>;
   /** More choices, each under its own name in the address; the empty value is left out (HSA-404: the show list's public mark and status). */
   choices?: ReadonlyArray<{ name: string; label: string; value: string; options: ReadonlyArray<{ value: string; label: string }> }>;
 }
@@ -97,7 +104,7 @@ function QueryBox({ label, q, onClear }: { label: string; q: string; onClear: (f
  * list by its link, with no search in the address, puts them back in the address. The box always shows
  * what the address, and so the list, holds. The × clears the search.
  */
-export function SearchForm({ action, label, q, sort, defaultSort, sortOptions, filter, hidden, choices = [] }: SearchProps) {
+export function SearchForm({ action, storeAs = action, label, q, sort, defaultSort, sortOptions, filter, hidden, carry, choices = [] }: SearchProps) {
   const router = useRouter();
   const query = useSearchParams().toString();
   const live = useLiveForm(
@@ -108,14 +115,16 @@ export function SearchForm({ action, label, q, sort, defaultSort, sortOptions, f
         { q: text("q").trim(), sort: text("sort") || defaultSort, type: filter ? text(filter.name) : undefined, page: 1 },
         defaultSort,
         filter?.defaultValue ?? "",
-        { ...hidden, ...Object.fromEntries(choices.map((choice) => [choice.name, text(choice.name)]).filter(([, value]) => value !== "")) },
+        { ...hidden, ...carry, ...Object.fromEntries(choices.map((choice) => [choice.name, text(choice.name)]).filter(([, value]) => value !== "")) },
       );
     },
     (href) => {
-      const saved = href.includes("?") ? href.slice(href.indexOf("?") + 1) : "";
+      const kept = new URLSearchParams(href.includes("?") ? href.slice(href.indexOf("?") + 1) : "");
+      for (const name of Object.keys(carry ?? {})) kept.delete(name);
+      const saved = kept.toString();
       try {
-        if (saved) sessionStorage.setItem(storeKey(action), saved);
-        else sessionStorage.removeItem(storeKey(action));
+        if (saved) sessionStorage.setItem(storeKey(storeAs), saved);
+        else sessionStorage.removeItem(storeKey(storeAs));
       } catch {
         // Storage is off: the list still works, it only forgets.
       }
@@ -126,12 +135,12 @@ export function SearchForm({ action, label, q, sort, defaultSort, sortOptions, f
   useEffect(() => {
     if (query !== "") return;
     try {
-      const saved = sessionStorage.getItem(storeKey(action));
+      const saved = sessionStorage.getItem(storeKey(storeAs));
       if (saved) router.replace(`${action}?${saved}`, { scroll: false });
     } catch {
       // Storage is off: nothing to restore.
     }
-  }, [action, query, router]);
+  }, [action, storeAs, query, router]);
 
   return (
     <form
@@ -144,7 +153,7 @@ export function SearchForm({ action, label, q, sort, defaultSort, sortOptions, f
       onSubmit={live.onSubmit}
       aria-busy={live.pending || undefined}
     >
-      {Object.entries(hidden ?? {}).map(([name, value]) => (
+      {Object.entries({ ...hidden, ...carry }).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
       <QueryBox label={label} q={q} onClear={live.apply} />

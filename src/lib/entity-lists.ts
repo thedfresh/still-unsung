@@ -33,14 +33,20 @@ export function entityKindOf(text: string): EntityKind | null {
   return (ENTITY_KINDS as readonly string[]).includes(text) ? (text as EntityKind) : null;
 }
 
-export const SORTS = ["name", "name-desc", "recent"] as const;
+export const SORTS = ["name", "name-desc", "recent", "shows"] as const;
 export type EntitySort = (typeof SORTS)[number];
 
 export const SORT_LABEL: Record<EntitySort, string> = {
   name: "Name, A to Z",
   "name-desc": "Name, Z to A",
   recent: "Recently changed",
+  shows: "Most shows",
 };
+
+/** The sorts a list offers: "Most shows" only on Places (HSA-435). */
+export function sortsOf(kind: EntityKind): EntitySort[] {
+  return SORTS.filter((sort) => sort !== "shows" || kind === "places");
+}
 
 /** The query string of a list page: a search text, a sort and a page number. Bad values fall back. */
 export const entityListParamsSchema = z.object({
@@ -55,3 +61,25 @@ export const entityListParamsSchema = z.object({
 export const DEFAULT_PLACE_TYPE = "venue";
 
 export const ENTITIES_PER_PAGE = 50;
+
+/** One row of the list pane, as the browser gets it: no dates, only what the row shows. */
+export interface ListPaneRow {
+  id: number;
+  name: string;
+  detail: string | null;
+  shows: number | null;
+  /** A band row's colour classes (`bandStripeClass`): the 4 px bar. Other kinds have none. */
+  stripe?: string;
+}
+
+/** One page of a catalogue list for the list pane (HSA-435). */
+export interface ListPaneData {
+  rows: ListPaneRow[];
+  total: number;
+  page: number;
+  pageCount: number;
+  /** Places only: the kind filter's choices and the choice in force. */
+  types: { options: Array<{ value: string; label: string }>; value: string; defaultValue: string } | null;
+  /** The line after a delete from an editor, for the top of the pane (HSA-402). */
+  deleted: { changesetId: number; name: string; goes: readonly string[]; undone: boolean } | null;
+}

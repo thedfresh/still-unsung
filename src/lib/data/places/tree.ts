@@ -1,7 +1,7 @@
 import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { showsAttachedToPlaces, type PlaceShowRule } from "@/lib/data/counting";
+import { showsAttachedToPlaces, type ShowRule } from "@/lib/data/counting";
 import { ENTITY_FLAG, isShown } from "@/lib/data/visibility";
 import { isTownKind } from "@/lib/data/wording";
 import { chainOf, insideOf, rollUp, treeOf, type PlaceCount, type PlaceTree } from "@/lib/places/tree";
@@ -97,7 +97,7 @@ export function townAndRegion(places: PlaceTree<TreePlace>, id: number): { town:
  * place, rolled up the tree. The admin asks for `every` show, the public pages for the `counted`
  * shows; the tree and the roll-up are the same. Two queries (one when the tree is already read).
  */
-export async function placeCounts(db: PrismaClient = getPrisma(), rule: PlaceShowRule = "counted"): Promise<Map<number, PlaceCount>> {
+export async function placeCounts(db: PrismaClient = getPrisma(), rule: ShowRule = "counted"): Promise<Map<number, PlaceCount>> {
   const [places, attached] = await Promise.all([tree(db), showsAttachedToPlaces(db, rule)]);
   return rollUp(attached, places);
 }
