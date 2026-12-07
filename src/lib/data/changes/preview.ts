@@ -160,7 +160,8 @@ export async function previewChanges(actor: Actor, input: PreviewInput): Promise
       warnings = [...findOwnEvidenceDeletes(edits, evidence), ...warnings];
       if (warnings.length > 0) return;
       const items = await writeEdits(tx, edits);
-      throw new Rollback({ items: await describeItems(tx, items), notes: [...renameNotes, ...talkNotes(edits, items)] });
+      const described = await describeItems(tx, items);
+      throw new Rollback({ items: described, notes: [...renameNotes, ...(await talkNotes(tx, edits, items, described))] });
     }, { timeout: 30_000 }); // the trial run and the descriptions run many small queries: allow 30 seconds, not 5
   } catch (err) {
     if (!(err instanceof Rollback)) throw err;

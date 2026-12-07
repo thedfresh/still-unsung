@@ -215,7 +215,7 @@ describe("a rename rewrites the wikilinks to the old name (HSA-433)", () => {
     const edits = [{ op: "update", type: "Work", id: bravo, rev: 1, fields: { title: "Alpha" } }];
     const review = await previewAdminChanges({ edits: edits as never, evidence }, asAdmin);
     if (review.status !== "preview") throw new Error("no review");
-    expect(review.readout.notes?.[0]).toContain(`Note ${note}`);
+    expect(review.readout.notes?.[0]).toContain("the note on 1978-05-23");
     expect(review.readout.notes?.[0]).toContain('keeps the old name "Bravo"');
     await save(edits);
 
@@ -232,7 +232,14 @@ describe("a rename rewrites the wikilinks to the old name (HSA-433)", () => {
     const linker = await addNote("See [[song:Bravo]].");
     expect(await rowsTo(younger)).toEqual([holder]);
 
-    const changesetId = await save([{ op: "update", type: "Work", id: older, rev: 1, fields: { title: "Alpha" } }]);
+    const takeEdits = [{ op: "update", type: "Work", id: older, rev: 1, fields: { title: "Alpha" } }];
+    const review = await previewAdminChanges({ edits: takeEdits as never, evidence }, asAdmin);
+    if (review.status !== "preview") throw new Error("no review");
+    // The review names the text whose link to "Alpha" now goes to the renamed record, by its show, not by an ID.
+    const taken = review.readout.notes?.find((n) => n.includes("wins that name"));
+    expect(taken).toContain("the note on 1978-05-23");
+    expect(taken).not.toMatch(/Note \d/);
+    const changesetId = await save(takeEdits);
     expect(await bodyOf(linker)).toBe("See [[song:Alpha]].");
     // The oldest record wins "Alpha" now: both texts link it, and none links the younger one.
     expect(await rowsTo(older)).toEqual([holder, linker].sort());
@@ -251,7 +258,7 @@ describe("a rename rewrites the wikilinks to the old name (HSA-433)", () => {
     const edits = [{ op: "update", type: "Work", id: work, rev: 1, fields: { title: "Tune [live]" } }];
     const review = await previewAdminChanges({ edits: edits as never, evidence }, asAdmin);
     if (review.status !== "preview") throw new Error("no review");
-    expect(review.readout.notes?.[0]).toContain(`Note ${note}`);
+    expect(review.readout.notes?.[0]).toContain("the note on 1978-05-23");
     expect(review.readout.notes?.[0]).toContain("cannot go inside a wikilink");
     await save(edits);
     expect(await bodyOf(note)).toBe(body);
@@ -269,7 +276,7 @@ describe("a rename rewrites the wikilinks to the old name (HSA-433)", () => {
     expect(await rowsTo(work)).toEqual([note]);
   });
 
-  it("refuses a call with two renames that swap names", async () => {
+  it("refuses a call with two renames that swap names (a chain of two)", async () => {
     const x = await makeWork("Xray");
     const y = await makeWork("Yankee");
     const note = await addNote("[[song:Xray]] and [[song:Yankee]]");
@@ -284,9 +291,39 @@ describe("a rename rewrites the wikilinks to the old name (HSA-433)", () => {
       asAdmin,
     );
     expect(result.status).toBe("blocked");
-    if (result.status === "blocked") expect(result.messages[0]).toContain("swap names");
+    if (result.status === "blocked") expect(result.messages[0]).toContain("Save the renames one at a time");
     expect((await db.work.findUniqueOrThrow({ where: { id: x } })).title).toBe("Xray");
     expect(await bodyOf(note)).toBe("[[song:Xray]] and [[song:Yankee]]");
+  });
+
+  it.each([
+    ["the chain in order", false],
+    ["the chain in reverse order", true],
+  ])("refuses a chain of renames (%s)", async (_name, reverse) => {
+    const a = await makeWork("Xray");
+    const b = await makeWork("Yankee");
+    const body = "[[song:Xray]] and [[song:Yankee]]";
+    const note = await addNote(body);
+    const edits = [
+      { op: "update", type: "Work", id: a, rev: 1, fields: { title: "Yankee" } },
+      { op: "update", type: "Work", id: b, rev: 1, fields: { title: "Zulu" } },
+    ];
+    const result = await saveAdminChanges({ edits: (reverse ? [...edits].reverse() : edits) as never, evidence }, asAdmin);
+    expect(result.status).toBe("blocked");
+    if (result.status === "blocked") expect(result.messages[0]).toContain("Save the renames one at a time");
+    expect((await db.work.findUniqueOrThrow({ where: { id: a } })).title).toBe("Xray");
+    expect(await bodyOf(note)).toBe(body);
+  });
+
+  it("names a page text of a record by the record, not by an ID", async () => {
+    const work = await makeWork("Invented Tune");
+    const band = await entity("BAND");
+    await db.band.create({ data: { id: band, name: "Roadhog" } });
+    await db.entity.update({ where: { id: band }, data: { pageText: "Played [[song:Invented Tune]]." } });
+    await save([{ op: "update", type: "Band", id: band, rev: 1, fields: { pageText: "Played [[song:Invented Tune]]." } }]);
+    const review = await previewAdminChanges({ edits: [{ op: "update", type: "Work", id: work, rev: 1, fields: { title: "Tune [live]" } }] as never, evidence }, asAdmin);
+    if (review.status !== "preview") throw new Error("no review");
+    expect(review.readout.notes?.[0]).toContain("the page text of Roadhog");
   });
 
   it("changes nothing when only the case of the name changes", async () => {

@@ -1,10 +1,11 @@
-import type { Row } from "@/lib/changes/labels";
+import { bareLabel, type Row } from "@/lib/changes/labels";
 import { NAME_FIELD } from "@/lib/changes/rename-notes";
 import { usesEntityPublicFlag } from "@/lib/content-access";
 import { resolveWikilink, type BacklinkDb } from "@/lib/data/backlinks";
-import { typeOfKind } from "@/lib/data/changes/describe";
+import { describeItems, typeOfKind } from "@/lib/data/changes/describe";
 import { rewriteTexts, syncBacklinks } from "@/lib/data/changes/derived";
 import { delegateOf, type Tx } from "@/lib/data/changes/rows";
+import type { AppliedItem } from "@/lib/data/changes/write-edits";
 import { retargetWikilinks, wikilinksOf, type Wikilink } from "@/lib/data/text/rewrite";
 import { kindOfPrefix } from "@/lib/wikilinks";
 
@@ -18,11 +19,15 @@ import { kindOfPrefix } from "@/lib/wikilinks";
  * backlinks table (no scan of all text). It reads the type names from `PREFIX_KIND`, so an old
  * alias such as `musician:` or `album:` is covered.
  *
- * Four cases leave links as they are, and each one gives a note for the review:
+ * Four cases leave links as they are, and three of them give a note for the review:
  * - A link of the old name that resolves to another record (a shared name: the oldest record wins).
  * - A new name that another record holds and wins (the links would move to that record).
  * - A new name that cannot be written inside a link (a bracket, a bar, a hash or a line break).
- * - Two renames in one call that swap names: the whole call is refused.
+ * - Two renames in one call where one new name is the old name of the other (a swap or a chain): the
+ *   whole call is refused, and the editor saves the renames one at a time.
+ *
+ * A rename to a name that a younger record holds takes over the links to that name. The review names
+ * the texts whose links now go to the renamed record.
  *
  * A note that the same call creates has no backlinks yet, so this step cannot find it. Its links
  * stay as written.
@@ -43,7 +48,9 @@ interface TextHolder {
   field: "body" | "pageText";
   text: string;
   rev: number | undefined;
-  /** How the review names it. */
+  /** The stored row, for the label. */
+  row: Row;
+  /** How the review names it: set by `nameHolders`, only for the texts a note lists. */
   label: string;
 }
 
@@ -79,10 +86,10 @@ async function holdersOf(tx: Tx, entityIds: number[], deleted: ReadonlySet<strin
   const fromIds = [...new Set(rows.flatMap((r) => (r.fromEntityId === null ? [] : [r.fromEntityId])))];
   const holders: TextHolder[] = [];
   for (const note of await tx.note.findMany({ where: { id: { in: noteIds } }, select: { id: true, body: true, rev: true }, orderBy: { id: "asc" } })) {
-    if (!deleted.has(keyOf("Note", note.id))) holders.push({ type: "Note", id: note.id, field: "body", text: note.body, rev: note.rev, label: `Note ${note.id}` });
+    if (!deleted.has(keyOf("Note", note.id))) holders.push({ type: "Note", id: note.id, field: "body", text: note.body, rev: note.rev, row: { id: note.id, body: note.body }, label: "" });
   }
-  for (const page of await tx.guidePage.findMany({ where: { id: { in: pageIds } }, select: { id: true, body: true, rev: true }, orderBy: { id: "asc" } })) {
-    if (!deleted.has(keyOf("GuidePage", page.id))) holders.push({ type: "GuidePage", id: page.id, field: "body", text: page.body, rev: page.rev, label: `Guide page ${page.id}` });
+  for (const page of await tx.guidePage.findMany({ where: { id: { in: pageIds } }, select: { id: true, title: true, body: true, rev: true }, orderBy: { id: "asc" } })) {
+    if (!deleted.has(keyOf("GuidePage", page.id))) holders.push({ type: "GuidePage", id: page.id, field: "body", text: page.body, rev: page.rev, row: { id: page.id, title: page.title }, label: "" });
   }
   // The page texts: one read of the entities, then one read of the rows of each type (for `rev`).
   const byType = new Map<string, Map<number, string>>();
@@ -92,8 +99,8 @@ async function holdersOf(tx: Tx, entityIds: number[], deleted: ReadonlySet<strin
     byType.set(type, (byType.get(type) ?? new Map()).set(entity.id, entity.pageText));
   }
   for (const [type, texts] of byType) {
-    const revs = new Map((await delegateOf(tx, type).findMany({ where: { id: { in: [...texts.keys()] } } })).map((row) => [row.id as number, revOf(row)]));
-    for (const [id, text] of texts) holders.push({ type, id, field: "pageText", text, rev: revs.get(id), label: `${type} ${id} page text` });
+    const rows = new Map((await delegateOf(tx, type).findMany({ where: { id: { in: [...texts.keys()] } } })).map((row) => [row.id as number, row]));
+    for (const [id, text] of texts) holders.push({ type, id, field: "pageText", text, rev: revOf(rows.get(id) ?? {}), row: rows.get(id) ?? { id }, label: "" });
   }
   return holders;
 }
@@ -117,12 +124,16 @@ async function renamesOf(tx: Tx, input: unknown[]): Promise<Rename[]> {
   return renames;
 }
 
-/** The message for two renames that swap names, or null. */
-function swapOf(renames: Rename[]): string | null {
-  for (const [i, a] of renames.entries()) {
-    for (const b of renames.slice(i + 1)) {
-      if (a.kind === b.kind && lower(a.newName) === lower(b.oldName) && lower(b.newName) === lower(a.oldName)) {
-        return `Two renames in this call swap names: ${a.type} ${a.id} "${a.oldName}" to "${a.newName}", and ${b.type} ${b.id} "${b.oldName}" to "${b.newName}". The links to each name would change hands. Rename one record to a temporary name first, in its own save.`;
+/**
+ * The message for two renames of one call where the new name of one is the old name of the other
+ * (a swap, or a chain), or null. The links to each name would change hands, and the result would
+ * depend on the order of the edits.
+ */
+function chainOf(renames: Rename[]): string | null {
+  for (const a of renames) {
+    for (const b of renames) {
+      if (a !== b && a.kind === b.kind && lower(a.newName) === lower(b.oldName)) {
+        return `The renames in this call depend on each other: ${a.type} ${a.id} "${a.oldName}" becomes "${a.newName}", which is the old name of ${b.type} ${b.id} "${b.oldName}" ("${b.newName}"). The links to each name would change hands. Save the renames one at a time.`;
       }
     }
   }
@@ -136,13 +147,40 @@ async function wouldWin(tx: Tx, rename: Rename, winner: number): Promise<boolean
   return typeof rename.row.position === "number" && theirs !== null && rename.row.position > theirs.position;
 }
 
-/** Why a rename leaves its links as they are, in words for the review; null when it can rewrite them. */
-async function blockOf(tx: Tx, rename: Rename): Promise<"unwritable" | "taken" | null> {
-  if (UNWRITABLE.test(rename.newName)) return "unwritable";
+/**
+ * Why a rename leaves its links as they are (null when it can rewrite them), and the record whose
+ * links to the new name the renamed record takes over (the renamed record is older).
+ */
+async function blockOf(tx: Tx, rename: Rename): Promise<{ block: "unwritable" | "taken" | null; takesFrom: number | null }> {
+  if (UNWRITABLE.test(rename.newName)) return { block: "unwritable", takesFrom: null };
   // One lookup for the whole rename: it gives the same answer for every link of the new name.
   const winner = await resolveWikilink(tx as unknown as BacklinkDb, { kind: rename.kind, target: rename.newName });
-  if (winner === null || winner === rename.entityId) return null;
-  return (await wouldWin(tx, rename, winner)) ? null : "taken";
+  if (winner === null || winner === rename.entityId) return { block: null, takesFrom: null };
+  return (await wouldWin(tx, rename, winner)) ? { block: null, takesFrom: winner } : { block: "taken", takesFrom: null };
+}
+
+/** Name the texts for the review, by what they are attached to: "the note on 1978-12-07, Jerry Garcia Band", "the page text of Roadhog". */
+async function nameHolders(tx: Tx, holders: TextHolder[]): Promise<void> {
+  if (holders.length === 0) return;
+  const noteIds = holders.filter((h) => h.type === "Note").map((h) => h.id);
+  const attachments = noteIds.length === 0 ? [] : await tx.noteAttachment.findMany({ where: { noteId: { in: noteIds } }, orderBy: { id: "asc" }, select: { id: true, noteId: true, entityId: true } });
+  const asItem = (type: string, id: number, row: Row): AppliedItem => ({ index: 0, op: "update", type, id, expectedRev: null, before: row, after: row });
+  const items = [
+    ...holders.map((h) => asItem(h.type, h.id, h.row)),
+    ...attachments.map((a) => asItem("NoteAttachment", a.id, { id: a.id, noteId: a.noteId, entityId: a.entityId })),
+  ];
+  const described = await describeItems(tx, items);
+  holders.forEach((holder, i) => {
+    const item = described[i];
+    const parent = item.parent;
+    if (holder.type === "Note") {
+      holder.label = parent && parent.type !== "Note" ? `the note on ${bareLabel(parent.type, parent.label)}` : `the note "${bareLabel("Note", item.label)}"`;
+    } else if (holder.type === "GuidePage") {
+      holder.label = `the guide page "${bareLabel("GuidePage", item.label)}"`;
+    } else {
+      holder.label = `the page text of ${holder.type === "Show" ? "the show " : ""}${bareLabel(holder.type, item.label)}`;
+    }
+  });
 }
 
 /** The note for the review about the texts that keep the old name. */
@@ -156,6 +194,13 @@ function leftNote(rename: Rename, why: "unwritable" | "taken", left: TextHolder[
   return `${reason} ${left.length === 1 ? "This text keeps" : "These texts keep"} the old name "${rename.oldName}" in ${left.length === 1 ? "its link" : "their links"}, and the links stay dead: ${listed.join(", ")}${more}.`;
 }
 
+/** The note for the review about the texts whose links to the new name now go to the renamed record. */
+function takenNote(rename: Rename, taken: TextHolder[]): string {
+  const listed = taken.slice(0, MAX_LISTED).map((h) => h.label);
+  const more = taken.length > MAX_LISTED ? ` and ${taken.length - MAX_LISTED} more` : "";
+  return `The renamed ${rename.kind} is older than the other ${rename.kind} named "${rename.newName}", so it wins that name. ${taken.length === 1 ? "The link" : "The links"} to "${rename.newName}" in ${listed.join(", ")}${more} now ${taken.length === 1 ? "goes" : "go"} to the renamed record.`;
+}
+
 /**
  * Add the text updates that a rename needs to a list of edits. An edit that is not a rename passes
  * through. A text the call already updates gets the new words in that edit, so a record has one
@@ -164,8 +209,8 @@ function leftNote(rename: Rename, why: "unwritable" | "taken", left: TextHolder[
 export async function rewriteRenamedLinks(tx: Tx, input: unknown): Promise<RenamedLinks> {
   if (!Array.isArray(input)) return { plan: input, notes: [], refusals: [] };
   const renames = await renamesOf(tx, input);
-  const swap = swapOf(renames);
-  if (swap) return { plan: input, notes: [], refusals: [swap] };
+  const chain = chainOf(renames);
+  if (chain) return { plan: input, notes: [], refusals: [chain] };
   const edits: unknown[] = [...input];
   const deleted = new Set(input.filter((e) => isObject(e) && e.op === "delete").map((e) => keyOf((e as RawEdit).type, (e as RawEdit).id)));
   const at = new Map<string, number>();
@@ -178,7 +223,7 @@ export async function rewriteRenamedLinks(tx: Tx, input: unknown): Promise<Renam
   for (const rename of renames) {
     // A link of the old name that resolves to another record (a shared name) is not this record's link.
     if ((await resolveWikilink(tx as unknown as BacklinkDb, { kind: rename.kind, target: rename.oldName })) !== rename.entityId) continue;
-    const block = await blockOf(tx, rename);
+    const { block, takesFrom } = await blockOf(tx, rename);
     const namesOld = (link: Wikilink) => link.prefix !== null && kindOfPrefix(link.prefix) === rename.kind && lower(link.target) === lower(rename.oldName);
     const left: TextHolder[] = [];
     for (const holder of await holdersOf(tx, [rename.entityId], deleted)) {
@@ -201,7 +246,19 @@ export async function rewriteRenamedLinks(tx: Tx, input: unknown): Promise<Renam
         edits.push({ op: "update", type: holder.type, id: holder.id, ...(holder.rev === undefined ? {} : { rev: holder.rev }), fields: { [holder.field]: next } });
       }
     }
-    if (block !== null && left.length > 0) notes.push(leftNote(rename, block, left));
+    if (block !== null && left.length > 0) {
+      await nameHolders(tx, left.slice(0, MAX_LISTED));
+      notes.push(leftNote(rename, block, left));
+    }
+    if (takesFrom !== null) {
+      // The renamed record is older, so it wins the shared name: links to that name now go to it.
+      const namesNew = (link: Wikilink) => link.prefix !== null && kindOfPrefix(link.prefix) === rename.kind && lower(link.target) === lower(rename.newName);
+      const taken = (await holdersOf(tx, [takesFrom], deleted)).filter((h) => wikilinksOf(h.text).some(namesNew));
+      if (taken.length > 0) {
+        await nameHolders(tx, taken.slice(0, MAX_LISTED));
+        notes.push(takenNote(rename, taken));
+      }
+    }
   }
   return { plan: changed ? edits : input, notes, refusals: [] };
 }
