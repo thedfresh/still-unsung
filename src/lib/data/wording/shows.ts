@@ -62,12 +62,12 @@ export function showBillText(bill: { openedFor: readonly string[]; with: readonl
 }
 
 /**
- * The facts under a show's heading (round 3 pills): the count of songs in words, then each set's
- * "Setlist incomplete" reason, once each. Never a "Complete setlist" claim: the data holds only
- * the incomplete reason (user, 2026-12-05).
+ * The facts under a show's heading (round 3 pills): each set's "Setlist incomplete" reason, once
+ * each. No song count (user, 2026-12-06, HSA-413). Never a "Complete setlist" claim: the data
+ * holds only the incomplete reason (user, 2026-12-05).
  */
 export function showFacts(show: Pick<PublicShow, "sets">): string[] {
-  const facts = [countWords(countSongs(show.sets)), ...show.sets.map((set) => incompleteNote(set.incompleteReason))];
+  const facts = show.sets.map((set) => incompleteNote(set.incompleteReason));
   return [...new Set(facts.filter((fact): fact is string => Boolean(fact)))];
 }
 

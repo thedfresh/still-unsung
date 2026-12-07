@@ -39,14 +39,15 @@ function Neighbours({ prev, next }: { prev: PublicShowLink | null; next: PublicS
 /**
  * The header of the show page (round 3): the band hero at full width. It holds the band and the
  * show type when it is not the usual one, previous and next, the breadcrumb (`showCrumbs`, HSA-397),
- * the ISO date in the heading serif
- * with the date in words under it, the venue line, the bill and event line, the facts as pills
- * (the count of songs, "Setlist incomplete: …"; never "Complete setlist") and the view tabs. Every
+ * the date once, in words, as the heading (HSA-413; the breadcrumb keeps the short ISO form), the
+ * time line, the venue line, the bill and event line, the facts as pills ("Setlist incomplete: …";
+ * never a song count or "Complete setlist") and the view tabs. Every
  * phrase comes from the wording module; the venue line is `VenueLine`.
  */
 export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev: PublicShowLink | null; next: PublicShowLink | null; view: ShowView }) {
   const date = publicDate(show.date);
-  const heading = headingDate(show.date);
+  const crumb = headingDate(show.date);
+  const facts = showFacts(show);
   const billLine = showBillLine(show);
   const lines = [
     show.billedAs ? `Billed as: ${show.billedAs}` : null,
@@ -69,17 +70,11 @@ export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev:
       }
       heading={
         <div className="flex flex-col">
-          <Breadcrumbs steps={showCrumbs(show.date.dateYear)} current={heading} className="mb-2" tinted />
+          <Breadcrumbs steps={showCrumbs(show.date.dateYear)} current={crumb} className="mb-2" tinted />
           <h1 className="font-display text-hero-phone font-semibold tracking-tight text-ink tabular-nums sm:text-hero">
-            {date.iso ? <time dateTime={date.iso}>{heading}</time> : heading}
+            {date.iso ? <time dateTime={date.iso}>{date.text}</time> : date.text}
           </h1>
-          {(heading !== date.text || show.timeText) && (
-            <p className="mt-2 text-body">
-              {heading !== date.text ? date.text : null}
-              {heading !== date.text && show.timeText ? " · " : null}
-              {show.timeText ? `${show.timeText} show` : null}
-            </p>
-          )}
+          {show.timeText && <p className="mt-2 text-body">{`${show.timeText} show`}</p>}
           {show.placeLine.length > 0 && (
             <p className="mt-3 font-display text-lead text-ink sm:text-section">
               <VenueLine line={show.placeLine} certainty={show.placeCertainty} display />
@@ -94,7 +89,7 @@ export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev:
           ))}
         </div>
       }
-      facts={<PillList label="At a glance" items={showFacts(show).map((fact) => ({ key: fact, content: fact }))} />}
+      facts={facts.length > 0 ? <PillList label="At a glance" items={facts.map((fact) => ({ key: fact, content: fact }))} /> : undefined}
     >
       <ViewSwitch slug={show.slug} view={view} />
     </BandHero>

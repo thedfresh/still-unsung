@@ -80,16 +80,19 @@ function Run({ run, lastRun, setSaid }: { run: SetlistItem[]; lastRun: boolean; 
 }
 
 /** One set as a row: its label in a left column (above the songs on a phone), with its band, lineup and incomplete line under it. */
-function SetRow({ set }: { set: SetlistSet }) {
+function SetRow({ set, only }: { set: SetlistSet; only: boolean }) {
+  // The only set of a show, with no label of its own, shows no label: the "Setlist" heading says it (HSA-413).
+  const bare = only && !set.label;
   return (
     <section
       aria-labelledby={`set-${set.id}`}
-      className="grid grid-cols-1 gap-1 border-t border-line py-3.5 first:border-t-0 first:pt-1 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-5 sm:py-4.5"
+      className={`grid grid-cols-1 gap-1 border-t border-line py-3.5 first:border-t-0 first:pt-1 sm:gap-5 sm:py-4.5 ${bare ? "" : "sm:grid-cols-[5.5rem_minmax(0,1fr)]"}`}
     >
-      <div>
-        <h3 id={`set-${set.id}`} className="font-display text-lead font-normal italic text-band-ink">
+      <div className={bare && !set.band && set.lineup.length === 0 && !set.incomplete ? "sr-only" : undefined}>
+        {/* A label, not a heading: the "Setlist" heading is the one heading level here (HSA-413). */}
+        <p id={`set-${set.id}`} className={`font-display text-lead font-normal italic text-band-ink${bare ? " sr-only" : ""}`}>
           {setLabelOf(set.label)}
-        </h3>
+        </p>
         {set.band && <p className="text-small text-body">{set.band}</p>}
         {set.lineup.length > 0 && <p className="text-small text-body">Lineup for this set: {set.lineup.map(lineupText).join("; ")}</p>}
         {set.incomplete && <p className="text-small italic text-body">{set.incomplete}</p>}
@@ -118,7 +121,7 @@ export function SetlistView({ setlist }: { setlist: ShowSetlist }) {
   return (
     <div className="flex flex-col">
       {setlist.sets.map((set) => (
-        <SetRow key={set.id} set={set} />
+        <SetRow key={set.id} set={set} only={setlist.sets.length === 1} />
       ))}
     </div>
   );

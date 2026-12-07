@@ -69,9 +69,9 @@ describe("headingDate", () => {
 });
 
 describe("the facts under a show's heading", () => {
-  it("give the count of songs and each incomplete reason once, and never claim a complete setlist", () => {
+  it("give each incomplete reason once, no count of songs, and never claim a complete setlist", () => {
     const sets = [set([song(1, "Alpha"), song(2, "Beta")], { incompleteReason: "Tape cuts" }), set([song(3, "Gamma")], { incompleteReason: "Tape cuts" })];
-    expect(showFacts(show({ sets }))).toEqual(["3 songs", "Setlist incomplete: tape cuts"]);
+    expect(showFacts(show({ sets }))).toEqual(["Setlist incomplete: tape cuts"]);
     expect(showFacts(show())).toEqual([]);
   });
 

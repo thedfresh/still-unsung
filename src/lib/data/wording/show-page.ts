@@ -32,9 +32,6 @@ export const ONLY_LIST_LABEL = "Only documented performances";
 /** The Statistics card's label of the songs whose last play is at this show (a list: plural). */
 export const FINAL_LIST_LABEL = "Final documented performances";
 
-/** The footnote of the Statistics card. */
-export const STATS_FOOTNOTE = "From the archive's one counting module. The counts are provisional.";
-
 /** The Statistics card's line when the show has no first, comeback, only or final play. */
 export const NO_STATS_LINE = "No first performances or comebacks at this show.";
 

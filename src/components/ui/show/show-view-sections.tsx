@@ -10,7 +10,6 @@ import {
   NO_STATS_LINE,
   ONLY_LIST_LABEL,
   SHOW_SECTION_TITLES,
-  STATS_FOOTNOTE,
   comebackGapText,
   setLabelOf,
   setNoteLead,
@@ -91,7 +90,6 @@ export function StatsCard({ stats }: { stats: ShowStatLines }) {
       ) : (
         <p className="text-body">{NO_STATS_LINE}</p>
       )}
-      <p className="mt-3 border-t border-line pt-2.5 text-small text-body">{STATS_FOOTNOTE}</p>
     </ShowPart>
   );
 }
