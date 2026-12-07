@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, useTransition } from "react";
+import { listChanged } from "@/components/admin/catalogue/list-changed";
 import type { ActionResult } from "@/lib/actions";
 import type { SaveConflict, SaveInput, SaveResult } from "@/lib/data/changes/admin-save";
 
@@ -68,6 +69,8 @@ export function useAdminSave<I = SaveInput, R extends SaveResult = SaveResult>(
       const result = await action(input);
       if (result.ok && result.data.status === "saved") {
         router.refresh();
+        // The catalogue list beside the record reads again: a rename or a new record shows in it.
+        listChanged();
         onSaved?.(result.data as Extract<R, { status: "saved" }>);
         return;
       }

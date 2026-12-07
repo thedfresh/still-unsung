@@ -3,21 +3,25 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { readListPaneAction, type ListPaneData } from "@/app/admin/(frame)/[kind]/list-action";
+import { useListVersion } from "@/components/admin/catalogue/list-changed";
 import { CatalogueTabs } from "@/components/admin/catalogue/catalogue-tabs";
 import { DeletedLine } from "@/components/admin/deleted-line";
 import { listHref, Pager } from "@/components/admin/list-controls";
 import { SearchForm } from "@/components/admin/search-form";
 import { ButtonLink, TextLink } from "@/components/admin/ui/components";
 import { ROW_CLASS } from "@/components/admin/ui/styles";
-import { ENTITY_CONFIGS, entityListParamsSchema, SORT_LABEL, sortsOf, type EntityKind } from "@/lib/entity-lists";
+import { ENTITY_CONFIGS, entityListParamsSchema, SORT_LABEL, sortsOf, type EntityKind, type ListPaneData } from "@/lib/entity-lists";
 import { parseId } from "@/lib/ids";
+
+/** The params that belong to the list. Every other param of the address is the record page's own (HSA-435). */
+const LIST_PARAMS = ["q", "sort", "page", "type", "deleted"];
 
 /**
  * The list pane of one catalogue kind (HSA-435): the tabs, the deleted line, "+ New", the search,
  * the rows and the pager. It lives in the kind's layout, so it stays while the user picks one row
  * after another: the search, the page and the scroll stay. It reads the search from the address
- * and asks the server for the page. The old rows stay in view while the new ones load.
+ * and reads the page from `/api/admin/list`, a GET that a newer read cancels. The old rows stay in
+ * view while the new ones load. The list reads again after a save, a create or a delete, not on every row pick.
  */
 export function EntityListPane({ kind }: { kind: EntityKind }) {
   const config = ENTITY_CONFIGS[kind];
@@ -27,23 +31,29 @@ export function EntityListPane({ kind }: { kind: EntityKind }) {
   const query = entityListParamsSchema.parse(Object.fromEntries(params));
   const deletedParam = params.get("deleted");
   const deleted = deletedParam === null ? null : parseId(deletedParam);
-  const adding = params.get("new") === "1";
+  // The record page's own query (`?show=…&row=…`, `?new=1`, `?declare=1`): a search keeps it.
+  const carry = Object.fromEntries([...params].filter(([name]) => !LIST_PARAMS.includes(name)));
   const [data, setData] = useState<ListPaneData | null>(null);
   const [failed, setFailed] = useState(false);
 
   const { q, sort, page, type } = query;
+  const saves = useListVersion();
   useEffect(() => {
-    let current = true;
-    void readListPaneAction({ kind, q, sort, page, type, deleted }).then((result) => {
-      if (!current) return;
-      setFailed(!result.ok);
-      if (result.ok) setData(result.data);
-    });
-    return () => {
-      current = false;
-    };
-    // The path is a dependency on purpose: after a save the user picks a row, and the list reads again.
-  }, [kind, q, sort, page, type, deleted, pathname]);
+    const controller = new AbortController();
+    const search = new URLSearchParams({ kind, q, sort, page: String(page), type });
+    if (deleted !== null) search.set("deleted", String(deleted));
+    fetch(`/api/admin/list?${search}`, { signal: controller.signal, cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("The list did not load.");
+        setData((await response.json()) as ListPaneData);
+        setFailed(false);
+      })
+      .catch((err: unknown) => {
+        // A read that a newer one replaced is not a failure.
+        if (!(err instanceof DOMException && err.name === "AbortError")) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [kind, q, sort, page, type, deleted, saves]);
 
   const typeValue = data?.types?.value ?? type;
   const defaultType = data?.types?.defaultValue ?? "";
@@ -66,7 +76,7 @@ export function EntityListPane({ kind }: { kind: EntityKind }) {
         sort={sort}
         defaultSort="name"
         sortOptions={sortsOf(kind).map((value) => ({ value, label: SORT_LABEL[value] }))}
-        hidden={adding ? { new: "1" } : undefined}
+        carry={carry}
         filter={data?.types ? { name: "type", label: "Show", value: data.types.value, defaultValue: data.types.defaultValue, options: data.types.options } : undefined}
       />
       {failed ? <p role="alert">The list did not load. Reload the page.</p> : null}
@@ -99,7 +109,7 @@ export function EntityListPane({ kind }: { kind: EntityKind }) {
               ))}
             </ul>
           )}
-          <Pager page={data.page} pageCount={data.pageCount} href={(next) => listHref(pathname, { q, sort, page: next, type: typeValue }, "name", defaultType)} />
+          <Pager page={data.page} pageCount={data.pageCount} href={(next) => listHref(pathname, { q, sort, page: next, type: typeValue }, "name", defaultType, carry)} />
         </>
       )}
     </div>
