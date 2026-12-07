@@ -121,6 +121,17 @@ describe("citing one fact", () => {
     expect(citationChanges(1, [], [{ ...blank, sourceId: 9, citedOn: "2026-13-01" }], "the show")[0].error).toMatch(/^Cited on: /);
   });
 
+  it("sends a source and a contributor the draft makes as refs, and needs their changes first (HSA-407)", () => {
+    const secondhand: PanelCitation = { ...stored, key: "cite-new1", id: null, rev: 0, sourceId: -1, contributorId: -2, label: "x", note: "Relayed; not seen" };
+    const [change] = citationChanges(1, [], [secondhand], "the show");
+    expect(change.needs).toEqual(["ns-1", "np-2"]);
+    expect(change.edits[0]).toMatchObject({ op: "create", type: "Citation", fields: { sourceId: { ref: "new-source-1" }, contributorId: { ref: "new-person-2" } } });
+    // A stored citation changed to a new person is an update with the ref.
+    const [update] = citationChanges(1, [stored], [{ ...stored, contributorId: -3 }], "the show");
+    expect(update.needs).toEqual(["np-3"]);
+    expect(update.edits[0]).toMatchObject({ op: "update", fields: { contributorId: { ref: "new-person-3" } } });
+  });
+
   it("counts a record's citations on every fact, without the removed ones", () => {
     const citations = [stored, { ...stored, key: "cite-2", aspect: null }, { ...stored, key: "cite-3", removed: true }];
     expect(citationCount(citations)).toBe(2);

@@ -27,6 +27,10 @@ export interface CiteProps {
   onRemove: (key: string, removed: boolean) => void;
   /** Bulk mode (HSA-359, "Cite ticked…"): the form adds one citation to many records, so it lists none. */
   bulk?: boolean;
+  /** Offers "+ new source: <title>" in the source picker (HSA-407). The draft keeps the new source until the save. Absent: the picker offers none. */
+  makeSource?: (title: string) => { id: number; label: string };
+  /** Offers "+ new person: <name>" in the "Relayed by" and contributor picker. */
+  makePerson?: (name: string) => { id: number; label: string };
 }
 
 const NO_SUPPORT: CitedBy = { sourceId: null, recordingId: null, contributorId: null, label: "" };
@@ -63,6 +67,8 @@ function CitedList({ what, aspect, props, editing, setEditing, onSettled }: { wh
               recent={props.recent}
               recordings={props.recordings}
               pending={props.pending}
+              makeSource={props.makeSource}
+              makePerson={props.makePerson}
               done="Save the citation of"
               onDone={(values) => {
                 props.onEdit(c.key, values);
@@ -157,6 +163,8 @@ export function CiteForm(props: CiteProps) {
             recent={recent}
             recordings={recordings}
             pending={pending}
+            makeSource={props.makeSource}
+            makePerson={props.makePerson}
             done={bulk ? "Add to" : "Add the citation of"}
             onReset={() => setAdded((n) => n + 1)}
             onDone={(values) => {

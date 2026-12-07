@@ -21,6 +21,8 @@ interface Props {
   kind: PickerKind;
   /** The field name, for example "Work". */
   label: string;
+  /** The record in the button and search words ("Find person"), when the label is not a noun: "Relayed by". Default: the label in lower case. */
+  noun?: string;
   /** The current choice, or null for none. */
   value: { id: number; label: string } | null;
   onChange: (choice: PickerChoice | null) => void;
@@ -93,7 +95,8 @@ function SearchPanel({ kind, label, onPick, onNew }: { kind: PickerKind; label: 
  * Pick one record by searching its name. Matches show as you type, and each is picked by click, tap
  * or keyboard. Each match shows its hint: a work shows its variants.
  */
-export function RecordPicker({ kind, label, value, onChange, emptyText, clearable = true, onNew, compact = false, after }: Props) {
+export function RecordPicker({ kind, label, noun, value, onChange, emptyText, clearable = true, onNew, compact = false, after }: Props) {
+  const word = noun ?? label.toLowerCase();
   const [open, setOpen] = useState(false);
   const [round, setRound] = useState(0);
 
@@ -126,10 +129,10 @@ export function RecordPicker({ kind, label, value, onChange, emptyText, clearabl
   const buttons = (
     <>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={buttonClass}>
-        {open ? `Close ${label.toLowerCase()} search` : `Find ${label.toLowerCase()}`}
+        {open ? `Close ${word} search` : `Find ${word}`}
       </button>
       {value && clearable ? (
-        <IconAction icon="remove" words={`Clear ${label.toLowerCase()}`} onClick={() => pick(null)} />
+        <IconAction icon="remove" words={`Clear ${word}`} onClick={() => pick(null)} />
       ) : null}
     </>
   );
@@ -164,7 +167,7 @@ export function RecordPicker({ kind, label, value, onChange, emptyText, clearabl
         <SearchPanel
           key={round}
           kind={kind}
-          label={label}
+          label={word}
           onPick={pick}
           onNew={
             onNew

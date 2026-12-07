@@ -1,5 +1,7 @@
 import { parsePartialDate } from "@/lib/partial-date";
 import type { Edit } from "@/lib/changes/draft-change";
+import { personValue } from "@/lib/people/new-person";
+import { sourceValue } from "@/lib/sources/new-source";
 import type { DateText } from "./edit-types";
 
 /**
@@ -38,6 +40,17 @@ export const citationColumns = (c: CitedValues) => ({
 });
 
 /**
+ * A changed citation's columns for an update: a source or a contributor the draft makes (a
+ * negative ID, HSA-407) goes as the `ref` of its create, as in `citationFields`.
+ */
+export function citationUpdateFields(fields: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...fields };
+  if (typeof out.sourceId === "number") out.sourceId = sourceValue(out.sourceId);
+  if (typeof out.contributorId === "number") out.contributorId = personValue(out.contributorId);
+  return out;
+}
+
+/**
  * The stored columns of a new citation of a record, as the shared save names them: the one
  * builder for the record editors and the show editor (calculate once). An empty support, date or
  * excerpt is left out.
@@ -47,9 +60,9 @@ export function citationFields(entityId: number, c: CitedValues) {
   return {
     entityId,
     aspect: c.aspect,
-    ...(sourceId ? { sourceId } : {}),
+    ...(sourceId ? { sourceId: sourceValue(sourceId) } : {}),
     ...(recordingId ? { recordingId } : {}),
-    ...(contributorId ? { contributorId } : {}),
+    ...(contributorId ? { contributorId: personValue(contributorId) } : {}),
     place,
     ...(citedOn ? { citedOn } : {}),
     ...(excerpt ? { excerpt } : {}),

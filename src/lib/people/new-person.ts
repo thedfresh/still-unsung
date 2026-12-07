@@ -1,4 +1,4 @@
-import { typedName } from "@/lib/records/new-records";
+import { newNamed, newOf } from "@/lib/records/new-records";
 import type { Edit } from "@/lib/shows/edit-edits";
 
 /**
@@ -30,18 +30,10 @@ export interface PersonPick {
  * The person for a typed name: the new person the draft already has with that name (one person
  * for one name), else a new placeholder. `existing` are the new people already in the draft.
  */
-export function newPersonNamed(name: string, existing: PersonPick[]): PersonPick {
-  const label = typedName(name);
-  const same = existing.find((person) => person.label.toLowerCase() === label.toLowerCase());
-  return same ?? { id: Math.min(0, ...existing.map((person) => person.id)) - 1, label };
-}
+export const newPersonNamed = (name: string, existing: PersonPick[]): PersonPick => newNamed(name, existing);
 
 /** The new people among the rows' persons, each once, in order of first use. */
-export function newPeopleOf(rows: Array<{ id: number | null | undefined; label: string }>): PersonPick[] {
-  const seen = new Map<number, PersonPick>();
-  for (const row of rows) if (isNewPerson(row.id) && !seen.has(row.id)) seen.set(row.id, { id: row.id, label: row.label });
-  return [...seen.values()];
-}
+export const newPeopleOf = (rows: Array<{ id: number | null | undefined; label: string }>): PersonPick[] => newOf(rows);
 
 /** The create edit of one new person: the name only. The save makes the key. */
 export const newPersonEdit = (person: PersonPick): Edit => ({ op: "create", type: "Person", ref: newPersonRef(person.id), fields: { name: person.label } });

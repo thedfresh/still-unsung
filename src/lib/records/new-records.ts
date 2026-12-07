@@ -42,6 +42,24 @@ export const newBandChangeKey = (id: number): string => bandRef(id);
 export const typedName = (text: string): string => text.trim().replace(/\s+/g, " ");
 
 /**
+ * The record for a typed name, for a kind whose placeholders count down from -1 (a person, a
+ * source): the new record the draft already has with that name (one record for one name), else a
+ * new placeholder below all others. `existing` are the draft's new records of that kind.
+ */
+export function newNamed(name: string, existing: Array<{ id: number; label: string }>): { id: number; label: string } {
+  const label = typedName(name);
+  const same = existing.find((record) => record.label.toLowerCase() === label.toLowerCase());
+  return same ?? { id: Math.min(0, ...existing.map((record) => record.id)) - 1, label };
+}
+
+/** The new records (a negative ID) among these rows, each once, in order of first use: a person, a source. */
+export function newOf(rows: Array<{ id: number | null | undefined; label: string }>): Array<{ id: number; label: string }> {
+  const seen = new Map<number, { id: number; label: string }>();
+  for (const row of rows) if (isNewRecord(row.id) && !seen.has(row.id)) seen.set(row.id, { id: row.id, label: row.label });
+  return [...seen.values()];
+}
+
+/**
  * The band for a name typed on the bill: the draft's new band with that name (one band for one
  * name), else a new placeholder below all others. `existing` are the draft's new bands.
  */

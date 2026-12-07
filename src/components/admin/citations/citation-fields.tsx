@@ -22,12 +22,30 @@ const KINDS: Array<[Kind, string]> = [
 
 const kindOf = (by: CitedBy): Kind => (by.sourceId ? "source" : by.recordingId ? "recording" : by.contributorId ? "contributor" : "source");
 
+/** The show's recordings, to pick the one that supports the citation. */
+function RecordingSelect({ choices, value, onChange }: { choices: readonly Choice[]; value: number | null; onChange: (id: number | null) => void }) {
+  if (choices.length === 0) return <p className={HINT_CLASS}>This show has no recordings yet. Cite a source or a contributor.</p>;
+  return (
+    <label className={FIELD_CLASS}>
+      Recording of this show
+      <select value={value ?? ""} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))} className={INPUT_CLASS}>
+        <option value="">Pick a recording</option>
+        {choices.map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /**
  * The fields of one citation: what supports it (Source · Recording · Contributor only), then
  * place, cited on, contributor, the private excerpt and how strong it is. `done` names the button
  * that adds or saves it.
  */
-export function CitationFields({ what, start, recent, recordings, pending, done, onDone, onCancel, onReset }: { what: string; start: CitationValues; recent: readonly RecentEvidence[]; recordings: readonly Choice[]; pending: boolean; done: string; onDone: (values: CitationValues) => void; onCancel?: () => void; onReset?: () => void }) {
+export function CitationFields({ what, start, recent, recordings, pending, done, onDone, onCancel, onReset, makeSource, makePerson }: { what: string; start: CitationValues; recent: readonly RecentEvidence[]; recordings: readonly Choice[]; pending: boolean; done: string; onDone: (values: CitationValues) => void; onCancel?: () => void; onReset?: () => void; makeSource?: (title: string) => { id: number; label: string }; makePerson?: (name: string) => { id: number; label: string } }) {
   const id = useId();
   const by = start.by;
   const [kind, setKind] = useState<Kind>(kindOf(by));
@@ -80,34 +98,28 @@ export function CitationFields({ what, start, recent, recordings, pending, done,
                 ))}
               </div>
             ) : null}
-            <RecordPicker kind="source" label="Source" value={pickerValue(source, "source")} emptyText="No source picked yet" onChange={(choice) => setSource(choice ? { id: choice.id, label: choice.label } : null)} />
+            <RecordPicker
+              kind="source"
+              label="Source"
+              value={pickerValue(source, "source")}
+              emptyText="No source picked yet"
+              onChange={(choice) => setSource(choice ? { id: choice.id, label: choice.label } : null)}
+              onNew={makeSource ? (title) => setSource(makeSource(title)) : undefined}
+            />
           </>
         ) : null}
-        {kind === "recording" ? (
-          recordingChoices.length === 0 ? (
-            <p className={HINT_CLASS}>This show has no recordings yet. Cite a source or a contributor.</p>
-          ) : (
-            <label className={FIELD_CLASS}>
-              Recording of this show
-              <select value={recordingId ?? ""} onChange={(e) => setRecordingId(e.target.value === "" ? null : Number(e.target.value))} className={INPUT_CLASS}>
-                <option value="">Pick a recording</option>
-                {recordingChoices.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )
-        ) : null}
+        {kind === "recording" ? <RecordingSelect choices={recordingChoices} value={recordingId} onChange={setRecordingId} /> : null}
+        {/* A secondhand report (item 132): the source, and the person who relayed it. */}
+        <RecordPicker
+          kind="person"
+          label={kind === "contributor" ? "Contributor" : "Relayed by (optional)"}
+          noun={kind === "contributor" ? undefined : "person who relayed it"}
+          value={pickerValue(contributor, "contributor")}
+          emptyText={kind === "contributor" ? "No contributor picked yet" : "Nobody relayed it"}
+          onChange={(choice) => setContributor(choice ? { id: choice.id, label: choice.label } : null)}
+          onNew={makePerson ? (name) => setContributor(makePerson(name)) : undefined}
+        />
       </fieldset>
-      <RecordPicker
-        kind="person"
-        label="Contributor"
-        value={pickerValue(contributor, "contributor")}
-        emptyText={kind === "contributor" ? "No contributor picked yet" : "No contributor (optional with a source or a recording)"}
-        onChange={(choice) => setContributor(choice ? { id: choice.id, label: choice.label } : null)}
-      />
       <label className={FIELD_CLASS}>
         Where in it: page, track or time (optional)
         <input value={place} onChange={(e) => setPlace(e.target.value)} className={INPUT_CLASS} />

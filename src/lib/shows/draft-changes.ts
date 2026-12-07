@@ -2,7 +2,8 @@ import type { Change, DraftDoc } from "./draft";
 import { isNewPerson, newPersonChangeKey, newPersonEdit, personValue } from "@/lib/people/new-person";
 import { isNewRecord, newBandChangeKey, recordValue } from "@/lib/records/new-records";
 import { lineupChanges, newPeopleInDraft, segmentPlaces } from "./draft-lineup";
-import { panelsChanges, rowRemoval } from "./draft-panels";
+import { newSourceChangeKey, newSourceEdit } from "@/lib/sources/new-source";
+import { newSourcesInDraft, panelsChanges, rowRemoval } from "./draft-panels";
 import { newRecordChanges, showChange } from "./draft-show";
 import { vocalChanges } from "./draft-vocals";
 import { lyricChanges } from "./draft-lyric-changes";
@@ -25,6 +26,18 @@ function newPersonChanges(work: DraftDoc): Change[] {
     title: `New person: ${person.label}`,
     lines: [{ field: "Name", before: null, after: person.label }],
     edits: [newPersonEdit(person)],
+    needs: [],
+  }));
+}
+
+/** The sources the draft's citations make (HSA-407): one change for each, first in the list. */
+function newSourceChanges(work: DraftDoc): Change[] {
+  return newSourcesInDraft(work).map((source) => ({
+    key: newSourceChangeKey(source.id),
+    kind: "new",
+    title: `New source: ${source.label}`,
+    lines: [{ field: "Title", before: null, after: source.label }],
+    edits: [newSourceEdit(source)],
     needs: [],
   }));
 }
@@ -120,5 +133,6 @@ export function buildChanges(
   const wanted = newPersonChanges(work).filter((person) => rest.some((change) => change.needs.includes(person.key)));
   // A new place or band comes before the show change or the bill entry that points at it.
   const records = newRecordChanges(work).filter((record) => rest.some((change) => change.needs.includes(record.key)));
-  return [...wanted, ...records, ...rest];
+  const sources = newSourceChanges(work).filter((source) => rest.some((change) => change.needs.includes(source.key)));
+  return [...wanted, ...sources, ...records, ...rest];
 }

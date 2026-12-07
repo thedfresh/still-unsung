@@ -1,4 +1,5 @@
 import { publicMarkOf } from "@/lib/data/visibility/filters";
+import { newSourcesOf, type SourcePick } from "@/lib/sources/new-source";
 import { addCitation, type CitationValues, type PanelCitation } from "@/lib/citations/cite";
 import { isAttaching, NEW_MENTION_FIELDS, panelChanges, type DraftPanel, type NoteRules, type PanelKeyKind, type PanelMention, type PanelNote } from "@/lib/records/record-panel";
 import { newKey, numberSegments, type Change, type DraftDoc } from "./draft";
@@ -83,6 +84,10 @@ function shareNotes(panels: Record<string, DraftPanel>, recordKey: string, befor
 export const allPanelNotes = (doc: DraftDoc): PanelNote[] => Object.values(doc.panels).flatMap((p) => p.notes);
 export const allPanelMentions = (doc: DraftDoc): PanelMention[] => Object.values(doc.panels).flatMap((p) => p.mentions);
 export const allPanelCitations = (doc: DraftDoc): PanelCitation[] => Object.values(doc.panels).flatMap((p) => p.citations);
+
+/** The new sources the draft's citations name (HSA-407), each once. One typed title gives one source. */
+export const newSourcesInDraft = (doc: DraftDoc): SourcePick[] =>
+  newSourcesOf(allPanelCitations(doc).filter((c) => !c.removed).map((c) => ({ id: c.sourceId, label: c.sourceTitle ?? "" })));
 export const allPanelExternalIds = (doc: DraftDoc): ExternalIdRow[] => Object.values(doc.panels).flatMap((p) => p.externalIds ?? []);
 
 /**
