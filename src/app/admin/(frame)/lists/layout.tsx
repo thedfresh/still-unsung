@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
-import { PaneGrid, requireAdminPage } from "@/components/admin/admin-shell";
+import { requireAdminPage } from "@/components/admin/admin-shell";
+import { PaneGrid } from "@/components/admin/pane-grid";
 import { ListsPane } from "@/components/admin/catalogue/lists-pane";
 import { countLists } from "@/lib/data/lists";
 

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PaneGrid } from "@/components/admin/admin-shell";
+import { CataloguePanes } from "@/components/admin/catalogue/catalogue-panes";
 import { EntityListPane } from "@/components/admin/catalogue/entity-list-pane";
 import { entityKindOf } from "@/lib/entity-lists";
 
@@ -14,7 +14,7 @@ export default async function CatalogueKindLayout({ children, params }: LayoutPr
   const kind = entityKindOf((await params).kind);
   if (!kind) notFound();
   return (
-    <PaneGrid
+    <CataloguePanes
       list={
         <Suspense fallback={<p className="p-4">Loading…</p>}>
           <EntityListPane kind={kind} />
@@ -22,6 +22,6 @@ export default async function CatalogueKindLayout({ children, params }: LayoutPr
       }
     >
       {children}
-    </PaneGrid>
+    </CataloguePanes>
   );
 }

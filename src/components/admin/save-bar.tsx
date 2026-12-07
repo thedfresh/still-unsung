@@ -1,8 +1,18 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { DraftBar } from "@/components/admin/drafts/draft-bar";
+import { EvidenceDisclosure } from "@/components/admin/drafts/evidence-disclosure";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
+
+/** Room an editor adds under its record pane, so a bar never hides the last control. */
+export const SAVE_BAR_ROOM = "pb-20";
+
+/** The frame of every bar at the foot of the window (HSA-434): fixed, right of the rail. */
+function BarFrame({ children }: { children: ReactNode }) {
+  return <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-line bg-paper px-4 py-2 shadow-raised left-[var(--spacing-rail)]">{children}</div>;
+}
 
 interface Props {
   count: number;
@@ -19,13 +29,37 @@ interface Props {
 /**
  * The shared save bar of the admin frame (HSA-434): fixed at the foot of the window, right of the
  * rail. It holds the evidence picker, "N unsaved changes", Discard, and "Review and save". An
- * editor that uses it adds bottom room to its record pane, so the bar never hides a control.
- * No editor uses it yet.
+ * editor that uses it adds `SAVE_BAR_ROOM` to its record pane, so the bar never hides a control.
  */
 export function SaveBar({ pending = false, reviewing = false, ...rest }: Props) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-line bg-paper px-4 py-2 shadow-raised left-[var(--spacing-rail)]">
+    <BarFrame>
       <DraftBar pending={pending} reviewing={reviewing} {...rest} />
-    </div>
+    </BarFrame>
+  );
+}
+
+interface EvidenceOnlyProps {
+  choice: EvidenceChoice;
+  onChoice: (choice: EvidenceChoice) => void;
+  recent: RecentEvidence[];
+  /** What the evidence covers, after "Evidence": " for every change on this list:". */
+  covers: string;
+  note: string;
+  legend: string;
+}
+
+/**
+ * The bar of a page with no draft (HSA-435: a catalogue list): each action saves at once, so the
+ * bar holds only the one evidence choice that every change names. Same frame and same disclosure
+ * as `SaveBar`; the picker opens above it.
+ */
+export function EvidenceOnlyBar({ choice, onChoice, recent, covers, note, legend }: EvidenceOnlyProps) {
+  return (
+    <BarFrame>
+      <div role="region" aria-label="Evidence">
+        <EvidenceDisclosure choice={choice} onChoice={onChoice} recent={recent} covers={covers} note={note} legend={legend} opens="above" />
+      </div>
+    </BarFrame>
   );
 }

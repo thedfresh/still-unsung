@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { saveAdminChangesAction } from "@/app/admin/save-action";
-import { ListSaveBar } from "@/components/admin/lists/list-save-bar";
 import { ListFields } from "@/components/admin/lists/list-fields";
 import { ListRowView } from "@/components/admin/lists/list-row";
+import { EvidenceOnlyBar, SAVE_BAR_ROOM } from "@/components/admin/save-bar";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Button } from "@/components/admin/ui/components";
 import { useAdminSave } from "@/components/admin/use-admin-save";
@@ -49,8 +49,15 @@ export function ListEditor({ config, rows, recent }: Props) {
   const problems = [...(formError ? [formError] : []), ...form.messages];
   return (
     // Bottom room, so the save bar never hides the last control.
-    <div className="flex flex-col gap-6 pb-20">
-      <ListSaveBar choice={choice} onChoice={setChoice} recent={recent} />
+    <div className={`flex flex-col gap-6 ${SAVE_BAR_ROOM}`}>
+      <EvidenceOnlyBar
+        choice={choice}
+        onChoice={setChoice}
+        recent={recent}
+        covers="for every change on this list"
+        note="Each change on this list names its evidence. The choice stays until you change it."
+        legend="Evidence for every change on this list"
+      />
       <SaveProblems messages={problems} conflicts={form.conflicts} />
       <section aria-labelledby="values" className="flex flex-col gap-3">
         <h2 id="values" className="text-xl font-semibold">

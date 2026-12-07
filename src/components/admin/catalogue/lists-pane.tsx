@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CatalogueTabs } from "@/components/admin/catalogue/catalogue-tabs";
+import { SAVE_BAR_ROOM } from "@/components/admin/save-bar";
 import { ROW_CLASS } from "@/components/admin/ui/styles";
 
 export interface ListsPaneItem {
@@ -14,8 +15,10 @@ export interface ListsPaneItem {
 /** The Lists tab's list pane (HSA-435): the tabs and one row for each short list. The open list is marked. */
 export function ListsPane({ lists }: { lists: ListsPaneItem[] }) {
   const pathname = usePathname();
+  // A list's page has the evidence bar at the foot of the window, over this pane too: leave room under the last row.
+  const barShows = pathname.startsWith("/admin/lists/");
   return (
-    <div className="flex flex-col gap-3 p-4">
+    <div className={`flex flex-col gap-3 p-4 ${barShows ? SAVE_BAR_ROOM : ""}`}>
       <CatalogueTabs active="lists" />
       <p className="text-small">Short lists that other records pick from.</p>
       <ul className="flex flex-col gap-2">
