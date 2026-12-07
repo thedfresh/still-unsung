@@ -35,12 +35,13 @@ const keyOf = (row: Row) => `${row.kindWord}-${row.href}-${row.label}`;
  *
  * `name` names the search landmark, so two boxes on one page differ ("Site" in the header). With
  * `large`, the box is the homepage's tall one (HSA-387), with a Search button inside it on wider
- * screens (HSA-390); the search is the same.
+ * screens (HSA-390); the search is the same. `initial` is the text the box starts with: the
+ * results page shows the searched text (HSA-421).
  */
-export function SearchBox({ name = "Site", large = false }: { name?: string; large?: boolean } = {}) {
+export function SearchBox({ name = "Site", large = false, initial = "" }: { name?: string; large?: boolean; initial?: string } = {}) {
   const id = useId();
   const router = useRouter();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initial);
   const { items } = useSuggestions(text, fetchSuggestions);
   const found = items?.[0];
   const rows: Row[] | null = found ? [...(found.date ? [{ kindWord: "Date", label: `Shows in ${found.date.words}`, href: found.date.href }] : []), ...found.items] : null;

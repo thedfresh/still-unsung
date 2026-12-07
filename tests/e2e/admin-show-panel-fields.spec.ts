@@ -59,10 +59,13 @@ test.describe("the record panel's mention fields, entry footer and attached note
     // A note from another show, found by its text.
     await show.getByRole("button", { name: "Attach a note from elsewhere to the show" }).click();
     const finder = show.getByRole("group", { name: "Attach a note from elsewhere to the show" });
-    await finder.getByRole("textbox", { name: "Text in the note" }).fill(`other night ${tag}`);
-    await finder.getByRole("button", { name: "Find notes" }).click();
-    // The button names the note by its opening words, never by a bare ID (HSA-364).
-    await finder.getByRole("button", { name: `Attach the note "Remark from the other night ${tag}" to the show` }).click();
+    const box = finder.getByRole("combobox", { name: "Text in the note" });
+    // Too short a text asks for nothing; the list narrows as you type (HSA-421).
+    await box.fill("re");
+    await expect(finder.getByRole("listbox", { name: "Notes found" })).toHaveCount(0);
+    await box.fill(`other night ${tag}`);
+    // The option names the note by its opening words, never by a bare ID (HSA-364).
+    await finder.getByRole("option", { name: new RegExp(`^Remark from the other night ${tag}`) }).click();
     await expect(show.getByText(`Remark from the other night ${tag}`).first()).toBeVisible();
 
     // The lineup entry's footer, in its ⋯ panel.

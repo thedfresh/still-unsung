@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
+import { Combobox, useSuggestions, type ComboOption } from "@/components/ui/combobox";
 import { markClass, MarkWord } from "@/components/admin/drafts/marks";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, ROW_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
@@ -96,27 +97,32 @@ export function PanelNotes(props: RecordPanelProps & { panel: NonNullable<Record
   );
 }
 
-/** How many characters of a found note's opening words its Attach button shows. */
-const ATTACH_LEAD = 40;
+/** How many characters of a found note's opening words its row in the list shows. */
+const NOTE_LEAD = 80;
 
-/**
- * A found note's Attach button names the note by its opening words, never by a bare ID (HSA-364):
- * 'Attach the note "Corry Arnold also lists…" to the show'. A note with no words is "this note".
- */
-function attachWords(body: string, name: string): string {
-  const lead = noteLead(body, ATTACH_LEAD);
-  return lead ? `Attach the note "${lead}" to ${name}` : `Attach this note to ${name}`;
+/** The small second line of a found note: who sees it, and where it is attached now. */
+function noteDetail(note: FoundNote, already: boolean, name: string): string {
+  if (already) return `Already on ${name}`;
+  const where = note.attachedTo.length > 0 ? `attached to ${note.attachedTo.join("; ")}` : "attached to no record";
+  return `${note.publicMark ? "Public" : "Private"}, ${where}`;
 }
 
 /**
- * "+ Attach a note from elsewhere" (HSA-358): find a stored note by its text, at most a few at a
- * time, and attach it to the record. The search runs on a click, so typing sends no request.
+ * "+ Attach a note from elsewhere" (HSA-358, HSA-421): type some words of a stored note and the
+ * matches narrow as you type, in the shared drop-down. Each match shows the note's opening words
+ * and, as its detail, who sees it and where it is attached. A pick attaches the note to the record.
+ * The text needs `NOTE_SEARCH_MIN` characters; the server takes at most 100.
  */
 function AttachNote({ panel, name, update, pending, findNotes }: RecordPanelProps & { panel: NonNullable<RecordPanelProps["panel"]>; findNotes: NonNullable<RecordPanelProps["findNotes"]> }) {
+  const id = useId();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const [found, setFound] = useState<FoundNote[] | string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const long = q.trim().length >= NOTE_SEARCH_MIN;
+  const { items, problem } = useSuggestions(long ? q : "", async (text) => {
+    const found = await findNotes(text);
+    if (typeof found === "string") throw new Error(found);
+    return found;
+  });
   if (!open) {
     return (
       <button type="button" disabled={pending} className={`${TEXT_BUTTON_CLASS} self-start`} aria-label={`Attach a note from elsewhere to ${name}`} onClick={() => setOpen(true)}>
@@ -124,56 +130,34 @@ function AttachNote({ panel, name, update, pending, findNotes }: RecordPanelProp
       </button>
     );
   }
-  const search = async () => {
-    setBusy(true);
-    setFound(await findNotes(q));
-    setBusy(false);
-  };
   const here = new Set(panel.notes.filter((n) => !n.removed).map((n) => n.noteId));
+  const options: ComboOption[] | null = long && items ? items.map((note) => ({ key: String(note.noteId), label: noteLead(note.body, NOTE_LEAD) || "(a note with no words)", detail: noteDetail(note, here.has(note.noteId), name) })) : null;
   return (
     <div role="group" aria-label={`Attach a note from elsewhere to ${name}`} className="flex flex-col gap-2 rounded-card border border-line p-3">
-      <form
-        className="flex flex-wrap items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void search();
+      <label htmlFor={id} className={FIELD_CLASS}>
+        Text in the note
+      </label>
+      <Combobox
+        id={id}
+        type="text"
+        value={q}
+        onValueChange={setQ}
+        options={options}
+        listLabel="Notes found"
+        emptyText="No note holds that text."
+        problem={problem}
+        placeholder={`At least ${NOTE_SEARCH_MIN} letters`}
+        inputClassName={INPUT_CLASS}
+        onSelect={(option) => {
+          const note = items?.find((n) => String(n.noteId) === option.key);
+          if (!note || here.has(note.noteId) || pending) return;
+          update((p, newKey) => attachNote(p, newKey("note"), note));
+          setQ("");
         }}
-      >
-        <label className={FIELD_CLASS}>
-          Text in the note
-          <input value={q} onChange={(e) => setQ(e.target.value)} className={INPUT_CLASS} />
-        </label>
-        <button type="submit" disabled={busy || q.trim().length < NOTE_SEARCH_MIN} className={BUTTON}>
-          Find notes
-        </button>
-        <button type="button" className={BUTTON} onClick={() => setOpen(false)}>
-          Close the note search
-        </button>
-      </form>
-      {typeof found === "string" ? <p className="text-danger">{found}</p> : null}
-      {Array.isArray(found) ? (
-        found.length === 0 ? (
-          <p>No note holds that text.</p>
-        ) : (
-          <ul aria-label="Notes found" className="flex flex-col gap-2">
-            {found.map((note) => (
-              <li key={note.noteId} className={`${ROW_CLASS} flex flex-col gap-1`}>
-                <p className="line-clamp-3 whitespace-pre-wrap">{note.body}</p>
-                <p className={HINT_CLASS}>
-                  {note.publicMark ? "Public" : "Private"}. {note.attachedTo.length > 0 ? `Attached to ${note.attachedTo.join("; ")}.` : "Attached to no record."}
-                </p>
-                {here.has(note.noteId) ? (
-                  <p className={HINT_CLASS}>Already on {name}.</p>
-                ) : (
-                  <button type="button" disabled={pending} className={`${BUTTON} self-start`} onClick={() => update((p, newKey) => attachNote(p, newKey("note"), note))}>
-                    {attachWords(note.body, name)}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )
-      ) : null}
+      />
+      <button type="button" className={`${BUTTON} self-start`} onClick={() => setOpen(false)}>
+        Close the note search
+      </button>
     </div>
   );
 }

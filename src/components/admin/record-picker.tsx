@@ -55,6 +55,8 @@ const NEW_KEY = "new";
 function SearchPanel({ kind, label, onPick, onNew }: { kind: PickerKind; label: string; onPick: (choice: PickerChoice) => void; onNew?: (name: string) => void }) {
   const id = useId();
   const [text, setText] = useState("");
+  // The signal is not passed on: a Server Action takes only serializable arguments and cannot be
+  // cancelled from the client. `useSuggestions` drops the answer of an aborted ask instead.
   const { items, problem } = useSuggestions(text, async (q) => {
     const result = await searchPickerAction({ kind, q });
     if (!result.ok) throw new Error(result.error.message);
