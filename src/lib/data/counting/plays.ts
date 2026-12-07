@@ -4,6 +4,7 @@ import { isBustout, longestGap, markPlays, type LongestGap, type PlayMark } from
 import { getPrisma } from "@/lib/db";
 import { segmentOrderBy, showIndex } from "@/lib/data/order";
 import { allOf, visibleWhere } from "@/lib/data/visibility";
+import type { ShowRule } from "./shows";
 import { HEARD_SELECT, heardWord, type HeardWord } from "./heard";
 import { countedPlayWhere, heardWhere, quotedWhere, showWithCountedPlayWhere } from "./where";
 
@@ -257,12 +258,13 @@ export interface WorkPlaysSummary {
 
 /**
  * For every public work with a counted play: times played, the debut and the last play, and the shows.
- * One whole-archive pass (two queries and the show index), for the song list and its filters.
+ * One whole-archive pass (two queries and the show index), for the song list and its filters. With
+ * `every`, every work and every show where one of its segments sits, counted or not (the admin list, HSA-435).
  */
-export async function allWorkSummaries(db: PrismaClient): Promise<Map<number, WorkPlaysSummary>> {
+export async function allWorkSummaries(db: PrismaClient, rule: ShowRule = "counted"): Promise<Map<number, WorkPlaysSummary>> {
   const [index, pairs, sets] = await Promise.all([
     showIndex(db),
-    db.segment.groupBy({ by: ["workId", "setId"], where: allOf(countedPlayWhere(), { workId: { not: null }, work: visibleWhere("work") }) }),
+    db.segment.groupBy({ by: ["workId", "setId"], where: rule === "counted" ? allOf(countedPlayWhere(), { workId: { not: null }, work: visibleWhere("work") }) : { workId: { not: null } } }),
     db.set.findMany({ select: { id: true, showId: true } }),
   ]);
   const showOf = new Map(sets.map((set) => [set.id, set.showId]));

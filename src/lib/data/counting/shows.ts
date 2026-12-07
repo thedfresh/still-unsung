@@ -14,9 +14,9 @@ import { countedShowWhere, HUNTER_ABSENT, playedOrHeardWhere, showThatWasNotWher
  */
 
 /** Every counted show with its band and date: the base of a person's appearances and of the show list's filters. */
-export async function countedShowFacts(db: PrismaClient): Promise<ShowFact[]> {
+export async function countedShowFacts(db: PrismaClient, rule: ShowRule = "counted"): Promise<ShowFact[]> {
   const rows = await db.show.findMany({
-    where: countedShowWhere(),
+    where: rule === "counted" ? countedShowWhere() : {},
     select: { id: true, bandId: true, dateYear: true, dateMonth: true, dateDay: true, band: { select: { isHunterBand: true } } },
   });
   return rows.map(({ band, ...show }) => ({ ...show, isHunterBand: band?.isHunterBand ?? false }));
@@ -87,14 +87,15 @@ export function showsThatWereNot(db: PrismaClient): Promise<Map<number, Uncounte
 }
 
 /**
- * Which shows a place count holds: `counted`, the counted shows at public places (the public
- * pages; a show at a private place counts at no place, not even the places above it), or `every`
- * show (the admin). The roll-up is the same for both: `placeCounts` of the places module.
+ * Which shows a count holds: `counted`, the counted shows of public records (the public pages; for
+ * a place, a show at a private place counts at no place, not even the places above it), or `every`
+ * show (the admin catalogue lists, HSA-435). The place roll-up is the same for both: `placeCounts`
+ * of the places module.
  */
-export type PlaceShowRule = "counted" | "every";
+export type ShowRule = "counted" | "every";
 
 /** The shows attached to each place, not rolled up, by place ID. One query. */
-export async function showsAttachedToPlaces(db: PrismaClient, rule: PlaceShowRule): Promise<Map<number, number>> {
+export async function showsAttachedToPlaces(db: PrismaClient, rule: ShowRule): Promise<Map<number, number>> {
   const where = rule === "counted" ? allOf(countedShowWhere(), { place: visibleWhere("place") }) : {};
   const rows = await db.show.groupBy({ by: ["placeId"], where, _count: { _all: true } });
   return new Map(rows.flatMap((row) => (row.placeId === null ? [] : [[row.placeId, row._count._all] as const])));
@@ -130,14 +131,14 @@ export interface BandCountRow {
 }
 
 /**
- * The counted shows of every public band (HSA-425). A show counts once, under the band the show is
- * billed as. A set by another band (a guest set, a Hunter solo set at a Comfort show) gives that
- * band no count. One query.
+ * The counted shows of every public band (HSA-425), or with `every` every show of every band (the
+ * admin list, HSA-435). A show counts once, under the band the show is billed as. A set by another
+ * band (a guest set, a Hunter solo set at a Comfort show) gives that band no count. One query.
  */
-export async function showsByBand(db: PrismaClient): Promise<BandCountRow[]> {
+export async function showsByBand(db: PrismaClient, rule: ShowRule = "counted"): Promise<BandCountRow[]> {
   const rows = await db.show.groupBy({
     by: ["bandId"],
-    where: allOf(countedShowWhere(), { bandId: { not: null }, band: visibleWhere("band") }),
+    where: rule === "counted" ? allOf(countedShowWhere(), { bandId: { not: null }, band: visibleWhere("band") }) : { bandId: { not: null } },
     _count: { _all: true },
   });
   return rows.flatMap((row) => (row.bandId === null ? [] : [{ bandId: row.bandId, total: row._count._all }]));

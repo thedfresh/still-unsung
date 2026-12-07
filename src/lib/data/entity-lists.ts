@@ -16,7 +16,7 @@ export interface EntityRow {
   /** One short line under the name, or null. */
   detail: string | null;
   updatedAt: Date;
-  /** The counted shows of the record, from the counting module; null when the kind has no count. */
+  /** Every show of the record, public or not (the counting module's `every` rule); null when the kind has no count. */
   shows: number | null;
   /** A band row's colour: the fields that choose its group. Other kinds have none. */
   band?: GroupedBand;
@@ -47,7 +47,7 @@ const LOADERS: Record<EntityKind, Loader> = {
         where: q ? { id: { in: await idsByName(db, "work", q, LIST_MATCH_LIMIT) } } : {},
         select: { id: true, title: true, titleStatus: true, workKind: { select: { name: true } }, updatedAt: true },
       }),
-      allWorkSummaries(db),
+      allWorkSummaries(db, "every"),
     ]);
     return rows.map((row) => ({
       id: row.id,
@@ -63,7 +63,7 @@ const LOADERS: Record<EntityKind, Loader> = {
         where: q ? { OR: [{ id: { in: await idsByName(db, "person", q, LIST_MATCH_LIMIT) } }, { key: match(q) }] } : {},
         select: { id: true, name: true, key: true, updatedAt: true },
       }),
-      personShowCounts(db),
+      personShowCounts(db, "every"),
     ]);
     return rows.map((row) => ({ id: row.id, name: row.name, detail: `Key: ${row.key}`, updatedAt: row.updatedAt, shows: counts.get(row.id) ?? 0 }));
   },
@@ -73,7 +73,7 @@ const LOADERS: Record<EntityKind, Loader> = {
         where: q ? { id: { in: await idsByName(db, "band", q, LIST_MATCH_LIMIT) } } : {},
         select: { id: true, name: true, displayName: true, slug: true, isHunterBand: true, updatedAt: true },
       }),
-      showsByBand(db),
+      showsByBand(db, "every"),
     ]);
     const totals = new Map(counts.map((count) => [count.bandId, count.total]));
     return rows.map((row) => ({
