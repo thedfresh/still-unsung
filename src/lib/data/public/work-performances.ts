@@ -5,6 +5,7 @@ import { neighboursOf } from "@/lib/works/neighbours";
 import { orderPerformances, type PerformanceDirection, type PerformanceSort } from "@/lib/works/performance-order";
 import { workPlaysAndSummary } from "@/lib/data/counting";
 import { bandOfSet, setLabelOf } from "@/lib/data/labels";
+import { showBandTheme } from "@/lib/band-theme";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
 import { loadPerformanceShows, loadShowSegments, type ShowSegmentRow } from "./work-plays";
 import type { PublicPerformance, PublicPerformances } from "./work-types";
@@ -60,6 +61,7 @@ export async function getPublicWorkPerformances(workId: number, options: Perform
     kind: play.kind,
     mark: play.mark,
     ...setFacts(segmentById.get(play.segmentId), bands.get(play.showId)),
+    showBand: showBandTheme(bands.get(play.showId)),
   }));
   const wanted = orderPerformances(everyRow, { sort, dir });
   const { rows: shown, page: current, pages } = cutPage(wanted, page, PERFORMANCES_PER_PAGE);

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
+import { bandStripeClass, type ThemedBand } from "@/lib/band-theme";
 
 /** A column of a `DataTable`: its key in each row, its heading, and how its cells line up. */
 export interface DataColumn {
@@ -23,6 +24,11 @@ export interface DataRow {
   detail?: ReactNode;
   /** Draw the row in the muted grey, such as a song Hunter sat out (item 153). */
   muted?: boolean;
+  /**
+   * The show's own band, as a left stroke in the band's colour (`bandStripeClass`). Leave it out
+   * for a table with no band. Pass null for a show with no public band: it takes the Ad Hoc colour.
+   */
+  band?: ThemedBand | null;
 }
 
 /**
@@ -66,7 +72,7 @@ export function DataTable({ caption, columns, rows }: { caption: ReactNode; colu
                 id={row.id}
                 role="row"
                 data-muted={row.muted || undefined}
-                className={`${row.detail ? "" : "border-b border-line last:border-b-0"} max-sm:block max-sm:px-3.5 max-sm:py-2.5`}
+                className={`${row.band === undefined ? "" : bandStripeClass(row.band)} ${row.detail ? "" : "border-b border-line last:border-b-0"} max-sm:block max-sm:px-3.5 max-sm:py-2.5`}
               >
                 {columns.map((column) => (
                   <td
@@ -80,7 +86,7 @@ export function DataTable({ caption, columns, rows }: { caption: ReactNode; colu
                 ))}
               </tr>
               {row.detail && (
-                <tr role="row" className="border-b border-line last:border-b-0 max-sm:block max-sm:px-3.5 max-sm:pb-2.5">
+                <tr role="row" className={`${row.band === undefined ? "" : bandStripeClass(row.band)} border-b border-line last:border-b-0 max-sm:block max-sm:px-3.5 max-sm:pb-2.5`}>
                   <td role="cell" colSpan={columns.length} className={`px-3 pb-3 align-top ${row.muted ? "text-muted" : "text-body"} max-sm:block max-sm:p-0`}>
                     {row.detail}
                   </td>

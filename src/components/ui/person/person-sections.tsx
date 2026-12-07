@@ -110,7 +110,7 @@ export function PersonShows({ person }: { person: PublicPersonPage }) {
       total={person.totalShows}
       empty="The archive records no show with this person yet."
       intro={personShowsIntro(UNCOUNTED_SHOWS)}
-      table={<DataTable caption={PERSON_SHOWS_TITLE} columns={SHOW_COLUMNS} rows={person.shows.rows.map((row) => ({ key: String(row.show.id), cells: showCells(row) }))} />}
+      table={<DataTable caption={PERSON_SHOWS_TITLE} columns={SHOW_COLUMNS} rows={person.shows.rows.map((row) => ({ key: String(row.show.id), cells: showCells(row), band: row.showBand }))} />}
       page={person.shows.page}
       pages={person.shows.pages}
       label="Pages of shows"

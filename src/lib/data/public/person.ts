@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { showBandTheme } from "@/lib/band-theme";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { compareNames } from "@/lib/order/names";
@@ -103,7 +104,7 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
   // A guest has no band of their own on a row: the row shows the band of the show (one batch, no extra query).
   const showBand = new Map(shows.map((show) => [show.id, show.bandId]));
   const bandIdOf = (row: Appearance): number | null => row.bandId ?? showBand.get(row.showId) ?? null;
-  const bandIds = [...new Set([...entries.flatMap((entry) => (entry.bandId === null ? [] : [entry.bandId])), ...appearances.flatMap((a) => { const id = bandIdOf(a); return id === null ? [] : [id]; })])];
+  const bandIds = [...new Set([...entries.flatMap((entry) => (entry.bandId === null ? [] : [entry.bandId])), ...appearances.flatMap((a) => { const id = bandIdOf(a); return id === null ? [] : [id]; }), ...shows.flatMap((show) => (show.bandId === null ? [] : [show.bandId]))])];
   const bands = new Map((await loadBandsByIds(db, bandIds)).map((band) => [band.id, band]));
 
   const { rows: shown, page: current, pages } = cutPage(appearances, page, PERSON_SHOWS_PER_PAGE);
@@ -118,7 +119,7 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
     const show = labels.get(row.showId);
     if (!show) return [];
     const band = bandLink(bands.get(bandIdOf(row) ?? -1));
-    return [{ show, role: row.role, band, instruments: row.instruments, sings: row.sings, certainty: row.certainty as PublicCertainty, sang: sungAt.get(row.showId) ?? [] }];
+    return [{ show, role: row.role, band, showBand: showBandTheme(bands.get(showBand.get(row.showId) ?? -1)), instruments: row.instruments, sings: row.sings, certainty: row.certainty as PublicCertainty, sang: sungAt.get(row.showId) ?? [] }];
   };
   const memberOf: PublicPersonBand[] = entries.flatMap((entry) => {
     const band = bandLink(bands.get(entry.bandId ?? -1));

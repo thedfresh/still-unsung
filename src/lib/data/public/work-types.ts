@@ -126,6 +126,8 @@ export interface PublicPerformance {
   mark: PlayMark;
   /** The band of the set the row is in (`bandOfSet`): its name and page. Null when no public band. */
   band: { name: string; slug: string | null } | null;
+  /** The show's own band (not the set's), for the row's colour: null when the show has no public band. */
+  showBand: { slug: string | null; isHunterBand: boolean } | null;
   /** The name of the set the row is in ("Set 1", "Encore"). */
   set: string | null;
 }

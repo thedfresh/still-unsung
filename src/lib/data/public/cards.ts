@@ -3,6 +3,7 @@ import { getPrisma } from "@/lib/db";
 import { cutPage } from "@/lib/lists/pages";
 import { cardStatusWords, timeText } from "@/lib/data/wording";
 import { countedIn, hunterSatOutIds } from "@/lib/data/counting";
+import { showBandTheme } from "@/lib/band-theme";
 import { isShown, publicName } from "@/lib/data/visibility";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
 import { setLabelOf } from "@/lib/data/labels";
@@ -75,7 +76,8 @@ export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()
     const row = byId.get(id);
     const label = labels.get(id);
     if (!row || !label) return [];
-    const band = isShown(row.band) ? { name: row.band.name, slug: row.band.slug, isHunterBand: row.band.isHunterBand } : null;
+    const theme = showBandTheme(row.band);
+    const band = theme && row.band ? { name: row.band.name, ...theme } : null;
     const showSets = (sets.get(id) ?? []).map((set) => ({ ...set, band: set.band && set.band !== band?.name ? set.band : null }));
     const note = row.entity.notes[0]?.note.body;
     return [
