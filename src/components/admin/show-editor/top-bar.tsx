@@ -7,7 +7,7 @@ import { BADGE_CLASS, BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { ShowProposal } from "@/lib/data/changes/pending";
 import type { ShowEditData } from "@/lib/shows/edit-types";
-import { useCopy } from "@/components/admin/copy-button";
+import { CopiedStatus, useCopy } from "@/components/admin/copy-button";
 import { showReference } from "@/lib/data/labels/agent-reference";
 import { DraftBar } from "@/components/admin/drafts/draft-bar";
 import { choiceWords } from "@/components/admin/drafts/evidence-disclosure";
@@ -108,11 +108,7 @@ function ShowMenu({ show, actions }: { show: Pick<ShowEditData, "id" | "slug">; 
   return (
     <span className="flex shrink-0 items-center gap-1">
       <MoreMenu name="the show" items={items} disabled={pending} buttonRef={actions.buttonRef} />
-      {said ? (
-        <span role="status" className="text-small">
-          {said}
-        </span>
-      ) : null}
+      <CopiedStatus said={said} />
     </span>
   );
 }

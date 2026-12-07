@@ -39,4 +39,10 @@ export interface PersonEditData extends PanelData {
   appearances: string[];
   /** The sources that list the person as a creator, as lines of text. Read-only. */
   creditedIn: string[];
+  /** The shows where the lineup rules put the person on stage, public or not (the counting module). */
+  shows: number;
+  /** The public page, or null when readers do not see the record. */
+  publicHref: string | null;
+  /** The people just before and after this one in the people list's order; null at an end. */
+  neighbours: { previous: Choice | null; next: Choice | null };
 }

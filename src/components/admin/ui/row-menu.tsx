@@ -10,6 +10,8 @@ const ROW_CONTROL = ROW_CONTROL_CLASS;
 export interface MenuItem {
   label: string;
   onSelect: () => void;
+  /** A destructive action: shown in red, with its icon (HSA-437: "Delete this work…"). */
+  danger?: { icon: ReactNode };
 }
 
 interface Props {
@@ -113,7 +115,14 @@ export function RowMenu({ label, children, items, disabled, buttonClass = BUTTON
         <ul id={menuId} role="menu" aria-label={label} onKeyDown={onMenuKey} className="absolute right-0 z-30 mt-1 flex min-w-56 flex-col rounded-control border-2 border-ink bg-paper py-1 shadow-card">
           {items.map((item) => (
             <li key={item.label} role="none">
-              <button type="button" role="menuitem" tabIndex={-1} className="min-h-11 w-full px-3 py-2 text-left hover:bg-surface focus-visible:bg-surface" onClick={() => choose(item)}>
+              <button
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                className={`flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left hover:bg-surface focus-visible:bg-surface ${item.danger ? "font-semibold text-danger" : ""}`}
+                onClick={() => choose(item)}
+              >
+                {item.danger?.icon}
                 {item.label}
               </button>
             </li>

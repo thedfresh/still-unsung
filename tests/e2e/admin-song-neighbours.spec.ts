@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { expectCleanPage } from "../support/clean-page";
 import { expect, test } from "../support/e2e";
+import { saveFrameDraft } from "../support/record-editor-e2e";
 import { entity, songWorkKind } from "../support/show-builder";
 
 // HSA-404: the song editor's previous and next links step through the works list's order
@@ -48,7 +49,7 @@ test.describe("the song editor's previous and next links (HSA-404)", () => {
     await expectCleanPage(page);
 
     // Saved, the links open again: Next goes to the song after.
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await saveFrameDraft(page);
     await expect(page.getByRole("link", { name: /Undo/ }).first()).toBeVisible();
     await expect(next).not.toHaveAttribute("aria-disabled", "true");
     await next.click();

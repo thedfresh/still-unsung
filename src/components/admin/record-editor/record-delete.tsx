@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { deleteRecordAction, recordDeletePlanAction } from "@/app/admin/(frame)/[kind]/delete-record-action";
 import { EvidencePicker } from "@/components/admin/evidence-picker";
 import { ReviewButtons } from "@/components/admin/review-buttons";
@@ -10,7 +10,7 @@ import { IconAction, TrashIcon } from "@/components/admin/ui/icon-action";
 import { Modal } from "@/components/admin/ui/modal";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { useCheckedDelete } from "@/components/admin/use-checked-delete";
-import type { RecentEvidence } from "@/lib/data/changes/admin-save";
+import type { RecordReviewProps } from "./review-props";
 import type { RecordDeletePlan } from "@/lib/data/records/delete-record";
 import {
   BLOCK_PLACES_SHOWN,
@@ -44,9 +44,9 @@ const sameReview = (a: RecordDeletePlan, b: RecordDeletePlan) => a.rev === b.rev
  * evidence; the editor's unsaved draft goes with the record. After the save the record list opens
  * with a line that says what went, and its Undo.
  */
-export function RecordDelete({ type, id, noun, listPath, recent }: { type: string; id: number; noun: string; listPath: string; recent: RecentEvidence[] }) {
+export function RecordDelete({ type, id, noun, listPath, recent, fromMenu = false, onClosed }: RecordReviewProps) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(fromMenu);
   const [plan, setPlan] = useState<RecordDeletePlan | null>(null);
   const [evidence, setEvidence] = useState<EvidenceChoice>(OWN_KNOWLEDGE);
   const readPlan = () => recordDeletePlanAction({ type, id });
@@ -60,13 +60,23 @@ export function RecordDelete({ type, id, noun, listPath, recent }: { type: strin
   });
   const reasonId = useId();
 
+  const readReview = () => void readPlan().then((result) => (result.ok ? setPlan(result.data) : setProblem(result.error.message)));
   const openReview = () => {
     setOpen(true);
     setPlan(null);
     setProblem(null);
     form.clear();
-    void readPlan().then((result) => (result.ok ? setPlan(result.data) : setProblem(result.error.message)));
+    readReview();
   };
+  const close = () => {
+    setOpen(false);
+    onClosed?.();
+  };
+  // A review opened from the menu reads its plan as it mounts.
+  useEffect(() => {
+    if (fromMenu) readReview();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the review mounts
+  }, []);
 
   // Read the review again just before the delete: if it changed, show the new list and stop.
   const remove = () => {
@@ -77,9 +87,9 @@ export function RecordDelete({ type, id, noun, listPath, recent }: { type: strin
   const blocked = !plan || plan.refusal !== null;
   return (
     <>
-      <IconAction icon="delete" words={deleteThisWords(noun)} onClick={openReview} />
+      {fromMenu ? null : <IconAction icon="delete" words={deleteThisWords(noun)} onClick={openReview} />}
       {open ? (
-        <Modal title={deleteTitleWords(noun)} busy={saving} onClose={() => setOpen(false)}>
+        <Modal title={deleteTitleWords(noun)} busy={saving} onClose={close}>
           {plan === null && problem === null ? <p role="status">{readingWords(noun)}</p> : null}
           {plan ? (
             plan.refusal ? (
@@ -139,7 +149,7 @@ export function RecordDelete({ type, id, noun, listPath, recent }: { type: strin
               </>
             )
           ) : null}
-          <ReviewButtons problem={problem} form={form} saving={saving} closeWords={keepRecordWords(noun)} onClose={() => setOpen(false)}>
+          <ReviewButtons problem={problem} form={form} saving={saving} closeWords={keepRecordWords(noun)} onClose={close}>
             <button type="button" disabled={blocked || saving} aria-busy={saving || undefined} aria-label={words} aria-describedby={plan?.refusal ? reasonId : undefined} title={words} className={`${BUTTON_CLASS.danger} inline-flex items-center gap-2`} onClick={remove}>
               <TrashIcon />
               {saving ? DELETING_WORDS : words}

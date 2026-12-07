@@ -49,6 +49,13 @@ export function nameNeighbours<T extends NamedRecord>(rows: readonly T[], id: nu
   return { previous: sorted[at - 1] ?? null, next: sorted[at + 1] ?? null };
 }
 
+/** The same neighbours as choices (an ID and a label), for an editor's previous and next links (HSA-437). */
+export function nameNeighbourChoices(rows: readonly NamedRecord[], id: number): { previous: { id: number; label: string } | null; next: { id: number; label: string } | null } {
+  const { previous, next } = nameNeighbours(rows, id);
+  const choiceOf = (row: NamedRecord | null) => (row ? { id: row.id, label: row.name } : null);
+  return { previous: choiceOf(previous), next: choiceOf(next) };
+}
+
 /** Sort records by a name, with the one name sort. Returns a new array. */
 export function sortByName<T>(rows: readonly T[], name: (row: T) => string): T[] {
   return [...rows].sort((a, b) => compareNames(name(a), name(b)));

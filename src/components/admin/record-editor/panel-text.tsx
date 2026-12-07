@@ -4,7 +4,7 @@ import { useState } from "react";
 import { HINT_CLASS } from "@/components/admin/ui/styles";
 import { MarkdownBody } from "@/components/ui/markdown-body";
 import type { NoteRow, PanelDraft } from "@/lib/records/edit-types";
-import { AddRow, BUTTON, CARD, CheckField, patchRow, RemoveRow, Section, TextField, type Update } from "./controls";
+import { AddRow, BUTTON, CARD, CheckField, patchRow, RemoveRow, Section, TextField, useFieldBox, type Update } from "./controls";
 import type { PanelProps } from "./panel-props";
 
 const PAGE_TEXT_HINT = "Markdown with wikilinks. It shows at the top of the public page. Leave it empty for none.";
@@ -34,10 +34,11 @@ export function PageTextField({ label, value, onChange, rows = 8 }: { label: str
 
 /** The shared panel's words: the page text, the public flag and the notes. */
 export function PageTextSection<D extends PanelDraft>({ draft, update }: PanelProps<D>) {
+  const fieldBox = useFieldBox();
   const setField = (patch: Partial<D["fields"]>) => update((d) => ({ ...d, fields: { ...d.fields, ...patch } }));
   return (
     <Section id="page-text" title="Page text and visibility">
-      <div className={CARD}>
+      <div className={fieldBox}>
         <PageTextField label="Page text" value={draft.fields.pageText} onChange={(pageText) => setField({ pageText } as Partial<D["fields"]>)} />
         <CheckField label="The record is public" checked={draft.fields.publicMark} onChange={(publicMark) => setField({ publicMark } as Partial<D["fields"]>)} />
       </div>

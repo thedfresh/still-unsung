@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { expectCleanPage } from "../support/clean-page";
+import { saveFrameDraft } from "../support/record-editor-e2e";
 
 async function seed(kind: "PERSON" | "BAND", name: string): Promise<number> {
   const [row] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ($1::"EntityKind") RETURNING id`, [kind]);
@@ -25,7 +26,7 @@ test.describe("person and band editors", () => {
 
     await page.getByRole("button", { name: "Add an other name" }).click();
     await page.getByRole("textbox", { name: "Other name 1" }).fill("Tex");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await saveFrameDraft(page);
     await expect(page.getByRole("link", { name: /Undo/ }).first()).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Other name 1" })).toHaveValue("Tex");
   });

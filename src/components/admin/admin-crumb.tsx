@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useFrameHeading } from "@/components/admin/admin-frame-context";
+import { HIT } from "@/components/admin/ui/styles";
 import { adminJob, adminJobOf } from "@/lib/admin-nav";
 
 /** The header’s breadcrumb: the current job, then the page title, which the page sets. The job is a link. */
@@ -20,7 +21,7 @@ export function AdminCrumb() {
               {job ? job.label : title}
             </span>
           ) : (
-            <Link href={job!.href} className="relative inline-flex h-9 items-center font-semibold text-body underline-offset-4 hover:text-gold-darker hover:underline after:absolute after:-inset-y-1 after:inset-x-0">
+            <Link href={job!.href} className={`${HIT} inline-flex h-9 items-center font-semibold text-body underline-offset-4 hover:text-gold-darker hover:underline`}>
               {job!.label}
             </Link>
           )}

@@ -9,7 +9,7 @@ import { ReviewButtons } from "@/components/admin/review-buttons";
 import { Button, Message } from "@/components/admin/ui/components";
 import { Modal } from "@/components/admin/ui/modal";
 import { useCheckedDelete } from "@/components/admin/use-checked-delete";
-import type { RecentEvidence } from "@/lib/data/changes/admin-save";
+import type { RecordReviewProps } from "./review-props";
 import type { PickerKind } from "@/lib/data/picker";
 import type { RecordMergePlan } from "@/lib/data/records/merge-record";
 import {
@@ -50,9 +50,13 @@ const sameReview = (a: RecordMergePlan, b: RecordMergePlan) => JSON.stringify(a)
  * is one save with its own evidence; one Undo puts both records back. After the save the kept
  * record's editor opens, with a line that says which record went.
  */
-export function RecordMerge({ type, id, noun, listPath, recent }: { type: string; id: number; noun: string; listPath: string; recent: RecentEvidence[] }) {
+export function RecordMerge({ type, id, noun, listPath, recent, fromMenu = false, onClosed }: RecordReviewProps) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(fromMenu);
+  const close = () => {
+    setOpen(false);
+    onClosed?.();
+  };
   const [keep, setKeep] = useState<{ id: number; label: string } | null>(null);
   const [plan, setPlan] = useState<RecordMergePlan | null>(null);
   const [evidence, setEvidence] = useState<EvidenceChoice>(OWN_KNOWLEDGE);
@@ -104,11 +108,13 @@ export function RecordMerge({ type, id, noun, listPath, recent }: { type: string
   const blocked = !plan || plan.refusal !== null;
   return (
     <>
-      <Button type="button" onClick={openReview}>
-        {mergeThisWords(noun)}
-      </Button>
+      {fromMenu ? null : (
+        <Button type="button" onClick={openReview}>
+          {mergeThisWords(noun)}
+        </Button>
+      )}
       {open ? (
-        <Modal title={mergeTitleWords(noun)} busy={saving} onClose={() => setOpen(false)}>
+        <Modal title={mergeTitleWords(noun)} busy={saving} onClose={close}>
           <RecordPicker kind={type.toLowerCase() as PickerKind} label={keepPickWords(noun)} noun={noun} value={keep} onChange={pick} emptyText="None picked yet" />
           {keep === null ? <p>{pickFirstWords(noun)}</p> : null}
           {keep !== null && plan === null && problem === null ? <p role="status">{readingMergeWords}</p> : null}
@@ -142,7 +148,7 @@ export function RecordMerge({ type, id, noun, listPath, recent }: { type: string
               </>
             )
           ) : null}
-          <ReviewButtons problem={problem} form={form} saving={saving} closeWords={KEEP_BOTH_WORDS} onClose={() => setOpen(false)}>
+          <ReviewButtons problem={problem} form={form} saving={saving} closeWords={KEEP_BOTH_WORDS} onClose={close}>
             <Button type="button" variant="primary" disabled={blocked || saving} busy={saving} aria-describedby={plan?.refusal ? reasonId : undefined} onClick={merge}>
               {saving ? MERGING_WORDS : words}
             </Button>

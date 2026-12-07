@@ -34,6 +34,8 @@ interface ShellProps {
   side?: ReactNode;
   /** The page sits inside a layout that draws the list pane: only the record pane is drawn here. */
   paned?: boolean;
+  /** The page draws everything in the record pane, edge to edge: the record frame has its own header and padding (HSA-437). */
+  bare?: boolean;
   children: ReactNode;
 }
 
@@ -43,12 +45,14 @@ interface ShellProps {
  * line and draws the optional list, the record and an optional side column. From 900 px the
  * window does not scroll; each pane does. A `wide` page draws its own h1.
  */
-export async function AdminShell({ title, wide = false, publicHref, list, side, paned = false, children }: ShellProps) {
+export async function AdminShell({ title, wide = false, publicHref, list, side, paned = false, bare = false, children }: ShellProps) {
   // The page keeps its own sign-in check: nothing is read before this call.
   await requireAdminPage();
   const record = (
     <Pane as="main" id="record" label="Record" className="flex flex-col">
-      {wide ? (
+      {bare ? (
+        children
+      ) : wide ? (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 py-3 sm:px-6 split:relative split:overflow-hidden">{children}</div>
       ) : (
         <div className="flex flex-col gap-6 px-4 py-6 sm:px-8 split:py-5">

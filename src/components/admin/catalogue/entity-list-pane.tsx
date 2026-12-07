@@ -7,6 +7,7 @@ import { useListVersion } from "@/components/admin/catalogue/list-changed";
 import { CatalogueTabs } from "@/components/admin/catalogue/catalogue-tabs";
 import { DeletedLine } from "@/components/admin/deleted-line";
 import { listHref, Pager } from "@/components/admin/list-controls";
+import { SAVE_BAR_ROOM } from "@/components/admin/save-bar";
 import { SearchForm } from "@/components/admin/search-form";
 import { ButtonLink, TextLink } from "@/components/admin/ui/components";
 import { ROW_CLASS } from "@/components/admin/ui/styles";
@@ -61,8 +62,11 @@ export function EntityListPane({ kind }: { kind: EntityKind }) {
   const currentId = parseId(pathname.slice(base.length + 1));
   const noun = data?.total === 1 ? config.singular : config.plural.toLowerCase();
 
+  // A record page has the save bar at the foot of the window, over this pane too: leave room under the pager.
+  const barShows = currentId !== null || params.get("new") !== null;
+
   return (
-    <div className="flex flex-col gap-3 p-4">
+    <div className={`flex flex-col gap-3 p-4 ${barShows ? SAVE_BAR_ROOM : ""}`}>
       <CatalogueTabs active={kind} />
       {data?.deleted ? <DeletedLine {...data.deleted} /> : null}
       <ButtonLink href={`${base}?new=1`} variant="primary" className="self-start">

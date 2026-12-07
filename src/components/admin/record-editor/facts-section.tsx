@@ -28,7 +28,7 @@ export function PanelFacts({ data, record }: { data: PanelData; record: string }
     <>
       <FactList label="Old addresses" items={data.oldAddresses} empty="No old addresses." />
       <FactList label={`Links to this ${record} from notes and guide pages`} items={data.backlinks} empty="No links." />
-      <div>
+      <div id="record-changes" className="scroll-mt-32">
         <h3 className="text-lg font-semibold">Changes</h3>
         {data.changes.length === 0 ? (
           <p>No changes are recorded.</p>

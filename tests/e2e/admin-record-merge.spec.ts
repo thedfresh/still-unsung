@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { checkPage, expectCleanHere } from "../support/public-page";
-import { countRecord, signInAdminAtDesktop } from "../support/record-editor-e2e";
+import { chooseFromMenu, countRecord, signInAdminAtDesktop } from "../support/record-editor-e2e";
 import { addNote, addSegment, addSet, addShow, entity, freeDate, row, songWorkKind, testSetType } from "../support/show-builder";
 
 // HSA-403: "Merge into another …" in a record editor. Pick the record to keep with the shared
@@ -60,7 +60,9 @@ test.describe("merging a record from its editor (HSA-403)", () => {
     test(`${kind.noun}: pick the one to keep, read what moves, merge in one save, the old address redirects, and Undo puts both back`, async ({ page, request }) => {
       const pair = await kind.seed(randomBytes(4).toString("hex"));
       await page.goto(`/admin/${kind.path}/${pair.loser}`);
-      await page.getByRole("button", { name: `Merge into another ${kind.noun}…` }).click();
+      // A work opens it from the record frame's ⋯ menu (HSA-437); a place has its own button.
+      if (kind.path === "works") await chooseFromMenu(page, kind.noun, `Merge into another ${kind.noun}…`);
+      else await page.getByRole("button", { name: `Merge into another ${kind.noun}…` }).click();
       const review = page.getByRole("dialog", { name: `Merge this ${kind.noun} into another` });
       await expect(review).toContainText(`Find the ${kind.noun} to keep.`);
       // Nothing is picked yet, so nothing can be merged.
@@ -94,7 +96,7 @@ test.describe("merging a record from its editor (HSA-403)", () => {
   test("a record cannot be merged into itself: the review says so, and Keep both closes it", async ({ page }) => {
     const pair = await songs(randomBytes(4).toString("hex"));
     await page.goto(`/admin/works/${pair.loser}`);
-    await page.getByRole("button", { name: "Merge into another work…" }).click();
+    await chooseFromMenu(page, "work", "Merge into another work…");
     const review = page.getByRole("dialog", { name: "Merge this work into another" });
     await review.getByRole("button", { name: "Find work" }).click();
     await review.getByRole("combobox", { name: "Search work by name" }).fill(pair.loserName);

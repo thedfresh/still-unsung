@@ -1,6 +1,6 @@
 "use client";
 
-import { CARD, CERTAINTIES, CheckField, choiceOptions, DateFields, SelectField, Section, TextField } from "@/components/admin/record-editor/controls";
+import { CERTAINTIES, CheckField, choiceOptions, DateFields, SelectField, Section, TextField, useFieldBox } from "@/components/admin/record-editor/controls";
 import { RecordPicker } from "@/components/admin/record-picker";
 import type { WorkEditData, WorkFields } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
@@ -16,7 +16,7 @@ const DELIVERIES: Array<[string, string]> = [
 
 function Basics({ fields, data, set }: { fields: WorkFields; data: WorkEditData; set: (patch: Partial<WorkFields>) => void }) {
   return (
-    <div className={CARD}>
+    <div className={useFieldBox()}>
       <TextField label="Title" value={fields.title} onChange={(title) => set({ title })} />
       <SelectField
         label="Title status"
@@ -42,7 +42,7 @@ function Basics({ fields, data, set }: { fields: WorkFields; data: WorkEditData;
 
 function WrittenFor({ fields, set }: { fields: WorkFields; set: (patch: Partial<WorkFields>) => void }) {
   return (
-    <div className={CARD}>
+    <div className={useFieldBox()}>
       <p>Written for a band or a person, not both.</p>
       <RecordPicker
         kind="band"
@@ -65,7 +65,7 @@ function WrittenFor({ fields, set }: { fields: WorkFields; set: (patch: Partial<
 
 function When({ fields, set }: { fields: WorkFields; set: (patch: Partial<WorkFields>) => void }) {
   return (
-    <div className={CARD}>
+    <div className={useFieldBox()}>
       <DateFields date={fields.date} onChange={(date) => set({ date })} />
       <RecordPicker
         kind="place"

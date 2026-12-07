@@ -1,15 +1,9 @@
-import { seedSignedInUser } from "../support/auth-fixtures";
+import { ADMIN_SIZES, signInAdminAtSize } from "../support/admin-sizes";
 import { expectCleanPage } from "../support/clean-page";
 import { expect, test } from "../support/e2e";
 
 // HSA-434: the admin frame: the rail, the header line of 40 px, and panes that scroll on their own.
 // The three sizes are the iPad landscape, a desktop and a large desktop. Invented data only.
-
-const SIZES = [
-  { name: "iPad landscape", width: 1180, height: 820 },
-  { name: "desktop", width: 1440, height: 900 },
-  { name: "large desktop", width: 1920, height: 1080 },
-];
 
 const PAGES: { path: string; job: string }[] = [
   { path: "/admin", job: "Home" },
@@ -22,15 +16,9 @@ const PAGES: { path: string; job: string }[] = [
   { path: "/admin/users", job: "Settings" },
 ];
 
-for (const size of SIZES) {
+for (const size of ADMIN_SIZES) {
   test.describe(`the admin frame at ${size.name} (${size.width}×${size.height})`, () => {
-    test.use({ viewport: { width: size.width, height: size.height } });
-
-    test.beforeEach(async ({ context, baseURL }, testInfo) => {
-      test.skip(testInfo.project.name !== "desktop", "The sizes are set by this test, not by the project.");
-      const admin = await seedSignedInUser("ADMIN");
-      await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
-    });
+    signInAdminAtSize(size);
 
     test("shows the rail with the current job, a header of one line, and no window scroll", async ({ page }) => {
       for (const { path, job } of PAGES) {
