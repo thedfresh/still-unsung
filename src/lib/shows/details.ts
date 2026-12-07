@@ -18,7 +18,7 @@
 import type { PublicNote, PublicReference, PublicSegment, PublicSegmentDetails, PublicSet } from "@/lib/data/public/show-types";
 import { improvisedPieces, type ImprovisedPiece } from "@/lib/data/setlist";
 import { isTalk, numberSongs, type SongNumber } from "@/lib/data/setlist/numbers";
-import { HUNTER_SAT_OUT_NOTE, certaintyNote, gapLine, incompleteNote } from "@/lib/data/wording";
+import { HUNTER_SAT_OUT_NOTE, publicCertaintyNote, gapLine, incompleteNote } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
 
 import { EMPTY, songLines, type DetailLine } from "@/lib/shows/details-lines";
@@ -79,7 +79,7 @@ export interface DetailsSet {
 
 /** A name in talk: "Jerry Garcia (person)". */
 function namedInTalk(ref: PublicReference): string {
-  return `${ref.name} (${ref.what}${ref.kind === "mentions" ? "" : `, ${ref.kind}`}${certaintyNote(ref.certainty).replace(/^ \((.*)\)$/, ", $1")})`;
+  return `${ref.name} (${ref.what}${ref.kind === "mentions" ? "" : `, ${ref.kind}`}${publicCertaintyNote(ref.certainty).replace(/^ \((.*)\)$/, ", $1")})`;
 }
 
 

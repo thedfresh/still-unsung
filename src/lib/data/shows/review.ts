@@ -2,7 +2,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { adminHref } from "@/lib/record-links";
 import { adminShowName } from "@/lib/data/labels";
-import { dateInWords, showStatusWords, adminCertaintyNote as certaintyNote } from "@/lib/data/wording";
+import { dateInWords, showStatusWords, certaintyNote } from "@/lib/data/wording";
 import { attachmentsOf, groupBy, lineupLines, mapSegments, placeNameOf, setTypeName, type Maps } from "./review-map";
 import { loadOrigins, type OriginType } from "./review-origin";
 import { loadCitations, loadNotes, loadReferences, loadSegments, loadSets, loadShow, type ShowRow } from "./review-queries";

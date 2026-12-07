@@ -14,7 +14,7 @@ import {
   PERSON_SHOWS_TITLE,
   appearanceRoleText,
   bandsText,
-  certaintyWords,
+  publicCertaintyWords,
   instrumentsText,
   membershipText,
   personRolesText,
@@ -145,7 +145,7 @@ export function PersonCredits({ person }: { person: PublicPersonPage }) {
       lines={person.credits.map((credit) => ({
         key: credit.id,
         name: <RecordName kind="Work" name={credit.work.title} slug={credit.work.slug} small />,
-        facts: [credit.role, credit.kind === "ATTRIBUTED" ? "attributed" : "as credited", certaintyWords(credit.certainty)],
+        facts: [credit.role, credit.kind === "ATTRIBUTED" ? "attributed" : "as credited", publicCertaintyWords(credit.certainty)],
       }))}
     />
   );

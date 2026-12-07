@@ -67,7 +67,7 @@ export function showTitle(show: { band: { name: string } | null; placeLine: read
 }
 
 /**
- * A show in a line, for a list or a heading: "November 14, 1980, Test Radio (probable)". The date
+ * A show in a line, for a list or a heading: "November 14, 1980, Test Radio (possible)". The date
  * is in words, then the name the show used for its place. The one text for a show that a line names.
  */
 export function showDateLine(show: { date: DateParts; placeName: string | null; placeCertainty: PublicCertainty }): string {

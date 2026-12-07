@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import type { PublicOuterLink, PublicSourceContent, PublicSuite, PublicVersion, PublicWorkLink, PublicWorkPage } from "@/lib/data/public/work-types";
-import { OPENS_ANOTHER_SITE, certaintyNote, creditView, deliveryWords, lyricsLinkText, publicDate } from "@/lib/data/wording";
+import { OPENS_ANOTHER_SITE, publicCertaintyNote, creditView, deliveryWords, lyricsLinkText, publicDate } from "@/lib/data/wording";
 import { RecordName } from "@/components/ui/list/record-name";
 import { Facts } from "@/components/ui/record/facts";
 import { HEADING, LINK } from "@/components/ui/styles";
@@ -69,7 +69,7 @@ export function SongFacts({ work }: { work: PublicWorkPage }) {
   const delivery = work.defaultDelivery && work.defaultDelivery !== "SUNG" ? deliveryWords(work.defaultDelivery) : null;
   const facts: [string, string][] = [
     ...(written ? [["Written", written] as [string, string]] : []),
-    ...(work.writtenFor ? [["Written for", `${work.writtenFor.name}${certaintyNote(work.writtenFor.certainty)}`] as [string, string]] : []),
+    ...(work.writtenFor ? [["Written for", `${work.writtenFor.name}${publicCertaintyNote(work.writtenFor.certainty)}`] as [string, string]] : []),
     ...work.singers.map((singer): [string, string] => ["Usual singer", singer.name ?? "not known"]),
     ...(delivery ? [["Usually", delivery] as [string, string]] : []),
   ];
@@ -79,7 +79,7 @@ export function SongFacts({ work }: { work: PublicWorkPage }) {
 
 function versionFacts(version: PublicVersion): string {
   const date = version.date.dateYear !== null ? publicDate(version.date).text : null;
-  const from = version.firstKnownFrom ? `first known from ${version.firstKnownFrom}${certaintyNote(version.firstKnownFromCertainty)}` : null;
+  const from = version.firstKnownFrom ? `first known from ${version.firstKnownFrom}${publicCertaintyNote(version.firstKnownFromCertainty)}` : null;
   const sources = version.sources.length > 0 ? `in ${version.sources.join("; ")}` : null;
   return [version.of === "TUNE" ? "tune" : "words", version.usual ? "the usual version" : null, date, from, sources].filter(Boolean).join(", ");
 }
@@ -185,7 +185,7 @@ export function SuiteParts({ suite, partOf }: { suite: PublicSuite | null; partO
               <li key={item.work.id}>
                 <WorkName work={item.work} />
                 {item.date.dateYear !== null && <span className="text-small text-body"> ({publicDate(item.date).text})</span>}
-                {certaintyNote(item.certainty)}
+                {publicCertaintyNote(item.certainty)}
               </li>
             ))}
           </ul>

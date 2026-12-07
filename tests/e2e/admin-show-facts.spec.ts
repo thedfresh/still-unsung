@@ -136,10 +136,9 @@ test.describe("the show's own facts in the show editor", () => {
     await expect(kind).toHaveValue(String(festival));
     await event.fill(`Test Benefit ${tag}`);
     await kind.selectOption({ label: `benefit ${tag}` });
-    await form.getByRole("combobox", { name: "How sure of the status" }).selectOption("CONFIRMED");
-    await expect(form.getByRole("combobox", { name: "How sure of the status" }).getByRole("option", { name: "Not known" })).toHaveCount(0);
+    await form.getByRole("combobox", { name: "How sure of the status" }).selectOption("UNKNOWN");
     await save();
-    await expect.poll(stored).toEqual({ eventName: `Test Benefit ${tag}`, eventKindId: benefit, placeCertainty: "PROBABLE", statusCertainty: "CONFIRMED" });
+    await expect.poll(stored).toEqual({ eventName: `Test Benefit ${tag}`, eventKindId: benefit, placeCertainty: "PROBABLE", statusCertainty: "UNKNOWN" });
 
     // Clear: no name and no kind, and both back to confirmed.
     await page.reload();

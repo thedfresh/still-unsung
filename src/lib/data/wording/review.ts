@@ -1,5 +1,5 @@
 /** Plain words for the admin and the show review page. Pure functions: no database, no React. */
-import { certaintyNote } from "./dates";
+import { publicCertaintyNote } from "./dates";
 
 const DELIVERY: Record<string, string> = {
   SUNG: "sung",
@@ -46,7 +46,7 @@ export function showStatusWords(value: string): string {
  * and is confirmed: the card says nothing.
  */
 export function cardStatusWords(status: string, certainty: string): string | null {
-  const note = certaintyNote(certainty);
+  const note = publicCertaintyNote(certainty);
   if (status === "TOOK_PLACE" && note === "") return null;
   return `${capitalize(showStatusWords(status))}${note}`;
 }

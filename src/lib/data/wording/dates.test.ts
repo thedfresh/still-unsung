@@ -1,31 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { adminCertaintyNote, adminCertaintyWords, certaintyNote, certaintyWords, dateInWords } from "./dates";
+import { certaintyNote, certaintyWords, dateInWords, publicCertaintyNote, publicCertaintyWords } from "./dates";
 
 describe("certainty on a public page", () => {
   it("flags only possible and not known", () => {
-    expect(certaintyWords("CONFIRMED")).toBeNull();
-    expect(certaintyWords("PROBABLE")).toBeNull();
-    expect(certaintyWords("POSSIBLE")).toBe("possible");
-    expect(certaintyWords("UNKNOWN")).toBe("not known");
-    expect(certaintyWords(null)).toBeNull();
+    expect(publicCertaintyWords("CONFIRMED")).toBeNull();
+    expect(publicCertaintyWords("PROBABLE")).toBeNull();
+    expect(publicCertaintyWords("POSSIBLE")).toBe("possible");
+    expect(publicCertaintyWords("UNKNOWN")).toBe("not known");
+    expect(publicCertaintyWords(null)).toBeNull();
   });
 
   it("gives a note for the flagged values only", () => {
-    expect(certaintyNote("CONFIRMED")).toBe("");
-    expect(certaintyNote("PROBABLE")).toBe("");
-    expect(certaintyNote("POSSIBLE")).toBe(" (possible)");
-    expect(certaintyNote("UNKNOWN")).toBe(" (not known)");
+    expect(publicCertaintyNote("CONFIRMED")).toBe("");
+    expect(publicCertaintyNote("PROBABLE")).toBe("");
+    expect(publicCertaintyNote("POSSIBLE")).toBe(" (possible)");
+    expect(publicCertaintyNote("UNKNOWN")).toBe(" (not known)");
   });
 });
 
-describe("certainty in the admin", () => {
+describe("certainty in the admin and the editors", () => {
   it("keeps every value except confirmed", () => {
-    expect(adminCertaintyWords("CONFIRMED")).toBeNull();
-    expect(adminCertaintyWords("PROBABLE")).toBe("probable");
-    expect(adminCertaintyWords("POSSIBLE")).toBe("possible");
-    expect(adminCertaintyWords("UNKNOWN")).toBe("not known");
-    expect(adminCertaintyNote("PROBABLE")).toBe(" (probable)");
-    expect(adminCertaintyNote("CONFIRMED")).toBe("");
+    expect(certaintyWords("CONFIRMED")).toBeNull();
+    expect(certaintyWords("PROBABLE")).toBe("probable");
+    expect(certaintyWords("POSSIBLE")).toBe("possible");
+    expect(certaintyWords("UNKNOWN")).toBe("not known");
+    expect(certaintyNote("PROBABLE")).toBe(" (probable)");
+    expect(certaintyNote("CONFIRMED")).toBe("");
   });
 
   it("still says probable in a date for the admin", () => {

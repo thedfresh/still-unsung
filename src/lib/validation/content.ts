@@ -38,13 +38,8 @@ export interface ParsedEdit {
 
 const refSchema = z.object({ ref: z.string().min(1).max(60) }).strict();
 
-/** The values a certainty field accepts. UNKNOWN stays in the database but nobody sets it (HSA-411). */
-export const CERTAINTY_CHOICES = ["CONFIRMED", "PROBABLE", "POSSIBLE"] as const;
-export const CERTAINTY_UNKNOWN_REFUSED = "Choose CONFIRMED, PROBABLE or POSSIBLE. A fact that is on record cannot be of unknown certainty.";
-
 function scalarSchema(name: string, info: FieldInfo): z.ZodType {
-  if (info.type === "Certainty") return z.enum(CERTAINTY_CHOICES, { error: CERTAINTY_UNKNOWN_REFUSED });
-  if (info.enum)return z.enum(info.enum as [string, ...string[]]);
+  if (info.enum) return z.enum(info.enum as [string, ...string[]]);
   switch (info.type) {
     case "Int":
       return name === "dateMonth" || name === "dateEndMonth"

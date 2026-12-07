@@ -6,7 +6,7 @@
  * - Every song is there, fragments included: a fragment reads "fragment of X" in its place, an
  *   aborted song "X, stopped".
  * - No footnote numbers (HSA-382). Short words after the title say "to the tune of …", "partial"
- *   and a doubt that it was played ("probable", "possible"). Who sang shows by the title's colour
+ *   and a doubt that it was played ("possible"). Who sang shows by the title's colour
  *   (`singersOfItem`) and in the Performance notes (`performance-notes.ts`). Every other note of a
  *   song (`songNotes`) is in the Complete view, on its row.
  * - Certainty of the work other than "confirmed" shows in words in the title.
@@ -21,7 +21,7 @@
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import { isTalk } from "@/lib/data/setlist/numbers";
-import { HUNTER_SAT_OUT_NOTE, PARTIAL_WORD, certaintyNote, certaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
+import { HUNTER_SAT_OUT_NOTE, PARTIAL_WORD, publicCertaintyNote, publicCertaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
 import { NO_SINGERS, singersOfItem, type ItemSingers } from "@/lib/shows/singers";
 
 export interface SetlistItem {
@@ -30,7 +30,7 @@ export interface SetlistItem {
   title: string;
   /** The song page of the work, when the work is public and has a slug (HSA-252). */
   href: string | null;
-  /** Short words after the title: "to the tune of …", "partial", "probable". Null with none. */
+  /** Short words after the title: "to the tune of …", "partial", "possible". Null with none. */
   aside: string | null;
   /** A fragment or tease (the counting module's mark): it reads "fragment of X" and is not a song. */
   fragment: boolean;
@@ -81,7 +81,7 @@ export interface ShowSetlist {
 /** The title of a song item. A work that is not public never shows its title. */
 export function titleOf(segment: PublicSegment): string {
   if (segment.workIsHidden) return "Title not public";
-  if (segment.workTitle !== null) return `${segment.workTitle}${certaintyNote(segment.workCertainty)}`;
+  if (segment.workTitle !== null) return `${segment.workTitle}${publicCertaintyNote(segment.workCertainty)}`;
   if (segment.delivery === "RECORDING_PLAYED") return "Recording played";
   return "Unknown song";
 }
@@ -89,14 +89,14 @@ export function titleOf(segment: PublicSegment): string {
 /** "to the tune of …" after a title, when the song is sung to another song's tune. */
 export function asideOf(segment: PublicSegment): string | null {
   if (!segment.tuneFrom) return null;
-  return `to the tune of ${segment.tuneFrom.title ?? "a song whose title is not public"}${certaintyNote(segment.tuneFrom.certainty)}`;
+  return `to the tune of ${segment.tuneFrom.title ?? "a song whose title is not public"}${publicCertaintyNote(segment.tuneFrom.certainty)}`;
 }
 
-/** A lineup line in words: "with Jane Doe on bass" (a guest, `guestLine`), "John Roe (bass), absent, probable" or "Ann Poe, possible" (a member). */
+/** A lineup line in words: "with Jane Doe on bass" (a guest, `guestLine`), "John Roe (bass), absent, possible" or "Ann Poe, possible" (a member). */
 export function lineupText(line: PublicLineupLine): string {
   if (line.role === "guest") return guestLine(line.name, line.instruments, line.certainty, line.where);
   const instruments = line.instruments.length > 0 ? ` (${line.instruments.join(", ")})` : "";
-  const words = certaintyWords(line.certainty);
+  const words = publicCertaintyWords(line.certainty);
   const part = line.role === "member" ? (words ? `, ${words}` : "") : `, ${performerRole(line.role, line.certainty)}`;
   return `${line.name}${instruments}${part}`;
 }
@@ -145,7 +145,7 @@ function peopleNotes(segment: PublicSegment): string[] {
   for (const singer of singersOfItem(segment).people) out.push(singer.name ? `Sung by ${singer.name}.` : "Sung by another singer, who is not named.");
   if (segment.deliveredBy) {
     const verb = (deliveryWords(segment.delivery) ?? "performed") === "sung" ? "Sung" : "Performed";
-    out.push(`${verb} by ${segment.deliveredBy}${certaintyNote(segment.deliveredByCertainty)}.`);
+    out.push(`${verb} by ${segment.deliveredBy}${publicCertaintyNote(segment.deliveredByCertainty)}.`);
   }
   // A lead of one part sang beside the song's singer: "lead on the bridge: Dana Part". An unknown one adds nothing.
   for (const vocal of segment.vocals) {
@@ -184,7 +184,7 @@ export function songNotes(segment: PublicSegment): string[] {
 /** The short words after a Compact title: the tune, "partial", and a doubt that it was played. Null with none. */
 export function compactAside(segment: PublicSegment): string | null {
   // "Not known if it was played" needs a sentence: it stays in the Complete view.
-  const played = segment.playedCertainty === "UNKNOWN" ? null : certaintyWords(segment.playedCertainty);
+  const played = segment.playedCertainty === "UNKNOWN" ? null : publicCertaintyWords(segment.playedCertainty);
   const words = [asideOf(segment), segment.extent === "PARTIAL" ? PARTIAL_WORD : null, played];
   const present = words.filter((word): word is string => word !== null);
   return present.length > 0 ? present.join(", ") : null;

@@ -3,12 +3,12 @@
  * sentence is built from the data, never by a model (SEO rules).
  */
 import type { PublicCredit, PublicPerformances, PublicWorkPage } from "@/lib/data/public/work-types";
-import { certaintyNote, publicDate } from "./dates";
+import { publicCertaintyNote, publicDate } from "./dates";
 import { joinWords } from "./shows";
 import { FINAL_LABEL, FIRST_LABEL, ONLY_LABEL } from "./show-page";
 import type { PlayMark } from "@/lib/counting";
 
-/** One line of credits: a role and the people in it, "Words: Robert Hunter and Jane Doe (probable)". */
+/** One line of credits: a role and the people in it, "Words: Robert Hunter and Jane Doe (possible)". */
 export interface CreditLine {
   role: string;
   names: string;
@@ -17,7 +17,7 @@ export interface CreditLine {
 function linesOf(credits: PublicCredit[]): CreditLine[] {
   const roles = new Map<string, string[]>();
   for (const credit of credits) {
-    const name = `${credit.name}${credit.partOnly ? " (for one part)" : ""}${credit.kind === "ATTRIBUTED" ? certaintyNote(credit.certainty) : ""}`;
+    const name = `${credit.name}${credit.partOnly ? " (for one part)" : ""}${credit.kind === "ATTRIBUTED" ? publicCertaintyNote(credit.certainty) : ""}`;
     roles.set(credit.role, [...(roles.get(credit.role) ?? []), name]);
   }
   return [...roles].map(([role, names]) => ({ role: role.charAt(0).toUpperCase() + role.slice(1), names: joinWords(names) }));

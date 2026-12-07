@@ -1,13 +1,11 @@
 /** Dates and certainty in words (architecture 2.4). Pure functions: no database, no React. */
 import type { DateRangeParts } from "@/lib/people/appearances";
 
-/**
- * The words for a certainty on a public page, or null for CONFIRMED and PROBABLE (HSA-411): a
- * probable value reads as a firm one, and only "possible" and "not known" are flagged. The admin
- * keeps every value: it uses `adminCertaintyWords`.
- */
+/** The words for a certainty with every value kept, or null when the value is CONFIRMED. Admin callers use this. */
 export function certaintyWords(value: string | null | undefined): string | null {
   switch (value) {
+    case "PROBABLE":
+      return "probable";
     case "POSSIBLE":
       return "possible";
     case "UNKNOWN":
@@ -17,20 +15,24 @@ export function certaintyWords(value: string | null | undefined): string | null 
   }
 }
 
-/** A short public note such as "(possible)", or an empty string for a confirmed or probable value. */
+/** A short note such as "(probable)", or an empty string for a confirmed value. */
 export function certaintyNote(value: string | null | undefined): string {
   const words = certaintyWords(value);
   return words ? ` (${words})` : "";
 }
 
-/** The words for a certainty in the admin, which keeps every value: null only for CONFIRMED. */
-export function adminCertaintyWords(value: string | null | undefined): string | null {
-  return value === "PROBABLE" ? "probable" : certaintyWords(value);
+/**
+ * The words for a certainty on a public page, or null for CONFIRMED and PROBABLE (HSA-411): a
+ * probable value reads as a firm one, and only "possible" and "not known" are flagged. Every
+ * public caller uses this, never `certaintyWords`.
+ */
+export function publicCertaintyWords(value: string | null | undefined): string | null {
+  return value === "PROBABLE" ? null : certaintyWords(value);
 }
 
-/** A short admin note such as "(probable)", or an empty string for a confirmed value. */
-export function adminCertaintyNote(value: string | null | undefined): string {
-  const words = adminCertaintyWords(value);
+/** A short public note such as "(possible)", or an empty string for a confirmed or probable value. */
+export function publicCertaintyNote(value: string | null | undefined): string {
+  const words = publicCertaintyWords(value);
   return words ? ` (${words})` : "";
 }
 
@@ -92,7 +94,7 @@ export function publicDate(date: DateParts): PublicDate {
     return { text: date.dateAsWritten ? `${date.dateAsWritten} (date as written)` : "Date not known", iso: null };
   }
   const end = dateWords(date.dateEndYear, date.dateEndMonth, date.dateEndDay);
-  const text = `${end ? `${start} to ${end}` : start}${certaintyNote(date.dateCertainty)}`;
+  const text = `${end ? `${start} to ${end}` : start}${publicCertaintyNote(date.dateCertainty)}`;
   const confirmed = date.dateCertainty === "CONFIRMED";
   return { text, iso: confirmed && !end ? isoOf(date.dateYear, date.dateMonth, date.dateDay) : null };
 }
@@ -106,7 +108,7 @@ export function headingDate(date: DateParts): string {
   const start = isoOf(date.dateYear, date.dateMonth, date.dateDay);
   if (start === null) return publicDate(date).text;
   const end = isoOf(date.dateEndYear, date.dateEndMonth, date.dateEndDay);
-  return `${end ? `${start} to ${end}` : start}${certaintyNote(date.dateCertainty)}`;
+  return `${end ? `${start} to ${end}` : start}${publicCertaintyNote(date.dateCertainty)}`;
 }
 
 /** The date in the quotable `YYYY-MM-DD` form, as far as it is known. */
@@ -123,7 +125,7 @@ export function dateInWords(row: DateParts): string {
   const start = isoOf(row.dateYear, row.dateMonth, row.dateDay);
   if (start === null) {
     const written = row.dateAsWritten ? `as written: "${row.dateAsWritten}"` : "date not known";
-    return `${written}${adminCertaintyNote(row.dateCertainty)}`;
+    return `${written}${certaintyNote(row.dateCertainty)}`;
   }
   const parts = [start];
   const end = isoOf(row.dateEndYear, row.dateEndMonth, row.dateEndDay);
@@ -132,7 +134,7 @@ export function dateInWords(row: DateParts): string {
   else if (row.dateDay === null) parts.push("day not known");
   if (row.dateAsWritten && row.dateAsWritten !== start) parts.push(`as written: "${row.dateAsWritten}"`);
   const [first, ...rest] = parts;
-  return `${first}${rest.length ? ` (${rest.join("; ")})` : ""}${adminCertaintyNote(row.dateCertainty)}`;
+  return `${first}${rest.length ? ` (${rest.join("; ")})` : ""}${certaintyNote(row.dateCertainty)}`;
 }
 
 /**

@@ -23,7 +23,7 @@ export interface PublicShowCard {
   billedAs: string | null;
   /** The show's band, when it is public; its group picks the card's colours. */
   band: PublicShow["band"];
-  /** "Canceled", "Spurious (probable)"; null for a show that took place. */
+  /** "Canceled", "Spurious (possible)"; null for a show that took place. */
   statusWords: string | null;
   setlist: CompactSetlist;
   /** The show's count of songs and fragments, by the counting rules (`countSongs`). */

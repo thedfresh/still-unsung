@@ -4,7 +4,7 @@ import { PublicText } from "@/components/ui/public-text";
 import { SectionHeading } from "@/components/ui/section-heading";
 import type { PublicLineupLine, PublicRecording } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
-import { OUTSIDE_LINK_NOTE, SHOW_SECTION_TITLES, certaintyWords, guestLineParts, performerRole, quotedWords, recordingTypeName } from "@/lib/data/wording";
+import { OUTSIDE_LINK_NOTE, SHOW_SECTION_TITLES, publicCertaintyWords, guestLineParts, performerRole, quotedWords, recordingTypeName } from "@/lib/data/wording";
 import { type StageTalkEntry } from "@/lib/shows/setlist";
 import type { RecordingSources } from "@/lib/shows/sources";
 import { CARD_HEADING, HEADING, TITLE_LINK } from "@/components/ui/styles";
@@ -99,7 +99,7 @@ function LineupLine({ line, notes }: { line: PublicLineupLine; notes: number[] }
     );
   }
   // A sure member needs no part word; every other part is named.
-  const sureMember = line.role === "member" && certaintyWords(line.certainty) === null;
+  const sureMember = line.role === "member" && publicCertaintyWords(line.certainty) === null;
   const facts = [line.instruments.join(", "), sureMember ? "" : performerRole(line.role, line.certainty)].filter((fact) => fact !== "");
   return (
     <li className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line py-1.5 first:border-t-0 first:pt-0">

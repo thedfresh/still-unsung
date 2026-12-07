@@ -11,11 +11,6 @@ function problems(input: unknown): Record<string, string[]> {
 }
 
 describe("parseEdits", () => {
-  it("accepts every certainty but UNKNOWN, and says why in plain words (HSA-411)", () => {
-    const edit = (placeCertainty: string) => [{ op: "update", type: "Show", id: 1, rev: 1, fields: { placeCertainty } }];
-    for (const value of ["CONFIRMED", "PROBABLE", "POSSIBLE"]) expect(parseEdits(edit(value))[0].fields).toEqual({ placeCertainty: value });
-    expect(JSON.stringify(problems(edit("UNKNOWN")))).toContain("cannot be of unknown certainty");
-  });
 
   it("accepts a segment summary up to 300 characters and the recording-played delivery", () => {
     const fields = { setId: 1, sortKey: "a", delivery: "RECORDING_PLAYED", summary: "x".repeat(300) };

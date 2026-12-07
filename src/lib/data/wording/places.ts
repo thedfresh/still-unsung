@@ -7,7 +7,7 @@
  */
 
 /** The kinds of place that are areas, not venues: the levels above a venue. */
-import { certaintyNote } from "./dates";
+import { publicCertaintyNote } from "./dates";
 
 const AREA_KINDS = new Set(["country", "region", "city", "village"]);
 const TOWN_KINDS = new Set(["city", "village"]);
@@ -38,10 +38,10 @@ export function showsText(count: number): string {
 
 /**
  * A place line as one text: "Lupo's Heartbreak Hotel, Providence, RI". Empty when the line has no
- * part. A certainty follows the venue, the first part: "Hall (probable), Town, ST".
+ * part. A certainty follows the venue, the first part: "Hall (possible), Town, ST".
  */
 export function placeLineText(parts: readonly { name: string }[], certainty?: string | null): string {
-  const note = certaintyNote(certainty);
+  const note = publicCertaintyNote(certainty);
   return parts.map((part, index) => (index === 0 ? `${part.name}${note}` : part.name)).join(", ");
 }
 

@@ -4,7 +4,7 @@
  * `details.ts` (HSA-384) to keep each file under 300 lines.
  */
 import type { PublicReference, PublicPortionEntry, PublicRendition, PublicSegmentDetails } from "@/lib/data/public/show-types";
-import { certaintyNote, isRefrain, passageWords, vocalScopeWords } from "@/lib/data/wording";
+import { publicCertaintyNote, isRefrain, passageWords, vocalScopeWords } from "@/lib/data/wording";
 import { isSongLead } from "@/lib/membership/singers";
 
 /** One labelled line under a row: "Sung: verse 1, chorus". */
@@ -77,7 +77,7 @@ export function lyricVariations(renditions: PublicRendition[]): string[] {
 
 /** A reference under a song: "quotes Not Fade Away (possible)". */
 function lyricReference(ref: PublicReference): string {
-  return `${ref.kind} ${ref.name}${certaintyNote(ref.certainty)}`;
+  return `${ref.kind} ${ref.name}${publicCertaintyNote(ref.certainty)}`;
 }
 
 

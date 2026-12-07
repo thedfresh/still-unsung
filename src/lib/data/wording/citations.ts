@@ -3,7 +3,7 @@
  * citation's excerpt is private and is never in the input. Nothing is called "verified" (item 29).
  */
 import type { PublicCertainty, PublicCitation } from "@/lib/data/public/show-types";
-import { certaintyWords } from "./dates";
+import { publicCertaintyWords } from "./dates";
 import { capitalize, recordingName as recordingTitle } from "./review";
 
 /** The claim a citation's aspect supports, in words. */
@@ -117,9 +117,9 @@ export function citedLine(c: PublicCitation, prefix: string | null): SourceLine 
   return typeof line === "string" ? `${head}${line}` : { ...line, text: `${head}${line.text}` };
 }
 
-/** "Which song it is: probable, judged from the sources in this note." Null for a confirmed claim. */
+/** "Which song it is: possible, judged from the sources in this note." Null for a confirmed claim. */
 export function certaintyLine(what: string, certainty: PublicCertainty, cited: boolean): string | null {
-  const words = certaintyWords(certainty);
+  const words = publicCertaintyWords(certainty);
   if (!words) return null;
   const who = cited ? "judged from the sources in this note" : "the curator's judgment; no source is recorded";
   return `${capitalize(what)}: ${words}, ${who}.`;

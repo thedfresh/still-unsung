@@ -9,6 +9,7 @@ export const CERTAINTY = [
   ["CONFIRMED", "Confirmed"],
   ["PROBABLE", "Probable"],
   ["POSSIBLE", "Possible"],
+  ["UNKNOWN", "Not known"],
 ] as const;
 
 /** A select sized to its content. */

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { SMALL_LINK } from "@/components/ui/styles";
 import { recordCard, type PlaceLinePart } from "@/lib/data/labels";
-import { certaintyNote } from "@/lib/data/wording";
+import { publicCertaintyNote } from "@/lib/data/wording";
 
 /**
  * A show's place line: "Venue, Town, ST" (`placeLine`). Each part is its own link to its place page,
@@ -24,7 +24,7 @@ export function VenueLine({
   currentSlug?: string;
 }) {
   if (line.length === 0) return null;
-  const note = certaintyNote(certainty);
+  const note = publicCertaintyNote(certainty);
   return (
     <span className={`${display ? "font-display" : ""} ${className}`.trim() || undefined}>
       {line.map((part, index) => {

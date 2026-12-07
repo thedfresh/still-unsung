@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { PublicMention, PublicWrittenAbout } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
-import { certaintyWords } from "@/lib/data/wording";
+import { publicCertaintyWords } from "@/lib/data/wording";
 import { SourcesViewLink } from "./sources-view-link";
 import { HEADING, LINK } from "@/components/ui/styles";
 
@@ -20,7 +20,7 @@ export function WrittenAbout({ writtenAbout, mentionedIn }: { writtenAbout: Publ
           <ul role="list" className="flex flex-col gap-1">
             {writtenAbout.map((item) => (
               <li key={item.id}>
-                <cite>{item.title}</cite> <span className="text-small text-body">({[item.kind, certaintyWords(item.certainty)].filter(Boolean).join(", ")})</span>
+                <cite>{item.title}</cite> <span className="text-small text-body">({[item.kind, publicCertaintyWords(item.certainty)].filter(Boolean).join(", ")})</span>
               </li>
             ))}
           </ul>

@@ -1,5 +1,5 @@
 import { diffLines, pageRows, yesNo, type Change, type Edit } from "@/lib/changes/draft-change";
-import { adminCertaintyWords as certaintyWords } from "@/lib/data/wording/dates";
+import { certaintyWords } from "@/lib/data/wording/dates";
 import { versionOfWords, wordsFromWords } from "@/lib/data/wording/passages";
 import { dateTextOf, parseDateText, spanColumns, type DateSpan } from "@/lib/partial-date";
 import type { Choice } from "@/lib/records/edit-types";

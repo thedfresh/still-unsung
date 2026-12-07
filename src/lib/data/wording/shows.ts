@@ -1,7 +1,7 @@
 /** Plain words for the public show page. Pure functions: no database, no React. */
 import type { PublicCertainty, PublicShow } from "@/lib/data/public/show-types";
 import { countSongs, type SongCount } from "@/lib/data/setlist/numbers";
-import { certaintyNote, certaintyWords, publicDate } from "./dates";
+import { publicCertaintyNote, publicCertaintyWords, publicDate } from "./dates";
 import { placeLineText } from "./places";
 
 /**
@@ -41,7 +41,7 @@ export function isUsualShowType(typeName: string): boolean {
 
 /** Hunter's part, said only when it is not confirmed (item 65): "Hunter's part: possible". */
 export function hunterPartNote(certainty: PublicCertainty): string | null {
-  const words = certaintyWords(certainty);
+  const words = publicCertaintyWords(certainty);
   return words ? `Hunter's part: ${words}` : null;
 }
 
@@ -80,15 +80,15 @@ export function showBillLine(show: Pick<PublicShow, "event" | "bill">): string |
   const parts: string[] = [];
   if (show.event) parts.push(`${show.event.label}${show.event.kind ? ` (${show.event.kind})` : ""}`);
   if (show.bill.length > 0) {
-    const acts = show.bill.map((entry) => `${entry.name} (${entry.role}${certaintyNote(entry.certainty).replace(/^ \((.*)\)$/, ", $1")})`);
+    const acts = show.bill.map((entry) => `${entry.name} (${entry.role}${publicCertaintyNote(entry.certainty).replace(/^ \((.*)\)$/, ", $1")})`);
     parts.push(`Bill: ${acts.join(", ")}`);
   }
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
-/** The place and its certainty: "Fillmore West (probable)". */
+/** The place and its certainty: "Fillmore West (possible)". */
 export function placeText(name: string | null, certainty: PublicCertainty): string | null {
-  return name ? `${name}${certaintyNote(certainty)}` : null;
+  return name ? `${name}${publicCertaintyNote(certainty)}` : null;
 }
 
 /**

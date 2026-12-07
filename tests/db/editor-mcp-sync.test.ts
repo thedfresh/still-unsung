@@ -169,13 +169,8 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     expect(await stored()).toEqual({ eventName: "Invented Festival", eventKindId: festival, placeCertainty: "PROBABLE", statusCertainty: "POSSIBLE" });
     // The editor opens with what the save stored.
     expect((await getShowEditData(showId))!.facts).toMatchObject({ eventName: "Invented Festival", eventKindId: festival, placeCertainty: "PROBABLE", statusCertainty: "POSSIBLE" });
-    await apply(await editorEdits({ eventKindId: benefit, statusCertainty: "CONFIRMED" }));
-    expect(await stored()).toMatchObject({ eventKindId: benefit, statusCertainty: "CONFIRMED" });
-    // Nobody sets UNKNOWN (HSA-411): the save refuses it in plain words.
-    await expect(previewChanges(agentId, { evidence, edits: await editorEdits({ statusCertainty: "UNKNOWN" }) })).rejects.toMatchObject({
-      code: "invalid_input",
-      fields: { "edits.0.fields.statusCertainty": [expect.stringContaining("unknown certainty")] },
-    });
+    await apply(await editorEdits({ eventKindId: benefit, statusCertainty: "UNKNOWN" }));
+    expect(await stored()).toMatchObject({ eventKindId: benefit, statusCertainty: "UNKNOWN" });
     // Rule 10 holds on this path too: a kind with no name is refused.
     await refuses(await editorEdits({ eventName: "" }), "event kind");
     await apply(await editorEdits({ eventName: "", eventKindId: null, placeCertainty: "CONFIRMED", statusCertainty: "CONFIRMED" }));
