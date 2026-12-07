@@ -33,8 +33,8 @@ describe("the words of a record's delete (HSA-402)", () => {
     expect(blockAdvice([history])).toBe("The change history names it, so it cannot be deleted. Merge it into another record instead.");
     const rows = { link: "Segment.workId", target: "it", count: 1, places };
     expect(blockAdvice([rows])).toBe("Move them to another record or delete them first.");
-    // One advice for the whole refusal: the history decides.
-    expect(blockAdvice([rows, history])).toContain("Merge it into another record instead.");
+    // Both together: both pieces of advice.
+    expect(blockAdvice([rows, history])).toBe("Move them to another record or delete them first. The change history names it, so it cannot be deleted. Merge it into another record instead.");
     expect(recordInUseWords('person "Test Person"', [history])).toBe(
       'The person "Test Person" cannot be deleted: 1 saved change has it as its evidence (change 4). The change history names it, so it cannot be deleted. Merge it into another record instead.',
     );

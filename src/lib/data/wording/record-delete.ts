@@ -156,9 +156,11 @@ const isHistory = (group: Pick<BlockGroup, "link">): boolean => group.link.start
 
 /** What to do about records that block the delete. A change history cannot be edited: merge the record instead. */
 export function blockAdvice(groups: readonly Pick<BlockGroup, "link">[]): string {
-  return groups.some(isHistory)
-    ? "The change history names it, so it cannot be deleted. Merge it into another record instead."
-    : "Move them to another record or delete them first.";
+  const history = "The change history names it, so it cannot be deleted. Merge it into another record instead.";
+  const move = "Move them to another record or delete them first.";
+  // Both kinds together: both pieces of advice, the one that can be done first.
+  if (groups.every(isHistory)) return history;
+  return groups.some(isHistory) ? `${move} ${history}` : move;
 }
 
 /** The line above the review's list of blockers: `The work "Test Song" cannot be deleted while these point at it:`. */

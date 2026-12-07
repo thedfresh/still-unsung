@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { PARTS } from "./parts";
 import { alwaysGone, DELETE_WITH_PARTS_TYPES, placeOf } from "./record-uses";
 import { referrersOf } from "./referrers";
+import { EntityKind } from "@/generated/prisma/enums";
+import { describeTarget } from "@/lib/data/shows/review-map";
+import { TARGET_SELECT } from "@/lib/data/shows/review-queries";
 import { hasBlockWords } from "@/lib/data/wording/record-delete";
 
 // HSA-402: no blocker of a record's delete reads "Credit #123". Every link that can block the
@@ -39,6 +42,65 @@ describe("what blocks a record's delete is named in plain words", () => {
       }
       expect(links).toEqual([]);
       expect(unplaced).toEqual([]);
+    });
+  }
+});
+
+// HSA-402: a blocker may be a record with no name of its own (a credit, a row of a segment). Each
+// kind of record reads through its owner, never as "Credit #45", and links to it. A subject has no
+// page in the admin or on the site, so it reads by its name with no link.
+
+const DATE = { dateYear: 1979, dateMonth: 5, dateDay: 4, dateAsWritten: null };
+const SEGMENT = { summary: null, work: { title: "Invented Song" }, set: { showId: 7, show: DATE } };
+const SHOW = { ...DATE, placeNameId: null, placeName: null, place: null };
+const VERSION = { name: "Invented words", workId: 3 };
+
+/** A minimal row of each kind, as `TARGET_SELECT` reads it: only what names it. */
+const BY_KIND: Record<string, object> = {
+  SHOW: { show: SHOW },
+  SET: { set: { position: 1, showId: 7, show: DATE } },
+  SEGMENT: { segment: SEGMENT },
+  PORTION_ENTRY: { portionEntry: { segmentId: 9, segment: SEGMENT } },
+  SEGMENT_VARIANT: { segmentVariant: { segmentId: 9, segment: SEGMENT } },
+  VOCAL_ENTRY: { vocalEntry: { person: { name: "Invented Player" }, segment: { ...SEGMENT, set: { ...SEGMENT.set, position: 1 } } } },
+  LINEUP_ENTRY: { lineupEntry: { showId: 7, bandId: null, person: { name: "Invented Player" }, band: null, show: { ...DATE, band: null }, set: null, segment: null } },
+  BILL_ENTRY: { billEntry: { showId: 7, show: SHOW } },
+  PERIOD: { period: { name: "Invented tour", bandId: 4 } },
+  RECORDING: { recording: { recordingType: { name: "audience" }, showId: 7, show: DATE } },
+  PLACE: { place: { names: [{ name: "Invented Hall" }] } },
+  PLACE_NAME: { placeName: { name: "Invented Hall", placeId: 5 } },
+  BAND: { band: { name: "Invented Band" } },
+  PERSON: { person: { name: "Invented Player" } },
+  WORK: { work: { title: "Invented Song" } },
+  WORK_SINGER: { workSinger: { workId: 3, work: { title: "Invented Song" } } },
+  CREDIT: { credit: { workId: 3, work: { title: "Invented Song" }, version: null, passage: null } },
+  SUITE_PART: { suitePart: { suiteWorkId: 3, suiteWork: { title: "Invented Song" } } },
+  PASSAGE: { passage: { label: "verse 1", workId: 3 } },
+  VERSION: { version: VERSION },
+  VERSION_BASIS: { versionBasis: { version: VERSION } },
+  VERSION_PASSAGE: { versionPassage: { version: VERSION } },
+  VARIANT: { variant: { name: "Invented variant", version: { workId: 3 } } },
+  VARIANT_PASSAGE: { variantPassage: { variant: { name: "Invented variant", version: { workId: 3 } } } },
+  RENDITION: { rendition: { segmentId: 9, segment: SEGMENT } },
+  APPEARANCE: { appearance: { segmentId: 9, segment: SEGMENT } },
+  // A mention reads through the record it is on: `namesOf` does that, and the db tests cover it.
+  REFERENCE: { work: { title: "Invented Song" } },
+  SUBJECT: { subject: { name: "Invented subject" } },
+  SOURCE: { source: { title: "Invented Book" } },
+  SOURCE_WORK: { sourceWork: { workId: 3, work: { title: "Invented Song" }, source: { title: "Invented Book" } } },
+  GUIDE_PAGE: { guidePage: { title: "Invented guide", slug: "invented-guide" } },
+};
+
+describe("every kind of record is named through its owner, with a link", () => {
+  for (const kind of Object.values(EntityKind)) {
+    it(`${kind}`, () => {
+      expect(BY_KIND[kind], `a row of ${kind} in this test`).toBeDefined();
+      const empty = Object.fromEntries(Object.keys(TARGET_SELECT).map((key) => [key, null]));
+      const to = { ...empty, id: 11, kind, ...BY_KIND[kind] } as unknown as Parameters<typeof describeTarget>[0];
+      const named = describeTarget(to);
+      expect(named.name).not.toContain("#");
+      // A subject has no page, so it has no link.
+      if (kind !== "SUBJECT") expect(named.href, named.name).not.toBeNull();
     });
   }
 });
