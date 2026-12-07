@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode, RefObject } from "react";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Message } from "@/components/admin/ui/components";
@@ -81,20 +80,6 @@ function RailButton({ open, onToggle, buttonRef }: RailToggle & { buttonRef: Ref
   );
 }
 
-/**
- * The public page link of the top bar. It opens in a new tab, so the draft stays open here. From
- * 900 to 1279 px it is in the rail's drawer only, so the top bar stays one line.
- */
-function PublicLink({ href }: { href: string | null }) {
-  if (!href) return null;
-  return (
-    <a href={href} target="_blank" rel="noopener" className={`${BUTTON_CLASS.quiet} shrink-0 split:max-xl:hidden`}>
-      Public page <span aria-hidden="true">↗</span>
-      <span className="sr-only">(opens in a new tab)</span>
-    </a>
-  );
-}
-
 /** What the Show ⋯ menu asks the editor to do: open the show's cite form, show its changes, or delete it. */
 export interface ShowMenuActions {
   onCite: () => void;
@@ -149,12 +134,6 @@ export function TopBar({ show, showMenu, draft, recent, rail, railButton, propos
   return (
     <div className="relative z-30 border-b-2 border-line bg-paper md:sticky md:top-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 split:h-14 split:flex-nowrap split:max-xl:gap-x-2">
-        <nav aria-label="Breadcrumb" className="flex shrink-0 items-center gap-1 text-small">
-          <Link href="/admin/shows" className="font-semibold text-gold-darker underline underline-offset-2 hover:text-ink" onClick={draft.keep}>
-            Shows
-          </Link>
-          <span aria-hidden="true">›</span>
-        </nav>
         <h1 className="min-w-20 flex-1 truncate text-lead font-semibold text-ink" title={show.title}>
           <span className="sr-only">Edit </span>
           {show.title}
@@ -163,7 +142,6 @@ export function TopBar({ show, showMenu, draft, recent, rail, railButton, propos
         {band ? <span className={`${BADGE_CLASS.neutral} max-w-40 shrink-0 truncate split:max-xl:hidden`}>{band}</span> : null}
         <ShowMenu show={show} actions={showMenu} />
         <ShowNeighbours show={show} onLeave={draft.keep} />
-        <PublicLink href={show.publicHref} />
         <RailButton open={rail.open} onToggle={rail.onToggle} buttonRef={railButton} />
         <ProposalButton {...proposal} />
         <DraftBar

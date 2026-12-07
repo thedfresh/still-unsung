@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { deleteRecordAction, recordDeletePlanAction } from "@/app/admin/[kind]/delete-record-action";
+import { deleteRecordAction, recordDeletePlanAction } from "@/app/admin/(frame)/[kind]/delete-record-action";
 import { EvidencePicker } from "@/components/admin/evidence-picker";
 import { ReviewButtons } from "@/components/admin/review-buttons";
 import { Message, TextLink } from "@/components/admin/ui/components";

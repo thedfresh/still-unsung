@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { applyProposalAction, discardProposalAction, keepCopiedProposalAction, readProposalForCopyAction } from "@/app/admin/changes/pending/actions";
+import { applyProposalAction, discardProposalAction, keepCopiedProposalAction, readProposalForCopyAction } from "@/app/admin/(frame)/changes/pending/actions";
 import { PreviewWarnings } from "@/components/admin/preview-warnings";
 import { ReadoutView } from "@/components/admin/readout-view";
 import { SaveProblems } from "@/components/admin/save-problems";

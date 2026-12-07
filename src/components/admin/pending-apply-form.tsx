@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { applyPendingPreviewAction, type ApplyState } from "@/app/admin/changes/pending/actions";
+import { applyPendingPreviewAction, type ApplyState } from "@/app/admin/(frame)/changes/pending/actions";
 import { Button, Message } from "@/components/admin/ui/components";
 
 /**

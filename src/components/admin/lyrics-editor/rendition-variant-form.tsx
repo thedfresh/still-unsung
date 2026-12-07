@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { renditionToVariantAction, renditionVariantFormAction } from "@/app/admin/lyrics/rendition-variant-action";
+import { renditionToVariantAction, renditionVariantFormAction } from "@/app/admin/(frame)/lyrics/rendition-variant-action";
 import { EvidencePicker } from "@/components/admin/evidence-picker";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Button, Field, Message } from "@/components/admin/ui/components";

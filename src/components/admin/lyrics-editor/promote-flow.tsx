@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { promoteVariantsAction, promotionFormAction } from "@/app/admin/lyrics/promote-action";
+import { promoteVariantsAction, promotionFormAction } from "@/app/admin/(frame)/lyrics/promote-action";
 import { useAdminSave } from "@/components/admin/use-admin-save";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { PromotionForm } from "@/lib/data/lyrics/promote";

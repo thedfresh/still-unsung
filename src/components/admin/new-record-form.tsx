@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { createRecordAction } from "@/app/admin/[kind]/new-record-action";
+import { createRecordAction } from "@/app/admin/(frame)/[kind]/new-record-action";
 import { NewRecordFrame } from "@/components/admin/new-record-frame";
 import { Field } from "@/components/admin/ui/components";
 import { INPUT_CLASS } from "@/components/admin/ui/styles";

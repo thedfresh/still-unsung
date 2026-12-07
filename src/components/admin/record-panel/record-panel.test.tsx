@@ -6,7 +6,7 @@ import { RecordPanel } from "./record-panel";
 // HSA-348: the record panel's outside IDs wait while a save runs. Invented data only.
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
-vi.mock("@/app/admin/changes/undo-action", () => ({ checkUndoAction: async () => ({ ok: true, data: [] }) }));
+vi.mock("@/app/admin/(frame)/changes/undo-action", () => ({ checkUndoAction: async () => ({ ok: true, data: [] }) }));
 
 afterEach(cleanup);
 

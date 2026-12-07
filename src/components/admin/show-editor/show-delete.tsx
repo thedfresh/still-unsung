@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
-import { deleteShowAction, showDeletePlanAction } from "@/app/admin/shows/delete-show-action";
+import { deleteShowAction, showDeletePlanAction } from "@/app/admin/(frame)/shows/delete-show-action";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Button, Message } from "@/components/admin/ui/components";
 import { TrashIcon } from "@/components/admin/ui/icon-action";
