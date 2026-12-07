@@ -1415,7 +1415,9 @@ its own flag (`Entity.isPublic`) is true and the record it sits inside is public
   `src/lib/places/*.test.ts`)
 
 - **Band and people pages** (HSA-254). `/bands` lists the public bands in two groups, Hunter's own
-  and the bands he sat in with, each with its members and its count of shows. `/bands/<slug>` shows
+  and the bands he sat in with, each with its members and its count of shows. A band with no show of its own (it only played
+  sets at other bands' shows) is not on the list; its page still works and lists those shows apart
+  (HSA-425). `/bands/<slug>` shows
   the members with dates, instruments and the sings flag, the works written for the band, the notes,
   its shows, "written about in" and the outside links, on the band's theme. `/people` lists the
   public people with a page (the musicians by default; `who=all` adds the rest), with instruments,

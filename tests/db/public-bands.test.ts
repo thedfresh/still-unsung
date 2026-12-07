@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { getPublicBandPage } from "@/lib/data/public/band";
+import { getPublicBandPage, listPublicBands } from "@/lib/data/public/band";
 import { getPublicPersonPage } from "@/lib/data/public/person";
 import { getPrisma } from "@/lib/db";
 import { visibleWhere } from "@/lib/data/visibility";
@@ -66,6 +66,24 @@ describe("the band pages: one counting rule (item 80)", () => {
     expect((await bandPage(`band-x-${fixture.tag}`)).totalShows).toBe(1);
     const total = (await showsByBand(db)).reduce((sum, count) => sum + count.total, 0);
     expect(total).toBe(await db.show.count({ where: { id: { in: await countedShowIds(db) }, bandId: { not: null }, band: visibleWhere("band") } }));
+  });
+
+  it("keeps a band that only played sets off the band list; its page still lists those shows apart", async () => {
+    const own = await entity("BAND");
+    await row("bands", ["id", "name", "slug", "isHunterBand"], [own, `Band Y ${fixture.tag}`, `band-y-${fixture.tag}`, true]);
+    const guest = await entity("BAND");
+    await row("bands", ["id", "name", "slug", "isHunterBand"], [guest, `Band Z ${fixture.tag}`, `band-z-${fixture.tag}`, false]);
+    const slug = `1981-04-01-band-y-${fixture.tag}`;
+    const showId = await addShow({ slug, year: 1981, month: 4, day: 1, bandId: own });
+    const guestSet = await addSet(showId, await testSetType(fixture.tag));
+    await db.set.update({ where: { id: guestSet }, data: { bandId: guest } });
+    const list = await listPublicBands(db);
+    const listed = [...list.own, ...list.sitIn, ...list.acts].map((band) => band.slug);
+    expect(listed).toContain(`band-y-${fixture.tag}`);
+    expect(listed).not.toContain(`band-z-${fixture.tag}`);
+    const page = await bandPage(`band-z-${fixture.tag}`);
+    expect(page.totalShows).toBe(0);
+    expect(page.setOnlyShows.map((show) => show.slug)).toEqual([slug]);
   });
 
   it("lists the public members with their dates, instruments and the sings flag, and leaves out a private person", async () => {
