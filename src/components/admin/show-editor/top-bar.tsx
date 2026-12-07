@@ -10,7 +10,7 @@ import type { ShowProposal } from "@/lib/data/changes/pending";
 import type { ShowEditData } from "@/lib/shows/edit-types";
 import { useCopy } from "@/components/admin/copy-button";
 import { showReference } from "@/lib/data/labels/agent-reference";
-import { choiceWords, DraftBar } from "./draft-bar";
+import { choiceWords, DraftBar } from "@/components/admin/drafts/draft-bar";
 import { useEditor } from "./editor-context";
 import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { RAIL_ID } from "./editor-rail";

@@ -180,6 +180,9 @@ test.describe("the show editor's layout (HSA-349)", () => {
   });
 
   test("keeps an opened row and the show's facts compact: one line per fact, small controls, the first screen (HSA-361)", async ({ page }) => {
+    // The admin frame's rail (72 px, HSA-434) takes width from the editor: add it to the window, so
+    // the setlist column keeps the width that its 420 px budget below was set for.
+    await page.setViewportSize({ width: 1440 + 72, height: 900 });
     const seeded = await seedLongShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
     await expect(page.getByRole("article", { name: /^segment \d+ Layout song/ })).toHaveCount(ROWS);

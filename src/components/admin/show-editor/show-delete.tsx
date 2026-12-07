@@ -11,7 +11,7 @@ import { useCheckedDelete } from "@/components/admin/use-checked-delete";
 import { showAddressWords } from "@/lib/data/wording/evidence";
 import type { ShowDeletePlan } from "@/lib/data/shows/delete-show";
 import { sameDeleteReview } from "@/lib/shows/delete-review";
-import { choiceWords } from "./draft-bar";
+import { choiceWords } from "@/components/admin/drafts/draft-bar";
 import { useEditor } from "./editor-context";
 
 /** The address of the show list after a delete: it says what went, with an Undo link. */

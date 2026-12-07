@@ -18,8 +18,8 @@ interface Props {
   pending: boolean;
   reviewing: boolean;
   onDiscard: () => void;
-  /** Save the one change straight from the bar. */
-  onSaveOne: () => void;
+  /** Save the one change straight from the bar. Without it, every draft goes through review. */
+  onSaveOne?: () => void;
   onReview: () => void;
 }
 
@@ -67,7 +67,7 @@ export function DraftBar({ count, choice, onChoice, recent, pending, reviewing, 
             Discard
           </button>
         )}
-        {count === 1 ? (
+        {count === 1 && onSaveOne ? (
           <button type="button" disabled={pending || confirming} className={BUTTON_CLASS.save} onClick={onSaveOne}>
             {pending ? "Saving…" : "Save 1 change"}
           </button>

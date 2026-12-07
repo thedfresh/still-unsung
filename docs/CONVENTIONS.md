@@ -731,8 +731,12 @@ kind of change (data-model items 19, 42, 87, 102, 109).
   `writeRefusal` take the path, and the MCP tools keep refusing it (section 11). Fixed lists
   (enums) have no page. (test: `src/lib/lists/*.test.ts`, `tests/db/admin-lists.test.ts`)
 - **Admin pages and navigation** (HSA-178). `src/lib/admin-nav.ts` lists every admin page once;
-  the navigation bar and the admin home both read it, so a new page is one new entry. The home
-  page shows the five latest changes. Every admin page, old and new, has this shape: the default
+  each page belongs to one job of the rail (Home, Shows, Catalogue, Changes, Settings), and the
+  rail, the breadcrumb, the admin home and the job pages all read it, so a new page is one new
+  entry (test: `src/lib/admin-nav.test.ts`). `AdminShell` is the frame (HSA-434): the rail, a
+  header of 40 px, and the panes (`list`, the record, `side`). From 900 px the window does not
+  scroll; each pane does (test: `tests/e2e/admin-frame.spec.ts`). `SaveBar` is the shared fixed
+  save bar; no editor uses it yet. The home page shows the five latest changes. Every admin page, old and new, has this shape: the default
   export is a `Suspense` around an inner component, and the inner component starts with
   `await requireAdminPage();` before it awaits anything that reads data (section 10). The users
   and tokens pages follow it too. Each page has a signed-out e2e test that checks the raw

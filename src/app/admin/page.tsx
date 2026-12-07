@@ -3,7 +3,8 @@ import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
 import { PasskeyButton } from "@/components/admin/passkey-button";
 import { TextLink } from "@/components/admin/ui/components";
 import { ROW_CLASS } from "@/components/admin/ui/styles";
-import { ADMIN_GROUPS, ADMIN_NAV } from "@/lib/admin-nav";
+import { JobLinks } from "@/components/admin/job-links";
+import { ADMIN_JOBS } from "@/lib/admin-nav";
 import { listChangesets } from "@/lib/data/changes/list";
 
 export const metadata = { title: "Admin" };
@@ -35,21 +36,16 @@ async function AdminHome() {
         )}
         <TextLink href="/admin/changes">Open the full log of changes</TextLink>
       </section>
-      {ADMIN_GROUPS.map((group) => (
-        <section key={group} aria-labelledby={`group-${group}`} className="flex flex-col gap-3">
-          <h2 id={`group-${group}`} className="text-xl font-semibold">
-            {group}
-          </h2>
-          <ul className="flex flex-col gap-3">
-            {ADMIN_NAV.filter((item) => item.group === group).map((item) => (
-              <li key={item.href} className={ROW_CLASS}>
-                <TextLink href={item.href}>{item.label}</TextLink>
-                <p>{item.purpose}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      {ADMIN_JOBS.flatMap((job) =>
+        job.id === "home" ? [] : [
+          <section key={job.id} aria-labelledby={`group-${job.id}`} className="flex flex-col gap-3">
+            <h2 id={`group-${job.id}`} className="text-xl font-semibold">
+              {job.label}
+            </h2>
+            <JobLinks job={job.id} />
+          </section>,
+        ],
+      )}
       <section aria-labelledby="passkey" className="flex flex-col gap-3">
         <h2 id="passkey" className="text-xl font-semibold">
           Passkey
