@@ -20,6 +20,7 @@ describe("adminJobOf", () => {
     ["/admin/settings", "settings"],
     ["/admin/users", "settings"],
     ["/admin/rules", "settings"],
+    ["/admin/account", "settings"],
   ])("puts %s under %s", (path, job) => {
     expect(adminJobOf(path)).toBe(job);
   });

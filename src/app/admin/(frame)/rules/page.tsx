@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { RecordLoading } from "@/components/admin/pane";
 import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
+import { SettingsList } from "@/components/admin/settings-list";
 import { loadRuleReport } from "@/lib/data/rules/load";
 
 export const metadata = { title: "Save rules" };
@@ -13,7 +14,7 @@ async function RuleReport() {
   await requireAdminPage();
   const rows = await loadRuleReport();
   return (
-    <AdminShell title="Save rules">
+    <AdminShell title="Save rules" list={<SettingsList />}>
       <p>Every rule that a save enforces, run over the whole database, with the records that break it. Except for rules 2 and 8, which only this report checks, a save that touches a listed record is refused until the break is fixed.</p>
       <ol className="flex flex-col gap-3">
         {rows.map((row) => (
