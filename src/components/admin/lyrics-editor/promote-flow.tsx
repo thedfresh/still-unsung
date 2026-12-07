@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { promoteVariantsAction, promotionFormAction } from "@/app/admin/lyrics/promote-action";
 import { useAdminSave } from "@/components/admin/use-admin-save";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
@@ -82,6 +82,13 @@ function PromoteSteps({ open, setOpen, data, draft, recent, locked, save, onSave
   // The promotion's own evidence: opened from a show, the draft's choice is the show's.
   const [evidence, setEvidence] = useState<EvidenceChoice>(OWN_KNOWLEDGE);
   const { form, choices } = open;
+  // Step 3's opener, the Next button, unmounts with step 2: when step 2 comes back, focus its new Next button.
+  const [submitting, setSubmitting] = useState(false);
+  const wasStep = useRef(open.step);
+  useEffect(() => {
+    if (wasStep.current === 3 && open.step === 2) document.querySelector<HTMLElement>("[data-promote-next]")?.focus();
+    wasStep.current = open.step;
+  }, [open.step]);
   const plan = useMemo(() => planOf(form.source, choices), [form.source, choices]);
   const names = useMemo(
     () => ({
@@ -97,13 +104,23 @@ function PromoteSteps({ open, setOpen, data, draft, recent, locked, save, onSave
   const versionProblems = promotionProblems(form.source, plan, { variantIds: choices.variantIds, version: { name: choices.name }, words, choices: new Map() }, names);
   const moves = rowChoicesOf(plan, choices);
   const allProblems = promotionProblems(form.source, plan, { variantIds: choices.variantIds, version: { name: choices.name }, words, choices: moves }, names);
-  const props = { form, choices, setChoices, plan, names, locked: locked || save.pending };
+  const props = { form, choices, setChoices, plan, names, locked: locked || save.pending || submitting };
 
   if (open.step === 2) {
     return <PromoteVersion {...props} problems={versionProblems} recordings={data.recordings} onCancel={() => setOpen(null)} onNext={() => setOpen({ ...open, step: 3 })} />;
   }
 
   const submit = async () => {
+    // The modal is busy for the whole submit, also while the show's draft is kept, before the save starts.
+    setSubmitting(true);
+    try {
+      await send();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const send = async () => {
     // The page's own changes would save apart from the promotion: check again, not only at the start.
     if (draft.changes.length > 0) return save.report({ ok: false, error: { code: "invalid_input", message: PROMOTE_WORDS.unsaved } });
     const proof = evidenceOf(evidence);
@@ -125,7 +142,7 @@ function PromoteSteps({ open, setOpen, data, draft, recent, locked, save, onSave
       evidence={evidence}
       setEvidence={setEvidence}
       recent={recent}
-      save={save}
+      save={{ pending: save.pending || submitting, messages: save.messages, conflicts: save.conflicts }}
       joined={draft.joined !== null}
       unused={unusedAfter(plan, choices.variantIds, moves)}
       onBack={() => {

@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 import { ReadoutView } from "@/components/admin/readout-view";
+import { SaveProblems } from "@/components/admin/save-problems";
+import { Modal } from "@/components/admin/ui/modal";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { ServerReview } from "./use-server-review";
 
@@ -21,11 +23,9 @@ interface Props {
  */
 export function ServerReviewPanel({ review, saveLabel, onSave, onBack, children }: Props) {
   return (
-    <section aria-labelledby="review-title" className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto rounded-card border-2 border-gold-darker bg-paper p-3">
-      <h2 id="review-title" className="text-lg font-semibold">
-        Review the changes
-      </h2>
+    <Modal title="Review the changes" onClose={onBack} busy={review.pending}>
       {children}
+      <SaveProblems messages={review.messages} conflicts={review.conflicts} />
       <h3 className="font-semibold">What the save will do</h3>
       {review.readout ? (
         <>
@@ -36,13 +36,13 @@ export function ServerReviewPanel({ review, saveLabel, onSave, onBack, children 
         <p role="status">{review.pending ? "Making the preview…" : "No preview yet."}</p>
       )}
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={!review.ready} className={BUTTON_CLASS.save} onClick={onSave}>
+        <button type="button" data-autofocus disabled={!review.ready} className={BUTTON_CLASS.save} onClick={onSave}>
           {review.pending ? "Working…" : saveLabel}
         </button>
         <button type="button" disabled={review.pending} className={BUTTON_CLASS.secondary} onClick={onBack}>
           Back to editing
         </button>
       </div>
-    </section>
+    </Modal>
   );
 }

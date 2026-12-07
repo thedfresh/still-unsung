@@ -6,7 +6,7 @@ import { discardDraftAction } from "@/app/admin/draft-action";
 import { useKeptDraft } from "@/components/admin/drafts/use-kept-draft";
 import { useServerReview } from "@/components/admin/drafts/use-server-review";
 import { lyricsPartOf, rowPlaceWords, showChangeBlocks, showDraftChanges, showRowHref, withLyricsPart, type JoinedLyrics } from "@/lib/drafts/joined";
-import { OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
+import { evidenceOf, OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
 import { changeProblems, lyricsChanges } from "@/lib/lyrics/draft-changes";
 import { draftOfLyrics, isCurrentDoc, type LyricsDoc, type LyricsEditData } from "@/lib/lyrics/draft";
 import { draftRelabels } from "@/lib/lyrics/draft-places";
@@ -14,6 +14,7 @@ import { chosenEdits, draftOfData } from "@/lib/shows/draft";
 import { openKeptShowDraft, type KeptShowDraft } from "@/lib/shows/draft-kept";
 import type { ShowEditData } from "@/lib/shows/edit-types";
 import { recordDraftKey } from "@/lib/validation/drafts";
+import { useEvidenceHold } from "./use-evidence-hold";
 import type { JoinedView, LyricsDraft } from "./use-lyrics-draft";
 
 /** What the page reads when it opens from a show row (`?show=<id>&row=<key>`, HSA-373). */
@@ -71,6 +72,7 @@ export function useJoinedLyricsDraft(data: LyricsEditData, open: JoinedOpen): Ly
   const ref = useMemo(() => ({ kind: "show" as const, key: recordDraftKey(show.id) }), [show.id]);
   const keeper = useKeptDraft(ref, body, all.length === 0, open.kept);
   const review = useServerReview();
+  const hold = useEvidenceHold(review);
   const [problems, setProblems] = useState<string[]>([]);
   const [standalone, setStandalone] = useState(() => standaloneOf(open.standalone, labels));
   const [standaloneProblem, setStandaloneProblem] = useState<string | null>(null);
@@ -91,6 +93,8 @@ export function useJoinedLyricsDraft(data: LyricsEditData, open: JoinedOpen): Ly
     if (all.length === 0) found.push("Nothing changed.");
     else if ("error" in sent && found.length === 0) found.push(sent.error!);
     setProblems(found);
+    // An incomplete evidence choice keeps an open review open, with no preview, until it is complete.
+    hold.setHeld("error" in evidenceOf(choice));
     if (found.length > 0 || "error" in sent) return review.close();
     keeper.flush();
     review.open({ edits: sent.edits, evidence: sent.evidence, draft: ref });
@@ -146,17 +150,19 @@ export function useJoinedLyricsDraft(data: LyricsEditData, open: JoinedOpen): Ly
     setEvidence: (choice) => {
       setBody((b) => ({ ...b, choice }));
       // The preview names its evidence: a new choice makes it again.
-      if (review.readout) ask(choice);
+      if (hold.asksAgain) ask(choice);
     },
     restored: opened && changes.length > 0,
     stale: JSON.stringify(part.base) !== JSON.stringify(fresh),
     keepProblem: keeper.problem,
     problems,
     review,
+    evidenceHeld: hold.held,
+    closeReview: hold.closeReview,
     openReview: () => ask(body.choice),
     save: () => review.apply(),
     discard: () => {
-      review.close();
+      hold.closeReview();
       setProblems([]);
       setPart(() => null);
     },

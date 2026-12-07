@@ -22,6 +22,8 @@ export interface ServerReview {
   /** True when Save can send the preview. */
   ready: boolean;
   pending: boolean;
+  /** True while Save is applying the preview: the evidence cannot change then. */
+  saving: boolean;
   messages: string[];
   conflicts: ReturnType<typeof useAdminSave>["conflicts"];
   /** Ask the server for the preview of these edits. A newer ask replaces an older one. */
@@ -60,6 +62,7 @@ export function useServerReview(): ServerReview {
     readout: shown?.readout ?? null,
     ready: !!shown && !shown.spent && !previewing,
     pending: previewing || applier.pending,
+    saving: applier.pending,
     messages: applier.messages,
     conflicts: applier.conflicts,
     open: (input) => {

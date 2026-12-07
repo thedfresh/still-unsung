@@ -9,6 +9,7 @@ import { changeProblems, lyricsChanges, lyricsEdits } from "@/lib/lyrics/draft-c
 import { draftOfLyrics, isCurrentDoc, type LyricsDoc, type LyricsEditData } from "@/lib/lyrics/draft";
 import { draftRelabels } from "@/lib/lyrics/draft-places";
 import type { Relabel } from "@/lib/lyrics/labels";
+import { useEvidenceHold } from "./use-evidence-hold";
 import { type DraftRef } from "@/lib/validation/drafts";
 
 export interface LyricsDraft {
@@ -32,6 +33,10 @@ export interface LyricsDraft {
   review: ReturnType<typeof useServerReview>;
   /** Open the review: the server's preview of every change. */
   openReview: () => void;
+  /** True while the open review waits for a complete evidence choice: the review stays open, with no preview. */
+  evidenceHeld: boolean;
+  /** Close the review and drop its preview. */
+  closeReview: () => void;
   /** Apply the preview shown, as one change. */
   save: () => void;
   discard: () => void;
@@ -68,6 +73,7 @@ export function useLyricsDraft(data: LyricsEditData, kept: unknown): LyricsDraft
   const { base, work: doc, evidence, ref } = record;
   const [problems, setProblems] = useState<string[]>([]);
   const review = useServerReview();
+  const hold = useEvidenceHold(review);
   const labels = useMemo(() => ({ evidenceKinds: data.evidenceKinds, referenceKinds: data.referenceKinds }), [data.evidenceKinds, data.referenceKinds]);
   const changes = useMemo(() => lyricsChanges(base, doc, labels), [base, doc, labels]);
   const relabels = useMemo(() => draftRelabels(base, doc), [base, doc]);
@@ -78,6 +84,8 @@ export function useLyricsDraft(data: LyricsEditData, kept: unknown): LyricsDraft
     if ("error" in proof) found.push(proof.error);
     if (changes.length === 0) found.push("Nothing changed.");
     setProblems(found);
+    // An incomplete evidence choice keeps an open review open, with no preview, until it is complete.
+    hold.setHeld("error" in proof);
     if (found.length > 0 || "error" in proof) return review.close();
     record.flush();
     review.open({ edits: lyricsEdits(changes), evidence: proof.evidence, draft: ref });
@@ -98,17 +106,19 @@ export function useLyricsDraft(data: LyricsEditData, kept: unknown): LyricsDraft
     setEvidence: (choice) => {
       record.setEvidence(choice);
       // The preview names its evidence: a new choice makes it again.
-      if (review.readout) ask(choice);
+      if (hold.asksAgain) ask(choice);
     },
     restored: record.restored,
     stale: record.stale,
     keepProblem: record.problem,
     problems,
     review,
+    evidenceHeld: hold.held,
+    closeReview: hold.closeReview,
     openReview: () => ask(evidence),
     save: () => review.apply(),
     discard: () => {
-      review.close();
+      hold.closeReview();
       record.discard();
       setProblems([]);
     },

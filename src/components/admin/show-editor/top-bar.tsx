@@ -141,7 +141,10 @@ export function TopBar({ show, showMenu, draft, recent, rail, railButton, propos
   const count = draft.changes.length;
   const reviewing = draft.reviewing && count > 0;
   const proposing = proposal.open && proposal.proposals.length > 0;
-  const drawer = draft.draftProblem !== null || draft.problems.length > 0 || draft.conflicts.length > 0 || reviewing || proposing;
+  // The review's own errors show in the modal: the drawer behind it does not repeat them.
+  const problems = reviewing ? draft.problems.filter((message) => !draft.review.messages.includes(message)) : draft.problems;
+  const conflicts = reviewing ? draft.conflicts.filter((conflict) => !draft.review.conflicts.includes(conflict)) : draft.conflicts;
+  const drawer = draft.draftProblem !== null || problems.length > 0 || conflicts.length > 0 || proposing;
   const band = draft.doc.show.bandLabel;
   return (
     <div className="relative z-30 border-b-2 border-line bg-paper md:sticky md:top-0">
@@ -178,22 +181,22 @@ export function TopBar({ show, showMenu, draft, recent, rail, railButton, propos
       {drawer ? (
         <div className={DRAWER_CLASS}>
           {draft.draftProblem ? <Message tone="error">{draft.draftProblem}</Message> : null}
-          <SaveProblems messages={draft.problems} conflicts={draft.conflicts} />
+          <SaveProblems messages={problems} conflicts={conflicts} />
           {proposing ? proposal.drawer : null}
-          {reviewing ? (
-            <ReviewPanel
-              evidence={choiceWords(draft.choice)}
-              changes={draft.changes}
-              ticked={draft.ticked}
-              onToggle={draft.toggle}
-              conflicts={draft.proposalConflicts}
-              onSettle={draft.settle}
-              review={draft.review}
-              onSave={draft.saveReviewed}
-              onBack={draft.closeReview}
-            />
-          ) : null}
         </div>
+      ) : null}
+      {reviewing ? (
+        <ReviewPanel
+          evidence={choiceWords(draft.choice)}
+          changes={draft.changes}
+          ticked={draft.ticked}
+          onToggle={draft.toggle}
+          conflicts={draft.proposalConflicts}
+          onSettle={draft.settle}
+          review={draft.review}
+          onSave={draft.saveReviewed}
+          onBack={draft.closeReview}
+        />
       ) : null}
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 /** One suggestion of a combobox. `key` is unique in the list; `detail` is a small second line or a kind word. */
 export interface ComboOption {
@@ -83,6 +83,8 @@ export function Combobox({ id, name, value, onValueChange, options, onSelect, li
   const frame = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const list = useRef<HTMLUListElement>(null);
+  const [above, setAbove] = useState(false);
 
   // A press anywhere outside the box closes the list (HSA-405).
   useEffect(() => {
@@ -98,6 +100,16 @@ export function Combobox({ id, name, value, onValueChange, options, onSelect, li
   const rows = shown ? options : [];
   const current = active >= 0 && active < rows.length ? active : -1;
 
+  // In a dialog (it scrolls and clips), a list that does not fit below the box opens above it when there is more room there.
+  useLayoutEffect(() => {
+    const box = frame.current;
+    const clip = box?.closest("dialog")?.getBoundingClientRect();
+    if (!shown || !box || !clip || !list.current) return;
+    const field = box.getBoundingClientRect();
+    const below = clip.bottom - field.bottom;
+    setAbove(below < list.current.offsetHeight + 8 && field.top - clip.top > below);
+  }, [shown, options]);
+
   function choose(option: ComboOption) {
     setOpen(false);
     setActive(-1);
@@ -106,6 +118,8 @@ export function Combobox({ id, name, value, onValueChange, options, onSelect, li
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Escape") {
+      // An open list takes the key. Without this, the same key also cancels a dialog the box is in.
+      if (shown) event.preventDefault();
       setOpen(false);
       setActive(-1);
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -176,7 +190,7 @@ export function Combobox({ id, name, value, onValueChange, options, onSelect, li
           </p>
         ) : null}
         {shown && options.length > 0 ? (
-          <ul id={listId} role="listbox" aria-label={listLabel} className="absolute left-0 right-0 top-full z-10 mt-1 flex max-h-80 flex-col overflow-y-auto rounded-card border border-line bg-paper p-1 shadow-raised">
+          <ul ref={list} id={listId} role="listbox" aria-label={listLabel} className={`absolute left-0 right-0 z-10 flex ${above ? "bottom-full mb-1" : "top-full mt-1"} max-h-80 flex-col overflow-y-auto rounded-card border border-line bg-paper p-1 shadow-raised`}>
             {options.map((option, index) => (
               <li
                 key={option.key}

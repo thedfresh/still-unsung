@@ -143,35 +143,52 @@ function StandaloneDraft({ draft }: { draft: LyricsDraft }) {
   );
 }
 
-/** The review under the top bar: the evidence, the problems, the draft's changes and the server's preview. */
+/** The problems of the draft: the page's own, above the review. */
+function DraftProblems({ problems }: { problems: string[] }) {
+  if (problems.length === 0) return null;
+  return (
+    <Message tone="error">
+      {problems.map((problem) => (
+        <p key={problem}>{problem}</p>
+      ))}
+    </Message>
+  );
+}
+
+/**
+ * The review: a modal with the evidence, the problems, the draft's changes and the server's
+ * preview. The evidence is in the modal, so a new choice asks for the preview again. When there is
+ * no preview (it failed), the evidence, the errors and the way to try again show under the top bar.
+ */
 function ReviewDrawer({ draft, recent, onBack }: { draft: LyricsDraft; recent: RecentEvidence[]; onBack: () => void }) {
   const { review } = draft;
+  // Stays open while the evidence is incomplete: the problem shows here, Save waits, and the preview is made again once it is complete.
+  if (review.readout || review.pending || draft.evidenceHeld) {
+    return (
+      <ServerReviewPanel review={review} saveLabel={`Save ${changesWords(draft.reviewChanges.length)}`} onSave={draft.save} onBack={onBack}>
+        {/* A preview made again for each choice; not while Save applies the one shown. */}
+        <fieldset disabled={review.saving} className="m-0 min-w-0 border-0 p-0">
+          <EvidencePicker value={draft.evidence} onChange={draft.setEvidence} recent={recent} />
+        </fieldset>
+        <DraftProblems problems={draft.problems} />
+        <h3 className="font-semibold">{draft.joined ? "Your changes: the show's and this work's" : "Your changes"}</h3>
+        <ChangeList changes={draft.reviewChanges} />
+      </ServerReviewPanel>
+    );
+  }
   return (
     <div className="flex flex-col gap-3">
       <EvidencePicker value={draft.evidence} onChange={draft.setEvidence} recent={recent} />
-      {draft.problems.length > 0 ? (
-        <Message tone="error">
-          {draft.problems.map((problem) => (
-            <p key={problem}>{problem}</p>
-          ))}
-        </Message>
-      ) : null}
+      <DraftProblems problems={draft.problems} />
       <SaveProblems messages={review.messages} conflicts={review.conflicts} />
-      {review.readout || review.pending ? (
-        <ServerReviewPanel review={review} saveLabel={`Save ${changesWords(draft.reviewChanges.length)}`} onSave={draft.save} onBack={onBack}>
-          <h3 className="font-semibold">{draft.joined ? "Your changes: the show's and this work's" : "Your changes"}</h3>
-          <ChangeList changes={draft.reviewChanges} />
-        </ServerReviewPanel>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={BUTTON_CLASS.secondary} onClick={draft.openReview}>
-            Make the preview again
-          </button>
-          <button type="button" className={BUTTON_CLASS.secondary} onClick={onBack}>
-            Back to editing
-          </button>
-        </div>
-      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={BUTTON_CLASS.secondary} onClick={draft.openReview}>
+          Make the preview again
+        </button>
+        <button type="button" className={BUTTON_CLASS.secondary} onClick={onBack}>
+          Back to editing
+        </button>
+      </div>
     </div>
   );
 }
@@ -209,7 +226,7 @@ function LyricsPage({ data, recent, declare, draft }: { data: LyricsEditData; re
   // HSA-376: tick the opened version's variants, then make a version from them; it saves on its own.
   const promotion = usePromotion({ data, draft, versionKey: opened?.key ?? null, versionId: opened?.id ?? null, recent, locked });
   const back = () => {
-    draft.review.close();
+    draft.closeReview();
     setReviewing(false);
   };
 
