@@ -47,6 +47,16 @@ afterAll(async () => {
 });
 
 describe("backlinks are written at save (item 52)", () => {
+  it("records a link to a source, by source:, album: or book: (HSA-410)", async () => {
+    const entity = await db.entity.create({ data: { kind: "SOURCE" } });
+    await db.source.create({ data: { id: entity.id, key: "invented-album", title: "Invented Album" } });
+    await save([
+      { op: "create", type: "Note", ref: "n", fields: { body: "On [[album:Invented Album]], [[source:invented album]] and [[book:Invented Album]]." } },
+      { op: "create", type: "NoteAttachment", fields: { noteId: { ref: "n" }, entityId: showId } },
+    ]);
+    const note = await db.note.findFirstOrThrow();
+    expect((await rowsOf({ fromNoteId: note.id })).map((r) => r.toEntityId)).toEqual([entity.id]);
+  });
 
   it("rewrites the rows when an edit adds one link and removes another", async () => {
     await save([

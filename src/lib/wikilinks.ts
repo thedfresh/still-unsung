@@ -4,7 +4,7 @@
  * This file only reads text. It never looks at the database.
  */
 
-export type WikilinkKind = "show" | "work" | "band" | "person" | "place" | "guide";
+export type WikilinkKind = "show" | "work" | "band" | "person" | "place" | "source" | "guide";
 
 /** One wikilink: what it points at, as written. The target is trimmed and has no link text. */
 export interface Wikilink {
@@ -23,7 +23,13 @@ const PREFIX_KIND: Record<string, WikilinkKind> = {
   song: "work",
   band: "band",
   musician: "person",
+  person: "person",
   venue: "place",
+  place: "place",
+  // An album or a book is a source kind: the three names are the same link.
+  source: "source",
+  album: "source",
+  book: "source",
   guide: "guide",
 };
 
@@ -50,8 +56,8 @@ function targetOf(inner: string): string {
 
 /**
  * The wikilinks of a text that name one record we can find. A date links a show. A
- * `segment:` or old `performance:` link links the show of its date. Partial dates, `album:`,
- * `recording:`, `source:` and unknown types give no row: the page resolves them when it renders.
+ * `segment:` or old `performance:` link links the show of its date. Partial dates, `recording:`
+ * and unknown types give no row: the page resolves them when it renders.
  */
 export function findWikilinks(text: string): Wikilink[] {
   const found: Wikilink[] = [];

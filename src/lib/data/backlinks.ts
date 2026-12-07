@@ -4,7 +4,7 @@ import { parseShowDate, readLinks, type Wikilink } from "../wikilinks.ts";
 import { orderedShowIds } from "./order/show-order.ts";
 
 /** A Prisma client or a transaction: both give the same reads and writes. */
-export type BacklinkDb = Pick<Prisma.TransactionClient, "show" | "work" | "band" | "person" | "placeName" | "guidePage" | "backlink">;
+export type BacklinkDb = Pick<Prisma.TransactionClient, "show" | "work" | "band" | "person" | "placeName" | "source" | "guidePage" | "backlink">;
 
 /** Where a text lives: a note, a guide page or the page text of a record. */
 export type BacklinkSource = { fromNoteId: number } | { fromGuidePageId: number } | { fromEntityId: number };
@@ -34,6 +34,8 @@ async function resolveWikilink(db: BacklinkDb, link: Wikilink): Promise<number |
       return (await db.person.findFirst({ where: { name: same }, orderBy: { id: "asc" }, select: { id: true } }))?.id ?? null;
     case "place":
       return (await db.placeName.findFirst({ where: { name: same }, orderBy: { position: "desc" }, select: { placeId: true } }))?.placeId ?? null;
+    case "source":
+      return (await db.source.findFirst({ where: { title: same }, orderBy: { id: "asc" }, select: { id: true } }))?.id ?? null;
     case "guide":
       return (await db.guidePage.findFirst({ where: { slug: link.target.toLowerCase() }, select: { id: true } }))?.id ?? null;
   }

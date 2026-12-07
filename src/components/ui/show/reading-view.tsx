@@ -1,3 +1,4 @@
+import { PublicText } from "@/components/ui/public-text";
 import type { ReadingPiece } from "@/lib/shows/reading-piece";
 import { SourceMarks } from "./source-marks";
 
@@ -49,10 +50,10 @@ export function ReadingView({ id, piece }: { id: number; piece: ReadingPiece }) 
                   <SourceMarks notes={block.sourceNotes} />
                 </span>
                 {block.text ? (
-                  <p className={`whitespace-pre-line text-ink ${block.delivery === "Spoken" ? "italic" : ""}`}>
-                    {block.text}
+                  <div className={`whitespace-pre-line text-ink ${block.delivery === "Spoken" ? "italic" : ""}`}>
+                    <PublicText source={block.text} />
                     <NoteMarks pieceId={id} notes={block.notes} />
-                  </p>
+                  </div>
                 ) : (
                   <p className="italic text-body">
                     No summary yet.

@@ -63,12 +63,21 @@ async function answerFor(db: PrismaClient, link: Wikilink): Promise<Resolution |
       const band = await db.band.findFirst({ where: allOf(visibleWhere("band"), { name: same }), orderBy: { id: "asc" }, select: { name: true, slug: true } });
       return band && { label: band.name, path: pathFor("Band", band.slug) };
     }
+    case "person":
     case "musician": {
       const person = await db.person.findFirst({ where: allOf(visibleWhere("person"), { name: same }), orderBy: { id: "asc" }, select: { name: true, slug: true } });
       return person && { label: person.name, path: pathFor("Person", person.slug) };
     }
+    case "place":
     case "venue":
       return placeOf(db, link.target);
+    // An album and a book are source kinds. A source has no public address yet (`pathFor` gives null), so its title shows as plain words.
+    case "source":
+    case "album":
+    case "book": {
+      const source = await db.source.findFirst({ where: allOf(visibleWhere("source"), { title: same }), orderBy: { id: "asc" }, select: { title: true, slug: true } });
+      return source && { label: source.title, path: pathFor("Source", source.slug) };
+    }
     case "guide": {
       const page = await db.guidePage.findFirst({ where: allOf(visibleWhere("guidePage"), { slug: link.target.toLowerCase() }), select: { title: true, slug: true } });
       return page && { label: page.title, path: pathFor("GuidePage", page.slug) };
