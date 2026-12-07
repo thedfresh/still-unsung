@@ -153,6 +153,12 @@
   --band-sing: #475569;
 }
 
+/* A grid row's band mark (bandStripeClass in src/lib/band-theme.ts): a 4 px left stroke in the
+   band's bar colour. The stroke is a border, so every row keeps the same inset. */
+.band-stripe {
+  border-left: 4px solid var(--band-bar);
+}
+
 @theme inline {
   --color-band-bg: var(--band-bg);
   --color-band-bar: var(--band-bar);

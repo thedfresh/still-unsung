@@ -142,7 +142,7 @@ export function Performances({ plays, slug, query }: { plays: PublicPerformances
           )}
         </p>
       }
-      table={<DataTable caption={title} columns={columns} rows={plays.rows.map((row) => ({ key: `${row.show.id}-${row.segmentId}`, cells: cellsOf(row), muted: row.kind !== "played" }))} />}
+      table={<DataTable caption={title} columns={columns} rows={plays.rows.map((row) => ({ key: `${row.show.id}-${row.segmentId}`, cells: cellsOf(row), muted: row.kind !== "played", band: row.showBand }))} />}
       page={plays.page}
       pages={plays.pages}
       label="Pages of performances"

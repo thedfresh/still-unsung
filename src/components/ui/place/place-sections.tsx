@@ -147,7 +147,7 @@ export function PlaceShows({ place }: { place: PublicPlacePage }) {
       total={place.totalShows}
       empty="The archive records no show here yet."
       intro={`${showsText(place.totalShows)} at ${place.name}${inside}. ${UNCOUNTED_SHOWS}`}
-      table={<DataTable caption={caption} columns={columns} rows={place.shows.rows.map((card) => ({ key: String(card.id), cells: cellsOf(card, place.slug) }))} />}
+      table={<DataTable caption={caption} columns={columns} rows={place.shows.rows.map((card) => ({ key: String(card.id), cells: cellsOf(card, place.slug), band: card.band }))} />}
       page={place.shows.page}
       pages={place.shows.pages}
       label="Pages of shows"

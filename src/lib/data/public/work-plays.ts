@@ -12,7 +12,7 @@ import { JOIN, loadShowLines, publicRead, SHOW_LINE } from "./selects";
 export const loadShowLabels = loadShowLines;
 
 /** A band's name, address and flag, for the song page's band column. */
-const BAND_NAME = { select: { id: true, name: true, slug: true, ...ENTITY_FLAG } } as const;
+const BAND_NAME = { select: { id: true, name: true, slug: true, isHunterBand: true, ...ENTITY_FLAG } } as const;
 
 /** The shows of a song page's table: the show line, and the show's band (P10). One query. */
 export function loadPerformanceShows(db: PrismaClient, ids: number[]) {

@@ -22,6 +22,17 @@ export function bandThemeClass(band: ThemedBand | null | undefined): string {
   return groupThemeClass(bandGroup(band));
 }
 
+/**
+ * The classes that mark a grid row with its band: the band's theme and a 4 px left stroke in the
+ * band's bar colour (`.band-stripe`, globals.css). Pass the show's own band: one show is one
+ * performance, so a show with sets by several bands has one colour. The band's name stays in the
+ * row as words; colour is never the only signal. Public grids (`DataTable`) and the admin lists
+ * use this one helper.
+ */
+export function bandStripeClass(band: ThemedBand | null | undefined): string {
+  return `${bandThemeClass(band)} band-stripe`;
+}
+
 /** The theme class of one band group: `band-` and the group, as the homepage's band tiles use it. */
 export function groupThemeClass(group: BandGroup): string {
   return `band-${group}`;

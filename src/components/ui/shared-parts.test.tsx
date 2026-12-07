@@ -168,3 +168,28 @@ describe("TITLE_LINK", () => {
     expect(classes).not.toContain("underline");
   });
 });
+
+describe("DataTable band stripe", () => {
+  it("marks a row with the colour of the band it is given, and marks no row of a table with no band", () => {
+    const columns = [{ key: "date", label: "Date" }];
+    const { getAllByRole, rerender } = render(
+      <DataTable
+        caption="Invented plays"
+        columns={columns}
+        rows={[
+          { key: "1", cells: { date: "2001-02-03" }, band: { slug: "roadhog", isHunterBand: true } },
+          { key: "2", cells: { date: "2001-02-04" }, band: { slug: "invented-guest", isHunterBand: false } },
+          { key: "3", cells: { date: "2001-02-05" }, band: null },
+        ]}
+      />,
+    );
+    const themed = (row: HTMLElement) => [...row.classList].filter((name) => name.startsWith("band-"));
+    expect(getAllByRole("row").slice(1).map(themed)).toEqual([
+      ["band-roadhog", "band-stripe"],
+      ["band-guest-appearances", "band-stripe"],
+      ["band-ad-hoc", "band-stripe"],
+    ]);
+    rerender(<DataTable caption="Invented plays" columns={columns} rows={[{ key: "1", cells: { date: "2001-02-03" } }]} />);
+    expect(getAllByRole("row")[1].className).not.toContain("band-stripe");
+  });
+});
