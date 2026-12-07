@@ -1,0 +1,65 @@
+# Staging refresh: after a green CI run of a push to `main`, refresh staging.
+#
+# A merge into `main` goes to staging only. Prod changes only through a release the user starts
+# (release.yml). This workflow runs /srv/staging/refresh.sh on the droplet: it pulls main, restores
+# the newest dump, imports, rebuilds and restarts staging, then checks that the app answers.
+# It sends the commit CI tested (workflow_run.head_sha), not the head of main at refresh time.
+# refresh.sh on the server must check out that commit: it reads it from the second word of
+# SSH_ORIGINAL_COMMAND ("refresh <commit>").
+#
+# A docs-only change has no build (CI skips "Build and test"), but a refresh does no harm.
+# By hand (Actions → Deploy → Run workflow): refresh staging now.
+#
+# Settings live in the GitHub environment `staging`, which only `main` may use:
+#   secrets   STAGING_SSH_KEY (a key of its own; in authorized_keys it may only run
+#             /srv/staging/refresh.sh), STAGING_KNOWN_HOSTS
+#   variables STAGING_SSH_TARGET (user@host)
+name: Deploy
+# The run name records the commit this refresh puts on staging. release.yml reads it as the
+# default release commit.
+run-name: Refresh staging ${{ github.event.workflow_run.head_sha || github.sha }}
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One refresh at a time, in order. A waiting refresh is never cancelled half way.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    name: Refresh staging
+    # Only a green CI run of a push to this repository's main, or a run started by hand.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging
+    env:
+      SSH_TARGET: ${{ vars.STAGING_SSH_TARGET }}
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Set up the staging key
+        env:
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          STAGING_KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$STAGING_SSH_KEY" > ~/.ssh/staging_key
+          chmod 600 ~/.ssh/staging_key
+          printf '%s\n' "$STAGING_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Refresh staging
+        run: ssh -i ~/.ssh/staging_key -o IdentitiesOnly=yes "$SSH_TARGET" "refresh $COMMIT"

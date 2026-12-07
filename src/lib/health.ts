@@ -1,9 +1,34 @@
 export type CheckStatus = "ok" | "error";
 
+/** The release the server runs: its tag (release-YYYY-MM-DD[.n]) and the commit it was built from. */
+export interface LiveRelease {
+  tag: string;
+  commit: string;
+}
+
 export interface HealthReport {
   status: CheckStatus;
   version: string;
   checks: { database: CheckStatus };
+  /** Only present on a server that deploys by release tag. */
+  release?: LiveRelease;
+}
+
+/**
+ * Read the ".release" file a deploy writes into the release folder (scripts/deploy/release.sh).
+ * Returns null for a missing or malformed file, so a local run reports no release.
+ */
+export function parseLiveRelease(text: string | null): LiveRelease | null {
+  if (text === null) return null;
+  try {
+    const data: unknown = JSON.parse(text);
+    if (typeof data !== "object" || data === null) return null;
+    const { tag, commit } = data as Record<string, unknown>;
+    if (typeof tag !== "string" || typeof commit !== "string") return null;
+    return { tag, commit };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -13,11 +38,14 @@ export interface HealthReport {
 export function buildHealthReport(
   databaseOk: boolean,
   version: string,
+  release: LiveRelease | null = null,
 ): {
   report: HealthReport;
   httpStatus: 200 | 503;
 } {
   const database: CheckStatus = databaseOk ? "ok" : "error";
   const status: CheckStatus = database === "ok" ? "ok" : "error";
-  return { report: { status, version, checks: { database } }, httpStatus: status === "ok" ? 200 : 503 };
+  const report: HealthReport = { status, version, checks: { database } };
+  if (release) report.release = release;
+  return { report, httpStatus: status === "ok" ? 200 : 503 };
 }
