@@ -45,8 +45,6 @@ async function seedSongShow() {
 }
 
 test.describe("who played and sang on one song (HSA-234)", () => {
-  // 1324 px: the editor keeps the 1280 px it had before the list became a 44 px strip beside it (HSA-439).
-  test.use({ viewport: { width: 1324, height: 720 } });
   test.beforeEach(async ({ context, baseURL }) => {
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);

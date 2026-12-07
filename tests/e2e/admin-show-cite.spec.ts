@@ -50,8 +50,6 @@ async function saveCitations(page: Page, changes: number, source: number, total:
 }
 
 test.describe("citing one fact in the show editor (HSA-230)", () => {
-  // 1324 px: the editor keeps the 1280 px it had before the list became a 44 px strip beside it (HSA-439).
-  test.use({ viewport: { width: 1324, height: 720 } });
   test.beforeEach(async ({ context, baseURL }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "These tests run at desktop width; the tablet layout has its own tests.");
     const admin = await seedSignedInUser("ADMIN");
@@ -181,6 +179,8 @@ test.describe("citing one fact in the show editor (HSA-230)", () => {
     await page.getByRole("menuitem", { name: "Changes to this set" }).click();
     await expect(page.getByRole("tab", { name: "History" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByText("Only changes to set 1.")).toBeVisible();
+    // A 1280 px window leaves the editor's pane under 1160 px, so the rail is a drawer over the setlist (HSA-439): close it.
+    await page.getByRole("button", { name: /^Close the old site/ }).click();
 
     // The row ⋯: cite the whole row from a source found by its title.
     await page.getByRole("button", { name: `More for ${seeded.row}` }).click();

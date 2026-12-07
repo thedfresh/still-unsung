@@ -34,7 +34,7 @@ const COLUMN = "flex min-w-0 flex-col gap-6 split:relative split:min-h-0 split:o
  * third column, and under 900 px it comes last in the stack.
  */
 const railClass = (open: boolean) =>
-  `${COLUMN} bg-paper ${open ? "split:max-xl:absolute split:max-xl:inset-y-0 split:max-xl:right-0 split:max-xl:z-20 split:max-xl:w-[22.5rem] split:max-xl:border-l-2 split:max-xl:border-ink split:max-xl:px-3 split:max-xl:shadow-raised" : "split:max-xl:hidden"}`;
+  `${COLUMN} bg-paper ${open ? "split:@max-editor:absolute split:@max-editor:inset-y-0 split:@max-editor:right-0 split:@max-editor:z-20 split:@max-editor:w-[22.5rem] split:@max-editor:border-l-2 split:@max-editor:border-ink split:@max-editor:px-3 split:@max-editor:shadow-raised" : "split:@max-editor:hidden"}`;
 
 /** The rail's open tab, and its History tab (HSA-357): a "Changes to this …" link opens it on one record. */
 function useRailTabs(toggleRail: (open: boolean) => void) {
@@ -149,7 +149,7 @@ export function ShowEditor({ show, recent, kept, stored, proposals = [] }: { sho
   const panelFacts = useMemo(() => Object.fromEntries(Object.entries(show.panels).map(([key, panel]) => [key, panel.facts])), [show.panels]);
   return (
     <EditorProvider value={{ doc: draft.doc, showSlug: show.slug, recordings: show.recordings, recordingTypes: show.recordingTypes, linkSystems: show.linkSystems, workPassageRows: show.workPassageRows ?? [], update: draft.update, marks: draft.marks, proposed: proposal.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, openHistory, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, madeNew, fail: draft.fail, focus }}>
-      <div className="show-editor flex flex-col gap-3 split:min-h-0 split:flex-1 split:gap-0">
+      <div className="show-editor @container flex flex-col gap-3 split:min-h-0 split:flex-1 split:gap-0">
         <TopBar show={show} showMenu={showMenu} draft={draft} recent={recent} rail={{ open: railOpen, onToggle: () => toggleRail(!railOpen) }} railButton={railButton} proposal={proposal.notice} />
         <div className={COLUMNS_CLASS}>
           {/* The 280 or 300 px column has a 96 px label column and a 100 px "how sure", so a value and its how sure share a line. */}
