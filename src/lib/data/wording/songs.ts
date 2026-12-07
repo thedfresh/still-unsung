@@ -62,15 +62,17 @@ export function songLead(work: Pick<PublicWorkPage, "title" | "kind" | "credits"
 }
 
 /**
- * The summary paragraph at the top of the song page: what the work is, by whom, and how many
- * performances the archive records (SEO rules: "the summary says how many performances").
+ * The summary paragraph at the top of the song page: how many shows the archive records for the
+ * song (SEO rules: "the summary says how many performances"). It has no "is a song by" sentence,
+ * as the show page has none: the credits line says who wrote the song. `songLead` still words
+ * the page's metadata description.
  */
-export function songSummary(work: Pick<PublicWorkPage, "title" | "kind" | "credits" | "traditional">, plays: Pick<PublicPerformances, "total" | "first" | "last">): string {
-  const what = songLead(work);
-  if (plays.total === 0 || !plays.first || !plays.last) return `${what} The archive records no performance of it yet.`;
+export function songSummary(work: Pick<PublicWorkPage, "title">, plays: Pick<PublicPerformances, "total" | "first" | "last">): string {
+  const title = `“${work.title}”`;
+  if (plays.total === 0 || !plays.first || !plays.last) return `The archive records no performance of ${title} yet.`;
   const first = publicDate(plays.first.date).text;
-  if (plays.total === 1) return `${what} The archive records it at one show, on ${first}.`;
-  return `${what} The archive records it at ${plays.total} shows, from ${first} to ${publicDate(plays.last.date).text}.`;
+  if (plays.total === 1) return `The archive records ${title} at one show, on ${first}.`;
+  return `The archive records ${title} at ${plays.total} shows, from ${first} to ${publicDate(plays.last.date).text}.`;
 }
 
 /** The gap before a performance as a table cell: the number alone, because the column heading says "Gap". */
@@ -112,6 +114,13 @@ export const PERFORMANCE_COLUMNS = {
   gap: "Gap",
   notes: "Notes",
 } as const;
+
+/** The heading of the song page's list of every instance, and the table's caption. */
+export const PERFORMANCES_TITLE = "Every time played";
+
+/** The line under that heading: what a row that does not count is, and what the gap counts. */
+export const PERFORMANCES_INTRO =
+  "Every instance of the song, one line each. A muted line does not count as a play: it says what it was and has no gap. Gap: the number of counted shows in the archive since the song was last played.";
 
 /** The link under a song's title to a page with its words (item 121): "Lyrics and notes on Whitegum". */
 export function lyricsLinkText(site: string): string {
@@ -203,11 +212,5 @@ export function usualWorkKindId(kinds: ReadonlyArray<{ id: number; name: string 
   return (kinds.find((kind) => isUsualWorkKind(kind.name)) ?? kinds[0])?.id ?? null;
 }
 
-/**
- * The "Kind" fact of a work page (HSA-391): left out for a plain song, where "Kind: song" says
- * nothing; kept for a poem, a suite, an instrumental and any other kind, and for a working title.
- */
-export function songKindFacts(kind: string, workingTitle: boolean): [string, string][] {
-  if (isUsualWorkKind(kind) && !workingTitle) return [];
-  return [["Kind", kind + (workingTitle ? " (a working title)" : "")]];
-}
+/** What the song page says under the title of a work that has only a working title. The page has no Kind fact. */
+export const WORKING_TITLE_NOTE = "Working title";

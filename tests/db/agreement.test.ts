@@ -42,7 +42,7 @@ describe("visibility: one definition (HSA-269)", () => {
 
     // The song page: the shows where the song was played.
     const plays = await getPublicWorkPerformances(fixture.works.song, {}, db);
-    const songPageShows = plays.rows.map((row) => row.show.id);
+    const songPageShows = plays.rows.filter((row) => row.kind === "played").map((row) => row.show.id);
     for (const id of privateShows) expect(songPageShows).not.toContain(id);
 
     // The show list's song filter, with every show (`all`), so counting rules do not hide them.

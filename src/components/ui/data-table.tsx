@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 
 /** A column of a `DataTable`: its key in each row, its heading, and how its cells line up. */
@@ -8,6 +9,8 @@ export interface DataColumn {
   align?: "start" | "end";
   /** Extra classes for the column's cells, such as a width or `whitespace-nowrap`. */
   className?: string;
+  /** The heading as a link that sorts by the column; `sorted` is the column's state now. */
+  sort?: { href: string; sorted: "ascending" | "descending" | null };
 }
 
 /** A row of a `DataTable`: a stable key and one cell for each column key. */
@@ -41,9 +44,17 @@ export function DataTable({ caption, columns, rows }: { caption: ReactNode; colu
                 key={column.key}
                 role="columnheader"
                 scope="col"
+                aria-sort={column.sort ? (column.sort.sorted ?? "none") : undefined}
                 className={`border-b border-line px-3 py-2 text-label font-semibold uppercase tracking-wider text-muted ${column.align === "end" ? "text-right" : "text-left"}`}
               >
-                {column.label}
+                {column.sort ? (
+                  <Link href={column.sort.href} className="inline-flex min-h-6 items-center gap-1 uppercase underline-offset-3 hover:underline">
+                    {column.label}
+                    <span aria-hidden="true">{column.sort.sorted === "ascending" ? "▲" : column.sort.sorted === "descending" ? "▼" : ""}</span>
+                  </Link>
+                ) : (
+                  column.label
+                )}
               </th>
             ))}
           </tr>

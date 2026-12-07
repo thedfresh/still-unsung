@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { PublicPerformance, PublicPerformances } from "@/lib/data/public/work-types";
 import { publicHref } from "@/lib/record-links";
-import { PERFORMANCE_COLUMNS, SONG_FACT_LABELS, gapCellText, performanceNotes, playSummaryLines, showsText } from "@/lib/data/wording";
+import { PERFORMANCES_INTRO, PERFORMANCES_TITLE, PERFORMANCE_COLUMNS, SONG_FACT_LABELS, gapCellText, performanceNotes, playSummaryLines, showsText } from "@/lib/data/wording";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { ListSection } from "@/components/ui/list/list-section";
 import { RecordName } from "@/components/ui/list/record-name";
@@ -9,13 +9,13 @@ import { ShowDateLink, showDateText } from "@/components/ui/list/show-date";
 import { VenueLine } from "@/components/ui/list/venue-line";
 import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
 import { SMALL_LINK, TITLE_LINK } from "@/components/ui/styles";
-import type { SongPageQuery } from "@/lib/validation/song-list";
+import { nextOrder, type PerformanceOrder, type PerformanceSort } from "@/lib/works/performance-order";
 
-/** The address of a view of a song page: the checkbox, the sort and the page, in the address. */
-function viewHref(slug: string, query: Pick<SongPageQuery, "all" | "sort">, page = 1): string {
+/** The address of a view of a song page: the sort, its direction and the page, in the address. */
+function viewHref(slug: string, order: PerformanceOrder, page = 1): string {
   const params = new URLSearchParams();
-  if (query.all) params.set("all", "1");
-  if (query.sort !== "date") params.set("sort", query.sort);
+  if (order.sort !== "date") params.set("sort", order.sort);
+  if (order.dir !== "asc") params.set("dir", order.dir);
   if (page > 1) params.set("page", String(page));
   const text = params.toString();
   return `${publicHref("Work", slug) ?? ""}${text ? `?${text}` : ""}#performances-section`;
@@ -77,16 +77,23 @@ function Side({ side }: { side: PublicPerformance["before"] }) {
   );
 }
 
-const COLUMNS: DataColumn[] = [
-  { key: "date", label: PERFORMANCE_COLUMNS.date, className: "whitespace-nowrap" },
-  { key: "band", label: PERFORMANCE_COLUMNS.band },
-  { key: "venue", label: PERFORMANCE_COLUMNS.venue },
-  { key: "set", label: PERFORMANCE_COLUMNS.set },
-  { key: "before", label: PERFORMANCE_COLUMNS.before },
-  { key: "after", label: PERFORMANCE_COLUMNS.after },
-  { key: "gap", label: PERFORMANCE_COLUMNS.gap, align: "end" },
-  { key: "notes", label: PERFORMANCE_COLUMNS.notes },
-];
+/** The columns, with the Date, Band and Gap headings as links that sort; a second click reverses. */
+function columnsFor(slug: string, order: PerformanceOrder): DataColumn[] {
+  const sortBy = (column: PerformanceSort): DataColumn["sort"] => ({
+    href: viewHref(slug, nextOrder(order, column)),
+    sorted: order.sort !== column ? null : order.dir === "asc" ? "ascending" : "descending",
+  });
+  return [
+    { key: "date", label: PERFORMANCE_COLUMNS.date, className: "whitespace-nowrap", sort: sortBy("date") },
+    { key: "band", label: PERFORMANCE_COLUMNS.band, sort: sortBy("band") },
+    { key: "venue", label: PERFORMANCE_COLUMNS.venue },
+    { key: "set", label: PERFORMANCE_COLUMNS.set },
+    { key: "before", label: PERFORMANCE_COLUMNS.before },
+    { key: "after", label: PERFORMANCE_COLUMNS.after },
+    { key: "gap", label: PERFORMANCE_COLUMNS.gap, align: "end", sort: sortBy("gap") },
+    { key: "notes", label: PERFORMANCE_COLUMNS.notes },
+  ];
+}
 
 /** One performance as the cells of a table row. */
 function cellsOf(row: PublicPerformance) {
@@ -103,15 +110,15 @@ function cellsOf(row: PublicPerformance) {
 }
 
 /**
- * Every time the song was played (P8, P10), one row per show, by the counting rules, in a
- * full-width table. Under 640 px each row is a block (`DataTable`). The checkbox is a link to the
- * view with the heard rows (fragments, quotes, teases, soundchecks): each marked, with no gap. The
- * sort is a link too, so both work with no JavaScript.
+ * Every time the song was played (P8, P10): every instance in one full-width table, the counted
+ * plays and the rows that do not count (fragments, quotes, teases, soundchecks, aborted starts).
+ * A row that does not count is muted, says its kind in Notes and has no gap. Under 640 px each row
+ * is a block (`DataTable`) and the headings are hidden, so a line of sort links stands in for them.
+ * The sort is a link, so it works with no JavaScript.
  */
-export function Performances({ plays, slug, query }: { plays: PublicPerformances; slug: string; query: Pick<SongPageQuery, "all" | "sort"> }) {
-  const toggled = { ...query, all: !query.all };
-  const resorted = { ...query, sort: query.sort === "gap" ? ("date" as const) : ("gap" as const) };
-  const title = query.all ? "Every time played or heard" : "Every time played";
+export function Performances({ plays, slug, query }: { plays: PublicPerformances; slug: string; query: PerformanceOrder }) {
+  const title = PERFORMANCES_TITLE;
+  const columns = columnsFor(slug, query);
   return (
     <ListSection
       id="performances-section"
@@ -119,18 +126,23 @@ export function Performances({ plays, slug, query }: { plays: PublicPerformances
       record={{ kind: "Work", slug }}
       total={plays.rowCount}
       empty="The archive records no performance of this song yet."
-      intro={`One line per show. ${query.all ? "A heard row is marked and has no gap. " : "Fragments, teases and aborted starts are not counted. "}Gap: the number of shows in the archive since the song was last played.`}
+      intro={PERFORMANCES_INTRO}
       controls={
-        <p className="flex flex-wrap gap-x-6 gap-y-1 text-small">
-          <Link href={viewHref(slug, toggled)} className={SMALL_LINK}>
-            {query.all ? "☑" : "☐"} Include fragments, quotes, teases and soundchecks
-          </Link>
-          <Link href={viewHref(slug, resorted)} className={SMALL_LINK}>
-            {query.sort === "gap" ? "Sort by date" : "Sort by gap"}
-          </Link>
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small sm:hidden">
+          <span>Sort by:</span>
+          {columns.flatMap((column) =>
+            column.sort ? (
+              <Link key={column.key} href={column.sort.href} className={SMALL_LINK}>
+                {column.label}
+                {column.sort.sorted === "ascending" ? " ▲" : column.sort.sorted === "descending" ? " ▼" : ""}
+              </Link>
+            ) : (
+              []
+            ),
+          )}
         </p>
       }
-      table={<DataTable caption={title} columns={COLUMNS} rows={plays.rows.map((row) => ({ key: `${row.show.id}-${row.segmentId}`, cells: cellsOf(row) }))} />}
+      table={<DataTable caption={title} columns={columns} rows={plays.rows.map((row) => ({ key: `${row.show.id}-${row.segmentId}`, cells: cellsOf(row), muted: row.kind !== "played" }))} />}
       page={plays.page}
       pages={plays.pages}
       label="Pages of performances"
