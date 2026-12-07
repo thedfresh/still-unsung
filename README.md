@@ -138,29 +138,48 @@ the setup step fails with a clear message if the image's Node and `.nvmrc` disag
 `.github/workflows/claude-agent.yml` lets Claude work Jira tickets and answer `@claude` on pull
 requests. Setup and how it works: `docs/agent-workflow.md` in the private planning repository.
 
-## Deploy
+## Deploy and release
 
-`.github/workflows/deploy.yml` deploys `main` after CI passes. No server builds the app.
+A merge into `main` goes to **staging only**. Prod changes only through a **release** that the
+user starts by hand. Server setup and the runbook are in the private planning repository.
 
-1. CI packs the build it tested (`scripts/deploy/pack.sh`) and uploads it.
-2. The deploy job sends that build to the server. An installed copy of
-   `scripts/deploy/release.sh` unpacks it into its own folder, installs packages and applies
-   pending migrations.
-3. The new release starts on a second port. nginx switches to it only after the health check
-   passes; then the old release stops. A release that fails the check never gets traffic.
-4. Read-only smoke tests (`npm run test:smoke`, `tests/smoke/`) run against the live site. A
-   failure switches back to the release before.
+**Staging.** After a green CI run of a push to `main`, `.github/workflows/deploy.yml` runs
+`/srv/staging/refresh.sh` on the droplet. It uses the GitHub environment `staging` and its own key.
 
-The job's SSH key can only run `scripts/deploy/ci-gate.sh`: deploy a commit, roll back, read the
-status. To roll back by hand, run the Deploy workflow with the action `rollback`. A rollback does
-not undo a migration, so migrations stay additive (`docs/CONVENTIONS.md`). Server setup and the
-runbook are in the private planning repository.
+**Release to prod.** `.github/workflows/release.yml` (Actions → Release → Run workflow). No
+server builds the app.
+
+1. The name is `release-YYYY-MM-DD`, or `release-YYYY-MM-DD.n` for a second release that day.
+   The commit is the one staging runs, unless you give another. Both are inputs.
+2. The workflow uses the build CI tested for that commit (`scripts/deploy/pack.sh`). When GitHub
+   no longer keeps it, the workflow builds the commit again.
+3. The release job runs in the `production` environment, so it waits for the required reviewer.
+4. It takes a prod backup. The job stops with a clear message when the server has no backup
+   script (`backup-prod.sh`, HSA-17). It lists the pending database migrations in the job summary.
+5. It sends the build. An installed copy of `scripts/deploy/release.sh` unpacks it into a folder
+   named by the tag, installs packages and applies pending migrations.
+6. The new release starts on a second port. nginx switches to it only after the health check
+   passes; then the old release stops.
+7. Read-only smoke tests (`npm run test:smoke`, `tests/smoke/`) run against the live site. A
+   failure switches back to the release before, and no tag is made.
+8. After the smoke tests pass, the workflow creates the tag and a GitHub release. Its note lists
+   the pull requests merged since the last `release-*` tag, with their HSA keys
+   (`scripts/deploy/release-tools.mjs`).
+
+**Roll back.** Run the Release workflow with the action `rollback` and the tag to return to. With
+no tag, it returns to the release before the live one. The server keeps the last few releases; for
+an older tag, release it again. A rollback does not undo a migration, so migrations stay additive
+(`docs/CONVENTIONS.md`). A migration that damaged data needs the backup taken before the release.
+
+The deploy key can only run `scripts/deploy/ci-gate.sh`: deploy a tag and commit, roll back, read
+the status, list applied migrations, take a backup.
 
 ## Health check
 
 `GET /api/health` reports `{"status":"ok","version":"0.1.0","checks":{"database":"ok"}}` with HTTP 200, or HTTP 503
-when the database is unreachable. `version` is the `version` in `package.json`, so a deploy can confirm
-which release is live. Deploys use it to decide when to switch traffic.
+when the database is unreachable. `version` is the `version` in `package.json`. On the server, a
+`release` field also gives the live release: `{"tag":"release-2026-12-10","commit":"<40 characters>"}`.
+Deploys use the check to decide when to switch traffic.
 
 ## Rules
 

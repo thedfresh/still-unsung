@@ -2,9 +2,12 @@
 # Zero-downtime releases of the app on one server. An installed copy of this script runs on the
 # server; it never runs from a release.
 #
-#   release.sh <root> deploy <id> < release.tgz    unpack, migrate, start, check, switch
-#   release.sh <root> rollback                     switch back to the release before the live one
-#   release.sh <root> status                       print the live and the previous release
+#   release.sh <root> deploy <id> [commit] < release.tgz   unpack, migrate, start, check, switch
+#   release.sh <root> rollback [id]    switch back to release <id>, or to the one before the live one
+#   release.sh <root> status           print the live and the previous release
+#
+# <id> is the release tag (release-YYYY-MM-DD[.n]). The release folder holds a file ".release"
+# with the tag and the commit; the health check reads it.
 #
 # <root> is the site's folder. It holds:
 #   deploy.conf    settings (see below)
@@ -39,7 +42,7 @@ read_state() { # read_state live|previous  ->  sets ID and PORT (empty when ther
   if [ -s "$STATE/$1" ]; then read -r ID PORT < "$STATE/$1"; fi
 }
 other_port() { if [ "$1" = "$PORT_A" ]; then echo "$PORT_B"; else echo "$PORT_A"; fi; }
-valid_id() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; }
+valid_id() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$ ]]; }
 
 # Every pm2 call closes the lock (9>&-): a PM2 daemon started here must not inherit it.
 stop_port() { pm2 delete "$NAME-$1" >/dev/null 2>&1 9>&- || true; }
@@ -110,8 +113,10 @@ flock -w 1200 9 || { echo "error: another job holds $LOCK_FILE"; exit 1; }
 
 case "$ACTION" in
   deploy)
-    NEW="${3:?usage: release.sh <root> deploy <id> < release.tgz}"
+    NEW="${3:?usage: release.sh <root> deploy <id> [commit] < release.tgz}"
+    COMMIT="${4:-$NEW}"
     valid_id "$NEW" || { echo "error: bad release id"; exit 1; }
+    [[ "$COMMIT" =~ ^[0-9a-zA-Z._-]+$ ]] || { echo "error: bad commit id"; exit 1; }
     read_state live; OLD="$ID"; OLD_PORT="$PORT"
     if [ "$NEW" = "$OLD" ]; then echo "release $NEW is already live"; cat >/dev/null; exit 0; fi
     DIR="$RELEASES/$NEW"
@@ -119,6 +124,7 @@ case "$ACTION" in
     mkdir "$DIR"
     tar -xzf - -C "$DIR"
     ln -s "$ROOT/env" "$DIR/.env"
+    printf '{"tag":"%s","commit":"%s"}\n' "$NEW" "$COMMIT" > "$DIR/.release"
     cd "$DIR"
     # Packages only: the build came with the release. The server never builds.
     npm ci --no-audit --no-fund --silent
@@ -138,6 +144,12 @@ case "$ACTION" in
   rollback)
     read_state live; OLD="$ID"; OLD_PORT="$PORT"
     read_state previous; BACK="$ID"
+    if [ -n "${3:-}" ]; then
+      BACK="$3"
+      valid_id "$BACK" || { echo "error: bad release id"; exit 1; }
+      if [ "$BACK" = "$OLD" ]; then echo "release $BACK is already live"; exit 0; fi
+      [ -d "$RELEASES/$BACK" ] || { echo "error: release $BACK is not on the server (it keeps only the last few); release it again"; exit 1; }
+    fi
     [ -n "$BACK" ] && [ -d "$RELEASES/$BACK" ] || { echo "error: no previous release to go back to"; exit 1; }
     BACK_PORT="$(other_port "$OLD_PORT")"
     start_release "$BACK" "$BACK_PORT"
@@ -149,5 +161,5 @@ case "$ACTION" in
     switch_to "$BACK" "$BACK_PORT" "$OLD" "$OLD_PORT"
     echo "rolled back: release $BACK is live on port $BACK_PORT (before: $OLD)" ;;
   *)
-    echo "usage: release.sh <root> deploy <id> | rollback | status"; exit 1 ;;
+    echo "usage: release.sh <root> deploy <id> [commit] | rollback [id] | status"; exit 1 ;;
 esac
