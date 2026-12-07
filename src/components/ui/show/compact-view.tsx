@@ -1,15 +1,14 @@
-import Link from "next/link";
 import type { PublicShow } from "@/lib/data/public/show-types";
-import { NO_SOURCE_LINE, SHOW_SECTION_TITLES, SOURCES_VIEW_LINK } from "@/lib/data/wording";
+import { NO_SOURCE_LINE, SHOW_SECTION_TITLES } from "@/lib/data/wording";
 import { buildPerformanceNotes } from "@/lib/shows/performance-notes";
 import type { ShowSetlist } from "@/lib/shows/setlist";
 import { whoPlayed } from "@/lib/shows/who-played";
 import type { ShowStatLines } from "@/lib/shows/show-stats";
 import { sourceCredits, sourcesLine } from "@/lib/shows/sources-line";
-import { LINK } from "@/components/ui/styles";
 import { PerformanceNotesSection } from "./performance-notes";
 import { SetlistView } from "./setlist-view";
 import { CiteBlock, SourcesLine, WrittenAbout, type CiteFacts } from "./show-foot";
+import { SourcesViewLink } from "./sources-view-link";
 import { Lineup, Recordings, ShowPart, StageTalk } from "./show-sections";
 import { ShowNotes, StatsCard } from "./show-view-sections";
 
@@ -17,7 +16,7 @@ import { ShowNotes, StatsCard } from "./show-view-sections";
  * The Sources and credits card: each public source by name and each public contributor's credit,
  * the kinds of evidence, and a link to the Sources view. A show with no public citation says so.
  */
-export function SourcesCard({ citations, href }: { citations: PublicShow["citations"]; href: string }) {
+export function SourcesCard({ citations, slug }: { citations: PublicShow["citations"]; slug: string }) {
   const credits = sourceCredits(citations);
   const kinds = sourcesLine(citations);
   return (
@@ -30,11 +29,7 @@ export function SourcesCard({ citations, href }: { citations: PublicShow["citati
         </ul>
       )}
       {kinds.length > 0 ? <SourcesLine labels={kinds} /> : <p className="text-body">{NO_SOURCE_LINE}</p>}
-      <p className="mt-2.5">
-        <Link href={href} className={`${LINK} text-small font-semibold`}>
-          {SOURCES_VIEW_LINK}
-        </Link>
-      </p>
+      <SourcesViewLink slug={slug} kind="card" />
     </ShowPart>
   );
 }
@@ -49,13 +44,11 @@ export function CompactView({
   show,
   setlist,
   stats,
-  sourcesHref,
   cite,
 }: {
   show: PublicShow;
   setlist: ShowSetlist;
   stats: ShowStatLines;
-  sourcesHref: string;
   cite: CiteFacts;
 }) {
   return (
@@ -73,7 +66,7 @@ export function CompactView({
         <StatsCard stats={stats} />
         <Recordings recordings={show.recordings} card />
         <Lineup lineup={whoPlayed(show.lineup, show.sets)} card />
-        <SourcesCard citations={show.citations} href={sourcesHref} />
+        <SourcesCard citations={show.citations} slug={show.slug} />
         <CiteBlock facts={cite} />
       </aside>
       <div className="flex min-w-0 flex-col gap-10 lg:[grid-area:2/1]">

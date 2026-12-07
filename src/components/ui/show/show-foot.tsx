@@ -3,6 +3,7 @@ import type { PublicMention, PublicWrittenAbout } from "@/lib/data/public/show-t
 import { publicHref } from "@/lib/record-links";
 import { certaintyWords } from "@/lib/data/wording";
 import { LICENSE_TEXT, LICENSE_URL, SITE_NAME } from "@/lib/site-config";
+import { SourcesViewLink } from "./sources-view-link";
 import { HEADING, LINK } from "@/components/ui/styles";
 
 
@@ -53,21 +54,14 @@ export function WrittenAbout({ writtenAbout, mentionedIn }: { writtenAbout: Publ
 
 /**
  * The one sources line, worked out from the citations, with a link to the Sources view. Without
- * `href` (the Sources and credits card, which has its own link) the line ends with the kinds.
+ * `slug` (the Sources and credits card, which has its own link) the line ends with the kinds.
  */
-export function SourcesLine({ labels, href }: { labels: string[]; href?: string }) {
+export function SourcesLine({ labels, slug }: { labels: string[]; slug?: string }) {
   if (labels.length === 0) return null;
   return (
-    <p className={`text-small text-body ${href ? "border-t border-line pt-3" : ""}`.trim()}>
+    <p className={`text-small text-body ${slug ? "border-t border-line pt-3" : ""}`.trim()}>
       <span className="font-semibold">Sources:</span> {labels.join(" · ")}
-      {href && (
-        <>
-          {" · "}
-          <Link href={href} className={LINK}>
-            full sources ›
-          </Link>
-        </>
-      )}
+      {slug && <SourcesViewLink slug={slug} kind="inline" />}
     </p>
   );
 }

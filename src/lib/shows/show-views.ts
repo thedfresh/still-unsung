@@ -10,14 +10,20 @@ import { periodPath, yearPeriod } from "@/lib/shows/period";
 export type ShowView = "compact" | "complete" | "sources";
 
 /** The one list of views: their order, labels and what each gives (the hint line of the tabs). */
-export const SHOW_VIEWS: readonly { view: ShowView; label: string; gives: string }[] = [
-  { view: "compact", label: "Compact", gives: "the setlist" },
-  { view: "complete", label: "Complete", gives: "every row" },
-  { view: "sources", label: "Sources", gives: "each claim" },
+export const SHOW_VIEWS: readonly { view: ShowView; label: string; gives: string; curatorOnly: boolean }[] = [
+  { view: "compact", label: "Compact", gives: "the setlist", curatorOnly: false },
+  { view: "complete", label: "Complete", gives: "every row", curatorOnly: false },
+  // Only a signed-in curator sees the Sources view, its tab and its link (HSA-419).
+  { view: "sources", label: "Sources", gives: "each claim", curatorOnly: true },
 ];
 
-/** The hint line beside the tabs: "Compact: the setlist · Complete: every row · Sources: each claim". */
-export const SHOW_VIEWS_HINT = SHOW_VIEWS.map((item) => `${item.label}: ${item.gives}`).join(" · ");
+/** The hint of one view: "Compact: the setlist". */
+export function showViewHint(item: { label: string; gives: string }): string {
+  return `${item.label}: ${item.gives}`;
+}
+
+/** The hint line beside the tabs for a signed-out reader: "Compact: the setlist · Complete: every row". */
+export const SHOW_VIEWS_HINT = SHOW_VIEWS.filter((item) => !item.curatorOnly).map(showViewHint).join(" · ");
 
 /** The view a `?view=` value asks for. Any other value is the Compact view. */
 export function showViewOf(value: string | string[] | undefined): ShowView {

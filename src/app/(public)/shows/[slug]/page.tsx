@@ -23,6 +23,7 @@ import { buildDetailsRows } from "@/lib/shows/details";
 import { buildShowSetlist } from "@/lib/shows/setlist";
 import { buildShowStats } from "@/lib/shows/show-stats";
 import { showCrumbs, showViewHref, showViewOf, type ShowView } from "@/lib/shows/show-views";
+import { mayViewSources } from "@/lib/shows/sources-access";
 import { sourceTitles } from "@/lib/shows/sources-line";
 import { SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
@@ -75,7 +76,10 @@ function ShowJsonLd({ show, url, origin, view }: { show: PublicShow; url: string
 async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]">, "params" | "searchParams">) {
   const show = await getPublicShow((await params).slug);
   if (!show) notFound();
-  const view = showViewOf((await searchParams).view);
+  // A reader who may not see the Sources view gets the default view, with no error page (HSA-419).
+  // Only this view reads the session; the other two stay the same for every reader.
+  const asked = showViewOf((await searchParams).view);
+  const view: ShowView = asked === "sources" && !(await mayViewSources()) ? "compact" : asked;
   const [{ prev, next }, event, requestHeaders, details, gaps, evidence, talkWords] = await Promise.all([
     getAdjacentPublicShows(show.id),
     // The other shows of the event, from the show index (no query of its own).
@@ -96,7 +100,6 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
   const rows = details ? buildDetailsRows(show.sets, details, gaps) : null;
   const origin = siteOriginFromHeaders(requestHeaders);
   const url = `${origin}${showViewHref(show.slug, "compact")}`;
-  const sourcesHref = showViewHref(show.slug, "sources");
   const cite = { url, title: `${showTitle(show)}, ${publicDate(show.date).text}`, updatedAt: show.updatedAt, accessed: new Date() };
 
   return (
@@ -109,9 +112,9 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
         {sources && rows ? (
           <SourcesView show={show} sets={withSourceMarks(rows, sources.segments)} sources={sources} cite={cite} />
         ) : rows ? (
-          <CompleteView show={show} sets={rows} cite={cite} sourcesHref={sourcesHref} />
+          <CompleteView show={show} sets={rows} cite={cite} />
         ) : (
-          <CompactView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} sourcesHref={sourcesHref} cite={cite} />
+          <CompactView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} cite={cite} />
         )}
       </div>
     </article>
