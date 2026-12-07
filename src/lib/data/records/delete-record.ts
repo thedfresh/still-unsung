@@ -20,8 +20,8 @@ import { recordDraftKey, type DraftKind } from "@/lib/validation/drafts";
  * brings it all back.
  */
 
-/** The draft kind of each type's editor: the delete discards the kept draft too. */
-const DRAFT_OF: Record<string, DraftKind> = { Work: "work", Person: "person", Band: "band", Place: "place", Source: "source" };
+/** The draft kind of each type's editor: the delete, and the merge, discard the kept draft too. */
+export const DRAFT_OF: Record<string, DraftKind> = { Work: "work", Person: "person", Band: "band", Place: "place", Source: "source" };
 
 /** What the editor's delete review shows. */
 export interface RecordDeletePlan {
@@ -76,12 +76,19 @@ export interface DeletedRecordLine {
   undone: boolean;
 }
 
-/** The name of a deleted record from its stored row; a place's from its first name in the same change, as the review names it (`describeTarget`). */
-function nameBefore(type: string, before: Record<string, unknown>, items: ReadonlyArray<{ tableName: string; before: unknown }>): string {
+/**
+ * The name of a deleted record from its stored row; a place's from its first name in the same
+ * change, as the review names it (`describeTarget`). A delete takes the names with the place; a
+ * merge moves them to the place that stays (HSA-403): either way the item keeps the name as it was.
+ */
+export function nameBefore(type: string, before: Record<string, unknown>, items: ReadonlyArray<{ tableName: string; before: unknown }>): string {
   const kind = type === "Person" ? "person" : type.toLowerCase();
   const own = (before.title ?? before.name) as string | undefined;
   if (own) return `${kind} "${own}"`;
-  const names = items.filter((i) => i.tableName === MODEL.models.PlaceName.table).map((i) => i.before as { name: string; position: number });
+  const names = items
+    .filter((i) => i.tableName === MODEL.models.PlaceName.table)
+    .map((i) => i.before as { name: string; position: number; placeId: number })
+    .filter((name) => name.placeId === before.id);
   const first = names.sort((a, b) => a.position - b.position)[0];
   return first ? `${kind} "${first.name}"` : kind;
 }
@@ -92,16 +99,38 @@ function nameBefore(type: string, before: Record<string, unknown>, items: Readon
  * this type.
  */
 export async function deletedRecordLine(type: string, changesetId: number, db: PrismaClient = getPrisma()): Promise<DeletedRecordLine | null> {
-  if (!deletesFromEditor(type)) return null;
-  const change = await db.changeset.findUnique({ where: { id: changesetId }, select: { status: true, items: { where: { action: "DELETE" }, orderBy: { position: "asc" }, select: { tableName: true, recordId: true, before: true } } } });
-  if (!change || (change.status !== "APPLIED" && change.status !== "UNDONE")) return null;
-  const table = MODEL.models[type].table;
   // The root goes last: a part of the same type (none today) would come first.
-  const rootItem = change.items.filter((item) => item.tableName === table).at(-1);
-  if (!rootItem || !rootItem.before) return null;
-  const parts = change.items.filter((item) => item !== rootItem).flatMap((item) => {
+  const change = await editorChangeRoot(type, changesetId, (roots) => roots.at(-1), db);
+  if (!change) return null;
+  const parts = change.items.filter((item) => item !== change.root).flatMap((item) => {
     const partType = typeOfTable(item.tableName);
     return partType ? [{ type: partType }] : [];
   });
-  return { changesetId, name: nameBefore(type, rootItem.before as Record<string, unknown>, change.items), goes: recordGoesWords(parts), undone: change.status === "UNDONE" };
+  return { changesetId, name: change.name, goes: recordGoesWords(parts), undone: change.undone };
+}
+
+/** One delete item of a stored change. */
+export interface DeleteItem {
+  tableName: string;
+  recordId: number;
+  before: unknown;
+  detail: unknown;
+}
+
+/**
+ * The record that went in a change an editor sent its page to (a delete, HSA-402; a merge,
+ * HSA-403): `pick` chooses it among the deletes of the type's table. With every delete of the
+ * change, the record's name as it was, and whether the change was undone. Null when the type has no
+ * such editor, the change is not applied or undone, or no delete fits. One query.
+ */
+export async function editorChangeRoot(type: string, changesetId: number, pick: (roots: DeleteItem[]) => DeleteItem | undefined, db: PrismaClient = getPrisma()) {
+  if (!deletesFromEditor(type)) return null;
+  // The deletes, and the place names a merge moves: a merged place is named by them.
+  const names = MODEL.models.PlaceName.table;
+  const change = await db.changeset.findUnique({ where: { id: changesetId }, select: { status: true, items: { where: { OR: [{ action: "DELETE" }, { tableName: names }] }, orderBy: { position: "asc" }, select: { action: true, tableName: true, recordId: true, before: true, detail: true } } } });
+  if (!change || (change.status !== "APPLIED" && change.status !== "UNDONE")) return null;
+  const deletes = change.items.filter((item) => item.action === "DELETE");
+  const root = pick(deletes.filter((item) => item.tableName === MODEL.models[type].table));
+  if (!root || !root.before) return null;
+  return { root, items: deletes, name: nameBefore(type, root.before as Record<string, unknown>, change.items), undone: change.status === "UNDONE" };
 }

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "../support/e2e";
-import { query, seedSignedInUser, seedUser, uniqueEmail } from "../support/auth-fixtures";
+import { query, seedUser, uniqueEmail } from "../support/auth-fixtures";
+import { countRecord, signInAdminAtDesktop } from "../support/record-editor-e2e";
 import { checkPage, expectCleanHere } from "../support/public-page";
 import { addNote, addSegment, addSet, addShow, entity, freeDate, row, songWorkKind, testSetType } from "../support/show-builder";
 
@@ -78,7 +79,7 @@ const KINDS: Array<{ path: string; table: string; noun: string; seed: (tag: stri
   },
 ];
 
-const count = async (table: string, id: number) => (await query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table} WHERE id = $1`, [id]))[0].n;
+const count = countRecord;
 
 /** Open the record's editor and its delete review. */
 async function openDelete(page: Page, path: string, id: number, noun: string) {
@@ -88,11 +89,7 @@ async function openDelete(page: Page, path: string, id: number, noun: string) {
 }
 
 test.describe("deleting a record from its editor (HSA-402)", () => {
-  test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "The admin editors run at desktop width; checkPage also checks the phone width.");
-    const admin = await seedSignedInUser("ADMIN");
-    await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
-  });
+  signInAdminAtDesktop();
 
   for (const kind of KINDS) {
     test(`${kind.noun}: lists what goes, deletes it in one save, says what went on the list, and Undo brings it back`, async ({ page }) => {

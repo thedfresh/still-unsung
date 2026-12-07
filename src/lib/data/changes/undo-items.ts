@@ -8,6 +8,7 @@ import type { FieldValue, ParsedEdit } from "@/lib/validation/content";
 import { readRow, type Tx } from "@/lib/data/changes/rows";
 import { derivedOf, restoreDerived, rewriteTexts } from "@/lib/data/changes/derived";
 import { ConflictAbort, writeEdits, type AppliedItem } from "@/lib/data/changes/write-edits";
+import { EVIDENCE_COLUMNS } from "@/lib/data/compound/detail-rows";
 
 /**
  * Undo (data-model item 130). One function reverses a whole changeset from the `before` and
@@ -99,6 +100,9 @@ function content(row: Row): Row {
   return rest;
 }
 
+/** A changeset as the merge compares it: its evidence columns. */
+const onlyEvidence = (row: Row): Row => Object.fromEntries(Object.entries(row).filter(([name]) => (EVIDENCE_COLUMNS as readonly string[]).includes(name)));
+
 /** A state stored before page text joined the shared records has no `pageText` key: read it as null. */
 function withPageText(stored: Row, now: Row): Row {
   return "pageText" in now && !("pageText" in stored) ? { ...stored, pageText: null } : stored;
@@ -112,8 +116,13 @@ async function readCurrent(tx: Tx, groups: Group[], original: Original): Promise
   const current = new Map<Group, Row | null>();
   const messages: string[] = [];
   for (const group of groups) {
-    const left = group.last.after as Row | null;
-    const now = await readRow(tx, group.type, group.id);
+    const stored = group.last.after as Row | null;
+    const read = await readRow(tx, group.type, group.id);
+    // A changeset that a merge pointed at another record (its evidence) is compared by its evidence columns only,
+    // in the merge and in the undo of it alike: the rest of it (its status, a later undo) is history the merge never owned.
+    const evidence = group.type === "Changeset";
+    const left = evidence && stored ? onlyEvidence(stored) : stored;
+    const now = evidence && read ? onlyEvidence(read) : read;
     current.set(group, now);
     const later = await laterChangesOf(tx, group, original);
     if (later.length > 0) {

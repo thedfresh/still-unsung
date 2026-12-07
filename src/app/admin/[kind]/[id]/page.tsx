@@ -6,6 +6,8 @@ import { PersonEditor } from "@/components/admin/person-editor/person-editor";
 import { PlaceEditor } from "@/components/admin/place-editor/place-editor";
 import { SourceEditor } from "@/components/admin/source-editor/source-editor";
 import { RecordDelete } from "@/components/admin/record-editor/record-delete";
+import { RecordMerge } from "@/components/admin/record-editor/record-merge";
+import { MergedLine } from "@/components/admin/merged-line";
 import { ButtonLink } from "@/components/admin/ui/components";
 import { WorkEditor } from "@/components/admin/work-editor/work-editor";
 import { recentEvidence } from "@/lib/data/changes/admin-save";
@@ -15,6 +17,7 @@ import { getPlaceEditData } from "@/lib/data/places/edit";
 import { getSourceEditData } from "@/lib/data/sources/edit";
 import { getWorkEditData } from "@/lib/data/works/edit";
 import { loadDraft } from "@/lib/data/drafts";
+import { mergedRecordLine } from "@/lib/data/records/merge-record";
 import { ENTITY_CONFIGS, entityKindOf } from "@/lib/entity-lists";
 import { parseId } from "@/lib/ids";
 import { typeOfAdminPath } from "@/lib/record-links";
@@ -52,7 +55,13 @@ async function editorOf(kind: string, id: number, recent: Recent, kept: unknown)
 /**
  * The editor of one record, at `/admin/<kind>/<id>`: a work, a person, a band, a place or a source. The HTTP 404 for an unknown ID comes from `src/proxy.ts`, as for the review page.
  */
-async function EditRecord({ params }: { params: PageProps<"/admin/[kind]/[id]">["params"] }) {
+/** The line after a merge into this record (HSA-403): which record went, with its Undo. */
+async function RecordMergedLine({ type, id, changesetId, noun }: { type: string; id: number; changesetId: number; noun: string }) {
+  const line = await mergedRecordLine(type, id, changesetId);
+  return line ? <MergedLine {...line} noun={noun} /> : null;
+}
+
+async function EditRecord({ params, searchParams }: Pick<PageProps<"/admin/[kind]/[id]">, "params" | "searchParams">) {
   // Sign-in first: nothing is read before this call.
   const user = await requireAdminPage();
   const { kind, id: idText } = await params;
@@ -65,14 +74,20 @@ async function EditRecord({ params }: { params: PageProps<"/admin/[kind]/[id]">[
   const type = typeOfAdminPath(kind);
   const entityKind = entityKindOf(kind);
   if (!found || !type || !entityKind) notFound();
+  const noun = ENTITY_CONFIGS[entityKind].singular;
+  const raw = (await searchParams).merged;
+  const mergedId = typeof raw === "string" ? parseId(raw) : null;
   return (
     <AdminShell title={`Edit ${found.title}`}>
+      {mergedId !== null ? <RecordMergedLine type={type} id={id} changesetId={mergedId} noun={noun} /> : null}
       <p className="flex flex-wrap items-center gap-2">
         <ButtonLink href={`/admin/${kind}`}>Back to the list</ButtonLink>
         {/* A work's versions, passages and variants are on its lyric page (HSA-369). */}
         {kind === "works" ? <ButtonLink href={`/admin/works/${id}/lyrics`}>Lyrics ↗</ButtonLink> : null}
         {/* The record with everything that hangs from it, in one change (HSA-402). */}
-        <RecordDelete type={type} id={id} noun={ENTITY_CONFIGS[entityKind].singular} listPath={`/admin/${kind}`} recent={recent} />
+        {/* Into another record of its kind, with a review of what moves (HSA-403). */}
+        <RecordMerge type={type} id={id} noun={noun} listPath={`/admin/${kind}`} recent={recent} />
+        <RecordDelete type={type} id={id} noun={noun} listPath={`/admin/${kind}`} recent={recent} />
       </p>
       <p>One save is one change on the Changes page, with its evidence. You can undo it there.</p>
       {found.editor}
@@ -80,10 +95,10 @@ async function EditRecord({ params }: { params: PageProps<"/admin/[kind]/[id]">[
   );
 }
 
-export default function RecordEditorPage({ params }: PageProps<"/admin/[kind]/[id]">) {
+export default function RecordEditorPage({ params, searchParams }: PageProps<"/admin/[kind]/[id]">) {
   return (
     <Suspense fallback={<p className="p-8">Loading…</p>}>
-      <EditRecord params={params} />
+      <EditRecord params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
