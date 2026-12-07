@@ -1,7 +1,8 @@
 # CI: runs on every pull request and every push to main (HSA-447, 2026-12-07).
 # The work runs as parallel jobs:
 #   Build                  type check, lint, Next build, packed into release.tgz (once).
-#   Unit and database      npm test, against its own throwaway Postgres 18. Starts with Build.
+#   Unit and database      npm test, against its own throwaway Postgres 18, on the packed build
+#                          (one database test reads .next).
 #   Playwright (width)     the Playwright + axe checks, one job per width (phone, tablet,
 #                          desktop), each against its own throwaway Postgres, on the packed build.
 #   Build and test         the one required check (the "Protect main" ruleset names it). It
@@ -124,7 +125,8 @@ jobs:
 
   unit:
     name: Unit and database tests
-    needs: changes
+    # Needs the build: tests/db/render-once.test.ts reads the production build in .next.
+    needs: [changes, build]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -159,6 +161,14 @@ jobs:
       # The tests import the generated Prisma client, which the Build job made in its own folder.
       - name: Generate the Prisma client
         run: npx prisma generate
+
+      - name: Get the build
+        uses: actions/download-artifact@v7
+        with:
+          name: build-${{ github.run_id }}
+
+      - name: Unpack the build
+        run: tar -xzf release.tgz .next && rm release.tgz
 
       - name: Unit and database tests
         run: npm test
