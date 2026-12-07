@@ -11,6 +11,7 @@ import { hashToken } from "@/lib/tokens";
 import { MAX_EDITS, parseEdits, parseEvidence, type Evidence, type ParsedEdit } from "@/lib/validation/content";
 import { describeItems } from "@/lib/data/changes/describe";
 import { expandEdits } from "@/lib/data/compound/expand";
+import { rewriteRenamedLinks } from "@/lib/data/compound/rename-links";
 import type { Tx } from "@/lib/data/changes/rows";
 import { findRulesPageRefusals, touchesRulesPage } from "@/lib/data/changes/rules-page";
 import { talkNotes } from "@/lib/data/changes/talk-parts";
@@ -133,7 +134,9 @@ export async function previewChanges(actor: Actor, input: PreviewInput): Promise
   const db = getPrisma();
   // A delete may ask for its parts or a merge: expand it first, so the plan holds the whole list.
   const sent = input.counted ?? (Array.isArray(input.edits) ? input.edits.length : 0);
-  const plan = await expandEdits(db as unknown as Tx, input.edits, path);
+  const expanded = await expandEdits(db as unknown as Tx, input.edits, path);
+  // A rename also rewrites the wikilinks that name the old name, in the same changeset (HSA-433).
+  const { plan, notes: renameNotes, refusals } = await rewriteRenamedLinks(db as unknown as Tx, expanded);
   const edits = parseEdits(plan, path, { built: input.counted !== undefined || plan !== input.edits });
   const evidence = parseEvidence(input.evidence);
   // A change to the import rules page is always private, whatever the caller passes.
@@ -144,6 +147,7 @@ export async function previewChanges(actor: Actor, input: PreviewInput): Promise
   let evidenceText = "";
   let warnings: string[] = [];
   let conflicts: PreviewConflict[] = [];
+  if (refusals.length > 0) return { ...base, evidence: "", warnings: refusals };
   // The cap binds agents only, and counts the edits they sent: one delete with its parts, or one compound action, is one edit.
   if (path === "MCP" && sent > MAX_EDITS) {
     return { ...base, evidence: "", warnings: [`The call has ${sent} edits. The limit is ${MAX_EDITS}. Split it into smaller calls.`] };
@@ -156,7 +160,8 @@ export async function previewChanges(actor: Actor, input: PreviewInput): Promise
       warnings = [...findOwnEvidenceDeletes(edits, evidence), ...warnings];
       if (warnings.length > 0) return;
       const items = await writeEdits(tx, edits);
-      throw new Rollback({ items: await describeItems(tx, items), notes: talkNotes(edits, items) });
+      const described = await describeItems(tx, items);
+      throw new Rollback({ items: described, notes: [...renameNotes, ...(await talkNotes(tx, edits, items, described))] });
     }, { timeout: 30_000 }); // the trial run and the descriptions run many small queries: allow 30 seconds, not 5
   } catch (err) {
     if (!(err instanceof Rollback)) throw err;
