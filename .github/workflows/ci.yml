@@ -1,16 +1,21 @@
-# CI: runs on every pull request and every push to main.
-# Builds (type check + lint + Next build), runs the unit and database tests against a
-# throwaway Postgres 18, then the Playwright + axe checks. A pull request runs them at desktop
-# width only, to keep PRs quick while the public pages are built; a push to main runs all three
-# widths (phone, tablet, desktop), so the full suite runs before anything goes to staging
-# (user, 2026-12-01). For final builds, drop the `--project=desktop` below to run all widths on PRs.
+# CI: runs on every pull request and every push to main (HSA-447, 2026-12-07).
+# The work runs as parallel jobs:
+#   Build                  type check, lint, Next build, packed into release.tgz (once).
+#   Unit and database      npm test, against its own throwaway Postgres 18. Starts with Build.
+#   Playwright (width)     the Playwright + axe checks, one job per width (phone, tablet,
+#                          desktop), each against its own throwaway Postgres, on the packed build.
+#   Build and test         the one required check (the "Protect main" ruleset names it). It
+#                          passes only if every job above passed or was rightly skipped, and only
+#                          then uploads the tested build as release-<commit> for deploy.yml and
+#                          release.yml.
+# Pull requests and main run the same jobs, every width: a phone or tablet failure shows up on
+# the pull request, not after the merge (2026-12-07, when main broke that way).
 #
-# A change that touches only docs (Markdown files, docs/, LICENSE) skips "Build and test".
-# A change that touches nothing a page can depend on (the legacy import, its tests and
-# fixtures, unit tests, the agent's tooling) skips the Playwright step only.
-# The skip is a job-level `if`, not a path filter on the workflow: GitHub counts a skipped job
-# as passed for a required check, but a workflow that never starts leaves the check pending
-# and blocks the merge.
+# A change that touches only docs (Markdown files, docs/, LICENSE) skips every job but
+# "Build and test", which then passes. A change that touches nothing a page can depend on (the
+# legacy import, its tests and fixtures, unit tests, the agent's tooling) skips the Playwright
+# jobs only. The skips are job-level `if`s, not a path filter on the workflow: a workflow that
+# never starts leaves the required check pending and blocks the merge.
 name: CI
 
 on:
@@ -57,12 +62,12 @@ jobs:
           app=$(echo "$other" | grep -v -E '^scripts/(import-legacy|recordings)/|^scripts/(next-ready-ticket|open-pr|write-jira-mcp-config)\.mjs$|^tests/db/|^tests/support/(legacy-fixture|name-fixes-fixture)\.ts$|\.test\.(ts|tsx|mjs)$|^\.github/workflows/claude-agent\.yml$' | grep -v '^$' || true)
           if [ -n "$app" ]; then echo "app=true" >> "$GITHUB_OUTPUT"; else echo "app=false" >> "$GITHUB_OUTPUT"; fi
 
-  check:
-    name: Build and test
+  build:
+    name: Build
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 12
     # Playwright's image already has Node 26, Chromium and its system libraries, so a run never
     # waits on Ubuntu's package servers. Keep the tag in step with @playwright/test.
     container:
@@ -71,7 +76,7 @@ jobs:
     defaults:
       run:
         shell: bash
-
+    # The setup step applies migrations, so it needs a database even though the build reads none.
     services:
       postgres:
         image: postgres:18
@@ -84,12 +89,10 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-
     env:
       # Throwaway database that exists only for this run. Not a secret.
       DATABASE_URL: postgresql://still_unsung:still_unsung@postgres:5432/still_unsung_test
       CI: "true"
-
     steps:
       - uses: actions/checkout@v7
 
@@ -104,39 +107,170 @@ jobs:
           # Fails on any connection, so a page that reads the database at build time breaks the build.
           DATABASE_URL: postgresql://nobody:nobody@127.0.0.1:1/none
 
-      # Packed now, before any test starts a server in this folder: the release holds the build
-      # only, nothing a test run wrote. It is uploaded last, after every test passed.
+      # Packed before any test starts a server: the release holds the build only.
       - name: Pack the build
         run: scripts/deploy/pack.sh release.tgz
 
+      # For the Playwright jobs and for "Build and test", which publishes it as release-<commit>
+      # once every test passed. Kept one day.
+      - name: Keep the build for the other jobs
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-${{ github.run_id }}
+          path: release.tgz
+          retention-days: 1
+          compression-level: 0
+
+  unit:
+    name: Unit and database tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      options: --init --ipc=host
+    defaults:
+      run:
+        shell: bash
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: still_unsung
+          POSTGRES_PASSWORD: still_unsung
+          POSTGRES_DB: still_unsung_test
+        options: >-
+          --health-cmd "pg_isready -U still_unsung -d still_unsung_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://still_unsung:still_unsung@postgres:5432/still_unsung_test
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up the app
+        uses: ./.github/actions/setup
+        timeout-minutes: 5
+
+      # The tests import the generated Prisma client, which the Build job made in its own folder.
+      - name: Generate the Prisma client
+        run: npx prisma generate
+
       - name: Unit and database tests
         run: npm test
-        # The suite now takes 4-5 minutes; 10 leaves room for it to grow before it fails a PR.
+        # The suite takes 4-5 minutes; 10 leaves room for it to grow before it fails a PR.
         timeout-minutes: 10
 
-      - name: Playwright and accessibility tests
-        if: needs.changes.outputs.app == 'true'
-        # Pull requests: desktop only. Pushes to main: every width.
-        run: npm run test:e2e -- ${{ github.event_name == 'pull_request' && '--project=desktop' || '' }}
-        # The full suite took 10 minutes at three widths (2026-12-01); main gets the extra room.
-        timeout-minutes: 15
+  e2e:
+    name: Playwright (${{ matrix.width }})
+    needs: [changes, build]
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # Every width reports, even when one fails.
+      fail-fast: false
+      matrix:
+        width: [phone, tablet, desktop]
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      options: --init --ipc=host
+    defaults:
+      run:
+        shell: bash
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: still_unsung
+          POSTGRES_PASSWORD: still_unsung
+          POSTGRES_DB: still_unsung_test
+        options: >-
+          --health-cmd "pg_isready -U still_unsung -d still_unsung_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://still_unsung:still_unsung@postgres:5432/still_unsung_test
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v7
 
-      # The build that passed is the build that deploys (deploy.yml). A pull request's copy is
-      # kept one day; main's copy is kept two weeks, for a redeploy of an older release.
+      - name: Set up the app
+        uses: ./.github/actions/setup
+        timeout-minutes: 5
+
+      # The tests import the generated Prisma client, which the Build job made in its own folder.
+      - name: Generate the Prisma client
+        run: npx prisma generate
+
+      - name: Get the build
+        uses: actions/download-artifact@v7
+        with:
+          name: build-${{ github.run_id }}
+
+      # The tests start `next start` on this build (playwright.config.ts), so nothing builds again.
+      - name: Unpack the build
+        run: tar -xzf release.tgz .next && rm release.tgz
+
+      - name: Playwright and accessibility tests (${{ matrix.width }})
+        run: npm run test:e2e -- --project=${{ matrix.width }}
+        timeout-minutes: 12
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ matrix.width }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7
+
+  check:
+    # The required check. Keep this name: the "Protect main" ruleset names it.
+    name: Build and test
+    needs: [changes, build, unit, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or was rightly skipped
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          APP: ${{ needs.changes.outputs.app }}
+          BUILD: ${{ needs.build.result }}
+          UNIT: ${{ needs.unit.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          echo "changes=$CHANGES code=$CODE app=$APP build=$BUILD unit=$UNIT e2e=$E2E"
+          [ "$CHANGES" = success ] || { echo "::error::Find what changed: $CHANGES"; exit 1; }
+          if [ "$CODE" != true ]; then echo "Docs only: nothing to build or test."; exit 0; fi
+          [ "$BUILD" = success ] || { echo "::error::Build: $BUILD"; exit 1; }
+          [ "$UNIT" = success ] || { echo "::error::Unit and database tests: $UNIT"; exit 1; }
+          if [ "$APP" = true ]; then
+            [ "$E2E" = success ] || { echo "::error::Playwright: $E2E"; exit 1; }
+          else
+            [ "$E2E" = skipped ] || { echo "::error::Playwright: $E2E"; exit 1; }
+          fi
+
+      - name: Get the tested build
+        if: needs.changes.outputs.code == 'true'
+        uses: actions/download-artifact@v7
+        with:
+          name: build-${{ github.run_id }}
+
+      # The build that passed is the build that deploys (deploy.yml, release.yml). A pull request's
+      # copy is kept one day; main's copy is kept two weeks, for a redeploy of an older release.
       - name: Upload the tested build
+        if: needs.changes.outputs.code == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: release-${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           path: release.tgz
           retention-days: ${{ github.event_name == 'pull_request' && 1 || 14 }}
           compression-level: 0
-
-      - name: Upload Playwright report on failure
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report
-          path: |
-            test-results/
-            playwright-report/
-          retention-days: 7
