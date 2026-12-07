@@ -1,0 +1,288 @@
+# Release to new prod. Only the user starts it, in GitHub: Actions → Release → Run workflow.
+#
+# A merge into `main` never reaches prod (deploy.yml refreshes staging only). A release is a tag
+# named by date: release-2026-12-10, or release-2026-12-10.2 for a second one that day.
+#
+# 1. "Plan" picks the commit (by default the one staging runs), checks that CI passed for it,
+#    checks that Actions can create the tag (a probe tag, deleted at once),
+#    chooses the name, and finds the tested build. When GitHub no longer keeps that build,
+#    "Build again" builds the commit again.
+# 2. "Release" runs in the `production` environment, so it waits for the required reviewer.
+#    After the approval it takes a prod backup (the job stops if no backup script is installed),
+#    lists the migrations the release will apply, deploys, and runs the read-only smoke tests.
+#    A failed smoke test switches back to the release before, and the run fails.
+#    When the smoke tests pass, it creates the tag and the GitHub release note: the pull
+#    requests merged since the last release tag, with their HSA keys.
+# 3. "Roll back" (action: rollback) returns to the named release tag. A rollback does not undo a
+#    migration. Restore the backup taken before the release for that.
+#
+# Settings live in the GitHub environment `production`, which only `main` may use:
+#   secrets   DEPLOY_SSH_KEY (a key that may only run the deploy gate, scripts/deploy/ci-gate.sh),
+#             DEPLOY_KNOWN_HOSTS, SMOKE_BASIC_AUTH_USER, SMOKE_BASIC_AUTH_PASSWORD
+#   variables DEPLOY_SSH_TARGET (user@host), SITE_URL
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        options: [release, rollback, status]
+        default: release
+      name:
+        description: "For release: the tag, release-YYYY-MM-DD or release-YYYY-MM-DD.n. Empty: today's date, with .n when needed"
+        type: string
+      commit:
+        description: "For release: the full commit id. Empty: the commit staging runs"
+        type: string
+      tag:
+        description: "For rollback: the release tag to return to. Empty: the release before the live one"
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  plan:
+    name: Plan the release
+    if: inputs.action == 'release' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # only for the tag probe below
+      actions: read
+    outputs:
+      name: ${{ steps.plan.outputs.name }}
+      commit: ${{ steps.plan.outputs.commit }}
+      build_run: ${{ steps.plan.outputs.build_run }}
+      rebuild: ${{ steps.plan.outputs.rebuild }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NAME_INPUT: ${{ inputs.name }}
+      COMMIT_INPUT: ${{ inputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Choose the commit, the name and the build
+        id: plan
+        run: |
+          set -euo pipefail
+          git fetch --tags --force origin
+          commit="$COMMIT_INPUT"
+          if [ -z "$commit" ]; then
+            # The commit staging runs: the head of the last green staging refresh on main.
+            # deploy.yml names each run "Refresh staging <commit>": the commit CI tested.
+            commit=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml --status success --limit 1 --json displayTitle --jq '.[0].displayTitle // empty' | grep -oE '[0-9a-f]{40}' | head -n 1 || true)
+            if [ -z "$commit" ]; then echo "::error::No green staging refresh found. Give the commit id."; exit 1; fi
+          fi
+          if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::The commit must be a full 40-character id."; exit 1; fi
+          if ! git merge-base --is-ancestor "$commit" origin/main; then echo "::error::Commit $commit is not on main."; exit 1; fi
+
+          name="$NAME_INPUT"
+          if [ -z "$name" ]; then
+            name=$(git tag --list 'release-*' | node scripts/deploy/release-tools.mjs name "$(TZ=America/New_York date +%F)")
+          fi
+          if ! [[ "$name" =~ ^release-[0-9]{4}-[0-9]{2}-[0-9]{2}(\.[0-9]+)?$ ]]; then echo "::error::The name must look like release-2026-12-10 or release-2026-12-10.2."; exit 1; fi
+          if git rev-parse -q --verify "refs/tags/$name" >/dev/null; then echo "::error::The tag $name exists."; exit 1; fi
+
+          # Prove the tag can be made before anything deploys: make a probe tag with a release-*
+          # name and delete it. A tag rule without a bypass for Actions fails here, not after the deploy.
+          probe="release-probe-$GITHUB_RUN_ID"
+          if ! gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$probe" -f sha="$commit" >/dev/null; then
+            echo "::error::Actions cannot create a release-* tag (check the tag rule's bypass list). Nothing was deployed."; exit 1
+          fi
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$probe" >/dev/null || echo "::warning::Could not delete the probe tag $probe. Delete it by hand."
+
+          # CI must have passed for this exact commit.
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$commit&event=push&status=success" --jq '.workflow_runs[0].id // empty')
+          if [ -z "$run_id" ]; then echo "::error::No green CI run of a push to main for commit $commit."; exit 1; fi
+          found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts" --jq "[.artifacts[] | select(.name == \"release-$commit\" and .expired == false)] | length")
+          if [ "$found" = "0" ]; then
+            echo "The build of $commit is gone or never existed (docs-only change, or it expired). The release builds it again."
+            echo "rebuild=true" >> "$GITHUB_OUTPUT"
+            echo "build_run=$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
+          else
+            echo "rebuild=false" >> "$GITHUB_OUTPUT"
+            echo "build_run=$run_id" >> "$GITHUB_OUTPUT"
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Plan"
+            echo "- Release: \`$name\`"
+            echo "- Commit: \`$commit\`"
+            echo "- Build: $([ "$found" = "0" ] && echo "built again in this run" || echo "the tested build of CI run $run_id")"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: Build again
+    needs: plan
+    if: needs.plan.outputs.rebuild == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install packages
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Build (type check, lint, Next build)
+        run: npm run build
+        env:
+          # Fails on any connection, so a page that reads the database at build time breaks the build.
+          DATABASE_URL: postgresql://nobody:nobody@127.0.0.1:1/none
+
+      - name: Pack the build
+        run: scripts/deploy/pack.sh release.tgz
+
+      - name: Upload the build
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ needs.plan.outputs.commit }}
+          path: release.tgz
+          retention-days: 1
+          compression-level: 0
+
+  release:
+    name: Release to new prod
+    needs: [plan, build]
+    # The build job is skipped when the tested build still exists.
+    if: always() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # Waits here for the required reviewer.
+    environment: production
+    # One release at a time. A release that is running is never cancelled. GitHub keeps one
+    # waiting run in a group, so a newer release replaces an older one that still waits for
+    # approval. Rollback has its own group and never queues behind a release.
+    concurrency:
+      group: release-production
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SSH_TARGET: ${{ vars.DEPLOY_SSH_TARGET }}
+      NAME: ${{ needs.plan.outputs.name }}
+      COMMIT: ${{ needs.plan.outputs.commit }}
+      BUILD_RUN: ${{ needs.plan.outputs.build_run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          fetch-depth: 0
+
+      - name: Set up the deploy key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Get the build
+        run: gh run download "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --name "release-$COMMIT" --dir .
+
+      - name: Take a prod backup
+        # Stops the release when no backup script is installed on the server (HSA-17).
+        run: ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$SSH_TARGET" backup
+
+      - name: List the migrations this release applies
+        run: |
+          set -euo pipefail
+          tar -tzf release.tgz | sed -n 's#^prisma/migrations/\([^/]*\)/migration.sql$#\1#p' | sort > in-release.txt
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$SSH_TARGET" migrations | sort > applied.txt
+          comm -23 in-release.txt applied.txt > pending.txt
+          {
+            echo "### Database migrations this release applies"
+            if [ -s pending.txt ]; then sed 's/^/- `/; s/$/`/' pending.txt; else echo "None."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Deploy
+        id: deploy
+        run: ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$SSH_TARGET" "deploy $NAME $COMMIT" < release.tgz
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install packages and a browser for the smoke tests
+        run: |
+          npm ci --prefer-offline --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Read-only smoke tests against the live site
+        id: smoke
+        run: npm run test:smoke
+        env:
+          CI: "true"
+          SMOKE_BASE_URL: ${{ vars.SITE_URL }}
+          SMOKE_BASIC_AUTH_USER: ${{ secrets.SMOKE_BASIC_AUTH_USER }}
+          SMOKE_BASIC_AUTH_PASSWORD: ${{ secrets.SMOKE_BASIC_AUTH_PASSWORD }}
+
+      - name: Switch back to the release before
+        if: failure() && steps.smoke.outcome == 'failure'
+        run: |
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$SSH_TARGET" rollback
+          echo "::error::The smoke tests failed. The site is back on the release before. No tag was made."
+          exit 1
+
+      - name: Create the tag and the release note
+        run: |
+          set -euo pipefail
+          git fetch --tags --force origin
+          previous=$(git tag --list 'release-*' | node scripts/deploy/release-tools.mjs latest)
+          range="${previous:+$previous..}$COMMIT"
+          # A first release has no earlier tag: show the last 100 merges. Later ones list every merge.
+          limit=(); if [ -z "$previous" ]; then limit=(-n 100); fi
+          git log --first-parent "${limit[@]}" --format=%s "$range" | node scripts/deploy/release-tools.mjs notes "$previous" > notes.md
+          gh release create "$NAME" --repo "$GITHUB_REPOSITORY" --target "$COMMIT" --title "$NAME" --notes-file notes.md --latest
+          { echo "### Release note"; cat notes.md; } >> "$GITHUB_STEP_SUMMARY"
+
+  rollback:
+    name: Roll back or read the status
+    if: inputs.action != 'release' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    concurrency:
+      group: rollback-production
+      cancel-in-progress: false
+    env:
+      ACTION: ${{ inputs.action }}
+      TAG: ${{ inputs.tag }}
+      SSH_TARGET: ${{ vars.DEPLOY_SSH_TARGET }}
+    steps:
+      - name: Set up the deploy key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Roll back to the named release, or read the status
+        run: |
+          if [ "$ACTION" = "rollback" ]; then
+            if [ -n "$TAG" ] && ! [[ "$TAG" =~ ^release-[0-9]{4}-[0-9]{2}-[0-9]{2}(\.[0-9]+)?$ ]]; then echo "::error::The tag must look like release-2026-12-10."; exit 1; fi
+            ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$SSH_TARGET" "rollback $TAG"
+          else
+            ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$SSH_TARGET" status
+          fi

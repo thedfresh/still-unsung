@@ -114,7 +114,7 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
           tools.dropTo({ setKey, at: { kind: dropSide(event), key: segment.key } });
         }}
       >
-        <div className="flex h-[34px] items-center gap-1 pr-1">
+        <div className="flex min-h-[34px] flex-wrap items-center gap-x-1 gap-y-0.5 py-0.5 pr-1">
           <span aria-hidden="true" data-testid="segue-bar" className={`w-1.5 shrink-0 self-stretch rounded-pill ${inSegue ? "bg-gold-darker" : "bg-transparent"}`} />
           <RowLead segment={segment} name={name} />
           <span className="w-8 shrink-0 text-right text-small font-semibold tabular-nums">{number}.</span>

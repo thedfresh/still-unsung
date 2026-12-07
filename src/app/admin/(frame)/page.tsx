@@ -1,10 +1,9 @@
 import { Suspense } from "react";
 import { RecordLoading } from "@/components/admin/pane";
 import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
-import { PasskeyButton } from "@/components/admin/passkey-button";
+import { JobLinks } from "@/components/admin/job-links";
 import { TextLink } from "@/components/admin/ui/components";
 import { ROW_CLASS } from "@/components/admin/ui/styles";
-import { JobLinks } from "@/components/admin/job-links";
 import { ADMIN_JOBS } from "@/lib/admin-nav";
 import { listChangesets } from "@/lib/data/changes/list";
 
@@ -47,13 +46,6 @@ async function AdminHome() {
           </section>,
         ],
       )}
-      <section aria-labelledby="passkey" className="flex flex-col gap-3">
-        <h2 id="passkey" className="text-xl font-semibold">
-          Passkey
-        </h2>
-        <p>Add a passkey to this account. Then you can sign in without Google.</p>
-        <PasskeyButton action="register">Add a passkey</PasskeyButton>
-      </section>
     </AdminShell>
   );
 }

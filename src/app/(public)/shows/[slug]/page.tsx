@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { CiteLine } from "@/components/ui/cite-line";
 import { PublicText } from "@/components/ui/public-text";
 import { ShowHeader } from "@/components/ui/show/show-header";
+import { ShowNeighbours } from "@/components/ui/show/show-neighbours";
 import { AlsoAt } from "@/components/ui/show/also-at";
 import { sameEvent } from "@/lib/data/shows/same-event";
 import { CompactView } from "@/components/ui/show/compact-view";
@@ -116,6 +117,7 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
         ) : (
           <CompactView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} />
         )}
+        <ShowNeighbours prev={prev} next={next} where="bottom" />
       </div>
       <CiteLine url={url} title={`${showTitle(show)}, ${publicDate(show.date).text}`} />
     </article>

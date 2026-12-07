@@ -2,7 +2,8 @@ import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { publicCertaintyNote, showStatusWords, timeText } from "@/lib/data/wording";
-import { bandOfSet, eventLabel, placeLine, placeNameUsed, setLabelOf } from "@/lib/data/labels";
+import { bandOfSet, eventLabel, neighbourName, placeLine, placeNameUsed, setLabelOf, showLabelOf } from "@/lib/data/labels";
+import { loadShowLines } from "./selects";
 import { placeChain } from "@/lib/data/labels/place-chain";
 import { buildCitationKinds, buildLineup, buildMentions, buildWrittenAbout, singersOfShow } from "./show-more";import { loadCitationKinds, loadLineup, loadMentions, loadPublicShowAddresses, loadWrittenAbout } from "./show-more-queries";
 import {
@@ -189,13 +190,24 @@ export async function listPublicShowAddresses(db: PrismaClient = getPrisma()): P
   return rows.flatMap((row) => (row.slug ? [{ slug: row.slug, updatedAt: row.updatedAt }] : []));
 }
 
-/** The previous and the next public show in the one show order (CONVENTIONS section 4), from the show index. */
+/**
+ * The previous and the next public show in the one show order (CONVENTIONS section 4), from the
+ * show index. The index is read once per request (the page's same-event list uses it too), so the
+ * walk costs no query. One more read names the two shows (`neighbourName`).
+ */
 export async function getAdjacentPublicShows(
   id: number,
   db: PrismaClient = getPrisma(),
 ): Promise<{ prev: PublicShowLink | null; next: PublicShowLink | null }> {
   const index = await showIndex(db);
   const linked = (show: IndexedShow) => show.hasPage;
-  const link = (show: IndexedShow | null) => (show?.slug ? { slug: show.slug } : null);
-  return { prev: link(index.previous(id, linked)), next: link(index.next(id, linked)) };
+  const before = index.previous(id, linked);
+  const after = index.next(id, linked);
+  const ids = [before?.id, after?.id].filter((one): one is number => one !== undefined);
+  const labels = new Map((ids.length > 0 ? await loadShowLines(db, ids) : []).map((row) => [row.id, showLabelOf(row)]));
+  const link = (show: IndexedShow | null): PublicShowLink | null => {
+    const label = show ? labels.get(show.id) : undefined;
+    return show?.slug && label ? { slug: show.slug, label: neighbourName(label) } : null;
+  };
+  return { prev: link(before), next: link(after) };
 }

@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { RecordLoading } from "@/components/admin/pane";
-import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
-import { Button, DataTable, Field, Message, Td, Th } from "@/components/admin/ui/components";
+import { requireAdminPage } from "@/components/admin/admin-shell";
+import { Button, DataTable, Field, Td, Th } from "@/components/admin/ui/components";
+import { SettingsShell } from "@/components/admin/settings-shell";
 import { UserRemove } from "@/components/admin/user-remove";
 import { INPUT_CLASS } from "@/components/admin/ui/styles";
 import { listUsers } from "@/lib/data/users";
@@ -23,10 +24,7 @@ async function Users({ error }: { error: Promise<string | undefined> }) {
   const code = await error;
   const users = await listUsers();
   return (
-    <AdminShell title="Users">
-      {code ? (
-        <Message tone="error">{ERRORS[code] ?? "Something went wrong."}</Message>
-      ) : null}
+    <SettingsShell title="Users" code={code} messages={ERRORS}>
       <p>Only these users can sign in. Sign-up is closed.</p>
       <DataTable label="Users">
         <caption className="sr-only">Users</caption>
@@ -67,7 +65,7 @@ async function Users({ error }: { error: Promise<string | undefined> }) {
           Add user
         </Button>
       </form>
-    </AdminShell>
+    </SettingsShell>
   );
 }
 

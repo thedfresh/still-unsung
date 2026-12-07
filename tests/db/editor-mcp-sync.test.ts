@@ -134,7 +134,7 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     const talkEdits = [{ op: "create", type: "Segment", fields: { setId, sortKey: "m", delivery: "SPOKEN", extent: "PARTIAL", portionNote: "the first verse" } }];
     // HSA-348: the preview says what the save drops, and does not block the apply.
     const preview = await previewChanges(agentId, { evidence, edits: talkEdits });
-    expect(preview.notes).toEqual([`Edit 0: the segment is talk (spoken, with no work), which keeps no extent or portion note. The save drops the extent "PARTIAL" and the portion note "the first verse".`]);
+    expect(preview.notes).toEqual([`Set 1 of the show 1984-05-06: the segment is talk (spoken, with no work), which keeps no extent or portion note. The save drops the extent "PARTIAL" and the portion note "the first verse".`]);
     expect(formatPreview(preview)).toContain("NOTES (the save stores this differently from what you sent):");
     expect(preview.token).not.toBeNull();
     await apply(talkEdits);
