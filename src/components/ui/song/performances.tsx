@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { PublicPerformance, PublicPerformances } from "@/lib/data/public/work-types";
 import { publicHref } from "@/lib/record-links";
-import { PERFORMANCES_INTRO, PERFORMANCES_TITLE, PERFORMANCE_COLUMNS, SONG_FACT_LABELS, SORT_BY_LABEL, gapCellText, performanceNotes, playSummaryLines, showsText } from "@/lib/data/wording";
+import { NO_PERFORMANCE_LINE, PERFORMANCES_INTRO, SETLIST_COUNT_NOTE, PERFORMANCES_TITLE, PERFORMANCE_COLUMNS, SONG_FACT_LABELS, SORT_BY_LABEL, gapCellText, performanceNotes, playSummaryLines, showsText } from "@/lib/data/wording";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { ListSection } from "@/components/ui/list/list-section";
 import { RecordName } from "@/components/ui/list/record-name";
@@ -55,12 +55,13 @@ export function PlaySummary({ plays }: { plays: PublicPerformances }) {
     },
     { dates: false },
   );
-  if (lines.length === 0) return null;
+  if (plays.total === 0 && lines.length === 0) return null;
   return (
     <div className="flex flex-col gap-1 text-body" id="play-summary">
       {lines.map((line) => (
         <p key={line}>{line}</p>
       ))}
+      <p className="text-small">{SETLIST_COUNT_NOTE}</p>
     </div>
   );
 }
@@ -125,7 +126,7 @@ export function Performances({ plays, slug, query }: { plays: PublicPerformances
       title={title}
       record={{ kind: "Work", slug }}
       total={plays.rowCount}
-      empty="The archive records no performance of this song yet."
+      empty={NO_PERFORMANCE_LINE}
       intro={PERFORMANCES_INTRO}
       controls={
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small sm:hidden">

@@ -22,7 +22,7 @@ test.describe("public band and people pages", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(path);
     await expect(page.locator("article > header").getByText(`flute ${fixture.tag}`)).toBeVisible();
-    for (const label of ["Shows played", "Only appearance"]) await expect(page.getByRole("term").filter({ hasText: label })).toBeVisible();
+    for (const label of ["Documented shows", "Only documented appearance"]) await expect(page.getByRole("term").filter({ hasText: label })).toBeVisible();
     const table = page.getByRole("table", { name: "Appearances" });
     const row = table.locator("tbody tr");
     await expect(row).toHaveCount(1);

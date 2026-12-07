@@ -27,14 +27,20 @@ export const SEGMENT_COLUMNS = {
   notes: "Notes",
 } as const;
 
+/**
+ * The one short note on a page that shows counts or gaps of plays: they cover documented setlists
+ * only (HSA-442). A page says it once, never on every row.
+ */
+export const SETLIST_COUNT_NOTE = "Counts and gaps cover only shows with a documented setlist, not every show.";
+
 /** The Statistics card's label of the songs whose one play is at this show (a list: plural). */
 export const ONLY_LIST_LABEL = "Only documented performances";
 
 /** The Statistics card's label of the songs whose last play is at this show (a list: plural). */
-export const FINAL_LIST_LABEL = "Final documented performances";
+export const FINAL_LIST_LABEL = "Last documented performances";
 
-/** The Statistics card's line when the show has no first, comeback, only or final play. */
-export const NO_STATS_LINE = "No first performances or comebacks at this show.";
+/** The Statistics card's line when the show has no first, comeback, only or last documented play. */
+export const NO_STATS_LINE = "No first documented performances or comebacks at this show.";
 
 /** The Sources and credits card's line when no public citation is on the show. */
 export const NO_SOURCE_LINE = "No source is cited for this show yet.";
@@ -75,7 +81,7 @@ export function quotedWords(text: string): string {
 }
 
 /** The label of the songs that have their first counted play at this show, and are played again. */
-export const FIRST_LABEL = "First known performance";
+export const FIRST_LABEL = "First documented performance";
 
 /** The label of the songs that return after a gap of `BUSTOUT_GAP` shows or more. */
 export const COMEBACK_LABEL = "Comeback";
@@ -84,11 +90,11 @@ export const COMEBACK_LABEL = "Comeback";
 export const ONLY_LABEL = "Only documented performance";
 
 /** The label of the songs that have their last counted play at this show, after earlier plays. */
-export const FINAL_LABEL = "Final documented performance";
+export const FINAL_LABEL = "Last documented performance";
 
 /** "(after 62 shows)" after the title of a comeback. */
 export function comebackGapText(gap: number): string {
-  return `after ${gap} ${gap === 1 ? "show" : "shows"}`;
+  return `after ${gap} documented ${gap === 1 ? "setlist" : "setlists"}`;
 }
 
 /** The mark of a note's set, when the show has more than one set: "Set 2:". */
