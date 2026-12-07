@@ -24,6 +24,10 @@ describe("adminJobOf", () => {
     expect(adminJobOf(path)).toBe(job);
   });
 
+  it.each(["/admin/unknown", "/admin/unknown/5", "/elsewhere"])("puts %s under no job", (path) => {
+    expect(adminJobOf(path)).toBeNull();
+  });
+
   it("gives every listed page a job that the rail has", () => {
     const ids = ADMIN_JOBS.map((job) => job.id);
     for (const item of ADMIN_NAV) expect(ids).toContain(item.job);

@@ -46,17 +46,18 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: "/admin/design", label: "Design", purpose: "The colors, type and parts that the site uses.", job: "settings" },
 ];
 
-/** The job that a path belongs to: the rail marks it. The longest matching page wins. */
-export function adminJobOf(pathname: string): AdminJobId {
+/**
+ * The job that a path belongs to: the rail marks it. The longest matching page wins. A path that
+ * no listed page owns belongs to no job (null): the rail marks nothing.
+ */
+export function adminJobOf(pathname: string): AdminJobId | null {
   if (pathname === "/admin" || pathname === "") return "home";
   if (pathname === "/admin/catalogue") return "catalogue";
   if (pathname === "/admin/settings") return "settings";
   const hit = [...ADMIN_NAV]
     .sort((a, b) => b.href.length - a.href.length)
     .find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
-  if (hit) return hit.job;
-  // The record editors: /admin/<kind>/<id>, and the lyrics page under a work.
-  return "catalogue";
+  return hit ? hit.job : null;
 }
 
 export function adminJob(id: AdminJobId): AdminJob {
