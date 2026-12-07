@@ -1,15 +1,15 @@
 /**
- * The Performance notes of the Compact view (HSA-382): one entry per person who sang a song or
- * played as a guest, built from the same public rows as the setlist, never a second read.
+ * The Performance notes of the Compact view (HSA-382): one entry per person who sang a song,
+ * built from the same public rows as the setlist, never a second read.
  *
  * - Who sang comes from `singersOfItem`, the one decision the setlist's title colour reads too.
  *   Hunter never gets an entry: his songs are the plain titles.
- * - A guest is a lineup line with the role "guest": of the show, of a set ("Played in") or of one
- *   song ("Played on"). A member gets an entry only when they sang.
+ * - A guest who only played gets no entry here: Who played names every guest, with where they
+ *   played (HSA-418). A person gets an entry only when they sang.
  * - The part (member or guest), its certainty and the instruments come from the person's lineup
  *   lines: a member of the show wins over a guest line.
- * - Entries are in the order the person first appears in the setlist; a show guest with no song
- *   comes last, in lineup order. Each list of songs is in setlist order.
+ * - Entries are in the order the person first appears in the setlist. Each list of songs is in
+ *   setlist order.
  * - Fragments and aborted songs are listed apart: they are not counted as songs (the counting
  *   module's marks). Songs sung by a singer who is not named are listed apart too, so a coloured
  *   title always has an explanation.
@@ -20,7 +20,6 @@
  */
 import type { PublicCertainty, PublicLineupLine, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
 import { isTalk } from "@/lib/data/setlist/numbers";
-import { setLabelOf } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
 import { setAbsenceSaid, titleOf } from "@/lib/shows/setlist";
 import { singersOfItem } from "@/lib/shows/singers";
@@ -44,9 +43,6 @@ export interface PerformanceNote {
   role: "member" | "guest" | null;
   certainty: PublicCertainty;
   sang: NoteSong[];
-  playedOn: NoteSong[];
-  /** The labels of the sets the person played in as a guest of the whole set. */
-  playedIn: string[];
 }
 
 export interface PerformanceNotes {
@@ -93,7 +89,7 @@ class Notes {
     if (key === null || person.isHunter) return null;
     let note = this.byKey.get(key);
     if (!note) {
-      note = { key, name: person.name!, personSlug: person.personSlug ?? null, instruments: [], role: null, certainty: "CONFIRMED", sang: [], playedOn: [], playedIn: [] };
+      note = { key, name: person.name!, personSlug: person.personSlug ?? null, instruments: [], role: null, certainty: "CONFIRMED", sang: [] };
       this.byKey.set(key, note);
     }
     return note;
@@ -114,17 +110,9 @@ function addSong(list: NoteSong[], song: NoteSong): void {
   if (!list.some((known) => known.id === song.id)) list.push(song);
 }
 
-function isGuest(line: PublicLineupLine): boolean {
-  return line.role === "guest";
-}
-
-/** Walks one set in order: its guests first, then each song's singers and guests. */
+/** Walks one set in order: each song's singers. */
 function walkSet(set: PublicSet, notes: Notes, found: Found): boolean {
   let anyOther = false;
-  for (const line of set.lineup.filter(isGuest)) {
-    const note = notes.entry(line);
-    if (note && !note.playedIn.includes(setLabelOf(set.label))) note.playedIn.push(setLabelOf(set.label));
-  }
   for (const segment of set.segments) {
     if (isTalk(segment)) continue;
     const song = songOf(segment);
@@ -138,10 +126,6 @@ function walkSet(set: PublicSet, notes: Notes, found: Found): boolean {
       const note = notes.entry(singer);
       if (note) addSong(note.sang, song);
     }
-    for (const line of segment.lineup.filter(isGuest)) {
-      const note = notes.entry(line);
-      if (note) addSong(note.playedOn, song);
-    }
   }
   return anyOther;
 }
@@ -152,7 +136,6 @@ export function buildPerformanceNotes(sets: readonly PublicSet[], lineup: readon
   const found: Found = { fragments: [], unnamedSung: [], satOut: [] };
   let anyOtherSinger = false;
   for (const set of sets) anyOtherSinger = walkSet(set, notes, found) || anyOtherSinger;
-  for (const line of lineup.filter(isGuest)) notes.entry(line);
   // What the lineup lines say about each person: the show's, then each set's, then each song's.
   const lines = [...lineup, ...sets.flatMap((set) => [...set.lineup, ...set.segments.flatMap((segment) => segment.lineup)])];
   for (const line of lines) {

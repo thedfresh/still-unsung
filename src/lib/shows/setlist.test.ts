@@ -86,7 +86,7 @@ describe("songNotes", () => {
       "The recording has a gap in this song.",
       "Sung by Jane Doe.",
       "lead on the bridge: Scoped Singer.",
-      "With Guest Player (bass), guest.",
+      "With Guest Player on bass.",
       "Without Gone Member, probable.",
     ]);
   });

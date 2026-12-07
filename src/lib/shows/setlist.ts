@@ -21,7 +21,7 @@
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import { isTalk } from "@/lib/data/setlist/numbers";
-import { HUNTER_SAT_OUT_NOTE, PARTIAL_WORD, certaintyNote, certaintyWords, deliveryWords, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
+import { HUNTER_SAT_OUT_NOTE, PARTIAL_WORD, certaintyNote, certaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
 import { NO_SINGERS, singersOfItem, type ItemSingers } from "@/lib/shows/singers";
 
 export interface SetlistItem {
@@ -92,8 +92,9 @@ export function asideOf(segment: PublicSegment): string | null {
   return `to the tune of ${segment.tuneFrom.title ?? "a song whose title is not public"}${certaintyNote(segment.tuneFrom.certainty)}`;
 }
 
-/** A lineup line in words: "Jane Doe (bass), guest", "John Roe, absent, probable" or "Ann Poe, possible" (a member). One wording with `performerRole`. */
+/** A lineup line in words: "with Jane Doe on bass" (a guest, `guestLine`), "John Roe (bass), absent, probable" or "Ann Poe, possible" (a member). */
 export function lineupText(line: PublicLineupLine): string {
+  if (line.role === "guest") return guestLine(line.name, line.instruments, line.certainty, line.where);
   const instruments = line.instruments.length > 0 ? ` (${line.instruments.join(", ")})` : "";
   const words = certaintyWords(line.certainty);
   const part = line.role === "member" ? (words ? `, ${words}` : "") : `, ${performerRole(line.role, line.certainty)}`;
@@ -137,6 +138,8 @@ function deliveryNotes(segment: PublicSegment): string[] {
   }
 }
 
+const capitalFirst = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
 function peopleNotes(segment: PublicSegment): string[] {
   const out: string[] = [];
   // Who sang is decided once (`singersOfItem`): the lead entries, else the work's default singers.
@@ -153,7 +156,8 @@ function peopleNotes(segment: PublicSegment): string[] {
   if (segment.hunterSatOut) out.push(HUNTER_SAT_OUT_NOTE);
   for (const line of segment.lineup) {
     if (line.isHunter && line.role === "absent") continue;
-    out.push(line.role === "absent" ? `Without ${lineupText({ ...line, role: "member" })}.` : `With ${lineupText(line)}.`);
+    if (line.role === "absent") out.push(`Without ${lineupText({ ...line, role: "member" })}.`);
+    else out.push(line.role === "guest" ? `${capitalFirst(lineupText(line))}.` : `With ${lineupText(line)}.`);
   }
   return out;
 }

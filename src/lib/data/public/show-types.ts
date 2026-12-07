@@ -3,6 +3,7 @@
  * the layer never selects a private field, so none of them can be in these types.
  */
 import type { DateParts } from "@/lib/data/wording/dates";
+import type { GuestPlace } from "@/lib/data/wording/show-page";
 
 export type PublicCertainty = "CONFIRMED" | "PROBABLE" | "POSSIBLE" | "UNKNOWN";
 export type PublicDelivery = "SUNG" | "SUNG_A_CAPPELLA" | "PLAYED" | "SPOKEN" | "RECORDING_PLAYED";
@@ -25,6 +26,8 @@ export interface PublicLineupLine {
   instruments: string[];
   role: "member" | "guest" | "absent";
   certainty: PublicCertainty;
+  /** Where a guest played when it is not the whole show; set by Who played (`whoPlayed`), never by the database read. */
+  where?: GuestPlace | null;
 }
 
 /** A singer other than the work's default singer (a vocal entry). */

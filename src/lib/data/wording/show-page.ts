@@ -134,10 +134,8 @@ export function sungByText(names: readonly (string | null)[]): string {
 /** The heading of the Compact view's cards of singers and guests. */
 export const PERFORMANCE_NOTES_TITLE = "Performance notes";
 
-/** The labels of a Performance notes card: the songs a person sang, played on, or the sets they played in. */
+/** The label of a Performance notes card: the songs a person sang. */
 export const SANG_LABEL = "Sang";
-export const PLAYED_ON_LABEL = "Played on";
-export const PLAYED_IN_LABEL = "Played in";
 
 /** The line under the Performance notes that explains the title colour. */
 export const OTHER_SINGER_LINE = "Titles in color were sung by someone other than Robert Hunter.";
@@ -166,9 +164,28 @@ export function performerRole(role: "member" | "guest" | "absent", certainty: st
   return words ? `${role}, ${words}` : role;
 }
 
-/** The words after a guest's name in Who played: " on guitar", or nothing when no instrument is known. The line reads "with John Roe on guitar". */
-export function guestOnWords(instruments: readonly string[]): string {
-  return instruments.length > 0 ? ` on ${instrumentsText(instruments)}` : "";
+/** Where a guest played, when it is not the whole show: a set, a song or a stage talk. */
+export interface GuestPlace {
+  kind: "set" | "song" | "talk";
+  label: string;
+}
+
+/**
+ * A guest's line on the show page, in two parts around the name (the name may be a link): "with"
+ * and " on guitar, in Set 2". Doubt comes first: "possibly with". The one wording of a guest
+ * everywhere the page names one.
+ */
+export function guestLineParts(instruments: readonly string[], certainty: string, place?: GuestPlace | null): { lead: string; tail: string } {
+  const doubt = certainty === "PROBABLE" ? "probably " : certainty === "POSSIBLE" || certainty === "UNKNOWN" ? "possibly " : "";
+  const on = instruments.length > 0 ? ` on ${instrumentsText(instruments)}` : "";
+  const where = !place ? "" : place.kind === "set" ? `, in ${place.label}` : place.kind === "song" ? `, on ${place.label}` : ", in stage talk";
+  return { lead: `${doubt}with `, tail: `${on}${where}` };
+}
+
+/** A guest's whole line as one string: "with Jane Doe on guitar, in Set 2", "possibly with Jane Doe on guitar". */
+export function guestLine(name: string, instruments: readonly string[], certainty: string, place?: GuestPlace | null): string {
+  const { lead, tail } = guestLineParts(instruments, certainty, place);
+  return `${lead}${name}${tail}`;
 }
 
 /** The Sources view's claim value when nothing is recorded: "Place: not known". */

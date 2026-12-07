@@ -4,7 +4,7 @@ import { PublicText } from "@/components/ui/public-text";
 import { SectionHeading } from "@/components/ui/section-heading";
 import type { PublicLineupLine, PublicRecording } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
-import { OUTSIDE_LINK_NOTE, SHOW_SECTION_TITLES, certaintyWords, guestOnWords, performerRole, quotedWords, recordingTypeName } from "@/lib/data/wording";
+import { OUTSIDE_LINK_NOTE, SHOW_SECTION_TITLES, certaintyWords, guestLineParts, performerRole, quotedWords, recordingTypeName } from "@/lib/data/wording";
 import { type StageTalkEntry } from "@/lib/shows/setlist";
 import type { RecordingSources } from "@/lib/shows/sources";
 import { CARD_HEADING, HEADING, TITLE_LINK } from "@/components/ui/styles";
@@ -84,19 +84,16 @@ function LineupName({ line }: { line: PublicLineupLine }) {
 
 /**
  * One line per person. A member or an absent member: the name, then the instruments and the part.
- * A guest reads as a sentence: "with John Roe on guitar", then the doubt in words ("possible").
+ * A guest reads as a sentence from `guestLineParts`: "with John Roe on guitar, in Set 2".
  */
 function LineupLine({ line, notes }: { line: PublicLineupLine; notes: number[] }) {
   if (line.role === "guest") {
-    const doubt = certaintyWords(line.certainty);
+    const { lead, tail } = guestLineParts(line.instruments, line.certainty, line.where);
     return (
       <li className="border-t border-line py-1.5 first:border-t-0 first:pt-0">
-        <span className="text-body">with </span>
+        <span className="text-body">{lead}</span>
         <LineupName line={line} />
-        <span className="text-body">
-          {guestOnWords(line.instruments)}
-          {doubt ? `, ${doubt}` : ""}
-        </span>
+        <span className="text-body">{tail}</span>
         <SourceMarks notes={notes} />
       </li>
     );
@@ -116,7 +113,7 @@ function LineupLine({ line, notes }: { line: PublicLineupLine; notes: number[] }
 }
 
 /**
- * Who played: one line per person, members first, then the guests as "with X on guitar". The
+ * Who played: one line per person, members first, then every guest as "with X on guitar". The
  * Sources view passes each line's footnotes. `card` gives the card's small heading.
  */
 export function Lineup({ lineup, notes, card = false }: { lineup: PublicLineupLine[]; notes?: Map<number, number[]>; card?: boolean }) {

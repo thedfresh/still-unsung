@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guestOnWords, performerRole, quotedWords, recordingTypeName } from "./show-page";
+import { guestLine, guestLineParts, performerRole, quotedWords, recordingTypeName } from "./show-page";
 
 describe("the Compact view's card words", () => {
   it("names a recording type in full for a screen reader, and words an unknown type plainly", () => {
@@ -17,11 +17,20 @@ describe("the Compact view's card words", () => {
     expect(performerRole("absent", "CONFIRMED")).toBe("absent");
   });
 
-  it("says a guest's instruments after 'on': one, two, three, or none", () => {
-    expect(guestOnWords(["guitar"])).toBe(" on guitar");
-    expect(guestOnWords(["guitar", "bass"])).toBe(" on guitar and bass");
-    expect(guestOnWords(["guitar", "bass", "harp"])).toBe(" on guitar, bass and harp");
-    expect(guestOnWords([])).toBe("");
+  it("writes a guest's whole line in one wording: instruments, doubt first, then where", () => {
+    expect(guestLine("Jane Doe", ["guitar"], "CONFIRMED")).toBe("with Jane Doe on guitar");
+    expect(guestLine("Jane Doe", ["guitar", "bass"], "CONFIRMED")).toBe("with Jane Doe on guitar and bass");
+    expect(guestLine("Jane Doe", ["guitar", "bass", "harp"], "CONFIRMED")).toBe("with Jane Doe on guitar, bass and harp");
+    expect(guestLine("Jane Doe", [], "CONFIRMED")).toBe("with Jane Doe");
+    expect(guestLine("Jane Doe", ["guitar"], "POSSIBLE")).toBe("possibly with Jane Doe on guitar");
+    expect(guestLine("Jane Doe", [], "PROBABLE")).toBe("probably with Jane Doe");
+    expect(guestLine("Jane Doe", ["guitar"], "CONFIRMED", { kind: "set", label: "Set 2" })).toBe("with Jane Doe on guitar, in Set 2");
+    expect(guestLine("Jane Doe", ["guitar"], "CONFIRMED", { kind: "song", label: "Song A" })).toBe("with Jane Doe on guitar, on Song A");
+    expect(guestLine("Jane Doe", [], "POSSIBLE", { kind: "talk", label: "" })).toBe("possibly with Jane Doe, in stage talk");
+  });
+
+  it("gives the parts around a name that may be a link", () => {
+    expect(guestLineParts(["guitar"], "POSSIBLE", { kind: "set", label: "Set 2" })).toEqual({ lead: "possibly with ", tail: " on guitar, in Set 2" });
   });
 
   it("puts words as heard in curly quotes once", () => {

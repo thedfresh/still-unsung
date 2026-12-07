@@ -43,7 +43,7 @@ export interface DetailsRow {
   href: string | null;
   /** Short words after the title, such as "to the tune of …". */
   aside: string | null;
-  /** The gap line of a counted song ("4","First known performance", "Only documented performance"), from the counting module; else null. */
+  /** The gap line of a counted song ("4", "First known performance", "Only documented performance"), from the counting module; else null. */
   gap: string | null;
   /** The notes the Show view leaves out: cuts, gaps, who sang, a guest. */
   facts: string[];

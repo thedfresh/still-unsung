@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PublicCitation, PublicLineupLine,PublicSegmentSources, PublicShowSources } from "@/lib/data/public/show-types";
+import type { PublicCitation, PublicLineupLine, PublicSegmentSources, PublicShowSources } from "@/lib/data/public/show-types";
 import { buildShowSources } from "./sources";
 import { set, show, song, vocal } from "./test-objects";
 
@@ -38,7 +38,7 @@ describe("buildShowSources", () => {
   it("names the lineup's people in the Lineup claim, because the Sources view has no Who played card", () => {
     const s = show({ id: 110, lineup: TWO_PEOPLE });
     const lineup = buildShowSources(s, evidence([citation(110, { aspect: "SHOW_LINEUP", source: notebook })])).claims.find((c) => c.label === "Lineup");
-    expect(lineup?.value).toBe("Jane Doe (guitar); John Roe, guest, possible");
+    expect(lineup?.value).toBe("Jane Doe (guitar); possibly with John Roe");
     expect(lineup?.value).not.toContain("Who played");
     expect(lineup?.notes).toHaveLength(1);
   });
@@ -49,7 +49,7 @@ describe("buildShowSources", () => {
     const lineup = view.claims.find((c) => c.label === "Lineup");
     expect(lineup?.parts).toEqual([
       { text: "Jane Doe (guitar)", notes: [] },
-      { text: "John Roe, guest, possible", notes: [1] },
+      { text: "possibly with John Roe", notes: [1] },
     ]);
     expect(lineup).not.toHaveProperty("extra");
     expect(view.notes[0].claim).toBe("Lineup: John Roe");
