@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { ADMIN_SIZES, signInAdminAtSize } from "../support/admin-sizes";
 import { expectCleanPage } from "../support/clean-page";
+import { query } from "../support/auth-fixtures";
 import { expect, test } from "../support/e2e";
 import { addSegment, addSet, addShow, entity, freeDate, row, songWorkKind, testSetType } from "../support/show-builder";
 
@@ -80,13 +81,22 @@ for (const size of ADMIN_SIZES) {
       await expect(bar.getByText("No unsaved changes")).toBeVisible();
       await expect(bar.getByRole("button", { name: "Review and save" })).toBeDisabled();
 
+      // The bar is fixed, so "in view" proves nothing: the last control of the last card must scroll clear of it.
+      const lastControl = page.locator("section[data-section]").last().locator("input, select, textarea, button, a").last();
+      await lastControl.evaluate((element) => {
+        let pane = element.parentElement;
+        while (pane && pane.scrollHeight <= pane.clientHeight) pane = pane.parentElement;
+        if (pane) pane.scrollTop = pane.scrollHeight;
+      });
+      const barTop = (await bar.boundingBox())!.y;
+      const controlBox = (await lastControl.boundingBox())!;
+      expect(controlBox.y + controlBox.height).toBeLessThanOrEqual(barTop + 1);
+
       await page.getByRole("navigation", { name: "Sections of this record" }).getByRole("link", { name: "Facts kept elsewhere" }).click();
-      await expect(bar).toBeInViewport();
-      await expect(bar.getByRole("button", { name: "Discard" })).toBeInViewport();
+      await expect(bar.getByRole("button", { name: "Discard" })).toBeVisible();
 
       await page.getByRole("textbox", { name: /^Page text/ }).fill("A frame note for readers.");
       await expect(bar.getByText("1 unsaved change")).toBeVisible();
-      await expect(bar).toBeInViewport();
       // While the draft has unsaved changes, the previous and next links wait.
       await expect(page.getByRole("link", { name: /^Next → song:/ })).toHaveAttribute("aria-disabled", "true");
 
@@ -107,6 +117,26 @@ for (const size of ADMIN_SIZES) {
       await expect(review).toBeHidden();
       await expect(bar.getByText("No unsaved changes")).toBeVisible();
       await expect(page.getByRole("textbox", { name: /^Page text/ })).toHaveValue("One edit, saved at once.");
+
+      // A credit with no person builds no edit yet, but it is unsaved: the bar says so, and Review shows the problem.
+      await query(`INSERT INTO credit_roles (name) VALUES ($1) ON CONFLICT DO NOTHING`, [`frame-437-${Date.now()}`]);
+      await page.getByRole("button", { name: "Add a credit" }).click();
+      await expect(bar.getByText("Some unsaved changes")).toBeVisible();
+      await expect(bar.getByRole("button", { name: "Discard" })).toBeEnabled();
+      await bar.getByRole("button", { name: "Review and save" }).click();
+      await expect(page.getByRole("alert").filter({ hasText: "with the last save" })).toContainText("1 problem");
+      await expect(review).toBeHidden();
+
+      // Two edits (a new person and the credit) open the review instead of saving at once.
+      const name = `Frame Newcomer ${song.tag}`;
+      await page.getByRole("button", { name: "Find person of credit 1" }).click();
+      await page.getByRole("combobox", { name: "Search person of credit 1 by name" }).fill(name);
+      await page.getByRole("option", { name: `+ new person: ${name}` }).click();
+      await expect(bar.getByRole("button", { name: "Save 1 change" })).toHaveCount(0);
+      await bar.getByRole("button", { name: "Review and save" }).click();
+      await expect(review).toBeVisible();
+      await review.getByRole("button", { name: "Back to editing" }).click();
+      await expect(review).toBeHidden();
       await expectCleanPage(page);
     });
 
