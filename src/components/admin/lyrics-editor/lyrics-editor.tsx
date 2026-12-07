@@ -162,10 +162,14 @@ function DraftProblems({ problems }: { problems: string[] }) {
  */
 function ReviewDrawer({ draft, recent, onBack }: { draft: LyricsDraft; recent: RecentEvidence[]; onBack: () => void }) {
   const { review } = draft;
-  if (review.readout || review.pending) {
+  // Stays open while the evidence is incomplete: the problem shows here, Save waits, and the preview is made again once it is complete.
+  if (review.readout || review.pending || draft.evidenceHeld) {
     return (
       <ServerReviewPanel review={review} saveLabel={`Save ${changesWords(draft.reviewChanges.length)}`} onSave={draft.save} onBack={onBack}>
-        <EvidencePicker value={draft.evidence} onChange={draft.setEvidence} recent={recent} />
+        {/* A preview made again for each choice; not while Save applies the one shown. */}
+        <fieldset disabled={review.saving} className="m-0 min-w-0 border-0 p-0">
+          <EvidencePicker value={draft.evidence} onChange={draft.setEvidence} recent={recent} />
+        </fieldset>
         <DraftProblems problems={draft.problems} />
         <h3 className="font-semibold">{draft.joined ? "Your changes: the show's and this work's" : "Your changes"}</h3>
         <ChangeList changes={draft.reviewChanges} />
@@ -222,7 +226,7 @@ function LyricsPage({ data, recent, declare, draft }: { data: LyricsEditData; re
   // HSA-376: tick the opened version's variants, then make a version from them; it saves on its own.
   const promotion = usePromotion({ data, draft, versionKey: opened?.key ?? null, versionId: opened?.id ?? null, recent, locked });
   const back = () => {
-    draft.review.close();
+    draft.closeReview();
     setReviewing(false);
   };
 
