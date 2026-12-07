@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guestLine, guestLineParts, performerRole, quotedWords, recordingTypeName } from "./show-page";
+import { doubtRank, guestLine, guestLineParts, performerRole, quotedWords, recordingTypeName } from "./show-page";
 
 describe("the Compact view's card words", () => {
   it("names a recording type in full for a screen reader, and words an unknown type plainly", () => {
@@ -34,9 +34,14 @@ describe("the Compact view's card words", () => {
   it("keeps the places in the order given and names the doubt of each place", () => {
     const place = (label: string, certainty: string, kind: "set" | "song" = "song") => ({ kind, label, certainty });
     expect(guestLine("Jane Doe", ["guitar"], "CONFIRMED", [place("Song A", "CONFIRMED"), place("Song B", "CONFIRMED"), place("Song C", "POSSIBLE")])).toBe("with Jane Doe on guitar, on Song A and Song B, and possibly on Song C");
-    expect(guestLine("Jane Doe", ["guitar"], "CONFIRMED", [place("Song A", "PROBABLE"), place("Song B", "CONFIRMED")])).toBe("with Jane Doe on guitar, probably on Song A, on Song B");
+    expect(guestLine("Jane Doe", ["guitar"], "CONFIRMED", [place("Song A", "PROBABLE"), place("Song B", "CONFIRMED")])).toBe("with Jane Doe on guitar, probably on Song A, and on Song B");
     expect(guestLine("Jane Doe", [], "CONFIRMED", [place("Song A", "CONFIRMED"), place("Set 2", "CONFIRMED", "set"), place("Song D", "CONFIRMED")])).toBe("with Jane Doe, on Song A, in Set 2, on Song D");
     expect(guestLine("Jane Doe", ["guitar"], "CONFIRMED", [place("Song A", "POSSIBLE"), place("Song B", "POSSIBLE")])).toBe("possibly with Jane Doe on guitar, on Song A and Song B");
+    expect(guestLine("Jane Doe", [], "CONFIRMED", [place("Set 1", "POSSIBLE", "set"), place("Song A", "CONFIRMED")])).toBe("with Jane Doe, possibly in Set 1, and on Song A");
+    expect(guestLine("Jane Doe", [], "CONFIRMED", [place("Song A", "CONFIRMED"), place("Song B", "POSSIBLE"), place("Song C", "CONFIRMED"), place("Set 2", "PROBABLE", "set")])).toBe("with Jane Doe, on Song A, possibly on Song B, and on Song C, and probably in Set 2");
+    const talk = (certainty: string) => ({ kind: "talk" as const, label: "", certainty });
+    expect(guestLine("Jane Doe", [], "CONFIRMED", [talk("CONFIRMED"), place("Song B", "CONFIRMED"), talk("CONFIRMED")])).toBe("with Jane Doe, in stage talk, on Song B");
+    expect(doubtRank("UNKNOWN")).toBeGreaterThan(doubtRank("POSSIBLE"));
     expect(guestLine("Jane Doe", [], "CONFIRMED", [place("Song A", "PROBABLE"), place("Song B", "POSSIBLE")])).toBe("possibly with Jane Doe, on Song A and Song B");
   });
 

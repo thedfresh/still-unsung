@@ -40,7 +40,7 @@ describe("whoPlayed", () => {
       set([song(4, "Song D")], { label: "Set 2", lineup: [line(7, "Jane Doe")] }),
     ];
     const lines = whoPlayed([], sets);
-    expect(lines.map(lineupText)).toEqual(["with Jane Doe on guitar and harp, on Song A and Song B, possibly on Song C, in Set 2"]);
+    expect(lines.map(lineupText)).toEqual(["with Jane Doe on guitar and harp, on Song A and Song B, possibly on Song C, and in Set 2"]);
   });
 
   it("lists the places in setlist order: songs of Set 1 come before a guest's Set 2", () => {
@@ -58,7 +58,7 @@ describe("whoPlayed", () => {
     ];
     expect(whoPlayed([], covered).map(lineupText)).toEqual(["with Jane Doe, in Set 1"]);
     const kept = [set([song(1, "Song A", { lineup: [line(7, "Jane Doe")] })], { label: "Set 1", lineup: [line(7, "Jane Doe", { certainty: "POSSIBLE" })] }), set([])];
-    expect(whoPlayed([], kept).map(lineupText)).toEqual(["with Jane Doe, possibly in Set 1, on Song A"]);
+    expect(whoPlayed([], kept).map(lineupText)).toEqual(["with Jane Doe, possibly in Set 1, and on Song A"]);
   });
 
   it("covers every place with the set entry of a one-set show: the guest is the show's", () => {

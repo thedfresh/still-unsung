@@ -10,11 +10,8 @@
 import type { GuestPlace } from "@/lib/data/wording/show-page";
 import type { PublicLineupLine, PublicSet } from "@/lib/data/public/show-types";
 import { isTalk } from "@/lib/data/setlist/numbers";
-import { setLabelOf } from "@/lib/data/wording";
+import { doubtRank, setLabelOf } from "@/lib/data/wording";
 import { titleOf } from "@/lib/shows/setlist";
-
-const DOUBT: PublicLineupLine["certainty"][] = ["CONFIRMED", "PROBABLE", "POSSIBLE", "UNKNOWN"];
-const doubtOf = (certainty: PublicLineupLine["certainty"]): number => DOUBT.indexOf(certainty);
 
 /** One entry of a person: a place in the set at `set`, or the whole show (no place). */
 interface Entry {
@@ -25,17 +22,18 @@ interface Entry {
 
 /** One person's entries as one line. */
 function merge(own: Entry[]): PublicLineupLine {
-  const most = (entries: Entry[]) => entries.reduce((worst, entry) => Math.max(worst, doubtOf(entry.line.certainty)), -1);
+  const most = (entries: Entry[]) => entries.reduce((worst, entry) => Math.max(worst, doubtRank(entry.line.certainty)), -1);
   const whole = most(own.filter((entry) => entry.place === null));
-  // A song or a talk that the whole-show entry or its set entry covers adds nothing, unless it is less doubtful.
+  // A song or a talk adds nothing when the whole-show entry or its set entry covers it,
+  // unless it is less doubtful than that entry.
   const kept = own.filter((entry) => {
     if (whole >= 0) return entry.place === null;
     if (entry.place === null || entry.place.kind === "set") return true;
     const cover = most(own.filter((other) => other.set === entry.set && other.place?.kind === "set"));
-    return cover < 0 || cover > doubtOf(entry.line.certainty);
+    return cover < 0 || cover > doubtRank(entry.line.certainty);
   });
   const instruments = [...new Set(own.flatMap((entry) => entry.line.instruments))];
-  const certainty = DOUBT[most(kept)];
+  const certainty = kept.reduce((worst, entry) => (doubtRank(entry.line.certainty) > doubtRank(worst) ? entry.line.certainty : worst), kept[0].line.certainty);
   const where = kept.flatMap((entry) => (entry.place ? [entry.place] : []));
   return { ...own[0].line, instruments, certainty, where };
 }
