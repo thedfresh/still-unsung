@@ -4,6 +4,7 @@
  * a person's part (`performerRole`) and words as heard. Pure: no database, no React.
  */
 import { certaintyWords } from "./dates";
+import { instrumentsText } from "./people";
 
 /** The plain headings of the sections after the setlist, in the order the page shows them. */
 export const SHOW_SECTION_TITLES = {
@@ -165,8 +166,10 @@ export function performerRole(role: "member" | "guest" | "absent", certainty: st
   return words ? `${role}, ${words}` : role;
 }
 
-/** The line under Who played when the lineup is the band's, not the show's own (HSA-384: also in the Lineup claim). */
-export const LINEUP_FROM_BAND = "From the band's lineup on this date.";
+/** The words after a guest's name in Who played: " on guitar", or nothing when no instrument is known. The line reads "with John Roe on guitar". */
+export function guestOnWords(instruments: readonly string[]): string {
+  return instruments.length > 0 ? ` on ${instrumentsText(instruments)}` : "";
+}
 
 /** The Sources view's claim value when nothing is recorded: "Place: not known". */
 export const CLAIM_NOT_KNOWN = "not known";

@@ -71,7 +71,7 @@ export function CompactView({
       <aside aria-label="About this show" data-show-cards className="flex min-w-0 flex-col gap-4 lg:[grid-area:1/2/3/3]">
         <StatsCard stats={stats} />
         <Recordings recordings={show.recordings} card />
-        <Lineup lineup={show.lineup} fromBand={show.lineupFromBand} card />
+        <Lineup lineup={show.lineup} card />
         <SourcesCard citations={show.citations} href={sourcesHref} />
         <CiteBlock facts={cite} />
       </aside>

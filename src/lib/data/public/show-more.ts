@@ -47,7 +47,6 @@ function exceptionLine(row: LineupRow, memberIds: Set<number>): PublicLineupLine
 
 export interface ShowLineup {
   show: PublicLineupLine[];
-  fromBand: boolean;
   bySet: Map<number, PublicLineupLine[]>;
   bySegment: Map<number, PublicLineupLine[]>;
 }
@@ -91,7 +90,7 @@ export function buildLineup(rows: LineupRow[], date: PublicDateParts, showBand: 
     }
     return out;
   };
-  return { show, fromBand: own.length === 0 && members.length > 0, bySet: group("setId"), bySegment: group("segmentId") };
+  return { show, bySet: group("setId"), bySegment: group("segmentId") };
 }
 
 /**

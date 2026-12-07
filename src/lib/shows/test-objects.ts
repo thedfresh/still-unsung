@@ -239,7 +239,6 @@ export function show(over: Partial<PublicShow> = {}): PublicShow {
     bill: [],
     event: null,
     lineup: [],
-    lineupFromBand: false,
     notes: [],
     sets: [],
     recordings: [],

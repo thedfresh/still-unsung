@@ -114,7 +114,8 @@ test.describe("public show page", () => {
     await expect(card("show-stats")).not.toContainText("provisional");
     await expect(card("recordings").getByText(`SBD ${tag} recording`, { exact: true })).toHaveClass(/sr-only/);
     await expect(card("recordings").getByRole("link", { name: `Test Archive ${tag} (opens another site)` })).toBeVisible();
-    await expect(card("lineup").getByRole("listitem").filter({ hasText: fixture.people.showGuest })).toContainText("guest");
+    await expect(card("lineup").getByRole("listitem").filter({ hasText: fixture.people.showGuest })).toContainText(`with ${fixture.people.showGuest}`);
+    await expect(card("lineup")).not.toContainText("From the band");
     await expect(card("sources-and-credits")).toContainText(`Poster ${tag}`);
     await expect(card("sources-and-credits")).toContainText(`From Listener ${tag}`);
     await expect(card("sources-and-credits")).not.toContainText("No source is cited");

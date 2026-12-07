@@ -174,7 +174,7 @@ export function BelowTable({
       <ShowNotes notes={show.notes} sets={[]} />
       {((lineup && show.lineup.length > 0) || show.recordings.length > 0) && (
         <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {lineup && <Lineup lineup={show.lineup} fromBand={show.lineupFromBand} card />}
+          {lineup && <Lineup lineup={show.lineup} card />}
           <Recordings recordings={show.recordings} sources={recordingSources} card />
         </div>
       )}

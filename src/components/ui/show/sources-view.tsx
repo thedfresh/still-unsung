@@ -52,7 +52,6 @@ export function Claims({ claims, evidence }: { claims: ClaimLine[]; evidence: st
                       </li>
                     ))}
                   </ul>
-                  {claim.extra && <p className="text-small text-body">{claim.extra}</p>}
                 </>
               ) : (
                 claim.value

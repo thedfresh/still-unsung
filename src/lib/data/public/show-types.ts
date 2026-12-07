@@ -210,8 +210,6 @@ export interface PublicShow {
   event: PublicShowEvent | null;
   /** Who played: the band's members on the date, with the show's own guests and absences. */
   lineup: PublicLineupLine[];
-  /** True when the lineup comes from the band's members only, with no entry for the show itself. */
-  lineupFromBand: boolean;
   notes: PublicNote[];
   sets: PublicSet[];
   recordings: PublicRecording[];
