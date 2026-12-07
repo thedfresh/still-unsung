@@ -518,8 +518,12 @@ export function checkNameFixes(fixes: NameFixes): string[] {
   }
   for (const [id, fix] of fixes.venueFixes) {
     if (fix.name === undefined && fix.city === undefined && !fix.parents?.length) problems.push(`VENUE_FIXES ${id}: no name, town or parents`);
+    if (fix.name !== undefined && !fix.name.trim()) problems.push(`VENUE_FIXES ${id}: the name is blank`);
+    if (fix.city !== undefined && !fix.city.trim()) problems.push(`VENUE_FIXES ${id}: the town is blank`);
+    if (fix.parents?.length === 0) problems.push(`VENUE_FIXES ${id}: parents is empty (leave it out to keep the old context)`);
     for (const parent of fix.parents ?? []) {
       if (!parent.name.trim()) problems.push(`VENUE_FIXES ${id}: a parent has no name`);
+      if (parent.otherNames?.some((other) => !other.trim())) problems.push(`VENUE_FIXES ${id}: "${parent.name}" has a blank other name`);
       if (parent.kind !== null && !PLACE_KINDS.includes(parent.kind)) problems.push(`VENUE_FIXES ${id}: "${parent.kind}" is not a place kind`);
     }
   }

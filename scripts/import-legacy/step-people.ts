@@ -291,19 +291,35 @@ export async function importPlaces(ctx: Ctx): Promise<void> {
   // HSA-297: a place made from text has one name, its latest. A show placed there takes it too.
   const nameOfPlace = new Map<number, number>();
 
+  // HSA-412: the names each place made here has, and the position of its next name.
+  const namesOfPlace = new Map<number, { names: Set<string>; next: number }>();
+  const addOtherNames = async (placeId: number, otherNames: readonly string[], legacyId: string) => {
+    const known = namesOfPlace.get(placeId);
+    if (!known) return;
+    // Other names of a place from the reviewed list follow its name, in order. A place another
+    // venue made first gets the ones it lacks, so the result does not hang on the venue order.
+    for (const other of otherNames) {
+      if (known.names.has(normalizeName(other))) continue;
+      const [otherId] = await newEntities(ctx.db, "PLACE_NAME", [true]);
+      await ctx.db.placeName.create({ data: { id: otherId!, placeId, name: other, position: known.next, legacyId } });
+      ctx.stamp("PLACE_NAME", otherId!, null);
+      known.names.add(normalizeName(other));
+      known.next += 1;
+    }
+  };
+
   const ensure = async (kind: string | null, name: string, parentId: number | null, legacyId: string, otherNames: readonly string[] = []) => {
     const key = `${kind}|${parentId ?? 0}|${normalizeName(name)}`;
     const found = shared.get(key);
-    if (found !== undefined) return found;
+    if (found !== undefined) {
+      await addOtherNames(found, otherNames, legacyId);
+      return found;
+    }
     const made = await makePlace(ctx, { kind, name, parentId, slug: null, legacyId });
     shared.set(key, made.placeId);
     nameOfPlace.set(made.placeId, made.nameId);
-    // HSA-412: other names of a place from the reviewed list follow its name, in order.
-    for (const [index, other] of otherNames.entries()) {
-      const [otherId] = await newEntities(ctx.db, "PLACE_NAME", [true]);
-      await ctx.db.placeName.create({ data: { id: otherId!, placeId: made.placeId, name: other, position: index + 2, legacyId } });
-      ctx.stamp("PLACE_NAME", otherId!, null);
-    }
+    namesOfPlace.set(made.placeId, { names: new Set([normalizeName(name)]), next: 2 });
+    await addOtherNames(made.placeId, otherNames, legacyId);
     ctx.line("Places made from text", `place ${made.placeId} (${kind ?? "no kind"}) from ${legacyId}`);
     return made.placeId;
   };
@@ -356,7 +372,7 @@ export async function importPlaces(ctx: Ctx): Promise<void> {
       ctx.line("Venues with the name and context reversed (swapped by the script)", `venues:${id}`);
     }
     if (festival) ctx.festivalByVenue.set(id, festival);
-    else if (context && !venueFix?.parents) {
+    else if (context && !venueFix?.parents?.length) {
       // HSA-63 (user, 2026-11-30): a place made from a context stands alone, so the reviewed list
       // can give it its full name ("SUNY" at Oswego is "SUNY Oswego"); two contexts given one name
       // in one town become one place. Its kind follows its name: a campus or a park.
@@ -380,7 +396,9 @@ export async function importPlaces(ctx: Ctx): Promise<void> {
     ctx.note(made.placeId, str(row, "public_notes"), true, `venues:${id}:publicNotes`);
     ctx.note(made.placeId, str(row, "private_notes"), false, `venues:${id}:privateNotes`);
     if (slug) ctx.addresses.push({ path: `/venue/${slug}`, entityId: made.placeId, slug });
-    if (context && !isFestival) ctx.line("Venue contexts", `venues:${id} has a context: made a parent place`);
+    if (context && !isFestival) {
+      ctx.line("Venue contexts", venueFix?.parents?.length ? `venues:${id} has a context: replaced by the reviewed parents (VENUE_FIXES)` : `venues:${id} has a context: made a parent place`);
+    }
     if (isFestival) ctx.line("Festival venue contexts", `venues:${id}: its context becomes the event name of its shows (festival)`);
   }
 }
