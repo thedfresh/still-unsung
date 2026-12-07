@@ -1,6 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import type { ReactNode, RefObject } from "react";
+import { adminHref } from "@/lib/record-links";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Message } from "@/components/admin/ui/components";
 import { BADGE_CLASS, BUTTON_CLASS } from "@/components/admin/ui/styles";
@@ -20,14 +22,15 @@ import { ShowNeighbours } from "./show-header";
 import type { useShowDraft } from "./use-show-draft";
 
 /**
- * The editor's columns. At 1280 px and wider: three, the left and right ones 300 px. From 900 to
- * 1279 px (HSA-362): two, the left one 280 px, and the rail is a drawer over the setlist. The
+ * The editor's columns follow the width of the editor's own pane (a container query, HSA-439), not
+ * the window. From 1100 px of pane: three, the left and right ones 272 px (300 px from 1160 px). Narrower, from 900 px of
+ * window (HSA-362): two, the left one 280 px, and the rail is a drawer over the setlist. The
  * drawer under the top bar lines up with the setlist.
  */
 export const COLUMNS_CLASS =
-  "flex flex-col gap-6 split:relative split:grid split:min-h-0 split:flex-1 split:grid-rows-[minmax(0,1fr)] split:grid-cols-[17.5rem_minmax(0,1fr)] split:gap-4 xl:grid-cols-[18.75rem_minmax(0,1fr)_18.75rem]";
+  "flex flex-col gap-6 split:relative split:grid split:min-h-0 split:flex-1 split:grid-rows-[minmax(0,1fr)] split:grid-cols-[17.5rem_minmax(0,1fr)] split:gap-4 @editor:grid-cols-[17rem_minmax(0,1fr)_17rem] @editor-wide:grid-cols-[18.75rem_minmax(0,1fr)_18.75rem]";
 const DRAWER_CLASS =
-  "flex max-h-[60dvh] flex-col gap-2 overflow-y-auto bg-paper py-2 split:absolute split:top-full split:right-0 split:left-[18.5rem] split:z-40 split:max-h-[70dvh] split:rounded-card split:border-2 split:border-ink split:p-3 split:shadow-raised xl:right-[19.75rem] xl:left-[19.75rem]";
+  "flex max-h-[60dvh] flex-col gap-2 overflow-y-auto bg-paper py-2 split:absolute split:top-full split:right-0 split:left-[18.5rem] split:z-40 split:max-h-[70dvh] split:rounded-card split:border-2 split:border-ink split:p-3 split:shadow-raised @editor:right-[18rem] @editor:left-[18rem] @editor-wide:right-[19.75rem] @editor-wide:left-[19.75rem]";
 
 /** The button that opens the rail as a drawer, from 900 to 1279 px. */
 export interface RailToggle {
@@ -36,7 +39,7 @@ export interface RailToggle {
 }
 
 interface Props {
-  show: Pick<ShowEditData, "id" | "slug" | "title" | "neighbours" | "publicHref">;
+  show: Pick<ShowEditData, "id" | "slug" | "title" | "neighbours" | "publicHref" | "place">;
   showMenu: ShowMenuActions;
   draft: ReturnType<typeof useShowDraft>;
   recent: RecentEvidence[];
@@ -73,7 +76,7 @@ function RailButton({ open, onToggle, buttonRef }: RailToggle & { buttonRef: Ref
       type="button"
       aria-expanded={open}
       aria-controls={RAIL_ID}
-      className={`${BUTTON_CLASS.secondary} shrink-0 max-split:hidden xl:hidden split:max-xl:px-3`}
+      className={`${BUTTON_CLASS.secondary} shrink-0 max-split:hidden @editor:hidden split:@max-editor:px-3`}
       onClick={onToggle}
     >
       Old site · Public page · Stored facts
@@ -95,12 +98,16 @@ export interface ShowMenuActions {
  * The Show ⋯ menu of the top bar (HSA-355): cite the whole show, copy the reference an agent's
  * tools take, the show's changes, and its delete (HSA-393). "Copied" says that the copy worked.
  */
-function ShowMenu({ show, actions }: { show: Pick<ShowEditData, "id" | "slug">; actions: ShowMenuActions }) {
+function ShowMenu({ show, actions }: { show: Pick<ShowEditData, "id" | "slug" | "place">; actions: ShowMenuActions }) {
   const { doc, pending } = useEditor();
   const { said, copy } = useCopy();
+  const router = useRouter();
   const reference = showReference(show);
+  const placeHref = show.place ? adminHref("Place", show.place.id) : null;
   const items: MenuItem[] = [
     ...(doc.panels.show ? [{ label: "Cite the whole show…", onSelect: actions.onCite }] : []),
+    // The place of the show: the list's rows no longer carry this link (HSA-439). The draft stays on the server.
+    ...(placeHref ? [{ label: "Open the place", onSelect: () => router.push(placeHref) }] : []),
     { label: `Copy reference: ${reference}`, onSelect: () => copy(reference) },
     { label: "Changes to this show", onSelect: actions.onChanges },
     { label: "Delete this show…", onSelect: actions.onDelete },

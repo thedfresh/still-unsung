@@ -33,7 +33,7 @@ async function ShowEditorBody({ params }: { params: PageProps<"/admin/shows/[id]
   // HSA-232: an agent's open proposals on this show: the top bar's notice and its drawer.
   const proposals = await openProposalsForShow(show.id);
   return (
-    <AdminShell title={`Edit ${show.title}`} wide publicHref={show.publicHref ?? undefined}>
+    <AdminShell title={`Edit ${show.title}`} wide paned publicHref={show.publicHref ?? undefined}>
       <ShowEditor
         show={show}
         recent={recent}

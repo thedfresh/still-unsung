@@ -35,7 +35,8 @@ async function seedLongShow(longLegacy = false, withBand = false) {
 }
 
 test.describe("the show editor's layout (HSA-349)", () => {
-  test.use({ viewport: { width: 1440, height: 900 } });
+  // 1440 px plus the 44 px strip of the show list (HSA-439): the setlist keeps the width that its budgets below were set for.
+  test.use({ viewport: { width: 1440 + 44, height: 900 } });
 
   test.beforeEach(async ({ context, baseURL }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "The three columns are for 1280 px and wider.");
@@ -181,8 +182,9 @@ test.describe("the show editor's layout (HSA-349)", () => {
 
   test("keeps an opened row and the show's facts compact: one line per fact, small controls, the first screen (HSA-361)", async ({ page }) => {
     // The admin frame's rail (72 px, HSA-434) takes width from the editor: add it to the window, so
-    // the setlist column keeps the width that its 420 px budget below was set for.
-    await page.setViewportSize({ width: 1440 + 72, height: 900 });
+    // the setlist column keeps the width that its 420 px budget below was set for. The show list is
+    // a strip of 44 px beside the editor (HSA-439): add that too.
+    await page.setViewportSize({ width: 1440 + 72 + 44, height: 900 });
     const seeded = await seedLongShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
     await expect(page.getByRole("article", { name: /^segment \d+ Layout song/ })).toHaveCount(ROWS);

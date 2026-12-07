@@ -91,6 +91,10 @@
 
   /* The show editor's columns start here (900 px): tablet landscape, HSA-362. */
   --breakpoint-split: 56.25rem;
+  /* The editor pane width (a container query, HSA-439) from which the show editor has three columns. Below it the editor has two columns and the rail is a drawer. */
+  --container-editor: 68.75rem;
+  /* From this pane width the left and right columns are 300 px; from --container-editor they are 272 px, so the setlist keeps about 540 px (HSA-439). */
+  --container-editor-wide: 72.5rem;
 }
 
 /* Band themes: one class per band, keyed by the band's slug (see src/lib/band-theme.ts).

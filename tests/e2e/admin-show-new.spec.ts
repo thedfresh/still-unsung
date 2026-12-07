@@ -28,7 +28,7 @@ const showsOn = (year: number) => query<{ id: number; dateMonth: number | null; 
 /** Open the form on the show list. */
 async function openForm(page: Page) {
   await page.goto("/admin/shows");
-  await page.getByRole("button", { name: "+ New show" }).click();
+  await page.getByRole("link", { name: "+ New show" }).click();
   return page.getByRole("region", { name: "New show" });
 }
 

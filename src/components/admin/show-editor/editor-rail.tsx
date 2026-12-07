@@ -67,7 +67,7 @@ export function EditorRail({ tab, onTab, history, legacy, publicHref, stored, on
   return (
     <div className="flex flex-col gap-3">
       {onClose ? (
-        <button type="button" className={`${BUTTON_CLASS.quiet} self-end xl:hidden`} onClick={onClose}>
+        <button type="button" className={`${BUTTON_CLASS.quiet} self-end @editor:hidden`} onClick={onClose}>
           Close<span className="sr-only"> the old site, public page, history and stored facts</span>
         </button>
       ) : null}
