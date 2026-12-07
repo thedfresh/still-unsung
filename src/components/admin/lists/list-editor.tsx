@@ -87,7 +87,7 @@ export function ListEditor({ config, rows, recent }: Props) {
         </h2>
         <form onSubmit={add} aria-labelledby="add" className="flex flex-col gap-3">
           <ListFields config={config} values={draft} onChange={setDraft} idPrefix="add" />
-          <Button type="submit" variant="save" busy={form.pending} className="self-start">
+          <Button type="submit" variant="save" busy={form.pending} disabled={!form.ready} className="self-start">
             {form.pending ? "Saving…" : `Add ${config.label}`}
           </Button>
         </form>

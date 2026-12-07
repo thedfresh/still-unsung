@@ -81,8 +81,13 @@ test.describe("public site frame", () => {
     await expect(button).toBeFocused();
   });
 
-  test("the home page, the shows and songs lists and the about page pass checkPage at both widths", async ({ page }) => {
-    await seedShowList();
-    for (const path of ["/", "/shows", "/songs", "/about"]) await checkPage(page, path);
-  });
+  // One test per page: each gets its own 30 s. The shows index lists every show in the database,
+  // and the browser tests share one database, so that page grows with the suite. Four pages at two
+  // widths in one test passed 30 s in CI.
+  for (const path of ["/", "/shows", "/songs", "/about"]) {
+    test(`${path} passes checkPage at both widths`, async ({ page }) => {
+      await seedShowList();
+      await checkPage(page, path);
+    });
+  }
 });

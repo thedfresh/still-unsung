@@ -60,7 +60,7 @@ export function SwitchNamesForm({ names, current, recent }: { names: Array<{ id:
         <EvidencePicker value={choice} onChange={setChoice} recent={recent} />
         <SaveProblems messages={[...(formError ? [formError] : []), ...form.messages]} conflicts={form.conflicts} />
         {done ? <p role="status">{done}</p> : null}
-        <Button type="submit" variant="save" busy={form.pending}>
+        <Button type="submit" variant="save" busy={form.pending} disabled={!form.ready}>
           {form.pending ? "Saving…" : "Switch the ticked shows"}
         </Button>
       </form>
