@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { CiteLine } from "@/components/ui/cite-line";
 import { PublicText } from "@/components/ui/public-text";
 import { ShowHeader } from "@/components/ui/show/show-header";
 import { AlsoAt } from "@/components/ui/show/also-at";
@@ -67,7 +68,7 @@ function ShowJsonLd({ show, url, origin, view }: { show: PublicShow; url: string
  *
  * The page opens with the band hero (round 3) at full width; the body sits on white in the page
  * column. The Compact view puts its cards (Statistics, Recordings, Who played, Sources and
- * credits, the citation) in a side column (`CompactView`, HSA-383). The Complete view shows every
+ * credits) in a side column (`CompactView`, HSA-383). The Complete view shows every
  * segment in order as a full-width table, with the cards below it (`CompleteView`, HSA-259 and
  * HSA-384). The Sources view puts the claims card first, then the same table with a footnote for
  * every claim with a citation, and the full source list in place of the one-line sources summary
@@ -116,6 +117,7 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
           <CompactView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} />
         )}
       </div>
+      <CiteLine url={url} title={`${showTitle(show)}, ${publicDate(show.date).text}`} />
     </article>
   );
 }

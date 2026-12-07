@@ -64,4 +64,3 @@ export function SourcesLine({ labels, slug }: { labels: string[]; slug?: string 
     </p>
   );
 }
-

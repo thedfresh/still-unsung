@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Suspense, type ReactNode } from "react";
 import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
+import { CiteLine } from "@/components/ui/cite-line";
 import { EditLink } from "@/components/ui/edit-link";
 import { PublicText } from "@/components/ui/public-text";
 import { WrittenAbout } from "@/components/ui/show/show-foot";
@@ -14,11 +15,10 @@ import { siteOriginFromHeaders } from "@/lib/site-url";
 import { OutsideLinks, type OutsideLink } from "./outside-links";
 import { RECORD_KINDS, type RecordKind } from "./record-kinds";
 
-/** What the frame reads from every record: its address, its last change and its foot sections. */
+/** What the frame reads from every record: its address and its foot sections. */
 export interface FramedRecord {
   id: number;
   slug: string;
-  updatedAt: Date;
   /** The record's page text, shown at the top of the card (item 144). */
   pageText: string | null;
   writtenAbout: PublicWrittenAbout[];
@@ -31,7 +31,7 @@ export interface FramedRecord {
  * (the kind's label, the name in the heading serif, the page's own lines) over a neutral rule (a
  * band page: the band's colour, P13), the
  * facts row, then the body: page text, summary and the page's own sections in `children`. Then the
- * foot (written about, elsewhere) and the cite block. The band theme colours only the label and the
+ * foot (written about, elsewhere) and the cite line. The band theme colours only the label and the
  * section headings. The page gives only what is its own.
  */
 export async function RecordPage({
@@ -108,6 +108,7 @@ export async function RecordPage({
         {columns.start}
         {columns.end}
       </div>
+      <CiteLine url={url} title={name} />
     </article>
   );
 }

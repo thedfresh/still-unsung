@@ -1,31 +1,20 @@
-"use client";
-
-import { useSyncExternalStore } from "react";
-import { usePathname } from "next/navigation";
+import { citeWords } from "@/lib/cite";
 import { SITE_NAME } from "@/lib/site-config";
 
-const subscribe = () => () => {};
-
 /**
- * The small "How to cite this page" line in the footer, the same on every public page. The page
- * address and title come from the browser, so the footer needs no per-page data and stays one
- * shared component. It shows after the page loads; the server sends nothing for it.
+ * The small "How to cite this page" line at the foot of a record page, just above the site footer.
+ * The page gives its canonical address and its own title; the server writes the access date once.
+ * It is plain HTML: it shows with no script. Only record pages draw it (`RecordPage` and the show page).
  */
-export function CiteLine() {
-  const path = usePathname();
-  const origin = useSyncExternalStore(subscribe, () => window.location.origin, () => null);
-  const title = useSyncExternalStore(subscribe, () => document.title, () => "");
-  if (origin === null) return null;
-  const url = `${origin}${path}`;
-  const name = title.replace(new RegExp(`\\s*[|\\u2013\\u2014-]\\s*${SITE_NAME}$`), "");
-  const accessed = new Date().toISOString().slice(0, 10);
+export function CiteLine({ url, title }: { url: string; title: string }) {
+  const words = citeWords({ title, url, accessed: new Date() });
   return (
-    <p data-testid="cite-line" className="break-words text-muted">
-      <span className="font-semibold">How to cite this page:</span> {SITE_NAME}, &ldquo;{name || SITE_NAME}&rdquo;,{" "}
-      <a href={url} className="underline underline-offset-3 hover:text-gold-darker">
-        {url}
+    <p data-testid="cite-line" className="mx-auto mt-8 w-full max-w-site break-words px-4 pb-6 text-small text-muted sm:px-6">
+      <span className="font-semibold">How to cite this page:</span> {SITE_NAME}, &ldquo;{words.title}&rdquo;,{" "}
+      <a href={words.url} className="underline underline-offset-3 hover:text-gold-darker">
+        {words.url}
       </a>
-      , accessed {accessed}.
+      , accessed {words.accessed}.
     </p>
   );
 }
