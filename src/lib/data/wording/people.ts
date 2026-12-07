@@ -47,10 +47,10 @@ function rolesSentence(facts: { totalShows: number; asMember: number; asGuest: n
 
 /** The labels of the person page's fact tiles (round 3, HSA-388). One show is "Only", never "First" or "Last". */
 export const PERSON_FACT_LABELS = {
-  shows: "Shows played",
-  first: "First appearance",
-  last: "Last appearance",
-  only: "Only appearance",
+  shows: "Documented shows",
+  first: "First documented appearance",
+  last: "Last documented appearance",
+  only: "Only documented appearance",
   bands: "Bands",
 } as const;
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { PublicShowLabel, PublicSongList, PublicSongRow } from "@/lib/data/public/work-types";
 import { publicHref } from "@/lib/record-links";
 import { showDateLine } from "@/lib/data/labels";
-import { matchCountText, playsText, publicDate } from "@/lib/data/wording";
+import { SETLIST_COUNT_NOTE, SONG_LIST_WORDS, matchCountText, playsText, publicDate } from "@/lib/data/wording";
 import type { SongListQuery } from "@/lib/validation/song-list";
 import { SONGS_LIST } from "@/lib/works/song-list";
 import { CountLink } from "@/components/ui/list/count-link";
@@ -21,9 +21,9 @@ export function SongListForm({ query }: { query: SongListQuery }) {
         value={query.sort}
         options={[
           ["title", "Title"],
-          ["plays", "Most played"],
-          ["first", "First played"],
-          ["last", "Last played"],
+          ["plays", SONG_LIST_WORDS.sortMost],
+          ["first", SONG_LIST_WORDS.sortFirst],
+          ["last", SONG_LIST_WORDS.sortLast],
         ]}
       />
       <SelectField
@@ -76,17 +76,17 @@ function Row({ row }: { row: PublicSongRow }) {
         opens={`the list of performances of ${row.title}`}
         plainClassName={row.plays === 0 ? "font-medium italic text-ink" : ""}
       />
-      <ShowLink label="First" show={row.first} />
-      <ShowLink label="Last" show={row.last} />
+      <ShowLink label={SONG_LIST_WORDS.rowFirst} show={row.first} />
+      <ShowLink label={SONG_LIST_WORDS.rowLast} show={row.last} />
     </ListRow>
   );
 }
 
-/** The song list (A3.1): one row per song, with the times played and the first and last show. */
+/** The song list (A3.1): one row per song, with the documented setlists and the first and last documented show. */
 export function SongListView({ query, list }: { query: SongListQuery; list: PublicSongList }) {
   return (
     <ListView
-      count={matchCountText(list.total, "song", "songs")}
+      count={`${matchCountText(list.total, "song", "songs")} ${SETLIST_COUNT_NOTE}`}
       list={list}
       row={(row) => <Row row={row} />}
       address={SONGS_LIST}

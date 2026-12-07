@@ -107,7 +107,7 @@ describe("showStats", () => {
     expect(gapLine({ gap: 3, debut: false, mark: null })).toBe("3");
     expect(gapLine({ gap: 3, debut: false, mark: "final" })).toBe("3");
     expect(gapLine({ gap: 0, debut: false, mark: null })).toBe("0");
-    expect(gapLine({ gap: null, debut: true, mark: "first" })).toBe("First known performance");
+    expect(gapLine({ gap: null, debut: true, mark: "first" })).toBe("First documented performance");
     expect(gapLine({ gap: null, debut: true, mark: "only" })).toBe("Only documented performance");
     expect(gapLine({ gap: null, debut: false, mark: null })).toBeNull();
   });

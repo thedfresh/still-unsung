@@ -168,7 +168,7 @@ test.describe("public show page", () => {
     await addShow({ slug, year: 1983, month: 4, day: 5 });
     await page.goto(`/shows/${slug}`);
     await expect(page.getByRole("heading", { level: 2, name: "Statistics", exact: true })).toBeVisible();
-    await expect(page.getByText("No first performances or comebacks at this show.")).toBeVisible();
+    await expect(page.getByText("No first documented performances or comebacks at this show.")).toBeVisible();
     await expect(page.getByText("No source is cited for this show yet.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Recordings" })).toHaveCount(0);
     await checkPage(page, `/shows/${slug}`);
@@ -211,7 +211,7 @@ test.describe("public show page", () => {
     // A Gap cell is a bare number or a first-play label: no "Gap:" and no "shows" (HSA-418).
     const words = await page.locator('[data-segment-table] tbody td[data-label="Gap"]').evaluateAll((cells) => cells.map((cell) => (cell.textContent ?? "").trim()).filter((text) => text !== ""));
     expect(words.some((text) => /^\d+$/.test(text))).toBe(true);
-    for (const text of words) expect(text).toMatch(/^(\d+|First known performance|Only documented performance|Final documented performance|Comeback)$/);
+    for (const text of words) expect(text).toMatch(/^(\d+|First documented performance|Only documented performance|Last documented performance|Comeback)$/);
   });
 
   test("Sources: the claims card with the evidence comes first, then the source notes; no Who played heading", async ({ page, context, baseURL }) => {

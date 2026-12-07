@@ -1,6 +1,24 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCredit } from "@/lib/data/public/work-types";
-import { creditView, gapCellText, performanceNotes, playSummaryLines, songSummary } from "@/lib/data/wording";
+import {
+  FINAL_LABEL,
+  FINAL_LIST_LABEL,
+  FIRST_LABEL,
+  ONLY_LABEL,
+  PERFORMANCES_INTRO,
+  PERSON_FACT_LABELS,
+  SETLIST_COUNT_NOTE,
+  SONG_FACT_LABELS,
+  SONG_LIST_WORDS,
+  comebackGapText,
+  creditView,
+  gapCellText,
+  performanceNotes,
+  playSummaryLines,
+  playsText,
+  setlistsText,
+  songSummary,
+} from "@/lib/data/wording";
 import { usualWorkKindId } from "@/lib/data/wording/songs";
 
 let nextId = 1;
@@ -27,22 +45,23 @@ describe("playSummaryLines (P8)", () => {
     expect(
       playSummaryLines({ timesPlayed: 84, segmentCount: 102, heardCount: 1, debut: "2002-08-03", last: "2014-05-01", firstHeard: { date: "1978-09-22", how: "fragment" } }),
     ).toEqual([
-      "Played at 84 shows, in 102 segments, and once more heard only (a fragment, quote, tease or soundcheck).",
-      "Debut: 2002-08-03. Last played: 2014-05-01.",
+      "Documented in 84 setlists, in 102 segments, and once more heard only (a fragment, quote, tease or soundcheck).",
+      "First documented performance: 2002-08-03. Last documented performance: 2014-05-01.",
       "First heard as a fragment, 1978-09-22.",
     ]);
     const plain = playSummaryLines({ timesPlayed: 2, segmentCount: 2, heardCount: 0, debut: "1978-01-01", last: "1978-04-01", firstHeard: { date: "1978-01-01", how: "played" } });
-    expect(plain).toEqual(["Played at 2 shows.", "Debut: 1978-01-01. Last played: 1978-04-01."]);
+    expect(plain).toEqual(["Documented in 2 setlists.", "First documented performance: 1978-01-01. Last documented performance: 1978-04-01."]);
   });
 
   it("prints one line with the only label for a song played once", () => {
     const once = playSummaryLines({ timesPlayed: 1, segmentCount: 1, heardCount: 0, debut: "1978-01-01", last: "1978-01-01", firstHeard: { date: "1978-01-01", how: "played" } });
-    expect(once).toEqual(["Played at 1 show.", "Only documented performance: 1978-01-01."]);
+    expect(once).toEqual(["Documented in 1 setlist.","Only documented performance: 1978-01-01."]);
   });
 
   it("leaves out the dates, and a count that adds nothing, when the fact tiles show them (P10)", () => {
     const facts = { timesPlayed: 2, segmentCount: 3, heardCount: 0, debut: "1978-01-01", last: "1978-04-01", firstHeard: { date: "1977-01-01", how: "fragment" } };
-    expect(playSummaryLines(facts, { dates: false })).toEqual(["Played at 2 shows, in 3 segments.", "First heard as a fragment, 1977-01-01."]);
+    expect(playSummaryLines(facts, { dates: false })).toEqual(["Documented in 2 setlists, in 3 segments.", "First heard as a fragment, 1977-01-01."]);
+    expect(playSummaryLines({ ...facts, timesPlayed: 0, debut: null, last: null })).toEqual(["No documented whole performance. First heard as a fragment, 1977-01-01."]);
     expect(playSummaryLines({ ...facts, segmentCount: 2, firstHeard: null }, { dates: false })).toEqual([]);
   });
 });
@@ -59,11 +78,45 @@ describe("the performance table's words (P10)", () => {
 describe("the song page's summary", () => {
   const show = (month: number) => ({ id: 1, slug: null, date: { dateYear: 1978, dateMonth: month, dateDay: 1 } }) as never;
 
-  it("counts the shows and has no sentence about what the work is", () => {
+  it("counts documented setlists, not shows, and has no sentence about what the work is", () => {
     const summary = songSummary({ title: "Test Song" }, { total: 2, first: show(1), last: show(4) });
-    expect(summary).toContain("at 2 shows");
+    expect(summary).toContain("The archive documents “Test Song” in 2 setlists, from ");
     expect(summary).not.toContain(" is a ");
-    expect(songSummary({ title: "Test Song" }, { total: 0, first: null, last: null })).toBe("The archive records no performance of “Test Song” yet.");
+    expect(songSummary({ title: "Test Song" }, { total: 1, first: show(1), last: show(1) })).toContain("in one setlist, on ");
+    expect(songSummary({ title: "Test Song" }, { total: 0, first: null, last: null })).toBe("The archive documents no performance of “Test Song” yet.");
+  });
+});
+
+describe("the documented wording (HSA-442)", () => {
+  it("uses one term for firsts, lasts, counts and gaps", () => {
+    expect(SONG_FACT_LABELS).toMatchObject({
+      played: "Documented performances",
+      first: "First documented performance",
+      last: "Last documented performance",
+      only: "Only documented performance",
+    });
+    expect([FIRST_LABEL, FINAL_LABEL, ONLY_LABEL]).toEqual(["First documented performance", "Last documented performance", "Only documented performance"]);
+    expect(FINAL_LIST_LABEL).toBe("Last documented performances");
+    expect(PERFORMANCES_INTRO).toContain("shows with a documented setlist since the last documented performance");
+  });
+
+  it("counts plays as documented setlists", () => {
+    expect(playsText(42)).toBe("Documented in 42 setlists");
+    expect(playsText(1)).toBe("Documented in 1 setlist");
+    expect(setlistsText(3)).toBe("3 documented setlists");
+    expect(setlistsText(1)).toBe("1 documented setlist");
+    expect(comebackGapText(62)).toBe("after 62 documented setlists");
+    expect(SETLIST_COUNT_NOTE).toContain("documented setlist");
+    expect(Object.values(SONG_LIST_WORDS).every((words) => words.includes("documented"))).toBe(true);
+  });
+
+  it("hedges the labels of the person page", () => {
+    expect([PERSON_FACT_LABELS.shows, PERSON_FACT_LABELS.first, PERSON_FACT_LABELS.last, PERSON_FACT_LABELS.only]).toEqual([
+      "Documented shows",
+      "First documented appearance",
+      "Last documented appearance",
+      "Only documented appearance",
+    ]);
   });
 });
 

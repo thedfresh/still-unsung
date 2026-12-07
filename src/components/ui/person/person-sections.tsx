@@ -12,6 +12,7 @@ import {
   PERSON_FACT_LABELS,
   PERSON_SHOW_COLUMNS,
   PERSON_SHOWS_TITLE,
+  SETLIST_COUNT_NOTE,
   appearanceRoleText,
   bandsText,
   publicCertaintyWords,
@@ -19,6 +20,7 @@ import {
   membershipText,
   personRolesText,
   personShowsIntro,
+  setlistsText,
   showsText,
 } from "@/lib/data/wording";
 
@@ -124,12 +126,12 @@ export function PersonSang({ person }: { person: PublicPersonPage }) {
     <NamedLines
       id="person-sang"
       title="Sang"
-      note="Only the songs where the archive names the singer. Songs they sing by default are on the song pages."
+      note={`Only the songs where the archive names the singer. Songs they sing by default are on the song pages. ${SETLIST_COUNT_NOTE}`}
       layout="inline"
       lines={person.sang.map((work) => ({
         key: work.workId,
         name: <RecordName kind="Work" name={work.title} slug={work.slug} small />,
-        facts: [showsText(work.shows), work.roles.join(", ")],
+        facts: [setlistsText(work.shows), work.roles.join(", ")],
       }))}
     />
   );

@@ -9,6 +9,7 @@ import {
   FIRST_LABEL,
   NO_STATS_LINE,
   ONLY_LIST_LABEL,
+  SETLIST_COUNT_NOTE,
   SHOW_SECTION_TITLES,
   comebackGapText,
   setLabelOf,
@@ -81,12 +82,15 @@ export function StatsCard({ stats }: { stats: ShowStatLines }) {
   return (
     <ShowPart id="show-stats" title={SHOW_SECTION_TITLES.stats} card>
       {hasShowStats(stats) ? (
-        <dl className="flex flex-col gap-3.5">
-          <StatLine label={FIRST_LABEL} songs={stats.firsts} />
-          <StatLine label={COMEBACK_LABEL} songs={stats.comebacks} suffix={(song) => comebackGapText(song.gap)} separator="; " />
-          <StatLine label={ONLY_LIST_LABEL} songs={stats.onlys} />
-          <StatLine label={FINAL_LIST_LABEL} songs={stats.finals} />
-        </dl>
+        <>
+          <dl className="flex flex-col gap-3.5">
+            <StatLine label={FIRST_LABEL} songs={stats.firsts} />
+            <StatLine label={COMEBACK_LABEL} songs={stats.comebacks} suffix={(song) => comebackGapText(song.gap)} separator="; " />
+            <StatLine label={ONLY_LIST_LABEL} songs={stats.onlys} />
+            <StatLine label={FINAL_LIST_LABEL} songs={stats.finals} />
+          </dl>
+          <p className="mt-3 text-small text-body">{SETLIST_COUNT_NOTE}</p>
+        </>
       ) : (
         <p className="text-body">{NO_STATS_LINE}</p>
       )}
