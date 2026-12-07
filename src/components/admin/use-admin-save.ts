@@ -1,13 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import type { ActionResult } from "@/lib/actions";
 import type { SaveConflict, SaveInput, SaveResult } from "@/lib/data/changes/admin-save";
 
 type SaveAction<I, R extends SaveResult> = (input: I) => Promise<ActionResult<R>>;
 
+const subscribeNever = () => () => {};
+
 export interface AdminSave<I = SaveInput, R extends SaveResult = SaveResult> {
+  /** False until the page is live. A click before that submits the form as a plain request. Keep the submit button disabled until it is true. */
+  ready: boolean;
   /** True while a save runs. Disable the Save button and show "Saving…". */
   pending: boolean;
   /** Plain messages for a `role="alert"` region. Empty when there is no problem. */
@@ -42,6 +46,7 @@ export function useAdminSave<I = SaveInput, R extends SaveResult = SaveResult>(
   onPreview?: (made: Extract<SaveResult, { status: "preview" }>) => void,
 ): AdminSave<I, R> {
   const router = useRouter();
+  const ready = useSyncExternalStore(subscribeNever, () => true, () => false);
   const [pending, startTransition] = useTransition();
   const [messages, setMessages] = useState<string[]>([]);
   const [conflicts, setConflicts] = useState<SaveConflict[]>([]);
@@ -72,5 +77,5 @@ export function useAdminSave<I = SaveInput, R extends SaveResult = SaveResult>(
     });
   };
 
-  return { pending, messages, conflicts, save, report, clear };
+  return { ready, pending, messages, conflicts, save, report, clear };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { switchShowNamesAction } from "@/app/admin/shows/switch-name-action";
 import { EvidencePicker } from "@/components/admin/evidence-picker";
 import { SaveProblems } from "@/components/admin/save-problems";
@@ -11,8 +11,6 @@ import { SelectField } from "@/components/admin/record-editor/controls";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import { SWITCH_FORM_ID } from "./switch-form-id";
 import { evidenceOf, OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
-
-const subscribeNever = () => () => {};
 
 
 /**
@@ -27,9 +25,6 @@ export function SwitchNamesForm({ names, current, recent }: { names: Array<{ id:
   const [formError, setFormError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const form = useAdminSave(switchShowNamesAction);
-  // Before the page is live, a click would submit the form as a plain request and reload the page
-  // with the ticks lost. The button stays disabled until the page is live.
-  const live = useSyncExternalStore(subscribeNever, () => true, () => false);
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,7 +60,7 @@ export function SwitchNamesForm({ names, current, recent }: { names: Array<{ id:
         <EvidencePicker value={choice} onChange={setChoice} recent={recent} />
         <SaveProblems messages={[...(formError ? [formError] : []), ...form.messages]} conflicts={form.conflicts} />
         {done ? <p role="status">{done}</p> : null}
-        <Button type="submit" variant="save" busy={form.pending} disabled={!live}>
+        <Button type="submit" variant="save" busy={form.pending} disabled={!form.ready}>
           {form.pending ? "Saving…" : "Switch the ticked shows"}
         </Button>
       </form>
