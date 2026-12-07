@@ -83,8 +83,9 @@ function PersonCard({ note }: { note: PerformanceNote }) {
 }
 
 /**
- * Performance notes (Compact view, HSA-382): a card for each person who sang, then a line on the title colour and a line of the fragments. It replaces the footnote
- * numbers. Nothing when the show has neither.
+ * Performance notes (Compact view, HSA-382): a card for each person who sang, then a line on
+ * the title colour and a line of the fragments. It replaces the footnote numbers. Nothing when
+ * the show has neither.
  */
 export function PerformanceNotesSection({ notes }: { notes: PerformanceNotes }) {
   if (!hasPerformanceNotes(notes)) return null;

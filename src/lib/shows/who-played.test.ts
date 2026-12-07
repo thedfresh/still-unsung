@@ -5,7 +5,7 @@ import { set, song, talk } from "./test-objects";
 import { whoPlayed } from "./who-played";
 
 function line(id: number, name: string, over: Partial<PublicLineupLine> = {}): PublicLineupLine {
-  return { id, name, personSlug: null, instruments: [], role: "guest", certainty: "CONFIRMED", ...over };
+  return { id, personId: id, name, personSlug: null, instruments: [], role: "guest", certainty: "CONFIRMED", ...over };
 }
 
 describe("whoPlayed", () => {
@@ -32,5 +32,24 @@ describe("whoPlayed", () => {
   it("leaves out a member of a set and an absent one: only guests are added", () => {
     const sets = [set([song(1, "Song A")], { lineup: [line(2, "Set Member", { role: "member" }), line(3, "Gone", { role: "absent" })] }), set([])];
     expect(whoPlayed([], sets)).toEqual([]);
+  });
+
+  it("joins one person's entries into one line: places in order, instruments as a union", () => {
+    const sets = [
+      set([song(1, "Song A", { lineup: [line(7, "Jane Doe", { instruments: ["guitar"] })] }), song(2, "Song B", { lineup: [line(7, "Jane Doe", { instruments: ["guitar", "harp"] })] }), song(3, "Song C", { lineup: [line(7, "Jane Doe", { certainty: "POSSIBLE" })] })], { label: "Set 1" }),
+      set([song(4, "Song D")], { label: "Set 2", lineup: [line(7, "Jane Doe")] }),
+    ];
+    const lines = whoPlayed([], sets);
+    expect(lines.map(lineupText)).toEqual(["possibly with Jane Doe on guitar and harp, in Set 2, on Song A, Song B and Song C"]);
+  });
+
+  it("lists a show-wide guest once, with no place, when they also have a set or song entry", () => {
+    const sets = [set([song(1, "Song A", { lineup: [line(5, "Show Guest")] })], { label: "Set 1" }), set([])];
+    expect(whoPlayed([line(5, "Show Guest", { instruments: ["bass"] })], sets).map(lineupText)).toEqual(["with Show Guest on bass"]);
+  });
+
+  it("lists a member marked a guest on one set or song once, as the member line", () => {
+    const sets = [set([song(1, "Song A", { lineup: [line(1, "Band Member")] })], { label: "Set 1", lineup: [line(1, "Band Member")] }), set([])];
+    expect(whoPlayed([line(1, "Band Member", { role: "member" })], sets).map(lineupText)).toEqual(["Band Member"]);
   });
 });

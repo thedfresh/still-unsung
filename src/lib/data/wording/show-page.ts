@@ -172,19 +172,23 @@ export interface GuestPlace {
 
 /**
  * A guest's line on the show page, in two parts around the name (the name may be a link): "with"
- * and " on guitar, in Set 2". Doubt comes first: "possibly with". The one wording of a guest
+ * and " on guitar, in Set 2". One person's places go in one line: "on Song A, Song B and Song C". Doubt comes first: "possibly with". The one wording of a guest
  * everywhere the page names one.
  */
-export function guestLineParts(instruments: readonly string[], certainty: string, place?: GuestPlace | null): { lead: string; tail: string } {
+export function guestLineParts(instruments: readonly string[], certainty: string, places: readonly GuestPlace[] = []): { lead: string; tail: string } {
   const doubt = certainty === "PROBABLE" ? "probably " : certainty === "POSSIBLE" || certainty === "UNKNOWN" ? "possibly " : "";
   const on = instruments.length > 0 ? ` on ${instrumentsText(instruments)}` : "";
-  const where = !place ? "" : place.kind === "set" ? `, in ${place.label}` : place.kind === "song" ? `, on ${place.label}` : ", in stage talk";
+  const labels = (kind: GuestPlace["kind"]) => [...new Set(places.filter((place) => place.kind === kind).map((place) => place.label))];
+  const sets = labels("set");
+  const songs = labels("song");
+  const clauses = [sets.length > 0 ? `in ${instrumentsText(sets)}` : "", songs.length > 0 ? `on ${instrumentsText(songs)}` : "", places.some((place) => place.kind === "talk") ? "in stage talk" : ""].filter(Boolean);
+  const where = clauses.map((clause) => `, ${clause}`).join("");
   return { lead: `${doubt}with `, tail: `${on}${where}` };
 }
 
 /** A guest's whole line as one string: "with Jane Doe on guitar, in Set 2", "possibly with Jane Doe on guitar". */
-export function guestLine(name: string, instruments: readonly string[], certainty: string, place?: GuestPlace | null): string {
-  const { lead, tail } = guestLineParts(instruments, certainty, place);
+export function guestLine(name: string, instruments: readonly string[], certainty: string, places: readonly GuestPlace[] = []): string {
+  const { lead, tail } = guestLineParts(instruments, certainty, places);
   return `${lead}${name}${tail}`;
 }
 

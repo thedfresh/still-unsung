@@ -107,6 +107,13 @@ describe("Who played (HSA-418)", () => {
     expect(line?.role).toBe("member");
     expect(line?.instruments).toEqual(["harp"]);
     expect(instrument).not.toBe("harp");
+    // A membership row of another period or band is not this show: its instrument must not leak.
+    await db.lineupInstrument.deleteMany({ where: { lineupEntry: { id: entry.id } } });
+    const banjo = await db.instrument.create({ data: { name: "banjo-other", displayName: "banjo" } });
+    const { bandId } = await db.show.findUniqueOrThrow({ where: { id: fixture.showId }, select: { bandId: true } });
+    const other = await db.lineupEntry.create({ data: { id: await entity("LINEUP_ENTRY"), personId: person.id, bandId, dateYear: 1960, dateEndYear: 1965 } });
+    await db.lineupInstrument.create({ data: { lineupEntryId: other.id, instrumentId: banjo.id } });
+    expect((await load()).lineup.find((one) => one.name === member)?.instruments).toEqual([]);
   });
 });
 

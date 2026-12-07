@@ -24,13 +24,15 @@ describe("the Compact view's card words", () => {
     expect(guestLine("Jane Doe", [], "CONFIRMED")).toBe("with Jane Doe");
     expect(guestLine("Jane Doe", ["guitar"], "POSSIBLE")).toBe("possibly with Jane Doe on guitar");
     expect(guestLine("Jane Doe", [], "PROBABLE")).toBe("probably with Jane Doe");
-    expect(guestLine("Jane Doe", ["guitar"], "CONFIRMED", { kind: "set", label: "Set 2" })).toBe("with Jane Doe on guitar, in Set 2");
-    expect(guestLine("Jane Doe", ["guitar"], "CONFIRMED", { kind: "song", label: "Song A" })).toBe("with Jane Doe on guitar, on Song A");
-    expect(guestLine("Jane Doe", [], "POSSIBLE", { kind: "talk", label: "" })).toBe("possibly with Jane Doe, in stage talk");
+    expect(guestLine("Jane Doe", ["guitar"], "CONFIRMED", [{ kind: "set", label: "Set 2" }])).toBe("with Jane Doe on guitar, in Set 2");
+    expect(guestLine("Jane Doe", ["guitar"], "CONFIRMED", [{ kind: "song", label: "Song A" }])).toBe("with Jane Doe on guitar, on Song A");
+    expect(guestLine("Jane Doe", ["guitar"], "CONFIRMED", [{ kind: "song", label: "Song A" }, { kind: "song", label: "Song B" }, { kind: "song", label: "Song C" }])).toBe("with Jane Doe on guitar, on Song A, Song B and Song C");
+    expect(guestLine("Jane Doe", [], "CONFIRMED", [{ kind: "set", label: "Set 1" }, { kind: "set", label: "Set 2" }, { kind: "song", label: "Song A" }])).toBe("with Jane Doe, in Set 1 and Set 2, on Song A");
+    expect(guestLine("Jane Doe", [], "POSSIBLE", [{ kind: "talk", label: "" }])).toBe("possibly with Jane Doe, in stage talk");
   });
 
   it("gives the parts around a name that may be a link", () => {
-    expect(guestLineParts(["guitar"], "POSSIBLE", { kind: "set", label: "Set 2" })).toEqual({ lead: "possibly with ", tail: " on guitar, in Set 2" });
+    expect(guestLineParts(["guitar"], "POSSIBLE", [{ kind: "set", label: "Set 2" }])).toEqual({ lead: "possibly with ", tail: " on guitar, in Set 2" });
   });
 
   it("puts words as heard in curly quotes once", () => {

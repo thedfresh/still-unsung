@@ -11,6 +11,7 @@ import { isPublicNote, isShown, publicName } from "@/lib/data/visibility";
 function line(row: LineupRow, role: PublicLineupLine["role"], instruments?: string[]): PublicLineupLine {
   return {
     id: row.id,
+    personId: row.personId,
     name: publicName(row.person) ?? "",
     personSlug: isShown(row.person) ? row.person.slug : null,
     isHunter: isHunterKey(row.person.key),
@@ -67,9 +68,9 @@ export function buildLineup(rows: LineupRow[], date: PublicDateParts, showBand: 
   for (const [setId, band] of setBands) if (band.bandId !== showBand.bandId) setMembers.set(setId, membersOf(band));
   const own = rows.filter((row) => row.showId !== null);
   const ownByPerson = new Map(own.map((row) => [row.personId, row]));
-  // The instruments recorded for a person on the show, then its sets, then its segments.
+  // The instruments recorded for a person on this show, then its sets, then its segments. Membership rows (other periods, other bands) do not count.
   const recorded = (personId: number): string[] => {
-    const names = rows.filter((row) => row.personId === personId && !row.absent).sort((a, b) => Number(b.showId !== null) - Number(a.showId !== null) || Number(b.setId !== null) - Number(a.setId !== null)).flatMap((row) => row.instruments.map((item) => item.instrument.displayName));
+    const names = rows.filter((row) => row.personId === personId && !row.absent && (row.showId !== null || row.setId !== null || row.segmentId !== null)).sort((a, b) => Number(b.showId !== null) - Number(a.showId !== null) || Number(b.setId !== null) - Number(a.setId !== null)).flatMap((row) => row.instruments.map((item) => item.instrument.displayName));
     return [...new Set(names)];
   };
   const withFallback = (made: PublicLineupLine, personId: number): PublicLineupLine => (made.role === "member" && made.instruments.length === 0 ? { ...made, instruments: recorded(personId) } : made);

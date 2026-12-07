@@ -26,8 +26,10 @@ export interface PublicLineupLine {
   instruments: string[];
   role: "member" | "guest" | "absent";
   certainty: PublicCertainty;
+  /** The person's ID. Who played uses it to join one person's entries; the database read sets it. */
+  personId?: number;
   /** Where a guest played when it is not the whole show; set by Who played (`whoPlayed`), never by the database read. */
-  where?: GuestPlace | null;
+  where?: GuestPlace[];
 }
 
 /** A singer other than the work's default singer (a vocal entry). */
