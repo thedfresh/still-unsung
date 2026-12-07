@@ -28,7 +28,7 @@ const PUBLIC_OPTIONS = [
 ];
 
 /** The params that belong to the list. Every other param of the address is the record page's own. */
-const LIST_PARAMS = ["q", "sort", "page", "place", "direct", "band", "work", "placeName", "notPublic", "status", "deleted"];
+const LIST_PARAMS = Object.keys(showListParamsSchema.shape);
 
 /** The choices of the form as query values: the form keeps them itself; the pager and the rows send them on. */
 function choiceValues(filter: ShowsFilter): Record<string, string> {

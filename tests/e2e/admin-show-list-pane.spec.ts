@@ -63,6 +63,8 @@ for (const size of ADMIN_SIZES) {
 
         const open = list.getByRole("button", { name: "Show the list" });
         expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(43);
+        // The button fits the strip: it does not spill into the editor.
+        expect((await open.boundingBox())!.width).toBeLessThanOrEqual(width);
         await open.click();
         await expect(list.getByRole("searchbox")).toBeVisible();
         await expect(list.getByRole("link", { name: `${seeded.year}-01-03` })).toBeVisible();
@@ -76,6 +78,36 @@ for (const size of ADMIN_SIZES) {
         await list.getByRole("link", { name: `${seeded.year}-01-03` }).click();
         await expect(page).toHaveURL(new RegExp(`/admin/shows/${seeded.third}`));
         await expect(list.getByRole("searchbox")).toBeHidden();
+      });
+
+      test("the open list lies over the top bar; Escape and a click on the editor close it; a row pick moves the focus to the record", async ({ page }) => {
+        const seeded = await seedShows();
+        await page.goto(`/admin/shows/${seeded.second}?q=${seeded.year}`);
+        const list = page.getByRole("complementary", { name: "List" });
+        const toggle = list.getByRole("button", { name: "Show the list" });
+        await toggle.click();
+        // The top bar of the editor does not paint over the list's first controls.
+        for (const target of [list.getByRole("link", { name: "+ New show" }), list.getByRole("searchbox")]) {
+          const box = (await target.boundingBox())!;
+          const onTop = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("aside")?.getAttribute("aria-label"), {
+            x: box.x + box.width / 2,
+            y: box.y + box.height / 2,
+          });
+          expect(onTop).toBe("List");
+        }
+
+        await page.keyboard.press("Escape");
+        await expect(list.getByRole("searchbox")).toBeHidden();
+        await expect(toggle).toBeFocused();
+
+        await toggle.click();
+        await page.mouse.click(size.width - 20, size.height / 2);
+        await expect(list.getByRole("searchbox")).toBeHidden();
+
+        await toggle.click();
+        await list.getByRole("link", { name: `${seeded.year}-01-03` }).click();
+        await expect(page).toHaveURL(new RegExp(`/admin/shows/${seeded.third}`));
+        await expect(page.getByRole("main", { name: "Record" })).toBeFocused();
       });
     } else {
       test("with a show open, the list stays open beside it and has no strip button", async ({ page }) => {
