@@ -101,8 +101,7 @@ export function PanelNotes(props: RecordPanelProps & { panel: NonNullable<Record
 const NOTE_LEAD = 80;
 
 /** The small second line of a found note: who sees it, and where it is attached now. */
-function noteDetail(note: FoundNote, already: boolean, name: string): string {
-  if (already) return `Already on ${name}`;
+function noteDetail(note: FoundNote): string {
   const where = note.attachedTo.length > 0 ? `attached to ${note.attachedTo.join("; ")}` : "attached to no record";
   return `${note.publicMark ? "Public" : "Private"}, ${where}`;
 }
@@ -117,6 +116,7 @@ function AttachNote({ panel, name, update, pending, findNotes }: RecordPanelProp
   const id = useId();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  const [waiting, setWaiting] = useState(false);
   const long = q.trim().length >= NOTE_SEARCH_MIN;
   const { items, problem } = useSuggestions(long ? q : "", async (text) => {
     const found = await findNotes(text);
@@ -131,7 +131,8 @@ function AttachNote({ panel, name, update, pending, findNotes }: RecordPanelProp
     );
   }
   const here = new Set(panel.notes.filter((n) => !n.removed).map((n) => n.noteId));
-  const options: ComboOption[] | null = long && items ? items.map((note) => ({ key: String(note.noteId), label: noteLead(note.body, NOTE_LEAD) || "(a note with no words)", detail: noteDetail(note, here.has(note.noteId), name) })) : null;
+  // A note that is on the record already is not an option: attaching it again would do nothing.
+  const options: ComboOption[] | null = long && items ? items.filter((note) => !here.has(note.noteId)).map((note) => ({ key: String(note.noteId), label: noteLead(note.body, NOTE_LEAD) || "(a note with no words)", detail: noteDetail(note) })) : null;
   return (
     <div role="group" aria-label={`Attach a note from elsewhere to ${name}`} className="flex flex-col gap-2 rounded-card border border-line p-3">
       <label htmlFor={id} className={FIELD_CLASS}>
@@ -141,16 +142,24 @@ function AttachNote({ panel, name, update, pending, findNotes }: RecordPanelProp
         id={id}
         type="text"
         value={q}
-        onValueChange={setQ}
+        onValueChange={(text) => {
+          setQ(text);
+          setWaiting(false);
+        }}
         options={options}
         listLabel="Notes found"
-        emptyText="No note holds that text."
-        problem={problem}
+        emptyText={items && items.length > 0 ? `Every note with that text is on ${name} already.` : "No note holds that text."}
+        problem={problem ?? (waiting ? "The save is running. Pick the note again when it ends." : null)}
         placeholder={`At least ${NOTE_SEARCH_MIN} letters`}
         inputClassName={INPUT_CLASS}
         onSelect={(option) => {
           const note = items?.find((n) => String(n.noteId) === option.key);
-          if (!note || here.has(note.noteId) || pending) return;
+          if (!note || here.has(note.noteId)) return;
+          if (pending) {
+            // Say why nothing happened: the editor takes no change while it saves.
+            setWaiting(true);
+            return;
+          }
           update((p, newKey) => attachNote(p, newKey("note"), note));
           setQ("");
         }}

@@ -17,7 +17,7 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
   const text = (Array.isArray(raw) ? raw[0] : raw)?.slice(0, 100) ?? "";
   return (
     <>
-      <SearchBox key={text} name="Results" initial={text} />
+      <SearchBox key={text} name="Search again" initial={text} />
       {text.trim() === "" ? (
         <p className="text-body">Type part of a name, or a date such as 1978-07-15, 7/15/78 or July 15 1978.</p>
       ) : (
