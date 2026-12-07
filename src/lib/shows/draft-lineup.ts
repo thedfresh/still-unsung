@@ -2,7 +2,7 @@ import { entryCreateEdits, entryUpdateEdits } from "@/lib/records/lineup-entry-e
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
 import { isNewPerson, newPeopleOf, newPersonChangeKey, personValue, type PersonPick } from "@/lib/people/new-person";
 import { newKey, numberSegments, type Change, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
-import { rowRemoval } from "./draft-panels";
+import { allPanelCitations, rowRemoval } from "./draft-panels";
 import type { SegmentPlace } from "./draft-vocals";
 import { diffLines, word, yesNo } from "@/lib/changes/draft-change";
 import { countsAsWords } from "./draft-words";
@@ -326,7 +326,9 @@ export function peopleAt(doc: DraftDoc, level: LineupLevel, brought: ReadonlyArr
 /** The new people the draft holds (lineup and bill), each once. One typed name gives one person. */
 export function newPeopleInDraft(doc: DraftDoc): PersonPick[] {
   const bill = doc.bill.filter((entry) => entry.id === null && !entry.removed && entry.act?.kind === "person").map((entry) => ({ id: entry.act?.id, label: entry.actName }));
-  return newPeopleOf([...allLineup(doc).filter((entry) => !entry.removed).map((entry) => ({ id: entry.personId, label: entry.personLabel })), ...bill]);
+  // A person a citation names as its contributor (HSA-407) counts too.
+  const relayed = allPanelCitations(doc).filter((c) => !c.removed).map((c) => ({ id: c.contributorId, label: c.contributorName ?? "" }));
+  return newPeopleOf([...allLineup(doc).filter((entry) => !entry.removed).map((entry) => ({ id: entry.personId, label: entry.personLabel })), ...bill, ...relayed]);
 }
 
 // --- Changes ---

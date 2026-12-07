@@ -35,7 +35,7 @@ async function citeFromMark(page: Page, title: string, what: string, context?: s
   const form = page.getByRole("group", { name: `Cite ${what}` });
   await form.getByRole("button", { name: "Find source" }).click();
   await form.getByRole("combobox", { name: "Search source by name" }).fill(title);
-  await form.getByRole("option", { name: title }).click();
+  await form.getByRole("option", { name: title, exact: true }).click();
   await form.getByRole("button", { name: `Add the citation of ${what}` }).click();
   await page.keyboard.press("Escape");
   await expect(mark).toHaveText("Cited 1");
@@ -74,7 +74,7 @@ test.describe("citing one fact in the show editor (HSA-230)", () => {
     const citeWith = async (form: ReturnType<typeof page.getByRole>, what: string, where = "") => {
       await form.getByRole("button", { name: "Find source" }).click();
       await form.getByRole("combobox", { name: "Search source by name" }).fill(seeded.title);
-      await form.getByRole("option", { name: seeded.title }).click();
+      await form.getByRole("option", { name: seeded.title, exact: true }).click();
       if (where) await form.getByRole("textbox", { name: "Where in it: page, track or time (optional)" }).fill(where);
       await form.getByRole("button", { name: `Add the citation of ${what}` }).click();
     };
@@ -170,7 +170,7 @@ test.describe("citing one fact in the show editor (HSA-230)", () => {
     await setForm.getByRole("radio", { name: "Contributor only" }).check();
     await setForm.getByRole("button", { name: "Find contributor" }).click();
     await setForm.getByRole("combobox", { name: "Search contributor by name" }).fill(`Taper ${tag}`);
-    await setForm.getByRole("option", { name: `Taper ${tag}` }).click();
+    await setForm.getByRole("option", { name: `Taper ${tag}`, exact: true }).click();
     await setForm.getByRole("button", { name: "Add the citation of the whole of set 1" }).click();
     await expect(setForm.getByRole("list", { name: "Citations of the whole of set 1" })).toContainText(`contributor Taper ${tag}`);
     await page.getByRole("button", { name: "Close the citations of set 1" }).click();
@@ -186,7 +186,7 @@ test.describe("citing one fact in the show editor (HSA-230)", () => {
     const rowForm = page.getByRole("group", { name: `Cite the whole of ${seeded.row}` });
     await rowForm.getByRole("button", { name: "Find source" }).click();
     await rowForm.getByRole("combobox", { name: "Search source by name" }).fill(seeded.title);
-    await rowForm.getByRole("option", { name: seeded.title }).click();
+    await rowForm.getByRole("option", { name: seeded.title, exact: true }).click();
     await rowForm.getByRole("button", { name: `Add the citation of the whole of ${seeded.row}` }).click();
     await page.getByRole("button", { name: `Close the citations of ${seeded.row}` }).click();
 

@@ -1,8 +1,10 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { useCloseOutside } from "@/components/admin/ui/use-close-outside";
+import { createPortal } from "react-dom";
+import { Modal } from "@/components/admin/ui/modal";
 import { citationLine, citationsOf, factOf } from "@/lib/citations/cite";
+import type { KeptEntries } from "./citation-fields";
 import { CiteForm, type CiteProps } from "./cite-form";
 
 interface Props extends Omit<CiteProps, "aspects"> {
@@ -15,10 +17,9 @@ interface Props extends Omit<CiteProps, "aspects"> {
 /**
  * The small "cite" mark at the end of one fact's line (HSA-230, HSA-361). It is muted text with a
  * dotted underline that firms up on hover or focus; a cited fact shows "cited" and the count in
- * gold, and hovering or focusing it lists the sources. A click opens the cite form in the flow,
- * on a line of its own at no more than the width of the column: beside the field, never over it
- * (HSA-355). Only the list of sources floats, narrower than a column.
- * Escape closes the form and returns to the mark.
+ * gold, and hovering or focusing it lists the sources. A click opens the cite form in the shared
+ * modal (HSA-407, `Modal`): a field's column is too narrow for it. The list of sources floats,
+ * narrower than a column. Escape or × closes the form and returns focus to the mark.
  */
 export function CiteMark({ aspect, context, ...props }: Props) {
   const [open, setOpen] = useState(false);
@@ -26,10 +27,10 @@ export function CiteMark({ aspect, context, ...props }: Props) {
   const formId = useId();
   const wrap = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  // The add form's unsaved entries stay here when Escape closes the modal: only Cancel discards them.
+  const [kept, setKept] = useState<KeptEntries | null>(null);
   const cited = citationsOf(props.citations ?? [], aspect);
   const what = `${factOf(aspect, props.name)}${context ? ` (${context})` : ""}`;
-
-  useCloseOutside(wrap, open, setOpen);
 
   // The sources float under the mark: in the flow they would shift the layout while the mark has focus.
   // They stay narrower than the narrowest column, so no edge clips them.
@@ -67,22 +68,19 @@ export function CiteMark({ aspect, context, ...props }: Props) {
   // 32 px tall, as a compact control, so the mark lines up at the end of its fact's line.
   const FRAME = "group/mark relative inline-flex min-h-8 items-center self-start align-middle font-normal";
   return (
-    <span
-      ref={wrap}
-      className="contents"
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || !open || event.defaultPrevented) return;
-        event.preventDefault();
-        setOpen(false);
-        button.current?.focus();
-      }}
-    >
+    <span ref={wrap} className="contents">
       <span className={FRAME}>{mark}</span>
-      {open ? (
-        <span id={formId} className="block w-full max-w-full basis-full rounded-card border-2 border-ink bg-paper p-3 text-base">
-          <CiteForm {...props} aspects={[aspect]} />
-        </span>
-      ) : null}
+      {/* A modal (HSA-407): the form gets the width of a dialog, not the field's column. In the body, so no field's styles reach it. */}
+      {open
+        ? createPortal(
+            <Modal title={`Cite ${what}`} onClose={() => setOpen(false)}>
+              <div id={formId} className="text-base font-normal">
+                <CiteForm {...props} aspects={[aspect]} kept={kept} onKeep={setKept} />
+              </div>
+            </Modal>,
+            document.body,
+          )
+        : null}
     </span>
   );
 }

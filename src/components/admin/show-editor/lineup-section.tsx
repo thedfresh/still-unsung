@@ -231,7 +231,7 @@ const membersAt = (doc: ReturnType<typeof useEditor>["doc"], level: LineupLevel,
 
 /** A picker that adds a person as a guest of one level (the show, a set or a song). The default instruments are copied in. `compact`: one line, no card (the opened row, HSA-361). */
 export function GuestPicker({ level, noun, compact = false }: { level: LineupLevel; noun: string; compact?: boolean }) {
-  const { doc, update, fail } = useEditor();
+  const { doc, update, fail, madeNew } = useEditor();
   return (
     <div className={compact ? "flex flex-col" : `${SECTION_CARD} flex flex-col gap-2`}>
       <RecordPicker
@@ -246,7 +246,7 @@ export function GuestPicker({ level, noun, compact = false }: { level: LineupLev
           update((d) => addGuest(d, level, { id: choice.id, label: choice.label }, choice.instrumentIds ?? []));
         }}
         onNew={(name) => {
-          const person = newPersonNamed(name, newPeopleInDraft(doc));
+          const person = newPersonNamed(name, newPeopleInDraft(doc), madeNew.people);
           if (entryOfPerson(doc, level, person.id)) return fail(`${person.label} is already in the lineup of this ${noun}.`);
           update((d) => addGuest(d, level, person, []));
         }}

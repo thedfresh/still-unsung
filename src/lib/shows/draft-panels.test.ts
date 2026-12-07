@@ -6,7 +6,7 @@ import { draftOfData, staleSince, toggleChange, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { patchSet, removeBill } from "./draft-ops";
 import { removeEntry } from "./draft-lineup";
-import { fillPanels, withPanel } from "./draft-panels";
+import { fillPanels, newSourcesInDraft, withPanel } from "./draft-panels";
 import { removeVocal } from "./draft-vocals";
 import { rebaseAfterSave } from "./draft-rebase";
 import type { EditPanel, ShowEditData } from "./edit-types";
@@ -245,6 +245,44 @@ describe("the record panel of the show, a set and a segment", () => {
       const next = rebaseAfterSave(base, work, changes, new Set([changes[0].key]), fresh)!;
       expect(next.work.panels.show.citations[0]).toMatchObject({ key: "cite-70", id: 70 });
       expect(build(next.base, next.work).map((c) => c.title)).toEqual(["Citation of the band of set 1"]);
+    });
+
+    describe("a source made in the cite form (HSA-407)", () => {
+      const made = (id: number, title: string): CitedBy => ({ sourceId: id, recordingId: null, contributorId: null, label: `source "${title}"`, sourceTitle: title });
+      const citeNew = (doc: DraftDoc, key: string, aspect: string, by: CitedBy) =>
+        withPanel(doc, key, (p, newKey) => ({ ...p, citations: addCitation(p.citations, newKey("cite"), aspect, { by, place: "", citedOn: "", excerpt: "", note: "" }) }));
+      const newSource = (doc: DraftDoc) => build(draftOfData(show()), doc).filter((c) => c.title.startsWith("New source"));
+
+      it("gives two citations with one typed title one New source change, before the citations", () => {
+        const base = draftOfData(show());
+        const work = citeNew(citeNew(base, "show", "SHOW_DATE", made(-1, "Invented Flyer")), "set-20", "SET_TYPE", made(-1, "Invented Flyer"));
+        expect(newSourcesInDraft(work)).toEqual([{ id: -1, label: "Invented Flyer" }]);
+        const changes = build(base, work);
+        expect(changes.map((c) => c.key)).toEqual(["ns-1", expect.any(String), expect.any(String)]);
+        expect(newSource(work)).toHaveLength(1);
+        expect(changes[0]).toMatchObject({ title: "New source: Invented Flyer", kind: "new", edits: [{ op: "create", type: "Source", ref: "new-source-1", fields: { title: "Invented Flyer" } }] });
+        expect(changes[1].needs).toEqual(["ns-1"]);
+        expect(changes[1].edits[0].fields).toMatchObject({ sourceId: { ref: "new-source-1" } });
+      });
+
+      it("gives each typed title its own source", () => {
+        const base = draftOfData(show());
+        const work = citeNew(citeNew(base, "show", "SHOW_DATE", made(-1, "Invented Flyer")), "set-20", "SET_TYPE", made(-2, "Invented Poster"));
+        expect(newSourcesInDraft(work).map((s) => s.label)).toEqual(["Invented Flyer", "Invented Poster"]);
+        expect(newSource(work).map((c) => c.key)).toEqual(["ns-1", "ns-2"]);
+      });
+
+      it("gives none for a removed citation, and none for a stored source", () => {
+        const base = draftOfData(show());
+        const work = citeNew(base, "show", "SHOW_DATE", made(-1, "Invented Flyer"));
+        const dropped = withPanel(work, "show", (p) => ({ ...p, citations: removeCitation(p.citations, p.citations[0].key) }));
+        expect(newSourcesInDraft(dropped)).toEqual([]);
+        expect(build(base, dropped)).toEqual([]);
+        expect(newSourcesInDraft(cite(base, "show", "SHOW_DATE"))).toEqual([]);
+        // A citation marked removed (a stored one that stays until the save) names no new source either.
+        const marked = withPanel(work, "show", (p) => ({ ...p, citations: p.citations.map((c) => ({ ...c, removed: true })) }));
+        expect(newSourcesInDraft(marked)).toEqual([]);
+      });
     });
 
     it("opens a draft kept before the citations with each panel's stored citations", () => {

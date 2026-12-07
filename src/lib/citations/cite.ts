@@ -3,7 +3,9 @@ import { aspectWords, factOfRecord } from "@/lib/data/wording/citations";
 import { evidenceWords } from "@/lib/data/wording/evidence";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
 import { diffLines, type Change, type Edit } from "@/lib/changes/draft-change";
-import { changedFields, citationColumns, citationFields, orNull } from "@/lib/records/edit-values";
+import { changedFields, citationColumns, citationFields, citationUpdateFields, orNull } from "@/lib/records/edit-values";
+import { isNewPerson, newPersonChangeKey } from "@/lib/people/new-person";
+import { isNewSource, newSourceChangeKey } from "@/lib/sources/new-source";
 
 /**
  * Citing one fact in the show editor (HSA-230), or the whole record (HSA-355). A fact is a record
@@ -214,6 +216,12 @@ function citationProblem(c: PanelCitation): { error?: string } {
   return date ? { error: `Cited on: ${date}` } : {};
 }
 
+/** The changes that make the new source and the new person a citation names (HSA-407): it needs them saved first. */
+const needsOf = (c: PanelCitation): string[] => [
+  ...(isNewSource(c.sourceId) ? [newSourceChangeKey(c.sourceId)] : []),
+  ...(isNewPerson(c.contributorId) ? [newPersonChangeKey(c.contributorId)] : []),
+];
+
 /**
  * The changes of one record's citations: a new one is a create, a changed stored one an update
  * of the columns that differ, a removed stored one a delete. A new citation that is removed again
@@ -229,7 +237,7 @@ export function citationChanges(entityId: number, base: readonly PanelCitation[]
     if (c.id === null) {
       if (c.removed) continue;
       const edit: Edit = { op: "create", type: "Citation", fields: citationFields(entityId, c) };
-      out.push({ key: c.key, kind: "new", title, lines: citationLines(null, c), edits: [edit], needs: [], ...citationProblem(c) });
+      out.push({ key: c.key, kind: "new", title, lines: citationLines(null, c), edits: [edit], needs: needsOf(c), ...citationProblem(c) });
     } else if (!old) {
       continue;
     } else if (c.removed) {
@@ -238,8 +246,8 @@ export function citationChanges(entityId: number, base: readonly PanelCitation[]
     } else {
       const fields = changedFields(citationColumns(c), citationColumns(old));
       if (Object.keys(fields).length === 0) continue;
-      const edit: Edit = { op: "update", type: "Citation", id: c.id, rev: old.rev, fields };
-      out.push({ key: c.key, kind: "changed", title, lines: citationLines(old, c), edits: [edit], needs: [], ...citationProblem(c) });
+      const edit: Edit = { op: "update", type: "Citation", id: c.id, rev: old.rev, fields: citationUpdateFields(fields) };
+      out.push({ key: c.key, kind: "changed", title, lines: citationLines(old, c), edits: [edit], needs: needsOf(c), ...citationProblem(c) });
     }
   }
   return out;

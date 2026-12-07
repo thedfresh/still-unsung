@@ -6,7 +6,7 @@ import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS } from 
 import { citationDetails, citationLine, citedByOfEvidence, factOf, factWords, valuesOf, type CitationValues, type CitedBy, type PanelCitation } from "@/lib/citations/cite";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
-import { CitationFields, type Choice } from "./citation-fields";
+import { CitationFields, type Choice, type KeptEntries } from "./citation-fields";
 
 /** What a cite form needs from the editor around it. One record, one or more of its facts. */
 export interface CiteProps {
@@ -27,6 +27,13 @@ export interface CiteProps {
   onRemove: (key: string, removed: boolean) => void;
   /** Bulk mode (HSA-359, "Cite ticked…"): the form adds one citation to many records, so it lists none. */
   bulk?: boolean;
+  /** The unsaved entries of the add form, kept by the owner while the form is closed (HSA-407), and the call that stores them. Absent: nothing is kept. */
+  kept?: KeptEntries | null;
+  onKeep?: (entries: KeptEntries | null) => void;
+  /** Offers "+ new source: <title>" in the source picker (HSA-407). The draft keeps the new source until the save. Absent: the picker offers none. */
+  makeSource?: (title: string) => { id: number; label: string };
+  /** Offers "+ new person: <name>" in the "Relayed by" and contributor picker. */
+  makePerson?: (name: string) => { id: number; label: string };
 }
 
 const NO_SUPPORT: CitedBy = { sourceId: null, recordingId: null, contributorId: null, label: "" };
@@ -63,6 +70,8 @@ function CitedList({ what, aspect, props, editing, setEditing, onSettled }: { wh
               recent={props.recent}
               recordings={props.recordings}
               pending={props.pending}
+              makeSource={props.makeSource}
+              makePerson={props.makePerson}
               done="Save the citation of"
               onDone={(values) => {
                 props.onEdit(c.key, values);
@@ -153,14 +162,22 @@ export function CiteForm(props: CiteProps) {
           <CitationFields
             key={added}
             what={what}
-            start={startOfEvidence(evidence, recent)}
+            start={props.kept?.values ?? startOfEvidence(evidence, recent)}
+            kept={props.kept}
+            onKeep={props.onKeep}
             recent={recent}
             recordings={recordings}
             pending={pending}
+            makeSource={props.makeSource}
+            makePerson={props.makePerson}
             done={bulk ? "Add to" : "Add the citation of"}
-            onReset={() => setAdded((n) => n + 1)}
+            onReset={() => {
+              props.onKeep?.(null);
+              setAdded((n) => n + 1);
+            }}
             onDone={(values) => {
               onAdd(aspect, values);
+              props.onKeep?.(null);
               setAdded((n) => n + 1);
             }}
           />

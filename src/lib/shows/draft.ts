@@ -299,7 +299,7 @@ export function chosenEdits(changes: Change[], keys: ReadonlySet<string>, choice
 }
 
 /** The keys of the changes that make a new person (`np-1`), band (`new-band`, `new-band-2`) or place. */
-const NEW_RECORD_KEY = /^(np-\d+|new-(place|band)(-\d+)?)$/;
+const NEW_RECORD_KEY = /^(np-\d+|ns-\d+|new-(place|band)(-\d+)?)$/;
 
 /** Tick or untick one change. A change brings what it needs; an untick drops what needs it. */
 export function toggleChange(changes: Change[], ticked: ReadonlySet<string>, key: string, on: boolean): Set<string> {

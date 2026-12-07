@@ -255,18 +255,17 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await expect(extent.getByRole("radio", { name: "Partial" })).toBeChecked();
     const ring = await extent.getByRole("radio", { name: "Partial" }).evaluate((el) => getComputedStyle(el.parentElement!).outlineStyle);
     expect(ring).toBe("solid");
-    // HSA-355: a cite form opens in the flow, below its field, never over it.
+    // HSA-407: a cite mark opens its form in a modal, not inside the field's column.
     await played.getByRole("button", { name: /^Cite how much of / }).click();
-    const extentForm = page.getByRole("group", { name: /^Cite how much of / });
-    await expect(extentForm).toBeVisible();
-    const fieldBox = (await extent.boundingBox())!;
-    const formBox = (await extentForm.boundingBox())!;
-    expect(formBox.y).toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height);
+    const extentModal = page.getByRole("dialog", { name: /^Cite how much of / });
+    await expect(extentModal).toBeVisible();
+    expect((await extentModal.boundingBox())!.width).toBeGreaterThan(500);
     await page.keyboard.press("Escape");
+    await expect(extentModal).toBeHidden();
     await expectCleanPage(page);
   });
 
-  test("opens a cite form in the flow, inside its column, with its button in view, and opens the Stored facts tab", async ({ page }) => {
+  test("opens a cite mark's form as a modal and a row's in its column, with its button in view, and opens the Stored facts tab", async ({ page }) => {
     const seeded = await seedLongShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
     // Inside the column: across, and from its top. A form taller than the screen (HSA-355: the full
@@ -281,16 +280,14 @@ test.describe("the show editor's layout (HSA-349)", () => {
     };
     const add = (form: import("@playwright/test").Locator) => form.getByRole("button", { name: /^Add the citation of / });
 
-    // A left-column cite: the date's form is on its own line inside the 300 px column.
+    // A left-column cite (HSA-407): the date's form is a modal, wider than the 300 px column, with its button in view.
     await page.getByRole("button", { name: "Cite the date of the show" }).click();
-    const dateForm = page.getByRole("group", { name: "Cite the date of the show" });
-    await expect(dateForm).toBeVisible();
-    await dateForm.scrollIntoViewIfNeeded();
-    await inside(dateForm, "facts", false);
-    await add(dateForm).scrollIntoViewIfNeeded();
-    await expect(add(dateForm)).toBeInViewport();
-    await inside(add(dateForm), "facts");
+    const dateModal = page.getByRole("dialog", { name: "Cite the date of the show" });
+    await expect(dateModal).toBeVisible();
+    expect((await dateModal.boundingBox())!.width).toBeGreaterThan(500);
+    await expect(add(dateModal)).toBeInViewport();
     await page.keyboard.press("Escape");
+    await expect(dateModal).toBeHidden();
 
     // A row cite, from the row's menu, in the setlist column.
     const name = `segment 3 Layout song 3 ${seeded.tag}`;

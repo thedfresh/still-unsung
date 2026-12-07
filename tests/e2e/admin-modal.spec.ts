@@ -128,7 +128,7 @@ test("the lyric review stays open while the evidence is incomplete", async ({ pa
   await modal.getByRole("radio", { name: "A source, a recording or a contributor" }).check();
   await expect(modal).toBeVisible();
   await expect(modal.getByText("No preview yet.")).toBeVisible();
-  await expect(modal.getByRole("alert").or(modal.getByText(/ID/).first()).first()).toBeVisible();
+  await expect(modal.getByText("Enter the source ID as a whole number.")).toBeVisible();
   await expect(save).toBeDisabled();
 
   // A whole number makes the preview again; a typed value that is not one takes it away again.

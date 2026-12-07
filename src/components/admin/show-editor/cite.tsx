@@ -4,13 +4,16 @@ import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { CiteForm, type CiteProps } from "@/components/admin/citations/cite-form";
 import { CiteMark } from "@/components/admin/citations/cite-mark";
 import { CITED_FACTS, editCitation, removeCitation, type CitationValues } from "@/lib/citations/cite";
-import { citeEach, withPanel } from "@/lib/shows/draft-panels";
+import { newPersonNamed } from "@/lib/people/new-person";
+import { newSourceNamed } from "@/lib/sources/new-source";
+import { newPeopleInDraft } from "@/lib/shows/draft-lineup";
+import { citeEach, newSourcesInDraft, withPanel } from "@/lib/shows/draft-panels";
 import { citableRecordings } from "@/lib/shows/draft-recordings";
 import { useEditor } from "./editor-context";
 
 /** The cite form's ties to the draft, for one record of the show by its key (`show`, `set-<id>`, `seg-<id>`). */
 function useCite(recordKey: string, name: string): Omit<CiteProps, "aspects"> {
-  const { doc, update, pending, evidence, recentEvidence, recordings } = useEditor();
+  const { doc, update, pending, evidence, recentEvidence, recordings, madeNew } = useEditor();
   return {
     name,
     citations: doc.panels[recordKey]?.citations,
@@ -18,6 +21,8 @@ function useCite(recordKey: string, name: string): Omit<CiteProps, "aspects"> {
     recent: recentEvidence,
     recordings: citableRecordings(recordings, doc.recordings),
     pending,
+    makeSource: (title) => newSourceNamed(title, newSourcesInDraft(doc), madeNew.sources),
+    makePerson: (name) => newPersonNamed(name, newPeopleInDraft(doc), madeNew.people),
     onAdd: (aspect, values) => update((d) => citeEach(d, [recordKey], aspect, values)),
     onEdit: (key, values) => update((d) => withPanel(d, recordKey, (p) => ({ ...p, citations: editCitation(p.citations, key, values) }))),
     onRemove: (key, removed) => update((d) => withPanel(d, recordKey, (p) => ({ ...p, citations: removeCitation(p.citations, key, removed) }))),

@@ -74,7 +74,7 @@ const BLANK_ACT: NewAct = { act: null, role: "HEADLINER", certainty: "CONFIRMED"
 
 /** The bill of the show: one ordered list of acts, with role and certainty (item 82). */
 export function BillSection() {
-  const { doc, update, pending, fail } = useEditor();
+  const { doc, update, pending, fail, madeNew } = useEditor();
   const [draft, setDraft] = useState<NewAct>(BLANK_ACT);
   const [actKind, setActKind] = useState<"band" | "person">("band");
   const [actLabel, setActLabel] = useState("");
@@ -136,7 +136,7 @@ export function BillSection() {
           }}
           // A new person or a new band, made in the same save (HSA-354). One typed name is one record.
           onNew={(name) => {
-            const made = actKind === "person" ? newPersonNamed(name, newPeopleInDraft(doc)) : newBandNamed(name, newBandsInDraft(doc));
+            const made = actKind === "person" ? newPersonNamed(name, newPeopleInDraft(doc), madeNew.people) : newBandNamed(name, newBandsInDraft(doc));
             setActLabel(made.label);
             setDraft({ ...draft, act: { kind: actKind, id: made.id } });
           }}
