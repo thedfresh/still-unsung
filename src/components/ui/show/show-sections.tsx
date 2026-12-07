@@ -4,7 +4,7 @@ import { PublicText } from "@/components/ui/public-text";
 import { SectionHeading } from "@/components/ui/section-heading";
 import type { PublicLineupLine, PublicRecording } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
-import { LINEUP_FROM_BAND, OUTSIDE_LINK_NOTE, SHOW_SECTION_TITLES, certaintyWords, performerRole, quotedWords, recordingTypeName } from "@/lib/data/wording";
+import { OUTSIDE_LINK_NOTE, SHOW_SECTION_TITLES, certaintyWords, guestLineParts, performerRole, quotedWords, recordingTypeName } from "@/lib/data/wording";
 import { type StageTalkEntry } from "@/lib/shows/setlist";
 import type { RecordingSources } from "@/lib/shows/sources";
 import { CARD_HEADING, HEADING, TITLE_LINK } from "@/components/ui/styles";
@@ -82,8 +82,22 @@ function LineupName({ line }: { line: PublicLineupLine }) {
   );
 }
 
-/** One line per person: the name, then the instruments and the part ("guest, possible"). */
+/**
+ * One line per person. A member or an absent member: the name, then the instruments and the part.
+ * A guest reads as a sentence from `guestLineParts`: "with John Roe on guitar, in Set 2".
+ */
 function LineupLine({ line, notes }: { line: PublicLineupLine; notes: number[] }) {
+  if (line.role === "guest") {
+    const { lead, tail } = guestLineParts(line.instruments, line.certainty, line.where);
+    return (
+      <li className="border-t border-line py-1.5 first:border-t-0 first:pt-0">
+        <span className="text-body">{lead}</span>
+        <LineupName line={line} />
+        <span className="text-body">{tail}</span>
+        <SourceMarks notes={notes} />
+      </li>
+    );
+  }
   // A sure member needs no part word; every other part is named.
   const sureMember = line.role === "member" && certaintyWords(line.certainty) === null;
   const facts = [line.instruments.join(", "), sureMember ? "" : performerRole(line.role, line.certainty)].filter((fact) => fact !== "");
@@ -99,10 +113,10 @@ function LineupLine({ line, notes }: { line: PublicLineupLine; notes: number[] }
 }
 
 /**
- * Who played: one line per person. "From the band's lineup" when the show has no lineup entry of
- * its own. The Sources view passes each line's footnotes. `card` gives the card's small heading.
+ * Who played: one line per person, members first, then every guest as "with X on guitar". The
+ * Sources view passes each line's footnotes. `card` gives the card's small heading.
  */
-export function Lineup({ lineup, fromBand, notes, card = false }: { lineup: PublicLineupLine[]; fromBand: boolean; notes?: Map<number, number[]>; card?: boolean }) {
+export function Lineup({ lineup, notes, card = false }: { lineup: PublicLineupLine[]; notes?: Map<number, number[]>; card?: boolean }) {
   if (lineup.length === 0) return null;
   return (
     <ShowPart id="lineup" title={SHOW_SECTION_TITLES.whoPlayed} card={card}>
@@ -111,7 +125,6 @@ export function Lineup({ lineup, fromBand, notes, card = false }: { lineup: Publ
           <LineupLine key={line.id} line={line} notes={notes?.get(line.id) ?? []} />
         ))}
       </ul>
-      {fromBand && <p className="mt-1 text-small text-body">{LINEUP_FROM_BAND}</p>}
     </ShowPart>
   );
 }

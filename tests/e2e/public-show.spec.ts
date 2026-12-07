@@ -7,6 +7,23 @@ import { seedPublicShow } from "../support/public-show-seed";
 import { addSegment, addSet, addShow, entity, freeDate, row, songWorkKind, testSetType } from "../support/show-builder";
 
 /**
+ * Two invented earlier shows of the fixture's band: one plays the song, one plays another song.
+ * The fixture show then has a gap of 1 for the song, so a Gap cell shows a number.
+ */
+async function addPlaysBefore(slug: string, title: string): Promise<void> {
+  const [{ bandId }] = await query<{ bandId: number | null }>(`SELECT "bandId" FROM shows WHERE slug = $1`, [slug]);
+  const [{ id: workId }] = await query<{ id: number }>(`SELECT id FROM works WHERE title = $1`, [title]);
+  const other = await entity("WORK");
+  await row("works", ["id", "title", "workKindId"], [other, `Other ${slug}`, await songWorkKind()]);
+  const setType = await testSetType(slug.split("-").pop()!);
+  for (const [year, work] of [[1970, workId], [1971, other]] as const) {
+    const showId = await addShow({ slug: `${year}-gap-${slug}`, year, month: 3, day: 3, bandId });
+    const setId = await addSet(showId, setType);
+    await addSegment(setId, "a", { workId: work });
+  }
+}
+
+/**
  * The six band themes and their bar colours from globals.css: the 6 px bar (the hero's top border)
  * and the second line (`band-bar2`, an inset shadow just inside it).
  */
@@ -81,7 +98,9 @@ test.describe("public show page", () => {
     await expect.poll(() => beta.evaluate((node) => getComputedStyle(node).textDecorationLine)).toBe("underline");
     const notes = page.locator('section[aria-labelledby="performance-notes"]');
     await expect(notes.getByRole("listitem").filter({ hasText: fixture.people.singer })).toContainText(`Sang ${fixture.workTitles.alpha}`);
-    await expect(notes.getByRole("listitem").filter({ hasText: fixture.people.songGuest })).toContainText(`Played on ${fixture.workTitles.alpha}`);
+    // A guest who only played has no card here: Who played names them (HSA-418).
+    await expect(notes).not.toContainText(fixture.people.songGuest);
+    await expect(notes).not.toContainText("Played on");
     await expect(page.locator("sup")).toHaveCount(0);
     await checkPage(page, `/shows/${fixture.slug}`);
   });
@@ -114,7 +133,15 @@ test.describe("public show page", () => {
     await expect(card("show-stats")).not.toContainText("provisional");
     await expect(card("recordings").getByText(`SBD ${tag} recording`, { exact: true })).toHaveClass(/sr-only/);
     await expect(card("recordings").getByRole("link", { name: `Test Archive ${tag} (opens another site)` })).toBeVisible();
-    await expect(card("lineup").getByRole("listitem").filter({ hasText: fixture.people.showGuest })).toContainText("guest");
+    const who = card("lineup").getByRole("listitem");
+    await expect(who.filter({ hasText: fixture.people.showGuest })).toHaveText(`with ${fixture.people.showGuest}`);
+    // A guest with an instrument and a doubt, and a guest of one song with where they played.
+    await expect(who.filter({ hasText: fixture.people.doubtGuest })).toHaveText(`possibly with ${fixture.people.doubtGuest} on ${fixture.people.instrument}`);
+    await expect(who.filter({ hasText: fixture.people.songGuest })).toHaveText(`with ${fixture.people.songGuest} on ${fixture.people.instrument}, on ${fixture.workTitles.alpha}`);
+    await expect(who.last()).toContainText(fixture.people.songGuest);
+    await expect(who.first()).toContainText(fixture.people.member);
+    await expect(card("lineup")).not.toContainText(", guest");
+    await expect(card("lineup")).not.toContainText("From the band");
     await expect(card("sources-and-credits")).toContainText(`Poster ${tag}`);
     await expect(card("sources-and-credits")).toContainText(`From Listener ${tag}`);
     await expect(card("sources-and-credits")).not.toContainText("No source is cited");
@@ -139,6 +166,7 @@ test.describe("public show page", () => {
   test("Complete: the segment table is as wide as the page column at 1440 px; at 390 px every row is a block and nothing scrolls sideways", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "This test sets its own widths: 1440 px and 390 px.");
     const fixture = await seedPublicShow();
+    await addPlaysBefore(fixture.slug, fixture.workTitles.alpha);
     const path = `/shows/${fixture.slug}?view=complete`;
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(path);
@@ -169,6 +197,10 @@ test.describe("public show page", () => {
     expect(gaps.some((cell) => cell.empty)).toBe(true);
     expect(gaps.filter((cell) => cell.empty).every((cell) => cell.display === "none")).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    // A Gap cell is a bare number or a first-play label: no "Gap:" and no "shows" (HSA-418).
+    const words = await page.locator('[data-segment-table] tbody td[data-label="Gap"]').evaluateAll((cells) => cells.map((cell) => (cell.textContent ?? "").trim()).filter((text) => text !== ""));
+    expect(words.some((text) => /^\d+$/.test(text))).toBe(true);
+    for (const text of words) expect(text).toMatch(/^(\d+|First known performance|Only documented performance|Final documented performance|Comeback)$/);
   });
 
   test("Sources: the claims card with the evidence comes first, then the source notes; no Who played heading", async ({ page }) => {

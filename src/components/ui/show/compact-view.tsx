@@ -3,6 +3,7 @@ import type { PublicShow } from "@/lib/data/public/show-types";
 import { NO_SOURCE_LINE, SHOW_SECTION_TITLES, SOURCES_VIEW_LINK } from "@/lib/data/wording";
 import { buildPerformanceNotes } from "@/lib/shows/performance-notes";
 import type { ShowSetlist } from "@/lib/shows/setlist";
+import { whoPlayed } from "@/lib/shows/who-played";
 import type { ShowStatLines } from "@/lib/shows/show-stats";
 import { sourceCredits, sourcesLine } from "@/lib/shows/sources-line";
 import { LINK } from "@/components/ui/styles";
@@ -71,7 +72,7 @@ export function CompactView({
       <aside aria-label="About this show" data-show-cards className="flex min-w-0 flex-col gap-4 lg:[grid-area:1/2/3/3]">
         <StatsCard stats={stats} />
         <Recordings recordings={show.recordings} card />
-        <Lineup lineup={show.lineup} fromBand={show.lineupFromBand} card />
+        <Lineup lineup={whoPlayed(show.lineup, show.sets)} card />
         <SourcesCard citations={show.citations} href={sourcesHref} />
         <CiteBlock facts={cite} />
       </aside>

@@ -25,7 +25,7 @@ export interface PublicShowFixture {
   passageCodes: string[];
   workTitles: { alpha: string; beta: string; gamma: string; delta: string; tease: string };
   /** The invented people around Alpha: its guest singer (a lead vocal entry), its guest player and a guest of the whole show. */
-  people: { singer: string; songGuest: string; showGuest: string; instrument: string };
+  people: { singer: string; songGuest: string; showGuest: string; doubtGuest: string; member: string; instrument: string };
 }
 
 async function entity(kind: string, isPublic = true): Promise<number> {
@@ -510,6 +510,7 @@ async function seedAroundTheSetlist(input: AroundInput): Promise<{ visible: stri
   const member = `Band Member ${tag}`;
   const guest = `Show Guest ${tag}`;
   const songGuest = `Song Guest ${tag}`;
+  const doubtGuest = `Doubt Guest ${tag}`;
   const singer = `Guest Singer ${tag}`;
   const instrument = `zither ${tag}`;
   const instrumentId = await row("instruments", ["name", "displayName"], [instrument, instrument]);
@@ -517,6 +518,7 @@ async function seedAroundTheSetlist(input: AroundInput): Promise<{ visible: stri
   await lineup({ bandId, dateYear: 1979 }, await person(member), instrumentId);
   await lineup({ bandId, dateYear: 1970, dateEndYear: 1975 }, await person(`Former Member ${tag}`), null);
   await lineup({ showId }, await person(guest), null);
+  await lineup({ showId, certainty: "POSSIBLE" }, await person(doubtGuest), instrumentId);
   await lineup({ showId }, await person(secret.person, false), null);
   await lineup({ segmentId: alphaId }, await person(songGuest), instrumentId);
   const vocalId = await entity("VOCAL_ENTRY");
@@ -562,7 +564,7 @@ async function seedAroundTheSetlist(input: AroundInput): Promise<{ visible: stri
   await query(`INSERT INTO backlinks ("fromNoteId", "toEntityId") VALUES ($1, $2)`, [privateNote, showId]);
 
   return {
-    visible: [member, instrument, guest, songGuest, singer, `${eventName} 1980`, posterKind, aboutTitle, referenceKind, "March 2, 1981"],
-    people: { singer, songGuest, showGuest: guest, instrument },
+    visible: [member, instrument, guest, doubtGuest, songGuest, singer, `${eventName} 1980`, posterKind, aboutTitle, referenceKind, "March 2, 1981"],
+    people: { singer, songGuest, showGuest: guest, doubtGuest, member, instrument },
   };
 }

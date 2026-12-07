@@ -159,7 +159,6 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
     bill: buildBill(show),
     event: eventOf(show),
     lineup: lineup.show,
-    lineupFromBand: lineup.fromBand,
     notes: notes.get(show.id) ?? [],
     sets: publicSets,
     recordings: buildRecordings(show, linkRows),

@@ -8,8 +8,6 @@ import {
   HUNTER_SAT_OUT_LEAD,
   OTHER_SINGER_LINE,
   PERFORMANCE_NOTES_TITLE,
-  PLAYED_IN_LABEL,
-  PLAYED_ON_LABEL,
   SANG_LABEL,
   STOPPED_WORD,
   UNNAMED_SINGER_LEAD,
@@ -80,20 +78,14 @@ function PersonCard({ note }: { note: PerformanceNote }) {
       <What label={SANG_LABEL} show={note.sang.length > 0}>
         <Songs songs={note.sang} />
       </What>
-      <What label={PLAYED_ON_LABEL} show={note.playedOn.length > 0}>
-        <Songs songs={note.playedOn} />
-      </What>
-      <What label={PLAYED_IN_LABEL} show={note.playedIn.length > 0}>
-        {note.playedIn.join(", ")}
-      </What>
     </Card>
   );
 }
 
 /**
- * Performance notes (Compact view, HSA-382): a card for each person who sang or played as a
- * guest, then a line on the title colour and a line of the fragments. It replaces the footnote
- * numbers. Nothing when the show has neither.
+ * Performance notes (Compact view, HSA-382): a card for each person who sang, then a line on
+ * the title colour and a line of the fragments. It replaces the footnote numbers. Nothing when
+ * the show has neither.
  */
 export function PerformanceNotesSection({ notes }: { notes: PerformanceNotes }) {
   if (!hasPerformanceNotes(notes)) return null;

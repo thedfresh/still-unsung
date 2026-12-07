@@ -104,8 +104,9 @@ describe("showStats", () => {
     const gaps = await getPublicShowGaps(fixture.shows.afterGap, db);
     const stat = (await showStats(db, fixture.shows.afterGap)).get(fixture.works.song)!;
     expect(gaps.get(stat.segmentId)).toEqual({ gap: 3, debut: false, mark: null, bustout: false });
-    expect(gapLine({ gap: 3, debut: false, mark: null })).toBe("Gap: 3 shows");
-    expect(gapLine({ gap: 3, debut: false, mark: "final" })).toBe("Gap: 3 shows");
+    expect(gapLine({ gap: 3, debut: false, mark: null })).toBe("3");
+    expect(gapLine({ gap: 3, debut: false, mark: "final" })).toBe("3");
+    expect(gapLine({ gap: 0, debut: false, mark: null })).toBe("0");
     expect(gapLine({ gap: null, debut: true, mark: "first" })).toBe("First known performance");
     expect(gapLine({ gap: null, debut: true, mark: "only" })).toBe("Only documented performance");
     expect(gapLine({ gap: null, debut: false, mark: null })).toBeNull();
@@ -150,6 +151,6 @@ describe("showStats", () => {
     const details = await getPublicSegmentDetails(show.sets, db);
     const rows = buildDetailsRows(show.sets, details, await getPublicShowGaps(show.id, db)).flatMap((set) => set.rows);
     expect(rows.find((one) => one.title === `Once Song ${fixture.tag}`)?.gap).toBe("Only documented performance");
-    expect(rows.find((one) => one.title === `Agreement Later ${fixture.tag}`)?.gap).toBe("Gap: 50 shows");
+    expect(rows.find((one) => one.title === `Agreement Later ${fixture.tag}`)?.gap).toBe("50");
   });
 });

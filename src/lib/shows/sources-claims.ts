@@ -4,7 +4,7 @@
  */
 import type { PublicCertainty, PublicCitation, PublicLineupLine, PublicShow } from "@/lib/data/public/show-types";
 import { lineupText } from "@/lib/shows/setlist";
-import { CLAIM_NOT_KNOWN, LINEUP_FROM_BAND, aspectWords, certaintyLine, citationText, citedLine, lineupNoteLabel, publicDate } from "@/lib/data/wording";
+import { CLAIM_NOT_KNOWN, aspectWords, certaintyLine, citationText, citedLine, lineupNoteLabel, publicDate } from "@/lib/data/wording";
 import { notesOf, type Notes } from "@/lib/shows/sources-notes";
 
 /** A claim in the claims list: "Date: November 14, 1980", with its footnote. */
@@ -14,8 +14,6 @@ export interface ClaimLine {
   notes: number[];
   /** The Lineup claim: each person with the footnote of their own citations (HSA-384). */
   parts?: { text: string; notes: number[] }[];
-  /** The Lineup claim: a line after the people, when the lineup is the band's. */
-  extra?: string;
 }
 
 export function lineupCertainty(line: PublicLineupLine, cited: boolean): string | null {
@@ -36,8 +34,6 @@ interface Claim {
   prefixed?: { line: string; citation: PublicCitation }[];
   /** The Lineup claim: the people, each with a footnote of their own (HSA-384). */
   people?: PublicLineupLine[];
-  /** The Lineup claim: the lineup is the band's own on this date. */
-  fromBand?: boolean;
 }
 
 export function claimNote(notes: Notes, claim: Claim, byId: Map<number, PublicCitation[]>): ClaimLine {
@@ -58,7 +54,6 @@ export function claimNote(notes: Notes, claim: Claim, byId: Map<number, PublicCi
       const note = notes.add(lineupNoteLabel(person.name), [lineupCertainty(person, own.length > 0), ...own.map((c) => citationText(c))], own);
       return { text: lineupText(person), notes: notesOf(note) };
     });
-    if (claim.fromBand) line.extra = LINEUP_FROM_BAND;
   }
   return line;
 }
@@ -112,7 +107,6 @@ export function showClaims(show: PublicShow, cited: Map<number, PublicCitation[]
       what: "the lineup",
       prefixed: setLineup,
       people: show.lineup,
-      fromBand: show.lineupFromBand,
     });
   }
   const other = of((a) => !SHOW_ASPECTS.has(a ?? ""));

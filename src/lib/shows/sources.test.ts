@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PublicCitation, PublicSegmentSources, PublicShowSources } from "@/lib/data/public/show-types";
+import type { PublicCitation, PublicLineupLine, PublicSegmentSources, PublicShowSources } from "@/lib/data/public/show-types";
 import { buildShowSources } from "./sources";
 import { set, show, song, vocal } from "./test-objects";
 
@@ -29,37 +29,29 @@ function evidence(citations: PublicCitation[], segments: PublicSegmentSources[] 
 const notebook = { id: 1, title: "Test Notebook", kind: "journal" };
 const tape = { id: 2, type: "audience" };
 
+const TWO_PEOPLE: PublicLineupLine[] = [
+  { id: 1, name: "Jane Doe", instruments: ["guitar"], role: "member", certainty: "CONFIRMED" },
+  { id: 2, name: "John Roe", instruments: [], role: "guest", certainty: "POSSIBLE" },
+];
+
 describe("buildShowSources", () => {
   it("names the lineup's people in the Lineup claim, because the Sources view has no Who played card", () => {
-    const s = show({
-      id: 110,
-      lineup: [
-        { id: 1, name: "Jane Doe", instruments: ["guitar"], role: "member", certainty: "CONFIRMED" },
-        { id: 2, name: "John Roe", instruments: [], role: "guest", certainty: "POSSIBLE" },
-      ],
-    });
+    const s = show({ id: 110, lineup: TWO_PEOPLE });
     const lineup = buildShowSources(s, evidence([citation(110, { aspect: "SHOW_LINEUP", source: notebook })])).claims.find((c) => c.label === "Lineup");
-    expect(lineup?.value).toBe("Jane Doe (guitar); John Roe, guest, possible");
+    expect(lineup?.value).toBe("Jane Doe (guitar); possibly with John Roe");
     expect(lineup?.value).not.toContain("Who played");
     expect(lineup?.notes).toHaveLength(1);
   });
 
-  it("gives each lineup person their own mark in the Lineup claim, labelled Lineup, and notes when the lineup is the band's", () => {
-    const s = show({
-      id: 110,
-      lineupFromBand: true,
-      lineup: [
-        { id: 1, name: "Jane Doe", instruments: ["guitar"], role: "member", certainty: "CONFIRMED" },
-        { id: 2, name: "John Roe", instruments: [], role: "guest", certainty: "POSSIBLE" },
-      ],
-    });
+  it("gives each lineup person their own mark in the Lineup claim, labelled Lineup", () => {
+    const s = show({ id: 110, lineup: TWO_PEOPLE });
     const view = buildShowSources(s, evidence([citation(2, { source: notebook })]));
     const lineup = view.claims.find((c) => c.label === "Lineup");
     expect(lineup?.parts).toEqual([
       { text: "Jane Doe (guitar)", notes: [] },
-      { text: "John Roe, guest, possible", notes: [1] },
+      { text: "possibly with John Roe", notes: [1] },
     ]);
-    expect(lineup?.extra).toBe("From the band's lineup on this date.");
+    expect(lineup).not.toHaveProperty("extra");
     expect(view.notes[0].claim).toBe("Lineup: John Roe");
     expect(JSON.stringify(view)).not.toContain("Who played");
   });

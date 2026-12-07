@@ -6,8 +6,10 @@ import { buildShowSources, withSourceMarks } from "@/lib/shows/sources";
 import { getPrisma } from "@/lib/db";
 import { buildDetailsRows } from "@/lib/shows/details";
 import { numberSongs } from "@/lib/data/setlist/numbers";
-import { buildShowSetlist } from "@/lib/shows/setlist";
+import { buildShowSetlist, lineupText } from "@/lib/shows/setlist";
 import { buildPerformanceNotes } from "@/lib/shows/performance-notes";
+import { whoPlayed } from "@/lib/shows/who-played";
+import { entity } from "../support/show-builder";
 import { resetDatabase } from "../support/reset-database";
 import { seedPublicShow, type PublicShowFixture } from "../support/public-show-seed";
 
@@ -43,8 +45,8 @@ describe("getPublicShow (the facts of the Show view)", () => {
 });
 
 describe("the Compact view's singers and Performance notes (HSA-382)", () => {
-  it("gives a guest singer a card with the song, colours that item, and gives the song's and the show's guests cards", async () => {
-    const { singer, songGuest, showGuest, instrument } = fixture.people;
+  it("gives a guest singer a card with the song and colours that item; a guest who only played gets no card", async () => {
+    const { singer, songGuest, showGuest } = fixture.people;
     await db.person.updateMany({ where: { name: singer }, data: { slug: "test-guest-singer" } });
     const show = await load();
     const setlist = buildShowSetlist(show.sets);
@@ -54,13 +56,64 @@ describe("the Compact view's singers and Performance notes (HSA-382)", () => {
     const sang = notes.people.find((person) => person.name === singer);
     expect(sang?.personSlug).toBe("test-guest-singer");
     expect(sang?.sang.map((song) => song.title)).toEqual([fixture.workTitles.alpha]);
-    expect(notes.people.find((person) => person.name === songGuest)).toMatchObject({ role: "guest", instruments: [instrument], sang: [] });
-    expect(notes.people.find((person) => person.name === songGuest)?.playedOn.map((song) => song.title)).toEqual([fixture.workTitles.alpha]);
-    expect(notes.people.find((person) => person.name === showGuest)).toMatchObject({ role: "guest", sang: [], playedOn: [] });
+    expect(notes.people.find((person) => person.name === songGuest)).toBeUndefined();
+    expect(notes.people.find((person) => person.name === showGuest)).toBeUndefined();
     expect(notes.anyOtherSinger).toBe(true);
     // Every other song keeps the plain title, and no private person gets a card.
     expect(setlist.sets.flatMap((set) => set.items).filter((item) => item.singers.byOther)).toHaveLength(1);
     for (const secret of fixture.secret) expect(JSON.stringify(notes), secret).not.toContain(secret);
+  });
+});
+
+describe("Who played (HSA-418)", () => {
+  it("lists the members, then every guest with where they played: the show, the song, and the set", async () => {
+    const { member, showGuest, doubtGuest, songGuest, instrument } = fixture.people;
+    const set = await db.set.findFirstOrThrow({ where: { showId: fixture.showId }, orderBy: { position: "asc" } });
+    const setGuest = await db.person.create({ data: { id: await entity("PERSON"), key: "set-guest-invented", name: "Set Guest Invented" } });
+    await db.lineupEntry.create({ data: { id: await entity("LINEUP_ENTRY"), personId: setGuest.id, setId: set.id } });
+    const show = await load();
+    const lines = whoPlayed(show.lineup, show.sets);
+    expect(lines.map((one) => one.role)).toEqual(["member", "guest", "guest", "guest", "guest"]);
+    const text = lines.map(lineupText);
+    expect(text[0]).toBe(`${member} (${instrument})`);
+    expect(text).toContain(`with ${showGuest}`);
+    expect(text).toContain(`possibly with ${doubtGuest} on ${instrument}`);
+    expect(text).toContain(`with ${songGuest} on ${instrument}, on ${fixture.workTitles.alpha}`);
+    expect(text.some((one) => one.startsWith("with Set Guest Invented, in "))).toBe(true);
+  });
+
+  it("puts a member marked a guest by hand among the guests", async () => {
+    const { member } = fixture.people;
+    const person = await db.person.findFirstOrThrow({ where: { name: member } });
+    await db.lineupEntry.create({ data: { id: await entity("LINEUP_ENTRY"), personId: person.id, showId: fixture.showId, memberOverride: "GUEST" } });
+    const show = await load();
+    const roles = show.lineup.map((one) => one.role);
+    expect(roles).toContain("guest");
+    expect(roles[roles.length - 1]).toBe("guest");
+    expect(roles.indexOf("guest")).toBe(roles.filter((role) => role !== "guest").length);
+    expect(show.lineup.find((one) => one.name === member)?.role).toBe("guest");
+  });
+
+  it("gives a member with no instrument on the membership the instruments recorded for them on the show, set or segment, else the name alone", async () => {
+    const { member, instrument } = fixture.people;
+    const person = await db.person.findFirstOrThrow({ where: { name: member } });
+    await db.lineupInstrument.deleteMany({ where: { lineupEntry: { personId: person.id } } });
+    expect((await load()).lineup.find((one) => one.name === member)?.instruments).toEqual([]);
+    const harp = await db.instrument.create({ data: { name: "harp-fallback", displayName: "harp" } });
+    const alpha = (await load()).sets.flatMap((set) => set.segments).find((one) => one.workTitle === fixture.workTitles.alpha)!;
+    const entry = await db.lineupEntry.create({ data: { id: await entity("LINEUP_ENTRY"), personId: person.id, segmentId: alpha.id } });
+    await db.lineupInstrument.create({ data: { lineupEntryId: entry.id, instrumentId: harp.id } });
+    const line = (await load()).lineup.find((one) => one.name === member);
+    expect(line?.role).toBe("member");
+    expect(line?.instruments).toEqual(["harp"]);
+    expect(instrument).not.toBe("harp");
+    // A membership row of another period or band is not this show: its instrument must not leak.
+    await db.lineupInstrument.deleteMany({ where: { lineupEntry: { id: entry.id } } });
+    const banjo = await db.instrument.create({ data: { name: "banjo-other", displayName: "banjo" } });
+    const { bandId } = await db.show.findUniqueOrThrow({ where: { id: fixture.showId }, select: { bandId: true } });
+    const other = await db.lineupEntry.create({ data: { id: await entity("LINEUP_ENTRY"), personId: person.id, bandId, dateYear: 1960, dateEndYear: 1965 } });
+    await db.lineupInstrument.create({ data: { lineupEntryId: other.id, instrumentId: banjo.id } });
+    expect((await load()).lineup.find((one) => one.name === member)?.instruments).toEqual([]);
   });
 });
 

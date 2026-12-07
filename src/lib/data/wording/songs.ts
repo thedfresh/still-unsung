@@ -73,11 +73,10 @@ export function songSummary(work: Pick<PublicWorkPage, "title" | "kind" | "credi
   return `${what} The archive records it at ${plays.total} shows, from ${first} to ${publicDate(plays.last.date).text}.`;
 }
 
-/** The gap before a performance in words. */
+/** The gap before a performance as a table cell: the number alone, because the column heading says "Gap". */
 export function gapText(gap: number | null): string {
   if (gap === null) return FIRST_LABEL;
-  if (gap === 0) return "Gap: none (also played at the show before)";
-  return `Gap: ${gap} ${gap === 1 ? "show" : "shows"}`;
+  return String(gap);
 }
 
 /**

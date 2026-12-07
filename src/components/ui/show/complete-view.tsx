@@ -6,6 +6,7 @@ import type { PublicShow } from "@/lib/data/public/show-types";
 import type { DetailLine, DetailsRow, DetailsSet } from "@/lib/shows/details";
 import type { RecordingSources } from "@/lib/shows/sources";
 import { sourcesLine } from "@/lib/shows/sources-line";
+import { whoPlayed } from "@/lib/shows/who-played";
 import { ReadingView } from "./reading-view";
 import { CiteBlock, SourcesLine, WrittenAbout, type CiteFacts } from "./show-foot";
 import { Lineup, Recordings } from "./show-sections";
@@ -174,7 +175,7 @@ export function BelowTable({
       <ShowNotes notes={show.notes} sets={[]} />
       {((lineup && show.lineup.length > 0) || show.recordings.length > 0) && (
         <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {lineup && <Lineup lineup={show.lineup} fromBand={show.lineupFromBand} card />}
+          {lineup && <Lineup lineup={whoPlayed(show.lineup, show.sets)} card />}
           <Recordings recordings={show.recordings} sources={recordingSources} card />
         </div>
       )}

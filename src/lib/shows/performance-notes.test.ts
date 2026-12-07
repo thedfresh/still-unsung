@@ -21,33 +21,29 @@ describe("buildPerformanceNotes", () => {
       ["Jane Doe", ["Alpha", "Gamma", "Delta"]],
       ["John Roe", ["Epsilon"]],
     ]);
-    expect(notes.people[0]).toMatchObject({ personSlug: "jane-doe", role: "member", instruments: ["guitar"], playedOn: [] });
+    expect(notes.people[0]).toMatchObject({ personSlug: "jane-doe", role: "member", instruments: ["guitar"] });
     expect(notes.people[1]).toMatchObject({ role: null, instruments: [] });
     expect(notes.anyOtherSinger).toBe(true);
   });
 
-  it("lists a guest who only played, on a song, in a set or at the whole show, with instruments and 'possible'", () => {
+  it("gives no card to a guest who only played, on a song, in a set or at the whole show (HSA-418)", () => {
     const sax = line("Sax Guest", { instruments: ["saxophone"] });
     const sets = [
-      set([song(1, "Alpha", { lineup: [sax] }), song(2, "Beta", { lineup: [{ ...sax, instruments: ["flute"] }] })], { label: "Set 1" }),
+      set([song(1, "Alpha", { lineup: [sax] }), song(2, "Beta")], { label: "Set 1" }),
       set([song(3, "Gamma")], { label: "Encore", lineup: [line("Set Guest")] }),
     ];
     const notes = buildPerformanceNotes(sets, [line("Show Guest", { certainty: "POSSIBLE" }), line("Band Member", { role: "member" }), line("Gone", { role: "absent" })]);
-    expect(notes.people.map((person) => person.name)).toEqual(["Sax Guest", "Set Guest", "Show Guest"]);
-    expect(notes.people[0]).toMatchObject({ role: "guest", instruments: ["saxophone", "flute"], sang: [] });
-    expect(titles(notes.people[0].playedOn)).toEqual(["Alpha", "Beta"]);
-    expect(notes.people[1]).toMatchObject({ playedIn: ["Encore"], playedOn: [] });
-    expect(notes.people[2]).toMatchObject({ role: "guest", certainty: "POSSIBLE", sang: [], playedOn: [] });
-    expect(notes.anyOtherSinger).toBe(false);
+    expect(notes.people).toEqual([]);
+    expect(hasPerformanceNotes(notes)).toBe(false);
   });
 
-  it("gives a guest who sang and played one entry, and lists the fragments apart", () => {
+  it("keeps the card of a guest who sang, with their instruments and part, and lists the fragments apart", () => {
     const guest = line("Harp Guest", { instruments: ["harmonica"] });
     const sets = [set([song(1, "Alpha", { vocals: [vocal("Harp Guest")], lineup: [guest] }), song(2, "Beta", { lineup: [guest] }), song(3, "Tease", { extent: "FRAGMENT", counting: "fragment" })])];
     const notes = buildPerformanceNotes(sets, []);
     expect(notes.people).toHaveLength(1);
     expect(notes.people[0]).toMatchObject({ role: "guest", instruments: ["harmonica"] });
-    expect([titles(notes.people[0].sang), titles(notes.people[0].playedOn)]).toEqual([["Alpha"], ["Alpha", "Beta"]]);
+    expect(titles(notes.people[0].sang)).toEqual(["Alpha"]);
     expect(titles(notes.fragments)).toEqual(["Tease"]);
   });
 
@@ -70,11 +66,6 @@ describe("buildPerformanceNotes", () => {
     expect(only.fragments).toEqual([]);
     expect(hasPerformanceNotes(only)).toBe(true);
     expect(hasPerformanceNotes(buildPerformanceNotes([set([song(1, "Alpha")])], []))).toBe(false);
-  });
-
-  it("names a guest of a whole set by the set's label, with the shared fallback", () => {
-    const notes = buildPerformanceNotes([set([song(1, "Alpha")], { label: "", lineup: [line("Set Guest")] })], []);
-    expect(notes.people[0].playedIn).toEqual(["Set"]);
   });
 
   it("lists the songs Hunter sat out inside a set he played, not those of a set he sat out (HSA-400)", () => {

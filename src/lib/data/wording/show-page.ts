@@ -4,6 +4,7 @@
  * a person's part (`performerRole`) and words as heard. Pure: no database, no React.
  */
 import { certaintyWords } from "./dates";
+import { instrumentsText } from "./people";
 
 /** The plain headings of the sections after the setlist, in the order the page shows them. */
 export const SHOW_SECTION_TITLES = {
@@ -133,10 +134,8 @@ export function sungByText(names: readonly (string | null)[]): string {
 /** The heading of the Compact view's cards of singers and guests. */
 export const PERFORMANCE_NOTES_TITLE = "Performance notes";
 
-/** The labels of a Performance notes card: the songs a person sang, played on, or the sets they played in. */
+/** The label of a Performance notes card: the songs a person sang. */
 export const SANG_LABEL = "Sang";
-export const PLAYED_ON_LABEL = "Played on";
-export const PLAYED_IN_LABEL = "Played in";
 
 /** The line under the Performance notes that explains the title colour. */
 export const OTHER_SINGER_LINE = "Titles in color were sung by someone other than Robert Hunter.";
@@ -165,8 +164,33 @@ export function performerRole(role: "member" | "guest" | "absent", certainty: st
   return words ? `${role}, ${words}` : role;
 }
 
-/** The line under Who played when the lineup is the band's, not the show's own (HSA-384: also in the Lineup claim). */
-export const LINEUP_FROM_BAND = "From the band's lineup on this date.";
+/** Where a guest played, when it is not the whole show: a set, a song or a stage talk. */
+export interface GuestPlace {
+  kind: "set" | "song" | "talk";
+  label: string;
+}
+
+/**
+ * A guest's line on the show page, in two parts around the name (the name may be a link): "with"
+ * and " on guitar, in Set 2". One person's places go in one line: "on Song A, Song B and Song C". Doubt comes first: "possibly with". The one wording of a guest
+ * everywhere the page names one.
+ */
+export function guestLineParts(instruments: readonly string[], certainty: string, places: readonly GuestPlace[] = []): { lead: string; tail: string } {
+  const doubt = certainty === "PROBABLE" ? "probably " : certainty === "POSSIBLE" || certainty === "UNKNOWN" ? "possibly " : "";
+  const on = instruments.length > 0 ? ` on ${instrumentsText(instruments)}` : "";
+  const labels = (kind: GuestPlace["kind"]) => [...new Set(places.filter((place) => place.kind === kind).map((place) => place.label))];
+  const sets = labels("set");
+  const songs = labels("song");
+  const clauses = [sets.length > 0 ? `in ${instrumentsText(sets)}` : "", songs.length > 0 ? `on ${instrumentsText(songs)}` : "", places.some((place) => place.kind === "talk") ? "in stage talk" : ""].filter(Boolean);
+  const where = clauses.map((clause) => `, ${clause}`).join("");
+  return { lead: `${doubt}with `, tail: `${on}${where}` };
+}
+
+/** A guest's whole line as one string: "with Jane Doe on guitar, in Set 2", "possibly with Jane Doe on guitar". */
+export function guestLine(name: string, instruments: readonly string[], certainty: string, places: readonly GuestPlace[] = []): string {
+  const { lead, tail } = guestLineParts(instruments, certainty, places);
+  return `${lead}${name}${tail}`;
+}
 
 /** The Sources view's claim value when nothing is recorded: "Place: not known". */
 export const CLAIM_NOT_KNOWN = "not known";
