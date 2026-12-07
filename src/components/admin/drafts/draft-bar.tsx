@@ -28,7 +28,7 @@ export function DraftBar({ count, choice, onChoice, recent, pending, reviewing, 
   const [confirming, setConfirming] = useState(false);
   return (
     <div role="region" aria-label="Unsaved changes" className="flex flex-wrap items-center gap-2 split:flex-nowrap">
-      <EvidenceDisclosure choice={choice} onChoice={onChoice} recent={recent} covers="for the draft" note="The draft names its evidence once. The choice stays until you change it." />
+      <EvidenceDisclosure compact choice={choice} onChoice={onChoice} recent={recent} covers="for the draft" note="The draft names its evidence once. The choice stays until you change it." />
       <div className="flex flex-wrap items-center gap-2 split:flex-nowrap split:[&>*]:shrink-0 split:max-xl:[&>button]:px-3">
         {/* From 900 to 1279 px "unsaved" is for a screen reader only, so the top bar stays one line. */}
         <p className="whitespace-nowrap font-semibold">

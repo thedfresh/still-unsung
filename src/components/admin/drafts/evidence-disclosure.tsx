@@ -20,21 +20,27 @@ interface Props {
   legend?: string;
   /** Where the picker opens: below the bar (the top bar) or above it (a bar at the foot of the window). */
   opens?: "below" | "above";
+  /**
+   * From 900 to 1279 px, say only "Evidence" (HSA-362). Only for a bar whose review names the
+   * choice (the draft bar). A bar that saves at once (a list) always names its choice.
+   */
+  compact?: boolean;
 }
 
 /**
  * The evidence choice of a bar, as a disclosure: the summary names the choice, and the picker opens
  * beside it. The draft bar and the evidence-only bar both use it (HSA-435), so the two never differ.
  */
-export function EvidenceDisclosure({ choice, onChoice, recent, covers, note, legend, opens = "below" }: Props) {
+export function EvidenceDisclosure({ choice, onChoice, recent, covers, note, legend, opens = "below", compact = false }: Props) {
+  const hideMid = compact ? " split:max-xl:hidden" : "";
   const place = opens === "above" ? "bottom-full left-0 mb-1 max-h-[70dvh] overflow-y-auto" : "right-0 mt-1";
   return (
     <details className="relative">
       <summary className="flex min-h-11 cursor-pointer items-center gap-1 rounded-control px-2 text-small">
         <span className="font-semibold">
-          Evidence<span className="split:max-xl:hidden"> {covers}:</span>
+          Evidence<span className={hideMid.trim() || undefined}> {covers}:</span>
         </span>
-        <span className="max-w-40 truncate split:max-xl:hidden" title={choiceWords(choice)}>
+        <span className={`max-w-40 truncate${hideMid}`} title={choiceWords(choice)}>
           {choiceWords(choice)}
         </span>
       </summary>
