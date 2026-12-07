@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { saveAdminChangesAction } from "@/app/admin/save-action";
-import { EvidencePicker } from "@/components/admin/evidence-picker";
+import { ListSaveBar } from "@/components/admin/lists/list-save-bar";
 import { ListFields } from "@/components/admin/lists/list-fields";
 import { ListRowView } from "@/components/admin/lists/list-row";
 import { SaveProblems } from "@/components/admin/save-problems";
@@ -48,14 +48,9 @@ export function ListEditor({ config, rows, recent }: Props) {
 
   const problems = [...(formError ? [formError] : []), ...form.messages];
   return (
-    <div className="flex flex-col gap-6">
-      <section aria-labelledby="evidence" className="flex flex-col gap-2">
-        <h2 id="evidence" className="text-xl font-semibold">
-          Evidence
-        </h2>
-        <p>Every change on this page names its evidence. The choice stays until you change it.</p>
-        <EvidencePicker value={choice} onChange={setChoice} recent={recent} />
-      </section>
+    // Bottom room, so the save bar never hides the last control.
+    <div className="flex flex-col gap-6 pb-20">
+      <ListSaveBar choice={choice} onChoice={setChoice} recent={recent} />
       <SaveProblems messages={problems} conflicts={form.conflicts} />
       <section aria-labelledby="values" className="flex flex-col gap-3">
         <h2 id="values" className="text-xl font-semibold">

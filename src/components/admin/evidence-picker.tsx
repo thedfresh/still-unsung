@@ -10,6 +10,8 @@ interface Props {
   onChange: (choice: EvidenceChoice) => void;
   /** The user's most recent choices (at most five), each one click. */
   recent: RecentEvidence[];
+  /** The legend of the choice; a list page names every change it makes (HSA-435). */
+  legend?: string;
 }
 
 const INPUT = INPUT_CLASS;
@@ -18,12 +20,12 @@ const INPUT = INPUT_CLASS;
  * The evidence of a save, named once: "my own knowledge" (the quick choice), a recent choice,
  * or a source, recording or contributor by ID. A save always has one.
  */
-export function EvidencePicker({ value, onChange, recent }: Props) {
+export function EvidencePicker({ value, onChange, recent, legend = "Evidence for this change" }: Props) {
   const name = useId();
   const other = value.kind === "other" ? value : null;
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className={LABEL_CLASS}>Evidence for this change</legend>
+      <legend className={LABEL_CLASS}>{legend}</legend>
       <label className={CHOICE_CLASS}>
         <input type="radio" className={CHOICE_INPUT_CLASS} name={name} checked={value.kind === "own"} onChange={() => onChange({ kind: "own" })} />
         My own knowledge

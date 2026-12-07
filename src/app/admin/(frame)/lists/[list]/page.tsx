@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { RecordLoading } from "@/components/admin/pane";
 import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
 import { ListEditor } from "@/components/admin/lists/list-editor";
-import { TextLink } from "@/components/admin/ui/components";
 import { recentEvidence } from "@/lib/data/changes/admin-save";
 import { getListRows } from "@/lib/data/lists";
 import { listConfigBySlug } from "@/lib/lists/config";
@@ -18,10 +17,9 @@ async function List({ params }: { params: PageProps<"/admin/lists/[list]">["para
   if (!config) notFound();
   const [rows, recent] = await Promise.all([getListRows(config), recentEvidence(user.id)]);
   return (
-    <AdminShell title={config.plural}>
+    <AdminShell title={config.plural} paned>
       <p>{config.purpose}</p>
-      <TextLink href="/admin/lists">All lists</TextLink>
-      <ListEditor config={config} rows={rows} recent={recent} />
+      <ListEditor key={config.slug} config={config} rows={rows} recent={recent} />
     </AdminShell>
   );
 }

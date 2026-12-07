@@ -1,3 +1,6 @@
+import type { GroupedBand } from "@/lib/band-group";
+import { allWorkSummaries, personShowCounts, showsByBand } from "@/lib/data/counting";
+import { placeCounts } from "@/lib/data/places/tree";
 import { cutPage } from "@/lib/lists/pages";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
@@ -13,6 +16,10 @@ export interface EntityRow {
   /** One short line under the name, or null. */
   detail: string | null;
   updatedAt: Date;
+  /** The counted shows of the record, from the counting module; null when the kind has no count. */
+  shows: number | null;
+  /** A band row's colour: the fields that choose its group. Other kinds have none. */
+  band?: GroupedBand;
 }
 
 export interface EntityList {
@@ -34,31 +41,49 @@ const detailOf = (parts: Array<string | null>, separator: string): string => par
 
 const LOADERS: Record<EntityKind, Loader> = {
   works: async (db, q) => {
-    const rows = await db.work.findMany({
-      // Other names (shown or not) and match spellings find a work. The row shows the title only.
-      where: q ? { id: { in: await idsByName(db, "work", q, LIST_MATCH_LIMIT) } } : {},
-      select: { id: true, title: true, titleStatus: true, workKind: { select: { name: true } }, updatedAt: true },
-    });
+    const [rows, plays] = await Promise.all([
+      db.work.findMany({
+        // Other names (shown or not) and match spellings find a work. The row shows the title only.
+        where: q ? { id: { in: await idsByName(db, "work", q, LIST_MATCH_LIMIT) } } : {},
+        select: { id: true, title: true, titleStatus: true, workKind: { select: { name: true } }, updatedAt: true },
+      }),
+      allWorkSummaries(db),
+    ]);
     return rows.map((row) => ({
       id: row.id,
       name: row.title,
       detail: detailOf([row.workKind.name, row.titleStatus === "WORKING_TITLE" ? "working title" : null], ", "),
       updatedAt: row.updatedAt,
+      shows: plays.get(row.id)?.timesPlayed ?? 0,
     }));
   },
   people: async (db, q) => {
-    const rows = await db.person.findMany({
-      where: q ? { OR: [{ id: { in: await idsByName(db, "person", q, LIST_MATCH_LIMIT) } }, { key: match(q) }] } : {},
-      select: { id: true, name: true, key: true, updatedAt: true },
-    });
-    return rows.map((row) => ({ id: row.id, name: row.name, detail: `Key: ${row.key}`, updatedAt: row.updatedAt }));
+    const [rows, counts] = await Promise.all([
+      db.person.findMany({
+        where: q ? { OR: [{ id: { in: await idsByName(db, "person", q, LIST_MATCH_LIMIT) } }, { key: match(q) }] } : {},
+        select: { id: true, name: true, key: true, updatedAt: true },
+      }),
+      personShowCounts(db),
+    ]);
+    return rows.map((row) => ({ id: row.id, name: row.name, detail: `Key: ${row.key}`, updatedAt: row.updatedAt, shows: counts.get(row.id) ?? 0 }));
   },
   bands: async (db, q) => {
-    const rows = await db.band.findMany({
-      where: q ? { id: { in: await idsByName(db, "band", q, LIST_MATCH_LIMIT) } } : {},
-      select: { id: true, name: true, displayName: true, updatedAt: true },
-    });
-    return rows.map((row) => ({ id: row.id, name: row.name, detail: row.displayName, updatedAt: row.updatedAt }));
+    const [rows, counts] = await Promise.all([
+      db.band.findMany({
+        where: q ? { id: { in: await idsByName(db, "band", q, LIST_MATCH_LIMIT) } } : {},
+        select: { id: true, name: true, displayName: true, slug: true, isHunterBand: true, updatedAt: true },
+      }),
+      showsByBand(db),
+    ]);
+    const totals = new Map(counts.map((count) => [count.bandId, count.total]));
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      detail: row.displayName,
+      updatedAt: row.updatedAt,
+      shows: totals.get(row.id) ?? 0,
+      band: { slug: row.slug, isHunterBand: row.isHunterBand },
+    }));
   },
   sources: async (db, q) => {
     // The title and other names find a source (the one name search), and so does its short key.
@@ -67,21 +92,32 @@ const LOADERS: Record<EntityKind, Loader> = {
       select: { id: true, title: true, key: true, zoteroKey: true, sourceKind: { select: { name: true } }, updatedAt: true },
     });
     const noZotero = (key: string | null) => (key === null ? "no Zotero record" : null);
-    return sources.map(({ id, title, key, zoteroKey, sourceKind, updatedAt }) => ({ id, name: title, detail: detailOf([`Key: ${key}`, sourceKind?.name ?? null, noZotero(zoteroKey)], " · "), updatedAt }));
+    // No counting rule counts shows for a source: its row shows no count.
+    return sources.map(({ id, title, key, zoteroKey, sourceKind, updatedAt }) => ({
+      id,
+      name: title,
+      detail: detailOf([`Key: ${key}`, sourceKind?.name ?? null, noZotero(zoteroKey)], " · "),
+      updatedAt,
+      shows: null,
+    }));
   },
   places: async (db, q, type) => {
     // All places in one query (a few hundred rows): each row shows its full path (venue, city,
     // region, country), and the search also matches the places it is in ("Olympia" finds the
     // venues in Olympia). Venues by default; `type` picks another kind, "all" or "none".
-    const rows = await db.place.findMany({
-      select: {
-        id: true,
-        parentId: true,
-        updatedAt: true,
-        placeKind: { select: { name: true } },
-        names: { orderBy: { position: "asc" }, select: { name: true } },
-      },
-    });
+    const [rows, counts] = await Promise.all([
+      db.place.findMany({
+        select: {
+          id: true,
+          parentId: true,
+          updatedAt: true,
+          placeKind: { select: { name: true } },
+          names: { orderBy: { position: "asc" }, select: { name: true } },
+        },
+      }),
+      // The admin counts every show at the place and inside it (the place module's roll-up).
+      placeCounts(db, "every"),
+    ]);
     const byId = new Map(rows.map((row) => [row.id, row]));
     const parents = new Map(rows.map((row) => [row.id, row.parentId]));
     const nameOf = (row: (typeof rows)[number]) => row.names[0]?.name ?? `Place ${row.id}`;
@@ -108,6 +144,7 @@ const LOADERS: Record<EntityKind, Loader> = {
             .filter(Boolean)
             .join(" · ") || null,
         updatedAt: row.updatedAt,
+        shows: counts.get(row.id)?.total ?? 0,
       }));
   },
 };
@@ -115,6 +152,7 @@ const LOADERS: Record<EntityKind, Loader> = {
 /** Put rows in order. Names sort without a leading "The", "A" or "An". */
 export function sortRows(rows: EntityRow[], sort: EntitySort): EntityRow[] {
   const copy = [...rows];
+  if (sort === "shows") return copy.sort((a, b) => (b.shows ?? 0) - (a.shows ?? 0) || compareNamedRecords(a, b));
   if (sort === "recent") return copy.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || a.id - b.id);
   copy.sort(compareNamedRecords);
   return sort === "name-desc" ? copy.reverse() : copy;

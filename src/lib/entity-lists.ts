@@ -33,14 +33,20 @@ export function entityKindOf(text: string): EntityKind | null {
   return (ENTITY_KINDS as readonly string[]).includes(text) ? (text as EntityKind) : null;
 }
 
-export const SORTS = ["name", "name-desc", "recent"] as const;
+export const SORTS = ["name", "name-desc", "recent", "shows"] as const;
 export type EntitySort = (typeof SORTS)[number];
 
 export const SORT_LABEL: Record<EntitySort, string> = {
   name: "Name, A to Z",
   "name-desc": "Name, Z to A",
   recent: "Recently changed",
+  shows: "Most shows",
 };
+
+/** The sorts a list offers: "Most shows" only on Places (HSA-435). */
+export function sortsOf(kind: EntityKind): EntitySort[] {
+  return SORTS.filter((sort) => sort !== "shows" || kind === "places");
+}
 
 /** The query string of a list page: a search text, a sort and a page number. Bad values fall back. */
 export const entityListParamsSchema = z.object({

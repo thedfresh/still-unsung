@@ -79,10 +79,10 @@ async function EditRecord({ params, searchParams }: Pick<PageProps<"/admin/[kind
   const raw = (await searchParams).merged;
   const mergedId = typeof raw === "string" ? parseId(raw) : null;
   return (
-    <AdminShell title={`Edit ${found.title}`}>
+    <AdminShell title={`Edit ${found.title}`} paned>
       {mergedId !== null ? <RecordMergedLine type={type} id={id} changesetId={mergedId} noun={noun} /> : null}
       <p className="flex flex-wrap items-center gap-2">
-        <ButtonLink href={`/admin/${kind}`}>Back to the list</ButtonLink>
+        {/* The list is beside the record (HSA-435). */}
         {/* A work's versions, passages and variants are on its lyric page (HSA-369). */}
         {kind === "works" ? <ButtonLink href={`/admin/works/${id}/lyrics`}>Lyrics ↗</ButtonLink> : null}
         {/* The record with everything that hangs from it, in one change (HSA-402). */}

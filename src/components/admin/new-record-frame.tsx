@@ -28,6 +28,7 @@ export function NewRecordFrame({
   save,
   check,
   send,
+  startOpen = false,
   children,
 }: {
   /** The kind in words: "show", "song", "person". */
@@ -39,9 +40,11 @@ export function NewRecordFrame({
   /** What is wrong with the fields, in words for the form, or null. */
   check: () => string | null;
   send: (evidence: Evidence) => void;
+  /** The form is open from the start: the record pane of "+ New" (HSA-435). */
+  startOpen?: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [choice, setChoice] = useState<EvidenceChoice>(OWN_KNOWLEDGE);
   const [formError, setFormError] = useState<string | null>(null);
   const headingId = `new-${word.replace(/\s+/g, "-")}`;

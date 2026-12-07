@@ -50,3 +50,16 @@ export async function personAppearances(db: PrismaClient, personId: number): Pro
   return appearancesOf(entries, showsByBand(shows), new Set(shows.map((show) => show.id)));
 }
 
+/**
+ * The counted shows of every public person (HSA-435), on the same rules as `personAppearances`,
+ * in one pass for the admin people list. A person with no public lineup entry is absent.
+ */
+export async function personShowCounts(db: PrismaClient): Promise<Map<number, number>> {
+  const [entries, shows] = await Promise.all([loadLineupFacts(db, null), countedShowFacts(db)]);
+  const byBand = showsByBand(shows);
+  const countedIds = new Set(shows.map((show) => show.id));
+  const entriesOf = new Map<number, LineupFact[]>();
+  for (const entry of entries) entriesOf.set(entry.personId, [...(entriesOf.get(entry.personId) ?? []), entry]);
+  return new Map([...entriesOf].map(([personId, own]) => [personId, appearancesOf(own, byBand, countedIds).length] as const));
+}
+

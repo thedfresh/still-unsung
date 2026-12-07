@@ -41,7 +41,7 @@ async function LyricsPage({ params, searchParams }: Pick<Route, "params" | "sear
   const [kept, recent, query] = await Promise.all([loadDraft(user, { kind: "lyrics", key: recordDraftKey(id) }), recentEvidence(user.id), searchParams]);
   const joined = await joinedOpen(user, query, kept);
   return (
-    <AdminShell title={`Lyrics of ${data.title}`} wide>
+    <AdminShell title={`Lyrics of ${data.title}`} wide paned>
       {/* A save reads the work (and the show) again: the editor starts over from the stored records. */}
       <LyricsEditor key={JSON.stringify([data, joined?.show ?? null])} data={data} recent={recent} kept={kept} declare={declareAsk(query)} joined={joined} />
     </AdminShell>
