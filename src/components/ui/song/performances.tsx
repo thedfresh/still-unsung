@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { PublicPerformance, PublicPerformances } from "@/lib/data/public/work-types";
 import { publicHref } from "@/lib/record-links";
-import { PERFORMANCES_INTRO, PERFORMANCES_TITLE, PERFORMANCE_COLUMNS, SONG_FACT_LABELS, gapCellText, performanceNotes, playSummaryLines, showsText } from "@/lib/data/wording";
+import { PERFORMANCES_INTRO, PERFORMANCES_TITLE, PERFORMANCE_COLUMNS, SONG_FACT_LABELS, SORT_BY_LABEL, gapCellText, performanceNotes, playSummaryLines, showsText } from "@/lib/data/wording";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { ListSection } from "@/components/ui/list/list-section";
 import { RecordName } from "@/components/ui/list/record-name";
@@ -129,7 +129,7 @@ export function Performances({ plays, slug, query }: { plays: PublicPerformances
       intro={PERFORMANCES_INTRO}
       controls={
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small sm:hidden">
-          <span>Sort by:</span>
+          <span>{SORT_BY_LABEL}</span>
           {columns.flatMap((column) =>
             column.sort ? (
               <Link key={column.key} href={column.sort.href} className={SMALL_LINK}>

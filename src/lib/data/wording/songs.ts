@@ -122,6 +122,9 @@ export const PERFORMANCES_TITLE = "Every time played";
 export const PERFORMANCES_INTRO =
   "Every instance of the song, one line each. A muted line does not count as a play: it says what it was and has no gap. Gap: the number of counted shows in the archive since the song was last played.";
 
+/** The lead of the line of sort links shown under 640 px, where the table headings are hidden. */
+export const SORT_BY_LABEL = "Sort by:";
+
 /** The link under a song's title to a page with its words (item 121): "Lyrics and notes on Whitegum". */
 export function lyricsLinkText(site: string): string {
   return `Lyrics and notes on ${site}`;
