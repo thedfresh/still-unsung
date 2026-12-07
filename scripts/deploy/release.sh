@@ -118,7 +118,14 @@ case "$ACTION" in
     valid_id "$NEW" || { echo "error: bad release id"; exit 1; }
     [[ "$COMMIT" =~ ^[0-9a-zA-Z._-]+$ ]] || { echo "error: bad commit id"; exit 1; }
     read_state live; OLD="$ID"; OLD_PORT="$PORT"
-    if [ "$NEW" = "$OLD" ]; then echo "release $NEW is already live"; cat >/dev/null; exit 0; fi
+    if [ "$NEW" = "$OLD" ]; then
+      # Same name: fine for the same commit. A different commit under a live name is an error
+      # (a failed tag step left the name behind); never skip it as "already live".
+      LIVE_COMMIT="$(sed -n 's/.*"commit":"\([^"]*\)".*/\1/p' "$RELEASES/$OLD/.release" 2>/dev/null || true)"
+      if [ "$LIVE_COMMIT" = "$COMMIT" ]; then echo "release $NEW is already live"; cat >/dev/null; exit 0; fi
+      echo "error: release $NEW is live with commit ${LIVE_COMMIT:-unknown}, not $COMMIT. Use a new name."
+      exit 1
+    fi
     DIR="$RELEASES/$NEW"
     rm -rf "${RELEASES:?}/${NEW:?}"
     mkdir "$DIR"

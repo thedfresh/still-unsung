@@ -144,7 +144,8 @@ A merge into `main` goes to **staging only**. Prod changes only through a **rele
 user starts by hand. Server setup and the runbook are in the private planning repository.
 
 **Staging.** After a green CI run of a push to `main`, `.github/workflows/deploy.yml` runs
-`/srv/staging/refresh.sh` on the droplet. It uses the GitHub environment `staging` and its own key.
+`/srv/staging/refresh.sh <commit>` on the droplet, with the commit CI tested. It uses the GitHub
+environment `staging` and its own key.
 
 **Release to prod.** `.github/workflows/release.yml` (Actions → Release → Run workflow). No
 server builds the app.

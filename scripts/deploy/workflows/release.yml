@@ -4,6 +4,7 @@
 # named by date: release-2026-12-10, or release-2026-12-10.2 for a second one that day.
 #
 # 1. "Plan" picks the commit (by default the one staging runs), checks that CI passed for it,
+#    checks that Actions can create the tag (a probe tag, deleted at once),
 #    chooses the name, and finds the tested build. When GitHub no longer keeps that build,
 #    "Build again" builds the commit again.
 # 2. "Release" runs in the `production` environment, so it waits for the required reviewer.
@@ -43,17 +44,15 @@ permissions:
   contents: read
   actions: read
 
-# One release job at a time, in order. A waiting release is never cancelled half way.
-concurrency:
-  group: release-production
-  cancel-in-progress: false
-
 jobs:
   plan:
     name: Plan the release
     if: inputs.action == 'release' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write # only for the tag probe below
+      actions: read
     outputs:
       name: ${{ steps.plan.outputs.name }}
       commit: ${{ steps.plan.outputs.commit }}
@@ -76,7 +75,8 @@ jobs:
           commit="$COMMIT_INPUT"
           if [ -z "$commit" ]; then
             # The commit staging runs: the head of the last green staging refresh on main.
-            commit=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
+            # deploy.yml names each run "Refresh staging <commit>": the commit CI tested.
+            commit=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml --status success --limit 1 --json displayTitle --jq '.[0].displayTitle // empty' | grep -oE '[0-9a-f]{40}' | head -n 1 || true)
             if [ -z "$commit" ]; then echo "::error::No green staging refresh found. Give the commit id."; exit 1; fi
           fi
           if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::The commit must be a full 40-character id."; exit 1; fi
@@ -84,10 +84,18 @@ jobs:
 
           name="$NAME_INPUT"
           if [ -z "$name" ]; then
-            name=$(git tag --list 'release-*' | node scripts/deploy/release-tools.mjs name "$(date -u +%F)")
+            name=$(git tag --list 'release-*' | node scripts/deploy/release-tools.mjs name "$(TZ=America/New_York date +%F)")
           fi
           if ! [[ "$name" =~ ^release-[0-9]{4}-[0-9]{2}-[0-9]{2}(\.[0-9]+)?$ ]]; then echo "::error::The name must look like release-2026-12-10 or release-2026-12-10.2."; exit 1; fi
           if git rev-parse -q --verify "refs/tags/$name" >/dev/null; then echo "::error::The tag $name exists."; exit 1; fi
+
+          # Prove the tag can be made before anything deploys: make a probe tag with a release-*
+          # name and delete it. A tag rule without a bypass for Actions fails here, not after the deploy.
+          probe="release-probe-$GITHUB_RUN_ID"
+          if ! gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$probe" -f sha="$commit" >/dev/null; then
+            echo "::error::Actions cannot create a release-* tag (check the tag rule's bypass list). Nothing was deployed."; exit 1
+          fi
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$probe" >/dev/null || echo "::warning::Could not delete the probe tag $probe. Delete it by hand."
 
           # CI must have passed for this exact commit.
           run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$commit&event=push&status=success" --jq '.workflow_runs[0].id // empty')
@@ -155,6 +163,12 @@ jobs:
     timeout-minutes: 40
     # Waits here for the required reviewer.
     environment: production
+    # One release at a time. A release that is running is never cancelled. GitHub keeps one
+    # waiting run in a group, so a newer release replaces an older one that still waits for
+    # approval. Rollback has its own group and never queues behind a release.
+    concurrency:
+      group: release-production
+      cancel-in-progress: false
     permissions:
       contents: write
       actions: read
@@ -234,7 +248,9 @@ jobs:
           git fetch --tags --force origin
           previous=$(git tag --list 'release-*' | node scripts/deploy/release-tools.mjs latest)
           range="${previous:+$previous..}$COMMIT"
-          git log --first-parent -n 100 --format=%s "$range" | node scripts/deploy/release-tools.mjs notes "$previous" > notes.md
+          # A first release has no earlier tag: show the last 100 merges. Later ones list every merge.
+          limit=(); if [ -z "$previous" ]; then limit=(-n 100); fi
+          git log --first-parent "${limit[@]}" --format=%s "$range" | node scripts/deploy/release-tools.mjs notes "$previous" > notes.md
           gh release create "$NAME" --repo "$GITHUB_REPOSITORY" --target "$COMMIT" --title "$NAME" --notes-file notes.md --latest
           { echo "### Release note"; cat notes.md; } >> "$GITHUB_STEP_SUMMARY"
 
@@ -244,6 +260,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: production
+    concurrency:
+      group: rollback-production
+      cancel-in-progress: false
     env:
       ACTION: ${{ inputs.action }}
       TAG: ${{ inputs.tag }}

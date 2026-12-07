@@ -44,6 +44,6 @@ describe("releaseNotes", () => {
   });
 
   it("copes with a first release", () => {
-    expect(releaseNotes(["HSA-1: First (#1)"], null)).toContain("no earlier release");
+    expect(releaseNotes(["HSA-1: First (#1)"], null)).toContain("First release; the last 100 merges shown");
   });
 });

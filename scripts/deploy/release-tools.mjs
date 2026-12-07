@@ -52,7 +52,11 @@ export function releaseNotes(subjects, previousTag) {
     .map((subject) => subject.trim())
     .filter((subject) => subject !== "")
     .map((subject) => `- ${subject}`);
-  const since = previousTag ? `since ${previousTag}` : "(no earlier release)";
+  if (!previousTag) {
+    if (lines.length === 0) return "First release; no merges found.\n";
+    return `First release; the last 100 merges shown:\n\n${lines.join("\n")}\n`;
+  }
+  const since = `since ${previousTag}`;
   if (lines.length === 0) return `No pull requests merged ${since}.\n`;
   return `Pull requests merged ${since}:\n\n${lines.join("\n")}\n`;
 }
