@@ -4,8 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { AdminCrumb } from "@/components/admin/admin-crumb";
 import { useFrameHeading } from "@/components/admin/admin-frame-context";
-
-const HIT = "relative after:absolute after:-inset-y-1 after:inset-x-0";
+import { HIT } from "@/components/admin/ui/styles";
 
 /** The one-line header: the breadcrumb, the page's "Public page ↗" when it has one, and the account. */
 export function AdminHeader({ account }: { account: ReactNode }) {

@@ -16,6 +16,12 @@ export const BUTTON_CLASS = {
   proposed: `${BUTTON_BASE} border-2 border-proposed bg-paper text-proposed hover:bg-surface`,
 } as const;
 
+/**
+ * Adds 4 px above and below a 36 px control, so its hit area is 44 px (WCAG 2.2 target size)
+ * while it looks 36 px tall. Put it beside `h-9`.
+ */
+export const HIT = "relative after:absolute after:-inset-y-1 after:inset-x-0";
+
 export type ButtonVariant = keyof typeof BUTTON_CLASS;
 
 /**

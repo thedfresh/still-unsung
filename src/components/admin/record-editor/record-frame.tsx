@@ -7,7 +7,7 @@ import { SAVE_BAR_ROOM } from "@/components/admin/save-bar";
 import { TrashIcon } from "@/components/admin/ui/icon-action";
 import { NeighbourLinks, type Neighbour } from "@/components/admin/ui/neighbour-links";
 import { RowMenu, type MenuItem } from "@/components/admin/ui/row-menu";
-import { BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS, HIT } from "@/components/admin/ui/styles";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import { recordReference } from "@/lib/data/labels/agent-reference";
 import { CardSections } from "./controls";
@@ -51,8 +51,7 @@ export interface RecordHead {
   merged?: ReactNode;
 }
 
-const HIT = "relative after:absolute after:-inset-y-1 after:inset-x-0";
-const JUMP = `${HIT} inline-flex h-8 shrink-0 items-center rounded-pill border border-line bg-paper px-3 text-small font-medium text-body hover:border-ink hover:bg-surface`;
+const JUMP = `${HIT} inline-flex h-9 shrink-0 items-center rounded-pill border border-line bg-paper px-3 text-small font-medium text-body hover:border-ink hover:bg-surface`;
 
 /** Scroll to an element of the record pane. The pane scrolls, not the page. */
 function jumpTo(id: string) {
@@ -65,10 +64,10 @@ function jumpTo(id: string) {
 function WorkSwitch({ lyricsHref }: { lyricsHref: string }) {
   return (
     <nav aria-label="Work or lyrics" className="flex shrink-0 items-center rounded-control border-2 border-muted p-0.5 text-small font-semibold">
-      <span aria-current="page" className="inline-flex min-h-9 items-center rounded-control bg-ink px-3 text-paper">
+      <span aria-current="page" className={`${HIT} inline-flex h-9 items-center rounded-control bg-ink px-3 text-paper`}>
         Work
       </span>
-      <Link href={lyricsHref} className="inline-flex min-h-9 items-center rounded-control px-3 text-body hover:bg-surface">
+      <Link href={lyricsHref} className={`${HIT} inline-flex h-9 items-center rounded-control px-3 text-body hover:bg-surface`}>
         Lyrics
       </Link>
     </nav>
