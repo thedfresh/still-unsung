@@ -52,6 +52,28 @@ describe("the admin counts", () => {
     expect((await listDrafts(admin)).map((d) => `${d.kind}:${d.key}`)).toEqual(["work:new-1"]);
   });
 
+  it("follows a keep and a discard: saveDraft and discardDraft say when the count changed", async () => {
+    const ref = { kind: "show", key: "12" } as const;
+    expect(await saveDraft(admin, ref, { v: 1 })).toBe(true);
+    expect((await adminCounts(admin)).drafts).toBe(1);
+    // A second keep of the same record changes the body, not the count.
+    expect(await saveDraft(admin, ref, { v: 2 })).toBe(false);
+    expect((await adminCounts(admin)).drafts).toBe(1);
+    expect(await discardDraft(admin, ref)).toBe(true);
+    expect((await adminCounts(admin)).drafts).toBe(0);
+    // A discard with nothing kept removes nothing.
+    expect(await discardDraft(admin, ref)).toBe(false);
+  });
+
+  it("names a draft by its record, with one lookup per kind, and keeps the key for a missing record", async () => {
+    const work = await db.work.findFirst({ select: { id: true, title: true } });
+    await saveDraft(admin, { kind: "show", key: "999999" }, { v: 1 });
+    if (work) await saveDraft(admin, { kind: "lyrics", key: String(work.id) }, { v: 1 });
+    const lines = await listDrafts(admin);
+    expect(lines.find((line) => line.key === "999999")?.name).toBeNull();
+    if (work) expect(lines.find((line) => line.kind === "lyrics")?.name).toBe(work.title);
+  });
+
   it("does not count an expired preview", async () => {
     const made = await previewChanges(agentId, { evidence: own, edits: [createShow(1972)] });
     await db.changeset.update({ where: { id: made.changesetId as number }, data: { previewExpiresAt: new Date(Date.now() - 60_000) } });

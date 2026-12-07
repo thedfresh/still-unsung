@@ -131,7 +131,10 @@ function previewProblem(preview: PreviewResult): Exclude<SaveResult, { status: "
  * the old draft stays.
  */
 async function settleDraft(user: CurrentUser, draft: DraftRef, remainder: unknown): Promise<void> {
-  if (remainder === undefined || remainder === null) return discardDraft(user, draft);
+  if (remainder === undefined || remainder === null) {
+    await discardDraft(user, draft);
+    return;
+  }
   try {
     await saveDraft(user, draft, remainder);
   } catch (err) {

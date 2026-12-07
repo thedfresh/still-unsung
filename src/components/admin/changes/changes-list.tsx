@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { TabNav } from "@/components/admin/tab-nav";
-import { ROW_CLASS } from "@/components/admin/ui/styles";
+import { LINK_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
 
 /** The tabs of the Changes job, in order (HSA-438). Rules keeps its old address. */
 export const CHANGES_TABS = [
@@ -21,10 +21,13 @@ export function ChangesTabs({ active }: { active: ChangesTabId }) {
   return <TabNav label="Changes" tabs={CHANGES_TABS} active={active} />;
 }
 
+/** `LINK_CLASS` with a row's height of 48 px. */
+const ROW_LINK_CLASS = LINK_CLASS.replace("min-h-11", "min-h-12");
+
 export interface ChangesListRow {
   id: string;
-  /** Where the row opens its detail. */
-  href: string;
+  /** Where the row opens its detail. A row with none shows its title as text. */
+  href?: string;
   title: string;
   meta: string;
   /** Buttons of the row, beside its link (a server form). */
@@ -48,16 +51,16 @@ export function ChangesList({ active, intro, empty, rows, footer }: { active: Ch
       ) : (
         <ul className="flex flex-col gap-2">
           {rows.map((row) => {
-            const here = row.current ?? pathname === row.href;
+            const here = row.current ?? (row.href !== undefined && pathname === row.href);
             return (
               <li key={row.id} className={`${ROW_CLASS} flex flex-col gap-1 ${here ? "outline outline-2 outline-ink" : ""}`}>
-                <Link
-                  href={row.href}
-                  aria-current={here ? "page" : undefined}
-                  className="inline-flex min-h-12 items-center font-semibold text-gold-darker underline underline-offset-2 hover:text-ink"
-                >
-                  {row.title}
-                </Link>
+                {row.href === undefined ? (
+                  <p className="inline-flex min-h-12 items-center font-semibold">{row.title}</p>
+                ) : (
+                  <Link href={row.href} aria-current={here ? "page" : undefined} className={ROW_LINK_CLASS}>
+                    {row.title}
+                  </Link>
+                )}
                 <p className="text-small">{row.meta}</p>
                 {row.actions}
               </li>

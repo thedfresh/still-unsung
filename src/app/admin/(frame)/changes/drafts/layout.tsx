@@ -20,7 +20,7 @@ async function DraftsPane() {
       empty="You keep no drafts."
       rows={drafts.map((draft) => {
         const href = draftHref(draft.kind, draft.key);
-        const title = draftTitle(draft.kind, draft.key);
+        const title = draftTitle(draft.kind, draft.key, draft.name);
         return {
           id: `${draft.kind}-${draft.key}`,
           href,

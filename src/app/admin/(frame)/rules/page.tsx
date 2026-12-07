@@ -21,7 +21,7 @@ export default function SaveRulesPage() {
             active="rules"
             intro="The rules that every save enforces."
             empty="No rules."
-            rows={SAVE_RULES.map((rule) => ({ id: String(rule.number), href: `/admin/rules#rule-${rule.number}`, title: `Rule ${rule.number}`, meta: rule.text, current: false }))}
+            rows={SAVE_RULES.map((rule) => ({ id: String(rule.number), title: `Rule ${rule.number}`, meta: rule.text, current: false }))}
           />
         }
       >

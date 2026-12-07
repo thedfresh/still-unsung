@@ -26,9 +26,16 @@ const LIST_PAGES: Record<DraftKind, string> = {
 
 const isNew = (key: string) => key.startsWith("new-");
 
-/** What the Drafts tab calls a draft: the editor and the record, in plain words. */
-export function draftTitle(kind: DraftKind, key: string): string {
-  return isNew(key) ? `New ${WORDS[kind].toLowerCase()}, not saved yet` : `${WORDS[kind]} ${key}`;
+/**
+ * What the Drafts tab calls a draft: the record's name (`name`, from `listDrafts`), in plain words.
+ * The ID stays only as a fallback for a record that no longer exists.
+ */
+export function draftTitle(kind: DraftKind, key: string, name: string | null = null): string {
+  if (isNew(key)) return `New ${WORDS[kind].toLowerCase()}, not saved yet`;
+  if (name === null) return kind === "lyrics" ? `Lyrics of work ${key}` : `${WORDS[kind]} ${key}`;
+  if (kind === "lyrics") return `Lyrics of ${name}`;
+  // A show's name already starts with "Show" (`adminShowName`).
+  return kind === "show" ? name : `${WORDS[kind]} ${name}`;
 }
 
 /** The page that opens the record of a draft. The editor there reads the kept draft. */

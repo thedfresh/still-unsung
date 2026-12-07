@@ -5,7 +5,6 @@ import { AdminRail } from "@/components/admin/admin-rail";
 import { requireAdminPage } from "@/components/admin/admin-shell";
 import { getCurrentUser } from "@/lib/current-user";
 import { adminCounts } from "@/lib/data/admin-counts";
-import { AppError } from "@/lib/errors";
 
 /** The signed-in account in the header. It checks the sign-in, so a visitor leaves the frame. Sign out is in Your account. */
 async function Account() {
@@ -24,7 +23,9 @@ async function Rail() {
     const user = await getCurrentUser();
     if (user && user.role === "ADMIN" && user.via === "session") count = (await adminCounts(user)).total;
   } catch (err) {
-    if (!(err instanceof AppError)) throw err;
+    // A badge fails to 0: a failing count must not take down the rail on every admin page.
+    console.error("The rail badge count failed", err);
+    count = 0;
   }
   return <AdminRail changesCount={count} />;
 }

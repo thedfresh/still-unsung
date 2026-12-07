@@ -22,7 +22,12 @@ export function UndoModal({ id }: { id: number }) {
   async function open() {
     setRefused(null);
     setStep("checking");
-    setRefused(await undoRefusals(id));
+    try {
+      setRefused(await undoRefusals(id));
+    } catch {
+      // A failed check must not leave the modal at "checking": show it, and offer Close.
+      setRefused(["The check of the undo failed. Try again, or open the undo page."]);
+    }
     setStep("confirm");
   }
 
