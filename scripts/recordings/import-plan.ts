@@ -14,6 +14,8 @@ export interface ShowForItems {
   timeOfDay: "early" | "late" | null;
   /** True for a show of the band Dinosaurs. */
   dinosaurs: boolean;
+  /** True for a show of a band that is not one of Hunter's (a guest appearance). */
+  guest: boolean;
 }
 
 /** One recording to make: its main archive item, the second link of a 16/24-bit pair, and its facts. */
@@ -57,7 +59,11 @@ function placeItem(item: ArchiveItemEntry, shows: ShowForItems[]): Placement {
   const onDate = shows.filter((show) => show.date === item.date);
   // A Dinosaurs item comes in only on a Dinosaurs show; a Robert Hunter item never takes one.
   const isDinosaurs = item.collection === "Dinosaurs";
-  const candidates = onDate.filter((show) => show.dinosaurs === isDinosaurs);
+  const ofCollection = onDate.filter((show) => show.dinosaurs === isDinosaurs);
+  // A Robert Hunter item is a tape of Hunter's own set: it takes a guest appearance (another
+  // band's show) only on a night with no show of Hunter's own.
+  const own = ofCollection.filter((show) => !show.guest);
+  const candidates = own.length > 0 ? own : ofCollection;
   if (candidates.length === 0) return isDinosaurs ? { skip: true } : { noShow: true };
   if (candidates.length === 1 || item.coversSeveralShows) return { shows: candidates };
   if (item.timeOfDay === null) return { unplaced: `${candidates.length} shows on the date, and the item does not say which` };

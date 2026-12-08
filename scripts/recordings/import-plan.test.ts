@@ -38,7 +38,7 @@ const file = (items: ArchiveItemEntry[], patch: Partial<RecordingsFile> = {}): R
   ...patch,
 });
 
-const show = (id: number, date: string, patch: Partial<ShowForItems> = {}): ShowForItems => ({ id, date, timeOfDay: null, dinosaurs: false, ...patch });
+const show = (id: number, date: string, patch: Partial<ShowForItems> = {}): ShowForItems => ({ id, date, timeOfDay: null, dinosaurs: false, guest: false, ...patch });
 
 describe("planRecordings", () => {
   it("makes one recording of a show for an item on its date", () => {
@@ -93,6 +93,22 @@ describe("planRecordings", () => {
       [2, ["a1", "a1.24"], ["111"]],
     ]);
     expect(plan.unplaced).toEqual([]);
+  });
+
+  it("gives a Robert Hunter item Hunter's own show, not another band's show of the night", () => {
+    const shows = [
+      show(1, "2001-02-03", { timeOfDay: "early" }),
+      show(2, "2001-02-03", { timeOfDay: "early", guest: true }),
+      show(3, "2001-02-03", { timeOfDay: "late" }),
+      show(4, "2001-02-03", { timeOfDay: "late", guest: true }),
+    ];
+    const plan = planRecordings(file([item("a1", { timeOfDay: "early" }), item("a2", { timeOfDay: "late" })]), shows);
+    expect(plan.recordings.map((r) => r.showId)).toEqual([1, 3]);
+  });
+
+  it("gives a Robert Hunter item a guest appearance when Hunter has no show of his own that night", () => {
+    const plan = planRecordings(file([item("a1")]), [show(1, "2001-02-03", { guest: true })]);
+    expect(plan.recordings.map((r) => r.showId)).toEqual([1]);
   });
 
   it("never gives a Robert Hunter item the Dinosaurs show of its date", () => {

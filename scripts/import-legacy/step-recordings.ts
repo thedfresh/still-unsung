@@ -14,10 +14,17 @@ const ETREE = "EtreeDB";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** The shows an item can attach to. A show that did not take place takes no recording. */
+/**
+ * The shows an item can attach to. A show that did not take place takes no recording, and nor does
+ * a show that a reviewed action merges away later in the run (its survivor takes the recording).
+ */
 async function loadShows(ctx: Ctx): Promise<ShowForItems[]> {
+  const mergedAway = [...ctx.settings.nameFixes.reviewedActions.values()].flatMap((action) => {
+    const loser = action.kind === "merge-show" ? ctx.showByEvent.get(action.loser) : undefined;
+    return loser === undefined ? [] : [loser];
+  });
   const rows = await ctx.db.show.findMany({
-    where: { status: { in: ["TOOK_PLACE", "UNKNOWN"] }, dateYear: { not: null } },
+    where: { status: { in: ["TOOK_PLACE", "UNKNOWN"] }, dateYear: { not: null }, id: { notIn: mergedAway } },
     select: { id: true, dateYear: true, dateMonth: true, dateDay: true, timeLabel: true, band: { select: { slug: true, isHunterBand: true } } },
   });
   return rows.map((row) => ({
@@ -25,6 +32,7 @@ async function loadShows(ctx: Ctx): Promise<ShowForItems[]> {
     date: [row.dateYear, row.dateMonth, row.dateDay].filter((part): part is number => part !== null).map((part, i) => (i === 0 ? String(part) : pad(part))).join("-"),
     timeOfDay: timeOfDayOfLabel(row.timeLabel),
     dinosaurs: bandGroup(row.band) === "dinosaurs",
+    guest: bandGroup(row.band) === "guest-appearances",
   }));
 }
 
