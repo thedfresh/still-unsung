@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { bitDepthOf, buildFile, datesOf, shnIdOf, tapersOf, timeOfDayFrom, type RawItem } from "./archive-items.ts";
 
 // Invented items: the names follow the archive's patterns, the values are made up.
-const raw = (identifier: string, over: Partial<RawItem["archive"]> = {}, relisten?: RawItem["relisten"]): RawItem => ({
+const raw = (identifier: string, over: Partial<RawItem["archive"]> = {}, relisten?: RawItem["relisten"], collection = "RobertHunter"): RawItem => ({
   identifier,
+  collection,
   archive: { date: "1990-01-02", ...over },
   relisten,
 });
@@ -146,5 +147,19 @@ describe("the file", () => {
     ];
     const file = buildFile(raws, 2, { "xx1990-01-02.mics.11111.flac16": { taper: "" }, "xx1990-01-02.mics.cp4.22222.flac2496": { taper: "" } });
     expect(file.items.find((i) => i.bitDepth === 24)).toMatchObject({ copyOf: "xx1990-01-02.mics.11111.flac16", taper: null });
+  });
+
+  it("keeps each item's collection and never pairs copies across collections", () => {
+    const file = buildFile(
+      [
+        raw("xx1990-01-02.sbd.doe.80001.flac16", { lineage: "Board > reel > DAT > CD" }, { duration: 5000 }),
+        raw("yy1990-01-02.sbd.doe.80002.flac24", { lineage: "Board > reel > DAT > CD" }, { duration: 5000 }, "Dinosaurs"),
+      ],
+      2,
+    );
+    expect(file.items.map((item) => [item.collection, item.copyOf])).toEqual([
+      ["RobertHunter", null],
+      ["Dinosaurs", null],
+    ]);
   });
 });

@@ -5,13 +5,18 @@ import { sourceTypeOf, tidyName, type ArchiveFields, type SourceType } from "./p
 // network: `fetch-items.ts` fetches and calls this. The import (HSA-465) reads the file.
 //
 // The file itself is private (still-unsung-private `data/recordings/`). It lists every item of the
-// archive's `RobertHunter` collection. Data from Relisten and the Live Music Archive: credit both
+// archive's `RobertHunter` and `Dinosaurs` collections. Data from Relisten and the Live Music Archive: credit both
 // wherever it shows.
 
 /** One archive item: one transfer of one source. */
 export interface ArchiveItemEntry {
   /** The archive.org identifier: the item's address is https://archive.org/details/<identifier>. */
   identifier: string;
+  /**
+   * The archive collection the item is in: "RobertHunter" or "Dinosaurs". On a date with shows of
+   * both bands, the import picks the show of this item's band.
+   */
+  collection: string;
   /**
    * The item's date: the archive's, YYYY-MM-DD, or shorter when partial. Where the name has 00 or
    * xx for the month or day, the archive's "01" there is filler and is dropped ("1977-01-01" from
@@ -84,7 +89,7 @@ export interface UndecidedPair {
 
 export interface RecordingsFile {
   credit: string;
-  /** How many items the archive's search reported; equals items.length plus excluded.length. */
+  /** How many items the archive's searches reported, all collections; equals items.length plus excluded.length. */
   collectionCount: number;
   items: ArchiveItemEntry[];
   /** Items the user keeps out of the import, with the reason. */
@@ -99,6 +104,7 @@ export const CREDIT = "Recording data from the Live Music Archive (archive.org) 
 /** What the fetch script gathered for one item, from the archive's metadata and Relisten. */
 export interface RawItem {
   identifier: string;
+  collection: string;
   archive: ArchiveFields;
   /** Relisten's source for this item, when it lists one. */
   relisten?: {
@@ -186,6 +192,7 @@ export function entryOf(raw: RawItem): Candidate {
   const seconds = r?.duration && r.duration > 0 ? Math.round(r.duration) : (raw.filesLengthSeconds ?? null);
   return {
     identifier: raw.identifier,
+    collection: raw.collection,
     ...datesOf(raw.identifier, a.date),
     timeOfDay,
     coversSeveralShows,
@@ -243,7 +250,8 @@ export function pairCopies<T extends Candidate>(items: T[]): { items: T[]; undec
   const out = items.map((item) => ({ ...item, copyOf: null as string | null }));
   const groups = new Map<string, T[]>();
   for (const item of out) {
-    const key = `${item.date}|${item.timeOfDay ?? ""}`;
+    // Copies are of one band's show: never pair across collections.
+    const key = `${item.collection}|${item.date}|${item.timeOfDay ?? ""}`;
     groups.set(key, [...(groups.get(key) ?? []), item]);
   }
   const undecided: UndecidedPair[] = [];

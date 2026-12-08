@@ -4,8 +4,8 @@ import { archiveFieldsOf, lengthFromFiles } from "./proposals.ts";
 import { buildFile, type Corrections, type RawItem } from "./archive-items.ts";
 
 // Usage: npm run recordings:fetch (see README.md in this folder)
-// HSA-213 (data-model item 155): fetches every item of the Live Music Archive's RobertHunter
-// collection, with Relisten's view of each, and writes the private recordings data file
+// HSA-213 (data-model item 155): fetches every item of the Live Music Archive's RobertHunter and
+// Dinosaurs collections, with Relisten's view of each (Relisten has no Dinosaurs), and writes the private recordings data file
 // (RECORDINGS_FILE). Every response is cached in RECORDINGS_CACHE_DIR, so a rerun is cheap and
 // makes no request it has made before. Run by hand, never in CI. Changes no database.
 
@@ -35,14 +35,21 @@ async function cachedJson<T>(name: string, url: string, fresh = false): Promise<
   }
 }
 
-// 1. Every item in the collection (one search, always fresh: the collection still grows).
-const search = new URL("https://archive.org/advancedsearch.php");
-search.searchParams.set("q", "collection:RobertHunter");
-search.searchParams.append("fl[]", "identifier");
-search.searchParams.set("rows", "5000");
-search.searchParams.set("output", "json");
-const found = await cachedJson<{ response: { numFound: number; docs: Array<{ identifier: string }> } }>("archive-search-RobertHunter", search.toString(), true);
-const identifiers = found.response.docs.map((doc) => doc.identifier).sort();
+// 1. Every item in each collection (one search each, always fresh: the collections still grow).
+const COLLECTIONS = ["RobertHunter", "Dinosaurs"];
+const collectionOf = new Map<string, string>();
+for (const collection of COLLECTIONS) {
+  const search = new URL("https://archive.org/advancedsearch.php");
+  search.searchParams.set("q", `collection:${collection}`);
+  search.searchParams.append("fl[]", "identifier");
+  search.searchParams.set("rows", "5000");
+  search.searchParams.set("output", "json");
+  const found = await cachedJson<{ response: { numFound: number; docs: Array<{ identifier: string }> } }>(`archive-search-${collection}`, search.toString(), true);
+  if (found.response.docs.length !== found.response.numFound) throw new Error(`${collection}: the search reported ${found.response.numFound} items but returned ${found.response.docs.length}.`);
+  // An item in both collections counts once, under the first.
+  for (const { identifier } of found.response.docs) if (!collectionOf.has(identifier)) collectionOf.set(identifier, collection);
+}
+const identifiers = [...collectionOf.keys()].sort();
 
 // 2. Relisten's sources, by archive identifier.
 type RelistenSource = NonNullable<RawItem["relisten"]> & { upstream_identifier?: string };
@@ -69,6 +76,7 @@ for (const identifier of identifiers) {
   }
   raws.push({
     identifier,
+    collection: collectionOf.get(identifier) as string,
     archive: archiveFieldsOf(meta.result ?? {}),
     relisten: source
       ? { source: source.source, lineage: source.lineage, taper: source.taper, transferrer: source.transferrer, flac_type: source.flac_type, is_soundboard: source.is_soundboard, duration: source.duration }
@@ -81,7 +89,7 @@ for (const identifier of identifiers) {
 const correctionsFile = process.env.RECORDINGS_CORRECTIONS_FILE;
 const corrections = correctionsFile ? (JSON.parse(await readFile(correctionsFile, "utf8")) as Corrections) : {};
 
-const file = buildFile(raws, found.response.numFound, corrections);
+const file = buildFile(raws, identifiers.length, corrections);
 const listed = file.items.length + file.excluded.length;
 if (listed !== file.collectionCount) throw new Error(`The search reported ${file.collectionCount} items but the file lists ${listed}.`);
 await mkdir(path.dirname(outFile), { recursive: true });
@@ -91,6 +99,7 @@ const count = (test: (item: (typeof file.items)[number]) => boolean) => file.ite
 console.log(
   [
     `${file.items.length} items, ${file.excluded.length} excluded (${requests} new requests), written to ${outFile}`,
+    `by collection: ${COLLECTIONS.map((c) => `${c} ${count((i) => i.collection === c)}`).join(", ")}`,
     `corrected: ${count((i) => i.corrected.length > 0)}`,
     `in Relisten: ${count((i) => i.inRelisten)}; with a shn ID: ${count((i) => i.shnId !== null)}; 24-bit copies paired: ${count((i) => i.copyOf !== null)}`,
     `recordings (items less paired copies): ${count((i) => i.copyOf === null)}; marked early or late: ${count((i) => i.timeOfDay !== null)}`,

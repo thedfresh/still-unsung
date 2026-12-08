@@ -16,8 +16,11 @@ reads that file and creates the recordings (HSA-465). Run the script by hand, ne
 
 ## What it does
 
-- It lists every item in the Live Music Archive's `RobertHunter` collection (one search).
-- It reads each item's archive metadata, and Relisten's view of each source.
+- It lists every item in the Live Music Archive's `RobertHunter` and `Dinosaurs` collections (one
+  search each). Each entry records its `collection`, so the import can pick the band's show on a
+  date with shows of both bands. Copies are never paired across collections.
+- It reads each item's archive metadata, and Relisten's view of each source. Relisten has no
+  Dinosaurs, so those items take every value from the archive.
 - It caches every response and makes at most one request a second. A rerun fetches only the
   collection's list again (it still grows) and the items it has not seen. Delete the cache folder
   to fetch everything again.
