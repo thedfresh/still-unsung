@@ -29,6 +29,7 @@ function buildRecordings(show: PublicShowRow, links: RecordingLinkRow[]): Public
     taper: publicName(rec.taper),
     lengthMinutes: rec.lengthMinutes,
     inCirculation: rec.inCirculation,
+    source: rec.source,
     links: links
       .filter((link) => link.entityId === rec.id && link.linkSystem.purpose !== "IDENTIFY" && link.linkSystem.purpose !== "READ")
       .flatMap((link) => {

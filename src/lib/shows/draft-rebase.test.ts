@@ -56,7 +56,7 @@ describe("the lead vocal of a song", () => {
 
 describe("the recordings after a partial save (HSA-360)", () => {
   const rec = (id: number, citedAt: string[], evidenceOf: number) => ({
-    id, rev: 1, recordingTypeId: 1, taper: null, lengthMinutes: 60, inCirculation: true, featured: false, featuredText: null, citedAt, evidenceOf, pageText: "", publicMark: true,
+    id, rev: 1, recordingTypeId: 1, taper: null, lengthMinutes: 60, inCirculation: true, featured: false, featuredText: null, source: null, recommended: false, showPlayer: false, citedAt, evidenceOf, pageText: "", publicMark: true,
   });
   it("takes what names each surviving recording from the stored data", () => {
     const before = { ...show(), recordingRows: [rec(10, ["a citation"], 1), rec(11, [], 0)] };

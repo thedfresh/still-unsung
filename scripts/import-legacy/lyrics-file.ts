@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readJsonFile } from "./read-json-file.ts";
 import { partialDateProblem } from "../../src/lib/dates/validity.ts";
 import { passageLabelKey } from "../../src/lib/lyrics/labels.ts";
 import { isTrimmedText } from "../../src/lib/records/stored-text.ts";
@@ -222,13 +222,7 @@ export function parseLyricsFile(value: unknown, file = "the lyrics file"): Lyric
 /** Read and check the file named by IMPORT_LYRICS_FILE, or null when it is not set. */
 export async function readLyricsFile(file: string | null): Promise<LyricsFile | null> {
   if (!file) return null;
-  let value: unknown;
-  try {
-    value = JSON.parse(await readFile(file, "utf8"));
-  } catch (err) {
-    throw new Error(`IMPORT_LYRICS_FILE (${file}) is not readable JSON: ${err instanceof Error ? err.message : String(err)}`);
-  }
-  return parseLyricsFile(value, file);
+  return parseLyricsFile(await readJsonFile("IMPORT_LYRICS_FILE", file), file);
 }
 
 /** What the import already has, to match the file's names against. */

@@ -156,6 +156,7 @@ function RecordingLine({ recording, sources }: { recording: PublicRecording; sou
         {facts.join("; ")}
         {sources && <SourceMarks notes={sources.notes} />}
       </span>
+      {recording.source && <span className="col-start-2 text-small text-body">Source: {recording.source}</span>}
       {recording.links.length > 0 && (
         <span className="col-start-2 flex flex-wrap gap-x-3.5 gap-y-1 text-small">
           {recording.links.map((link) => (

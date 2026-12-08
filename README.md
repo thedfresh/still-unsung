@@ -115,6 +115,13 @@ works, the import makes a source for each book, and the passages, versions and p
 an unknown work or person, or a place that names no passage stops the run. When the setting is
 not set, the step makes nothing and the report says so.
 
+`IMPORT_RECORDINGS_FILE` is optional. It names the private JSON file with the Live Music Archive items
+(`scripts/recordings/README.md` tells how the fetch script makes it). The file must be outside this
+repository. After the links step, the import makes one recording for each item (a 16-bit and a
+24-bit item of one source make one recording with two links) and lists the items it cannot place.
+When the setting is not set, the step makes nothing and the report says so. The plan is in
+`scripts/recordings/import-plan.ts`.
+
 The import runs `ANALYZE` as its last database step, so the planner has fresh statistics. When you
 restore a database dump by hand instead (a copy of staging or prod), run `ANALYZE` after the restore.
 

@@ -823,34 +823,34 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
       return changes;
     };
     const stored = () =>
-      db.recording.findMany({ where: { showId }, orderBy: { id: "asc" }, select: { recordingTypeId: true, taperId: true, lengthMinutes: true, inCirculation: true, featured: true, featuredText: true, entity: { select: { pageText: true, isPublic: true } } } });
+      db.recording.findMany({ where: { showId }, orderBy: { id: "asc" }, select: { recordingTypeId: true, taperId: true, lengthMinutes: true, inCirculation: true, featured: true, featuredText: true, source: true, recommended: true, showPlayer: true, entity: { select: { pageText: true, isPublic: true } } } });
     const idsOf = async (entityId: number) => (await db.externalId.findMany({ where: { entityId }, orderBy: { id: "asc" }, select: { linkSystemId: true, value: true } })).map((e) => [e.linkSystemId, e.value]);
 
     // Add a recording with every field, and an outside ID of the show.
     await save((doc) => {
       const added = addRecording(doc);
       const key = added.recordings!.at(-1)!.key;
-      const filled = patchRecording(added, key, { recordingTypeId: sbd, typeLabel: "SBD", taper: { id: taperId, label: "Invented Taper" }, length: "88", inCirculation: false, featured: true, featuredText: "A clear tape.", pageText: "About the tape.", publicMark: false });
+      const filled = patchRecording(added, key, { recordingTypeId: sbd, typeLabel: "SBD", taper: { id: taperId, label: "Invented Taper" }, length: "88", inCirculation: false, featured: true, featuredText: "A clear tape.", source: "Invented source.", recommended: true, showPlayer: true, pageText: "About the tape.", publicMark: false });
       return withPanel(filled, "show", (p, newKey) => patchExternalId(addExternalId(p, newKey("external"), systems[0].id), "external-new2", { value: "inv-show-1984" }));
     });
-    expect(await stored()).toEqual([{ recordingTypeId: sbd, taperId, lengthMinutes: 88, inCirculation: false, featured: true, featuredText: "A clear tape.", entity: { pageText: "About the tape.", isPublic: false } }]);
+    expect(await stored()).toEqual([{ recordingTypeId: sbd, taperId, lengthMinutes: 88, inCirculation: false, featured: true, featuredText: "A clear tape.", source: "Invented source.", recommended: true, showPlayer: true, entity: { pageText: "About the tape.", isPublic: false } }]);
     expect(await idsOf(showId)).toEqual([[systems[0].id, "inv-show-1984"]]);
 
     // The editor opens with what the save stored; a reload is no change.
     const data = (await getShowEditData(showId))!;
     const recordingId = data.recordingRows[0].id;
-    expect(data.recordingRows[0]).toMatchObject({ recordingTypeId: sbd, taper: { id: taperId, label: "Invented Taper" }, lengthMinutes: 88, featuredText: "A clear tape.", pageText: "About the tape.", publicMark: false, citedAt: [], evidenceOf: 0 });
+    expect(data.recordingRows[0]).toMatchObject({ recordingTypeId: sbd, taper: { id: taperId, label: "Invented Taper" }, lengthMinutes: 88, featuredText: "A clear tape.", source: "Invented source.", recommended: true, showPlayer: true, pageText: "About the tape.", publicMark: false, citedAt: [], evidenceOf: 0 });
     expect(data.panels.show.externalIds!.map((e) => e.value)).toEqual(["inv-show-1984"]);
     expect(buildChanges(draftOfData(data), draftOfData(data), data.setTypes, null, [], [], data.referenceKinds, [], data.linkSystems)).toEqual([]);
 
     // Edit every field, edit the show's outside ID, and give the recording two outside IDs and a note.
     await save((doc) => {
-      let next = patchRecording(doc, `rec-${recordingId}`, { recordingTypeId: aud, typeLabel: "AUD", taper: null, length: "", inCirculation: true, featured: false, featuredText: "", pageText: "", publicMark: true });
+      let next = patchRecording(doc, `rec-${recordingId}`, { recordingTypeId: aud, typeLabel: "AUD", taper: null, length: "", inCirculation: true, featured: false, featuredText: "", source: "", recommended: false, showPlayer: false, pageText: "", publicMark: true });
       next = withPanel(next, "show", (p) => patchExternalId(p, p.externalIds![0].key, { linkSystemId: systems[1].id, value: "inv-show-b" }));
       next = withPanel(next, `rec-${recordingId}`, (p, newKey) => addNote(addExternalId(addExternalId(p, newKey("external"), systems[0].id), newKey("external"), systems[1].id), newKey("note"), "Invented tape note.", true));
       return withPanel(next, `rec-${recordingId}`, (p) => ({ ...p, externalIds: p.externalIds!.map((e, i) => ({ ...e, value: `inv-tape-${i + 1}` })) }));
     });
-    expect(await stored()).toEqual([{ recordingTypeId: aud, taperId: null, lengthMinutes: null, inCirculation: true, featured: false, featuredText: null, entity: { pageText: null, isPublic: true } }]);
+    expect(await stored()).toEqual([{ recordingTypeId: aud, taperId: null, lengthMinutes: null, inCirculation: true, featured: false, featuredText: null, source: null, recommended: false, showPlayer: false, entity: { pageText: null, isPublic: true } }]);
     expect(await idsOf(showId)).toEqual([[systems[1].id, "inv-show-b"]]);
     expect(await idsOf(recordingId)).toEqual([[systems[0].id, "inv-tape-1"], [systems[1].id, "inv-tape-2"]]);
     // The History tab finds both saves on the recording: its create, then its fields and outside IDs.

@@ -135,6 +135,8 @@ export interface PublicRecording {
   taper: string | null;
   lengthMinutes: number | null;
   inCirculation: boolean;
+  /** The source as the uploader wrote it, or null. The only source text the page shows. */
+  source: string | null;
   links: PublicRecordingLink[];
 }
 
