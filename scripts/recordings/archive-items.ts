@@ -299,13 +299,21 @@ export function buildFile(raws: RawItem[], collectionCount: number, corrections:
   const known = new Set(raws.map((raw) => raw.identifier));
   const unknown = Object.keys(corrections).filter((id) => !id.startsWith("_") && !known.has(id));
   if (unknown.length > 0) throw new Error(`Corrections name items the archive does not have: ${unknown.join(", ")}`);
-  const all = raws.map((raw) => corrected(entryOf(raw), corrections[raw.identifier] as Correction | undefined));
-  const excluded = all
+  // Pairing reads the archive's own taper: a corrected taper says who is a person, not which
+  // items are copies of one tape. The other corrections (date, mark, type) do count.
+  const pairing = raws.map((raw) => {
+    const c = corrections[raw.identifier] as Correction | undefined;
+    return corrected(entryOf(raw), c ? { ...c, taper: undefined } : undefined);
+  });
+  const correctedById = new Map(raws.map((raw) => [raw.identifier, corrected(entryOf(raw), corrections[raw.identifier] as Correction | undefined)]));
+  const excluded = [...correctedById.values()]
     .filter((item) => (corrections[item.identifier] as Correction | undefined)?.exclude)
     .map((item) => ({ identifier: item.identifier, date: item.date, reason: item.note ?? "" }))
     .sort((a, b) => a.date.localeCompare(b.date) || a.identifier.localeCompare(b.identifier));
   const gone = new Set(excluded.map((item) => item.identifier));
-  const { items, undecided } = pairCopies(all.filter((item) => !gone.has(item.identifier)));
+  const paired = pairCopies(pairing.filter((item) => !gone.has(item.identifier)));
+  const items = paired.items.map((item) => ({ ...(correctedById.get(item.identifier) as ArchiveItemEntry), copyOf: item.copyOf }));
+  const undecided = paired.undecided;
   items.sort((a, b) => a.date.localeCompare(b.date) || a.identifier.localeCompare(b.identifier));
   undecided.sort((a, b) => a.date.localeCompare(b.date) || (a.timeOfDay ?? "").localeCompare(b.timeOfDay ?? ""));
   const byShn = new Map<string, string[]>();

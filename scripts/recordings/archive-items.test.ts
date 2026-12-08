@@ -137,4 +137,13 @@ describe("the file", () => {
     expect(file.sharedShnIds).toEqual([]);
     expect(() => buildFile(raws, 3, { "xx1999-09-09.nope": { exclude: true } })).toThrow(/xx1999-09-09.nope/);
   });
+
+  it("pairs by the archive's taper even when the user corrects it", () => {
+    const raws = [
+      raw("xx1990-01-02.mics.11111.flac16", { taper: "Pat Doe", lineage: "Mics > DAT > CD" }, { duration: 5000 }),
+      raw("xx1990-01-02.mics.cp4.22222.flac2496", { taper: "Pat Doe", lineage: "Mics > DAT > 24/96" }, { duration: 5010 }),
+    ];
+    const file = buildFile(raws, 2, { "xx1990-01-02.mics.11111.flac16": { taper: "" }, "xx1990-01-02.mics.cp4.22222.flac2496": { taper: "" } });
+    expect(file.items.find((i) => i.bitDepth === 24)).toMatchObject({ copyOf: "xx1990-01-02.mics.11111.flac16", taper: null });
+  });
 });
