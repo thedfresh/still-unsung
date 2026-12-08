@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { archiveFieldsOf, lengthFromFiles } from "./proposals.ts";
-import { buildFile, type RawItem } from "./archive-items.ts";
+import { buildFile, type Corrections, type RawItem } from "./archive-items.ts";
 
 // Usage: npm run recordings:fetch (see README.md in this folder)
 // HSA-213 (data-model item 155): fetches every item of the Live Music Archive's RobertHunter
@@ -11,7 +11,7 @@ import { buildFile, type RawItem } from "./archive-items.ts";
 
 const outFile = process.env.RECORDINGS_FILE;
 const cacheDir = process.env.RECORDINGS_CACHE_DIR;
-if (!outFile || !cacheDir) throw new Error("Set RECORDINGS_FILE and RECORDINGS_CACHE_DIR (see scripts/recordings/README.md).");
+if (!outFile || !cacheDir) throw new Error("Set RECORDINGS_FILE and RECORDINGS_CACHE_DIR, and optionally RECORDINGS_CORRECTIONS_FILE (see scripts/recordings/README.md).");
 await mkdir(cacheDir, { recursive: true });
 
 const HEADERS = { "User-Agent": "still-unsung-recordings-fetch/1.0 (one pass, cached)" };
@@ -77,15 +77,21 @@ for (const identifier of identifiers) {
   });
 }
 
-const file = buildFile(raws, found.response.numFound);
-if (file.items.length !== file.collectionCount) throw new Error(`The search reported ${file.collectionCount} items but returned ${file.items.length}.`);
+// 4. The user's corrections and exclusions (optional; the check page exports them).
+const correctionsFile = process.env.RECORDINGS_CORRECTIONS_FILE;
+const corrections = correctionsFile ? (JSON.parse(await readFile(correctionsFile, "utf8")) as Corrections) : {};
+
+const file = buildFile(raws, found.response.numFound, corrections);
+const listed = file.items.length + file.excluded.length;
+if (listed !== file.collectionCount) throw new Error(`The search reported ${file.collectionCount} items but the file lists ${listed}.`);
 await mkdir(path.dirname(outFile), { recursive: true });
 await writeFile(outFile, `${JSON.stringify(file, null, 1)}\n`);
 
 const count = (test: (item: (typeof file.items)[number]) => boolean) => file.items.filter(test).length;
 console.log(
   [
-    `${file.items.length} items (${requests} new requests), written to ${outFile}`,
+    `${file.items.length} items, ${file.excluded.length} excluded (${requests} new requests), written to ${outFile}`,
+    `corrected: ${count((i) => i.corrected.length > 0)}`,
     `in Relisten: ${count((i) => i.inRelisten)}; with a shn ID: ${count((i) => i.shnId !== null)}; 24-bit copies paired: ${count((i) => i.copyOf !== null)}`,
     `recordings (items less paired copies): ${count((i) => i.copyOf === null)}; marked early or late: ${count((i) => i.timeOfDay !== null)}`,
     `no type: ${count((i) => i.type === null)}; no source description: ${count((i) => i.sourceDescription === null)}`,

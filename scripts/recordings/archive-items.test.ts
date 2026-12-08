@@ -16,7 +16,6 @@ describe("one item's values", () => {
     expect(shnIdOf("XX1990-01-02")).toBeNull();
     expect(shnIdOf("xx1990-01-02.12345.sbd.flac.2496")).toBe("12345");
     expect(shnIdOf("xx1990-01-02.fm.012345")).toBe("12345");
-    expect(shnIdOf("xx1990-01-02.2345.mtx", new Map([["xx1990-01-02.2345.mtx", "12345"]]))).toBe("12345");
   });
 
   it("drops a filler 01 where the name has 00, and keeps a name date that differs", () => {
@@ -119,5 +118,23 @@ describe("the file", () => {
     expect(file.items[1]).toMatchObject({ sourceDescription: "Source: AUD\nLineage: Mics > DAT", taper: "Pat Doe", inRelisten: true });
     expect(file.items[0].sourceDescription).toBeNull();
     expect(file.sharedShnIds).toEqual([{ shnId: "40004", identifiers: ["xx1990-01-04.40004", "xx1990-01-05.40004"] }]);
+  });
+
+  it("applies the user's corrections, keeps excluded items out, and refuses a correction for an unknown item", () => {
+    const raws = [
+      raw("xx1990-01-02.2345.mtx", { taper: "Pat Doe" }),
+      raw("xx1990-01-02.12345.aud.old", { lineage: "Mics > cassette > CD > flac" }),
+      raw("xx1990-01-02.12345.aud.new", { lineage: "Mics > cassette > DAT > flac" }),
+    ];
+    const file = buildFile(raws, 3, {
+      "xx1990-01-02.2345.mtx": { shnId: "12346", taper: "Pat Doe and Sam Roe", type: "Matrix" },
+      "xx1990-01-02.12345.aud.old": { exclude: true, note: "the newer upload corrects it" },
+      _checked: ["xx1990-01-02.12345.aud.new"],
+    });
+    expect(file.items.map((item) => item.identifier)).toEqual(["xx1990-01-02.12345.aud.new", "xx1990-01-02.2345.mtx"]);
+    expect(file.items[1]).toMatchObject({ shnId: "12346", type: "Matrix", tapers: ["Pat Doe", "Sam Roe"], corrected: ["shnId", "type", "taper"] });
+    expect(file.excluded).toEqual([{ identifier: "xx1990-01-02.12345.aud.old", date: "1990-01-02", reason: "the newer upload corrects it" }]);
+    expect(file.sharedShnIds).toEqual([]);
+    expect(() => buildFile(raws, 3, { "xx1999-09-09.nope": { exclude: true } })).toThrow(/xx1999-09-09.nope/);
   });
 });

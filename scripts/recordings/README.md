@@ -9,6 +9,8 @@ reads that file and creates the recordings (HSA-465). Run the script by hand, ne
    - `RECORDINGS_FILE`: the data file. Use the private planning repository's
      `data/recordings/archive-items.json`.
    - `RECORDINGS_CACHE_DIR`: a folder for the cached responses, outside every repository.
+   - `RECORDINGS_CORRECTIONS_FILE` (optional): the user's corrections and exclusions. Use the
+     private planning repository's `data/recordings/corrections.json`.
 2. Run `npm run recordings:fetch`.
 3. Commit the data file in the private repository. Never commit it here.
 
@@ -31,8 +33,8 @@ reads that file and creates the recordings (HSA-465). Run the script by hand, ne
   (`rh1978-09-29.98438.sbd.flac24` gives 98438), without leading zeros. Neither the archive's
   metadata nor Relisten has a field for it. The number names an etree source record, not a show
   (checked by hand on db.etree.org, 2026-12-08); the 16-bit and 24-bit copies of one source carry
-  their own, often consecutive, numbers. A few names give a wrong number: `SHN_ID_FIXES` in
-  `archive-items.ts` holds the corrections the user checked on db.etree.org.
+  their own, often consecutive, numbers. A few names give a wrong number; the corrections file
+  holds the right ones.
 - **Date:** the archive's date. Where the name has 00 or xx for a month or day, the archive's
   "01" there is filler and is dropped. A full name date that differs is kept as `nameDate`.
 - **16-bit or 24-bit:** Relisten's FLAC type, then the item's name, then its file formats.
@@ -43,3 +45,11 @@ reads that file and creates the recordings (HSA-465). Run the script by hand, ne
   are listed for the user (`undecidedPairs`).
 
 Credit Relisten and the Live Music Archive wherever this data shows.
+
+## Corrections and exclusions
+
+The corrections file maps an archive identifier to the values the user corrected (`Correction` in
+`archive-items.ts`): `date`, `timeOfDay`, `shnId`, `type`, `taper`, a `note`, and `exclude: true`
+to keep the item out of the import. It has the shape the check page exports, so an export is
+merged in as it is. An excluded item goes to the file's `excluded` list with its note as the
+reason. A correction for an identifier the archive does not have stops the run.

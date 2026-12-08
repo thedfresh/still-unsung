@@ -51,7 +51,27 @@ export interface ArchiveItemEntry {
   inRelisten: boolean;
   /** When the item was added to the archive (YYYY-MM-DD). */
   addedDate: string | null;
+  /** The fields the user corrected (the corrections file); empty for most items. */
+  corrected: string[];
+  /** The user's note from the corrections file. */
+  note: string | null;
 }
+
+/**
+ * The user's corrections, by archive identifier: the shape the check page exports. A private file
+ * (RECORDINGS_CORRECTIONS_FILE) holds them, so a rerun keeps them. An empty string clears a value.
+ */
+export interface Correction {
+  /** True keeps the item out of the import; `note` says why. */
+  exclude?: boolean;
+  note?: string;
+  date?: string;
+  timeOfDay?: "early" | "late" | "";
+  shnId?: string;
+  type?: SourceType | "";
+  taper?: string;
+}
+export type Corrections = Record<string, Correction | string[]>;
 
 /** A date with 16-bit and 24-bit items that could not be paired: the user decides. */
 export interface UndecidedPair {
@@ -63,9 +83,11 @@ export interface UndecidedPair {
 
 export interface RecordingsFile {
   credit: string;
-  /** How many items the archive's search reported; equals items.length. */
+  /** How many items the archive's search reported; equals items.length plus excluded.length. */
   collectionCount: number;
   items: ArchiveItemEntry[];
+  /** Items the user keeps out of the import, with the reason. */
+  excluded: Array<{ identifier: string; date: string; reason: string }>;
   undecidedPairs: UndecidedPair[];
   /** shn IDs that more than one item's name gives: make no etree link for these; list them. */
   sharedShnIds: Array<{ shnId: string; identifiers: string[] }>;
@@ -96,19 +118,8 @@ const clean = (text: string | undefined): string | null => {
   return value && !/^(unknown|n\/?a|none|\?)$/i.test(value) ? value : null;
 };
 
-/**
- * shn IDs that an item's name gives wrong, checked by the user on db.etree.org. The item's name
- * stays as the archive has it; only the number used for the etree link changes.
- */
-export const SHN_ID_FIXES: ReadonlyMap<string, string> = new Map([
-  // Its 24-bit copy is 161595; the name drops the leading 1 (checked 2026-12-08).
-  ["rh1984-10-28.61596.mtx.tobin.flac16", "161596"],
-]);
-
 /** The etree source number in an item's name: a part of only digits, 4 to 7 long ("rh1978-09-29.98438.sbd"). */
-export function shnIdOf(identifier: string, fixes: ReadonlyMap<string, string> = SHN_ID_FIXES): string | null {
-  const fixed = fixes.get(identifier);
-  if (fixed !== undefined) return fixed;
+export function shnIdOf(identifier: string): string | null {
   const parts = identifier.split(".").slice(1);
   // A sample-rate part ("2496", "1644") is not a number of a source.
   const found = parts.filter((part) => /^\d{4,7}$/.test(part) && !/^(16|24)(44|48|88|96)$/.test(part));
@@ -196,6 +207,8 @@ export function entryOf(raw: RawItem): ArchiveItemEntry {
     lengthSeconds: seconds,
     inRelisten: Boolean(r),
     addedDate: clean(a.addeddate)?.slice(0, 10) ?? null,
+    corrected: [],
+    note: null,
   };
 }
 
@@ -264,13 +277,39 @@ export function pairCopies(items: ArchiveItemEntry[]): { items: ArchiveItemEntry
   return { items: out, undecided };
 }
 
+/** An entry with the user's correction applied. */
+export function corrected(entry: ArchiveItemEntry, c: Correction | undefined): ArchiveItemEntry {
+  if (!c) return entry;
+  const out = { ...entry, corrected: [] as string[], note: c.note?.trim() || null };
+  const orNull = (v: string) => (v.trim() === "" ? null : v.trim());
+  if (c.date !== undefined) out.date = c.date.trim();
+  if (c.timeOfDay !== undefined) out.timeOfDay = c.timeOfDay === "" ? null : c.timeOfDay;
+  if (c.shnId !== undefined) out.shnId = orNull(c.shnId);
+  if (c.type !== undefined) out.type = c.type === "" ? null : c.type;
+  if (c.taper !== undefined) {
+    out.taper = orNull(c.taper);
+    out.tapers = tapersOf(out.taper);
+  }
+  out.corrected = (["date", "timeOfDay", "shnId", "type", "taper"] as const).filter((k) => c[k] !== undefined);
+  return out;
+}
+
 /** The whole file, in a fixed order (by date, then identifier), so a refresh diffs cleanly. */
-export function buildFile(raws: RawItem[], collectionCount: number): RecordingsFile {
-  const { items, undecided } = pairCopies(raws.map(entryOf));
+export function buildFile(raws: RawItem[], collectionCount: number, corrections: Corrections = {}): RecordingsFile {
+  const known = new Set(raws.map((raw) => raw.identifier));
+  const unknown = Object.keys(corrections).filter((id) => !id.startsWith("_") && !known.has(id));
+  if (unknown.length > 0) throw new Error(`Corrections name items the archive does not have: ${unknown.join(", ")}`);
+  const all = raws.map((raw) => corrected(entryOf(raw), corrections[raw.identifier] as Correction | undefined));
+  const excluded = all
+    .filter((item) => (corrections[item.identifier] as Correction | undefined)?.exclude)
+    .map((item) => ({ identifier: item.identifier, date: item.date, reason: item.note ?? "" }))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.identifier.localeCompare(b.identifier));
+  const gone = new Set(excluded.map((item) => item.identifier));
+  const { items, undecided } = pairCopies(all.filter((item) => !gone.has(item.identifier)));
   items.sort((a, b) => a.date.localeCompare(b.date) || a.identifier.localeCompare(b.identifier));
   undecided.sort((a, b) => a.date.localeCompare(b.date) || (a.timeOfDay ?? "").localeCompare(b.timeOfDay ?? ""));
   const byShn = new Map<string, string[]>();
   for (const item of items) if (item.shnId) byShn.set(item.shnId, [...(byShn.get(item.shnId) ?? []), item.identifier]);
   const sharedShnIds = [...byShn].filter(([, ids]) => ids.length > 1).map(([shnId, identifiers]) => ({ shnId, identifiers }));
-  return { credit: CREDIT, collectionCount, items, undecidedPairs: undecided, sharedShnIds };
+  return { credit: CREDIT, collectionCount, items, excluded, undecidedPairs: undecided, sharedShnIds };
 }
