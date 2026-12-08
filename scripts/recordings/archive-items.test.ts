@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { bitDepthOf, buildFile, shnIdOf, timeOfDayFrom, type RawItem } from "./archive-items.ts";
+
+// Invented items: the names follow the archive's patterns, the values are made up.
+const raw = (identifier: string, over: Partial<RawItem["archive"]> = {}, relisten?: RawItem["relisten"]): RawItem => ({
+  identifier,
+  archive: { date: "1990-01-02", ...over },
+  relisten,
+});
+
+describe("one item's values", () => {
+  it("takes the shn ID from the one all-digit part of the name", () => {
+    expect(shnIdOf("xx1990-01-02.12345.sbd.flac16")).toBe("12345");
+    expect(shnIdOf("xx1990-01-02.aud.mic300.54321")).toBe("54321");
+    expect(shnIdOf("xx1990-01-02.sbd.flac1644")).toBeNull();
+    expect(shnIdOf("XX1990-01-02")).toBeNull();
+  });
+
+  it("reads 16 or 24 bits from Relisten, then the name, then the formats", () => {
+    expect(bitDepthOf("xx.flac16", "Flac24Bit")).toBe(24);
+    expect(bitDepthOf("xx.sbd.flac2496")).toBe(24);
+    expect(bitDepthOf("xx.sbd.flac1648")).toBe(16);
+    expect(bitDepthOf("xx.sbd", undefined, ["24bit Flac"])).toBe(24);
+    expect(bitDepthOf("xx.sbd")).toBeNull();
+  });
+
+  it("marks early or late, and neither when the name names both", () => {
+    expect(timeOfDayFrom("xx1990-01-02.early.111.sbd")).toEqual({ timeOfDay: "early", coversSeveralShows: false });
+    expect(timeOfDayFrom("xx1990-01-02.222.earlyshow.aud")).toEqual({ timeOfDay: "early", coversSeveralShows: false });
+    expect(timeOfDayFrom("xx1990-01-02.sbd.late")).toEqual({ timeOfDay: "late", coversSeveralShows: false });
+    expect(timeOfDayFrom("xx1990-01-02.pre-early-late.aud")).toEqual({ timeOfDay: null, coversSeveralShows: true });
+  });
+});
+
+describe("the file", () => {
+  it("pairs a 24-bit copy with the 16-bit item of the same lineage", () => {
+    const lineage = "Board > reel > DAT";
+    const file = buildFile(
+      [
+        raw("xx1990-01-02.20001.sbd.flac24", { lineage, source: "Soundbaord" }, { flac_type: "Flac24Bit", is_soundboard: true }),
+        raw("xx1990-01-02.20002.sbd.flac16", { lineage, source: "Sounfboard" }, { flac_type: "Flac16Bit", is_soundboard: true }),
+        raw("xx1990-01-02.aud.30003", { lineage: "Mics > cassette" }),
+      ],
+      3,
+    );
+    const by = new Map(file.items.map((item) => [item.identifier, item]));
+    expect(by.get("xx1990-01-02.20001.sbd.flac24")?.copyOf).toBe("xx1990-01-02.20002.sbd.flac16");
+    expect(by.get("xx1990-01-02.20002.sbd.flac16")?.copyOf).toBeNull();
+    expect(by.get("xx1990-01-02.aud.30003")?.type).toBe("Aud");
+    expect(file.undecidedPairs).toEqual([]);
+  });
+
+  it("lists 16-bit and 24-bit items it cannot pair, and never pairs across early and late", () => {
+    const file = buildFile(
+      [
+        raw("xx1990-01-02.early.sbd.flac24", { lineage: "Board > A", taper: "Pat Doe" }),
+        raw("xx1990-01-02.late.sbd.flac16", { lineage: "Board > A", taper: "Pat Doe" }),
+        raw("xx1990-01-03.sbd.flac24", { date: "1990-01-03", lineage: "Board > B" }),
+        raw("xx1990-01-03.aud.flac16", { date: "1990-01-03", lineage: "Mics > C" }),
+      ],
+      4,
+    );
+    expect(file.items.every((item) => item.copyOf === null)).toBe(true);
+    expect(file.undecidedPairs).toEqual([
+      { date: "1990-01-03", timeOfDay: null, identifiers: ["xx1990-01-03.aud.flac16", "xx1990-01-03.sbd.flac24"], reason: expect.any(String) },
+    ]);
+  });
+
+  it("joins source and lineage into the description, prefers Relisten, and sorts by date", () => {
+    const file = buildFile(
+      [
+        raw("xx1990-01-05.40004", { date: "1990-01-05", source: "AUD", lineage: "old text" }, { source: "AUD", lineage: "Mics > DAT", taper: "PAT DOE" }),
+        raw("xx1990-01-04.40004", { date: "1990-01-04" }),
+      ],
+      2,
+    );
+    expect(file.items.map((item) => item.date)).toEqual(["1990-01-04", "1990-01-05"]);
+    expect(file.items[1]).toMatchObject({ sourceDescription: "Source: AUD\nLineage: Mics > DAT", taper: "Pat Doe", inRelisten: true });
+    expect(file.items[0].sourceDescription).toBeNull();
+    expect(file.sharedShnIds).toEqual([{ shnId: "40004", identifiers: ["xx1990-01-04.40004", "xx1990-01-05.40004"] }]);
+  });
+});

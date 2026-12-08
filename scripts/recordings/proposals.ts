@@ -31,6 +31,27 @@ export interface ArchiveItem {
   lengthSeconds?: number;
 }
 
+/** The fields used here, read from an item's archive metadata (a list is joined with "; "). */
+export type ArchiveFields = Pick<ArchiveItem, "date" | "title" | "source" | "lineage" | "taper" | "transferer" | "addeddate" | "format">;
+
+export function archiveFieldsOf(meta: Record<string, unknown> | null): ArchiveFields {
+  const text = (key: string) => {
+    const value = meta?.[key];
+    return Array.isArray(value) ? value.join("; ") : typeof value === "string" ? value : undefined;
+  };
+  const format = meta?.format;
+  return {
+    date: text("date"),
+    title: text("title"),
+    source: text("source"),
+    lineage: text("lineage"),
+    taper: text("taper"),
+    transferer: text("transferer"),
+    addeddate: text("addeddate"),
+    format: Array.isArray(format) ? (format as string[]) : typeof format === "string" ? [format] : [],
+  };
+}
+
 /** A YouTube video named by an old link. `title` is empty when the video is gone. */
 export interface Video {
   id: string;

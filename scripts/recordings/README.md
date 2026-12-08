@@ -1,0 +1,37 @@
+# Recordings data
+
+`fetch-items.ts` builds the private recordings data file (HSA-213, data-model item 155). The import
+reads that file and creates the recordings (HSA-465). Run the script by hand, never in CI.
+
+## Run it
+
+1. Set two values in `.env`:
+   - `RECORDINGS_FILE`: the data file. Use the private planning repository's
+     `data/recordings/archive-items.json`.
+   - `RECORDINGS_CACHE_DIR`: a folder for the cached responses, outside every repository.
+2. Run `npm run recordings:fetch`.
+3. Commit the data file in the private repository. Never commit it here.
+
+## What it does
+
+- It lists every item in the Live Music Archive's `RobertHunter` collection (one search).
+- It reads each item's archive metadata, and Relisten's view of each source.
+- It caches every response and makes at most one request a second. A rerun makes no request it
+  has made before. Delete the cache folder to fetch everything again.
+- It writes one entry per item, sorted by date and identifier. The shape is `ArchiveItemEntry` in
+  `archive-items.ts`.
+
+## Where each value comes from
+
+- **Source, lineage, taper, transferrer:** Relisten first, then the archive's metadata. Relisten's
+  only upstream is the archive, so the two agree except for tidying.
+- **Type:** the item's name, then its source and lineage text, then Relisten's soundboard flag.
+- **shn ID:** the part of the item's name that is only digits (`rh1978-09-29.98438.sbd.flac24`
+  gives 98438). Neither the archive's metadata nor Relisten has a field for it. The 16-bit and
+  24-bit copies of one source carry different numbers, so the number names an etree source
+  record, not a show.
+- **16-bit or 24-bit:** Relisten's FLAC type, then the item's name, then its file formats.
+- **Pairs:** a 24-bit item is a copy of the 16-bit item on the same date and show of the night
+  with the same lineage, or the same taper and running time. Other cases are listed for the user.
+
+Credit Relisten and the Live Music Archive wherever this data shows.
