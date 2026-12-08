@@ -3,7 +3,7 @@ import { draftOfData, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { inheritedAt } from "./draft-inherited";
 import { addGuest, patchEntry, toggleAbsent } from "./draft-lineup";
-import { addSinger, addVocal, clashesAsSaved, hasLead, leadOf, removeVocal, setVocalDelivery, setVocalRole, setVocalScope } from "./draft-vocals";
+import { addSinger, addVocal, clashesAsSaved, leadsOf, removeVocal, setVocalDelivery, setVocalRole, setVocalScope } from "./draft-vocals";
 import type { EditLineupBand, EditSegment, ShowEditData } from "./edit-types";
 import { chipsOf } from "./setlist-row";
 import { editSegmentDetails, editShowExtras, leadAs } from "./test-objects";
@@ -66,7 +66,7 @@ describe("the chips of who played and sang", () => {
 describe("the vocal entries of a song in the draft", () => {
   it("makes no entry for a blank lead, and one for a person", () => {
     const base = open();
-    expect(leadOf(base.sets[0].segments[0])).toBeUndefined();
+    expect(leadsOf(base.sets[0].segments[0])).toEqual([]);
     expect(build(base, leadAs(base, SEG, null))).toEqual([]);
     const [created] = build(base, leadAs(base, SEG, { id: 8, label: "Sue Singer" }));
     expect(created).toMatchObject({ kind: "new", edits: [{ op: "create", type: "VocalEntry", fields: { segmentId: 30, personId: 8, role: "LEAD" } }] });
@@ -126,31 +126,32 @@ describe("the vocal entries of a song in the draft", () => {
     expect(build(unknown, take(removeVocal(unknown, SEG, "vo-6"), null, "BACKING"))).toEqual([]);
   });
 
-  it("refuses a second lead of the whole row when a removed lead is added or kept again", () => {
+  it("refuses a repeat of the same person, role and scope when a removed entry is added or kept again", () => {
     const base = draftOfData(show({ vocals: [{ id: 5, rev: 2, personId: 8, personName: "Sue Singer", role: "LEAD", ...WHOLE_ROW }] }));
-    const withGus = addVocal(removeVocal(base, SEG, "vo-5"), SEG, { id: 9, label: "Gus Guest" }, "LEAD");
-    expect(addSinger(withGus, SEG, { id: 8, label: "Sue Singer" }, "LEAD")).toMatchObject({ refusal: expect.stringContaining("already has a lead") });
-    expect(removeVocal(withGus, SEG, "vo-5", false)).toBe(withGus);
-    // Another role of the same person is fine, and so is keeping a removed entry when no lead stands.
-    expect(addSinger(withGus, SEG, { id: 8, label: "Sue Singer" }, "HARMONY")).toHaveProperty("doc");
+    const withSue = addVocal(removeVocal(base, SEG, "vo-5"), SEG, { id: 8, label: "Sue Singer" }, "LEAD");
+    expect(addSinger(withSue, SEG, { id: 8, label: "Sue Singer" }, "LEAD")).toMatchObject({ refusal: expect.stringContaining("already in the vocals") });
+    expect(removeVocal(withSue, SEG, "vo-5", false)).toBe(withSue);
+    // Another role of the same person is fine, and so is another lead of the whole row (item 157).
+    expect(addSinger(withSue, SEG, { id: 8, label: "Sue Singer" }, "HARMONY")).toHaveProperty("doc");
+    expect(addSinger(withSue, SEG, { id: 9, label: "Gus Guest" }, "LEAD")).toHaveProperty("doc");
     expect(removeVocal(removeVocal(base, SEG, "vo-5"), SEG, "vo-5", false).sets[0].segments[0].vocals?.[0].removed).toBe(false);
   });
 
   it("counts a saved empty description as the whole row, but not while the box is open (HSA-353)", () => {
-    const base = draftOfData(show({ vocals: [{ id: 5, rev: 2, personId: 8, personName: "Sue Singer", role: "LEAD", ...WHOLE_ROW }, { id: 6, rev: 1, personId: 7, personName: "Pat Harmony", role: "HARMONY", ...WHOLE_ROW }] }));
-    // The harmony can be a lead while its description box is open, empty or blank; a blurred empty box then clashes.
+    const base = draftOfData(show({ vocals: [{ id: 5, rev: 2, personId: 8, personName: "Sue Singer", role: "LEAD", ...WHOLE_ROW }, { id: 6, rev: 1, personId: 8, personName: "Sue Singer", role: "HARMONY", ...WHOLE_ROW }] }));
+    // The harmony can be a lead while its description box is open, empty or blank; a blurred empty box then repeats the first.
     const described = setVocalScope(base, SEG, "vo-6", { note: "  " });
     const lead = setVocalRole(described, SEG, "vo-6", "LEAD");
     expect(lead).not.toBe(described);
     expect(clashesAsSaved(lead, SEG, "vo-6")).toBe(true);
-    // With text, it is part of the song and does not clash.
+    // With text, it is part of the song and does not repeat.
     const text = setVocalScope(lead, SEG, "vo-6", { note: "last chorus" });
     expect(clashesAsSaved(text, SEG, "vo-6")).toBe(false);
-    // Clearing the box to retype it is allowed on each key, and the retyped text does not clash.
+    // Clearing the box to retype it is allowed on each key, and the retyped text does not repeat.
     const cleared = setVocalScope(text, SEG, "vo-6", { note: "" });
     expect(cleared).not.toBe(text);
     expect(clashesAsSaved(setVocalScope(cleared, SEG, "vo-6", { note: "l" }), SEG, "vo-6")).toBe(false);
-    // A second lead of one passage may switch to "A description" (an empty note); back to the whole row is refused.
+    // A lead of one passage may switch to "A description" (an empty note); back to the whole row is refused.
     const onPassage = setVocalScope(lead, SEG, "vo-6", { passage: { id: 42, label: "bridge" } });
     const switched = setVocalScope(onPassage, SEG, "vo-6", { note: "" });
     expect(switched).not.toBe(onPassage);
@@ -195,18 +196,17 @@ describe("the vocal entries of a song in the draft", () => {
     expect(whole.edits[0]).toMatchObject({ fields: { passageId: null, delivery: null } });
   });
 
-  it("keeps one lead of the whole row; a lead of one passage is not the song's lead (HSA-353)", () => {
+  it("allows several leads of the whole row, and a lead for each of two passages (item 157)", () => {
     const base = draftOfData(show({ vocals: [{ id: 5, rev: 1, personId: 8, personName: "Sue Singer", role: "LEAD", ...WHOLE_ROW }] }));
-    expect(hasLead(base, SEG)).toBe(true);
     let work = addVocal(base, SEG, { id: 9, label: "Gus Guest" }, "HARMONY");
-    // Gus cannot become a second lead of the whole row, but can lead the bridge.
-    expect(setVocalRole(work, SEG, "vo-new1", "LEAD")).toBe(work);
-    work = setVocalScope(work, SEG, "vo-new1", { passage: { id: 42, label: "bridge" } });
     work = setVocalRole(work, SEG, "vo-new1", "LEAD");
-    expect(leadOf(work.sets[0].segments[0])?.personLabel).toBe("Sue Singer");
-    // Back to the whole row is refused while Sue leads it.
-    expect(setVocalScope(work, SEG, "vo-new1", null)).toBe(work);
-    expect(chipsOf(work.sets[0].segments[0], memberIds)).toEqual(["lead: Sue Singer", "lead: Gus Guest (passage: bridge)"]);
+    expect(leadsOf(work.sets[0].segments[0]).map((v) => v.personLabel)).toEqual(["Sue Singer", "Gus Guest"]);
+    expect(build(base, work)).toMatchObject([{ kind: "new", edits: [{ fields: { personId: 9, role: "LEAD" } }] }]);
+    // Each of two singers leads a passage of their own.
+    let parts = setVocalScope(work, SEG, "vo-new1", { passage: { id: 42, label: "bridge" } });
+    parts = setVocalScope(parts, SEG, "vo-5", { passage: { id: 43, label: "verse" } });
+    expect(leadsOf(parts.sets[0].segments[0])).toEqual([]);
+    expect(chipsOf(parts.sets[0].segments[0], memberIds)).toEqual(["lead: Sue Singer (passage: verse)", "lead: Gus Guest (passage: bridge)"]);
   });
 
   it("writes a segment's own guest with the segment's ID", () => {

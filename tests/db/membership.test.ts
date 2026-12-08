@@ -148,3 +148,45 @@ describe("a lead of one part (HSA-365)", () => {
     expect([...((await singersByWork(db)).get(song) ?? [])].sort()).toEqual([ids.melton, dana].sort());
   });
 });
+
+describe("several lead singers (HSA-459)", () => {
+  async function lead(segmentId: number, personId: number, scope: { passageId?: number } = {}) {
+    await query(`INSERT INTO vocal_entries (id, "segmentId", "personId", role, "passageId", "updatedAt") VALUES ($1, $2, $3, 'LEAD', $4, now())`, [await entity("VOCAL_ENTRY"), segmentId, personId, scope.passageId ?? null]);
+  }
+
+  it("shows two whole-row leads, two default leads in the lineup, and one default lead out of the lineup", async () => {
+    const [ann, ben, cy] = [await person("Ann Alpha", `ann-${tag}`), await person("Ben Beta", `ben-${tag}`), await person("Cy Gamma", `cy-${tag}`)];
+    const main = await listValue("set_types", "name", `set ${tag}`, { displayName: "" });
+    const song = await work("Song Q");
+    for (const singer of [ann, ben]) await row("work_singers", ["id", "workId", "personId"], [await entity("WORK_SINGER"), song, singer]);
+    await member(ann, ids.bandH, 1987, 1989);
+    await member(ben, ids.bandH, 1987, 1987);
+    const both = await addShow({ slug: `1987-05-05-${tag}`, year: 1987, month: 5, day: 5, bandId: ids.bandH });
+    const bothSet = await addSet(both, main);
+    await addSegment(bothSet, "a", { workId: song });
+    // Two leads of the whole row on one performance (the segment level beats the default).
+    const own = await addSegment(bothSet, "b", { workId: song });
+    await lead(own, cy);
+    await lead(own, ann);
+    // A lead for each of two singers on a passage of their own: extras, beside the default leads.
+    const bridge = await entity("PASSAGE");
+    const verse = await entity("PASSAGE");
+    await row("passages", ["id", "workId", "label"], [bridge, song, "bridge"]);
+    await row("passages", ["id", "workId", "label"], [verse, song, "verse"]);
+    const parts = await addSegment(bothSet, "c", { workId: song });
+    await lead(parts, ann, { passageId: verse });
+    await lead(parts, cy, { passageId: bridge });
+    // 1988: Ben's membership has ended, so only Ann is in the lineup.
+    const alone = await addShow({ slug: `1988-05-05-${tag}`, year: 1988, month: 5, day: 5, bandId: ids.bandH });
+    await addSegment(await addSet(alone, main), "a", { workId: song });
+
+    const first = await getPublicShow(`1987-05-05-${tag}`, db);
+    const [defaults, wholeRow, partOnly] = first!.sets[0].segments;
+    expect(songNotes(defaults)[0]).toBe("Lead vocals: Ann Alpha, Ben Beta.");
+    expect(songNotes(wholeRow)[0]).toBe("Lead vocals: Cy Gamma, Ann Alpha.");
+    expect(songNotes(partOnly)).toEqual(expect.arrayContaining(["Lead vocals: Ann Alpha, Ben Beta.", "lead on the verse: Ann Alpha.", "lead on the bridge: Cy Gamma."]));
+
+    const second = await getPublicShow(`1988-05-05-${tag}`, db);
+    expect(songNotes(second!.sets[0].segments[0])[0]).toBe("Sung by Ann Alpha.");
+  });
+});

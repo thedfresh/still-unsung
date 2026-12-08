@@ -110,6 +110,28 @@ describe("the save rules", () => {
     await takes([{ ...vocal, fields: { segmentId, personId: speaker } }]);
   });
 
+  it("rule 37: a segment takes several leads, a lead for each of two passages, and refuses the same person, role and part twice (HSA-459)", async () => {
+    const own = await work("Invented Duet");
+    const [verse, bridge] = [await passage(own, "verse"), await passage(own, "bridge")];
+    const setId = await addSet(await addShow({ slug: "1984-01-01", year: 1984, month: 1, day: 1 }), await setType("Set"));
+    const segmentId = await addSegment(setId, "a", { workId: own });
+    const [ann, ben] = [await person("invented-ann"), await person("invented-ben")];
+    const vocal = (personId: number | null, fields: Edit = {}) => ({ op: "create", type: "VocalEntry", fields: { segmentId, personId, role: "LEAD", ...fields } });
+    // Two leads of the whole row in one save; the same person twice in one save is refused.
+    await refuses([vocal(ann), vocal(ann)], "twice as lead on the same part");
+    await refuses([vocal(ann, { scopeNote: "last chorus" }), vocal(ann, { scopeNote: " Last Chorus " })], "twice as lead on the same part");
+    const token = await takes([vocal(ann), vocal(ben)]);
+    await applyChanges(agentId, token);
+    expect(await db.vocalEntry.count({ where: { segmentId } })).toBe(2);
+    // Against a stored entry: the same person and role is refused; another role, a passage or an unknown singer is not.
+    await refuses([vocal(ben, { scopeNote: "  " })], "twice as lead on the same part");
+    await takes([vocal(ben, { role: "HARMONY" }), vocal(ann, { passageId: verse }), vocal(ben, { passageId: bridge }), vocal(null), vocal(null)]);
+    // A stored duplicate (written past the save) shows in the report.
+    await db.vocalEntry.create({ data: { id: await entity("VOCAL_ENTRY"), segmentId, personId: ann, role: "LEAD" } });
+    const report = (await ruleReport(db)).find((row) => row.number === 37);
+    expect(report?.breaks?.map((b) => b.record)).toEqual([`Segment ${segmentId}`]);
+  });
+
   it("rule 13: refuses a portion from another work, and an appearance that is not a motif", async () => {
     const own = await work("Invented Song");
     const ownVerse = await passage(own, "verse 1");
@@ -440,7 +462,7 @@ describe("the save rules", () => {
     const clean = await ruleReport(db);
     // The seed's people and source have no slug: only the save and the import's slug step set one.
     expect(clean.filter((row) => row.breaks !== null && row.breaks.length > 0).map((row) => row.number)).toEqual([8]);
-    expect(clean.map((row) => row.number)).toEqual(Array.from({ length: 36 }, (_, i) => i + 1));
+    expect(clean.map((row) => row.number)).toEqual(Array.from({ length: 37 }, (_, i) => i + 1));
     const { id: placeId } = await place(["Invented Club"]);
     const showId = await addShow({ slug: "1983-02-04", year: 1983, month: 2, day: 4, placeId });
     await addShow({ slug: "1983-02-04-2", year: 1983, month: 2, day: 4 });
