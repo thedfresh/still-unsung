@@ -55,19 +55,22 @@ test.describe("citing one fact in the show editor (HSA-230)", () => {
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });
 
-  test("cites a show fact, a set fact and a row fact from its menu, and saves them with the draft", async ({ page }) => {
+  test("cites a show fact, a set fact and a row fact from its menu, and saves them with the draft", async ({ page }, testInfo) => {
     const seeded = await seedCite();
     await page.goto(`/admin/shows/${seeded.showId}`);
 
     /** The cite mark of one fact, cited or not: "Cite the date of the show", "Cited 1: the date of the show". */
     const mark = (what: string) => page.getByRole("button", { name: new RegExp(`^Cite(d \\d+:)? ${what}$`) });
 
-    // A cited fact shows a filled mark; focusing it from the keyboard lists its sources. Hover does the
-    // same where the device can hover; a touch screen cannot, and a tap opens the form, which lists them.
+    // A cited fact shows a filled mark; hovering lists its sources where the device can hover. A touch
+    // screen cannot hover: there, focus from the keyboard lists them, and a tap opens the form.
     const place = mark("the place of the show");
     await expect(place).toHaveText("Cited 1");
     await expect(place).toHaveAccessibleDescription(`Sources of the place of the show: source "${seeded.title}", at front`);
-    await place.focus();
+    const canHover = await page.evaluate(() => window.matchMedia("(hover: hover)").matches);
+    expect(canHover).toBe(testInfo.project.name === "desktop");
+    if (canHover) await place.hover();
+    else await place.focus();
     await expect(page.getByRole("tooltip")).toBeVisible();
 
     /** Open a mark's form (or use an open one), find the source by its title, and add the citation. */
