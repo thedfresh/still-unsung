@@ -94,7 +94,7 @@ console.log(
     `corrected: ${count((i) => i.corrected.length > 0)}`,
     `in Relisten: ${count((i) => i.inRelisten)}; with a shn ID: ${count((i) => i.shnId !== null)}; 24-bit copies paired: ${count((i) => i.copyOf !== null)}`,
     `recordings (items less paired copies): ${count((i) => i.copyOf === null)}; marked early or late: ${count((i) => i.timeOfDay !== null)}`,
-    `no type: ${count((i) => i.type === null)}; no source description: ${count((i) => i.sourceDescription === null)}`,
+    `no type: ${count((i) => i.type === null)}; no source: ${count((i) => i.source === null)}`,
     `undecided pairs: ${file.undecidedPairs.length}; shn IDs on more than one item: ${file.sharedShnIds.length}; name date differs: ${count((i) => i.nameDate !== null)}`,
   ].join("\n"),
 );

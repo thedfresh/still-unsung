@@ -31,11 +31,11 @@ export interface ArchiveItemEntry {
   /** The people in `taper`, one name each; empty for "Unknown …", "Various" or a text with roles. */
   tapers: string[];
   transferrer: string | null;
-  /** The source and lineage, as the archive's uploader wrote them. */
+  /**
+   * The source as the archive's uploader wrote it: the only source text the site shows. The
+   * lineage is not kept (user, 2026-12-08); the user clears a source that is confusing or wrong.
+   */
   source: string | null;
-  lineage: string | null;
-  /** The text for the recording's source description: source and lineage, one per line. */
-  sourceDescription: string | null;
   /**
    * The etree source number (db.etree.org/shn/<shnId>), from the item's name, without leading
    * zeros. Where `sharedShnIds` lists it, more than one item gives it, so at least one is wrong.
@@ -70,6 +70,7 @@ export interface Correction {
   shnId?: string;
   type?: SourceType | "";
   taper?: string;
+  source?: string;
 }
 export type Corrections = Record<string, Correction | string[]>;
 
@@ -170,16 +171,11 @@ export function timeOfDayFrom(identifier: string, title?: string): { timeOfDay: 
   return { timeOfDay: early ? "early" : late ? "late" : null, coversSeveralShows: false };
 }
 
-/** Source and lineage, one per line; a lineage that repeats the source is not repeated. */
-export function sourceDescriptionOf(source: string | null, lineage: string | null): string | null {
-  const lines: string[] = [];
-  if (source) lines.push(`Source: ${source}`);
-  if (lineage && lineage !== source) lines.push(`Lineage: ${lineage}`);
-  return lines.length > 0 ? lines.join("\n") : null;
-}
+/** An entry while the file is built: the lineage helps find the type and pair copies, then goes. */
+export type Candidate = ArchiveItemEntry & { lineage: string | null };
 
 /** One entry of the file from what was fetched. Relisten's fields win; the archive's fill gaps. */
-export function entryOf(raw: RawItem): ArchiveItemEntry {
+export function entryOf(raw: RawItem): Candidate {
   const r = raw.relisten;
   const a = raw.archive;
   const source = clean(r?.source) ?? clean(a.source);
@@ -200,7 +196,6 @@ export function entryOf(raw: RawItem): ArchiveItemEntry {
     transferrer: tidyName(r?.transferrer ?? undefined) ?? tidyName(a.transferer),
     source,
     lineage,
-    sourceDescription: sourceDescriptionOf(source, lineage),
     shnId: shnIdOf(raw.identifier),
     bitDepth: bitDepthOf(raw.identifier, r?.flac_type, a.format),
     copyOf: null,
@@ -228,7 +223,7 @@ export function nameStem(identifier: string): string {
  * the same name stem or consecutive shn IDs with running times within 2%; "weak" for only the same
  * taper and running time; null otherwise.
  */
-export function sourceMatch(a: ArchiveItemEntry, b: ArchiveItemEntry): "strong" | "weak" | null {
+export function sourceMatch(a: Candidate, b: Candidate): "strong" | "weak" | null {
   if (a.type !== null && b.type !== null && a.type !== b.type) return null;
   // A lineage this short is a placeholder ("see text file", "Various"), not evidence.
   if (a.lineage && b.lineage && squash(a.lineage).length >= 20 && squash(a.lineage) === squash(b.lineage)) return "strong";
@@ -244,9 +239,9 @@ export function sourceMatch(a: ArchiveItemEntry, b: ArchiveItemEntry): "strong" 
  * (item 155). A pair is made only when exactly one 16-bit item matches (strong matches first); other cases on a date where
  * an unpaired 16-bit and an unpaired 24-bit item remain are listed for the user.
  */
-export function pairCopies(items: ArchiveItemEntry[]): { items: ArchiveItemEntry[]; undecided: UndecidedPair[] } {
+export function pairCopies<T extends Candidate>(items: T[]): { items: T[]; undecided: UndecidedPair[] } {
   const out = items.map((item) => ({ ...item, copyOf: null as string | null }));
-  const groups = new Map<string, ArchiveItemEntry[]>();
+  const groups = new Map<string, T[]>();
   for (const item of out) {
     const key = `${item.date}|${item.timeOfDay ?? ""}`;
     groups.set(key, [...(groups.get(key) ?? []), item]);
@@ -278,7 +273,7 @@ export function pairCopies(items: ArchiveItemEntry[]): { items: ArchiveItemEntry
 }
 
 /** An entry with the user's correction applied. */
-export function corrected(entry: ArchiveItemEntry, c: Correction | undefined): ArchiveItemEntry {
+export function corrected<T extends ArchiveItemEntry>(entry: T, c: Correction | undefined): T {
   if (!c) return entry;
   const out = { ...entry, corrected: [] as string[], note: c.note?.trim() || null };
   const orNull = (v: string) => (v.trim() === "" ? null : v.trim());
@@ -290,7 +285,8 @@ export function corrected(entry: ArchiveItemEntry, c: Correction | undefined): A
     out.taper = orNull(c.taper);
     out.tapers = tapersOf(out.taper);
   }
-  out.corrected = (["date", "timeOfDay", "shnId", "type", "taper"] as const).filter((k) => c[k] !== undefined);
+  if (c.source !== undefined) out.source = orNull(c.source);
+  out.corrected = (["date", "timeOfDay", "shnId", "type", "taper", "source"] as const).filter((k) => c[k] !== undefined);
   return out;
 }
 
@@ -312,7 +308,11 @@ export function buildFile(raws: RawItem[], collectionCount: number, corrections:
     .sort((a, b) => a.date.localeCompare(b.date) || a.identifier.localeCompare(b.identifier));
   const gone = new Set(excluded.map((item) => item.identifier));
   const paired = pairCopies(pairing.filter((item) => !gone.has(item.identifier)));
-  const items = paired.items.map((item) => ({ ...(correctedById.get(item.identifier) as ArchiveItemEntry), copyOf: item.copyOf }));
+  const items: ArchiveItemEntry[] = paired.items.map((item) => {
+    const entry: Partial<Candidate> = { ...(correctedById.get(item.identifier) as Candidate), copyOf: item.copyOf };
+    delete entry.lineage;
+    return entry as ArchiveItemEntry;
+  });
   const undecided = paired.undecided;
   items.sort((a, b) => a.date.localeCompare(b.date) || a.identifier.localeCompare(b.identifier));
   undecided.sort((a, b) => a.date.localeCompare(b.date) || (a.timeOfDay ?? "").localeCompare(b.timeOfDay ?? ""));

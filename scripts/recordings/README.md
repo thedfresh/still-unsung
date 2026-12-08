@@ -26,8 +26,9 @@ reads that file and creates the recordings (HSA-465). Run the script by hand, ne
 
 ## Where each value comes from
 
-- **Source, lineage, taper, transferrer:** Relisten first, then the archive's metadata. Relisten's
-  only upstream is the archive, so the two agree except for tidying.
+- **Source, taper, transferrer:** Relisten first, then the archive's metadata. Relisten's only
+  upstream is the archive, so the two agree except for tidying. The site shows the source only, so
+  the file has no lineage; the script reads the lineage only to find the type and the pairs.
 - **Type:** the item's name, then its source and lineage text, then Relisten's soundboard flag.
 - **shn ID:** the part of the item's name that is only digits, not a sample rate such as 2496
   (`rh1978-09-29.98438.sbd.flac24` gives 98438), without leading zeros. Neither the archive's
@@ -49,7 +50,8 @@ Credit Relisten and the Live Music Archive wherever this data shows.
 ## Corrections and exclusions
 
 The corrections file maps an archive identifier to the values the user corrected (`Correction` in
-`archive-items.ts`): `date`, `timeOfDay`, `shnId`, `type`, `taper`, a `note`, and `exclude: true`
+`archive-items.ts`): `date`, `timeOfDay`, `shnId`, `type`, `taper`, `source` (an empty string clears a confusing or
+wrong source), a `note`, and `exclude: true`
 to keep the item out of the import. It has the shape the check page exports, so an export is
 merged in as it is. An excluded item goes to the file's `excluded` list with its note as the
 reason. A correction for an identifier the archive does not have stops the run.
