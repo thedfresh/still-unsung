@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
-import { lengthFromFiles, placeBySetlist, proposeForShow, timeOfDayOf, type ArchiveItem, type ReportedRecording, type ShowCandidates, type SourceType, type Video } from "./proposals.ts";
+import { archiveFieldsOf, lengthFromFiles, placeBySetlist, proposeForShow, timeOfDayOf, type ArchiveItem, type ReportedRecording, type ShowCandidates, type SourceType, type Video } from "./proposals.ts";
 
 // Usage: npm run recordings:propose
 // HSA-213 (data-model item 118): proposes recordings for the user's review (HSA-214). Reads the
@@ -55,24 +55,7 @@ async function archiveItem(identifier: string, foundBy: ArchiveItem["foundBy"]):
     meta = body.result ?? {};
     await writeFile(cached, JSON.stringify(meta));
   }
-  const text = (key: string) => {
-    const value = meta?.[key];
-    return Array.isArray(value) ? value.join("; ") : typeof value === "string" ? value : undefined;
-  };
-  const format = meta?.format;
-  return {
-    identifier,
-    exists: Object.keys(meta ?? {}).length > 0,
-    foundBy,
-    date: text("date"),
-    title: text("title"),
-    source: text("source"),
-    lineage: text("lineage"),
-    taper: text("taper"),
-    transferer: text("transferer"),
-    addeddate: text("addeddate"),
-    format: Array.isArray(format) ? (format as string[]) : typeof format === "string" ? [format] : [],
-  };
+  return { identifier, exists: Object.keys(meta ?? {}).length > 0, foundBy, ...archiveFieldsOf(meta) };
 }
 
 /** An item's file list (cached like the metadata). */
