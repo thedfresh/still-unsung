@@ -77,11 +77,22 @@ describe("planRecordings", () => {
     expect(plan.recordings.map((r) => r.showId)).toEqual([2, 1]);
   });
 
-  it("lists an unmarked item, and an item that covers several shows, on a two-show date", () => {
+  it("lists an unmarked item on a two-show date, and makes nothing", () => {
     const shows = [show(1, "2001-02-03", { timeOfDay: "early" }), show(2, "2001-02-03", { timeOfDay: "late" })];
-    const plan = planRecordings(file([item("a1"), item("a2", { timeOfDay: "early", coversSeveralShows: true })]), shows);
+    const plan = planRecordings(file([item("a1")]), shows);
     expect(plan.recordings).toEqual([]);
-    expect(plan.unplaced.map((entry) => entry.item.identifier)).toEqual(["a1", "a2"]);
+    expect(plan.unplaced.map((entry) => entry.item.identifier)).toEqual(["a1"]);
+  });
+
+  it("makes one recording on each show of the night for an item that covers both", () => {
+    const shows = [show(1, "2001-02-03", { timeOfDay: "early" }), show(2, "2001-02-03", { timeOfDay: "late" }), show(3, "2001-02-03", { dinosaurs: true })];
+    const items = [item("a1", { coversSeveralShows: true, shnId: "111" }), item("a1.24", { bitDepth: 24, copyOf: "a1" })];
+    const plan = planRecordings(file(items), shows);
+    expect(plan.recordings.map((r) => [r.showId, r.identifiers, r.shnIds])).toEqual([
+      [1, ["a1", "a1.24"], ["111"]],
+      [2, ["a1", "a1.24"], ["111"]],
+    ]);
+    expect(plan.unplaced).toEqual([]);
   });
 
   it("never gives a Robert Hunter item the Dinosaurs show of its date", () => {

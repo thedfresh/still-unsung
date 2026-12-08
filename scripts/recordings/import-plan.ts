@@ -34,7 +34,7 @@ export interface ItemPlan {
   recordings: PlannedRecording[];
   /** RobertHunter items whose date matches no show. */
   noShow: ArchiveItemEntry[];
-  /** Items on a date with several shows that say which show they are not, or that cover several. */
+  /** Items on a date with several shows that do not say which show they are. */
   unplaced: Array<{ item: ArchiveItemEntry; reason: string }>;
   /** Items whose name gives another full date than the item's date. */
   nameDate: ArchiveItemEntry[];
@@ -47,26 +47,29 @@ export function timeOfDayOfLabel(label: string | null): "early" | "late" | null 
   return null;
 }
 
-type Placement = { show: ShowForItems } | { skip: true } | { noShow: true } | { unplaced: string };
+type Placement = { shows: ShowForItems[] } | { skip: true } | { noShow: true } | { unplaced: string };
 
-/** The show of an item: its date and band group first, then early or late on a date with several shows. */
+/**
+ * The shows of an item: its date and band group first, then early or late on a date with several
+ * shows. An item that covers several shows of the night goes to each of them (user, 2026-12-08).
+ */
 function placeItem(item: ArchiveItemEntry, shows: ShowForItems[]): Placement {
   const onDate = shows.filter((show) => show.date === item.date);
   // A Dinosaurs item comes in only on a Dinosaurs show; a Robert Hunter item never takes one.
   const isDinosaurs = item.collection === "Dinosaurs";
   const candidates = onDate.filter((show) => show.dinosaurs === isDinosaurs);
   if (candidates.length === 0) return isDinosaurs ? { skip: true } : { noShow: true };
-  if (candidates.length === 1) return { show: candidates[0] };
-  if (item.coversSeveralShows) return { unplaced: "the item covers several shows of the night" };
+  if (candidates.length === 1 || item.coversSeveralShows) return { shows: candidates };
   if (item.timeOfDay === null) return { unplaced: `${candidates.length} shows on the date, and the item does not say which` };
   const marked = candidates.filter((show) => show.timeOfDay === item.timeOfDay);
-  return marked.length === 1 ? { show: marked[0] } : { unplaced: `the item says ${item.timeOfDay}, and ${marked.length} of the ${candidates.length} shows on the date are marked so` };
+  return marked.length === 1 ? { shows: marked } : { unplaced: `the item says ${item.timeOfDay}, and ${marked.length} of the ${candidates.length} shows on the date are marked so` };
 }
 
 /**
  * The recordings of the data file (rule of item 155): one for each item in `items` that is not the
  * second link of another. The items in `excluded` and `undecidedPairs` make nothing and are not
- * listed. An etree link needs a number that no other item gives (`sharedShnIds`).
+ * listed. An etree link needs a number that no other item gives (`sharedShnIds`). An item that
+ * covers several shows makes one recording on each show, each with the same links (user, 2026-12-08).
  */
 export function planRecordings(file: RecordingsFile, shows: ShowForItems[]): ItemPlan {
   const shared = new Set(file.sharedShnIds.map((entry) => entry.shnId));
@@ -91,15 +94,17 @@ export function planRecordings(file: RecordingsFile, shows: ShowForItems[]): Ite
     }
     const items = [item, ...(copiesOf.get(item.identifier) ?? [])];
     const shnIds = [...new Set(items.flatMap((one) => (one.shnId !== null && !shared.has(one.shnId) ? [one.shnId] : [])))];
-    plan.recordings.push({
-      showId: placed.show.id,
-      collection: item.collection,
-      identifiers: items.map((one) => one.identifier),
-      type: item.type,
-      source: item.source,
-      tapers: item.tapers,
-      shnIds,
-    });
+    for (const show of placed.shows) {
+      plan.recordings.push({
+        showId: show.id,
+        collection: item.collection,
+        identifiers: items.map((one) => one.identifier),
+        type: item.type,
+        source: item.source,
+        tapers: item.tapers,
+        shnIds,
+      });
+    }
     if (item.nameDate !== null) plan.nameDate.push(item);
   }
   return plan;

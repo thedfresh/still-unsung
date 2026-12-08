@@ -80,6 +80,9 @@ export async function importArchiveRecordings(ctx: Ctx, file: RecordingsFile | n
   ctx.line(section, `${new Set(plan.recordings.map((r) => r.showId)).size} shows now have a recording`);
   ctx.line(section, `${links.length - etreeLinks} archive links and ${etreeLinks} etree links made`);
   ctx.line(section, `${plan.recordings.filter((r) => r.identifiers.length > 1).length} recordings hold a 16-bit and a 24-bit item as two links`);
+  const showsPerItem = new Map<string, number>();
+  for (const recording of plan.recordings) showsPerItem.set(recording.identifiers[0], (showsPerItem.get(recording.identifiers[0]) ?? 0) + 1);
+  ctx.line(section, `${[...showsPerItem.values()].filter((count) => count > 1).length} items cover several shows of the night: one recording on each`);
   ctx.line(section, CREDIT);
   for (const line of taperMade) ctx.line("People made for tapers (recordings file)", line);
   for (const line of taperLeft) ctx.line("Recordings with no taper set (recordings file; check)", line);
