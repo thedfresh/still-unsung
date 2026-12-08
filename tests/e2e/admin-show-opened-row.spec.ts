@@ -27,8 +27,7 @@ async function seedRows() {
 }
 
 test.describe("the opened row of a setlist (HSA-229)", () => {
-  test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "These tests run at desktop width; the tablet layout has its own tests.");
+  test.beforeEach(async ({ context, baseURL }) => {
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });

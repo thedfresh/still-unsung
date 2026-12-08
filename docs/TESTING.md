@@ -27,7 +27,7 @@ or it checks an old build.
 | A helper, a Zod schema, a formatter, any pure function | Unit |
 | The data layer, a query, a migration, a constraint | Database |
 | A Server Action or API route | Database (it calls the data layer). Add e2e only for what the browser sees. |
-| A new page | End-to-end: load, axe, and no sideways scroll at phone, tablet and desktop widths |
+| A new page | End-to-end: load, axe, and no sideways scroll at phone, tablet and desktop widths (an admin page: tablet and desktop) |
 | A new cached public page | End-to-end: the stale-data case (`docs/CONVENTIONS.md`, section 5) |
 | An operations route such as `/api/health` | End-to-end: its response shape is a contract |
 | A bug fix | A test that fails before the fix, at the cheapest layer that can show the bug |

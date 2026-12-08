@@ -36,8 +36,7 @@ const historyList = (page: Page) => page.getByRole("tabpanel").getByRole("list")
 
 test.describe("the History tab of the show editor (HSA-357)", () => {
   let admin: { id: string; sessionToken: string };
-  test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "These tests run at desktop width; the tablet layout has its own tests.");
+  test.beforeEach(async ({ context, baseURL }) => {
     admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });

@@ -18,7 +18,7 @@ until cutover.
 | Tailwind CSS | 4 | |
 | Zod | 4 | Input validation ([docs/CONVENTIONS.md](docs/CONVENTIONS.md)) |
 | Vitest | 5 | Unit and database tests |
-| Playwright + axe | 1.65 / 4.14 | Smoke and accessibility tests at phone, tablet and desktop widths |
+| Playwright + axe | 1.65 / 4.14 | Smoke and accessibility tests: public pages at phone, tablet and desktop widths, the admin at tablet and desktop |
 
 ## Getting started
 
@@ -195,4 +195,5 @@ component size, performance) are in [docs/CONVENTIONS.md](docs/CONVENTIONS.md). 
   Keep changes additive so deploys stay zero-downtime.
 - This repo is public: no secrets, and no bulk data (dumps, lists of records, private notes).
   An old ID, a name or a short quote is fine when the work needs it. Test data is invented.
-- Every page must pass WCAG 2.2 AA (axe) and work at phone, tablet and desktop widths.
+- Every page must pass WCAG 2.2 AA (axe). Public pages work at phone, tablet and desktop widths;
+  the admin at tablet and desktop (phone edits go through the MCP server).

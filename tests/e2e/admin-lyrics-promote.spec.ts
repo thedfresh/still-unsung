@@ -161,8 +161,7 @@ test.describe("a version made from variants on the lyric page", () => {
     expect(ticks.n).toBe(4 * 3 + 2 + 1);
   });
 
-  test("opened from a show, the promotion saves on its own and goes back to the show, whose unsaved edit stays in its draft", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "The show editor's draft runs at desktop width here; the tablet layout has its own tests.");
+  test("opened from a show, the promotion saves on its own and goes back to the show, whose unsaved edit stays in its draft", async ({ page }) => {
     const seeded: Seeded = await seedPromotion();
     const tag = seeded.title.split(" ").at(-1);
     // An unsaved edit of the show, kept in its draft.

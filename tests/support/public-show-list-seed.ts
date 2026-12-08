@@ -69,9 +69,22 @@ async function work(
   return id;
 }
 
+/**
+ * A year with no show in it. The tests count the shows of their year, and other tests seed shows
+ * in 1900-1969 (`freeDate`), at fixed dates in the 1970s and 1980s, and in 3000 and later. So the
+ * year is drawn from 1100-1899 and checked against the database.
+ */
+async function emptyYear(): Promise<number> {
+  for (;;) {
+    const year = randomInt(1100, 1900);
+    const taken = await query(`SELECT 1 FROM shows WHERE "dateYear" = $1 LIMIT 1`, [year]);
+    if (taken.length === 0) return year;
+  }
+}
+
 export async function seedShowList(options: { year?: number; on?: { month: number; day: number } } = {}): Promise<ShowListFixture> {
   const tag = randomBytes(4).toString("hex");
-  const year = options.year ?? randomInt(1100, 2900);
+  const year = options.year ?? (await emptyYear());
   const on = options.on ?? { month: 5, day: 13 };
   const names = {
     bandA: `Test Homeband ${tag}`,
