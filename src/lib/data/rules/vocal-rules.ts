@@ -65,7 +65,7 @@ export const duplicateWorkSingers: Check = async (db, scope) => {
   return [...duplicates(singers, (singer) => `${singer.workId}|${singer.personId}`).values()].flatMap(([first, ...more]) =>
     more.map((singer): Violation => {
       const who = singer.person?.name ?? `person ${singer.personId}`;
-      const message = `Work ${singer.workId} has ${who} twice as a default singer (entries ${first.id} and ${singer.id}): keep one.`;
+      const message = `Work ${singer.workId} has ${who} twice as a default singer (default singer entries ${first.id} and ${singer.id}): keep one.`;
       return { rule: 38, record: `Work ${singer.workId}`, message };
     }),
   );
