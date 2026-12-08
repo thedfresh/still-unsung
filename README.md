@@ -104,8 +104,8 @@ database that holds the source-of-truth marker, a one-row table (`source_of_trut
 check is the first step of the run, before any write, and no setting turns it off. On the switch
 day, run `npm run db:set-source-of-truth` once against the new prod database; it refuses when the
 marker is already set. The marker is data, so `pg_dump` and `pg_restore` carry it and a rename
-keeps it. A staging copy made from prod must clear it after the restore:
-`DELETE FROM source_of_truth_marker;` (the staging refresh does this).
+keeps it. A staging or local copy restored from prod must clear it after the restore, never prod
+itself: `DELETE FROM source_of_truth_marker;` (the staging refresh must do this; HSA-430).
 The tests run the whole import against a small invented copy of the old tables
 (`tests/db/import-legacy.test.ts`).
 

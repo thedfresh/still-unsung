@@ -23,6 +23,7 @@ export function markedMessage(setAt: Date): string {
   return (
     `The target database is marked as the source of truth (set ${setAt.toISOString().slice(0, 10)}). ` +
     "The import empties its target, so it never runs on a marked database. " +
-    "A staging copy of prod clears the marker after the restore: DELETE FROM source_of_truth_marker;"
+    "If this is a staging or local copy restored from prod (never prod itself), clear the marker " +
+    "as the README says (Import from the old database), then run the import again."
   );
 }
