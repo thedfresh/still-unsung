@@ -152,18 +152,34 @@ export function entryOf(raw: RawItem): ArchiveItemEntry {
 
 const squash = (text: string | null) => (text ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/** True when two items look like transfers of one source: the same lineage, or the same taper and running time. */
-export function sameSource(a: ArchiveItemEntry, b: ArchiveItemEntry): boolean {
-  if (a.type !== null && b.type !== null && a.type !== b.type) return false;
-  if (a.lineage && b.lineage && squash(a.lineage) === squash(b.lineage)) return true;
-  const sameTaper = a.taper !== null && squash(a.taper) === squash(b.taper);
+/** An item's name without its shn ID and its FLAC tag: two transfers of one source often share it. */
+export function nameStem(identifier: string): string {
+  return identifier
+    .toLowerCase()
+    .split(".")
+    .filter((part) => !/^\d{4,7}$/.test(part) && !/^flac\w*$/.test(part) && !/^(16|24)(44|48|88|96)$|^(16|24)bit$/.test(part))
+    .join(".");
+}
+
+/**
+ * How strongly two items look like transfers of one source: "strong" for the same full lineage, or
+ * the same name stem or consecutive shn IDs with running times within 2%; "weak" for only the same
+ * taper and running time; null otherwise.
+ */
+export function sourceMatch(a: ArchiveItemEntry, b: ArchiveItemEntry): "strong" | "weak" | null {
+  if (a.type !== null && b.type !== null && a.type !== b.type) return null;
+  // A lineage this short is a placeholder ("see text file", "Various"), not evidence.
+  if (a.lineage && b.lineage && squash(a.lineage).length >= 20 && squash(a.lineage) === squash(b.lineage)) return "strong";
   const closeLength = a.lengthSeconds !== null && b.lengthSeconds !== null && Math.abs(a.lengthSeconds - b.lengthSeconds) <= Math.max(a.lengthSeconds, b.lengthSeconds) * 0.02;
-  return sameTaper && closeLength;
+  if (!closeLength) return null;
+  const consecutive = a.shnId !== null && b.shnId !== null && Math.abs(Number(a.shnId) - Number(b.shnId)) === 1;
+  if (consecutive || nameStem(a.identifier) === nameStem(b.identifier)) return "strong";
+  return a.taper !== null && squash(a.taper) === squash(b.taper) ? "weak" : null;
 }
 
 /**
  * Pairs each 24-bit item with the 16-bit item of the same source on its date and show of the night
- * (item 155). A pair is made only when exactly one 16-bit item matches; other cases on a date where
+ * (item 155). A pair is made only when exactly one 16-bit item matches (strong matches first); other cases on a date where
  * an unpaired 16-bit and an unpaired 24-bit item remain are listed for the user.
  */
 export function pairCopies(items: ArchiveItemEntry[]): { items: ArchiveItemEntry[]; undecided: UndecidedPair[] } {
@@ -178,7 +194,9 @@ export function pairCopies(items: ArchiveItemEntry[]): { items: ArchiveItemEntry
     const sixteen = group.filter((item) => item.bitDepth === 16);
     const taken = new Set<string>();
     for (const item of group.filter((i) => i.bitDepth === 24)) {
-      const matches = sixteen.filter((other) => !taken.has(other.identifier) && sameSource(item, other));
+      const open = sixteen.filter((other) => !taken.has(other.identifier));
+      const strong = open.filter((other) => sourceMatch(item, other) === "strong");
+      const matches = strong.length > 0 ? strong : open.filter((other) => sourceMatch(item, other) === "weak");
       if (matches.length !== 1) continue;
       item.copyOf = matches[0].identifier;
       taken.add(matches[0].identifier);

@@ -34,7 +34,7 @@ describe("one item's values", () => {
 
 describe("the file", () => {
   it("pairs a 24-bit copy with the 16-bit item of the same lineage", () => {
-    const lineage = "Board > reel > DAT";
+    const lineage = "Board > reel master > DAT > CD";
     const file = buildFile(
       [
         raw("xx1990-01-02.20001.sbd.flac24", { lineage, source: "Soundbaord" }, { flac_type: "Flac24Bit", is_soundboard: true }),
@@ -48,6 +48,28 @@ describe("the file", () => {
     expect(by.get("xx1990-01-02.20002.sbd.flac16")?.copyOf).toBeNull();
     expect(by.get("xx1990-01-02.aud.30003")?.type).toBe("Aud");
     expect(file.undecidedPairs).toEqual([]);
+  });
+
+  it("pairs by name stem or consecutive shn IDs when the running times agree", () => {
+    const file = buildFile(
+      [
+        raw("xx1990-01-02.sbd.doe.50001.flac16", { lineage: "Tape > 16/44" }, { duration: 5000 }),
+        raw("xx1990-01-02.sbd.doe.50002.flac2496", { lineage: "Tape > 24/96" }, { duration: 5010 }),
+        raw("xx1990-01-02.sbd.roe.60001.flac16", { lineage: "Reel > A" }, { duration: 4000 }),
+        raw("xx1990-01-02.sbd.roe.cx.60002.flac24", { lineage: "Reel > B" }, { duration: 4001 }),
+        raw("xx1990-01-02.aud.flac16", { lineage: "Mics > A" }, { duration: 3000 }),
+        raw("xx1990-01-02.aud.flac24", { lineage: "Mics > B" }, { duration: 2000 }),
+        raw("xx1990-01-02.mtx.zed.70001.flac2496", { lineage: "see text file" }, { duration: 6000 }),
+        raw("xx1990-01-02.mtx.zed.70004.flac1644", { lineage: "see text file" }, { duration: 6001 }),
+        raw("xx1990-01-02.surround.zed.70005.flac16", { lineage: "see text file" }, { duration: 6001 }),
+      ],
+      9,
+    );
+    const copyOf = Object.fromEntries(file.items.map((item) => [item.identifier, item.copyOf]));
+    expect(copyOf["xx1990-01-02.sbd.doe.50002.flac2496"]).toBe("xx1990-01-02.sbd.doe.50001.flac16");
+    expect(copyOf["xx1990-01-02.sbd.roe.cx.60002.flac24"]).toBe("xx1990-01-02.sbd.roe.60001.flac16");
+    expect(copyOf["xx1990-01-02.aud.flac24"]).toBeNull();
+    expect(copyOf["xx1990-01-02.mtx.zed.70001.flac2496"]).toBe("xx1990-01-02.mtx.zed.70004.flac1644");
   });
 
   it("lists 16-bit and 24-bit items it cannot pair, and never pairs across early and late", () => {
