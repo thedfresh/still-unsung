@@ -15,11 +15,8 @@ async function seedBands() {
 }
 
 test.describe("an admin list narrows as you type and remembers its search (HSA-406)", () => {
-  // Each test signs in as its own admin, so "no change saved by this user" is a check that other
-  // tests running at the same time cannot upset.
-  let admin: { id: string; sessionToken: string };
   test.beforeEach(async ({ context, baseURL }) => {
-    admin = await seedSignedInUser("ADMIN");
+    const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });
 
@@ -109,7 +106,7 @@ test.describe("an admin list narrows as you type and remembers its search (HSA-4
     await form.getByRole("option", { name: `+ new place: ${placeName}!` }).click();
     await expect(form.getByText(`${placeName}! (new place)`)).toBeVisible();
   });
-  test("Enter in a record picker with no match chosen does not submit the form around it", async ({ page }) => {
+  test("Enter in a record picker with no match chosen does not submit the form around it", async ({ page, context }) => {
     const seeded = await seedBands();
     await query(`INSERT INTO show_types (name) VALUES ('Public performance') ON CONFLICT (name) DO NOTHING`);
     await page.goto("/admin/shows");
@@ -122,7 +119,10 @@ test.describe("an admin list narrows as you type and remembers its search (HSA-4
     // Nothing is saved: the form and the box are still open, and no show was made.
     await expect(form).toBeVisible();
     await expect(box).toBeVisible();
-    const saved = await query(`SELECT 1 FROM changesets WHERE "userId" = $1`, [admin.id]);
+    // Each test signs in as its own admin: no change saved by this one is a check that other tests
+    // running at the same time cannot upset.
+    const token = (await context.cookies()).find((cookie) => cookie.name === "authjs.session-token")?.value;
+    const saved = await query(`SELECT 1 FROM changesets c JOIN sessions s ON s."userId" = c."userId" WHERE s."sessionToken" = $1`, [token]);
     expect(saved).toHaveLength(0);
   });
 });
