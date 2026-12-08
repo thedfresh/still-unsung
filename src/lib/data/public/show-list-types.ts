@@ -8,7 +8,7 @@ export interface ShowListMatch {
   href: string | null;
 }
 
-/** One band-group chip (P2): one of the six groups. */
+/** One band-group chip: one of the six groups. */
 export interface BandChip {
   /** The value in the address: the group's key, such as `dinosaurs`. */
   value: string;
@@ -18,7 +18,7 @@ export interface BandChip {
   chosen: boolean;
 }
 
-/** The shows index (P2): the years with their counts, and the six group chips. */
+/** The shows index: the years with their counts, and the six group chips. */
 export interface PublicShowIndex {
   years: { year: number; count: number }[];
   /** The counted shows under the chosen groups. */

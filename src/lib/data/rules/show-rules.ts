@@ -2,7 +2,7 @@ import { baseSlug } from "../addresses/slugs.ts";
 import { findOrderTies } from "../shows/show-times.ts";
 import { duplicates, idsIn, listWords, whereIn, type Check, type RuleDb, type Violation } from "./types.ts";
 
-/** The show rules of architecture 3.2: 5, 6, 8 (shows), 10 and 16. */
+/** The save rules on shows (`SAVE_RULES`): 5, 6, 8 (shows), 10 and 16. */
 
 /** Rule 5: shows that tie on date and time have distinct orders. The check is `findOrderTies`. */
 export const orderOnDate: Check = async (db, scope) => {

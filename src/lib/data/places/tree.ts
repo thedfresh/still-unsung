@@ -7,7 +7,7 @@ import { isTownKind } from "@/lib/data/wording";
 import { chainOf, insideOf, rollUp, treeOf, type PlaceCount, type PlaceTree } from "@/lib/places/tree";
 
 /**
- * The place module (architecture 2.7): the one read of the place tree, and the answers built on
+ * The place module: the one read of the place tree, and the answers built on
  * it. The walks are the pure functions of `src/lib/places/tree.ts`. No recursive SQL anywhere.
  */
 

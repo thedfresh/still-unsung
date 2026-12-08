@@ -30,7 +30,7 @@ function blockOf(blocks: Record<string, unknown>[], type: string): Record<string
 test.describe("SEO", () => {
   // With Cache Components the page body streams after the shell, in parts that a script moves into
   // place. With JavaScript off those parts stay in the HTML but hidden, so the check reads the
-  // document's text (architecture: "every fact in the server HTML"), not what is drawn.
+  // document's text, not what is drawn.
   test("with JavaScript off, a show, a song and a year page carry their content, canonical link and JSON-LD in the HTML", async ({ browser }) => {
     const [show, songs, list] = await Promise.all([seedPublicShow(), seedPublicSongs(), seedShowList()]);
     const context = await browser.newContext({ javaScriptEnabled: false });

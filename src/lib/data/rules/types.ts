@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 
 /**
- * The shapes of the save rules (architecture 3.2). This folder runs under plain Node too, for the
+ * The shapes of the save rules. This folder runs under plain Node too, for the
  * legacy import's report: no `@/` import at run time, only relative `.ts` paths.
  */
 

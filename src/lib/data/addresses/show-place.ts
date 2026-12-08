@@ -1,7 +1,7 @@
 import { slugify, type ShowCity } from "./slugs.ts";
 
 /**
- * What a show's place gives its slug on a tie (HSA-299, architecture 2.6): the venue (the show's
+ * What a show's place gives its slug on a tie (HSA-299): the venue (the show's
  * own place) and the city with its region, found in the place chain. Pure: the caller says how to
  * read a place, so the save reads the database and the import reads a map.
  */

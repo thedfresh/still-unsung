@@ -12,8 +12,8 @@ import { seedRealisticArchive, type RealisticArchive } from "../support/realisti
 import { resetDatabase } from "../support/reset-database";
 import { createTimingClient, ENFORCE_SPEED_BUDGETS, measurePage, publishReport, speedReport, type PageResult } from "../support/speed-check";
 
-// The realistic archive, the leak test and the speed check (HSA-289; docs/architecture.md, section
-// 6). One generated archive is seeded once for the file. The leak test searches every public page
+// The realistic archive, the leak test and the speed check (HSA-289).
+// One generated archive is seeded once for the file. The leak test searches every public page
 // data load for a private record or a private field. The speed check times the same loads against
 // the design's budgets, and only reports until `ENFORCE_SPEED_BUDGETS` is set.
 

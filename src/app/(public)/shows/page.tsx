@@ -12,7 +12,7 @@ import { SITE_NAME } from "@/lib/site-config";
 import { parseShowListQuery } from "@/lib/validation/show-list";
 
 /**
- * The shows index (P2, HSA-306, HSA-414): every counted show in one list in date order, with no
+ * The shows index (HSA-306, HSA-414): every counted show in one list in date order, with no
  * paging. The six band-group chips filter the list; each year is a jump link to its place in it.
  * The year pages stay, for links and the sitemap.
  * Only the plain index is indexed; its canonical link is `/shows`. With a text filter (a date range,

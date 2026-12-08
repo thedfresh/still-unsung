@@ -104,7 +104,7 @@ describe("self references", () => {
   });
 });
 
-describe("every show has a type (Q5)", () => {
+describe("every show has a type", () => {
   it("refuses a show with no show type", async () => {
     const id = await entity("SHOW");
     await expectDatabaseRefuses(prisma.$executeRawUnsafe(`INSERT INTO shows (id, "updatedAt") VALUES ($1, now())`, id), "showTypeId");

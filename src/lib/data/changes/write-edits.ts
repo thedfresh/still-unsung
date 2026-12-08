@@ -293,8 +293,8 @@ async function orderDeletes(tx: Tx, deletes: Indexed): Promise<Indexed> {
  * point at an earlier new record. Deletes run last, so a call can move the attachments of a
  * record and then delete it. A delete waits for the deletes of the records that point at it, so
  * the order given does not matter. The caller rolls the transaction back for a preview and
- * commits it for an apply. An undo (`undo`) brings records back exactly as they were (architecture
- * 3.4), so a rule break on a record it brings back is the old state, not a new break.
+ * commits it for an apply. An undo (`undo`) brings records back exactly as they were,
+ * so a rule break on a record it brings back is the old state, not a new break.
  */
 export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false } = {}): Promise<AppliedItem[]> {
   const refIds = new Map<string, number>();
@@ -353,7 +353,7 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false } =
   // text when it is written, and the name it links may change later in the call (an undo puts the
   // texts back before the name). Scan the texts again, once, only for a call that renames or undoes.
   if (undo || changesName(items)) await rescanAfterRename(tx, items);
-  // The rules of architecture 3.2, once, after every edit, on the records the call touched: one
+  // The save rules (`SAVE_RULES`), once, after every edit, on the records the call touched: one
   // call can set the order of each show of a date, or add a place and its first name.
   const restored = new Set(undo ? items.map((item) => `${item.type} ${item.id}`) : []);
   const broken = [...(await checkRules(tx, saveScope(items))), ...(await variantMoves(tx, items))].filter((violation) => !restored.has(violation.record));

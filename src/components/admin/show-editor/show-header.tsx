@@ -5,7 +5,7 @@ import { NeighbourLinks } from "@/components/admin/ui/neighbour-links";
 import { adminHref } from "@/lib/record-links";
 import type { EditChoice, ShowEditData } from "@/lib/shows/edit-types";
 
-/** What a previous or next link says on hover: the draft stays (architecture 3.8). */
+/** What a previous or next link says on hover: the draft stays. */
 const DRAFT_STAYS = "Your unsaved changes stay in this show's draft on the server. It opens again when you come back.";
 
 const linkOf = (show: EditChoice | null) => (show ? { href: adminHref("Show", show.id) ?? `/admin/shows/${show.id}`, label: show.label } : null);

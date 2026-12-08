@@ -1,5 +1,5 @@
 /**
- * The setlist module (architecture 2.10, HSA-294, HSA-295): a show's segments as flat rows, with no
+ * The setlist module (HSA-294, HSA-295): a show's segments as flat rows, with no
  * containers (item 148). `flatRows` reads the rows of one set and `runs` finds the stretches of
  * joined rows. Visibility comes from `visibleWhere` in the queries. The counting mark of each row
  * comes from the counting module's `countedIn`; `numberSongs` numbers the rows from those marks,

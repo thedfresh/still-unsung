@@ -1,5 +1,5 @@
 /**
- * Bill lines (HSA-307, architecture P12 and P14, Q15): how an act on a bill relates to Hunter's own
+ * Bill lines (HSA-307): how an act on a bill relates to Hunter's own
  * act at the same show. Pure: no database, no React. "Shared a bill" means the show has an entry for
  * Hunter's act and one for the act. "Hunter opened for them" means Hunter's entry is an opener and
  * the act's entry is a headliner.

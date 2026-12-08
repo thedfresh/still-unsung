@@ -26,7 +26,7 @@ const dateOf = showDateText;
 
 
 /**
- * The four key facts of the song page (P10), from the counting module: times played, the first and
+ * The four key facts of the song page, from the counting module: times played, the first and
  * the last play, and the longest gap. A song played once has one "only" tile in place of first and
  * last, and no gap. A longest gap of 0 shows has no tile. A song never played has no tiles.
  */
@@ -42,7 +42,7 @@ export function SongTiles({ plays }: { plays: PublicPerformances }) {
   return <FactTiles tiles={tiles} />;
 }
 
-/** The summary lines (P8) that the tiles do not hold: the segments, the heard rows, the first time heard. */
+/** The summary lines that the tiles do not hold: the segments, the heard rows, the first time heard. */
 export function PlaySummary({ plays }: { plays: PublicPerformances }) {
   const lines = playSummaryLines(
     {
@@ -111,7 +111,7 @@ function cellsOf(row: PublicPerformance) {
 }
 
 /**
- * Every time the song was played (P8, P10): every instance in one full-width table, the counted
+ * Every time the song was played: every instance in one full-width table, the counted
  * plays and the rows that do not count (fragments, quotes, teases, soundchecks, aborted starts).
  * A row that does not count is muted, says its kind in Notes and has no gap. Under 640 px each row
  * is a block (`DataTable`) and the headings are hidden, so a line of sort links stands in for them.

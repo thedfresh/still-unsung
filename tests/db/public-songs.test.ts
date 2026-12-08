@@ -59,7 +59,7 @@ describe("every time played (A3.3) and the counting rules (item 80)", () => {
   });
 });
 
-describe("the song page's facts and table (P10)", () => {
+describe("the song page's facts and table", () => {
   it("marks a song played once as Only, never First or Final, and gives it no longest gap", async () => {
     const closer = await db.work.findFirstOrThrow({ where: { title: fixture.titles.closer }, select: { id: true } });
     const plays = await getPublicWorkPerformances(closer.id, {}, db);

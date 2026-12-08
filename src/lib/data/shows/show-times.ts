@@ -3,7 +3,7 @@ import { dateAndTimeKey, type DateAndTime } from "../order/show-order.ts";
 import { isoDateText } from "../wording/dates.ts";
 
 /**
- * The rules of a show's time (data-model item 95 as amended; architecture 3.2, save rule 5). The
+ * The rules of a show's time (data-model item 95 as amended, save rule 5). The
  * save, the agent's changes and the legacy import all use them. No `@/` import at run time,
  * because the import runs under Node.
  *

@@ -239,7 +239,7 @@ export async function importShows(ctx: Ctx): Promise<void> {
 }
 
 /**
- * HSA-297 (Q6, item 119): the names of all contributors from the archived credits, names only,
+ * HSA-297 (item 119): the names of all contributors from the archived credits, names only,
  * unique and sorted, as the one list in the body of the public guide page `credits`. The curator
  * edits the list afterwards. No public page reads `legacyData`.
  */
@@ -258,7 +258,7 @@ async function importCreditsPage(ctx: Ctx): Promise<void> {
   ctx.line("Credits page", `${names.length} contributor name(s) written to the guide page "credits"`);
 }
 
-/** Q5: every show has a type. A show with no old type (the spurious shows) is a public performance. */
+/** Every show has a type. A show with no old type (the spurious shows) is a public performance. */
 function showTypeIdOf(ctx: Ctx, typeName: string | null): number {
   const name = typeName ?? DEFAULT_SHOW_TYPE;
   const id = ctx.list.showType.get(name);

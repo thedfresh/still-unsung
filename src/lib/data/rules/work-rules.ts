@@ -3,7 +3,7 @@
 import { foldName } from "../../fold-name.ts";
 import { duplicates, idsIn, listWords, whereIn, type Check, type Violation } from "./types.ts";
 
-/** The work rules of architecture 3.2: 17 and 18; and rule 27, where a version's words are taken from. */
+/** The save rules on works (`SAVE_RULES`): 17 and 18; and rule 27, where a version's words are taken from. */
 
 /** Rule 17 (item 123): a credit on a passage also names the work, and the passage is that work's. */
 export const creditPassage: Check = async (db, scope) => {

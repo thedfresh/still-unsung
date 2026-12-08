@@ -33,7 +33,7 @@ async function CitationExample() {
 
 /**
  * The fixed text of the credits page: licence, reuse, citing and removal. The guide page with the
- * slug `credits` holds the contributors' names (Q6); its text shows after this as "Contributors".
+ * slug `credits` holds the contributors' names; its text shows after this as "Contributors".
  */
 function CreditsText() {
   return (
@@ -100,7 +100,7 @@ function CreditsText() {
   );
 }
 
-/** Credits and rights (A6.3, D4, architecture P17): the guide page `credits`, or the plain first text. */
+/** Credits and rights: the guide page `credits`, or the plain first text. */
 export default function CreditsPage() {
   return <GuidePage slug="credits" fallback={<CreditsText />} section="Contributors" />;
 }

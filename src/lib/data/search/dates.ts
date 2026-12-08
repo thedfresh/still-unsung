@@ -2,7 +2,7 @@ import { parseBound } from "@/lib/shows/period";
 import type { DateBound } from "@/lib/shows/period";
 
 /**
- * A date typed in a search box (architecture 2.16, `parseDate`): the forms readers type, read one
+ * A date typed in a search box (`parseDate`): the forms readers type, read one
  * way. Pure: no database.
  *
  * - `1980`, `1980-02`, `1980-02-04` (ISO).

@@ -39,7 +39,7 @@ export interface ServerReview {
 }
 
 /**
- * The review step of every editor (architecture 5): the server previews the draft's edits, the
+ * The review step of every editor: the server previews the draft's edits, the
  * editor shows that preview, and Save applies it with its token. So what the admin reads is what
  * the apply writes, including a new address and the old one it forwards from. A preview the
  * editor leaves is dropped, so open previews do not pile up.

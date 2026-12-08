@@ -5,7 +5,7 @@ import { defaultSingersOf } from "./singers";
 import { singersOfCountedSegments } from "./segment-singers";
 
 /**
- * Who sang each work, for the song list's "who sang it" filter (architecture P7). It runs the one
+ * Who sang each work, for the song list's "who sang it" filter. It runs the one
  * singer rule (`singersOf`) over every counted segment of a public work, the same rule and the same
  * whole-archive path as `sangAt`, so the filter and a person's "sang" list give one answer. A
  * person's own harmony or backing entry counts as singing too. Four queries, whatever the number of

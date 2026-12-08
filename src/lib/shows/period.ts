@@ -82,8 +82,8 @@ export function periodText(period: Period): string {
 }
 
 /**
- * The address of a year, month or day page: `/shows/1978`, `/shows/1978-05`, `/shows/1978-05-13`
- * (architecture Q2). A range has no page of its own: the show list's date filter holds it.
+ * The address of a year, month or day page: `/shows/1978`, `/shows/1978-05`, `/shows/1978-05-13`.
+ * A range has no page of its own: the show list's date filter holds it.
  */
 export function periodPath(period: Period): string {
   return `/shows/${periodText(period)}`;

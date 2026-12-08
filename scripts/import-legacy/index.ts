@@ -101,7 +101,7 @@ export async function runImport(options: ImportOptions): Promise<{ unaccounted: 
   await writeFile(path.join(options.outputDir, "place-chains.tsv"), `${stress.placeChains.join("\n")}\n`);
   // HSA-205: every reviewed-list entry the import never used.
   const unmatched = unmatchedFixes(options.settings.nameFixes, ctx.fixUse);
-  // Architecture 3.2: every save rule over the whole database, listed beside the unmapped rows.
+  // Every save rule over the whole database, listed beside the unmapped rows.
   const rules = await ruleReport(options.db);
   const { unaccounted } = await writeReport(ctx, options.outputDir, { startedAt, proposalFiles, stress: stress.results, unmatchedFixes: unmatched, rules });
   return { unaccounted, unmatchedFixes: unmatched.length, reportPath: path.join(options.outputDir, "report.md") };

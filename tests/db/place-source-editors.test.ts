@@ -24,7 +24,7 @@ import { resetDatabase } from "../support/reset-database";
 import { seedAdminSegment } from "../support/seed-basics";
 import { addShow, entity, songWorkKind } from "../support/show-builder";
 
-// The place and source editors (architecture E5, E9): every field saves through the shared save,
+// The place and source editors: every field saves through the shared save,
 // reads back the same, and one undo reverses it. Invented data only.
 
 const db = getPrisma();

@@ -103,7 +103,7 @@ async function addressResponse(request: NextRequest): Promise<NextResponse | nul
 }
 
 /**
- * The old period addresses (D1, architecture Q2). The year, month and day pages live at
+ * The old period addresses. The year, month and day pages live at
  * `/shows/<period>` (see `addressResponse`). The old `/1978`, `/1978-05`, `/1978-05-13` and
  * `/years/1978` answer with one permanent redirect to the new address. A path that starts with
  * four digits but is not a real single period (a range, a bad date) is a 404. A typed date on the

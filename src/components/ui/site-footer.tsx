@@ -7,7 +7,7 @@ const FOOTER_LINK = "inline-flex min-h-6 items-center text-body underline-offset
 /**
  * The footer (round 3): the footer links and the license line on the left, the small newsletter
  * form on the right; one column on a phone. It reads no session, so every reader gets the same
- * HTML (architecture 6.4).
+ * HTML.
  */
 export function SiteFooter() {
   return (

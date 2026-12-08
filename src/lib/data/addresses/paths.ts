@@ -1,5 +1,5 @@
 /**
- * The path of a record (HSA-298, architecture 2.6): the one place that builds it. A record has one
+ * The path of a record (HSA-298): the one place that builds it. A record has one
  * path, built from its stored slug. Pure: no database, so a component may import it.
  */
 
@@ -21,7 +21,7 @@ export function hasFamily(kind: string): kind is AddressKind {
   return Object.hasOwn(FAMILIES, kind);
 }
 
-/** The guide pages that live at a fixed address at the root instead of under `/guides/` (architecture 2.6, P17). */
+/** The guide pages that live at a fixed address at the root instead of under `/guides/`. */
 export const ROOT_GUIDE_SLUGS: ReadonlySet<string> = new Set(["about", "credits"]);
 
 /**

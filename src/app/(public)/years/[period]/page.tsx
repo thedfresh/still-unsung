@@ -21,7 +21,7 @@ import { listHref, type ListAddress } from "@/lib/lists/address";
 import { parseShowListQuery, type ShowListQuery } from "@/lib/validation/show-list";
 
 /**
- * A year, month or day list (P3, HSA-306), at `/shows/1978`, `/shows/1978-07` or `/shows/1978-07-15`.
+ * A year, month or day list (HSA-306), at `/shows/1978`, `/shows/1978-07` or `/shows/1978-07-15`.
  * `src/proxy.ts` rewrites those addresses to this route, after `resolve` finds no show with that
  * slug. It sends the old `/1978` and `/years/1978` to the new address, and gives a path that is
  * not a real period a 404 before the page renders.

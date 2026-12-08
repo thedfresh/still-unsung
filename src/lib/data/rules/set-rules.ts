@@ -3,7 +3,7 @@ import { renditionTimeWords } from "../wording/passages.ts";
 import { setNumberOf } from "./set-numbers.ts";
 import { duplicates, idsIn, listWords, whereIn, type Check, type Violation } from "./types.ts";
 
-/** The set and segment rules of architecture 3.2: 9, 11, 12 and 13. */
+/** The save rules on sets and segments (`SAVE_RULES`): 9, 11, 12 and 13. */
 
 /** Item 97: the type of a show's one main set. */
 const MAIN_SET = "Set";

@@ -39,7 +39,7 @@ function AboutPlaceholder() {
   );
 }
 
-/** About (A6.2, architecture P17): the guide page `about`, or the plain first text. */
+/** About: the guide page `about`, or the plain first text. */
 export default function AboutPage() {
   return <GuidePage slug="about" fallback={<AboutPlaceholder />} />;
 }

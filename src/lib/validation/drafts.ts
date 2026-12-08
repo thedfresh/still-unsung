@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * The editors that keep a draft on the server (architecture 3.8). `lyrics` is a work's lyric page
+ * The editors that keep a draft on the server. `lyrics` is a work's lyric page
  * (HSA-369), keyed by the work's ID: apart from the work editor's own draft.
  */
 export const DRAFT_KINDS = ["show", "work", "person", "band", "place", "source", "lyrics"] as const;

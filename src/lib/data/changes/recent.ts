@@ -6,7 +6,7 @@ import { listPendingPreviews } from "@/lib/data/changes/pending";
 import { countsOfSummary } from "@/lib/data/changes/preview";
 
 /**
- * The short lists of changes that the MCP tool `list_changes` gives (architecture 3.5: the changes
+ * The short lists of changes that the MCP tool `list_changes` gives (the changes
  * module's `recent` and `pending`). One line for each change: no readout, no items. The Changes
  * page keeps the full readout (`listChangesets`).
  */

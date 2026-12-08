@@ -26,7 +26,7 @@ export interface SaveConflict {
 
 export type SaveResult =
   | { status: "saved"; changesetId: number }
-  /** Nothing was written yet: the save changes an address, so the editor shows the review first (architecture 5). */
+  /** Nothing was written yet: the save changes an address, so the editor shows the review first. */
   | { status: "preview"; token: string; changesetId: number; readout: Readout }
   /** Nothing was written because a record changed. `messages` is plain text for the form. */
   | { status: "conflict"; messages: string[]; conflicts: SaveConflict[] }
@@ -38,7 +38,7 @@ export interface SaveInput {
   edits: unknown;
   evidence: unknown;
   isPublic?: boolean;
-  /** The editor's draft that a good save clears (architecture 3.8). */
+  /** The editor's draft that a good save clears. */
   draft?: DraftRef;
   /**
    * The draft body that stays when only some changes were saved. A good save keeps it in place
@@ -153,7 +153,7 @@ async function finishApply(user: CurrentUser, result: ApplyResult, draft: DraftR
 }
 
 /**
- * The review step of an editor (architecture 5): the server's preview of the draft's edits, the
+ * The review step of an editor: the server's preview of the draft's edits, the
  * same preview that the apply then commits. Nothing is written but the stored preview.
  */
 export async function previewAdminChanges(input: SaveInput, getUser: GetUser = requireAdmin): Promise<ReviewResult> {

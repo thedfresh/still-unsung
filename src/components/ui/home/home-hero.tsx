@@ -27,7 +27,7 @@ export function HomeHero({ examples }: { examples: ReactNode }) {
       </div>
       <div className="mx-auto grid w-full max-w-site gap-7 px-4 pb-8 pt-5 sm:px-6 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-14 lg:pb-12 lg:pt-8">
         <div data-hero-text className="flex min-w-0 flex-col justify-center">
-          {/* PLACEHOLDER (F22): this text moves into a guide page (P17) when F22 makes the guide pages. Until then it stays here. */}
+          {/* PLACEHOLDER (F22): this text moves into a guide page when F22 makes the guide pages. Until then it stays here. */}
           <p className="max-w-[36em] font-display text-welcome-phone text-ink md:text-welcome">
             {SITE_NAME} is {SITE_DESCRIPTION.replace(/^The /, "the ")}: a record of the shows Robert Hunter played, the songs he sang and the
             people who played with him.

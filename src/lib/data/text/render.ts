@@ -101,7 +101,7 @@ export async function resolveLinks(markdown: string, db: PrismaClient = getPrism
 }
 
 /**
- * Markdown with each wikilink resolved for a public reader (architecture 2.15). A public record
+ * Markdown with each wikilink resolved for a public reader. A public record
  * becomes a link to its address today. A private, missing or unknown target becomes plain
  * words: never a dead link, never the record's own name. Other Markdown is unchanged.
  */

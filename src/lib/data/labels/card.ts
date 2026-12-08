@@ -7,7 +7,7 @@ export interface RecordCard {
 }
 
 /**
- * The card of any record (architecture 2.5). The path is `pathFor` of the addresses module. A record
+ * The card of any record. The path is `pathFor` of the addresses module. A record
  * with no public name, or no slug, or a type with no page, gets a label and no path (item 47), so the
  * page shows plain text and never a dead link. Pure: the caller has read only public fields.
  */

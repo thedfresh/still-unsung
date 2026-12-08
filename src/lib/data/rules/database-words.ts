@@ -1,5 +1,5 @@
 /**
- * The rules the database holds itself (architecture 3.2, last paragraph), in plain words. When
+ * The rules the database holds itself (check constraints and unique keys), in plain words. When
  * the database refuses a row, the save names the edit and says which rule, never the SQL.
  */
 const DATE_SHAPE = "the date is not a date: a month is 1 to 12, a day 1 to 31, and a day needs its month.";

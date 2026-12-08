@@ -29,7 +29,7 @@ export async function testSetType(tag: string): Promise<number> {
   return listValue("set_types", "name", `Set t${tag}`, { displayName: "First set" });
 }
 
-/** Every show has a type (Q5). The fixtures give a show "Public performance": take it, or make it. */
+/** Every show has a type. The fixtures give a show "Public performance": take it, or make it. */
 export async function showTypeId(): Promise<number> {
   return listValue("show_types", "name", "Public performance");
 }

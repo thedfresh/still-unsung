@@ -1,5 +1,5 @@
 /**
- * Paging of a long list (architecture 4.0, "Pager"; CONVENTIONS section 8). Pure: no database,
+ * Paging of a long list (CONVENTIONS section 8). Pure: no database,
  * no React.
  */
 

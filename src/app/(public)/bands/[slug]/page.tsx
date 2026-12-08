@@ -37,7 +37,7 @@ export async function generateMetadata(props: Props) {
 /**
  * The band page (A5.2, HSA-254). `src/proxy.ts` gives an unknown or private slug a real 404 before
  * the page renders. The page sits on the band's theme. The page text (item 144) shows at the top.
- * Round 3 (P13): the band's colour as the header rule, the stat tiles, and the shows by year as cards.
+ * Round 3: the band's colour as the header rule, the stat tiles, and the shows by year as cards.
  */
 async function BandPage(props: Props) {
   const band = await readBand(props);

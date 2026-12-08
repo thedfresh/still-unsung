@@ -105,7 +105,7 @@ export function PlaceChildren({ name, kind, places }: { name: string; kind: stri
 }
 
 /**
- * The place's stat tiles (P13): the counted shows at the place and inside it (counting module), the
+ * The place's stat tiles: the counted shows at the place and inside it (counting module), the
  * years of the first and last show, and for a town the number of its venues.
  */
 export function PlaceTiles({ place }: { place: PublicPlacePage }) {
@@ -127,7 +127,7 @@ function cellsOf(card: PublicShowCard, slug: string) {
 }
 
 /**
- * Every counted show at the place and inside it, in date order, in a full-width table (P13). The
+ * Every counted show at the place and inside it, in date order, in a full-width table. The
  * venue column shows only on a page above a venue (a town, a region), where the shows differ in it.
  */
 export function PlaceShows({ place }: { place: PublicPlacePage }) {

@@ -27,9 +27,9 @@ export interface FramedRecord {
 }
 
 /**
- * The record-page frame (architecture 4.0; round 3, P10): the JSON-LD, the breadcrumb, the header
+ * The record-page frame: the JSON-LD, the breadcrumb, the header
  * (the kind's label, the name in the heading serif, the page's own lines) over a neutral rule (a
- * band page: the band's colour, P13), the
+ * band page: the band's colour), the
  * facts row, then the body: page text, summary and the page's own sections in `children`. Then the
  * foot (written about, elsewhere) and the cite line. The band theme colours only the label and the
  * section headings. The page gives only what is its own.

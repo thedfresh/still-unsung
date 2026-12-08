@@ -31,7 +31,7 @@ async function GuideText({ slug, fallback, section }: { slug: string | Promise<s
 }
 
 /**
- * A guide page (architecture P17): the public guide page record with this slug, its title and its
+ * A guide page: the public guide page record with this slug, its title and its
  * text through the text module. With no public record, `fallback` shows instead (the plain first
  * text of the about and credits pages). With `section`, the fixed `fallback` always shows and the
  * record's text follows it under that heading (the contributors on the credits page).

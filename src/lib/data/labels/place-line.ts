@@ -1,5 +1,5 @@
 /**
- * The place line of a show (architecture 2.5, items 81 and 136): the name the show used, then the
+ * The place line of a show (items 81 and 136): the name the show used, then the
  * places above it, nearest first. Pure: no database.
  */
 

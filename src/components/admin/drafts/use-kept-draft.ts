@@ -26,7 +26,7 @@ export interface KeptDraft {
 }
 
 /**
- * The one hook that keeps an editor's draft on the server (architecture 3.8). Every editor calls
+ * The one hook that keeps an editor's draft on the server. Every editor calls
  * it with its state: the hook keeps the state a moment after each edit, and clears the kept
  * draft when the state holds no change. The page reads the kept draft (`loadDraft`) and hands it
  * to the editor, so a draft started on one device opens on another. A good save clears it on

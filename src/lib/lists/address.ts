@@ -1,5 +1,5 @@
 /**
- * The addresses of a list's views (architecture 4.0, "Page state in the address"). The search,
+ * The addresses of a list's views. The search,
  * the filters, the sort and the page live in the address, so every view is a plain link and
  * works with no JavaScript. Pure: no database, no React.
  */

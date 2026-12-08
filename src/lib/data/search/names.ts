@@ -6,7 +6,7 @@ import { foldName } from "@/lib/fold-name";
 import { foldSql } from "./fold";
 
 /**
- * The one name-matching rule (architecture 2.16). A name matches when the folded text (no case,
+ * The one name-matching rule. A name matches when the folded text (no case,
  * accents, "&" or punctuation) is inside the folded name. Readers and editors use this function;
  * only what each may see and which names count differ:
  *

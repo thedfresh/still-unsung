@@ -1,5 +1,5 @@
 /**
- * Wording (architecture 2.4): a stored value has one way to read, wherever it shows. Every
+ * Wording: a stored value has one way to read, wherever it shows. Every
  * function here is pure: no database, no React. Each phrasing is written once.
  */
 export * from "./dates";

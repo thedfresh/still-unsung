@@ -103,7 +103,7 @@ beforeEach(async () => {
   places = await seedPublicPlaces();
 });
 
-describe("bill lines (P12, P14, Q15)", () => {
+describe("bill lines", () => {
   it("counts the shows that shared a bill with Hunter's act, and those where he opened for the act", async () => {
     // Three counted shows share a bill; the spurious one does not count. Hunter opened at one.
     const page = await getPublicBandPage(fixture.slugs.actA, 1, db);
@@ -124,7 +124,7 @@ describe("bill lines (P12, P14, Q15)", () => {
   });
 });
 
-describe("lists show only records with shows or credits (P9, P11, P13)", () => {
+describe("lists show only records with shows or credits", () => {
   it("leaves a band with no show out of the band list, and puts an act on a bill in its own group", async () => {
     const list = await listPublicBands(db);
     const names = (rows: { slug: string | null }[]) => rows.map((row) => row.slug);

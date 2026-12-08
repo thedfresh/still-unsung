@@ -1,5 +1,5 @@
 /**
- * The song list's rules (P7): sort and page, and the address of the list. Pure: no
+ * The song list's rules: sort and page, and the address of the list. Pure: no
  * database, no React. Paging and the addresses of the views come from the list kit (`src/lib/lists/`).
  */
 import type { PublicSongList, PublicSongRow } from "@/lib/data/public/work-types";

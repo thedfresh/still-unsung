@@ -26,7 +26,7 @@ const drop = defineAction({
   },
 });
 
-/** Keep the editor's draft on the server (architecture 3.8). */
+/** Keep the editor's draft on the server. */
 export async function saveDraftAction(input: { ref: DraftRef; body: unknown }): Promise<ActionResult<void>> {
   return keep(input);
 }

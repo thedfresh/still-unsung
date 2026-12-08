@@ -1,5 +1,5 @@
 /**
- * The pure half of the text module (architecture 2.15): find each wikilink in a text and
+ * The pure half of the text module: find each wikilink in a text and
  * replace it with a Markdown link or with plain words. No database: `render.ts` supplies the
  * answers.
  */

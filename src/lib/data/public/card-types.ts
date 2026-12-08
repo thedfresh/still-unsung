@@ -6,7 +6,7 @@ import type { PublicCertainty, PublicDateParts, PublicShow } from "./show-types"
 
 /**
  * One show in a list: the show card (A2.1, A2.7), with its compact setlist. The year list, the
- * homepage, the shows that weren't, and the place and band pages (P13) all read it (`getShowCards`).
+ * homepage, the shows that weren't, and the place and band pages all read it (`getShowCards`).
  */
 export interface PublicShowCard {
   id: number;

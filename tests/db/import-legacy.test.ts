@@ -346,7 +346,7 @@ describe("legacy import: shows", () => {
     expect(after.deliveredBy).not.toBeNull();
   });
 
-  it("gives a spurious show with no old type the type Public Performance (Q5)", async () => {
+  it("gives a spurious show with no old type the type Public Performance", async () => {
     const show = await prisma.show.findFirstOrThrow({ where: { legacyId: "events:4" }, include: { showType: true } });
     expect(show.status).toBe("SPURIOUS");
     expect(show.showType.name).toBe("Public Performance");

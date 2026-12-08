@@ -1,5 +1,5 @@
 /**
- * Who sang a segment (architecture 2.8, data-model items 33, 83 and 121). First found wins:
+ * Who sang a segment (data-model items 33, 83 and 121). First found wins:
  * 1. the segment's own lead vocal entries of the whole row (a harmony or backing entry alone
  *    settles nothing, and nor does a lead of one part: a passage, or a description such as
  *    "last chorus"; user, 2026-12-05);

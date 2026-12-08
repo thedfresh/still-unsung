@@ -16,8 +16,8 @@ export interface DeleteRoot {
 const deleteOf = (part: Part): RawEdit => ({ op: "delete", type: part.type, id: part.id, ...(part.rev === undefined ? {} : { rev: part.rev }) });
 
 /**
- * The edits that delete records with everything that hangs from them (architecture 3.1,
- * `deleteWithParts`): the parts first, each record once, and the roots last. The save puts the
+ * The edits that delete records with everything that hangs from them (a delete
+ * with parts): the parts first, each record once, and the roots last. The save puts the
  * deletes in an order the database allows. One call is one changeset, so one undo brings all of it
  * back. A record that only points at a root (a segment that performs a work) is not a part: the
  * save refuses the delete and names it. `keep` names records to leave out of the delete, with

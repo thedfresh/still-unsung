@@ -2,7 +2,7 @@ import { isHunterKey } from "@/lib/people/hunter";
 import { differInVisibility } from "@/lib/visibility/same-visibility";
 
 /**
- * The record types that two records of can be merged into one (architecture 3.1, `merge`): the
+ * The record types that two records of can be merged into one (`merge`): the
  * catalogue records that other records point at. A part of a show or a work has no merge: it is
  * moved or deleted. Pure, so the edit check and the builder read one list.
  */

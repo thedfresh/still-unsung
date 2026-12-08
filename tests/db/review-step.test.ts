@@ -9,7 +9,7 @@ import { seedActors } from "../support/actors";
 import { resetDatabase } from "../support/reset-database";
 import { addShow } from "../support/show-builder";
 
-// HSA-310, architecture 3.8 and section 5: an editor's review step shows the server's preview,
+// HSA-310: an editor's review step shows the server's preview,
 // and Save applies exactly that preview. Invented data only.
 
 const db = getPrisma();

@@ -7,7 +7,7 @@ import { find } from "@/lib/data/search";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
 
-/** The results page (P18, HSA-303). It is never indexed: every address is a query. */
+/** The results page (HSA-303). It is never indexed: every address is a query. */
 export async function generateMetadata(): Promise<Metadata> {
   return pageMetadata({ title: `Search – ${SITE_NAME}`, description: "Search the archive's songs, people, bands, places, events and dates.", path: "/search", index: false });
 }

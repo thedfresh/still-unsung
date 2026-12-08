@@ -4,7 +4,7 @@ import { allOf, visibleWhere } from "@/lib/data/visibility/where";
 import { isSingle, parsePeriod, periodText, type Period } from "@/lib/shows/period";
 import { FAMILIES, addressOf, type AddressKind } from "./paths";
 
-/** What a public path answers (architecture 2.6, P23). */
+/** What a public path answers. */
 export type Resolved =
   | { type: "record"; kind: AddressKind; id: number; path: string }
   | { type: "redirect"; status: 301 | 302; to: string }
@@ -15,17 +15,17 @@ export type Resolved =
 const NOT_FOUND: Resolved = { type: "not-found" };
 
 /**
- * Empty placeholders: each answers 302 to home, so the path stays free for a page later (Q13).
+ * Empty placeholders: each answers 302 to home, so the path stays free for a page later.
  */
 const PLACEHOLDERS = new Set(["/hunter", "/blog", "/published-works", "/guides/deep-dives", "/guides/researchers"]);
 
-/** The old site's other pages (P23): `/beta` moved home for good; `/design` is gone (it is an admin page now). */
+/** The old site's other pages: `/beta` moved home for good; `/design` is gone (it is an admin page now). */
 const OLD_PAGES: ReadonlyMap<string, Resolved> = new Map<string, Resolved>([
   ["/beta", { type: "redirect", status: 301, to: "/" }],
   ["/design", { type: "gone" }],
 ]);
 
-/** The old site's bare indexes: each answers one 301 to the list that replaces it (P23). */
+/** The old site's bare indexes: each answers one 301 to the list that replaces it. */
 const OLD_INDEXES: ReadonlyMap<string, string> = new Map([
   ["/event", "/shows"],
   ["/song", "/songs"],
@@ -110,7 +110,7 @@ async function resolveOldId(db: PrismaClient, oldId: string): Promise<Resolved> 
 }
 
 /**
- * Resolve a public path (architecture 2.6): the record, a 301 to its address today, a 410 for a
+ * Resolve a public path: the record, a 301 to its address today, a 410 for a
  * deleted record, a date range (`/shows/1978-07`) or not found. The proxy calls it before any
  * HTML is sent.
  */

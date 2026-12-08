@@ -1,5 +1,5 @@
 /**
- * The compact setlist (architecture 2.10 `compact`; wireframe "LevelCompact"; HSA-251, HSA-295):
+ * The compact setlist (HSA-251, HSA-295):
  * the shape of a show in lists and search results. Songs only, as people cite a setlist. Pure
  * functions: no database, no React.
  *

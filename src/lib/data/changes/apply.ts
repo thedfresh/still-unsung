@@ -50,8 +50,7 @@ async function findOpen(by: { token: string } | { changesetId: number }): Promis
 /**
  * Claim an open preview. The claim is committed on its own, so a preview applies once even when
  * the apply then fails: a stale preview is dead and its maker makes a new one. A token works only
- * for its own user; the admin may also claim any open preview by its number (an agent's proposal,
- * architecture 3.8).
+ * for its own user; the admin may also claim any open preview by its number (an agent's proposal).
  */
 async function claim(actor: Actor, by: { token: string } | { changesetId: number }, isPublic: boolean | undefined): Promise<Claimed> {
   const changeset = await findOpen(by);

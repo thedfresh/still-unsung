@@ -1,5 +1,5 @@
 /**
- * The membership module (architecture 2.8, HSA-301): who is in a lineup and who sang. The rules
+ * The membership module (HSA-301): who is in a lineup and who sang. The rules
  * are pure and live in `src/lib/membership/` (`lineupState`, `memberCovers`, `singersOf`); the
  * lineup of a person across shows is `appearancesOf` in `src/lib/people/appearances.ts`, which
  * calls the same `memberCovers`. This folder reads what the rules need, gives a show page its

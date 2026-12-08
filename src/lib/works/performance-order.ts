@@ -1,7 +1,7 @@
 import { compareNames } from "@/lib/order/names";
 
 /**
- * The order of the rows on a song page (P8): by date (the order the counting module gives), by
+ * The order of the rows on a song page: by date (the order the counting module gives), by
  * band name or by gap, each way. A row with no value for the column (no band, no gap) comes last
  * in both ways, in date order. Pure: no database, no React. It sorts a list; it never decides which
  * plays count, and it never works out a gap.

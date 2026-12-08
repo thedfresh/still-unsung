@@ -9,7 +9,7 @@ import type { RawEdit } from "@/lib/data/compound/delete";
 import { droppedRows, lineupJoin, twinOf } from "@/lib/data/compound/merge-twins";
 
 /**
- * The edits that merge a record into another of its kind (architecture 3.1, `merge`): every record
+ * The edits that merge a record into another of its kind (`merge`): every record
  * that points at the loser points at the survivor instead, and the last edit deletes the loser. The
  * delete carries `mergeInto`, so the save also points the loser's old addresses and its own address
  * at the survivor, in one hop. The survivor keeps its key and its slug, and takes the loser's

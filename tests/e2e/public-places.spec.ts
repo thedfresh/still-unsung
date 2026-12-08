@@ -14,7 +14,7 @@ test.describe("public place pages", () => {
     }
   });
 
-  test("a town page lists its venues, and its shows in a table with the venue of each (P13)", async ({ page }) => {
+  test("a town page lists its venues, and its shows in a table with the venue of each", async ({ page }) => {
     const fixture = await seedPublicPlaces();
     await page.goto(`/places/${fixture.slugs.city}`);
     const venues = page.getByRole("region", { name: `Venues in ${fixture.names.city}` });

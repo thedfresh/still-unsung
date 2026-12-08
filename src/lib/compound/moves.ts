@@ -1,7 +1,7 @@
 import { keyBetween } from "@/lib/sort-key";
 
 /**
- * The pure part of the segment moves (architecture 3.1: `moveSegments`, `splitSet`, `joinSets`):
+ * The pure part of the segment moves (`moveSegments`, `splitSet`, `joinSets`):
  * the new order of the sets, the sort keys of the moved segments. A move never changes a segue (`joinsNext`). No
  * database. The server builders read the rows and call these.
  */

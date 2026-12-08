@@ -6,7 +6,7 @@ import { TimelineCard } from "./timeline-card";
 
 /**
  * Shows as a timeline (HSA-385): a heading for each month (a period's list) or each year (a band
- * page, P13), then its cards in show order. On wide screens the heading sits in a left column and
+ * page), then its cards in show order. On wide screens the heading sits in a left column and
  * stays in view while its cards scroll. By month, the year-only shows come first, under "Month not
  * known"; a month-only show comes first in its month (the show order). A heading links to the
  * list of that month or year.
