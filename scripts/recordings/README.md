@@ -31,7 +31,8 @@ reads that file and creates the recordings (HSA-465). Run the script by hand, ne
   (`rh1978-09-29.98438.sbd.flac24` gives 98438), without leading zeros. Neither the archive's
   metadata nor Relisten has a field for it. The number names an etree source record, not a show
   (checked by hand on db.etree.org, 2026-12-08); the 16-bit and 24-bit copies of one source carry
-  their own, often consecutive, numbers.
+  their own, often consecutive, numbers. A few names give a wrong number: `SHN_ID_FIXES` in
+  `archive-items.ts` holds the corrections the user checked on db.etree.org.
 - **Date:** the archive's date. Where the name has 00 or xx for a month or day, the archive's
   "01" there is filler and is dropped. A full name date that differs is kept as `nameDate`.
 - **16-bit or 24-bit:** Relisten's FLAC type, then the item's name, then its file formats.

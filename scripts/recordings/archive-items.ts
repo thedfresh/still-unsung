@@ -96,8 +96,19 @@ const clean = (text: string | undefined): string | null => {
   return value && !/^(unknown|n\/?a|none|\?)$/i.test(value) ? value : null;
 };
 
+/**
+ * shn IDs that an item's name gives wrong, checked by the user on db.etree.org. The item's name
+ * stays as the archive has it; only the number used for the etree link changes.
+ */
+export const SHN_ID_FIXES: ReadonlyMap<string, string> = new Map([
+  // Its 24-bit copy is 161595; the name drops the leading 1 (checked 2026-12-08).
+  ["rh1984-10-28.61596.mtx.tobin.flac16", "161596"],
+]);
+
 /** The etree source number in an item's name: a part of only digits, 4 to 7 long ("rh1978-09-29.98438.sbd"). */
-export function shnIdOf(identifier: string): string | null {
+export function shnIdOf(identifier: string, fixes: ReadonlyMap<string, string> = SHN_ID_FIXES): string | null {
+  const fixed = fixes.get(identifier);
+  if (fixed !== undefined) return fixed;
   const parts = identifier.split(".").slice(1);
   // A sample-rate part ("2496", "1644") is not a number of a source.
   const found = parts.filter((part) => /^\d{4,7}$/.test(part) && !/^(16|24)(44|48|88|96)$/.test(part));

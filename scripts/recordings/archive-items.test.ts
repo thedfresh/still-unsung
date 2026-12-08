@@ -16,6 +16,7 @@ describe("one item's values", () => {
     expect(shnIdOf("XX1990-01-02")).toBeNull();
     expect(shnIdOf("xx1990-01-02.12345.sbd.flac.2496")).toBe("12345");
     expect(shnIdOf("xx1990-01-02.fm.012345")).toBe("12345");
+    expect(shnIdOf("xx1990-01-02.2345.mtx", new Map([["xx1990-01-02.2345.mtx", "12345"]]))).toBe("12345");
   });
 
   it("drops a filler 01 where the name has 00, and keeps a name date that differs", () => {
