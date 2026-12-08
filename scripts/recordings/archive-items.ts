@@ -12,22 +12,34 @@ import { sourceTypeOf, tidyName, type ArchiveFields, type SourceType } from "./p
 export interface ArchiveItemEntry {
   /** The archive.org identifier: the item's address is https://archive.org/details/<identifier>. */
   identifier: string;
-  /** The item's date as the archive gives it: YYYY-MM-DD, or shorter when partial. */
+  /**
+   * The item's date: the archive's, YYYY-MM-DD, or shorter when partial. Where the name has 00 or
+   * xx for the month or day, the archive's "01" there is filler and is dropped ("1977-01-01" from
+   * "rh1977-00-00" becomes "1977").
+   */
   date: string;
+  /** The full date in the item's name, when it differs from `date`: one of the two is wrong. */
+  nameDate: string | null;
   /** "early" or "late" when the item's name or title says which show of the night it is. */
   timeOfDay: "early" | "late" | null;
   /** True when the name says it covers more than one show of the night ("pre-early-late"). */
   coversSeveralShows: boolean;
   title: string | null;
   type: SourceType | null;
+  /** The taper as the archive gives it (tidied): may name several people or none. */
   taper: string | null;
+  /** The people in `taper`, one name each; empty for "Unknown …", "Various" or a text with roles. */
+  tapers: string[];
   transferrer: string | null;
   /** The source and lineage, as the archive's uploader wrote them. */
   source: string | null;
   lineage: string | null;
   /** The text for the recording's source description: source and lineage, one per line. */
   sourceDescription: string | null;
-  /** The etree source number (db.etree.org/shn/<shnId>), from the item's name. */
+  /**
+   * The etree source number (db.etree.org/shn/<shnId>), from the item's name, without leading
+   * zeros. Where `sharedShnIds` lists it, more than one item gives it, so at least one is wrong.
+   */
   shnId: string | null;
   /** 16 or 24, from Relisten's FLAC type, the item's name or its file formats. */
   bitDepth: 16 | 24 | null;
@@ -55,7 +67,7 @@ export interface RecordingsFile {
   collectionCount: number;
   items: ArchiveItemEntry[];
   undecidedPairs: UndecidedPair[];
-  /** shn IDs that more than one item's name gives. */
+  /** shn IDs that more than one item's name gives: make no etree link for these; list them. */
   sharedShnIds: Array<{ shnId: string; identifiers: string[] }>;
 }
 
@@ -87,8 +99,32 @@ const clean = (text: string | undefined): string | null => {
 /** The etree source number in an item's name: a part of only digits, 4 to 7 long ("rh1978-09-29.98438.sbd"). */
 export function shnIdOf(identifier: string): string | null {
   const parts = identifier.split(".").slice(1);
-  const found = parts.filter((part) => /^\d{4,7}$/.test(part));
-  return found.length === 1 ? found[0] : null;
+  // A sample-rate part ("2496", "1644") is not a number of a source.
+  const found = parts.filter((part) => /^\d{4,7}$/.test(part) && !/^(16|24)(44|48|88|96)$/.test(part));
+  return found.length === 1 ? String(Number(found[0])) : null;
+}
+
+/** The item's date and, when they differ, the full date its name gives. */
+export function datesOf(identifier: string, archiveDate: string | undefined): { date: string; nameDate: string | null } {
+  const meta = (archiveDate ?? "").slice(0, 10);
+  const parts = meta.split("-");
+  const zero = parts.findIndex((part, i) => i > 0 && part === "00");
+  let date = zero > 0 ? parts.slice(0, zero).join("-") : meta;
+  const named = /(\d{4})-(\d{2}|xx)-(\d{2}|xx)/i.exec(identifier);
+  if (!named) return { date, nameDate: null };
+  const [, , month, day] = named;
+  const unknown = (part: string) => /^(00|xx)$/i.test(part);
+  const p = date.split("-");
+  if (unknown(month) && p[1] === "01") date = p[0];
+  else if (unknown(day) && p[2] === "01") date = p.slice(0, 2).join("-");
+  const full = unknown(month) || unknown(day) ? null : named[0];
+  return { date, nameDate: full !== null && full !== date ? full : null };
+}
+
+/** The people a taper text names; none for a placeholder or a text with roles. */
+export function tapersOf(taper: string | null): string[] {
+  if (!taper || /^(unknown|various)\b/i.test(taper) || /[;()]|\bsbd\b|\baud\b/i.test(taper)) return [];
+  return taper.split(/\s+(?:and|&)\s+/i).map((name) => name.trim()).filter(Boolean);
 }
 
 /** 16 or 24 bits: Relisten's FLAC type first, then the name, then the file formats. */
@@ -128,15 +164,17 @@ export function entryOf(raw: RawItem): ArchiveItemEntry {
   const lineage = clean(r?.lineage) ?? clean(a.lineage);
   const { timeOfDay, coversSeveralShows } = timeOfDayFrom(raw.identifier, a.title);
   const type = sourceTypeOf({ identifier: raw.identifier, source: source ?? undefined, lineage: lineage ?? undefined }) ?? (r?.is_soundboard ? "SBD" : null);
+  const taper = tidyName(r?.taper ?? undefined) ?? tidyName(a.taper);
   const seconds = r?.duration && r.duration > 0 ? Math.round(r.duration) : (raw.filesLengthSeconds ?? null);
   return {
     identifier: raw.identifier,
-    date: (a.date ?? "").slice(0, 10),
+    ...datesOf(raw.identifier, a.date),
     timeOfDay,
     coversSeveralShows,
     title: clean(a.title),
     type,
-    taper: tidyName(r?.taper ?? undefined) ?? tidyName(a.taper),
+    taper,
+    tapers: tapersOf(taper),
     transferrer: tidyName(r?.transferrer ?? undefined) ?? tidyName(a.transferer),
     source,
     lineage,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bitDepthOf, buildFile, shnIdOf, timeOfDayFrom, type RawItem } from "./archive-items.ts";
+import { bitDepthOf, buildFile, datesOf, shnIdOf, tapersOf, timeOfDayFrom, type RawItem } from "./archive-items.ts";
 
 // Invented items: the names follow the archive's patterns, the values are made up.
 const raw = (identifier: string, over: Partial<RawItem["archive"]> = {}, relisten?: RawItem["relisten"]): RawItem => ({
@@ -14,6 +14,24 @@ describe("one item's values", () => {
     expect(shnIdOf("xx1990-01-02.aud.mic300.54321")).toBe("54321");
     expect(shnIdOf("xx1990-01-02.sbd.flac1644")).toBeNull();
     expect(shnIdOf("XX1990-01-02")).toBeNull();
+    expect(shnIdOf("xx1990-01-02.12345.sbd.flac.2496")).toBe("12345");
+    expect(shnIdOf("xx1990-01-02.fm.012345")).toBe("12345");
+  });
+
+  it("drops a filler 01 where the name has 00, and keeps a name date that differs", () => {
+    expect(datesOf("xx1990-00-00.studio", "1990-01-01")).toEqual({ date: "1990", nameDate: null });
+    expect(datesOf("xx1990-03-00.talk", "1990-03-01")).toEqual({ date: "1990-03", nameDate: null });
+    expect(datesOf("xx1990-00-00.aud", "1990-10-00")).toEqual({ date: "1990-10", nameDate: null });
+    expect(datesOf("xx1990-11-24.sbd", "1990-10-24")).toEqual({ date: "1990-10-24", nameDate: "1990-11-24" });
+    expect(datesOf("xx1990-08-xx.sbd", "1990-08-19")).toEqual({ date: "1990-08-19", nameDate: null });
+  });
+
+  it("names the people in a taper text, and none for a placeholder", () => {
+    expect(tapersOf("Pat Doe and Sam Roe")).toEqual(["Pat Doe", "Sam Roe"]);
+    expect(tapersOf("Pat Doe & Sam Roe")).toEqual(["Pat Doe", "Sam Roe"]);
+    expect(tapersOf("Unknown (copy via Pat Doe)")).toEqual([]);
+    expect(tapersOf("Various")).toEqual([]);
+    expect(tapersOf("Pat Doe (SBD); Sam Roe (AUD)")).toEqual([]);
   });
 
   it("reads 16 or 24 bits from Relisten, then the name, then the formats", () => {

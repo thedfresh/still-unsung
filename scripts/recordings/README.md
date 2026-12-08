@@ -16,8 +16,9 @@ reads that file and creates the recordings (HSA-465). Run the script by hand, ne
 
 - It lists every item in the Live Music Archive's `RobertHunter` collection (one search).
 - It reads each item's archive metadata, and Relisten's view of each source.
-- It caches every response and makes at most one request a second. A rerun makes no request it
-  has made before. Delete the cache folder to fetch everything again.
+- It caches every response and makes at most one request a second. A rerun fetches only the
+  collection's list again (it still grows) and the items it has not seen. Delete the cache folder
+  to fetch everything again.
 - It writes one entry per item, sorted by date and identifier. The shape is `ArchiveItemEntry` in
   `archive-items.ts`.
 
@@ -26,12 +27,18 @@ reads that file and creates the recordings (HSA-465). Run the script by hand, ne
 - **Source, lineage, taper, transferrer:** Relisten first, then the archive's metadata. Relisten's
   only upstream is the archive, so the two agree except for tidying.
 - **Type:** the item's name, then its source and lineage text, then Relisten's soundboard flag.
-- **shn ID:** the part of the item's name that is only digits (`rh1978-09-29.98438.sbd.flac24`
-  gives 98438). Neither the archive's metadata nor Relisten has a field for it. The 16-bit and
-  24-bit copies of one source carry different numbers, so the number names an etree source
-  record, not a show.
+- **shn ID:** the part of the item's name that is only digits, not a sample rate such as 2496
+  (`rh1978-09-29.98438.sbd.flac24` gives 98438), without leading zeros. Neither the archive's
+  metadata nor Relisten has a field for it. The 16-bit and 24-bit copies of one source carry
+  consecutive numbers, which suggests the number names an etree source record, not a show.
+  db.etree.org could not be checked from the script.
+- **Date:** the archive's date. Where the name has 00 or xx for a month or day, the archive's
+  "01" there is filler and is dropped. A full name date that differs is kept as `nameDate`.
 - **16-bit or 24-bit:** Relisten's FLAC type, then the item's name, then its file formats.
 - **Pairs:** a 24-bit item is a copy of the 16-bit item on the same date and show of the night
-  with the same lineage, or the same taper and running time. Other cases are listed for the user.
+  when exactly one 16-bit item matches it. A strong match is the same full lineage, or the same
+  name stem (the name without its shn ID and FLAC tag) or consecutive shn IDs with running times
+  within 2%. The same taper and running time counts only when no strong match exists. Other cases
+  are listed for the user (`undecidedPairs`).
 
 Credit Relisten and the Live Music Archive wherever this data shows.

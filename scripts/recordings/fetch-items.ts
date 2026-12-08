@@ -19,9 +19,10 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 let requests = 0;
 
 /** A JSON response, from the cache or the network (one request a second at most). */
-async function cachedJson<T>(name: string, url: string): Promise<T> {
+async function cachedJson<T>(name: string, url: string, fresh = false): Promise<T> {
   const file = path.join(cacheDir as string, `${name.replace(/[^\w.-]/g, "_")}.json`);
   try {
+    if (fresh) throw new Error("fetch again");
     return JSON.parse(await readFile(file, "utf8")) as T;
   } catch {
     await pause(1000);
@@ -34,13 +35,13 @@ async function cachedJson<T>(name: string, url: string): Promise<T> {
   }
 }
 
-// 1. Every item in the collection (one search).
+// 1. Every item in the collection (one search, always fresh: the collection still grows).
 const search = new URL("https://archive.org/advancedsearch.php");
 search.searchParams.set("q", "collection:RobertHunter");
 search.searchParams.append("fl[]", "identifier");
 search.searchParams.set("rows", "5000");
 search.searchParams.set("output", "json");
-const found = await cachedJson<{ response: { numFound: number; docs: Array<{ identifier: string }> } }>("archive-search-RobertHunter", search.toString());
+const found = await cachedJson<{ response: { numFound: number; docs: Array<{ identifier: string }> } }>("archive-search-RobertHunter", search.toString(), true);
 const identifiers = found.response.docs.map((doc) => doc.identifier).sort();
 
 // 2. Relisten's sources, by archive identifier.
@@ -88,6 +89,6 @@ console.log(
     `in Relisten: ${count((i) => i.inRelisten)}; with a shn ID: ${count((i) => i.shnId !== null)}; 24-bit copies paired: ${count((i) => i.copyOf !== null)}`,
     `recordings (items less paired copies): ${count((i) => i.copyOf === null)}; marked early or late: ${count((i) => i.timeOfDay !== null)}`,
     `no type: ${count((i) => i.type === null)}; no source description: ${count((i) => i.sourceDescription === null)}`,
-    `undecided pairs: ${file.undecidedPairs.length}; shn IDs on more than one item: ${file.sharedShnIds.length}`,
+    `undecided pairs: ${file.undecidedPairs.length}; shn IDs on more than one item: ${file.sharedShnIds.length}; name date differs: ${count((i) => i.nameDate !== null)}`,
   ].join("\n"),
 );
