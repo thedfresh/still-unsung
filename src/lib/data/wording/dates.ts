@@ -1,4 +1,4 @@
-/** Dates and certainty in words (architecture 2.4). Pure functions: no database, no React. */
+/** Dates and certainty in words. Pure functions: no database, no React. */
 import type { DateRangeParts } from "@/lib/people/appearances";
 
 /** The words for a certainty with every value kept, or null when the value is CONFIRMED. Admin callers use this. */

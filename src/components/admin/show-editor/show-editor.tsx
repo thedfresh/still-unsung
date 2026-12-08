@@ -87,8 +87,8 @@ function useProposal(showId: number, proposals: ShowProposal[], draft: ReturnTyp
 }
 
 /**
- * The show editor. Every part writes into one draft that the page holds, and the server keeps it
- * (architecture 3.8), so a draft started on one device opens on another. Nothing saves on each
+ * The show editor. Every part writes into one draft that the page holds, and the server keeps it,
+ * so a draft started on one device opens on another. Nothing saves on each
  * action. The top bar saves a draft of one change; "Review and save" lists every change with a
  * tick and shows the server's preview of the ticked ones, which Save applies as one changeset.
  *

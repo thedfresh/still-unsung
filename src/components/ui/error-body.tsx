@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { LINK } from "@/components/ui/styles";
 
 /**
- * The body of every error page (architecture P22): the not-found page, the removed page (410) and
+ * The body of every error page: the not-found page, the removed page (410) and
  * the error page. One heading, plain words and the ways on. It shows no record data and no error
  * details.
  */

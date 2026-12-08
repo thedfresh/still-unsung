@@ -3,7 +3,7 @@ import type { BrowserContext } from "@playwright/test";
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 
-// HSA-310, architecture 3.8: an editor's draft is kept on the server, one per person per record,
+// HSA-310: an editor's draft is kept on the server, one per person per record,
 // so a draft started on one device opens on another. Invented data only.
 
 test("a draft started in one browser opens in another, for the same user", async ({ page, context, browser, baseURL }) => {

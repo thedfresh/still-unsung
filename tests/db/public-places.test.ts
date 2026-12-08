@@ -11,7 +11,7 @@ const db = getPrisma();
 
 /**
  * The queries of one place page with its page of show cards (HSA-316), outside a request, so the
- * place tree is read more than once: 13 before the cards (P13), 20 with them (one is the sets and segments Hunter sat out, HSA-400).
+ * place tree is read more than once: 13 before the cards, 20 with them (one is the sets and segments Hunter sat out, HSA-400).
  */
 const PLACE_PAGE_QUERIES = 20;
 
@@ -70,7 +70,7 @@ describe("a place's names in order, with use derived from the shows (item 81)", 
   });
 });
 
-describe("a town page in the round 3 style (P13)", () => {
+describe("a town page in the round 3 style", () => {
   it("lists both venues of an invented town, and every show at them and at the town, as cards", async () => {
     const city = await pageOf(fixture.slugs.city);
     expect(city.children.map((one) => one.name).sort()).toEqual([fixture.names.club, fixture.names.hallNew].sort());

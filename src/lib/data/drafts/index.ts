@@ -8,7 +8,7 @@ import type { Actor } from "@/lib/roles";
 import { MAX_DRAFT_LENGTH, type DraftKind, type DraftRef } from "@/lib/validation/drafts";
 
 /**
- * Server drafts (architecture 3.8; Q14). An editor's unsaved work is kept here, one draft per
+ * Server drafts. An editor's unsaved work is kept here, one draft per
  * person per record, so it follows the curator from one device to another. A draft is not
  * content: it makes no changeset, and no reader or agent sees it. A save or a discard clears it.
  *

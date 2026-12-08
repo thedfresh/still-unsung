@@ -31,7 +31,7 @@ function setFacts(segment: ShowSegmentRow | undefined, showBand: ShowBand | unde
  * Every time the work was played, by the counting module (`workPlaysAndSummary`, one read; a work
  * of any kind counts its own readings): every instance, in the show order or sorted by band or
  * gap, with its band, set, the song before and after, the gap since the counted play before and
- * the mark (only, first, final) (P8, P10). The instances that do not count (a fragment, an aborted
+ * the mark (only, first, final). The instances that do not count (a fragment, an aborted
  * start, a quote, a tease, a soundcheck) are in the list, each marked by its kind, with no gap and
  * no effect on the gap of the next counted play. A fixed number of queries, whatever the number
  * of shows.

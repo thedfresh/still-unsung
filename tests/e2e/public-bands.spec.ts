@@ -44,7 +44,7 @@ test.describe("public band and people pages", () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
-  test("a band page has its tiles, its members and its shows by year as cards (P13)", async ({ page }) => {
+  test("a band page has its tiles, its members and its shows by year as cards", async ({ page }) => {
     const fixture = await seedPublicBands();
     await page.goto(`/bands/${fixture.slugs.bandA}`);
     await expect(page.getByText("1977–1979", { exact: true })).toBeVisible();

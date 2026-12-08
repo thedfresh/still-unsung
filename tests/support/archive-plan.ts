@@ -1,6 +1,6 @@
 /**
  * The plan for the realistic generated archive (HSA-289): plain data, no database. The seed
- * (`realistic-seed.ts`) writes it. The numbers match the design's size (docs/architecture.md, 1.3):
+ * (`realistic-seed.ts`) writes it. The numbers match the design's size:
  * 850 shows, about 10,000 segments, 450 works, 250 people. Everything is invented, and a fixed seed
  * makes every run the same.
  *

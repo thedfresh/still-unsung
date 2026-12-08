@@ -6,7 +6,7 @@ import { showPlaceFacts, type PlaceStep } from "./show-place";
 import { baseSlug, slugFor, type ShowTie, type SlugFacts, type SlugKind } from "./slugs";
 
 /**
- * The save's side of the slug rule (HSA-299, architecture 3.1 step 4): read what a record's slug
+ * The save's side of the slug rule (HSA-299): read what a record's slug
  * follows, set the slug again when that changed, and keep the old path in `Address` in the same
  * transaction.
  */

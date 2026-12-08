@@ -11,9 +11,8 @@ export interface SetRows {
 }
 
 /**
- * The public sets of one show, each with its segments as flat rows in stored order (architecture
- * 2.10 `forShow`, the show level). Four queries, whatever the size of the show: the sets, the
- * structure of their segments, the public segments and the counting marks. Notes and lineups are
+ * The public sets of one show, each with its segments as flat rows in stored order.
+ * Four queries, whatever the size of the show: the sets, the structure of their segments, the public segments and the counting marks. Notes and lineups are
  * the page's own reads and are not part of the rows. A private set or segment is not read with
  * content.
  */

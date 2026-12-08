@@ -14,7 +14,7 @@ import { seedPublicBands, type PublicBandFixture } from "../support/public-band-
 
 const db = getPrisma();
 
-/** The queries of one band page with its page of show cards (HSA-316): 13 before the cards (P13, HSA-425), 19 with them (one is the sets and segments Hunter sat out, HSA-400). */
+/** The queries of one band page with its page of show cards (HSA-316): 13 before the cards (HSA-425), 19 with them (one is the sets and segments Hunter sat out, HSA-400). */
 const BAND_PAGE_QUERIES = 19;
 
 let fixture: PublicBandFixture;
@@ -98,7 +98,7 @@ describe("the band pages: one counting rule (item 80)", () => {
   });
 });
 
-describe("a band page in the round 3 style (P13)", () => {
+describe("a band page in the round 3 style", () => {
   it("lists an invented band's members and its shows as cards, grouped by year", async () => {
     const a = await bandPage(fixture.slugs.bandA);
     expect(a.members.map((member) => member.person.name)).toEqual([fixture.names.jane]);

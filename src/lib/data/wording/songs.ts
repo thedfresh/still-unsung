@@ -92,7 +92,7 @@ export function gapLine(stat: { gap: number | null; debut: boolean; mark: PlayMa
   return stat.gap === null ? null : gapText(stat.gap);
 }
 
-/** The labels of the song page's four fact tiles (P10). A song played once has one "only" tile in place of first and last. */
+/** The labels of the song page's four fact tiles. A song played once has one "only" tile in place of first and last. */
 export const SONG_FACT_LABELS = {
   played: "Documented performances",
   first: FIRST_LABEL,
@@ -103,7 +103,7 @@ export const SONG_FACT_LABELS = {
   gapEnds: "before",
 } as const;
 
-/** The headings of the song page's performance table (P10), by column key. */
+/** The headings of the song page's performance table, by column key. */
 export const PERFORMANCE_COLUMNS = {
   date: "Date",
   band: "Band",
@@ -195,7 +195,7 @@ export interface PlaySummaryFacts {
 const times = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * The lines under the song page's summary (P8): the layers in one line ("at 84 shows, in 102
+ * The lines under the song page's summary: the layers in one line ("at 84 shows, in 102
  * segments, and once more as a fragment"), the debut and last play, and "first heard as a
  * fragment, 1978-09-22" when the song was heard before it was played. With `dates: false` the
  * debut and last play line is left out: the song page's fact tiles show them. Pure.

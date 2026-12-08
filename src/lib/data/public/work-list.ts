@@ -14,7 +14,7 @@ import { loadShowLabels } from "./work-plays";
 import type { PublicSongList, PublicSongRow } from "./work-types";
 
 /**
- * The song list (P7): every public work of a kind that counts as a song by default (song,
+ * The song list: every public work of a kind that counts as a song by default (song,
  * instrumental; item 94) that Hunter performed, with the times played, the first and the last show
  * from the counting module (`allWorkSummaries`). A song with no counted play is not listed. A fixed
  * number of queries, whatever the number of works.
@@ -27,7 +27,7 @@ import type { PublicSongList, PublicSongRow } from "./work-types";
  * The search matches the title and the other names switched on to show, folded (no case, accents
  * or punctuation). It never matches a match spelling here, so a result never reveals one. The sort
  * and the page run in code: the list is a few hundred works, and the name sort strips a leading
- * article, which no column holds (CONVENTIONS section 12, catalogue lists).
+ * article, which no column holds.
  */
 export async function listPublicSongs(query: SongListQuery, db: PrismaClient = getPrisma()): Promise<PublicSongList> {
   const [works, stats, singers, sangFound, withFound] = await Promise.all([

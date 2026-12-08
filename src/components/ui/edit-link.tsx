@@ -4,7 +4,7 @@ import { adminHref } from "@/lib/record-links";
 import { useViewerRole } from "./use-viewer-role";
 
 /**
- * The "Edit" link of a public page (architecture 6.4). The page never reads the session, so the
+ * The "Edit" link of a public page. The page never reads the session, so the
  * same HTML goes to everyone and this piece renders nothing. After load it asks `/api/viewer`
  * (never a 401, so a browser behind staging's password keeps it), and only an admin sees the
  * link to the record's editor. Signed out, it stays empty.

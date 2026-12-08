@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 
 /**
- * The one show order (HSA-291, architecture 2.3), in two forms that must agree: `compareShows` for
+ * The one show order (HSA-291), in two forms that must agree: `compareShows` for
  * rows in memory and `showOrderSql` (`sql.ts`) for a raw query. This file is the only place the
  * rule is written; the SQL form copies it. `tests/db/show-order.test.ts` checks that they agree.
  *

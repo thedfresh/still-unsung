@@ -33,10 +33,10 @@ export interface Found {
 const NOTHING: Found = { date: null, groups: [], events: [], shows: [] };
 
 /**
- * The results page (architecture 2.16, `find`). A typed date finds the public shows of that date.
+ * The results page (`find`). A typed date finds the public shows of that date.
  * Any other text finds records by name, grouped by kind, and the shows of each event whose name
  * matches. Every public show is listed, with a mark when it does not count (item 149). Names and
- * dates only: no word search (Q10).
+ * dates only: no word search.
  */
 export async function find(text: string, db: PrismaClient = getPrisma()): Promise<Found> {
   if (text.trim() === "") return NOTHING;

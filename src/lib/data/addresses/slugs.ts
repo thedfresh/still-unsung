@@ -1,5 +1,5 @@
 /**
- * The slug of a record (HSA-299, architecture 2.6, Q17): the one rule, used by the save and by
+ * The slug of a record (HSA-299): the one rule, used by the save and by
  * the legacy import. Pure: no database and no `@/` import, because the import runs under Node.
  *
  * - A show's slug follows its date and time label: `1980-02-28-late`. An unknown date part reads

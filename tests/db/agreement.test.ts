@@ -110,7 +110,7 @@ describe("counting: one answer per count (HSA-292)", () => {
   });
 });
 
-// One place tree (HSA-274, architecture 2.7): the admin and the public pages roll the counts up
+// One place tree (HSA-274): the admin and the public pages roll the counts up
 // the same tree; they differ only in which shows the counting rule counts.
 describe("places: one tree, one roll-up (HSA-274)", () => {
   it("admin and public counts differ only by the counting rule: the canceled show at the venue", async () => {

@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * A guide page at `/guides/<slug>` (architecture P17). `src/proxy.ts` gives an unknown or private
+ * A guide page at `/guides/<slug>`. `src/proxy.ts` gives an unknown or private
  * slug a real 404 before the page renders, and sends `/guides/about` to `/about`.
  */
 export default function GuideRoute({ params }: Props) {

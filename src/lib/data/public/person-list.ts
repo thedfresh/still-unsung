@@ -11,11 +11,11 @@ import { bandLink, uniqueInOrder } from "./person";
 import { loadAllPeople, loadCountedShowFacts, loadCreditedPersonIds, loadLineupFacts, loadVocalPersonIds } from "./person-queries";
 
 /**
- * The people list (A5.3, P13): every public person with a page and a counted show, a vocal entry at one, or a credit, with
+ * The people list (A5.3): every public person with a page and a counted show, a vocal entry at one, or a credit, with
  * instruments, bands and the number of shows played. Robert Hunter is in it like anyone else: his
  * shows come from the same lineup rule. Six queries, whatever the number of people. The search matches the name, the
  * instruments and the bands, folded (no case, accents or punctuation). The sort and the page run
- * in code: the name sort uses the last name, which no column folds (CONVENTIONS section 12).
+ * in code: the name sort uses the last name, which no column folds.
  * "Musicians" are the people with a lineup entry or a default instrument; "all" adds the rest.
  */
 export async function listPublicPeople(query: PersonListQuery, db: PrismaClient = getPrisma()): Promise<PublicPersonList> {

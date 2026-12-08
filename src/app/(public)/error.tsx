@@ -3,7 +3,7 @@
 import { ErrorBody } from "@/components/ui/error-body";
 
 /**
- * The error page of the public site (architecture P22, 6.2): plain words in the site frame. It
+ * The error page of the public site: plain words in the site frame. It
  * never shows the error, a record or a stack trace.
  */
 export default function PublicError({ retry }: { error: unknown; retry: () => void }) {

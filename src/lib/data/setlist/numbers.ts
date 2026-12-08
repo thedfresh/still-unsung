@@ -1,5 +1,5 @@
 /**
- * The song numbers of one show (architecture 2.10, HSA-295), from the counting marks on the flat
+ * The song numbers of one show (HSA-295), from the counting marks on the flat
  * rows (`PublicSegment.counting`, from the counting module's `countedIn`). This file decides
  * nothing about what counts: it only numbers. Pure functions: no database, no React.
  *

@@ -11,7 +11,7 @@ import { resetDatabase } from "../support/reset-database";
 import { seedAgentSource } from "../support/seed-basics";
 import { addSegment, addSet, addShow, entity, songWorkKind } from "../support/show-builder";
 
-// The save rules of architecture 3.2 (the rules module): for each rule, one refused save and one
+// The save rules (`SAVE_RULES` of the rules module): for each rule, one refused save and one
 // that goes through. The last test runs the whole-database report. Invented data only.
 
 const db = getPrisma();
@@ -58,7 +58,7 @@ afterAll(async () => {
   await db.$disconnect();
 });
 
-describe("the save rules (architecture 3.2)", () => {
+describe("the save rules", () => {
   it("rule 6: refuses a show with a place and no place name, gives a new show the place's latest name, and lets an undo bring back an old break", async () => {
     const { id: placeId, nameIds } = await place(["The Invented Cellar", "The Invented Cellar Door"]);
     const showTypeId = (await db.showType.findFirstOrThrow()).id;

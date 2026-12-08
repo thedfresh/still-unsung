@@ -7,7 +7,7 @@ function chipHref(path: string, group: string | null): string {
 }
 
 /**
- * The six band-group chips as plain links (P2, P3): "All" and one chip per group, each with the
+ * The six band-group chips as plain links: "All" and one chip per group, each with the
  * number of shows it lists. The chosen one is marked with `aria-current`, never by colour alone.
  * With `onlyWithShows` (the year page), a group with no show in view has no chip, unless chosen.
  * Each link goes to `path` with `?band=<group>`, so every view is an address.

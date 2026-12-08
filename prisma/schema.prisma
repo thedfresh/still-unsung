@@ -422,7 +422,7 @@ model Show {
 
   bandId     Int?
   band       Band?     @relation(fields: [bandId], references: [id], onDelete: Restrict)
-  /// Q5: every show has a type. The import gives a show with no old type "Public performance".
+  /// Every show has a type. The import gives a show with no old type "Public performance".
   showTypeId Int
   showType   ShowType  @relation(fields: [showTypeId], references: [id], onDelete: Restrict)
 
@@ -1840,7 +1840,7 @@ model AgentToken {
   @@map("agent_tokens")
 }
 
-/// An editor's unsaved work, kept on the server (architecture 3.8; Q14): one per person per
+/// An editor's unsaved work, kept on the server: one per person per
 /// record, so it follows the curator from one device to another. A save or a discard clears it.
 /// Not content: it has no entity row, makes no changeset, and no reader or agent sees it.
 model Draft {

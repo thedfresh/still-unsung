@@ -29,7 +29,7 @@ export interface PublicActRow extends PublicBandRow {
   openedFor: number;
 }
 
-/** The band list in three groups (A5.1, P11): Hunter's own bands, the bands he sat in with, and the acts that only shared a bill. */
+/** The band list in three groups (A5.1): Hunter's own bands, the bands he sat in with, and the acts that only shared a bill. */
 export interface PublicBandList {
   own: PublicBandRow[];
   sitIn: PublicBandRow[];

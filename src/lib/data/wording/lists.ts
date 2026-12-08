@@ -37,7 +37,7 @@ export function yearSpanText(first: number | null, last: number | null): string 
   return `${first}–${last}`;
 }
 
-/** The labels of the stat tiles of a place page and a band page (P13). */
+/** The labels of the stat tiles of a place page and a band page. */
 export const RECORD_FACT_LABELS = {
   shows: "Shows",
   years: "Years",
@@ -46,7 +46,7 @@ export const RECORD_FACT_LABELS = {
   venues: "Venues",
 } as const;
 
-/** The headings of a place page's table of shows (P13), by column key. */
+/** The headings of a place page's table of shows, by column key. */
 export const PLACE_SHOW_COLUMNS = {
   date: "Date",
   band: "Band",

@@ -3,7 +3,7 @@ import { appendFileSync } from "node:fs";
 import { PrismaClient } from "@/generated/prisma/client";
 
 /**
- * The speed check (HSA-289; design docs/architecture.md, sections 1.3 and 6.6). It times each
+ * The speed check (HSA-289). It times each
  * public page's data load on the generated archive and prints a table.
  *
  * It only reports for now. A later ticket (C9) speeds up the reads that are not counting and sets

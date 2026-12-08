@@ -1,5 +1,5 @@
 /**
- * Who is in the lineup, as a pure rule (architecture 2.8, data-model item 84). A member entry
+ * Who is in the lineup, as a pure rule (data-model item 84). A member entry
  * belongs to a band and has dates. An entry on a show, a set or a segment is an exception: the
  * person is absent, or there as a guest. The most specific entry wins: segment, then set, then
  * show, then the band's member dates.

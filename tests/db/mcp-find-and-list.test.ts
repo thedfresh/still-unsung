@@ -9,7 +9,7 @@ import { resetDatabase } from "../support/reset-database";
 import { seedAgentSource } from "../support/seed-basics";
 import { entity, songWorkKind } from "../support/show-builder";
 
-// The MCP tools `find_work`, `find_source` and `list_changes` (architecture 3.5), on their data
+// The MCP tools `find_work`, `find_source` and `list_changes`, on their data
 // functions: the tool adds no rule of its own. Invented data only.
 
 const db = getPrisma();

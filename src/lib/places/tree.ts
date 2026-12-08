@@ -1,5 +1,5 @@
 /**
- * The place tree (architecture 2.7): the chain above a place, every place inside it, and the counts
+ * The place tree: the chain above a place, every place inside it, and the counts
  * rolled up. Pure: no database, relative imports only, so the save and the Node import can call it.
  * The one read of the whole tree is `tree` in `src/lib/data/places/`. No recursive SQL anywhere.
  */

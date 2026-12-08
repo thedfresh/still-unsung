@@ -40,7 +40,7 @@ describe("creditView (item 67)", () => {
   });
 });
 
-describe("playSummaryLines (P8)", () => {
+describe("playSummaryLines", () => {
   it("gives the layers, the debut, and a first heard line when the song was heard before it was played", () => {
     expect(
       playSummaryLines({ timesPlayed: 84, segmentCount: 102, heardCount: 1, debut: "2002-08-03", last: "2014-05-01", firstHeard: { date: "1978-09-22", how: "fragment" } }),
@@ -58,7 +58,7 @@ describe("playSummaryLines (P8)", () => {
     expect(once).toEqual(["Documented in 1 setlist.","Only documented performance: 1978-01-01."]);
   });
 
-  it("leaves out the dates, and a count that adds nothing, when the fact tiles show them (P10)", () => {
+  it("leaves out the dates, and a count that adds nothing, when the fact tiles show them", () => {
     const facts = { timesPlayed: 2, segmentCount: 3, heardCount: 0, debut: "1978-01-01", last: "1978-04-01", firstHeard: { date: "1977-01-01", how: "fragment" } };
     expect(playSummaryLines(facts, { dates: false })).toEqual(["Documented in 2 setlists, in 3 segments.", "First heard as a fragment, 1977-01-01."]);
     expect(playSummaryLines({ ...facts, timesPlayed: 0, debut: null, last: null })).toEqual(["No documented whole performance. First heard as a fragment, 1977-01-01."]);
@@ -66,7 +66,7 @@ describe("playSummaryLines (P8)", () => {
   });
 });
 
-describe("the performance table's words (P10)", () => {
+describe("the performance table's words", () => {
   it("marks a song played once as only, never first or final, and words a heard row", () => {
     expect(performanceNotes({ kind: "played", mark: "only" })).toEqual(["Only documented performance"]);
     expect(performanceNotes({ kind: "aborted", mark: null })).toEqual(["aborted start"]);

@@ -29,7 +29,7 @@ function segmentEdits(rows: StoredSegment[], placed: ReadonlyMap<number, { setId
 }
 
 /**
- * Move segments to a place in a set of the same show (architecture 3.1, `moveSegments`). The moved
+ * Move segments to a place in a set of the same show (`moveSegments`). The moved
  * segments keep their reading order and get sort keys between the neighbours at the new place; the
  * others keep theirs. No segue changes.
  */
@@ -57,7 +57,7 @@ export async function moveSegmentEdits(tx: Tx, segmentIds: readonly number[], to
 }
 
 /**
- * A setbreak before a segment (architecture 3.1, `splitSet`): a new set follows the set, and the
+ * A setbreak before a segment (`splitSet`): a new set follows the set, and the
  * segment and every segment after it go into the new set, with the sort keys they have. The type of
  * the new set, and the numbers of the later sets, come from the same rule as the editor's setbreak.
  * Sets later in the show move one place down when the place is taken.
@@ -92,7 +92,7 @@ export async function splitSetEdits(tx: Tx, setId: number, beforeSegmentId: numb
 }
 
 /**
- * Join a set with the set above it (architecture 3.1, `joinSets`): the segments go to the end of
+ * Join a set with the set above it (`joinSets`): the segments go to the end of
  * the set above, in order, and the set is deleted with what hangs from it (its own lineup rows).
  */
 export async function joinSetsEdits(tx: Tx, setId: number): Promise<RawEdit[]> {

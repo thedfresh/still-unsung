@@ -10,7 +10,7 @@ import { ShowsByYear } from "@/components/ui/cards/shows-by-year";
 import { HEADING } from "@/components/ui/styles";
 
 /**
- * The band's stat tiles (P13): the counted shows (counting module), the years active from the first
+ * The band's stat tiles: the counted shows (counting module), the years active from the first
  * and last show, and the people in its lineup.
  */
 export function BandTiles({ band }: { band: PublicBandPage }) {
@@ -78,7 +78,7 @@ export function BandWorks({ band }: { band: PublicBandPage }) {
 }
 
 /**
- * Every counted show of the band, in date order, grouped by year (P13): the year list's cards
+ * Every counted show of the band, in date order, grouped by year: the year list's cards
  * (`TimelineCard`), each year heading a link to that year's page.
  */
 export function BandShows({ band }: { band: PublicBandPage }) {

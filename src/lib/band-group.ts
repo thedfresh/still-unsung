@@ -22,7 +22,7 @@ export function bandGroup(band: GroupedBand | null | undefined): BandGroup {
   return slug && OWN_GROUPS.has(slug) ? (slug as BandGroup) : "ad-hoc";
 }
 
-/** Each group as the band filter's chip reads it (architecture P2). */
+/** Each group as the band filter's chip reads it. */
 export const BAND_GROUP_LABELS: Record<BandGroup, string> = {
   "robert-hunter": "Solo",
   roadhog: "Roadhog",

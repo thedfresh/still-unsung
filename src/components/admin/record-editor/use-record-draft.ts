@@ -48,7 +48,7 @@ export interface RecordDraft<D> {
 /**
  * The draft of a record editor (work, person, band, place, source), kept on the server through
  * the one draft hook. A kept draft opens as it was left, against the record as it was read; when
- * the record changed since, the editor says so before the review (architecture 3.8).
+ * the record changed since, the editor says so before the review.
  */
 export function useRecordDraft<D>(kind: DraftKind, data: { id: number; rev: number; draft: D }, kept: unknown): RecordDraft<D> {
   const [start] = useState(() => keptOf<D>(kept));

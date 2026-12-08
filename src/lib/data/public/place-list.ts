@@ -21,7 +21,7 @@ async function loadPlaceLookups(db: PrismaClient) {
  * queries, whatever the number of places: the places, the tree, and the counts. The search matches
  * every public name of the venue and the names of its town and region, folded (no case, accents or
  * punctuation). The sort and the page run in code: the list is a few thousand places at most, and
- * the name sort strips a leading article, which no column holds (CONVENTIONS section 12).
+ * the name sort strips a leading article, which no column holds.
  */
 export async function listPublicPlaces(query: PlaceListQuery, db: PrismaClient = getPrisma()): Promise<PublicPlaceList> {
   const { places, placeTree, totals } = await loadPlaceLookups(db);

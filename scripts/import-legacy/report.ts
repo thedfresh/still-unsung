@@ -74,7 +74,7 @@ export interface ReportInput {
   stress: StressResult[];
   /** HSA-205: "EXPORT key" for each reviewed-list entry that matched nothing. */
   unmatchedFixes?: string[];
-  /** The save rules over the whole database (architecture 3.2). */
+  /** The save rules over the whole database. */
   rules?: RuleReportRow[];
 }
 
@@ -144,7 +144,7 @@ export async function writeReport(ctx: Ctx, outputDir: string, input: ReportInpu
   json.unmatchedFixes = unmatched;
 
   const rules = input.rules ?? [];
-  md.push("## Save rules over the whole database", "", "Each rule of architecture 3.2 and the records that break it. Fixing them is separate work.", "", ...reportLines(rules), "");
+  md.push("## Save rules over the whole database", "", "Each save rule and the records that break it. Fixing them is separate work.", "", ...reportLines(rules), "");
   json.rules = rules.map((row) => ({ rule: row.number, breaks: row.breaks?.map((broken) => broken.record) ?? null }));
 
   md.push("## Proposal files (not applied)", "", "| file | rows | bytes |", "|---|---:|---:|", ...input.proposalFiles.map((f) => `| ${f.name}.json | ${f.rows} | ${f.bytes} |`), "");

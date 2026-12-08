@@ -1,4 +1,4 @@
-// Labels (architecture 2.5): what a record is called, and the card that names and links it.
+// Labels: what a record is called, and the card that names and links it.
 // Pure: no database. `place-chain.ts` reads the database and is imported by its own path.
 export * from "./place-name";
 export * from "./place-line";

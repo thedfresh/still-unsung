@@ -8,7 +8,7 @@ import type { ShowListQuery } from "@/lib/validation/show-list";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-/** The time zone of "today" for the shows on this day: US Pacific time (architecture P1). */
+/** The time zone of "today" for the shows on this day: US Pacific time. */
 export const TODAY_TIME_ZONE = "America/Los_Angeles";
 /** The time zone in words, for the page. */
 export const TODAY_TIME_ZONE_WORDS = "Pacific time";

@@ -20,7 +20,7 @@ export interface PagesWithContent {
 }
 
 /**
- * The one check for "this page has real content" (HSA-43; architecture 4.0). The main menu and the
+ * The one check for "this page has real content" (HSA-43). The main menu and the
  * sitemap both read it, so they never disagree.
  *
  * - A list page (shows, songs, places, bands, people) counts when it has at least one public record.

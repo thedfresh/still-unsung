@@ -14,7 +14,7 @@ import type { CitationAspect } from "@/generated/prisma/client";
 import type { DateRangeParts } from "@/lib/people/appearances";
 import { idsIn, listWords, whereIn, type Check, type RuleDb, type Scope, type Violation } from "./types.ts";
 
-/** The rules of architecture 3.2 on places, notes, sources, entity rows, citations and dates: 2, 19, 20, 22, 24, 25 and 26. */
+/** The save rules (`SAVE_RULES`) on places, notes, sources, entity rows, citations and dates: 2, 19, 20, 22, 24, 25 and 26. */
 
 /** "LINEUP_ENTRY" → "lineupEntry": the entity's relation to its record, and the record's delegate. */
 function relationOf(kind: string): string {

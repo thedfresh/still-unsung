@@ -15,7 +15,7 @@ const places = treeOf([
   { id: 9, parentId: 8 },
 ]);
 
-describe("the place tree (architecture 2.7)", () => {
+describe("the place tree", () => {
   it("gives the chain nearest first, everything inside a place, and stops at a loop", () => {
     expect(chainOf(places.parents, 4)).toEqual({ ids: [3, 2, 1], loop: null });
     expect(chainOf(places.parents, 1)).toEqual({ ids: [], loop: null });

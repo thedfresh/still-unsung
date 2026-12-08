@@ -2,8 +2,8 @@ import { isUpdatable, modelInfo } from "@/lib/content-access";
 import { delegateOf, type Tx } from "@/lib/data/changes/rows";
 
 /**
- * What hangs from a record, so a delete of the record takes it too (architecture 3.1,
- * `deleteWithParts`). A part belongs to its owner and has no meaning without it: a set belongs to
+ * What hangs from a record, so a delete of the record takes it too (a delete
+ * with parts). A part belongs to its owner and has no meaning without it: a set belongs to
  * its show, an instrument to its lineup entry. A record that only points at another record (a
  * segment that performs a work) is not a part: it blocks the delete, and the save says so.
  * One owner type has several fields; a field names the column that holds the owner's ID.

@@ -254,7 +254,7 @@ export async function searchRecords(input: SearchInput): Promise<SearchHit[]> {
 }
 
 /**
- * `find_work` and `find_source` (architecture 3.5, item 42): the search of one type with a typed
+ * `find_work` and `find_source` (item 42): the search of one type with a typed
  * text, reported as one, several or none. A work's hit carries the writers when another work shares
  * the title; a source is found by title, other name, key or Zotero key (whole). It adds no match
  * rule: `searchRecords` runs the search module's name rule.

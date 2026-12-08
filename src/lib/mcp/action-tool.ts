@@ -10,7 +10,7 @@ import type { CurrentUser } from "@/lib/roles";
 import type { ToolResult } from "@/lib/mcp/server";
 
 /**
- * The MCP tool for the compound actions (architecture 3.1): the server builds the edits, then the
+ * The MCP tool for the compound actions: the server builds the edits, then the
  * same preview as for any edit. The merge is not offered: only the admin merges (item 40).
  */
 export function registerActionTool(server: McpServer, user: CurrentUser, run: (work: () => Promise<string>) => Promise<ToolResult>): void {

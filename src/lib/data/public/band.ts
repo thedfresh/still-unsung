@@ -29,7 +29,7 @@ import { buildBill } from "./bill";
 import { cardPage, endShowIds } from "./cards";
 
 /**
- * The band list (A5.1, P11): every public band with a counted show, with its members, in two groups.
+ * The band list (A5.1): every public band with a counted show, with its members, in two groups.
  * Hunter's own bands come first, the bands he sat in with second. A band with no counted show is
  * left out; if it shared a bill with Hunter's act, it is in the third group, the acts, with its bill
  * line. Four queries, whatever the number of bands.

@@ -17,7 +17,7 @@ import { loadPublicSegments, loadPublicSegmentsBatched, loadSegmentStructure } f
 import type { PublicSet } from "./show-types";
 
 // The show cards: the one read behind every list of shows as cards (the year list, the homepage,
-// the shows that weren't) and the place and band pages' shows (P13).
+// the shows that weren't) and the place and band pages' shows.
 
 /** Cards per page. Each card carries a setlist, so a page holds fewer rows than a plain list. */
 export const CARDS_PER_PAGE = 100;

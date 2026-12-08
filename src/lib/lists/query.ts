@@ -1,5 +1,5 @@
 /**
- * The query string of a public list or record page (architecture 4.0, "Query parameters"). Each
+ * The query string of a public list or record page. Each
  * list reads and checks its parameters in one schema. A bad value falls back to the default.
  * Pure: no database, no React.
  */

@@ -4,7 +4,7 @@ import { baseSlug, planTies, slugFor, type ShowSlugFacts, type ShowTie, type Slu
 import { orderedShowIds } from "../../src/lib/data/order/show-order.ts";
 import type { Ctx } from "./context.ts";
 
-// HSA-299 (architecture 3.7, Q3, Q17): every record with a page gets a slug, by the save's rule.
+// HSA-299: every record with a page gets a slug, by the save's rule.
 // Show slugs are all set by the rule, so the old forms (`-interview`, `-spurious`, `-1`,
 // `-unknown`) go. Every old slug is already in the addresses (`/event/…`, `/shows/…`, `/venue/…`),
 // pointing at its record, so it forwards in one hop. Other records keep the old slug they have.

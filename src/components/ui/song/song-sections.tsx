@@ -28,7 +28,7 @@ function LyricsLink({ link }: { link: PublicOuterLink }) {
 }
 
 /**
- * The credits under the song's title (P10): the stored credits as attributed, "Words: … · Music:
+ * The credits under the song's title: the stored credits as attributed, "Words: … · Music:
  * …", with "credited as …" where the printed credit differs (item 67), then the links to read the
  * words on another site. The credits are what the curators recorded; the page adds no rule of its own.
  */

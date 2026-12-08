@@ -1,7 +1,7 @@
 import { setNumberOf } from "@/lib/data/rules/set-numbers";
 
 /**
- * The set types a setbreak decides (architecture 3.1, `splitSet`): the type of the new set, and
+ * The set types a setbreak decides (`splitSet`): the type of the new set, and
  * the later sets that count up by one. The show editor's draft and the server's split call it, so
  * the two never differ. Pure: no database, no React.
  */
