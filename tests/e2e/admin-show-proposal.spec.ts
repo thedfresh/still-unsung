@@ -62,15 +62,17 @@ async function openProposal(page: Page, showId: number) {
 
 test.describe("an agent's proposal in the show editor (HSA-232)", () => {
   let token: string;
-  test.beforeEach(async ({ context, baseURL, page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "The admin editors run at desktop width.");
+  test.beforeEach(async ({ context, baseURL, page }) => {
     const admin = await seedSignedInUser("ADMIN");
     const agent = await seedSignedInUser("AGENT");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
     token = await makeAgentToken(page, agent.email, "proposal e2e");
   });
 
-  test("shows the notice, the drawer and the marks; Apply waits for an unsaved draft, then applies the whole proposal", async ({ page, request }) => {
+  test("shows the notice, the drawer and the marks; Apply waits for an unsaved draft, then applies the whole proposal", async ({ page, request }, testInfo) => {
+    // Open question (HSA-448): below 900 px the page is one column and nothing scrolls to the marked
+    // row, so "folding the drawer shows the rows under it" does not hold at tablet as written.
+    test.skip(testInfo.project.name !== "desktop", "Where the drawer sits at tablet width is not decided yet (HSA-448).");
     const s = await seed();
     await propose(request, token, s);
     const drawer = await openProposal(page, s.showId);
