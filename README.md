@@ -124,7 +124,9 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every
 When a change touches only Markdown, `docs/` or the licence, the build-and-test job is skipped
 (it still reports, so merging is not blocked). Otherwise it runs: install, apply migrations to a throwaway Postgres 18, `npm run build`, `npm test`, then the
 Playwright and accessibility tests. A failing step fails the check, and a red check blocks merging.
-On failure the Playwright traces are attached to the run.
+On failure the Playwright traces are attached to the run. The browser suite runs in parallel jobs,
+one for each project. Public pages run at phone, tablet and desktop widths. The admin runs at
+tablet and desktop widths only: the phone project skips every `tests/e2e/admin-*.spec.ts` file.
 
 CI and the Claude agent run inside Playwright's container image
 (`mcr.microsoft.com/playwright`, tag pinned in both workflows), which already has Node 26, Chromium

@@ -251,7 +251,7 @@ ticket that builds the module. Before you write a decision about the data, find 
   confirm stays inline beside its row. (test: `tests/e2e/admin-modal.spec.ts`)
 - A box that picks a record is the shared `Combobox`. A box that filters a list is a form with
   `useLiveForm`, so the address keeps every choice and the form works with no JavaScript. (test:
-  `tests/e2e/search-boxes.spec.ts`)
+  `tests/e2e/search-boxes.spec.ts`, `tests/e2e/admin-search-boxes.spec.ts`)
 
 ## 8. Performance budgets
 
@@ -272,8 +272,9 @@ npm run test:e2e   # when pages change
 ```
 
 All must pass. Which tests a change needs: [TESTING.md](TESTING.md). Agent runs run only the
-browser specs their change adds or touches (`npx playwright test <files>`). CI's browser jobs are
-off for now; when they are on, a failure there is fixed on the same pull request.
+browser specs their change adds or touches (`npx playwright test <files>`). CI runs the whole
+browser suite on the pull request: public pages at phone, tablet and desktop, the admin at tablet
+and desktop. A failure there is fixed on the same pull request.
 
 ## 10. Sign-in, roles and security headers
 

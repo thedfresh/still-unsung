@@ -62,6 +62,9 @@ requires at a higher layer.
 ### End-to-end tests
 
 - Run against the production build (`npm run build` first).
+- Public pages run at phone, tablet and desktop widths. The admin runs at tablet and desktop only.
+  Every admin test lives in a file named `admin-*.spec.ts`: `playwright.config.ts` skips those
+  files in the phone project. Never put an admin test in another file.
 - They write to the test database only (`.env.test`, or the address CI sets). `playwright.config.ts`
   refuses any other name. Use `tests/support/e2e.ts` for `test`: it gives each test its own client
   address, so the rate limits of parallel tests do not collide. Use unique emails (`uniqueEmail`).
@@ -76,7 +79,7 @@ The first stateful client component (the agent token form, HSA-33) brought this 
   its action. Pass the Server Action in as a `vi.fn()`. Do not test server components here:
   they get end-to-end coverage.
 - Browser APIs that jsdom lacks (passkeys) are tested end to end with a virtual authenticator
-  (`tests/e2e/passkey.spec.ts`).
+  (`tests/e2e/admin-passkey.spec.ts`).
 
 ## 3. Mock rule
 

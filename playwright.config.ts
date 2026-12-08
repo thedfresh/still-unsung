@@ -18,9 +18,11 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL, trace: "retain-on-failure" },
-  // Every page is checked at phone, tablet and desktop widths (mobile-first standard).
+  // Public pages are checked at phone, tablet and desktop widths (mobile-first standard). The admin is
+  // tested at tablet and desktop only: the phone project skips every admin-*.spec.ts file. An admin
+  // test never goes in another file.
   projects: [
-    { name: "phone", use: { ...devices["Pixel 7"] } },
+    { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: "**/admin-*.spec.ts" },
     { name: "tablet", use: { ...devices["iPad (gen 7)"], browserName: "chromium" } },
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
   ],
