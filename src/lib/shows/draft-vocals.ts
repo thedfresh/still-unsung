@@ -158,6 +158,14 @@ export function setVocalScope(doc: DraftDoc, segmentKey: string, key: string, sc
   return patchOne(doc, segmentKey, key, patch);
 }
 
+/**
+ * Types into the description box. Every keystroke is kept, even one that makes the description
+ * match another entry's for a moment: the box checks on blur (`clashesAsSaved`) and the save
+ * refuses a real repeat (rule 37).
+ */
+export const typeVocalNote = (doc: DraftDoc, segmentKey: string, key: string, note: string): DraftDoc =>
+  patchOne(doc, segmentKey, key, { passage: null, scopeNote: note });
+
 /** This singer's own delivery; null is the row's delivery. */
 export const setVocalDelivery = (doc: DraftDoc, segmentKey: string, key: string, delivery: string | null): DraftDoc => patchOne(doc, segmentKey, key, { delivery });
 

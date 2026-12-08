@@ -3,7 +3,7 @@ import { draftOfData, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { inheritedAt } from "./draft-inherited";
 import { addGuest, patchEntry, toggleAbsent } from "./draft-lineup";
-import { addSinger, addVocal, clashesAsSaved, leadsOf, removeVocal, setVocalDelivery, setVocalRole, setVocalScope } from "./draft-vocals";
+import { addSinger, addVocal, clashesAsSaved, leadsOf, removeVocal, setVocalDelivery, setVocalRole, setVocalScope, typeVocalNote } from "./draft-vocals";
 import type { EditLineupBand, EditSegment, ShowEditData } from "./edit-types";
 import { chipsOf } from "./setlist-row";
 import { editSegmentDetails, editShowExtras, leadAs } from "./test-objects";
@@ -156,6 +156,16 @@ describe("the vocal entries of a song in the draft", () => {
     const switched = setVocalScope(onPassage, SEG, "vo-6", { note: "" });
     expect(switched).not.toBe(onPassage);
     expect(setVocalScope(switched, SEG, "vo-6", null)).toBe(switched);
+  });
+
+  it("keeps every keystroke of a description, even one that matches another entry's for a moment (HSA-459)", () => {
+    const base = draftOfData(show({ vocals: [{ id: 5, rev: 2, personId: 8, personName: "Sue Singer", role: "LEAD", ...WHOLE_ROW, scopeNote: "last chorus" }, { id: 6, rev: 1, personId: 8, personName: "Sue Singer", role: "LEAD", ...WHOLE_ROW, scopeNote: "last chorus onl" }] }));
+    // Typing "last chorus only" passes through "last chorus": the box keeps the text, and blur says it repeats.
+    const back = typeVocalNote(base, SEG, "vo-6", "last chorus");
+    expect(back).not.toBe(base);
+    expect(clashesAsSaved(back, SEG, "vo-6")).toBe(true);
+    const done = typeVocalNote(back, SEG, "vo-6", "last chorus only");
+    expect(clashesAsSaved(done, SEG, "vo-6")).toBe(false);
   });
 
   it("adds a singer who is not known, as any role, and saves the entry with no person (HSA-353)", () => {

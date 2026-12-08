@@ -6,7 +6,7 @@ import { IconAction } from "@/components/admin/ui/icon-action";
 import { COMPACT_INPUT_CLASS, TABLE_CLASS, TABLE_WRAP_CLASS, TD_CLASS, TEXT_BUTTON_CLASS, TH_CLASS } from "@/components/admin/ui/styles";
 import type { DraftSegment } from "@/lib/shows/draft";
 import { vocalWords } from "@/lib/shows/draft-panels";
-import { addSinger, clashesAsSaved,removeVocal, setVocalDelivery, setVocalRole, setVocalScope, singerName, VOCAL_ROLES, type DraftVocal, type VocalScope } from "@/lib/shows/draft-vocals";
+import { addSinger, clashesAsSaved, removeVocal, setVocalDelivery, setVocalRole, setVocalScope, singerName, typeVocalNote, VOCAL_ROLES, type DraftVocal, type VocalScope } from "@/lib/shows/draft-vocals";
 import type { EditChoice, EditPassage } from "@/lib/shows/edit-types";
 import { CellChoice, InlineChoice } from "@/components/admin/ui/choice-select";
 import { Cite } from "./cite";
@@ -88,7 +88,7 @@ function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSeg
     update((d) => removeVocal(d, segment.key, vocal.key, false));
   };
   const describe = (note: string) => {
-    update((d) => setVocalScope(d, segment.key, vocal.key, { note }));
+    update((d) => typeVocalNote(d, segment.key, vocal.key, note));
   };
   const scope = (value: string) => {
     const passage = [...(passages ?? []), ...(vocal.passage ? [vocal.passage] : [])].find((p) => passageValue(p) === value);

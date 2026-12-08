@@ -189,4 +189,22 @@ describe("several lead singers (HSA-459)", () => {
     const second = await getPublicShow(`1988-05-05-${tag}`, db);
     expect(songNotes(second!.sets[0].segments[0])[0]).toBe("Sung by Ann Alpha.");
   });
+
+  it("names Hunter beside another default lead, and not alone (HSA-459)", async () => {
+    const dee = await person("Dee Delta", `dee-${tag}`);
+    const main = await listValue("set_types", "name", `set h ${tag}`, { displayName: "" });
+    const duet = await work("Song R");
+    const solo = await work("Song S");
+    for (const singer of [ids.hunter, dee]) await row("work_singers", ["id", "workId", "personId"], [await entity("WORK_SINGER"), duet, singer]);
+    await row("work_singers", ["id", "workId", "personId"], [await entity("WORK_SINGER"), solo, ids.hunter]);
+    await member(ids.hunter, ids.bandH, 1990, 1990);
+    await member(dee, ids.bandH, 1990, 1990);
+    const show = await addShow({ slug: `1990-06-06-${tag}`, year: 1990, month: 6, day: 6, bandId: ids.bandH });
+    const setId = await addSet(show, main);
+    await addSegment(setId, "a", { workId: duet });
+    await addSegment(setId, "b", { workId: solo });
+    const [both, hunterOnly] = (await getPublicShow(`1990-06-06-${tag}`, db))!.sets[0].segments;
+    expect(songNotes(both)[0]).toBe("Lead vocals: Robert Hunter, Dee Delta.");
+    expect(songNotes(hunterOnly).some((note) => note.includes("Robert Hunter"))).toBe(false);
+  });
 });

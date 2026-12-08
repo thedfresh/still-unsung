@@ -1,4 +1,4 @@
-import { idsIn, whereIn, type Check, type Violation } from "./types.ts";
+import { duplicates, idsIn, whereIn, type Check, type Violation } from "./types.ts";
 
 /**
  * Rule 37 (data-model item 157): the same person, in the same role, on the same scope is not
@@ -39,23 +39,34 @@ export const duplicateVocals: Check = async (db, scope) => {
     orderBy: { id: "asc" },
     select: { id: true, segmentId: true, personId: true, role: true, passageId: true, scopeNote: true, person: { select: { name: true } } },
   });
-  const seen = new Map<string, number>();
-  const out: Violation[] = [];
-  for (const entry of entries) {
+  const keyOf = (entry: (typeof entries)[number]) => {
     const key = vocalEntryKey(entry);
-    if (key === null) continue;
-    const at = `${entry.segmentId}|${key}`;
-    const first = seen.get(at);
-    if (first === undefined) {
-      seen.set(at, entry.id);
-      continue;
-    }
-    const who = entry.person?.name ?? `person ${entry.personId}`;
-    out.push({
-      rule: 37,
-      record: `Segment ${entry.segmentId}`,
-      message: `Segment ${entry.segmentId} has ${who} twice as ${entry.role.toLowerCase()} on the same part (vocal entries ${first} and ${entry.id}): keep one.`,
-    });
-  }
-  return out;
+    return key === null ? null : `${entry.segmentId}|${key}`;
+  };
+  return [...duplicates(entries, keyOf).values()].flatMap(([first, ...more]) =>
+    more.map((entry): Violation => {
+      const who = entry.person?.name ?? `person ${entry.personId}`;
+      const message = `Segment ${entry.segmentId} has ${who} twice as ${entry.role.toLowerCase()} on the same part (vocal entries ${first.id} and ${entry.id}): keep one.`;
+      return { rule: 37, record: `Segment ${entry.segmentId}`, message };
+    }),
+  );
+};
+
+/**
+ * Rule 38 (data-model item 157): a work lists the same default singer once. Its default singers are
+ * one scope: the whole song, at every show. An unknown singer (no person) may repeat.
+ */
+export const duplicateWorkSingers: Check = async (db, scope) => {
+  const singers = await db.workSinger.findMany({
+    where: { ...whereIn("workId", idsIn(scope, "Work")), personId: { not: null } },
+    orderBy: { id: "asc" },
+    select: { id: true, workId: true, personId: true, person: { select: { name: true } } },
+  });
+  return [...duplicates(singers, (singer) => `${singer.workId}|${singer.personId}`).values()].flatMap(([first, ...more]) =>
+    more.map((singer): Violation => {
+      const who = singer.person?.name ?? `person ${singer.personId}`;
+      const message = `Work ${singer.workId} has ${who} twice as a default singer (entries ${first.id} and ${singer.id}): keep one.`;
+      return { rule: 38, record: `Work ${singer.workId}`, message };
+    }),
+  );
 };

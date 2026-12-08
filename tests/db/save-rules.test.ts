@@ -132,6 +132,21 @@ describe("the save rules", () => {
     expect(report?.breaks?.map((b) => b.record)).toEqual([`Segment ${segmentId}`]);
   });
 
+  it("rule 38: a work takes several default singers and refuses the same person twice (HSA-459)", async () => {
+    const own = await work("Invented Duet Two");
+    const [ann, ben] = [await person("invented-ann-2"), await person("invented-ben-2")];
+    const singer = (personId: number | null) => ({ op: "create", type: "WorkSinger", fields: { workId: own, personId } });
+    await refuses([singer(ann), singer(ann)], "twice as a default singer");
+    await applyChanges(agentId, await takes([singer(ann), singer(ben)]));
+    expect(await db.workSinger.count({ where: { workId: own } })).toBe(2);
+    await refuses([singer(ben)], "twice as a default singer");
+    await takes([singer(null), singer(null)]);
+    // A stored duplicate (written past the save) shows in the report.
+    await db.workSinger.create({ data: { id: await entity("WORK_SINGER"), workId: own, personId: ann } });
+    const report = (await ruleReport(db)).find((row) => row.number === 38);
+    expect(report?.breaks?.map((b) => b.record)).toEqual([`Work ${own}`]);
+  });
+
   it("rule 13: refuses a portion from another work, and an appearance that is not a motif", async () => {
     const own = await work("Invented Song");
     const ownVerse = await passage(own, "verse 1");
@@ -462,7 +477,7 @@ describe("the save rules", () => {
     const clean = await ruleReport(db);
     // The seed's people and source have no slug: only the save and the import's slug step set one.
     expect(clean.filter((row) => row.breaks !== null && row.breaks.length > 0).map((row) => row.number)).toEqual([8]);
-    expect(clean.map((row) => row.number)).toEqual(Array.from({ length: 37 }, (_, i) => i + 1));
+    expect(clean.map((row) => row.number)).toEqual(Array.from({ length: 38 }, (_, i) => i + 1));
     const { id: placeId } = await place(["Invented Club"]);
     const showId = await addShow({ slug: "1983-02-04", year: 1983, month: 2, day: 4, placeId });
     await addShow({ slug: "1983-02-04-2", year: 1983, month: 2, day: 4 });

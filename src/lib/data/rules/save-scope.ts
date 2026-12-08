@@ -27,6 +27,7 @@ const GROUPS: Record<string, ReadonlyArray<readonly [field: string, type: string
   SegmentVariant: [["segmentId", "Segment"]],
   PlaceName: [["placeId", "Place"]],
   NoteAttachment: [["noteId", "Note"]],
+  WorkSinger: [["workId", "Work"]],
 };
 
 /**
