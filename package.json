@@ -27,6 +27,7 @@
     "recordings:fetch": "node --env-file=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/recordings/fetch-items.ts",
     "icons": "node scripts/icons/generate.mjs",
     "check": "npm run build && npm run test && npm run test:e2e",
+    "db:set-source-of-truth": "node --env-file=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=DEP0205 --import ./scripts/import-legacy/register-alias.mjs scripts/set-source-of-truth.ts",
     "db:content-model": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/content-model/generate.ts"
   },
   "dependencies": {

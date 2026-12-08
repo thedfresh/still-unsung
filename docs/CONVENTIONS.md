@@ -122,6 +122,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | Work on a source: one `SourceWork` row from either editor | `src/lib/sources/source-work-values.ts` | `src/lib/works/work-edits.test.ts` |
 | Lyrics read: a work's lyric state, which rows use a record | `src/lib/data/lyrics/read.ts`, `src/lib/data/lyrics/uses.ts` | `tests/db/mcp-lyrics.test.ts` |
 | Lyric page draft, passage labels, promotion, rendition to variant | `src/lib/lyrics/`; builders in `src/lib/data/compound/lyrics.ts` | `tests/db/lyrics-editor.test.ts`; `tests/db/promote-variants.test.ts`; `tests/db/rendition-to-variant.test.ts` |
+| Source of truth: a marked database is never emptied by the import | `src/lib/data/source-of-truth/marker.ts` | `tests/db/source-of-truth.test.ts` |
 | Admin modal | `src/components/admin/ui/modal.tsx` | `tests/e2e/admin-modal.spec.ts` |
 
 ## 1. Where code goes

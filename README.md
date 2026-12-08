@@ -99,6 +99,13 @@ After a change to `prisma/schema.prisma`, run `npm run db:content-model` to refr
 (`npm run db:import-legacy`). It reads private files that stay outside this repository; the
 set-up steps are in the private planning repository's runbooks. Each run empties the target
 database and rebuilds it; the script refuses any target not named `*_dev`, `*_test` or `*_staging`.
+The name check is not enough alone: a database can be renamed. So the import also refuses a
+database that holds the source-of-truth marker, a one-row table (`source_of_truth_marker`). The
+check is the first step of the run, before any write, and no setting turns it off. On the switch
+day, run `npm run db:set-source-of-truth` once against the new prod database; it refuses when the
+marker is already set. The marker is data, so `pg_dump` and `pg_restore` carry it and a rename
+keeps it. A staging copy made from prod must clear it after the restore:
+`DELETE FROM source_of_truth_marker;` (the staging refresh does this).
 The tests run the whole import against a small invented copy of the old tables
 (`tests/db/import-legacy.test.ts`).
 
