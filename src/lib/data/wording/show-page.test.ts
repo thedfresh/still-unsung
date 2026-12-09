@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { doubtRank, guestLine, guestLineParts, performerRole, quotedWords, recordingTypeName } from "./show-page";
+import { doubtRank, guestLine, guestLineParts, leadVocalsNote, performerRole, quotedWords, recordingTypeName, usualLeadsFact } from "./show-page";
+
+describe("the lead singers' words (item 157)", () => {
+  it("names one singer as before and lists two or more as lead vocals, on the show page and the song page", () => {
+    expect(leadVocalsNote(["Robert Hunter"])).toBe("Sung by Robert Hunter.");
+    expect(leadVocalsNote([null])).toBe("Sung by another singer, who is not named.");
+    expect(leadVocalsNote(["Robert Hunter", "Barry Melton"])).toBe("Lead vocals: Robert Hunter, Barry Melton.");
+    expect(usualLeadsFact(["Robert Hunter"])).toEqual(["Usual singer", "Robert Hunter"]);
+    expect(usualLeadsFact(["Robert Hunter", null])).toEqual(["Usual lead vocals", "Robert Hunter, not known"]);
+  });
+});
 
 describe("the Compact view's card words", () => {
   it("names a recording type in full for a screen reader, and words an unknown type plainly", () => {

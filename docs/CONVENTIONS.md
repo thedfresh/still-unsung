@@ -110,6 +110,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | Page metadata and structured data | `src/lib/seo/page-metadata.ts`, `src/lib/json-ld.ts` | `src/lib/seo/page-metadata.test.ts`; `src/lib/json-ld.test.ts` |
 | Public records: one read per kind, once per request | `src/lib/data/public/` | `tests/db/membership.test.ts` |
 | Save rules: each rule once, which records break it | `src/lib/data/rules/index.ts` (`SAVE_RULES`, `checkRules`, `ruleReport`) | `tests/db/save-rules.test.ts` |
+| Vocal entries: the same person, role and part twice is refused (save rule 37), and the same default singer twice on a work (rule 38); any number of leads is allowed | `src/lib/data/rules/vocal-rules.ts` (`duplicateVocals`, `duplicateWorkSingers`, `sameVocalEntry`) | `tests/db/save-rules.test.ts`; `src/lib/shows/draft-vocals.test.ts` |
 | Citation aspects and citing one fact | `src/lib/citations/aspects.ts`, `src/lib/citations/cite.ts` | `src/lib/citations/aspects.test.ts`; `src/lib/citations/cite.test.ts` |
 | The shared save: preview, apply, undo | `src/lib/data/changes/` (`write-edits.ts`, `preview.ts`, `apply.ts`, `undo-items.ts`, `admin-save.ts`) | `tests/db/admin-save.test.ts`; `tests/db/undo.test.ts` |
 | Hunter's key never changes or moves | `src/lib/people/hunter.ts`; `checkHunterKey` in `src/lib/data/changes/write-edits.ts` | `tests/db/person-band-editors.test.ts` |
@@ -122,6 +123,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | Work on a source: one `SourceWork` row from either editor | `src/lib/sources/source-work-values.ts` | `src/lib/works/work-edits.test.ts` |
 | Lyrics read: a work's lyric state, which rows use a record | `src/lib/data/lyrics/read.ts`, `src/lib/data/lyrics/uses.ts` | `tests/db/mcp-lyrics.test.ts` |
 | Lyric page draft, passage labels, promotion, rendition to variant | `src/lib/lyrics/`; builders in `src/lib/data/compound/lyrics.ts` | `tests/db/lyrics-editor.test.ts`; `tests/db/promote-variants.test.ts`; `tests/db/rendition-to-variant.test.ts` |
+| Source of truth: a marked database is never emptied by the import | `src/lib/data/source-of-truth/marker.ts` | `tests/db/source-of-truth.test.ts` |
 | Admin modal | `src/components/admin/ui/modal.tsx` | `tests/e2e/admin-modal.spec.ts` |
 
 ## 1. Where code goes
@@ -231,7 +233,10 @@ ticket that builds the module. Before you write a decision about the data, find 
 
 - A file in `src/` has at most 300 lines and a function at most 120. Tests are exempt. (build)
 - One component, one job. A page composes sections; a section composes shared UI. (review: R3)
-- Design every page at phone width first. (review: R9)
+- Supported sizes: the public site works at every width from a phone up; the admin is for a
+  tablet in landscape (1080 px) and a desktop, never a phone or a portrait tablet. (test: the
+  Playwright projects in `playwright.config.ts`)
+- Design every public page at phone width first. (review: R9)
 - Every page meets WCAG 2.2 AA: keyboard use, visible focus, labels, errors in text, contrast,
   targets of at least 24 by 24 px, nothing by colour alone. (test: axe in the e2e tests; review:
   R9)
@@ -251,7 +256,7 @@ ticket that builds the module. Before you write a decision about the data, find 
   confirm stays inline beside its row. (test: `tests/e2e/admin-modal.spec.ts`)
 - A box that picks a record is the shared `Combobox`. A box that filters a list is a form with
   `useLiveForm`, so the address keeps every choice and the form works with no JavaScript. (test:
-  `tests/e2e/search-boxes.spec.ts`)
+  `tests/e2e/search-boxes.spec.ts`, `tests/e2e/admin-search-boxes.spec.ts`)
 
 ## 8. Performance budgets
 
@@ -272,8 +277,9 @@ npm run test:e2e   # when pages change
 ```
 
 All must pass. Which tests a change needs: [TESTING.md](TESTING.md). Agent runs run only the
-browser specs their change adds or touches (`npx playwright test <files>`). CI's browser jobs are
-off for now; when they are on, a failure there is fixed on the same pull request.
+browser specs their change adds or touches (`npx playwright test <files>`). CI runs the whole
+browser suite on the pull request: public pages at phone, tablet and desktop, the admin at landscape
+tablet and desktop. A failure there is fixed on the same pull request.
 
 ## 10. Sign-in, roles and security headers
 
@@ -303,7 +309,7 @@ off for now; when they are on, a failure there is fixed on the same pull request
 An agent writes content only through the MCP server at `POST /api/v1/mcp`, never to the database.
 
 - The route accepts only an agent token; a session never opens it. (test:
-  `tests/e2e/agent-mcp.spec.ts`)
+  `tests/e2e/admin-agent-mcp.spec.ts`)
 - The import rules are policy and are not in this repository. They live in one private guide
   page (`agent-import-rules`) that `get_import_rules` reads. An agent cannot publish, rename or
   delete it. (test: `tests/db/import-rules.test.ts`)

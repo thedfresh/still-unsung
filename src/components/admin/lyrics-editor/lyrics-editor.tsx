@@ -43,7 +43,9 @@ function useDeclareOnce(declaring: { versionKey: string } | null, draft: LyricsD
     const url = new URL(window.location.href);
     url.searchParams.delete("declare");
     url.searchParams.delete("version");
-    window.history.replaceState(window.history.state, "", url);
+    // State null, not `history.state`: given its own state, Next.js does not take the new address,
+    // so its router keeps `declare`, and a later server action puts it back and declares again.
+    window.history.replaceState(null, "", url);
     // Once, on the first render: the draft's later changes are the curator's.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

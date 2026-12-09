@@ -40,8 +40,7 @@ async function make(page: Page, kind: Kind, name: string): Promise<number> {
 }
 
 test.describe("a new record from its admin list page (HSA-401)", () => {
-  test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "The admin editors run at desktop width; checkPage also checks the phone width.");
+  test.beforeEach(async ({ context, baseURL }) => {
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
     // A new song takes the usual work kind.

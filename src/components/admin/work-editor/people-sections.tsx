@@ -78,7 +78,7 @@ export function SingersSection({ draft, update }: EditorProps) {
   const shown = draft.singers.filter((s) => !s.removed);
   return (
     <Section id="singers" title="Default singers">
-      <p>The lead singer when this person is in the lineup. With no default singer, Hunter sings.</p>
+      <p>A song may have several default lead singers. Each one sings it when that person is in the lineup. With none in the lineup, Hunter sings.</p>
       {shown.length === 0 ? <p>No default singers.</p> : null}
       <ul className="flex flex-col gap-3">
         {shown.map((row, index) => (

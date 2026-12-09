@@ -24,7 +24,8 @@ test.describe("the lyric page", () => {
   test("the work editor links it; it loads without violations; a new version based on another, made the standard, saves and can be undone", async ({ page }) => {
     const work = await seedWork();
     await page.goto(`/admin/works/${work.workId}`);
-    await page.getByRole("link", { name: "Lyrics ↗" }).click();
+    // The Work / Lyrics switch of the record header (HSA-437).
+    await page.getByRole("navigation", { name: "Work or lyrics" }).getByRole("link", { name: "Lyrics", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Lyrics of ${work.title}`);
     expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
 

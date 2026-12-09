@@ -27,7 +27,7 @@ or it checks an old build.
 | A helper, a Zod schema, a formatter, any pure function | Unit |
 | The data layer, a query, a migration, a constraint | Database |
 | A Server Action or API route | Database (it calls the data layer). Add e2e only for what the browser sees. |
-| A new page | End-to-end: load, axe, and no sideways scroll at phone, tablet and desktop widths |
+| A new page | End-to-end: load, axe, and no sideways scroll at phone, tablet and desktop widths (an admin page: landscape tablet and desktop) |
 | A new cached public page | End-to-end: the stale-data case (`docs/CONVENTIONS.md`, section 5) |
 | An operations route such as `/api/health` | End-to-end: its response shape is a contract |
 | A bug fix | A test that fails before the fix, at the cheapest layer that can show the bug |
@@ -62,6 +62,10 @@ requires at a higher layer.
 ### End-to-end tests
 
 - Run against the production build (`npm run build` first).
+- The tablet project is an iPad in landscape (1080 px); there is no portrait run. Public pages run
+  at phone, tablet and desktop widths. The admin runs at tablet and desktop only.
+  Every admin test lives in a file named `admin-*.spec.ts`: `playwright.config.ts` skips those
+  files in the phone project. Never put an admin test in another file.
 - They write to the test database only (`.env.test`, or the address CI sets). `playwright.config.ts`
   refuses any other name. Use `tests/support/e2e.ts` for `test`: it gives each test its own client
   address, so the rate limits of parallel tests do not collide. Use unique emails (`uniqueEmail`).
@@ -76,7 +80,7 @@ The first stateful client component (the agent token form, HSA-33) brought this 
   its action. Pass the Server Action in as a `vi.fn()`. Do not test server components here:
   they get end-to-end coverage.
 - Browser APIs that jsdom lacks (passkeys) are tested end to end with a virtual authenticator
-  (`tests/e2e/passkey.spec.ts`).
+  (`tests/e2e/admin-passkey.spec.ts`).
 
 ## 3. Mock rule
 

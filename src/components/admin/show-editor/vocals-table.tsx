@@ -6,7 +6,7 @@ import { IconAction } from "@/components/admin/ui/icon-action";
 import { COMPACT_INPUT_CLASS, TABLE_CLASS, TABLE_WRAP_CLASS, TD_CLASS, TEXT_BUTTON_CLASS, TH_CLASS } from "@/components/admin/ui/styles";
 import type { DraftSegment } from "@/lib/shows/draft";
 import { vocalWords } from "@/lib/shows/draft-panels";
-import { addSinger, clashesAsSaved, hasLead, removeVocal, setVocalDelivery, setVocalRole, setVocalScope, singerName, VOCAL_ROLES, type DraftVocal, type VocalScope } from "@/lib/shows/draft-vocals";
+import { addSinger, clashesAsSaved, removeVocal, setVocalDelivery, setVocalRole, setVocalScope, singerName, typeVocalNote, VOCAL_ROLES, type DraftVocal, type VocalScope } from "@/lib/shows/draft-vocals";
 import type { EditChoice, EditPassage } from "@/lib/shows/edit-types";
 import { CellChoice, InlineChoice } from "@/components/admin/ui/choice-select";
 import { Cite } from "./cite";
@@ -78,7 +78,7 @@ function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSeg
   const who = singerName(vocal);
   const on = `${line} on ${name}`;
   const mark = marks.get(vocal.key) ?? (vocal.removed ? "removed" : undefined);
-  const leadRefused = () => fail("This song already has a lead singer of the whole row. Give this singer another role or a part of the song.");
+  const leadRefused = () => fail("This singer is already in the vocals with this role and part of the song. Change the role or the part.");
   const role = (next: string) => {
     if (setVocalRole(doc, segment.key, vocal.key, next) === doc && next !== vocal.role) return leadRefused();
     update((d) => setVocalRole(d, segment.key, vocal.key, next));
@@ -88,7 +88,7 @@ function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSeg
     update((d) => removeVocal(d, segment.key, vocal.key, false));
   };
   const describe = (note: string) => {
-    update((d) => setVocalScope(d, segment.key, vocal.key, { note }));
+    update((d) => typeVocalNote(d, segment.key, vocal.key, note));
   };
   const scope = (value: string) => {
     const passage = [...(passages ?? []), ...(vocal.passage ? [vocal.passage] : [])].find((p) => passageValue(p) === value);
@@ -164,7 +164,7 @@ function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSeg
 export function VocalsTable({ segment, name, passages }: { segment: DraftSegment; name: string; passages: EditPassage[] | null }) {
   const { doc, update, fail, pending } = useEditor();
   const [picked, setRole] = useState<string | null>(null);
-  const role = picked ?? (hasLead(doc, segment.key) ? "HARMONY" : "LEAD");
+  const role = picked ?? "LEAD";
   const vocals = segment.vocals ?? [];
   const names = lineNames(vocals);
   /** Adds the singer in the chosen role. A removed stored entry of the same singer, role and scope comes back instead. */

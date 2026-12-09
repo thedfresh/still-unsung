@@ -18,7 +18,7 @@ export interface SegmentParts {
   details: Map<number, PublicSegmentRow>;
   notes: Map<number, PublicNote[]>;
   lineup: Map<number, PublicLineupLine[]>;
-  /** The derived singers of each segment (`singersForSegment`), apart from Hunter. */
+  /** The derived singers of each segment (`singersForSegment`): Hunter only beside another lead, never alone. */
   singers: Map<number, PublicSinger[]>;
   /** How each segment counts, from the counting module (`countedIn`). */
   counted: Map<number, CountingMark>;
