@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { buildActionEdits, type CompoundAction } from "@/lib/data/compound/actions";
 import { renditionVariantForm } from "@/lib/data/lyrics/rendition-variant";
 import { agentApplies as applies, agentUndoes as undoes, freshAgentDatabase } from "../support/agent-actions";
-import { previewUndo } from "@/lib/data/changes/undo";
 import { addSegment, addSet, addShow, entity, songWorkKind } from "../support/show-builder";
 
 // HSA-374: turn a rendition into a variant, through the agent's `preview_action`
@@ -151,17 +150,15 @@ describe("rendition_to_variant", () => {
     const form = await renditionVariantForm(older);
     expect(form?.instead).toEqual([{ id: variant.id, name: "Test change", versionId: song.book, refusal: null }]);
     await refused({ action: "rendition_to_variant", renditionId: older, name: "Another", existingVariantId: variant.id }, "not both");
+    const before = await snapshot();
 
     const changesetId = await agentApplies({ action: "rendition_to_variant", renditionId: older, existingVariantId: variant.id });
     expect(await db.variant.count()).toBe(1);
     expect((await db.segmentVariant.findMany({ orderBy: { segmentId: "asc" } })).map((t) => t.segmentId)).toEqual([song.segmentId, olderRow].sort((a, b) => a - b));
     expect(await db.rendition.count()).toBe(0);
     expect(await db.citation.count({ where: { entityId: variant.id } })).toBe(3);
-
-    // The older rendition has no description (rule 30). An undo checks the rules, so it cannot bring that rendition back.
-    const undo = await previewUndo(agent(), changesetId);
-    expect(undo.token).toBeNull();
-    expect(undo.warnings.join(" ")).toContain("has no description");
+    await agentUndoes(changesetId);
+    expect(await snapshot()).toEqual(before);
   });
 
   it("refuses an existing variant when the rendition has facts it would lose, and says so in the form; a new variant keeps them", async () => {

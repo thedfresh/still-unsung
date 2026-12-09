@@ -112,20 +112,49 @@ describe("undo of a changeset", () => {
     expect(result.messages.join(" ")).not.toContain("internal");
   });
 
-  it("refuses when the undo would break a save rule", async () => {
+  it("refuses when a raw update changed the same field outside the change history", async () => {
     const changeId = await setSummary("New text.");
-    // A later edit outside the change history leaves the set with a second segment at the same sort key.
-    await db.segment.create({ data: { id: (await db.entity.create({ data: { kind: "SEGMENT" } })).id, setId, sortKey: "a", delivery: "SPOKEN" } });
-    const segment = await db.segment.findUniqueOrThrow({ where: { id: segmentId } });
-    expect(segment.summary).toBe("New text.");
+    await db.$executeRaw`UPDATE segments SET summary = 'Edited by hand.' WHERE id = ${segmentId}`;
     const result = await undoAsAdmin(admin, changeId);
     expect(result.status).toBe("refused");
     if (result.status !== "refused") return;
-    expect(result.messages.join(" ")).toContain("segments in one place");
-    expect((await db.segment.findUniqueOrThrow({ where: { id: segmentId } })).summary).toBe("New text.");
+    expect(result.messages.join(" ")).toContain("but no change records it");
+    expect((await db.segment.findUniqueOrThrow({ where: { id: segmentId } })).summary).toBe("Edited by hand.");
   });
 
-  it("undoes an undo:the first change applies again and counts as applied", async () => {
+  it("undoes when a raw update changed another column, and keeps that column's value", async () => {
+    const changeId = await setSummary("New text.");
+    await db.$executeRaw`UPDATE segments SET delivery = 'SUNG' WHERE id = ${segmentId}`;
+    await undo(changeId);
+    expect(await db.segment.findUniqueOrThrow({ where: { id: segmentId } })).toMatchObject({ summary: "Old text.", delivery: "SUNG" });
+  });
+
+  it("allows a break the stored state already had: a deleted rendition with no description (rule 30) comes back", async () => {
+    const id = (await db.entity.create({ data: { kind: "RENDITION" } })).id;
+    await db.rendition.create({ data: { id, segmentId } });
+    const rendition = await db.rendition.findUniqueOrThrow({ where: { id } });
+    const changeId = await save([{ op: "delete", type: "Rendition", id, rev: rendition.rev }]);
+    expect(await db.rendition.count({ where: { id } })).toBe(0);
+    await undo(changeId);
+    expect(await db.rendition.findUniqueOrThrow({ where: { id } })).toMatchObject({ segmentId, description: null });
+  });
+
+  it("refuses a break the undo makes, in the rule's words: it puts back an event kind on a show that lost its name outside the history", async () => {
+    const kind = await db.eventKind.create({ data: { name: "Test festival" } });
+    const showId = (await db.set.findUniqueOrThrow({ where: { id: setId } })).showId;
+    await db.show.update({ where: { id: showId }, data: { eventName: "Test event", eventKindId: kind.id } });
+    const show = await db.show.findUniqueOrThrow({ where: { id: showId } });
+    const changeId = await save([{ op: "update", type: "Show", id: showId, rev: show.rev, fields: { eventKindId: null } }]);
+    // The stored state is valid (name and kind). The name goes by hand, a column the change did not touch.
+    await db.$executeRaw`UPDATE shows SET "eventName" = NULL WHERE id = ${showId}`;
+    const result = await undoAsAdmin(admin, changeId);
+    expect(result.status).toBe("refused");
+    if (result.status !== "refused") return;
+    expect(result.messages.join(" ")).toContain(`Show ${showId} has an event kind but no event name`);
+    expect((await db.show.findUniqueOrThrow({ where: { id: showId } })).eventKindId).toBeNull();
+  });
+
+  it("undoes an undo: the first change applies again and counts as applied", async () => {
     const changeId = await setSummary("New text.");
     const undoId = await undo(changeId);
     const redoId = await undo(undoId);

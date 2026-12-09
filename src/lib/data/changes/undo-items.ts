@@ -237,7 +237,13 @@ export async function undoItems(tx: Tx, changesetId: number, actor: Actor): Prom
   if (gone.length > 0) throw new UndoRefused(gone);
   placeNamesFirst(edits);
   try {
-    const written = await writeEdits(tx, edits, { undo: true });
+    // The state each updated record had before the change: a break in it is old, and does not refuse the undo.
+    const stored = new Map<string, Row>();
+    for (const group of groups) {
+      const before = group.first.before as Row | null;
+      if (before !== null && group.last.after !== null) stored.set(`${group.type}:${group.id}`, before);
+    }
+    const written = await writeEdits(tx, edits, { undo: true, stored });
     await restoreLinks(tx, groups, written);
     return written;
   } catch (err) {
