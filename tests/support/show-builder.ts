@@ -101,7 +101,9 @@ export async function addShow(spec: ShowSpec): Promise<number> {
   return id;
 }
 
-export async function addSet(showId: number, setTypeId: number, position = 1, isPublic = true): Promise<number> {
+/** `position` defaults to the next free one in the show: the database refuses two sets at one position. */
+export async function addSet(showId: number, setTypeId: number, position?: number, isPublic = true): Promise<number> {
+  position ??= (await query<{ next: number }>(`SELECT COALESCE(MAX("position"), 0) + 1 AS next FROM sets WHERE "showId" = $1`, [showId]))[0].next;
   const id = await entity("SET", isPublic);
   await row("sets", ["id", "showId", "position", "setTypeId"], [id, showId, position, setTypeId]);
   return id;
