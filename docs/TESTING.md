@@ -48,7 +48,9 @@ requires at a higher layer.
 - Run against the real test database. Never mock Prisma or the data layer.
 - The test setup reads `.env.test` (not `.env`). A value already in the environment wins, which
   is how CI sets its throwaway database.
-- Test files run one after the other, because they share one database.
+- Test files run in parallel, 4 workers. Before the run, `tests/db/global-setup.ts` migrates the
+  `_test` database and copies it once per worker (`..._w1_test` and so on); each worker uses its
+  own copy, and the run drops the copies. Do not share state between files.
 - **Deletes test every dependent record (user, 2026-12-01).** A change that deletes a record
   gets a database test where the record has every kind of record that can point at it, and
   those records have theirs, all the way down: for a segment, lineup entries with their
