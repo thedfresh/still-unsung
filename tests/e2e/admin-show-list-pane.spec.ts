@@ -12,11 +12,14 @@ import { entity } from "../support/show-builder";
 /** Three shows on three days in a far year of their own, so a search by the year finds only them. */
 async function seedShows() {
   const tag = randomBytes(4).toString("hex");
-  const year = 3000 + (parseInt(tag, 16) % 6000);
+  // The year comes from the first show's id, which no other test holds: two tests running at once
+  // never seed the same year (a random year did, now and then).
+  const firstId = await entity("SHOW");
+  const year = 3000 + (firstId % 6000);
   const showType = (await query<{ id: number }>(`INSERT INTO show_types (name) VALUES ($1) RETURNING id`, [`Concert ${tag}`]))[0].id;
   const setType = (await query<{ id: number }>(`INSERT INTO set_types (name, "displayName") VALUES ($1, 'First set') RETURNING id`, [`set type ${tag}`]))[0].id;
   const show = async (day: number) => {
-    const id = await entity("SHOW");
+    const id = day === 1 ? firstId : await entity("SHOW");
     await query(`INSERT INTO shows (id, slug, "dateYear", "dateMonth", "dateDay", "showTypeId", "updatedAt") VALUES ($1, $2, $3, 1, $4, $5, now())`, [id, `pane-${tag}-${day}`, year, day, showType]);
     const setId = await entity("SET");
     await query(`INSERT INTO sets (id, "showId", position, "setTypeId", "updatedAt") VALUES ($1, $2, 1, $3, now())`, [setId, id, setType]);
