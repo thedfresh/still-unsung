@@ -255,7 +255,8 @@ jobs:
               `npm test`, and the browser tests your change adds or touches, by file:
               `npx playwright test <those spec files>`. Don't run the full browser suite
               (`npm run test:e2e`): CI runs it on the pull request (user, 2026-12-01), public pages
-              at phone, tablet and desktop, admin pages (`admin-*.spec.ts`) at tablet and desktop only.
+              at phone, tablet and desktop, admin pages (`admin-*.spec.ts`) at
+              landscape tablet and desktop only.
               Everything you run must pass before you commit.
             - Run every check in the foreground and wait for it to finish. Never start a command in
               the background, and never end your work while a command is still running: a run that

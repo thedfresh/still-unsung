@@ -231,7 +231,10 @@ ticket that builds the module. Before you write a decision about the data, find 
 
 - A file in `src/` has at most 300 lines and a function at most 120. Tests are exempt. (build)
 - One component, one job. A page composes sections; a section composes shared UI. (review: R3)
-- Design every page at phone width first. (review: R9)
+- Supported sizes: the public site works at every width from a phone up; the admin is for a
+  tablet in landscape (1080 px) and a desktop, never a phone or a portrait tablet. (test: the
+  Playwright projects in `playwright.config.ts`)
+- Design every public page at phone width first. (review: R9)
 - Every page meets WCAG 2.2 AA: keyboard use, visible focus, labels, errors in text, contrast,
   targets of at least 24 by 24 px, nothing by colour alone. (test: axe in the e2e tests; review:
   R9)
@@ -273,8 +276,8 @@ npm run test:e2e   # when pages change
 
 All must pass. Which tests a change needs: [TESTING.md](TESTING.md). Agent runs run only the
 browser specs their change adds or touches (`npx playwright test <files>`). CI runs the whole
-browser suite on the pull request: public pages at phone, tablet and desktop, the admin at tablet
-and desktop. A failure there is fixed on the same pull request.
+browser suite on the pull request: public pages at phone, tablet and desktop, the admin at landscape
+tablet and desktop. A failure there is fixed on the same pull request.
 
 ## 10. Sign-in, roles and security headers
 
