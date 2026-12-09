@@ -131,13 +131,24 @@ export function Lineup({ lineup, notes, card = false }: { lineup: PublicLineupLi
 }
 
 /** The type of a recording as a badge, with its full name for a screen reader. */
-function TypeBadge({ type }: { type: string | null }) {
+/**
+ * The type chip. With `href` (the main archive item) the chip opens it too (user, 2026-12-09). The
+ * item's name is the same link for keyboards and screen readers, so the chip skips the tab order.
+ */
+function TypeBadge({ type, href }: { type: string | null; href?: string }) {
   if (!type) return <span className="text-small font-semibold text-ink">Recording</span>;
+  const chip = "rounded-full bg-sand px-2 py-1 text-label font-bold uppercase tracking-wide text-ink";
   return (
     <span>
-      <span aria-hidden="true" className="rounded-full bg-sand px-2 py-1 text-label font-bold uppercase tracking-wide text-ink">
-        {type}
-      </span>
+      {href ? (
+        <a href={href} rel="noopener noreferrer" tabIndex={-1} aria-hidden="true" className={`${chip} hover:bg-gold hover:text-paper`}>
+          {type}
+        </a>
+      ) : (
+        <span aria-hidden="true" className={chip}>
+          {type}
+        </span>
+      )}
       <span className="sr-only">{recordingTypeName(type)}</span>
     </span>
   );
@@ -155,7 +166,7 @@ function RecordingLine({ recording, sources }: { recording: PublicRecording; sou
   return (
     // The list's grid sets the badge column, so every badge lines up (subgrid).
     <li className="col-span-2 grid grid-cols-subgrid items-baseline gap-y-1 border-t border-line py-2 first:border-t-0 first:pt-0">
-      <TypeBadge type={recording.type} />
+      <TypeBadge type={recording.type} href={recording.links[0]?.url} />
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-ink">
         {recording.links.map((link) => {
           const copy = link.label === FLAC_24_LABEL;
