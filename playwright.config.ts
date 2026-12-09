@@ -19,13 +19,13 @@ export default defineConfig({
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL, trace: "retain-on-failure" },
   // Public pages are checked at phone, tablet and desktop widths (mobile-first standard). The admin is
-  // tested at tablet and desktop only: the phone project skips every admin-*.spec.ts file. An admin
-  // test never goes in another file.
+  // tested at one width, the landscape tablet: the phone and desktop projects skip every
+  // admin-*.spec.ts file. An admin test never goes in another file. (docs/TESTING.md, 2026-12-09.)
   projects: [
     { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: "**/admin-*.spec.ts" },
     // Landscape only: the admin is used on an iPad held sideways, never upright (user, 2026-12-08).
     { name: "tablet", use: { ...devices["iPad (gen 7) landscape"], browserName: "chromium" } },
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: "**/admin-*.spec.ts" },
   ],
   // Runs against the production build. Skipped when BASE_URL points at a deployed site.
   webServer: process.env.BASE_URL

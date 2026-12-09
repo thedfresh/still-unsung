@@ -12,7 +12,7 @@ default.
 |---|---|---|---|---|
 | Unit | Pure logic: helpers, schemas, formatters. No database, no network. | Next to the source, as `*.test.ts` | Vitest, project `unit` | `npm run test:unit` |
 | Database | Code that reads or writes data: the data layer, migrations, constraints. | `tests/db/` | Vitest, project `db` | `npm run test:db` |
-| End-to-end | A page or route in a real browser: load, accessibility, widths, cache behavior. | `tests/e2e/` | Playwright and axe | `npm run test:e2e` |
+| End-to-end | A public page or route in a real browser: load, accessibility, widths, cache behavior. One smoke test per admin editor. | `tests/e2e/` | Playwright and axe | `npm run test:e2e` |
 | UI component | A client component: its states and what it shows. Server Actions are passed in as plain functions. | Next to the source, as `*.test.tsx` | Vitest, project `component` (jsdom, Testing Library) | `npm run test:component` |
 
 `npm test` runs the unit, component, then database tests. CI and `npm run check` run it, so they
@@ -27,7 +27,9 @@ or it checks an old build.
 | A helper, a Zod schema, a formatter, any pure function | Unit |
 | The data layer, a query, a migration, a constraint | Database |
 | A Server Action or API route | Database (it calls the data layer). Add e2e only for what the browser sees. |
-| A new page | End-to-end: load, axe, and no sideways scroll at phone, tablet and desktop widths (an admin page: landscape tablet and desktop) |
+| A new public page | End-to-end: load, axe, and no sideways scroll at phone, tablet and desktop widths |
+| A new admin page or editor | One end-to-end smoke test (it opens, saves one change and shows the result). Its behavior: component and database tests |
+| A change to how an admin editor behaves | Component test (what it shows, what it sends) and database test (what the save writes). No new end-to-end test |
 | A new cached public page | End-to-end: the stale-data case (`docs/CONVENTIONS.md`, section 5) |
 | An operations route such as `/api/health` | End-to-end: its response shape is a contract |
 | A bug fix | A test that fails before the fix, at the cheapest layer that can show the bug |
@@ -48,7 +50,7 @@ requires at a higher layer.
 - Run against the real test database. Never mock Prisma or the data layer.
 - The test setup reads `.env.test` (not `.env`). A value already in the environment wins, which
   is how CI sets its throwaway database.
-- Test files run one after the other, because they share one database.
+- Test files run one after the other, because they share one database (HSA-469 changes this).
 - **Deletes test every dependent record (user, 2026-12-01).** A change that deletes a record
   gets a database test where the record has every kind of record that can point at it, and
   those records have theirs, all the way down: for a segment, lineup entries with their
@@ -61,11 +63,24 @@ requires at a higher layer.
 
 ### End-to-end tests
 
+**What they are for (user, 2026-12-09).** Browser tests protect the public site, the part readers
+see. The admin gets one smoke test per editor; its behavior is tested in component and database
+tests, which run in seconds and do not flake. Decision log: `docs/decisions/plan.md` in the
+private planning repository.
+
+- **Public pages:** every page at phone, tablet and desktop widths, with the axe scan.
+- **The admin:** one smoke test per editor, at one width: the tablet project (an iPad in landscape,
+  1080 px, the narrowest width the admin is used at). Every admin test lives in a file named
+  `admin-*.spec.ts`: `playwright.config.ts` skips those files in the phone and desktop projects.
+  Never put an admin test in another file. Browser-only features (sign-in, passkeys) keep their
+  own admin tests.
+- **A flaky test never blocks.** A test that fails and then passes on the same code twice is
+  quarantined the same day: mark it `test.fixme` with a comment that names its ticket, and create
+  the ticket. Fix it by waiting for what the page shows when it is done (the saved message, the
+  server's answer), never by a longer fixed timeout.
+- **Where they run:** on a pull request only when it changes page content (`.github/workflows/ci.yml`
+  lists the paths); on `main` after every merge; and the read-only smoke tests on every release.
 - Run against the production build (`npm run build` first).
-- The tablet project is an iPad in landscape (1080 px); there is no portrait run. Public pages run
-  at phone, tablet and desktop widths. The admin runs at tablet and desktop only.
-  Every admin test lives in a file named `admin-*.spec.ts`: `playwright.config.ts` skips those
-  files in the phone project. Never put an admin test in another file.
 - They write to the test database only (`.env.test`, or the address CI sets). `playwright.config.ts`
   refuses any other name. Use `tests/support/e2e.ts` for `test`: it gives each test its own client
   address, so the rate limits of parallel tests do not collide. Use unique emails (`uniqueEmail`).
