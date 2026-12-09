@@ -66,7 +66,7 @@ describe("the save rules", () => {
     await refuses([{ ...show, fields: { ...show.fields, placeNameId: null } }], "has a place but no place name");
     await applyChanges(agentId, await takes([show]));
     expect((await db.show.findFirstOrThrow({ where: { placeId } })).placeNameId).toBe(nameIds[1]);
-    // A show stored with no place name is deleted, then the delete is undone: it comes back as it was.
+    // A show stored with no place name is deleted, then the delete is undone: an old break does not stop the undo, so it comes back as it was.
     const old = await addShow({ slug: "1975-02-02", year: 1975, month: 2, day: 2, placeId });
     const deleted = await applyChanges(agentId, await takes([{ op: "delete", type: "Show", id: old, rev: 1 }]));
     if (!deleted.ok) throw new Error("the delete was not applied");

@@ -92,20 +92,24 @@ async function laterChangesOf(tx: Tx, group: Group, original: Original): Promise
   return [...new Set(counted.map((item) => item.changesetId))];
 }
 
-/** A record as it is compared: the version number and the time of the last write are not content. */
-function content(row: Row): Row {
-  const rest = { ...row };
-  delete rest.rev;
-  delete rest.updatedAt;
-  return rest;
-}
-
 /** A changeset as the merge compares it: its evidence columns. */
 const onlyEvidence = (row: Row): Row => Object.fromEntries(Object.entries(row).filter(([name]) => (EVIDENCE_COLUMNS as readonly string[]).includes(name)));
 
-/** A state stored before page text joined the shared records has no `pageText` key: read it as null. */
-function withPageText(stored: Row, now: Row): Row {
-  return "pageText" in now && !("pageText" in stored) ? { ...stored, pageText: null } : stored;
+/**
+ * The columns this change changed in a record. A created record counts all its columns. A column
+ * the stored row does not have is not here, so a column added later never blocks an undo.
+ */
+function changedColumns(group: Group): string[] {
+  const before = group.first.before as Row | null;
+  const after = group.last.after as Row | null;
+  if (before === null || after === null) return Object.keys(after ?? before ?? {}).filter((name) => !SKIPPED.has(name));
+  const names = new Set([...Object.keys(before), ...Object.keys(after)]);
+  return [...names].filter((name) => !SKIPPED.has(name) && !same(before[name], after[name]));
+}
+
+/** True when each column holds, now, what the change left in it. A column the table no longer has is not compared. */
+function leftAsFound(left: Row, now: Row, columns: string[]): boolean {
+  return columns.every((name) => !(name in now) || same(left[name], now[name]));
 }
 
 /**
@@ -127,11 +131,18 @@ async function readCurrent(tx: Tx, groups: Group[], original: Original): Promise
     const later = await laterChangesOf(tx, group, original);
     if (later.length > 0) {
       messages.push(`${nameOf(group)} was changed after this change, by change ${later[0]}. Undo change ${later[0]} first, or fix it by hand.`);
-    } else if (left === null ? now !== null : now === null || !same(content(withPageText(left, now)), content(now))) {
+    } else if (left === null ? now !== null : now === null || !leftAsFound(left, now, evidence ? Object.keys(left) : changedColumns(group))) {
       messages.push(`${nameOf(group)} changed after this change, but no change records it. Fix it by hand.`);
     }
   }
   return { current, messages };
+}
+
+/** The stored columns that the table no longer has. A shared record also keeps its public flag and page text. */
+function missingColumns(edit: ParsedEdit): string[] {
+  const known = modelInfo(edit.type).fields;
+  const shared = usesEntityPublicFlag(edit.type) ? ["isPublic", "pageText"] : [];
+  return Object.keys(edit.fields).filter((name) => !(name in known) && !shared.includes(name));
 }
 
 /** The edit that reverses one record, or null when the change created and then deleted it. `now` is the record as stored. */
@@ -153,11 +164,9 @@ function inverseOf(group: Group, now: Row | null): ParsedEdit | null {
     if (typeof before.rev === "number") fields.rev = before.rev + 1;
     return { op: "create", type, id, fields };
   }
-  // Changed by the change: write back the columns that differ.
+  // Changed by the change: write back the columns it changed, and only those.
   const fields: Record<string, FieldValue> = {};
-  for (const [name, value] of Object.entries(before)) {
-    if (!SKIPPED.has(name) && !same(value, after[name])) fields[name] = fieldValue(type, name, value);
-  }
+  for (const name of changedColumns(group)) fields[name] = fieldValue(type, name, before[name]);
   return { op: "update", type, id, rev, fields };
 }
 
@@ -224,9 +233,17 @@ export async function undoItems(tx: Tx, changesetId: number, actor: Actor): Prom
     .sort((a, b) => b.first.position - a.first.position)
     .map((group) => inverseOf(group, current.get(group) ?? null))
     .filter((edit): edit is ParsedEdit => edit !== null);
+  const gone = edits.flatMap((edit) => missingColumns(edit).map((name) => `${edit.type} ${edit.id} has a stored value for "${name}", a column the table no longer has. Fix it by hand.`));
+  if (gone.length > 0) throw new UndoRefused(gone);
   placeNamesFirst(edits);
   try {
-    const written = await writeEdits(tx, edits, { undo: true });
+    // The state each updated record had before the change: a break in it is old, and does not refuse the undo.
+    const stored = new Map<string, Row>();
+    for (const group of groups) {
+      const before = group.first.before as Row | null;
+      if (before !== null && group.last.after !== null) stored.set(`${group.type}:${group.id}`, before);
+    }
+    const written = await writeEdits(tx, edits, { undo: true, stored });
     await restoreLinks(tx, groups, written);
     return written;
   } catch (err) {

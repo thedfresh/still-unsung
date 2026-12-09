@@ -157,7 +157,6 @@ describe("rendition_to_variant", () => {
     expect((await db.segmentVariant.findMany({ orderBy: { segmentId: "asc" } })).map((t) => t.segmentId)).toEqual([song.segmentId, olderRow].sort((a, b) => a - b));
     expect(await db.rendition.count()).toBe(0);
     expect(await db.citation.count({ where: { entityId: variant.id } })).toBe(3);
-
     await agentUndoes(changesetId);
     expect(await snapshot()).toEqual(before);
   });

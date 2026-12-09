@@ -89,7 +89,9 @@ async function richShow() {
   await db.portionEntry.create({ data: { id: portionId, segmentId: song, position: 1, passageId } });
   await db.rendition.create({ data: { id: await entity("RENDITION"), segmentId: song, passageId, portionEntryId: portionId, description: "Invented change." } });
   await db.segmentVariant.create({ data: { id: await entity("SEGMENT_VARIANT"), segmentId: song, variantId } });
-  await db.appearance.create({ data: { id: await entity("APPEARANCE"), segmentId: encoreRow, passageId } });
+  const motifId = await entity("PASSAGE");
+  await db.passage.create({ data: { id: motifId, workId, label: "lantern", kind: "MOTIF", motifKey: "lantern" } });
+  await db.appearance.create({ data: { id: await entity("APPEARANCE"), segmentId: encoreRow, passageId: motifId } });
   await db.reference.create({ data: { id: await entity("REFERENCE"), fromId: song, toId: workId, referenceKindId: (await db.referenceKind.findFirstOrThrow()).id } });
   const goes = await db.note.create({ data: { body: "Invented remark." } });
   await db.noteAttachment.createMany({ data: [{ noteId: goes.id, entityId: showId }, { noteId: goes.id, entityId: talk }] });

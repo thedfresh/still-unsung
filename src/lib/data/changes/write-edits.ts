@@ -14,6 +14,7 @@ import { readDerived, syncBacklinks, type DerivedLinks } from "@/lib/data/change
 import { changesName, rescanAfterRename } from "@/lib/data/compound/rename-links";
 import { checkRules } from "@/lib/data/rules";
 import { checkOrderKeysNow } from "@/lib/data/order/order-keys";
+import { withoutOldBreaks } from "@/lib/data/changes/old-breaks";
 import { databaseWords } from "@/lib/data/rules/database-words";
 import { passageInUseRefusal, variantInUseRefusal, variantMoves } from "@/lib/data/rules/lyrics-rules";
 import { evidenceRefusal, findAttached } from "@/lib/data/changes/attached";
@@ -294,10 +295,10 @@ async function orderDeletes(tx: Tx, deletes: Indexed): Promise<Indexed> {
  * point at an earlier new record. Deletes run last, so a call can move the attachments of a
  * record and then delete it. A delete waits for the deletes of the records that point at it, so
  * the order given does not matter. The caller rolls the transaction back for a preview and
- * commits it for an apply. An undo (`undo`) brings records back exactly as they were,
- * so a rule break on a record it brings back is the old state, not a new break.
+ * commits it for an apply. An undo (`undo`) brings records back and checks the same rules, but
+ * refuses only a break the undo makes: a break that the stored state (`stored`) already had is let through.
  */
-export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false } = {}): Promise<AppliedItem[]> {
+export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false, stored = new Map<string, Row>() } = {}): Promise<AppliedItem[]> {
   const refIds = new Map<string, number>();
   const items: AppliedItem[] = [];
   const named = new NamedPlaces();
@@ -356,8 +357,11 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false } =
   if (undo || changesName(items)) await rescanAfterRename(tx, items);
   // The save rules (`SAVE_RULES`), once, after every edit, on the records the call touched: one
   // call can set the order of each show of a date, or add a place and its first name.
-  const restored = new Set(undo ? items.map((item) => `${item.type} ${item.id}`) : []);
-  const broken = [...(await checkRules(tx, saveScope(items))), ...(await variantMoves(tx, items))].filter((violation) => !restored.has(violation.record));
+  // An undo is checked like any save, but a break the restored state already had does not refuse it.
+  const scope = saveScope(items);
+  const found = await checkRules(tx, scope);
+  const ruleBreaks = undo ? await withoutOldBreaks(tx, scope, found, items, stored) : found;
+  const broken = [...ruleBreaks, ...(await variantMoves(tx, items))];
   if (broken.length > 0) throw new AppError("invalid_input", broken.map((violation) => violation.message).join(" "));
   // The database holds the order rules (9, 11, 16) as deferred unique keys: moves inside the call
   // pass, and the keys are checked here, where the error still has its words, not at the commit.

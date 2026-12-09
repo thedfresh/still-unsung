@@ -85,6 +85,75 @@ describe("undo of a changeset", () => {
     expect((await db.segment.findUniqueOrThrow({ where: { id: segmentId } })).summary).toBe("Old text.");
   });
 
+  it("still undoes a change after a column was added to the table, and leaves the other columns alone", async () => {
+    const changeId = await setSummary("New text.");
+    // The stored states hold no `delivery`, as if the column came later; the record gets a new value in it by hand.
+    await db.$executeRaw`UPDATE changeset_items SET "before" = "before" - 'delivery', "after" = "after" - 'delivery' WHERE "changesetId" = ${changeId}`;
+    await db.segment.update({ where: { id: segmentId }, data: { delivery: "SUNG" } });
+    await undo(changeId);
+    expect(await db.segment.findUniqueOrThrow({ where: { id: segmentId } })).toMatchObject({ summary: "Old text.", delivery: "SUNG" });
+  });
+
+  it("restores a deleted record from a stored row that lacks a later column: the column takes its default", async () => {
+    const segment = await db.segment.findUniqueOrThrow({ where: { id: segmentId } });
+    const changeId = await save([{ op: "delete", type: "Segment", id: segmentId, rev: segment.rev }]);
+    await db.$executeRaw`UPDATE changeset_items SET "before" = "before" - 'delivery' WHERE "changesetId" = ${changeId}`;
+    await undo(changeId);
+    expect((await db.segment.findUniqueOrThrow({ where: { id: segmentId } })).summary).toBe("Old text.");
+  });
+
+  it("refuses in plain words when a stored column no longer exists", async () => {
+    const changeId = await setSummary("New text.");
+    await db.$executeRaw`UPDATE changeset_items SET "before" = jsonb_set("before", '{oldColumn}', '"x"'), "after" = jsonb_set("after", '{oldColumn}', '"y"') WHERE "changesetId" = ${changeId}`;
+    const result = await undoAsAdmin(admin, changeId);
+    expect(result.status).toBe("refused");
+    if (result.status !== "refused") return;
+    expect(result.messages.join(" ")).toContain("a column the table no longer has");
+    expect(result.messages.join(" ")).not.toContain("internal");
+  });
+
+  it("refuses when a raw update changed the same field outside the change history", async () => {
+    const changeId = await setSummary("New text.");
+    await db.$executeRaw`UPDATE segments SET summary = 'Edited by hand.' WHERE id = ${segmentId}`;
+    const result = await undoAsAdmin(admin, changeId);
+    expect(result.status).toBe("refused");
+    if (result.status !== "refused") return;
+    expect(result.messages.join(" ")).toContain("but no change records it");
+    expect((await db.segment.findUniqueOrThrow({ where: { id: segmentId } })).summary).toBe("Edited by hand.");
+  });
+
+  it("undoes when a raw update changed another column, and keeps that column's value", async () => {
+    const changeId = await setSummary("New text.");
+    await db.$executeRaw`UPDATE segments SET delivery = 'SUNG' WHERE id = ${segmentId}`;
+    await undo(changeId);
+    expect(await db.segment.findUniqueOrThrow({ where: { id: segmentId } })).toMatchObject({ summary: "Old text.", delivery: "SUNG" });
+  });
+
+  it("allows a break the stored state already had: a deleted rendition with no description (rule 30) comes back", async () => {
+    const id = (await db.entity.create({ data: { kind: "RENDITION" } })).id;
+    await db.rendition.create({ data: { id, segmentId } });
+    const rendition = await db.rendition.findUniqueOrThrow({ where: { id } });
+    const changeId = await save([{ op: "delete", type: "Rendition", id, rev: rendition.rev }]);
+    expect(await db.rendition.count({ where: { id } })).toBe(0);
+    await undo(changeId);
+    expect(await db.rendition.findUniqueOrThrow({ where: { id } })).toMatchObject({ segmentId, description: null });
+  });
+
+  it("refuses a break the undo makes, in the rule's words: it puts back an event kind on a show that lost its name outside the history", async () => {
+    const kind = await db.eventKind.create({ data: { name: "Test festival" } });
+    const showId = (await db.set.findUniqueOrThrow({ where: { id: setId } })).showId;
+    await db.show.update({ where: { id: showId }, data: { eventName: "Test event", eventKindId: kind.id } });
+    const show = await db.show.findUniqueOrThrow({ where: { id: showId } });
+    const changeId = await save([{ op: "update", type: "Show", id: showId, rev: show.rev, fields: { eventKindId: null } }]);
+    // The stored state is valid (name and kind). The name goes by hand, a column the change did not touch.
+    await db.$executeRaw`UPDATE shows SET "eventName" = NULL WHERE id = ${showId}`;
+    const result = await undoAsAdmin(admin, changeId);
+    expect(result.status).toBe("refused");
+    if (result.status !== "refused") return;
+    expect(result.messages.join(" ")).toContain(`Show ${showId} has an event kind but no event name`);
+    expect((await db.show.findUniqueOrThrow({ where: { id: showId } })).eventKindId).toBeNull();
+  });
+
   it("undoes an undo: the first change applies again and counts as applied", async () => {
     const changeId = await setSummary("New text.");
     const undoId = await undo(changeId);
