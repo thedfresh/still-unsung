@@ -10,9 +10,11 @@
 # 2. "Release" runs in the `production` environment, so it waits for the required reviewer.
 #    After the approval it takes a prod backup (the job stops if no backup script is installed),
 #    lists the migrations the release will apply, deploys, and runs the read-only smoke tests.
-#    A failed smoke test switches back to the release before, and the run fails.
-#    When the smoke tests pass, it creates the tag and the GitHub release note: the pull
-#    requests merged since the last release tag, with their HSA keys.
+#    The smoke tests' tools are installed before the deploy, so a broken install never leaves
+#    an untested release live. When the smoke tests pass, it creates the tag and the GitHub
+#    release note: the pull requests merged since the last release tag, with their HSA keys.
+#    Any failure after a successful deploy (or a cancel, or the time limit) switches back to the
+#    release before, and the run fails. No tag is made.
 # 3. "Roll back" (action: rollback) returns to the named release tag. A rollback does not undo a
 #    migration. Restore the backup taken before the release for that.
 #
@@ -197,6 +199,17 @@ jobs:
       - name: Get the build
         run: gh run download "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --name "release-$COMMIT" --dir .
 
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install packages and a browser for the smoke tests
+        # Before the deploy: a failed install stops the release while the old one is still live.
+        run: |
+          npm ci --prefer-offline --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
       - name: Take a prod backup
         # Stops the release when no backup script is installed on the server (HSA-17).
         run: ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$SSH_TARGET" backup
@@ -216,16 +229,6 @@ jobs:
         id: deploy
         run: ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$SSH_TARGET" "deploy $NAME $COMMIT" < release.tgz
 
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install packages and a browser for the smoke tests
-        run: |
-          npm ci --prefer-offline --no-audit --no-fund
-          npx playwright install --with-deps chromium
-
       - name: Read-only smoke tests against the live site
         id: smoke
         run: npm run test:smoke
@@ -235,14 +238,8 @@ jobs:
           SMOKE_BASIC_AUTH_USER: ${{ secrets.SMOKE_BASIC_AUTH_USER }}
           SMOKE_BASIC_AUTH_PASSWORD: ${{ secrets.SMOKE_BASIC_AUTH_PASSWORD }}
 
-      - name: Switch back to the release before
-        if: failure() && steps.smoke.outcome == 'failure'
-        run: |
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$SSH_TARGET" rollback
-          echo "::error::The smoke tests failed. The site is back on the release before. No tag was made."
-          exit 1
-
       - name: Create the tag and the release note
+        id: tag
         run: |
           set -euo pipefail
           git fetch --tags --force origin
@@ -253,6 +250,16 @@ jobs:
           git log --first-parent "${limit[@]}" --format=%s "$range" | node scripts/deploy/release-tools.mjs notes "$previous" > notes.md
           gh release create "$NAME" --repo "$GITHUB_REPOSITORY" --target "$COMMIT" --title "$NAME" --notes-file notes.md --latest
           { echo "### Release note"; cat notes.md; } >> "$GITHUB_STEP_SUMMARY"
+
+      # The last step: it runs when any step after a successful deploy failed, or the run was
+      # cancelled or hit its time limit. It never runs when the deploy itself failed: release.sh
+      # then keeps the old release live, and a rollback would go one release too far back.
+      - name: Switch back to the release before
+        if: (failure() || cancelled()) && steps.deploy.outcome == 'success' && steps.tag.outcome != 'success'
+        run: |
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$SSH_TARGET" rollback
+          echo "::error::A release step after the deploy failed or was cancelled. The site is back on the release before. No tag was made."
+          exit 1
 
   rollback:
     name: Roll back or read the status
