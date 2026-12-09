@@ -8,7 +8,7 @@ vi.mock("@/app/admin/draft-action", () => ({
   discardDraftAction: (input: unknown) => discardDraftAction(input),
 }));
 
-import { useKeptDraft } from "./use-kept-draft";
+import { DRAFT_NOT_KEPT, useKeptDraft } from "./use-kept-draft";
 
 const ref = { kind: "show", key: "1" } as never;
 
@@ -33,6 +33,30 @@ describe("useKeptDraft leaving", () => {
     const { unmount } = renderHook(() => useKeptDraft(ref, { a: 1 }, false, { a: 1 }));
     unmount();
     expect(saveDraftAction).not.toHaveBeenCalled();
+  });
+});
+
+describe("useKeptDraft problem", () => {
+  beforeEach(() => {
+    saveDraftAction.mockReset();
+    discardDraftAction.mockReset();
+  });
+
+  it("says so when the server could not keep the draft, and clears the message when the next edit is kept", async () => {
+    saveDraftAction.mockRejectedValueOnce(new Error("network"));
+    const { result, rerender } = renderHook(({ body }) => useKeptDraft(ref, body, false, null), { initialProps: { body: { a: 1 } } });
+    await act(async () => {
+      await result.current.flush();
+    });
+    expect(result.current.problem).toBe(DRAFT_NOT_KEPT);
+
+    saveDraftAction.mockResolvedValue({ ok: true });
+    rerender({ body: { a: 2 } });
+    await act(async () => {
+      await result.current.flush();
+    });
+    expect(result.current.problem).toBeNull();
+    expect(saveDraftAction).toHaveBeenLastCalledWith({ ref: { kind: "show", key: "1" }, body: { a: 2 } });
   });
 });
 
