@@ -21,6 +21,21 @@ describe("SaveBar", () => {
     expect(onReview).toHaveBeenCalledTimes(1);
   });
 
+  it("says how many problems the last save left, and the Show link scrolls to them (HSA-472)", () => {
+    const onShowProblems = vi.fn();
+    const { getByRole } = bar(0, { unsaved: true, problemCount: 1, onShowProblems });
+    expect(getByRole("alert").textContent).toContain("1 problem with the last save.");
+    fireEvent.click(getByRole("button", { name: "Show it" }));
+    expect(onShowProblems).toHaveBeenCalledTimes(1);
+  });
+
+  it("names several problems, and shows no alert when the last save left none", () => {
+    const { getByRole, queryByRole, rerender } = bar(0, { unsaved: true, problemCount: 2, onShowProblems: () => {} });
+    expect(getByRole("alert").textContent).toContain("2 problems with the last save.");
+    rerender(<SaveBar count={0} choice={{ kind: "own" }} onChoice={() => {}} recent={[]} onDiscard={() => {}} onReview={() => {}} />);
+    expect(queryByRole("alert")).toBeNull();
+  });
+
   it("disables Discard and Review and save when no change waits", () => {
     const { getByRole } = bar(0);
     expect(getByRole("button", { name: "Discard" }).hasAttribute("disabled")).toBe(true);

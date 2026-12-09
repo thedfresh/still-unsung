@@ -3,8 +3,9 @@ import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 
 // HSA-310: an editor's draft is kept on the server, one per person per record, so a draft started on
-// one device opens on another. One smoke test (HSA-472): it needs two browsers. The keep, the failed
-// keep and the review step are in `use-kept-draft.test.tsx`, `save-bar.test.tsx` and
+// one device opens on another. One smoke test (HSA-472): it needs two browsers. The keep and the
+// failed keep are in `use-kept-draft.test.tsx`. The editor's message after a failed keep, the lock
+// during the review and Back to editing are in `editor-form.test.tsx`. The review step is in
 // `tests/db/review-step.test.ts`. Invented data only.
 
 test("a draft started in one browser opens in another, for the same user", async ({ page, context, browser, baseURL }) => {

@@ -5,7 +5,10 @@ import { expectCleanPage } from "../support/clean-page";
 
 // HSA-408: Review and save opens in one modal frame. The page behind is dimmed and inert, Escape
 // closes it, and focus returns to the button that opened it. One smoke test (HSA-472), at the tablet
-// project's size. Invented data only.
+// project's size. The frame's × Close, Escape, busy state and focus return are in `modal.test.tsx`;
+// the lock of the form behind it is in `editor-form.test.tsx`; the lyric review that waits for a
+// complete evidence choice is in `use-lyrics-draft.test.tsx`; Cancel in the Undo modal is in
+// `undo-modal.test.tsx`. Invented data only.
 
 test("Review and save is a modal: the page behind is inert, and Escape closes it and returns the focus", async ({ page, context, baseURL }) => {
   const admin = await seedSignedInUser("ADMIN");

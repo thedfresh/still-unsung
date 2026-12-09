@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
-import { query, seedSignedInUser } from "../support/auth-fixtures";
+import { seedSignedInUser } from "../support/auth-fixtures";
 
 // HSA-435: the catalogue's list pane beside the record. One smoke test (HSA-472): the Lists tab
-// opens, a value saves at once, and the list shows it. The tabs, the pane's search and scroll, the
-// new-record form and the deleted line are in component and database tests (docs/TESTING.md).
+// opens, a value saves at once, and the page shows it. The test reads the page, not the database.
+// The tabs, the pane's rows, search and deleted line are in `entity-list-pane.test.tsx`,
+// `tab-nav.test.tsx` and `new-record-form.test.tsx`. The saves are in `tests/db/admin-lists.test.ts`.
 // Invented data only.
 
 test("the Lists tab opens a list, saves a value at once, and shows the evidence line", async ({ page, context, baseURL }) => {
@@ -20,6 +21,8 @@ test("the Lists tab opens a list, saves a value at once, and shows the evidence 
   await page.getByRole("form", { name: "Add a set type" }).getByRole("textbox", { name: "Name", exact: true }).fill(name);
   await page.getByRole("textbox", { name: "Display name (optional)" }).last().fill(name);
   await page.getByRole("button", { name: "Add set type" }).click();
-  await expect.poll(async () => (await query(`SELECT 1 FROM set_types WHERE name = $1`, [name])).length).toBe(1);
-  await expect(list).toBeVisible();
+  // The page shows the new value as a row of the list, and the add form is empty again.
+  await expect(page.getByRole("button", { name: `Edit ${name}`, exact: true })).toBeVisible();
+  await expect(page.getByRole("form", { name: "Add a set type" }).getByRole("textbox", { name: "Name", exact: true })).toHaveValue("");
+  await expect(list.getByRole("link", { name: "Set types" })).toHaveAttribute("aria-current", "page");
 });

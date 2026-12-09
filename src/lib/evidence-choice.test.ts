@@ -24,3 +24,15 @@ describe("the choice in words for a conflict (HSA-395)", () => {
     expect(evidenceWords(choiceOfEvidence({ ...none, ownKnowledge: true, sourceId: 3 }))).toBe("my own knowledge, source 3");
   });
 });
+
+describe("the evidence a list page sends for the choice in its bar (HSA-472)", () => {
+  it("is the source ID as a number with the trimmed place, as the bar's fields are typed", () => {
+    expect(evidenceOf({ kind: "other", type: "source", id: " 7 ", place: " p. 7 " })).toEqual({ evidence: { sourceId: 7, place: "p. 7" } });
+    expect(evidenceOf({ kind: "other", type: "recording", id: "12", place: "" })).toEqual({ evidence: { recordingId: 12 } });
+  });
+
+  it("asks for a whole number while the ID is incomplete", () => {
+    expect(evidenceOf({ kind: "other", type: "source", id: "", place: "" })).toEqual({ error: "Enter the source ID as a whole number." });
+    expect(evidenceOf({ kind: "other", type: "contributor", id: "1.5", place: "" })).toEqual({ error: "Enter the contributor ID as a whole number." });
+  });
+});

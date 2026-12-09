@@ -5,8 +5,10 @@ import { entity, row, songWorkKind } from "../support/show-builder";
 
 // HSA-437: the record frame of a work and a person: a header, the sections as cards, and the shared
 // save bar. One smoke test (HSA-472), at the tablet project's size: the work opens, one edit saves at
-// once from the bar, and the saved text shows. The header's pills, the bar's states and the other
-// parts are in `save-bar.test.tsx`, `neighbour-links.test.tsx` and `tests/db/work-editor.test.ts`.
+// once from the bar, and the saved text shows. The header (pills, neighbours, Lyrics link, jump bar,
+// ⋯ menu) is in `work-editor.test.tsx` and `editor-form.test.tsx`. The bar's states (Discard asks
+// first, "Some unsaved changes", "1 problem") are in `draft-bar.test.tsx`, `save-bar.test.tsx` and
+// `editor-form.test.tsx`. The counts behind the pills are in `tests/db/work-editor.test.ts`.
 // Invented data only.
 
 test("a work opens in the frame, and one edit saves at once from the save bar", async ({ page, context, baseURL }) => {

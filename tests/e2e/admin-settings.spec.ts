@@ -3,7 +3,8 @@ import { expect, test } from "../support/e2e";
 
 // HSA-436: the settings pages in the admin frame, with a list of the settings beside them. One smoke
 // test (HSA-472), at the tablet project's size: each setting opens from the list, and Your account
-// signs out. The list itself is in `settings-list.test.tsx`. Invented data only.
+// signs out. The list itself is in `settings-list.test.tsx`; the users page's confirm step is in
+// `user-remove.test.tsx`. Invented data only.
 
 const SETTINGS = [
   { name: "Users", path: "/admin/users" },

@@ -6,7 +6,9 @@ import { addShow } from "../support/show-builder";
 // HSA-407: the citation form in the show editor, with the secondhand path (item 132): a source, the
 // person who relayed it, and a note. One smoke test (HSA-472). What the form does in each state is in
 // the database tests (`editor-mcp-sync.test.ts`, `admin-save.test.ts`, `new-person.test.ts`,
-// `new-source.test.ts`) and `src/lib/citations/cite.test.ts`. Invented data only.
+// `new-source.test.ts`, which also reads the Changes page's lines for a new source and a new person)
+// and `src/lib/citations/cite.test.ts`. The "Relayed by" and "Listened by" fields are in
+// `citation-fields.test.tsx`; the picker's options are in `record-picker.test.tsx`. Invented data only.
 
 test("cites a date from a new source relayed by a new person, and shows both once saved", async ({ page, context, baseURL }) => {
   const admin = await seedSignedInUser("ADMIN");

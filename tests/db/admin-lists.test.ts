@@ -6,8 +6,9 @@ import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
 import { listConfigBySlug } from "@/lib/lists/config";
-import { deleteEdit } from "@/lib/lists/edits";
+import { blankValues, createEdit, deleteEdit } from "@/lib/lists/edits";
 import { resetDatabase } from "../support/reset-database";
+import { seedAgentSource } from "../support/seed-basics";
 import { showTypeId } from "../support/show-builder";
 
 const db = getPrisma();
@@ -35,6 +36,16 @@ afterAll(async () => {
 });
 
 describe("editable lists", () => {
+  it("names the source and the place the curator chose in the evidence bar, on the change a list save makes", async () => {
+    const { sourceId } = await seedAgentSource(db);
+    const values = { ...blankValues(config), name: "Invented Fifth", displayName: "Invented Fifth" };
+    await saveAdminChanges({ edits: [createEdit(config, values, 4)], evidence: { sourceId, place: "p. 7" } }, asAdmin);
+    expect(await db.setType.count({ where: { name: "Invented Fifth" } })).toBe(1);
+    const sets = await db.changeset.findMany({ where: { sourceId } });
+    expect(sets).toHaveLength(1);
+    expect(sets[0]).toMatchObject({ sourceId, place: "p. 7", ownKnowledge: false, status: "APPLIED", path: "ADMIN" });
+  });
+
 
   it("counts the records that use a value, and refuses to delete it with a plain message", async () => {
     const [first] = await rows();

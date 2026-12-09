@@ -1,0 +1,109 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// The server's answer is the edge: the search of the picker.
+const searchPickerAction = vi.fn();
+vi.mock("@/app/admin/picker-action", () => ({ searchPickerAction: (input: unknown) => searchPickerAction(input) }));
+
+import { RecordPicker } from "@/components/admin/record-picker";
+
+// HSA-406, HSA-472: the record picker the editors share. It builds the option list from the matches
+// and "+ new", and it shows the record that was picked. These tests replace browser tests of the
+// search boxes and of the citation form's pickers.
+
+const MATCHES = [
+  { id: 4, label: "Invented Alpha", hint: "also Invented A." },
+  { id: 5, label: "Invented Alphonse", hint: null },
+];
+
+beforeEach(() => {
+  searchPickerAction.mockReset().mockResolvedValue({ ok: true, data: MATCHES });
+});
+afterEach(cleanup);
+
+function pick(over: Partial<Parameters<typeof RecordPicker>[0]> = {}) {
+  const onChange = vi.fn();
+  const onNew = vi.fn();
+  render(<RecordPicker kind="person" label="Contributor" value={null} onChange={onChange} emptyText="No contributor picked yet" onNew={onNew} {...over} />);
+  return { onChange, onNew };
+}
+
+async function search(text: string) {
+  fireEvent.click(screen.getByRole("button", { name: "Find contributor" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Search contributor by name" }), { target: { value: text } });
+  return screen.findByRole("listbox", { name: "Matching contributor" });
+}
+
+describe("the options", () => {
+  it("list the matches in the order the search gave them, and then + new with the typed name", async () => {
+    pick();
+    const list = await search("Invented Al");
+    await waitFor(() => expect(within(list).getAllByRole("option")).toHaveLength(3));
+    const options = within(list).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([expect.stringContaining("Invented Alpha"), expect.stringContaining("Invented Alphonse"), "+ new person: Invented Al"]);
+    expect(options[0].textContent).toContain("also Invented A.");
+    expect(searchPickerAction).toHaveBeenCalledWith({ kind: "person", q: "Invented Al" });
+  });
+
+  it("offer no + new where the caller gives no way to make one", async () => {
+    pick({ onNew: undefined });
+    const list = await search("Invented Al");
+    await waitFor(() => expect(within(list).getAllByRole("option")).toHaveLength(2));
+  });
+
+  it("offer + new alone when nothing matches", async () => {
+    searchPickerAction.mockResolvedValue({ ok: true, data: [] });
+    pick();
+    const list = await search("Nobody Known");
+    await waitFor(() => expect(within(list).getAllByRole("option").map((option) => option.textContent)).toEqual(["+ new person: Nobody Known"]));
+  });
+
+  it("do not offer + new for a blank search", async () => {
+    pick();
+    fireEvent.click(screen.getByRole("button", { name: "Find contributor" }));
+    expect(screen.queryByRole("option", { name: /\+ new/ })).toBeNull();
+  });
+});
+
+describe("a pick", () => {
+  it("sends the chosen match to the caller", async () => {
+    const { onChange } = pick();
+    const list = await search("Invented Al");
+    fireEvent.click(await within(list).findByRole("option", { name: /Invented Alphonse/ }));
+    expect(onChange).toHaveBeenCalledWith(MATCHES[1]);
+  });
+
+  it("sends the typed name for + new", async () => {
+    const { onNew, onChange } = pick();
+    const list = await search("Invented Al");
+    fireEvent.click(await within(list).findByRole("option", { name: "+ new person: Invented Al" }));
+    expect(onNew).toHaveBeenCalledWith("Invented Al");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("the chosen record", () => {
+  it("shows the empty words when nothing is picked, and no Clear button", () => {
+    pick();
+    expect(screen.getByText("No contributor picked yet")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Clear contributor" })).toBeNull();
+  });
+
+  it("shows a stored record as a link to its admin page, with a Clear button that sends null", () => {
+    const { onChange } = pick({ value: { id: 4, label: "Invented Alpha" } });
+    expect(screen.getByRole("link", { name: "Invented Alpha" }).getAttribute("href")).toBe("/admin/people/4");
+    fireEvent.click(screen.getByRole("button", { name: "Clear contributor" }));
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it("shows a record the save will make as new, with no link", () => {
+    pick({ value: { id: -1, label: "Invented Newcomer" } });
+    expect(screen.getByText("Invented Newcomer (new person)")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Invented Newcomer" })).toBeNull();
+  });
+
+  it("has no Clear button for a field that must have a value", () => {
+    pick({ value: { id: 4, label: "Invented Alpha" }, clearable: false });
+    expect(screen.queryByRole("button", { name: "Clear contributor" })).toBeNull();
+  });
+});

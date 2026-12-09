@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { listChangesets } from "@/lib/data/changes/list";
 import { newSourceEdit } from "@/lib/sources/new-source";
 import { madeInSave } from "../support/made-in-save";
 
@@ -21,6 +22,18 @@ describe("a new source made with the citation that uses it", () => {
     expect((await undo(changesetId)).status).toBe("undone");
     expect(await db.source.count()).toBe(0);
     expect(await db.citation.count()).toBe(0);
+  });
+
+  it("shows on the Changes page as a new source, a new person and a citation that names both (HSA-472)", async () => {
+    const showId = await makeShow();
+    const person = { op: "create", type: "Person", ref: "new-person-1", fields: { name: "Invented Relayer" } };
+    const changesetId = await save([source("Invented Hotline"), person, cite(showId, { contributorId: { ref: "new-person-1" } })]);
+    const line = (await listChangesets()).changes.find((change) => change.id === changesetId)!;
+    const lines = line.readoutData.groups.flatMap((group) => group.cards);
+    expect(lines.map((card) => `${card.action} ${card.title}`)).toEqual(expect.arrayContaining([expect.stringContaining("Invented Hotline"), expect.stringContaining("Invented Relayer")]));
+    expect(line.readout).toContain('source: (new) Source "Invented Hotline"');
+    expect(line.readout).toContain('contributor: (new) Person "Invented Relayer"');
+    expect(await db.citation.count({ where: { contributor: { name: "Invented Relayer" }, source: { title: "Invented Hotline" } } })).toBe(1);
   });
 
   it("gives a taken key the first free number", async () => {
