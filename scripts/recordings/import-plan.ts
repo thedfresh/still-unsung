@@ -59,14 +59,16 @@ type Placement = { shows: ShowForItems[] } | { skip: true } | { noShow: true } |
  */
 function placeItem(item: ArchiveItemEntry, shows: ShowForItems[]): Placement {
   const onDate = shows.filter((show) => show.date === item.date);
-  // A Dinosaurs item comes in only on a Dinosaurs show; a Robert Hunter item never takes one.
-  const isDinosaurs = item.collection === "Dinosaurs";
-  const ofCollection = onDate.filter((show) => show.dinosaurs === isDinosaurs);
-  // The user named the item's shows: exactly those, when every one is on the item's date.
+  // The user named the item's shows: exactly those, when every one is on the item's date. A named
+  // show may be of either band: the archive files some Dinosaurs tapes under Hunter's name
+  // (user, 2026-12-09).
   if (item.shows.length > 0) {
-    const named = ofCollection.filter((show) => show.legacyId !== null && item.shows.includes(show.legacyId));
+    const named = onDate.filter((show) => show.legacyId !== null && item.shows.includes(show.legacyId));
     return named.length === item.shows.length ? { shows: named } : { unplaced: `the item names ${item.shows.length} shows, and ${named.length} of them are on its date` };
   }
+  // Otherwise a Dinosaurs item comes in only on a Dinosaurs show; a Robert Hunter item never takes one.
+  const isDinosaurs = item.collection === "Dinosaurs";
+  const ofCollection = onDate.filter((show) => show.dinosaurs === isDinosaurs);
   // A Robert Hunter item is a tape of Hunter's own set: it takes a guest appearance (another
   // band's show) only on a night with no show of Hunter's own.
   const own = ofCollection.filter((show) => !show.guest);
