@@ -38,8 +38,10 @@ export default defineConfig({
           // Test files run in parallel, each worker on its own copy of the test database.
           // WORKER_COUNT in tests/support/worker-database.ts must be at least this number.
           maxWorkers: 4,
-          // Four workers and Postgres share the CPUs, so a slow test needs more than the 5 s default.
+          // Four workers and Postgres share the CPUs, so a slow test needs more than the 5 s default,
+          // and a file's setup (reset and seed) more than the 10 s hook default.
           testTimeout: 30_000,
+          hookTimeout: 30_000,
         },
       },
     ],
