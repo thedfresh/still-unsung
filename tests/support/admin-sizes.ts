@@ -8,11 +8,11 @@ export const ADMIN_SIZES = [
   { name: "large desktop", width: 1920, height: 1080 },
 ];
 
-/** Run the tests of this describe block at one size, signed in as an admin. The sizes come from the test, so only the desktop project runs them. */
-export function signInAdminAtSize(size: (typeof ADMIN_SIZES)[number]) {
+/** Run the tests of this describe block at one size, signed in as an admin. The admin browser tests run on the tablet project only (docs/TESTING.md); the size comes from the test, not the project. */
+export function signInAdminAtSize(size: { width: number; height: number }) {
   test.use({ viewport: { width: size.width, height: size.height } });
   test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "The sizes are set by this test, not by the project.");
+    test.skip(testInfo.project.name !== "tablet", "The admin browser tests run on the tablet project.");
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });

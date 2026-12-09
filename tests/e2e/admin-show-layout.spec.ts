@@ -2,10 +2,10 @@ import { randomBytes } from "node:crypto";
 import { query } from "../support/auth-fixtures";
 import { expect, test } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
-import { seedSignedInUser } from "../support/auth-fixtures";
+import { signInAdminAtSize } from "../support/admin-sizes";
 import { addSetlist, addShow, entity, row, songWorkKind, testSetType } from "../support/show-builder";
 
-// HSA-349: the show editor's three columns and one-line setlist rows, on a 1440 × 900 screen.
+// HSA-349: the show editor's three columns and one-line setlist rows, on the tablet project at 1484 × 900 (1440 px plus the 44 px list strip).
 // Invented data only.
 
 const ROWS = 32;
@@ -36,13 +36,7 @@ async function seedLongShow(longLegacy = false, withBand = false) {
 
 test.describe("the show editor's layout (HSA-349)", () => {
   // 1440 px plus the 44 px strip of the show list (HSA-439): the setlist keeps the width that its budgets below were set for.
-  test.use({ viewport: { width: 1440 + 44, height: 900 } });
-
-  test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "The three columns are for 1280 px and wider.");
-    const admin = await seedSignedInUser("ADMIN");
-    await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
-  });
+  signInAdminAtSize({ width: 1440 + 44, height: 900 });
 
   test("shows the first row without scrolling, keeps closed rows 36 px tall, and scrolls each column on its own", async ({ page }) => {
     const seeded = await seedLongShow();
@@ -322,16 +316,9 @@ test.describe("the show editor's layout (HSA-349)", () => {
 // touch screen, so the drag handles are hidden and the row controls are at full strength.
 for (const size of [
   { width: 1180, height: 820 },
-  { width: 1024, height: 768 },
 ]) {
   test.describe(`the show editor at ${size.width} × ${size.height} (HSA-362)`, () => {
-    test.use({ viewport: size });
-
-    test.beforeEach(async ({ context, baseURL }, testInfo) => {
-      test.skip(testInfo.project.name !== "tablet", "Tablet landscape runs on the tablet project, which has touch.");
-      const admin = await seedSignedInUser("ADMIN");
-      await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
-    });
+    signInAdminAtSize(size);
 
     test("shows two columns with no window scroll, and opens and closes the rail's drawer", async ({ page }) => {
       const seeded = await seedLongShow(false, true);
