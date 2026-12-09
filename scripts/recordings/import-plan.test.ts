@@ -11,6 +11,7 @@ const item = (identifier: string, patch: Partial<ArchiveItemEntry> = {}): Archiv
   nameDate: null,
   timeOfDay: null,
   coversSeveralShows: false,
+  shows: [],
   title: null,
   type: "SBD",
   taper: null,
@@ -38,7 +39,7 @@ const file = (items: ArchiveItemEntry[], patch: Partial<RecordingsFile> = {}): R
   ...patch,
 });
 
-const show = (id: number, date: string, patch: Partial<ShowForItems> = {}): ShowForItems => ({ id, date, timeOfDay: null, dinosaurs: false, guest: false, ...patch });
+const show = (id: number, date: string, patch: Partial<ShowForItems> = {}): ShowForItems => ({ id, legacyId: `events:${id}`, date, timeOfDay: null, dinosaurs: false, guest: false, ...patch });
 
 describe("planRecordings", () => {
   it("makes one recording of a show for an item on its date", () => {
@@ -95,6 +96,18 @@ describe("planRecordings", () => {
     expect(plan.unplaced).toEqual([]);
   });
 
+  it("attaches an item that names its shows to exactly those shows (two of a three-show night)", () => {
+    const shows = [show(1, "2001-02-03", { timeOfDay: "early" }), show(2, "2001-02-03", { timeOfDay: "late" }), show(3, "2001-02-03")];
+    const plan = planRecordings(file([item("a1", { shows: ["events:2", "events:3"], timeOfDay: "early" })]), shows);
+    expect(plan.recordings.map((r) => r.showId)).toEqual([2, 3]);
+  });
+
+  it("lists an item that names a show not on its date, and makes nothing", () => {
+    const plan = planRecordings(file([item("a1", { shows: ["events:1", "events:9"] })]), [show(1, "2001-02-03"), show(9, "2001-02-04")]);
+    expect(plan.recordings).toEqual([]);
+    expect(plan.unplaced.map((u) => u.reason)).toEqual(["the item names 2 shows, and 1 of them are on its date"]);
+  });
+
   it("gives a Robert Hunter item Hunter's own show, not another band's show of the night", () => {
     const shows = [
       show(1, "2001-02-03", { timeOfDay: "early" }),
@@ -143,5 +156,10 @@ describe("timeOfDayOfLabel", () => {
 describe("parseRecordingsFile", () => {
   it("refuses a file with no items", () => {
     expect(() => parseRecordingsFile({ nothing: true })).toThrow(/not a recordings file/);
+  });
+
+  it("reads an item with no shows list as naming none", () => {
+    const parsed = parseRecordingsFile({ items: [{ identifier: "a1", collection: "RobertHunter", date: "2001-02-03" }], sharedShnIds: [] });
+    expect(parsed.items[0].shows).toEqual([]);
   });
 });

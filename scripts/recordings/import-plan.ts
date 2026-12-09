@@ -8,6 +8,8 @@ import type { ArchiveItemEntry, RecordingsFile } from "./archive-items.ts";
 /** A show the items can attach to: its date as text, which show of the night it is, and its band. */
 export interface ShowForItems {
   id: number;
+  /** The show's old ID ("events:539"): a correction names the shows an item covers by it. */
+  legacyId: string | null;
   /** YYYY, YYYY-MM or YYYY-MM-DD, as far as the show's date is known. */
   date: string;
   /** "early" or "late" when the show is marked so; null otherwise. */
@@ -60,6 +62,11 @@ function placeItem(item: ArchiveItemEntry, shows: ShowForItems[]): Placement {
   // A Dinosaurs item comes in only on a Dinosaurs show; a Robert Hunter item never takes one.
   const isDinosaurs = item.collection === "Dinosaurs";
   const ofCollection = onDate.filter((show) => show.dinosaurs === isDinosaurs);
+  // The user named the item's shows: exactly those, when every one is on the item's date.
+  if (item.shows.length > 0) {
+    const named = ofCollection.filter((show) => show.legacyId !== null && item.shows.includes(show.legacyId));
+    return named.length === item.shows.length ? { shows: named } : { unplaced: `the item names ${item.shows.length} shows, and ${named.length} of them are on its date` };
+  }
   // A Robert Hunter item is a tape of Hunter's own set: it takes a guest appearance (another
   // band's show) only on a night with no show of Hunter's own.
   const own = ofCollection.filter((show) => !show.guest);
@@ -133,5 +140,7 @@ export function parseRecordingsFile(value: unknown, file = "the recordings file"
       throw new Error(`${file}: an item has no identifier, collection or date.`);
     }
   }
-  return { excluded: [], undecidedPairs: [], credit: "", collectionCount: data.items.length, ...data } as RecordingsFile;
+  // A file written before items could name their shows has no "shows": no item names any.
+  const items = data.items.map((item) => ({ ...item, shows: Array.isArray(item.shows) ? item.shows : [] }));
+  return { excluded: [], undecidedPairs: [], credit: "", collectionCount: data.items.length, ...data, items } as RecordingsFile;
 }

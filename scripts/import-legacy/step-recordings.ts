@@ -25,10 +25,11 @@ async function loadShows(ctx: Ctx): Promise<ShowForItems[]> {
   });
   const rows = await ctx.db.show.findMany({
     where: { status: { in: ["TOOK_PLACE", "UNKNOWN"] }, dateYear: { not: null }, id: { notIn: mergedAway } },
-    select: { id: true, dateYear: true, dateMonth: true, dateDay: true, timeLabel: true, band: { select: { slug: true, isHunterBand: true } } },
+    select: { id: true, legacyId: true, dateYear: true, dateMonth: true, dateDay: true, timeLabel: true, band: { select: { slug: true, isHunterBand: true } } },
   });
   return rows.map((row) => ({
     id: row.id,
+    legacyId: row.legacyId,
     date: [row.dateYear, row.dateMonth, row.dateDay].filter((part): part is number => part !== null).map((part, i) => (i === 0 ? String(part) : pad(part))).join("-"),
     timeOfDay: timeOfDayOfLabel(row.timeLabel),
     dinosaurs: bandGroup(row.band) === "dinosaurs",
@@ -91,6 +92,7 @@ export async function importArchiveRecordings(ctx: Ctx, file: RecordingsFile | n
   const showsPerItem = new Map<string, number>();
   for (const recording of plan.recordings) showsPerItem.set(recording.identifiers[0], (showsPerItem.get(recording.identifiers[0]) ?? 0) + 1);
   ctx.line(section, `${[...showsPerItem.values()].filter((count) => count > 1).length} items cover several shows of the night: one recording on each`);
+  ctx.line(section, `${file.items.filter((item) => item.shows.length > 0).length} items name the shows they cover`);
   ctx.line(section, CREDIT);
   for (const line of taperMade) ctx.line("People made for tapers (recordings file)", line);
   for (const line of taperLeft) ctx.line("Recordings with no taper set (recordings file; check)", line);

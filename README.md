@@ -119,7 +119,8 @@ not set, the step makes nothing and the report says so.
 (`scripts/recordings/README.md` tells how the fetch script makes it). The file must be outside this
 repository. After the links step, the import makes one recording for each item (a 16-bit and a
 24-bit item of one source make one recording with two links). An item that covers several shows
-of the night makes one recording on each show. The import lists the items it cannot place.
+of the night makes one recording on each show; an item whose correction names its shows goes to
+exactly those shows. The import lists the items it cannot place.
 When the setting is not set, the step makes nothing and the report says so. The plan is in
 `scripts/recordings/import-plan.ts`.
 
