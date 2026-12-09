@@ -43,14 +43,13 @@ describe("the draft after a partial save", () => {
   });
 });
 
-describe("the lead vocal of a song", () => {
-  it("does not let a harmony become a second lead", () => {
+describe("the lead vocals of a song", () => {
+  it("lets a harmony become a second lead (item 157)", () => {
     let doc = leadAs(draftOfData(show()), "seg-30", { id: 8, label: "Sue Singer" });
     doc = addVocal(doc, "seg-30", { id: 6, label: "Hal Harmony" }, "HARMONY");
     const harmony = doc.sets[0].segments[0].vocals!.find((v) => v.role === "HARMONY")!;
     const out = setVocalRole(doc, "seg-30", harmony.key, "LEAD");
-    expect(out.sets[0].segments[0].vocals!.filter((v) => v.role === "LEAD")).toHaveLength(1);
-    expect(out.sets[0].segments[0].vocals!.find((v) => v.key === harmony.key)!.role).toBe("HARMONY");
+    expect(out.sets[0].segments[0].vocals!.filter((v) => v.role === "LEAD")).toHaveLength(2);
   });
 });
 

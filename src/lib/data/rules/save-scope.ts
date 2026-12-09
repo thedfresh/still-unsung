@@ -13,8 +13,8 @@ export interface Written {
  * The groups a written record is part of, for a rule about the group: a set is one of its show's
  * sets (rule 9), a bill row one of its show's acts (16), a segment one of its set's rows (11), a
  * vocal entry or a portion entry a part of its segment (12, 13), a name one of its place's names
- * (19), an attachment one of its note's (20). A record an edit only points at (a segment's work)
- * is not in the scope.
+ * (19), an attachment one of its note's (20), a default singer one of its work's (38). A record an
+ * edit only points at (a segment's work) is not in the scope.
  */
 const GROUPS: Record<string, ReadonlyArray<readonly [field: string, type: string]>> = {
   Set: [["showId", "Show"]],
@@ -27,6 +27,7 @@ const GROUPS: Record<string, ReadonlyArray<readonly [field: string, type: string
   SegmentVariant: [["segmentId", "Segment"]],
   PlaceName: [["placeId", "Place"]],
   NoteAttachment: [["noteId", "Note"]],
+  WorkSinger: [["workId", "Work"]],
 };
 
 /**

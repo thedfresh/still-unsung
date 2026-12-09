@@ -110,6 +110,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | Page metadata and structured data | `src/lib/seo/page-metadata.ts`, `src/lib/json-ld.ts` | `src/lib/seo/page-metadata.test.ts`; `src/lib/json-ld.test.ts` |
 | Public records: one read per kind, once per request | `src/lib/data/public/` | `tests/db/membership.test.ts` |
 | Save rules: each rule once, which records break it | `src/lib/data/rules/index.ts` (`SAVE_RULES`, `checkRules`, `ruleReport`) | `tests/db/save-rules.test.ts` |
+| Vocal entries: the same person, role and part twice is refused (save rule 37), and the same default singer twice on a work (rule 38); any number of leads is allowed | `src/lib/data/rules/vocal-rules.ts` (`duplicateVocals`, `duplicateWorkSingers`, `sameVocalEntry`) | `tests/db/save-rules.test.ts`; `src/lib/shows/draft-vocals.test.ts` |
 | Citation aspects and citing one fact | `src/lib/citations/aspects.ts`, `src/lib/citations/cite.ts` | `src/lib/citations/aspects.test.ts`; `src/lib/citations/cite.test.ts` |
 | The shared save: preview, apply, undo | `src/lib/data/changes/` (`write-edits.ts`, `preview.ts`, `apply.ts`, `undo-items.ts`, `admin-save.ts`) | `tests/db/admin-save.test.ts`; `tests/db/undo.test.ts` |
 | Hunter's key never changes or moves | `src/lib/people/hunter.ts`; `checkHunterKey` in `src/lib/data/changes/write-edits.ts` | `tests/db/person-band-editors.test.ts` |

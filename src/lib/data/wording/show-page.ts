@@ -140,6 +140,21 @@ export function sungByText(names: readonly (string | null)[]): string {
   return `sung by ${names.map((name) => name ?? UNNAMED_SINGER).join(", ")}`;
 }
 
+/**
+ * The note of who led a song (item 157): "Sung by Jane Doe." for one, "Lead vocals: Jane Doe, John
+ * Roe." for two or more. Null names a singer who is not named. The show page and the song page
+ * both use it, so a lead reads the same at segment and song level.
+ */
+export function leadVocalsNote(names: readonly (string | null)[]): string {
+  if (names.length === 1) return names[0] ? `Sung by ${names[0]}.` : "Sung by another singer, who is not named.";
+  return `Lead vocals: ${names.map((name) => name ?? "another singer, not named").join(", ")}.`;
+}
+
+/** The song page's fact of the work's default leads: "Usual singer" for one, "Usual lead vocals" for two or more. */
+export function usualLeadsFact(names: readonly (string | null)[]): [label: string, value: string] {
+  return [names.length === 1 ? "Usual singer" : "Usual lead vocals", names.map((name) => name ?? "not known").join(", ")];
+}
+
 /** The heading of the Compact view's cards of singers and guests. */
 export const PERFORMANCE_NOTES_TITLE = "Performance notes";
 
