@@ -33,9 +33,13 @@ export default defineConfig({
           name: "db",
           environment: "node",
           include: ["tests/db/**/*.test.ts"],
+          globalSetup: ["tests/db/global-setup.ts"],
           setupFiles: ["tests/db/setup.ts"],
-          // One test database: run test files one after the other.
-          fileParallelism: false,
+          // Test files run in parallel, each worker on its own copy of the test database.
+          // WORKER_COUNT in tests/support/worker-database.ts must be at least this number.
+          maxWorkers: 4,
+          // Four workers and Postgres share the CPUs, so a slow test needs more than the 5 s default.
+          testTimeout: 30_000,
         },
       },
     ],
