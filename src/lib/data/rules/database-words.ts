@@ -22,8 +22,20 @@ const WORDS: Record<string, string> = {
   versions_first_known_from_check: "a version is first known from a person or a band, not both.",
   variants_first_known_from_check: "a variant is first known from a person or a band, not both.",
   renditions_first_known_from_check: "a rendition is first known from a person or a band, not both.",
+  sets_showId_position_key: "two sets of one show have the same position (save rule 9). Another save may have changed the show. Make a new preview.",
+  segments_setId_sortKey_key: "two segments of one set have the same sort key (save rule 11). Another save may have changed the set. Make a new preview.",
+  bill_entries_showId_position_key: "two bill rows of one show have the same position (save rule 16). Another save may have changed the show. Make a new preview.",
   shows_placeNameId_placeId_fkey: "a show's place name is one of its own place's names.",
 };
+
+/** The same keys in an undo: the editor made no preview there, so the words say what to do instead. */
+const UNDO_WORDS: Record<string, string> = Object.fromEntries(
+  [
+    ["sets_showId_position_key", "a set", "position", "rule 9"],
+    ["segments_setId_sortKey_key", "a segment", "sort key", "rule 11"],
+    ["bill_entries_showId_position_key", "a bill row", "position", "rule 16"],
+  ].map(([key, what, place, rule]) => [key, `another change has since used the ${place} that ${what} would take back (save ${rule}). Undo that change first, or edit by hand.`]),
+);
 
 /** The text of a database error: its message and its details. */
 function errorText(err: unknown): string {
@@ -32,8 +44,9 @@ function errorText(err: unknown): string {
 }
 
 /** The rule a database error broke, in plain words; null when it is not one of them. */
-export function databaseWords(err: unknown): string | null {
+export function databaseWords(err: unknown, { undo = false } = {}): string | null {
   const text = errorText(err);
+  if (undo) for (const [name, words] of Object.entries(UNDO_WORDS)) if (text.includes(name)) return words;
   for (const [name, words] of Object.entries(WORDS)) if (text.includes(name)) return words;
   // A required value (a show's type) never reaches the database: the edits are checked first.
   return null;

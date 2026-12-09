@@ -450,7 +450,7 @@ async function seedSources(input: SourcesInput): Promise<{ visible: string[]; se
     const id = await entity("SUITE_PART");
     await row("suite_parts", ["id", "suiteWorkId", "partWorkId", "position", "updatedAt"], [id, suiteWork, partWork, i + 1, new Date()]);
   }
-  await segment({ setId: input.encore, key: "e", workId: suiteWork });
+  await segment({ setId: input.encore, key: "f", workId: suiteWork });
 
   return {
     visible: [

@@ -75,6 +75,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | Visibility: is a record public, through its parent too | `src/lib/data/visibility/rules.ts` (`visibleWhere`, `hiddenWhere`, `visibleSql`) | Lint; `tests/db/visibility.test.ts`; `tests/db/agreement.test.ts` |
 | Private fields: never public, never set by the agent | `src/lib/visibility/private-fields.ts` (the schema's `PRIVATE` and `AGENT-READ-ONLY` marks) | `src/lib/visibility/private-fields.test.ts` |
 | Show order, the show index, previous and next | `src/lib/data/order/show-order.ts`, `show-index.ts`, `show-neighbours.ts` | Lint; `tests/db/show-order.test.ts` |
+| Distinct set positions (save rule 9), segment sort keys (11) and bill positions (16) are also held by the database: three unique keys, deferred to the end of a save | `prisma/migrations/20261209160000_deferrable_order_constraints/`; `src/lib/data/order/order-keys.ts`; plain words in `src/lib/data/rules/database-words.ts` | `tests/db/constraints.test.ts` |
 | Partial-date ranges: within, overlap, end after start | `src/lib/order/date-range.ts`; SQL `withinDatesSql` in `src/lib/data/order/sql.ts` | `src/lib/order/date-range.test.ts` |
 | Date validity: a stored date can be | `src/lib/dates/validity.ts` (save rule 26) | `src/lib/dates/validity.test.ts` |
 | Name sort: a leading article and punctuation ignored | `src/lib/order/names.ts`; SQL `nameSortSql` | Lint; `src/lib/order/names.test.ts` |
@@ -229,6 +230,9 @@ ticket that builds the module. Before you write a decision about the data, find 
   - Never drop and add in one migration.
 - Test data is invented. No bulk production data in a migration, seed or test. The data import
   is a script that reads production data at run time and stores none of it. (review: R8)
+- A constraint Prisma cannot express (`DEFERRABLE`) is hand-written SQL in a migration. The schema
+  declares the plain `@@unique` with the same `map:` name, so Prisma sees no drift. The migration
+  first checks the stored data and stops with a plain message. (test: `tests/db/constraints.test.ts`)
 - After a schema change, run `npm run db:content-model`. (test: `scripts/content-model/content-model.test.ts`)
 
 ## 7. Components, mobile and accessibility

@@ -479,7 +479,8 @@ model Set {
   segments Segment[]
   lineup   LineupEntry[]
 
-  @@index([showId, position])
+  /// Rule 9, held by the database. Deferrable: hand-written SQL in its migration.
+  @@unique([showId, position], map: "sets_showId_position_key")
   @@map("sets")
 }
 
@@ -561,7 +562,8 @@ model Segment {
   vocals      VocalEntry[]
   lineup      LineupEntry[]
 
-  @@index([setId, sortKey])
+  /// Rule 11, held by the database. Deferrable: hand-written SQL in its migration.
+  @@unique([setId, sortKey], map: "segments_setId_sortKey_key")
   @@index([workId])
   @@index([wordsFromWorkId])
   @@index([tuneFromWorkId])
@@ -725,7 +727,8 @@ model BillEntry {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([showId])
+  /// Rule 16, held by the database. Deferrable: hand-written SQL in its migration.
+  @@unique([showId, position], map: "bill_entries_showId_position_key")
   @@index([actBandId])
   @@index([actPersonId])
   @@map("bill_entries")
