@@ -7,7 +7,13 @@ import type { Tx } from "@/lib/data/changes/rows";
  */
 export const ORDER_KEYS = ["sets_showId_position_key", "segments_setId_sortKey_key", "bill_entries_showId_position_key"] as const;
 
-/** Check the order keys now, so a duplicate fails inside the save, where its error can still be put in words. */
+/**
+ * Check the order keys now, so a duplicate fails inside the save, where its error can still be put in words.
+ * IMMEDIATE lasts to the end of the transaction, so the keys go back to DEFERRED after the check:
+ * a second save in the same transaction can then move rows past each other again.
+ */
 export async function checkOrderKeysNow(tx: Tx): Promise<void> {
-  await tx.$executeRawUnsafe(`SET CONSTRAINTS ${ORDER_KEYS.map((name) => `"${name}"`).join(", ")} IMMEDIATE`);
+  const names = ORDER_KEYS.map((name) => `"${name}"`).join(", ");
+  await tx.$executeRawUnsafe(`SET CONSTRAINTS ${names} IMMEDIATE`);
+  await tx.$executeRawUnsafe(`SET CONSTRAINTS ${names} DEFERRED`);
 }

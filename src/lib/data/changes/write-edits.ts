@@ -364,7 +364,7 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false } =
   try {
     await checkOrderKeysNow(tx);
   } catch (err) {
-    const words = databaseWords(err);
+    const words = databaseWords(err, { undo });
     throw words !== null ? new AppError("invalid_input", words) : err;
   }
   return items;

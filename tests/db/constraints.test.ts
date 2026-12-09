@@ -1,6 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { EntityKind } from "@/generated/prisma/enums";
 import { createPrismaClient } from "@/lib/db";
+import { writeEdits } from "@/lib/data/changes/write-edits";
+import type { Tx } from "@/lib/data/changes/rows";
 import { seedLists } from "../../prisma/seed/index";
 import { resetDatabase } from "../support/reset-database";
 
@@ -174,5 +176,47 @@ describe("order keys are unique, checked at the end of a save (HSA-460)", () => 
     await setAt(show.id, 1);
     const second = await setAt(show.id, 2);
     await expectDatabaseRefuses(prisma.set.update({ where: { id: second.id }, data: { position: 1 } }), "sets_showId_position_key");
+  });
+
+  it("a real save that ends with a duplicate fails in plain words (rule 9)", async () => {
+    const show = await makeShow();
+    await setAt(show.id, 1);
+    const person = await makePerson("unrelated");
+    const setType = await prisma.setType.findFirstOrThrow();
+    const result = prisma.$transaction(async (tx) => {
+      // Deferred, so this passes; the save then checks the keys.
+      await tx.set.create({ data: { id: await entity("SET"), showId: show.id, position: 1, setTypeId: setType.id } });
+      await writeEdits(tx as Tx, [{ op: "update", type: "Person", id: person.id, rev: 1, fields: { name: "Renamed" } }]);
+    });
+    await expect(result).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining("save rule 9") });
+  });
+
+  it("a real save can swap the positions of two sets", async () => {
+    const show = await makeShow();
+    const first = await setAt(show.id, 1);
+    const second = await setAt(show.id, 2);
+    await prisma.$transaction(async (tx) => {
+      await writeEdits(tx as Tx, [
+        { op: "update", type: "Set", id: first.id, rev: 1, fields: { position: 2 } },
+        { op: "update", type: "Set", id: second.id, rev: 1, fields: { position: 1 } },
+      ]);
+    });
+    expect((await prisma.set.findUniqueOrThrow({ where: { id: first.id } })).position).toBe(2);
+    expect((await prisma.set.findUniqueOrThrow({ where: { id: second.id } })).position).toBe(1);
+  });
+
+  it("a second save in one transaction can still swap positions", async () => {
+    const show = await makeShow();
+    const first = await setAt(show.id, 1);
+    const second = await setAt(show.id, 2);
+    const swap = (rev: number) => [
+      { op: "update" as const, type: "Set", id: first.id, rev, fields: { position: rev === 1 ? 2 : 1 } },
+      { op: "update" as const, type: "Set", id: second.id, rev, fields: { position: rev === 1 ? 1 : 2 } },
+    ];
+    await prisma.$transaction(async (tx) => {
+      await writeEdits(tx as Tx, swap(1));
+      await writeEdits(tx as Tx, swap(2));
+    });
+    expect((await prisma.set.findUniqueOrThrow({ where: { id: first.id } })).position).toBe(1);
   });
 });

@@ -10,4 +10,12 @@ describe("databaseWords: the order keys", () => {
       expect(words, key).not.toContain("constraint");
     }
   });
+
+  it("gives an undo its own words, with no preview to make", () => {
+    for (const key of ORDER_KEYS) {
+      const words = databaseWords(new Error(`duplicate key value violates unique constraint "${key}"`), { undo: true });
+      expect(words, key).toContain("Undo that change first");
+      expect(words, key).not.toContain("preview");
+    }
+  });
 });
