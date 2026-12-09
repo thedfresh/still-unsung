@@ -54,7 +54,8 @@ Credit Relisten and the Live Music Archive wherever this data shows.
 
 The corrections file maps an archive identifier to the values the user corrected (`Correction` in
 `archive-items.ts`): `date`, `timeOfDay` (`early`, `late`, or `both` for an item that covers both shows of the
-night), `shnId`, `type`, `taper`, `source` (an empty string clears a confusing or
+night), `shows` (the old IDs of the shows the item covers, such as `events:539`, for a night where
+early and late cannot say which), `shnId`, `type`, `taper`, `source` (an empty string clears a confusing or
 wrong source), a `note`, and `exclude: true`
 to keep the item out of the import. It has the shape the check page exports, so an export is
 merged in as it is. An excluded item goes to the file's `excluded` list with its note as the

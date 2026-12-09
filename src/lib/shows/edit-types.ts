@@ -271,6 +271,10 @@ export interface EditRecording extends PanelFields {
   inCirculation: boolean;
   featured: boolean;
   featuredText: string | null;
+  /** The source as the uploader wrote it. */
+  source: string | null;
+  recommended: boolean;
+  showPlayer: boolean;
   /** Where each citation that names this recording is, one entry per citation: a delete waits while any stays. */
   citedAt: string[];
   /** How many saved changes name this recording as their evidence: a delete waits while any does. */

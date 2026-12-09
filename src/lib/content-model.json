@@ -1344,6 +1344,26 @@
      "list": false,
      "hasDefault": false
     },
+    "source": {
+     "type": "String",
+     "required": false,
+     "list": false,
+     "hasDefault": false
+    },
+    "recommended": {
+     "type": "Boolean",
+     "required": true,
+     "list": false,
+     "hasDefault": true,
+     "default": false
+    },
+    "showPlayer": {
+     "type": "Boolean",
+     "required": true,
+     "list": false,
+     "hasDefault": true,
+     "default": false
+    },
     "legacyId": {
      "type": "String",
      "required": false,

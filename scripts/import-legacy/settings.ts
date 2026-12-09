@@ -4,13 +4,15 @@ import type { Settings } from "./context.ts";
 // Settings and safety checks of the legacy import (HSA-37). The script writes only to a
 // development, test or staging database, and only outside the repository for its output.
 
-export interface RunSettings extends Omit<Settings, "nameFixes" | "importRules" | "lyrics"> {
+export interface RunSettings extends Omit<Settings, "nameFixes" | "importRules" | "lyrics" | "recordings"> {
   /** The private file with the reviewed list (name-fixes.ts). */
   nameFixesFile: string;
   /** The private file with the agent import rules (HSA-219), or null for the placeholder. */
   importRulesFile: string | null;
   /** The private file with the lyric texts (HSA-396), or null: then the lyrics step makes nothing. */
   lyricsFile: string | null;
+  /** The private file with the archive items (HSA-465), or null: then the recordings step makes nothing. */
+  recordingsFile: string | null;
   targetUrl: string;
   legacyUrl: string;
   legacySchema: string;
@@ -32,6 +34,7 @@ export function readSettings(env: Record<string, string | undefined>): RunSettin
     nameFixesFile: required(env, "IMPORT_NAME_FIXES_FILE"),
     importRulesFile: env.IMPORT_RULES_FILE || null,
     lyricsFile: env.IMPORT_LYRICS_FILE || null,
+    recordingsFile: env.IMPORT_RECORDINGS_FILE || null,
     zotero: {
       legacySetlistList: required(env, "ZOTERO_KEY_LEGACY_SETLIST_LIST"),
       gdsets: required(env, "ZOTERO_KEY_GDSETS"),
