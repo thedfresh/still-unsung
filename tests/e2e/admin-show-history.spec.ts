@@ -3,10 +3,12 @@ import { expect, test, type Page } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { addSetlist, addShow, entity, row, songWorkKind, freeDate, testSetType } from "../support/show-builder";
+import { closeRail, openRail } from "../support/show-editor-rail";
 
 // HSA-357: the History tab of the show editor's rail. Every saved change to the show and its
 // records, newest first, 20 at a time, filtered by who made it and by record, with Undo in place.
-// Invented data only. The editor is for desktop and tablet landscape; these tests run at desktop width.
+// Invented data only. The editor is for desktop and tablet landscape. On the tablet the rail is a
+// drawer over the setlist, so the test closes it to reach a row and opens it again to read the tab.
 
 async function seedShow() {
   const tag = randomBytes(4).toString("hex");
@@ -36,8 +38,7 @@ const historyList = (page: Page) => page.getByRole("tabpanel").getByRole("list")
 
 test.describe("the History tab of the show editor (HSA-357)", () => {
   let admin: { id: string; sessionToken: string };
-  test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "These tests run at desktop width; the tablet layout has its own tests.");
+  test.beforeEach(async ({ context, baseURL }) => {
     admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });
@@ -80,10 +81,15 @@ test.describe("the History tab of the show editor (HSA-357)", () => {
     await expectCleanPage(page);
 
     // While the draft has unsaved changes, Undo waits: a stale draft could write the undone value back.
+    await closeRail(page);
     await panel.getByRole("button", { name: `Add a note to ${seeded.row}` }).click();
+    await openRail(page);
+    await expect(page.getByText(`Only changes to ${seeded.row}.`)).toBeVisible();
     await expect(list.getByRole("button", { name: `Undo change ${second}` })).toBeDisabled();
     await expect(list.getByText("Save or discard your changes first.").first()).toBeVisible();
+    await closeRail(page);
     await panel.getByRole("button", { name: `Remove note 1 on ${seeded.row}` }).click();
+    await openRail(page);
     await expect(list.getByRole("button", { name: `Undo change ${second}` })).toBeEnabled();
 
     // The newest change undoes in place, after a confirm step. The undo is a change of its own, listed first.

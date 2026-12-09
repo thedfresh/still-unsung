@@ -233,7 +233,10 @@ ticket that builds the module. Before you write a decision about the data, find 
 
 - A file in `src/` has at most 300 lines and a function at most 120. Tests are exempt. (build)
 - One component, one job. A page composes sections; a section composes shared UI. (review: R3)
-- Design every page at phone width first. (review: R9)
+- Supported sizes: the public site works at every width from a phone up; the admin is for a
+  tablet in landscape (1080 px) and a desktop, never a phone or a portrait tablet. (test: the
+  Playwright projects in `playwright.config.ts`)
+- Design every public page at phone width first. (review: R9)
 - Every page meets WCAG 2.2 AA: keyboard use, visible focus, labels, errors in text, contrast,
   targets of at least 24 by 24 px, nothing by colour alone. (test: axe in the e2e tests; review:
   R9)
@@ -253,7 +256,7 @@ ticket that builds the module. Before you write a decision about the data, find 
   confirm stays inline beside its row. (test: `tests/e2e/admin-modal.spec.ts`)
 - A box that picks a record is the shared `Combobox`. A box that filters a list is a form with
   `useLiveForm`, so the address keeps every choice and the form works with no JavaScript. (test:
-  `tests/e2e/search-boxes.spec.ts`)
+  `tests/e2e/search-boxes.spec.ts`, `tests/e2e/admin-search-boxes.spec.ts`)
 
 ## 8. Performance budgets
 
@@ -274,8 +277,9 @@ npm run test:e2e   # when pages change
 ```
 
 All must pass. Which tests a change needs: [TESTING.md](TESTING.md). Agent runs run only the
-browser specs their change adds or touches (`npx playwright test <files>`). CI's browser jobs are
-off for now; when they are on, a failure there is fixed on the same pull request.
+browser specs their change adds or touches (`npx playwright test <files>`). CI runs the whole
+browser suite on the pull request: public pages at phone, tablet and desktop, the admin at landscape
+tablet and desktop. A failure there is fixed on the same pull request.
 
 ## 10. Sign-in, roles and security headers
 
@@ -305,7 +309,7 @@ off for now; when they are on, a failure there is fixed on the same pull request
 An agent writes content only through the MCP server at `POST /api/v1/mcp`, never to the database.
 
 - The route accepts only an agent token; a session never opens it. (test:
-  `tests/e2e/agent-mcp.spec.ts`)
+  `tests/e2e/admin-agent-mcp.spec.ts`)
 - The import rules are policy and are not in this repository. They live in one private guide
   page (`agent-import-rules`) that `get_import_rules` reads. An agent cannot publish, rename or
   delete it. (test: `tests/db/import-rules.test.ts`)

@@ -28,8 +28,7 @@ const storedOf = (segmentId: number) =>
   query<Stored>(`SELECT "personId", role::text AS role, delivery::text AS delivery, "passageId", "scopeNote" FROM vocal_entries WHERE "segmentId" = $1 ORDER BY id`, [segmentId]);
 
 test.describe("the singers of a song in the show editor (HSA-353)", () => {
-  test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "These tests run at desktop width; the tablet layout has its own tests.");
+  test.beforeEach(async ({ context, baseURL }) => {
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });

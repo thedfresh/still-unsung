@@ -3,6 +3,7 @@ import { expect, test } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { addSetlist, addShow, entity, listValue, row, songWorkKind, testSetType } from "../support/show-builder";
+import { closeRail } from "../support/show-editor-rail";
 
 // HSA-352: the entry ⋯ menu of the show editor. A bill row, a lineup entry and a singer entry each
 // open the shared record panel in place: notes, mentions, citations and the entry's changes.
@@ -33,8 +34,7 @@ async function seedEntries() {
 }
 
 test.describe("the entry menu of the show editor (HSA-352)", () => {
-  test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "These tests run at desktop width; the tablet layout has its own tests.");
+  test.beforeEach(async ({ context, baseURL }) => {
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });
@@ -73,6 +73,8 @@ test.describe("the entry menu of the show editor (HSA-352)", () => {
     // "Changes to this entry" opens the History tab on the entry (HSA-357); the panel stays open.
     await billPanel.getByRole("button", { name: /^Changes to this entry/ }).click();
     await expect(page.getByText(`Only changes to ${bill}.`)).toBeVisible();
+    // On the tablet the History tab opens in a drawer over the setlist: close it to reach the rows.
+    await closeRail(page);
     await billPanel.getByRole("button", { name: `Add a note to ${bill}` }).click();
     await billPanel.getByRole("textbox", { name: `Text of note 1 on ${bill}` }).fill("Opened the night.");
 

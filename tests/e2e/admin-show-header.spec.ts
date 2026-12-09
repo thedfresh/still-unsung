@@ -29,8 +29,7 @@ async function seedThreeShows() {
 }
 
 test.describe("the show editor's header and rows (S15, S18)", () => {
-  test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "These tests run at desktop width; the tablet layout has its own tests.");
+  test.beforeEach(async ({ context, baseURL }) => {
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);

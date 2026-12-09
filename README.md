@@ -18,7 +18,7 @@ until cutover.
 | Tailwind CSS | 4 | |
 | Zod | 4 | Input validation ([docs/CONVENTIONS.md](docs/CONVENTIONS.md)) |
 | Vitest | 5 | Unit and database tests |
-| Playwright + axe | 1.65 / 4.14 | Smoke and accessibility tests at phone, tablet and desktop widths |
+| Playwright + axe | 1.65 / 4.14 | Smoke and accessibility tests: public pages at phone, tablet and desktop widths, the admin at landscape tablet and desktop |
 
 ## Getting started
 
@@ -131,7 +131,10 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every
 When a change touches only Markdown, `docs/` or the licence, the build-and-test job is skipped
 (it still reports, so merging is not blocked). Otherwise it runs: install, apply migrations to a throwaway Postgres 18, `npm run build`, `npm test`, then the
 Playwright and accessibility tests. A failing step fails the check, and a red check blocks merging.
-On failure the Playwright traces are attached to the run.
+On failure the Playwright traces are attached to the run. The browser suite runs in parallel jobs,
+one for each project: phone, tablet (an iPad in landscape, 1080 px) and desktop. Public pages run
+at all three. The admin runs at tablet and desktop only: the phone project skips every
+`tests/e2e/admin-*.spec.ts` file.
 
 CI and the Claude agent run inside Playwright's container image
 (`mcr.microsoft.com/playwright`, tag pinned in both workflows), which already has Node 26, Chromium
@@ -200,4 +203,6 @@ component size, performance) are in [docs/CONVENTIONS.md](docs/CONVENTIONS.md). 
   Keep changes additive so deploys stay zero-downtime.
 - This repo is public: no secrets, and no bulk data (dumps, lists of records, private notes).
   An old ID, a name or a short quote is fine when the work needs it. Test data is invented.
-- Every page must pass WCAG 2.2 AA (axe) and work at phone, tablet and desktop widths.
+- Every page must pass WCAG 2.2 AA (axe). The public site works at every width from a
+  phone up; the admin on a tablet in landscape and on a desktop, never on a phone or a portrait
+  tablet (phone edits go through the MCP server).
