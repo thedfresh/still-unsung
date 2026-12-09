@@ -131,6 +131,13 @@ describe("planRecordings", () => {
     expect(plan.noShow).toHaveLength(1);
   });
 
+  it("gives a Robert Hunter item the Dinosaurs show its correction names", () => {
+    const shows = [show(1, "2001-02-03", { dinosaurs: true })];
+    const plan = planRecordings(file([item("a1", { shows: ["events:1"] })]), shows);
+    expect(plan.recordings.map((r) => r.showId)).toEqual([1]);
+    expect(plan.noShow).toEqual([]);
+  });
+
   it("gives a Dinosaurs item only the Dinosaurs show, and lists it nowhere otherwise", () => {
     const items = [item("d1", { collection: "Dinosaurs" }), item("d2", { collection: "Dinosaurs", date: "2001-02-04" })];
     const shows = [show(1, "2001-02-03"), show(2, "2001-02-03", { dinosaurs: true }), show(3, "2001-02-04")];
