@@ -45,6 +45,8 @@ export default defineConfig({
             AUTH_GOOGLE_ID: FAKE_GOOGLE_CLIENT_ID,
             AUTH_GOOGLE_SECRET: "e2e-client-secret",
             AUTH_GOOGLE_ISSUER: `http://localhost:${FAKE_GOOGLE_PORT}`,
+            // As on staging: the tests apply an agent's preview with its token (HSA-457).
+            AGENT_SELF_APPLY: "true",
           },
         },
         {

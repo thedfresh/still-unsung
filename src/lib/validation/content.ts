@@ -12,9 +12,6 @@ import { AppError } from "@/lib/errors";
  * table has the same checks. The admin forms and the MCP server share it.
  */
 
-/** About 50 records per call (data-model item 40). */
-export const MAX_EDITS = 50;
-
 /** A pointer to a record created earlier in the same call. */
 export interface RefValue {
   ref: string;
@@ -167,9 +164,8 @@ const editSchema = z.discriminatedUnion("op", [
   }).strict(),
 ]);
 
-export const editsSchema = z.array(z.unknown()).min(1, "Send at least one edit.").max(MAX_EDITS * 2, "Far too many edits in one call.");
-/** The admin has no cap: deleting a show with all its parts is one save. */
-const adminEditsSchema = z.array(z.unknown()).min(1, "Send at least one edit.");
+/** No cap on the count (HSA-457): one logical change is one preview, however many edits it holds. */
+export const editsSchema = z.array(z.unknown()).min(1, "Send at least one edit.");
 
 function addIssues(fields: Record<string, string[]>, prefix: string, error: z.ZodError): void {
   for (const issue of error.issues) {
@@ -183,10 +179,8 @@ function addIssues(fields: Record<string, string[]>, prefix: string, error: z.Zo
  * and the field (`edits.0.fields.title`). It does not check the database; the caller checks the
  * records exist and the versions match.
  */
-export function parseEdits(input: unknown, path: "MCP" | "ADMIN" = "MCP", options: { built?: boolean } = {}): ParsedEdit[] {
-  // A list the server built (a compound action, an expanded delete, a stored plan) has no length
-  // limit: the agent's cap counts what the agent sent (`counted` in `previewChanges`).
-  const list = (path === "ADMIN" || options.built ? adminEditsSchema : editsSchema).safeParse(input);
+export function parseEdits(input: unknown, path: "MCP" | "ADMIN" = "MCP"): ParsedEdit[] {
+  const list = editsSchema.safeParse(input);
   const problems: Record<string, string[]> = {};
   if (!list.success) {
     addIssues(problems, "edits", list.error);

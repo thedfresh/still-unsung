@@ -15,7 +15,6 @@ import { toErrorBody } from "@/lib/errors";
 import { registerActionTool } from "@/lib/mcp/action-tool";
 import { formatApplyResult } from "@/lib/mcp/format";
 import { registerLyricsTools } from "@/lib/mcp/lyrics-tools";
-import { MAX_EDITS } from "@/lib/validation/content";
 import type { CurrentUser } from "@/lib/roles";
 
 export type ToolResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
@@ -49,12 +48,12 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
   server.registerTool(
     "preview_changes",
     {
-      description: `Check a list of edits and show what they would do. Nothing is saved. Up to ${MAX_EDITS} edits per call. Before an import or grooming, call get_import_rules and follow the rules. Show the preview to the user; apply it only after the user approves. ${EDIT_HELP}`,
+      description: `Check a list of edits and show what they would do. Nothing is saved. Before an import or grooming, call get_import_rules and follow the rules. Show the preview to the user; apply it only after the user approves. ${EDIT_HELP}`,
       inputSchema: {
         evidence: z
           .record(z.string(), z.unknown())
           .describe('Name the evidence once: { sourceId } or { recordingId } or { contributorId }, with an optional "place" (page, time on the tape); or { ownKnowledge: true }.'),
-        edits: z.array(z.record(z.string(), z.unknown())).max(MAX_EDITS * 2).describe("The edits, in order."),
+        edits: z.array(z.record(z.string(), z.unknown())).describe("The edits, in order."),
         isPublic: z.boolean().optional().describe("Whether the change is listed in the public list of recent changes. Leave out to use the default for the type of change."),
       },
     },
@@ -68,7 +67,7 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
   server.registerTool(
     "apply_changes",
     {
-      description: "Apply one preview by its token, after the user approved it. The token works once and expires after 30 minutes.",
+      description: "Apply one preview by its token, after the user approved it. The token works once and expires after 30 minutes. Some servers refuse this call (the setting AGENT_SELF_APPLY is off): then the user applies the preview in the admin, in the pending changes, by its number. Give the user the preview's number and link.",
       inputSchema: {
         token: z.string().min(1).max(200),
         isPublic: z.boolean().optional().describe("Change whether the change is listed in recent changes, as the user chose."),

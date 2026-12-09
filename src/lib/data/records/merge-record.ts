@@ -3,6 +3,7 @@ import { addedNames } from "@/lib/compound/merge-names";
 import { addressOf } from "@/lib/data/addresses/paths";
 import { saveAndApply, type SaveResult } from "@/lib/data/changes/admin-save";
 import { derivedOf } from "@/lib/data/changes/derived";
+import { SAVE_TRANSACTION_TIMEOUT_MS } from "@/lib/data/changes/limits";
 import { readRow, type Tx } from "@/lib/data/changes/rows";
 import { ConflictAbort, writeEdits, type AppliedItem } from "@/lib/data/changes/write-edits";
 import { expandEdits } from "@/lib/data/compound/expand";
@@ -103,9 +104,9 @@ async function trialMerge(db: PrismaClient, type: string, id: number, survivorId
     await db.$transaction(async (t) => {
       const tx = t as unknown as Tx;
       const links = await selfLinkWords(tx, type, id, survivorId);
-      const edits = parseEdits(await expandEdits(tx, [{ op: "delete", type, id, mergeInto: survivorId }], "ADMIN"), "ADMIN", { built: true });
+      const edits = parseEdits(await expandEdits(tx, [{ op: "delete", type, id, mergeInto: survivorId }], "ADMIN"), "ADMIN");
       throw new TrialDone({ items: await writeEdits(tx, edits), links });
-    }, { timeout: 30_000 }); // a record with many rows moves each one: allow 30 seconds, as the preview does
+    }, { timeout: SAVE_TRANSACTION_TIMEOUT_MS }); // a record with many rows moves each one
   } catch (err) {
     if (err instanceof TrialDone) return { trial: err.trial, refusal: null };
     if (err instanceof AppError && ["invalid_input", "not_found", "conflict"].includes(err.code)) return { trial: null, refusal: refusalWords(err) };

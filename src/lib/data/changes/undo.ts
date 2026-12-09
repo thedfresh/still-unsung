@@ -9,6 +9,7 @@ import { writePathOf, type Actor } from "@/lib/roles";
 import { hashToken } from "@/lib/tokens";
 import { applyChanges } from "@/lib/data/changes/apply";
 import { describeItems } from "@/lib/data/changes/describe";
+import { SAVE_TRANSACTION_TIMEOUT_MS } from "@/lib/data/changes/limits";
 import { PREVIEW_MINUTES, type PreviewResult } from "@/lib/data/changes/preview";
 import { undoItems, UndoRefused } from "@/lib/data/changes/undo-items";
 
@@ -26,7 +27,7 @@ async function trial(changesetId: number, actor: Actor): Promise<{ items: Previe
   try {
     await getPrisma().$transaction(async (tx) => {
       throw new Rollback(await describeItems(tx, await undoItems(tx, changesetId, actor)));
-    }, { timeout: 30_000 });
+    }, { timeout: SAVE_TRANSACTION_TIMEOUT_MS });
   } catch (err) {
     if (err instanceof Rollback) return { items: err.items, messages: [] };
     if (err instanceof UndoRefused) return { items: [], messages: err.messages };
