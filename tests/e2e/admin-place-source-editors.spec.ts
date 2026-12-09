@@ -4,7 +4,9 @@ import { query, seedSignedInUser } from "../support/auth-fixtures";
 
 // One smoke test for each editor (HSA-472): it opens, saves one change and shows the result. Each
 // waits for what the page shows, never for a fixed time. What the editors save, refuse and switch
-// is in `tests/db/place-source-editors.test.ts`. Invented data only.
+// is in `tests/db/place-source-editors.test.ts`. The place's names (order, latest, a name in use) are
+// in `place-editor.test.tsx`; the source's Zotero read-only fields and contents are in
+// `source-editor.test.tsx`. Invented data only.
 
 async function seedPlace(name: string): Promise<number> {
   const [row] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ('PLACE') RETURNING id`);

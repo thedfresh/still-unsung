@@ -5,9 +5,10 @@ import { callTool, makeAgentToken } from "../support/mcp-client";
 import { addShow, freeDate } from "../support/show-builder";
 
 // HSA-438: the Changes job. One smoke test (HSA-472): the log opens a change, Undo asks in the modal,
-// and the undo shows in the data. The tabs, the badge, the drafts and previews, and the rule check
-// are in component and database tests (`tab-nav.test.tsx`, `admin-counts.test.ts`,
-// `pending-preview.test.ts`, `save-rules.test.ts`, `undo.test.ts`). Invented data only.
+// and the page shows the undo. The test reads the page, not the database. The tabs, the badge, the
+// drafts and previews, and the rule check are in component and database tests (`tab-nav.test.tsx`,
+// `undo-modal.test.tsx`, `rule-check.test.tsx`, `admin-counts.test.ts`, `pending-preview.test.ts`,
+// `save-rules.test.ts`, `undo.test.ts`). Invented data only.
 
 test("opens a change from the log, and Undo asks in the modal, then undoes it", async ({ page, request, context, baseURL }) => {
   const admin = await seedSignedInUser("ADMIN");
@@ -34,5 +35,9 @@ test("opens a change from the log, and Undo asks in the modal, then undoes it", 
 
   await page.getByRole("button", { name: `Undo change ${id}` }).click();
   await page.getByRole("button", { name: `Confirm undo of change ${id}` }).click();
-  await expect.poll(async () => (await query<{ e: string | null }>(`SELECT "eventName" AS e FROM shows WHERE id = $1`, [showId]))[0].e).toBeNull();
+  // The log opens the undo, a change of its own, and says which change it undid.
+  await expect(page).toHaveURL(new RegExp(`/admin/changes\\?change=(?!${id}$)\\d+$`));
+  await expect(page.getByRole("main")).toContainText(`This change undid change ${id}.`);
+  // The first change now reads as undone, in the list beside it.
+  await expect(list.getByText("Undone.").first()).toBeVisible();
 });

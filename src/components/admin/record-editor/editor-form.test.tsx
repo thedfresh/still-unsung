@@ -1,0 +1,241 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Edit } from "@/lib/shows/edit-edits";
+
+// The server's answers are the edge: the save, the preview, the apply and the drop of a preview.
+const saveAdminChangesAction = vi.fn();
+const previewAdminChangesAction = vi.fn();
+vi.mock("@/app/admin/save-action", () => ({
+  saveAdminChangesAction: (input: unknown) => saveAdminChangesAction(input),
+  previewAdminChangesAction: (input: unknown) => previewAdminChangesAction(input),
+  applyAdminPreviewAction: vi.fn(),
+  dropAdminPreviewAction: vi.fn(async () => ({ ok: true, data: { status: "dropped" } })),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }) }));
+
+import { DRAFT_NOT_KEPT } from "@/components/admin/drafts/use-kept-draft";
+import { EditorForm } from "./editor-form";
+import type { RecordHead } from "./record-frame";
+import type { RecordDraft } from "./use-record-draft";
+
+// HSA-437, HSA-310, HSA-472: the frame of a record editor and its form. These tests replace the
+// browser tests of the header, the menu, the save bar, the review and the kept draft. The work and
+// the person editors fill it with their own sections; here the sections are one text box.
+
+beforeAll(() => {
+  // jsdom has no layout: scrolling a notice into view does nothing here.
+  Element.prototype.scrollIntoView = () => {};
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute("open");
+  };
+});
+beforeEach(() => {
+  saveAdminChangesAction.mockReset().mockResolvedValue({ ok: true, data: { status: "saved", changesetId: 9 } });
+  previewAdminChangesAction.mockReset().mockResolvedValue({ ok: true, data: { status: "preview", token: "suprev_x", changesetId: 5, readout: { counts: "2 changes", unusual: [], unusualMore: 0, groups: [] } } });
+});
+afterEach(cleanup);
+
+const edit = (id: number): Edit => ({ op: "update", type: "Work", id, rev: 1, fields: { pageText: `text ${id}` } }) as Edit;
+
+const head: RecordHead = {
+  kind: "Work · Song",
+  name: "Invented Song",
+  pills: ["Public", "Played at 1 show"],
+  type: "Work",
+  noun: "work",
+  listPath: "/admin/works",
+  id: 12,
+  navLabel: "Songs in the works list's order",
+  navNoun: "song",
+  previous: { href: "/admin/works/11", label: "Invented Earlier" },
+  next: { href: "/admin/works/13", label: "Invented Later" },
+  publicHref: "/songs/invented-song",
+  lyricsHref: "/admin/works/12/lyrics",
+  sections: [
+    { id: "fields", label: "Fields" },
+    { id: "credits", label: "Credits" },
+  ],
+  recent: [],
+};
+
+function draft(over: Partial<RecordDraft<string>> = {}): RecordDraft<string> {
+  return {
+    ref: { kind: "work", key: "12" },
+    work: "",
+    setWork: () => {},
+    base: "",
+    rev: 1,
+    evidence: { kind: "own" },
+    setEvidence: () => {},
+    unsaved: false,
+    restored: false,
+    stale: false,
+    flush: async () => true,
+    problem: null,
+    discard: vi.fn(),
+    ...over,
+  };
+}
+
+function form(opts: { edits?: Edit[]; problems?: string[]; draft?: Partial<RecordDraft<string>>; head?: RecordHead } = {}) {
+  const built = { edits: opts.edits ?? [], problems: opts.problems ?? [] };
+  return render(
+    <EditorForm draft={draft(opts.draft)} build={() => built} recent={[]} head={opts.head ?? head}>
+      <label>
+        Page text
+        <input />
+      </label>
+    </EditorForm>,
+  );
+}
+
+describe("the header of a record", () => {
+  it("shows the kind, the name, the pills and the History button", () => {
+    form();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Invented Song");
+    expect(screen.getByText("Work · Song")).toBeTruthy();
+    const pills = within(screen.getByRole("list", { name: "Facts" })).getAllByRole("listitem");
+    expect(pills.map((pill) => pill.textContent)).toEqual(["Public", "Played at 1 show"]);
+    expect(screen.getByRole("button", { name: "History" })).toBeTruthy();
+  });
+
+  it("has the Work and Lyrics switch, with Lyrics a link to the lyric page", () => {
+    form();
+    expect(within(screen.getByRole("navigation", { name: "Work or lyrics" })).getByRole("link", { name: "Lyrics" }).getAttribute("href")).toBe("/admin/works/12/lyrics");
+  });
+
+  it("has a jump bar with one link to each section", () => {
+    form();
+    const jump = within(screen.getByRole("navigation", { name: "Sections of this record" })).getAllByRole("link");
+    expect(jump.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Fields", "#fields"],
+      ["Credits", "#credits"],
+    ]);
+  });
+
+  it("links the neighbours the page gives, and makes them wait while the draft has unsaved changes", () => {
+    form();
+    expect(screen.getByRole("link", { name: "Next → song: Invented Later" }).getAttribute("href")).toBe("/admin/works/13");
+    cleanup();
+    form({ draft: { unsaved: true } });
+    expect(screen.getByRole("link", { name: "Next → song: Invented Later" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Save or discard your changes first.")).toBeTruthy();
+  });
+});
+
+describe("the ⋯ menu", () => {
+  const open = () => fireEvent.click(screen.getByRole("button", { name: "More for this work" }));
+  const items = () => screen.getAllByRole("menuitem").map((item) => item.textContent);
+
+  it("holds Copy reference, Public page, Changes, Merge and Delete", () => {
+    form();
+    open();
+    expect(items()).toEqual(["Copy reference", "Public page", "Changes to this record", "Merge into another work…", "Delete this work…"]);
+  });
+
+  it("has no Public page item for a record that readers do not see", () => {
+    form({ head: { ...head, publicHref: null } });
+    open();
+    expect(items()).not.toContain("Public page");
+  });
+
+  it("opens the merge review and the delete review in the shared modal, and each closes", async () => {
+    form();
+    open();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Merge into another work…" }));
+    await waitFor(() => expect(document.querySelector("dialog[open]")).not.toBeNull());
+    fireEvent.click(within(document.querySelector("dialog[open]") as HTMLElement).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(document.querySelector("dialog[open]")).toBeNull());
+    open();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete this work…" }));
+    await waitFor(() => expect(document.querySelector("dialog[open]")).not.toBeNull());
+  });
+});
+
+describe("the save bar of a record", () => {
+  it("says No unsaved changes and keeps Review and save off when nothing changed", () => {
+    form();
+    const bar = screen.getByRole("region", { name: "Unsaved changes" });
+    expect(bar.textContent).toContain("No unsaved changes");
+    expect((within(bar).getByRole("button", { name: "Review and save" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("saves one edit at once from the bar, with the draft's evidence, and opens no review", async () => {
+    form({ edits: [edit(12)] });
+    fireEvent.click(screen.getByRole("button", { name: "Save 1 change" }));
+    await waitFor(() => expect(saveAdminChangesAction).toHaveBeenCalledTimes(1));
+    expect(saveAdminChangesAction.mock.calls[0][0]).toMatchObject({ edits: [edit(12)], evidence: { ownKnowledge: true }, draft: { kind: "work", key: "12" } });
+    expect(previewAdminChangesAction).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens the review for two edits, and Save is the review's", async () => {
+    form({ edits: [edit(12), edit(13)] });
+    expect(screen.queryByRole("button", { name: "Save 1 change" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Review and save" }));
+    await screen.findByRole("dialog", { name: "Review the changes" });
+    expect(saveAdminChangesAction).not.toHaveBeenCalled();
+    expect(previewAdminChangesAction.mock.calls[0][0].edits).toHaveLength(2);
+    await screen.findByRole("button", { name: "Save 2 changes" });
+  });
+
+  it("says Some unsaved changes and 1 problem for an incomplete credit, and saves nothing", () => {
+    form({ problems: ["Credit 1 needs a person."], draft: { unsaved: true } });
+    const bar = screen.getByRole("region", { name: "Unsaved changes" });
+    expect(bar.textContent).toMatch(/Some\s+unsaved\s+changes/);
+    expect((within(bar).getByRole("button", { name: "Discard" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(within(bar).getByRole("button", { name: "Review and save" }));
+    expect(screen.getByText(/1 problem with the last save\./)).toBeTruthy();
+    expect(screen.getByText("Credit 1 needs a person.")).toBeTruthy();
+    expect(previewAdminChangesAction).not.toHaveBeenCalled();
+    expect(saveAdminChangesAction).not.toHaveBeenCalled();
+  });
+
+  it("asks before it discards the draft", () => {
+    const discard = vi.fn();
+    form({ edits: [edit(12)], draft: { discard } });
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(discard).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Yes, discard 1 change" }));
+    expect(discard).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the review locks the form", () => {
+  it("locks the cards while the review is open, and Back to editing unlocks them", async () => {
+    form({ edits: [edit(12), edit(13)] });
+    const text = () => screen.getByRole("textbox", { name: "Page text" }) as HTMLInputElement;
+    // A box in a disabled fieldset matches :disabled, though its own property stays false.
+    expect(text().matches(":disabled")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Review and save" }));
+    await screen.findByRole("dialog", { name: "Review the changes" });
+    await waitFor(() => expect(text().matches(":disabled")).toBe(true));
+    fireEvent.click(await screen.findByRole("button", { name: "Back to editing" }));
+    await waitFor(() => expect(text().matches(":disabled")).toBe(false));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("the kept draft", () => {
+  it("says a draft from an earlier visit is open, and Discard the draft clears it", () => {
+    const discard = vi.fn();
+    form({ draft: { restored: true, discard } });
+    expect(screen.getByText("A draft from an earlier visit is open. Nothing is saved until you save it.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Discard the draft" }));
+    expect(discard).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the stored record is newer when the draft is stale", () => {
+    form({ draft: { restored: true, stale: true } });
+    expect(screen.getByText("The stored record is newer than the draft. A save will show both versions.")).toBeTruthy();
+  });
+
+  it("shows the message in the editor when the server could not keep the draft", () => {
+    form({ draft: { problem: DRAFT_NOT_KEPT } });
+    expect(screen.getByText(DRAFT_NOT_KEPT)).toBeTruthy();
+    expect(screen.getByText(/1 problem with the last save\./)).toBeTruthy();
+  });
+});

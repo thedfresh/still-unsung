@@ -5,7 +5,8 @@ import { saveFrameDraft } from "../support/record-editor-e2e";
 
 // One smoke test for each editor (HSA-472): it opens, saves one change and shows the result. What the
 // editors save, refuse and count is in `tests/db/person-band-editors.test.ts` and
-// `src/lib/bands/band-edits.test.ts`. Invented data only.
+// `src/lib/bands/band-edits.test.ts`. The band's members and checks are in `band-editor.test.tsx`.
+// Invented data only.
 
 async function seed(kind: "PERSON" | "BAND", name: string): Promise<number> {
   const [row] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ($1::"EntityKind") RETURNING id`, [kind]);

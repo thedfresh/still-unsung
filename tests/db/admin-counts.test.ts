@@ -74,6 +74,18 @@ describe("the admin counts", () => {
     if (work) expect(lines.find((line) => line.kind === "lyrics")?.name).toBe(work.title);
   });
 
+  it("names a draft of a show by the date of the show, and a draft of a band by its name (HSA-472)", async () => {
+    const entity = await db.entity.create({ data: { kind: "SHOW" } });
+    await db.show.create({ data: { id: entity.id, dateYear: 1977, dateMonth: 5, dateDay: 8, showTypeId } });
+    const bandEntity = await db.entity.create({ data: { kind: "BAND" } });
+    await db.band.create({ data: { id: bandEntity.id, name: "Invented Draft Band" } });
+    await saveDraft(admin, { kind: "show", key: String(entity.id) }, { v: 1 });
+    await saveDraft(admin, { kind: "band", key: String(bandEntity.id) }, { v: 1 });
+    const lines = await listDrafts(admin);
+    expect(lines.find((line) => line.kind === "show")?.name).toBe("Show 1977-05-08");
+    expect(lines.find((line) => line.kind === "band")?.name).toBe("Invented Draft Band");
+  });
+
   it("does not count an expired preview", async () => {
     const made = await previewChanges(agentId, { evidence: own, edits: [createShow(1972)] });
     await db.changeset.update({ where: { id: made.changesetId as number }, data: { previewExpiresAt: new Date(Date.now() - 60_000) } });

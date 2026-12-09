@@ -4,7 +4,9 @@ import { query, seedSignedInUser } from "../support/auth-fixtures";
 
 // HSA-401: "+ New …" on the admin list pages. One smoke test (HSA-472), for the song: the title only,
 // one save, then the new song's editor, and the list finds it. Every kind, the blank-name refusal and
-// the Undo are in `tests/db/new-record.test.ts`. Invented data only; the name carries a random tag.
+// the Undo are in `tests/db/new-record.test.ts`, which also checks that the list finds each new kind
+// by name. The form's words and refusal are in `new-record-form.test.tsx`. The 404 of an unknown
+// source ID is in `tests/db/admin-proxy.test.ts`. Invented data only; the name carries a random tag.
 
 test("makes a song with only its title and opens its editor", async ({ page, context, baseURL }) => {
   const admin = await seedSignedInUser("ADMIN");

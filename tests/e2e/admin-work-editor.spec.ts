@@ -6,7 +6,8 @@ import { seedShowForReview } from "../support/show-review-seed";
 
 // One smoke test for the work editor (HSA-472): it opens, saves one change and shows the result. What
 // the editor saves (credits, a new person in a credit, the source links, nothing to save) is in
-// `tests/db/work-editor.test.ts`, `tests/db/new-person.test.ts` and `save-bar.test.tsx`. Invented data
+// `tests/db/work-editor.test.ts`, `tests/db/new-person.test.ts`, `work-editor.test.tsx` and
+// `editor-form.test.tsx`. Invented data
 // only.
 
 test("the work editor loads without violations, saves a change, and lists it with an Undo link", async ({ page, context, baseURL }) => {

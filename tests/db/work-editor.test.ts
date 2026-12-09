@@ -118,6 +118,24 @@ describe("the work editor", () => {
     ]);
   });
 
+  it("counts the shows that played the work for the header, each once, and a show that is not public too (HSA-472)", async () => {
+    // The setup made one show with one set; two segments of the work go into that set.
+    const setId = (await db.set.findFirstOrThrow()).id;
+    const sibling = await db.entity.create({ data: { kind: "SEGMENT" } });
+    await db.segment.create({ data: { id: sibling.id, setId, sortKey: "b", workId } });
+    const second = await db.entity.create({ data: { kind: "SEGMENT" } });
+    await db.segment.create({ data: { id: second.id, setId, sortKey: "c", workId } });
+    expect((await getWorkEditData(workId))?.playedAtShows).toBe(1);
+    // A second show that readers do not see still counts: the header counts every show.
+    const hidden = await db.entity.create({ data: { kind: "SHOW", isPublic: false } });
+    await db.show.create({ data: { id: hidden.id, dateYear: 1979, showTypeId: (await db.showType.findFirstOrThrow()).id } });
+    const hiddenSet = await db.entity.create({ data: { kind: "SET" } });
+    await db.set.create({ data: { id: hiddenSet.id, showId: hidden.id, position: 1, setTypeId: (await db.setType.findFirstOrThrow()).id } });
+    const hiddenSegment = await db.entity.create({ data: { kind: "SEGMENT" } });
+    await db.segment.create({ data: { id: hiddenSegment.id, setId: hiddenSet.id, sortKey: "a", workId } });
+    expect((await getWorkEditData(workId))?.playedAtShows).toBe(2);
+  });
+
   it("undoes the change as one", async () => {
     const changeId = await saveDraft((draft) => {
       draft.fields.title = "Changed";
