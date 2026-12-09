@@ -85,7 +85,47 @@ describe("undo of a changeset", () => {
     expect((await db.segment.findUniqueOrThrow({ where: { id: segmentId } })).summary).toBe("Old text.");
   });
 
-  it("undoes an undo: the first change applies again and counts as applied", async () => {
+  it("still undoes a change after a column was added to the table, and leaves the other columns alone", async () => {
+    const changeId = await setSummary("New text.");
+    // The stored states hold no `delivery`, as if the column came later; the record gets a new value in it by hand.
+    await db.$executeRaw`UPDATE changeset_items SET "before" = "before" - 'delivery', "after" = "after" - 'delivery' WHERE "changesetId" = ${changeId}`;
+    await db.segment.update({ where: { id: segmentId }, data: { delivery: "SUNG" } });
+    await undo(changeId);
+    expect(await db.segment.findUniqueOrThrow({ where: { id: segmentId } })).toMatchObject({ summary: "Old text.", delivery: "SUNG" });
+  });
+
+  it("restores a deleted record from a stored row that lacks a later column: the column takes its default", async () => {
+    const segment = await db.segment.findUniqueOrThrow({ where: { id: segmentId } });
+    const changeId = await save([{ op: "delete", type: "Segment", id: segmentId, rev: segment.rev }]);
+    await db.$executeRaw`UPDATE changeset_items SET "before" = "before" - 'delivery' WHERE "changesetId" = ${changeId}`;
+    await undo(changeId);
+    expect((await db.segment.findUniqueOrThrow({ where: { id: segmentId } })).summary).toBe("Old text.");
+  });
+
+  it("refuses in plain words when a stored column no longer exists", async () => {
+    const changeId = await setSummary("New text.");
+    await db.$executeRaw`UPDATE changeset_items SET "before" = jsonb_set("before", '{oldColumn}', '"x"'), "after" = jsonb_set("after", '{oldColumn}', '"y"') WHERE "changesetId" = ${changeId}`;
+    const result = await undoAsAdmin(admin, changeId);
+    expect(result.status).toBe("refused");
+    if (result.status !== "refused") return;
+    expect(result.messages.join(" ")).toContain("a column the table no longer has");
+    expect(result.messages.join(" ")).not.toContain("internal");
+  });
+
+  it("refuses when the undo would break a save rule", async () => {
+    const changeId = await setSummary("New text.");
+    // A later edit outside the change history leaves the set with a second segment at the same sort key.
+    await db.segment.create({ data: { id: (await db.entity.create({ data: { kind: "SEGMENT" } })).id, setId, sortKey: "a", delivery: "SPOKEN" } });
+    const segment = await db.segment.findUniqueOrThrow({ where: { id: segmentId } });
+    expect(segment.summary).toBe("New text.");
+    const result = await undoAsAdmin(admin, changeId);
+    expect(result.status).toBe("refused");
+    if (result.status !== "refused") return;
+    expect(result.messages.join(" ")).toContain("segments in one place");
+    expect((await db.segment.findUniqueOrThrow({ where: { id: segmentId } })).summary).toBe("New text.");
+  });
+
+  it("undoes an undo:the first change applies again and counts as applied", async () => {
     const changeId = await setSummary("New text.");
     const undoId = await undo(changeId);
     const redoId = await undo(undoId);

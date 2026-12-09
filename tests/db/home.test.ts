@@ -77,13 +77,22 @@ describe("Recently added", () => {
 
   it("does not list an imported show whose delete was undone", async () => {
     const slug = fixture.shows[3];
+    // The undo checks the save rules, so the fixture show first gets what a real show has: a place name and a main set of type "Set".
+    const found = await db.show.findUniqueOrThrow({ where: { slug }, select: { id: true, placeId: true } });
+    if (found.placeId !== null) {
+      const name = await db.placeName.findFirstOrThrow({ where: { placeId: found.placeId }, orderBy: { position: "asc" } });
+      await db.show.update({ where: { id: found.id }, data: { placeNameId: name.id } });
+    }
+    const mainType = (await db.setType.findFirst({ where: { name: "Set" } })) ?? (await db.setType.create({ data: { name: "Set", displayName: "Set" } }));
+    await db.set.updateMany({ where: { showId: found.id }, data: { setTypeId: mainType.id } });
     const show = await db.show.findUniqueOrThrow({ where: { slug }, select: { id: true, rev: true } });
     const deleted = await saveAdminChanges(
       { edits: [{ op: "delete", type: "Show", id: show.id, rev: show.rev, withParts: true }], evidence: { ownKnowledge: true } },
       async () => admin,
     );
     if (deleted.status !== "saved") throw new Error(`not saved: ${JSON.stringify(deleted)}`);
-    expect((await undoAsAdmin(admin, deleted.changesetId)).status).toBe("undone");
+    const undone = await undoAsAdmin(admin, deleted.changesetId);
+    expect(undone).toMatchObject({ status: "undone" });
     expect(await db.show.findUnique({ where: { id: show.id } })).not.toBeNull();
     expect(await addedShowIds(RECENT_LIMIT, db)).not.toContain(show.id);
   });
