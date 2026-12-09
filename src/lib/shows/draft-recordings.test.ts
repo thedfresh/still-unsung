@@ -23,6 +23,9 @@ const recording = (id: number, over: Partial<EditRecording> = {}): EditRecording
   inCirculation: true,
   featured: false,
   featuredText: null,
+  source: null,
+  recommended: false,
+  showPlayer: false,
   pageText: "",
   publicMark: true,
   citedAt: [],
@@ -69,14 +72,14 @@ describe("the show's recordings", () => {
     const added = addRecording(base);
     const key = added.recordings!.at(-1)!.key;
     expect(key).toBe("rec-new1");
-    const filled = patchRecording(added, key, { recordingTypeId: 2, typeLabel: "AUD", taper: { id: 7, label: "Invented Taper" }, length: " 75 ", inCirculation: false, featured: true, featuredText: " The best one. ", pageText: "Words.", publicMark: false });
+    const filled = patchRecording(added, key, { recordingTypeId: 2, typeLabel: "AUD", taper: { id: 7, label: "Invented Taper" }, length: " 75 ", inCirculation: false, featured: true, featuredText: " The best one. ", source: " Invented source. ", recommended: true, showPlayer: true, pageText: "Words.", publicMark: false });
     const [change] = build(base, filled);
     expect(change).toMatchObject({ key, kind: "new", title: "Recording: AUD recording (new)" });
     expect(change.edits).toEqual([
-      { op: "create", type: "Recording", fields: { showId: 1, recordingTypeId: 2, taperId: 7, lengthMinutes: 75, inCirculation: false, featured: true, featuredText: "The best one.", pageText: "Words.", isPublic: false } },
+      { op: "create", type: "Recording", fields: { showId: 1, recordingTypeId: 2, taperId: 7, lengthMinutes: 75, inCirculation: false, featured: true, featuredText: "The best one.", source: "Invented source.", recommended: true, showPlayer: true, pageText: "Words.", isPublic: false } },
     ]);
     expect(change.lines.map((l) => [l.field, l.after])).toEqual([
-      ["Type", "AUD"], ["Taper", "Invented Taper"], ["Length", "75 min"], ["In circulation", "No"], ["Featured", "Yes"], ["Featured text", "The best one."], ["Page text", "Words."], ["Who sees it", "Private"],
+      ["Type", "AUD"], ["Taper", "Invented Taper"], ["Length", "75 min"], ["In circulation", "No"], ["Featured", "Yes"], ["Featured text", "The best one."], ["Source", "Invented source."], ["Recommended", "Yes"], ["Show player", "Yes"], ["Page text", "Words."], ["Who sees it", "Private"],
     ]);
     // A new recording removed leaves the draft.
     expect(removeRecording(filled, key).recordings).toEqual(base.recordings);

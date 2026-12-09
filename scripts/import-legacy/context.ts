@@ -4,6 +4,7 @@ import type { EntityKind } from "@/generated/prisma/enums";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { chunk, type NoteHint, type Row } from "./rules.ts";
 import type { LyricsFile } from "./lyrics-file.ts";
+import type { RecordingsFile } from "../recordings/archive-items.ts";
 
 // Shared state of one import run: the old database (read only), the new database, the id maps
 // from old rows to new records, and the collectors that feed the report and the proposals.
@@ -20,6 +21,8 @@ export interface Settings {
   importRules?: string | null;
   /** HSA-396: the lyric texts, read from the private file IMPORT_LYRICS_FILE; null or absent when it is not set. */
   lyrics?: LyricsFile | null;
+  /** HSA-465: the archive items, read from the private file IMPORT_RECORDINGS_FILE; null or absent when it is not set. */
+  recordings?: RecordingsFile | null;
 }
 
 // The old schema stores timestamps without a zone, in UTC. Read them as UTC, whatever the zone

@@ -54,6 +54,8 @@ test.describe("the recordings of the show editor (HSA-360)", () => {
     await section.getByRole("textbox", { name: `Length of ${plain}, in minutes` }).fill("95");
     await section.getByRole("checkbox", { name: "Featured" }).check();
     await section.getByRole("textbox", { name: `Featured text of ${plain}` }).fill("The clearest tape.");
+    await section.getByRole("checkbox", { name: "Recommended" }).check();
+    await section.getByRole("textbox", { name: `Source of ${plain}` }).fill("Invented source text.");
     await section.getByRole("button", { name: `More for ${plain}` }).click();
     await section.getByRole("menuitem", { name: "Notes, mentions and changes" }).click();
     const recPanel = section.getByRole("region", { name: `Notes, mentions and changes of ${plain}` });
@@ -86,8 +88,8 @@ test.describe("the recordings of the show editor (HSA-360)", () => {
     await expect
       .poll(async () => (await query<{ n: number }>(`SELECT count(*)::int AS n FROM recordings WHERE "showId" = $1`, [s.showId]))[0].n)
       .toBe(3);
-    const [stored] = await query(`SELECT "lengthMinutes", featured, "featuredText" FROM recordings WHERE id = $1`, [s.plain]);
-    expect(stored).toEqual({ lengthMinutes: 95, featured: true, featuredText: "The clearest tape." });
+    const [stored] = await query(`SELECT "lengthMinutes", featured, "featuredText", source, recommended, "showPlayer" FROM recordings WHERE id = $1`, [s.plain]);
+    expect(stored).toEqual({ lengthMinutes: 95, featured: true, featuredText: "The clearest tape.", source: "Invented source text.", recommended: true, showPlayer: false });
     const ids = await query(`SELECT "entityId", "linkSystemId", value FROM external_ids WHERE "entityId" IN ($1, $2) ORDER BY "entityId"`, [s.showId, s.plain]);
     expect(ids).toEqual([
       { entityId: s.showId, linkSystemId: s.systemId, value: `show-${s.tag}` },

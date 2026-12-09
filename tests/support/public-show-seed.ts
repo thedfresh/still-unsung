@@ -198,7 +198,7 @@ export async function seedPublicShow(): Promise<PublicShowFixture> {
   await query(`UPDATE segments SET "wordsPublic" = true WHERE id = $1`, [wordsTalk]);
 
   const recording = await entity("RECORDING");
-  await row("recordings", ["id", "showId", "recordingTypeId", "lengthMinutes", "updatedAt"], [recording, showId, recordingTypeId, 92, new Date()]);
+  await row("recordings", ["id", "showId", "recordingTypeId", "lengthMinutes", "source", "updatedAt"], [recording, showId, recordingTypeId, 92, `Invented source ${tag}`, new Date()]);
   await query(`INSERT INTO external_ids ("entityId", "linkSystemId", value, "updatedAt") VALUES ($1, $2, $3, now())`, [recording, linkSystemId, `test-${tag}`]);
   const hiddenRecording = await entity("RECORDING", false);
   const hiddenTypeId = await row("recording_types", ["name"], [secret.recording]);

@@ -5,6 +5,7 @@ import { PrismaClient } from "../../src/generated/prisma/client.ts";
 import { runImport } from "./index.ts";
 import { readImportRulesFile } from "../../prisma/seed/index.ts";
 import { readLyricsFile } from "./lyrics-file.ts";
+import { readRecordingsFile } from "../recordings/import-plan.ts";
 import { loadNameFixes } from "./name-fixes.ts";
 import { assertOutsideRepo, assertSafeTarget, readSettings } from "./settings.ts";
 
@@ -23,6 +24,9 @@ const importRules = await readImportRulesFile(process.env);
 // HSA-396: the lyric texts are private, kept in a file outside this repository.
 if (settings.lyricsFile) assertOutsideRepo(settings.lyricsFile, path.resolve(import.meta.dirname, "../.."), "IMPORT_LYRICS_FILE");
 const lyrics = await readLyricsFile(settings.lyricsFile);
+// HSA-465: the archive items are private data, kept in a file outside this repository.
+if (settings.recordingsFile) assertOutsideRepo(settings.recordingsFile, path.resolve(import.meta.dirname, "../.."), "IMPORT_RECORDINGS_FILE");
+const recordings = await readRecordingsFile(settings.recordingsFile);
 
 const legacyPool = new pg.Pool({
   connectionString: settings.legacyUrl,
@@ -35,7 +39,7 @@ try {
     legacyPool,
     legacySchema: settings.legacySchema,
     db,
-    settings: { ...settings, nameFixes, importRules, lyrics },
+    settings: { ...settings, nameFixes, importRules, lyrics, recordings },
     outputDir: settings.outputDir,
   });
   console.log(`Import done. Report: ${reportPath}`);

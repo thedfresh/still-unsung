@@ -173,4 +173,10 @@ describe("the file", () => {
       [null, false],
     ]);
   });
+
+  it("keeps the shows the user names for an item", () => {
+    const file = buildFile([raw("xx1990-01-02.aud.40001")], 1, { "xx1990-01-02.aud.40001": { shows: ["events:2", " events:3 ", ""] } });
+    expect(file.items[0].shows).toEqual(["events:2", "events:3"]);
+    expect(file.items[0].corrected).toEqual(["shows"]);
+  });
 });

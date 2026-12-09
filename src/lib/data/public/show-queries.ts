@@ -39,6 +39,7 @@ export function loadPublicShow(db: PrismaClient, slug: string) {
           id: true,
           lengthMinutes: true,
           inCirculation: true,
+          source: true,
           recordingType: { select: { name: true } },
           taper: NAMED,
         },

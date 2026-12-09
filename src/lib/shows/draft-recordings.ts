@@ -30,6 +30,10 @@ export interface DraftRecording extends PanelFields {
   inCirculation: boolean;
   featured: boolean;
   featuredText: string;
+  /** The source as the uploader wrote it; empty for none. */
+  source: string;
+  recommended: boolean;
+  showPlayer: boolean;
   /** Where each citation that names the stored recording is (read-only). */
   citedAt: string[];
   /** How many saved changes name the stored recording as their evidence (read-only). */
@@ -50,6 +54,9 @@ export function draftOfRecordings(rows: EditRecording[], types: EditChoice[]): D
     inCirculation: r.inCirculation,
     featured: r.featured,
     featuredText: r.featuredText ?? "",
+    source: r.source ?? "",
+    recommended: r.recommended,
+    showPlayer: r.showPlayer,
     pageText: r.pageText,
     publicMark: r.publicMark,
     citedAt: r.citedAt,
@@ -77,6 +84,9 @@ export function addRecording(doc: DraftDoc): DraftDoc {
     inCirculation: true,
     featured: false,
     featuredText: "",
+    source: "",
+    recommended: false,
+    showPlayer: false,
     ...NEW_RECORD_PANEL_FIELDS,
     citedAt: [],
     evidenceOf: 0,
@@ -148,6 +158,9 @@ function recordingFields(showId: number, r: DraftRecording): Record<string, unkn
     inCirculation: r.inCirculation,
     featured: r.featured,
     featuredText: orNull(r.featuredText),
+    source: orNull(r.source),
+    recommended: r.recommended,
+    showPlayer: r.showPlayer,
     ...panelValues(r),
   };
 }
@@ -161,6 +174,9 @@ function recordingRows(r: DraftRecording): Array<[string, string | null]> {
     ["In circulation", yesNo(r.inCirculation)],
     ["Featured", yesNo(r.featured)],
     ["Featured text", orNull(r.featuredText)],
+    ["Source", orNull(r.source)],
+    ["Recommended", yesNo(r.recommended)],
+    ["Show player", yesNo(r.showPlayer)],
     ...pageRows(r),
   ];
 }

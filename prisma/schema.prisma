@@ -750,6 +750,12 @@ model Recording {
   /// Display curation (home page).
   featured        Boolean        @default(false)
   featuredText    String?
+  /// The source as the uploader wrote it: the only source text the site shows (HSA-465).
+  source          String?
+  /// The curator's pick among a show's recordings. False for every imported recording.
+  recommended     Boolean        @default(false)
+  /// Play this recording on the show page. False for every imported recording; no player yet.
+  showPlayer      Boolean        @default(false)
 
   legacyId  String?
   rev       Int      @default(1)

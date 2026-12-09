@@ -32,6 +32,12 @@ export interface ArchiveItemEntry {
    * or the user's correction does (`timeOfDay: "both"`). The recording belongs to each of them.
    */
   coversSeveralShows: boolean;
+  /**
+   * The shows the item covers, by their old IDs ("events:539"), when the user's correction names
+   * them; empty otherwise. When set, the import attaches the item to exactly these shows: a night
+   * can have three shows, or a show and an interview, where early and late cannot say which.
+   */
+  shows: string[];
   title: string | null;
   type: SourceType | null;
   /** The taper as the archive gives it (tidied): may name several people or none. */
@@ -76,6 +82,8 @@ export interface Correction {
   date?: string;
   /** "both": the item covers the early and the late show (it sets `coversSeveralShows`). */
   timeOfDay?: "early" | "late" | "both" | "";
+  /** The old IDs of the shows the item covers ("events:539"); an empty list clears them. */
+  shows?: string[];
   shnId?: string;
   type?: SourceType | "";
   taper?: string;
@@ -200,6 +208,7 @@ export function entryOf(raw: RawItem): Candidate {
     ...datesOf(raw.identifier, a.date),
     timeOfDay,
     coversSeveralShows,
+    shows: [],
     title: clean(a.title),
     type,
     taper,
@@ -294,6 +303,7 @@ export function corrected<T extends ArchiveItemEntry>(entry: T, c: Correction | 
     out.timeOfDay = c.timeOfDay === "" || c.timeOfDay === "both" ? null : c.timeOfDay;
     out.coversSeveralShows = c.timeOfDay === "both";
   }
+  if (c.shows !== undefined) out.shows = c.shows.map((id) => id.trim()).filter((id) => id !== "");
   if (c.shnId !== undefined) out.shnId = orNull(c.shnId);
   if (c.type !== undefined) out.type = c.type === "" ? null : c.type;
   if (c.taper !== undefined) {
@@ -301,7 +311,7 @@ export function corrected<T extends ArchiveItemEntry>(entry: T, c: Correction | 
     out.tapers = tapersOf(out.taper);
   }
   if (c.source !== undefined) out.source = orNull(c.source);
-  out.corrected = (["date", "timeOfDay", "shnId", "type", "taper", "source"] as const).filter((k) => c[k] !== undefined);
+  out.corrected = (["date", "timeOfDay", "shows", "shnId", "type", "taper", "source"] as const).filter((k) => c[k] !== undefined);
   return out;
 }
 

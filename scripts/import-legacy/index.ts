@@ -14,6 +14,7 @@ import { importAlbums } from "./step-albums.ts";
 import { importBills } from "./step-bills.ts";
 import { importSegmentFixes } from "./step-fixes.ts";
 import { flushEvidence, flushNotes, importLinks, importRecordingCandidates } from "./step-evidence.ts";
+import { importArchiveRecordings } from "./step-recordings.ts";
 import { importLineups } from "./step-lineups.ts";
 import { importBands, importPeople, importPlaces } from "./step-people.ts";
 import { importSegments } from "./step-segments.ts";
@@ -82,6 +83,8 @@ export async function runImport(options: ImportOptions): Promise<{ unaccounted: 
   // 5 and 6. Recording candidates (a private file: no recording is made), outside IDs, albums.
   await importRecordingCandidates(ctx, options.outputDir);
   await importLinks(ctx);
+  // HSA-465: the recordings of the archive items, from the private file when it is set.
+  await importArchiveRecordings(ctx, options.settings.recordings);
   await importAlbums(ctx);
   await flushEvidence(ctx);
   // Save rule 5: no two shows tie on date and time without distinct orders. The save's own check.
