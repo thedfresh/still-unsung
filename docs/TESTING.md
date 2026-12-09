@@ -13,7 +13,7 @@ default.
 | Unit | Pure logic: helpers, schemas, formatters. No database, no network. | Next to the source, as `*.test.ts` | Vitest, project `unit` | `npm run test:unit` |
 | Database | Code that reads or writes data: the data layer, migrations, constraints. | `tests/db/` | Vitest, project `db` | `npm run test:db` |
 | End-to-end | A public page or route in a real browser: load, accessibility, widths, cache behavior. One smoke test per admin editor. | `tests/e2e/` | Playwright and axe | `npm run test:e2e` |
-| UI component | A client component: its states and what it shows. Server Actions are passed in as plain functions. | Next to the source, as `*.test.tsx` | Vitest, project `component` (jsdom, Testing Library) | `npm run test:component` |
+| UI component | A client component: its states and what it shows. Its Server Actions are passed in as plain functions or mocked at their module (section 3). | Next to the source, as `*.test.tsx` | Vitest, project `component` (jsdom, Testing Library) | `npm run test:component` |
 
 `npm test` runs the unit, component, then database tests. CI and `npm run check` run it, so they
 keep the same coverage. `npm run test:e2e` runs on its own, after `npm run build`. One database
@@ -94,7 +94,8 @@ private planning repository.
 The first stateful client component (the agent token form, HSA-33) brought this layer.
 
 - Use it for a client component's own behavior: what it shows in each state, and what it sends to
-  its action. Pass the Server Action in as a `vi.fn()`. Do not test server components here:
+  its action. Pass the Server Action in as a `vi.fn()`, or mock its `"use server"` module
+  (section 3). Do not test server components here:
   they get end-to-end coverage.
 - Browser APIs that jsdom lacks (passkeys) are tested end to end with a virtual authenticator
   (`tests/e2e/admin-passkey.spec.ts`).
@@ -121,6 +122,10 @@ The first stateful client component (the agent token form, HSA-33) brought this 
   a closed port such as `127.0.0.1:1`.
 - **Our own code:** no `vi.mock` of a module in `src/`. If a unit is hard to test without a mock,
   split out the pure part and test that.
+- **Server Actions are the edge:** the one exception. A component test may `vi.mock` a module
+  that starts with `"use server"`, because the action is the component's network boundary.
+  Check what the component sends to it. A database test checks what the action does. Put a
+  shared fake for several actions in `tests/support/`, never in `src/`.
 
 ## 4. The test database and its guard
 
