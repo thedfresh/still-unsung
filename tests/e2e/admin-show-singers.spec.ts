@@ -41,17 +41,11 @@ test.describe("the singers of a song in the show editor (HSA-353)", () => {
     const who = page.getByRole("region", { name: `Who played and sang on ${seeded.row}` });
     await expect(who.getByText("Nobody recorded: the work's default singer sings it.")).toBeVisible();
 
-    // An unknown singer: with no lead yet, the first singer is the lead.
+    // An unknown singer: the first singer is a lead (a song may have several, item 157).
     await who.getByRole("button", { name: "+ Unknown singer" }).click();
     const table = who.getByRole("table", { name: `Sung by on ${seeded.row}` });
     await expect(table.getByText("Unknown singer")).toBeVisible();
     await expect(table.getByRole("combobox", { name: `Role of Unknown singer (lead) on ${seeded.row}` })).toHaveValue("LEAD");
-    // A second lead of the whole row is refused.
-    await who.getByRole("combobox", { name: "Add the next singer as" }).selectOption("LEAD");
-    await who.getByRole("button", { name: "+ Unknown singer" }).click();
-    await expect(page.getByText("This song already has a lead singer of the whole row.").first()).toBeVisible();
-    await expect(table.getByRole("row")).toHaveCount(2);
-
     // The unknown singer sang a described part.
     await table.getByRole("combobox", { name: `Scope of Unknown singer (lead) on ${seeded.row}` }).selectOption({ label: "A description" });
     await table.getByRole("textbox", { name: `Description of the scope of Unknown singer (lead) on ${seeded.row}` }).fill("last chorus only");

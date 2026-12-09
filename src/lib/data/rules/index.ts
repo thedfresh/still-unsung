@@ -3,10 +3,11 @@ import { oneSpeaker, segmentParts, segmentSortKeys, setPositions } from "./set-r
 import { billPositions, eventKindNeedsName, orderOnDate, showPlaceName, slugsFollowRule } from "./show-rules.ts";
 import { passageLabels, passageWork, renditionDescription, variantTicks } from "./lyrics-rules.ts";
 import type { RuleDb, SaveRule, Scope, Violation } from "./types.ts";
+import { duplicateVocals, duplicateWorkSingers } from "./vocal-rules.ts";
 import { creditPassage, versionWordsFrom, workNames } from "./work-rules.ts";
 
 /**
- * The rules every save enforces (rule 24 for citation aspects, rule 25 for date ranges, rule 26 for dates that can be, rule 27 for where a version's words are taken from, and rules 28 to 32 for the lyrics, HSA-367, rule 33 for a version in use, HSA-369, rule 34 for the labels of a work's passages, HSA-370, rule 35 for a variant in use, HSA-371, and rule 36 for a show that records outside it point at, HSA-393), each written once. A rule with a `check`
+ * The rules every save enforces (rule 24 for citation aspects, rule 25 for date ranges, rule 26 for dates that can be, rule 27 for where a version's words are taken from, and rules 28 to 32 for the lyrics, HSA-367, rule 33 for a version in use, HSA-369, rule 34 for the labels of a work's passages, HSA-370, rule 35 for a variant in use, HSA-371, and rule 36 for a show that records outside it point at, HSA-393, rule 37 for a vocal entry written twice, and rule 38 for a default singer written twice on a work, HSA-459), each written once. A rule with a `check`
  * reads the stored records: the save runs it on the records it touched, before it commits, and
  * the report runs it on everything. A rule held elsewhere names where (`heldBy`): the edits are
  * refused before anything is written, or the database refuses the row.
@@ -53,6 +54,8 @@ export const SAVE_RULES: readonly SaveRule[] = [
     reads: [],
     heldBy: "the save (showInUseRefusal, in the expansion of a delete with parts)",
   },
+  { number: 37, text: "A segment lists the same person in the same role on the same part (the whole row, one passage or one description) once.", reads: ["Segment"], check: duplicateVocals },
+  { number: 38, text: "A work lists the same default singer once.", reads: ["Work"], check: duplicateWorkSingers },
 ];
 
 /** True when the save touched a record of a type the rule reads. */

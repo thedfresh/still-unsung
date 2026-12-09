@@ -32,7 +32,7 @@ export function singersOfItem(segment: Pick<PublicSegment, "vocals" | "derivedSi
   const people: ItemSinger[] =
     leads.length > 0
       ? leads.map((vocal) => ({ name: vocal.name, personSlug: vocal.personSlug, isHunter: vocal.isHunter }))
-      : // The derived singers never hold Hunter: the read leaves him out.
-        segment.derivedSingers.map((singer) => ({ name: singer.name, personSlug: singer.personSlug, isHunter: false }));
+      : // The derived singers hold Hunter only beside another lead (`singersOfShow`).
+        segment.derivedSingers.map((singer) => ({ name: singer.name, personSlug: singer.personSlug, isHunter: singer.isHunter ?? false }));
   return { people, byOther: people.some((person) => !person.isHunter) };
 }

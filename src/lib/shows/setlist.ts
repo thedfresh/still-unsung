@@ -21,7 +21,7 @@
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import { isTalk } from "@/lib/data/setlist/numbers";
-import { HUNTER_SAT_OUT_NOTE, PARTIAL_WORD, publicCertaintyNote, publicCertaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
+import { HUNTER_SAT_OUT_NOTE, PARTIAL_WORD, leadVocalsNote, publicCertaintyNote, publicCertaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
 import { NO_SINGERS, singersOfItem, type ItemSingers } from "@/lib/shows/singers";
 
 export interface SetlistItem {
@@ -142,7 +142,8 @@ const capitalFirst = (text: string): string => text.charAt(0).toUpperCase() + te
 function peopleNotes(segment: PublicSegment): string[] {
   const out: string[] = [];
   // Who sang is decided once (`singersOfItem`): the lead entries, else the work's default singers.
-  for (const singer of singersOfItem(segment).people) out.push(singer.name ? `Sung by ${singer.name}.` : "Sung by another singer, who is not named.");
+  const singers = singersOfItem(segment).people;
+  if (singers.length > 0) out.push(leadVocalsNote(singers.map((singer) => singer.name)));
   if (segment.deliveredBy) {
     const verb = (deliveryWords(segment.delivery) ?? "performed") === "sung" ? "Sung" : "Performed";
     out.push(`${verb} by ${segment.deliveredBy}${publicCertaintyNote(segment.deliveredByCertainty)}.`);

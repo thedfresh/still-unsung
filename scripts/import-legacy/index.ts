@@ -22,6 +22,7 @@ import { importInterviews, importShows } from "./step-shows.ts";
 import { importWorks } from "./step-works.ts";
 import { importLyrics } from "./step-lyrics.ts";
 import { findOrderTies } from "../../src/lib/data/shows/show-times.ts";
+import { markedMessage, markerDate } from "../../src/lib/data/source-of-truth/marker.ts";
 import { ruleReport } from "../../src/lib/data/rules/index.ts";
 
 // The legacy import (HSA-37): reads the old database copy, writes the new schema, never
@@ -47,6 +48,9 @@ export async function emptyTarget(db: PrismaClient): Promise<void> {
 
 export async function runImport(options: ImportOptions): Promise<{ unaccounted: number; unmatchedFixes: number; reportPath: string }> {
   const startedAt = new Date();
+  // HSA-429: the first thing the run does. A marked database is never emptied, whatever its name.
+  const markedAt = await markerDate(options.db);
+  if (markedAt) throw new Error(markedMessage(markedAt));
   const legacy = await Legacy.open(options.legacyPool, options.legacySchema);
   const ctx = new Ctx(legacy, options.db, options.settings);
 
