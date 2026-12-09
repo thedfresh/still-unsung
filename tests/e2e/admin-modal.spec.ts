@@ -10,7 +10,7 @@ import { entity, seedBookText, WCAG } from "../support/lyric-work-seed";
 
 for (const size of [
   { name: "desktop", width: 1280, height: 800 },
-  { name: "iPad", width: 820, height: 1180 },
+  { name: "iPad", width: 1180, height: 820 },
 ]) {
   test(`Review and save is a modal at ${size.name} width`, async ({ page, context, baseURL }) => {
     const admin = await seedSignedInUser("ADMIN");

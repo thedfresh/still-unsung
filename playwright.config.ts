@@ -23,7 +23,8 @@ export default defineConfig({
   // test never goes in another file.
   projects: [
     { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: "**/admin-*.spec.ts" },
-    { name: "tablet", use: { ...devices["iPad (gen 7)"], browserName: "chromium" } },
+    // Landscape only: the admin is used on an iPad held sideways, never upright (user, 2026-12-08).
+    { name: "tablet", use: { ...devices["iPad (gen 7) landscape"], browserName: "chromium" } },
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
   ],
   // Runs against the production build. Skipped when BASE_URL points at a deployed site.
