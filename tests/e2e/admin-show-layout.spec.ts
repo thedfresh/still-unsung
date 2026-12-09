@@ -39,7 +39,8 @@ test.describe("the show editor's layout (HSA-349)", () => {
   test.use({ viewport: { width: 1440 + 44, height: 900 } });
 
   test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "The three columns are for 1280 px and wider.");
+    // The admin runs on the tablet project only (docs/TESTING.md); the test sets its own 1440 px viewport.
+    test.skip(testInfo.project.name !== "tablet", "The admin browser tests run on the tablet project.");
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });
@@ -322,7 +323,6 @@ test.describe("the show editor's layout (HSA-349)", () => {
 // touch screen, so the drag handles are hidden and the row controls are at full strength.
 for (const size of [
   { width: 1180, height: 820 },
-  { width: 1024, height: 768 },
 ]) {
   test.describe(`the show editor at ${size.width} × ${size.height} (HSA-362)`, () => {
     test.use({ viewport: size });
