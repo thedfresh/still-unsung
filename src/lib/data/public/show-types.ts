@@ -137,7 +137,7 @@ export interface PublicRecording {
   taper: string | null;
   lengthMinutes: number | null;
   inCirculation: boolean;
-  /** The outside links: an archive item reads as its name, its 24-bit copy as "FLAC 24". */
+  /** The outside links: the main archive item reads as its name. The 24-bit copy is held back (2026-12-09). */
   links: PublicRecordingLink[];
 }
 
