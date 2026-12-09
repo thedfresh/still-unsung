@@ -7,6 +7,7 @@ import { publicHref } from "@/lib/record-links";
 import { OUTSIDE_LINK_NOTE, SHOW_SECTION_TITLES, publicCertaintyWords, guestLineParts, performerRole, quotedWords, recordingTypeName } from "@/lib/data/wording";
 import { type StageTalkEntry } from "@/lib/shows/setlist";
 import type { RecordingSources } from "@/lib/shows/sources";
+import { FLAC_24_LABEL } from "@/lib/recordings/archive-links";
 import { CARD_HEADING, HEADING, TITLE_LINK } from "@/components/ui/styles";
 import { Card } from "@/components/ui/card";
 import { SourceMarks } from "./source-marks";
@@ -152,16 +153,28 @@ function RecordingLine({ recording, sources }: { recording: PublicRecording; sou
   ].filter(Boolean);
   // The type, then the archive item's name as a link (and "FLAC 24" for its 24-bit copy), then any facts.
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 border-t border-line py-2 first:border-t-0 first:pt-0">
+    // The list's grid sets the badge column, so every badge lines up (subgrid).
+    <li className="col-span-2 grid grid-cols-subgrid items-baseline gap-y-1 border-t border-line py-2 first:border-t-0 first:pt-0">
       <TypeBadge type={recording.type} />
-      <span className="flex min-w-0 flex-wrap items-baseline gap-x-3.5 gap-y-1 text-ink">
-        {recording.links.map((link) => (
-          <a key={link.url} href={link.url} rel="noopener noreferrer" className="break-all text-gold-darker underline underline-offset-3">
-            {link.label}
-            <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
-            <span aria-hidden="true"> ↗</span>
-          </a>
-        ))}
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-ink">
+        {recording.links.map((link) => {
+          const copy = link.label === FLAC_24_LABEL;
+          const anchor = (
+            <a href={link.url} rel="noopener noreferrer" className={`break-all text-gold-darker underline underline-offset-3 ${copy ? "text-label" : "text-small"}`}>
+              {link.label}
+              <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
+              <span aria-hidden="true"> ↗</span>
+            </a>
+          );
+          // The 24-bit copy reads as a smaller aside: (FLAC 24).
+          return copy ? (
+            <span key={link.url} className="text-label text-body">
+              ({anchor})
+            </span>
+          ) : (
+            <span key={link.url}>{anchor}</span>
+          );
+        })}
         {facts.length > 0 && <span className="text-small text-body">{facts.join("; ")}</span>}
         {sources && <SourceMarks notes={sources.notes} />}
       </span>
@@ -190,7 +203,7 @@ export function Recordings({ recordings, sources, card = false }: { recordings: 
   if (recordings.length === 0) return null;
   return (
     <ShowPart id="recordings" title={SHOW_SECTION_TITLES.recordings} card={card}>
-      <ul role="list" className="flex flex-col">
+      <ul role="list" className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3">
         {recordings.map((recording) => (
           <RecordingLine key={recording.id} recording={recording} sources={sources?.find((one) => one.id === recording.id)} />
         ))}
