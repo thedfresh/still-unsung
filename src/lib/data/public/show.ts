@@ -16,7 +16,7 @@ import {
   type PublicShowRow,
   type RecordingLinkRow,
 } from "./show-queries";
-import { recordingLinkLabels } from "@/lib/recordings/archive-links";
+import { FLAC_24_LABEL, recordingLinkLabels } from "@/lib/recordings/archive-links";
 import { flatRows, groupNotes, structureBySet } from "@/lib/data/setlist";
 import type { PublicDateParts, PublicRecording, PublicSet, PublicShow, PublicShowLink } from "./show-types";
 import { countedIn, hunterSatOutIds, uncountedShowFacts } from "@/lib/data/counting";
@@ -41,7 +41,8 @@ function recordingLinks(rows: RecordingLinkRow[]): PublicRecording["links"] {
     return url.startsWith("https://") ? [{ system: link.linkSystem.name, value: link.value, url }] : [];
   });
   const labels = recordingLinkLabels(secure);
-  return secure.map((link, i) => ({ label: labels[i], url: link.url }));
+  // The 24-bit copy's link is held back for now (user, 2026-12-09); it is stored and can come back.
+  return secure.map((link, i) => ({ label: labels[i], url: link.url })).filter((link) => link.label !== FLAC_24_LABEL);
 }
 
 function buildBill(show: PublicShowRow): PublicShow["bill"] {

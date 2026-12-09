@@ -7,7 +7,6 @@ import { publicHref } from "@/lib/record-links";
 import { OUTSIDE_LINK_NOTE, SHOW_SECTION_TITLES, publicCertaintyWords, guestLineParts, performerRole, quotedWords, recordingTypeName } from "@/lib/data/wording";
 import { type StageTalkEntry } from "@/lib/shows/setlist";
 import type { RecordingSources } from "@/lib/shows/sources";
-import { FLAC_24_LABEL } from "@/lib/recordings/archive-links";
 import { CARD_HEADING, HEADING, TITLE_LINK } from "@/components/ui/styles";
 import { Card } from "@/components/ui/card";
 import { SourceMarks } from "./source-marks";
@@ -162,30 +161,19 @@ function RecordingLine({ recording, sources }: { recording: PublicRecording; sou
     // The taper belongs to the Sources view (the view-level grid).
     sources && recording.taper ? `taped by ${recording.taper}` : null,
   ].filter(Boolean);
-  // The type, then the archive item's name as a link (and "FLAC 24" for its 24-bit copy), then any facts.
+  // The type, then the archive item's name as a link, then any facts.
   return (
     // The list's grid sets the badge column, so every badge lines up (subgrid).
     <li className="col-span-2 grid grid-cols-subgrid items-baseline gap-y-1 border-t border-line py-2 first:border-t-0 first:pt-0">
       <TypeBadge type={recording.type} href={recording.links[0]?.url} />
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-ink">
-        {recording.links.map((link) => {
-          const copy = link.label === FLAC_24_LABEL;
-          const anchor = (
-            <a href={link.url} rel="noopener noreferrer" className={`break-all text-gold-darker underline underline-offset-3 ${copy ? "text-label" : "text-small"}`}>
-              {link.label}
-              <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
-              <span aria-hidden="true"> ↗</span>
-            </a>
-          );
-          // The 24-bit copy reads as a smaller aside: (FLAC 24).
-          return copy ? (
-            <span key={link.url} className="text-label text-body">
-              ({anchor})
-            </span>
-          ) : (
-            <span key={link.url}>{anchor}</span>
-          );
-        })}
+        {recording.links.map((link) => (
+          <a key={link.url} href={link.url} rel="noopener noreferrer" className="break-all text-small text-gold-darker underline underline-offset-3">
+            {link.label}
+            <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
+            <span aria-hidden="true"> ↗</span>
+          </a>
+        ))}
         {facts.length > 0 && <span className="text-small text-body">{facts.join("; ")}</span>}
         {sources && <SourceMarks notes={sources.notes} />}
       </span>
