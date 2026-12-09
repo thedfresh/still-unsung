@@ -162,4 +162,15 @@ describe("the file", () => {
       ["Dinosaurs", null],
     ]);
   });
+
+  it("marks an item that covers both shows of the night when the user says so", () => {
+    const file = buildFile([raw("xx1990-01-02.aud.40001"), raw("xx1990-01-02.late.sbd.40002")], 2, {
+      "xx1990-01-02.aud.40001": { timeOfDay: "both" },
+      "xx1990-01-02.late.sbd.40002": { timeOfDay: "" },
+    });
+    expect(file.items.map((item) => [item.timeOfDay, item.coversSeveralShows])).toEqual([
+      [null, true],
+      [null, false],
+    ]);
+  });
 });
