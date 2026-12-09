@@ -67,7 +67,7 @@ describe("who may undo", () => {
   });
 });
 
-describe("the edit cap", () => {
+describe("no edit cap (HSA-457)", () => {
   /** A show with one set and 52 segments (one from the setup): 54 records, so 54 deletes. */
   async function bigShowDeletes() {
     for (let i = 0; i < 51; i += 1) await addSegment(setId, `k${String(i).padStart(3, "0")}`, { workId: null, delivery: "SPOKEN" });
@@ -80,11 +80,12 @@ describe("the edit cap", () => {
     return records.map((r) => ({ op: "delete", type: r.type, id: r.id, rev: r.rev }));
   }
 
-  it("still stops an agent at 50 edits", async () => {
+  it("lets an agent send more than 50 edits in one call", async () => {
     const edits = await bigShowDeletes();
+    expect(edits.length).toBeGreaterThan(50);
     const preview = await previewChanges(agent, { evidence: own, edits });
-    expect(preview.token).toBeNull();
-    expect(preview.warnings.join(" ")).toContain("The limit is 50");
+    expect(preview.warnings).toEqual([]);
+    expect(preview.token).not.toBeNull();
     expect(await db.show.count()).toBe(1);
   });
 });

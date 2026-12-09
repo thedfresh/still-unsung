@@ -53,7 +53,7 @@ export function registerActionTool(server: McpServer, user: CurrentUser, run: (w
         if (parsed.data.action === "promote_variants") {
           const input = parsed.data;
           const promotion = await buildPromotion(input);
-          const preview = await previewChanges(user, { evidence, edits: promotion.edits, counted: 1 });
+          const preview = await previewChanges(user, { evidence, edits: promotion.edits });
           const moving = new Set(Object.entries(input.choices ?? {}).filter(([, choice]) => choice !== "leave").map(([key]) => Number(key)));
           const plan = promotionPlanWords({
             ...promotion.plan,
@@ -70,7 +70,7 @@ export function registerActionTool(server: McpServer, user: CurrentUser, run: (w
           return [...plan, "", formatPreview(preview, pendingPreviewUrl(preview.changesetId))].join("\n");
         }
         const edits = await buildActionEdits(parsed.data);
-        const preview = await previewChanges(user, { evidence, edits, counted: 1 });
+        const preview = await previewChanges(user, { evidence, edits });
         return formatPreview(preview, pendingPreviewUrl(preview.changesetId));
       }),
   );

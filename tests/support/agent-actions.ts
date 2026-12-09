@@ -37,7 +37,7 @@ export function freshAgentDatabase() {
 
 /** Preview one action as the agent, and apply it. Returns the changeset. */
 export async function agentApplies(agent: CurrentUser, action: CompoundAction): Promise<number> {
-  const preview = await previewChanges(agent, { evidence: own, edits: await buildActionEdits(action), counted: 1 });
+  const preview = await previewChanges(agent, { evidence: own, edits: await buildActionEdits(action) });
   expect(preview.warnings).toEqual([]);
   const result = await applyChanges(agent, preview.token!);
   if (!result.ok) throw new Error(`not applied: ${JSON.stringify(result)}`);

@@ -3,6 +3,8 @@ import { modelInfo } from "@/lib/content-access";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { writePathOf, type Actor } from "@/lib/roles";
+import { SAVE_TRANSACTION_TIMEOUT_MS } from "@/lib/data/changes/limits";
+import { agentSelfApplyOn, SELF_APPLY_OFF_MESSAGE } from "@/lib/mcp/self-apply";
 import { hashToken } from "@/lib/tokens";
 import { parseEdits } from "@/lib/validation/content";
 import { withType, type Row } from "@/lib/changes/labels";
@@ -94,6 +96,8 @@ async function report(conflicts: VersionConflict[]): Promise<ConflictReport[]> {
  * record changed since the preview, nothing is written and both versions are returned.
  */
 export async function applyChanges(actor: Actor, token: string, isPublic?: boolean): Promise<ApplyResult> {
+  // With the setting off, only the admin applies an agent's preview (`applyPreviewById`).
+  if (actor.role === "AGENT" && !agentSelfApplyOn()) throw new AppError("forbidden", SELF_APPLY_OFF_MESSAGE);
   return applyClaimed(await claim(actor, { token }, isPublic));
 }
 
@@ -106,7 +110,7 @@ async function applyClaimed(changeset: Claimed): Promise<ApplyResult> {
   const proposer = proposerOf(changeset);
   // The plan of an undo names the changeset to undo; any other plan is a list of edits.
   const undoOf = undoTargetOf(changeset.plan);
-  const edits = undoOf === null ? parseEdits(changeset.plan, writePathOf(proposer), { built: true }) : [];
+  const edits = undoOf === null ? parseEdits(changeset.plan, writePathOf(proposer)) : [];
   // A change to the import rules page is never public, even when the apply call says so.
   if (await touchesRulesPage(getPrisma(), edits)) {
     await getPrisma().changeset.update({ where: { id: changeset.id }, data: { isPublic: false } });
@@ -150,7 +154,7 @@ async function applyClaimed(changeset: Claimed): Promise<ApplyResult> {
       const applied = [];
       for (const [position, item] of items.entries()) applied.push({ op: item.op, record: labels[position] });
       return { ok: true as const, changesetId: changeset.id, applied };
-    }, { timeout: 30_000 }); // describing the items runs many small queries: allow 30 seconds, not 5
+    }, { timeout: SAVE_TRANSACTION_TIMEOUT_MS });
   } catch (err) {
     if (err instanceof ConflictAbort) return { ok: false, reason: "conflict", conflicts: await report(err.conflicts) };
     if (err instanceof UndoRefused) return { ok: false, reason: "blocked", messages: err.messages };

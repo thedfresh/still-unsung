@@ -328,6 +328,10 @@ An agent writes content only through the MCP server at `POST /api/v1/mcp`, never
   `tests/db/editor-mcp-sync.test.ts`)
 - Preview first, then apply with a one-time token. Apply re-checks every `rev`. (test:
   `tests/db/agent-changes.test.ts`)
+- A token applies its own preview only when the server setting `AGENT_SELF_APPLY=true` is set
+  (`src/lib/mcp/self-apply.ts`). Staging sets it; prod leaves it out, and the user applies the
+  preview in the admin by its number. A call has no cap on its edits; `MAX_LIVE_PREVIEWS` caps the
+  open previews. (test: `tests/db/agent-self-apply.test.ts`)
 - The actor decides the path and the limits (`writePathOf`, `src/lib/roles.ts`). An agent undoes
   only an agent's change. (test: `tests/db/write-roles.test.ts`)
 - A delete is refused while anything is attached, unless it is a delete with parts. The database

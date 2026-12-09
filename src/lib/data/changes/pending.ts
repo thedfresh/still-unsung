@@ -9,6 +9,7 @@ import { buildReadout, type Readout } from "@/lib/changes/readout";
 import { isKnownType, modelInfo } from "@/lib/content-access";
 import { parseEdits } from "@/lib/validation/content";
 import { describeItems } from "@/lib/data/changes/describe";
+import { SAVE_TRANSACTION_TIMEOUT_MS } from "@/lib/data/changes/limits";
 import { countsOfSummary, trialRun } from "@/lib/data/changes/preview";
 import { undoItems, undoTargetOf, UndoRefused } from "@/lib/data/changes/undo-items";
 import { findShowLinks, type ShowLink } from "@/lib/data/changes/show-links";
@@ -81,7 +82,7 @@ export async function changesetExists(id: number): Promise<boolean> {
  */
 async function trialOf<T = never>(plan: unknown, actor: Actor, read?: (tx: Tx) => Promise<T>): Promise<Trial<T>> {
   const undoOf = undoTargetOf(plan);
-  const edits = undoOf === null ? parseEdits(plan, writePathOf(actor), { built: true }) : [];
+  const edits = undoOf === null ? parseEdits(plan, writePathOf(actor)) : [];
   try {
     return await getPrisma().$transaction(async (tx) => {
       const before = read ? await read(tx) : undefined;
@@ -92,7 +93,7 @@ async function trialOf<T = never>(plan: unknown, actor: Actor, read?: (tx: Tx) =
       const { notes } = await rewriteRenamedLinks(tx, plan);
       const items = await describeItems(tx, await writeEdits(tx, edits));
       throw new Rollback<T>({ items, warnings: [], notes, before, after: read ? await read(tx) : undefined });
-    }, { timeout: 30_000 });
+    }, { timeout: SAVE_TRANSACTION_TIMEOUT_MS });
   } catch (err) {
     if (err instanceof Rollback) return (err as Rollback<T>).result;
     if (err instanceof UndoRefused) return { items: null, warnings: err.messages };
@@ -359,7 +360,7 @@ export async function proposalOutcome(changesetId: number, showId: number): Prom
   if (!trial.before) return { ok: false, reasons: ["The show does not exist."] };
   if (!trial.after) return { ok: false, reasons: ["It deletes the show."] };
   // The columns each create or update writes: an update names only the ones that change a value.
-  const written: WrittenFields[] = parseEdits(row.plan, writePathOf(actor), { built: true }).flatMap((edit) => {
+  const written: WrittenFields[] = parseEdits(row.plan, writePathOf(actor)).flatMap((edit) => {
     if (edit.op === "delete") return [];
     const item = edit.op === "update" ? trial.items?.find((i) => i.type === edit.type && Number((i.after as Row).id) === edit.id) : undefined;
     const fields = Object.keys(edit.fields).filter((f) => (edit.op === "create" ? edit.fields[f] !== null : !same(item?.before?.[f], (item?.after as Row | undefined)?.[f])));

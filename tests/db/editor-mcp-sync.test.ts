@@ -967,7 +967,7 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     const edits = await buildActionEdits({ action: "relabel_passages", workId: byAgent.id });
     const labelOf = new Map((await db.passage.findMany({ where: { workId: byAgent.id } })).map((p) => [p.id, p.label]));
     expect(edits.map((e) => ({ from: labelOf.get(e.id as number), to: (e.fields as { label: string }).label }))).toEqual(proposed);
-    const preview = await previewChanges(agentId, { evidence, edits, counted: 1 });
+    const preview = await previewChanges(agentId, { evidence, edits });
     expect((await applyChanges(agentId, preview.token as string)).ok).toBe(true);
 
     const passagesOf = async (workId: number) => db.passage.findMany({ where: { workId }, orderBy: { id: "asc" }, select: { label: true, role: true } });
@@ -1209,7 +1209,7 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
 
     // The page's Server Action saves through the admin's path; the agent previews and applies.
     expect((await convertRendition({ renditionId: page.id, ...input, evidence }, async () => admin)).status).toBe("saved");
-    const preview = await previewChanges(agentId, { evidence, edits: agentEdits, counted: 1 });
+    const preview = await previewChanges(agentId, { evidence, edits: agentEdits });
     expect((await applyChanges(agentId, preview.token as string)).ok).toBe(true);
 
     const stateOf = async (work: Awaited<ReturnType<typeof lyricWork>>) => {
@@ -1309,7 +1309,7 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     const savedId = (saved as { changesetId: number }).changesetId;
     expect(await db.changeset.findMany({ where: { status: "APPLIED" }, select: { id: true } })).toEqual([{ id: savedId }]);
     expect((await getLyricsEditData(byPage.id))!.history.map((line) => line.changesetId)).toEqual([savedId]);
-    const preview = await previewChanges(agentId, { evidence, edits: agentEdits, counted: 1 });
+    const preview = await previewChanges(agentId, { evidence, edits: agentEdits });
     expect((await applyChanges(agentId, preview.token as string)).ok).toBe(true);
 
     const stateOf = async (work: Awaited<ReturnType<typeof promotable>>) => {

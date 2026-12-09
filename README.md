@@ -90,6 +90,10 @@ that returns the signed-in user. Agents edit content only through the MCP server
 and apply; rules in `docs/CONVENTIONS.md`, section 11. Set-up steps are in the private planning
 repository's runbooks.
 
+An agent token applies its own preview only when `AGENT_SELF_APPLY=true` is in the environment.
+Without it, `apply_changes` is refused and the admin applies the preview from the pending list.
+Staging sets it to `true`; prod leaves it out. A restart applies a change to the setting.
+
 After a change to `prisma/schema.prisma`, run `npm run db:content-model` to refresh
 `src/lib/content-model.json`.
 

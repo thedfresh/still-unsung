@@ -35,7 +35,7 @@ export const SAVE_RULES: readonly SaveRule[] = [
   { number: 20, text: "A note is attached to at least one record.", reads: ["Note"], check: noteAttached },
   { number: 21, text: "A list value in use cannot be deleted.", reads: [], heldBy: "the save (findAttached) and the database (every link refuses a delete)" },
   { number: 22, text: "A source linked to Zotero keeps its title, creators and date as Zotero gave them.", reads: [], heldBy: "the save (linkedSourceRefusal for the title and date, linkedCreatorRefusal for the creators)" },
-  { number: 23, text: "An agent cannot change users, tokens, changesets, a read-only field or a list value, cannot merge, and sends about 50 edits a call.", reads: [], heldBy: "the edits (parseEdits, content-access, MAX_EDITS)" },
+  { number: 23, text: "An agent cannot change users, tokens, changesets, a read-only field or a list value, and cannot merge. A call has no cap on its edits.", reads: [], heldBy: "the edits (parseEdits, content-access)" },
   { number: 24, text: "A citation's aspect fits the kind of record it cites: a show, a set or a segment.", reads: ["Citation"], check: citationAspect },
   { number: 25, text: "A record's date range ends after its whole start: no one-day range, no end before the start.", reads: Object.keys(DATE_RANGE_TYPES), check: dateRangeOrder },
   { number: 26, text: "A record's date is a real date: a real calendar day, a year from 1, and a show's order on the date from 1.", reads: Object.keys(DATE_RANGE_TYPES), check: dateValidity },

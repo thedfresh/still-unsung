@@ -186,14 +186,13 @@ describe("split and join sets", () => {
     expect((await db.set.findUniqueOrThrow({ where: { id: t.mainId }, include: { setType: true } })).setType.name).toBe("Set");
   });
 
-  it("counts a move, split or join as one edit against the agent's cap", async () => {
+  it("previews a split of a set with more than 50 segments as one change for an agent", async () => {
     const t = await build();
     const row = await addUser({ email: "agent@example.test", role: "AGENT" });
     const agent: CurrentUser = { id: row.id, email: "agent@example.test", name: null, role: "AGENT", via: "token" };
     for (let i = 0; i < 60; i += 1) await db.segment.create({ data: { id: await entity("SEGMENT"), setId: t.mainId, sortKey: `m${String(i).padStart(2, "0")}`, delivery: "SPOKEN", summary: `Invented extra ${i}.` } });
     const edits = await buildActionEdits({ action: "split_set", setId: t.mainId, beforeSegmentId: t.seg.b });
     expect(edits.length).toBeGreaterThan(50);
-    expect((await previewChanges(agent, { evidence: own, edits })).warnings.join(" ")).toContain("The limit is 50");
-    expect((await previewChanges(agent, { evidence: own, edits, counted: 1 })).warnings).toEqual([]);
+    expect((await previewChanges(agent, { evidence: own, edits })).warnings).toEqual([]);
   });
 });
