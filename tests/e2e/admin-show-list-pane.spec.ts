@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { expectCleanPage } from "../support/clean-page";
-import { ADMIN_SIZES } from "../support/admin-sizes";
+import { ADMIN_SIZES, signInAdminAtSize } from "../support/admin-sizes";
 import { expect, test } from "../support/e2e";
-import { query, seedSignedInUser } from "../support/auth-fixtures";
+import { query } from "../support/auth-fixtures";
 import { entity } from "../support/show-builder";
 
 // HSA-439: below 1800 px, with a show open, the list folds to a strip of 44 px that opens it over
@@ -33,13 +33,7 @@ async function seedShows() {
 
 for (const size of ADMIN_SIZES.filter((s) => s.width < 1800)) {
   test.describe(`the show list pane at ${size.width}×${size.height} (HSA-439)`, () => {
-    test.use({ viewport: { width: size.width, height: size.height } });
-    test.beforeEach(async ({ context, baseURL }, testInfo) => {
-      // The admin browser tests run on the tablet project only (docs/TESTING.md); the test sets its own size.
-      test.skip(testInfo.project.name !== "tablet", "The admin browser tests run on the tablet project.");
-      const admin = await seedSignedInUser("ADMIN");
-      await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
-    });
+    signInAdminAtSize(size);
 
     test("with a show open, the list is a strip of 44 px that opens and closes the list", async ({ page }) => {
       const seeded = await seedShows();

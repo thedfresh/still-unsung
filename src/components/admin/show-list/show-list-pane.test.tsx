@@ -54,6 +54,7 @@ describe("ShowListPane", () => {
   });
 
   it("puts the public mark and the status in the address, both kept, and on page 1", () => {
+    address = "q=1980&page=3";
     render(<ShowListPane />);
     fireEvent.change(screen.getByRole("combobox", { name: "Public mark" }), { target: { value: "1" } });
     expect(replace).toHaveBeenLastCalledWith(expect.stringContaining("notPublic=1"), { scroll: false });
@@ -62,6 +63,7 @@ describe("ShowListPane", () => {
     expect(last).toContain("notPublic=1");
     expect(last).toContain("status=CANCELED");
     expect(last).toContain("q=1980");
+    expect(last).not.toContain("page=");
   });
 
   it("reads both filters from the address into the two boxes and into the row links", () => {

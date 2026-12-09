@@ -49,7 +49,8 @@ describe("KeptDraftLink", () => {
     const keep = vi.fn(async () => false);
     fireEvent.click(link(keep));
     await waitFor(() => expect(keep).toHaveBeenCalled());
-    await Promise.resolve();
+    // Wait until the promise of keep has settled, then check that the page did not move.
+    await waitFor(async () => expect(await keep.mock.results[0].value).toBe(false));
     expect(assign).not.toHaveBeenCalled();
   });
 

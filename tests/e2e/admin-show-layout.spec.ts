@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { query } from "../support/auth-fixtures";
 import { expect, test } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
+import { signInAdminAtSize } from "../support/admin-sizes";
 import { seedSignedInUser } from "../support/auth-fixtures";
 import { addSetlist, addShow, entity, row, songWorkKind, testSetType } from "../support/show-builder";
 
@@ -36,14 +37,7 @@ async function seedLongShow(longLegacy = false, withBand = false) {
 
 test.describe("the show editor's layout (HSA-349)", () => {
   // 1440 px plus the 44 px strip of the show list (HSA-439): the setlist keeps the width that its budgets below were set for.
-  test.use({ viewport: { width: 1440 + 44, height: 900 } });
-
-  test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    // The admin runs on the tablet project only (docs/TESTING.md); the test sets its own 1440 px viewport.
-    test.skip(testInfo.project.name !== "tablet", "The admin browser tests run on the tablet project.");
-    const admin = await seedSignedInUser("ADMIN");
-    await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
-  });
+  signInAdminAtSize({ width: 1440 + 44, height: 900 });
 
   test("shows the first row without scrolling, keeps closed rows 36 px tall, and scrolls each column on its own", async ({ page }) => {
     const seeded = await seedLongShow();
