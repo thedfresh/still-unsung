@@ -27,7 +27,10 @@ export interface ArchiveItemEntry {
   nameDate: string | null;
   /** "early" or "late" when the item's name or title says which show of the night it is. */
   timeOfDay: "early" | "late" | null;
-  /** True when the name says it covers more than one show of the night ("pre-early-late"). */
+  /**
+   * True when the item covers more than one show of the night: its name says so ("pre-early-late"),
+   * or the user's correction does (`timeOfDay: "both"`). The recording belongs to each of them.
+   */
   coversSeveralShows: boolean;
   title: string | null;
   type: SourceType | null;
@@ -71,7 +74,8 @@ export interface Correction {
   exclude?: boolean;
   note?: string;
   date?: string;
-  timeOfDay?: "early" | "late" | "";
+  /** "both": the item covers the early and the late show (it sets `coversSeveralShows`). */
+  timeOfDay?: "early" | "late" | "both" | "";
   shnId?: string;
   type?: SourceType | "";
   taper?: string;
@@ -286,7 +290,10 @@ export function corrected<T extends ArchiveItemEntry>(entry: T, c: Correction | 
   const out = { ...entry, corrected: [] as string[], note: c.note?.trim() || null };
   const orNull = (v: string) => (v.trim() === "" ? null : v.trim());
   if (c.date !== undefined) out.date = c.date.trim();
-  if (c.timeOfDay !== undefined) out.timeOfDay = c.timeOfDay === "" ? null : c.timeOfDay;
+  if (c.timeOfDay !== undefined) {
+    out.timeOfDay = c.timeOfDay === "" || c.timeOfDay === "both" ? null : c.timeOfDay;
+    out.coversSeveralShows = c.timeOfDay === "both";
+  }
   if (c.shnId !== undefined) out.shnId = orNull(c.shnId);
   if (c.type !== undefined) out.type = c.type === "" ? null : c.type;
   if (c.taper !== undefined) {
