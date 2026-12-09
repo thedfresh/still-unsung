@@ -18,7 +18,7 @@ until cutover.
 | Tailwind CSS | 4 | |
 | Zod | 4 | Input validation ([docs/CONVENTIONS.md](docs/CONVENTIONS.md)) |
 | Vitest | 5 | Unit and database tests |
-| Playwright + axe | 1.65 / 4.14 | Smoke and accessibility tests: public pages at phone, tablet and desktop widths, the admin at landscape tablet and desktop |
+| Playwright + axe | 1.65 / 4.14 | Smoke and accessibility tests: public pages at phone, tablet and desktop widths, one smoke test per admin editor at landscape tablet |
 
 ## Getting started
 
@@ -146,8 +146,9 @@ When a change touches only Markdown, `docs/` or the licence, the build-and-test 
 Playwright and accessibility tests. A failing step fails the check, and a red check blocks merging.
 On failure the Playwright traces are attached to the run. The browser suite runs in parallel jobs,
 one for each project: phone, tablet (an iPad in landscape, 1080 px) and desktop. Public pages run
-at all three. The admin runs at tablet and desktop only: the phone project skips every
-`tests/e2e/admin-*.spec.ts` file.
+at all three. The admin runs at tablet only: the phone and desktop projects skip every
+`tests/e2e/admin-*.spec.ts` file. A pull request runs the browser jobs only when it changes page
+content; `main` runs them after every merge (`docs/TESTING.md`).
 
 CI and the Claude agent run inside Playwright's container image
 (`mcr.microsoft.com/playwright`, tag pinned in both workflows), which already has Node 26, Chromium

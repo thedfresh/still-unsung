@@ -279,9 +279,10 @@ npm run test:e2e   # when pages change
 ```
 
 All must pass. Which tests a change needs: [TESTING.md](TESTING.md). Agent runs run only the
-browser specs their change adds or touches (`npx playwright test <files>`). CI runs the whole
-browser suite on the pull request: public pages at phone, tablet and desktop, the admin at landscape
-tablet and desktop. A failure there is fixed on the same pull request.
+browser specs their change adds or touches (`npx playwright test <files>`). CI runs the browser
+suite on a pull request that changes page content, and on `main` after every merge: public pages at
+phone, tablet and desktop, the admin at landscape tablet. A flaky test is quarantined, not retried
+until it passes ([TESTING.md](TESTING.md)).
 
 ## 10. Sign-in, roles and security headers
 
