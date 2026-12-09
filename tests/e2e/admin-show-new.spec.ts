@@ -3,6 +3,7 @@ import { expect, test, type Page } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { checkPage, expectCleanHere } from "../support/public-page";
 import { entity } from "../support/show-builder";
+import { openRail } from "../support/show-editor-rail";
 
 // HSA-347: "+ New show" on the admin show list. The least a show needs (the date as known, and
 // the place or the band as known), one save through the shared save, then the new show's editor.
@@ -66,6 +67,8 @@ test.describe("a new show from the admin show list (HSA-347)", () => {
     expect(show).toMatchObject({ dateMonth: null, dateDay: null, band: seeded.bandName, place: null });
     expect(page.url()).toMatch(new RegExp(`/admin/shows/${show.id}$`));
 
+    // On the tablet the rail is a drawer, closed at first.
+    await openRail(page);
     await page.getByRole("tab", { name: "History" }).click();
     const [change] = await query<{ id: number }>(`SELECT "changesetId" AS id FROM changeset_items WHERE "tableName" = 'shows' AND "recordId" = $1 AND action = 'CREATE'`, [show.id]);
     const list = page.getByRole("tabpanel").getByRole("list");

@@ -3,6 +3,7 @@ import { expect, test } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { addSetlist, addShow, entity, row, songWorkKind, testSetType } from "../support/show-builder";
+import { closeRail } from "../support/show-editor-rail";
 
 // HSA-230: cite one fact in the show editor: a cite mark beside each fact, and "Cite" in each
 // row's menu. Invented data only. The editor is for desktop and tablet landscape; these tests run
@@ -182,6 +183,8 @@ test.describe("citing one fact in the show editor (HSA-230)", () => {
     await page.getByRole("menuitem", { name: "Changes to this set" }).click();
     await expect(page.getByRole("tab", { name: "History" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByText("Only changes to set 1.")).toBeVisible();
+    // On the tablet the History tab opens in a drawer over the setlist: close it to reach the rows.
+    await closeRail(page);
 
     // The row ⋯: cite the whole row from a source found by its title.
     await page.getByRole("button", { name: `More for ${seeded.row}` }).click();
