@@ -482,8 +482,8 @@ describe("the save rules", () => {
     const showId = await addShow({ slug: "1983-02-04", year: 1983, month: 2, day: 4, placeId });
     await addShow({ slug: "1983-02-04-2", year: 1983, month: 2, day: 4 });
     const mainSet = await addSet(showId, await setType("Set"));
-    await addSet(showId, await setType("Encore"));
-    await db.set.updateMany({ where: { showId }, data: { position: 1 } });
+    // Rules 9, 11 and 16 cannot break in stored data: the database holds them (HSA-460).
+    await addSet(showId, await setType("Encore"), 2);
     // HSA-367: a rendition written past the save with no description.
     const bare = await db.rendition.create({ data: { id: await entity("RENDITION"), segmentId: await addSegment(mainSet, "a", { workId: null }) } });
     await db.note.create({ data: { body: "An invented orphan." } });
@@ -494,7 +494,6 @@ describe("the save rules", () => {
     const broken = new Map((await ruleReport(db)).map((row) => [row.number, row.breaks?.map((b) => b.record) ?? null]));
     expect(broken.get(5)).toHaveLength(1);
     expect(broken.get(6)).toEqual([`Show ${showId}`]);
-    expect(broken.get(9)).toEqual([`Show ${showId}`]);
     expect(broken.get(20)).toHaveLength(1);
     expect(broken.get(24)).toEqual([`Citation ${misplaced.id}`]);
     expect(broken.get(25)).toEqual([`Show ${oneDay}`]);

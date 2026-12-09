@@ -13,6 +13,7 @@ import { clearTalkParts } from "@/lib/data/changes/talk-parts";
 import { readDerived, syncBacklinks, type DerivedLinks } from "@/lib/data/changes/derived";
 import { changesName, rescanAfterRename } from "@/lib/data/compound/rename-links";
 import { checkRules } from "@/lib/data/rules";
+import { checkOrderKeysNow } from "@/lib/data/order/order-keys";
 import { databaseWords } from "@/lib/data/rules/database-words";
 import { passageInUseRefusal, variantInUseRefusal, variantMoves } from "@/lib/data/rules/lyrics-rules";
 import { evidenceRefusal, findAttached } from "@/lib/data/changes/attached";
@@ -358,5 +359,13 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false } =
   const restored = new Set(undo ? items.map((item) => `${item.type} ${item.id}`) : []);
   const broken = [...(await checkRules(tx, saveScope(items))), ...(await variantMoves(tx, items))].filter((violation) => !restored.has(violation.record));
   if (broken.length > 0) throw new AppError("invalid_input", broken.map((violation) => violation.message).join(" "));
+  // The database holds the order rules (9, 11, 16) as deferred unique keys: moves inside the call
+  // pass, and the keys are checked here, where the error still has its words, not at the commit.
+  try {
+    await checkOrderKeysNow(tx);
+  } catch (err) {
+    const words = databaseWords(err);
+    throw words !== null ? new AppError("invalid_input", words) : err;
+  }
   return items;
 }

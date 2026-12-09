@@ -22,6 +22,9 @@ const WORDS: Record<string, string> = {
   versions_first_known_from_check: "a version is first known from a person or a band, not both.",
   variants_first_known_from_check: "a variant is first known from a person or a band, not both.",
   renditions_first_known_from_check: "a rendition is first known from a person or a band, not both.",
+  sets_showId_position_key: "two sets of one show have the same position (save rule 9). Another save may have changed the show. Make a new preview.",
+  segments_setId_sortKey_key: "two segments of one set have the same sort key (save rule 11). Another save may have changed the set. Make a new preview.",
+  bill_entries_showId_position_key: "two bill rows of one show have the same position (save rule 16). Another save may have changed the show. Make a new preview.",
   shows_placeNameId_placeId_fkey: "a show's place name is one of its own place's names.",
 };
 

@@ -125,3 +125,54 @@ describe("ordering, deletes and search", () => {
     await expectDatabaseRefuses(prisma.show.delete({ where: { id: set.showId } }));
   });
 });
+
+describe("order keys are unique, checked at the end of a save (HSA-460)", () => {
+  async function setAt(showId: number, position: number) {
+    const setType = await prisma.setType.findFirstOrThrow();
+    return prisma.set.create({ data: { id: await entity("SET"), showId, position, setTypeId: setType.id } });
+  }
+  async function segmentAt(setId: number, sortKey: string) {
+    const work = await makeWork(`T ${sortKey}`);
+    return prisma.segment.create({ data: { id: await entity("SEGMENT"), setId, sortKey, workId: work.id } });
+  }
+  async function billAt(showId: number, position: number) {
+    const band = await makeBand(`Band ${position}`);
+    return prisma.billEntry.create({ data: { id: await entity("BILL_ENTRY"), showId, position, role: "HEADLINER", actBandId: band.id } });
+  }
+
+  it("refuses two sets, two segments and two bill rows at one position, with no save rule", async () => {
+    const show = await makeShow();
+    const set = await setAt(show.id, 1);
+    await expectDatabaseRefuses(setAt(show.id, 1), "sets_showId_position_key");
+    await segmentAt(set.id, "a");
+    await expectDatabaseRefuses(segmentAt(set.id, "a"), "segments_setId_sortKey_key");
+    await billAt(show.id, 1);
+    await expectDatabaseRefuses(billAt(show.id, 1), "bill_entries_showId_position_key");
+  });
+
+  it("lets one save swap two positions", async () => {
+    const show = await makeShow();
+    const first = await setAt(show.id, 1);
+    const second = await setAt(show.id, 2);
+    const a = await segmentAt(first.id, "a");
+    const b = await segmentAt(first.id, "b");
+    const x = await billAt(show.id, 1);
+    const y = await billAt(show.id, 2);
+    await prisma.$transaction(async (tx) => {
+      await tx.set.update({ where: { id: first.id }, data: { position: 2 } });
+      await tx.set.update({ where: { id: second.id }, data: { position: 1 } });
+      await tx.segment.update({ where: { id: a.id }, data: { sortKey: "b" } });
+      await tx.segment.update({ where: { id: b.id }, data: { sortKey: "a" } });
+      await tx.billEntry.update({ where: { id: x.id }, data: { position: 2 } });
+      await tx.billEntry.update({ where: { id: y.id }, data: { position: 1 } });
+    });
+    expect((await prisma.set.findUniqueOrThrow({ where: { id: first.id } })).position).toBe(2);
+  });
+
+  it("refuses a save that ends with a duplicate", async () => {
+    const show = await makeShow();
+    await setAt(show.id, 1);
+    const second = await setAt(show.id, 2);
+    await expectDatabaseRefuses(prisma.set.update({ where: { id: second.id }, data: { position: 1 } }), "sets_showId_position_key");
+  });
+});
