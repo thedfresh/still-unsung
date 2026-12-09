@@ -11,14 +11,18 @@
 #                          passes only if every job above passed or was rightly skipped, and only
 #                          then uploads the tested build as release-<commit> for deploy.yml and
 #                          release.yml.
-# Pull requests and main run the same jobs, every width: a phone or tablet failure shows up on
-# the pull request, not after the merge (2026-12-07, when main broke that way).
-#
 # A change that touches only docs (Markdown files, docs/, LICENSE) skips every job but
-# "Build and test", which then passes. A change that touches nothing a page can depend on (the
-# legacy import, its tests and fixtures, unit tests, the agent's tooling) skips the Playwright
-# jobs only. The skips are job-level `if`s, not a path filter on the workflow: a workflow that
-# never starts leaves the required check pending and blocks the merge.
+# "Build and test", which then passes.
+#
+# The Playwright jobs (every width) run on a pull request only when it changes page content:
+# src/app/, src/components/, any .tsx or .css file, public/, or the browser tests in tests/e2e/.
+# Every other change (infrastructure, scripts, schema, packages, config, src/lib/) skips them on
+# the pull request. A push to main runs them for any change but docs, so a page that a non-page
+# change broke shows up right after the merge, before staging refreshes and before a release
+# (a release needs a green run on main for its commit). (User, 2026-12-09.)
+#
+# The skips are job-level `if`s, not a path filter on the workflow: a workflow that never starts
+# leaves the required check pending and blocks the merge.
 name: CI
 
 on:
@@ -51,6 +55,7 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          EVENT: ${{ github.event_name }}
         run: |
           # No usable base (a new branch, or a force push): run everything.
           if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
@@ -60,9 +65,13 @@ jobs:
           echo "$files"
           other=$(echo "$files" | grep -v -E '(\.md$|^docs/|^LICENSE$)' | grep -v '^$' || true)
           if [ -n "$other" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
-          # Files no page can depend on. Anything else (src/, public/, prisma/, the content
-          # model script, package and config files, tests/e2e/ and its support files) runs Playwright.
-          app=$(echo "$other" | grep -v -E '^scripts/(import-legacy|recordings)/|^scripts/(next-ready-ticket|open-pr|write-jira-mcp-config)\.mjs$|^tests/db/|^tests/support/(legacy-fixture|name-fixes-fixture)\.ts$|\.test\.(ts|tsx|mjs)$|^\.github/workflows/claude-agent\.yml$' | grep -v '^$' || true)
+          if [ "$EVENT" = pull_request ]; then
+            # A pull request runs Playwright only for page content (see the top of this file).
+            app=$(echo "$other" | grep -v -E '\.test\.(ts|tsx|mjs)$' | grep -E '^src/(app|components)/|\.(tsx|css)$|^public/|^tests/e2e/' || true)
+          else
+            # main: every change but docs.
+            app="$other"
+          fi
           if [ -n "$app" ]; then echo "app=true" >> "$GITHUB_OUTPUT"; else echo "app=false" >> "$GITHUB_OUTPUT"; fi
 
   build:
