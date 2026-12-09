@@ -105,13 +105,14 @@ export function buildLineup(rows: LineupRow[], date: PublicDateParts, showBand: 
 }
 
 /**
- * The lead singers that the work's default singer gives (`singersForSegment`), by segment ID. A
- * segment with a lead vocal entry of the whole row, or sung by Hunter, has none here. The name of a default singer comes
+ * The lead singers that the work's default singers give (`singersForSegment`), by segment ID. A
+ * segment with a lead vocal entry of the whole row, or sung by Hunter alone, has none here. The name of a default singer comes
  * from the lineup rows: a singer who is in the lineup has an entry in them.
  */
 export function singersOfShow(segments: PublicSegmentRow[], lineupRows: LineupRow[], context: Omit<ShowSingerContext, "lineup">): Map<number, PublicSinger[]> {
-  // Hunter is the usual singer: the page does not name him (HSA-301).
-  const people = new Map(lineupRows.filter((row) => !isHunterKey(row.person.key)).map((row) => [row.personId, { name: row.person.name, personSlug: isShown(row.person) ? row.person.slug : null }]));
+  const people = new Map(
+    lineupRows.map((row) => [row.personId, { name: row.person.name, personSlug: isShown(row.person) ? row.person.slug : null, ...(isHunterKey(row.person.key) ? { isHunter: true } : {}) }]),
+  );
   const full = { ...context, lineup: lineupRows.map(factOf) };
   const out = new Map<number, PublicSinger[]>();
   for (const segment of segments) {
@@ -126,7 +127,10 @@ export function singersOfShow(segments: PublicSegmentRow[], lineupRows: LineupRo
       vocals: segment.vocals,
     });
     if (found.source !== "default") continue;
-    out.set(segment.id, found.people.flatMap((singer) => (singer.personId === null || !people.has(singer.personId) ? [] : [people.get(singer.personId)!])));
+    const named = found.people.flatMap((singer) => (singer.personId === null || !people.has(singer.personId) ? [] : [people.get(singer.personId)!]));
+    // Hunter is the usual singer: the page does not name him alone (HSA-301). Beside another
+    // default lead he is named too: "Lead vocals: Robert Hunter, Barry Melton" (HSA-459).
+    out.set(segment.id, named.some((singer) => !singer.isHunter) ? named : []);
   }
   return out;
 }

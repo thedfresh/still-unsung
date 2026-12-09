@@ -40,8 +40,7 @@ const renditionsOf = (segmentId: number) =>
 const ticksOf = (segmentId: number) => query<{ variantId: number }>(`SELECT "variantId" FROM segment_variants WHERE "segmentId" = $1`, [segmentId]);
 
 test.describe("the Words & notes band of a row in the show editor (HSA-372)", () => {
-  test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "These tests run at desktop width; the tablet layout has its own tests.");
+  test.beforeEach(async ({ context, baseURL }) => {
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });

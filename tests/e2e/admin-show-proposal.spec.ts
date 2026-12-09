@@ -62,8 +62,7 @@ async function openProposal(page: Page, showId: number) {
 
 test.describe("an agent's proposal in the show editor (HSA-232)", () => {
   let token: string;
-  test.beforeEach(async ({ context, baseURL, page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "The admin editors run at desktop width.");
+  test.beforeEach(async ({ context, baseURL, page }) => {
     const admin = await seedSignedInUser("ADMIN");
     const agent = await seedSignedInUser("AGENT");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);

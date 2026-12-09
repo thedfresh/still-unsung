@@ -3,10 +3,11 @@ import { expect, test } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { addSetlist, addShow, entity, row, songWorkKind, testSetType } from "../support/show-builder";
+import { closeRail } from "../support/show-editor-rail";
 
 // HSA-230: cite one fact in the show editor: a cite mark beside each fact, and "Cite" in each
 // row's menu. Invented data only. The editor is for desktop and tablet landscape; these tests run
-// at desktop width.
+// at tablet and desktop widths.
 
 async function seedCite() {
   const tag = randomBytes(4).toString("hex");
@@ -50,24 +51,27 @@ async function saveCitations(page: Page, changes: number, source: number, total:
 }
 
 test.describe("citing one fact in the show editor (HSA-230)", () => {
-  test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "These tests run at desktop width; the tablet layout has its own tests.");
+  test.beforeEach(async ({ context, baseURL }) => {
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });
 
-  test("cites a show fact, a set fact and a row fact from its menu, and saves them with the draft", async ({ page }) => {
+  test("cites a show fact, a set fact and a row fact from its menu, and saves them with the draft", async ({ page }, testInfo) => {
     const seeded = await seedCite();
     await page.goto(`/admin/shows/${seeded.showId}`);
 
     /** The cite mark of one fact, cited or not: "Cite the date of the show", "Cited 1: the date of the show". */
     const mark = (what: string) => page.getByRole("button", { name: new RegExp(`^Cite(d \\d+:)? ${what}$`) });
 
-    // A cited fact shows a filled mark; hovering lists its sources.
+    // A cited fact shows a filled mark; hovering lists its sources where the device can hover. A touch
+    // screen cannot hover: there, focus from the keyboard lists them, and a tap opens the form.
     const place = mark("the place of the show");
     await expect(place).toHaveText("Cited 1");
     await expect(place).toHaveAccessibleDescription(`Sources of the place of the show: source "${seeded.title}", at front`);
-    await place.hover();
+    const canHover = await page.evaluate(() => window.matchMedia("(hover: hover)").matches);
+    expect(canHover).toBe(testInfo.project.name === "desktop");
+    if (canHover) await place.hover();
+    else await place.focus();
     await expect(page.getByRole("tooltip")).toBeVisible();
 
     /** Open a mark's form (or use an open one), find the source by its title, and add the citation. */
@@ -179,6 +183,8 @@ test.describe("citing one fact in the show editor (HSA-230)", () => {
     await page.getByRole("menuitem", { name: "Changes to this set" }).click();
     await expect(page.getByRole("tab", { name: "History" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByText("Only changes to set 1.")).toBeVisible();
+    // On the tablet the History tab opens in a drawer over the setlist: close it to reach the rows.
+    await closeRail(page);
 
     // The row ⋯: cite the whole row from a source found by its title.
     await page.getByRole("button", { name: `More for ${seeded.row}` }).click();

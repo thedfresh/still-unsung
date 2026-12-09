@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import type { PublicOuterLink, PublicSourceContent, PublicSuite, PublicVersion, PublicWorkLink, PublicWorkPage } from "@/lib/data/public/work-types";
-import { OPENS_ANOTHER_SITE, publicCertaintyNote, creditView, deliveryWords, lyricsLinkText, publicDate } from "@/lib/data/wording";
+import { OPENS_ANOTHER_SITE, usualLeadsFact, publicCertaintyNote, creditView, deliveryWords, lyricsLinkText, publicDate } from "@/lib/data/wording";
 import { RecordName } from "@/components/ui/list/record-name";
 import { Facts } from "@/components/ui/record/facts";
 import { HEADING, LINK } from "@/components/ui/styles";
@@ -70,7 +70,7 @@ export function SongFacts({ work }: { work: PublicWorkPage }) {
   const facts: [string, string][] = [
     ...(written ? [["Written", written] as [string, string]] : []),
     ...(work.writtenFor ? [["Written for", `${work.writtenFor.name}${publicCertaintyNote(work.writtenFor.certainty)}`] as [string, string]] : []),
-    ...work.singers.map((singer): [string, string] => ["Usual singer", singer.name ?? "not known"]),
+    ...(work.singers.length > 0 ? [usualLeadsFact(work.singers.map((singer) => singer.name))] : []),
     ...(delivery ? [["Usually", delivery] as [string, string]] : []),
   ];
   if (facts.length === 0) return null;

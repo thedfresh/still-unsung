@@ -95,6 +95,16 @@ describe("the work editor's edits", () => {
     expect(buildWorkEdits(5, 1, baseDraft(), draft).problems).toEqual(["Written for: pick a band or a person, not both.", "Every credit needs a person."]);
   });
 
+  it("saves several default lead singers, one row each (item 157)", () => {
+    const singer = (key: string, personId: number) => ({ key, id: null, rev: 0, removed: false, personId, personLabel: `Person ${personId}` });
+    const draft = { ...baseDraft(), singers: [singer("singer-new1", 7), singer("singer-new2", 8)] };
+    const edits = buildWorkEdits(5, 1, baseDraft(), draft).edits;
+    expect(edits.map((e) => [e.op, e.type, (e.fields as Record<string, unknown>).personId])).toEqual([
+      ["create", "WorkSinger", 7],
+      ["create", "WorkSinger", 8],
+    ]);
+  });
+
   it("numbers the credits that stay, and deletes a removed one with its rev", () => {
     const base = { ...baseDraft(), credits: [credit({}), credit({ key: "credit-2", id: 2, rev: 6 })] };
     const draft = { ...base, credits: [credit({}), credit({ key: "credit-2", id: 2, rev: 6, removed: true })] };

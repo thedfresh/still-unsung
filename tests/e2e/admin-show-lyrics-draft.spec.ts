@@ -6,7 +6,7 @@ import { addSetlist, addShow, entity, listValue, row, songWorkKind } from "../su
 
 // HSA-373: one draft for a show and the lyric page opened from its row. Invented data only:
 // "Test Song" and "Test Hall" with a random suffix, the words version "Book text" and the variant
-// "Test change". The tests run at desktop width.
+// "Test change". The tests run at tablet and desktop widths.
 
 /** A song whose words version "Book text" sings verse 1; the one row of a show on 1981-03-14 at "Test Hall" takes its words from it. */
 async function seedSong() {
@@ -32,8 +32,7 @@ const ticksOf = (segmentId: number) => query<{ name: string }>(`SELECT v.name FR
 const variantsOf = (versionId: number) => query<{ name: string }>(`SELECT name FROM variants WHERE "versionId" = $1 ORDER BY id`, [versionId]);
 
 test.describe("one draft for a show and the lyric page opened from its row (HSA-373)", () => {
-  test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "These tests run at desktop width; the tablet layout has its own tests.");
+  test.beforeEach(async ({ context, baseURL }) => {
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });
@@ -85,7 +84,8 @@ test.describe("one draft for a show and the lyric page opened from its row (HSA-
     const seeded = await seedSong();
     await page.goto(`/admin/works/${seeded.work}/lyrics?declare=1`);
     await page.getByRole("region", { name: "Variant the new variant" }).getByRole("textbox", { name: "Name" }).fill("Test change");
-    await expect.poll(async () => (await query(`SELECT id FROM drafts WHERE kind = 'lyrics' AND "recordKey" = $1`, [String(seeded.work)])).length).toBe(1);
+    // Wait for the keep of the name, not only of the declare: the next goto loads a new document, so a keep not yet sent is lost.
+    await expect.poll(async () => (await query(`SELECT id FROM drafts WHERE kind = 'lyrics' AND "recordKey" = $1 AND body::text LIKE '%Test change%'`, [String(seeded.work)])).length).toBe(1);
 
     await page.goto(`/admin/works/${seeded.work}/lyrics?show=${seeded.showId}&row=seg-${seeded.segmentId}`);
     await expect(page.getByText("This work also has a draft from its lyric page on its own, with 1 change.")).toBeVisible();
@@ -102,7 +102,7 @@ test.describe("one draft for a show and the lyric page opened from its row (HSA-
   test("the links between the row and the lyric page open in the same tab only, even with a modifier or middle click", async ({ page, context }) => {
     const seeded = await seedSong();
     // Each click leaves the page, so the link is gone after it: open the show again for each.
-    for (const click of [{ modifiers: ["Control" as const] }, { button: "middle" as const }]) {
+    for (const click of [{ modifiers: ["ControlOrMeta" as const] }, { button: "middle" as const }]) {
       await page.goto(`/admin/shows/${seeded.showId}`);
       await page.getByRole("button", { name: `Details of ${seeded.row}` }).click();
       await page.getByRole("link", { name: `Lyrics of ${seeded.title}` }).click(click);

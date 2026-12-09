@@ -7,6 +7,7 @@ import { pageUpdate } from "./draft-entry-page";
 import type { PanelFields } from "@/lib/records/edit-types";
 import type { EditChoice, EditVocal } from "./edit-types";
 import { isSongLead, isWholeRow as entryIsWholeRow } from "@/lib/membership/singers";
+import { sameVocalEntry } from "@/lib/data/rules/vocal-rules";
 
 /**
  * The vocal entries of a song in the draft (data-model items 33 and 83): who sang, in which role,
@@ -71,8 +72,8 @@ export const storedScopeNote = (vocal: Pick<DraftVocal, "scopeNote">): string | 
 /** True when the entry covers the whole row as saved: no passage and no description (a blank one saves as none). */
 export const isWholeRow = (vocal: Pick<DraftVocal, "passage" | "scopeNote">): boolean => entryIsWholeRow({ passageId: vocal.passage?.id ?? null, scopeNote: vocal.scopeNote });
 
-/** The lead vocal of the song: the first live lead entry of the whole row. */
-export const leadOf = (segment: DraftSegment): DraftVocal | undefined => liveVocals(segment).find((vocal) => isSongLead({ role: vocal.role, passageId: vocal.passage?.id ?? null, scopeNote: vocal.scopeNote }));
+/** The leads of the whole row: a song may have any number (data-model item 157). */
+export const leadsOf = (segment: DraftSegment): DraftVocal[] => liveVocals(segment).filter((vocal) => isSongLead({ role: vocal.role, passageId: vocal.passage?.id ?? null, scopeNote: vocal.scopeNote }));
 
 const withVocals = (doc: DraftDoc, segmentKey: string, change: (vocals: DraftVocal[]) => DraftVocal[]): DraftDoc =>
   withSegment(doc, segmentKey, (segment) => ({ ...segment, vocals: change(segment.vocals ?? []) }));
@@ -83,26 +84,30 @@ const patchOne = (doc: DraftDoc, segmentKey: string, key: string, patch: Partial
 const dropOrMark = (vocals: DraftVocal[], key: string, removed: boolean) =>
   vocals.flatMap((vocal) => (vocal.key !== key ? [vocal] : vocal.id === null ? [] : [{ ...vocal, removed }]));
 
+type Facts = Pick<DraftVocal, "personId" | "role" | "passage" | "scopeNote">;
+
 /**
- * True when the entry, with `patch`, would be a second lead of the whole row. A song has one at most.
- * While the description box is open (a note, even an empty one), the entry is not of the whole row:
- * `saved` reads the note as the save stores it, so an empty description counts as the whole row.
+ * True when another live entry of the segment is the same person, role and scope (save rule 37: the
+ * save refuses it; this is the editor's hint). While the description box is open (a note, even an
+ * empty one), the entry is not of the whole row: `saved` reads the note as the save stores it, so
+ * an empty description counts as the whole row.
  */
-function secondLead(doc: DraftDoc, segmentKey: string, key: string | null, after: Pick<DraftVocal, "role" | "passage" | "scopeNote">, saved = false): boolean {
-  const segment = segmentOf(doc, segmentKey);
-  const lead = segment && leadOf(segment);
-  const whole = saved ? isWholeRow(after) : after.passage === null && after.scopeNote === null;
-  return after.role === "LEAD" && whole && lead !== undefined && lead.key !== key;
+function repeats(doc: DraftDoc, segmentKey: string, key: string | null, after: Facts, saved = false): boolean {
+  const facts = (v: Facts) => ({
+    personId: v.personId,
+    role: v.role,
+    passageId: v.passage?.id ?? null,
+    scopeNote: saved || v.scopeNote === null || v.scopeNote.trim() !== "" ? v.scopeNote : "\u0000",
+  });
+  const others = (segmentOf(doc, segmentKey)?.vocals ?? []).filter((v) => !v.removed && v.key !== key);
+  return others.some((v) => sameVocalEntry(facts(v), facts(after)));
 }
 
-/** True when the entry, as the save stores it (an empty description is the whole row), would be a second lead of the whole row. */
+/** True when the entry, as the save stores it (an empty description is the whole row), repeats another entry of the segment. */
 export function clashesAsSaved(doc: DraftDoc, segmentKey: string, key: string): boolean {
   const vocal = segmentOf(doc, segmentKey)?.vocals?.find((v) => v.key === key);
-  return vocal !== undefined && !vocal.removed && secondLead(doc, segmentKey, key, vocal, true);
+  return vocal !== undefined && !vocal.removed && repeats(doc, segmentKey, key, vocal, true);
 }
-
-/** True when the song already has a lead of the whole row, so a new lead entry is refused. */
-export const hasLead = (doc: DraftDoc, segmentKey: string): boolean => secondLead(doc, segmentKey, null, { role: "LEAD", passage: null, scopeNote: null });
 
 /** A new entry of the whole row, with the row's delivery. No person: a singer who is not known. */
 export function addVocal(doc: DraftDoc, segmentKey: string, person: { id: number; label: string } | null, role: string): DraftDoc {
@@ -114,11 +119,11 @@ export function addVocal(doc: DraftDoc, segmentKey: string, person: { id: number
 /**
  * A new entry is dropped. A stored entry stays, marked removed, until the draft saves.
  * `removed = false` keeps a stored entry again; the draft is returned unchanged when that would
- * make a second lead of the whole row.
+ * repeat another entry.
  */
 export function removeVocal(doc: DraftDoc, segmentKey: string, key: string, removed = true): DraftDoc {
   const vocal = segmentOf(doc, segmentKey)?.vocals?.find((v) => v.key === key);
-  if (!removed && vocal && secondLead(doc, segmentKey, key, vocal)) return doc;
+  if (!removed && vocal && repeats(doc, segmentKey, key, vocal)) return doc;
   return withVocals(doc, segmentKey, (vocals) => dropOrMark(vocals, key, removed));
 }
 
@@ -126,12 +131,11 @@ export function removeVocal(doc: DraftDoc, segmentKey: string, key: string, remo
 export type AddedSinger = { doc: DraftDoc } | { refusal: string };
 
 /**
- * Adds a singer of the whole row in a role. A song has one lead of the whole row, and one entry for a
+ * Adds a singer of the whole row in a role. A song may have several leads, but one entry for a
  * person in a role. A stored entry the user took away, of the same person (or none), role and
  * scope, comes back instead of a new entry, so its notes, mentions and citations stay (HSA-352).
  */
 export function addSinger(doc: DraftDoc, segmentKey: string, person: { id: number; label: string } | null, role: string): AddedSinger {
-  if (role === "LEAD" && hasLead(doc, segmentKey)) return { refusal: "This song already has a lead singer of the whole row. Add this singer as harmony or backing." };
   const vocals = segmentOf(doc, segmentKey)?.vocals ?? [];
   const same = (vocal: DraftVocal) => vocal.personId === (person?.id ?? null) && vocal.role === role && isWholeRow(vocal);
   if (person && vocals.some((vocal) => !vocal.removed && same(vocal))) return { refusal: `${person.label} is already in the vocals of this song.` };
@@ -139,20 +143,28 @@ export function addSinger(doc: DraftDoc, segmentKey: string, person: { id: numbe
   return { doc: taken ? patchOne(doc, segmentKey, taken.key, { removed: false }) : addVocal(doc, segmentKey, person, role) };
 }
 
-/** A song has one whole-row lead at most: another entry cannot become a second lead. */
+/** The role of an entry. The draft is returned unchanged when the entry would repeat another. */
 export function setVocalRole(doc: DraftDoc, segmentKey: string, key: string, role: string): DraftDoc {
   const vocal = segmentOf(doc, segmentKey)?.vocals?.find((v) => v.key === key);
-  if (!vocal || secondLead(doc, segmentKey, key, { ...vocal, role })) return doc;
+  if (!vocal || repeats(doc, segmentKey, key, { ...vocal, role })) return doc;
   return patchOne(doc, segmentKey, key, { role });
 }
 
-/** The scope of an entry: a passage clears the description, and a description the passage. A second whole-row lead is refused. */
+/** The scope of an entry: a passage clears the description, and a description the passage. A repeat of another entry is refused. */
 export function setVocalScope(doc: DraftDoc, segmentKey: string, key: string, scope: VocalScope): DraftDoc {
   const vocal = segmentOf(doc, segmentKey)?.vocals?.find((v) => v.key === key);
   const patch = scope === null ? { passage: null, scopeNote: null } : "passage" in scope ? { passage: scope.passage, scopeNote: null } : { passage: null, scopeNote: scope.note };
-  if (!vocal || secondLead(doc, segmentKey, key, { ...vocal, ...patch })) return doc;
+  if (!vocal || repeats(doc, segmentKey, key, { ...vocal, ...patch })) return doc;
   return patchOne(doc, segmentKey, key, patch);
 }
+
+/**
+ * Types into the description box. Every keystroke is kept, even one that makes the description
+ * match another entry's for a moment: the box checks on blur (`clashesAsSaved`) and the save
+ * refuses a real repeat (rule 37).
+ */
+export const typeVocalNote = (doc: DraftDoc, segmentKey: string, key: string, note: string): DraftDoc =>
+  patchOne(doc, segmentKey, key, { passage: null, scopeNote: note });
 
 /** This singer's own delivery; null is the row's delivery. */
 export const setVocalDelivery = (doc: DraftDoc, segmentKey: string, key: string, delivery: string | null): DraftDoc => patchOne(doc, segmentKey, key, { delivery });

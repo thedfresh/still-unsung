@@ -30,8 +30,7 @@ async function seedShow(yearOnly = false) {
 }
 
 test.describe("the show's own facts in the show editor", () => {
-  test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "These tests run at desktop width; the tablet layout has its own tests.");
+  test.beforeEach(async ({ context, baseURL }) => {
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });
@@ -118,12 +117,16 @@ test.describe("the show's own facts in the show editor", () => {
     // Each step is one change of the show: the bar saves it at once.
     const save = () => page.getByRole("region", { name: "Unsaved changes" }).getByRole("button", { name: "Save 1 change" }).click();
 
-    // Set: the event's name and kind on one line, how sure after the place and the status.
+    // Set: the event's kind sits beside its name, or on the line below where the pane is narrow
+    // (user, 2026-12-08); how sure comes after the place and the status.
     await page.goto(`/admin/shows/${seeded.showId}`);
     await event.fill(`Test Folk Festival ${tag}`);
     await kind.selectOption({ label: `festival ${tag}` });
     const eventBox = (await event.boundingBox())!;
-    const kindBox = (await kind.boundingBox())!;    expect(Math.abs(eventBox.y - kindBox.y)).toBeLessThanOrEqual(2);
+    const kindBox = (await kind.boundingBox())!;
+    const besideName = Math.abs(eventBox.y - kindBox.y) <= 2 && kindBox.x >= eventBox.x + eventBox.width - 2;
+    const belowName = kindBox.y >= eventBox.y + eventBox.height - 2;
+    expect(besideName || belowName).toBe(true);
     await form.getByRole("combobox", { name: "How sure of the place" }).selectOption("PROBABLE");
     await form.getByRole("combobox", { name: "How sure of the status" }).selectOption("POSSIBLE");
     await expectCleanPage(page);

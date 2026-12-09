@@ -52,6 +52,8 @@ export interface PublicVocal {
 export interface PublicSinger {
   name: string;
   personSlug: string | null;
+  /** True for Hunter: named only beside another lead, never alone (HSA-301, HSA-459). */
+  isHunter?: boolean;
 }
 
 export interface PublicSegment {

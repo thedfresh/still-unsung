@@ -16,8 +16,7 @@ async function seedShow() {
 }
 
 test.describe("the citation form in the show editor (HSA-407)", () => {
-  test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name === "phone", "The show editor is for desktop and tablet widths.");
+  test.beforeEach(async ({ context, baseURL }) => {
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });

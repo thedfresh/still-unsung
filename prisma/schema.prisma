@@ -2054,6 +2054,16 @@ model EvidenceKind {
   @@map("evidence_kinds")
 }
 
+/// HSA-429: the source-of-truth marker. At most one row (a check in the migration pins `id` to 1).
+/// The legacy import refuses a database that holds the row. It is part of the data, so a dump
+/// carries it and a rename keeps it. It is not content: no editor, page or agent tool reads it.
+model SourceOfTruthMarker {
+  id    Int      @id @default(1)
+  setAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("source_of_truth_marker")
+}
+
 // =============================================================================
 // RAW SQL IN THE MIGRATION (Prisma cannot express these; tests/db/constraints.test.ts checks them)
 // =============================================================================

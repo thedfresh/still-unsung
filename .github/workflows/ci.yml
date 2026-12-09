@@ -5,13 +5,14 @@
 #                          (one database test reads .next).
 #   Playwright (width)     the Playwright + axe checks, one job per width (phone, tablet,
 #                          desktop), each against its own throwaway Postgres, on the packed build.
+#                          Public pages run at every width; the admin (admin-*.spec.ts) runs at
+#                          tablet and desktop only (playwright.config.ts, HSA-448).
 #   Build and test         the one required check (the "Protect main" ruleset names it). It
 #                          passes only if every job above passed or was rightly skipped, and only
 #                          then uploads the tested build as release-<commit> for deploy.yml and
 #                          release.yml.
 # Pull requests and main run the same jobs, every width: a phone or tablet failure shows up on
 # the pull request, not after the merge (2026-12-07, when main broke that way).
-# THE PLAYWRIGHT JOBS ARE OFF FOR NOW (user, 2026-12-07), until the browser suite is green again.
 #
 # A change that touches only docs (Markdown files, docs/, LICENSE) skips every job but
 # "Build and test", which then passes. A change that touches nothing a page can depend on (the
@@ -178,9 +179,9 @@ jobs:
   e2e:
     name: Playwright (${{ matrix.width }})
     needs: [changes, build]
-    # OFF for now (user, 2026-12-07: get main clean first, then the browser suite). To turn them
-    # back on, drop `false &&` here and set E2E_ON=true in the "Build and test" job.
-    if: false && needs.changes.outputs.app == 'true'
+    # Off from 2026-12-07 (HSA-447) until the suite was green; on again with HSA-448. To turn them
+    # off, add `false &&` here and set E2E_ON=false in the "Build and test" job.
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -265,7 +266,7 @@ jobs:
           if [ "$CODE" != true ]; then echo "Docs only: nothing to build or test."; exit 0; fi
           [ "$BUILD" = success ] || { echo "::error::Build: $BUILD"; exit 1; }
           [ "$UNIT" = success ] || { echo "::error::Unit and database tests: $UNIT"; exit 1; }
-          E2E_ON=false  # the Playwright jobs are off for now (see the e2e job)
+          E2E_ON=true  # set false only together with `false &&` on the e2e job
           if [ "$E2E_ON" = true ] && [ "$APP" = true ]; then
             [ "$E2E" = success ] || { echo "::error::Playwright: $E2E"; exit 1; }
           else
