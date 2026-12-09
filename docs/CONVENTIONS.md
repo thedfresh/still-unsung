@@ -124,6 +124,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | Lyrics read: a work's lyric state, which rows use a record | `src/lib/data/lyrics/read.ts`, `src/lib/data/lyrics/uses.ts` | `tests/db/mcp-lyrics.test.ts` |
 | Lyric page draft, passage labels, promotion, rendition to variant | `src/lib/lyrics/`; builders in `src/lib/data/compound/lyrics.ts` | `tests/db/lyrics-editor.test.ts`; `tests/db/promote-variants.test.ts`; `tests/db/rendition-to-variant.test.ts` |
 | Recording import: which archive item is which recording of which show | `scripts/recordings/import-plan.ts` (`planRecordings`) | `scripts/recordings/import-plan.test.ts`; `tests/db/import-recordings.test.ts` |
+| A recording's link labels: an archive item by its name, its 24-bit copy as "FLAC 24" | `src/lib/recordings/archive-links.ts` | `src/lib/recordings/archive-links.test.ts` |
 | Source of truth: a marked database is never emptied by the import | `src/lib/data/source-of-truth/marker.ts` | `tests/db/source-of-truth.test.ts` |
 | Admin modal | `src/components/admin/ui/modal.tsx` | `tests/e2e/admin-modal.spec.ts` |
 

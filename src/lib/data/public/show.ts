@@ -16,6 +16,7 @@ import {
   type PublicShowRow,
   type RecordingLinkRow,
 } from "./show-queries";
+import { recordingLinkLabels } from "@/lib/recordings/archive-links";
 import { flatRows, groupNotes, structureBySet } from "@/lib/data/setlist";
 import type { PublicDateParts, PublicRecording, PublicSet, PublicShow, PublicShowLink } from "./show-types";
 import { countedIn, hunterSatOutIds, uncountedShowFacts } from "@/lib/data/counting";
@@ -29,15 +30,18 @@ function buildRecordings(show: PublicShowRow, links: RecordingLinkRow[]): Public
     taper: publicName(rec.taper),
     lengthMinutes: rec.lengthMinutes,
     inCirculation: rec.inCirculation,
-    source: rec.source,
-    links: links
-      .filter((link) => link.entityId === rec.id && link.linkSystem.purpose !== "IDENTIFY" && link.linkSystem.purpose !== "READ")
-      .flatMap((link) => {
-        const url = (link.linkSystem.urlTemplate ?? "").replace("{value}", encodeURIComponent(link.value));
-        // Only a secure web address becomes a link.
-        return url.startsWith("https://") ? [{ label: link.linkSystem.name, url }] : [];
-      }),
+    links: recordingLinks(links.filter((link) => link.entityId === rec.id && link.linkSystem.purpose !== "IDENTIFY" && link.linkSystem.purpose !== "READ")),
   }));
+}
+
+/** The links of one recording, labelled by `recordingLinkLabels`. Only a secure web address becomes a link. */
+function recordingLinks(rows: RecordingLinkRow[]): PublicRecording["links"] {
+  const secure = rows.flatMap((link) => {
+    const url = (link.linkSystem.urlTemplate ?? "").replace("{value}", encodeURIComponent(link.value));
+    return url.startsWith("https://") ? [{ system: link.linkSystem.name, value: link.value, url }] : [];
+  });
+  const labels = recordingLinkLabels(secure);
+  return secure.map((link, i) => ({ label: labels[i], url: link.url }));
 }
 
 function buildBill(show: PublicShowRow): PublicShow["bill"] {

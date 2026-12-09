@@ -142,7 +142,8 @@ test.describe("public show page", () => {
     await expect(card("show-stats")).not.toContainText("provisional");
     await expect(card("recordings").getByText(`SBD ${tag} recording`, { exact: true })).toHaveClass(/sr-only/);
     await expect(card("recordings").getByRole("link", { name: `Test Archive ${tag} (opens another site)` })).toBeVisible();
-    await expect(card("recordings").getByText(`Source: Invented source ${tag}`)).toBeVisible();
+    // The source text stays in the admin: the page shows the type, the links and the length (user, 2026-12-08).
+    await expect(card("recordings").getByText(`Invented source ${tag}`)).toHaveCount(0);
     const who = card("lineup").getByRole("listitem");
     await expect(who.filter({ hasText: fixture.people.showGuest })).toHaveText(`with ${fixture.people.showGuest}`);
     // A guest with an instrument and a doubt, and a guest of one song with where they played.

@@ -62,7 +62,7 @@ describe("buildShowSources", () => {
       id: 100,
       lineup: [{ id: 1, name: "Jane Doe", instruments: [], role: "member", certainty: "PROBABLE" }],
       sets: [set([alpha], { id: 200 })],
-      recordings: [{ id: 400, type: "audience", taper: "Test Taper", lengthMinutes: null, inCirculation: true, source: null, links: [] }],
+      recordings: [{ id: 400, type: "audience", taper: "Test Taper", lengthMinutes: null, inCirculation: true, links: [] }],
     });
     const view = buildShowSources(
       s,

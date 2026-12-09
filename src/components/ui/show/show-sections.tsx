@@ -145,29 +145,26 @@ function TypeBadge({ type }: { type: string | null }) {
 function RecordingLine({ recording, sources }: { recording: PublicRecording; sources: RecordingSources | undefined }) {
   const facts = [
     recording.lengthMinutes !== null ? `${recording.lengthMinutes} minutes` : null,
-    recording.inCirculation ? "in circulation" : "not in circulation",
+    // In circulation is the usual case: only its absence is worth a word.
+    recording.inCirculation ? null : "not in circulation",
     // The taper belongs to the Sources view (the view-level grid).
     sources && recording.taper ? `taped by ${recording.taper}` : null,
   ].filter(Boolean);
+  // The type, then the archive item's name as a link (and "FLAC 24" for its 24-bit copy), then any facts.
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 border-t border-line py-2 first:border-t-0 first:pt-0">
       <TypeBadge type={recording.type} />
-      <span className="text-ink">
-        {facts.join("; ")}
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-3.5 gap-y-1 text-ink">
+        {recording.links.map((link) => (
+          <a key={link.url} href={link.url} rel="noopener noreferrer" className="break-all text-gold-darker underline underline-offset-3">
+            {link.label}
+            <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
+            <span aria-hidden="true"> ↗</span>
+          </a>
+        ))}
+        {facts.length > 0 && <span className="text-small text-body">{facts.join("; ")}</span>}
         {sources && <SourceMarks notes={sources.notes} />}
       </span>
-      {recording.source && <span className="col-start-2 text-small text-body">Source: {recording.source}</span>}
-      {recording.links.length > 0 && (
-        <span className="col-start-2 flex flex-wrap gap-x-3.5 gap-y-1 text-small">
-          {recording.links.map((link) => (
-            <a key={link.url} href={link.url} rel="noopener noreferrer" className="text-gold-darker underline underline-offset-3">
-              {link.label}
-              <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
-              <span aria-hidden="true"> ↗</span>
-            </a>
-          ))}
-        </span>
-      )}
       {sources && sources.supports.length > 0 && (
         <span className="col-start-2 text-small text-body">
           Supports:{" "}
@@ -185,8 +182,8 @@ function RecordingLine({ recording, sources }: { recording: PublicRecording; sou
 }
 
 /**
- * The recordings: a type badge, the length and whether it is in circulation, with links to other
- * sites. Nothing when the show has none: recordings launch empty. The Sources view passes
+ * The recordings: a type badge and the links to other sites (an archive item by its name), then
+ * the length, and "not in circulation" when so. No source text (user, 2026-12-08). Nothing when the show has none: recordings launch empty. The Sources view passes
  * `sources`: then each recording also names its taper and the claims it supports.
  */
 export function Recordings({ recordings, sources, card = false }: { recordings: PublicRecording[]; sources?: RecordingSources[]; card?: boolean }) {

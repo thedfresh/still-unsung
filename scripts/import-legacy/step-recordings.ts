@@ -1,4 +1,5 @@
 import { bandGroup } from "../../src/lib/band-group.ts";
+import { ARCHIVE_LINK_SYSTEM as ARCHIVE } from "../../src/lib/recordings/archive-links.ts";
 import { CREDIT, type RecordingsFile } from "../recordings/archive-items.ts";
 import { planRecordings, timeOfDayOfLabel, type ShowForItems } from "../recordings/import-plan.ts";
 import type { Ctx } from "./context.ts";
@@ -9,7 +10,6 @@ import { normalizeName, slugify } from "./rules.ts";
 // file (IMPORT_RECORDINGS_FILE). The plan is in `scripts/recordings/import-plan.ts`; this step loads
 // the shows, finds the tapers and writes. Runs after the shows and the people exist.
 
-const ARCHIVE = "Live Music Archive";
 const ETREE = "EtreeDB";
 
 const pad = (n: number) => String(n).padStart(2, "0");
