@@ -3,10 +3,9 @@ import { query } from "../support/auth-fixtures";
 import { expect, test } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
 import { signInAdminAtSize } from "../support/admin-sizes";
-import { seedSignedInUser } from "../support/auth-fixtures";
 import { addSetlist, addShow, entity, row, songWorkKind, testSetType } from "../support/show-builder";
 
-// HSA-349: the show editor's three columns and one-line setlist rows, on a 1440 × 900 screen.
+// HSA-349: the show editor's three columns and one-line setlist rows, on the tablet project at 1484 × 900 (1440 px plus the 44 px list strip).
 // Invented data only.
 
 const ROWS = 32;
@@ -319,13 +318,7 @@ for (const size of [
   { width: 1180, height: 820 },
 ]) {
   test.describe(`the show editor at ${size.width} × ${size.height} (HSA-362)`, () => {
-    test.use({ viewport: size });
-
-    test.beforeEach(async ({ context, baseURL }, testInfo) => {
-      test.skip(testInfo.project.name !== "tablet", "Tablet landscape runs on the tablet project, which has touch.");
-      const admin = await seedSignedInUser("ADMIN");
-      await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
-    });
+    signInAdminAtSize(size);
 
     test("shows two columns with no window scroll, and opens and closes the rail's drawer", async ({ page }) => {
       const seeded = await seedLongShow(false, true);
