@@ -5004,6 +5004,27 @@
     }
    },
    "entityKind": null
+  },
+  "SourceOfTruthMarker": {
+   "delegate": "sourceOfTruthMarker",
+   "table": "source_of_truth_marker",
+   "fields": {
+    "id": {
+     "type": "Int",
+     "required": true,
+     "list": false,
+     "hasDefault": true,
+     "default": 1,
+     "isId": true
+    },
+    "setAt": {
+     "type": "DateTime",
+     "required": true,
+     "list": false,
+     "hasDefault": true
+    }
+   },
+   "entityKind": null
   }
  }
 }

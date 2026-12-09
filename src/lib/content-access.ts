@@ -8,7 +8,7 @@ export const MODEL = contentModel as unknown as ContentModel;
 /**
  * Tables the editing tools never write: users and sign-in, changesets, editors' drafts, and the
  * shared record ID table (the server creates its rows itself). Backlinks and addresses are derived
- * or routing data.
+ * or routing data. The source-of-truth marker is set only by a script.
  */
 export const NEVER_WRITTEN_TYPES = [
   "Entity",
@@ -23,6 +23,7 @@ export const NEVER_WRITTEN_TYPES = [
   "Draft",
   "Backlink",
   "Address",
+  "SourceOfTruthMarker",
 ] as const;
 
 /**
