@@ -238,86 +238,49 @@ jobs:
 
             ${{ env.REWORK_NOTE }}
 
-            Read this repo's CLAUDE.md first (public rules, conventions, where things live).
-            Rules (also in /tmp/reference/CLAUDE.md → "Jira workflow"; read it next, and
-            /tmp/reference/PLAN.md and /tmp/reference/docs/ for decisions and specs. /tmp/reference is
-            the private planning repo (still-unsung-private), read-only; its rule on the frozen old
-            prod droplet is about the old app and doesn't apply to this repository):
-            - Jira site dfresh.atlassian.net, project HSA. Use the jira MCP tools; you are signed in as
-              the Jira user "Claude". If the jira tools are missing or fail, stop and say exactly that
-              (tool names and error) in your final message.
-            - The ticket is already In Progress: an earlier step of this run checked that it was Ready
-              and assigned to you (the Jira user "Claude Code"), and moved it. Don't move it to
-              In Progress again. Never move it to Done, never change its assignee.
-            - Do exactly what the ticket asks, in one pass. If it can't be done without a decision from
-              the user, comment one clear question on the ticket and stop without committing.
-            - Follow README.md and the repo's conventions. Before you commit, run `npm run build` and
-              `npm test`, and the browser tests your change adds or touches, by file:
-              `npx playwright test <those spec files>`. Don't run the full browser suite
-              (`npm run test:e2e`): CI runs it on the pull request (user, 2026-12-01), public pages
-              at phone, tablet and desktop, admin pages (`admin-*.spec.ts`) at
-              landscape tablet and desktop only.
-              Everything you run must pass before you commit.
-            - Run every check in the foreground and wait for it to finish. Never start a command in
-              the background, and never end your work while a command is still running: a run that
-              ends while its tests run leaves no commit and no pull request.
-            - Commit on ${{ env.BRANCH }} only. Commit messages end with "Refs: ${{ env.TICKET }}".
-            - This repository is public. Never commit secrets. Never copy bulk data from /tmp/reference
-              (dumps, lists of records, the reviewed list, private notes); an old ID, a name or a short
-              quote is fine when the work needs it.
-            - Write an executive summary (rules below) to ${{ env.AGENT_TMP }}/summary.md. Then write the
-              pull request description to ${{ env.AGENT_TMP }}/pr-body.md: the same summary first, then
-              the sections "What changed and why", "What to check" (exact steps), "Migration or risk",
-              a line "Shared modules used or created: ..." (the shared modules from the catalogue in
-              docs/CONVENTIONS.md that this work uses or adds, or "none"; scripts/open-pr.mjs refuses a
-              description without it), and a last line "Refs: ${{ env.TICKET }}".
-            - Before writing any decision about the data (what counts, what is public, a record's name,
-              order, how a value reads), find its module in the catalogue in docs/CONVENTIONS.md; if
-              none exists, create it first (principle 2), never a local copy.
-            - Last, only if you committed and everything passes: run `git push origin ${{ env.BRANCH }}`,
-              then `node scripts/open-pr.mjs` (opens the PR from your description). Both must succeed;
-              if either fails, put its exact error in your final message. Never push any other branch.
-              If you open a PR, don't move the ticket to In Review yourself; a later step does.
-            - If you finished the ticket without code (nothing to commit because the work is in Jira
-              or is an answer), comment an executive summary of what you did and move the ticket to
-              In Review (transition "In Review"). If you stopped to ask a question, leave it
-              In Progress and comment an executive summary whose "Next step for you" is that one
-              question. In Review always means: done, waiting for the user's check.
+            Rules: read this repo's CLAUDE.md, then /tmp/reference/CLAUDE.md. Its "Jira workflow"
+            section covers tickets, new tickets and how to contact the user; its "Writing style" section
+            covers the executive summary. /tmp/reference is the private planning repo
+            (still-unsung-private), read-only. Its PLAN.md and docs/ hold the decisions and specs. Its
+            rule on the frozen old prod droplet is about the old app, not this repository.
 
-            Creating tickets (also in /tmp/reference/CLAUDE.md → "Jira workflow"):
-            - Create Jira tickets only when the ticket you are working asks for them. Never create
-              tickets on your own initiative; suggest them in your hand-back instead.
-            - Each new ticket: project HSA, type Task, one discrete task with "Scope" and "Done when",
-              under the right epic (parent), assigned to you (agent work; your account from
-              atlassianUserInfo) or to the user (their own work; account ${{ env.USER_JIRA_ID }}).
-            - New tickets stay in To Do. Never move a ticket you created to Ready.
-            - List every ticket you created (key and title) in the hand-back's details, and say in
-              "Next step for you" that they need "Move to board" and a review.
-
-            Contacting the user (also in /tmp/reference/CLAUDE.md → "How agents contact the user"):
-            - Jira is the only channel. Never email, message, or tag the user in GitHub.
-            - Tag the user in exactly two kinds of comment: the hand-back for a ticket finished
-              without code, and a question that needs their decision. Write those comments in HTML
-              (contentFormat "html") and start them with this mention:
+            Facts for this run:
+            - Jira: in this run the Jira MCP server is named `jira` (tools `mcp__jira__*`), not
+              `jira-claude`. It signs in as the Jira user "Claude". If its tools are missing or fail,
+              stop and put the tool names and the error in your final message.
+            - The user's Jira account id is ${{ env.USER_JIRA_ID }}.
+            - Leave every ticket you create in To Do. Moving one to Ready starts another run, and this
+              run cannot own that run's pull request.
+            - The ticket is already In Progress: an earlier step checked that it was Ready and assigned
+              to you, and moved it. Do not move it to In Progress again. Never move it to Done. Never
+              change its assignee.
+            - Checks: run `npm run build`, `npm test`, and only the browser tests your change adds or
+              touches, by file: `npx playwright test <those spec files>`. Do not run the full browser
+              suite (`npm run test:e2e`): CI runs it on the pull request.
+            - Run every check in the foreground and wait for it to finish. Do not start a command in the
+              background, and do not end your work while a command runs: a run that ends while its
+              tests run leaves no commit and no pull request.
+            - Commit on ${{ env.BRANCH }} only.
+            - Write the executive summary to ${{ env.AGENT_TMP }}/summary.md. A later step copies it to
+              the ticket. Write the pull request description to ${{ env.AGENT_TMP }}/pr-body.md: the same
+              summary first, then the sections "What changed and why", "What to check" (exact steps),
+              "Migration or risk", a line "Shared modules used or created: ..." (the modules from the
+              catalogue in docs/CONVENTIONS.md that this work uses or adds, or "none";
+              scripts/open-pr.mjs refuses a description without it), and a last line
+              "Refs: ${{ env.TICKET }}".
+            - Last, only if you committed and every check passes: run `git push origin ${{ env.BRANCH }}`,
+              then `node scripts/open-pr.mjs`, which opens the PR from your description. If either
+              fails, put its exact error in your final message. Never push another branch. When you
+              open a PR, do not comment on the ticket or move it to In Review: a later step posts the
+              tagged hand-back and moves it.
+            - A run with no code: if the ticket needs a decision from the user, comment one question
+              and stop without a commit. The ticket stays In Progress, and the comment's "Next step for
+              you" is the question. If you finished the ticket without code (the work is in Jira, or
+              is an answer), comment the executive summary and move the ticket to In Review
+              (transition "In Review").
+            - Write those two comments in HTML (contentFormat "html"). Start each with this mention,
+              then the executive summary with its labels in <strong>:
               <span data-type="mention" data-user-id="${{ env.USER_JIRA_ID }}">@Douglas</span>
-              Then the executive summary, labels in <strong>. Tag nowhere else: not when you claim
-              the ticket, and not in other comments. Ask one question per ticket, never a list.
-
-            Writing rules (also in /tmp/reference/CLAUDE.md → "Writing style"; keep them in step):
-            - Use ASD-STE100 (Simplified Technical English) as a guide, about 80%: short sentences
-              (steps ≤20 words, descriptions ≤25), one idea per sentence, active voice, simple tenses,
-              imperative for instructions, one word for one meaning, keep "the" and "a", no noun
-              stacks of more than three words, lists for steps and for more than two parallel items.
-            - Every hand-back comment and PR description starts with an executive summary for a
-              reader who has read no other ticket, PR or doc: five labeled lines, one or two plain
-              sentences each:
-              **Question:** what we wanted to know or fix, and why it matters to the archive's readers
-              or to the rebuild. **What I did:** the method, in everyday words. **What I found:** the
-              answer, with at most two key numbers, and what it means. **What changed:** what you made,
-              described by content, not by commit. **Next step for you:** the one action needed from
-              the user (review and merge, or one decision), and what happens if they agree.
-            - No ticket keys, file names, branch names or commit ids in the summary; explain any
-              needed term in the same sentence. Those details go below the summary.
           claude_args: |
             --mcp-config ${{ env.AGENT_TMP }}/mcp.json
             --add-dir ${{ env.AGENT_TMP }}

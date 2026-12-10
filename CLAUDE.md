@@ -57,8 +57,6 @@ rule set.
   commit), **Next step for you** (the one action needed). No ticket keys, file names or commit ids
   in the summary; details follow it.
 
-The agent workflow's prompt restates these rules; keep the two in step.
-
 ## Local and private rules
 
 The maintainer's Jira workflow, contact rules and operational notes are not in this repository.
