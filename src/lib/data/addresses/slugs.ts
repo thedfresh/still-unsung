@@ -10,7 +10,13 @@
  *   (`1978-05-04-ithaca-ny`), then its venue (`1979-05-09-wbru-fm-studio`). Anything still tied
  *   (the same venue) adds `-2`, `-3` and so on.
  * - A band's slug follows its display name when it has one, else its name.
- * - A slug is never typed by hand.
+ * - Punctuation is removed, not turned into a dash (item 175, HSA-479): `Idiot's Delight` gives
+ *   `idiots-delight` and `Jaaz #3` gives `jaaz-3`, as the old site did.
+ * - Works that share a title all take their kind as a suffix, none bare: `idiots-delight-song`,
+ *   `idiots-delight-poem`. When a second work takes a title, the first is set again too.
+ * - A curator or an agent may type the slug of a work, person, place, band or source (item 175,
+ *   which amends HSA-299). `slugProblem` checks its form, the save checks that it is free, and a
+ *   change keeps the old address. A show's slug is never typed.
  * - A person's key (data-model item 152) is made the same way, from the name, when an editor makes
  *   the person: `Gus Smith` gives `gus-smith`; if it is taken, the first free number is added
  *   (`gus-smith-2`). `keyFor` is that rule. It is not a slug: the person editor may change it later.
@@ -58,16 +64,36 @@ export interface ShowSlugFacts extends Partial<Omit<ShowTie, "band">> {
 export interface NameSlugFacts {
   kind: Exclude<SlugKind, "Show">;
   name: string | null;
+  /** A work only: its kind (`Song`), set when another work shares its title. Then the slug ends with it. */
+  sharedKind?: string | null;
 }
 
 export type SlugFacts = ShowSlugFacts | NameSlugFacts;
 
-/** "Reuben And Cérise" becomes "reuben-and-cerise": no accents, no case, a dash for anything else. */
+/** The record types whose slug a curator or an agent may type (item 175). Never a show. */
+export const TYPED_SLUG_KINDS = ["Work", "Person", "Place", "Band", "Source"] as const;
+
+/** True when the slug of a record of this type may be typed. */
+export const slugMayBeTyped = (type: string): boolean => (TYPED_SLUG_KINDS as readonly string[]).includes(type);
+
+/** The form of a slug: lowercase a-z, 0-9 and single dashes, none at either end. */
+const SLUG_FORM = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** A plain sentence when a typed slug has the wrong form, else null. */
+export function slugProblem(slug: string): string | null {
+  return SLUG_FORM.test(slug) ? null : "A slug uses lowercase letters a-z, digits 0-9 and single dashes, and does not start or end with a dash.";
+}
+
+/**
+ * "Idiot's Delight" becomes "idiots-delight": no accents, no case, punctuation removed, and a
+ * dash for each run of spaces or dashes.
+ */
 export function slugify(text: string): string {
   return text
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
+    .replace(/[^a-z0-9\s-]+/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
@@ -164,7 +190,9 @@ export function baseSlug(facts: SlugFacts): string | null {
     return label ? `${date}-${label}` : date;
   }
   if (facts.name === null || facts.name.trim() === "") return null;
-  return slugify(facts.name) || "untitled";
+  const stem = slugify(facts.name) || "untitled";
+  const suffix = facts.sharedKind ? slugify(facts.sharedKind) : "";
+  return suffix ? `${stem}-${suffix}` : stem;
 }
 
 /**

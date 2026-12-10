@@ -77,7 +77,7 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
     name: band.name,
     draft: {
       ...panel.draft,
-      fields: { name: band.name, displayName: band.displayName ?? "", isHunterBand: band.isHunterBand, ...panelFieldsOf(band.entity) },
+      fields: { slug: band.slug ?? "", name: band.name, displayName: band.displayName ?? "", isHunterBand: band.isHunterBand, ...panelFieldsOf(band.entity) },
       members: memberRows(band.members, cites),
     },
     instrumentChoices: instruments,

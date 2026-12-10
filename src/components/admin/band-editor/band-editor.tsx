@@ -3,7 +3,7 @@
 import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
 import type { BandDraft, BandEditData, BandFields, MemberRow } from "@/lib/bands/edit-types";
 import { buildBandEdits } from "@/lib/bands/band-edits";
-import { AddRow, CARD, CERTAINTIES, CheckField, DateFields, patchRow, RemoveRow, SelectField, Section, TextField, type Update } from "@/components/admin/record-editor/controls";
+import { AddRow, CARD, CERTAINTIES, CheckField, DateFields, patchRow, RemoveRow, SelectField, Section, SlugField, TextField, type Update } from "@/components/admin/record-editor/controls";
 import { PersonField } from "@/components/admin/record-editor/person-field";
 import { PanelSections } from "@/components/admin/record-editor/panel-sections";
 import { PartCitations } from "@/components/admin/record-editor/panel-links";
@@ -32,6 +32,7 @@ function Basics({ draft, update }: Props) {
     <Section id="fields" title="What it is">
       <div className={CARD}>
         <TextField label="Name" value={fields.name} onChange={(name) => set({ name })} />
+        <SlugField value={fields.slug ?? ""} onChange={(slug) => set({ slug })} />
         <TextField label="Display name" value={fields.displayName} onChange={(displayName) => set({ displayName })} hint="Shown instead of the name when it is set. Leave it empty for none." />
         <CheckField label="Hunter's own band" checked={fields.isHunterBand} onChange={(isHunterBand) => set({ isHunterBand })} />
       </div>

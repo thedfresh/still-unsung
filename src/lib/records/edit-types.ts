@@ -75,6 +75,11 @@ export interface PanelFields {
   publicMark: boolean;
 }
 
+/** The address of a work, person, place, band or source (item 175). A kept draft from before this field has none. */
+export interface SlugFields {
+  slug?: string;
+}
+
 /** The part of every editor's draft that the shared panel edits. */
 export interface PanelDraft {
   fields: PanelFields;

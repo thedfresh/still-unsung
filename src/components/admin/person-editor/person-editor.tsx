@@ -1,6 +1,6 @@
 "use client";
 
-import { Section, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
+import { Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
 import type { ReactNode } from "react";
 import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
 import type { JumpSection } from "@/components/admin/record-editor/record-frame";
@@ -30,6 +30,7 @@ function Basics({ draft, update, data }: Props) {
       <Section id="fields" title="The person">
         <div className={fieldBox}>
           <TextField label="Name" value={fields.name} onChange={(name) => set({ name })} />
+          <SlugField value={fields.slug ?? ""} onChange={(slug) => set({ slug })} />
           <TextField label="First name" value={fields.firstName} onChange={(firstName) => set({ firstName })} />
           <TextField label="Last name" value={fields.lastName} onChange={(lastName) => set({ lastName })} />
           <TextField

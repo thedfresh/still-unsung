@@ -1,6 +1,6 @@
 "use client";
 
-import { CERTAINTIES, CheckField, choiceOptions, DateFields, SelectField, Section, TextField, useFieldBox } from "@/components/admin/record-editor/controls";
+import { CERTAINTIES, CheckField, choiceOptions, DateFields, SelectField, Section, SlugField, TextField, useFieldBox } from "@/components/admin/record-editor/controls";
 import { RecordPicker } from "@/components/admin/record-picker";
 import type { WorkEditData, WorkFields } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
@@ -18,6 +18,7 @@ function Basics({ fields, data, set }: { fields: WorkFields; data: WorkEditData;
   return (
     <div className={useFieldBox()}>
       <TextField label="Title" value={fields.title} onChange={(title) => set({ title })} />
+      <SlugField value={fields.slug ?? ""} onChange={(slug) => set({ slug })} />
       <SelectField
         label="Title status"
         value={fields.titleStatus}

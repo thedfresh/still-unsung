@@ -25,6 +25,11 @@ export function TextField({ label, value, onChange, hint, rows, inputMode }: { l
   );
 }
 
+/** The address of a record (item 175). A change keeps the old address, which forwards to the new one. */
+export function SlugField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return <TextField label="Address (slug)" value={value} onChange={onChange} hint="Lowercase letters a-z, digits 0-9 and single dashes. The old address keeps forwarding." />;
+}
+
 export function SelectField({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: Array<[string, string]> }) {
   return (
     <label className={FIELD_CLASS}>

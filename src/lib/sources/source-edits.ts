@@ -1,4 +1,5 @@
 import { changedFields, cleanNames, dateParts, orNull, rowEdits, type BuiltEdits } from "@/lib/records/edit-values";
+import { slugValue } from "@/lib/records/slug-edit";
 import { panelEdits, panelValues } from "@/lib/records/panel-edits";
 import type { Edit } from "@/lib/shows/edit-edits";
 import { SOURCE_TEXT_MAX, SOURCE_TEXT_TOO_LONG } from "@/lib/validation/source-text";
@@ -28,6 +29,7 @@ function sourceValues(draft: SourceDraft, linked: boolean, problems: string[]): 
   if (!linked && fields.title.trim() === "") problems.push("Enter the title.");
   return {
     key: fields.key.trim(),
+    ...slugValue(fields, problems),
     sourceKindId: fields.sourceKindId === "" ? null : Number(fields.sourceKindId),
     otherNames: cleanNames(draft.otherNames),
     licenseCode: orNull(fields.licenseCode),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseSlug, followsSlugRule, keyFor, keyMadeBySave, slugFor, type ShowSlugFacts, type ShowTie } from "./slugs";
+import { baseSlug, followsSlugRule, keyFor, keyMadeBySave, slugFor, slugMayBeTyped, slugProblem, slugify, type ShowSlugFacts, type ShowTie } from "./slugs";
 
 const show = (facts: Partial<ShowSlugFacts>): ShowSlugFacts => ({
   kind: "Show",
@@ -74,12 +74,41 @@ describe("any other record's slug", () => {
   });
 });
 
+describe("punctuation (item 175)", () => {
+  it("is removed, not turned into a dash", () => {
+    expect(slugify("Idiot's Delight")).toBe("idiots-delight");
+    expect(slugify("A Red Dog's Decoration Day")).toBe("a-red-dogs-decoration-day");
+    expect(slugify("Jaaz #3")).toBe("jaaz-3");
+    expect(slugify("Reuben And Cérise")).toBe("reuben-and-cerise");
+    expect(slugify("Dark-Star (Reprise)")).toBe("dark-star-reprise");
+  });
+});
+
+describe("a work that shares its title (item 175)", () => {
+  it("takes its kind as a suffix, and a name with no shared title does not", () => {
+    expect(baseSlug({ kind: "Work", name: "Idiot's Delight", sharedKind: "Song" })).toBe("idiots-delight-song");
+    expect(baseSlug({ kind: "Work", name: "Idiot's Delight", sharedKind: null })).toBe("idiots-delight");
+  });
+});
+
+describe("a typed slug (item 175)", () => {
+  it("has lowercase letters, digits and single dashes", () => {
+    for (const good of ["idiots-delight", "jaaz-3", "a"]) expect(slugProblem(good)).toBeNull();
+    for (const bad of ["", "Idiots-Delight", "idiots--delight", "-idiots", "idiots-", "idiot's", "idiots delight", "idiots_delight"]) expect(slugProblem(bad)).not.toBeNull();
+  });
+
+  it("may be typed for a work, person, place, band and source, never a show", () => {
+    for (const type of ["Work", "Person", "Place", "Band", "Source"]) expect(slugMayBeTyped(type)).toBe(true);
+    expect(slugMayBeTyped("Show")).toBe(false);
+  });
+});
+
 describe("the key of a new person (item 152)", () => {
   const taken = (...keys: string[]) => (key: string) => keys.includes(key);
 
   it("follows the name as a slug", async () => {
     expect(await keyFor("Gus Smith", taken())).toBe("gus-smith");
-    expect(await keyFor("  Zoë  O'Neil ", taken())).toBe("zoe-o-neil");
+    expect(await keyFor("  Zoë  O'Neil ", taken())).toBe("zoe-oneil");
   });
 
   it("adds the first free number to a taken key", async () => {

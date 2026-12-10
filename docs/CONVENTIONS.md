@@ -96,7 +96,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | Record merge: what moves, what goes as a twin | `src/lib/data/records/merge-record.ts`, `src/lib/compound/merge-names.ts` | `tests/db/record-merge.test.ts`; `src/lib/compound/merge-names.test.ts` |
 | Compound actions: delete with parts, merge, moves, split, join | `src/lib/data/compound/` (`parts.ts`, `expand.ts`), `src/lib/compound/moves.ts` | `tests/db/compound-actions.test.ts` |
 | Rename: the wikilinks that name a record by its old name | `src/lib/data/compound/rename-links.ts` | `tests/db/rename-links.test.ts` |
-| Address: a record's path, what a public path answers, slugs | `src/lib/data/addresses/` (`paths.ts`, `resolve.ts`, `slugs.ts`, `keep-old.ts`) | `tests/db/addresses.test.ts`; `tests/db/slugs.test.ts` |
+| Address: a record's path, what a public path answers, slugs | `src/lib/data/addresses/` (`paths.ts`, `resolve.ts`, `slugs.ts`, `keep-old.ts`, `reslug.ts`); `src/lib/records/slug-edit.ts` | `tests/db/addresses.test.ts`; `tests/db/slugs.test.ts` |
 | Wording: how a stored value reads | `src/lib/data/wording/` | `src/lib/data/wording/shows.test.ts`; lint |
 | Labels: what a record is called, the place line, the card | `src/lib/data/labels/` | `src/lib/data/labels/labels.test.ts` |
 | Membership: who is in the lineup, who sang | `src/lib/membership/`, `src/lib/data/membership/` | `src/lib/membership/lineup.test.ts`; `tests/db/membership.test.ts` |
@@ -196,8 +196,12 @@ ticket that builds the module. Before you write a decision about the data, find 
   show's place in the index is never shown. (build; test: `tests/db/show-order.test.ts`)
 - **Name sort.** Every list of names sorts with the order module. Prisma never sorts by a name.
   (build; test: `src/lib/order/names.test.ts`)
-- **Slugs.** Only `slugFor` makes a slug. Public pages read the stored slug. A changed slug keeps
-  the old address, which answers with one 301. (test: `tests/db/slugs.test.ts`; review: R7)
+- **Slugs.** Only `slugFor` makes a slug, and `slugify` removes punctuation (`idiots-delight`).
+  Works that share a title all take their kind (`idiots-delight-song`). A curator or an agent may
+  type the slug of a work, person, place, band or source, never a show's; the shared save checks
+  its form and that it is free. Public pages read the stored slug. A changed slug keeps the old
+  address, which answers with one 301. (test: `src/lib/data/addresses/slugs.test.ts`,
+  `tests/db/slugs.test.ts`; review: R7)
 - **Three-state booleans.** `null` means "not known". Store a nullable column with no default.
   Edit with Yes, No and Not known, never a checkbox. Never coerce `null` (`?? false`, `!!`,
   `Boolean()`). (review: R7)
