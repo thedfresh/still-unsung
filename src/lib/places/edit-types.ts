@@ -1,11 +1,11 @@
-import type { Choice, CitationRow, NoteRow, PanelData, PanelDraft, PanelFields, Stored } from "@/lib/records/edit-types";
+import type { Choice, CitationRow, NoteRow, PanelData, PanelDraft, PanelFields, SlugFields, Stored } from "@/lib/records/edit-types";
 
 /**
  * What the place editor reads and what its form holds, beyond the shared parts in
  * `src/lib/records/edit-types.ts`. Plain values: no database, no React.
  */
 
-export interface PlaceFields extends PanelFields {
+export interface PlaceFields extends PanelFields, SlugFields {
   /** The ID of the place kind as text; empty for no kind. */
   placeKindId: string;
 }

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SOURCE_TEXT_MAX, SOURCE_TEXT_TOO_LONG } from "@/lib/validation/source-text";
 import { AGENT_FORBIDDEN_FIELDS, isUpdatable, MODEL, modelInfo, SYSTEM_FIELDS, writeRefusal } from "@/lib/content-access";
-import { followsSlugRule, keyMadeBySave } from "@/lib/data/addresses/slugs";
+import { followsSlugRule, keyMadeBySave, slugMayBeTyped, slugProblem } from "@/lib/data/addresses/slugs";
 import type { FieldInfo } from "@/lib/content-model-types";
 import { isMergeable } from "@/lib/compound/kinds";
 import { isTrimmedText } from "@/lib/records/stored-text";
@@ -225,10 +225,17 @@ export function parseEdits(input: unknown, path: "MCP" | "ADMIN" = "MCP"): Parse
       }
       return;
     }
-    // Rule 8: a slug follows its rule and is never typed, by the admin or by an agent.
+    // Rule 8: a slug follows its rule. Only an update of a work, person, place, band or source may
+    // type one (item 175); a show's slug and a new record's slug are never typed.
     if (followsSlugRule(type) && Object.hasOwn(sent, "slug")) {
-      const follows = type === "Show" ? "the show's date and time label" : "the record's name";
-      return void (problems[`${prefix}.fields.slug`] = [`A slug is never typed. The save sets it from ${follows}, and keeps the old address.`]);
+      if (op === "update" && slugMayBeTyped(type)) {
+        const slug = sent.slug;
+        const form = typeof slug === "string" ? slugProblem(slug) : "A slug is text.";
+        if (form) return void (problems[`${prefix}.fields.slug`] = [form]);
+      } else {
+        const follows = type === "Show" ? "the show's date and time label" : "the record's name";
+        return void (problems[`${prefix}.fields.slug`] = [`A slug is never typed${type === "Show" ? "" : " when a record is made"}. The save sets it from ${follows}, and keeps the old address.`]);
+      }
     }
     const problemCount = Object.keys(problems).length;
     const placement = edit.data.op === "create" ? placementOf(edit.data, type, `${prefix}`, created, problems) : undefined;

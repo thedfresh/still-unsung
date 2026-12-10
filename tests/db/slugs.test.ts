@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { formatPreview } from "@/lib/changes/preview-format";
-import { resolve } from "@/lib/data/addresses";
+import { reslugRecords, resolve } from "@/lib/data/addresses";
 import { applyAdminPreview, saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
 import { seedActors } from "../support/actors";
-import { previewChanges } from "../support/agent-writes";
+import { applyChanges, previewChanges } from "../support/agent-writes";
 import { resetDatabase } from "../support/reset-database";
 import { showTypeId } from "../support/show-builder";
 
@@ -106,16 +106,125 @@ describe("show-slug ties", () => {
   });
 });
 
-describe("a hand-typed slug", () => {
-  it("is refused for the admin and for an agent", async () => {
-    const band = await makeBand("Invented Band", "invented-band");
-    const edits = [{ op: "update", type: "Band", id: band, rev: 1, fields: { slug: "1978" } }];
+describe("a typed slug (item 175)", () => {
+  const evidence = { ownKnowledge: true };
+
+  it("is refused for a show and for a new record, by the admin and by an agent", async () => {
+    const show = await makeShow([1978, 5, 4], { slug: "1978-05-04" });
     const refusal = { code: "invalid_input", fields: { "edits.0.fields.slug": [expect.stringContaining("A slug is never typed")] } };
-    await expect(saveAdminChanges({ edits, evidence: { ownKnowledge: true } }, asAdmin)).rejects.toMatchObject(refusal);
-    await expect(previewChanges(agent.id, { edits, evidence: { ownKnowledge: true } })).rejects.toMatchObject(refusal);
-    await expect(
-      previewChanges(agent.id, { edits: [{ op: "create", type: "Show", fields: { dateYear: 1978, slug: "1978" } }], evidence: { ownKnowledge: true } }),
-    ).rejects.toMatchObject({ code: "invalid_input" });
+    const edits = [{ op: "update", type: "Show", id: show, rev: 1, fields: { slug: "1978" } }];
+    await expect(saveAdminChanges({ edits, evidence }, asAdmin)).rejects.toMatchObject(refusal);
+    await expect(previewChanges(agent.id, { edits, evidence })).rejects.toMatchObject(refusal);
+    await expect(previewChanges(agent.id, { edits: [{ op: "create", type: "Band", fields: { name: "Invented", slug: "invented" } }], evidence })).rejects.toMatchObject(refusal);
+    expect(await slugOfShow(show)).toBe("1978-05-04");
+  });
+
+  it("changes the slug of a band for the admin and for an agent, and keeps each old address", async () => {
+    const band = await makeBand("Invented Band", "invented-band");
+    await update("Band", band, { slug: "the-invented-band" });
+    expect((await db.band.findUniqueOrThrow({ where: { id: band } })).slug).toBe("the-invented-band");
+    const preview = await previewChanges(agent.id, { edits: [{ op: "update", type: "Band", id: band, rev: 2, fields: { slug: "invented" } }], evidence });
+    await applyChanges(agent.id, preview.token as string);
+    expect((await db.band.findUniqueOrThrow({ where: { id: band } })).slug).toBe("invented");
+    for (const old of ["/bands/invented-band", "/bands/the-invented-band"]) {
+      expect(await resolve(old, db)).toEqual({ type: "redirect", status: 301, to: "/bands/invented" });
+    }
+  });
+
+  it("is refused when its form is wrong", async () => {
+    const band = await makeBand("Invented Band", "invented-band");
+    for (const bad of ["Invented", "invented--band", "-invented", "invented band", ""]) {
+      const edits = [{ op: "update", type: "Band", id: band, rev: 1, fields: { slug: bad } }];
+      await expect(saveAdminChanges({ edits, evidence }, asAdmin)).rejects.toMatchObject({ code: "invalid_input" });
+      await expect(previewChanges(agent.id, { edits, evidence })).rejects.toMatchObject({ code: "invalid_input" });
+    }
     expect((await db.band.findUniqueOrThrow({ where: { id: band } })).slug).toBe("invented-band");
+  });
+
+  it("is refused when another record has it, or has it as an old address", async () => {
+    const band = await makeBand("Invented Band", "invented-band");
+    const other = await makeBand("Other Band", "other-band");
+    await db.address.create({ data: { path: "/bands/old-other", entityId: other } });
+    for (const taken of ["other-band", "old-other"]) {
+      const edits = [{ op: "update", type: "Band", id: band, rev: 1, fields: { slug: taken } }];
+      await expect(saveAdminChanges({ edits, evidence }, asAdmin)).rejects.toMatchObject({ code: "invalid_input" });
+      await expect(previewChanges(agent.id, { edits, evidence })).rejects.toMatchObject({ code: "invalid_input" });
+    }
+    expect((await db.band.findUniqueOrThrow({ where: { id: band } })).slug).toBe("invented-band");
+  });
+
+  it("is the record's own old address to take back", async () => {
+    const band = await makeBand("Invented Band", "invented-band");
+    await update("Band", band, { slug: "invented" });
+    await update("Band", band, { slug: "invented-band" });
+    expect((await db.band.findUniqueOrThrow({ where: { id: band } })).slug).toBe("invented-band");
+    expect(await resolve("/bands/invented", db)).toEqual({ type: "redirect", status: 301, to: "/bands/invented-band" });
+  });
+});
+
+describe("works that share a title (item 175)", () => {
+  async function makeWork(title: string, kind: string): Promise<number> {
+    const workKind = (await db.workKind.findFirst({ where: { name: kind } })) ?? (await db.workKind.create({ data: { name: kind } }));
+    await save([{ op: "create", type: "Work", fields: { title, workKindId: workKind.id } }]);
+    return (await db.work.findFirstOrThrow({ where: { title, workKindId: workKind.id } })).id;
+  }
+  const slugOfWork = async (id: number) => (await READ.Work(id)).slug;
+
+  it("drops punctuation, and a title that is alone stays bare", async () => {
+    const song = await makeWork("A Red Dog's Decoration Day", "Song");
+    expect(await slugOfWork(song)).toBe("a-red-dogs-decoration-day");
+  });
+
+  it("all take their kind when a second work takes the title, and the first keeps its old address", async () => {
+    const song = await makeWork("Idiot's Delight", "Song");
+    expect(await slugOfWork(song)).toBe("idiots-delight");
+    const poem = await makeWork("Idiot's Delight", "Poem");
+    expect(await slugOfWork(song)).toBe("idiots-delight-song");
+    expect(await slugOfWork(poem)).toBe("idiots-delight-poem");
+    expect(await resolve("/songs/idiots-delight", db)).toEqual({ type: "redirect", status: 301, to: "/songs/idiots-delight-song" });
+    // A third work with the same kind as the first takes the next free number after its kind.
+    const second = await makeWork("Idiots Delight", "Song");
+    expect(await slugOfWork(second)).toBe("idiots-delight-song-2");
+    expect(await slugOfWork(song)).toBe("idiots-delight-song");
+  });
+
+  it("takes the kind when a rename gives a work another work's title", async () => {
+    const song = await makeWork("Idiot's Delight", "Song");
+    const other = await makeWork("Another Poem", "Poem");
+    await update("Work", other, { title: "Idiot's Delight" });
+    expect(await slugOfWork(song)).toBe("idiots-delight-song");
+    expect(await slugOfWork(other)).toBe("idiots-delight-poem");
+  });
+});
+
+describe("the one-time re-slug (item 175)", () => {
+  it("sets the records that differ from the rule again, keeps each old address, and lists every change", async () => {
+    const band = await makeBand("Idiot's Band", "idiot-s-band");
+    const fine = await makeBand("Fine Band", "fine-band");
+    const song = await db.workKind.create({ data: { name: "Song" } });
+    const poem = await db.workKind.create({ data: { name: "Poem" } });
+    const makeWork = async (title: string, slug: string, workKindId: number) => {
+      const { id } = await db.entity.create({ data: { kind: "WORK" } });
+      await db.work.create({ data: { id, title, slug, workKindId } });
+      return id;
+    };
+    const first = await makeWork("Idiot's Delight", "idiots-delight", song.id);
+    const second = await makeWork("Idiot's Delight", "idiots-delight-2", poem.id);
+
+    const changes = await db.$transaction((tx) => reslugRecords(tx));
+    expect(changes).toEqual(
+      expect.arrayContaining([
+        { kind: "Band", id: band, from: "idiot-s-band", to: "idiots-band" },
+        { kind: "Work", id: first, from: "idiots-delight", to: "idiots-delight-song" },
+        { kind: "Work", id: second, from: "idiots-delight-2", to: "idiots-delight-poem" },
+      ]),
+    );
+    expect(changes).toHaveLength(3);
+    expect((await db.band.findUniqueOrThrow({ where: { id: fine } })).slug).toBe("fine-band");
+    expect(await resolve("/bands/idiot-s-band", db)).toEqual({ type: "redirect", status: 301, to: "/bands/idiots-band" });
+    expect(await resolve("/songs/idiots-delight", db)).toEqual({ type: "redirect", status: 301, to: "/songs/idiots-delight-song" });
+    expect(await resolve("/songs/idiots-delight-2", db)).toEqual({ type: "redirect", status: 301, to: "/songs/idiots-delight-poem" });
+    // A second run changes nothing.
+    expect(await db.$transaction((tx) => reslugRecords(tx))).toEqual([]);
   });
 });

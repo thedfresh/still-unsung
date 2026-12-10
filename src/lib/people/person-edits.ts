@@ -1,5 +1,6 @@
 import { changedFields, cleanNames, orNull, type BuiltEdits } from "@/lib/records/edit-values";
 import { instrumentEdits } from "@/lib/records/instrument-edits";
+import { slugValue } from "@/lib/records/slug-edit";
 import { panelEdits, panelValues } from "@/lib/records/panel-edits";
 import type { Edit } from "@/lib/shows/edit-edits";
 import type { PersonDraft } from "./edit-types";
@@ -19,6 +20,7 @@ function personValues(draft: PersonDraft, problems: string[]): Record<string, un
     firstName: orNull(fields.firstName),
     lastName: orNull(fields.lastName),
     key: fields.key.trim(),
+    ...slugValue(fields, problems),
     email: orNull(fields.email),
     otherNames: cleanNames(draft.otherNames),
     ...panelValues(fields),

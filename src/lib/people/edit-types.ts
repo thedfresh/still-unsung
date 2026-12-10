@@ -1,4 +1,4 @@
-import type { Choice, PanelData, PanelDraft, PanelFields } from "@/lib/records/edit-types";
+import type { Choice, PanelData, PanelDraft, PanelFields, SlugFields } from "@/lib/records/edit-types";
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
 
 /**
@@ -6,7 +6,7 @@ import type { InstrumentPick } from "@/lib/records/instrument-edits";
  * `src/lib/records/edit-types.ts`. Plain values: no database, no React.
  */
 
-export interface PersonFields extends PanelFields {
+export interface PersonFields extends PanelFields, SlugFields {
   name: string;
   firstName: string;
   lastName: string;

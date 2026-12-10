@@ -1,11 +1,11 @@
-import type { Choice, DateText, PanelData, PanelDraft, PanelFields, Stored } from "@/lib/records/edit-types";
+import type { Choice, DateText, PanelData, PanelDraft, PanelFields, SlugFields, Stored } from "@/lib/records/edit-types";
 
 /**
  * What the source editor reads and what its form holds, beyond the shared parts in
  * `src/lib/records/edit-types.ts`. Plain values: no database, no React.
  */
 
-export interface SourceFields extends PanelFields {
+export interface SourceFields extends PanelFields, SlugFields {
   /** The short key ("gallagher-list"). */
   key: string;
   /** The ID of the source kind as text; empty for no kind. */

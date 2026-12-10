@@ -1,4 +1,5 @@
 import type { Edit } from "@/lib/shows/edit-edits";
+import { slugValue } from "@/lib/records/slug-edit";
 import { citationEdits, panelEdits, panelValues } from "@/lib/records/panel-edits";
 import { changedFields, dateParts, orNull, type BuiltEdits } from "@/lib/records/edit-values";
 import { entryCreateEdits, entryUpdateEdits } from "@/lib/records/lineup-entry-edits";
@@ -24,7 +25,7 @@ export interface BandCheckInput {
 function bandValues(draft: BandDraft, problems: string[]): Record<string, unknown> {
   const { fields } = draft;
   if (fields.name.trim() === "") problems.push("Enter the name.");
-  return { name: fields.name.trim(), displayName: orNull(fields.displayName), isHunterBand: fields.isHunterBand, ...panelValues(fields) };
+  return { ...slugValue(fields, problems), name: fields.name.trim(), displayName: orNull(fields.displayName), isHunterBand: fields.isHunterBand, ...panelValues(fields) };
 }
 
 /** The columns of a member's lineup entry that the form edits. A message goes to `problems` for a member with no person. */
