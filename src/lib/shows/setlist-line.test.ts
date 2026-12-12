@@ -74,16 +74,23 @@ describe("setLine: what the Compact line holds (HSA-491)", () => {
     expect(notes).toEqual(["Partial"]);
   });
 
-  it("adds a song's guests, a member who sat out and its own notes to the shared notes: one guest on two songs is one note", () => {
+  it("adds a song's lineup as one note, and its own notes, to the shared notes; the same lineup on two songs is one note", () => {
     const guest = { id: 1, name: "Jane Doe", instruments: ["harmonica"], role: "guest" as const, certainty: "CONFIRMED" as const };
+    const drums = { id: 3, name: "Sam Poe", instruments: ["drums"], role: "guest" as const, certainty: "CONFIRMED" as const };
+    const maybe = { id: 4, name: "Ann Moe", instruments: ["piano"], role: "guest" as const, certainty: "POSSIBLE" as const };
     const gone = { id: 2, name: "John Roe", instruments: ["bass"], role: "absent" as const, certainty: "CONFIRMED" as const };
-    const { text, setlist } = lines([song(1, "Alpha", { lineup: [guest], cutAtStart: true }), song(2, "Beta", { lineup: [guest, gone], notes: [{ id: 5, body: "Slow *and* sad." }] })]);
-    expect(text).toEqual(["Alpha[1], Beta[1][2][3]"]);
-    expect(setlist.notes).toEqual([
-      { text: "With Jane Doe on harmonica", markdown: false },
-      { text: "Without John Roe (bass)", markdown: false },
-      { text: "Slow *and* sad.", markdown: true },
+    const { text, setlist } = lines([
+      song(1, "Alpha", { lineup: [guest, drums], cutAtStart: true }),
+      song(2, "Beta", { lineup: [drums, guest] }),
+      song(3, "Gamma", { lineup: [guest, maybe, gone], notes: [{ id: 5, body: "Slow *and* sad." }] }),
     ]);
+    expect(text).toEqual(["Alpha[1], Beta[1], Gamma[2][3]"]);
+    expect(setlist.notes.map((note) => note.text)).toEqual([
+      "With Jane Doe on harmonica and Sam Poe on drums",
+      "With Jane Doe on harmonica; possibly with Ann Moe on piano; without John Roe (bass)",
+      "Slow *and* sad.",
+    ]);
+    expect(setlist.notes[2].markdown).toBe(true);
   });
 
   it("keeps a set of fragments only in the line, each with a note", () => {

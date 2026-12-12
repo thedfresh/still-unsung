@@ -22,7 +22,7 @@
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import { isTalk } from "@/lib/data/setlist/numbers";
-import { HUNTER_SAT_OUT_NOTE, leadVocalsNote, publicCertaintyNote, publicCertaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
+import { HUNTER_SAT_OUT_NOTE, joinWords, leadVocalsNote, publicCertaintyNote, publicCertaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
 import { singersOfItem } from "@/lib/shows/singers";
 import { numberNotes, setLine, type LineEntry, type LineNote, type LineTitle } from "./setlist-line";
 
@@ -151,9 +151,35 @@ function songLineupLines(segment: PublicSegment): string[] {
     });
 }
 
-/** A song's notes that join the Compact line's numbered notes: its lineup lines, then its own public notes. */
+/**
+ * A song's lineup as one note for the Compact line, as the old site did (user, 2026-12-12): the
+ * guests and members it adds in one clause, "With A on bass, B on keyboards and C (drums)"; a
+ * guest with a doubt and a member who sat out keep their own clauses, after a semicolon. Null
+ * when the song adds no one.
+ */
+function songLineupNote(segment: PublicSegment): string | null {
+  const joined: string[] = [];
+  const apart: string[] = [];
+  // By name, so the same people on two songs read the same and share one note.
+  const lines = [...segment.lineup].sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
+  for (const line of lines) {
+    if (line.isHunter && line.role === "absent") continue;
+    if (line.role === "absent") apart.push(`without ${lineupText({ ...line, role: "member" })}`);
+    else if (line.role !== "guest") joined.push(lineupText(line));
+    else {
+      const text = lineupText(line);
+      if (text.startsWith("with ")) joined.push(text.slice("with ".length));
+      else apart.push(text);
+    }
+  }
+  const clauses = [...(joined.length > 0 ? [`with ${joinWords(joined)}`] : []), ...apart];
+  return clauses.length > 0 ? capitalFirst(clauses.join("; ")) : null;
+}
+
+/** A song's notes that join the Compact line's numbered notes: its lineup in one note, then its own public notes. */
 function songLineNotes(segment: PublicSegment): LineNote[] {
-  return [...songLineupLines(segment).map((text) => ({ text, markdown: false })), ...segment.notes.map((note) => ({ text: note.body, markdown: true }))];
+  const lineup = songLineupNote(segment);
+  return [...(lineup ? [{ text: lineup, markdown: false }] : []), ...segment.notes.map((note) => ({ text: note.body, markdown: true }))];
 }
 
 /**
