@@ -37,3 +37,13 @@ export function foldName(text: string): string {
     .replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9]/g, "");
 }
+
+/**
+ * The name rule on names folded already: true when any of them holds the folded text. An empty
+ * text holds in every list. `holdsName` (`src/lib/data/search/fold.ts`) folds first; an instant
+ * list (`src/lib/lists/instant.ts`) folds its rows once and calls this on each key.
+ */
+export function holdsFolded(folded: readonly string[], text: string): boolean {
+  const needle = foldName(text);
+  return needle === "" || folded.some((name) => name.includes(needle));
+}

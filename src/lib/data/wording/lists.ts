@@ -19,6 +19,16 @@ export function matchCountText(total: number, one: string, many: string): string
   return total === 0 ? `No ${one} matches.` : `${total} ${total === 1 ? one : many}.`;
 }
 
+/** The count beside an instant list's search box (HSA-443): "12 of 340 songs", "340 songs", "No song matches." */
+export function shownCountText(shown: number, total: number, one: string, many: string): string {
+  if (shown === 0) return `No ${one} matches.`;
+  if (shown === total) return `${total} ${total === 1 ? one : many}`;
+  return `${shown} of ${total} ${total === 1 ? one : many}`;
+}
+
+/** The words of an instant list's form with no JavaScript, where a select stands in for the heading buttons. */
+export const INSTANT_SORT_WORDS = { sortBy: "Sort by", order: "Order", up: "Ascending", down: "Descending", submit: "Show" } as const;
+
 /** The dates of a band membership in words, or "" when it has none: the line then shows the name alone. */
 export function membershipText(date: DateParts): string {
   if (date.dateYear === null && date.dateEndYear === null && !date.dateAsWritten) return "";

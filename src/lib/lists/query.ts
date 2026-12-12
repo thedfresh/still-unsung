@@ -11,6 +11,9 @@ export type SearchParams = Record<string, string | string[] | undefined>;
 /** The page number of a long list: a whole number from 1. Any other value is page 1. */
 export const pageParam = z.coerce.number().int().min(1).max(10_000).catch(1);
 
+/** The direction of a list's sort: "asc", "desc", or "" for the sort's own first direction. */
+export const dirParam = z.enum(["asc", "desc"]).or(z.literal("")).catch("");
+
 /** The text of a search box: trimmed, at most 100 characters. */
 export const searchParam = z.string().trim().max(100).catch("");
 

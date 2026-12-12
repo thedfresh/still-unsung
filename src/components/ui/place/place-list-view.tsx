@@ -1,53 +1,47 @@
-import type { PublicPlaceLink, PublicPlaceList, PublicPlaceRow } from "@/lib/data/public/place-types";
-import { matchCountText } from "@/lib/data/wording";
+import type { PublicPlaceLink, PublicPlaceList } from "@/lib/data/public/place-types";
+import { PLACE_LIST_WORDS } from "@/lib/data/wording";
+import { NAME_KEY, nameRanks, type InstantRow, type InstantColumn } from "@/lib/lists/instant";
+import { compareNames } from "@/lib/order/names";
 import { PLACES_LIST } from "@/lib/places/place-list";
-import type { PlaceListQuery } from "@/lib/validation/place-list";
-import { ShowsCount } from "@/components/ui/list/count-link";
-import { BY_NAME_OR_SHOWS, ListForm, SearchField, SortField } from "@/components/ui/list/list-form";
-import { ListRow, ListView } from "@/components/ui/list/list-view";
-import { RecordName } from "@/components/ui/list/record-name";
+import { publicHref } from "@/lib/record-links";
+import { InstantTable } from "@/components/ui/list/instant-table";
 import { PlaceLine } from "./place-sections";
 
-/** The search and the sort of the place list. */
-export function PlaceListForm({ query }: { query: PlaceListQuery }) {
-  return (
-    <ListForm action={PLACES_LIST.path} label="Places" submit="Show places">
-      <SearchField id="place-search" label="Search venues, towns and regions" value={query.q} />
-      <SortField id="place-sort" value={query.sort} options={BY_NAME_OR_SHOWS} />
-    </ListForm>
-  );
+const COLUMNS: InstantColumn[] = [
+  { key: "name", label: PLACE_LIST_WORDS.colPlace, firstDir: "asc", className: "min-w-36 sm:min-w-48" },
+  { key: "town", label: PLACE_LIST_WORDS.colTown, firstDir: "asc" },
+  { key: "shows", label: PLACE_LIST_WORDS.colShows, firstDir: "desc", align: "end" },
+];
+
+/** The place list's rows for the instant table: the venue, its town and region, and its count of shows. */
+function placeRows(list: PublicPlaceList): InstantRow[] {
+  const ranks = nameRanks(list.rows, (row) => row.name, compareNames);
+  const where = (row: PublicPlaceList["rows"][number]) => [row.town, row.region].filter((one) => one !== null);
+  const located = list.rows.filter((row) => where(row).length > 0);
+  const townRanks = nameRanks(located, (row) => where(row).map((one) => one.name).join(", "), compareNames);
+  return list.rows.map((row) => ({
+    key: String(row.id),
+    names: [row.name, ...row.otherNames, ...where(row).map((one) => one.name)],
+    cells: {
+      name: [{ text: row.name, href: publicHref("Place", row.slug) ?? undefined }],
+      town: where(row).map((one) => ({ text: one.name, href: publicHref("Place", one.slug) ?? undefined })),
+      shows: row.shows,
+    },
+    values: { [NAME_KEY]: ranks.get(row) ?? 0, town: townRanks.get(row) ?? null, shows: row.shows },
+  }));
 }
 
-/** One venue: the count of shows, then its town and its region. */
-function Row({ row }: { row: PublicPlaceRow }) {
-  const where = [row.town, row.region].filter((one) => one !== null);
+/** The place list (A4.1, HSA-443): one table of every venue, with its town, its region and its count of shows. The search and the sort run in the browser. */
+export function PlaceListView({ list }: { list: PublicPlaceList }) {
   return (
-    <ListRow name={<RecordName kind="Place" name={row.name} slug={row.slug} />}>
-      <ShowsCount kind="Place" slug={row.slug} shows={row.shows} opens={`the list of shows at ${row.name} and inside it`} />
-      {where.length > 0 && (
-        <span>
-          {where.map((one, i) => (
-            <span key={one.name}>
-              {i > 0 && ", "}
-              <RecordName kind="Place" name={one.name} slug={one.slug} small />
-            </span>
-          ))}
-        </span>
-      )}
-    </ListRow>
-  );
-}
-
-/** The flat place list (A4.1): one row per venue, with its town, its region and its count of shows. */
-export function PlaceListView({ query, list }: { query: PlaceListQuery; list: PublicPlaceList }) {
-  return (
-    <ListView
-      count={matchCountText(list.total, "venue", "venues")}
-      list={list}
-      row={(row) => <Row row={row} />}
-      address={PLACES_LIST}
-      query={query}
-      label="Pages of places"
+    <InstantTable
+      path={PLACES_LIST.path}
+      caption={PLACE_LIST_WORDS.caption}
+      searchLabel={PLACE_LIST_WORDS.search}
+      columns={COLUMNS}
+      rows={placeRows(list)}
+      defaults={{ sort: "shows", dir: "desc" }}
+      noun={["venue", "venues"]}
     />
   );
 }

@@ -125,15 +125,35 @@ export const PERFORMANCES_INTRO =
 /** The empty line of the song page's table of performances. */
 export const NO_PERFORMANCE_LINE = "The archive documents no performance of this song yet.";
 
-/** The sort choices, the row labels and the description of the song list: all say "documented". */
+/** The song list's description and the headings of its counts: all say "documented" (HSA-442). */
 export const SONG_LIST_WORDS = {
-  sortMost: "Most documented",
-  sortFirst: "First documented",
-  sortLast: "Last documented",
-  rowFirst: "First documented",
-  rowLast: "Last documented",
-  description: "Every song in the archive, with the number of documented setlists and the first and last documented show.",
+  description: "Every song in the archive, with the number of documented setlists, the gap since the last documented one, and the first and last documented show.",
+  colSetlists: "Documented setlists",
+  colFirst: "First documented",
+  colLast: "Last documented",
 } as const;
+
+/** The song list's other words (HSA-443): its table's name, its boxes, the plain headings and the tabs. */
+export const SONG_LIST_FORM_WORDS = {
+  caption: "Songs",
+  search: "Search titles",
+  colSong: "Song",
+  colGap: "Gap",
+  tabs: "Who wrote it",
+  sang: "Who sang it",
+  sangHint: "A name, for example Barry Melton.",
+  with: "Performed by or with",
+  withHint: "A band or a person, for example Comfort.",
+} as const;
+
+/** The song list's tabs (HSA-443): who wrote the song (`writerKind`), "" for every song. */
+export const WROTE_TABS: readonly { value: string; label: string }[] = [
+  { value: "", label: "All" },
+  { value: "hunter", label: "Hunter alone" },
+  { value: "hunter-and-others", label: "Hunter with others" },
+  { value: "others", label: "Others" },
+  { value: "traditional", label: "Traditional" },
+];
 
 /** The lead of the line of sort links shown under 640 px, where the table headings are hidden. */
 export const SORT_BY_LABEL = "Sort by:";

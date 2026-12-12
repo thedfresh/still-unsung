@@ -2,7 +2,7 @@ import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { placeCounts, publicChain, townAndRegion, tree } from "@/lib/data/places";
 import { holdsName } from "@/lib/data/search/fold";
-import { pagePlaceRows } from "@/lib/places/place-list";
+import { placesByShows } from "@/lib/places/place-list";
 import { isVenueKind } from "@/lib/data/wording";
 import type { PlaceListQuery } from "@/lib/validation/place-list";
 import { compareNames } from "@/lib/order/names";
@@ -20,8 +20,8 @@ async function loadPlaceLookups(db: PrismaClient) {
  * The place list (A4.1): every public venue with its town, its region and its count of shows. Three
  * queries, whatever the number of places: the places, the tree, and the counts. The search matches
  * every public name of the venue and the names of its town and region, folded (no case, accents or
- * punctuation). The sort and the page run in code: the list is a few thousand places at most, and
- * the name sort strips a leading article, which no column holds.
+ * punctuation). The page reads the list with no search: the browser applies it, on each row's
+ * names, town and region (HSA-443). One table, most shows first, with no pages.
  */
 export async function listPublicPlaces(query: PlaceListQuery, db: PrismaClient = getPrisma()): Promise<PublicPlaceList> {
   const { places, placeTree, totals } = await loadPlaceLookups(db);
@@ -31,9 +31,10 @@ export async function listPublicPlaces(query: PlaceListQuery, db: PrismaClient =
     const { town, region } = townAndRegion(placeTree, place.id);
     const searched = [...place.names.map((name) => name.name), town?.name ?? "", region?.name ?? ""];
     if (!holdsName(searched, query.q)) return [];
-    return [{ ...line, town, region }];
+    const otherNames = place.names.map((name) => name.name).filter((name) => name !== line.name);
+    return [{ ...line, town, region, otherNames: [...new Set(otherNames)] }];
   });
-  return pagePlaceRows(rows, query);
+  return placesByShows(rows);
 }
 
 /**

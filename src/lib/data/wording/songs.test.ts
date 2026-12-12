@@ -107,7 +107,7 @@ describe("the documented wording (HSA-442)", () => {
     expect(setlistsText(1)).toBe("1 documented setlist");
     expect(comebackGapText(62)).toBe("after 62 documented setlists");
     expect(SETLIST_COUNT_NOTE).toContain("documented setlist");
-    expect(Object.values(SONG_LIST_WORDS).every((words) => words.includes("documented"))).toBe(true);
+    expect(Object.values(SONG_LIST_WORDS).every((words) => words.toLowerCase().includes("documented"))).toBe(true);
   });
 
   it("hedges the labels of the person page", () => {

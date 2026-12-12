@@ -2,10 +2,10 @@ import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { holdsName } from "@/lib/data/search/fold";
 import type { SongListQuery } from "@/lib/validation/song-list";
-import { pageSongRows } from "@/lib/works/song-list";
+import { songsByTitle } from "@/lib/works/song-list";
 import { visibleWhere } from "@/lib/data/visibility";
 import { listTitles, showLabelOf, writerKind } from "@/lib/data/labels";
-import { allWorkSummaries } from "@/lib/data/counting";
+import { allWorkSummaries, gapsSinceLastPlay } from "@/lib/data/counting";
 import { singersByWork } from "@/lib/data/membership";
 import { filterShows } from "@/lib/data/shows/public-list";
 import { findWho } from "@/lib/data/shows/public-list-find";
@@ -25,9 +25,9 @@ import type { PublicSongList, PublicSongRow } from "./work-types";
  * bands by the one name rule of the search module (`findWho`).
  *
  * The search matches the title and the other names switched on to show, folded (no case, accents
- * or punctuation). It never matches a match spelling here, so a result never reveals one. The sort
- * and the page run in code: the list is a few hundred works, and the name sort strips a leading
- * article, which no column holds.
+ * or punctuation). It never matches a match spelling here, so a result never reveals one. The page
+ * reads the list with no search and no writer filter: the browser applies them, on each row's
+ * `otherNames` and `wrote` (HSA-443). The list is a few hundred works, in title order, with no pages.
  */
 export async function listPublicSongs(query: SongListQuery, db: PrismaClient = getPrisma()): Promise<PublicSongList> {
   const [works, stats, singers, sangFound, withFound] = await Promise.all([
@@ -73,7 +73,8 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
     const row = stats.get(work.id);
     return row ? [row.first, row.last] : [];
   }))];
-  const labels = new Map((await loadShowLabels(db, showIds)).map((row) => [row.id, showLabelOf(row)]));
+  const [shows, gaps] = await Promise.all([loadShowLabels(db, showIds), gapsSinceLastPlay(db, stats)]);
+  const labels = new Map(shows.map((row) => [row.id, showLabelOf(row)]));
   const rows: PublicSongRow[] = matching.map((work) => {
     const row = stats.get(work.id);
     return {
@@ -85,7 +86,10 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
       last: row ? (labels.get(row.last) ?? null) : null,
       firstPosition: row?.firstPosition ?? null,
       lastPosition: row?.lastPosition ?? null,
+      gap: gaps.get(work.id) ?? null,
+      wrote: writerKind(work),
+      otherNames: work.shownOtherNames,
     };
   });
-  return pageSongRows(rows, query);
+  return songsByTitle(rows);
 }

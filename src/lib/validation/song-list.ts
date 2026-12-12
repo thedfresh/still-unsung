@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { WRITER_KINDS } from "@/lib/data/labels";
-import { pageParam, searchParam } from "@/lib/lists/query";
+import { dirParam, pageParam, searchParam } from "@/lib/lists/query";
 import { PERFORMANCE_DIRECTIONS, PERFORMANCE_SORTS } from "@/lib/works/performance-order";
 
-/** How the song list sorts: by title (a leading article ignored), most played, first or last played. */
-export const SONG_SORTS = ["title", "plays", "first", "last"] as const;
+/** How the song list sorts: by title (a leading article ignored), documented setlists, gap, first or last documented show. */
+export const SONG_SORTS = ["title", "plays", "gap", "first", "last"] as const;
 export type SongSort = (typeof SONG_SORTS)[number];
 
 /** Who wrote the song: a value of `WRITER_KINDS`, or "" for any. A bad value means any. */
@@ -14,10 +14,10 @@ const wroteParam = z.enum(WRITER_KINDS).or(z.literal("")).catch("");
 export const songListParamsSchema = z.object({
   q: searchParam,
   sort: z.enum(SONG_SORTS).catch("title"),
+  dir: dirParam,
   wrote: wroteParam,
   sang: searchParam,
   with: searchParam,
-  page: pageParam,
 });
 
 export type SongListQuery = z.infer<typeof songListParamsSchema>;

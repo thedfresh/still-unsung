@@ -160,3 +160,12 @@ export function placeSummary(facts: SummaryFacts): string {
   if (facts.totalShows === 1) return `${what} The archive records one show ${here}, on ${facts.first}.`;
   return `${what} The archive records ${facts.totalShows} shows ${here}, from ${facts.first} to ${facts.last}.`;
 }
+
+/** The place list's words (HSA-443): its table's name, its search box and its column headings. */
+export const PLACE_LIST_WORDS = {
+  caption: "Venues",
+  search: "Search venues, towns and regions",
+  colPlace: "Venue",
+  colTown: "Town and region",
+  colShows: "Shows",
+} as const;

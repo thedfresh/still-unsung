@@ -103,7 +103,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | A person's shows | `src/lib/people/appearances.ts` | `tests/db/public-bands.test.ts` |
 | Bill lines: how an act relates to Hunter's act | `src/lib/bills/lines.ts`, `src/lib/data/bills/index.ts` | `src/lib/bills/lines.test.ts`; `tests/db/bill-lines.test.ts` |
 | Text: Markdown and wikilinks on public pages | `src/lib/data/text/` (`render.ts`, `rewrite.ts`); `src/components/ui/public-text.tsx` | `tests/db/text.test.ts` |
-| Search: which records a typed name or date finds | `src/lib/data/search/` (`matchNames`, `holdsName`, `parseDate`) | `tests/db/search.test.ts` |
+| Search: which records a typed name or date finds | `src/lib/data/search/` (`matchNames`, `holdsName`, `parseDate`); in the browser, `holdsFolded` in `src/lib/fold-name.ts` | `tests/db/search.test.ts` |
 | Lists: query, pages, the address of each view | `src/lib/lists/` | `src/lib/lists/lists.test.ts` |
 | Show cards of a list | `src/lib/data/public/cards.ts` | `tests/db/home.test.ts` |
 | Record page frame | `src/components/ui/record/record-page.tsx` | `tests/e2e/public-bands.spec.ts` |
@@ -261,8 +261,11 @@ ticket that builds the module. Before you write a decision about the data, find 
 - An overlay that asks the curator to finish something is the shared `Modal`. A row's delete
   confirm stays inline beside its row. (test: `tests/e2e/admin-modal.spec.ts`)
 - A box that picks a record is the shared `Combobox`. A box that filters a list is a form with
-  `useLiveForm`, so the address keeps every choice and the form works with no JavaScript. (test:
-  `tests/e2e/search-boxes.spec.ts`, `tests/e2e/admin-search-boxes.spec.ts`)
+  `useLiveForm`, so the address keeps every choice and the form works with no JavaScript. A list
+  the browser filters with no request is the shared `InstantTable` (HSA-443): it keeps its state in
+  the address with `history.replaceState`, and the server renders the same view first. (test:
+  `tests/e2e/search-boxes.spec.ts`, `tests/e2e/admin-search-boxes.spec.ts`,
+  `tests/e2e/instant-lists.spec.ts`)
 
 ## 8. Performance budgets
 
@@ -270,7 +273,10 @@ ticket that builds the module. Before you write a decision about the data, find 
   CLS ≤ 0.1. (unchecked)
 - Server response for a page ≤ 200 ms on the droplet. (unchecked)
 - A page makes a fixed number of database queries, never one per row. (speed check; review: R9)
-- A list longer than 200 rows is cut into pages. (review: R9)
+- A list longer than 200 rows is cut into pages, except an instant list: one table that the
+  browser filters and sorts (`InstantTable`, `src/lib/lists/instant.ts`; the song and place
+  lists). Its rows stay lean (a name, its link, numbers), and its PR gives the page's HTML size.
+  (review: R9; `tests/e2e/instant-lists.spec.ts`)
 
 A page that misses a budget gives its reason in the pull request.
 
@@ -448,7 +454,7 @@ edited. The cutover rules hold. No bulk real data in a migration, seed, test or 
 
 **R9. Pages for every reader** (sections 5, 7 and 8). Phone width first. Keyboard use, focus,
 labels, errors in words and nothing by colour alone, beyond what axe finds. Icon buttons for
-remove, clear and delete. A fixed number of queries per page. Lists over 200 rows are paged.
+remove, clear and delete. A fixed number of queries per page. Lists over 200 rows are paged, or are lean instant lists (section 8).
 
 **R10. Links** (section 14). Names link to their pages, counts to their lists, and link text
 says what it opens.

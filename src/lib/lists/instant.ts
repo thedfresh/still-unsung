@@ -1,0 +1,138 @@
+/**
+ * The rules of an instant list (HSA-443): a whole list in one table, filtered and sorted in the
+ * browser as you type. The server sends every row with its sort values worked out; the browser only
+ * hides and reorders rows, so it never counts. The address keeps the state (`q`, `sort`, `dir`
+ * and a tab). Pure: no database, no React.
+ */
+import { foldName, holdsFolded } from "@/lib/fold-name";
+
+/** A piece of a cell: text, a link when it has `href`, and words only a screen reader hears. */
+export interface InstantCellPart {
+  text: string;
+  href?: string;
+  sr?: string;
+}
+
+/** A cell: plain text or a number, or pieces joined by ", " (a town and its region). */
+export type InstantCell = string | number | InstantCellPart[];
+
+/** A row: what it shows, what it sorts by, and the names the search box matches. */
+export interface InstantRow {
+  key: string;
+  cells: Record<string, InstantCell>;
+  /** The value of each sortable column. Null sorts last in both directions. */
+  values: Record<string, number | null>;
+  /** The names the search matches, as shown (folded in the browser). Only public names. */
+  names: string[];
+  /** The row's tab, such as who wrote a song. A row with no tab shows only under "All". */
+  tab?: string | null;
+}
+
+export type SortDir = "asc" | "desc";
+
+/** A column of an instant list. A sortable column has the direction of its first tap. */
+export interface InstantColumn {
+  key: string;
+  label: string;
+  align?: "start" | "end";
+  className?: string;
+  firstDir?: SortDir;
+}
+
+/** A tab above the table: its value in the address ("" for All) and its label. */
+export interface InstantTab {
+  value: string;
+  label: string;
+}
+
+/** The state of an instant list: the search, the sort column and its direction, and the tab. */
+export interface InstantState {
+  q: string;
+  sort: string;
+  dir: SortDir;
+  tab: string;
+}
+
+/** The column every list ties on, and the one a name sort uses: the rank of the name (article ignored). */
+export const NAME_KEY = "name";
+
+/** What the search box matches in a row: its names, folded once (the search module's name rule). */
+export function searchKey(names: readonly string[]): string[] {
+  return names.map(foldName);
+}
+
+/** True when one of the row's folded names holds the search text, by the same rule as the server's search (`holdsFolded`). */
+export function holdsSearch(key: readonly string[], q: string): boolean {
+  return holdsFolded(key, q);
+}
+
+/** True when the row is in the tab. "" is All. */
+export function inTab(row: Pick<InstantRow, "tab">, tab: string): boolean {
+  return tab === "" || row.tab === tab;
+}
+
+/** Compare two sort values: null last in both directions, then by the direction. */
+function compareValues(a: number | null | undefined, b: number | null | undefined, dir: SortDir): number {
+  const aMissing = a === null || a === undefined;
+  const bMissing = b === null || b === undefined;
+  if (aMissing || bMissing) return Number(aMissing) - Number(bMissing);
+  return dir === "asc" ? a - b : b - a;
+}
+
+/** The rows in the order of the column and direction. Ties go by name, A to Z, in both directions. */
+export function sortRows<T extends Pick<InstantRow, "values">>(rows: readonly T[], sort: string, dir: SortDir): T[] {
+  return [...rows].sort((a, b) => compareValues(a.values[sort], b.values[sort], dir) || compareValues(a.values[NAME_KEY], b.values[NAME_KEY], "asc"));
+}
+
+/** The direction after a tap on a column heading: the other way when it is the column sorted now, else its first direction. */
+export function nextDir(state: Pick<InstantState, "sort" | "dir">, column: Pick<InstantColumn, "key" | "firstDir">): SortDir {
+  if (state.sort === column.key) return state.dir === "asc" ? "desc" : "asc";
+  return column.firstDir ?? "asc";
+}
+
+/** The ranks of names in the name order: what a name column sorts by. Equal names share a rank. */
+export function nameRanks<T>(rows: readonly T[], name: (row: T) => string, compare: (a: string, b: string) => number): Map<T, number> {
+  const sorted = [...rows].sort((a, b) => compare(name(a), name(b)));
+  const ranks = new Map<T, number>();
+  let rank = 0;
+  sorted.forEach((row, i) => {
+    if (i > 0 && compare(name(sorted[i - 1]), name(row)) !== 0) rank = i;
+    ranks.set(row, rank);
+  });
+  return ranks;
+}
+
+/**
+ * The state an address names: a sort that is not a sortable column falls back to the default, and a
+ * missing direction is the column's first direction.
+ */
+/** The most characters the search box takes (its `maxLength`). */
+export const SEARCH_MAX = 100;
+
+export function stateOf(query: { q: string; sort: string; dir: SortDir | ""; tab: string }, columns: readonly InstantColumn[], defaultSort: string, tabs?: readonly string[]): InstantState {
+  const column = columns.find((one) => one.firstDir && one.key === query.sort) ?? columns.find((one) => one.key === defaultSort);
+  const sort = column?.key ?? defaultSort;
+  // An unknown tab (an old link, a hand edit) is All, never an empty list; the search box takes 100 characters.
+  return { q: query.q.slice(0, SEARCH_MAX), sort, dir: query.dir || column?.firstDir || "asc", tab: !tabs || tabs.includes(query.tab) ? query.tab : "" };
+}
+
+/**
+ * The address of a state, keeping every other parameter of `search` (a server filter). A default
+ * value stays out, so the plain list is its path. `tabParam` names the tab's parameter.
+ */
+export function instantHref(path: string, search: string, state: InstantState, defaults: Pick<InstantState, "sort" | "dir">, tabParam: string): string {
+  const params = new URLSearchParams(search);
+  const set = (key: string, value: string, fallback: string) => {
+    if (value === fallback || value === "") params.delete(key);
+    else params.set(key, value);
+  };
+  set("q", state.q.trim(), "");
+  set("sort", state.sort, defaults.sort);
+  // The plain sort in its plain direction needs no parameter; any other sort names its direction.
+  if (state.sort === defaults.sort && state.dir === defaults.dir) params.delete("dir");
+  else params.set("dir", state.dir);
+  set(tabParam, state.tab, "");
+  params.delete("page");
+  const text = params.toString();
+  return text ? `${path}?${text}` : path;
+}
