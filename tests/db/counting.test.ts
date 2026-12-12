@@ -414,7 +414,7 @@ describe("every count leaves out every level Hunter sat out", () => {
     const page = await getPublicShow(`1997-1-1-${tag}`, db);
     const rows = page?.sets.flatMap((one) => one.segments) ?? [];
     expect(rows.map((one) => [one.id, one.lineup.length, one.hunterSatOut])).toEqual([[keptSegment, 0, false], [outSegment, 0, true]]);
-    expect(buildShowSetlist(page?.sets ?? []).sets[0].items.map((item) => item.satOut)).toEqual([false, true]);
+    expect(buildShowSetlist(page?.sets ?? []).sets[0].line.map((entry) => entry.satOut)).toEqual([false, true]);
 
     expect((await workPlays(db, hidden, { includeHeard: true }))).toEqual([]);
     expect((await allWorkSummaries(db)).has(hidden)).toBe(false);

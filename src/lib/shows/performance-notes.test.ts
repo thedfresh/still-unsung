@@ -37,14 +37,14 @@ describe("buildPerformanceNotes", () => {
     expect(hasPerformanceNotes(notes)).toBe(false);
   });
 
-  it("keeps the card of a guest who sang, with their instruments and part, and lists the fragments apart", () => {
+  it("keeps the card of a guest who sang, with their instruments and part, and lists no fragments: the setlist notes name them", () => {
     const guest = line("Harp Guest", { instruments: ["harmonica"] });
     const sets = [set([song(1, "Alpha", { vocals: [vocal("Harp Guest")], lineup: [guest] }), song(2, "Beta", { lineup: [guest] }), song(3, "Tease", { extent: "FRAGMENT", counting: "fragment" })])];
     const notes = buildPerformanceNotes(sets, []);
     expect(notes.people).toHaveLength(1);
     expect(notes.people[0]).toMatchObject({ role: "guest", instruments: ["harmonica"] });
     expect(titles(notes.people[0].sang)).toEqual(["Alpha"]);
-    expect(titles(notes.fragments)).toEqual(["Tease"]);
+    expect(Object.keys(notes)).not.toContain("fragments");
   });
 
   it("gives no entry to Hunter as a guest, or to a person with no public name", () => {
@@ -53,17 +53,15 @@ describe("buildPerformanceNotes", () => {
     expect(notes.anyOtherSinger).toBe(true);
   });
 
-  it("explains the colour when the only other singer is not named, and lists aborted songs with the fragments", () => {
+  it("explains the colour when the only other singer is not named", () => {
     const notes = buildPerformanceNotes(
       [set([song(1, "Alpha", { vocals: [vocal(null)] }), song(2, "Tease", { counting: "fragment" }), song(3, "Stop", { extent: "ABORTED", counting: "aborted" })])],
       [],
     );
     expect(notes.people).toEqual([]);
     expect(titles(notes.unnamedSung)).toEqual(["Alpha"]);
-    expect(notes.fragments.map((one) => [one.title, one.fragment, one.aborted])).toEqual([["Tease", true, false], ["Stop", false, true]]);
     expect(hasPerformanceNotes(notes)).toBe(true);
     const only = buildPerformanceNotes([set([song(1, "Alpha", { vocals: [vocal(null)] })])], []);
-    expect(only.fragments).toEqual([]);
     expect(hasPerformanceNotes(only)).toBe(true);
     expect(hasPerformanceNotes(buildPerformanceNotes([set([song(1, "Alpha")])], []))).toBe(false);
   });

@@ -109,7 +109,11 @@ test.describe("public show page", () => {
     // A guest who only played has no card here: Who played names them (HSA-418).
     await expect(notes).not.toContainText(fixture.people.songGuest);
     await expect(notes).not.toContainText("Played on");
-    await expect(page.locator("sup")).toHaveCount(0);
+    // Each note number in the line names a numbered note under the sets (HSA-491).
+    const noteCount = await setlist.locator("[data-setlist-notes] li").count();
+    const marks = await setlist.locator("sup [aria-hidden]").allTextContents();
+    expect(marks.length).toBeGreaterThan(0);
+    for (const mark of marks) expect(Number(mark.replace(",", ""))).toBeLessThanOrEqual(noteCount);
     await checkPage(page, `/shows/${fixture.slug}`);
   });
 

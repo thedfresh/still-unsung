@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import type { PublicSegment } from "@/lib/data/public/show-types";
+import { set, song, talk } from "@/lib/shows/test-objects";
+import { buildShowSetlist } from "./setlist";
+
+// Invented sets. `frag` is a fragment by the counting module's mark; `joined` runs into the next row.
+const frag = (workId: number, title: string, over: Partial<PublicSegment> = {}) => song(workId, title, { extent: "FRAGMENT", counting: "fragment", ...over });
+const joined = { joinsNext: true };
+
+/** The line of each set as text: titles, " > " or ", ", and the marks as "[1]". */
+function lines(...sets: PublicSegment[][]) {
+  const setlist = buildShowSetlist(sets.map((segments) => set(segments)));
+  const text = setlist.sets.map((one) =>
+    one.line.map((entry) => `${entry.titles.map((title) => title.title).join(" / ")}${entry.marks.map((mark) => `[${mark}]`).join("")}${entry.joinsNext ? " > " : ", "}`).join("").replace(/, $/, ""),
+  );
+  return { text, notes: setlist.notes, setlist };
+}
+
+describe("setLine: what the Compact line holds (HSA-491)", () => {
+  it("puts a fragment before a piece as 'Preceded by', after the last piece of a run as 'Followed by'", () => {
+    const { text, notes } = lines([frag(9, "Tease", joined), song(1, "Alpha", joined), song(2, "Beta", joined), frag(8, "Coda")]);
+    expect(text).toEqual(["Alpha[1] > Beta[2]"]);
+    expect(notes).toEqual(["Preceded by a fragment of Tease", "Followed by a fragment of Coda"]);
+  });
+
+  it("reads two parts of one work around a fragment once, with 'Contains'", () => {
+    const { text, notes } = lines([song(1, "Alpha", joined), frag(9, "Tease", joined), song(1, "Alpha")]);
+    expect(text).toEqual(["Alpha[1]"]);
+    expect(notes).toEqual(["Contains a fragment of Tease"]);
+  });
+
+  it("names the delivery: a tease when played, a cappella, spoken; several fragments share one note", () => {
+    expect(lines([frag(9, "Riff", { delivery: "PLAYED", joinsNext: true }), song(1, "Alpha")]).notes).toEqual(["Preceded by a tease of Riff"]);
+    expect(lines([frag(9, "Hymn", { delivery: "SUNG_A_CAPPELLA" }), song(1, "Alpha")]).notes).toEqual(["Preceded by an a cappella fragment of Hymn"]);
+    expect(lines([song(1, "Alpha", joined), frag(8, "X", joined), frag(9, "Y")]).notes).toEqual(["Followed by fragments of X and Y"]);
+  });
+
+  it("puts a run of fragments only on the next run's first piece, else on the last piece before it", () => {
+    expect(lines([song(1, "Alpha"), frag(9, "Loose"), song(2, "Beta")]).text).toEqual(["Alpha, Beta[1]"]);
+    const last = lines([song(1, "Alpha"), frag(9, "Loose")]);
+    expect(last.text).toEqual(["Alpha[1]"]);
+    expect(last.notes).toEqual(["Followed by a fragment of Loose"]);
+  });
+
+  it("names a standard medley once, in its own order, and keeps every segment's link target", () => {
+    const peggy = (over = {}) => song(1, "Peggy-O", { workSlug: "peggy-o", ...over });
+    const wolf = (over = {}) => song(2, "Dire Wolf", { workSlug: "dire-wolf", ...over });
+    const segments = [wolf(joined), peggy(joined), wolf(joined), peggy()];
+    const { text, setlist } = lines(segments);
+    expect(text).toEqual(["Peggy-O / Dire Wolf"]);
+    expect(setlist.sets[0].line[0].ids.sort()).toEqual(segments.map((one) => one.id).sort());
+    // One work of the pair alone is not the medley.
+    expect(lines([peggy(joined), song(3, "Other")]).text).toEqual(["Peggy-O > Other"]);
+  });
+
+  it("marks a partial only when its work is in the set once; a split song reads as the whole song", () => {
+    const { text, notes } = lines([song(1, "Deal", joined), song(2, "Sixteen", { extent: "PARTIAL", portionNote: "one verse.", joinsNext: true }), song(1, "Deal", { extent: "PARTIAL" })]);
+    expect(text).toEqual(["Deal > Sixteen[1] > Deal"]);
+    expect(notes).toEqual(["Partial: one verse"]);
+  });
+
+  it("keeps an aborted song in its place, with why it stopped", () => {
+    const { text, notes } = lines([song(1, "Alpha"), song(2, "Beta", { extent: "ABORTED", counting: "aborted", portionNote: "a fire in the hall" })]);
+    expect(text).toEqual(["Alpha, Beta[1]"]);
+    expect(notes).toEqual(["Stopped before the end: a fire in the hall"]);
+  });
+
+  it("leaves talk out of the line; a segue across it holds only when the talk runs on", () => {
+    expect(lines([song(1, "Alpha", joined), talk("hello", joined), song(2, "Beta")]).text).toEqual(["Alpha > Beta"]);
+    expect(lines([song(1, "Alpha", joined), talk("hello"), song(2, "Beta")]).text).toEqual(["Alpha, Beta"]);
+  });
+
+  it("gives one number to one text in the whole show, in reading order", () => {
+    const partial = { extent: "PARTIAL" as const };
+    const { text, notes } = lines([song(1, "Alpha", partial), song(2, "Beta")], [song(3, "Gamma", partial)]);
+    expect(text).toEqual(["Alpha[1], Beta", "Gamma[1]"]);
+    expect(notes).toEqual(["Partial"]);
+  });
+
+  it("keeps a set of fragments only in the line, each with a note", () => {
+    const { text, notes } = lines([frag(1, "One", joined), frag(2, "Two", { delivery: "PLAYED" })]);
+    expect(text).toEqual(["One[1] > Two[2]"]);
+    expect(notes).toEqual(["A fragment", "A tease"]);
+  });
+});

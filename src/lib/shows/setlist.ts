@@ -2,17 +2,17 @@
  * The setlist of the Show view, derived from the public segments. Pure functions: no database,
  * no React. The rules (the view-level grid, column "Show"):
  *
- * - Each set reads as one running line of songs: ">" for a segue, a comma otherwise.
- * - Every song is there, fragments included: a fragment reads "fragment of X" in its place, an
- *   aborted song "X, stopped".
- * - No footnote numbers (HSA-382). Short words after the title say "to the tune of …", "partial"
- *   and a doubt that it was played ("possible"). Who sang shows by the title's colour
- *   (`singersOfItem`) and in the Performance notes (`performance-notes.ts`). Every other note of a
- *   song (`songNotes`) is in the Complete view, on its row.
+ * - Each set reads as one running line of songs: ">" for a segue, a comma otherwise. What the
+ *   line holds, and its numbered notes, is `setLine` (HSA-491): fragments and talk leave the
+ *   line; a partial or aborted song keeps its place with a note; notes are shared in the show.
+ * - Short words after the title say "to the tune of …" and a doubt that it was played
+ *   ("possible"). Who sang shows by the title's colour (`singersOfItem`) and in the Performance
+ *   notes (`performance-notes.ts`). Every other note of a song (`songNotes`) is in the Complete
+ *   view, on its row.
  * - Certainty of the work other than "confirmed" shows in words in the title.
  * - The Show view has no song numbers (HSA-325); the Details view keeps them (`details.ts`).
- * - Talk and interview segments are not songs: the line marks where each fell, and the Stage
- *   talk section names each by the songs beside it and shows the words as heard when they are
+ * - Talk and interview segments are not songs: they are not in the line, and the Stage talk
+ *   section names each by the songs beside it and shows the words as heard when they are
  *   public, else the summary.
  * - A song Hunter sat out (item 153) keeps its place, in grey. Its footnote, "Hunter did not
  *   perform on this song.", is in the Complete view; the Performance notes list it. A set he sat
@@ -21,29 +21,9 @@
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import { isTalk } from "@/lib/data/setlist/numbers";
-import { HUNTER_SAT_OUT_NOTE, PARTIAL_WORD, leadVocalsNote, publicCertaintyNote, publicCertaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
-import { NO_SINGERS, singersOfItem, type ItemSingers } from "@/lib/shows/singers";
-
-export interface SetlistItem {
-  id: number;
-  kind: "song" | "talk";
-  title: string;
-  /** The song page of the work, when the work is public and has a slug (HSA-252). */
-  href: string | null;
-  /** Short words after the title: "to the tune of …", "partial", "possible". Null with none. */
-  aside: string | null;
-  /** A fragment or tease (the counting module's mark): it reads "fragment of X" and is not a song. */
-  fragment: boolean;
-  /** An aborted song (the counting module's mark): it reads "X, stopped" and is not a song. */
-  aborted: boolean;
-  /** Who sang the song (`singersOfItem`). No one for a talk item. */
-  singers: ItemSingers;
-  /** The number of the Stage talk entry, for a talk item. */
-  talkNumber: number | null;
-  joinsNext: boolean;
-  /** Hunter sat out this row, or its whole set (the counting module's `hunterSatOutIds`): the row is grey (item 153). */
-  satOut: boolean;
-}
+import { HUNTER_SAT_OUT_NOTE, leadVocalsNote, publicCertaintyNote, publicCertaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
+import { singersOfItem } from "@/lib/shows/singers";
+import { numberNotes, setLine, type LineEntry, type LineTitle } from "./setlist-line";
 
 export interface SetlistSet {
   id: number;
@@ -57,7 +37,8 @@ export interface SetlistSet {
   satOut: boolean;
   /** The set's own lineup line says it (`setAbsenceSaid`): then no row repeats the footnote. */
   absenceSaid: boolean;
-  items: SetlistItem[];
+  /** The pieces of the line (`setLine`). */
+  line: LineEntry[];
 }
 
 export interface StageTalkEntry {
@@ -75,6 +56,8 @@ export interface StageTalkEntry {
 
 export interface ShowSetlist {
   sets: SetlistSet[];
+  /** The note texts of the line, by number: note 1 is `notes[0]`. One text, one number, in the whole show. */
+  notes: string[];
   talk: StageTalkEntry[];
 }
 
@@ -182,11 +165,11 @@ export function songNotes(segment: PublicSegment): string[] {
   return [...out, ...peopleNotes(segment)];
 }
 
-/** The short words after a Compact title: the tune, "partial", and a doubt that it was played. Null with none. */
+/** The short words after a Compact title: the tune and a doubt that it was played. Partial is a note (`setLine`). Null with none. */
 export function compactAside(segment: PublicSegment): string | null {
   // "Not known if it was played" needs a sentence: it stays in the Complete view.
   const played = segment.playedCertainty === "UNKNOWN" ? null : publicCertaintyWords(segment.playedCertainty);
-  const words = [asideOf(segment), segment.extent === "PARTIAL" ? PARTIAL_WORD : null, played];
+  const words = [asideOf(segment), played];
   const present = words.filter((word): word is string => word !== null);
   return present.length > 0 ? present.join(", ") : null;
 }
@@ -206,42 +189,40 @@ function neighbourTitle(segments: PublicSegment[], from: number, step: 1 | -1): 
   return null;
 }
 
-function buildItems(segments: PublicSegment[], b: Builder): SetlistItem[] {
-  return segments.map((segment, at): SetlistItem => {
-    if (isTalk(segment)) {
-      const number = b.talk.length + 1;
-      const words = b.talkWords.get(segment.id) ?? null;
-      b.talk.push({
-        number,
-        id: segment.id,
-        lead: talkLead(neighbourTitle(segments, at, -1), neighbourTitle(segments, at, 1), b.setLabel),
-        interview: segment.workTitle === null ? null : interviewNote(segment.workTitle),
-        text: words ?? segment.summary,
-        isWords: words !== null,
-      });
-      return { id: segment.id, kind: "talk", title: `Talk ${number}`, href: null, aside: null, fragment: false, aborted: false, singers: NO_SINGERS, talkNumber: number, joinsNext: segment.joinsNext, satOut: b.setSatOut || segment.hunterSatOut };
-    }
-    return {
+/** Adds the set's talk to the Stage talk section, in order. */
+function addTalk(segments: PublicSegment[], b: Builder): void {
+  segments.forEach((segment, at) => {
+    if (!isTalk(segment)) return;
+    const words = b.talkWords.get(segment.id) ?? null;
+    b.talk.push({
+      number: b.talk.length + 1,
       id: segment.id,
-      kind: "song",
-      title: titleOf(segment),
-      href: publicHref("Work", segment.workSlug),
-      aside: compactAside(segment),
-      fragment: segment.counting === "fragment",
-      aborted: segment.counting === "aborted",
-      singers: singersOfItem(segment),
-      talkNumber: null,
-      joinsNext: segment.joinsNext,
-      satOut: b.setSatOut || segment.hunterSatOut,
-    };
+      lead: talkLead(neighbourTitle(segments, at, -1), neighbourTitle(segments, at, 1), b.setLabel),
+      interview: segment.workTitle === null ? null : interviewNote(segment.workTitle),
+      text: words ?? segment.summary,
+      isWords: words !== null,
+    });
   });
+}
+
+/** A title of the line, as the Compact view shows it. */
+function lineTitle(segment: PublicSegment, setSatOut: boolean): LineTitle {
+  return {
+    id: segment.id,
+    title: titleOf(segment),
+    href: publicHref("Work", segment.workSlug),
+    aside: compactAside(segment),
+    singers: singersOfItem(segment),
+    satOut: setSatOut || segment.hunterSatOut,
+  };
 }
 
 /** The setlist of the Compact view and its stage talk, in show order. */
 export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, string> = new Map()): ShowSetlist {
   const talk: StageTalkEntry[] = [];
-  const out = sets.map(
-    (set): SetlistSet => ({
+  const out = sets.map((set): SetlistSet => {
+    addTalk(set.segments, { talk, talkWords, setLabel: set.label, setSatOut: set.hunterSatOut, setSaid: setAbsenceSaid(set) });
+    return {
       id: set.id,
       label: set.label,
       band: set.band,
@@ -250,8 +231,9 @@ export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, strin
       incomplete: incompleteNote(set.incompleteReason),
       satOut: set.hunterSatOut,
       absenceSaid: setAbsenceSaid(set),
-      items: buildItems(set.segments, { talk, talkWords, setLabel: set.label, setSatOut: set.hunterSatOut, setSaid: setAbsenceSaid(set) }),
-    }),
-  );
-  return { sets: out, talk };
+      line: setLine(set.segments, (segment) => lineTitle(segment, set.hunterSatOut)),
+    };
+  });
+  const notes = numberNotes(out.map((set) => set.line));
+  return { sets: out, notes, talk };
 }

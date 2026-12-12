@@ -7,7 +7,7 @@ import { SetlistView } from "./setlist-view";
 // Unmount after each test, so no React work runs after jsdom is gone.
 afterEach(cleanup);
 
-// The Compact setlist has no song numbers (HSA-325) and no footnote numbers (HSA-382).
+// The Compact setlist has no song numbers (HSA-325); its own notes are numbered under the sets (HSA-491).
 describe("SetlistView", () => {
   it("renders no song numbers, a comma between songs and a segue mark where a song runs into the next", () => {
     const setlist = buildShowSetlist([
@@ -17,31 +17,37 @@ describe("SetlistView", () => {
     const text = container.textContent ?? "";
     expect(text).not.toMatch(/\d+\.\s/);
     expect(text).not.toContain("continued");
-    expect(text).toMatch(/Alpha\s*>\s*runs into\s*Beta, Gamma, Alpha \(partial\)/);
+    expect(text).toMatch(/Alpha\s*>\s*runs into\s*Beta, Gamma, Alpha/);
+    expect(text).not.toContain("partial");
     expect(container.querySelectorAll("h3")).toHaveLength(0);
     expect(container.querySelector("[id^=set-]")?.textContent).toBe("Set 1");
   });
 
-  it("has no footnote numbers; talk is a small mark in place; a fragment reads 'fragment of'; another singer is named for screen readers", () => {
+  it("numbers the line's notes under the sets; talk and fragments leave the line; another singer is named for screen readers", () => {
     const setlist = buildShowSetlist([
       set([song(1, "Alpha", { extent: "PARTIAL", cutAtStart: true }), talk("Said hello"), song(2, "Beta", { counting: "fragment" }), song(3, "Gamma", { workSlug: "gamma", vocals: [vocal("Jane Doe")] })]),
+      set([song(4, "Delta", { extent: "PARTIAL" })]),
     ]);
     const { container } = render(<SetlistView setlist={setlist} />);
-    expect(container.querySelector("sup")).toBeNull();
-    expect(container.querySelector('a[href^="#footnote"]')).toBeNull();
-    expect(container.querySelector('a[href="#talk-1"]')?.textContent).toBe("talkstage talk 1, read it below");
-    expect(container.textContent).toContain("fragment of Beta");
+    const marks = [...container.querySelectorAll("sup")].map((sup) => sup.textContent);
+    expect(marks).toEqual(["1 (note 1)", "2 (note 2)", "1 (note 1)"]);
+    const notes = [...container.querySelectorAll("[data-setlist-notes] li")].map((item) => item.textContent);
+    expect(notes).toEqual(["1 Partial.", "2 Preceded by a fragment of Beta."]);
+    expect(container.querySelector('a[href^="#talk-"]')).toBeNull();
+    expect(container.textContent).not.toContain("fragment of Beta,");
+    // Beta's segment keeps its link target on the piece whose note names it.
+    expect(container.querySelector(`#segment-${setlist.sets[0].line[1].id} #segment-${setlist.sets[0].line[1].ids.find((id) => id !== setlist.sets[0].line[1].id)}`)).not.toBeNull();
     const gamma = container.querySelector('a[href="/songs/gamma"]');
     expect(gamma?.textContent).toBe("Gamma (sung by Jane Doe)");
     expect(gamma?.className).toContain("text-band-sing");
     expect(gamma?.className).not.toMatch(/(^| )underline( |$)/);
   });
 
-  it("shows an aborted song in grey italics as 'X, stopped'", () => {
+  it("keeps an aborted song in its place, with a note that it stopped", () => {
     const setlist = buildShowSetlist([set([song(1, "Alpha"), song(2, "Beta", { extent: "ABORTED", counting: "aborted" })])]);
     const { container } = render(<SetlistView setlist={setlist} />);
-    expect(container.textContent).toContain("Beta, stopped");
-    expect(container.querySelector("li .italic")?.textContent).toBe("Beta, stopped");
+    expect(container.textContent).toMatch(/Alpha, Beta1/);
+    expect(container.querySelector("[data-setlist-notes]")?.textContent).toContain("Stopped before the end.");
   });
 
   it("draws a song Hunter sat out in the muted grey, in its place, with the footnote for screen readers (HSA-400)", () => {
@@ -51,7 +57,7 @@ describe("SetlistView", () => {
     ]);
     const { container } = render(<SetlistView setlist={setlist} />);
     const greyed = [...container.querySelectorAll("[data-sat-out]")];
-    expect(greyed.map((item) => item.id)).toEqual([`segment-${setlist.sets[0].items[1].id}`, `segment-${setlist.sets[1].items[0].id}`]);
+    expect(greyed.map((item) => item.id)).toEqual([`segment-${setlist.sets[0].line[1].id}`, `segment-${setlist.sets[1].line[0].id}`]);
     const link = container.querySelector('a[href="/songs/sat-out"]');
     expect(link?.className).toContain("text-muted");
     expect(link?.className).not.toContain("text-band-sing");

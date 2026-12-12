@@ -4,6 +4,7 @@
  * a person's part (`performerRole`) and words as heard. Pure: no database, no React.
  */
 import { publicCertaintyWords } from "./dates";
+import { joinWords } from "./shows";
 import { instrumentsText } from "./people";
 
 /** The plain headings of the sections after the setlist, in the order the page shows them. */
@@ -118,19 +119,8 @@ export function interviewNote(title: string): string {
   return `from the interview ${title}`;
 }
 
-/** The visible mark of a stage talk in the Compact setlist, in its place. */
-export const TALK_MARK = "talk";
-
-/** What a screen reader hears for the talk mark: "stage talk 2, read it below". */
-export function talkMarkLabel(number: number): string {
-  return `stage talk ${number}, read it below`;
-}
-
 /** The words before a fragment's title in the Compact setlist and the Performance notes: "fragment of Test Song". */
 export const FRAGMENT_OF = "fragment of";
-
-/** The short word after a Compact title when only part of the song was performed. */
-export const PARTIAL_WORD = "partial";
 
 /** The screen reader's words for a singer whose entry names no public person. */
 export const UNNAMED_SINGER = "a singer who is not named";
@@ -171,13 +161,6 @@ export function setLabelOf(label: string | null | undefined): string {
 
 /** The words after an aborted song's title in the Compact setlist: "Test Song, stopped". */
 export const STOPPED_WORD = "stopped";
-
-/** The lead of the Performance notes' line of songs that are not counted, before their titles. `stopped` of `count` were aborted. */
-export function fragmentsLead(count: number, stopped = 0): string {
-  if (stopped === 0) return count === 1 ? "A fragment or tease is not counted as a song:" : "Fragments and teases are not counted as songs:";
-  if (stopped === count) return count === 1 ? "A song that was stopped is not counted as a song:" : "Songs that were stopped are not counted as songs:";
-  return "Fragments, teases and songs that were stopped are not counted as songs:";
-}
 
 /** The lead of the Performance notes' line of songs sung by a singer who is not named. */
 export const UNNAMED_SINGER_LEAD = "Sung by a singer who is not named:";
@@ -255,3 +238,65 @@ export const CLAIM_NOT_KNOWN = "not known";
 
 /** The label of a footnote for one lineup person on the Sources view: "Lineup: Jane Doe". */
 export const lineupNoteLabel = (name: string): string => `Lineup: ${name}`;
+
+/** Where a fragment sits beside the line piece whose note names it (HSA-491). */
+export type FragmentPlace = "inside" | "before" | "after";
+
+const FRAGMENT_LEADS: Record<FragmentPlace, string> = { inside: "Contains", before: "Preceded by", after: "Followed by" };
+
+/**
+ * The noun for fragments by how they were delivered: "a tease" (played), "an a cappella
+ * fragment", "a spoken fragment", else "a fragment"; plural for more than one.
+ */
+function fragmentNoun(delivery: string | null, many: boolean): string {
+  switch (delivery) {
+    case "PLAYED":
+      return many ? "teases" : "a tease";
+    case "SUNG_A_CAPPELLA":
+      return many ? "a cappella fragments" : "an a cappella fragment";
+    case "SPOKEN":
+      return many ? "spoken fragments" : "a spoken fragment";
+    default:
+      return many ? "fragments" : "a fragment";
+  }
+}
+
+/**
+ * A Compact setlist note for the fragments beside a piece: "Contains a fragment of X",
+ * "Preceded by a tease of X", "Followed by fragments of X and Y". Never "comes out of": that
+ * says a melodic segue (user, 2026-12-12). `delivery` is the one delivery all share, else null.
+ */
+export function fragmentNote(place: FragmentPlace, titles: readonly string[], delivery: string | null): string {
+  const names = [...new Set(titles)];
+  return `${FRAGMENT_LEADS[place]} ${fragmentNoun(delivery, titles.length > 1)} of ${joinWords(names)}`;
+}
+
+/** The note of a fragment in a set with no other piece, where it keeps its place: "A fragment", "A tease". */
+export function loneFragmentNote(delivery: string | null): string {
+  const noun = fragmentNoun(delivery, false);
+  return noun.charAt(0).toUpperCase() + noun.slice(1);
+}
+
+/** A portion note as the tail of a note: ": first verse", with no closing full stop. Empty with none. */
+function portionTail(portion: string | null): string {
+  const note = portion?.trim().replace(/\.$/, "") ?? "";
+  return note ? `: ${note}` : "";
+}
+
+const PARTIAL_DELIVERY: Record<string, string> = { PLAYED: ", played", SPOKEN: ", spoken", SUNG_A_CAPPELLA: ", a cappella" };
+
+/** The note of a song only part of which was performed: "Partial", "Partial, played: first verse". Null for any other extent. */
+export function partialNote(extent: string, delivery: string | null, portion: string | null): string | null {
+  if (extent !== "PARTIAL") return null;
+  return `Partial${(delivery && PARTIAL_DELIVERY[delivery]) ?? ""}${portionTail(portion)}`;
+}
+
+/** The note of an aborted song, which keeps its place in the line: "Stopped before the end: a fire". */
+export function stoppedNote(portion: string | null): string {
+  return `Stopped before the end${portionTail(portion)}`;
+}
+
+/** What a screen reader hears for a note mark in the Compact setlist: "note 2". */
+export function noteMarkLabel(number: number): string {
+  return `note ${number}`;
+}

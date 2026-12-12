@@ -11,7 +11,6 @@ import {
   SANG_LABEL,
   STOPPED_WORD,
   UNNAMED_SINGER_LEAD,
-  fragmentsLead,
   performerRole,
 } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
@@ -84,8 +83,8 @@ function PersonCard({ note }: { note: PerformanceNote }) {
 
 /**
  * Performance notes (Compact view, HSA-382): a card for each person who sang, then a line on
- * the title colour and a line of the fragments. It replaces the footnote numbers. Nothing when
- * the show has neither.
+ * the title colour. The setlist's numbered notes say what each fragment was (HSA-491). Nothing
+ * when the show has neither.
  */
 export function PerformanceNotesSection({ notes }: { notes: PerformanceNotes }) {
   if (!hasPerformanceNotes(notes)) return null;
@@ -108,11 +107,6 @@ export function PerformanceNotesSection({ notes }: { notes: PerformanceNotes }) 
       {notes.satOut.length > 0 && (
         <p className="mt-1 text-small text-body" data-sat-out-line>
           {HUNTER_SAT_OUT_LEAD} <Songs songs={notes.satOut} />.
-        </p>
-      )}
-      {notes.fragments.length > 0 && (
-        <p className="mt-1 text-small text-body">
-          {fragmentsLead(notes.fragments.length, notes.fragments.filter((song) => song.aborted).length)} <Songs songs={notes.fragments.map((song) => ({ ...song, fragment: false, aborted: false }))} />.
         </p>
       )}
     </section>
