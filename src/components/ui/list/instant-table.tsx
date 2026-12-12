@@ -5,8 +5,8 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition, 
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
 import { CONTROL, FIELD } from "@/components/ui/styles";
 import { shownCountText } from "@/lib/data/wording/lists";
-import { holdsSearch, inTab, instantHref, SEARCH_MAX, nextDir, searchKey, sortRows, type InstantColumn, type InstantRow, type InstantState, type SortDir } from "@/lib/lists/instant";
-import { Cell, NoScriptSort, ServerFields, Tabs, useAddressState, type ServerField, type TabSet } from "./instant-parts";
+import { holdsSearch, inTab, instantHref, SEARCH_MAX, nextDir, searchKey, shownGroups, sortRows, type InstantColumn, type InstantGroup, type InstantRow, type InstantState, type SortDir } from "@/lib/lists/instant";
+import { Cell, Groups, NoScriptSort, ServerFields, Tabs, useAddressState, type ServerField, type TabSet } from "./instant-parts";
 import { LIVE_WAIT_MS } from "./live-form";
 
 export interface InstantTableProps {
@@ -25,6 +25,10 @@ export interface InstantTableProps {
   noun: [string, string];
   /** A short note under the form, such as what the counts cover. */
   note?: string;
+  /** Groups listed between the search and the table (HSA-489): they follow the search and the sort. */
+  groups?: { heading: string; intro?: string; items: InstantGroup[] };
+  /** A heading over the table, when groups come before it. */
+  tableHeading?: string;
 }
 
 /**
@@ -37,7 +41,7 @@ export interface InstantTableProps {
  * is then a plain GET form, and a sort select stands in for the heading buttons. A `serverFields`
  * box (a name the server looks up) reloads the list from the server after a pause.
  */
-export function InstantTable({ path, caption, searchLabel, columns, rows, defaults, tabs, serverFields = [], noun, note }: InstantTableProps) {
+export function InstantTable({ path, caption, searchLabel, columns, rows, defaults, tabs, serverFields = [], noun, note, groups, tableHeading }: InstantTableProps) {
   const router = useRouter();
   const params = useSearchParams();
   const tabParam = tabs?.param ?? "tab";
@@ -126,6 +130,12 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
         {serverFields.length > 0 && <ServerFields id={id} fields={serverFields} values={params} onType={onServerField} />}
         <NoScriptSort id={id} columns={columns} state={state} />
       </form>
+      {groups && <Groups id={`${id}-groups`} heading={groups.heading} intro={groups.intro} groups={shownGroups(groups.items, rows, shown, state.sort, state.dir)} />}
+      {tableHeading && (
+        <h2 id={`${id}-table`} className="text-lead font-semibold text-band-ink">
+          {tableHeading}
+        </h2>
+      )}
       {note && <p className="text-small text-body">{note}</p>}
       <DataTable caption={caption} columns={dataColumns} rows={dataRows} layout="scroll" />
     </div>

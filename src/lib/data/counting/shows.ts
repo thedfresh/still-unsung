@@ -109,10 +109,12 @@ export interface PlaceShowRow {
 
 /**
  * The counted shows at the public places among `placeIds`, in the show order. The caller gives a
- * place and every place inside it (`insideOf` of the place tree). One query and the show index.
+ * place and every place inside it (`insideOf` of the place tree). With no `placeIds`, every public
+ * place: the first and last show of each (`placeSpans` of the place module, HSA-489). One query and
+ * the show index.
  */
-export async function countedShowsAtPlaces(db: PrismaClient, placeIds: readonly number[]): Promise<PlaceShowRow[]> {
-  const rows = await countedShowsInOrder(db, { placeId: { in: [...placeIds] }, place: visibleWhere("place") });
+export async function countedShowsAtPlaces(db: PrismaClient, placeIds?: readonly number[]): Promise<PlaceShowRow[]> {
+  const rows = await countedShowsInOrder(db, { ...(placeIds ? { placeId: { in: [...placeIds] } } : {}), place: visibleWhere("place") });
   return rows.map((row) => ({ showId: row.id, placeId: row.placeId as number, placeNameId: row.placeNameId }));
 }
 

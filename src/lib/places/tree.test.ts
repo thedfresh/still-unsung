@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chainOf, insideOf, rollUp, treeOf } from "./tree";
+import { chainOf, insideOf, rollUp, spansOf, treeOf } from "./tree";
 
 // Invented tree: country 1 › region 2 › city 3 › venues 4 and 5; city 6 in the region. Places 7
 // and 8 sit inside each other (a loop the save refuses, rule 19), and place 9 sits inside 8.
@@ -39,5 +39,26 @@ describe("the place tree", () => {
     ]);
     // A loop counts each place once.
     expect([9, 8, 7].map((id) => counts.get(id)?.total)).toEqual([1, 1, 1]);
+  });
+
+  it("rolls the first and last show up: a place's span covers the places inside it", () => {
+    // Shows in the show order: 101 at venue 4, 102 at city 6, 103 at venue 5, 104 at venue 4.
+    const spans = spansOf(
+      [
+        { showId: 101, placeId: 4 },
+        { showId: 102, placeId: 6 },
+        { showId: 103, placeId: 5 },
+        { showId: 104, placeId: 4 },
+      ],
+      places,
+    );
+    expect(spans.get(4)).toEqual({ first: 101, last: 104, firstAt: 0, lastAt: 3 });
+    expect(spans.get(5)).toEqual({ first: 103, last: 103, firstAt: 2, lastAt: 2 });
+    expect(spans.get(3)).toEqual({ first: 101, last: 104, firstAt: 0, lastAt: 3 });
+    expect(spans.get(6)).toEqual({ first: 102, last: 102, firstAt: 1, lastAt: 1 });
+    expect(spans.get(1)).toEqual({ first: 101, last: 104, firstAt: 0, lastAt: 3 });
+    // A place with no show inside it, and a place not in the tree, have no span.
+    expect(spans.has(9)).toBe(false);
+    expect(spansOf([{ showId: 105, placeId: 99 }], places).size).toBe(0);
   });
 });

@@ -26,6 +26,20 @@ export interface InstantRow {
   names: string[];
   /** The row's tab, such as who wrote a song. A row with no tab shows only under "All". */
   tab?: string | null;
+  /** The group the row belongs to (`InstantGroup.key`), such as a venue's country. */
+  group?: string | null;
+}
+
+/**
+ * A group of rows listed above the table, such as the countries of the place list (HSA-489). It
+ * shows while one of its rows shows, and sorts by the table's column, by its own values.
+ */
+export interface InstantGroup {
+  key: string;
+  cell: InstantCell;
+  /** A word after the cell, such as its count of shows ("820 shows"), worked out on the server. */
+  note: string;
+  values: Record<string, number | null>;
 }
 
 export type SortDir = "asc" | "desc";
@@ -82,6 +96,12 @@ function compareValues(a: number | null | undefined, b: number | null | undefine
 /** The rows in the order of the column and direction. Ties go by name, A to Z, in both directions. */
 export function sortRows<T extends Pick<InstantRow, "values">>(rows: readonly T[], sort: string, dir: SortDir): T[] {
   return [...rows].sort((a, b) => compareValues(a.values[sort], b.values[sort], dir) || compareValues(a.values[NAME_KEY], b.values[NAME_KEY], "asc"));
+}
+
+/** The groups that have a row in view, in the order of the table's column and direction. */
+export function shownGroups<G extends Pick<InstantGroup, "key" | "values">>(groups: readonly G[], rows: readonly Pick<InstantRow, "key" | "group">[], shown: ReadonlySet<string>, sort: string, dir: SortDir): G[] {
+  const live = new Set(rows.flatMap((row) => (row.group && shown.has(row.key) ? [row.group] : [])));
+  return sortRows(groups.filter((group) => live.has(group.key)), sort, dir);
 }
 
 /** The direction after a tap on a column heading: the other way when it is the column sorted now, else its first direction. */

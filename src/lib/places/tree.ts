@@ -88,3 +88,29 @@ export function rollUp(countsByPlace: ReadonlyMap<number, number>, tree: Pick<Pl
   }
   return out;
 }
+
+/** The first and the last show at a place and inside it, with their places in the show order (for a sort). */
+export interface PlaceSpan {
+  first: number;
+  last: number;
+  firstAt: number;
+  lastAt: number;
+}
+
+/**
+ * The first and the last show at each place, rolled up like `rollUp`: a show at a place is a show
+ * of every place above it too (HSA-489). `shows` are in the show order; `at` is a show's place in it.
+ * A place with no show inside it has no entry.
+ */
+export function spansOf(shows: readonly { showId: number; placeId: number }[], tree: Pick<PlaceTree, "parents">): Map<number, PlaceSpan> {
+  const out = new Map<number, PlaceSpan>();
+  shows.forEach(({ showId, placeId }, at) => {
+    if (!tree.parents.has(placeId)) return;
+    for (const id of [placeId, ...chainOf(tree.parents, placeId).ids]) {
+      const span = out.get(id);
+      if (span) Object.assign(span, { last: showId, lastAt: at });
+      else out.set(id, { first: showId, last: showId, firstAt: at, lastAt: at });
+    }
+  });
+  return out;
+}

@@ -82,7 +82,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | List positions and moves in an ordered list | `src/lib/order/list-positions.ts`, `src/lib/order/move-item.ts` | `src/lib/order/move-item.test.ts` |
 | Equal values, whatever the key order | `src/lib/same-value.ts` | `src/lib/same-value.test.ts` |
 | Counting: a play, a show, a gap, a debut; every count | `src/lib/data/counting/where.ts` and its folder; `src/lib/counting/play-marks.ts` | Lint; `tests/db/counting.test.ts`; `tests/db/agreement.test.ts` |
-| Place tree: the chain, what is inside, rolled-up counts | `src/lib/places/tree.ts`, `src/lib/data/places/tree.ts` | `src/lib/places/tree.test.ts`; `tests/db/public-places.test.ts` |
+| Place tree: the chain, what is inside, rolled-up counts and first and last shows | `src/lib/places/tree.ts`, `src/lib/data/places/tree.ts` | `src/lib/places/tree.test.ts`; `tests/db/public-places.test.ts` |
 | Name use: which shows use a name of a place | `src/lib/places/name-use.ts`, `src/lib/data/places/name-use.ts` | `src/lib/places/name-use.test.ts` |
 | What the save tidies: trimmed text, a talk segment's parts | `src/lib/records/stored-text.ts`, `src/lib/counting/talk.ts` | `tests/db/editor-mcp-sync.test.ts` |
 | Band group of a show, the band theme | `src/lib/band-group.ts`, `src/lib/band-theme.ts` | `src/lib/band-group.test.ts`; `tests/db/public-show-list.test.ts` |
