@@ -23,6 +23,7 @@ import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/l
 import { publicHref } from "@/lib/record-links";
 import { isTalk } from "@/lib/data/setlist/numbers";
 import { HUNTER_SAT_OUT_NOTE, joinWords, leadVocalsNote, publicCertaintyNote, publicCertaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
+import { sortByName } from "@/lib/order/names";
 import { singersOfItem } from "@/lib/shows/singers";
 import { numberNotes, setLine, type LineEntry, type LineNote, type LineTitle } from "./setlist-line";
 
@@ -161,7 +162,7 @@ function songLineupNote(segment: PublicSegment): string | null {
   const joined: string[] = [];
   const apart: string[] = [];
   // By name, so the same people on two songs read the same and share one note.
-  const lines = [...segment.lineup].sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
+  const lines = sortByName(segment.lineup, (line) => line.name ?? "");
   for (const line of lines) {
     if (line.isHunter && line.role === "absent") continue;
     if (line.role === "absent") apart.push(`without ${lineupText({ ...line, role: "member" })}`);
