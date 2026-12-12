@@ -13,7 +13,7 @@ function lines(...sets: PublicSegment[][]) {
   const text = setlist.sets.map((one) =>
     one.line.map((entry) => `${entry.titles.map((title) => title.title).join(" / ")}${entry.marks.map((mark) => `[${mark}]`).join("")}${entry.joinsNext ? " > " : ", "}`).join("").replace(/, $/, ""),
   );
-  return { text, notes: setlist.notes, setlist };
+  return { text, notes: setlist.notes.map((note) => note.text), setlist };
 }
 
 describe("setLine: what the Compact line holds (HSA-491)", () => {
@@ -42,13 +42,10 @@ describe("setLine: what the Compact line holds (HSA-491)", () => {
     expect(last.notes).toEqual(["Followed by a fragment of Loose"]);
   });
 
-  it("names a standard medley once, in its own order, and keeps every segment's link target", () => {
+  it("names a standard medley once, in its own order", () => {
     const peggy = (over = {}) => song(1, "Peggy-O", { workSlug: "peggy-o", ...over });
     const wolf = (over = {}) => song(2, "Dire Wolf", { workSlug: "dire-wolf", ...over });
-    const segments = [wolf(joined), peggy(joined), wolf(joined), peggy()];
-    const { text, setlist } = lines(segments);
-    expect(text).toEqual(["Peggy-O / Dire Wolf"]);
-    expect(setlist.sets[0].line[0].ids.sort()).toEqual(segments.map((one) => one.id).sort());
+    expect(lines([wolf(joined), peggy(joined), wolf(joined), peggy()]).text).toEqual(["Peggy-O / Dire Wolf"]);
     // One work of the pair alone is not the medley.
     expect(lines([peggy(joined), song(3, "Other")]).text).toEqual(["Peggy-O > Other"]);
   });
@@ -75,6 +72,18 @@ describe("setLine: what the Compact line holds (HSA-491)", () => {
     const { text, notes } = lines([song(1, "Alpha", partial), song(2, "Beta")], [song(3, "Gamma", partial)]);
     expect(text).toEqual(["Alpha[1], Beta", "Gamma[1]"]);
     expect(notes).toEqual(["Partial"]);
+  });
+
+  it("adds a song's guests, a member who sat out and its own notes to the shared notes: one guest on two songs is one note", () => {
+    const guest = { id: 1, name: "Jane Doe", instruments: ["harmonica"], role: "guest" as const, certainty: "CONFIRMED" as const };
+    const gone = { id: 2, name: "John Roe", instruments: ["bass"], role: "absent" as const, certainty: "CONFIRMED" as const };
+    const { text, setlist } = lines([song(1, "Alpha", { lineup: [guest], cutAtStart: true }), song(2, "Beta", { lineup: [guest, gone], notes: [{ id: 5, body: "Slow *and* sad." }] })]);
+    expect(text).toEqual(["Alpha[1], Beta[1][2][3]"]);
+    expect(setlist.notes).toEqual([
+      { text: "With Jane Doe on harmonica", markdown: false },
+      { text: "Without John Roe (bass)", markdown: false },
+      { text: "Slow *and* sad.", markdown: true },
+    ]);
   });
 
   it("keeps a set of fragments only in the line, each with a note", () => {

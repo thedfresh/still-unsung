@@ -32,11 +32,9 @@ describe("SetlistView", () => {
     const marks = [...container.querySelectorAll("sup")].map((sup) => sup.textContent);
     expect(marks).toEqual(["1 (note 1)", "2 (note 2)", "1 (note 1)"]);
     const notes = [...container.querySelectorAll("[data-setlist-notes] li")].map((item) => item.textContent);
-    expect(notes).toEqual(["1 Partial.", "2 Preceded by a fragment of Beta."]);
+    expect(notes).toEqual(["1Partial.", "2Preceded by a fragment of Beta."]);
     expect(container.querySelector('a[href^="#talk-"]')).toBeNull();
     expect(container.textContent).not.toContain("fragment of Beta,");
-    // Beta's segment keeps its link target on the piece whose note names it.
-    expect(container.querySelector(`#segment-${setlist.sets[0].line[1].id} #segment-${setlist.sets[0].line[1].ids.find((id) => id !== setlist.sets[0].line[1].id)}`)).not.toBeNull();
     const gamma = container.querySelector('a[href="/songs/gamma"]');
     expect(gamma?.textContent).toBe("Gamma (sung by Jane Doe)");
     expect(gamma?.className).toContain("text-band-sing");

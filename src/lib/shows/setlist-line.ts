@@ -15,7 +15,10 @@
  *   as the whole song. An aborted song keeps its place, with a note.
  * - A set of fragments only keeps them in the line, each with a note, so the set does not vanish.
  *
- * The notes come back as text; `numberNotes` gives each text one number in the whole show.
+ * - **A song's other notes for the line** (`extraNotes`: its guests, a member who sat out, its own
+ *   public notes) join the same numbered notes, so a guest on ten songs is one note.
+ *
+ * `numberNotes` gives each note one number in the whole show.
  */
 import type { PublicSegment } from "@/lib/data/public/show-types";
 import { isTalk } from "@/lib/data/setlist/numbers";
@@ -37,16 +40,20 @@ export interface LineTitle {
   satOut: boolean;
 }
 
+/** A note of the line: plain words, or a song's own public note in Markdown. */
+export interface LineNote {
+  text: string;
+  markdown: boolean;
+}
+
 /** One piece of the Compact line. */
 export interface LineEntry {
   /** The first segment of the piece. */
   id: number;
-  /** Every segment the piece stands for, fragments in its notes too: each keeps its link target. */
-  ids: number[];
   titles: LineTitle[];
-  /** The note texts of the piece, in reading order. */
-  notes: string[];
-  /** The note numbers of the piece (`numberNotes`), in the order of `notes`. */
+  /** The notes of the piece, in reading order. */
+  notes: LineNote[];
+  /** The note numbers of the piece (`numberNotes`), lowest first. */
   marks: number[];
   joinsNext: boolean;
   satOut: boolean;
@@ -144,11 +151,11 @@ interface Built {
 }
 
 /** The line of one set. `titleOf` gives a segment's title as the setlist shows it. */
-export function setLine(segments: readonly PublicSegment[], titleOf: (segment: PublicSegment) => LineTitle): LineEntry[] {
+export function setLine(segments: readonly PublicSegment[], titleOf: (segment: PublicSegment) => LineTitle, extraNotes: (segment: PublicSegment) => LineNote[] = () => []): LineEntry[] {
   const rows = withoutTalk(segments);
   const counts = workCounts(rows);
   const pieces = runs(rows).map(piecesOf);
-  if (pieces.every((run) => run.pieces.length === 0)) return loneFragments(rows, titleOf);
+  if (pieces.every((run) => run.pieces.length === 0)) return loneFragments(rows, titleOf, extraNotes);
   const built: Built[][] = pieces.map((run) => joinMedleys(run.pieces).map((group) => ({ pieces: group, entry: entryOf(group, titleOf) })));
   // A run of fragments only: on the first piece of the next run, else on the last piece before it.
   pieces.forEach((run, at) => {
@@ -158,7 +165,7 @@ export function setLine(segments: readonly PublicSegment[], titleOf: (segment: P
     else built.slice(0, at).reverse().find((line) => line.length > 0)?.at(-1)?.pieces.at(-1)?.after.push(...run.loose);
   });
   return built.flatMap((line) =>
-    line.map(({ pieces, entry }, at): LineEntry => ({ ...entry, ...notesOf(pieces, counts), joinsNext: at < line.length - 1 })),
+    line.map(({ pieces, entry }, at): LineEntry => ({ ...entry, notes: notesOf(pieces, counts, extraNotes), joinsNext: at < line.length - 1 })),
   );
 }
 
@@ -167,48 +174,59 @@ function entryOf(pieces: readonly Piece[], titleOf: (segment: PublicSegment) => 
   const medley = pieces.length > 1 ? medleyOf(segments[0].workSlug) : null;
   const firsts = medley ? medley.slugs.map((slug) => segments.find((segment) => segment.workSlug === slug)!) : [segments[0]];
   const titles = firsts.map(titleOf);
-  return { id: segments[0].id, ids: [], titles, notes: [], marks: [], joinsNext: false, satOut: titles.every((title) => title.satOut) };
+  return { id: segments[0].id, titles, notes: [], marks: [], joinsNext: false, satOut: titles.every((title) => title.satOut) };
 }
 
-/** The notes and the link targets of a piece, once every fragment has found its place. */
-function notesOf(pieces: readonly Piece[], counts: Map<number, number>): Pick<LineEntry, "notes" | "ids"> {
+const plain = (text: string): LineNote => ({ text, markdown: false });
+const noteKey = (note: LineNote): string => `${note.markdown ? "md" : "text"}:${note.text}`;
+
+/** Each note once, in order. */
+function unique(notes: readonly LineNote[]): LineNote[] {
+  const seen = new Set<string>();
+  return notes.filter((note) => !seen.has(noteKey(note)) && Boolean(seen.add(noteKey(note))));
+}
+
+/** The notes of a piece, once every fragment has found its place. */
+function notesOf(pieces: readonly Piece[], counts: Map<number, number>, extraNotes: (segment: PublicSegment) => LineNote[]): LineNote[] {
   const all = (key: "inside" | "before" | "after") => pieces.flatMap((piece) => piece[key]);
-  const notes: string[] = [];
+  const notes: LineNote[] = [];
   const [inside, before, after] = [all("inside"), all("before"), all("after")];
-  if (inside.length > 0) notes.push(fragmentText("inside", inside));
-  if (before.length > 0) notes.push(fragmentText("before", before));
-  if (after.length > 0) notes.push(fragmentText("after", after));
-  const segments = pieces.flatMap((piece) => piece.segments);
-  for (const segment of segments) {
-    if (segment.counting === "aborted") notes.push(stoppedNote(segment.portionNote));
+  if (inside.length > 0) notes.push(plain(fragmentText("inside", inside)));
+  if (before.length > 0) notes.push(plain(fragmentText("before", before)));
+  if (after.length > 0) notes.push(plain(fragmentText("after", after)));
+  for (const segment of pieces.flatMap((piece) => piece.segments)) {
+    if (segment.counting === "aborted") notes.push(plain(stoppedNote(segment.portionNote)));
     else {
       // A work in the set more than once is split, not partial: its parts make the whole song.
       const partial = partialNote(segment.extent, segment.delivery, segment.portionNote);
-      if (partial && (segment.workId === null || counts.get(segment.workId) === 1)) notes.push(partial);
+      if (partial && (segment.workId === null || counts.get(segment.workId) === 1)) notes.push(plain(partial));
     }
+    notes.push(...extraNotes(segment));
   }
-  const ids = [...before, ...segments, ...inside, ...after].map((segment) => segment.id);
-  return { notes: [...new Set(notes)], ids };
+  return unique(notes);
 }
 
 /** A set of fragments only: each keeps its place in the line, with a note that says what it is. */
-function loneFragments(rows: readonly PublicSegment[], titleOf: (segment: PublicSegment) => LineTitle): LineEntry[] {
+function loneFragments(rows: readonly PublicSegment[], titleOf: (segment: PublicSegment) => LineTitle, extraNotes: (segment: PublicSegment) => LineNote[]): LineEntry[] {
   return rows.map((segment) => {
     const title = titleOf(segment);
-    return { id: segment.id, ids: [segment.id], titles: [title], notes: [loneFragmentNote(segment.delivery)], marks: [], joinsNext: segment.joinsNext, satOut: title.satOut };
+    return { id: segment.id, titles: [title], notes: [plain(loneFragmentNote(segment.delivery)), ...extraNotes(segment)], marks: [], joinsNext: segment.joinsNext, satOut: title.satOut };
   });
 }
 
-/** Numbers the notes of every line of a show: one number per note text, in reading order. Returns the texts by number. */
-export function numberNotes(lines: readonly LineEntry[][]): string[] {
-  const texts: string[] = [];
+/** Numbers the notes of every line of a show: one number per note, in reading order. Returns the notes by number. */
+export function numberNotes(lines: readonly LineEntry[][]): LineNote[] {
+  const known: LineNote[] = [];
+  const keys: string[] = [];
   for (const entry of lines.flat()) {
-    entry.marks = entry.notes.map((text) => {
-      const known = texts.indexOf(text);
-      if (known >= 0) return known + 1;
-      texts.push(text);
-      return texts.length;
+    entry.marks = entry.notes.map((note) => {
+      const at = keys.indexOf(noteKey(note));
+      if (at >= 0) return at + 1;
+      keys.push(noteKey(note));
+      known.push(note);
+      return known.length;
     });
+    entry.marks.sort((a, b) => a - b);
   }
-  return texts;
+  return known;
 }

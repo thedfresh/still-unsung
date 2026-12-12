@@ -1,7 +1,8 @@
 import { runs } from "@/lib/data/setlist";
 import { HUNTER_SAT_OUT_NOTE, noteMarkLabel, setLabelOf } from "@/lib/data/wording";
 import { lineupText, type SetlistSet, type ShowSetlist } from "@/lib/shows/setlist";
-import type { LineEntry, LineTitle } from "@/lib/shows/setlist-line";
+import type { LineEntry, LineNote, LineTitle } from "@/lib/shows/setlist-line";
+import { PublicText } from "@/components/ui/public-text";
 import { SongTitle } from "./song-title";
 
 /** What follows an item: a segue mark, or a comma, or nothing after the last item. */
@@ -47,18 +48,13 @@ function Title({ title }: { title: LineTitle }) {
 
 /**
  * One piece of the line: one title, or two for a standard medley ("Peggy-O / Dire Wolf"), then
- * its note numbers. Every segment the piece stands for keeps its link target (HSA-252). A song
+ * its note numbers. A song
  * Hunter sat out (item 153) is muted grey, and a screen reader hears the footnote after it;
  * inside a set he sat out, the set's lineup line says so once.
  */
 function Entry({ entry, last, setSaid }: { entry: LineEntry; last: boolean; setSaid: boolean }) {
   return (
     <span id={`segment-${entry.id}`} className={entry.satOut ? "text-muted" : undefined} data-sat-out={entry.satOut || undefined}>
-      {entry.ids
-        .filter((id) => id !== entry.id)
-        .map((id) => (
-          <span key={id} id={`segment-${id}`} />
-        ))}
       {entry.titles.map((title, i) => (
         <span key={title.id}>
           {i > 0 && " / "}
@@ -114,14 +110,21 @@ function SetRow({ set, only }: { set: SetlistSet; only: boolean }) {
   );
 }
 
-/** The numbered notes of the line, under the sets: one text, one number, in the whole show (HSA-491). */
-function LineNotes({ notes }: { notes: string[] }) {
+/** The numbered notes of the line, under the sets: one note, one number, in the whole show (HSA-491). A song's own note is Markdown. */
+function LineNotes({ notes }: { notes: LineNote[] }) {
   if (notes.length === 0) return null;
   return (
     <ol role="list" aria-label="Notes to the setlist" className="mt-2 flex flex-col gap-0.5 border-t border-line pt-3 text-small text-body" data-setlist-notes>
-      {notes.map((text, i) => (
-        <li key={text} id={`setlist-note-${i + 1}`}>
-          <span className="inline-block min-w-5 font-medium text-muted">{i + 1}</span> {text}.
+      {notes.map((note, i) => (
+        <li key={i} id={`setlist-note-${i + 1}`} className="flex gap-1">
+          <span className="inline-block min-w-5 shrink-0 font-medium text-muted">{i + 1}</span>
+          {note.markdown ? (
+            <div className="min-w-0">
+              <PublicText source={note.text} />
+            </div>
+          ) : (
+            <span>{note.text}.</span>
+          )}
         </li>
       ))}
     </ol>
@@ -131,9 +134,10 @@ function LineNotes({ notes }: { notes: string[] }) {
 /**
  * The sets of a show (round 3), the hero of the Compact view: each set is a row, its songs one
  * running line, comma-separated, with ">" for a segue. No song numbers (HSA-325). Fragments,
- * partials and stopped songs are numbered notes under the sets, shared in the whole show
- * (HSA-491, in place of HSA-382's no-numbers rule); who sang is the title's colour and the
- * Performance notes; every other note of a song is in the Complete view. Plain server HTML.
+ * partials, stopped songs, a song's guests and its own notes are numbered notes under the sets,
+ * shared in the whole show (HSA-491, in place of HSA-382's no-numbers rule); who sang is the
+ * title's colour and the Performance notes; the recording's cuts and gaps are in the Complete
+ * view. Server HTML.
  */
 export function SetlistView({ setlist }: { setlist: ShowSetlist }) {
   if (setlist.sets.length === 0) return <p className="text-body italic">No setlist is known.</p>;

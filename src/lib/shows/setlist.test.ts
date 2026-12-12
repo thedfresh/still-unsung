@@ -9,12 +9,12 @@ describe("buildShowSetlist", () => {
     expect(line.map((entry) => entry.titles[0].title)).toEqual(["Maybe", "Unsure (possible)"]);
   });
 
-  it("numbers only the line's own notes: a song's other notes stay in the Complete view (HSA-491)", () => {
+  it("numbers the song's own public notes with the line's notes; cuts, gaps and singers stay in the Complete view (HSA-491)", () => {
     const noted = song(1, "A", { cutAtStart: true, hasGaps: true, notes: [{ id: 1, body: "A public note" }], vocals: [vocal("Jane Doe")] });
     const setlist = buildShowSetlist([set([noted, song(2, "B", { extent: "PARTIAL" })])]);
-    expect(setlist.notes).toEqual(["Partial"]);
-    expect(setlist.sets[0].line.map((entry) => entry.marks)).toEqual([[], [1]]);
-    expect(JSON.stringify(setlist)).not.toContain("A public note");
+    expect(setlist.notes.map((note) => note.text)).toEqual(["A public note", "Partial"]);
+    expect(setlist.sets[0].line.map((entry) => entry.marks)).toEqual([[1], [2]]);
+    expect(JSON.stringify(setlist)).not.toContain("recording");
   });
 
   it("keeps possible and the tune as short words after the title; partial is a note; a probable play says nothing", () => {

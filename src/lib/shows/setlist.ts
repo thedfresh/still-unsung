@@ -4,11 +4,12 @@
  *
  * - Each set reads as one running line of songs: ">" for a segue, a comma otherwise. What the
  *   line holds, and its numbered notes, is `setLine` (HSA-491): fragments and talk leave the
- *   line; a partial or aborted song keeps its place with a note; notes are shared in the show.
+ *   line; a partial or aborted song keeps its place with a note; a song's guests and its own
+ *   public notes join the same numbered notes, shared in the show.
  * - Short words after the title say "to the tune of …" and a doubt that it was played
  *   ("possible"). Who sang shows by the title's colour (`singersOfItem`) and in the Performance
- *   notes (`performance-notes.ts`). Every other note of a song (`songNotes`) is in the Complete
- *   view, on its row.
+ *   notes (`performance-notes.ts`). The recording's cuts and gaps and the singers' footnotes
+ *   (`songNotes`) stay in the Complete view, on its row.
  * - Certainty of the work other than "confirmed" shows in words in the title.
  * - The Show view has no song numbers (HSA-325); the Details view keeps them (`details.ts`).
  * - Talk and interview segments are not songs: they are not in the line, and the Stage talk
@@ -23,7 +24,7 @@ import { publicHref } from "@/lib/record-links";
 import { isTalk } from "@/lib/data/setlist/numbers";
 import { HUNTER_SAT_OUT_NOTE, leadVocalsNote, publicCertaintyNote, publicCertaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
 import { singersOfItem } from "@/lib/shows/singers";
-import { numberNotes, setLine, type LineEntry, type LineTitle } from "./setlist-line";
+import { numberNotes, setLine, type LineEntry, type LineNote, type LineTitle } from "./setlist-line";
 
 export interface SetlistSet {
   id: number;
@@ -56,8 +57,8 @@ export interface StageTalkEntry {
 
 export interface ShowSetlist {
   sets: SetlistSet[];
-  /** The note texts of the line, by number: note 1 is `notes[0]`. One text, one number, in the whole show. */
-  notes: string[];
+  /** The notes of the line, by number: note 1 is `notes[0]`. One note, one number, in the whole show. */
+  notes: LineNote[];
   talk: StageTalkEntry[];
 }
 
@@ -137,12 +138,22 @@ function peopleNotes(segment: PublicSegment): string[] {
   }
   // Whether Hunter sat out is the counting module's call (`PublicSegment.hunterSatOut`): one footnote, whatever the lines say.
   if (segment.hunterSatOut) out.push(HUNTER_SAT_OUT_NOTE);
-  for (const line of segment.lineup) {
-    if (line.isHunter && line.role === "absent") continue;
-    if (line.role === "absent") out.push(`Without ${lineupText({ ...line, role: "member" })}.`);
-    else out.push(line.role === "guest" ? `${capitalFirst(lineupText(line))}.` : `With ${lineupText(line)}.`);
-  }
-  return out;
+  return [...out, ...songLineupLines(segment).map((line) => `${line}.`)];
+}
+
+/** A song's own lineup lines, with no full stop: "With Jane Doe on bass", "Without John Roe (bass)". Hunter sitting out is said apart. */
+function songLineupLines(segment: PublicSegment): string[] {
+  return segment.lineup
+    .filter((line) => !(line.isHunter && line.role === "absent"))
+    .map((line) => {
+      if (line.role === "absent") return `Without ${lineupText({ ...line, role: "member" })}`;
+      return line.role === "guest" ? capitalFirst(lineupText(line)) : `With ${lineupText(line)}`;
+    });
+}
+
+/** A song's notes that join the Compact line's numbered notes: its lineup lines, then its own public notes. */
+function songLineNotes(segment: PublicSegment): LineNote[] {
+  return [...songLineupLines(segment).map((text) => ({ text, markdown: false })), ...segment.notes.map((note) => ({ text: note.body, markdown: true }))];
 }
 
 /**
@@ -231,7 +242,7 @@ export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, strin
       incomplete: incompleteNote(set.incompleteReason),
       satOut: set.hunterSatOut,
       absenceSaid: setAbsenceSaid(set),
-      line: setLine(set.segments, (segment) => lineTitle(segment, set.hunterSatOut)),
+      line: setLine(set.segments, (segment) => lineTitle(segment, set.hunterSatOut), songLineNotes),
     };
   });
   const notes = numberNotes(out.map((set) => set.line));
