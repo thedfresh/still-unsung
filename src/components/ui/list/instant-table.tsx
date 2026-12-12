@@ -42,6 +42,8 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
   const params = useSearchParams();
   const tabParam = tabs?.param ?? "tab";
   const [state, setState] = useState(useAddressState(columns, defaults, tabParam));
+  // The state now, for a reload that runs after a pause: the search may change while it waits.
+  const latest = useRef(state);
   const [pending, startTransition] = useTransition();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -54,7 +56,8 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
 
   /** Change the state and write it to the address, replacing the current step of the history. */
   function update(next: Partial<InstantState>) {
-    const merged = { ...state, ...next };
+    const merged = { ...latest.current, ...next };
+    latest.current = merged;
     setState(merged);
     window.history.replaceState(null, "", instantHref(path, window.location.search, merged, defaults, tabParam));
   }
@@ -69,7 +72,7 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
       if (value) search.set(field.name, value);
       else search.delete(field.name);
     }
-    const href = instantHref(path, `?${search.toString()}`, state, defaults, tabParam);
+    const href = instantHref(path, `?${search.toString()}`, latest.current, defaults, tabParam);
     startTransition(() => router.replace(href, { scroll: false }));
   }
 
@@ -97,11 +100,7 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
 
   return (
     <div className="flex flex-col gap-3">
-      {/* The server fields sit in the form; the search row stays in view while the table scrolls under it. */}
-      <form id={formId} action={path} method="get" aria-busy={pending || undefined} onSubmit={onSubmit} className="flex flex-col gap-2">
-        {serverFields.length > 0 && <ServerFields id={id} fields={serverFields} values={params} onType={onServerField} />}
-        <NoScriptSort id={id} columns={columns} state={state} />
-      </form>
+      {/* The search row stays in view on a phone while the table scrolls under it. */}
       <div role="search" aria-label={caption} className="sticky top-0 z-10 -mx-4 flex flex-col gap-1 bg-paper px-4 py-2 sm:-mx-6 sm:px-6">
         <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
           <div className={FIELD}>
@@ -114,6 +113,11 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
         </div>
         {tabs && <Tabs form={formId} tabs={tabs} current={state.tab} hrefOf={(tab) => instantHref(path, `?${params.toString()}`, { ...state, tab }, defaults, tabParam)} onPick={(tab) => update({ tab })} />}
       </div>
+      {/* The boxes the server filters on, under the search row. The search box belongs to this form too (`form`). */}
+      <form id={formId} action={path} method="get" aria-busy={pending || undefined} onSubmit={onSubmit} className="flex flex-col gap-2">
+        {serverFields.length > 0 && <ServerFields id={id} fields={serverFields} values={params} onType={onServerField} />}
+        <NoScriptSort id={id} columns={columns} state={state} />
+      </form>
       {note && <p className="text-small text-body">{note}</p>}
       <DataTable caption={caption} columns={dataColumns} rows={dataRows} layout="scroll" />
     </div>
