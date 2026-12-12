@@ -32,9 +32,10 @@ const LIST_OF: Record<Exclude<PlayMark, null>, "firsts" | "onlys" | "finals"> = 
 /** The firsts, comebacks, onlys and finals of the show's songs, each in setlist order. */
 export function buildShowStats(sets: readonly SetlistSet[], facts: ReadonlyMap<number, SongFacts>): ShowStatLines {
   const out: ShowStatLines = { firsts: [], comebacks: [], onlys: [], finals: [] };
-  for (const item of sets.flatMap((set) => set.items)) {
+  // Each title of the line is a song's segment; a fragment or talk has no title there.
+  for (const item of sets.flatMap((set) => set.line.flatMap((entry) => entry.titles))) {
     const fact = facts.get(item.id);
-    if (!fact || item.kind !== "song") continue;
+    if (!fact) continue;
     const song = { id: item.id, title: item.title, href: item.href };
     if (fact.mark) out[LIST_OF[fact.mark]].push(song);
     if (fact.bustout && fact.gap !== null) out.comebacks.push({ ...song, gap: fact.gap });

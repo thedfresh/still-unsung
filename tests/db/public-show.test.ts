@@ -51,7 +51,7 @@ describe("the Compact view's singers and Performance notes (HSA-382)", () => {
     const show = await load();
     const setlist = buildShowSetlist(show.sets);
     const notes = buildPerformanceNotes(show.sets, show.lineup);
-    const alpha = setlist.sets.flatMap((set) => set.items).find((item) => item.title === fixture.workTitles.alpha);
+    const alpha = setlist.sets.flatMap((set) => set.line.flatMap((entry) => entry.titles)).find((title) => title.title === fixture.workTitles.alpha);
     expect(alpha?.singers).toEqual({ people: [{ name: singer, personSlug: "test-guest-singer", isHunter: false }], byOther: true });
     const sang = notes.people.find((person) => person.name === singer);
     expect(sang?.personSlug).toBe("test-guest-singer");
@@ -60,7 +60,7 @@ describe("the Compact view's singers and Performance notes (HSA-382)", () => {
     expect(notes.people.find((person) => person.name === showGuest)).toBeUndefined();
     expect(notes.anyOtherSinger).toBe(true);
     // Every other song keeps the plain title, and no private person gets a card.
-    expect(setlist.sets.flatMap((set) => set.items).filter((item) => item.singers.byOther)).toHaveLength(1);
+    expect(setlist.sets.flatMap((set) => set.line.flatMap((entry) => entry.titles)).filter((title) => title.singers.byOther)).toHaveLength(1);
     for (const secret of fixture.secret) expect(JSON.stringify(notes), secret).not.toContain(secret);
   });
 });

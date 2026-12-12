@@ -11,3 +11,4 @@ export { runs } from "./runs";
 export { improvisedPieces, type ImprovisedPiece } from "./pieces";
 export { countSongs, fragmentEntry, isTalk, numberSongs, type FragmentEntry, type SongCount, type SongNumber } from "./numbers";
 export { compactSetlist, type CompactSet, type CompactSetlist, type CompactSong } from "./compact";
+export { STANDARD_MEDLEYS, medleyOf, type StandardMedley } from "./standard-medleys";

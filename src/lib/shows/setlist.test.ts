@@ -5,38 +5,34 @@ import { buildShowSetlist, songNotes } from "./setlist";
 describe("buildShowSetlist", () => {
 
   it("marks certainty in the title, never only in a footnote", () => {
-    const items = buildShowSetlist([set([song(1, "Maybe", { workCertainty: "PROBABLE" }), song(2, "Unsure", { workCertainty: "POSSIBLE" })])]).sets[0].items;
-    expect(items.map((item) => item.title)).toEqual(["Maybe", "Unsure (possible)"]);
+    const line = buildShowSetlist([set([song(1, "Maybe", { workCertainty: "PROBABLE" }), song(2, "Unsure", { workCertainty: "POSSIBLE" })])]).sets[0].line;
+    expect(line.map((entry) => entry.titles[0].title)).toEqual(["Maybe", "Unsure (possible)"]);
   });
 
-  it("has no footnote numbers: a song's notes stay off the Compact item (HSA-382)", () => {
+  it("numbers the song's own public notes with the line's notes; cuts, gaps and singers stay in the Complete view (HSA-491)", () => {
     const noted = song(1, "A", { cutAtStart: true, hasGaps: true, notes: [{ id: 1, body: "A public note" }], vocals: [vocal("Jane Doe")] });
     const setlist = buildShowSetlist([set([noted, song(2, "B", { extent: "PARTIAL" })])]);
-    expect(Object.keys(setlist)).toEqual(["sets", "talk"]);
-    for (const item of setlist.sets[0].items) expect(Object.keys(item)).not.toContain("footnotes");
-    expect(JSON.stringify(setlist)).not.toContain("A public note");
+    expect(setlist.notes.map((note) => note.text)).toEqual(["A public note", "Partial"]);
+    expect(setlist.sets[0].line.map((entry) => entry.marks)).toEqual([[1], [2]]);
+    expect(JSON.stringify(setlist)).not.toContain("recording");
   });
 
-  it("keeps partial, possible and the tune as short words after the title; a probable play says nothing", () => {
-    const items = buildShowSetlist([
+  it("keeps possible and the tune as short words after the title; partial is a note; a probable play says nothing", () => {
+    const line = buildShowSetlist([
       set([
         song(1, "A", { extent: "PARTIAL", playedCertainty: "POSSIBLE" }),
         song(2, "B", { playedCertainty: "UNKNOWN", cutAtEnd: true }),
         song(3, "C", { tuneFrom: { title: "Old Tune", certainty: "CONFIRMED" } }),
       ]),
-    ]).sets[0].items;
-    expect(items.map((item) => item.aside)).toEqual(["partial, possible", null, "to the tune of Old Tune"]);
-    const probable = buildShowSetlist([set([song(1, "P", { playedCertainty: "PROBABLE" })])]).sets[0].items;
-    expect(probable[0].aside).toBeNull();
+    ]).sets[0].line;
+    expect(line.map((entry) => entry.titles[0].aside)).toEqual(["possible", null, "to the tune of Old Tune"]);
+    const probable = buildShowSetlist([set([song(1, "P", { playedCertainty: "PROBABLE" })])]).sets[0].line;
+    expect(probable[0].titles[0].aside).toBeNull();
   });
 
-  it("marks a fragment from the counting mark, and who sang from singersOfItem", () => {
-    const items = buildShowSetlist([set([song(1, "A", { extent: "FRAGMENT", counting: "fragment" }), song(2, "B", { vocals: [vocal("Jane Doe")] }), talk("hi")])]).sets[0].items;
-    expect(items.map((item) => [item.fragment, item.singers.byOther])).toEqual([
-      [true, false],
-      [false, true],
-      [false, false],
-    ]);
+  it("takes a fragment out of the line from the counting mark, and who sang from singersOfItem", () => {
+    const line = buildShowSetlist([set([song(1, "A", { extent: "FRAGMENT", counting: "fragment" }), song(2, "B", { vocals: [vocal("Jane Doe")] }), talk("hi")])]).sets[0].line;
+    expect(line.map((entry) => [entry.titles[0].title, entry.titles[0].singers.byOther])).toEqual([["B", true]]);
   });
 });
 
@@ -104,7 +100,7 @@ describe("a song or a set Hunter sat out (HSA-400, item 153)", () => {
   it("keeps the song in its place, greyed, with the footnote in place of 'Without Robert Hunter'", () => {
     const out = song(2, "Sat Out", { lineup: [hunterOut()], hunterSatOut: true });
     const built = buildShowSetlist([set([song(1, "Kept"), out, song(3, "After")])]).sets[0];
-    expect(built.items.map((item) => [item.title, item.satOut])).toEqual([["Kept", false], ["Sat Out", true], ["After", false]]);
+    expect(built.line.map((entry) => [entry.titles[0].title, entry.satOut])).toEqual([["Kept", false], ["Sat Out", true], ["After", false]]);
     expect(built.satOut).toBe(false);
     expect(songNotes(out)).toEqual(["Hunter did not perform on this song."]);
   });
@@ -112,17 +108,17 @@ describe("a song or a set Hunter sat out (HSA-400, item 153)", () => {
   it("follows the counting module's flag, not the public lineup lines (a private absent entry)", () => {
     const privateOnly = song(2, "Private Absent", { hunterSatOut: true });
     const publicLineOnly = song(3, "Public Line Only", { lineup: [hunterOut()] });
-    const items = buildShowSetlist([set([privateOnly, publicLineOnly])]).sets[0].items;
-    expect(items.map((item) => item.satOut)).toEqual([true, false]);
+    const line = buildShowSetlist([set([privateOnly, publicLineOnly])]).sets[0].line;
+    expect(line.map((entry) => entry.satOut)).toEqual([true, false]);
     expect(songNotes(privateOnly)).toEqual(["Hunter did not perform on this song."]);
   });
 
   it("greys every row of a set Hunter sat out; another absent member keeps the old note and no grey", () => {
     const built = buildShowSetlist([set([song(1, "One"), talk("Hello"), song(2, "Two")], { lineup: [hunterOut()], hunterSatOut: true })]).sets[0];
     expect(built.satOut).toBe(true);
-    expect(built.items.every((item) => item.satOut)).toBe(true);
+    expect(built.line.every((entry) => entry.satOut)).toBe(true);
     const other = song(3, "Other", { lineup: [{ id: 9, name: "Gone Member", instruments: [], role: "absent", certainty: "CONFIRMED" }] });
-    expect(buildShowSetlist([set([other])]).sets[0].items[0].satOut).toBe(false);
+    expect(buildShowSetlist([set([other])]).sets[0].line[0].satOut).toBe(false);
     expect(songNotes(other)).toEqual(["Without Gone Member."]);
   });
 

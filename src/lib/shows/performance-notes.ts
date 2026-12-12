@@ -10,9 +10,9 @@
  *   lines: a member of the show wins over a guest line.
  * - Entries are in the order the person first appears in the setlist. Each list of songs is in
  *   setlist order.
- * - Fragments and aborted songs are listed apart: they are not counted as songs (the counting
- *   module's marks). Songs sung by a singer who is not named are listed apart too, so a coloured
- *   title always has an explanation.
+ * - Fragments and aborted songs are not listed here: the setlist's numbered notes say what each
+ *   was (HSA-491). Songs sung by a singer who is not named are listed apart, so a coloured title
+ *   always has an explanation.
  * - Songs Hunter sat out inside a set he played (item 153) are listed apart, so a grey title
  *   always has an explanation too.
  *
@@ -49,8 +49,6 @@ export interface PerformanceNotes {
   people: PerformanceNote[];
   /** True when some title is in the singer colour: the notes then explain the colour. */
   anyOtherSinger: boolean;
-  /** The fragments, teases and aborted songs, in setlist order: none is counted as a song. */
-  fragments: NoteSong[];
   /** The songs sung by a singer who is not named, in setlist order. */
   unnamedSung: NoteSong[];
   /** The songs Hunter sat out inside a set he played (item 153), in setlist order. A set he sat out says so itself. */
@@ -59,7 +57,6 @@ export interface PerformanceNotes {
 
 /** The lists `walkSet` fills. */
 interface Found {
-  fragments: NoteSong[];
   unnamedSung: NoteSong[];
   satOut: NoteSong[];
 }
@@ -116,7 +113,6 @@ function walkSet(set: PublicSet, notes: Notes, found: Found): boolean {
   for (const segment of set.segments) {
     if (isTalk(segment)) continue;
     const song = songOf(segment);
-    if (song.fragment || song.aborted) found.fragments.push(song);
     // A set the lineup line already says he sat out needs no list; a set only a private entry says it of lists every song.
     if (set.hunterSatOut ? !setAbsenceSaid(set) : segment.hunterSatOut) addSong(found.satOut, song);
     const singers = singersOfItem(segment);
@@ -133,7 +129,7 @@ function walkSet(set: PublicSet, notes: Notes, found: Found): boolean {
 /** The Performance notes of a show: its sets in order, and the show's lineup (`PublicShow.lineup`). */
 export function buildPerformanceNotes(sets: readonly PublicSet[], lineup: readonly PublicLineupLine[]): PerformanceNotes {
   const notes = new Notes();
-  const found: Found = { fragments: [], unnamedSung: [], satOut: [] };
+  const found: Found = { unnamedSung: [], satOut: [] };
   let anyOtherSinger = false;
   for (const set of sets) anyOtherSinger = walkSet(set, notes, found) || anyOtherSinger;
   // What the lineup lines say about each person: the show's, then each set's, then each song's.
@@ -148,5 +144,5 @@ export function buildPerformanceNotes(sets: readonly PublicSet[], lineup: readon
 
 /** Has the show anything to put under Performance notes? A coloured title always has its line. */
 export function hasPerformanceNotes(notes: PerformanceNotes): boolean {
-  return notes.people.length > 0 || notes.fragments.length > 0 || notes.anyOtherSinger || notes.satOut.length > 0;
+  return notes.people.length > 0 || notes.anyOtherSinger || notes.satOut.length > 0;
 }

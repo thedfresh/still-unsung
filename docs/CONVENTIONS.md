@@ -87,6 +87,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | What the save tidies: trimmed text, a talk segment's parts | `src/lib/records/stored-text.ts`, `src/lib/counting/talk.ts` | `tests/db/editor-mcp-sync.test.ts` |
 | Band group of a show, the band theme | `src/lib/band-group.ts`, `src/lib/band-theme.ts` | `src/lib/band-group.test.ts`; `tests/db/public-show-list.test.ts` |
 | Setlist: flat rows, runs, song numbers, the compact setlist | `src/lib/data/setlist/` (`forShow`, `runs`, `numbers.ts`, `compact.ts`) | `tests/db/setlist.test.ts`; `tests/db/realistic-archive.test.ts` |
+| The Compact view's setlist line: what leaves the line, the numbered notes, the standard medleys | `src/lib/shows/setlist-line.ts`; `src/lib/data/setlist/standard-medleys.ts`; wording in `src/lib/data/wording/show-page.ts` | `src/lib/shows/setlist-line.test.ts` |
 | Show list: which shows, from which filters | `src/lib/data/shows/public-list.ts` (`filterShows`) | `tests/db/public-show-list.test.ts` |
 | Show time and the order on a date (save rule 5) | `src/lib/data/shows/show-times.ts` | `tests/db/show-times.test.ts` |
 | Same event: the other shows with a show's event name | `src/lib/data/shows/same-event.ts` | `tests/db/same-event.test.ts` |
