@@ -5,7 +5,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition, 
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
 import { CONTROL, FIELD } from "@/components/ui/styles";
 import { shownCountText } from "@/lib/data/wording/lists";
-import { holdsSearch, inTab, instantHref, nextDir, searchKey, sortRows, type InstantColumn, type InstantRow, type InstantState, type SortDir } from "@/lib/lists/instant";
+import { holdsSearch, inTab, instantHref, SEARCH_MAX, nextDir, searchKey, sortRows, type InstantColumn, type InstantRow, type InstantState, type SortDir } from "@/lib/lists/instant";
 import { Cell, NoScriptSort, ServerFields, Tabs, useAddressState, type ServerField, type TabSet } from "./instant-parts";
 import { LIVE_WAIT_MS } from "./live-form";
 
@@ -41,7 +41,7 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
   const router = useRouter();
   const params = useSearchParams();
   const tabParam = tabs?.param ?? "tab";
-  const [state, setState] = useState(useAddressState(columns, defaults, tabParam));
+  const [state, setState] = useState(useAddressState(columns, defaults, tabParam, tabs?.options.map((tab) => tab.value) ?? [""]));
   // The state now, for a reload that runs after a pause: the search may change while it waits.
   const latest = useRef(state);
   const [pending, startTransition] = useTransition();
@@ -76,6 +76,14 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
     startTransition(() => router.replace(href, { scroll: false }));
   }
 
+  // A reload writes the address it started with when it ends. Typing during it changed the state
+  // since, so write the state now again, or a reload or Back would show the older view.
+  const wasPending = useRef(false);
+  useEffect(() => {
+    if (wasPending.current && !pending) window.history.replaceState(null, "", instantHref(path, window.location.search, latest.current, defaults, tabParam));
+    wasPending.current = pending;
+  }, [pending, path, defaults, tabParam]);
+
   function onServerField(form: HTMLFormElement | null) {
     clearTimeout(timer.current);
     if (form) timer.current = setTimeout(() => reload(form), LIVE_WAIT_MS);
@@ -105,7 +113,7 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
         <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
           <div className={FIELD}>
             <label htmlFor={id}>{searchLabel}</label>
-            <input id={id} form={formId} type="search" name="q" value={state.q} maxLength={100} autoComplete="off" onChange={(event) => update({ q: event.target.value })} className={CONTROL} />
+            <input id={id} form={formId} type="search" name="q" value={state.q} maxLength={SEARCH_MAX} autoComplete="off" onChange={(event) => update({ q: event.target.value })} className={CONTROL} />
           </div>
           <p role="status" aria-live="polite" className="py-2 text-small text-body">
             {shownCountText(shown.size, rows.length, noun[0], noun[1])}

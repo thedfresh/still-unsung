@@ -106,10 +106,14 @@ export function nameRanks<T>(rows: readonly T[], name: (row: T) => string, compa
  * The state an address names: a sort that is not a sortable column falls back to the default, and a
  * missing direction is the column's first direction.
  */
-export function stateOf(query: { q: string; sort: string; dir: SortDir | ""; tab: string }, columns: readonly InstantColumn[], defaultSort: string): InstantState {
+/** The most characters the search box takes (its `maxLength`). */
+export const SEARCH_MAX = 100;
+
+export function stateOf(query: { q: string; sort: string; dir: SortDir | ""; tab: string }, columns: readonly InstantColumn[], defaultSort: string, tabs?: readonly string[]): InstantState {
   const column = columns.find((one) => one.firstDir && one.key === query.sort) ?? columns.find((one) => one.key === defaultSort);
   const sort = column?.key ?? defaultSort;
-  return { q: query.q, sort, dir: query.dir || column?.firstDir || "asc", tab: query.tab };
+  // An unknown tab (an old link, a hand edit) is All, never an empty list; the search box takes 100 characters.
+  return { q: query.q.slice(0, SEARCH_MAX), sort, dir: query.dir || column?.firstDir || "asc", tab: !tabs || tabs.includes(query.tab) ? query.tab : "" };
 }
 
 /**

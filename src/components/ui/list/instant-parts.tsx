@@ -48,11 +48,11 @@ export function Cell({ cell }: { cell: InstantCell }) {
 }
 
 /** The state the address holds now: what the table shows when it mounts (a link, a reload, Back). */
-export function useAddressState(columns: readonly InstantColumn[], defaults: { sort: string; dir: SortDir }, tabParam: string): InstantState {
+export function useAddressState(columns: readonly InstantColumn[], defaults: { sort: string; dir: SortDir }, tabParam: string, tabs: readonly string[]): InstantState {
   const params = useSearchParams();
   const dir = params.get("dir");
   const sort = params.get("sort");
-  return stateOf({ q: params.get("q") ?? "", sort: sort ?? defaults.sort, dir: dir === "asc" || dir === "desc" ? dir : sort ? "" : defaults.dir, tab: params.get(tabParam) ?? "" }, columns, defaults.sort);
+  return stateOf({ q: params.get("q") ?? "", sort: sort ?? defaults.sort, dir: dir === "asc" || dir === "desc" ? dir : sort ? "" : defaults.dir, tab: params.get(tabParam) ?? "" }, columns, defaults.sort, tabs);
 }
 
 /** The text boxes the server filters on. Typing reloads the list after a pause (`onType`). */

@@ -81,6 +81,13 @@ describe("the instant list's address", () => {
   it("reads a missing direction as the column's first, and a bad sort as the default", () => {
     expect(stateOf({ q: "", sort: "plays", dir: "", tab: "" }, columns, "title")).toEqual({ q: "", sort: "plays", dir: "desc", tab: "" });
     expect(stateOf({ q: "", sort: "town", dir: "", tab: "" }, columns, "title")).toEqual({ q: "", sort: "title", dir: "asc", tab: "" });
+  });
+
+  it("reads an unknown tab as All, and keeps at most 100 characters of the search", () => {
+    const tabs = ["", "hunter", "others"];
+    expect(stateOf({ q: "", sort: "", dir: "", tab: "bogus" }, columns, "title", tabs).tab).toBe("");
+    expect(stateOf({ q: "", sort: "", dir: "", tab: "hunter" }, columns, "title", tabs).tab).toBe("hunter");
+    expect(stateOf({ q: "x".repeat(150), sort: "", dir: "", tab: "" }, columns, "title", tabs).q).toHaveLength(100);
     expect(stateOf({ q: "x", sort: "plays", dir: "asc", tab: "hunter" }, columns, "title")).toEqual({ q: "x", sort: "plays", dir: "asc", tab: "hunter" });
   });
 

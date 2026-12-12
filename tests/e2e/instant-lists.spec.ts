@@ -100,6 +100,13 @@ test.describe("the song list filters and sorts in the browser", () => {
     await expect.poll(() => namesInView(page)).toEqual(order);
   });
 
+  test("an unknown tab in the address shows every row under All", async ({ page }) => {
+    const fixture = await seedPublicSongs();
+    await page.goto(`/songs?q=${fixture.tag}&wrote=bogus`);
+    await expect(page.getByRole("status")).toHaveText(/^3 of \d+ songs$/);
+    await expect(page.getByRole("navigation", { name: "Who wrote it" }).locator('[aria-current="true"]')).toHaveText("All");
+  });
+
   test("the list with a search has no WCAG 2.2 AA violations and no sideways scroll", async ({ page }) => {
     const fixture = await seedPublicSongs();
     await page.goto(`/songs?q=${fixture.tag}&sort=gap`);
@@ -130,7 +137,7 @@ test.describe("the place list filters and sorts in the browser", () => {
     expect(await seen.samePage()).toBe(true);
   });
 
-  test("most shows first by default; the Shows heading reverses; Back restores the state", async ({ page }) => {
+  test("most shows first by default; the Shows heading reverses; a reload and Back restore the state", async ({ page }) => {
     const fixture = await seedPublicPlaces();
     await page.goto(`/places?q=${fixture.tag}`);
     const shows = page.getByRole("columnheader", { name: /Shows/ });
@@ -142,6 +149,10 @@ test.describe("the place list filters and sorts in the browser", () => {
     await expect(page).toHaveURL(/dir=asc/);
     expect(ascending(await numbersInView(page, 3))).toBe(true);
     const order = await namesInView(page);
+
+    await page.reload();
+    await expect(shows).toHaveAttribute("aria-sort", "ascending");
+    await expect.poll(() => namesInView(page)).toEqual(order);
 
     await page.getByRole("table").getByRole("link", { name: fixture.names.club, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/places/${fixture.slugs.club}$`));
