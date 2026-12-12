@@ -32,7 +32,7 @@ function placeRows(list: PublicPlaceList): InstantRow[] {
       last: showCell(row.last),
     },
     values: { [NAME_KEY]: ranks.get(row) ?? 0, town: townRanks.get(row) ?? null, shows: row.shows, first: row.firstAt, last: row.lastAt },
-    group: row.rootId === null ? null : String(row.rootId),
+    group: String(row.rootId),
   }));
 }
 

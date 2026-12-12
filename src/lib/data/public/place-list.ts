@@ -34,7 +34,8 @@ export async function listPublicPlaces(query: PlaceListQuery, db: PrismaClient =
     const searched = [...place.names.map((name) => name.name), town?.name ?? "", region?.name ?? ""];
     if (!holdsName(searched, query.q)) return [];
     const otherNames = place.names.map((name) => name.name).filter((name) => name !== line.name);
-    return [{ place, line, town, region, otherNames: [...new Set(otherNames)], rootId: publicChain(placeTree, place.id).at(-1)?.id ?? null }];
+    // A venue with no public place above it is its own root (`rootLines`), so it heads its own group.
+    return [{ place, line, town, region, otherNames: [...new Set(otherNames)], rootId: publicChain(placeTree, place.id).at(-1)?.id ?? place.id }];
   });
   const roots: PublicPlaceRoot[] = rootLines(places, placeTree, totals).map((line) => ({ ...line, firstAt: spans.get(line.id)?.firstAt ?? null, lastAt: spans.get(line.id)?.lastAt ?? null }));
   const showIds = [...new Set(venues.flatMap(({ place }) => {

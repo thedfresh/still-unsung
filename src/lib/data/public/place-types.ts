@@ -40,7 +40,7 @@ export interface PublicPlaceRow extends PublicPlaceLink, PublicPlaceSpan {
   /** The venue's other public names: the search matches them too. */
   otherNames: string[];
   /** The top public place above the venue (its country): the browse group it belongs to. Null when none. */
-  rootId: number | null;
+  rootId: number;
 }
 
 /** A top place of the tree (a country) in the browse list, with its span for the sort. */
