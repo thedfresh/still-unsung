@@ -15,7 +15,16 @@ export const PLACES_LIST: ListAddress<PlaceListQuery> = {
   filters: ["q"],
 };
 
-/** Every venue, most shows first, then by name (a leading article ignored: "The Fillmore" is under F). */
-export function placesByShows(rows: PublicPlaceRow[]): PublicPlaceList {
-  return { rows: [...rows].sort((a, b) => b.shows - a.shows || compareNames(a.name, b.name)), total: rows.length };
+/** Most shows first, then by name (a leading article ignored: "The Fillmore" is under F). */
+export function byShows<T extends { shows: number; name: string }>(rows: readonly T[]): T[] {
+  return [...rows].sort((a, b) => b.shows - a.shows || compareNames(a.name, b.name));
+}
+
+/**
+ * The place list from its rows and top places: most shows first, with the totals line's counts
+ * (HSA-489). A town counts once, however many venues it has.
+ */
+export function placeList(rows: PublicPlaceRow[], roots: PublicPlaceList["roots"]): PublicPlaceList {
+  const towns = new Set(rows.flatMap((row) => (row.town ? [row.town.id] : [])));
+  return { rows: byShows(rows), total: rows.length, roots: byShows(roots), totals: { venues: rows.length, towns: towns.size, countries: roots.length } };
 }

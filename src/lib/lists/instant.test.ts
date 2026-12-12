@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compareNames } from "@/lib/order/names";
-import { holdsSearch, inTab, instantHref, nameRanks, nextDir, searchKey, sortRows, stateOf, type InstantColumn } from "./instant";
+import { holdsSearch, inTab, instantHref, nameRanks, nextDir, searchKey, shownGroups, sortRows, stateOf, type InstantColumn } from "./instant";
 
 // Invented names only.
 describe("the instant list's search", () => {
@@ -96,5 +96,35 @@ describe("the instant list's address", () => {
     expect(instantHref("/songs", "", { q: "", sort: "title", dir: "asc", tab: "" }, defaults, "wrote")).toBe("/songs");
     expect(instantHref("/songs", "?sang=Ann&page=3", { q: " fern ", sort: "plays", dir: "desc", tab: "hunter" }, defaults, "wrote")).toBe("/songs?sang=Ann&q=fern&sort=plays&dir=desc&wrote=hunter");
     expect(instantHref("/songs", "?q=old&sort=plays&dir=desc", { q: "", sort: "title", dir: "desc", tab: "" }, defaults, "wrote")).toBe("/songs?dir=desc");
+  });
+});
+
+describe("the groups above an instant table", () => {
+  // Invented: country A (name rank 0, 9 shows, first at 5) and B (rank 1, 20 shows, first at 1).
+  const groups = [
+    { key: "a", values: { name: 0, shows: 9, first: 5 } },
+    { key: "b", values: { name: 1, shows: 20, first: 1 } },
+    { key: "c", values: { name: 2, shows: 3, first: null } },
+  ];
+  const rows = [
+    { key: "v1", group: "a" },
+    { key: "v2", group: "b" },
+    { key: "v3", group: "b" },
+    { key: "v4", group: null },
+  ];
+  const keys = (list: { key: string }[]) => list.map((one) => one.key);
+
+  it("shows only the groups with a row in view", () => {
+    expect(keys(shownGroups(groups, rows, new Set(["v1", "v2", "v3", "v4"]), "name", "asc"))).toEqual(["a", "b"]);
+    expect(keys(shownGroups(groups, rows, new Set(["v3"]), "name", "asc"))).toEqual(["b"]);
+    expect(shownGroups(groups, rows, new Set(["v4"]), "name", "asc")).toEqual([]);
+  });
+
+  it("follows the table's sort column and direction, by the group's own values", () => {
+    const all = new Set(["v1", "v2"]);
+    expect(keys(shownGroups(groups, rows, all, "shows", "desc"))).toEqual(["b", "a"]);
+    expect(keys(shownGroups(groups, rows, all, "shows", "asc"))).toEqual(["a", "b"]);
+    expect(keys(shownGroups(groups, rows, all, "first", "asc"))).toEqual(["b", "a"]);
+    expect(keys(shownGroups(groups, rows, all, "name", "desc"))).toEqual(["b", "a"]);
   });
 });

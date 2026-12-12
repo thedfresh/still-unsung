@@ -293,23 +293,6 @@ export async function allWorkSummaries(db: PrismaClient, rule: ShowRule = "count
 }
 
 /**
- * The gap since each work's last play (HSA-443): the shows of the play index after the work's last
- * counted play, measured the same way as a gap between two plays. 0 when the last play is the
- * latest show on the index. Null when the last show is not on the index (the `every` rule's rows).
- * Reads only the play index, which is kept for the request.
- */
-export async function gapsSinceLastPlay(db: PrismaClient, summaries: ReadonlyMap<number, Pick<WorkPlaysSummary, "last">>): Promise<Map<number, number | null>> {
-  const ruler = await playIndex(db);
-  const end = ruler.order.length - 1;
-  const out = new Map<number, number | null>();
-  for (const [workId, summary] of summaries) {
-    const at = ruler.places.get(summary.last);
-    out.set(workId, at === undefined ? null : end - at);
-  }
-  return out;
-}
-
-/**
  * How many shows have a segment of the work, public or not (the `every` rule): the admin record
  * header's "Played at N shows" (HSA-437). A show counts once, however many segments.
  */

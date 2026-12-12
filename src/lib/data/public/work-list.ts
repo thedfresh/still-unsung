@@ -5,7 +5,7 @@ import type { SongListQuery } from "@/lib/validation/song-list";
 import { songsByTitle } from "@/lib/works/song-list";
 import { visibleWhere } from "@/lib/data/visibility";
 import { listTitles, showLabelOf, writerKind } from "@/lib/data/labels";
-import { allWorkSummaries, gapsSinceLastPlay } from "@/lib/data/counting";
+import { allWorkSummaries } from "@/lib/data/counting";
 import { singersByWork } from "@/lib/data/membership";
 import { filterShows } from "@/lib/data/shows/public-list";
 import { findWho } from "@/lib/data/shows/public-list-find";
@@ -73,7 +73,7 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
     const row = stats.get(work.id);
     return row ? [row.first, row.last] : [];
   }))];
-  const [shows, gaps] = await Promise.all([loadShowLabels(db, showIds), gapsSinceLastPlay(db, stats)]);
+  const shows = await loadShowLabels(db, showIds);
   const labels = new Map(shows.map((row) => [row.id, showLabelOf(row)]));
   const rows: PublicSongRow[] = matching.map((work) => {
     const row = stats.get(work.id);
@@ -86,7 +86,6 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
       last: row ? (labels.get(row.last) ?? null) : null,
       firstPosition: row?.firstPosition ?? null,
       lastPosition: row?.lastPosition ?? null,
-      gap: gaps.get(work.id) ?? null,
       wrote: writerKind(work),
       otherNames: work.shownOtherNames,
     };

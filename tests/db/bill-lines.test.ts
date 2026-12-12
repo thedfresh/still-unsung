@@ -4,7 +4,7 @@ import { listPublicBands } from "@/lib/data/public/band";
 import { getPublicBandPage } from "@/lib/data/public/band";
 import { getPublicPersonPage } from "@/lib/data/public/person";
 import { listPublicPeople } from "@/lib/data/public/person-list";
-import { listPublicPlaceRoots, listPublicPlaces } from "@/lib/data/public/place-list";
+import { listPublicPlaces } from "@/lib/data/public/place-list";
 import { getPublicPlacePage } from "@/lib/data/public/place";
 import { personListParamsSchema } from "@/lib/validation/people-list";
 import { placeListParamsSchema } from "@/lib/validation/place-list";
@@ -160,7 +160,7 @@ describe("lists show only records with shows or credits", () => {
     await query(`INSERT INTO place_names (id, "placeId", name, position, "updatedAt") VALUES ($1, $2, $3, 1, now())`, [await entity("PLACE_NAME"), empty, `Empty Hall ${tag}`]);
     const venues = await listPublicPlaces(parseQuery(placeListParamsSchema, { q: tag }), db);
     expect(venues.rows.map((row) => row.slug)).not.toContain(`empty-hall-${tag}`);
-    expect((await listPublicPlaceRoots(db)).map((row) => row.slug)).toEqual([places.slugs.country]);
+    expect(venues.roots.map((row) => row.slug)).toEqual([places.slugs.country]);
     // The page of a place with no show still exists; the page of the city lists its venues, with counts.
     expect(await getPublicPlacePage(`empty-hall-${tag}`, 1, db)).not.toBeNull();
     const city = await getPublicPlacePage(places.slugs.city, 1, db);

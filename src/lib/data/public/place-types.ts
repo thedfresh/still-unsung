@@ -18,18 +18,45 @@ export interface PublicPlaceLink {
   shows: number;
 }
 
+/** A public place named in a list row: its town or its region. */
+export interface PublicPlaceRef {
+  id: number;
+  name: string;
+  slug: string | null;
+}
+
+/** The first and the last counted show at a place and inside it (HSA-489), with their places in the show order, for a sort. */
+export interface PublicPlaceSpan {
+  first: PublicShowLabel | null;
+  last: PublicShowLabel | null;
+  firstAt: number | null;
+  lastAt: number | null;
+}
+
 /** One row of the flat place list: a venue, with its town and region. */
-export interface PublicPlaceRow extends PublicPlaceLink {
-  town: { name: string; slug: string | null } | null;
-  region: { name: string; slug: string | null } | null;
+export interface PublicPlaceRow extends PublicPlaceLink, PublicPlaceSpan {
+  town: PublicPlaceRef | null;
+  region: PublicPlaceRef | null;
   /** The venue's other public names: the search matches them too. */
   otherNames: string[];
+  /** The top public place above the venue (its country): the browse group it belongs to. Null when none. */
+  rootId: number | null;
+}
+
+/** A top place of the tree (a country) in the browse list, with its span for the sort. */
+export interface PublicPlaceRoot extends PublicPlaceLink {
+  firstAt: number | null;
+  lastAt: number | null;
 }
 
 /** The whole place list, most shows first: no paging (HSA-443). */
 export interface PublicPlaceList {
   rows: PublicPlaceRow[];
   total: number;
+  /** The top places (countries) with a counted show, most shows first. */
+  roots: PublicPlaceRoot[];
+  /** The counts of the totals line: venues, towns and countries with a counted show. */
+  totals: { venues: number; towns: number; countries: number };
 }
 
 /**

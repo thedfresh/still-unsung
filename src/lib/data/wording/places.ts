@@ -168,4 +168,16 @@ export const PLACE_LIST_WORDS = {
   colPlace: "Venue",
   colTown: "Town and region",
   colShows: "Shows",
+  colFirst: "First show",
+  colLast: "Last show",
+  /** The heading over the table, under the browse list. */
+  table: "All venues",
+  browse: "Browse by place",
+  browseIntro: "Open a country, then its regions, towns and venues. The list follows the search and the sort below.",
 } as const;
+
+/** The totals line of the place list (HSA-489): "369 venues in 210 towns and 9 countries". */
+export function placeTotalsText(totals: { venues: number; towns: number; countries: number }): string {
+  const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+  return `${n(totals.venues, "venue", "venues")} in ${n(totals.towns, "town", "towns")} and ${n(totals.countries, "country", "countries")}, each with at least one show.`;
+}

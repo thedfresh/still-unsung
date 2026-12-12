@@ -3,8 +3,8 @@ import { WRITER_KINDS } from "@/lib/data/labels";
 import { dirParam, pageParam, searchParam } from "@/lib/lists/query";
 import { PERFORMANCE_DIRECTIONS, PERFORMANCE_SORTS } from "@/lib/works/performance-order";
 
-/** How the song list sorts: by title (a leading article ignored), documented setlists, gap, first or last documented show. */
-export const SONG_SORTS = ["title", "plays", "gap", "first", "last"] as const;
+/** How the song list sorts: by title (a leading article ignored), documented setlists, first or last documented show. */
+export const SONG_SORTS = ["title", "plays", "first", "last"] as const;
 export type SongSort = (typeof SONG_SORTS)[number];
 
 /** Who wrote the song: a value of `WRITER_KINDS`, or "" for any. A bad value means any. */

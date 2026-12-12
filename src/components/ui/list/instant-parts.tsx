@@ -5,7 +5,7 @@ import { useSearchParams, type ReadonlyURLSearchParams } from "next/navigation";
 import { Fragment } from "react";
 import { BUTTON, CONTROL, FIELD, SMALL_LINK } from "@/components/ui/styles";
 import { INSTANT_SORT_WORDS } from "@/lib/data/wording/lists";
-import { stateOf, type InstantCell, type InstantColumn, type InstantState, type InstantTab, type SortDir } from "@/lib/lists/instant";
+import { stateOf, type InstantCell, type InstantColumn, type InstantGroup, type InstantState, type InstantTab, type SortDir } from "@/lib/lists/instant";
 
 /** A text box whose value the server filters on (a name it must look up): it reloads the list. */
 export interface ServerField {
@@ -141,5 +141,27 @@ export function NoScriptSort({ id, columns, state }: { id: string; columns: read
         </button>
       </div>
     </noscript>
+  );
+}
+
+/** The groups above the table (HSA-489), such as the countries of the place list: each a link with its note. */
+export function Groups({ id, heading, intro, groups }: { id: string; heading: string; intro?: string; groups: readonly InstantGroup[] }) {
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h2 id={id} className="text-lead font-semibold text-band-ink">
+        {heading}
+      </h2>
+      {intro && <p className="text-small text-body">{intro}</p>}
+      <ul role="list" className="flex flex-wrap gap-x-6 gap-y-2">
+        {groups.map((group) => (
+          <li key={group.key} className="flex items-baseline gap-2">
+            <span className="font-medium text-ink">
+              <Cell cell={group.cell} />
+            </span>
+            <span className="text-small text-body">{group.note}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

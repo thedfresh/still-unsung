@@ -1,19 +1,21 @@
-import type { PublicPlaceLink, PublicPlaceList } from "@/lib/data/public/place-types";
-import { PLACE_LIST_WORDS } from "@/lib/data/wording";
-import { NAME_KEY, nameRanks, type InstantRow, type InstantColumn } from "@/lib/lists/instant";
+import type { PublicPlaceList } from "@/lib/data/public/place-types";
+import { PLACE_LIST_WORDS, showsText } from "@/lib/data/wording";
+import { NAME_KEY, nameRanks, type InstantColumn, type InstantGroup, type InstantRow } from "@/lib/lists/instant";
 import { compareNames } from "@/lib/order/names";
 import { PLACES_LIST } from "@/lib/places/place-list";
 import { publicHref } from "@/lib/record-links";
 import { InstantTable } from "@/components/ui/list/instant-table";
-import { PlaceLine } from "./place-sections";
+import { showCell } from "@/components/ui/list/show-cell";
 
 const COLUMNS: InstantColumn[] = [
   { key: "name", label: PLACE_LIST_WORDS.colPlace, firstDir: "asc", className: "min-w-36 sm:min-w-48" },
   { key: "town", label: PLACE_LIST_WORDS.colTown, firstDir: "asc" },
   { key: "shows", label: PLACE_LIST_WORDS.colShows, firstDir: "desc", align: "end" },
+  { key: "first", label: PLACE_LIST_WORDS.colFirst, firstDir: "asc", className: "whitespace-nowrap" },
+  { key: "last", label: PLACE_LIST_WORDS.colLast, firstDir: "desc", className: "whitespace-nowrap" },
 ];
 
-/** The place list's rows for the instant table: the venue, its town and region, and its count of shows. */
+/** The place list's rows for the instant table: the venue, its town and region, its count of shows and its first and last show. */
 function placeRows(list: PublicPlaceList): InstantRow[] {
   const ranks = nameRanks(list.rows, (row) => row.name, compareNames);
   const where = (row: PublicPlaceList["rows"][number]) => [row.town, row.region].filter((one) => one !== null);
@@ -26,12 +28,32 @@ function placeRows(list: PublicPlaceList): InstantRow[] {
       name: [{ text: row.name, href: publicHref("Place", row.slug) ?? undefined }],
       town: where(row).map((one) => ({ text: one.name, href: publicHref("Place", one.slug) ?? undefined })),
       shows: row.shows,
+      first: showCell(row.first),
+      last: showCell(row.last),
     },
-    values: { [NAME_KEY]: ranks.get(row) ?? 0, town: townRanks.get(row) ?? null, shows: row.shows },
+    values: { [NAME_KEY]: ranks.get(row) ?? 0, town: townRanks.get(row) ?? null, shows: row.shows, first: row.firstAt, last: row.lastAt },
+    group: row.rootId === null ? null : String(row.rootId),
   }));
 }
 
-/** The place list (A4.1, HSA-443): one table of every venue, with its town, its region and its count of shows. The search and the sort run in the browser. */
+/**
+ * The countries above the table (HSA-489): a country shows while one of its venues shows, and sorts
+ * by the table's column. A venue or town sort orders them by name; first and last by their own span.
+ */
+function placeGroups(list: PublicPlaceList): InstantGroup[] {
+  const ranks = nameRanks(list.roots, (root) => root.name, compareNames);
+  return list.roots.map((root) => {
+    const rank = ranks.get(root) ?? 0;
+    return {
+      key: String(root.id),
+      cell: [{ text: root.name, href: publicHref("Place", root.slug) ?? undefined }],
+      note: showsText(root.shows),
+      values: { [NAME_KEY]: rank, town: rank, shows: root.shows, first: root.firstAt, last: root.lastAt },
+    };
+  });
+}
+
+/** The place list (A4.1, HSA-443, HSA-489): one table of every venue, with its town, region, count of shows and first and last show, under the countries. The search and the sort run in the browser. */
 export function PlaceListView({ list }: { list: PublicPlaceList }) {
   return (
     <InstantTable
@@ -42,24 +64,8 @@ export function PlaceListView({ list }: { list: PublicPlaceList }) {
       rows={placeRows(list)}
       defaults={{ sort: "shows", dir: "desc" }}
       noun={["venue", "venues"]}
+      groups={{ heading: PLACE_LIST_WORDS.browse, intro: PLACE_LIST_WORDS.browseIntro, items: placeGroups(list) }}
+      tableHeading={PLACE_LIST_WORDS.table}
     />
-  );
-}
-
-/** The top of the place tree: the countries, each with its count. Every level below is a page of its own. */
-export function PlaceBrowse({ roots }: { roots: PublicPlaceLink[] }) {
-  if (roots.length === 0) return null;
-  return (
-    <section aria-labelledby="browse-places" className="flex flex-col gap-2">
-      <h2 id="browse-places" className="text-lead font-semibold text-band-ink">
-        Browse by place
-      </h2>
-      <p className="text-small text-body">Open a country, then its regions, towns and venues. Each level has a page and a count of shows.</p>
-      <ul role="list" className="flex flex-col">
-        {roots.map((root) => (
-          <PlaceLine key={root.id} place={root} className="py-2" />
-        ))}
-      </ul>
-    </section>
   );
 }

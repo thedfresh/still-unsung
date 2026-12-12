@@ -1,10 +1,10 @@
 import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { showsAttachedToPlaces, type ShowRule } from "@/lib/data/counting";
+import { countedShowsAtPlaces, showsAttachedToPlaces, type ShowRule } from "@/lib/data/counting";
 import { ENTITY_FLAG, isShown } from "@/lib/data/visibility";
 import { isTownKind } from "@/lib/data/wording";
-import { chainOf, insideOf, rollUp, treeOf, type PlaceCount, type PlaceTree } from "@/lib/places/tree";
+import { chainOf, insideOf, rollUp, spansOf, treeOf, type PlaceCount, type PlaceSpan, type PlaceTree } from "@/lib/places/tree";
 
 /**
  * The place module: the one read of the place tree, and the answers built on
@@ -83,12 +83,12 @@ export function publicPlacesInside(places: PlaceTree<TreePlace>, rootIds: readon
   return out;
 }
 
-type Named = { name: string; slug: string | null };
+type Named = { id: number; name: string; slug: string | null };
 
 /** The town and the region of a place: the nearest public city or village above it, and the nearest public region. */
 export function townAndRegion(places: PlaceTree<TreePlace>, id: number): { town: Named | null; region: Named | null } {
   const above = publicChain(places, id);
-  const named = (place: (TreePlace & { name: string }) | undefined): Named | null => (place ? { name: place.name, slug: place.slug } : null);
+  const named = (place: (TreePlace & { name: string }) | undefined): Named | null => (place ? { id: place.id, name: place.name, slug: place.slug } : null);
   return { town: named(above.find((place) => isTownKind(place.kind))), region: named(above.find((place) => place.kind === "region")) };
 }
 
@@ -100,4 +100,14 @@ export function townAndRegion(places: PlaceTree<TreePlace>, id: number): { town:
 export async function placeCounts(db: PrismaClient = getPrisma(), rule: ShowRule = "counted"): Promise<Map<number, PlaceCount>> {
   const [places, attached] = await Promise.all([tree(db), showsAttachedToPlaces(db, rule)]);
   return rollUp(attached, places);
+}
+
+/**
+ * The first and the last counted show of every public place, rolled up the tree like `placeCounts`
+ * (HSA-489): a show at a venue is a show of its town, region and country too. Two queries and the
+ * show index (one when the tree is already read).
+ */
+export async function placeSpans(db: PrismaClient = getPrisma()): Promise<Map<number, PlaceSpan>> {
+  const [places, shows] = await Promise.all([tree(db), countedShowsAtPlaces(db)]);
+  return spansOf(shows, places);
 }

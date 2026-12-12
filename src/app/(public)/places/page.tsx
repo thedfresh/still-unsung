@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { PlaceBrowse, PlaceListView } from "@/components/ui/place/place-list-view";
-import { listPublicPlaceRoots, listPublicPlaces } from "@/lib/data/public/place-list";
+import { PlaceListView } from "@/components/ui/place/place-list-view";
+import { listPublicPlaces } from "@/lib/data/public/place-list";
+import { placeTotalsText } from "@/lib/data/wording";
 import { bandThemeClass } from "@/lib/band-theme";
 import { isPlainList } from "@/lib/lists/address";
 import { parseQuery } from "@/lib/lists/query";
@@ -18,7 +19,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/places">): 
   const query = parseQuery(placeListParamsSchema, await searchParams);
   return pageMetadata({
     title: `Places – ${SITE_NAME}`,
-    description: "Every venue in the archive, with its town, its region and the number of shows. Browse by country, region and town.",
+    description: "Every venue in the archive, with its town, its region, the number of shows and the first and last show. Browse by country, region and town.",
     path: "/places",
     index: isPlainList(PLACES_LIST, query),
   });
@@ -30,11 +31,10 @@ export async function generateMetadata({ searchParams }: PageProps<"/places">): 
  */
 async function PlaceList({ searchParams }: Pick<PageProps<"/places">, "searchParams">) {
   await searchParams; // Read at request time, like every list page; the browser reads the search and the sort.
-  const [list, roots] = await Promise.all([listPublicPlaces(parseQuery(placeListParamsSchema, {})), listPublicPlaceRoots()]);
+  const list = await listPublicPlaces(parseQuery(placeListParamsSchema, {}));
   return (
     <>
-      <PlaceBrowse roots={roots} />
-      <h2 className="text-lead font-semibold text-band-ink">All venues</h2>
+      <p className="text-body">{placeTotalsText(list.totals)}</p>
       <PlaceListView list={list} />
     </>
   );

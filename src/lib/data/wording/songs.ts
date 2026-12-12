@@ -127,7 +127,7 @@ export const NO_PERFORMANCE_LINE = "The archive documents no performance of this
 
 /** The song list's description and the headings of its counts: all say "documented" (HSA-442). */
 export const SONG_LIST_WORDS = {
-  description: "Every song in the archive, with the number of documented setlists, the gap since the last documented one, and the first and last documented show.",
+  description: "Every song in the archive, with the number of documented setlists and the first and last documented show.",
   colSetlists: "Documented setlists",
   colFirst: "First documented",
   colLast: "Last documented",
@@ -138,7 +138,6 @@ export const SONG_LIST_FORM_WORDS = {
   caption: "Songs",
   search: "Search titles",
   colSong: "Song",
-  colGap: "Gap",
   tabs: "Who wrote it",
   sang: "Who sang it",
   sangHint: "A name, for example Barry Melton.",

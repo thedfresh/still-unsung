@@ -170,8 +170,6 @@ export interface PublicSongRow {
   /** The places of the first and the last show in the show index: for the sort only, never shown. */
   firstPosition: number | null;
   lastPosition: number | null;
-  /** The documented setlists since its last documented one (`gapsSinceLastPlay`); null when unknown. */
-  gap: number | null;
   /** Who wrote it (`writerKind`): the list's tabs. Null when no credit says. */
   wrote: WriterKind | null;
   /** The other names switched on to show: the search matches them too. */

@@ -6,7 +6,7 @@ import { listPublicBandAddresses, getPublicBandPage, listPublicBands } from "@/l
 import { getPublicPersonPage, listPublicPersonAddresses } from "@/lib/data/public/person";
 import { listPublicPeople } from "@/lib/data/public/person-list";
 import { getPublicPlacePage, listPublicPlaceAddresses } from "@/lib/data/public/place";
-import { listPublicPlaceRoots, listPublicPlaces } from "@/lib/data/public/place-list";
+import { listPublicPlaces } from "@/lib/data/public/place-list";
 import { getAdjacentPublicShows, getPublicShow, listPublicShowAddresses } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
 import { listPublicShowIndex, listPublicShowYears, listPublicShows } from "@/lib/data/public/show-list";
@@ -136,7 +136,7 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Song list, searched for the leak text", kind: "pass", load: () => listPublicSongs(parseQuery(songListParamsSchema, { q: LEAK_MARK }), db) },
     { name: `Song page, most played (${works[0][1]} segments)`, kind: "record", load: () => workPage(busiestWork) },
     { name: "Song page, typical", kind: "record", load: () => workPage(typicalWork) },
-    { name: "Place list", kind: "pass", load: async () => [await listPublicPlaces(parseQuery(placeListParamsSchema, {}), db), await listPublicPlaceRoots(db)] },
+    { name: "Place list", kind: "pass", load: async () => [await listPublicPlaces(parseQuery(placeListParamsSchema, {}), db)] },
     { name: "Place list, searched for the leak text", kind: "pass", load: () => listPublicPlaces(parseQuery(placeListParamsSchema, { q: LEAK_MARK }), db) },
     { name: "Place page (a venue)", kind: "record", load: () => getPublicPlacePage(plan.places[venue].slug, 1, db) },
     { name: "Place page (the country)", kind: "record", load: () => getPublicPlacePage(plan.places[0].slug, 1, db) },
