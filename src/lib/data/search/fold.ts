@@ -1,5 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
-import { FOLD_FROM, FOLD_TO, foldName } from "@/lib/fold-name";
+import { FOLD_FROM, FOLD_TO, foldName, holdsFolded } from "@/lib/fold-name";
 
 /**
  * The in-memory form of the name rule, for a list that holds its rows already (a page's own
@@ -7,8 +7,7 @@ import { FOLD_FROM, FOLD_TO, foldName } from "@/lib/fold-name";
  * text holds in every name list. `matchNames` (`names.ts`) is the form that reads the database.
  */
 export function holdsName(names: readonly (string | null | undefined)[], text: string): boolean {
-  const needle = foldName(text);
-  return needle === "" || names.some((name) => name != null && foldName(name).includes(needle));
+  return holdsFolded(names.flatMap((name) => (name == null ? [] : [foldName(name)])), text);
 }
 
 /**

@@ -1,5 +1,6 @@
 import { bandGroup, type BandGroup, type GroupedBand } from "@/lib/band-group";
-import { isShown, type Shown } from "@/lib/data/visibility";
+// The flag helpers only, not the barrel: this module is in client bundles (DataTable), and the barrel holds the SQL.
+import { isShown, type Shown } from "@/lib/data/visibility/filters";
 
 /**
  * The six band themes, as on the old site (`lib/config/bands.ts` in the planning repo). Each is one

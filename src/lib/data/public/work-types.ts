@@ -3,6 +3,7 @@
  * them (HSA-252). Every value is safe to show: no match spelling, no wording, no lyrics.
  */
 import type { PlayMark } from "@/lib/counting";
+import type { WriterKind } from "@/lib/data/labels";
 import type { PlaceLinePart } from "@/lib/data/labels/place-line";
 import type { PublicCertainty, PublicDateParts, PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
 
@@ -169,12 +170,16 @@ export interface PublicSongRow {
   /** The places of the first and the last show in the show index: for the sort only, never shown. */
   firstPosition: number | null;
   lastPosition: number | null;
+  /** The documented setlists since its last documented one (`gapsSinceLastPlay`); null when unknown. */
+  gap: number | null;
+  /** Who wrote it (`writerKind`): the list's tabs. Null when no credit says. */
+  wrote: WriterKind | null;
+  /** The other names switched on to show: the search matches them too. */
+  otherNames: string[];
 }
 
+/** The whole song list, in title order: no paging (HSA-443). */
 export interface PublicSongList {
   rows: PublicSongRow[];
-  /** Rows that match the search and the filter, on every page. */
   total: number;
-  page: number;
-  pages: number;
 }

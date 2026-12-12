@@ -132,7 +132,7 @@ export function Performances({ plays, slug, query }: { plays: PublicPerformances
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small sm:hidden">
           <span>{SORT_BY_LABEL}</span>
           {columns.flatMap((column) =>
-            column.sort ? (
+            column.sort?.href ? (
               <Link key={column.key} href={column.sort.href} className={SMALL_LINK}>
                 {column.label}
                 {column.sort.sorted === "ascending" ? " ▲" : column.sort.sorted === "descending" ? " ▼" : ""}

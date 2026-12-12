@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { PlaceBrowse, PlaceListForm, PlaceListView } from "@/components/ui/place/place-list-view";
+import { PlaceBrowse, PlaceListView } from "@/components/ui/place/place-list-view";
 import { listPublicPlaceRoots, listPublicPlaces } from "@/lib/data/public/place-list";
 import { bandThemeClass } from "@/lib/band-theme";
 import { isPlainList } from "@/lib/lists/address";
@@ -24,16 +24,18 @@ export async function generateMetadata({ searchParams }: PageProps<"/places">): 
   });
 }
 
-/** The list reads at request time: it reads the query string, and the build has no database. */
+/**
+ * The list reads at request time: the build has no database. The browser applies the search and
+ * the sort to the whole list (HSA-443), so the server reads it with no search.
+ */
 async function PlaceList({ searchParams }: Pick<PageProps<"/places">, "searchParams">) {
-  const query = parseQuery(placeListParamsSchema, await searchParams);
-  const [list, roots] = await Promise.all([listPublicPlaces(query), listPublicPlaceRoots()]);
+  await searchParams; // Read at request time, like every list page; the browser reads the search and the sort.
+  const [list, roots] = await Promise.all([listPublicPlaces(parseQuery(placeListParamsSchema, {})), listPublicPlaceRoots()]);
   return (
     <>
-      {query.q === "" && <PlaceBrowse roots={roots} />}
+      <PlaceBrowse roots={roots} />
       <h2 className="text-lead font-semibold text-band-ink">All venues</h2>
-      <PlaceListForm query={query} />
-      <PlaceListView query={query} list={list} />
+      <PlaceListView list={list} />
     </>
   );
 }

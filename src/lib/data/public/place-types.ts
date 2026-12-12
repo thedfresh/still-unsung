@@ -22,14 +22,14 @@ export interface PublicPlaceLink {
 export interface PublicPlaceRow extends PublicPlaceLink {
   town: { name: string; slug: string | null } | null;
   region: { name: string; slug: string | null } | null;
+  /** The venue's other public names: the search matches them too. */
+  otherNames: string[];
 }
 
+/** The whole place list, most shows first: no paging (HSA-443). */
 export interface PublicPlaceList {
   rows: PublicPlaceRow[];
-  /** Rows that match the search, on every page. */
   total: number;
-  page: number;
-  pages: number;
 }
 
 /**
