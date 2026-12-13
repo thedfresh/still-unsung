@@ -83,6 +83,22 @@ export const recordValue = (kind: NewRecordKind, id: number | null): number | nu
 /** What the show sends for its place name: the new place's one name is a `ref` too. */
 export const placeNameValue = (id: number | null): number | null | { ref: string } => (isNewRecord(id) ? { ref: REFS.placeName } : id);
 
+/**
+ * A work made in the source editor's contents (HSA-515), the same way as a new person: a negative
+ * ID per typed title (`newNamed`), and a `create` with its own `ref`. A new work takes the usual
+ * work kind (`usualWorkKindId`), as the show editor's new work does.
+ */
+export const NEW_WORK_NEEDS_KIND = "A new work needs a work kind. Add one in the lists first.";
+
+/** The `ref` of a new work's create edit. */
+export const newWorkRef = (id: number): string => `new-work-${-id}`;
+
+/** What a row sends for its work: the ID of a stored work, or the `ref` of the one the save makes. */
+export const workValue = (id: number): number | { ref: string } => (isNewRecord(id) ? { ref: newWorkRef(id) } : id);
+
+/** The create edit of one new work: its title and the usual work kind. */
+export const newWorkEdit = (work: { id: number; label: string }, workKindId: number): Edit => ({ op: "create", type: "Work", ref: newWorkRef(work.id), fields: { title: work.label, workKindId } });
+
 /** The create edits of a new record with this name. `id` tells a bill's new band from the show's. */
 export function newRecordEdits(kind: NewRecordKind, name: string, id: number = NEW_RECORD_ID): Edit[] {
   if (kind === "band") return [{ op: "create", type: "Band", ref: bandRef(id), fields: { name } }];

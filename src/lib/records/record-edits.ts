@@ -2,6 +2,7 @@ import type { ChangeLine, Edit } from "@/lib/changes/draft-change";
 import type { PanelCitation } from "@/lib/citations/cite";
 import { newPeopleOf, newPersonEdit } from "@/lib/people/new-person";
 import { newSourceEdit, newSourcesOf } from "@/lib/sources/new-source";
+import { isNewRecord, newOf, newRecordEdits, NEW_WORK_NEEDS_KIND, newWorkEdit, typedName, type NewRecordKind } from "./new-records";
 import type { Choice, PanelDraft } from "./edit-types";
 import { panelChanges, type DraftPanel, type PanelMention } from "./record-panel";
 
@@ -25,6 +26,31 @@ export function onceEach(edits: readonly Edit[]): Edit[] {
     refs.add(edit.ref);
     return true;
   });
+}
+
+/**
+ * The creates of a new place or band that one field of a record editor names (HSA-515): the work's
+ * "Written for" band and "Place written", a place's "Inside". The field sends the `ref`
+ * (`recordValue`); these creates go first in the same save. A cleared field names no new record,
+ * so the save makes none.
+ */
+export function newFieldEdits(kind: NewRecordKind, id: number | null, label: string): Edit[] {
+  return isNewRecord(id) ? newRecordEdits(kind, typedName(label)) : [];
+}
+
+/**
+ * The creates of the new works that the rows name (a negative ID), each once, with the usual work
+ * kind (HSA-515). A row sends the `ref` (`workValue`). A removed row names no work. With no work
+ * kind the save cannot make a work: `problems` says so.
+ */
+export function newWorkEdits(rows: ReadonlyArray<{ workId: number | null; workLabel: string; removed: boolean }>, workKindId: number | null, problems: string[]): Edit[] {
+  const works = newOf(rows.filter((row) => !row.removed).map((row) => ({ id: row.workId, label: row.workLabel })));
+  if (works.length === 0) return [];
+  if (workKindId === null) {
+    problems.push(NEW_WORK_NEEDS_KIND);
+    return [];
+  }
+  return works.map((work) => newWorkEdit({ id: work.id, label: typedName(work.label) }, workKindId));
 }
 
 /** What the panel's review words need: the names of the mention kinds and outside-ID systems, and the stored citations each stored mention's own record has (by mention key). */

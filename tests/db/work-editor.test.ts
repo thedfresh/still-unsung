@@ -182,6 +182,38 @@ describe("the work editor", () => {
     expect(result.status).toBe("conflict");
     expect((await db.work.findUniqueOrThrow({ where: { id: workId } })).title).toBe("Theirs");
   });
+
+  it("makes a new band of Written for and a new place of Place written in the same change, and one undo takes them away (HSA-515)", async () => {
+    const changeId = await saveDraft((draft) => {
+      draft.fields.writtenForBandId = -1;
+      draft.fields.writtenForBandLabel = "Invented Band";
+      draft.fields.placeWrittenId = -1;
+      draft.fields.placeWrittenLabel = "Invented Town";
+    });
+    const work = await db.work.findUniqueOrThrow({ where: { id: workId }, include: { writtenForBand: true, placeWritten: { include: { names: true } } } });
+    expect(work.writtenForBand?.name).toBe("Invented Band");
+    expect(work.placeWritten?.names.map((n) => n.name)).toEqual(["Invented Town"]);
+    const back = (await getWorkEditData(workId))!;
+    expect(back.draft.fields).toMatchObject({ writtenForBandLabel: "Invented Band", placeWrittenId: work.placeWrittenId });
+    expect(back.changes[0].changesetId).toBe(changeId);
+    expect(await db.changeset.count()).toBe(1);
+
+    expect((await undoAsAdmin(admin, changeId)).status).toBe("undone");
+    expect(await db.band.count({ where: { name: "Invented Band" } })).toBe(0);
+    expect(await db.placeName.count({ where: { name: "Invented Town" } })).toBe(0);
+  });
+
+  it("makes no band and no place when the fields are cleared before the save (HSA-515)", async () => {
+    const [bands, places] = [await db.band.count(), await db.place.count()];
+    await saveDraft((draft) => {
+      draft.fields.writtenForBandId = -1;
+      draft.fields.writtenForBandLabel = "Invented Band";
+      draft.fields.placeWrittenId = -1;
+      draft.fields.placeWrittenLabel = "Invented Town";
+      Object.assign(draft.fields, { writtenForBandId: null, writtenForBandLabel: "", placeWrittenId: null, placeWrittenLabel: "", title: "Ripple again" });
+    });
+    expect([await db.band.count(), await db.place.count()]).toEqual([bands, places]);
+  });
 });
 
 describe("the work editor's Appears on", () => {

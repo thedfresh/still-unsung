@@ -74,6 +74,34 @@ describe("the work editor's new people (HSA-454)", () => {
   });
 });
 
+describe("the work editor's new band and place (HSA-515)", () => {
+  it("makes a new band of Written for and a new place of Place written first, and points the work at them", () => {
+    const draft = baseDraft();
+    draft.fields.writtenForBandId = -1;
+    draft.fields.writtenForBandLabel = "Invented Band";
+    draft.fields.placeWrittenId = -1;
+    draft.fields.placeWrittenLabel = "Invented Town";
+    const { edits, problems } = buildWorkEdits(5, 1, baseDraft(), draft);
+    expect(problems).toEqual([]);
+    expect(edits).toEqual([
+      { op: "create", type: "Band", ref: "new-band", fields: { name: "Invented Band" } },
+      { op: "create", type: "Place", ref: "new-place", fields: {} },
+      { op: "create", type: "PlaceName", ref: "new-place-name", fields: { placeId: { ref: "new-place" }, name: "Invented Town", position: 1 } },
+      { op: "update", type: "Work", id: 5, rev: 1, fields: { writtenForBandId: { ref: "new-band" }, placeWrittenId: { ref: "new-place" } } },
+    ]);
+  });
+
+  it("makes no band and no place when the fields are cleared before the save", () => {
+    const draft = baseDraft();
+    draft.fields.writtenForBandId = -1;
+    draft.fields.writtenForBandLabel = "Invented Band";
+    draft.fields.placeWrittenId = -1;
+    draft.fields.placeWrittenLabel = "Invented Town";
+    const cleared = { ...draft, fields: { ...draft.fields, writtenForBandId: null, writtenForBandLabel: "", placeWrittenId: null, placeWrittenLabel: "" } };
+    expect(buildWorkEdits(5, 1, baseDraft(), cleared).edits).toEqual([]);
+  });
+});
+
 describe("the work editor's edits", () => {
   it("makes no edit when nothing changed", () => {
     expect(buildWorkEdits(5, 1, baseDraft(), baseDraft())).toEqual({ edits: [], problems: [] });

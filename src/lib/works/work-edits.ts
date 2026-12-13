@@ -1,7 +1,8 @@
 import { changedFields, dateParts, rowEdits, orNull, type BuiltEdits } from "@/lib/records/edit-values";
 import { newPeopleOf, newPersonEdit, newPersonRef, personValue } from "@/lib/people/new-person";
 import { panelValues } from "@/lib/records/panel-edits";
-import { onceEach, panelEdits } from "@/lib/records/record-edits";
+import { newFieldEdits, onceEach, panelEdits } from "@/lib/records/record-edits";
+import { recordValue } from "@/lib/records/new-records";
 import { slugValue } from "@/lib/records/slug-edit";
 import type { Edit } from "@/lib/shows/edit-edits";
 import { coverColumns } from "./credit-cover";
@@ -40,11 +41,11 @@ function workValues(fields: WorkFields, names: NameRow[], problems: string[]): R
     workKindId: fields.workKindId,
     traditional: fields.traditional,
     defaultDelivery: orNull(fields.defaultDelivery),
-    writtenForBandId: fields.writtenForBandId,
+    writtenForBandId: recordValue("band", fields.writtenForBandId),
     writtenForPersonId: fields.writtenForPersonId === null ? null : personValue(fields.writtenForPersonId),
     writtenForCertainty: fields.writtenForCertainty,
     ...dateParts(fields.date, problems, "Date written"),
-    placeWrittenId: fields.placeWrittenId,
+    placeWrittenId: recordValue("place", fields.placeWrittenId),
     timeWritten: orNull(fields.timeWritten),
     displayVersionId: fields.displayVersionId,
     ...panelValues(fields),
@@ -114,6 +115,9 @@ export function buildWorkEdits(workId: number, rev: number, base: WorkDraft, dra
   const own = [...workEdit(workId, rev, base, draft, problems), ...creditEdits(workId, base, draft, problems)];
   const edits = onceEach([
     ...newPeopleEdits(draft, own),
+    // A new band or place of "Written for" and "Place written" (HSA-515); a cleared field makes none.
+    ...newFieldEdits("band", draft.fields.writtenForBandId, draft.fields.writtenForBandLabel),
+    ...newFieldEdits("place", draft.fields.placeWrittenId, draft.fields.placeWrittenLabel),
     ...own,
     ...singers,
     ...appearanceEdits(workId, base, draft, problems),
