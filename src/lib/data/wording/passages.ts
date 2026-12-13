@@ -131,6 +131,11 @@ export function partWords(number: number, passage: string | null): string {
   return passage ? `${passage}, part ${number}` : `part ${number}`;
 }
 
+/** `partWords` at the start of a line or title: "Chorus, part 3" (the passage keeps its own case); "Part 3" when it has no passage yet. */
+export function partTitleWords(number: number, passage: string | null): string {
+  return passage ? partWords(number, passage) : `Part ${number}`;
+}
+
 /** What a version is of, in words: "words" or "tune" (HSA-369). */
 export function versionOfWords(versionOf: "WORDS" | "TUNE"): string {
   return versionOf === "TUNE" ? "tune" : "words";

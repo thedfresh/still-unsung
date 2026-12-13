@@ -113,7 +113,7 @@ export const contentVersionWork: Check = async (db, scope) => {
   });
   return rows.flatMap((row): Violation[] =>
     row.version && row.version.workId !== row.workId
-      ? [{ rule: 39, record: `Source ${row.sourceId}`, message: `Source ${row.sourceId}: the version "${row.version.name}" is a version of another work, not of the content's work ${row.workId}. Choose a version of the content's own work.` }]
+      ? [{ rule: 39, record: `Source ${row.sourceId}`, message: `Source ${row.sourceId}: the version "${row.version.name}" is a version of another work, not of the work this content row names. Choose a version of the content's own work.` }]
       : [],
   );
 };

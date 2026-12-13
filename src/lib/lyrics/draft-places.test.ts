@@ -68,7 +68,7 @@ describe("places in the draft", () => {
   it("inserts a place below another: it needs a passage, then saves after the stored places", () => {
     const base = draftOfLyrics(data());
     const made = insertPlace(base, V, "place-104");
-    expect(changeProblems(lyricsChanges(base, made.doc, labels))).toEqual(["Place 5 of book words: Pick the passage sung at this place."]);
+    expect(changeProblems(lyricsChanges(base, made.doc, labels))).toEqual(["Part 5 of book words: Pick the passage sung at this place."]);
     const doc = patchPlace(made.doc, V, made.key, { passageKey: "pas-3", wording: "line one of the chorus" });
     expect(lyricsEdits(lyricsChanges(base, doc, labels))).toEqual([{ op: "create", type: "VersionPassage", ref: made.key, fields: { versionId: 20, position: 5, passageId: 3, wording: "line one of the chorus" } }]);
   });
