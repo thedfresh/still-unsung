@@ -17,7 +17,7 @@ import { AddRow, choiceOptions, DateFields, dropRow, fresh, ListButton, patchRow
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { moveKept } from "@/lib/order/move-item";
 import type { ContentRow, CreatorRow, SourceDraft, SourceEditData, SourceFields } from "@/lib/sources/edit-types";
-import { moveContent, nextContentPosition } from "@/lib/sources/content-order";
+import { addContent, moveContent } from "@/lib/sources/content-order";
 import { buildSourceEdits } from "@/lib/sources/source-edits";
 import { SOURCE_TEXT_MAX } from "@/lib/validation/source-text";
 
@@ -171,7 +171,7 @@ function Contents({ draft, update }: Props) {
       </RowList>
       <ListButton
         label="Add a content"
-        onClick={() => update((d) => ({ ...d, contents: [...d.contents, { ...fresh("contents"), workId: null, workLabel: "", versionId: "", versionLabel: "", place: "", position: nextContentPosition(d.contents) }] }))}
+        onClick={() => update((d) => ({ ...d, contents: addContent(d.contents, { ...fresh("contents"), workId: null, workLabel: "", versionId: "", versionLabel: "", place: "", position: "" }) }))}
       />
     </Section>
   );

@@ -15,8 +15,18 @@ export function moveContent(rows: ContentRow[], from: number, to: number): Conte
   return moved.map((row) => (row.removed ? row : { ...row, position: String(++next) }));
 }
 
-/** The order of a new content row: after every row in the list, so it shows and saves last. */
-export function nextContentPosition(rows: ContentRow[]): string {
-  const numbers = rows.map((row) => Number(row.position)).filter((n) => Number.isInteger(n) && n > 0);
-  return String(Math.max(rows.filter((row) => !row.removed).length, ...numbers) + 1);
+/**
+ * Add a new content row at the end, so it shows and saves last. The database sorts a row with no
+ * order after every numbered row, and stored rows can have none (an imported album link with no
+ * track, a row added from the work editor). So when a kept row has no order, the kept rows are
+ * numbered 1, 2, 3 first, as `moveContent` does. Otherwise the new row comes after every number.
+ */
+export function addContent(rows: ContentRow[], row: ContentRow): ContentRow[] {
+  if (rows.some((r) => !r.removed && r.position.trim() === "")) {
+    let next = 0;
+    const numbered = rows.map((r) => (r.removed ? r : { ...r, position: String(++next) }));
+    return [...numbered, { ...row, position: String(next + 1) }];
+  }
+  const numbers = rows.map((r) => Number(r.position)).filter((n) => Number.isInteger(n) && n > 0);
+  return [...rows, { ...row, position: String(Math.max(0, ...numbers) + 1) }];
 }

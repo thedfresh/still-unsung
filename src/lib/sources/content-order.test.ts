@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { moveContent, nextContentPosition } from "./content-order";
+import { addContent, moveContent } from "./content-order";
 import type { ContentRow } from "./edit-types";
 
 const row = (key: string, position: string, removed = false): ContentRow => ({ key, id: 1, rev: 1, removed, workId: 1, workLabel: key, versionId: "", versionLabel: "", place: "", position });
@@ -26,13 +26,13 @@ describe("moveContent", () => {
   });
 });
 
-describe("nextContentPosition", () => {
+describe("addContent", () => {
   it("numbers a new row after every row, a removed one too", () => {
-    expect(nextContentPosition([])).toBe("1");
-    expect(nextContentPosition([row("a", "1"), row("x", "5", true)])).toBe("6");
+    expect(keys(addContent([], row("n", "")))).toEqual(["n:1"]);
+    expect(keys(addContent([row("a", "1"), row("x", "5", true)], row("n", "")))).toEqual(["a:1", "x:5", "n:6"]);
   });
 
-  it("counts the rows when the stored rows have no order", () => {
-    expect(nextContentPosition([row("a", ""), row("b", "")])).toBe("3");
+  it("numbers the kept rows 1, 2, 3 first when one has no order, so the new row saves last", () => {
+    expect(keys(addContent([row("a", "4"), row("b", ""), row("x", "", true)], row("n", "")))).toEqual(["a:1", "b:2", "x:", "n:3"]);
   });
 });

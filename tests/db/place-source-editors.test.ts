@@ -18,7 +18,7 @@ import { buildPlaceEdits } from "@/lib/places/place-edits";
 import type { BuiltEdits } from "@/lib/records/edit-values";
 import type { CurrentUser, Role } from "@/lib/roles";
 import type { SourceDraft } from "@/lib/sources/edit-types";
-import { moveContent } from "@/lib/sources/content-order";
+import { addContent, moveContent } from "@/lib/sources/content-order";
 import { buildSourceEdits } from "@/lib/sources/source-edits";
 import { resetDatabase } from "../support/reset-database";
 import { seedAdminSegment } from "../support/seed-basics";
@@ -380,6 +380,19 @@ describe("the source editor", () => {
     await saveSource(id, (draft) => (draft.contents = moveContent(draft.contents, 0, 1)));
     const rows = await db.sourceWork.findMany({ where: { sourceId: id }, orderBy: { position: "asc" } });
     expect(rows.map((row) => row.workId)).toEqual([b.id, a.id]);
+  });
+
+  it("saves a new content last when the stored contents have no order", async () => {
+    const id = await makeSource(false);
+    const kind = await songWorkKind();
+    const work = async (title: string) => (await db.work.create({ data: { id: await entity("WORK"), title, workKindId: kind } })).id;
+    const [a, b, c] = [await work("Invented A"), await work("Invented B"), await work("Invented C")];
+    // As an imported album link with no track, or a row added from the work editor: no position.
+    await db.sourceWork.create({ data: { id: await entity("SOURCE_WORK"), sourceId: id, workId: a } });
+    await db.sourceWork.create({ data: { id: await entity("SOURCE_WORK"), sourceId: id, workId: b } });
+    const result = await saveSource(id, (draft) => (draft.contents = addContent(draft.contents, { key: "content-new-1", id: null, rev: 1, removed: false, workId: c, workLabel: "Invented C", versionId: "", versionLabel: "", place: "", position: "" })));
+    if (result.status !== "saved") throw new Error(JSON.stringify(result));
+    expect((await getSourceEditData(id))!.draft.contents.map((row) => row.workId)).toEqual([a, b, c]);
   });
 });
 
