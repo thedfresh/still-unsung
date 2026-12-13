@@ -317,15 +317,24 @@ describe("the source editor", () => {
     expect(undone.draft.contents).toEqual([]);
   });
 
-  it("changes a creator by new rows at the end that keep the order, moves one, and removes one", async () => {
+  it("changes and moves creators in place, so their IDs stay and each change undoes, and removes one", async () => {
     const id = await makeSource(false);
     await db.sourceCreator.createMany({ data: [{ sourceId: id, position: 1, name: "First Writer", creatorType: "author" }, { sourceId: id, position: 2, name: "Second Writer", creatorType: "author" }] });
-    const stored = async () => (await db.sourceCreator.findMany({ where: { sourceId: id }, orderBy: { position: "asc" } })).map((c) => [c.name, c.creatorType, c.position]);
-    // HSA-511: a changed creator keeps its place; the creators after it are made again after it.
-    await saveSource(id, (draft) => (draft.creators[0].creatorType = "editor"));
-    expect(await stored()).toEqual([["First Writer", "editor", 3], ["Second Writer", "author", 4]]);
-    await saveSource(id, (draft) => (draft.creators = [draft.creators[1], draft.creators[0]]));
-    expect(await stored()).toEqual([["Second Writer", "author", 4], ["First Writer", "editor", 5]]);
+    const stored = async () => (await db.sourceCreator.findMany({ where: { sourceId: id }, orderBy: { position: "asc" } })).map((c) => [c.id, c.name, c.creatorType, c.position]);
+    const [first, second] = (await stored()).map((row) => row[0]);
+    // HSA-511: a changed creator keeps its place and its ID.
+    const changed = await saveSource(id, (draft) => (draft.creators[0].creatorType = "editor"));
+    if (changed.status !== "saved") throw new Error(JSON.stringify(changed));
+    expect(await stored()).toEqual([[first, "First Writer", "editor", 1], [second, "Second Writer", "author", 2]]);
+    // Creator 2 moves above creator 1: both keep their IDs.
+    const moved = await saveSource(id, (draft) => (draft.creators = [draft.creators[1], draft.creators[0]]));
+    if (moved.status !== "saved") throw new Error(JSON.stringify(moved));
+    expect(await stored()).toEqual([[second, "Second Writer", "author", 2], [first, "First Writer", "editor", 3]]);
+    expect((await getSourceEditData(id))!.draft.creators.map((c) => c.name)).toEqual(["Second Writer", "First Writer"]);
+    // The move undoes, then the earlier change to the moved creator undoes too.
+    expect((await undoAsAdmin(admin, moved.changesetId)).status).toBe("undone");
+    expect((await undoAsAdmin(admin, changed.changesetId)).status).toBe("undone");
+    expect(await stored()).toEqual([[first, "First Writer", "author", 1], [second, "Second Writer", "author", 2]]);
     await saveSource(id, (draft) => (draft.creators[0].removed = true));
     expect(await db.sourceCreator.count({ where: { sourceId: id } })).toBe(1);
   });

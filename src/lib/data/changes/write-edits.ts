@@ -179,7 +179,7 @@ async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
 async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Record<string, unknown>): Promise<AppliedItem> {
   const id = edit.id as number;
   const before = await readRow(tx, edit.type, id);
-  const linked = linkedSourceRefusal(edit.type, before, values);
+  const linked = linkedSourceRefusal(edit.type, before, values) ?? (await linkedCreatorRefusal(tx, edit.type, [before, values]));
   if (linked) throw new AppError("invalid_input", `Edit ${index}: ${linked}`);
   if (edit.type === "Person") checkHunterKey(index, before, values);
   const entityFlag = usesEntityPublicFlag(edit.type);

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SOURCE_TEXT_MAX, SOURCE_TEXT_TOO_LONG } from "@/lib/validation/source-text";
-import { AGENT_FORBIDDEN_FIELDS, isUpdatable, MODEL, modelInfo, SYSTEM_FIELDS, writeRefusal } from "@/lib/content-access";
+import { AGENT_FORBIDDEN_FIELDS, isChangeable, isUpdatable,MODEL, modelInfo, SYSTEM_FIELDS, writeRefusal } from "@/lib/content-access";
 import { followsSlugRule, keyMadeBySave, slugMayBeTyped, slugProblem } from "@/lib/data/addresses/slugs";
 import type { FieldInfo } from "@/lib/content-model-types";
 import { isMergeable } from "@/lib/compound/kinds";
@@ -160,7 +160,8 @@ const editSchema = z.discriminatedUnion("op", [
     op: z.literal("update"),
     ...editShape,
     id: z.number().int().positive(),
-    rev: z.number().int().positive(),
+    /** Required for a type with a version number; left out for one without (`isChangeable`). */
+    rev: z.number().int().positive().optional(),
   }).strict(),
 ]);
 
@@ -212,8 +213,13 @@ export function parseEdits(input: unknown, path: "MCP" | "ADMIN" = "MCP"): Parse
       return;
     }
     const op = edit.data.op;
-    if (op === "update" && !isUpdatable(type)) {
+    if (op === "update" && !isChangeable(type)) {
       return void (problems[`${prefix}.type`] = [`A ${type} record cannot be changed after it is created.`]);
+    }
+    if (edit.data.op === "update") {
+      const { rev } = edit.data;
+      if (isUpdatable(type) && rev === undefined) return void (problems[`${prefix}.rev`] = ["Give rev as you read it."]);
+      if (!isUpdatable(type) && rev !== undefined) return void (problems[`${prefix}.rev`] = [`A ${type} record has no version number: leave out rev.`]);
     }
     const sent = edit.data.fields;
     const forbidden = (AGENT_FORBIDDEN_FIELDS[type] ?? []).filter((name) => Object.hasOwn(sent, name));
