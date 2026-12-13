@@ -1,15 +1,13 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CatalogueTabs } from "@/components/admin/catalogue/catalogue-tabs";
 import { ChangesList, ChangesTabs } from "@/components/admin/changes/changes-list";
 import { ListsPane } from "@/components/admin/catalogue/lists-pane";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/admin/lists/set-types" }));
 
-// The tabs of a list pane: the catalogue's six (HSA-435) and the changes' four (HSA-438). They
-// replace the browser tests that opened each tab. Each tab has one address, written out here as a
-// reader meets it; the current tab says so. What each page passes in as `active` is tested at the
-// pane that passes it: `entity-list-pane.test.tsx` for the five lists, and the two panes below.
+// The tabs of a list pane: the changes' four (HSA-438). They replace the browser tests that opened
+// each tab. Each tab has one address, written out here as a reader meets it; the current tab says
+// so. The catalogue's tabs went with HSA-502: each record type is an item of the rail.
 
 afterEach(cleanup);
 
@@ -17,17 +15,11 @@ function links(label: string) {
   return within(screen.getByRole("navigation", { name: label })).getAllByRole("link");
 }
 
-describe("the catalogue tabs", () => {
-  it("list Works, People, Bands, Places, Sources and Lists, each with its own address", () => {
-    render(<CatalogueTabs active="bands" />);
-    expect(links("Catalogue").map((link) => link.textContent)).toEqual(["Works", "People", "Bands", "Places", "Sources", "Lists"]);
-    expect(links("Catalogue").map((link) => link.getAttribute("href"))).toEqual(["/admin/works", "/admin/people", "/admin/bands", "/admin/places", "/admin/sources", "/admin/lists"]);
-  });
-
-  it("mark the Lists tab in the Lists pane, and only that one", () => {
+describe("the Lists pane (HSA-502: under Settings)", () => {
+  it("marks the open list, and leads back to Settings", () => {
     render(<ListsPane lists={[{ slug: "set-types", plural: "Set types", count: 3 }]} />);
-    const current = links("Catalogue").filter((link) => link.getAttribute("aria-current") === "page");
-    expect(current.map((link) => link.textContent)).toEqual(["Lists"]);
+    expect(screen.getByRole("link", { name: "Set types" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Back to Settings" }).getAttribute("href")).toBe("/admin/settings");
   });
 });
 

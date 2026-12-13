@@ -50,19 +50,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("the tabs", () => {
-  it("mark the tab of the kind the pane lists, for each of the five kinds", async () => {
-    const words = { works: "Works", people: "People", bands: "Bands", places: "Places", sources: "Sources" } as const;
-    for (const kind of ["works", "people", "bands", "places", "sources"] as const) {
-      pathname = `/admin/${kind}`;
-      await show(kind, page());
-      const tabs = within(screen.getByRole("navigation", { name: "Catalogue" })).getAllByRole("link");
-      expect(tabs.filter((tab) => tab.getAttribute("aria-current") === "page").map((tab) => tab.textContent), kind).toEqual([words[kind]]);
-      cleanup();
-    }
-  });
-});
-
 describe("the sort choices", () => {
   it("offer Most shows on Places only", async () => {
     pathname = "/admin/places";
@@ -105,16 +92,12 @@ describe("the empty line", () => {
 });
 
 describe("the deleted line", () => {
-  it("shows at the top of the pane, after the tabs, with the Undo of that change", async () => {
+  it("shows with the Undo of that change", async () => {
     search = "deleted=7";
     await show("bands", page({ deleted: { changesetId: 7, name: "the band Invented Gone", goes: ["the band"], undone: false } }));
     expect(fetched[0]).toContain("deleted=7");
     const undo = screen.getByRole("link", { name: "Undo the delete of the band Invented Gone" });
     expect(undo.getAttribute("href")).toBe("/admin/changes/7/undo");
-    const pane = screen.getByRole("navigation", { name: "Catalogue" }).parentElement!;
-    const order = [...pane.children].map((child) => child.textContent ?? "");
-    expect(order[0]).toContain("Works");
-    expect(order[1]).toContain("Undo");
   });
 });
 

@@ -5,11 +5,14 @@ import { expect, test } from "../support/e2e";
 // project's size: the rail marks the current job on every page. The rail's badge and links are in
 // `admin-rail.test.tsx` and `src/lib/admin-nav.test.ts`. Invented data only.
 
+// HSA-502: `/admin` and `/admin/catalogue` forward to an index, and the rail marks that index.
 const PAGES: { path: string; job: string }[] = [
-  { path: "/admin", job: "Home" },
+  { path: "/admin", job: "Shows" },
   { path: "/admin/shows", job: "Shows" },
-  { path: "/admin/catalogue", job: "Catalogue" },
-  { path: "/admin/works", job: "Catalogue" },
+  { path: "/admin/catalogue", job: "Songs" },
+  { path: "/admin/works", job: "Songs" },
+  { path: "/admin/places", job: "Places" },
+  { path: "/admin/lists", job: "Settings" },
   { path: "/admin/changes", job: "Changes" },
   { path: "/admin/changes/pending", job: "Changes" },
   { path: "/admin/settings", job: "Settings" },

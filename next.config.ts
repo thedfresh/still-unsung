@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { ADMIN_FORWARDS } from "./src/lib/admin-nav";
 
 // Security headers for every response. No `script-src` yet: a strict one needs a nonce for
 // each request, which a later change can add (docs/CONVENTIONS.md, section 10).
@@ -29,7 +30,11 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     // The editor of a record lives at its bare address; the old `/edit` address answers with one permanent redirect.
-    return [{ source: "/admin/:kind(works|people|bands|places|sources|shows)/:id/edit", destination: "/admin/:kind/:id", permanent: true }];
+    return [
+      { source: "/admin/:kind(works|people|bands|places|sources|shows)/:id/edit", destination: "/admin/:kind/:id", permanent: true },
+      // Home and the Catalogue step are gone (HSA-502): their addresses forward. Not permanent, so a later change can move them.
+      ...ADMIN_FORWARDS.map((forward) => ({ ...forward, permanent: false })),
+    ];
   },
   /* config options here */
   cacheComponents: true,

@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { CatalogueTabs } from "@/components/admin/catalogue/catalogue-tabs";
 import { DeletedLine } from "@/components/admin/deleted-line";
 import { listHref, Pager } from "@/components/admin/list-controls";
 import { SAVE_BAR_ROOM } from "@/components/admin/save-bar";
@@ -49,7 +48,6 @@ export function EntityListPane({ kind }: { kind: EntityKind }) {
 
   return (
     <div className={`flex flex-col gap-3 p-4 ${barShows ? SAVE_BAR_ROOM : ""}`}>
-      <CatalogueTabs active={kind} />
       {data?.deleted ? <DeletedLine {...data.deleted} /> : null}
       <ButtonLink href={`${base}?new=1`} variant="primary" className="self-start">
         + New {config.newWord}

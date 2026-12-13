@@ -8,19 +8,39 @@ import { ADMIN_JOBS, adminJobOf, type AdminJobId } from "@/lib/admin-nav";
 const ICON_PROPS = { width: 24, height: 24, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
 
 const ICONS: Record<AdminJobId, ReactNode> = {
-  home: (
-    <svg {...ICON_PROPS}>
-      <path d="M3 11.5 12 4l9 7.5" />
-      <path d="M5.5 10v10h13V10" />
-    </svg>
-  ),
   shows: (
     <svg {...ICON_PROPS}>
       <rect x="3.5" y="5" width="17" height="15" rx="2" />
       <path d="M3.5 10h17M8 3v4M16 3v4" />
     </svg>
   ),
-  catalogue: (
+  works: (
+    <svg {...ICON_PROPS}>
+      <path d="M9 18V5l11-2v13" />
+      <circle cx="6.5" cy="18" r="2.5" />
+      <circle cx="17.5" cy="16" r="2.5" />
+    </svg>
+  ),
+  people: (
+    <svg {...ICON_PROPS}>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5 20a7 7 0 0 1 14 0" />
+    </svg>
+  ),
+  bands: (
+    <svg {...ICON_PROPS}>
+      <circle cx="8" cy="8.5" r="3" />
+      <circle cx="16.5" cy="8.5" r="3" />
+      <path d="M2.5 19a5.5 5.5 0 0 1 11 0M11 19a5.5 5.5 0 0 1 11 0" />
+    </svg>
+  ),
+  places: (
+    <svg {...ICON_PROPS}>
+      <path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11Z" />
+      <circle cx="12" cy="10" r="2.3" />
+    </svg>
+  ),
+  sources: (
     <svg {...ICON_PROPS}>
       <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Z" />
       <path d="M5 17a3 3 0 0 1 3-3h11" />

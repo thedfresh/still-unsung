@@ -32,6 +32,6 @@ test("a signed-in user adds a passkey, then signs in with it", async ({ page, co
   await context.clearCookies({ name: "authjs.session-token" });
   await page.goto("/admin/sign-in");
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
-  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page).toHaveURL(/\/admin\/shows$/);
   await expect(page.getByText(`Signed in as ${admin.email}`)).toBeVisible();
 });

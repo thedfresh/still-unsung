@@ -9,9 +9,11 @@ import { adminJob, adminJobOf } from "@/lib/admin-nav";
 /** The header’s breadcrumb: the current job, then the page title, which the page sets. The job is a link. */
 export function AdminCrumb() {
   const title = useFrameHeading().title ?? "";
-  const id = adminJobOf(usePathname());
+  const pathname = usePathname();
+  const id = adminJobOf(pathname);
   const job = id ? adminJob(id) : null;
-  const here = !job || !title || title === job.label || title === "Admin";
+  // On the job's own index the crumb is the job alone, whatever the page calls itself ("Songs", not "Songs › Works").
+  const here = !job || !title || title === job.label || pathname === job.href;
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">
       <ol className="flex min-w-0 items-center gap-2 text-small text-muted">

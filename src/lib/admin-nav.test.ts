@@ -1,19 +1,36 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_JOBS, ADMIN_NAV, adminJobOf } from "./admin-nav";
+import { ADMIN_FORWARDS, ADMIN_JOBS, ADMIN_NAV, adminJobOf } from "./admin-nav";
 
-// HSA-434: every admin path belongs to one job of the rail.
+// HSA-434, HSA-502: every admin path belongs to one item of the rail.
+
+describe("the rail (HSA-502)", () => {
+  it("lists Shows, Songs, People, Bands, Places, Sources and Changes, with Settings at the foot", () => {
+    expect(ADMIN_JOBS.map((job) => job.label)).toEqual(["Shows", "Songs", "People", "Bands", "Places", "Sources", "Changes", "Settings"]);
+    expect(ADMIN_JOBS.filter((job) => job.foot).map((job) => job.label)).toEqual(["Settings"]);
+  });
+
+  it("has no Home and no Catalogue; their old addresses forward", () => {
+    expect(ADMIN_JOBS.map((job) => job.href)).not.toContain("/admin");
+    expect(ADMIN_JOBS.map((job) => job.href)).not.toContain("/admin/catalogue");
+    expect(ADMIN_FORWARDS).toEqual([
+      { source: "/admin", destination: "/admin/shows" },
+      { source: "/admin/catalogue", destination: "/admin/works" },
+    ]);
+  });
+});
 
 describe("adminJobOf", () => {
   it.each([
-    ["/admin", "home"],
     ["/admin/shows", "shows"],
     ["/admin/shows/12", "shows"],
-    ["/admin/catalogue", "catalogue"],
-    ["/admin/works", "catalogue"],
-    ["/admin/works/5", "catalogue"],
-    ["/admin/works/5/lyrics", "catalogue"],
-    ["/admin/sources", "catalogue"],
-    ["/admin/lists/set-types", "catalogue"],
+    ["/admin/works", "works"],
+    ["/admin/works/5", "works"],
+    ["/admin/works/5/lyrics", "works"],
+    ["/admin/people/3", "people"],
+    ["/admin/bands", "bands"],
+    ["/admin/places/2", "places"],
+    ["/admin/sources", "sources"],
+    ["/admin/lists/set-types", "settings"],
     ["/admin/changes", "changes"],
     ["/admin/changes/pending/3", "changes"],
     ["/admin/changes/9/undo", "changes"],
