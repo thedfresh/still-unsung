@@ -4,10 +4,10 @@ import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { waitForHydration } from "../support/hydrated";
 import { seedBookText, seedLyricWork } from "../support/lyric-work-seed";
 import { saveFrameDraft } from "../support/record-editor-e2e";
-import { listValue } from "../support/show-builder";
+import { entity, listValue, showTypeId } from "../support/show-builder";
 
 // HSA-513: every picker of the admin draws the one picker line. A passage is picked on it, and a
-// credit makes a new person with "+ New". The picker's rules are in record-picker.test.tsx and
+// credit and a recording's taper make a new person with "+ New". The picker's rules are in record-picker.test.tsx and
 // choice-picker.test.tsx; the save of a new person in tests/db/new-person.test.ts. Invented data only.
 
 test.describe("the picker line", () => {
@@ -63,5 +63,42 @@ test.describe("the picker line", () => {
     await expect
       .poll(async () => (await query<{ name: string }>(`SELECT p.name FROM credits c JOIN people p ON p.id = c."personId" WHERE c."workId" = $1`, [work.workId])).map((row) => row.name))
       .toContain(name);
+  });
+
+  test("a recording's taper in a show makes a new person with + New; after the save and a reload the person exists once", async ({ page }) => {
+    const tag = randomBytes(4).toString("hex");
+    const name = `Invented Taper ${tag}`;
+    const typeId = await showTypeId();
+    const showId = await entity("SHOW");
+    await query(`INSERT INTO shows (id, "dateYear", "showTypeId", "updatedAt") VALUES ($1, 1979, $2, now())`, [showId, typeId]);
+    const recordingId = await entity("RECORDING");
+    await query(`INSERT INTO recordings (id, "showId", "updatedAt") VALUES ($1, $2, now())`, [recordingId, showId]);
+
+    await page.goto(`/admin/shows/${showId}`);
+    const recordings = page.getByRole("list", { name: "Recordings" });
+    const details = recordings.getByRole("button", { name: /^Details of the / });
+    await waitForHydration(details);
+    await details.click();
+    await recordings.getByRole("button", { name: "Find taper" }).click();
+    await recordings.getByRole("combobox", { name: "Search taper by name" }).fill(name);
+    await recordings.getByRole("option", { name: `+ New person: ${name}` }).click();
+    await expect(recordings.getByText(`${name} (new person)`)).toBeVisible();
+
+    // The new person and the recording's change are two changes of one save. A save that makes a
+    // record opens the review first.
+    const bar = page.getByRole("region", { name: "Unsaved changes" });
+    await expect(bar).toContainText("2 unsaved changes");
+    await bar.getByRole("button", { name: "Review and save" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Save 2 changes" }).click();
+    await expect(bar).toContainText("No unsaved changes");
+
+    await page.reload();
+    const again = page.getByRole("list", { name: "Recordings" });
+    await waitForHydration(again.getByRole("button", { name: /^Details of the / }));
+    await expect(again).toContainText(name);
+    const people = await query<{ id: number }>(`SELECT id FROM people WHERE name = $1`, [name]);
+    expect(people).toHaveLength(1);
+    const taper = await query<{ taperId: number | null }>(`SELECT "taperId" FROM recordings WHERE id = $1`, [recordingId]);
+    expect(taper[0].taperId).toBe(people[0].id);
   });
 });
