@@ -74,8 +74,8 @@ export async function currentOf(tx: Tx, kind: SlugKind, id: number): Promise<Cur
           title: true,
           traditional: true,
           workKind: { select: { name: true } },
-          // The work's own credits, not a passage's, in credit order.
-          credits: { where: { passageId: null }, orderBy: [{ position: "asc" }, { id: "asc" }], select: { kind: true, role: { select: { name: true } }, person: { select: { key: true, name: true, lastName: true } } } },
+          // Public credits of the work itself: a private credit or person never reaches a public address.
+          credits: { where: { ...visibleWhere("credit"), person: visibleWhere("person"), passageId: null, versionId: null }, orderBy: [{ position: "asc" }, { id: "asc" }], select: { kind: true, role: { select: { name: true } }, person: { select: { key: true, name: true, lastName: true } } } },
         },
       });
       if (!work) return null;

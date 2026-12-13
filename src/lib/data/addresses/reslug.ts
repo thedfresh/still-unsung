@@ -1,6 +1,7 @@
 import { delegateOf, type Tx } from "@/lib/data/changes/rows";
-import { currentOf, takenFor } from "./follow";
+import { currentOf } from "./follow";
 import { keepOldPath } from "./keep-old";
+import { addressOf } from "./paths";
 import { baseSlug, SLUG_KINDS, type SlugKind } from "./slugs";
 
 /**
@@ -27,6 +28,28 @@ async function slugsOf(tx: Tx, kinds: readonly SlugKind[]): Promise<Map<string, 
     }
   }
   return out;
+}
+
+/** Like `takenFor`, but an address this run made is free: its record moved off it in the same run. */
+function takenThisRun(tx: Tx, kind: SlugKind, id: number, made: ReadonlySet<string>) {
+  return async (slug: string): Promise<boolean> => {
+    if (await delegateOf(tx, kind).findFirst({ where: { slug, NOT: { id } }, select: { id: true } })) return true;
+    const path = addressOf(kind, slug) as string;
+    if (made.has(path)) return false;
+    const address = await tx.address.findUnique({ where: { path }, select: { entityId: true } });
+    return address !== null && address.entityId !== id;
+  };
+}
+
+/** True when a record other than `entityId` holds `path` as its current path. */
+async function pathHeldByOther(tx: Tx, path: string, entityId: number | null): Promise<boolean> {
+  for (const kind of SLUG_KINDS) {
+    const prefix = addressOf(kind, "x")?.slice(0, -1);
+    if (!prefix || !path.startsWith(prefix)) continue;
+    const holder = await delegateOf(tx, kind).findFirst({ where: { slug: path.slice(prefix.length) }, select: { id: true } });
+    if (holder && holder.id !== entityId) return true;
+  }
+  return false;
 }
 
 /** The slug rule before item 175: each run of punctuation, spaces or dashes became one dash. */
@@ -73,14 +96,31 @@ async function targetSlug(tx: Tx, kind: SlugKind, id: number): Promise<string | 
  */
 export async function reslugRecords(tx: Tx, kinds: readonly SlugKind[] = SLUG_KINDS): Promise<SlugChange[]> {
   const before = await slugsOf(tx, kinds);
-  for (const { kind, id, slug } of before.values()) {
-    let target = await targetSlug(tx, kind, id);
-    if (target === null) continue;
-    const taken = takenFor(tx, kind, id);
-    const stem = target;
-    for (let n = 2; await taken(target); n += 1) target = `${stem}-${n}`;
-    await delegateOf(tx, kind).updateMany({ where: { id }, data: { slug: target } });
-    await keepOldPath(tx, kind, id, slug, target);
+  // The paths this run kept. A record may take one when a later record of the run gave it up.
+  const made = new Set<string>();
+  // A target may be held by a record that moves later in the run, so run until nothing moves.
+  for (let pass = 0; pass < 5; pass += 1) {
+    let moved = false;
+    for (const { kind, id } of before.values()) {
+      let target = await targetSlug(tx, kind, id);
+      if (target === null) continue;
+      const taken = takenThisRun(tx, kind, id, made);
+      const stem = target;
+      for (let n = 2; await taken(target); n += 1) target = `${stem}-${n}`;
+      const slug = (await delegateOf(tx, kind).findUnique({ where: { id }, select: { slug: true } }))?.slug;
+      if (target === slug) continue;
+      await delegateOf(tx, kind).updateMany({ where: { id }, data: { slug: target } });
+      await keepOldPath(tx, kind, id, slug, target);
+      const path = typeof slug === "string" ? addressOf(kind, slug) : null;
+      if (path) made.add(path);
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  // A kept path that another record of the run now holds as its slug forwards nowhere: drop it.
+  for (const path of made) {
+    const row = await tx.address.findUnique({ where: { path }, select: { entityId: true } });
+    if (row && (await pathHeldByOther(tx, path, row.entityId))) await tx.address.delete({ where: { path } });
   }
   const after = await slugsOf(tx, kinds);
   return [...after.values()].flatMap(({ kind, id, slug }) => {
