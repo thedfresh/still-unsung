@@ -91,6 +91,20 @@ export async function orderedShowIds(
   return direction === "desc" ? ids.reverse() : ids;
 }
 
+/**
+ * The years of the shows that match `where`, each once, in the show order (HSA-502: the year links
+ * of the admin's Shows index). A show with no year adds none.
+ */
+export async function orderedShowYears(
+  db: { show: { findMany(args: { where?: Prisma.ShowWhereInput; select: typeof SHOW_ORDER_SELECT }): Promise<ShowOrderKey[]> } },
+  where: Prisma.ShowWhereInput = {},
+): Promise<number[]> {
+  const rows = await db.show.findMany({ where, select: SHOW_ORDER_SELECT });
+  const years: number[] = [];
+  for (const row of rows.sort(compareShows)) if (row.dateYear !== null && years.at(-1) !== row.dateYear) years.push(row.dateYear);
+  return years;
+}
+
 /** The fields that place a show on its date and time. */
 export type DateAndTime = Pick<ShowOrderKey, "dateYear" | "dateMonth" | "dateDay" | "scheduledTime">;
 

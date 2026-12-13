@@ -1,4 +1,5 @@
 /** Plain words for the admin and the show review page. Pure functions: no database, no React. */
+import { certaintyWord, isDoubt } from "@/lib/certainty";
 import { publicCertaintyNote } from "./dates";
 
 const DELIVERY: Record<string, string> = {
@@ -39,6 +40,40 @@ export const SHOW_STATUS_VALUES = SHOW_STATUS_OPTIONS.map((option) => option.val
 
 export function showStatusWords(value: string): string {
   return SHOW_STATUS[value] ?? value.toLowerCase();
+}
+
+/** What a row of the admin's Shows index knows of its show, for its tags. */
+export interface ShowIndexFacts {
+  /** The date has a year but no day. */
+  dayUnknown: boolean;
+  dateCertainty: string;
+  status: string;
+  segmentCount: number;
+  hidden: boolean;
+}
+
+/** A tag of an index row: its words and its state colour (doubt, or not public). */
+export interface IndexTag {
+  word: string;
+  tone: "doubt" | "notpublic";
+}
+
+/** The tag of a record the public cannot see, on every index. */
+export const NOT_PUBLIC_TAG: IndexTag = { word: "not public", tone: "notpublic" };
+
+/**
+ * The tags of a row of the admin's Shows index (HSA-502): only what differs from the usual show.
+ * "day not known", a doubtful date's word ("possible"), a status other than "took place", "no
+ * setlist" and "not public". A usual show has none.
+ */
+export function showIndexTags(show: ShowIndexFacts): IndexTag[] {
+  const doubts: string[] = [];
+  if (show.dayUnknown) doubts.push("day not known");
+  if (isDoubt(show.dateCertainty)) doubts.push(certaintyWord(show.dateCertainty).toLowerCase());
+  if (show.status !== "TOOK_PLACE") doubts.push(showStatusWords(show.status));
+  if (show.segmentCount === 0) doubts.push("no setlist");
+  const tags = doubts.map((word): IndexTag => ({ word, tone: "doubt" }));
+  return show.hidden ? [...tags, NOT_PUBLIC_TAG] : tags;
 }
 
 /**

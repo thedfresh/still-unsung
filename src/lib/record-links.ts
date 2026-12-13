@@ -4,6 +4,7 @@
  * with no page yet gives `null`; the page shows plain text, and the link follows when the page
  * arrives (docs/CONVENTIONS.md, section 14).
  */
+import type { BandGroup } from "@/lib/band-group";
 import type { ShowStatusValue } from "@/lib/data/wording/review";
 
 /** The admin path segment of each record type that has an admin page. */
@@ -54,6 +55,10 @@ export interface ShowsFilter {
   notPublic?: boolean;
   /** Only the shows with this status: a value of the show status list (HSA-404). */
   status?: ShowStatusValue;
+  /** Only the shows of one band group, the Shows index's band chips (HSA-502). */
+  group?: BandGroup;
+  /** Only the shows of one year, the Shows index's year links (HSA-502). */
+  year?: number;
 }
 
 /** The admin shows list with a filter set. This is where a count of shows links to. */
@@ -66,6 +71,8 @@ export function showsListHref(filter: ShowsFilter): string {
   if (filter.placeName !== undefined) query.set("placeName", String(filter.placeName));
   if (filter.notPublic) query.set("notPublic", "1");
   if (filter.status !== undefined) query.set("status", filter.status);
+  if (filter.group !== undefined) query.set("group", filter.group);
+  if (filter.year !== undefined) query.set("year", String(filter.year));
   const text = query.toString();
   return text ? `/admin/shows?${text}` : "/admin/shows";
 }

@@ -7,7 +7,8 @@ import { waitForHydration } from "../support/hydrated";
 import type { Page } from "@playwright/test";
 import { addSegment, addSet, addSetlist, addShow, entity, row, songWorkKind, testSetType } from "../support/show-builder";
 
-// HSA-349: the show editor's three columns and one-line setlist rows, on the tablet project at 1484 × 900 (1440 px plus the 44 px list strip).
+// HSA-349: the show editor's three columns and one-line setlist rows, at 1440 × 900. Since HSA-502 a
+// show opens at the full width, with no list beside it.
 // Invented data only.
 
 const ROWS = 32;
@@ -133,8 +134,8 @@ async function expectProblemsReachable(page: Page, showId: number) {
 }
 
 test.describe("the show editor's layout (HSA-349)", () => {
-  // 1440 px plus the 44 px strip of the show list (HSA-439): the setlist keeps the width that its budgets below were set for.
-  signInAdminAtSize({ width: 1440 + 44, height: 900 });
+  // The setlist keeps the width that its budgets below were set for: no list sits beside a show (HSA-502).
+  signInAdminAtSize({ width: 1440, height: 900 });
 
   test("shows the first row without scrolling, keeps closed rows 36 px tall, and scrolls each column on its own", async ({ page }) => {
     const seeded = await seedLongShow();
@@ -275,9 +276,8 @@ test.describe("the show editor's layout (HSA-349)", () => {
 
   test("keeps an opened row and the show's facts compact: one line per fact, small controls, the first screen (HSA-361)", async ({ page }) => {
     // The admin frame's rail (72 px, HSA-434) takes width from the editor: add it to the window, so
-    // the setlist column keeps the width that its 420 px budget below was set for. The show list is
-    // a strip of 44 px beside the editor (HSA-439): add that too.
-    await page.setViewportSize({ width: 1440 + 72 + 44, height: 900 });
+    // the setlist column keeps the width that its 420 px budget below was set for.
+    await page.setViewportSize({ width: 1440 + 72, height: 900 });
     const seeded = await seedLongShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
     await expect(page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ })).toHaveCount(ROWS);
@@ -509,8 +509,8 @@ for (const size of [
   });
 }
 
-// HSA-451: the columns follow the pane's width. At 1440 × 900 (the list folded to its strip) the
-// facts, the setlist and the rail are all in view, and no row text is cut.
+// HSA-451: the columns follow the pane's width. At 1440 × 900 the facts, the setlist and the rail
+// are all in view, and no row text is cut.
 test.describe("the show editor at 1440 × 900 (HSA-451)", () => {
   signInAdminAtSize({ width: 1440, height: 900 });
 
@@ -538,55 +538,22 @@ test.describe("the show editor at 1440 × 900 (HSA-451)", () => {
   });
 });
 
-// HSA-451: the columns follow the pane, not the window. At 1800 px the show list is a column, so the
-// pane is narrower than the window: the rail is a drawer exactly when the pane is under 1236 px.
-test.describe("the show editor with the show list open as a column (HSA-451)", () => {
+// HSA-451, HSA-502: the columns follow the pane, not the window. A show opens at the full width,
+// with no list beside it, so at 1800 px the pane is the window less the rail, and the rail is a
+// column, not a drawer.
+test.describe("the show editor at the full width (HSA-502)", () => {
   signInAdminAtSize({ width: 1800, height: 1000 });
 
-  test("follows the pane's width, and the save bar does not cover the list's last row or its pager", async ({ page }) => {
+  test("has no list beside it, and takes the window's width less the rail", async ({ page }) => {
     const seeded = await seedRealisticShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
     await expect(page.locator("[data-column='setlist'] article")).toHaveCount(seeded.rows);
-    const list = page.getByRole("complementary", { name: "List" });
-    await expect(list.getByRole("searchbox")).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "List" })).toHaveCount(0);
 
     const pane = (await page.locator(".show-editor").boundingBox())!.width;
-    expect(pane).toBeLessThan(1800 - 72 - 44);
-    const drawerButton = page.getByRole("button", { name: "Old site · Public page · Stored facts" });
-    if (pane < 1236) await expect(drawerButton).toBeVisible();
-    else await expect(drawerButton).toBeHidden();
+    expect(pane).toBeGreaterThan(1800 - 72 - 80);
+    await expect(page.getByRole("button", { name: "Old site · Public page · Stored facts" })).toBeHidden();
     await expectNoSidewaysScroll(page);
-
-    // The list's last row and its pager can be reached above the bar.
-    const bar = (await page.getByRole("region", { name: "Unsaved changes" }).boundingBox())!;
-    const last = list.getByRole("listitem").last();
-    await last.scrollIntoViewIfNeeded();
-    const lastBox = (await last.boundingBox())!;
-    expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(bar.y + 1);
-    const pager = list.getByRole("navigation").last();
-    if (await pager.count()) {
-      await pager.scrollIntoViewIfNeeded();
-      const nav = (await pager.boundingBox())!;
-      expect(nav.y + nav.height).toBeLessThanOrEqual(bar.y + 1);
-    }
-  });
-});
-
-// HSA-451: with the list folded (under 1800 px), the real search box keeps the list open on Escape.
-test.describe("the folded show list (HSA-451)", () => {
-  signInAdminAtSize({ width: 1440, height: 900 });
-
-  test("Escape in the search box does not close the list; Escape elsewhere does", async ({ page }) => {
-    const seeded = await seedRealisticShow();
-    await page.goto(`/admin/shows/${seeded.showId}`);
-    const list = page.getByRole("complementary", { name: "List" });
-    await list.getByRole("button", { name: "Show the list" }).click();
-    const search = list.getByRole("searchbox");
-    await search.fill("19");
-    await search.press("Escape");
-    await expect(search).toBeVisible();
-    await page.getByRole("heading", { level: 1 }).click();
-    await expect(search).toBeHidden();
   });
 });
 

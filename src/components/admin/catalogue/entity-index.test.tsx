@@ -1,18 +1,18 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EntityListPane } from "@/components/admin/catalogue/entity-list-pane";
+import { EntityIndex } from "@/components/admin/catalogue/entity-index";
 import { LIVE_WAIT_MS } from "@/components/ui/list/live-form";
 import type { EntityKind, ListPaneData, ListPaneRow } from "@/lib/entity-lists";
 
-// HSA-435, HSA-472: the list pane beside a catalogue record. It reads its page from the list route
-// (fetch is the edge here) and builds the sort choices, the rows, the empty line and the deleted
-// line from that page and the address. These tests replace the browser tests of the same lines.
+// HSA-435, HSA-472, HSA-502: the full-width index of a catalogue kind. It reads its page from the
+// list route (fetch is the edge here) and builds the filter bar, the rows, the empty line and the
+// deleted line from that page and the address. These tests replace the browser tests of the same lines.
 
-let pathname = "/admin/bands";
 let search = "";
 const replace = vi.fn();
+const scrolled: string[] = [];
 vi.mock("next/navigation", () => ({
-  usePathname: () => pathname,
+  usePathname: () => "/admin/bands",
   useSearchParams: () => new URLSearchParams(search),
   useRouter: () => ({ replace }),
 }));
@@ -32,18 +32,21 @@ function serve(data: ListPaneData) {
 }
 async function show(kind: EntityKind, data: ListPaneData) {
   serve(data);
-  render(<EntityListPane kind={kind} />);
+  render(<EntityIndex kind={kind} />);
   await screen.findByText(/Page \d+ of \d+\./);
 }
-const row = (over: Partial<ListPaneRow>): ListPaneRow => ({ id: 1, name: "Invented Row", detail: null, shows: null, ...over });
+const row = (over: Partial<ListPaneRow>): ListPaneRow => ({ id: 1, name: "Invented Row", detail: null, shows: null, tags: [], ...over });
 const sortChoices = () => within(screen.getByRole("combobox", { name: "Sort by" })).getAllByRole("option").map((option) => option.textContent);
 
 beforeEach(() => {
-  pathname = "/admin/bands";
   search = "";
   fetched.length = 0;
+  scrolled.length = 0;
   replace.mockClear();
   sessionStorage.clear();
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolled.push(this.id);
+  };
 });
 afterEach(() => {
   cleanup();
@@ -52,16 +55,32 @@ afterEach(() => {
 
 describe("the sort choices", () => {
   it("offer Most shows on Places only", async () => {
-    pathname = "/admin/places";
     await show("places", page());
     expect(sortChoices()).toEqual(["Name, A to Z", "Name, Z to A", "Recently changed", "Most shows"]);
     cleanup();
     for (const kind of ["works", "people", "bands", "sources"] as const) {
-      pathname = `/admin/${kind}`;
       await show(kind, page());
       expect(sortChoices(), kind).toEqual(["Name, A to Z", "Name, Z to A", "Recently changed"]);
       cleanup();
     }
+  });
+});
+
+describe("the Public filter (HSA-502)", () => {
+  it("reads the address into its box and into the list read, and keeps it in the row links", async () => {
+    search = "notPublic=1&q=Invented";
+    await show("bands", page({ total: 1, rows: [row({ id: 4, name: "Invented Hidden Band", tags: [{ word: "not public", tone: "notpublic" }] })] }));
+    expect((screen.getByRole("combobox", { name: "Public" }) as HTMLSelectElement).value).toBe("1");
+    expect(new URL(fetched[0], "http://test").searchParams.get("notPublic")).toBe("1");
+    const link = screen.getByRole("link", { name: "Invented Hidden Band" });
+    expect(link.getAttribute("href")).toBe("/admin/bands/4?notPublic=1&q=Invented");
+    expect(within(link.closest("li")!).getByText("not public")).toBeTruthy();
+  });
+
+  it("puts a choice in the address at once", async () => {
+    await show("bands", page());
+    fireEvent.change(screen.getByRole("combobox", { name: "Public" }), { target: { value: "1" } });
+    expect(replace).toHaveBeenLastCalledWith("/admin/bands?notPublic=1", { scroll: false });
   });
 });
 
@@ -74,6 +93,16 @@ describe("a row", () => {
     const busy = screen.getByRole("link", { name: "Invented Busy Band" }).closest("li")!;
     expect(within(busy).getByText("1 show")).toBeTruthy();
     expect(busy.className).not.toContain("bar-invented");
+  });
+
+  it("is scrolled to and marked when the address names it as the record last opened", async () => {
+    search = "q=Invented&at=2";
+    await show("bands", page({ total: 2, rows: [row({ id: 1, name: "Invented One" }), row({ id: 2, name: "Invented Two" })] }));
+    await waitFor(() => expect(scrolled).toEqual(["row-2"]));
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: "Invented Two" }));
+    expect(screen.getByRole("link", { name: "Invented Two" }).closest("li")!.className).toContain("outline-ink");
+    // The read of the list never gets `at`: it is the index's own.
+    expect(fetched[0]).not.toContain("at=");
   });
 });
 
@@ -102,27 +131,23 @@ describe("the deleted line", () => {
 });
 
 describe("the search", () => {
-  it("keeps the record page's own params in the address, and never stores them with the search", async () => {
-    pathname = "/admin/bands/5";
-    search = "new=1&q=Invented";
+  it("goes to the address at the index, and is kept for the browser session", async () => {
+    search = "q=Invented";
     await show("bands", page({ rows: [row({})], total: 1 }));
-    // The read of the list never gets the record's own params.
-    expect(fetched[0]).not.toContain("new=");
     const box = screen.getByRole("searchbox", { name: "Search by name" });
     fireEvent.change(box, { target: { value: "Invented Two" } });
     await waitFor(() => expect(replace).toHaveBeenCalled(), { timeout: LIVE_WAIT_MS * 4 });
-    expect(replace.mock.calls[0][0]).toBe("/admin/bands/5?new=1&q=Invented+Two");
-    // The store holds the search only, so Back to the Bands tab opens no new-record form.
+    expect(replace.mock.calls[0][0]).toBe("/admin/bands?q=Invented+Two");
     expect(sessionStorage.getItem("admin-list:/admin/bands")).toBe("q=Invented+Two");
   });
 
-  it("puts the stored search back in the address when the tab opens with none", async () => {
+  it("puts the stored search back in the address when the index opens with none", async () => {
     sessionStorage.setItem("admin-list:/admin/bands", "q=Invented+Two");
     await show("bands", page());
     expect(replace).toHaveBeenCalledWith("/admin/bands?q=Invented+Two", { scroll: false });
   });
 
-  it("does not use the stored search of another tab", async () => {
+  it("does not use the stored search of another index", async () => {
     sessionStorage.setItem("admin-list:/admin/people", "q=Elsewhere");
     await show("bands", page());
     expect(replace).not.toHaveBeenCalled();

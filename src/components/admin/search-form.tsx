@@ -62,7 +62,7 @@ function QueryBox({ label, q, onClear }: { label: string; q: string; onClear: (f
   const input = useRef<HTMLInputElement>(null);
   const [filled, setFilled] = useState(q !== "");
   return (
-    <div className={FIELD_CLASS}>
+    <div className={`${FIELD_CLASS} flex-[1_1_18rem]`}>
       <label htmlFor={id} className={LABEL_CLASS}>
         {label}
       </label>
@@ -148,7 +148,8 @@ export function SearchForm({ action, storeAs = action, label, q, sort, defaultSo
       method="get"
       action={action}
       role="search"
-      className="flex flex-col gap-3"
+      // The filter bar along the top of a full-width index (HSA-502): the boxes on one wrapping line.
+      className="flex flex-1 flex-wrap items-end gap-3"
       onChange={live.onChange}
       onSubmit={live.onSubmit}
       aria-busy={live.pending || undefined}
