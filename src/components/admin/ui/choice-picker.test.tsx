@@ -56,6 +56,13 @@ describe("the choice picker", () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
+  it("offers no + New when a choice is exactly the typed text, folded", () => {
+    draw();
+    fireEvent.change(open(), { target: { value: "Chorus " } });
+    expect(screen.getByRole("option", { name: "chorusat part 2" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: /New passage/ })).toBeNull();
+  });
+
   it("offers no + New where the caller cannot make one", () => {
     draw({ onNew: undefined });
     open();

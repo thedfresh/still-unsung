@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { PickerLine } from "@/components/admin/ui/picker-line";
 import { INPUT_CLASS } from "@/components/admin/ui/styles";
+import { sameName } from "@/components/admin/record-picker";
 import { foldName } from "@/lib/fold-name";
 
 /** One choice of a list the draft holds: a passage, a version, a recording cited. */
@@ -67,9 +68,11 @@ export function ChoicePicker({ label, word, noun, value, choices, onPick, emptyT
   const chosen = value === null ? null : (choices.find((choice) => choice.key === value)?.label ?? null);
   const typed = text.trim();
   const matches = typed === "" ? choices : choices.filter((choice) => holds(choice, typed));
+  // A choice whose label is exactly the typed text already exists: no "+ New", as in `RecordPicker`.
+  const exact = choices.some((choice) => sameName(choice.label, typed));
   const options: ComboOption[] = [
     ...matches.map((choice) => ({ key: choice.key, label: choice.label, detail: choice.detail })),
-    ...(onNew ? [{ key: NEW_KEY, label: typed === "" ? `+ New ${word}` : `+ New ${word}: ${typed}` }] : []),
+    ...(onNew && !exact ? [{ key: NEW_KEY, label: typed === "" ? `+ New ${word}` : `+ New ${word}: ${typed}` }] : []),
   ];
   function close(picked: boolean) {
     setOpen(false);
@@ -77,7 +80,7 @@ export function ChoicePicker({ label, word, noun, value, choices, onPick, emptyT
     if (!picked) onClose?.();
   }
   return (
-    // Escape closes the line and keeps what was typed.
+    // Escape closes the line and clears what was typed.
     <div ref={box} className="min-w-0" onKeyDown={(event) => (event.key === "Escape" && open ? close(false) : undefined)}>
       <PickerLine
         label={label}
