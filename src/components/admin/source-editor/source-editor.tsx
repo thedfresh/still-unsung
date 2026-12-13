@@ -19,6 +19,7 @@ import { moveKept } from "@/lib/order/move-item";
 import type { ContentRow, CreatorRow, SourceDraft, SourceEditData, SourceFields } from "@/lib/sources/edit-types";
 import { addContent, moveContent } from "@/lib/sources/content-order";
 import { buildSourceEdits } from "@/lib/sources/source-edits";
+import { isNewRecord, newNamed, newOf } from "@/lib/records/new-records";
 import { SOURCE_TEXT_MAX } from "@/lib/validation/source-text";
 
 interface Props {
@@ -126,7 +127,17 @@ function Creators({ draft, update, data }: Props) {
   );
 }
 
-function ContentCard({ row, index, count, update }: { row: ContentRow; index: number; count: number; update: Update<SourceDraft> }) {
+/**
+ * Make a new work for one content (HSA-515): one typed title is one new work across the contents
+ * (`newNamed`). The save makes it with the usual work kind; a new work has no version yet.
+ */
+function pickNewWork(d: SourceDraft, key: string, title: string): SourceDraft {
+  const named = newOf(d.contents.filter((c) => !c.removed).map((c) => ({ id: c.workId, label: c.workLabel })));
+  const work = newNamed(title, named);
+  return { ...d, contents: patchRow(d.contents, key, { workId: work.id, workLabel: work.label, versionId: "", versionLabel: "" }) };
+}
+
+function ContentCard({ row, index, count, update, canMakeWork }: { row: ContentRow; index: number; count: number; update: Update<SourceDraft>; canMakeWork: boolean }) {
   const set = (patch: Partial<ContentRow>) => update((d) => ({ ...d, contents: patchRow(d.contents, row.key, patch) }));
   return (
     <ListRow
@@ -138,7 +149,7 @@ function ContentCard({ row, index, count, update }: { row: ContentRow; index: nu
       onDelete={() => update((d) => ({ ...d, contents: dropRow(d.contents, row.key) }))}
     >
       <div className="min-w-48 flex-1">
-        {/* No "+ New": the source draft cannot make a work yet. */}
+        {/* No "+ New work" when the work kind list is empty: a new work needs a kind. */}
         <RecordPicker
           kind="work"
           label={`Work of content ${index + 1}`}
@@ -146,10 +157,12 @@ function ContentCard({ row, index, count, update }: { row: ContentRow; index: nu
           clearable={false}
           value={row.workId === null ? null : { id: row.workId, label: row.workLabel }}
           onChange={(choice) => set({ workId: choice?.id ?? null, workLabel: choice?.label ?? "", ...(choice?.id === row.workId ? {} : { versionId: "", versionLabel: "" }) })}
+          onNew={canMakeWork ? (title) => update((d) => pickNewWork(d, row.key, title)) : undefined}
         />
       </div>
       <div className="w-56 min-w-0">
-        <WorkVersionField label={`Version of content ${index + 1}`} workId={row.workId} value={row.versionId} savedLabel={row.versionLabel} onChange={(versionId) => set({ versionId })} />
+        {/* A new work has no versions to read until its save. */}
+        <WorkVersionField label={`Version of content ${index + 1}`} workId={isNewRecord(row.workId) ? null : row.workId} value={row.versionId} savedLabel={row.versionLabel} onChange={(versionId) => set({ versionId })} />
       </div>
       <div className="w-44 min-w-0">
         <TextField label={`Where in the source, content ${index + 1}`} value={row.place} onChange={(place) => set({ place })} />
@@ -159,7 +172,7 @@ function ContentCard({ row, index, count, update }: { row: ContentRow; index: nu
 }
 
 /** The works the source carries, in order. The order changes by drag, Alt+↑/↓ or the ⋯ menu: no field holds it. */
-function Contents({ draft, update }: Props) {
+function Contents({ draft, update, data }: Props) {
   const shown = draft.contents.filter((c) => !c.removed);
   return (
     <Section id="contents" title="Contents">
@@ -167,7 +180,7 @@ function Contents({ draft, update }: Props) {
       {shown.length === 0 ? <p>No contents.</p> : null}
       <RowList label="Contents" onReorder={(from, to) => update((d) => ({ ...d, contents: moveContent(d.contents, from, to) }))}>
         {shown.map((row, index) => (
-          <ContentCard key={row.key} row={row} index={index} count={shown.length} update={update} />
+          <ContentCard key={row.key} row={row} index={index} count={shown.length} update={update} canMakeWork={data.newWorkKindId !== null} />
         ))}
       </RowList>
       <ListButton
@@ -218,7 +231,7 @@ export function SourceEditor({ merged, ...props }: RecordEditorProps<SourceEditD
     <RecordEditor
       kind="source"
       {...props}
-      build={(rev, base, work) => buildSourceEdits(data.id, rev, data.linked, base, work)}
+      build={(rev, base, work) => buildSourceEdits(data.id, rev, data.linked, base, work, data.newWorkKindId)}
       head={{
         kind: data.linked ? "Source · Zotero" : "Source",
         name: data.name,

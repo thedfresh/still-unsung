@@ -75,6 +75,32 @@ describe("buildSourceEdits", () => {
     expect(built.problems).toEqual(["Enter the key.", "Enter the title.", "Content 1 needs a work.", "The version of content 2 must be a whole number."]);
   });
 
+  it("makes a new work first, once for one title, and points each content at it (HSA-515)", () => {
+    const base = baseDraft();
+    const draft = structuredClone(base);
+    draft.contents[0].workId = -1;
+    draft.contents[0].workLabel = "Invented Song";
+    draft.contents.push({ key: "content-new-1", id: null, rev: 1, removed: false, workId: -1, workLabel: "Invented Song", versionId: "", versionLabel: "", place: "p. 9", position: "" });
+    draft.contents.push({ key: "content-new-2", id: null, rev: 1, removed: true, workId: -2, workLabel: "Dropped Song", versionId: "", versionLabel: "", place: "", position: "" });
+    const built = buildSourceEdits(9, 4, false, base, draft, 3);
+    expect(built.problems).toEqual([]);
+    expect(built.edits).toEqual([
+      { op: "create", type: "Work", ref: "new-work-1", fields: { title: "Invented Song", workKindId: 3 } },
+      { op: "update", type: "SourceWork", id: 5, rev: 2, fields: { workId: { ref: "new-work-1" } } },
+      { op: "create", type: "SourceWork", fields: { sourceId: 9, workId: { ref: "new-work-1" }, versionId: null, place: "p. 9", position: null } },
+    ]);
+  });
+
+  it("makes no work when the content's work changes back before the save, and asks for a work kind when there is none (HSA-515)", () => {
+    expect(build(false, (d) => Object.assign(d.contents[0], { workId: 40, workLabel: "Test Song" })).edits).toEqual([]);
+    const draft = structuredClone(baseDraft());
+    draft.contents[0].workId = -1;
+    draft.contents[0].workLabel = "Invented Song";
+    const built = buildSourceEdits(9, 4, false, baseDraft(), draft, null);
+    expect(built.problems).toEqual(["A new work needs a work kind. Add one in the lists first."]);
+    expect(built.edits.some((e) => e.type === "Work")).toBe(false);
+  });
+
   it("creates, updates and deletes content rows, each update with its own rev", () => {
     const built = build(false, (d) => {
       d.contents[0].place = "p. 4";

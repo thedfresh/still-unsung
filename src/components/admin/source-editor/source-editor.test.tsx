@@ -20,6 +20,7 @@ function data(linked: boolean): SourceEditData {
     linked,
     zoteroKey: linked ? "ZK1" : "",
     kindChoices: [],
+    newWorkKindId: 1,
     citedBy: [],
     linkSystems: [],
     referenceKinds: [],

@@ -57,7 +57,7 @@ async function saveSource(id: number, change: (draft: SourceDraft) => void) {
   const data = (await getSourceEditData(id))!;
   const draft: SourceDraft = structuredClone(data.draft);
   change(draft);
-  const built = buildSourceEdits(id, data.rev, data.linked, data.draft, draft);
+  const built = buildSourceEdits(id, data.rev, data.linked, data.draft, draft, data.newWorkKindId);
   expect(built.problems).toEqual([]);
   return save(built);
 }
@@ -421,6 +421,39 @@ describe("the source editor", () => {
     const result = await saveSource(id, (draft) => (draft.contents = addContent(draft.contents, { key: "content-new-1", id: null, rev: 1, removed: false, workId: c, workLabel: "Invented C", versionId: "", versionLabel: "", place: "", position: "" })));
     if (result.status !== "saved") throw new Error(JSON.stringify(result));
     expect((await getSourceEditData(id))!.draft.contents.map((row) => row.workId)).toEqual([a, b, c]);
+  });
+
+  it("makes a new work of a content in the same change, once for one title, and one undo takes it away (HSA-515)", async () => {
+    const id = await makeSource(false);
+    const kind = await songWorkKind();
+    const content = (key: string, place: string) => ({ key, id: null, rev: 1, removed: false, workId: -1, workLabel: "Invented New Song", versionId: "", versionLabel: "", place, position: "" });
+    const result = await saveSource(id, (draft) => {
+      draft.contents = addContent(draft.contents, content("content-new-1", "side 1"));
+      draft.contents = addContent(draft.contents, content("content-new-2", "side 2"));
+    });
+    if (result.status !== "saved") throw new Error(JSON.stringify(result));
+    const works = await db.work.findMany({ where: { title: "Invented New Song" } });
+    expect(works.map((w) => w.workKindId)).toEqual([kind]);
+    const back = (await getSourceEditData(id))!;
+    expect(back.draft.contents.map((row) => [row.workId, row.workLabel, row.place])).toEqual([
+      [works[0].id, "Invented New Song", "side 1"],
+      [works[0].id, "Invented New Song", "side 2"],
+    ]);
+    expect(await db.changeset.count()).toBe(1);
+
+    expect((await undoAsAdmin(admin, result.changesetId)).status).toBe("undone");
+    expect(await db.work.count({ where: { title: "Invented New Song" } })).toBe(0);
+    expect(await db.sourceWork.count({ where: { sourceId: id } })).toBe(0);
+  });
+
+  it("makes no work when the content is removed before the save (HSA-515)", async () => {
+    const id = await makeSource(false);
+    const result = await saveSource(id, (draft) => {
+      draft.contents = addContent(draft.contents, { key: "content-new-1", id: null, rev: 1, removed: true, workId: -1, workLabel: "Invented Dropped Song", versionId: "", versionLabel: "", place: "", position: "" });
+      draft.fields.pageText = "A list.";
+    });
+    if (result.status !== "saved") throw new Error(JSON.stringify(result));
+    expect(await db.work.count({ where: { title: "Invented Dropped Song" } })).toBe(0);
   });
 });
 

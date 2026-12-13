@@ -1,7 +1,8 @@
 import { changedFields, cleanNames, dateParts, orNull, rowEdits, type BuiltEdits } from "@/lib/records/edit-values";
 import { slugValue } from "@/lib/records/slug-edit";
 import { panelValues } from "@/lib/records/panel-edits";
-import { panelEdits } from "@/lib/records/record-edits";
+import { newWorkEdits, panelEdits } from "@/lib/records/record-edits";
+import { workValue } from "@/lib/records/new-records";
 import type { Edit } from "@/lib/shows/edit-edits";
 import { SOURCE_TEXT_MAX, SOURCE_TEXT_TOO_LONG } from "@/lib/validation/source-text";
 import { sourceWorkColumns } from "./source-work-values";
@@ -52,7 +53,8 @@ function contentEdits(sourceId: number, base: SourceDraft, draft: SourceDraft, p
     }
     const versionId = whole(row.versionId, problems, `The version of content ${index + 1}`);
     const position = whole(row.position, problems, `The order of content ${index + 1}`);
-    return sourceWorkColumns({ sourceId, workId: row.workId, versionId, place: row.place }, position);
+    // A new work (a negative ID) sends the `ref` of its create (HSA-515).
+    return sourceWorkColumns({ sourceId, workId: workValue(row.workId), versionId, place: row.place }, position);
   };
   return rowEdits("SourceWork", draft.contents, base.contents, values, true);
 }
@@ -102,14 +104,18 @@ function creatorEdits(sourceId: number, base: SourceDraft, draft: SourceDraft, p
   return edits;
 }
 
-/** Every edit of one save. */
-export function buildSourceEdits(sourceId: number, rev: number, linked: boolean, base: SourceDraft, draft: SourceDraft): BuiltEdits {
+/**
+ * Every edit of one save. The new works the contents name are made first, with `newWorkKindId`
+ * (HSA-515): a removed content makes none.
+ */
+export function buildSourceEdits(sourceId: number, rev: number, linked: boolean, base: SourceDraft, draft: SourceDraft, newWorkKindId: number | null = null): BuiltEdits {
   const problems: string[] = [];
   const fields = changedFields(sourceValues(draft, linked, problems), sourceValues(base, linked, []));
   // Only a changed text is checked, so a stored text over the cap never blocks the source's other saves.
   if (typeof fields.extractedText === "string" && fields.extractedText.length > SOURCE_TEXT_MAX) problems.push(SOURCE_TEXT_TOO_LONG);
   const source: Edit[] = Object.keys(fields).length === 0 ? [] : [{ op: "update", type: "Source", id: sourceId, rev, fields }];
   const creators = linked ? [] : creatorEdits(sourceId, base, draft, problems);
-  const edits = [...source, ...contentEdits(sourceId, base, draft, problems), ...creators, ...panelEdits(sourceId, base, draft, problems)];
+  const works = newWorkEdits(draft.contents, newWorkKindId, problems);
+  const edits = [...works, ...source, ...contentEdits(sourceId, base, draft, problems), ...creators, ...panelEdits(sourceId, base, draft, problems)];
   return { edits, problems: [...new Set(problems)] };
 }
