@@ -59,7 +59,7 @@ test("a source kept on one record cites in one click on a record of another type
   await page.getByRole("option", { name: title, exact: true }).click();
   await popover.getByRole("checkbox", { name: "Keep this source in hand" }).check();
   await popover.getByRole("button", { name: "Add the citation of the whole of the person" }).click();
-  await popover.getByRole("button", { name: "Close", exact: true }).click();
+  await popover.getByRole("button", { name: /^Close: / }).click();
   await saveFrameDraft(page);
   await expect.poll(async () => (await query(`SELECT 1 FROM citations WHERE "entityId" = $1 AND "sourceId" = $2`, [person.id, sourceId])).length).toBe(1);
 

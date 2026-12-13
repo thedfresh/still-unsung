@@ -27,7 +27,7 @@ async function openCite(page: Page, noun: string) {
 
 /** Close the popover, so it does not lie over the save bar. */
 async function closeCite(popover: Locator) {
-  await popover.getByRole("button", { name: "Close", exact: true }).click();
+  await popover.getByRole("button", { name: /^Close: / }).click();
   await expect(popover).toBeHidden();
 }
 

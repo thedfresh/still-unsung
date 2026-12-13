@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { BUTTON_CLASS } from "./styles";
+import { CloseButton } from "./close-button";
 
 interface Props {
   title: string;
@@ -104,15 +104,11 @@ export function Modal({ title, onClose, busy = false, bodyClassName = "flex flex
       }}
       className="m-auto max-h-[90vh] w-[min(96vw,52rem)] overflow-y-auto rounded-card border-2 border-gold-darker bg-paper p-0 text-ink backdrop:bg-ink/50 backdrop:backdrop-blur-[2px]"
     >
-      <div className="flex flex-col gap-3 p-3">
-        <div className="flex items-start justify-between gap-2">
-          <h2 id={titleId} className="text-lg font-semibold">
-            {title}
-          </h2>
-          <button type="button" aria-label="Close" disabled={busy} className={BUTTON_CLASS.secondary} onClick={() => closer.current()}>
-            ×
-          </button>
-        </div>
+      <div className="relative flex flex-col gap-3 p-3">
+        <CloseButton title={title} disabled={busy} onClose={() => closer.current()} />
+        <h2 id={titleId} className="pr-12 text-lg font-semibold">
+          {title}
+        </h2>
         <div ref={body} className={bodyClassName}>
           {children}
         </div>

@@ -62,7 +62,7 @@ export function BulkLineup({ keys, onClose }: { keys: readonly string[]; onClose
   const pick = (person: { id: number; label: string }, defaults: number[]) => (whole ? setHeld({ person, defaults, keys: tickKey }) : addToRows(person, defaults));
   const label = `Lineup of the ${rows} ticked`;
   return (
-    <FlowPanel label={label} close={`Close: ${label.toLowerCase()}`} onClose={onClose}>
+    <FlowPanel label={label} onClose={onClose}>
       {levels.length === 0 ? <p>The ticked rows are blank. Give a row a title first.</p> : null}
       <h4 className={LABEL_CLASS}>From the show</h4>
       {people.size === 0 ? (

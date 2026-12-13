@@ -148,7 +148,7 @@ describe("the ⋯ menu", () => {
     open();
     fireEvent.click(screen.getByRole("menuitem", { name: "Merge into another work…" }));
     await waitFor(() => expect(document.querySelector("dialog[open]")).not.toBeNull());
-    fireEvent.click(within(document.querySelector("dialog[open]") as HTMLElement).getByRole("button", { name: "Close" }));
+    fireEvent.click(within(document.querySelector("dialog[open]") as HTMLElement).getByRole("button", { name: /^Close: / }));
     await waitFor(() => expect(document.querySelector("dialog[open]")).toBeNull());
     open();
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete this work…" }));

@@ -9,6 +9,8 @@ import { searchWorkSuggestions, type WorkSuggestion } from "@/lib/data/work-sugg
 import { findNotes } from "@/lib/data/shows/note-search";
 import { searchRecordings, type RecordingChoice } from "@/lib/data/recording-search";
 import type { FoundNote } from "@/lib/records/record-panel";
+import { linkSuggestions, unmatchedLinks } from "@/lib/data/text";
+import type { LinkSuggestion } from "@/lib/records/wikilink-text";
 
 const search = defineAction({
   input: z.object({ kind: z.enum(PICKER_KINDS), q: z.string().max(100) }),
@@ -107,4 +109,27 @@ const sourceStored = defineAction({
 /** Whether the source in hand is still stored, checked before a one-click cite (HSA-501). Read-only; ADMIN only. */
 export async function sourceExistsAction(input: { sourceId: number }): Promise<ActionResult<boolean>> {
   return sourceStored(input);
+}
+
+const linkSuggest = defineAction({
+  input: z.object({ q: z.string().max(100) }),
+  roles: ["ADMIN"],
+  run: (input) => linkSuggestions(input.q),
+});
+
+/** The records a `[[` can name for the typed words, each with its wikilink (HSA-505). Read-only; ADMIN only. */
+export async function linkSuggestionsAction(input: { q: string }): Promise<ActionResult<LinkSuggestion[]>> {
+  return linkSuggest(input);
+}
+
+const linkCheck = defineAction({
+  // The most text the check reads: a long page text or note, not a whole book.
+  input: z.object({ text: z.string().max(200_000) }),
+  roles: ["ADMIN"],
+  run: (input) => unmatchedLinks(input.text),
+});
+
+/** The wikilinks of a text that match no record, as the public page reads them (HSA-505). Read-only; ADMIN only. */
+export async function unmatchedLinksAction(input: { text: string }): Promise<ActionResult<string[]>> {
+  return linkCheck(input);
 }

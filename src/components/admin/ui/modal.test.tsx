@@ -42,7 +42,7 @@ describe("the modal", () => {
         <p>Body</p>
       </Modal>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close: Test" }));
     expect(onClose).toHaveBeenCalledTimes(1);
     const prevented = !fireEvent(dialog(), new Event("cancel", { cancelable: true }));
     // The owner decides: Escape never closes the native dialog by itself.
@@ -57,7 +57,7 @@ describe("the modal", () => {
         <p>Body</p>
       </Modal>,
     );
-    expect((screen.getByRole("button", { name: "Close" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Close: Test" }) as HTMLButtonElement).disabled).toBe(true);
     escape();
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -107,7 +107,7 @@ describe("the modal", () => {
     const opener = screen.getByRole("button", { name: "Opener" });
     fireEvent.click(opener);
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Inside" }));
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close: Test" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(opener);
   });

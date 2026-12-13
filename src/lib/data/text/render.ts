@@ -101,6 +101,25 @@ export async function resolveLinks(markdown: string, db: PrismaClient = getPrism
 }
 
 /**
+ * The wikilinks of a text that name no record the public page can link (HSA-505), as written, each
+ * once, in text order. The editor lists them before a save. It asks the same `answerFor` as the
+ * public page: an unknown type, a missing or private record, and a date with no show or with
+ * several (a partial date) all count. A source has no public address yet, so a found source does not.
+ */
+export async function unmatchedLinks(markdown: string, db: PrismaClient = getPrisma()): Promise<string[]> {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const link of wikilinksOf(markdown)) {
+    if (seen.has(link.raw)) continue;
+    seen.add(link.raw);
+    const answer = await answerFor(db, link);
+    const source = link.prefix !== null && kindOfPrefix(link.prefix) === "source";
+    if (!answer || (answer.path === null && !source)) out.push(link.raw);
+  }
+  return out;
+}
+
+/**
  * Markdown with each wikilink resolved for a public reader. A public record
  * becomes a link to its address today. A private, missing or unknown target becomes plain
  * words: never a dead link, never the record's own name. Other Markdown is unchanged.

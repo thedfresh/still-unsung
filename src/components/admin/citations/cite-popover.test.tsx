@@ -46,10 +46,13 @@ describe("the cite popover", () => {
     expect(document.activeElement).toBe(button);
   });
 
-  it("closes with its Close button", () => {
+  it("closes with its × button, in its top-right corner, named by its title", () => {
     render(mark());
     fireEvent.click(screen.getByRole("button", { name: "Cite the date of the show" }));
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    const close = screen.getByRole("button", { name: /^Close: / });
+    expect(screen.getByRole("dialog").getAttribute("aria-label")).toBe(close.getAttribute("aria-label")?.replace(/^Close: /, ""));
+    expect(close.className).toContain("absolute right-1 top-1");
+    fireEvent.click(close);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

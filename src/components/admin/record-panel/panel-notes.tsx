@@ -5,29 +5,17 @@ import { Combobox, useSuggestions, type ComboOption } from "@/components/ui/comb
 import { markClass, MarkWord } from "@/components/admin/drafts/marks";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, ROW_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
-import { MarkdownBody } from "@/components/ui/markdown-body";
+import { TextEditor } from "@/components/admin/ui/text-editor";
+import { VisibilitySwitch } from "@/components/admin/ui/visibility-switch";
 import { noteLead } from "@/lib/data/text/lead";
 import { addNote, attachNote, isAttaching, NOTE_SEARCH_MIN, patchNote, removeNote, type FoundNote, type PanelNote } from "@/lib/records/record-panel";
 import type { RecordPanelProps } from "./record-panel";
 
 const BUTTON = BUTTON_CLASS.secondary;
 
-function Visibility({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
-  return (
-    <label className={FIELD_CLASS}>
-      {label}
-      <select value={value ? "public" : "private"} onChange={(e) => onChange(e.target.value === "public")} className={INPUT_CLASS}>
-        <option value="private">Private: only admins see it</option>
-        <option value="public">Public: readers see it</option>
-      </select>
-    </label>
-  );
-}
-
-/** One note: its text with a preview, who sees it, where else it is attached, and Remove. */
+/** One note: its text in the one editor, who sees it, where else it is attached, and Remove. */
 function NoteCard({ note, index, props }: { note: PanelNote; index: number; props: RecordPanelProps }) {
   const { name, update, marks, pending } = props;
-  const [preview, setPreview] = useState(false);
   const mark = marks.get(note.key);
   const title = `note ${index + 1} on ${name}`;
   const set = (patch: Parameters<typeof patchNote>[2]) => update((p) => patchNote(p, note.key, patch));
@@ -51,24 +39,9 @@ function NoteCard({ note, index, props }: { note: PanelNote; index: number; prop
         </>
       ) : (
         <>
-          {preview ? (
-            <div aria-label={`Preview of ${title}`} role="region" className="flex flex-col gap-2 rounded-card border border-line p-3">
-              {note.body.trim() === "" ? <p className={HINT_CLASS}>The note is empty.</p> : <MarkdownBody source={note.body} />}
-            </div>
-          ) : (
-            <label className={FIELD_CLASS}>
-              Text of {title}
-              <textarea value={note.body} onChange={(e) => set({ body: e.target.value })} rows={4} className={INPUT_CLASS} />
-              <span className="font-normal text-muted">Markdown with wikilinks.</span>
-            </label>
-          )}
-          <Visibility label={`Who sees ${title}`} value={note.publicMark} onChange={(publicMark) => set({ publicMark })} />
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={BUTTON} aria-pressed={preview} onClick={() => setPreview(!preview)}>
-              {preview ? `Write ${title}` : `Preview ${title}`}
-            </button>
-            <IconAction icon="remove" words={`Remove ${title}`} disabled={pending} onClick={() => update((p) => removeNote(p, note.key))} />
-          </div>
+          <TextEditor label={`Text of ${title}`} rows={4} hint="Markdown with wikilinks." value={note.body} onChange={(body) => set({ body })} />
+          <VisibilitySwitch title={title} value={note.publicMark} onChange={(publicMark) => set({ publicMark })} />
+          <IconAction icon="remove" words={`Remove ${title}`} disabled={pending} className="self-start" onClick={() => update((p) => removeNote(p, note.key))} />
         </>
       )}
     </li>
