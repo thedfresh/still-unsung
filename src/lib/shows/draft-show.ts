@@ -173,7 +173,7 @@ export function newRecordChanges(work: DraftDoc): Change[] {
     edits: newRecordEdits(kind, name),
     needs: ["show"],
   }));
-  // A new band only the bill names (HSA-354): the bill entry needs it, as a new person.
+  // A new band only the bill or a set names (HSA-354, HSA-513): the bill entry or the set needs it, as a new person.
   const ofBill = newBandsInDraft(work)
     .filter((band) => !(band.id === NEW_RECORD_ID && isNewRecord(work.show.fields.bandId)))
     .map((band): Change => ({
@@ -188,8 +188,9 @@ export function newRecordChanges(work: DraftDoc): Change[] {
 }
 
 /**
- * The new bands the draft holds, each once: the show's own, then the new acts of the bill. One
- * typed name gives one band (`newBandNamed`); the bill-section picker calls this.
+ * The new bands the draft holds, each once: the show's own, then the new acts of the bill, then
+ * the new bands of the sets. One typed name gives one band (`newBandNamed`); the bill-section and
+ * set-band pickers call this.
  */
 export function newBandsInDraft(doc: DraftDoc): Array<{ id: number; label: string }> {
   const out = new Map<number, { id: number; label: string }>();
@@ -197,6 +198,9 @@ export function newBandsInDraft(doc: DraftDoc): Array<{ id: number; label: strin
   for (const entry of doc.bill) {
     const act = entry.act;
     if (entry.id === null && !entry.removed && act?.kind === "band" && isNewRecord(act.id) && !out.has(act.id)) out.set(act.id, { id: act.id, label: entry.actName });
+  }
+  for (const set of doc.sets) {
+    if (!set.removed && set.band && isNewRecord(set.band.id) && !out.has(set.band.id)) out.set(set.band.id, { id: set.band.id, label: set.band.label });
   }
   return [...out.values()];
 }

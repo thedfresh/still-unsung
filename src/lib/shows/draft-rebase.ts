@@ -171,7 +171,10 @@ export function rebaseAfterSave(
       });
       const s = ticked.has(set.key) ? storedSets.get(remap(set.key)!) : undefined;
       const lineup = rebaseLineup(set.lineup);
-      return s ? { ...set, key: s.key, id: s.id, rev: s.rev, position: s.position, segments, lineup } : { ...set, segments, lineup };
+      // A new band saved with its set: the set now points at the stored band. An unsaved set that
+      // names the show's new band, saved with the show, points at it too.
+      const band = s ? s.band : savedBand !== null && set.band?.id === NEW_RECORD_ID ? { ...set.band, id: savedBand } : set.band;
+      return s ? { ...set, key: s.key, id: s.id, rev: s.rev, position: s.position, band, segments, lineup } : { ...set, band, segments, lineup };
     }),
     lineup: rebaseLineup(work.lineup),
     // A recording that saved takes the stored key, ID and version (HSA-360). Every recording that

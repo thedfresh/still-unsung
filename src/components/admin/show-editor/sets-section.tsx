@@ -6,6 +6,8 @@ import { newKey, type DraftSet } from "@/lib/shows/draft";
 import { addBlankRow } from "@/lib/shows/draft-rows";
 import { addSet, moveSet, patchSet } from "@/lib/shows/draft-ops";
 import { RecordPicker } from "@/components/admin/record-picker";
+import { newBandNamed } from "@/lib/records/new-records";
+import { newBandsInDraft } from "@/lib/shows/draft-show";
 import { SMALL_LABEL } from "@/components/ui/styles";
 import { liveSets, restoreSet, setRowKeys } from "@/lib/shows/draft-moves";
 import { BUTTON, FIELD, INPUT, markClass, MarkWord, PRIMARY, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
@@ -119,13 +121,14 @@ function SetHeader({ set, index, citing, onCloseCite, said }: { set: DraftSet; i
         <details className={DISCLOSURE}>
           <summary className={DISCLOSURE_LINK}>Band and why incomplete (set {n})</summary>
           <div className="mt-2 flex flex-col gap-3">
-            {/* No "+ New": the draft makes a new band only for the show and the bill. */}
             <RecordPicker
               kind="band"
               label={`Band of set ${n}`}
               value={set.band ? { id: set.band.id, label: set.band.label } : null}
               emptyText="Same as the show"
               onChange={(choice) => update((d) => patchSet(d, set.key, { band: choice ? { id: choice.id, label: choice.label } : null }))}
+              // A band the save makes: one typed name is one band across the show, the bill and the sets.
+              onNew={(name) => update((d) => patchSet(d, set.key, { band: newBandNamed(name, newBandsInDraft(d)) }))}
             />
             <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_BAND" />
             <label className={FIELD}>
