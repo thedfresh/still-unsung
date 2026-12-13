@@ -2,11 +2,9 @@
 
 import { useDeferredValue, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MarkdownBody } from "@/components/ui/markdown-body";
-import { insertLink, openLink, type LinkKind } from "@/lib/records/wikilink-text";
+import { insertLink, openLink } from "@/lib/records/wikilink-text";
 import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS } from "./styles";
-import { SuggestionList, UnmatchedList, useLinkRows, useUnmatchedLinks, type LinkRow, type MakeNew } from "./text-editor-links";
-
-export type { MakeNew } from "./text-editor-links";
+import { SuggestionList, UnmatchedList, useLinkRows, useUnmatchedLinks, type LinkRow } from "./text-editor-links";
 
 interface Props {
   /** The name of the box for a screen reader, and of its preview: "Page text of the show". */
@@ -19,8 +17,6 @@ interface Props {
   disabled?: boolean;
   /** False for a text that holds no wikilinks (the stored text of a source): no `[[` suggestions, no check. */
   links?: boolean;
-  /** "+ New <kind>" is the last option of the suggestions only where the draft can make a record. */
-  makeNew?: MakeNew;
 }
 
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
@@ -47,7 +43,7 @@ function useGrowingBox(value: string, mode: string) {
  * record, as the public page reads it, after a paste and before a save, with a button that selects
  * it in the text. Who sees a note is the `VisibilitySwitch`, not part of this box.
  */
-export function TextEditor({ label, value, onChange, rows = 6, hint, disabled = false, links = true, makeNew }: Props) {
+export function TextEditor({ label, value, onChange, rows = 6, hint, disabled = false, links = true }: Props) {
   const listId = useId();
   const [mode, setMode] = useState<"write" | "preview">("write");
   const box = useGrowingBox(value, mode);
@@ -67,19 +63,13 @@ export function TextEditor({ label, value, onChange, rows = 6, hint, disabled = 
   const { unmatched, paste } = useUnmatchedLinks(value, links);
   const open = links ? openLink(value, caret) : null;
   const typed = open && open.start !== dismissed ? open.query : "";
-  const { rows: found, empty, problem } = useLinkRows(typed, makeNew);
+  const { rows: found, empty, problem } = useLinkRows(typed);
   const current = found && found.length > 0 ? Math.min(active, found.length - 1) : -1;
   const listShown = found !== null && found.length > 0 && open !== null && typed !== "";
 
   function pick(row: LinkRow) {
     if (!open) return;
-    let link = row.link;
-    if (row.key.startsWith("new-") && makeNew) {
-      const made = makeNew.make(row.key.slice(4) as Exclude<LinkKind, "show">, typed.trim());
-      if (!made) return;
-      link = made;
-    }
-    const next = insertLink(value, open, box.current?.selectionStart ?? caret, link);
+    const next = insertLink(value, open, box.current?.selectionStart ?? caret, row.link);
     nextCaret.current = next.caret;
     setCaret(next.caret);
     setActive(0);

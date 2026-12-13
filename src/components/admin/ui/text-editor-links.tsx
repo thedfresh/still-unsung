@@ -3,20 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { linkSuggestionsAction, unmatchedLinksAction } from "@/app/admin/picker-action";
 import { useSuggestions } from "@/components/ui/combobox";
-import { LINK_KIND_WORDS, type LinkKind } from "@/lib/records/wikilink-text";
 import { HINT_CLASS } from "./styles";
 
 /** The wait after the last key before the links are checked, in ms. A paste is checked at once. */
 const CHECK_WAIT_MS = 600;
 
-/** What an editor may offer as "+ New <kind>": the kinds the draft can make, and the link of the new record. */
-export interface MakeNew {
-  kinds: readonly Exclude<LinkKind, "show">[];
-  /** Makes the record named `name` in the draft and answers its wikilink, or null when it cannot. */
-  make: (kind: Exclude<LinkKind, "show">, name: string) => string | null;
-}
-
-/** One option of the suggestions. A "+ New" option has a key that starts with `new-` and no link. */
+/** One option of the suggestions. */
 export interface LinkRow {
   key: string;
   label: string;
@@ -51,15 +43,17 @@ export function useUnmatchedLinks(value: string, on: boolean): { unmatched: stri
   };
 }
 
-/** The suggestions for the words typed after `[[`: the records by name, then "+ New <kind>" where the draft can make one. */
-export function useLinkRows(typed: string, makeNew: MakeNew | undefined): { rows: LinkRow[] | null; empty: boolean; problem: string | null } {
+/**
+ * The suggestions for the words typed after `[[`: the records by name. There is no "+ New <kind>"
+ * option: a record made in an unsaved draft has no page yet, so a link to it would read as plain words.
+ */
+export function useLinkRows(typed: string): { rows: LinkRow[] | null; empty: boolean; problem: string | null } {
   const { items, problem } = useSuggestions(typed, async (q) => {
     const result = await linkSuggestionsAction({ q });
     if (!result.ok) throw new Error(result.error.message);
     return result.data;
   });
-  const news: LinkRow[] = makeNew && typed.trim() !== "" ? makeNew.kinds.map((kind) => ({ key: `new-${kind}`, label: `+ New ${LINK_KIND_WORDS[kind]}: ${typed.trim()}`, link: "" })) : [];
-  const rows = items ? [...items.map((item) => ({ key: item.key, label: item.label, detail: item.detail ?? undefined, link: item.link })), ...news] : null;
+  const rows = items ? items.map((item) => ({ key: item.key, label: item.label, detail: item.detail ?? undefined, link: item.link })) : null;
   return { rows, empty: items !== null && rows !== null && rows.length === 0, problem };
 }
 

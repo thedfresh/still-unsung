@@ -9,8 +9,13 @@ import { replaceWikilinks, wikilinksOf, type Resolution, type Wikilink } from ".
 
 const PARTIAL_DATE = /^(\d{4})(?:-(\d{2}))?$/;
 
-/** The show a date names: a full date (first show, or the early or late one) or a partial date. Public shows only. */
-async function showOf(db: PrismaClient, date: string): Promise<Resolution | null> {
+/**
+ * The public show a date link names, and the date in words. A full date names the first show of
+ * the date, or the first early or late one. A partial date names a show only when exactly one
+ * show matches. Null: the text is no date. `id` null: no show, or several for a partial date.
+ * The `[[` suggestions ask it too, so they only offer a link that names the show offered.
+ */
+export async function showNamedBy(db: PrismaClient, date: string): Promise<{ id: number | null; label: string } | null> {
   const full = parseShowDate(date);
   const partial = PARTIAL_DATE.exec(date.trim());
   if (!full && !partial) return null;
@@ -25,10 +30,17 @@ async function showOf(db: PrismaClient, date: string): Promise<Resolution | null
     ...(full?.label ? { timeLabel: { equals: full.label, mode: "insensitive" as const } } : {}),
   };
   const ids = await orderedShowIds(db, allOf(visibleWhere("show"), where));
-  // A partial date links only when exactly one show matches; a full date links the first show.
-  if (ids.length === 0 || (!full && ids.length > 1)) return { label, path: null };
-  const show = await db.show.findUnique({ where: { id: ids[0] }, select: { slug: true } });
-  return { label, path: pathFor("Show", show?.slug) };
+  if (ids.length === 0 || (!full && ids.length > 1)) return { id: null, label };
+  return { id: ids[0], label };
+}
+
+/** The show a date names, as a resolution. Public shows only. */
+async function showOf(db: PrismaClient, date: string): Promise<Resolution | null> {
+  const named = await showNamedBy(db, date);
+  if (!named) return null;
+  if (named.id === null) return { label: named.label, path: null };
+  const show = await db.show.findUnique({ where: { id: named.id }, select: { slug: true } });
+  return { label: named.label, path: pathFor("Show", show?.slug) };
 }
 
 async function placeOf(db: PrismaClient, name: string): Promise<Resolution | null> {

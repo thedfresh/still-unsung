@@ -1,13 +1,17 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { BUTTON_CLASS, LINK_CLASS } from "@/components/admin/ui/styles";
+import { CloseButton } from "@/components/admin/ui/close-button";
+import { LINK_CLASS } from "@/components/admin/ui/styles";
 import { Tabs } from "@/components/admin/ui/tabs";
 import type { LegacyPart } from "@/lib/shows/legacy-view";
 import { LegacyPanel } from "./legacy-panel";
 
 /** The id of the rail's column, for the header's button that opens it as a drawer (HSA-362). */
 export const RAIL_ID = "show-editor-rail";
+
+/** The drawer's title, which its × reads: "Close: The old site, …". */
+export const RAIL_TITLE = "The old site, public page, history and stored facts";
 
 const TABS = [
   { key: "old", label: "Old site" },
@@ -61,15 +65,16 @@ interface RailProps {
 /**
  * The right rail of the show editor: tabs for the old site's data (read-only), the public page,
  * the history of saved changes (HSA-357) and the stored facts. ← and → move between the tabs. As
- * a drawer, it ends with a Close button.
+ * a drawer, it has the shared × in its top-right corner.
  */
 export function EditorRail({ tab, onTab, history, legacy, publicHref, stored, onClose }: RailProps) {
   return (
-    <div className="flex flex-col gap-3">
+    <div className={`relative flex flex-col gap-3 ${onClose ? "pt-12 @editor:pt-0" : ""}`}>
       {onClose ? (
-        <button type="button" className={`${BUTTON_CLASS.quiet} self-end @editor:hidden`} onClick={onClose}>
-          Close<span className="sr-only"> the old site, public page, history and stored facts</span>
-        </button>
+        // The shared × of a pop-up box (HSA-505), only while the rail overlays as a drawer.
+        <div className="@editor:hidden">
+          <CloseButton title={RAIL_TITLE} onClose={onClose} />
+        </div>
       ) : null}
       <Tabs tabs={TABS} label="Beside the show" initial="old" open={tab} onOpen={onTab}>
         {(open) => (open === "old" ? <LegacyPanel parts={legacy} /> : open === "public" ? <PublicTab href={publicHref} /> : open === "history" ? history : <StoredTab>{stored}</StoredTab>)}

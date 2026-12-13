@@ -280,10 +280,12 @@ ticket that builds the module. Before you write a decision about the data, find 
 - An overlay that asks the curator to finish something is the shared `Modal`. A row's delete
   confirm stays inline beside its row. (test: `tests/e2e/admin-modal.spec.ts`)
 - Every box that opens over or beside the page (the cite popover, a flow panel, a record panel,
-  the modal, and any other pop-up panel) has the one `CloseButton` in its top-right corner: a
-  44 px target that reads "Close: <the box's title>". Escape closes the box too. A menu is not a
-  box: it closes on Escape or a choice and has no ×. (test:
-  `src/components/admin/ui/close-button.test.tsx` reads every `role="dialog"` of the admin)
+  the modal, a drawer, and any other pop-up panel) has the one `CloseButton` in its top-right
+  corner: a 44 px target that reads "Close: <the box's title>". Escape closes the box too. A menu
+  is not a box: it closes on Escape or a choice and has no ×. A drawer's id is an exported
+  capitals constant that its button names in `aria-controls`. (test:
+  `src/components/admin/ui/close-button.test.tsx` reads every `role="dialog"` and every drawer of
+  the admin)
 - Page text, every note and the stored text of a source use the one `TextEditor`. Who sees a note
   is the one `VisibilitySwitch` ("Private", "Public"); the record keeps its own visibility. (test:
   `src/components/admin/ui/text-editor.test.tsx`)

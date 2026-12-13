@@ -2,13 +2,14 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FlowPanel } from "@/components/admin/show-editor/cite";
+import { EditorRail } from "@/components/admin/show-editor/editor-rail";
 import { EntryMenu } from "@/components/admin/record-panel/entry-menu";
 import { CloseButton } from "@/components/admin/ui/close-button";
 import { sourceFiles } from "@/lib/test-source-files";
 
 // HSA-505: every pop-up box of the admin has the one × in its top-right corner. The guard reads
-// the source: a file that makes a dialog uses `CloseButton`. The box-in-the-flow panels that are
-// not dialogs are listed, and each is rendered below.
+// the source: a file that makes a dialog or a drawer uses `CloseButton`. The box-in-the-flow
+// panels that are not dialogs are listed, and each is rendered below.
 
 vi.mock("@/app/admin/picker-action", () => ({
   searchPickerAction: vi.fn(async () => ({ ok: true, data: [] })),
@@ -27,6 +28,26 @@ describe("the close button of a pop-up box", () => {
     for (const file of [...dialogs, ...BOX_FILES]) {
       expect(readFileSync(file, "utf8"), `${file} must use the shared CloseButton`).toContain("<CloseButton");
     }
+  });
+
+  it("is in every drawer: a box a button opens by a shared id (`aria-controls={X_ID}`)", () => {
+    const files = ["src/components/admin", "src/app/admin"].flatMap(sourceFiles);
+    const texts = new Map(files.map((file) => [file, readFileSync(file, "utf8")]));
+    // A drawer's id is a constant in capitals, exported by the file that draws the drawer. A menu or
+    // a suggestion list takes a local id (`menuId`, `listId`), so it is not a drawer.
+    const ids = new Set([...texts.values()].flatMap((text) => [...text.matchAll(/aria-controls=\{([A-Z][A-Z0-9_]*)\}/g)].map((m) => m[1])));
+    const drawers = [...ids].map((id) => [...texts].find(([, text]) => new RegExp(`export const ${id}\\b`).test(text))?.[0] ?? id);
+    expect(drawers).toEqual(expect.arrayContaining(["src/components/admin/show-editor/editor-rail.tsx", "src/components/admin/show-editor/proposal-drawer.tsx"]));
+    for (const file of drawers) {
+      expect(texts.get(file) ?? "", `${file} draws a drawer and must use the shared CloseButton`).toContain("<CloseButton");
+    }
+  });
+
+  it("is in the show editor's rail while it is a drawer", () => {
+    const onClose = vi.fn();
+    render(<EditorRail tab="public" onTab={() => {}} history={null} legacy={null} publicHref={null} stored={null} onClose={onClose} />);
+    fireEvent.click(screen.getByRole("button", { name: "Close: The old site, public page, history and stored facts" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("reads 'Close: <title>', is a 44 px target in the top-right corner, and calls onClose", () => {

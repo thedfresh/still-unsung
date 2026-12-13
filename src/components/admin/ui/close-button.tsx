@@ -2,7 +2,7 @@
 
 /**
  * The one close button of every pop-up box in the admin (HSA-505): the cite popover, the flow
- * panels, the record panels, the modal. It sits in the top-right corner of the box (the box is
+ * panels, the record panels, the modal, the drawers. It sits in the top-right corner of the box (the box is
  * `relative`), is a 44 px target, and reads "Close: <the box's title>". Escape closes the box too.
  * A menu is not a box: it closes on Escape or a choice and has no ×.
  */

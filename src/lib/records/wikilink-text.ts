@@ -8,7 +8,7 @@
 export const LINK_KINDS = ["show", "work", "person", "place"] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
 
-/** The word for a kind in the "+ New <kind>" option and in the suggestions' small line. */
+/** The word for a kind in the suggestions' small line. */
 export const LINK_KIND_WORDS: Record<LinkKind, string> = { show: "show", work: "song", person: "person", place: "place" };
 
 /** The type prefix of a link to each kind. A show has none: its link is its date. */
