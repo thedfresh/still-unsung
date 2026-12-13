@@ -238,6 +238,12 @@ describe("works that share a title (item 188)", () => {
     expect(await db.address.findUnique({ where: { path: "/songs/talkin-blues" } })).toBeNull();
   });
 
+  it("refuses the save when a shared title would tie, so the curator types a slug", async () => {
+    await makeWork("Talkin' Blues", "Song", await hunter());
+    await expect(makeWork("Talkin' Blues", "Song", await hunter())).rejects.toMatchObject({ message: expect.stringContaining("Type a slug for this work") });
+    expect(await db.work.count({ where: { title: "Talkin' Blues" } })).toBe(1);
+  });
+
   it("never puts a private writer's name in the slug", async () => {
     await makeWork("Talkin' Blues", "Song", await hunter());
     const hidden = await personId("Gus Melton", "gus-melton");
@@ -379,5 +385,24 @@ describe("the one-time re-slug (item 175)", () => {
     expect(await resolve("/songs/invented-blues-2", db)).toEqual({ type: "redirect", status: 301, to: "/songs/invented-blues" });
     expect(await db.address.findUnique({ where: { path: "/songs/invented-blues" } })).toBeNull();
     expect(await db.$transaction((tx) => reslugRecords(tx))).toEqual([]);
+  });
+
+  it("lists a shared-title work whose new slug is taken, and leaves its slug alone", async () => {
+    const suite = await db.workKind.create({ data: { name: "Suite" } });
+    const song = await db.workKind.create({ data: { name: "Song" } });
+    const makeWork = async (title: string, slug: string, workKindId: number) => {
+      const { id } = await db.entity.create({ data: { kind: "WORK" } });
+      await db.work.create({ data: { id, title, slug, workKindId } });
+      return id;
+    };
+    // An unrelated work already holds the slug the suite wants.
+    await makeWork("Invented Mall Suite", "invented-mall-suite", song.id);
+    await makeWork("Invented Mall", "invented-mall", song.id);
+    const held = await makeWork("Invented Mall", "invented-mall-2", suite.id);
+
+    const ties: Awaited<ReturnType<typeof reslugRecords>> = [];
+    const changes = await db.$transaction((tx) => reslugRecords(tx, undefined, ties));
+    expect(changes.filter((change) => change.id === held)).toEqual([]);
+    expect(ties).toEqual([{ kind: "Work", id: held, from: "invented-mall-2", to: "invented-mall-suite" }]);
   });
 });

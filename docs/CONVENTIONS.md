@@ -202,7 +202,8 @@ ticket that builds the module. Before you write a decision about the data, find 
 - **Slugs.** Only `slugFor` makes a slug, and `slugify` removes punctuation (`idiots-delight`).
   When works share a title, Hunter's song keeps the bare slug and the others add words from
   `sharedTitleSlugWords` (`talkin-blues-melton`, `eagle-mall-suite`); a credit edit sets the slug
-  again. A curator or an agent may
+  again. Hunter's work may take the bare title back from a sharer. A shared title never takes a
+  number: on a tie the save refuses and the curator types the slug. A curator or an agent may
   type the slug of a work, person, place, band or source, never a show's; the shared save checks
   its form and that it is free. Public pages read the stored slug. A changed slug keeps the old
   address, which answers with one 301. (test: `src/lib/data/addresses/slugs.test.ts`,

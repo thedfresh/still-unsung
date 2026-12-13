@@ -81,12 +81,14 @@ async function targetSlug(tx: Tx, kind: SlugKind, id: number): Promise<string | 
 
 /**
  * Set again every record whose stored slug has a name part that breaks the rule, and return each
- * slug that changed, in order, with the records that other changes moved.
+ * slug that changed, in order, with the records that other changes moved. A shared-title work whose
+ * new slug is taken keeps its slug and goes into `ties`, with the slug it wanted, for the curator.
  */
-export async function reslugRecords(tx: Tx, kinds: readonly SlugKind[] = SLUG_KINDS): Promise<SlugChange[]> {
+export async function reslugRecords(tx: Tx, kinds: readonly SlugKind[] = SLUG_KINDS, ties: SlugChange[] = []): Promise<SlugChange[]> {
   const before = await slugsOf(tx, kinds);
   // The paths this run kept. A record may take one when a later record of the run gave it up.
   const made = new Set<string>();
+  const tied = new Map<string, SlugChange>();
   // A target may be held by a record that moves later in the run, so run until nothing moves.
   for (let pass = 0; pass < 5; pass += 1) {
     let moved = false;
@@ -96,8 +98,14 @@ export async function reslugRecords(tx: Tx, kinds: readonly SlugKind[] = SLUG_KI
       const reclaim = await reclaimableFor(tx, kind, id);
       const taken = takenFor(tx, kind, id, reclaim, made);
       const stem = target;
-      for (let n = 2; await taken(target); n += 1) target = `${stem}-${n}`;
       const slug = (await delegateOf(tx, kind).findUnique({ where: { id }, select: { slug: true } }))?.slug;
+      // A shared title never takes a number (item 188): a tie is listed, and the record keeps its slug.
+      if ((await currentOf(tx, kind, id))?.sharesTitle && (await taken(target))) {
+        tied.set(`${kind}:${id}`, { kind, id, from: (slug as string | null) ?? null, to: target });
+        continue;
+      }
+      tied.delete(`${kind}:${id}`);
+      for (let n = 2; await taken(target); n += 1) target = `${stem}-${n}`;
       if (target === slug) continue;
       await delegateOf(tx, kind).updateMany({ where: { id }, data: { slug: target } });
       await keepOldPath(tx, kind, id, slug, target);
@@ -108,6 +116,7 @@ export async function reslugRecords(tx: Tx, kinds: readonly SlugKind[] = SLUG_KI
     }
     if (!moved) break;
   }
+  ties.push(...tied.values());
   // A kept path that another record of the run now holds as its slug forwards nowhere: drop it.
   for (const path of made) {
     const row = await tx.address.findUnique({ where: { path }, select: { entityId: true } });

@@ -16,7 +16,9 @@
  *   slug, and his work of another kind adds its kind (`eagle-mall-suite`). A work by others adds
  *   its first writer's last name (`talkin-blues-melton`) or "traditional"; a work with no writer
  *   adds its kind. `sharedTitleSlugWords` in `@/lib/data/labels/work-title` decides the words.
- *   When a second work takes a title, the first is set again too.
+ *   When a second work takes a title, the first is set again too. Hunter's work may take the bare
+ *   title back from a sharer's old address. A shared title never takes a number: on a tie the save
+ *   refuses, and the curator types the slug.
  * - A curator or an agent may type the slug of a work, person, place, band or source (item 175,
  *   which amends HSA-299). `slugProblem` checks its form, the save checks that it is free, and a
  *   change keeps the old address. A show's slug is never typed.

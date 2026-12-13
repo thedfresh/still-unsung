@@ -1,6 +1,7 @@
 import { delegateOf, type Tx } from "@/lib/data/changes/rows";
 import { sharedTitleSlugWords } from "@/lib/data/labels/work-title";
 import { visibleWhere } from "@/lib/data/visibility/where";
+import { AppError } from "@/lib/errors";
 import { isHunterKey } from "@/lib/people/hunter";
 import { keepOldPath } from "./keep-old";
 import { addressOf } from "./paths";
@@ -162,6 +163,11 @@ function holderFor(tx: Tx, id: number) {
   };
 }
 
+/** The refusal when a shared-title work's slug is taken: the curator types one instead (item 188). */
+export function sharedTitleTie(title: string, slug: string): AppError {
+  return new AppError("invalid_input", `Another work holds the address "${slug}", and "${title}" shares its title. Type a slug for this work.`);
+}
+
 /**
  * Set a record's slug by its rule when what it follows changed (`baseBefore`, from `baseSlugOf`
  * before the write; undefined for a new record) or when it has none. The old path goes into
@@ -175,7 +181,11 @@ export async function followSlug(tx: Tx, kind: SlugKind, id: number, baseBefore:
   const reclaim = await reclaimableFor(tx, kind, id, current);
   // Hunter's work comes first (item 188): a sharer that holds the bare title moves off it first.
   if (reclaim.size > 0) await unbareSharers(tx, id);
-  const slug = await slugFor(current.facts, takenFor(tx, kind, id, reclaim), kind === "Show" ? holderFor(tx, id) : undefined);
+  const taken = takenFor(tx, kind, id, reclaim);
+  // A shared title never takes a number (item 188): on a tie the curator types the slug.
+  const base = baseSlug(current.facts);
+  if (current.sharesTitle && base !== null && (await taken(base))) throw sharedTitleTie(current.facts.kind === "Show" ? "" : (current.facts.name ?? ""), base);
+  const slug = await slugFor(current.facts, taken, kind === "Show" ? holderFor(tx, id) : undefined);
   if (slug === null) return false;
   const changed = slug !== current.slug;
   if (changed) {
