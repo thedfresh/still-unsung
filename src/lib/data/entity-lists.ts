@@ -8,7 +8,7 @@ import { chainOf } from "@/lib/data/places";
 import { idsByName } from "@/lib/data/picker";
 import { holdsName } from "@/lib/data/search/fold";
 import { DEFAULT_PLACE_TYPE, ENTITIES_PER_PAGE, type EntityKind, type EntitySort } from "@/lib/entity-lists";
-import { compareNamedRecords } from "@/lib/order/names";
+import { compareNamedRecords, nameNeighbourChoices } from "@/lib/order/names";
 
 export interface EntityRow {
   id: number;
@@ -166,6 +166,17 @@ export async function listEntities(kind: EntityKind, q: string, sort: EntitySort
   const all = sortRows(await LOADERS[kind](db, q, type), sort);
   const { pages, ...cut } = cutPage(all, page, ENTITIES_PER_PAGE);
   return { ...cut, pageCount: pages };
+}
+
+/**
+ * The previous and next record of one record in a catalogue list (HSA-449): the same rows, filter
+ * and name order as the list shows. A place the default filter hides (a city) takes the "all
+ * places" list. The editors' previous and next links read this, never a second sort.
+ */
+export async function listNeighbours(kind: EntityKind, id: number, db: PrismaClient = getPrisma()) {
+  let rows = await LOADERS[kind](db, "", "");
+  if (kind === "places" && !rows.some((row) => row.id === id)) rows = await LOADERS[kind](db, "", "all");
+  return nameNeighbourChoices(rows, id);
 }
 
 const DELEGATE = { works: "work", people: "person", bands: "band", places: "place", sources: "source" } as const;

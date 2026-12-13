@@ -93,7 +93,12 @@ function CreatorCard({ row, index, update }: { row: CreatorRow; index: number; u
 function Creators({ draft, update, data }: Props) {
   const shown = draft.creators.filter((c) => !c.removed);
   if (data.linked) {
-    return <FactList label="Creators (from Zotero)" items={shown.map((c) => `${c.name} (${c.creatorType})${c.personLabel ? `, linked to ${c.personLabel}` : ""}`)} empty="No creators." />;
+    // A card of its own, in the jump bar, as the editable creators are.
+    return (
+      <Section id="creators" title="Creators">
+        <FactList label="From Zotero (read-only)" items={shown.map((c) => `${c.name} (${c.creatorType})${c.personLabel ? `, linked to ${c.personLabel}` : ""}`)} empty="No creators." />
+      </Section>
+    );
   }
   const next = Math.max(0, ...draft.creators.map((c) => c.position)) + 1;
   return (
@@ -182,11 +187,11 @@ function PrivateText({ draft, update }: Props) {
   );
 }
 
-/** The jump bar of the source editor, in the order of its cards. A linked source has no creators card. */
-const sourceSections = (linked: boolean): JumpSection[] => [
+/** The jump bar of the source editor, in the order of its cards. */
+const sourceSections = (): JumpSection[] => [
   { id: "fields", label: "The source" },
   { id: "names", label: "Other names" },
-  ...(linked ? [] : [{ id: "creators", label: "Creators" }]),
+  { id: "creators", label: "Creators" },
   { id: "contents", label: "Contents" },
   { id: "rights", label: "Rights" },
   { id: "text", label: "Text (private)" },
@@ -216,7 +221,7 @@ export function SourceEditor({ merged, ...props }: RecordEditorProps<SourceEditD
         previous: linkOf(data.neighbours.previous),
         next: linkOf(data.neighbours.next),
         publicHref: data.publicHref,
-        sections: sourceSections(data.linked),
+        sections: sourceSections(),
         recent: props.recent,
         merged,
       }}

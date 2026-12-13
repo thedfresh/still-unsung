@@ -155,7 +155,7 @@ function DateParts({ date, parts, tag, set }: { date: DateText; parts: Array<[Da
   return parts.map(([part, label]) => <TextField key={part} label={`${label}${tag}`} value={date[part]} inputMode="numeric" onChange={(value) => set({ [part]: value })} />);
 }
 
-/** The short part of a date in a row's line: the year, the end year and the date as written. The rest is `DateMore`. */
+/** The short part of a date in a row's line: the year, the end year, the date as written and how sure it is. The rest is `DateMore`. */
 export function DateLine({ date, onChange, tag = "" }: DateProps) {
   const set = patcher(date, onChange);
   return (
@@ -169,17 +169,19 @@ export function DateLine({ date, onChange, tag = "" }: DateProps) {
       <div className="w-44 min-w-0">
         <TextField label={`Date as written${tag}`} value={date.asWritten} onChange={(asWritten) => set({ asWritten })} />
       </div>
+      <div className="w-32 min-w-0">
+        <SelectField label={`How sure is the date${tag}`} value={date.certainty} onChange={(certainty) => set({ certainty })} options={CERTAINTIES} />
+      </div>
     </>
   );
 }
 
-/** The rest of a date, opened from a row's ⋯: month, day, the end's month and day, and how sure. */
+/** The rest of a date, opened from a row's ⋯: month, day, and the end's month and day. */
 export function DateMore({ date, onChange, tag = "" }: DateProps) {
   const set = patcher(date, onChange);
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
+    <div className="grid gap-3 sm:grid-cols-4">
       <DateParts date={date} parts={MORE_PARTS} tag={tag} set={set} />
-      <SelectField label={`How sure is the date${tag}`} value={date.certainty} onChange={(certainty) => set({ certainty })} options={CERTAINTIES} />
     </div>
   );
 }

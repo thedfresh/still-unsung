@@ -76,6 +76,13 @@ export function dateWords(year: number | null, month: number | null, day: number
   return day === null ? `${name} ${year}` : `${name} ${day}, ${year}`;
 }
 
+/** A month and day with no year, in words: "May 12", "May" or "day 12". Null with neither. */
+export function monthDayWords(month: number | null, day: number | null): string | null {
+  if (month === null) return day === null ? null : `day ${day}`;
+  const name = MONTHS[month - 1] ?? String(month);
+  return day === null ? name : `${name} ${day}`;
+}
+
 export interface PublicDate {
   /** The date as far as it is known, in words. Never a made-up month or day. */
   text: string;

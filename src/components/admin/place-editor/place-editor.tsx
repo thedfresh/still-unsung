@@ -7,7 +7,8 @@ import { PartCitations } from "@/components/admin/record-editor/panel-links";
 import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
 import type { JumpSection } from "@/components/admin/record-editor/record-frame";
 import type { ReactNode } from "react";
-import { publicPillWords, shownHereWords } from "@/lib/data/wording";
+import { nameSummaryWords, publicPillWords, shownHereWords } from "@/lib/data/wording";
+import { citationEdits, noteEdits } from "@/lib/records/panel-edits";
 import type { Choice } from "@/lib/records/edit-types";
 import { NoteCard } from "@/components/admin/record-editor/panel-text";
 import { ROW_LINE, RowMore } from "@/components/admin/record-editor/row-more";
@@ -116,6 +117,13 @@ function NameCard({ row, index, count, use, aspects, update }: CardProps) {
       </div>
       <RowMore
         name={`name ${index + 1}`}
+        summary={nameSummaryWords({ notes: row.notes.filter((n) => !n.removed).length, citations: row.citations.filter((c) => !c.removed).length })}
+        refused={() => {
+          const found: string[] = [];
+          noteEdits(row.id ?? 0, { notes: [] }, row, found);
+          citationEdits(row.id ?? 0, { citations: [] }, row, found);
+          return found.length > 0;
+        }}
         bar={blocked ? <span className="max-w-64 text-small text-muted">{blocked}</span> : <RemoveRow list="names" rowKey={row.key} label={`Remove name ${index + 1}`} update={update} />}
       >
         <NameDetails row={row} index={index} aspects={aspects} update={update} />

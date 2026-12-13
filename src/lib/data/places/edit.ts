@@ -7,7 +7,8 @@ import { placeNameUse } from "./name-use";
 import { placeNameLinks } from "@/lib/data/compound/place-name-uses";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import type { PlaceEditData, PlaceNameRow } from "@/lib/places/edit-types";
-import { nameNeighbourChoices, sortByName } from "@/lib/order/names";
+import { listNeighbours } from "@/lib/data/entity-lists";
+import { sortByName } from "@/lib/order/names";
 import { citationRows, noteRows, storedRow } from "@/lib/records/panel-rows";
 import { publicHref, showsListHref } from "@/lib/record-links";
 
@@ -64,8 +65,8 @@ export async function getPlaceEditData(id: number, db: PrismaClient = getPrisma(
     rev: place.rev,
     name: latest,
     publicHref: panelFieldsOf(place.entity).publicMark ? publicHref("Place", place.slug) : null,
-    // The places list sorts by the latest name.
-    neighbours: nameNeighbourChoices([...places.byId.values()].map((node) => ({ id: node.id, name: node.latestName ?? `Place ${node.id}` })), id),
+    // The previous and next place of the places list: its rows, filter and order.
+    neighbours: await listNeighbours("places", id, db),
     draft: {
       ...panel.draft,
       fields: { slug: place.slug ?? "", placeKindId: place.placeKindId === null ? "" : String(place.placeKindId), ...panelFieldsOf(place.entity) },

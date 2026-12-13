@@ -13,6 +13,7 @@ import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import { evidenceOf } from "@/lib/evidence-choice";
 import type { BuiltEdits } from "@/lib/records/edit-values";
 import { RecordFrame, type RecordHead } from "./record-frame";
+import { SaveRefusal } from "./row-more";
 import type { RecordDraft } from "./use-record-draft";
 import { SaveBar } from "@/components/admin/save-bar";
 
@@ -123,7 +124,7 @@ export function EditorForm<D>({ draft, build, recent, top, head, children }: { d
             </>
           }
         >
-          {children}
+          <SaveRefusal.Provider value={problemCount > 0 ? problemKey : ""}>{children}</SaveRefusal.Provider>
         </RecordFrame>
         <SaveBar
           count={build().edits.length}
@@ -155,7 +156,7 @@ export function EditorForm<D>({ draft, build, recent, top, head, children }: { d
       {top}
       <fieldset disabled={locked} className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0">
         <KeptNote draft={draft as RecordDraft<unknown>} busy={busy} />
-        {children}
+        <SaveRefusal.Provider value={problemCount > 0 ? problemKey : ""}>{children}</SaveRefusal.Provider>
       </fieldset>
       <div className="sticky bottom-0 z-10 flex flex-col gap-2 bg-paper p-2 text-ink">
         <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">

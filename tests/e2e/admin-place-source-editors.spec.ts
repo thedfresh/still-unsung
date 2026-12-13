@@ -44,6 +44,16 @@ test.describe("place and source editors", () => {
     await expect(page.getByRole("textbox", { name: "Name 2" })).toHaveValue(`${name} Annex`);
   });
 
+  test("a source with a creator and a content row has no accessibility violation", async ({ page }) => {
+    const id = await seedSource(`Test Source ${randomBytes(4).toString("hex")}`);
+    await query(`INSERT INTO source_creators ("sourceId", position, name, "creatorType") VALUES ($1, 1, 'Invented Creator', 'author')`, [id]);
+    await page.goto(`/admin/sources/${id}`);
+    await page.getByRole("button", { name: "Add a content" }).click();
+    await expect(page.getByRole("textbox", { name: "Name of creator 1" })).toHaveValue("Invented Creator");
+    await expect(page.getByRole("button", { name: "Remove content 1" })).toBeVisible();
+    await expectCleanPage(page);
+  });
+
   test("the source editor saves a credit line, and lists the change with an Undo link", async ({ page }) => {
     const id = await seedSource(`Test Source ${randomBytes(4).toString("hex")}`);
     await page.goto(`/admin/sources/${id}`);

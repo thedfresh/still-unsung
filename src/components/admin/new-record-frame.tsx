@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { EvidencePicker } from "@/components/admin/evidence-picker";
 import { SaveProblems } from "@/components/admin/save-problems";
@@ -19,7 +20,8 @@ const visibilityHint = (word: string): string =>
 
 /**
  * The frame of every "New …" form on an admin list page (HSA-347 for a show, HSA-401 for a song,
- * a person, a band, a place and a source): the "+ New …" button, then the form with the fields
+ * a person, a band, a place and a source), open in the record pane as one card of the record frame
+ * (HSA-435, HSA-449): the form with the fields
  * the kind needs, one evidence choice, the save's problems, Save and Cancel. The caller checks
  * its own fields (`check`) and starts the save (`send`); a good save opens the new record's editor.
  */
@@ -30,7 +32,7 @@ export function NewRecordFrame({
   save,
   check,
   send,
-  startOpen = false,
+  listPath,
   children,
 }: {
   /** The kind in words: "show", "song", "person". */
@@ -42,22 +44,14 @@ export function NewRecordFrame({
   /** What is wrong with the fields, in words for the form, or null. */
   check: () => string | null;
   send: (evidence: Evidence) => void;
-  /** The form is open from the start: the record pane of "+ New" (HSA-435). */
-  startOpen?: boolean;
+  /** The list page; Cancel goes back to it. */
+  listPath: string;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(startOpen);
+  const router = useRouter();
   const [choice, setChoice] = useState<EvidenceChoice>(OWN_KNOWLEDGE);
   const [formError, setFormError] = useState<string | null>(null);
   const headingId = `new-${word.replace(/\s+/g, "-")}`;
-
-  if (!open) {
-    return (
-      <Button type="button" variant="primary" className="self-start" onClick={() => setOpen(true)}>
-        + New {word}
-      </Button>
-    );
-  }
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -83,7 +77,7 @@ export function NewRecordFrame({
           <Button type="submit" variant="save" busy={save.pending}>
             {save.pending ? "Saving…" : `Save the new ${word}`}
           </Button>
-          <Button type="button" variant="quiet" disabled={save.pending} onClick={() => setOpen(false)}>
+          <Button type="button" variant="quiet" disabled={save.pending} onClick={() => router.push(listPath)}>
             Cancel
           </Button>
         </p>
@@ -91,23 +85,13 @@ export function NewRecordFrame({
     </>
   );
 
-  // In the record pane ("+ New"), the form is a card of the record frame, as an editor's sections are (HSA-449).
-  if (startOpen) {
-    const head: RecordHead = { kind: "New record", name: `New ${word}`, pills: [], type: "", noun: word, listPath: "", publicHref: null, sections: [] };
-    return (
-      <RecordFrame head={head} unsaved={false} locked={save.pending} notices={null}>
-        <Section id={headingId} title={`New ${word}`}>
-          {body}
-        </Section>
-      </RecordFrame>
-    );
-  }
+  // The form is a card of the record frame, as an editor's sections are (HSA-449).
+  const head: RecordHead = { kind: "New record", name: `New ${word}`, pills: [], type: "", noun: word, listPath, publicHref: null, sections: [] };
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-      <h2 id={headingId} className="text-xl font-semibold">
-        New {word}
-      </h2>
-      {body}
-    </section>
+    <RecordFrame head={head} unsaved={false} locked={save.pending} notices={null}>
+      <Section id={headingId} title={`New ${word}`}>
+        {body}
+      </Section>
+    </RecordFrame>
   );
 }

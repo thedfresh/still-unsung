@@ -24,10 +24,10 @@ async function EmptyRecord({ params, searchParams }: PageProps<"/admin/[kind]">)
   const name = typeof query.name === "string" ? query.name.slice(0, 100) : "";
   const recent = adding ? await recentEvidence(user.id) : [];
   return (
-    <AdminShell title={config.plural} paned>
+    <AdminShell title={config.plural} paned bare={adding}>
       {adding ? (
         // A record made before any show uses it (HSA-401).
-        <NewRecordForm key={name} kind={config.newKind} word={config.newWord} editorPath={`/admin/${kind}`} recent={recent} initialName={name} startOpen />
+        <NewRecordForm key={name} kind={config.newKind} word={config.newWord} editorPath={`/admin/${kind}`} recent={recent} initialName={name} />
       ) : (
         <p>Pick a {config.singular} from the list to edit it, or use “+ New {config.newWord}” to make one.</p>
       )}

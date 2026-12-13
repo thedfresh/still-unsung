@@ -8,7 +8,9 @@ import { ROW_LINE, RowMore } from "@/components/admin/record-editor/row-more";
 import type { BandDraft, BandEditData, MemberRow } from "@/lib/bands/edit-types";
 import { newPeopleOf, newPersonNamed } from "@/lib/people/new-person";
 import type { CitationRow } from "@/lib/records/edit-types";
-import { NO_DATE } from "@/lib/records/edit-values";
+import { dateParts, NO_DATE } from "@/lib/records/edit-values";
+import { citationEdits } from "@/lib/records/panel-edits";
+import { memberSummaryWords } from "@/lib/data/wording";
 
 interface Props {
   draft: BandDraft;
@@ -60,7 +62,16 @@ function MemberLine({ row, index, props }: { row: MemberRow; index: number; prop
       <div className="flex min-h-11 items-center">
         <CheckField label={`Member ${index + 1} sings`} checked={row.sings} onChange={(sings) => set({ sings })} />
       </div>
-      <RowMore name={`member ${index + 1}`} bar={<RemoveRow list="members" rowKey={row.key} label={`Remove member ${index + 1}`} update={update} />}>
+      <RowMore
+        name={`member ${index + 1}`}
+        summary={memberSummaryWords({ month: row.date.month, day: row.date.day, endMonth: row.date.endMonth, endDay: row.date.endDay, instruments: row.instruments.length, citations: row.citations.filter((c) => !c.removed).length })}
+        refused={() => {
+          const found: string[] = [];
+          dateParts(row.date, found, "");
+          citationEdits(row.id ?? 0, { citations: [] }, row, found);
+          return found.length > 0;
+        }}
+        bar={<RemoveRow list="members" rowKey={row.key} label={`Remove member ${index + 1}`} update={update} />}>
         <DateMore date={row.date} onChange={(date) => set({ date })} tag={tag} />
         <InstrumentChecks
           legend={`Instruments of member ${index + 1}`}
