@@ -1,6 +1,7 @@
 import { AppError } from "@/lib/errors";
 import type { Tx } from "@/lib/data/changes/rows";
 import type { RawEdit } from "@/lib/data/compound/delete";
+import { UNNAMED_ROW_WORDS } from "@/lib/data/wording/promote";
 import { labelClashWords } from "@/lib/data/wording/passages";
 import { renditionVariantRefusal } from "@/lib/data/wording/rendition-variant";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
@@ -157,7 +158,7 @@ export async function promoteVariants(tx: Tx, input: PromoteInput): Promise<Prom
   const plan = planPromotion(read.source, variantIds, words);
   const passage = (id: number) => read.passageLabels.get(id) ?? `passage ${id}`;
   const variant = (id: number) => read.variantNames.get(id) ?? `variant ${id}`;
-  const row = (id: number) => read.rowLines.get(id) ?? `segment ${id}`;
+  const row = (id: number) => read.rowLines.get(id) ?? UNNAMED_ROW_WORDS;
   const problems = promotionProblems(read.source, plan, { variantIds, version: input.version, words, choices, reviewed: input.reviewed }, { passage, variant, row });
   if (problems.length > 0) throw new AppError("invalid_input", problems.join("\n"));
   const edits: RawEdit[] = promotionEdits(read.source, plan, input.version, choices).map((edit) => ({ ...edit }));

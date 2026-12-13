@@ -69,7 +69,7 @@ describe("the variants used", () => {
     const base = open();
     const ticked = tickVariant(base, SEG, TEST_CHANGE, true);
     expect(edits(base, ticked)).toEqual([{ op: "create", type: "SegmentVariant", ref: "tick-new1", fields: { segmentId: 30, variantId: 40 } }]);
-    expect(changes(base, ticked)[0].title).toBe("Variant used on segment 1: Test change");
+    expect(changes(base, ticked)[0].title).toBe("Variant used on \"Song\" (set 1): Test change");
     expect(tickVariant(ticked, SEG, TEST_CHANGE, false).sets).toEqual(base.sets);
 
     const saved = open(stored);

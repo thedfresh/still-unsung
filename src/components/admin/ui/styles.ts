@@ -65,15 +65,12 @@ export const COMPACT_CHOICE_INPUT_CLASS = "size-4 shrink-0 accent-gold-darker";
 /** The label column of a compact line: 120 px, beside the control from 640 px wide. */
 export const LINE_LABEL_CLASS = "flex min-h-8 items-center text-small font-semibold text-body";
 
-export const CARD_CLASS = "min-w-0 break-words rounded-card border border-line bg-paper p-4 shadow-card";
+// The card and the table are shared with the public pages (Markdown text): one definition, in the shared styles.
+export { CARD_CLASS, TABLE_CLASS, TABLE_WRAP_CLASS, TD_CLASS, TH_CLASS } from "@/components/ui/styles";
 /** A row of a list: the table style for narrow screens. */
 export const ROW_CLASS = "min-w-0 break-words rounded-card border border-line bg-paper p-3 shadow-card";
 export const LINK_CLASS = "inline-flex min-h-11 items-center font-semibold text-gold-darker underline underline-offset-2 hover:text-ink";
 
-export const TABLE_WRAP_CLASS = "overflow-x-auto rounded-card border border-line";
-export const TABLE_CLASS = "w-full border-collapse text-left text-small";
-export const TH_CLASS = "border-b border-line bg-surface px-3 py-3 font-semibold text-body";
-export const TD_CLASS = "border-b border-line px-3 py-2 text-body";
 
 const BADGE_BASE = "inline-flex items-center rounded-pill border px-2 py-0.5 text-label font-semibold";
 export const BADGE_CLASS = {

@@ -1,3 +1,4 @@
+import { rowInSetWords } from "@/lib/data/wording/record-frame";
 import { publicMarkOf } from "@/lib/data/visibility/filters";
 import { newSourcesOf, type SourcePick } from "@/lib/sources/new-source";
 import { addCitation, type CitationValues, type PanelCitation } from "@/lib/citations/cite";
@@ -129,7 +130,7 @@ function livePanels(work: DraftDoc): Map<string, string> {
       const numbers = numberSegments(set.segments);
       for (const segment of set.segments) {
         if (segment.removed) continue;
-        const words = segment.workLabel ? `"${segment.workLabel}" (set ${index + 1})` : `row ${numbers.get(segment.key)?.number ?? ""} of set ${index + 1}`;
+        const words = rowInSetWords(numbers.get(segment.key)?.number ?? "", segment.workLabel, index + 1);
         out.set(segment.key, words);
         lineup(segment.lineup, `on ${words}`);
         for (const vocal of segment.vocals ?? []) if (!vocal.removed) out.set(vocal.key, vocalWords(vocal, words));

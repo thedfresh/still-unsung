@@ -55,6 +55,9 @@ export interface PromotionFacts {
   variant: (variantId: number) => string;
 }
 
+/** A row whose line cannot be read: it is named by what it is, never by its number (HSA-455). */
+export const UNNAMED_ROW_WORDS = "a row of a show";
+
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const rows = (n: number) => count(n, "row", "rows");
 /** The names as given: `variant` and `passage` say each one in full. */
@@ -121,7 +124,9 @@ export function onSaveWords(f: { newName: string; places: number; citations: num
   return lines;
 }
 
-/** The plan in lines: the new version, the rows that move, each partial row with its choice, and what stays. */
+/**
+ * The plan in lines, for the agent (not an admin label): it names each row by its segment ID too,
+ * because the agent sends its choices by that ID. The new version, the rows that move, each partial row with its choice, and what stays. */
 export function promotionPlanWords(f: PromotionFacts): string[] {
   // The agent sends a passage by its ID (words, renditions), so the plan gives it after the name.
   const passage = (passageId: number) => `${passageRecordName(f.passage(passageId))} (passage ${passageId})`;

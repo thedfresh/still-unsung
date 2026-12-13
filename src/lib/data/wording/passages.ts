@@ -126,6 +126,11 @@ export function versionChoiceLabel(version: { name: string; versionOf: "WORDS" |
   return `${version.name} (${version.versionOf === "TUNE" ? "tune" : "words"})`;
 }
 
+/** A place of a version in plain words (HSA-455): its passage and its position, "Chorus, part 3"; "part 3" when it has no passage yet. */
+export function partWords(number: number, passage: string | null): string {
+  return passage ? `${passage}, part ${number}` : `part ${number}`;
+}
+
 /** What a version is of, in words: "words" or "tune" (HSA-369). */
 export function versionOfWords(versionOf: "WORDS" | "TUNE"): string {
   return versionOf === "TUNE" ? "tune" : "words";

@@ -6,6 +6,7 @@ import { getPrisma } from "@/lib/db";
 import { byPosition, choices, readPanel } from "@/lib/data/records/panel";
 import { nameNeighbourChoices } from "@/lib/order/names";
 import { publicHref } from "@/lib/record-links";
+import { versionChoiceLabel } from "@/lib/data/wording/passages";
 
 /**
  * Everything the source editor shows, with the `rev` of each row it may change. A fixed number of
@@ -18,7 +19,7 @@ function readSource(db: PrismaClient, id: number) {
     include: {
       entity: { select: PANEL_ENTITY_SELECT },
       creators: { orderBy: { position: "asc" }, include: { person: { select: { name: true } } } },
-      contents: { orderBy: [{ position: "asc" }, { id: "asc" }], include: { work: { select: { title: true } } } },
+      contents: { orderBy: [{ position: "asc" }, { id: "asc" }], include: { work: { select: { title: true } }, version: { select: { name: true, versionOf: true } } } },
       _count: { select: { citedBy: true } },
     },
   });
@@ -45,6 +46,7 @@ const contentRows = (contents: Source["contents"]): ContentRow[] =>
     workId: c.workId,
     workLabel: c.work.title,
     versionId: c.versionId === null ? "" : String(c.versionId),
+    versionLabel: c.version ? versionChoiceLabel(c.version) : "",
     place: c.place ?? "",
     position: c.position === null ? "" : String(c.position),
   }));

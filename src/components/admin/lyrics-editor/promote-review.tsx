@@ -7,7 +7,7 @@ import { TextLink } from "@/components/admin/ui/components";
 import { Modal } from "@/components/admin/ui/modal";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import type { RecentEvidence, SaveConflict } from "@/lib/data/changes/admin-save";
-import { onSaveWords, PROMOTE_WORDS, promoteCountWords, rowsMoveWords, rowsTickSomeWords, standardWords } from "@/lib/data/wording/promote";
+import { onSaveWords, PROMOTE_WORDS, promoteCountWords, rowsMoveWords, rowsTickSomeWords, standardWords, UNNAMED_ROW_WORDS } from "@/lib/data/wording/promote";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
 import type { RowPlan } from "@/lib/lyrics/promote";
 import { setAllRows, setRendition, setRow } from "@/lib/lyrics/promote-flow";
@@ -17,7 +17,7 @@ import type { PromoteStepProps } from "./promote-version";
 /** A row by its line, linked to the row in the show editor. */
 function RowLink({ form, segmentId }: { form: PromoteStepProps["form"]; segmentId: number }) {
   const row = form.rows[String(segmentId)];
-  return row ? <TextLink href={row.href}>{row.line}</TextLink> : <span>{`segment ${segmentId}`}</span>;
+  return row ? <TextLink href={row.href}>{row.line}</TextLink> : <span>{UNNAMED_ROW_WORDS}</span>;
 }
 
 /** One row that ticks only some: "Move it" (with a rendition for each passage named) or "Leave it" (the default). */

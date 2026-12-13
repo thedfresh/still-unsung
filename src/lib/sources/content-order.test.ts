@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { moveContent } from "./content-order";
 import type { ContentRow } from "./edit-types";
 
-const row = (key: string, position: string, removed = false): ContentRow => ({ key, id: 1, rev: 1, removed, workId: 1, workLabel: key, versionId: "", place: "", position });
+const row = (key: string, position: string, removed = false): ContentRow => ({ key, id: 1, rev: 1, removed, workId: 1, workLabel: key, versionId: "", versionLabel: "", place: "", position });
 const keys = (rows: ContentRow[]) => rows.map((r) => `${r.key}:${r.position}`);
 
 describe("moveContent", () => {

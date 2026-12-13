@@ -18,7 +18,7 @@ const INPUT = INPUT_CLASS;
 
 /**
  * The evidence of a save, named once: "my own knowledge" (the quick choice), a recent choice,
- * or a source, recording or contributor by ID. A save always has one.
+ * or a source, recording or contributor by number. A save always has one.
  */
 export function EvidencePicker({ value, onChange, recent, legend = "Evidence for this change" }: Props) {
   const name = useId();
@@ -65,7 +65,7 @@ export function EvidencePicker({ value, onChange, recent, legend = "Evidence for
             </select>
           </label>
           <label className={FIELD_CLASS}>
-            <span className={LABEL_CLASS}>{OTHER_LABEL[other.type]} ID</span>
+            <span className={LABEL_CLASS}>{OTHER_LABEL[other.type]} number</span>
             <input inputMode="numeric" value={other.id} onChange={(e) => onChange({ ...other, id: e.target.value })} className={INPUT} />
           </label>
           <label className={FIELD_CLASS}>

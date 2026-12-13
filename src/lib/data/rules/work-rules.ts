@@ -104,3 +104,16 @@ export const versionWordsFrom: Check = async (db, scope) => {
     return problem ? [{ rule: 27, record: `Version ${version.id}`, message: `Version ${version.id}: ${problem}` }] : [];
   });
 };
+
+/** Rule 39 (HSA-455): a content row of a source names a version of its own work, or none. */
+export const contentVersionWork: Check = async (db, scope) => {
+  const rows = await db.sourceWork.findMany({
+    where: { ...whereIn("id", idsIn(scope, "SourceWork")), versionId: { not: null } },
+    select: { id: true, sourceId: true, workId: true, version: { select: { workId: true, name: true } } },
+  });
+  return rows.flatMap((row): Violation[] =>
+    row.version && row.version.workId !== row.workId
+      ? [{ rule: 39, record: `Source ${row.sourceId}`, message: `Source ${row.sourceId}: the version "${row.version.name}" is a version of another work, not of the content's work ${row.workId}. Choose a version of the content's own work.` }]
+      : [],
+  );
+};

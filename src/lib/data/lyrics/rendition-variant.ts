@@ -4,6 +4,7 @@ import { saveBuiltEdits, type SaveResult } from "@/lib/data/changes/admin-save";
 import type { Tx } from "@/lib/data/changes/rows";
 import { convertSource, renditionToVariantEdits } from "@/lib/data/compound/lyrics";
 import { rowFactsOf, rowLine } from "@/lib/data/labels/row-line";
+import { UNNAMED_ROW_WORDS } from "@/lib/data/wording/promote";
 import { PASSAGE_CHANGE_OPTIONS } from "@/lib/data/wording/passages";
 import { BROKEN_LINKS_WORDS, brokenLinkWords, renditionVariantRefusal } from "@/lib/data/wording/rendition-variant";
 import { getPrisma } from "@/lib/db";
@@ -79,7 +80,7 @@ export async function renditionVariantForm(renditionId: number, db: PrismaClient
   ];
   return {
     renditionId,
-    row: facts[0] ? rowLine(facts[0], "place") : `segment ${row.id}`,
+    row: facts[0] ? rowLine(facts[0], "place") : UNNAMED_ROW_WORDS,
     description: convertDescription(source, {}),
     time: rendition.time,
     facts: shown.flatMap(([label, value]) => (value === null || value === "" ? [] : [{ label, value }])),

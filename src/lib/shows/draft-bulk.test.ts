@@ -110,7 +110,7 @@ describe("the lineup of every ticked row in one step", () => {
     const work = addGuestToAll(base, three, guest, [1]);
     for (const key of three) expect(entryOfPerson(work, key, 12)?.instruments).toEqual([{ instrumentId: 1, id: null }]);
     const created = build(base, work).filter((c) => c.kind === "new");
-    expect(created.map((c) => c.title)).toEqual(["Also on segment 2: Test Guest", "Also on segment 3: Test Guest", "Also on segment 4: Test Guest"]);
+    expect(created.map((c) => c.title)).toEqual(['Also on "Song 31" (set 1): Test Guest', 'Also on "Song 32" (set 1): Test Guest', 'Also on "Song 33" (set 1): Test Guest']);
     // A row that lists the person already is left.
     expect(addGuestToAll(work, three, guest, [1])).toEqual(work);
   });
@@ -120,7 +120,7 @@ describe("the lineup of every ticked row in one step", () => {
     const partly = toggleAbsentAll(base, ["seg-31"], member);
     const absent = toggleAbsentAll(partly, three, member);
     expect(absentAtAll(absent, three, 11)).toBe(true);
-    expect(build(base, absent).map((c) => c.title)).toEqual(["Not on segment 2: Band Member", "Not on segment 3: Band Member", "Not on segment 4: Band Member"]);
+    expect(build(base, absent).map((c) => c.title)).toEqual(['Not on "Song 31" (set 1): Band Member', 'Not on "Song 32" (set 1): Band Member', 'Not on "Song 33" (set 1): Band Member']);
     const back = toggleAbsentAll(absent, three, member);
     expect(three.some((key) => isAbsentAt(back, key, 11))).toBe(false);
     expect(build(base, back)).toEqual([]);

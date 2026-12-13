@@ -127,11 +127,11 @@ function ContentCard({ row, index, update }: { row: ContentRow; index: number; u
           emptyText="No work yet"
           clearable={false}
           value={row.workId === null ? null : { id: row.workId, label: row.workLabel }}
-          onChange={(choice) => set({ workId: choice?.id ?? null, workLabel: choice?.label ?? "", ...(choice?.id === row.workId ? {} : { versionId: "" }) })}
+          onChange={(choice) => set({ workId: choice?.id ?? null, workLabel: choice?.label ?? "", ...(choice?.id === row.workId ? {} : { versionId: "", versionLabel: "" }) })}
         />
       </div>
       <div className="w-56 min-w-0">
-        <WorkVersionField label={`Version of content ${index + 1}`} workId={row.workId} value={row.versionId} onChange={(versionId) => set({ versionId })} />
+        <WorkVersionField label={`Version of content ${index + 1}`} workId={row.workId} value={row.versionId} savedLabel={row.versionLabel} onChange={(versionId) => set({ versionId })} />
       </div>
       <div className="w-44 min-w-0">
         <TextField label={`Where in the source, content ${index + 1}`} value={row.place} onChange={(place) => set({ place })} />
@@ -164,7 +164,7 @@ function Contents({ draft, update }: Props) {
           <ContentCard key={row.key} row={row} index={index} update={update} />
         ))}
       </ul>
-      <AddRow list="contents" label="Add a content" update={update} row={{ workId: null, workLabel: "", versionId: "", place: "", position: "" }} />
+      <AddRow list="contents" label="Add a content" update={update} row={{ workId: null, workLabel: "", versionId: "", versionLabel: "", place: "", position: "" }} />
     </Section>
   );
 }

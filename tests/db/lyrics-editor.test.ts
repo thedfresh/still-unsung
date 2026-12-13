@@ -522,7 +522,7 @@ describe("one draft for a show and the lyric page opened from its row (HSA-373)"
     const [variant] = draftVariantsOf(declared, workId, bookId);
     const work = tickVariant(declared, `seg-${segmentId}`, { id: 0, label: variant.label }, true, variant.ref);
     const changes = joinedChanges(work, buildChanges(base, work, show.setTypes), show.referenceKinds);
-    expect(changes.map((c) => c.title)).toEqual(["Lyrics of Test Song: Variant: Test change", "Variant used on segment 1: Test change"]);
+    expect(changes.map((c) => c.title)).toEqual(["Lyrics of Test Song: Variant: Test change", "Variant used on \"Test Song\" (set 1): Test change"]);
     expect(changeProblems(changes)).toEqual([]);
 
     const result = await saveAdminChanges({ edits: editsOf(changes, new Set(changes.map((c) => c.key))), evidence: { ownKnowledge: true } }, asUser(admin));

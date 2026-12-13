@@ -8,6 +8,7 @@ import { RecordFooter } from "@/components/admin/record-panel/record-footer";
 import { LyricRecordPanel } from "./lyric-record-panel";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
+import { partWords } from "@/lib/data/wording/passages";
 import { versionName, type PlaceDraft } from "@/lib/lyrics/draft";
 import { addPassage, insertPlace, joinPlaces, linesOf, movePlace, movePlaceTo, otherPlacesOf, passageName, patchPlace, removePlace, splitPlace } from "@/lib/lyrics/draft-places";
 import { AddButton, PassageSelect } from "./lyric-controls";
@@ -15,19 +16,26 @@ import type { VersionProps } from "./version-cite";
 
 type PlaceProps = VersionProps & { place: PlaceDraft; number: number; count: number };
 
+/** The place in plain words for a label: its passage and its position, "Chorus, part 3" (HSA-455). */
+function partOf({ draft, place, number }: PlaceProps): string {
+  const passage = draft.doc.passages.find((p) => p.key === place.passageKey && !p.removed);
+  return partWords(number, passage ? passageName(passage, draft.relabels) : null);
+}
+
 /** The place's passage: a picker of the work's passages, each with where the version sings it. Picking an earlier one makes a repeat. */
-function PassagePicker({ draft, version, place, number }: PlaceProps) {
+function PassagePicker(props: PlaceProps) {
+  const { draft, version, place, number } = props;
   const atPlaces = (key: string) =>
     version.places.flatMap((p, i) => (p.passageKey === key ? [i + 1] : [])).join(", ");
   const choices = draft.doc.passages
     .filter((p) => !p.removed)
     .map((p) => {
       const at = atPlaces(p.key);
-      return { key: p.key, text: `${passageName(p, draft.relabels)}${at ? ` · at place ${at}` : ""}` };
+      return { key: p.key, text: `${passageName(p, draft.relabels)}${at ? ` · at part ${at}` : ""}` };
     });
   return (
     <PassageSelect
-      label={`Passage at place ${number}`}
+      label={`Passage of part ${number}`}
       value={place.passageKey}
       choices={choices}
       withNew
@@ -44,17 +52,18 @@ function PassagePicker({ draft, version, place, number }: PlaceProps) {
 
 /** Split a place into two passages: choose the line the second part starts at, and, when the passage sits at other places, what happens there. */
 function SplitForm({ props, onClose }: { props: PlaceProps; onClose: () => void }) {
-  const { draft, version, place, number } = props;
+  const { draft, version, place } = props;
   const lines = linesOf(place.wording);
   const [at, setAt] = useState(Math.max(1, Math.floor(lines.length / 2)));
   const [alsoOthers, setAlsoOthers] = useState(false);
   const others = otherPlacesOf(draft.doc, version.key, place.key);
   const name = `split-${place.key}`;
   const passage = draft.doc.passages.find((p) => p.key === place.passageKey);
+  const part = partOf(props);
   if (lines.length < 2) {
     return (
-      <section aria-label={`Split place ${number}`} className="flex flex-col gap-2 rounded-card border-2 border-ink p-3">
-        <p>A place splits between two lines. Place {number} has one line.</p>
+      <section aria-label={`Split ${part}`} className="flex flex-col gap-2 rounded-card border-2 border-ink p-3">
+        <p>A place splits between two lines. This place has one line.</p>
         <button type="button" className={`${BUTTON_CLASS.secondary} self-start`} onClick={onClose}>
           Close
         </button>
@@ -62,8 +71,8 @@ function SplitForm({ props, onClose }: { props: PlaceProps; onClose: () => void 
     );
   }
   return (
-    <section aria-label={`Split place ${number}`} className="flex flex-col gap-2 rounded-card border-2 border-ink p-3">
-      <p className="font-semibold">Split place {number} into two passages</p>
+    <section aria-label={`Split ${part}`} className="flex flex-col gap-2 rounded-card border-2 border-ink p-3">
+      <p className="font-semibold">Split {part} into two passages</p>
       <p className={HINT_CLASS}>The first part keeps the passage. The second part becomes a new passage at a new place just below.</p>
       <fieldset className="flex flex-col gap-1">
         <legend className="text-small font-semibold">The second part starts at</legend>
@@ -98,7 +107,7 @@ function SplitForm({ props, onClose }: { props: PlaceProps; onClose: () => void 
             onClose();
           }}
         >
-          Split place {number}
+          Split {part}
         </button>
         <button type="button" className={BUTTON_CLASS.secondary} onClick={onClose}>
           Cancel
@@ -116,7 +125,8 @@ function PlaceRow(props: PlaceProps & { onDrop: (key: string) => void }) {
   const { draft, data, version, place, number, count, marks, locked, onDrop } = props;
   const [splitting, setSplitting] = useState(false);
   const wordsId = useId();
-  const name = `place ${number} of ${versionName(version)}`;
+  const part = partOf(props);
+  const name = `${part} of ${versionName(version)}`;
   const move = (step: -1 | 1) => draft.update((d) => movePlace(d, version.key, place.key, step));
   const onKey = altMoveKeys(move, locked);
   const actions = [
@@ -146,7 +156,7 @@ function PlaceRow(props: PlaceProps & { onDrop: (key: string) => void }) {
         draggable={!locked}
         onDragStart={(e: DragEvent) => e.dataTransfer.setData(PLACE_DRAG_TYPE, place.key)}
         className="w-8 cursor-grab text-right text-small text-muted"
-        title={`Drag to move place ${number}, or use Alt ↑ and Alt ↓`}
+        title={`Drag to move ${part}, or use Alt ↑ and Alt ↓`}
       >
         {number}
       </span>
@@ -162,7 +172,7 @@ function PlaceRow(props: PlaceProps & { onDrop: (key: string) => void }) {
         Starts a printed stanza
       </label>
       <MarkWord kind={marks.get(place.key)} />
-      <IconAction icon="remove" words={`Remove place ${number}`} disabled={locked} onClick={() => draft.update((d) => removePlace(d, version.key, place.key))} />
+      <IconAction icon="remove" words={`Remove ${part}`} disabled={locked} onClick={() => draft.update((d) => removePlace(d, version.key, place.key))} />
       <EntryMenu
         name={name}
         disabled={locked}

@@ -18,6 +18,14 @@ export function segmentNameWords(number: string, workLabel: string | null, setNu
   return workLabel ? `${workLabel}, row ${number}, set ${setNumber}` : `Row ${number}, set ${setNumber}`;
 }
 
+/**
+ * A setlist row inside a sentence (HSA-455), as the panels name it: `"Test Song" (set 2)`, or
+ * `row 3 of set 2` when the row has no title. "row" stays lowercase.
+ */
+export function rowInSetWords(number: string, workLabel: string | null, setNumber: number): string {
+  return workLabel ? `"${workLabel}" (set ${setNumber})` : `row ${number} of set ${setNumber}`;
+}
+
 /** A work's pill: the shows with a segment of it, public or not. */
 export const playedAtWords = (count: number): string => `Played at ${showsText(count)}`;
 

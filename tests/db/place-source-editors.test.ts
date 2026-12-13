@@ -299,7 +299,7 @@ describe("the source editor", () => {
       draft.date = { ...draft.date, year: "1974", month: "6" };
       draft.otherNames = ["Invented LP"];
       draft.creators = [{ key: "creator-new-1", id: null, rev: 1, removed: false, name: "Invented Writer", creatorType: "author", personId: writer.id, personLabel: "Invented Writer", position: 1 }];
-      draft.contents = [{ key: "content-new-1", id: null, rev: 1, removed: false, workId, workLabel: "Invented Tune", versionId: "", place: "side A, track 2", position: "2" }];
+      draft.contents = [{ key: "content-new-1", id: null, rev: 1, removed: false, workId, workLabel: "Invented Tune", versionId: "", versionLabel: "", place: "side A, track 2", position: "2" }];
     });
     if (result.status !== "saved") throw new Error(JSON.stringify(result));
     const back = (await getSourceEditData(id))!;

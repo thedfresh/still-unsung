@@ -88,7 +88,7 @@ describe("the vocal entries of a song in the draft", () => {
     expect(gone).toMatchObject({ kind: "removed", edits: [{ op: "delete", type: "VocalEntry", id: 5, rev: 2, withParts: true }] });
     expect(build(base, leadAs(leadAs(base, SEG, null), SEG, { id: 8, label: "Sue Singer" }))).toEqual([]);
     const backing = addVocal(base, SEG, { id: 7, label: "Pat Harmony" }, "BACKING");
-    expect(build(base, backing)).toMatchObject([{ kind: "new", title: "Backing of segment 1: Pat Harmony", edits: [{ fields: { role: "BACKING", personId: 7 } }] }]);
+    expect(build(base, backing)).toMatchObject([{ kind: "new", title: "Backing of \"Song\" (set 1): Pat Harmony", edits: [{ fields: { role: "BACKING", personId: 7 } }] }]);
     expect(build(base, removeVocal(backing, SEG, "vo-new1"))).toEqual([]);
   });
 
@@ -171,7 +171,7 @@ describe("the vocal entries of a song in the draft", () => {
   it("adds a singer who is not known, as any role, and saves the entry with no person (HSA-353)", () => {
     const base = open();
     const [created] = build(base, addVocal(base, SEG, null, "BACKING"));
-    expect(created).toMatchObject({ kind: "new", title: "Backing of segment 1: Unknown singer", edits: [{ op: "create", type: "VocalEntry", fields: { segmentId: 30, personId: null, role: "BACKING" } }] });
+    expect(created).toMatchObject({ kind: "new", title: "Backing of \"Song\" (set 1): Unknown singer", edits: [{ op: "create", type: "VocalEntry", fields: { segmentId: 30, personId: null, role: "BACKING" } }] });
     expect(created.edits[0]).not.toHaveProperty("fields.passageId");
     expect(created.lines).toEqual([
       { field: "Role", before: null, after: "Backing" },
@@ -187,7 +187,7 @@ describe("the vocal entries of a song in the draft", () => {
     let work = setVocalScope(base, SEG, "vo-6", { passage: chorus });
     work = setVocalDelivery(work, SEG, "vo-6", "SPOKEN");
     const [changed] = build(base, work);
-    expect(changed).toMatchObject({ kind: "changed", title: "Harmony of segment 1: Pat Harmony (passage: chorus)", edits: [{ op: "update", type: "VocalEntry", id: 6, rev: 3, fields: { passageId: 41, delivery: "SPOKEN" } }] });
+    expect(changed).toMatchObject({ kind: "changed", title: "Harmony of \"Song\" (set 1): Pat Harmony (passage: chorus)", edits: [{ op: "update", type: "VocalEntry", id: 6, rev: 3, fields: { passageId: 41, delivery: "SPOKEN" } }] });
     expect(changed.lines).toEqual([
       { field: "Scope", before: "whole row", after: "passage: chorus" },
       { field: "Delivery", before: "as the row", after: "spoken" },
@@ -223,6 +223,6 @@ describe("the vocal entries of a song in the draft", () => {
     const base = open();
     const [entry] = build(base, addGuest(base, SEG, { id: 9, label: "Gus Guest" }, []));
     expect(entry.edits[0]).toMatchObject({ fields: { segmentId: 30, personId: 9 } });
-    expect(entry.title).toBe("Also on segment 1: Gus Guest");
+    expect(entry.title).toBe("Also on \"Song\" (set 1): Gus Guest");
   });
 });

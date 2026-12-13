@@ -30,6 +30,14 @@ export function titleLinkIn(colour: "text-band-sing" | "text-body" | "text-muted
   return TITLE_LINK.replace("text-ink", colour);
 }
 
+/** A box: a card with a border and a soft shadow (HSA-455: shared, so the public pages never import the admin's styles). */
+export const CARD_CLASS = "min-w-0 break-words rounded-card border border-line bg-paper p-4 shadow-card";
+/** A table in Markdown text: a wrapper that scrolls on a narrow screen, the table and its cells. */
+export const TABLE_WRAP_CLASS = "overflow-x-auto rounded-card border border-line";
+export const TABLE_CLASS = "w-full border-collapse text-left text-small";
+export const TH_CLASS = "border-b border-line bg-surface px-3 py-3 font-semibold text-body";
+export const TD_CLASS = "border-b border-line px-3 py-2 text-body";
+
 /** A text box or a select in a list's form: at least 44 pixels high. */
 export const CONTROL = "min-h-11 rounded-control border border-line bg-paper px-3 py-2 text-ink";
 /** A label and its control in a list's form. */
