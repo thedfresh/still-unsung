@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 
 // HSA-504: the one pattern for a list inside a record.
@@ -69,19 +70,154 @@ describe("the ⋯ menu", () => {
 });
 
 describe("the keyboard", () => {
-  it("moves a row with Alt+↑ and Alt+↓, and not past the ends", () => {
+  it("moves a row with Alt+↑ and Alt+↓ on its summary, and not past the ends", () => {
     const onMove = vi.fn();
     list({ onMove });
-    const row = screen.getByText("two").closest("li")!;
-    fireEvent.keyDown(row, { key: "ArrowUp", altKey: true });
+    const summary = screen.getByRole("button", { name: "Details of row 2" });
+    fireEvent.keyDown(summary, { key: "ArrowUp", altKey: true });
     expect(onMove).toHaveBeenLastCalledWith(0);
-    fireEvent.keyDown(row, { key: "ArrowDown", altKey: true });
+    fireEvent.keyDown(summary, { key: "ArrowDown", altKey: true });
     expect(onMove).toHaveBeenLastCalledWith(2);
     onMove.mockClear();
-    fireEvent.keyDown(screen.getByText("one").closest("li")!, {
-      key: "ArrowUp",
-      altKey: true,
-    });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Details of row 1" }), { key: "ArrowUp", altKey: true });
     expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("moves a row with Alt+↑ on its drag handle", () => {
+    const onMove = vi.fn();
+    ordered(vi.fn(), { onMove });
+    fireEvent.keyDown(screen.getByRole("img", { name: "Drag row 3" }), { key: "ArrowUp", altKey: true });
+    expect(onMove).toHaveBeenCalledWith(1);
+  });
+
+  it("leaves Alt+↑ and Alt+↓ to a field in the row or in its open details", () => {
+    const onMove = vi.fn();
+    render(
+      <RowList>
+        {["one", "two"].map((name, index) => (
+          <ListRow key={name} rowKey={name} name={`row ${index + 1}`} index={index} count={2} onMove={onMove} details={<input aria-label={`note of ${name}`} />}>
+            <input aria-label={`name of ${name}`} />
+          </ListRow>
+        ))}
+      </RowList>,
+    );
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "name of two" }), { key: "ArrowUp", altKey: true });
+    fireEvent.click(screen.getByRole("button", { name: "Details of row 2" }));
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "note of two" }), { key: "ArrowUp", altKey: true });
+    expect(onMove).not.toHaveBeenCalled();
+  });
+});
+
+/** A list with a drag handle: `onReorder` gets the moves. */
+function ordered(onReorder: (from: number, to: number) => void, over: { onMove?: (to: number) => void } = {}) {
+  render(
+    <RowList onReorder={onReorder}>
+      {["one", "two", "three"].map((name, index) => (
+        <ListRow key={name} rowKey={name} name={`row ${index + 1}`} index={index} count={3} {...over}>
+          <span>{name}</span>
+        </ListRow>
+      ))}
+    </RowList>,
+  );
+}
+
+/** A stand-in for the browser's drag data: what `setData` put in. */
+function transfer(data: Record<string, string> = {}) {
+  return {
+    setData: (type: string, value: string) => {
+      data[type] = value;
+    },
+    getData: (type: string) => data[type] ?? "",
+    get types() {
+      return Object.keys(data);
+    },
+    effectAllowed: "all",
+  };
+}
+
+describe("the drag", () => {
+  it("moves a row dragged by its handle to the row it is dropped on", () => {
+    const onReorder = vi.fn();
+    ordered(onReorder);
+    const dataTransfer = transfer();
+    fireEvent.dragStart(screen.getByRole("img", { name: "Drag row 3" }), { dataTransfer });
+    const target = screen.getByText("one").closest("li")!;
+    fireEvent.dragOver(target, { dataTransfer });
+    fireEvent.drop(target, { dataTransfer });
+    expect(onReorder).toHaveBeenCalledWith(2, 0);
+  });
+
+  it("takes no drop of text or of another list's row", () => {
+    const onReorder = vi.fn();
+    ordered(onReorder);
+    const target = screen.getByText("one").closest("li")!;
+    fireEvent.drop(target, { dataTransfer: transfer({ "text/plain": "2" }) });
+    expect(onReorder).not.toHaveBeenCalled();
+  });
+
+  it("takes no drop of a row from another list", () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    render(
+      <>
+        {[first, second].map((onReorder, list) => (
+          <RowList key={list} onReorder={onReorder}>
+            {["one", "two"].map((name, index) => (
+              <ListRow key={name} rowKey={name} name={`row ${index + 1} of list ${list + 1}`} index={index} count={2}>
+                <span>{`${name} of list ${list + 1}`}</span>
+              </ListRow>
+            ))}
+          </RowList>
+        ))}
+      </>,
+    );
+    const dataTransfer = transfer();
+    fireEvent.dragStart(screen.getByRole("img", { name: "Drag row 2 of list 1" }), { dataTransfer });
+    fireEvent.drop(screen.getByText("one of list 2").closest("li")!, { dataTransfer });
+    expect(second).not.toHaveBeenCalled();
+    fireEvent.drop(screen.getByText("one of list 1").closest("li")!, { dataTransfer });
+    expect(first).toHaveBeenCalledWith(1, 0);
+  });
+});
+
+describe("a refused row", () => {
+  function refusedList(refusal: string) {
+    return (
+      <SaveRefusal.Provider value={refusal}>
+        <RowList>
+          <ListRow rowKey="one" name="row 1" index={0} count={1} summary="summary 1" details={<p>details of one</p>} refused={refusal !== ""}>
+            <span>one</span>
+          </ListRow>
+        </RowList>
+      </SaveRefusal.Provider>
+    );
+  }
+
+  it("opens on a new refusal, and can be closed again while the refusal stands", () => {
+    const { rerender } = render(refusedList(""));
+    expect(screen.queryByText("details of one")).toBeNull();
+    rerender(refusedList("The date of member 1 is not a date."));
+    expect(screen.getByText("details of one")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Details of row 1" }));
+    expect(screen.queryByText("details of one")).toBeNull();
+    rerender(refusedList("The date of member 1 is not a date."));
+    expect(screen.queryByText("details of one")).toBeNull();
+  });
+});
+
+describe("Cite this row", () => {
+  it("is in the ⋯ menu when the row can be cited, and calls onCite", () => {
+    const onCite = vi.fn();
+    render(
+      <RowList>
+        <ListRow rowKey="one" name="row 1" index={0} count={1} onCite={onCite} onDelete={() => {}}>
+          <span>one</span>
+        </ListRow>
+      </RowList>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "More for row 1" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Cite this row", "Delete"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Cite this row" }));
+    expect(onCite).toHaveBeenCalledTimes(1);
   });
 });

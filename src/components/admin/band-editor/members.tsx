@@ -1,6 +1,7 @@
 "use client";
 
-import { useContext } from "react";
+import { useContext, useRef } from "react";
+import type { CiteMarkHandle } from "@/components/admin/citations/cite-mark";
 import { AddRow, CheckField, DateLine, DateMore, dropRow, patchRow, Section, type Update } from "@/components/admin/record-editor/controls";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
@@ -43,6 +44,7 @@ function MemberLine({ row, index, count, props }: { row: MemberRow; index: numbe
       };
     });
   const tag = ` of member ${index + 1}`;
+  const cite = useRef<CiteMarkHandle>(null);
   return (
     <ListRow
       rowKey={row.key}
@@ -50,6 +52,8 @@ function MemberLine({ row, index, count, props }: { row: MemberRow; index: numbe
       index={index}
       count={count}
       onDelete={() => update((d) => ({ ...d, members: dropRow(d.members, row.key) }))}
+      // A new member has no record to cite until its save.
+      onCite={row.id === null ? undefined : () => cite.current?.cite()}
       summary={memberSummaryWords({
         month: row.date.month,
         day: row.date.day,
@@ -85,6 +89,7 @@ function MemberLine({ row, index, count, props }: { row: MemberRow; index: numbe
       <div className="flex min-h-11 min-w-0 items-end">
         <HowSure fact={`the membership${tag}`} value={row.certainty} onChange={(certainty) => set({ certainty })} />
         <RecordCiteMark
+          handle={cite}
           name={`member ${index + 1}`}
           rows={row.id === null ? undefined : row.citations}
           change={(edit) => update((d) => ({ ...d, members: d.members.map((m) => (m.key === row.key ? { ...m, citations: edit(m.citations) } : m)) }))}

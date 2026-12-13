@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { TrashIcon } from "@/components/admin/ui/icon-action";
 
@@ -17,15 +18,20 @@ const OpenRow = createContext<{
   open: string | null;
   setOpen: (key: string | null) => void;
 } | null>(null);
-/** The list's move, for the drag handle: from one index to another. */
-const Reorder = createContext<((from: number, to: number) => void) | null>(null);
+/**
+ * The list's move, for the drag handle: from one index to another. `type` is the list's own drag
+ * data type: a drop takes only a drag that started from a handle of the same list.
+ */
+const Reorder = createContext<{ move: (from: number, to: number) => void; type: string } | null>(null);
 
 /** A list of rows. `onReorder` turns on the drag handle. */
 export function RowList({ children, onReorder, label }: { children: ReactNode; onReorder?: (from: number, to: number) => void; label?: string }) {
   const [open, setOpen] = useState<string | null>(null);
+  // Drag data types are lower case; the list's ID makes the type its own.
+  const type = `application/x-list-row-${useId().replace(/[^a-z0-9]/gi, "").toLowerCase()}`;
   return (
     <OpenRow.Provider value={{ open, setOpen }}>
-      <Reorder.Provider value={onReorder ?? null}>
+      <Reorder.Provider value={onReorder ? { move: onReorder, type } : null}>
         <ul aria-label={label} className="flex flex-col gap-3">
           {children}
         </ul>
@@ -48,7 +54,7 @@ interface RowProps {
   summary?: string;
   /** The fields that open in place. */
   details?: ReactNode;
-  /** True when a field behind the summary is wrong: it keeps the row open. */
+  /** True when a field behind the summary is wrong: a new save refusal opens the row. It can be closed again. */
   refused?: boolean;
   /** Where order matters: moves the row to an index. */
   onMove?: (to: number) => void;
@@ -66,7 +72,24 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
   const reorder = useContext(Reorder);
   const panel = useId();
   const [dragging, setDragging] = useState(false);
-  const open = refused || ctx?.open === rowKey;
+  const summaryButton = useRef<HTMLButtonElement>(null);
+  const handle = useRef<HTMLSpanElement>(null);
+  // Only a new refusal opens the row, not each render, so the row can be closed while the refusal
+  // stands. The state adjusts while rendering. Each refused row opens, not only one.
+  const refusal = useContext(SaveRefusal);
+  const [seen, setSeen] = useState(refusal);
+  const [forced, setForced] = useState(false);
+  if (refusal !== seen) {
+    setSeen(refusal);
+    setForced(refusal !== "" && Boolean(refused));
+  }
+  const open = forced || ctx?.open === rowKey;
+  function toggle() {
+    if (open) {
+      setForced(false);
+      if (ctx?.open === rowKey) ctx.setOpen(null);
+    } else ctx?.setOpen(rowKey);
+  }
   const items: MenuItem[] = [];
   if (onMove) {
     if (index > 0) items.push({ label: "Move up", onSelect: () => onMove(index - 1) });
@@ -80,8 +103,10 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
       danger: { icon: <TrashIcon /> },
     });
 
+  // Alt+↑/↓ moves the row only from its summary or its handle: in a field, the keys stay the field's.
   function onKey(event: KeyboardEvent<HTMLLIElement>) {
     if (!onMove || !event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+    if (event.target !== summaryButton.current && event.target !== handle.current) return;
     event.preventDefault();
     const to = event.key === "ArrowUp" ? index - 1 : index + 1;
     if (to >= 0 && to < count) onMove(to);
@@ -91,25 +116,39 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
     <li
       className={`min-w-0 border-t border-line pt-3 first:border-t-0 first:pt-0 flex min-h-12 flex-wrap items-end gap-x-3 gap-y-2 ${dragging ? "opacity-60" : ""}`}
       onKeyDown={onKey}
-      onDragOver={reorder ? (event) => event.preventDefault() : undefined}
+      // A drop is taken only from this list's own handle: not text, a file or another list's row.
+      onDragOver={
+        reorder
+          ? (event) => {
+              if (event.dataTransfer.types.includes(reorder.type)) event.preventDefault();
+            }
+          : undefined
+      }
       onDrop={
         reorder
           ? (event) => {
-              const from = Number(event.dataTransfer.getData("text/plain"));
-              if (Number.isInteger(from) && from !== index) reorder(from, index);
+              if (!event.dataTransfer.types.includes(reorder.type)) return;
+              event.preventDefault();
+              const data = event.dataTransfer.getData(reorder.type);
+              const from = data === "" ? NaN : Number(data);
+              if (Number.isInteger(from) && from >= 0 && from < count && from !== index) reorder.move(from, index);
             }
           : undefined
       }
     >
       {reorder ? (
+        // The handle takes the focus, so Alt+↑/↓ also works on a row with no summary.
         <span
+          ref={handle}
           role="img"
+          tabIndex={0}
           aria-label={`Drag ${name}`}
-          title="Drag to move, or press Alt and ↑ or ↓ in the row"
+          title="Drag to move, or press Alt and ↑ or ↓ here"
           draggable
-          className="cursor-grab select-none self-center px-1 text-muted"
+          className="cursor-grab select-none self-center rounded-control px-1 text-muted focus-visible:outline-2 focus-visible:outline-ink"
           onDragStart={(event) => {
-            event.dataTransfer.setData("text/plain", String(index));
+            event.dataTransfer.setData(reorder.type, String(index));
+            event.dataTransfer.effectAllowed = "move";
             setDragging(true);
           }}
           onDragEnd={() => setDragging(false)}
@@ -125,12 +164,13 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
       {details ? (
         <>
           <button
+            ref={summaryButton}
             type="button"
             className="w-full min-w-0 text-left text-small text-muted underline-offset-2 hover:text-ink hover:underline"
             aria-expanded={open}
             aria-controls={panel}
             aria-label={`Details of ${name}`}
-            onClick={() => ctx?.setOpen(open && !refused ? null : rowKey)}
+            onClick={toggle}
           >
             {summary === "" ? "Details" : summary}
           </button>

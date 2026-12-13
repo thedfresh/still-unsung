@@ -68,9 +68,16 @@ describe("the names of a place", () => {
 
   it("offers no Move name 1 up and no last name's Move down in the ⋯ menu", () => {
     show();
-    expect(menuOf("name 1")).toEqual(["Move down"]);
-    expect(menuOf("name 2")).toEqual(["Move up", "Move down", "Delete"]);
-    expect(menuOf("name 3")).toEqual(["Move up", "Delete"]);
+    expect(menuOf("name 1")).toEqual(["Move down", "Cite this row"]);
+    expect(menuOf("name 2")).toEqual(["Move up", "Move down", "Cite this row", "Delete"]);
+    expect(menuOf("name 3")).toEqual(["Move up", "Cite this row", "Delete"]);
+  });
+
+  it("opens the cite form of a name from Cite this row in the ⋯ menu", () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "More for name 2" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Cite this row" }));
+    expect(screen.getByRole("dialog", { name: /^Cite .*name 2$/ })).toBeTruthy();
   });
 
   it("moves a name down, and the latest-name mark follows the new last name", () => {
@@ -79,7 +86,7 @@ describe("the names of a place", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Move up" }));
     expect((screen.getByRole("textbox", { name: "Name 2" }) as HTMLInputElement).value).toBe("Invented Dome");
     expect((screen.getByRole("textbox", { name: "Name 3" }) as HTMLInputElement).value).toBe("Invented Arena");
-    expect(menuOf("name 3")).toEqual(["Move up", "Delete"]);
+    expect(menuOf("name 3")).toEqual(["Move up", "Cite this row", "Delete"]);
   });
 
   it("says why a name that shows use has no Remove button, and lets the others go", () => {

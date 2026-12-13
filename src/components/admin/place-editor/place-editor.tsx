@@ -6,7 +6,8 @@ import { FactList, FactsSection } from "@/components/admin/record-editor/facts-s
 import { RecordCiteMark, WholeRecordCite } from "@/components/admin/record-editor/record-cite";
 import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
 import type { JumpSection } from "@/components/admin/record-editor/record-frame";
-import { useContext, type ReactNode } from "react";
+import { useContext, useRef, type ReactNode } from "react";
+import type { CiteMarkHandle } from "@/components/admin/citations/cite-mark";
 import { nameSummaryWords, privatePillWords, shownHereWords } from "@/lib/data/wording";
 import { citationEdits, noteEdits } from "@/lib/records/panel-edits";
 import type { Choice } from "@/lib/records/edit-types";
@@ -125,6 +126,7 @@ function NameCard({ row, index, count, use, update }: CardProps) {
   const found: string[] = [];
   noteEdits(row.id ?? 0, { notes: [] }, row, found);
   citationEdits(row.id ?? 0, { citations: [] }, row, found);
+  const cite = useRef<CiteMarkHandle>(null);
   return (
     <ListRow
       rowKey={row.key}
@@ -133,6 +135,8 @@ function NameCard({ row, index, count, use, update }: CardProps) {
       count={count}
       onMove={move}
       onDelete={() => update((d) => ({ ...d, names: dropRow(d.names, row.key) }))}
+      // A new name has no record to cite until its save.
+      onCite={row.id === null ? undefined : () => cite.current?.cite()}
       blocked={blocked}
       summary={nameSummaryWords({
         notes: row.notes.filter((n) => !n.removed).length,
@@ -150,6 +154,7 @@ function NameCard({ row, index, count, use, update }: CardProps) {
         />
       </div>
       <RecordCiteMark
+        handle={cite}
         name={`name ${index + 1}`}
         rows={row.id === null ? undefined : row.citations}
         change={(edit) => update((d) => ({ ...d, names: d.names.map((n) => (n.key === row.key ? { ...n, citations: edit(n.citations) } : n)) }))}
