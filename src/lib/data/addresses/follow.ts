@@ -1,5 +1,7 @@
 import { delegateOf, type Tx } from "@/lib/data/changes/rows";
+import { sharedTitleSlugWords } from "@/lib/data/labels/work-title";
 import { visibleWhere } from "@/lib/data/visibility/where";
+import { isHunterKey } from "@/lib/people/hunter";
 import { keepOldPath } from "./keep-old";
 import { addressOf } from "./paths";
 import { showPlaceFacts, type PlaceStep } from "./show-place";
@@ -14,6 +16,8 @@ import { baseSlug, slugFor, slugify, type ShowTie, type SlugFacts, type SlugKind
 export interface Current {
   slug: string | null;
   facts: SlugFacts;
+  /** A work only: true when another work shares its title. */
+  sharesTitle?: boolean;
 }
 
 /** One step of a place chain, read from the database. */
@@ -38,7 +42,7 @@ async function titleSharers(tx: Tx, id: number, title: string): Promise<Array<{ 
 
 /**
  * The works that share the title of work `id` and still hold the bare slug of that title: each is
- * set again, so none stays bare and each keeps its old address (item 175).
+ * set again by item 188 (Hunter's song keeps it), and a changed one keeps its old address.
  */
 async function unbareSharers(tx: Tx, id: number): Promise<void> {
   const work = await tx.work.findUnique({ where: { id }, select: { title: true } });
@@ -63,11 +67,23 @@ export async function currentOf(tx: Tx, kind: SlugKind, id: number): Promise<Cur
       return { slug, facts: { kind, ...date, band: band?.slug ?? band?.name ?? null, ...(await showPlaceFacts(placeId, placeStep(tx))) } };
     }
     case "Work": {
-      const work = await tx.work.findUnique({ where, select: { slug: true, title: true, workKind: { select: { name: true } } } });
+      const work = await tx.work.findUnique({
+        where,
+        select: {
+          slug: true,
+          title: true,
+          traditional: true,
+          workKind: { select: { name: true } },
+          // The work's own credits, not a passage's, in credit order.
+          credits: { where: { passageId: null }, orderBy: [{ position: "asc" }, { id: "asc" }], select: { kind: true, role: { select: { name: true } }, person: { select: { key: true, name: true, lastName: true } } } },
+        },
+      });
       if (!work) return null;
-      // Works that share a title all take their kind (item 175).
+      // Works that share a title add the words of item 188; a title that is alone adds none.
       const shared = (await titleSharers(tx, id, work.title)).length > 0;
-      return { slug: work.slug, facts: { kind, name: work.title, sharedKind: shared ? work.workKind.name : null } };
+      const credits = work.credits.map((c) => ({ role: c.role.name, kind: c.kind, name: c.person.name, lastName: c.person.lastName, isHunter: isHunterKey(c.person.key) }));
+      const suffix = shared ? sharedTitleSlugWords({ kind: work.workKind.name, traditional: work.traditional, credits }) : null;
+      return { slug: work.slug, facts: { kind, name: work.title, suffix }, sharesTitle: shared };
     }
     case "Source": {
       const source = await tx.source.findUnique({ where, select: { slug: true, title: true } });
@@ -127,9 +143,10 @@ function holderFor(tx: Tx, id: number) {
 /**
  * Set a record's slug by its rule when what it follows changed (`baseBefore`, from `baseSlugOf`
  * before the write; undefined for a new record) or when it has none. The old path goes into
- * `Address`, pointing at the record. Returns true when the slug changed.
+ * `Address`, pointing at the record, unless `keepOld` is false (a record made in the same call,
+ * whose first slug was never public). Returns true when the slug changed.
  */
-export async function followSlug(tx: Tx, kind: SlugKind, id: number, baseBefore: string | null | undefined): Promise<boolean> {
+export async function followSlug(tx: Tx, kind: SlugKind, id: number, baseBefore: string | null | undefined, { keepOld = true } = {}): Promise<boolean> {
   const current = await currentOf(tx, kind, id);
   if (!current) return false;
   if (current.slug !== null && baseBefore !== undefined && baseSlug(current.facts) === baseBefore) return false;
@@ -138,7 +155,7 @@ export async function followSlug(tx: Tx, kind: SlugKind, id: number, baseBefore:
   const changed = slug !== current.slug;
   if (changed) {
     await delegateOf(tx, kind).updateMany({ where: { id }, data: { slug } });
-    await keepOldPath(tx, kind, id, current.slug, slug);
+    if (keepOld) await keepOldPath(tx, kind, id, current.slug, slug);
   }
   if (kind === "Work") await unbareSharers(tx, id);
   return changed;

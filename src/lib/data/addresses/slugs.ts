@@ -12,8 +12,11 @@
  * - A band's slug follows its display name when it has one, else its name.
  * - Punctuation is removed, not turned into a dash (item 175, HSA-479): `Idiot's Delight` gives
  *   `idiots-delight` and `Jaaz #3` gives `jaaz-3`, as the old site did.
- * - Works that share a title all take their kind as a suffix, none bare: `idiots-delight-song`,
- *   `idiots-delight-poem`. When a second work takes a title, the first is set again too.
+ * - Works that share a title (item 188, which amends item 175): Hunter's song keeps the bare
+ *   slug, and his work of another kind adds its kind (`eagle-mall-suite`). A work by others adds
+ *   its first writer's last name (`talkin-blues-melton`) or "traditional"; a work with no writer
+ *   adds its kind. `sharedTitleSlugWords` in `@/lib/data/labels/work-title` decides the words.
+ *   When a second work takes a title, the first is set again too.
  * - A curator or an agent may type the slug of a work, person, place, band or source (item 175,
  *   which amends HSA-299). `slugProblem` checks its form, the save checks that it is free, and a
  *   change keeps the old address. A show's slug is never typed.
@@ -64,8 +67,8 @@ export interface ShowSlugFacts extends Partial<Omit<ShowTie, "band">> {
 export interface NameSlugFacts {
   kind: Exclude<SlugKind, "Show">;
   name: string | null;
-  /** A work only: its kind (`Song`), set when another work shares its title. Then the slug ends with it. */
-  sharedKind?: string | null;
+  /** A work only: the words its slug adds when another work shares its title (item 188): `Melton`, `Suite`. */
+  suffix?: string | null;
 }
 
 export type SlugFacts = ShowSlugFacts | NameSlugFacts;
@@ -193,7 +196,7 @@ export function baseSlug(facts: SlugFacts, slugifyWith: (text: string) => string
   }
   if (facts.name === null || facts.name.trim() === "") return null;
   const stem = slugifyWith(facts.name) || "untitled";
-  const suffix = facts.sharedKind ? slugifyWith(facts.sharedKind) : "";
+  const suffix = facts.suffix ? slugifyWith(facts.suffix) : "";
   return suffix ? `${stem}-${suffix}` : stem;
 }
 

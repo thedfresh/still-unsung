@@ -5,7 +5,7 @@ import { baseSlug, SLUG_KINDS, type SlugKind } from "./slugs";
 
 /**
  * One-time re-slug of the records whose stored slug no longer follows the slug rule (item 175,
- * HSA-479): punctuation removed, works that share a title with their kind. Each changed record
+ * HSA-479): punctuation removed, and works that share a title as item 188 says (HSA-499). Each changed record
  * keeps its old address through `followSlug`. Call it in one transaction; the caller decides
  * whether to commit it (the script's dry run rolls it back).
  */
@@ -48,14 +48,14 @@ const startsWithStem = (slug: string, stem: string): boolean => slug === stem ||
  * name (a legacy slug): it stays.
  *
  * 1. The name part was made with the old rule (`toad-s-place-new-haven-ct`): it takes the new rule.
- * 2. A work that shares its title and holds the bare slug of that title (or that slug with a
- *    number) takes its kind. A shared title with a distinct slug keeps it.
+ * 2. A work that shares its title takes the slug of item 188 when its slug starts with the title:
+ *    `stagger-lee-lloyd-price` becomes `stagger-lee-price`, and Hunter's `stagger-lee` stays.
  */
 async function targetSlug(tx: Tx, kind: SlugKind, id: number): Promise<string | null> {
   const current = await currentOf(tx, kind, id);
   if (!current || current.slug === null) return null;
   const { facts } = current;
-  const plain = facts.kind === "Show" ? facts : { ...facts, sharedKind: null };
+  const plain = facts.kind === "Show" ? facts : { ...facts, suffix: null };
   const newStem = baseSlug(plain);
   const oldStem = baseSlug(plain, oldSlugify);
   if (newStem === null || oldStem === null) return null;
@@ -63,10 +63,7 @@ async function targetSlug(tx: Tx, kind: SlugKind, id: number): Promise<string | 
   if (newStem !== oldStem && startsWithStem(target, oldStem) && !startsWithStem(target, newStem)) {
     target = newStem + target.slice(oldStem.length);
   }
-  if (facts.kind !== "Show" && facts.sharedKind) {
-    const bare = new RegExp(`^${newStem.replace(/[^a-z0-9-]/g, "")}(-\\d+)?$`);
-    if (bare.test(target)) target = baseSlug(facts) ?? target;
-  }
+  if (current.sharesTitle && startsWithStem(target, newStem)) target = baseSlug(facts) ?? target;
   return target === current.slug ? null : target;
 }
 

@@ -174,12 +174,27 @@ describe("a typed slug (item 175)", () => {
   });
 });
 
-describe("works that share a title (item 175)", () => {
-  async function makeWork(title: string, kind: string): Promise<number> {
-    const workKind = (await db.workKind.findFirst({ where: { name: kind } })) ?? (await db.workKind.create({ data: { name: kind } }));
-    await save([{ op: "create", type: "Work", fields: { title, workKindId: workKind.id } }]);
-    return (await db.work.findFirstOrThrow({ where: { title, workKindId: workKind.id } })).id;
+describe("works that share a title (item 188)", () => {
+  async function kindId(kind: string): Promise<number> {
+    return ((await db.workKind.findFirst({ where: { name: kind } })) ?? (await db.workKind.create({ data: { name: kind } }))).id;
   }
+  async function personId(name: string, key: string, lastName: string | null = null): Promise<number> {
+    const found = await db.person.findUnique({ where: { key } });
+    if (found) return found.id;
+    const { id } = await db.entity.create({ data: { kind: "PERSON" } });
+    await db.person.create({ data: { id, name, key, lastName } });
+    return id;
+  }
+  async function roleId(): Promise<number> {
+    return ((await db.creditRole.findFirst({ where: { name: "words" } })) ?? (await db.creditRole.create({ data: { name: "words" } }))).id;
+  }
+  /** Make a work and, in the same save, its writing credit when a writer is given. */
+  async function makeWork(title: string, kind: string, writer?: number): Promise<number> {
+    const credit = writer === undefined ? [] : [{ op: "create", type: "Credit", fields: { workId: { ref: "w" }, personId: writer, roleId: await roleId(), kind: "ATTRIBUTED", position: 0 } }];
+    await save([{ op: "create", type: "Work", ref: "w", fields: { title, workKindId: await kindId(kind) } }, ...credit]);
+    return (await db.work.findFirstOrThrow({ where: { title, workKindId: await kindId(kind) }, orderBy: { id: "desc" } })).id;
+  }
+  const hunter = () => personId("Robert Hunter", "robert-hunter", "Hunter");
   const slugOfWork = async (id: number) => (await READ.Work(id)).slug;
 
   it("drops punctuation, and a title that is alone stays bare", async () => {
@@ -187,25 +202,38 @@ describe("works that share a title (item 175)", () => {
     expect(await slugOfWork(song)).toBe("a-red-dogs-decoration-day");
   });
 
-  it("all take their kind when a second work takes the title, and the first keeps its old address", async () => {
-    const song = await makeWork("Idiot's Delight", "Song");
-    expect(await slugOfWork(song)).toBe("idiots-delight");
-    const poem = await makeWork("Idiot's Delight", "Poem");
-    expect(await slugOfWork(song)).toBe("idiots-delight-song");
-    expect(await slugOfWork(poem)).toBe("idiots-delight-poem");
-    expect(await resolve("/songs/idiots-delight", db)).toEqual({ type: "redirect", status: 301, to: "/songs/idiots-delight-song" });
-    // A third work with the same kind as the first takes the next free number after its kind.
-    const second = await makeWork("Idiots Delight", "Song");
-    expect(await slugOfWork(second)).toBe("idiots-delight-song-2");
-    expect(await slugOfWork(song)).toBe("idiots-delight-song");
+  it("keeps Hunter's song bare, and a work by others takes its writer's last name", async () => {
+    const mine = await makeWork("Talkin' Blues", "Song", await hunter());
+    const theirs = await makeWork("Talkin' Blues", "Song", await personId("Gus Melton", "gus-melton"));
+    expect(await slugOfWork(mine)).toBe("talkin-blues");
+    expect(await slugOfWork(theirs)).toBe("talkin-blues-melton");
+    // The work was made with its credit, so no in-between slug was kept as an address.
+    expect(await db.address.count({ where: { entityId: theirs } })).toBe(0);
   });
 
-  it("takes the kind when a rename gives a work another work's title", async () => {
-    const song = await makeWork("Idiot's Delight", "Song");
-    const other = await makeWork("Another Poem", "Poem");
+  it("gives Hunter's work of another kind its kind, and a work with no writer its kind", async () => {
+    const song = await makeWork("Idiot's Delight", "Song", await hunter());
+    const poem = await makeWork("Idiot's Delight", "Poem");
+    expect(await slugOfWork(song)).toBe("idiots-delight");
+    expect(await slugOfWork(poem)).toBe("idiots-delight-poem");
+  });
+
+  it("sets the slug again when a credit of a work that shares a title changes", async () => {
+    const mine = await makeWork("Stagger Lee", "Song", await hunter());
+    const theirs = await makeWork("Stagger Lee", "Song");
+    expect(await slugOfWork(theirs)).toBe("stagger-lee-song");
+    await save([{ op: "create", type: "Credit", fields: { workId: theirs, personId: await personId("Lou Price", "lou-price"), roleId: await roleId(), kind: "ATTRIBUTED", position: 0 } }]);
+    expect(await slugOfWork(theirs)).toBe("stagger-lee-price");
+    expect(await slugOfWork(mine)).toBe("stagger-lee");
+    expect(await resolve("/songs/stagger-lee-song", db)).toEqual({ type: "redirect", status: 301, to: "/songs/stagger-lee-price" });
+  });
+
+  it("gives a work by others its writer's name when a rename gives it the title of Hunter's song", async () => {
+    const song = await makeWork("Idiot's Delight", "Song", await hunter());
+    const other = await makeWork("Another Song", "Song", await personId("Ada Bloom", "ada-bloom"));
     await update("Work", other, { title: "Idiot's Delight" });
-    expect(await slugOfWork(song)).toBe("idiots-delight-song");
-    expect(await slugOfWork(other)).toBe("idiots-delight-poem");
+    expect(await slugOfWork(song)).toBe("idiots-delight");
+    expect(await slugOfWork(other)).toBe("idiots-delight-bloom");
   });
 });
 
@@ -261,20 +289,31 @@ describe("the one-time re-slug (item 175)", () => {
     expect(await resolve("/places/toad-s-place-new-haven-ct", db)).toEqual({ type: "redirect", status: 301, to: "/places/toads-place-new-haven-ct" });
   });
 
-  it("keeps the distinct slug of a work that shares a title, and gives the kind only to the bare one", async () => {
+  it("gives a work that shares a title the slug of item 188, and leaves Hunter's bare slug and a slug that already fits", async () => {
     const song = await db.workKind.create({ data: { name: "Song" } });
-    const makeWork = async (title: string, slug: string) => {
-      const { id } = await db.entity.create({ data: { kind: "WORK" } });
-      await db.work.create({ data: { id, title, slug, workKindId: song.id } });
+    const role = await db.creditRole.create({ data: { name: "words" } });
+    const person = async (name: string, key: string) => {
+      const { id } = await db.entity.create({ data: { kind: "PERSON" } });
+      await db.person.create({ data: { id, name, key } });
       return id;
     };
-    const bare = await makeWork("Stagger Lee", "stagger-lee");
-    const priced = await makeWork("Stagger Lee", "stagger-lee-lloyd-price");
-    const trad = await makeWork("Stagger Lee", "stagger-lee-traditional");
+    const makeWork = async (slug: string, writer: number | null, traditional = false) => {
+      const { id } = await db.entity.create({ data: { kind: "WORK" } });
+      await db.work.create({ data: { id, title: "Stagger Lee", slug, workKindId: song.id, traditional } });
+      if (writer !== null) {
+        const credit = await db.entity.create({ data: { kind: "CREDIT" } });
+        await db.credit.create({ data: { id: credit.id, workId: id, personId: writer, roleId: role.id, kind: "ATTRIBUTED" } });
+      }
+      return id;
+    };
+    const mine = await makeWork("stagger-lee", await person("Robert Hunter", "robert-hunter"));
+    const priced = await makeWork("stagger-lee-lou-price", await person("Lou Price", "lou-price"));
+    const trad = await makeWork("stagger-lee-traditional", null, true);
 
     const changes = await db.$transaction((tx) => reslugRecords(tx));
-    expect(changes).toEqual([{ kind: "Work", id: bare, from: "stagger-lee", to: "stagger-lee-song" }]);
-    expect((await db.work.findUniqueOrThrow({ where: { id: priced } })).slug).toBe("stagger-lee-lloyd-price");
+    expect(changes).toEqual([{ kind: "Work", id: priced, from: "stagger-lee-lou-price", to: "stagger-lee-price" }]);
+    expect((await db.work.findUniqueOrThrow({ where: { id: mine } })).slug).toBe("stagger-lee");
     expect((await db.work.findUniqueOrThrow({ where: { id: trad } })).slug).toBe("stagger-lee-traditional");
+    expect(await db.$transaction((tx) => reslugRecords(tx))).toEqual([]);
   });
 });

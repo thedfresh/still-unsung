@@ -75,6 +75,21 @@ export function workTitleWithWriters(work: TitleWork, shared: boolean): string {
 }
 
 /**
+ * The words a work's slug adds after its title when another work shares the title (item 188).
+ * Hunter's work adds none when it is a song, and its kind otherwise (`eagle-mall-suite`). A
+ * traditional work adds "traditional"; a work by others adds its first writer's last name
+ * (`talkin-blues-melton`); a work with no writer adds its kind. The caller passes the credits in
+ * order and slugifies the words.
+ */
+export function sharedTitleSlugWords(work: { kind: string; traditional: boolean; credits: readonly (TitleCredit & { isHunter: boolean })[] }): string | null {
+  const writer = writerKind(work);
+  if (writer === "hunter" || writer === "hunter-and-others") return work.kind.trim().toLowerCase() === "song" ? null : work.kind;
+  if (writer === "traditional") return "traditional";
+  if (writer === "others") return writerNames(work.credits)[0] ?? work.kind;
+  return work.kind;
+}
+
+/**
  * The titles of a list of works that the reader holds in memory (the song list), by work id. Two
  * works share a title when their folded titles are equal (no case, no accents).
  */
