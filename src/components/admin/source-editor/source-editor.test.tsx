@@ -72,13 +72,37 @@ describe("a source with no Zotero record", () => {
     expect(screen.getByRole("button", { name: "Add a creator" })).toBeTruthy();
   });
 
-  it("adds a content that moves up and down and can be removed", () => {
+  it("adds contents that move in the ⋯ menu, with no typed order, and can be deleted", () => {
     show(false);
     expect(screen.getByText("No contents.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Add a content" }));
-    expect(screen.getByRole("button", { name: "Move content 1 up" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Move content 1 down" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Remove content 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a content" }));
+    expect(screen.queryByRole("textbox", { name: /^Order of content/ })).toBeNull();
+    expect(menuOf("content 1")).toEqual(["Move down", "Delete"]);
+    expect(menuOf("content 2")).toEqual(["Move up", "Delete"]);
+    fireEvent.click(screen.getByRole("button", { name: "More for content 2" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "More for content 1" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     expect(screen.getByText("No contents.")).toBeTruthy();
   });
+
+  it("moves a creator down from its ⋯ menu", () => {
+    const two = data(false);
+    two.draft.creators.push({ key: "creator-2", id: 2, rev: 1, removed: false, name: "Invented Editor", creatorType: "editor", personId: null, personLabel: "", position: 2 });
+    render(<SourceEditor data={two} recent={[]} kept={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "More for creator 1" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move down" }));
+    expect((screen.getByRole("textbox", { name: "Name of creator 1" }) as HTMLInputElement).value).toBe("Invented Editor");
+    expect((screen.getByRole("textbox", { name: "Name of creator 2" }) as HTMLInputElement).value).toBe("Invented Author");
+  });
 });
+
+/** The items of a row's ⋯ menu, read by opening and closing it. */
+function menuOf(name: string): string[] {
+  const button = screen.getByRole("button", { name: `More for ${name}` });
+  fireEvent.click(button);
+  const items = screen.getAllByRole("menuitem").map((item) => item.textContent ?? "");
+  fireEvent.click(button);
+  return items;
+}

@@ -1,4 +1,4 @@
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DraftPanel } from "@/lib/records/record-panel";
 import { RecordPanel } from "./record-panel";
@@ -38,12 +38,19 @@ const renderPanel = (pending: boolean) =>
   );
 
 describe("RecordPanel outside IDs", () => {
-  it("disables Keep, ×, the fields and Add while a save runs", () => {
+  it("disables Keep, the ⋯ menu, the fields and Add while a save runs", () => {
     const { getByRole } = renderPanel(true);
-    for (const name of ["Keep outside ID 1 of the show", "Remove outside ID 2 of the show", "Add an outside ID of the show"]) {
+    for (const name of ["Keep outside ID 1 of the show", "More for outside ID 2 of the show", "Add an outside ID of the show"]) {
       expect((getByRole("button", { name }) as HTMLButtonElement).matches(":disabled")).toBe(true);
     }
     expect((getByRole("textbox", { name: "Value of outside ID 2 of the show" }) as HTMLInputElement).matches(":disabled")).toBe(true);
+  });
+
+  it("gives a removed outside ID only Keep, and a kept one the ⋯ menu with Delete (HSA-511)", () => {
+    const { getByRole, queryByRole, getAllByRole } = renderPanel(false);
+    expect(queryByRole("button", { name: "More for outside ID 1 of the show" })).toBeNull();
+    fireEvent.click(getByRole("button", { name: "More for outside ID 2 of the show" }));
+    expect(getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Delete"]);
   });
 
   it("enables them when no save runs", () => {

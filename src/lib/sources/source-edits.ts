@@ -57,31 +57,47 @@ function contentEdits(sourceId: number, base: SourceDraft, draft: SourceDraft, p
   return rowEdits("SourceWork", draft.contents, base.contents, values, true);
 }
 
-const creatorChanged = (row: CreatorRow, old: CreatorRow) => row.name.trim() !== old.name || row.creatorType.trim() !== old.creatorType || row.personId !== old.personId;
+const creatorValues = (row: CreatorRow) => ({ name: row.name.trim(), creatorType: row.creatorType.trim(), personId: row.personId });
 
 /**
- * A creator has no version number, so the save cannot update it: a changed creator is a delete and
- * a create, and the new row takes a position after every stored one (the position is unique in the
- * source). A creator of a linked source is never written.
+ * The draft's order is the stored order (HSA-511). A creator has no version number, but the save
+ * updates it in place (`isChangeable`), so its ID and the change history stay. The position is
+ * unique in the source, so a new or moved creator takes a position after every stored one: from
+ * the first creator that is new or moved, every creator after it moves to the end too. No write
+ * ever takes a stored position, so the writes and their undo never clash. A creator that keeps its
+ * values and its place is not written. A creator of a linked source is never written.
  */
 function creatorEdits(sourceId: number, base: SourceDraft, draft: SourceDraft, problems: string[]): Edit[] {
   let next = Math.max(0, ...base.creators.map((row) => row.position)) + 1;
   const baseOf = new Map(base.creators.map((row) => [row.key, row]));
   const edits: Edit[] = [];
-  const create = (row: CreatorRow) => {
-    if (row.name.trim() === "" || row.creatorType.trim() === "") problems.push("Every creator needs a name and a type.");
-    edits.push({ op: "create", type: "SourceCreator", fields: { sourceId, position: next++, name: row.name.trim(), creatorType: row.creatorType.trim(), personId: row.personId } });
-  };
+  /** The position of the last creator that stays where it is stored. */
+  let last = Number.NEGATIVE_INFINITY;
+  /** True once a creator went to the end: every creator after it follows, so the order holds. */
+  let tail = false;
   for (const row of draft.creators) {
     const old = baseOf.get(row.key);
-    if (!old) {
-      if (!row.removed) create(row);
-    } else if (row.removed) {
-      edits.push({ op: "delete", type: "SourceCreator", id: old.id as number });
-    } else if (creatorChanged(row, old)) {
-      create(row);
-      edits.push({ op: "delete", type: "SourceCreator", id: old.id as number });
+    if (row.removed) {
+      if (old) edits.push({ op: "delete", type: "SourceCreator", id: old.id as number });
+      continue;
     }
+    const values = creatorValues(row);
+    const checkBlank = () => (values.name === "" || values.creatorType === "") && problems.push("Every creator needs a name and a type.");
+    if (!old) {
+      checkBlank();
+      edits.push({ op: "create", type: "SourceCreator", fields: { sourceId, position: next++, ...values } });
+      tail = true;
+      continue;
+    }
+    const was = creatorValues(old);
+    const fields: Record<string, unknown> = Object.fromEntries(Object.entries(values).filter(([name, value]) => value !== was[name as keyof typeof was]));
+    if (tail || old.position < last) {
+      fields.position = next++;
+      tail = true;
+    } else last = old.position;
+    if (Object.keys(fields).length === 0) continue;
+    checkBlank();
+    edits.push({ op: "update", type: "SourceCreator", id: old.id as number, fields });
   }
   return edits;
 }

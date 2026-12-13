@@ -49,6 +49,15 @@ describe("the notes of a record", () => {
     fireEvent.click(screen.getByRole("button", { name: "Preview note 1 on this record" }));
     expect(screen.getByRole("region", { name: "Preview of note 1 on this record" }).querySelector("strong")?.textContent).toBe("bold");
   });
+
+  it("delete a note from its ⋯ menu, which has no Move: notes have no order (HSA-511)", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: "Add a note to this record" }));
+    fireEvent.click(screen.getByRole("button", { name: "More for note 1 on this record" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Delete"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    expect(latest.notes).toEqual([]);
+  });
 });
 
 describe("the mentions of a record", () => {

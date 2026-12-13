@@ -14,3 +14,13 @@ export function moveItem<T>(items: T[], from: number, to: number): T[] {
   out.splice(at, 0, moved);
   return out;
 }
+
+/**
+ * Move one row among the rows an editor shows (the rows not removed), from one shown index to
+ * another (HSA-511). A removed row goes to the end of the list: it only waits for its delete. Pure.
+ */
+export function moveKept<T extends { removed: boolean }>(rows: T[], from: number, to: number): T[] {
+  const kept = rows.filter((row) => !row.removed);
+  const moved = moveItem(kept, from, to);
+  return moved === kept ? rows : [...moved, ...rows.filter((row) => row.removed)];
+}

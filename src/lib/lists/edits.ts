@@ -1,4 +1,5 @@
 import type { ListConfig, ListField } from "@/lib/lists/config";
+import { moveItem } from "@/lib/order/move-item";
 
 /** The value of one field in a form: text or a flag. */
 export type FieldValue = string | boolean | null;
@@ -69,22 +70,19 @@ const positionEdit = (config: Pick<ListConfig, "type">, row: Positioned, positio
 });
 
 /**
- * The updates that move one value up or down. Two neighbours with different positions swap
- * them: two edits. If the two share a position, the swap would change nothing, so the values
- * are renumbered in the new order and only those that need a new position are written. Returns
- * no edits when the move goes past an end.
+ * The updates that move one value to the index `to` (the ⋯ menu and Alt+↑/↓ by one step, a drag
+ * further). `rows` are in order. The values in the new order take the old positions in turn, so a
+ * swap of two neighbours is two edits. Where two values share a position, the later one takes the
+ * next number up, so the new order holds. Only the values that need a new position are written.
+ * Returns no edits when nothing moves.
  */
-export function moveEdits(config: Pick<ListConfig, "type">, rows: Positioned[], id: number, direction: -1 | 1) {
+export function moveEdits(config: Pick<ListConfig, "type">, rows: Positioned[], id: number, to: number) {
   const from = rows.findIndex((row) => row.id === id);
-  const to = from + direction;
-  if (from < 0 || to < 0 || to >= rows.length) return [];
-  const [a, b] = [rows[from], rows[to]];
-  if (a.position !== b.position) return [positionEdit(config, a, b.position), positionEdit(config, b, a.position)];
-  const order = [...rows];
-  [order[from], order[to]] = [order[to], order[from]];
+  const order = moveItem(rows, from, to);
+  if (order === rows) return [];
   let last = Number.NEGATIVE_INFINITY;
-  return order.flatMap((row) => {
-    const position = row.position > last ? row.position : last + 1;
+  return order.flatMap((row, index) => {
+    const position = Math.max(rows[index].position, last + 1);
     last = position;
     return position === row.position ? [] : [positionEdit(config, row, position)];
   });

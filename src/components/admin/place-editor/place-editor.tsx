@@ -17,7 +17,7 @@ import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { TextLink } from "@/components/admin/ui/components";
 import { nameInUseWords, nameYearsText } from "@/lib/data/wording/places";
-import { moveItem } from "@/lib/order/move-item";
+import { moveKept } from "@/lib/order/move-item";
 import type { PlaceDraft, PlaceEditData, PlaceNameRow, PlaceNameUse } from "@/lib/places/edit-types";
 import { keptPlaceDraft } from "@/lib/places/kept-draft";
 import { buildPlaceEdits } from "@/lib/places/place-edits";
@@ -25,7 +25,7 @@ import { showsListHref } from "@/lib/record-links";
 import type { CitationRow, NoteRow } from "@/lib/records/edit-types";
 
 /** Move a name among the names that stay; a removed name keeps its place at the end of the list. */
-const moveName = (d: PlaceDraft, from: number, to: number): PlaceDraft => ({ ...d, names: [...moveItem(d.names.filter((n) => !n.removed), from, to), ...d.names.filter((n) => n.removed)] });
+const moveName = (d: PlaceDraft, from: number, to: number): PlaceDraft => ({ ...d, names: moveKept(d.names, from, to) });
 
 interface Props {
   draft: PlaceDraft;
@@ -86,11 +86,11 @@ function NameDetails({ row, index, update }: { row: PlaceNameRow; index: number;
       <h3 className="text-small font-semibold">
         Notes of name {index + 1} ({notes.length})
       </h3>
-      <ul className="flex flex-col gap-3">
+      <RowList label={`Notes of name ${index + 1}`}>
         {notes.map((note, i) => (
-          <NoteCard key={note.key} row={note} index={i} update={part} />
+          <NoteCard key={note.key} row={note} index={i} count={notes.length} update={part} />
         ))}
-      </ul>
+      </RowList>
       <AddRow
         list="notes"
         label={`Add a note to name ${index + 1}`}

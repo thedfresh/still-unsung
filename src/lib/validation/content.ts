@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SOURCE_TEXT_MAX, SOURCE_TEXT_TOO_LONG } from "@/lib/validation/source-text";
-import { AGENT_FORBIDDEN_FIELDS, isUpdatable, MODEL, modelInfo, SYSTEM_FIELDS, writeRefusal } from "@/lib/content-access";
+import { AGENT_FORBIDDEN_FIELDS, isChangeable, isUpdatable,MODEL, modelInfo, SYSTEM_FIELDS, writeRefusal } from "@/lib/content-access";
 import { followsSlugRule, keyMadeBySave, slugMayBeTyped, slugProblem } from "@/lib/data/addresses/slugs";
 import type { FieldInfo } from "@/lib/content-model-types";
 import { isMergeable } from "@/lib/compound/kinds";
@@ -145,12 +145,24 @@ const editShape = {
 
 const neighbourSchema = z.union([z.number().int().positive(), refSchema]);
 
+/** The stored record a delete or an update names. `rev` is required for a type with a version number, and left out for one without (`revProblem`). */
+const storedShape = {
+  id: z.number().int().positive(),
+  rev: z.number().int().positive().optional(),
+};
+
+/** Why the `rev` of a delete or an update is wrong for its type, or null. */
+function revProblem(type: string, rev: number | undefined): string | null {
+  if (isUpdatable(type) && rev === undefined) return "Give rev as you read it.";
+  if (!isUpdatable(type) && rev !== undefined) return `A ${type} record has no version number: leave out rev.`;
+  return null;
+}
+
 const editSchema = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("delete"),
     type: z.string().min(1).max(60),
-    id: z.number().int().positive(),
-    rev: z.number().int().positive().optional(),
+    ...storedShape,
     /** Both are expanded before the parse (`expandEdits`): `withParts` into the deletes of the parts, `mergeInto` into the repointing edits. */
     withParts: z.literal(true).optional(),
     mergeInto: z.number().int().positive().optional(),
@@ -159,8 +171,7 @@ const editSchema = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("update"),
     ...editShape,
-    id: z.number().int().positive(),
-    rev: z.number().int().positive(),
+    ...storedShape,
   }).strict(),
 ]);
 
@@ -204,17 +215,19 @@ export function parseEdits(input: unknown, path: "MCP" | "ADMIN" = "MCP"): Parse
         if (!isMergeable(type)) return void (problems[`${prefix}.type`] = [`A ${type} record cannot be merged.`]);
       }
       if (!("id" in modelInfo(type).fields)) return void (problems[`${prefix}.type`] = [`A ${type} record cannot be deleted with this tool.`]);
-      if (isUpdatable(type) && rev === undefined) return void (problems[`${prefix}.rev`] = ["Give rev as you read it."]);
-      if (!isUpdatable(type) && rev !== undefined) return void (problems[`${prefix}.rev`] = [`A ${type} record has no version number: leave out rev.`]);
+      const wrongRev = revProblem(type, rev);
+      if (wrongRev) return void (problems[`${prefix}.rev`] = [wrongRev]);
       if (updated.has(`${type}:${id}`)) return void (problems[`${prefix}.id`] = [`${type} ${id} is changed or deleted twice in one call.`]);
       updated.add(`${type}:${id}`);
       parsed.push({ op: "delete", type, id, rev, ...(mergeInto === undefined ? {} : { mergeInto }), fields: {} });
       return;
     }
     const op = edit.data.op;
-    if (op === "update" && !isUpdatable(type)) {
+    if (op === "update" && !isChangeable(type)) {
       return void (problems[`${prefix}.type`] = [`A ${type} record cannot be changed after it is created.`]);
     }
+    const wrongRev = edit.data.op === "update" ? revProblem(type, edit.data.rev) : null;
+    if (wrongRev) return void (problems[`${prefix}.rev`] = [wrongRev]);
     const sent = edit.data.fields;
     const forbidden = (AGENT_FORBIDDEN_FIELDS[type] ?? []).filter((name) => Object.hasOwn(sent, name));
     if (forbidden.length > 0) {

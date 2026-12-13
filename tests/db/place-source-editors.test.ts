@@ -18,7 +18,7 @@ import { buildPlaceEdits } from "@/lib/places/place-edits";
 import type { BuiltEdits } from "@/lib/records/edit-values";
 import type { CurrentUser, Role } from "@/lib/roles";
 import type { SourceDraft } from "@/lib/sources/edit-types";
-import { moveContent } from "@/lib/sources/content-order";
+import { addContent, moveContent } from "@/lib/sources/content-order";
 import { buildSourceEdits } from "@/lib/sources/source-edits";
 import { resetDatabase } from "../support/reset-database";
 import { seedAdminSegment } from "../support/seed-basics";
@@ -317,11 +317,24 @@ describe("the source editor", () => {
     expect(undone.draft.contents).toEqual([]);
   });
 
-  it("changes a creator by a new row at the end, and removes one", async () => {
+  it("changes and moves creators in place, so their IDs stay and each change undoes, and removes one", async () => {
     const id = await makeSource(false);
     await db.sourceCreator.createMany({ data: [{ sourceId: id, position: 1, name: "First Writer", creatorType: "author" }, { sourceId: id, position: 2, name: "Second Writer", creatorType: "author" }] });
-    await saveSource(id, (draft) => (draft.creators[0].creatorType = "editor"));
-    expect((await db.sourceCreator.findMany({ where: { sourceId: id }, orderBy: { position: "asc" } })).map((c) => [c.name, c.creatorType, c.position])).toEqual([["Second Writer", "author", 2], ["First Writer", "editor", 3]]);
+    const stored = async () => (await db.sourceCreator.findMany({ where: { sourceId: id }, orderBy: { position: "asc" } })).map((c) => [c.id, c.name, c.creatorType, c.position]);
+    const [first, second] = (await stored()).map((row) => row[0]);
+    // HSA-511: a changed creator keeps its place and its ID.
+    const changed = await saveSource(id, (draft) => (draft.creators[0].creatorType = "editor"));
+    if (changed.status !== "saved") throw new Error(JSON.stringify(changed));
+    expect(await stored()).toEqual([[first, "First Writer", "editor", 1], [second, "Second Writer", "author", 2]]);
+    // Creator 2 moves above creator 1: both keep their IDs.
+    const moved = await saveSource(id, (draft) => (draft.creators = [draft.creators[1], draft.creators[0]]));
+    if (moved.status !== "saved") throw new Error(JSON.stringify(moved));
+    expect(await stored()).toEqual([[second, "Second Writer", "author", 2], [first, "First Writer", "editor", 3]]);
+    expect((await getSourceEditData(id))!.draft.creators.map((c) => c.name)).toEqual(["Second Writer", "First Writer"]);
+    // The move undoes, then the earlier change to the moved creator undoes too.
+    expect((await undoAsAdmin(admin, moved.changesetId)).status).toBe("undone");
+    expect((await undoAsAdmin(admin, changed.changesetId)).status).toBe("undone");
+    expect(await stored()).toEqual([[first, "First Writer", "author", 1], [second, "Second Writer", "author", 2]]);
     await saveSource(id, (draft) => (draft.creators[0].removed = true));
     expect(await db.sourceCreator.count({ where: { sourceId: id } })).toBe(1);
   });
@@ -364,9 +377,22 @@ describe("the source editor", () => {
     const [a, b] = [await db.work.create({ data: { id: await entity("WORK"), title: "Invented A", workKindId: kind } }), await db.work.create({ data: { id: await entity("WORK"), title: "Invented B", workKindId: kind } })];
     await db.sourceWork.create({ data: { id: await entity("SOURCE_WORK"), sourceId: id, workId: a.id, position: 1 } });
     await db.sourceWork.create({ data: { id: await entity("SOURCE_WORK"), sourceId: id, workId: b.id, position: 2 } });
-    await saveSource(id, (draft) => (draft.contents = moveContent(draft.contents, draft.contents[0].key, "down")));
+    await saveSource(id, (draft) => (draft.contents = moveContent(draft.contents, 0, 1)));
     const rows = await db.sourceWork.findMany({ where: { sourceId: id }, orderBy: { position: "asc" } });
     expect(rows.map((row) => row.workId)).toEqual([b.id, a.id]);
+  });
+
+  it("saves a new content last when the stored contents have no order", async () => {
+    const id = await makeSource(false);
+    const kind = await songWorkKind();
+    const work = async (title: string) => (await db.work.create({ data: { id: await entity("WORK"), title, workKindId: kind } })).id;
+    const [a, b, c] = [await work("Invented A"), await work("Invented B"), await work("Invented C")];
+    // As an imported album link with no track, or a row added from the work editor: no position.
+    await db.sourceWork.create({ data: { id: await entity("SOURCE_WORK"), sourceId: id, workId: a } });
+    await db.sourceWork.create({ data: { id: await entity("SOURCE_WORK"), sourceId: id, workId: b } });
+    const result = await saveSource(id, (draft) => (draft.contents = addContent(draft.contents, { key: "content-new-1", id: null, rev: 1, removed: false, workId: c, workLabel: "Invented C", versionId: "", versionLabel: "", place: "", position: "" })));
+    if (result.status !== "saved") throw new Error(JSON.stringify(result));
+    expect((await getSourceEditData(id))!.draft.contents.map((row) => row.workId)).toEqual([a, b, c]);
   });
 });
 

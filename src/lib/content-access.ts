@@ -151,6 +151,18 @@ export function isUpdatable(type: string): boolean {
   return "rev" in modelInfo(type).fields;
 }
 
+/**
+ * Rows with no version number that an update may still change: a source's creators (HSA-511). A
+ * move of a creator changes its position in place, so its ID and the change history stay. An
+ * update of one names no rev.
+ */
+const CHANGED_WITHOUT_REV = new Set(["SourceCreator"]);
+
+/** A model an `update` edit may name: one with a version number, or a row in `CHANGED_WITHOUT_REV`. */
+export function isChangeable(type: string): boolean {
+  return isUpdatable(type) || CHANGED_WITHOUT_REV.has(type);
+}
+
 export function defaultPublicMark(types: Iterable<string>): boolean {
   for (const type of types) if (PUBLIC_BY_DEFAULT.has(type)) return true;
   return false;

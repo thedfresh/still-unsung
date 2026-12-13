@@ -1,13 +1,20 @@
 "use client";
 
+import { useRef } from "react";
+import type { CiteMarkHandle } from "@/components/admin/citations/cite-mark";
 import { PersonField } from "@/components/admin/record-editor/person-field";
-import { AddRow, CARD, choiceOptions, patchRow, RemoveRow, SelectField, Section } from "@/components/admin/record-editor/controls";
+import { AddRow, choiceOptions, dropRow, patchRow, SelectField, Section } from "@/components/admin/record-editor/controls";
 import { HowSure } from "@/components/admin/ui/fact-line";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { DraftCiteMark, useNewPerson } from "@/components/admin/record-editor/record-cite";
 import { newPeopleOf } from "@/lib/people/new-person";
+import { moveKept } from "@/lib/order/move-item";
 import { coverPatch, coverValue } from "@/lib/works/credit-cover";
-import type { CreditRow, SingerRow } from "@/lib/works/edit-types";
+import type { CreditRow, SingerRow, WorkDraft } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
+
+/** Move a credit among the credits that stay: the save stores the credits in this order. */
+const moveCredit = (d: WorkDraft, from: number, to: number): WorkDraft => ({ ...d, credits: moveKept(d.credits, from, to) });
 
 /** The things a credit may cover: the whole work, and a version or passage when it has them. */
 function coverOptions(data: EditorProps["data"], row: CreditRow): Array<[string, string]> {
@@ -17,10 +24,11 @@ function coverOptions(data: EditorProps["data"], row: CreditRow): Array<[string,
   return options.some(([value]) => value === coverValue(row)) ? options : [...options, [coverValue(row), "Another record"]];
 }
 
-function CreditCard({ row, index, props }: { row: CreditRow; index: number; props: EditorProps }) {
+function CreditCard({ row, index, count, props }: { row: CreditRow; index: number; count: number; props: EditorProps }) {
   const { update, data } = props;
   const set = (patch: Partial<CreditRow>) => update((d) => ({ ...d, credits: patchRow(d.credits, row.key, patch) }));
   const newPerson = useNewPerson();
+  const cite = useRef<CiteMarkHandle>(null);
   const options = coverOptions(data, row);
   // A person made here (item 152): the same typed name in two credits is one new person.
   const makeNew = (name: string) =>
@@ -29,8 +37,18 @@ function CreditCard({ row, index, props }: { row: CreditRow; index: number; prop
       return { ...d, credits: patchRow(d.credits, row.key, { personId: person.id, personLabel: person.label }) };
     });
   return (
-    <li className={CARD}>
-      <PersonField label={`Person of credit ${index + 1}`} emptyText="No person yet" clearable={false} personId={row.personId} personLabel={row.personLabel} onChange={set} onNew={makeNew} />
+    <ListRow
+      rowKey={row.key}
+      name={`credit ${index + 1}`}
+      index={index}
+      count={count}
+      onMove={(to) => update((d) => moveCredit(d, index, to))}
+      onCite={() => cite.current?.cite()}
+      onDelete={() => update((d) => ({ ...d, credits: dropRow(d.credits, row.key) }))}
+    >
+      <div className="min-w-48 flex-1">
+        <PersonField label={`Person of credit ${index + 1}`} emptyText="No person yet" clearable={false} personId={row.personId} personLabel={row.personLabel} onChange={set} onNew={makeNew} />
+      </div>
       <SelectField label={`Role of credit ${index + 1}`} value={String(row.roleId)} onChange={(v) => set({ roleId: Number(v) })} options={choiceOptions(data.creditRoles)} />
       {options.length > 1 ? <SelectField label={`Credit ${index + 1} covers`} value={coverValue(row)} onChange={(v) => set(coverPatch(v))} options={options} /> : null}
       <SelectField
@@ -42,16 +60,15 @@ function CreditCard({ row, index, props }: { row: CreditRow; index: number; prop
           ["ATTRIBUTED", "Attributed"],
         ]}
       />
-      <div>
+      <div className="flex min-h-11 min-w-0 items-end">
         <HowSure fact={`credit ${index + 1}`} value={row.certainty} onChange={(certainty) => set({ certainty })} />
-        <DraftCiteMark name="the work" aspect="WORK_CREDIT" context={`credit ${index + 1}`} draft={props.draft} update={update} />
+        <DraftCiteMark handle={cite} name="the work" aspect="WORK_CREDIT" context={`credit ${index + 1}`} draft={props.draft} update={update} />
       </div>
-      <RemoveRow list="credits" rowKey={row.key} label={`Remove credit ${index + 1}`} update={update} />
-    </li>
+    </ListRow>
   );
 }
 
-/** Who wrote the work: credits as credited or attributed, with a role and a certainty. */
+/** Who wrote the work, in order: credits as credited or attributed, with a role and a certainty. */
 export function CreditsSection(props: EditorProps) {
   const { draft, update, data } = props;
   const shown = draft.credits.filter((c) => !c.removed);
@@ -59,23 +76,25 @@ export function CreditsSection(props: EditorProps) {
     <Section id="credits" title="Credits">
       {draft.fields.traditional ? <p>The work is marked traditional. A traditional work usually has no credit.</p> : null}
       {shown.length === 0 ? <p>No credits.</p> : null}
-      <ul className="flex flex-col gap-3">
-        {shown.map((row, index) => (
-          <CreditCard key={row.key} row={row} index={index} props={props} />
+      <RowList label="Credits" onReorder={(from, to) => update((d) => moveCredit(d, from, to))}>
+        {shown.map((row, index, all) => (
+          <CreditCard key={row.key} row={row} index={index} count={all.length} props={props} />
         ))}
-      </ul>
+      </RowList>
       <AddRow list="credits" label="Add a credit" update={update} row={{ personId: null, personLabel: "", roleId: data.creditRoles[0]?.id ?? 0, versionId: null, passageId: null, kind: "AS_CREDITED", certainty: "CONFIRMED" }} />
     </Section>
   );
 }
 
-function SingerCard({ row, index, update }: { row: SingerRow; index: number; update: EditorProps["update"] }) {
+/** One default singer. The singers have no order, so the row has no Move. */
+function SingerCard({ row, index, count, update }: { row: SingerRow; index: number; count: number; update: EditorProps["update"] }) {
   const set = (patch: Partial<SingerRow>) => update((d) => ({ ...d, singers: patchRow(d.singers, row.key, patch) }));
   return (
-    <li className={CARD}>
-      <PersonField label={`Singer ${index + 1}`} emptyText="Unknown: not Hunter, singer not known" personId={row.personId} personLabel={row.personLabel} onChange={set} />
-      <RemoveRow list="singers" rowKey={row.key} label={`Remove singer ${index + 1}`} update={update} />
-    </li>
+    <ListRow rowKey={row.key} name={`singer ${index + 1}`} index={index} count={count} onDelete={() => update((d) => ({ ...d, singers: dropRow(d.singers, row.key) }))}>
+      <div className="min-w-48 flex-1">
+        <PersonField label={`Singer ${index + 1}`} emptyText="Unknown: not Hunter, singer not known" personId={row.personId} personLabel={row.personLabel} onChange={set} />
+      </div>
+    </ListRow>
   );
 }
 
@@ -86,11 +105,11 @@ export function SingersSection({ draft, update }: EditorProps) {
     <Section id="singers" title="Default singers">
       <p>A song may have several default lead singers. Each one sings it when that person is in the lineup. With none in the lineup, Hunter sings.</p>
       {shown.length === 0 ? <p>No default singers.</p> : null}
-      <ul className="flex flex-col gap-3">
+      <RowList label="Default singers">
         {shown.map((row, index) => (
-          <SingerCard key={row.key} row={row} index={index} update={update} />
+          <SingerCard key={row.key} row={row} index={index} count={shown.length} update={update} />
         ))}
-      </ul>
+      </RowList>
       <AddRow list="singers" label="Add a default singer" update={update} row={{ personId: null, personLabel: "" }} />
     </Section>
   );

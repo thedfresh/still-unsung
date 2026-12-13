@@ -1,8 +1,9 @@
 "use client";
 
-import { IconAction } from "@/components/admin/ui/icon-action";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
+import { TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { Choice, ExternalIdRow, PanelDraft } from "@/lib/records/edit-types";
-import { CARD, choiceOptions, dropRow, fresh, ListButton, patchRow, SelectField, Section, TextField } from "./controls";
+import { choiceOptions, dropRow, fresh, ListButton, patchRow, SelectField, Section, TextField } from "./controls";
 import type { PanelProps } from "./panel-props";
 
 /** What the outside-ID list needs: the rows, the systems to pick from, and the three steps on the draft. */
@@ -19,9 +20,9 @@ export interface ExternalIdListProps {
 }
 
 /**
- * The outside IDs of a record: each row's system and value, both editable, and its Remove (a
- * stored row is marked for deletion, with Keep to take it back; a new row leaves the list); then
- * "Add an outside ID". A row's number is its place in the whole list, so the form and the review
+ * The outside IDs of a record, in the one row pattern (HSA-511): each row's system and value, both
+ * editable, and Delete in its ⋯ menu (a stored row is marked for deletion, with Keep to take it
+ * back; a new row leaves the list); then "+ Add an outside ID". A row's number is its place in the whole list, so the form and the review
  * of a draft number the rows the same way. Every record editor uses it, and the show editor's
  * record panel (HSA-360).
  */
@@ -29,29 +30,31 @@ export function ExternalIdList({ rows, systems, of = "", onAdd, onPatch, onRemov
   return (
     <>
       {rows.length === 0 ? <p>No outside IDs.</p> : null}
-      <ul className="flex flex-col gap-3">
+      <RowList>
         {rows.map((row, index) => (
-          <li key={row.key} className={CARD}>
+          // The outside IDs have no order: a row has no Move. A removed row has no menu, only Keep.
+          <ListRow key={row.key} rowKey={row.key} name={`outside ID ${index + 1}${of}`} index={index} count={rows.length} onDelete={row.removed ? undefined : () => onRemove(row.key)}>
             {row.removed ? (
               <>
-                <span className="line-through">
+                <span className="pb-2 line-through">
                   Outside ID {index + 1}
                   {of}: {row.value}
                 </span>
-                <button type="button" className="self-start underline" aria-label={`Keep outside ID ${index + 1}${of}`} onClick={() => onKeep(row.key)}>
+                <button type="button" className={`${TEXT_BUTTON_CLASS} pb-2`} aria-label={`Keep outside ID ${index + 1}${of}`} onClick={() => onKeep(row.key)}>
                   Keep
                 </button>
               </>
             ) : (
               <>
                 <SelectField label={`System of outside ID ${index + 1}${of}`} value={String(row.linkSystemId)} onChange={(v) => onPatch(row.key, { linkSystemId: Number(v) })} options={choiceOptions(systems)} />
-                <TextField label={`Value of outside ID ${index + 1}${of}`} value={row.value} onChange={(value) => onPatch(row.key, { value })} />
-                <IconAction icon="remove" words={`Remove outside ID ${index + 1}${of}`} className="self-start" onClick={() => onRemove(row.key)} />
+                <div className="min-w-48 flex-1">
+                  <TextField label={`Value of outside ID ${index + 1}${of}`} value={row.value} onChange={(value) => onPatch(row.key, { value })} />
+                </div>
               </>
             )}
-          </li>
+          </ListRow>
         ))}
-      </ul>
+      </RowList>
       {systems.length > 0 ? <ListButton label={`Add an outside ID${of}`} onClick={onAdd} /> : null}
     </>
   );

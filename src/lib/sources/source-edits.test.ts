@@ -87,15 +87,35 @@ describe("buildSourceEdits", () => {
     expect(build(false, (d) => (d.contents[0].removed = true)).edits).toEqual([{ op: "delete", type: "SourceWork", id: 5, rev: 2 }]);
   });
 
-  it("changes a creator by a create at a new position and a delete, with no rev, because a creator has none", () => {
+  it("changes a creator in place, with no rev because a creator has none, and adds a new one after every stored one", () => {
     const built = build(false, (d) => {
       d.creators[0].personId = 12;
       d.creators.push({ key: "creator-new-1", id: null, rev: 1, removed: false, name: "B. Editor", creatorType: "editor", personId: null, personLabel: "", position: 2 });
     });
     expect(built.edits).toEqual([
-      { op: "create", type: "SourceCreator", fields: { sourceId: 9, position: 2, name: "A. Writer", creatorType: "author", personId: 12 } },
-      { op: "delete", type: "SourceCreator", id: 1 },
-      { op: "create", type: "SourceCreator", fields: { sourceId: 9, position: 3, name: "B. Editor", creatorType: "editor", personId: null } },
+      { op: "update", type: "SourceCreator", id: 1, fields: { personId: 12 } },
+      { op: "create", type: "SourceCreator", fields: { sourceId: 9, position: 2, name: "B. Editor", creatorType: "editor", personId: null } },
+    ]);
+  });
+
+  it("saves the creators in the draft's order: a moved creator and every creator after it take new positions in place", () => {
+    const creator = (id: number, name: string) => ({ key: `creator-${id}`, id, rev: 1, removed: false, name, creatorType: "author", personId: null, personLabel: "", position: id });
+    const base: SourceDraft = { ...baseDraft(), creators: [creator(1, "A. Writer"), creator(2, "B. Writer"), creator(3, "C. Writer")] };
+    const draft = structuredClone(base);
+    // C moves up above B: A stays, C stays at position 3, B moves after it. No row is made again.
+    draft.creators = [draft.creators[0], draft.creators[2], draft.creators[1]];
+    expect(buildSourceEdits(9, 4, false, base, draft).edits).toEqual([{ op: "update", type: "SourceCreator", id: 2, fields: { position: 4 } }]);
+    // A changed creator keeps its place, and the creators after it are not written.
+    const changed = structuredClone(base);
+    changed.creators[0].name = "A. Writer Jr.";
+    expect(buildSourceEdits(9, 4, false, base, changed).edits).toEqual([{ op: "update", type: "SourceCreator", id: 1, fields: { name: "A. Writer Jr." } }]);
+    // A new creator in the middle: the creators after it move after it.
+    const added = structuredClone(base);
+    added.creators.splice(1, 0, { key: "creator-new-1", id: null, rev: 1, removed: false, name: "N. Writer", creatorType: "author", personId: null, personLabel: "", position: 0 });
+    expect(buildSourceEdits(9, 4, false, base, added).edits).toEqual([
+      { op: "create", type: "SourceCreator", fields: { sourceId: 9, position: 4, name: "N. Writer", creatorType: "author", personId: null } },
+      { op: "update", type: "SourceCreator", id: 2, fields: { position: 5 } },
+      { op: "update", type: "SourceCreator", id: 3, fields: { position: 6 } },
     ]);
   });
 });

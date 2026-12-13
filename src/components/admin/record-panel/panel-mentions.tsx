@@ -1,13 +1,14 @@
 "use client";
 
 import { useId } from "react";
-import { markClass, MarkWord } from "@/components/admin/drafts/marks";
+import { MarkWord } from "@/components/admin/drafts/marks";
+import { panelRowProps } from "./panel-row";
 import { RecordPicker } from "@/components/admin/record-picker";
-import { SelectField, TextField } from "@/components/admin/record-editor/controls";
+import { ListButton, SelectField, TextField } from "@/components/admin/record-editor/controls";
 import { HowSure } from "@/components/admin/ui/fact-line";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { CERTAINTY } from "@/lib/certainty";
-import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
-import { IconAction } from "@/components/admin/ui/icon-action";
+import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS } from "@/components/admin/ui/styles";
 import type { PickerKind } from "@/lib/data/picker";
 import { dateBoxPreview } from "@/lib/partial-date";
 import { RecordFooter } from "./record-footer";
@@ -81,39 +82,42 @@ function MentionDate({ mention, title, set }: { mention: PanelMention; title: st
   );
 }
 
-function MentionCard({ mention, index, props }: { mention: PanelMention; index: number; props: RecordPanelProps }) {
+/**
+ * One mention, in the one row pattern (HSA-511): its fields, and Delete in the ⋯ menu. Mentions
+ * have no order. A removed mention has no menu, only Keep.
+ */
+function MentionCard({ mention, index, count, props }: { mention: PanelMention; index: number; count: number; props: RecordPanelProps }) {
   const { name, update, marks, pending, referenceKinds, mentionCite } = props;
   const mark = marks.get(mention.key);
   const title = `mention ${index + 1} on ${name}`;
   const set = (patch: Parameters<typeof patchMention>[2]) => update((p) => patchMention(p, mention.key, patch));
-  if (mention.removed) {
-    return (
-      <li className={`${ROW_CLASS} ${markClass(mark)} flex flex-wrap items-center gap-2`}>
-        <MarkWord kind={mark} />
-        <span>{mention.target?.label}</span>
-        <button type="button" disabled={pending} className={BUTTON} onClick={() => update((p) => removeMention(p, mention.key, false))}>
-          Keep {title}
-        </button>
-      </li>
-    );
-  }
   return (
-    <li className={`${ROW_CLASS} ${markClass(mark)} flex flex-col gap-2`}>
-      <MarkWord kind={mark} />
-      <SelectField label={`Kind of ${title}`} value={String(mention.referenceKindId)} options={referenceKinds.map((k) => [String(k.id), k.label])} onChange={(v) => set({ referenceKindId: Number(v) })} />
-      <MentionTarget mention={mention} title={title} set={set} update={update} />
-      <RecordPicker kind="person" label={`Said by, ${title}`} value={mention.saidBy} emptyText="Not stated" onChange={(choice) => set({ saidBy: choice ? { id: choice.id, label: choice.label } : null })} />
-      <div>
-        <HowSure fact={title} value={mention.certainty} onChange={(certainty) => set({ certainty })} />
-      </div>
-      <MentionDate mention={mention} title={title} set={set} />
-      <TextField label={`Note of ${title}`} hint="Which line, and why. Short." value={mention.note} onChange={(note) => set({ note })} />
-      {/* A stored mention cites its own record (HSA-358); a new one cites once it is saved. */}
-      {mentionCite && mention.id !== null ? <div>{mentionCite(mention, title)}</div> : null}
-      <RecordFooter name={title} value={mention} pending={pending} onChange={set}>
-        <IconAction icon="remove" words={`Remove the ${title}`} disabled={pending} onClick={() => update((p) => removeMention(p, mention.key))} />
-      </RecordFooter>
-    </li>
+    <ListRow name={title} index={index} count={count} {...panelRowProps(mention, mark, pending, () => update((p) => removeMention(p, mention.key)))}>
+      {mention.removed ? (
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <MarkWord kind={mark} />
+          <span>{mention.target?.label}</span>
+          <button type="button" disabled={pending} className={BUTTON} onClick={() => update((p) => removeMention(p, mention.key, false))}>
+            Keep {title}
+          </button>
+        </div>
+      ) : (
+        <div className="flex min-w-0 flex-1 basis-full flex-col gap-2">
+          <MarkWord kind={mark} />
+          <SelectField label={`Kind of ${title}`} value={String(mention.referenceKindId)} options={referenceKinds.map((k) => [String(k.id), k.label])} onChange={(v) => set({ referenceKindId: Number(v) })} />
+          <MentionTarget mention={mention} title={title} set={set} update={update} />
+          <RecordPicker kind="person" label={`Said by, ${title}`} value={mention.saidBy} emptyText="Not stated" onChange={(choice) => set({ saidBy: choice ? { id: choice.id, label: choice.label } : null })} />
+          <div>
+            <HowSure fact={title} value={mention.certainty} onChange={(certainty) => set({ certainty })} />
+          </div>
+          <MentionDate mention={mention} title={title} set={set} />
+          <TextField label={`Note of ${title}`} hint="Which line, and why. Short." value={mention.note} onChange={(note) => set({ note })} />
+          {/* A stored mention cites its own record (HSA-358); a new one cites once it is saved. */}
+          {mentionCite && mention.id !== null ? <div>{mentionCite(mention, title)}</div> : null}
+          <RecordFooter name={title} value={mention} pending={pending} onChange={set} />
+        </div>
+      )}
+    </ListRow>
   );
 }
 
@@ -126,14 +130,12 @@ export function PanelMentions(props: RecordPanelProps & { panel: NonNullable<Rec
       <h4 className="font-semibold">Mentions</h4>
       <p className={HINT_CLASS}>A line from another song or poem inside a song is a &ldquo;quotes&rdquo; mention, not a row.</p>
       {panel.mentions.length === 0 ? <p>No mentions on {name}.</p> : null}
-      <ul className="flex flex-col gap-2">
+      <RowList label={`Mentions on ${name}`}>
         {panel.mentions.map((mention, index) => (
-          <MentionCard key={mention.key} mention={mention} index={index} props={props} />
+          <MentionCard key={mention.key} mention={mention} index={index} count={panel.mentions.length} props={props} />
         ))}
-      </ul>
-      <button type="button" disabled={pending || !first} className={`${BUTTON} self-start`} onClick={() => update((p, newKey) => addMention(p, newKey("ref"), first.id))}>
-        Add a mention to {name}
-      </button>
+      </RowList>
+      <ListButton label={`Add a mention to ${name}`} disabled={pending || !first} onClick={() => update((p, newKey) => addMention(p, newKey("ref"), first.id))} />
     </div>
   );
 }

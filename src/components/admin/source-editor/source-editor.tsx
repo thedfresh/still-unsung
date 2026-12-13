@@ -13,10 +13,11 @@ import { TextEditor } from "@/components/admin/ui/text-editor";
 import { privatePillWords } from "@/lib/data/wording";
 import type { Choice } from "@/lib/records/edit-types";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
-import { ROW_LINE } from "@/components/admin/record-editor/row-more";
-import { AddRow, BUTTON, CARD, choiceOptions, DateFields, patchRow, RemoveRow, SelectField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
+import { AddRow, choiceOptions, DateFields, dropRow, fresh, ListButton, patchRow, SelectField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
+import { moveKept } from "@/lib/order/move-item";
 import type { ContentRow, CreatorRow, SourceDraft, SourceEditData, SourceFields } from "@/lib/sources/edit-types";
-import { moveContent } from "@/lib/sources/content-order";
+import { addContent, moveContent } from "@/lib/sources/content-order";
 import { buildSourceEdits } from "@/lib/sources/source-edits";
 import { SOURCE_TEXT_MAX } from "@/lib/validation/source-text";
 
@@ -73,10 +74,20 @@ function Rights({ draft, update }: Props) {
   );
 }
 
-function CreatorCard({ row, index, update }: { row: CreatorRow; index: number; update: Update<SourceDraft> }) {
+/** Move a creator among the creators that stay: the save stores them in this order. */
+const moveCreator = (d: SourceDraft, from: number, to: number): SourceDraft => ({ ...d, creators: moveKept(d.creators, from, to) });
+
+function CreatorCard({ row, index, count, update }: { row: CreatorRow; index: number; count: number; update: Update<SourceDraft> }) {
   const set = (patch: Partial<CreatorRow>) => update((d) => ({ ...d, creators: patchRow(d.creators, row.key, patch) }));
   return (
-    <li className={`${CARD} ${ROW_LINE}`}>
+    <ListRow
+      rowKey={row.key}
+      name={`creator ${index + 1}`}
+      index={index}
+      count={count}
+      onMove={(to) => update((d) => moveCreator(d, index, to))}
+      onDelete={() => update((d) => ({ ...d, creators: dropRow(d.creators, row.key) }))}
+    >
       <div className="min-w-40 flex-1">
         <TextField label={`Name of creator ${index + 1}`} value={row.name} onChange={(name) => set({ name })} />
       </div>
@@ -86,14 +97,11 @@ function CreatorCard({ row, index, update }: { row: CreatorRow; index: number; u
       <div className="min-w-48 flex-1">
         <PersonField label={`Person of creator ${index + 1}`} emptyText="Not linked to a person" personId={row.personId} personLabel={row.personLabel} onChange={set} />
       </div>
-      <div className="ml-auto pb-0.5">
-        <RemoveRow list="creators" rowKey={row.key} label={`Remove creator ${index + 1}`} update={update} />
-      </div>
-    </li>
+    </ListRow>
   );
 }
 
-/** The creators. A linked source has Zotero's creators, read-only. A change to a creator moves it to the end of the list. */
+/** The creators, in order. A linked source has Zotero's creators, read-only. */
 function Creators({ draft, update, data }: Props) {
   const shown = draft.creators.filter((c) => !c.removed);
   if (data.linked) {
@@ -107,22 +115,28 @@ function Creators({ draft, update, data }: Props) {
   const next = Math.max(0, ...draft.creators.map((c) => c.position)) + 1;
   return (
     <Section id="creators" title="Creators">
-      <p>The save cannot change a creator in place. A changed creator goes to the end of the list. The type is for example author, editor or contributor.</p>
-      <ul className="flex flex-col gap-3">
+      <p>The creators are in order. Drag a creator, or use its ⋯ menu, to move it. The type is for example author, editor or contributor.</p>
+      <RowList label="Creators" onReorder={(from, to) => update((d) => moveCreator(d, from, to))}>
         {shown.map((row, index) => (
-          <CreatorCard key={row.key} row={row} index={index} update={update} />
+          <CreatorCard key={row.key} row={row} index={index} count={shown.length} update={update} />
         ))}
-      </ul>
+      </RowList>
       <AddRow list="creators" label="Add a creator" update={update} row={{ name: "", creatorType: "author", personId: null, personLabel: "", position: next }} />
     </Section>
   );
 }
 
-function ContentCard({ row, index, update }: { row: ContentRow; index: number; update: Update<SourceDraft> }) {
+function ContentCard({ row, index, count, update }: { row: ContentRow; index: number; count: number; update: Update<SourceDraft> }) {
   const set = (patch: Partial<ContentRow>) => update((d) => ({ ...d, contents: patchRow(d.contents, row.key, patch) }));
-  const move = (way: "up" | "down") => update((d) => ({ ...d, contents: moveContent(d.contents, row.key, way) }));
   return (
-    <li className={`${CARD} ${ROW_LINE}`}>
+    <ListRow
+      rowKey={row.key}
+      name={`content ${index + 1}`}
+      index={index}
+      count={count}
+      onMove={(to) => update((d) => ({ ...d, contents: moveContent(d.contents, index, to) }))}
+      onDelete={() => update((d) => ({ ...d, contents: dropRow(d.contents, row.key) }))}
+    >
       <div className="min-w-48 flex-1">
         <RecordPicker
           kind="work"
@@ -139,35 +153,26 @@ function ContentCard({ row, index, update }: { row: ContentRow; index: number; u
       <div className="w-44 min-w-0">
         <TextField label={`Where in the source, content ${index + 1}`} value={row.place} onChange={(place) => set({ place })} />
       </div>
-      <div className="w-24 min-w-0">
-        <TextField label={`Order of content ${index + 1}`} value={row.position} inputMode="numeric" onChange={(position) => set({ position })} />
-      </div>
-      <div className="ml-auto flex items-center gap-2 pb-0.5">
-        <button type="button" className={BUTTON} aria-label={`Move content ${index + 1} up`} onClick={() => move("up")}>
-          ↑
-        </button>
-        <button type="button" className={BUTTON} aria-label={`Move content ${index + 1} down`} onClick={() => move("down")}>
-          ↓
-        </button>
-        <RemoveRow list="contents" rowKey={row.key} label={`Remove content ${index + 1}`} update={update} />
-      </div>
-      <p className="w-full text-small text-muted">The version is optional: pick one of the versions of the work. Where is a track, a page or a date.</p>
-    </li>
+    </ListRow>
   );
 }
 
+/** The works the source carries, in order. The order changes by drag, Alt+↑/↓ or the ⋯ menu: no field holds it. */
 function Contents({ draft, update }: Props) {
   const shown = draft.contents.filter((c) => !c.removed);
   return (
     <Section id="contents" title="Contents">
-      <p>The works the source carries, in order.</p>
+      <p>The works the source carries, in order. Drag a content, or use its ⋯ menu, to move it. The version is optional: pick one of the versions of the work. Where is a track, a page or a date.</p>
       {shown.length === 0 ? <p>No contents.</p> : null}
-      <ul className="flex flex-col gap-3">
+      <RowList label="Contents" onReorder={(from, to) => update((d) => ({ ...d, contents: moveContent(d.contents, from, to) }))}>
         {shown.map((row, index) => (
-          <ContentCard key={row.key} row={row} index={index} update={update} />
+          <ContentCard key={row.key} row={row} index={index} count={shown.length} update={update} />
         ))}
-      </ul>
-      <AddRow list="contents" label="Add a content" update={update} row={{ workId: null, workLabel: "", versionId: "", versionLabel: "", place: "", position: "" }} />
+      </RowList>
+      <ListButton
+        label="Add a content"
+        onClick={() => update((d) => ({ ...d, contents: addContent(d.contents, { ...fresh("contents"), workId: null, workLabel: "", versionId: "", versionLabel: "", place: "", position: "" }) }))}
+      />
     </Section>
   );
 }

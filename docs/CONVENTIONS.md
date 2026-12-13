@@ -79,7 +79,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | Partial-date ranges: within, overlap, end after start | `src/lib/order/date-range.ts`; SQL `withinDatesSql` in `src/lib/data/order/sql.ts` | `src/lib/order/date-range.test.ts` |
 | Date validity: a stored date can be | `src/lib/dates/validity.ts` (save rule 26) | `src/lib/dates/validity.test.ts` |
 | Name sort: a leading article and punctuation ignored | `src/lib/order/names.ts`; SQL `nameSortSql` | Lint; `src/lib/order/names.test.ts` |
-| List positions and moves in an ordered list | `src/lib/order/list-positions.ts`, `src/lib/order/move-item.ts` | `src/lib/order/move-item.test.ts` |
+| List positions and moves in an ordered list (`moveKept`: a move among the rows not removed) | `src/lib/order/list-positions.ts`, `src/lib/order/move-item.ts` | `src/lib/order/move-item.test.ts` |
 | Equal values, whatever the key order | `src/lib/same-value.ts` | `src/lib/same-value.test.ts` |
 | Counting: a play, a show, a gap, a debut; every count | `src/lib/data/counting/where.ts` and its folder; `src/lib/counting/play-marks.ts` | Lint; `tests/db/counting.test.ts`; `tests/db/agreement.test.ts` |
 | Place tree: the chain, what is inside, rolled-up counts and first and last shows | `src/lib/places/tree.ts`, `src/lib/data/places/tree.ts` | `src/lib/places/tree.test.ts`; `tests/db/public-places.test.ts` |

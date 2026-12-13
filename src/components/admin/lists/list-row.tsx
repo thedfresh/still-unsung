@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import { ListFields } from "@/components/admin/lists/list-fields";
-import { Badge } from "@/components/admin/ui/components";
-import { IconAction } from "@/components/admin/ui/icon-action";
-import { BUTTON_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
+import { ListRow } from "@/components/admin/ui/list-row";
+import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { ListRow as Row } from "@/lib/data/lists";
 import type { ListConfig } from "@/lib/lists/config";
 import { checkValues, updateEdit, type ListValues } from "@/lib/lists/edits";
@@ -14,12 +13,13 @@ const BUTTON = BUTTON_CLASS.secondary;
 interface Props {
   config: ListConfig;
   row: Row;
-  first: boolean;
-  last: boolean;
+  index: number;
+  count: number;
   busy: boolean;
   /** Send one edit to the shared save. `done` runs after a successful save. */
   send: (edit: object, done?: () => void) => void;
-  move: (direction: -1 | 1) => void;
+  /** Move the value to an index of the list: the move saves at once. */
+  move: (to: number) => void;
   /** Report a problem in the form before any save starts. */
   fail: (message: string) => void;
 }
@@ -29,8 +29,12 @@ function show(value: string | boolean | null | undefined): string {
   return value === null || value === undefined || value === "" ? "not set" : value;
 }
 
-/** One value of a list: its fields, how many records use it, and the controls to change it. */
-export function ListRowView({ config, row, first, last, busy, send, move, fail }: Props) {
+/**
+ * One value of a list, in the one row pattern (HSA-511): its fields, how many records use it, Edit,
+ * and the ⋯ menu with Move up, Move down and Delete. A drag or Alt+↑/↓ on the handle also moves it.
+ * Each change saves at once; Delete asks once more first.
+ */
+export function ListRowView({ config, row, index, count, busy, send, move, fail }: Props) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [draft, setDraft] = useState<ListValues>(row.values);
@@ -47,8 +51,8 @@ export function ListRowView({ config, row, first, last, busy, send, move, fail }
 
   if (editing) {
     return (
-      <li className={ROW_CLASS}>
-        <form onSubmit={save} aria-label={`Edit ${name}`} className="flex flex-col gap-3">
+      <ListRow rowKey={String(row.id)} name={name} index={index} count={count}>
+        <form onSubmit={save} aria-label={`Edit ${name}`} className="flex w-full flex-col gap-3">
           <ListFields config={config} values={draft} onChange={setDraft} idPrefix={`edit-${row.id}`} stored={row.values} />
           <div className="flex flex-wrap gap-3">
             <button type="submit" disabled={busy} aria-busy={busy || undefined} className={BUTTON_CLASS.save}>
@@ -59,28 +63,33 @@ export function ListRowView({ config, row, first, last, busy, send, move, fail }
             </button>
           </div>
         </form>
-      </li>
+      </ListRow>
     );
   }
 
   return (
-    <li className={ROW_CLASS}>
-      <p className="break-words text-lead font-semibold">{name}</p>
-      <dl className="break-words">
-        {config.fields.slice(1).map((field) => (
-          <div key={field.name} className="flex flex-wrap gap-x-2">
-            <dt>{field.label}:</dt>
-            <dd>{show(row.values[field.name])}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="mt-2 flex flex-wrap items-center gap-3">
-        <button type="button" disabled={busy || first} onClick={() => move(-1)} aria-label={`Move up ${name}`} className={BUTTON}>
-          Move up
-        </button>
-        <button type="button" disabled={busy || last} onClick={() => move(1)} aria-label={`Move down ${name}`} className={BUTTON}>
-          Move down
-        </button>
+    <ListRow
+      rowKey={String(row.id)}
+      name={name}
+      index={index}
+      count={count}
+      disabled={busy}
+      onMove={move}
+      onDelete={() => setConfirming(true)}
+      blocked={row.usedBy > 0 ? `In use by ${row.usedBy} ${row.usedBy === 1 ? "record" : "records"}` : null}
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="break-words text-lead font-semibold">{name}</p>
+        <dl className="break-words">
+          {config.fields.slice(1).map((field) => (
+            <div key={field.name} className="flex flex-wrap gap-x-2">
+              <dt>{field.label}:</dt>
+              <dd>{show(row.values[field.name])}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
           disabled={busy}
@@ -93,11 +102,7 @@ export function ListRowView({ config, row, first, last, busy, send, move, fail }
         >
           Edit
         </button>
-        {row.usedBy > 0 ? (
-          <Badge>
-            In use by {row.usedBy} {row.usedBy === 1 ? "record" : "records"}
-          </Badge>
-        ) : confirming ? (
+        {confirming ? (
           <>
             <button type="button" disabled={busy} onClick={() => send({ op: "delete", type: config.type, id: row.id, rev: row.rev })} aria-label={`Confirm delete ${name}`} className={BUTTON_CLASS.danger}>
               Confirm delete
@@ -106,10 +111,8 @@ export function ListRowView({ config, row, first, last, busy, send, move, fail }
               Keep
             </button>
           </>
-        ) : (
-          <IconAction icon="delete" words={`Delete ${name}`} disabled={busy} onClick={() => setConfirming(true)} />
-        )}
+        ) : null}
       </div>
-    </li>
+    </ListRow>
   );
 }
