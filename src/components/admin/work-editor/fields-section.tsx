@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckField, choiceOptions, DateFields, SelectField, Section, SlugField, TextField, useFieldBox } from "@/components/admin/record-editor/controls";
+import { ChoicePicker } from "@/components/admin/ui/choice-picker";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import type { ReactNode } from "react";
 import { DraftCiteMark, WholeRecordCite } from "@/components/admin/record-editor/record-cite";
@@ -35,11 +36,14 @@ function Basics({ fields, data, set, cite }: { fields: WorkFields; data: WorkEdi
       <SelectField label="Kind" value={String(fields.workKindId)} onChange={(v) => set({ workKindId: Number(v) })} options={choiceOptions(data.workKinds)} />
       <SelectField label="Default delivery" value={fields.defaultDelivery} onChange={(defaultDelivery) => set({ defaultDelivery })} options={DELIVERIES} />
       <CheckField label="Traditional: no author is known" checked={fields.traditional} onChange={(traditional) => set({ traditional })} />
-      <SelectField
+      {/* No "+ New": a version is made in the work's versions on the lyric page. */}
+      <ChoicePicker
         label="Display version"
-        value={fields.displayVersionId === null ? "" : String(fields.displayVersionId)}
-        onChange={(v) => set({ displayVersionId: v === "" ? null : Number(v) })}
-        options={[["", "None"], ...choiceOptions(data.versions)]}
+        word="version"
+        value={fields.displayVersionId === null ? null : String(fields.displayVersionId)}
+        choices={data.versions.map((v) => ({ key: String(v.id), label: v.label }))}
+        emptyText="None"
+        onPick={(key) => set({ displayVersionId: key === null ? null : Number(key) })}
       />
     </div>
   );

@@ -20,7 +20,6 @@ type RenditionProps = { segment: DraftSegment; rendition: DraftRendition; passag
 
 /** The passage of a rendition, and which time when the passage comes more than once in the passages covered. */
 function PassageAndTime({ segment, rendition, passages, set }: RenditionProps & { set: (patch: Partial<RenditionFields>) => void }) {
-  const id = useId();
   const choices: LyricPassage[] = [...(passages ?? []).map(storedPassage), ...lyricsOf(segment).newPassages.map((p) => ({ ref: p.key, label: p.label }))];
   if (rendition.passage && !choices.some((p) => p.ref === rendition.passage!.ref)) choices.push(rendition.passage);
   const times = whichTimes(segment, rendition.passage);
@@ -29,16 +28,8 @@ function PassageAndTime({ segment, rendition, passages, set }: RenditionProps & 
       {/* No "+ New": a new passage is made in "Passages covered", then picked here. */}
       <ChoicePicker label="Passage" word="passage" value={rendition.passage?.ref ?? null} choices={choices.map((p) => ({ key: p.ref, label: p.label }))} emptyText="Not set" onPick={(key) => set({ passage: choices.find((p) => p.ref === key) ?? null })} />
       {times.length > 0 ? (
-        <Line label="Which time" htmlFor={`${id}-time`}>
-          <select id={`${id}-time`} value={rendition.entryKey ?? ""} className={`${COMPACT_INPUT_CLASS} w-32`} onChange={(e) => set({ entryKey: e.target.value || null })}>
-            <option value="">not set</option>
-            {times.map((time) => (
-              <option key={time.key} value={time.key}>
-                {time.label}
-              </option>
-            ))}
-          </select>
-        </Line>
+        // No "+ New": the times are the places the passage comes in the passages covered.
+        <ChoicePicker label="Which time" word="time" value={rendition.entryKey ?? null} choices={times.map((time) => ({ key: time.key, label: time.label }))} emptyText="Not set" onPick={(key) => set({ entryKey: key })} />
       ) : null}
     </div>
   );

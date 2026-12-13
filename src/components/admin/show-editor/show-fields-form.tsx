@@ -8,6 +8,7 @@ import { NEW_RECORD_ID, typedName } from "@/lib/records/new-records";
 import { isAbsentAt, setAbsent } from "@/lib/shows/draft-lineup";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
 import { Choices } from "@/components/admin/ui/choice-select";
+import { ChoicePicker } from "@/components/admin/ui/choice-picker";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import { markClass, MarkWord, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
 import { Cite } from "./cite";
@@ -69,20 +70,17 @@ export function ShowFieldsForm() {
         }}
       />
       {draft.placeId !== null ? (
-        <Line label="Place name used by this show" htmlFor="show-place-name">
-          <select
-            id="show-place-name"
-            value={draft.placeNameId ?? ""}
-            onChange={(e) => set({ placeNameId: e.target.value === "" ? null : Number(e.target.value) })}
-            className={COMPACT_INPUT_CLASS}
-          >
-            {names.map((name) => (
-              <option key={name.id} value={name.id}>
-                {name.label}
-              </option>
-            ))}
-          </select>
-        </Line>
+        // No "+ New": a place's names are made on the place's own page.
+        <ChoicePicker
+          label="Place name used by this show"
+          word="place name"
+          noun="place name"
+          value={draft.placeNameId === null ? null : String(draft.placeNameId)}
+          choices={names.map((name) => ({ key: String(name.id), label: name.label }))}
+          emptyText="No name picked"
+          clearable={false}
+          onPick={(key) => set({ placeNameId: key === null ? null : Number(key) })}
+        />
       ) : null}
       <Line label="Billed as" htmlFor="show-billed-as" wideHint hint={<LineHint id="show-billed-hint">What a flyer printed, if it differs</LineHint>}>
         <input id="show-billed-as" value={draft.billedAs} aria-describedby="show-billed-hint" onChange={(e) => set({ billedAs: e.target.value })} className={`${COMPACT_INPUT_CLASS} w-0 min-w-24 flex-1`} />
