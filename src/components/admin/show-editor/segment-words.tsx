@@ -1,20 +1,21 @@
 "use client";
 
 import { NEW_VARIANT_NOTE } from "@/lib/data/wording/joined";
-import { useId, type DragEvent, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { KeptDraftLink } from "@/components/admin/drafts/kept-draft-link";
 import { draftVariantsOf, joinedLyricsHref } from "@/lib/drafts/joined";
-import { altMoveKeys } from "@/components/admin/ui/alt-move";
+import { ListButton } from "@/components/admin/record-editor/controls";
 import { LineHint } from "@/components/admin/ui/compact";
 import { IconAction } from "@/components/admin/ui/icon-action";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { LabelledRole } from "@/lib/lyrics/labels";
-import { addEntry, addNewPassage, addOtherNewPassage, fillFromVersion, keepEntry, liveEntries, lyricsOf, moveEntry, moveEntryTo, leaveOut, nextPassageLabel, otherNewPassages, storedLabels, storedPassage, tickVariant, type DraftPortionEntry, type DraftTick, type LyricPassage } from "@/lib/shows/draft-lyrics";
+import { addEntry, addNewPassage, addOtherNewPassage, fillFromVersion, keepEntry, liveEntries, lyricsOf, moveEntryTo, leaveOut, nextPassageLabel, otherNewPassages, storedLabels, storedPassage, tickVariant, type DraftPortionEntry, type DraftTick, type LyricPassage } from "@/lib/shows/draft-lyrics";
 import { entryWords } from "@/lib/shows/draft-panels";
 import type { DraftSegment } from "@/lib/shows/draft";
 import type { EditPassage, EditVersionLyrics, EditWorkPassages } from "@/lib/shows/edit-types";
 import { markClass, MarkWord, useEditor } from "./editor-context";
-import { EntryMenu } from "./entry-menu";
+import { useShowEntryPanel } from "./entry-menu";
 import type { DetailProps } from "./segment-played";
 import { Renditions } from "./segment-renditions";
 import { useVersionLyrics } from "./use-work-passages";
@@ -25,9 +26,6 @@ const NEW_PREFIX = "new:";
 
 /** The labels of the row's work's motifs, as the work's read gives them (HSA-394). */
 type Motifs = EditWorkPassages["motifs"];
-
-/** The drag data type of a passage covered, so a drop of other text is left alone. */
-const ENTRY_DRAG_TYPE = "application/x-portion-entry";
 
 /** The row's work as stored: only a stored work has a lyric page (HSA-373). A work this save makes has none yet. */
 const storedWorkOf = (segment: DraftSegment): number | null => (segment.newWork ? null : segment.values.workId);
@@ -101,38 +99,35 @@ function VariantsUsed({ segment, name, found }: { segment: DraftSegment; name: s
   );
 }
 
-/** One passage covered: its number (drag it), its label, ×, and the shared entry ⋯ with Move up and Move down. Alt ↑ and Alt ↓ move it. */
+/**
+ * One passage covered on the one row pattern (HSA-512): its number and label. The handle, Alt ↑
+ * and Alt ↓ and the ⋯ move it; the ⋯ also opens its notes, mentions and changes, and deletes it,
+ * which records the passage as left out.
+ */
 function EntryRow({ segment, entry, label, number, count, where }: { segment: DraftSegment; entry: DraftPortionEntry; label: string; number: number; count: number; where: string }) {
   const { update, pending, marks } = useEditor();
   const name = entryWords({ passage: { ...entry.passage, label } }, where);
   const mark = marks.get(entry.key);
-  const move = (step: -1 | 1) => update((d) => moveEntry(d, segment.key, entry.key, step));
-  const onKey = altMoveKeys(move, pending);
-  const actions = [...(number > 1 ? [{ label: "Move up (Alt ↑)", onSelect: () => move(-1) }] : []), ...(number < count ? [{ label: "Move down (Alt ↓)", onSelect: () => move(1) }] : [])];
+  const panel = useShowEntryPanel(entry, name);
   return (
-    <li
-      className={`flex flex-wrap items-center gap-2 border-b border-line py-1 ${markClass(mark)}`}
-      data-entry={number}
-      onKeyDown={onKey}
-      onDragOver={(e: DragEvent) => {
-        if (!pending && e.dataTransfer.types.includes(ENTRY_DRAG_TYPE)) e.preventDefault();
-      }}
-      onDrop={(e: DragEvent) => {
-        if (pending || !e.dataTransfer.types.includes(ENTRY_DRAG_TYPE)) return;
-        e.preventDefault();
-        const key = e.dataTransfer.getData(ENTRY_DRAG_TYPE);
-        update((d) => moveEntryTo(d, segment.key, key, number - 1));
-      }}
+    <ListRow
+      rowKey={entry.key}
+      name={name}
+      index={number - 1}
+      count={count}
+      disabled={pending}
+      className={markClass(mark)}
+      onMove={(to) => update((d) => moveEntryTo(d, segment.key, entry.key, to))}
+      panel={panel}
+      onDelete={() => update((d) => leaveOut(d, segment.key, entry.key))}
     >
-      <span draggable={!pending} onDragStart={(e: DragEvent) => e.dataTransfer.setData(ENTRY_DRAG_TYPE, entry.key)} className="w-8 cursor-grab text-right text-small text-muted" title={`Drag to move ${label}, or use Alt ↑ and Alt ↓`}>
-        {number}
+      <span className="flex min-h-8 flex-wrap items-center gap-2 text-small" data-entry={number}>
+        <span className="w-6 text-right text-muted">{number}</span>
+        <span className="font-semibold">{entry.passage.label}</span>
+        {entry.passage.ref.startsWith("p-") ? null : <span className={HINT_CLASS}>new passage, made in this save</span>}
+        <MarkWord kind={mark} />
       </span>
-      <span className="font-semibold">{entry.passage.label}</span>
-      {entry.passage.ref.startsWith("p-") ? null : <span className={HINT_CLASS}>new passage, made in this save</span>}
-      <MarkWord kind={mark} />
-      <IconAction icon="remove" words={`Remove ${label} from the passages covered`} disabled={pending} onClick={() => update((d) => leaveOut(d, segment.key, entry.key))} />
-      <EntryMenu entry={entry} name={name} actions={actions} />
-    </li>
+    </ListRow>
   );
 }
 
@@ -233,28 +228,21 @@ function PassagesCovered({ segment, name, passages, found, motifs }: { segment: 
           <span className="flex flex-wrap items-center gap-3">
             <span className="text-small text-muted">not listed</span>
             {places.length > 0 ? (
-              <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => fillFromVersion(d, segment.key, places))}>
-                + Fill in from the words version ({places.length} {places.length === 1 ? "place" : "places"})
-              </button>
+              <ListButton label={`Fill in from the words version (${places.length} ${places.length === 1 ? "place" : "places"})`} disabled={pending} onClick={() => update((d) => fillFromVersion(d, segment.key, places))} />
             ) : null}
           </span>
           <LineHint>Leave it empty until someone checks the tape.</LineHint>
         </div>
       ) : null}
       {live.length > 0 ? (
-        <ol aria-label={`Passages covered, in order, on ${name}`} className="flex flex-col">
+        <RowList label={`Passages covered, in order, on ${name}`} onReorder={pending ? undefined : (from, to) => update((d) => moveEntryTo(d, segment.key, live[from].key, to))}>
           {live.map((entry, i) => (
             <EntryRow key={entry.key} segment={segment} entry={entry} label={entryLabel(live, entry, i)} number={i + 1} count={live.length} where={name} />
           ))}
-        </ol>
+        </RowList>
       ) : null}
       <LeftOut segment={segment} name={name} />
-      {hasWork ? (
-        <span className="flex flex-wrap items-center gap-3">
-          <AddPassage segment={segment} passages={passages} motifs={motifs} />
-          {live.length > 1 ? <span className={HINT_CLASS}>Drag a number, or use Alt ↑ and Alt ↓, to reorder.</span> : null}
-        </span>
-      ) : null}
+      {hasWork ? <AddPassage segment={segment} passages={passages} motifs={motifs} /> : null}
     </section>
   );
 }

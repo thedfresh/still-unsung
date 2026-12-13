@@ -62,6 +62,24 @@ describe("the ⋯ menu", () => {
     expect(onDelete).toHaveBeenCalledTimes(1);
   });
 
+  // HSA-512: a row's own actions and its record panel join the one menu, so a row has one ⋯.
+  it("holds the row's own actions after Move, then Cite, the notes and Delete", () => {
+    render(
+      <RowList>
+        <ListRow rowKey="a" name="place 1" index={0} count={2} onMove={() => {}} actions={[{ label: "Split", onSelect: () => {} }]} onCite={() => {}} panel={<p>the notes</p>} onDelete={() => {}} after={<p>the rows of place 1</p>}>
+          <span>a</span>
+        </ListRow>
+      </RowList>,
+    );
+    expect(screen.getByText("the rows of place 1")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "More for place 1" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Move down", "Split", "Cite this row", "Notes, mentions and changes", "Delete"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Notes, mentions and changes" }));
+    expect(screen.getByText("the notes")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close: Notes, mentions and changes of place 1" }));
+    expect(screen.queryByText("the notes")).toBeNull();
+  });
+
   it("has no Delete when the row is blocked, and says why", () => {
     list({ onDelete: () => {}, blocked: "A show uses it." });
     expect(screen.getAllByText("A show uses it.")).toHaveLength(3);
