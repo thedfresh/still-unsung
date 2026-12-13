@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { IconAction } from "@/components/admin/ui/icon-action";
-import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS } from "@/components/admin/ui/styles";
 import { citationDetails, citationLine, citedByOfEvidence, factOf, factWords, valuesOf, type CitationValues, type CitedBy, type PanelCitation } from "@/lib/citations/cite";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
 import { CitationFields, type Choice, type KeptEntries } from "./citation-fields";
+import { useSourceInHand } from "./source-in-hand";
 
 /** What a cite form needs from the editor around it. One record, one or more of its facts. */
 export interface CiteProps {
@@ -119,9 +120,12 @@ export function CiteForm(props: CiteProps) {
   // or an edit the focus stays in the form, so Escape still closes it.
   const [added, setAdded] = useState(0);
   const group = useRef<HTMLDivElement>(null);
+  const { hand, keep } = useSourceInHand();
+  const [keepInHand, setKeepInHand] = useState(false);
   useEffect(() => {
     if (added > 0) group.current?.focus();
   }, [added]);
+  // Hooks above; this early return follows them.
   if (!citations) return <p>Save {name} first: a citation hangs from a saved record.</p>;
   const bulk = !!props.bulk;
   // Bulk mode names the rows, not one fact of a record: "Add to the 3 ticked rows".
@@ -181,10 +185,22 @@ export function CiteForm(props: CiteProps) {
             }}
             onDone={(values) => {
               onAdd(aspect, values);
+              // A source in hand stays in hand; a new tick keeps this one (HSA-501), with the page and quote just used.
+              const source = values.by.sourceId;
+              // A source made new in this draft has no stored ID yet, so another record cannot cite it.
+              if (source !== null && source > 0 && (keepInHand || hand?.sourceId === source)) {
+                keep({ sourceId: source, title: values.by.sourceTitle ?? hand?.title ?? values.by.label, place: values.place, excerpt: values.excerpt, note: values.note });
+              }
               props.onKeep?.(null);
               setAdded((n) => n + 1);
             }}
           />
+          {bulk ? null : (
+            <label className={CHOICE_CLASS}>
+              <input type="checkbox" className={CHOICE_INPUT_CLASS} checked={keepInHand} onChange={(e) => setKeepInHand(e.target.checked)} />
+              Keep this source in hand
+            </label>
+          )}
           {"error" in fromDraft ? <p className={HINT_CLASS}>{fromDraft.error}</p> : null}
         </section>
       ) : null}

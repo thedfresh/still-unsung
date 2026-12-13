@@ -1,14 +1,13 @@
 "use client";
 
-import { AddRow, CARD, CERTAINTIES, CheckField, DateLine, DateMore, patchRow, RemoveRow, SelectField, Section, type Update } from "@/components/admin/record-editor/controls";
+import { AddRow, CARD, CheckField, DateLine, DateMore, patchRow, RemoveRow, Section, type Update } from "@/components/admin/record-editor/controls";
+import { HowSure } from "@/components/admin/ui/fact-line";
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
-import { PartCitations } from "@/components/admin/record-editor/panel-links";
 import { PersonField } from "@/components/admin/record-editor/person-field";
 import { ROW_LINE, RowMore } from "@/components/admin/record-editor/row-more";
 import type { BandDraft, BandEditData, MemberRow } from "@/lib/bands/edit-types";
-import { useNewPerson } from "@/components/admin/record-editor/record-cite";
+import { RecordCiteMark, useNewPerson } from "@/components/admin/record-editor/record-cite";
 import { newPeopleOf } from "@/lib/people/new-person";
-import type { CitationRow } from "@/lib/records/edit-types";
 import { dateParts, NO_DATE } from "@/lib/records/edit-values";
 import { citationEdits } from "@/lib/records/panel-edits";
 import { memberSummaryWords } from "@/lib/data/wording";
@@ -19,27 +18,10 @@ interface Props {
   data: BandEditData;
 }
 
-/** A membership has one kind of citation: of the whole fact, so the form has no aspect to choose. */
-const MEMBERSHIP_ASPECTS: Array<[string, string]> = [["", "The membership"]];
-
-/** The citations of one member: a membership is its own record, so a new member gets them after its save. */
-function MemberCitations({ row, index, update }: { row: MemberRow; index: number; update: Update<BandDraft> }) {
-  if (row.id === null) return <p className="text-small text-muted">Save the new member first. Then cite a source for the membership.</p>;
-  const part: Update<{ citations: CitationRow[] }> = (change) => update((d) => ({ ...d, members: d.members.map((m) => (m.key === row.key ? { ...m, ...change({ citations: m.citations }) } : m)) }));
-  const shown = row.citations.filter((c) => !c.removed);
-  return (
-    <div className="flex flex-col gap-3">
-      <h3 className="text-small font-semibold">
-        Citations of member {index + 1} ({shown.length})
-      </h3>
-      <PartCitations rows={row.citations} noun={`member ${index + 1}`} update={part} aspects={MEMBERSHIP_ASPECTS} />
-    </div>
-  );
-}
-
 /**
  * One member, in one line (HSA-449): the person, the dates, how sure the membership is and who
- * sings. The ⋯ opens the full date, how sure it is, the instruments and the citations in place.
+ * sings. The cite mark by "how sure" cites the membership: a membership is its own record, so a
+ * new member has none until its save. The ⋯ opens the full date and the instruments in place.
  */
 function MemberLine({ row, index, props }: { row: MemberRow; index: number; props: Props }) {
   const { update, data } = props;
@@ -58,8 +40,13 @@ function MemberLine({ row, index, props }: { row: MemberRow; index: number; prop
         <PersonField label={`Person of member ${index + 1}`} emptyText="No person yet" clearable={false} personId={row.personId} personLabel={row.personLabel} onChange={set} onNew={makeNew} />
       </div>
       <DateLine date={row.date} onChange={(date) => set({ date })} tag={tag} />
-      <div className="w-40 min-w-0">
-        <SelectField label={`How sure is the membership${tag}`} value={row.certainty} onChange={(certainty) => set({ certainty })} options={CERTAINTIES} />
+      <div className="flex min-h-11 min-w-0 items-end">
+        <HowSure fact={`the membership${tag}`} value={row.certainty} onChange={(certainty) => set({ certainty })} />
+        <RecordCiteMark
+          name={`member ${index + 1}`}
+          rows={row.id === null ? undefined : row.citations}
+          change={(edit) => update((d) => ({ ...d, members: d.members.map((m) => (m.key === row.key ? { ...m, citations: edit(m.citations) } : m)) }))}
+        />
       </div>
       <div className="flex min-h-11 items-center">
         <CheckField label={`Member ${index + 1} sings`} checked={row.sings} onChange={(sings) => set({ sings })} />
@@ -83,7 +70,6 @@ function MemberLine({ row, index, props }: { row: MemberRow; index: number; prop
           suggested={row.personId === null ? [] : (data.personInstruments[row.personId] ?? [])}
           onChange={(instruments) => set({ instruments })}
         />
-        <MemberCitations row={row} index={index} update={update} />
       </RowMore>
     </li>
   );

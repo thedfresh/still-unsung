@@ -3,7 +3,9 @@
 import { useId } from "react";
 import { markClass, MarkWord } from "@/components/admin/drafts/marks";
 import { RecordPicker } from "@/components/admin/record-picker";
-import { CERTAINTIES, SelectField, TextField } from "@/components/admin/record-editor/controls";
+import { SelectField, TextField } from "@/components/admin/record-editor/controls";
+import { HowSure } from "@/components/admin/ui/fact-line";
+import { CERTAINTY } from "@/lib/certainty";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import type { PickerKind } from "@/lib/data/picker";
@@ -47,7 +49,7 @@ function MentionTarget({ mention, title, set, update }: { mention: PanelMention;
 }
 
 /** The "date not certain" tick offers these; a stored "not known" stays offered while it is the value. */
-const DOUBTS = (value: string) => CERTAINTIES.filter(([v]) => v === "PROBABLE" || v === "POSSIBLE" || (v === "UNKNOWN" && value === "UNKNOWN"));
+const DOUBTS = (value: string) => CERTAINTY.filter(([v]) => v === "PROBABLE" || v === "POSSIBLE" || (v === "UNKNOWN" && value === "UNKNOWN"));
 
 /** The mention's date (HSA-358): one box like the show's date, with its preview, "as written" and "date not certain". */
 function MentionDate({ mention, title, set }: { mention: PanelMention; title: string; set: (patch: Parameters<typeof patchMention>[2]) => void }) {
@@ -73,7 +75,7 @@ function MentionDate({ mention, title, set }: { mention: PanelMention; title: st
           <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} checked={uncertain} onChange={(e) => set({ dateCertainty: e.target.checked ? "PROBABLE" : "CONFIRMED" })} />
           Date not certain, {title}
         </label>
-        {uncertain ? <SelectField label={`How sure is the date of ${title}`} value={mention.dateCertainty} options={DOUBTS(mention.dateCertainty)} onChange={(dateCertainty) => set({ dateCertainty })} /> : null}
+        {uncertain ? <HowSure fact={`the date of ${title}`} value={mention.dateCertainty} options={DOUBTS(mention.dateCertainty)} onChange={(dateCertainty) => set({ dateCertainty })} /> : null}
       </div>
     </fieldset>
   );
@@ -101,7 +103,9 @@ function MentionCard({ mention, index, props }: { mention: PanelMention; index: 
       <SelectField label={`Kind of ${title}`} value={String(mention.referenceKindId)} options={referenceKinds.map((k) => [String(k.id), k.label])} onChange={(v) => set({ referenceKindId: Number(v) })} />
       <MentionTarget mention={mention} title={title} set={set} update={update} />
       <RecordPicker kind="person" label={`Said by, ${title}`} value={mention.saidBy} emptyText="Not stated" onChange={(choice) => set({ saidBy: choice ? { id: choice.id, label: choice.label } : null })} />
-      <SelectField label={`How sure is ${title}`} value={mention.certainty} options={CERTAINTIES} onChange={(certainty) => set({ certainty })} />
+      <div>
+        <HowSure fact={title} value={mention.certainty} onChange={(certainty) => set({ certainty })} />
+      </div>
       <MentionDate mention={mention} title={title} set={set} />
       <TextField label={`Note of ${title}`} hint="Which line, and why. Short." value={mention.note} onChange={(note) => set({ note })} />
       {/* A stored mention cites its own record (HSA-358); a new one cites once it is saved. */}

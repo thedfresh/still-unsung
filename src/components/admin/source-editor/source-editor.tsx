@@ -4,6 +4,7 @@ import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-
 import { RecordPicker } from "@/components/admin/record-picker";
 import { WorkVersionField } from "@/components/admin/record-editor/work-version-field";
 import { PersonField } from "@/components/admin/record-editor/person-field";
+import { WholeRecordCite } from "@/components/admin/record-editor/record-cite";
 import { OtherNamesSection } from "@/components/admin/record-editor/text-list-section";
 import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
 import type { JumpSection } from "@/components/admin/record-editor/record-frame";
@@ -30,6 +31,7 @@ function Basics({ draft, update, data }: Props) {
   return (
     <Section id="fields" title="The source">
       <div className={useFieldBox()}>
+        <WholeRecordCite noun="source" draft={draft} update={update} />
         <TextField label="Key" value={fields.key} onChange={(key) => set({ key })} hint="A short key such as gallagher-list. Search finds a source by it." />
         <SlugField value={fields.slug ?? ""} onChange={(slug) => set({ slug })} />
         <SelectField label="Kind" value={fields.sourceKindId} onChange={(sourceKindId) => set({ sourceKindId })} options={[["", "No kind"], ...choiceOptions(data.kindChoices)]} />

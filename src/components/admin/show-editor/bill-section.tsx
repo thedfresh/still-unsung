@@ -10,7 +10,8 @@ import { isNewRecord, newBandNamed } from "@/lib/records/new-records";
 import { newPeopleInDraft } from "@/lib/shows/draft-lineup";
 import { newBandsInDraft } from "@/lib/shows/draft-show";
 import { addBill, canMove, moveBill, patchBill, removeBill } from "@/lib/shows/draft-ops";
-import { CERTAINTY, Choices } from "@/components/admin/ui/choice-select";
+import { Choices } from "@/components/admin/ui/choice-select";
+import { HowSure } from "@/components/admin/ui/fact-line";
 import { Cite } from "./cite";
 import { BUTTON, markClass, MarkWord, PRIMARY, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
 import { EntryMenu } from "./entry-menu";
@@ -48,7 +49,7 @@ function BillRow({ entry }: { entry: DraftBillEntry }) {
         <>
           <div className="flex flex-wrap gap-3">
             <Choices label={`Role of ${name}`} options={ROLES} value={entry.role} onChange={(role) => update((d) => patchBill(d, entry.key, { role }))} />
-            <Choices label={`Certainty of ${name}`} options={CERTAINTY} value={entry.certainty} onChange={(certainty) => update((d) => patchBill(d, entry.key, { certainty }))} />
+            <HowSure fact={name} value={entry.certainty} onChange={(certainty) => update((d) => patchBill(d, entry.key, { certainty }))} />
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={pending || !canMove(doc.bill, entry.key, -1, (e) => e.removed)} className={BUTTON} onClick={() => update((d) => moveBill(d, entry.key, -1))}>
@@ -142,7 +143,7 @@ export function BillSection() {
           }}
         />
         <Choices label="Role" options={ROLES} value={draft.role} onChange={(role) => setDraft({ ...draft, role })} />
-        <Choices label="Certainty" options={CERTAINTY} value={draft.certainty} onChange={(certainty) => setDraft({ ...draft, certainty })} />
+        <HowSure fact="the new act" value={draft.certainty} onChange={(certainty) => setDraft({ ...draft, certainty })} />
         <button type="submit" disabled={pending} className={`${PRIMARY} self-start`}>
           Add to the bill
         </button>

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { expectCleanPage } from "../support/clean-page";
@@ -16,7 +17,22 @@ async function seedPerson(name: string): Promise<number> {
   return row.id;
 }
 
-const ADD = "Add the citation of the whole of this record";
+/** The cite mark of a whole record opens the one cite form in a popover (HSA-501). */
+async function openCite(page: Page, noun: string) {
+  await page.getByRole("button", { name: `Cite the whole of the ${noun}`, exact: true }).click();
+  const popover = page.getByRole("dialog", { name: `Cite the whole of the ${noun}` });
+  await expect(popover).toBeVisible();
+  return popover;
+}
+
+/** Close the popover, so it does not lie over the save bar. */
+async function closeCite(popover: Locator) {
+  await popover.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(popover).toBeHidden();
+}
+
+const addOf = (noun: string) => `Add the citation of the whole of the ${noun}`;
+const listOf = (noun: string) => `Citations of the whole of the ${noun}`;
 
 test.describe("the cite form on a record editor", () => {
   test.beforeEach(async ({ context, baseURL }) => {
@@ -33,13 +49,18 @@ test.describe("the cite form on a record editor", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText(`Cited Person ${tag}`);
     await expect(page.getByRole("textbox", { name: /number|ID$/i })).toHaveCount(0);
     await expectCleanPage(page);
+    // No open cite form on the page: the form opens only from a cite mark.
+    await expect(page.getByRole("button", { name: "Find source" })).toHaveCount(0);
 
+    const popover = await openCite(page, "person");
     await page.getByRole("button", { name: "Find source" }).click();
     await page.getByRole("combobox", { name: "Search source by name" }).fill(title);
     await page.getByRole("option", { name: title, exact: true }).click();
     await page.getByRole("textbox", { name: "Where in it: page, track or time (optional)" }).fill("p. 12");
-    await page.getByRole("button", { name: ADD }).click();
-    await expect(page.getByRole("list", { name: "Citations of the whole of this record" })).toContainText(`source "${title}", at p. 12`);
+    await page.getByRole("button", { name: addOf("person") }).click();
+    await expect(page.getByRole("list", { name: listOf("person") })).toContainText(`source "${title}", at p. 12`);
+    await closeCite(popover);
+    await expect(page.getByRole("button", { name: "Cited 1: the whole of the person" })).toBeVisible();
     await saveFrameDraft(page);
 
     await expect
@@ -53,11 +74,13 @@ test.describe("the cite form on a record editor", () => {
     const title = `Made Flyer ${tag}`;
     await page.goto(`/admin/people/${personId}`);
 
+    const popover = await openCite(page, "person");
     await page.getByRole("button", { name: "Find source" }).click();
     await page.getByRole("combobox", { name: "Search source by name" }).fill(title);
     await page.getByRole("option", { name: `+ new source: ${title}` }).click();
     await expect(page.getByText(`${title} (new source)`)).toBeVisible();
-    await page.getByRole("button", { name: ADD }).click();
+    await page.getByRole("button", { name: addOf("person") }).click();
+    await closeCite(popover);
     await saveFrameDraft(page);
     await page.getByRole("button", { name: /^Save 2 changes$/ }).click();
 
@@ -81,22 +104,23 @@ test.describe("the cite form on a record editor", () => {
       const made = `Made Flyer ${tag}`;
       await seedSource(found);
       await page.goto(`/admin/${editor.path}/${recordId}`);
-      await expect(page.getByRole("button", { name: "Find source" })).toBeVisible();
       await expect(page.getByRole("textbox", { name: /number|ID$/i })).toHaveCount(0);
 
+      const popover = await openCite(page, editor.name);
       await page.getByRole("button", { name: "Find source" }).click();
       await page.getByRole("combobox", { name: "Search source by name" }).fill(found);
       await page.getByRole("option", { name: found, exact: true }).click();
       await expectCleanPage(page);
-      await page.getByRole("button", { name: ADD }).click();
-      await expect(page.getByRole("list", { name: "Citations of the whole of this record" })).toContainText(`source "${found}"`);
+      await page.getByRole("button", { name: addOf(editor.name) }).click();
+      await expect(page.getByRole("list", { name: listOf(editor.name) })).toContainText(`source "${found}"`);
 
       await page.getByRole("button", { name: "Find source" }).click();
       await page.getByRole("combobox", { name: "Search source by name" }).fill(made);
       await page.getByRole("option", { name: `+ new source: ${made}` }).click();
       await expect(page.getByText(`${made} (new source)`)).toBeVisible();
       await expectCleanPage(page);
-      await page.getByRole("button", { name: ADD }).click();
+      await page.getByRole("button", { name: addOf(editor.name) }).click();
+      await closeCite(popover);
       await page.getByRole("button", { name: /^(Save 1 change|Review and save)$/ }).click();
       await page.getByRole("button", { name: /^Save \d+ changes$/ }).click();
 

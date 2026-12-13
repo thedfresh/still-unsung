@@ -6,7 +6,8 @@ import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS }
 import type { DateBox } from "@/lib/partial-date";
 import { datePreview } from "@/lib/shows/draft-show";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
-import { CERTAINTY, HowSure } from "@/components/admin/ui/choice-select";
+import { HowSure } from "@/components/admin/ui/fact-line";
+import { CERTAINTY } from "@/lib/certainty";
 
 // When the show was: its date and its time. They write into the draft through `set`.
 
@@ -52,7 +53,7 @@ export function DateFields({ draft, set, cite = null }: { draft: DateBox; set: (
           <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} checked={uncertain} onChange={(e) => set({ dateCertainty: e.target.checked ? "PROBABLE" : "CONFIRMED" })} />
           Date not certain
         </label>
-        {uncertain ? <HowSure label="How sure is the date" options={doubtsFor(draft.dateCertainty)} value={draft.dateCertainty} onChange={(dateCertainty) => set({ dateCertainty })} /> : null}
+        {uncertain ? <HowSure fact="the date" options={doubtsFor(draft.dateCertainty)} value={draft.dateCertainty} onChange={(dateCertainty) => set({ dateCertainty })} /> : null}
       </Line>
     </fieldset>
   );
@@ -83,7 +84,7 @@ export function TimeFields({ draft, set, cite }: { draft: ShowDraft; set: Patch;
         }
       >
         <input id="show-time" value={draft.scheduledTime} inputMode="numeric" aria-describedby="show-time-hint" onChange={(e) => set({ scheduledTime: e.target.value })} className={`${COMPACT_INPUT_CLASS} w-14`} />
-        {draft.scheduledTime.trim() !== "" ? <HowSure label="How sure is the time" value={draft.scheduledTimeCertainty} onChange={(scheduledTimeCertainty) => set({ scheduledTimeCertainty })} /> : null}
+        {draft.scheduledTime.trim() !== "" ? <HowSure fact="the time" value={draft.scheduledTimeCertainty} onChange={(scheduledTimeCertainty) => set({ scheduledTimeCertainty })} /> : null}
       </Line>
       <Line
         label="Order on the date"

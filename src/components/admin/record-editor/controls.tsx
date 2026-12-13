@@ -3,6 +3,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { BUTTON_CLASS, CARD_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS } from "@/components/admin/ui/styles";
 import { IconAction } from "@/components/admin/ui/icon-action";
+import { HowSure } from "@/components/admin/ui/fact-line";
 import type { Choice, DateText } from "@/lib/records/edit-types";
 
 /** The plain controls of the record editors: a label above a text box, a list or a check box. */
@@ -131,13 +132,6 @@ export function dropRow<T extends { key: string; id: number | null; removed: boo
 /** The words of a stored value of a fixed list: "SUNG_A_CAPPELLA" reads "sung a cappella". */
 export const words = (value: string) => value.toLowerCase().replaceAll("_", " ");
 
-export const CERTAINTIES: Array<[string, string]> = [
-  ["CONFIRMED", "Confirmed"],
-  ["PROBABLE", "Probable"],
-  ["POSSIBLE", "Possible"],
-  ["UNKNOWN", "Unknown"],
-];
-
 interface DateProps {
   date: DateText;
   onChange: (date: DateText) => void;
@@ -161,6 +155,15 @@ function DateParts({ date, parts, tag, set }: { date: DateText; parts: Array<[Da
   return parts.map(([part, label]) => <TextField key={part} label={`${label}${tag}`} value={date[part]} inputMode="numeric" onChange={(value) => set({ [part]: value })} />);
 }
 
+/** How sure a date is, as the word after it. */
+function DateSure({ date, set, tag, className }: { date: DateText; set: (patch: Partial<DateText>) => void; tag: string; className?: string }) {
+  return (
+    <div className={className}>
+      <HowSure fact={`the date${tag}`} value={date.certainty} onChange={(certainty) => set({ certainty })} />
+    </div>
+  );
+}
+
 /** The short part of a date in a row's line: the year, the end year, the date as written and how sure it is. The rest is `DateMore`. */
 export function DateLine({ date, onChange, tag = "" }: DateProps) {
   const set = patcher(date, onChange);
@@ -175,9 +178,7 @@ export function DateLine({ date, onChange, tag = "" }: DateProps) {
       <div className="w-44 min-w-0">
         <TextField label={`Date as written${tag}`} value={date.asWritten} onChange={(asWritten) => set({ asWritten })} />
       </div>
-      <div className="w-32 min-w-0">
-        <SelectField label={`How sure is the date${tag}`} value={date.certainty} onChange={(certainty) => set({ certainty })} options={CERTAINTIES} />
-      </div>
+      <DateSure date={date} set={set} tag={tag} className="flex min-h-11 min-w-0 items-end" />
     </>
   );
 }
@@ -201,7 +202,7 @@ export function DateFields({ date, onChange, tag = "" }: DateProps) {
         <DateParts date={date} parts={ALL_PARTS} tag={tag} set={set} />
       </div>
       <TextField label={`Date as written${tag}`} value={date.asWritten} onChange={(asWritten) => set({ asWritten })} />
-      <SelectField label={`How sure is the date${tag}`} value={date.certainty} onChange={(certainty) => set({ certainty })} options={CERTAINTIES} />
+      <DateSure date={date} set={set} tag={tag} />
     </>
   );
 }

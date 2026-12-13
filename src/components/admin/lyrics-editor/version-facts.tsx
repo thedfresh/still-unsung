@@ -3,7 +3,8 @@
 import { useId, useState, type ReactNode } from "react";
 import { CiteMark } from "@/components/admin/citations/cite-mark";
 import { RecordPicker } from "@/components/admin/record-picker";
-import { Choices, HowSure } from "@/components/admin/ui/choice-select";
+import { Choices } from "@/components/admin/ui/choice-select";
+import { HowSure } from "@/components/admin/ui/fact-line";
 import { Line, LineHint, Segmented } from "@/components/admin/ui/compact";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { COMPACT_INPUT_CLASS } from "@/components/admin/ui/styles";
@@ -59,7 +60,7 @@ export function OriginPicker({ value, certainty, onChange, cite }: { value: Orig
       onChange={(choice) => onChange({ origin: choice ? { id: choice.id, label: choice.label } : null })}
       after={
         <>
-          <HowSure label="How sure of the origin" value={certainty} onChange={(v) => onChange({ originCertainty: v })} />
+          <HowSure fact="the origin" value={certainty} onChange={(v) => onChange({ originCertainty: v })} />
           {cite}
         </>
       }
@@ -76,7 +77,7 @@ export function FirstKnownFrom(props: FactProps) {
       onChange={(firstKnownFrom) => set({ firstKnownFrom })}
       after={
         <>
-          <HowSure label="How sure it is first known from them" value={version.firstKnownFromCertainty} onChange={(v) => set({ firstKnownFromCertainty: v })} />
+          <HowSure fact="first known from them" value={version.firstKnownFromCertainty} onChange={(v) => set({ firstKnownFromCertainty: v })} />
           <CiteMark {...citeProps(props)} aspect="VERSION_FIRST_KNOWN_FROM" />
         </>
       }
@@ -97,7 +98,7 @@ export function ChangedBy(props: FactProps) {
       onChange={(choice) => set({ changedBy: choice ? { id: choice.id, label: choice.label } : null })}
       after={
         <>
-          <HowSure label="How sure who changed it" value={version.changedByCertainty} onChange={(v) => set({ changedByCertainty: v })} />
+          <HowSure fact="who changed it" value={version.changedByCertainty} onChange={(v) => set({ changedByCertainty: v })} />
           <CiteMark {...citeProps(props)} aspect="VERSION_CHANGED_BY" />
         </>
       }

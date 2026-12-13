@@ -5,6 +5,7 @@ import type { BandDraft, BandEditData, BandFields } from "@/lib/bands/edit-types
 import { buildBandEdits } from "@/lib/bands/band-edits";
 import { newPeopleOf } from "@/lib/people/new-person";
 import { CheckField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
+import { WholeRecordCite } from "@/components/admin/record-editor/record-cite";
 import { Members } from "./members";
 import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
 import type { JumpSection } from "@/components/admin/record-editor/record-frame";
@@ -28,6 +29,7 @@ function Basics({ draft, update }: Props) {
   return (
     <Section id="fields" title="What it is">
       <div className={useFieldBox()}>
+        <WholeRecordCite noun="band" draft={draft} update={update} />
         <TextField label="Name" value={fields.name} onChange={(name) => set({ name })} />
         <SlugField value={fields.slug ?? ""} onChange={(slug) => set({ slug })} />
         <TextField label="Display name" value={fields.displayName} onChange={(displayName) => set({ displayName })} hint="Shown instead of the name when it is set. Leave it empty for none." />

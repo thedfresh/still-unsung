@@ -1,8 +1,9 @@
 "use client";
 
 import { PersonField } from "@/components/admin/record-editor/person-field";
-import { AddRow, CARD, CERTAINTIES, choiceOptions, patchRow, RemoveRow, SelectField, Section } from "@/components/admin/record-editor/controls";
-import { useNewPerson } from "@/components/admin/record-editor/record-cite";
+import { AddRow, CARD, choiceOptions, patchRow, RemoveRow, SelectField, Section } from "@/components/admin/record-editor/controls";
+import { HowSure } from "@/components/admin/ui/fact-line";
+import { DraftCiteMark, useNewPerson } from "@/components/admin/record-editor/record-cite";
 import { newPeopleOf } from "@/lib/people/new-person";
 import { coverPatch, coverValue } from "@/lib/works/credit-cover";
 import type { CreditRow, SingerRow } from "@/lib/works/edit-types";
@@ -41,7 +42,10 @@ function CreditCard({ row, index, props }: { row: CreditRow; index: number; prop
           ["ATTRIBUTED", "Attributed"],
         ]}
       />
-      <SelectField label={`How sure is credit ${index + 1}`} value={row.certainty} onChange={(certainty) => set({ certainty })} options={CERTAINTIES} />
+      <div>
+        <HowSure fact={`credit ${index + 1}`} value={row.certainty} onChange={(certainty) => set({ certainty })} />
+        <DraftCiteMark name="the work" aspect="WORK_CREDIT" context={`credit ${index + 1}`} draft={props.draft} update={update} />
+      </div>
       <RemoveRow list="credits" rowKey={row.key} label={`Remove credit ${index + 1}`} update={update} />
     </li>
   );

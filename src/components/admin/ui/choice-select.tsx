@@ -4,14 +4,6 @@ import { useId, type ReactNode } from "react";
 import { Line } from "@/components/admin/ui/compact";
 import { COMPACT_INPUT_CLASS } from "@/components/admin/ui/styles";
 
-/** How sure we are of a fact (the schema's `Certainty`), as the editor words it. */
-export const CERTAINTY = [
-  ["CONFIRMED", "Confirmed"],
-  ["PROBABLE", "Probable"],
-  ["POSSIBLE", "Possible"],
-  ["UNKNOWN", "Not known"],
-] as const;
-
 /** A select sized to its content. */
 function Select({ id, options, value, onChange, label, className = "" }: { id?: string; options: ReadonlyArray<readonly [string, string]>; value: string; onChange: (v: string) => void; label?: string; className?: string }) {
   return (
@@ -55,13 +47,4 @@ export function InlineChoice({ options, value, onChange, label, className }: { o
       <Select id={id} options={options} value={value} onChange={onChange} className={className} />
     </span>
   );
-}
-
-/**
- * "How sure" as a small select after the value it qualifies, on the value's line. It has no
- * label of its own on the screen; its name is `label`. "Confirmed", the default, reads muted. It is 120 px wide; a
- * narrow column sets `--how-sure` to make it narrower.
- */
-export function HowSure({ label, value, onChange, options = CERTAINTY }: { label: string; value: string; onChange: (v: string) => void; options?: ReadonlyArray<readonly [string, string]> }) {
-  return <Select label={label} options={options} value={value} onChange={onChange} className={`w-[var(--how-sure,7.5rem)] ${value === "CONFIRMED" ? "text-muted" : "font-semibold"}`} />;
 }

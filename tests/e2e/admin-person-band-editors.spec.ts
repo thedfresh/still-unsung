@@ -63,7 +63,7 @@ test.describe("person and band editors", () => {
     await page.goto(`/admin/bands/${bandId}`);
     const members = page.locator("#members").locator("xpath=ancestor::section");
     await expect(members.getByText("May 12 · 4 instruments")).toBeVisible();
-    await expect(members.getByRole("combobox", { name: "How sure is the date of member 1" })).toBeVisible();
+    await expect(members.getByRole("button", { name: "Confirmed, how sure: the date of member 1" })).toBeVisible();
     expect(await members.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     // The × reaches 8 px past its box (an invisible 44 px area); the ⋯ is 44 px high with its own box.
     const more = (await page.getByRole("button", { name: "More for member 1" }).boundingBox())!;

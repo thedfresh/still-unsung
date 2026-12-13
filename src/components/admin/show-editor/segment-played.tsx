@@ -8,7 +8,7 @@ import { COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS } from "@/components/admin/
 import type { DraftSegment } from "@/lib/shows/draft";
 import { patchValues, setDelivery, setSpeaker } from "@/lib/shows/draft-details";
 import { isTalk, SUMMARY_LIMIT, type SegmentDraft } from "@/lib/shows/edit-edits";
-import { CERTAINTY, HowSure, InlineChoice } from "@/components/admin/ui/choice-select";
+import { HowSure } from "@/components/admin/ui/fact-line";
 import { Cite } from "./cite";
 import { useEditor } from "./editor-context";
 import { deliveryChoices, EXTENT } from "./segment-fields";
@@ -49,7 +49,7 @@ export function SpokenBy({ setKey, segment, name }: DetailProps) {
         compact
         after={
           <>
-            <HowSure label="How sure of who spoke it" value={values.deliveredByCertainty} onChange={(v) => set({ deliveredByCertainty: v })} />
+            <HowSure fact="who spoke it" value={values.deliveredByCertainty} onChange={(v) => set({ deliveredByCertainty: v })} />
             <Cite recordKey={segment.key} name={name} aspect="SEGMENT_DELIVERED_BY" />
           </>
         }
@@ -96,7 +96,7 @@ export function HowItWasPlayed({ setKey, segment, name }: DetailProps) {
         </Line>
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        <InlineChoice label="How sure it was played" options={CERTAINTY} value={values.playedCertainty} onChange={(v) => set({ playedCertainty: v })} className={values.playedCertainty === "CONFIRMED" ? "text-muted" : "font-semibold"} />
+        <HowSure fact="it was played" value={values.playedCertainty} onChange={(v) => set({ playedCertainty: v })} />
         {/* The mark sits in the wrapping line, so its form opens on a line of its own, not squeezed beside the choice. */}
         <Cite recordKey={segment.key} name={name} aspect="SEGMENT_PLAYED" />
         {talk ? null : <PortionNote value={values.portionNote} onChange={(portionNote) => set({ portionNote })} />}

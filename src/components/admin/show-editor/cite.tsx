@@ -3,6 +3,7 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { CiteForm, type CiteProps } from "@/components/admin/citations/cite-form";
 import { CiteMark } from "@/components/admin/citations/cite-mark";
+import { WholeCitePopover } from "@/components/admin/citations/cite-popover";
 import { CITED_FACTS, editCitation, removeCitation, type CitationValues } from "@/lib/citations/cite";
 import { newPersonNamed } from "@/lib/people/new-person";
 import { newSourceNamed } from "@/lib/sources/new-source";
@@ -35,23 +36,18 @@ export function Cite({ recordKey, name, aspect, context }: { recordKey: string; 
 }
 
 /**
- * "Cite the whole …" from a ⋯ menu (HSA-355): the cite form of a row, a set or the show, in the
- * flow under its line. It opens on the whole record (the first aspect, null), with the record's
- * other facts to choose from. Opening moves the focus into it; Close and Escape call `onClose`.
+ * "Cite the whole …" from a ⋯ menu (HSA-355, HSA-501): the cite form of a row, a set or the show,
+ * in the one cite popover, under the place where the row draws it. It opens on the whole record
+ * (the first aspect, null), with the record's other facts to choose from. Opening moves the focus
+ * into it; Close and Escape call `onClose`.
  */
 export function RecordCite({ recordKey, name, aspects, onClose }: { recordKey: string; name: string; aspects: readonly (string | null)[]; onClose: () => void }) {
-  const props = useCite(recordKey, name);
-  return (
-    <FlowPanel label={`Citations of ${name}`} close={`Close the citations of ${name}`} onClose={onClose}>
-      <CiteForm {...props} aspects={aspects} />
-    </FlowPanel>
-  );
+  return <WholeCitePopover {...useCite(recordKey, name)} aspects={aspects} title={`Citations of ${name}`} onClose={onClose} />;
 }
 
 /**
- * A panel in the flow under its line, a whole line wide: "Cite the whole …" and the ticked rows'
- * "Lineup…" and "Cite ticked…" (HSA-359). Opening moves the focus into it; the close button and
- * Escape call `onClose`.
+ * A panel in the flow under its line, a whole line wide: the ticked rows' "Lineup…" and "Cite
+ * ticked…" (HSA-359). Opening moves the focus into it; the close button and Escape call `onClose`.
  */
 export function FlowPanel({ label, close, onClose, children }: { label: string; close: string; onClose: () => void; children: ReactNode }) {
   const section = useRef<HTMLElement>(null);

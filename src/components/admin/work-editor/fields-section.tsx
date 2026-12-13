@@ -1,6 +1,9 @@
 "use client";
 
-import { CERTAINTIES, CheckField, choiceOptions, DateFields, SelectField, Section, SlugField, TextField, useFieldBox } from "@/components/admin/record-editor/controls";
+import { CheckField, choiceOptions, DateFields, SelectField, Section, SlugField, TextField, useFieldBox } from "@/components/admin/record-editor/controls";
+import { HowSure } from "@/components/admin/ui/fact-line";
+import type { ReactNode } from "react";
+import { DraftCiteMark, WholeRecordCite } from "@/components/admin/record-editor/record-cite";
 import { RecordPicker } from "@/components/admin/record-picker";
 import type { WorkEditData, WorkFields } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
@@ -14,9 +17,10 @@ const DELIVERIES: Array<[string, string]> = [
   ["RECORDING_PLAYED", "Recording played"],
 ];
 
-function Basics({ fields, data, set }: { fields: WorkFields; data: WorkEditData; set: (patch: Partial<WorkFields>) => void }) {
+function Basics({ fields, data, set, cite }: { fields: WorkFields; data: WorkEditData; set: (patch: Partial<WorkFields>) => void; cite: ReactNode }) {
   return (
     <div className={useFieldBox()}>
+      {cite}
       <TextField label="Title" value={fields.title} onChange={(title) => set({ title })} />
       <SlugField value={fields.slug ?? ""} onChange={(slug) => set({ slug })} />
       <SelectField
@@ -59,15 +63,21 @@ function WrittenFor({ fields, set }: { fields: WorkFields; set: (patch: Partial<
         value={fields.writtenForPersonId === null ? null : { id: fields.writtenForPersonId, label: fields.writtenForPersonLabel }}
         onChange={(choice) => set({ writtenForPersonId: choice?.id ?? null, writtenForPersonLabel: choice?.label ?? "" })}
       />
-      <SelectField label="How sure is it" value={fields.writtenForCertainty} onChange={(writtenForCertainty) => set({ writtenForCertainty })} options={CERTAINTIES} />
+      <div>
+        <HowSure fact="who it was written for" value={fields.writtenForCertainty} onChange={(writtenForCertainty) => set({ writtenForCertainty })} />
+      </div>
     </div>
   );
 }
 
-function When({ fields, set }: { fields: WorkFields; set: (patch: Partial<WorkFields>) => void }) {
+function When({ fields, set, cite }: { fields: WorkFields; set: (patch: Partial<WorkFields>) => void; cite: ReactNode }) {
   return (
     <div className={useFieldBox()}>
       <DateFields date={fields.date} onChange={(date) => set({ date })} />
+      <p className="flex flex-wrap items-center gap-2">
+        <span>Sources of the date</span>
+        {cite}
+      </p>
       <RecordPicker
         kind="place"
         label="Place written"
@@ -86,13 +96,13 @@ export function FieldsSection({ draft, update, data }: EditorProps) {
   return (
     <>
       <Section id="fields" title="The work">
-        <Basics fields={draft.fields} data={data} set={set} />
+        <Basics fields={draft.fields} data={data} set={set} cite={<WholeRecordCite noun="work" draft={draft} update={update} />} />
       </Section>
       <Section id="written-for" title="Written for">
         <WrittenFor fields={draft.fields} set={set} />
       </Section>
       <Section id="when-where" title="When and where it was written">
-        <When fields={draft.fields} set={set} />
+        <When fields={draft.fields} set={set} cite={<DraftCiteMark name="the work" aspect="WORK_DATE" draft={draft} update={update} />} />
       </Section>
     </>
   );

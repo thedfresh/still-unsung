@@ -28,7 +28,8 @@ import {
 import { COUNTS_AS } from "@/lib/shows/draft-words";
 import type { ChangeKind } from "@/lib/shows/draft";
 import { adminHref } from "@/lib/record-links";
-import { CellChoice, HowSure } from "@/components/admin/ui/choice-select";
+import { CellChoice } from "@/components/admin/ui/choice-select";
+import { HowSure } from "@/components/admin/ui/fact-line";
 import { Cite } from "./cite";
 import { markClass, MarkWord, MarkWords, proposedClass, SECTION_CARD, useEditor } from "./editor-context";
 import { EntryMenu } from "./entry-menu";
@@ -93,7 +94,7 @@ function Facts({ name, sings, memberOverride, certainty, set }: { name: string; 
         <span aria-hidden="true">counts as</span>
         <CellChoice label={`${name} counts as`} options={COUNTS_AS} value={memberOverride ?? ""} onChange={(v) => set({ memberOverride: v === "" ? null : v })} />
       </span>
-      <HowSure label={`How sure about ${name}`} value={certainty} onChange={(value) => set({ certainty: value })} />
+      <HowSure fact={name} value={certainty} onChange={(value) => set({ certainty: value })} />
     </>
   );
 }
