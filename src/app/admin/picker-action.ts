@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { defineAction, type ActionResult } from "@/lib/actions";
 import { idSchema } from "@/lib/ids";
-import { PICKER_KINDS, searchPicker, versionLyrics, workPassages, workVersions, type PickerChoice, type PickerKind } from "@/lib/data/picker";
+import { PICKER_KINDS, searchPicker, sourceExists, versionLyrics, workPassages, workVersions, type PickerChoice, type PickerKind } from "@/lib/data/picker";
 import type { EditVersion, EditVersionLyrics, EditWorkPassages } from "@/lib/shows/edit-types";
 import { searchWorkSuggestions, type WorkSuggestion } from "@/lib/data/work-suggestions";
 import { findNotes } from "@/lib/data/shows/note-search";
@@ -96,4 +96,15 @@ const searchWorks = defineAction({
 /** The suggestions under the title field of a setlist row. Read-only; ADMIN only. */
 export async function searchWorkSuggestionsAction(input: { q: string }): Promise<ActionResult<WorkSuggestion[]>> {
   return searchWorks(input);
+}
+
+const sourceStored = defineAction({
+  input: z.object({ sourceId: idSchema }),
+  roles: ["ADMIN"],
+  run: (input) => sourceExists(input.sourceId),
+});
+
+/** Whether the source in hand is still stored, checked before a one-click cite (HSA-501). Read-only; ADMIN only. */
+export async function sourceExistsAction(input: { sourceId: number }): Promise<ActionResult<boolean>> {
+  return sourceStored(input);
 }

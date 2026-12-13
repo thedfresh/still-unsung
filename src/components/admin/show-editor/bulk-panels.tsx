@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { CitePopover } from "@/components/admin/citations/cite-popover";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { HINT_CLASS, LABEL_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
@@ -132,7 +133,7 @@ export function BulkLineup({ keys, onClose }: { keys: readonly string[]; onClose
 }
 
 /**
- * "Cite ticked…" (HSA-359): the cite form once. It adds the same citation, of the chosen fact or
+ * "Cite ticked…" (HSA-359, HSA-501): the cite form once, in the cite popover. It adds the same citation, of the chosen fact or
  * of the whole row, to each ticked row. A new row is left: a citation hangs from a saved record.
  */
 export function BulkCite({ keys, onClose }: { keys: readonly string[]; onClose: () => void }) {
@@ -143,18 +144,23 @@ export function BulkCite({ keys, onClose }: { keys: readonly string[]; onClose: 
   const left = ordered.length - records.length;
   const rows = plural(records.length, "ticked row", "ticked rows");
   const label = `Cite the ${rows}`;
+  // The one cite popover (HSA-501), under the bar that opened it; Close and Escape call `onClose`.
+  const anchor = useRef<HTMLSpanElement>(null);
   return (
-    <FlowPanel label={label} close={`Close: ${label.toLowerCase()}`} onClose={onClose}>
-      {left > 0 ? <p className={HINT_CLASS}>{plural(left, "new row is", "new rows are")} left out. Save a new row first: a citation hangs from a saved record.</p> : null}
-      {records.length === 0 ? null : (
-        <BulkCiteForm
-          name={`the ${rows}`}
-          onAdd={(aspect, values) => {
-            bulk(`Cited ${plural(records.length, "row", "rows")}.`, (d) => citeEach(d, records, aspect, values));
-            onClose();
-          }}
-        />
-      )}
-    </FlowPanel>
+    <>
+      <span ref={anchor} className="block h-0 w-full basis-full" />
+      <CitePopover title={label} anchor={anchor} onClose={onClose}>
+        {left > 0 ? <p className={HINT_CLASS}>{plural(left, "new row is", "new rows are")} left out. Save a new row first: a citation hangs from a saved record.</p> : null}
+        {records.length === 0 ? null : (
+          <BulkCiteForm
+            name={`the ${rows}`}
+            onAdd={(aspect, values) => {
+              bulk(`Cited ${plural(records.length, "row", "rows")}.`, (d) => citeEach(d, records, aspect, values));
+              onClose();
+            }}
+          />
+        )}
+      </CitePopover>
+    </>
   );
 }

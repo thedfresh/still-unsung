@@ -1,28 +1,9 @@
 "use client";
 
 import { IconAction } from "@/components/admin/ui/icon-action";
-import type { Choice, CitationRow, ExternalIdRow, PanelDraft } from "@/lib/records/edit-types";
-import { CARD, choiceOptions, dropRow, fresh, ListButton, patchRow, SelectField, Section, TextField, type Update } from "./controls";
+import type { Choice, ExternalIdRow, PanelDraft } from "@/lib/records/edit-types";
+import { CARD, choiceOptions, dropRow, fresh, ListButton, patchRow, SelectField, Section, TextField } from "./controls";
 import type { PanelProps } from "./panel-props";
-import { citedAspects, RecordCite } from "./record-cite";
-
-/**
- * The citations of a part of a record that has its own (a place's name, a band's member): the
- * show editor's cite form, with the part's citations listed in it (HSA-454). `noun` names the
- * part in the labels ("member 2").
- */
-export function PartCitations<D extends { citations: CitationRow[] }>({ rows, noun, update, aspects }: { rows: CitationRow[]; noun: string; update: Update<D>; aspects: Array<[string, string]> }) {
-  return <RecordCite name={noun} aspects={citedAspects(aspects)} rows={rows} change={(edit) => update((d) => ({ ...d, citations: edit(d.citations) }))} />;
-}
-
-/** The record's citations, in the one cite form: a source found by name (or made new), a recording found by its show's date, or a contributor. */
-export function CitationsSection<D extends PanelDraft>({ draft, update, data }: PanelProps<D>) {
-  return (
-    <Section id="citations" title="Citations">
-      <RecordCite name="this record" aspects={citedAspects(data.aspects)} rows={draft.citations} change={(edit) => update((d) => ({ ...d, citations: edit(d.citations) }))} />
-    </Section>
-  );
-}
 
 /** What the outside-ID list needs: the rows, the systems to pick from, and the three steps on the draft. */
 export interface ExternalIdListProps {

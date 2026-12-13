@@ -71,9 +71,10 @@ tests, which run in seconds and do not flake. Decision log: `docs/decisions/plan
 private planning repository.
 
 - **Public pages:** every page at phone, tablet and desktop widths, with the axe scan.
-- **The admin:** one smoke test per editor, at one width: the tablet project (an iPad in landscape,
-  1080 px, the narrowest width the admin is used at). Every admin test lives in a file named
-  `admin-*.spec.ts`: `playwright.config.ts` skips those files in the phone and desktop projects.
+- **The admin:** one smoke test per editor, at two widths: the tablet project (an iPad in landscape,
+  1080 px, the narrowest width the admin is used at) and the desktop project. Every admin test
+  lives in a file named `admin-*.spec.ts`: `playwright.config.ts` skips those files in the phone
+  project.
   Never put an admin test in another file. Browser-only features (sign-in, passkeys) keep their
   own admin tests.
 - **A flaky test never blocks.** A test that fails and then passes on the same code twice is

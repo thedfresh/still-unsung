@@ -10,7 +10,7 @@ vi.mock("@/app/admin/picker-action", () => ({
   searchRecordingsAction: (input: unknown) => searchRecordingsAction(input),
 }));
 
-import { CiteTiesProvider, citedAspects, RecordCite, useNewPerson } from "@/components/admin/record-editor/record-cite";
+import { CiteTiesProvider, RecordCiteMark, useNewPerson } from "@/components/admin/record-editor/record-cite";
 import { newPeopleOf } from "@/lib/people/new-person";
 import type { PanelCitation } from "@/lib/citations/cite";
 import { OWN_KNOWLEDGE } from "@/lib/evidence-choice";
@@ -38,9 +38,14 @@ function Harness({ initial = [] }: { initial?: PanelCitation[] }) {
   }, [rows]);
   return (
     <CiteTiesProvider recent={[]} evidence={OWN_KNOWLEDGE} citations={rows}>
-      <RecordCite name="this record" aspects={[null]} rows={rows} change={(edit) => setRows(edit)} />
+      <RecordCiteMark name="this record" rows={rows} change={(edit) => setRows(edit)} />
     </CiteTiesProvider>
   );
+}
+
+/** The mark opens the one cite form in its popover. */
+function openMark() {
+  fireEvent.click(screen.getByRole("button", { name: /^Cite(d \d+:)? the whole of this record$/ }));
 }
 
 async function pickFrom(button: string, search: string, text: string, option: RegExp | string) {
@@ -53,6 +58,7 @@ async function pickFrom(button: string, search: string, text: string, option: Re
 describe("a citation on a record", () => {
   it("is added by finding a source by name", async () => {
     render(<Harness />);
+    openMark();
     await pickFrom("Find source", "Search source by name", "Invented", /Invented Notebook/);
     fireEvent.click(screen.getByRole("button", { name: ADD }));
     await waitFor(() => expect(latest).toHaveLength(1));
@@ -62,6 +68,7 @@ describe("a citation on a record", () => {
 
   it("is added with a new source made from the form, and a new person who relayed it", async () => {
     render(<Harness />);
+    openMark();
     await pickFrom("Find source", "Search source by name", "Test Flyer", "+ new source: Test Flyer");
     await pickFrom("Find person who relayed it", "Search person who relayed it by name", "Pat Taper", "+ new person: Pat Taper");
     fireEvent.click(screen.getByRole("button", { name: ADD }));
@@ -71,6 +78,7 @@ describe("a citation on a record", () => {
 
   it("finds a recording by the date of its show, not by a typed number", async () => {
     render(<Harness />);
+    openMark();
     fireEvent.click(screen.getByRole("radio", { name: "Recording" }));
     expect(screen.queryByRole("combobox", { name: "Recording of this show" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Find recording" }));
@@ -84,6 +92,7 @@ describe("a citation on a record", () => {
 
   it("does not search for a recording until the text is a date", async () => {
     render(<Harness />);
+    openMark();
     fireEvent.click(screen.getByRole("radio", { name: "Recording" }));
     fireEvent.click(screen.getByRole("button", { name: "Find recording" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Search recording by show date" }), { target: { value: "Winterland" } });
@@ -92,6 +101,7 @@ describe("a citation on a record", () => {
 
   it("lists a stored citation, and removes it with a Keep to take it back", () => {
     render(<Harness initial={[stored]} />);
+    openMark();
     expect(screen.getByRole("list", { name: "Citations of the whole of this record" }).textContent).toContain('source "Stored Flyer", at p. 1');
     fireEvent.click(screen.getByRole("button", { name: /^Remove the citation / }));
     expect(latest[0].removed).toBe(true);
@@ -117,12 +127,13 @@ describe("a citation on a record", () => {
       return (
         <CiteTiesProvider recent={[]} evidence={OWN_KNOWLEDGE} citations={rows} people={rowPeople}>
           <Row />
-          <RecordCite name="this record" aspects={[null]} rows={rows} change={(edit) => setRows(edit)} />
+          <RecordCiteMark name="this record" rows={rows} change={(edit) => setRows(edit)} />
         </CiteTiesProvider>
       );
     }
     // The citation makes Bob first: the row's Alice is not -1 again.
     render(<Both />);
+    openMark();
     await pickFrom("Find source", "Search source by name", "Invented", /Invented Notebook/);
     await pickFrom("Find person who relayed it", "Search person who relayed it by name", "Bob", "+ new person: Bob");
     fireEvent.click(screen.getByRole("button", { name: ADD }));
@@ -133,6 +144,7 @@ describe("a citation on a record", () => {
     // The row makes Alice first (-1): the citation's Bob is -2.
     rowPeople = [{ id: -1, label: "Alice" }];
     render(<Both />);
+    openMark();
     expect(makeRow!("Alice")).toEqual({ id: -1, label: "Alice" });
     await pickFrom("Find source", "Search source by name", "Invented", /Invented Notebook/);
     await pickFrom("Find person who relayed it", "Search person who relayed it by name", "Bob", "+ new person: Bob");
@@ -140,12 +152,4 @@ describe("a citation on a record", () => {
     await waitFor(() => expect(latest[0]).toMatchObject({ contributorId: -2, contributorName: "Bob" }));
   });
 
-  it("takes the whole record first, then the record's facts", () => {
-    expect(
-      citedAspects([
-        ["", "The whole record"],
-        ["WORK_CREDIT", "The credit"],
-      ]),
-    ).toEqual([null, "WORK_CREDIT"]);
-  });
 });

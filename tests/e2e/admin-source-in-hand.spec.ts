@@ -1,5 +1,7 @@
-import { seedSignedInUser } from "../support/auth-fixtures";
+import { randomBytes } from "node:crypto";
+import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { expect, test } from "../support/e2e";
+import { saveFrameDraft, seedBand, seedSource } from "../support/record-editor-e2e";
 
 // HSA-501: the fact line, the cite popover and the source in hand, on the admin design page. What each
 // part does in each state is in `fact-line.test.tsx` and `cite-popover.test.tsx`. Invented data only.
@@ -36,4 +38,37 @@ test("the design page shows the fact line, the cite popover and the source in ha
   await expect(page.getByRole("button", { name: "Cited 1: the date of the show (gallery, try it)" })).toBeVisible();
   await page.getByRole("button", { name: "Stop citing it" }).click();
   await expect(page.getByText("Citing: An invented notebook")).toBeHidden();
+});
+
+test("a source kept on one record cites in one click on a record of another type", async ({ page, context, baseURL }) => {
+  const admin = await seedSignedInUser("ADMIN");
+  await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
+  const tag = randomBytes(4).toString("hex");
+  const title = `Kept Notebook ${tag}`;
+  const sourceId = await seedSource(title);
+  const [person] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ('PERSON') RETURNING id`);
+  await query(`INSERT INTO people (id, name, key, "updatedAt") VALUES ($1, $2, $3, now())`, [person.id, `Citing Person ${tag}`, `key-${tag}`]);
+  const bandId = await seedBand(`Cited Band ${tag}`);
+
+  // Cite the source on a person, and keep it in hand.
+  await page.goto(`/admin/people/${person.id}`);
+  await page.getByRole("button", { name: "Cite the whole of the person", exact: true }).click();
+  const popover = page.getByRole("dialog", { name: "Cite the whole of the person" });
+  await page.getByRole("button", { name: "Find source" }).click();
+  await page.getByRole("combobox", { name: "Search source by name" }).fill(title);
+  await page.getByRole("option", { name: title, exact: true }).click();
+  await popover.getByRole("checkbox", { name: "Keep this source in hand" }).check();
+  await popover.getByRole("button", { name: "Add the citation of the whole of the person" }).click();
+  await popover.getByRole("button", { name: "Close", exact: true }).click();
+  await saveFrameDraft(page);
+  await expect.poll(async () => (await query(`SELECT 1 FROM citations WHERE "entityId" = $1 AND "sourceId" = $2`, [person.id, sourceId])).length).toBe(1);
+
+  // On a band, the blue strip shows the source and one click cites it: no form opens.
+  await page.goto(`/admin/bands/${bandId}`);
+  await expect(page.getByRole("status").filter({ hasText: `Citing: ${title}` })).toBeVisible();
+  await page.getByRole("button", { name: `Cite the whole of the band from ${title}`, exact: true }).click();
+  await expect(page.getByRole("button", { name: "Cited 1: the whole of the band" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await saveFrameDraft(page);
+  await expect.poll(async () => (await query(`SELECT 1 FROM citations WHERE "entityId" = $1 AND "sourceId" = $2`, [bandId, sourceId])).length).toBe(1);
 });

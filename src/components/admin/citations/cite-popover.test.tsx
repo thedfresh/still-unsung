@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/app/admin/picker-action", () => ({
   searchPickerAction: vi.fn().mockResolvedValue({ ok: true, data: [] }),
   searchRecordingsAction: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+  sourceExistsAction: vi.fn().mockResolvedValue({ ok: true, data: true }),
 }));
+import { sourceExistsAction } from "@/app/admin/picker-action";
 
 import { CiteMark } from "@/components/admin/citations/cite-mark";
 import { SourceInHandProvider, SourceStrip } from "@/components/admin/citations/source-in-hand";
@@ -21,11 +23,11 @@ afterEach(() => {
 
 const stored: PanelCitation = { key: "cite-1", id: 1, rev: 0, aspect: "SHOW_DATE", sourceId: 9, recordingId: null, contributorId: null, label: 'source "Stored Flyer"', sourceTitle: "Stored Flyer", place: "p. 1", citedOn: "", excerpt: "", note: "", removed: false };
 
-function mark(onAdd = vi.fn(), citations: PanelCitation[] = []) {
+function mark(onAdd = vi.fn(), citations: PanelCitation[] = [], pending = false) {
   return (
     <SourceInHandProvider>
       <SourceStrip />
-      <CiteMark name="the show" aspect="SHOW_DATE" citations={citations} evidence={OWN_KNOWLEDGE} recent={[]} recordings={[]} pending={false} onAdd={onAdd} onEdit={() => {}} onRemove={() => {}} />
+      <CiteMark name="the show" aspect="SHOW_DATE" citations={citations} evidence={OWN_KNOWLEDGE} recent={[]} recordings={[]} pending={pending} onAdd={onAdd} onEdit={() => {}} onRemove={() => {}} />
     </SourceInHandProvider>
   );
 }
@@ -66,12 +68,37 @@ describe("the source in hand", () => {
     expect(await screen.findByText("Invented Notebook")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain("Citing: Invented Notebook");
     fireEvent.click(screen.getByRole("button", { name: "Cite the date of the show from Invented Notebook" }));
+    await waitFor(() => expect(onAdd).toHaveBeenCalled());
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(onAdd).toHaveBeenCalledWith("SHOW_DATE", expect.objectContaining({ by: expect.objectContaining({ sourceId: 4, sourceTitle: "Invented Notebook" }), place: "p. 12", excerpt: "a line" }));
     fireEvent.click(screen.getByRole("button", { name: "Stop citing it" }));
     expect(screen.queryByRole("status")).toBeNull();
     expect(sessionStorage.getItem("su-source-in-hand")).toBeNull();
     expect(screen.getByRole("button", { name: "Cite the date of the show" })).toBeTruthy();
+  });
+
+  it("clears the hand and says so when the source is gone, and adds nothing", async () => {
+    sessionStorage.setItem("su-source-in-hand", JSON.stringify({ sourceId: 4, title: "Invented Notebook", place: "", excerpt: "", note: "" }));
+    vi.mocked(sourceExistsAction).mockResolvedValueOnce({ ok: true, data: false });
+    const onAdd = vi.fn();
+    render(mark(onAdd));
+    await screen.findByText("Invented Notebook");
+    fireEvent.click(screen.getByRole("button", { name: "Cite the date of the show from Invented Notebook" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("no longer exists");
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(sessionStorage.getItem("su-source-in-hand")).toBeNull();
+  });
+
+  it("blocks the one-click cite while a save is pending", async () => {
+    sessionStorage.setItem("su-source-in-hand", JSON.stringify({ sourceId: 4, title: "Invented Notebook", place: "", excerpt: "", note: "" }));
+    const onAdd = vi.fn();
+    render(mark(onAdd, [], true));
+    await screen.findByText("Invented Notebook");
+    const button = screen.getByRole("button", { name: "Cite the date of the show from Invented Notebook" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+    expect(onAdd).not.toHaveBeenCalled();
   });
 
   it("opens the popover, not a one-click cite, on a fact that is already cited", async () => {

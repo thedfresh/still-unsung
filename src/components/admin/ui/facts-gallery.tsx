@@ -69,6 +69,8 @@ function CiteStates() {
     recordings: [],
     pending: false,
     offShow: true,
+    // The sample source is invented: the server has no record of it to check.
+    stored: async () => true,
     onAdd: (aspect: string | null, values: Parameters<typeof addCitation>[3]) => setRows((list) => addCitation(list, `cite-new${list.length + 1}`, aspect, values)),
     onEdit: () => undefined,
     onRemove: () => undefined,

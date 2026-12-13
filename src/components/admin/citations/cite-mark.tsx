@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
+import { sourceExistsAction } from "@/app/admin/picker-action";
 import { citationLine, citationsOf, factOf } from "@/lib/citations/cite";
 import type { KeptEntries } from "./citation-fields";
 import { CiteForm, type CiteProps } from "./cite-form";
@@ -12,6 +13,14 @@ interface Props extends Omit<CiteProps, "aspects"> {
   aspect: string | null;
   /** Words that tell two marks of the same fact apart: "the bill", "billed as". */
   context?: string;
+  /** Whether a source is still stored. Default: the server's answer. The design page's invented source has none to ask about. */
+  stored?: (sourceId: number) => Promise<boolean | null>;
+}
+
+/** The server's answer: true or false, or null when it cannot say. */
+async function storedOnServer(sourceId: number): Promise<boolean | null> {
+  const found = await sourceExistsAction({ sourceId });
+  return found.ok ? found.data : null;
 }
 
 /**
@@ -22,27 +31,46 @@ interface Props extends Omit<CiteProps, "aspects"> {
  * mark. While a source is in hand, a click on an uncited fact cites that source at once, with the
  * page and quote last used; a cited fact still opens the popover, where each citation can be edited.
  */
-export function CiteMark({ aspect, context, ...props }: Props) {
+export function CiteMark({ aspect, context, stored = storedOnServer, ...props }: Props) {
   const [open, setOpen] = useState(false);
   const tipId = useId();
   const formId = useId();
   const frame = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const { hand } = useSourceInHand();
+  const { hand, stop } = useSourceInHand();
   // The add form's unsaved entries stay here when Escape closes the popover: only Cancel discards them.
   const [kept, setKept] = useState<KeptEntries | null>(null);
   const cited = citationsOf(props.citations ?? [], aspect);
   const what = `${factOf(aspect, props.name)}${context ? ` (${context})` : ""}`;
   // One click cites the source in hand, when the fact has none yet and the record is saved.
   const quick = hand !== null && cited.length === 0 && props.citations !== undefined;
+  // While a save is pending or the source is being checked, a one-click cite waits, as the form does.
+  const [checking, setChecking] = useState(false);
+  const [lost, setLost] = useState<string | null>(null);
+  const blocked = quick && (props.pending || checking);
 
   const close = () => {
     setOpen(false);
     button.current?.focus();
   };
-  const click = () => {
-    if (quick && hand) props.onAdd(aspect, valuesOfHand(hand));
-    else setOpen((o) => !o);
+  const click = async () => {
+    setLost(null);
+    if (!quick || !hand) {
+      setOpen((o) => !o);
+      return;
+    }
+    // The source may be deleted or merged since it was kept: check before the cite, and clear the hand if it is gone.
+    setChecking(true);
+    try {
+      const found = await stored(hand.sourceId);
+      if (found === null) setLost("Could not check the source in hand. Try again.");
+      else if (!found) {
+        stop();
+        setLost(`The source "${hand.title}" no longer exists. It is no longer in hand.`);
+      } else props.onAdd(aspect, valuesOfHand(hand));
+    } finally {
+      setChecking(false);
+    }
   };
 
   // The sources float under the mark: in the flow they would shift the layout while the mark has focus.
@@ -73,6 +101,7 @@ export function CiteMark({ aspect, context, ...props }: Props) {
         aria-describedby={cited.length > 0 ? tipId : undefined}
         data-cited={cited.length > 0 || undefined}
         data-quick={quick || undefined}
+        disabled={blocked}
         className={`inline-flex min-h-6 items-center rounded-control px-1 text-small lowercase underline underline-offset-4 ${
           cited.length > 0 ? "font-semibold text-gold-darker decoration-solid hover:text-ink" : quick ? "font-semibold text-source decoration-solid hover:text-ink" : "text-muted decoration-dotted decoration-2 hover:text-ink hover:decoration-solid focus-visible:text-ink"
         }`}
@@ -81,6 +110,11 @@ export function CiteMark({ aspect, context, ...props }: Props) {
         {cited.length > 0 ? `Cited ${cited.length}` : "Cite"}
       </button>
       {tip}
+      {lost ? (
+        <span role="alert" className="ml-2 text-small text-body">
+          {lost}
+        </span>
+      ) : null}
       {/* A popover (HSA-501): the form gets the width of a dialog, not the field's column. In the body, so no field's styles reach it. */}
       {open ? (
         <CitePopover title={`Cite ${what}`} anchor={frame} onClose={close}>

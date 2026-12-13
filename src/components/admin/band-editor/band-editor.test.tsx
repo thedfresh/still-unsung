@@ -56,7 +56,7 @@ describe("the members of a band", () => {
     expect(screen.queryByRole("textbox", { name: "Year of member 1" })).toBeNull();
   });
 
-  it("keeps the full date, the instruments and the citations behind the member's ⋯, and opens them in place", () => {
+  it("keeps the full date and the instruments behind the member's ⋯, and cites the membership from the mark by the line", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "Add a member" }));
     expect(screen.queryByRole("textbox", { name: "Month of member 1" })).toBeNull();
@@ -67,7 +67,9 @@ describe("the members of a band", () => {
     expect(screen.getByRole("textbox", { name: "Month of member 1" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Confirmed, how sure: the date of member 1" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Instruments of member 1" })).toBeTruthy();
-    expect(screen.getByText("Save the new member first. Then cite a source for the membership.")).toBeTruthy();
+    // The cite mark is by the line, not behind the ⋯. A new member has no record yet, so its form asks for a save.
+    fireEvent.click(screen.getByRole("button", { name: "Cite the whole of member 1" }));
+    expect(screen.getByText("Save member 1 first: a citation hangs from a saved record.")).toBeTruthy();
   });
 
   it("refuses a member with no person, with a message, and sends nothing", () => {

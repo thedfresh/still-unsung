@@ -9,6 +9,7 @@ import type { Choice } from "@/lib/records/edit-types";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
 import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
+import { WholeRecordCite } from "@/components/admin/record-editor/record-cite";
 import { OtherNamesSection } from "@/components/admin/record-editor/text-list-section";
 import type { PersonDraft, PersonEditData, PersonFields } from "@/lib/people/edit-types";
 import { buildPersonEdits } from "@/lib/people/person-edits";
@@ -29,6 +30,7 @@ function Basics({ draft, update, data }: Props) {
     <>
       <Section id="fields" title="The person">
         <div className={fieldBox}>
+          <WholeRecordCite noun="person" draft={draft} update={update} />
           <TextField label="Name" value={fields.name} onChange={(name) => set({ name })} />
           <SlugField value={fields.slug ?? ""} onChange={(slug) => set({ slug })} />
           <TextField label="First name" value={fields.firstName} onChange={(firstName) => set({ firstName })} />

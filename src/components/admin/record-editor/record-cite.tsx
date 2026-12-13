@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { CiteForm } from "@/components/admin/citations/cite-form";
+import type { CiteProps } from "@/components/admin/citations/cite-form";
+import { CiteMark } from "@/components/admin/citations/cite-mark";
 import { addCitation, editCitation, removeCitation, type PanelCitation } from "@/lib/citations/cite";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
@@ -47,33 +48,52 @@ export function useNewPerson(): (name: string, own: readonly PersonPick[]) => Pe
   return (name, own) => newPersonNamed(name, [...own, ...newPeopleOf(ties.citations.filter((c) => !c.removed).map((c) => ({ id: c.contributorId, label: c.contributorName ?? "" })))], ties.made.people);
 }
 
-/** The facts a record's cite form offers: the whole record first, then each aspect the record kind has. */
-export const citedAspects = (aspects: ReadonlyArray<readonly [string, string]>): Array<string | null> => aspects.map(([value]) => (value === "" ? null : value));
+type Change = (edit: (rows: PanelCitation[]) => PanelCitation[]) => void;
 
-/**
- * The cite form of one record, or of a part of a record (a place's name, a band's member). `rows`
- * are its citations; `change` edits them in the draft. `name` says which record in the labels.
- */
-export function RecordCite({ name, aspects, rows, change, pending = false }: { name: string; aspects: readonly (string | null)[]; rows: readonly PanelCitation[]; change: (edit: (rows: PanelCitation[]) => PanelCitation[]) => void; pending?: boolean }) {
+/** The cite form's ties to one list of the draft's citations (a record's, or a part's). `rows` undefined: the part is not saved yet. */
+function useCiteProps(name: string, rows: readonly PanelCitation[] | undefined, change: Change): Omit<CiteProps, "aspects"> {
   const ties = useContext(CiteTiesContext);
-  if (!ties) throw new Error("A cite form of a record editor needs CiteTiesProvider.");
+  if (!ties) throw new Error("A cite mark of a record editor needs CiteTiesProvider.");
   const newSources = () => newSourcesOf(ties.citations.filter((c) => !c.removed).map((c) => ({ id: c.sourceId, label: c.sourceTitle ?? "" })));
   const newPeople = () => [...newPeopleOf(ties.citations.filter((c) => !c.removed).map((c) => ({ id: c.contributorId, label: c.contributorName ?? "" }))), ...ties.people];
+  return {
+    name,
+    citations: rows,
+    evidence: ties.evidence,
+    recent: ties.recent,
+    recordings: [],
+    offShow: true,
+    // The editor locks its form while a save is pending, so a mark is not used then.
+    pending: false,
+    makeSource: (title) => newSourceNamed(title, newSources(), ties.made.sources),
+    makePerson: (person) => newPersonNamed(person, newPeople(), ties.made.people),
+    onAdd: (aspect, values) => change((list) => addCitation(list, newKey("cite"), aspect, values)),
+    onEdit: (key, values) => change((list) => editCitation(list, key, values)),
+    onRemove: (key, removed) => change((list) => removeCitation(list, key, removed)),
+  };
+}
+
+/**
+ * The cite mark of one fact of a record, or of a part of a record (a place's name, a band's
+ * member) (HSA-501). `rows` are the citations of the record or part; `change` edits them in the
+ * draft. `rows` is undefined for a part not saved yet. `aspect` is the fact; null is the whole
+ * record or part. `name` says which record in the labels.
+ */
+export function RecordCiteMark({ name, aspect = null, context, rows, change }: { name: string; aspect?: string | null; context?: string; rows: readonly PanelCitation[] | undefined; change: Change }) {
+  return <CiteMark {...useCiteProps(name, rows, change)} aspect={aspect} context={context} />;
+}
+
+/** The line of a record's first card that cites the record as a whole: "Sources of the band as a whole", then the mark. */
+export function WholeRecordCite<D extends { citations: PanelCitation[] }>({ noun, draft, update }: { noun: string; draft: D; update: (change: (d: D) => D) => void }) {
   return (
-    <CiteForm
-      name={name}
-      aspects={aspects}
-      citations={rows}
-      evidence={ties.evidence}
-      recent={ties.recent}
-      recordings={[]}
-      offShow
-      pending={pending}
-      makeSource={(title) => newSourceNamed(title, newSources(), ties.made.sources)}
-      makePerson={(person) => newPersonNamed(person, newPeople(), ties.made.people)}
-      onAdd={(aspect, values) => change((list) => addCitation(list, newKey("cite"), aspect, values))}
-      onEdit={(key, values) => change((list) => editCitation(list, key, values))}
-      onRemove={(key, removed) => change((list) => removeCitation(list, key, removed))}
-    />
+    <p className="flex flex-wrap items-center gap-2">
+      <span>Sources of the {noun} as a whole</span>
+      <DraftCiteMark name={`the ${noun}`} draft={draft} update={update} />
+    </p>
   );
+}
+
+/** The mark for a record whose draft holds `citations` at its top (`draft.citations`). */
+export function DraftCiteMark<D extends { citations: PanelCitation[] }>({ name, aspect = null, context, draft, update }: { name: string; aspect?: string | null; context?: string; draft: D; update: (change: (d: D) => D) => void }) {
+  return <RecordCiteMark name={name} aspect={aspect} context={context} rows={draft.citations} change={(edit) => update((d) => ({ ...d, citations: edit(d.citations) }))} />;
 }

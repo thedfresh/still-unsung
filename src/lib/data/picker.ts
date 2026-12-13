@@ -140,3 +140,8 @@ export async function versionLyrics(versionId: number, db: PrismaClient = getPri
     places: places.map((place) => ({ id: place.passageId, label: place.passage.label })),
   };
 }
+
+/** Whether a source is still stored: the source in hand (HSA-501) may be deleted or merged after it was kept. */
+export async function sourceExists(sourceId: number, db: PrismaClient = getPrisma()): Promise<boolean> {
+  return (await db.source.count({ where: { id: sourceId } })) > 0;
+}
