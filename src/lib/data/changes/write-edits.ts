@@ -7,7 +7,7 @@ import { baseSlugOf, followSlug, takenFor } from "@/lib/data/addresses/follow";
 import { forwardToSurvivor, keepOldPath } from "@/lib/data/addresses/keep-old";
 import { fillRecordKey } from "@/lib/data/addresses/record-key";
 import { followsSlugRule, slugMayBeTyped, type SlugKind } from "@/lib/data/addresses/slugs";
-import { NamedPlaces } from "@/lib/data/changes/place-slugs";
+import { FollowedSlugs } from "@/lib/data/changes/followed-slugs";
 import { placeSegment } from "@/lib/data/changes/placement";
 import { clearTalkParts } from "@/lib/data/changes/talk-parts";
 import { readDerived, syncBacklinks, type DerivedLinks } from "@/lib/data/changes/derived";
@@ -305,7 +305,8 @@ async function orderDeletes(tx: Tx, deletes: Indexed): Promise<Indexed> {
 export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false, stored = new Map<string, Row>() } = {}): Promise<AppliedItem[]> {
   const refIds = new Map<string, number>();
   const items: AppliedItem[] = [];
-  const named = new NamedPlaces();
+  // Slugs that follow other rows: a place's latest name, a shared-title work's credits (item 188).
+  const followers = [new FollowedSlugs("Place", "PlaceName", "placeId"), new FollowedSlugs("Work", "Credit", "workId")];
   const all: Indexed = [...edits.entries()];
   const idsOf = (op: ParsedEdit["op"]) => new Set(edits.filter((e) => e.op === op && e.type === "Source" && e.id !== undefined).map((e) => e.id as number));
   // An undo brings a source back with its creators: the creators come after the source is made.
@@ -332,7 +333,7 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false, st
   for (const [index, edit] of order) {
     try {
       if (edit.op === "delete") {
-        await named.note(tx, index, edit, {});
+        for (const follower of followers) await follower.note(tx, index, edit, {});
         if (!movedListed) items.push(...[...moved.values()].flat());
         movedListed = true;
         items.push(await deleteRecord(tx, index, edit, same));
@@ -344,7 +345,7 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false, st
       // A talk segment keeps no extent or portion note; an undo restores exactly.
       const talk = undo ? filled : await clearTalkParts(tx, edit, filled);
       const values = edit.op === "create" ? await fillRecordKey(tx, edit.type, talk) : talk;
-      await named.note(tx, index, edit, values);
+      for (const follower of followers) await follower.note(tx, index, edit, values);
       const item = edit.op === "create" ? await createRecord(tx, index, edit, values, same) : await updateRecord(tx, index, edit, values);
       if (edit.ref !== undefined) refIds.set(edit.ref, item.id);
       items.push(item);
@@ -352,9 +353,9 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false, st
       throw mapDbError(err, index, edit);
     }
   }
-  // Rule 8 for places: a place's slug follows its latest name. An undo restores the slug it stored,
-  // so it never sets one: a place that comes back keeps its own slug and its addresses.
-  if (!undo) await named.follow(tx, items);
+  // Rule 8: set those slugs again. An undo restores the slug it stored, so it never sets one: a
+  // record that comes back keeps its own slug and its addresses.
+  if (!undo) for (const follower of followers) await follower.follow(tx, items);
   // A rename and the rewrite of the wikilinks that name it are one call (HSA-433). An edit scans its
   // text when it is written, and the name it links may change later in the call (an undo puts the
   // texts back before the name). Scan the texts again, once, only for a call that renames or undoes.

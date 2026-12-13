@@ -3,8 +3,9 @@ import { reslugRecords } from "../src/lib/data/addresses/reslug.ts";
 
 // Usage: npm run db:reslug            (dry run: lists every change, writes nothing)
 //        npm run db:reslug -- --apply (writes them)
-// Run it once after the slug rule changed (item 175, HSA-479): punctuation is removed, and works
-// that share a title take their kind. Every record whose stored slug differs from the rule gets
+// Run it once after the slug rule changed (item 175, HSA-479; item 188, HSA-499): punctuation is
+// removed, and works that share a title follow item 188. A shared-title work whose new slug is
+// taken keeps its slug and is listed as a tie: type its slug in the admin. Every record whose stored slug differs from the rule gets
 // the new slug, and its old address forwards to it with one 301. The script lists every change.
 // It writes to the database named by DATABASE_URL: check that value, and run staging first.
 const url = process.env.DATABASE_URL;
@@ -20,8 +21,10 @@ try {
   try {
     await db.$transaction(
       async (tx) => {
-        const changes = await reslugRecords(tx);
+        const ties: Awaited<ReturnType<typeof reslugRecords>> = [];
+        const changes = await reslugRecords(tx, undefined, ties);
         for (const change of changes) console.log(`${change.kind} ${change.id}: ${change.from ?? "(none)"} -> ${change.to ?? "(none)"}`);
+        for (const tie of ties) console.log(`Tie, not changed: ${tie.kind} ${tie.id} keeps ${tie.from ?? "(none)"}; "${tie.to}" is taken. Type its slug in the admin.`);
         count = changes.length;
         if (!apply) throw new DryRun();
       },

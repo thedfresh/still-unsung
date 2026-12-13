@@ -93,8 +93,8 @@ describe("punctuation (item 175)", () => {
 
 describe("a work that shares its title (item 175)", () => {
   it("takes its kind as a suffix, and a name with no shared title does not", () => {
-    expect(baseSlug({ kind: "Work", name: "Idiot's Delight", sharedKind: "Song" })).toBe("idiots-delight-song");
-    expect(baseSlug({ kind: "Work", name: "Idiot's Delight", sharedKind: null })).toBe("idiots-delight");
+    expect(baseSlug({ kind: "Work", name: "Idiot's Delight", suffix: "Song" })).toBe("idiots-delight-song");
+    expect(baseSlug({ kind: "Work", name: "Idiot's Delight", suffix: null })).toBe("idiots-delight");
   });
 });
 
