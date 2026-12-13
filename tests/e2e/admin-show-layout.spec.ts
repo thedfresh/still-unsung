@@ -322,14 +322,14 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await sameLine(workLink, what.getByRole("button", { name: "Confirmed, how sure: the work" }));
     await sameLine(workLink, what.getByRole("button", { name: /^Cite which song / }));
     await sameLine(what.getByRole("button", { name: "Find words from" }), what.getByRole("button", { name: "Find tune from" }));
-    await sameLine(what.getByRole("button", { name: "Find words version" }), what.getByRole("button", { name: "Find tune version" }));
+    await sameLine(what.getByRole("button", { name: "Find version of the words" }), what.getByRole("button", { name: "Find version of the tune" }));
 
     // Compact controls: 32 px tall and sized to their content, never under the 24 px target.
     const sure = (await what.getByRole("button", { name: "Confirmed, how sure: the work" }).boundingBox())!;
     expect(sure.height).toBeGreaterThanOrEqual(24);
     expect(sure.width).toBeLessThanOrEqual(130);
     // The versions are picker lines (HSA-513): their "Find …" buttons keep the 24 px target.
-    const version = (await what.getByRole("button", { name: "Find words version" }).boundingBox())!;
+    const version = (await what.getByRole("button", { name: "Find version of the words" }).boundingBox())!;
     expect(version.height).toBeGreaterThanOrEqual(24);
     for (const target of [what.getByRole("button", { name: "Find work" }), what.getByRole("button", { name: /^Cite which song / })]) {
       const box = (await target.boundingBox())!;
