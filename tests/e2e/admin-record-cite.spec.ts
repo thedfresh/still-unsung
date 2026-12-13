@@ -77,7 +77,7 @@ test.describe("the cite form on a record editor", () => {
     const popover = await openCite(page, "person");
     await page.getByRole("button", { name: "Find source" }).click();
     await page.getByRole("combobox", { name: "Search source by name" }).fill(title);
-    await page.getByRole("option", { name: `+ new source: ${title}` }).click();
+    await page.getByRole("option", { name: `+ New source: ${title}` }).click();
     await expect(page.getByText(`${title} (new source)`)).toBeVisible();
     await page.getByRole("button", { name: addOf("person") }).click();
     await closeCite(popover);
@@ -116,7 +116,7 @@ test.describe("the cite form on a record editor", () => {
 
       await page.getByRole("button", { name: "Find source" }).click();
       await page.getByRole("combobox", { name: "Search source by name" }).fill(made);
-      await page.getByRole("option", { name: `+ new source: ${made}` }).click();
+      await page.getByRole("option", { name: `+ New source: ${made}` }).click();
       await expect(page.getByText(`${made} (new source)`)).toBeVisible();
       await expectCleanPage(page);
       await page.getByRole("button", { name: addOf(editor.name) }).click();

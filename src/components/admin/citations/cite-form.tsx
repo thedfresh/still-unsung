@@ -33,9 +33,9 @@ export interface CiteProps {
   /** The unsaved entries of the add form, kept by the owner while the form is closed (HSA-407), and the call that stores them. Absent: nothing is kept. */
   kept?: KeptEntries | null;
   onKeep?: (entries: KeptEntries | null) => void;
-  /** Offers "+ new source: <title>" in the source picker (HSA-407). The draft keeps the new source until the save. Absent: the picker offers none. */
+  /** Offers "+ New source: <title>" in the source picker (HSA-407). The draft keeps the new source until the save. Absent: the picker offers none. */
   makeSource?: (title: string) => { id: number; label: string };
-  /** Offers "+ new person: <name>" in the "Relayed by" and contributor picker. */
+  /** Offers "+ New person: <name>" in the "Relayed by" and contributor picker. */
   makePerson?: (name: string) => { id: number; label: string };
 }
 

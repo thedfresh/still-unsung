@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { sourceExistsAction } from "@/app/admin/picker-action";
 import { citationLine, citationsOf, factOf } from "@/lib/citations/cite";
 import type { KeptEntries } from "./citation-fields";
@@ -15,6 +15,14 @@ interface Props extends Omit<CiteProps, "aspects"> {
   context?: string;
   /** Whether a source is still stored. Default: the server's answer. The design page's invented source has none to ask about. */
   stored?: (sourceId: number) => Promise<boolean | null>;
+  /** Lets a caller act as a click on the mark: a row's ⋯ "Cite this row" (HSA-504). */
+  handle?: Ref<CiteMarkHandle>;
+}
+
+/** What a caller can do with a mark. */
+export interface CiteMarkHandle {
+  /** The same as a click on the mark: open the cite form, or cite the source in hand. */
+  cite: () => void;
 }
 
 /** The server's answer: true or false, or null when it cannot say. */
@@ -31,7 +39,7 @@ async function storedOnServer(sourceId: number): Promise<boolean | null> {
  * mark. While a source is in hand, a click on an uncited fact cites that source at once, with the
  * page and quote last used; a cited fact still opens the popover, where each citation can be edited.
  */
-export function CiteMark({ aspect, context, stored = storedOnServer, ...props }: Props) {
+export function CiteMark({ aspect, context, stored = storedOnServer, handle, ...props }: Props) {
   const [open, setOpen] = useState(false);
   const tipId = useId();
   const formId = useId();
@@ -72,6 +80,7 @@ export function CiteMark({ aspect, context, stored = storedOnServer, ...props }:
       setChecking(false);
     }
   };
+  useImperativeHandle(handle, () => ({ cite: () => void click() }));
 
   // The sources float under the mark: in the flow they would shift the layout while the mark has focus.
   // They stay narrower than the narrowest column, so no edge clips them.

@@ -43,7 +43,6 @@ export function ShowFieldsForm() {
         label="Place"
         value={draft.placeId === null ? null : { id: draft.placeId, label: placeLabel ?? "" }}
         emptyText="No place"
-        compact
         after={
           <>
             {draft.placeId !== null ? <HowSure fact="the place" value={draft.placeCertainty} onChange={(placeCertainty) => set({ placeCertainty })} /> : null}
@@ -95,7 +94,6 @@ export function ShowFieldsForm() {
         label="Band"
         value={draft.bandId === null ? null : { id: draft.bandId, label: bandLabel ?? "" }}
         emptyText="No band"
-        compact
         onChange={(choice) => update((d) => ({ ...d, show: { ...d.show, bandLabel: choice?.label ?? null, fields: { ...d.show.fields, bandId: choice?.id ?? null } } }))}
         // A band the save makes, with the typed name (HSA-335).
         onNew={(text) => update((d) => ({ ...d, show: { ...d.show, bandLabel: typedName(text), fields: { ...d.show.fields, bandId: NEW_RECORD_ID } } }))}

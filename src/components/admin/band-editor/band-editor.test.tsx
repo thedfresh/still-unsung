@@ -52,15 +52,16 @@ describe("the members of a band", () => {
     expect(screen.getByRole("textbox", { name: "Year of member 1" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Member 1 sings" })).toBeTruthy();
     expect(screen.getByText("No person yet")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Remove member 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "More for member 1" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     expect(screen.queryByRole("textbox", { name: "Year of member 1" })).toBeNull();
   });
 
-  it("keeps the full date and the instruments behind the member's ⋯, and cites the membership from the mark by the line", () => {
+  it("keeps the full date and the instruments behind the member's summary, and cites the membership from the mark by the line", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "Add a member" }));
     expect(screen.queryByRole("textbox", { name: "Month of member 1" })).toBeNull();
-    const more = screen.getByRole("button", { name: "More for member 1" });
+    const more = screen.getByRole("button", { name: "Details of member 1" });
     expect(more.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(more);
     expect(more.getAttribute("aria-expanded")).toBe("true");

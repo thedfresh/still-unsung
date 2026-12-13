@@ -25,12 +25,12 @@ test("cites a date from a new source relayed by a new person, and shows both onc
 
   await modal.getByRole("button", { name: "Find source" }).click();
   await modal.getByRole("combobox", { name: "Search source by name" }).fill(hotline);
-  await modal.getByRole("option", { name: `+ new source: ${hotline}` }).click();
+  await modal.getByRole("option", { name: `+ New source: ${hotline}` }).click();
   await expect(modal.getByText(`${hotline} (new source)`)).toBeVisible();
 
   await modal.getByRole("button", { name: "Find person who relayed it" }).click();
   await modal.getByRole("combobox", { name: "Search person who relayed it by name" }).fill(person);
-  await modal.getByRole("option", { name: `+ new person: ${person}` }).click();
+  await modal.getByRole("option", { name: `+ New person: ${person}` }).click();
   await expect(modal.getByText(`${person} (new person)`)).toBeVisible();
 
   await modal.getByRole("textbox", { name: "How strong is it? A note (optional)" }).fill(note);

@@ -35,7 +35,6 @@ export function FirstKnownPicker({ value, onChange, after }: { value: FirstKnown
       <Segmented label="First known from" options={[["person", "A person"], ["band", "A band"]]} value={kind} onChange={(v) => setKind(v as "person" | "band")} />
       <RecordPicker
         kind={kind}
-        compact
         label={kind === "person" ? "First known from: the person" : "First known from: the band"}
         value={value?.kind === kind ? value : null}
         emptyText="Not known"
@@ -53,7 +52,6 @@ export function OriginPicker({ value, certainty, onChange, cite }: { value: Orig
   return (
     <RecordPicker
       kind="person"
-      compact
       label="Origin: who made the change"
       value={value}
       emptyText="Not known"
@@ -91,7 +89,6 @@ export function ChangedBy(props: FactProps) {
   return (
     <RecordPicker
       kind="person"
-      compact
       label="Changed by"
       value={version.changedBy}
       emptyText="Not known"
@@ -151,7 +148,7 @@ export function WordsFrom(props: FactProps) {
       />
       {version.wordsFrom === "BOOK" ? (
         <>
-          <RecordPicker kind="source" compact label="Book" value={version.wordsSource} emptyText="No book picked yet" onChange={(choice) => set({ wordsSource: choice ? { id: choice.id, label: choice.label } : null })} />
+          <RecordPicker kind="source" label="Book" value={version.wordsSource} emptyText="No book picked yet" onChange={(choice) => set({ wordsSource: choice ? { id: choice.id, label: choice.label } : null })} />
           <TextLine label="Page" value={version.wordsPlace} placeholder="as written, e.g. p. 12" onChange={(wordsPlace) => set({ wordsPlace })} />
         </>
       ) : null}

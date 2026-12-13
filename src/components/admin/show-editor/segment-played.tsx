@@ -46,7 +46,6 @@ export function SpokenBy({ setKey, segment, name }: DetailProps) {
         label="Spoken by"
         value={values.deliveredBy}
         emptyText={`${hunter?.label ?? "Robert Hunter"} (the default)`}
-        compact
         after={
           <>
             <HowSure fact="who spoke it" value={values.deliveredByCertainty} onChange={(v) => set({ deliveredByCertainty: v })} />
@@ -139,7 +138,7 @@ export function TheWords({ setKey, segment, name }: DetailProps) {
       <Line label="Words as heard (private)" htmlFor={`${id}-heard`}>
         <textarea id={`${id}-heard`} value={values.wordsAsHeard} onChange={(e) => set({ wordsAsHeard: e.target.value })} rows={2} className={COMPACT_TEXTAREA_CLASS} />
       </Line>
-      <RecordPicker kind="person" label="Transcribed by" value={values.transcribedBy} emptyText="Nobody named" compact onChange={(choice) => set({ transcribedBy: choice ? { id: choice.id, label: choice.label } : null })} />
+      <RecordPicker kind="person" label="Transcribed by" value={values.transcribedBy} emptyText="Nobody named" onChange={(choice) => set({ transcribedBy: choice ? { id: choice.id, label: choice.label } : null })} />
       <Line label="">
         <Check label="The words may be shown publicly" checked={values.wordsPublic} onChange={(on) => set({ wordsPublic: on })} />
         <Cite recordKey={segment.key} name={name} aspect="SEGMENT_WORDS" />

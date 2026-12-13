@@ -1,8 +1,8 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode, type Ref } from "react";
 import type { CiteProps } from "@/components/admin/citations/cite-form";
-import { CiteMark } from "@/components/admin/citations/cite-mark";
+import { CiteMark, type CiteMarkHandle } from "@/components/admin/citations/cite-mark";
 import { addCitation, editCitation, removeCitation, type PanelCitation } from "@/lib/citations/cite";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
@@ -13,7 +13,7 @@ import { newKey } from "./controls";
 /**
  * The one cite form of the record editors (HSA-454): the show editor's `CiteForm`, tied to a
  * list of the draft's citations. It finds a source or a person by name, makes a new one ("+ new
- * source", "+ new person"), and off a show finds a recording by the date of its show.
+ * source", "+ New person"), and off a show finds a recording by the date of its show.
  */
 
 /** What every cite form of one record editor shares: the user's recent evidence, the draft's evidence, and the new records the draft names. */
@@ -79,8 +79,23 @@ function useCiteProps(name: string, rows: readonly PanelCitation[] | undefined, 
  * draft. `rows` is undefined for a part not saved yet. `aspect` is the fact; null is the whole
  * record or part. `name` says which record in the labels.
  */
-export function RecordCiteMark({ name, aspect = null, context, rows, change }: { name: string; aspect?: string | null; context?: string; rows: readonly PanelCitation[] | undefined; change: Change }) {
-  return <CiteMark {...useCiteProps(name, rows, change)} aspect={aspect} context={context} />;
+export function RecordCiteMark({
+  name,
+  aspect = null,
+  context,
+  rows,
+  change,
+  handle,
+}: {
+  name: string;
+  aspect?: string | null;
+  context?: string;
+  rows: readonly PanelCitation[] | undefined;
+  change: Change;
+  /** Lets the row's ⋯ "Cite this row" act as a click on the mark. */
+  handle?: Ref<CiteMarkHandle>;
+}) {
+  return <CiteMark {...useCiteProps(name, rows, change)} aspect={aspect} context={context} handle={handle} />;
 }
 
 /** The line of a record's first card that cites the record as a whole: "Sources of the band as a whole", then the mark. */

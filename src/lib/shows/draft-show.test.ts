@@ -206,7 +206,7 @@ describe("a draft kept before the one date box", () => {
 });
 
 describe("a new place or band from the show's pickers (HSA-335)", () => {
-  // The draft as the pickers' "+ new place" and "+ new band" leave it.
+  // The draft as the pickers' "+ New place" and "+ New band" leave it.
   const withNew = (doc: DraftDoc, place: string | null, band: string | null): DraftDoc => ({
     ...doc,
     show: {
