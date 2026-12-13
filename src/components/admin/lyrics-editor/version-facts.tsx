@@ -33,6 +33,7 @@ export function FirstKnownPicker({ value, onChange, after }: { value: FirstKnown
   return (
     <>
       <Segmented label="First known from" options={[["person", "A person"], ["band", "A band"]]} value={kind} onChange={(v) => setKind(v as "person" | "band")} />
+      {/* No "+ New": a variant or a rendition saves no new person or band here; its draft makes new people for citations only. */}
       <RecordPicker
         kind={kind}
         label={kind === "person" ? "First known from: the person" : "First known from: the band"}
@@ -50,6 +51,7 @@ type Origin = { id: number; label: string };
 /** "Origin: who made the change": a person, how sure, then the cite mark. A variant (HSA-371) and a rendition (HSA-372) both use it. */
 export function OriginPicker({ value, certainty, onChange, cite }: { value: Origin | null; certainty: string; onChange: (patch: { origin?: Origin | null; originCertainty?: string }) => void; cite: ReactNode }) {
   return (
+    // No "+ New": a variant or a rendition saves no new person here; its draft makes new people for citations only.
     <RecordPicker
       kind="person"
       label="Origin: who made the change"
@@ -87,6 +89,7 @@ export function FirstKnownFrom(props: FactProps) {
 export function ChangedBy(props: FactProps) {
   const { version, set } = props;
   return (
+    // No "+ New": the lyric draft makes new people for citations only.
     <RecordPicker
       kind="person"
       label="Changed by"
@@ -148,6 +151,7 @@ export function WordsFrom(props: FactProps) {
       />
       {version.wordsFrom === "BOOK" ? (
         <>
+          {/* No "+ New": the lyric draft makes new sources for citations only. */}
           <RecordPicker kind="source" label="Book" value={version.wordsSource} emptyText="No book picked yet" onChange={(choice) => set({ wordsSource: choice ? { id: choice.id, label: choice.label } : null })} />
           <TextLine label="Page" value={version.wordsPlace} placeholder="as written, e.g. p. 12" onChange={(wordsPlace) => set({ wordsPlace })} />
         </>

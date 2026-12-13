@@ -49,6 +49,7 @@ function WrittenFor({ fields, set }: { fields: WorkFields; set: (patch: Partial<
   return (
     <div className={useFieldBox()}>
       <p>Written for a band or a person, not both.</p>
+      {/* No "+ New" on these two pickers: the work draft makes new people for credits and citations only, and no band or place. */}
       <RecordPicker
         kind="band"
         label="Band"
@@ -78,6 +79,7 @@ function When({ fields, set, cite }: { fields: WorkFields; set: (patch: Partial<
         <span>Sources of the date</span>
         {cite}
       </p>
+      {/* No "+ New": the work draft cannot make a place. */}
       <RecordPicker
         kind="place"
         label="Place written"

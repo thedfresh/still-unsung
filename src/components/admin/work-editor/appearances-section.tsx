@@ -14,6 +14,7 @@ function AppearanceCard({ row, index, count, props }: { row: AppearanceRow; inde
     <ListRow rowKey={row.key} name={`appearance ${index + 1}`} index={index} count={count} onDelete={() => update((d) => ({ ...d, appearances: dropRow(d.appearances, row.key) }))}>
       <div className="min-w-48 flex-1">
         {row.id === null ? (
+          // No "+ New": the work draft makes new sources for citations only.
           <RecordPicker
             kind="source"
             label={`Source of appearance ${index + 1}`}

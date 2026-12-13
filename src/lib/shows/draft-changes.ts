@@ -1,5 +1,5 @@
 import type { Change, DraftDoc } from "./draft";
-import { isNewPerson, newPersonChangeKey, newPersonEdit, personValue } from "@/lib/people/new-person";
+import { isNewPerson, newPersonChangeKey, newPersonEdit, personValue, refNewPeople } from "@/lib/people/new-person";
 import { isNewRecord, newBandChangeKey, recordValue } from "@/lib/records/new-records";
 import { lineupChanges, newPeopleInDraft, segmentPlaces } from "./draft-lineup";
 import { newSourceChangeKey, newSourceEdit } from "@/lib/sources/new-source";
@@ -118,7 +118,8 @@ export function buildChanges(
   const show = showChange(base, work);
   const places = segmentPlaces(work);
   const vocals = vocalChanges(base, work, places);
-  const rest = [
+  // A new person picked in any person field saves first (HSA-513).
+  const rest = refNewPeople([
     ...(show ? [show] : []),
     ...billChanges(base, work),
     ...recordingChanges(base, work),
@@ -128,7 +129,7 @@ export function buildChanges(
     // HSA-372: the passages covered, the variants used and the renditions, after the rows they hang from.
     ...lyricChanges(base, work, places),
     ...panelsChanges(base, work, referenceKinds, linkSystems),
-  ];
+  ]);
   // A new person is made only when a saved row uses them (a blank song row saves no entries).
   const wanted = newPersonChanges(work).filter((person) => rest.some((change) => change.needs.includes(person.key)));
   // A new place or band comes before the show change or the bill entry that points at it.

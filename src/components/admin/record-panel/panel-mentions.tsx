@@ -36,6 +36,7 @@ function MentionTarget({ mention, title, set, update }: { mention: PanelMention;
           <span className="font-semibold">Record:</span> {mention.target?.label}
         </p>
       ) : (
+        // No "+ New": no draft makes the record a mention names yet.
         <RecordPicker
           kind={mention.targetKind}
           label={`Record of ${title}`}
@@ -87,7 +88,7 @@ function MentionDate({ mention, title, set }: { mention: PanelMention; title: st
  * have no order. A removed mention has no menu, only Keep.
  */
 function MentionCard({ mention, index, count, props }: { mention: PanelMention; index: number; count: number; props: RecordPanelProps }) {
-  const { name, update, marks, pending, referenceKinds, mentionCite } = props;
+  const { name, update, marks, pending, referenceKinds, mentionCite, makePerson } = props;
   const mark = marks.get(mention.key);
   const title = `mention ${index + 1} on ${name}`;
   const set = (patch: Parameters<typeof patchMention>[2]) => update((p) => patchMention(p, mention.key, patch));
@@ -106,7 +107,15 @@ function MentionCard({ mention, index, count, props }: { mention: PanelMention; 
           <MarkWord kind={mark} />
           <SelectField label={`Kind of ${title}`} value={String(mention.referenceKindId)} options={referenceKinds.map((k) => [String(k.id), k.label])} onChange={(v) => set({ referenceKindId: Number(v) })} />
           <MentionTarget mention={mention} title={title} set={set} update={update} />
-          <RecordPicker kind="person" label={`Said by, ${title}`} value={mention.saidBy} emptyText="Not stated" onChange={(choice) => set({ saidBy: choice ? { id: choice.id, label: choice.label } : null })} />
+          {/* "+ New person" only where the editor gives `makePerson`: the other record drafts make new people for citations only. */}
+          <RecordPicker
+            kind="person"
+            label={`Said by, ${title}`}
+            value={mention.saidBy}
+            emptyText="Not stated"
+            onChange={(choice) => set({ saidBy: choice ? { id: choice.id, label: choice.label } : null })}
+            onNew={makePerson ? (typed) => set({ saidBy: makePerson(typed) }) : undefined}
+          />
           <div>
             <HowSure fact={title} value={mention.certainty} onChange={(certainty) => set({ certainty })} />
           </div>

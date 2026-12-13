@@ -45,6 +45,7 @@ function Basics({ draft, update, data }: Props) {
           onChange={(placeKindId) => update((d) => ({ ...d, fields: { ...d.fields, placeKindId } }))}
           options={[["", "No kind"], ...choiceOptions(data.kindChoices)]}
         />
+        {/* No "+ New": the place draft cannot make another place yet. */}
         <RecordPicker
           kind="place"
           label="Inside"

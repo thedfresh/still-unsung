@@ -117,6 +117,7 @@ function SetHeader({ set, index, citing, onCloseCite, said }: { set: DraftSet; i
         <details className={DISCLOSURE}>
           <summary className={DISCLOSURE_LINK}>Band and why incomplete (set {n})</summary>
           <div className="mt-2 flex flex-col gap-3">
+            {/* No "+ New": the draft makes a new band only for the show and the bill. */}
             <RecordPicker
               kind="band"
               label={`Band of set ${n}`}

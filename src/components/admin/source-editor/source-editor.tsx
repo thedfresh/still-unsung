@@ -138,6 +138,7 @@ function ContentCard({ row, index, count, update }: { row: ContentRow; index: nu
       onDelete={() => update((d) => ({ ...d, contents: dropRow(d.contents, row.key) }))}
     >
       <div className="min-w-48 flex-1">
+        {/* No "+ New": the source draft cannot make a work yet. */}
         <RecordPicker
           kind="work"
           label={`Work of content ${index + 1}`}

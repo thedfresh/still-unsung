@@ -30,6 +30,7 @@ function OtherPick({ other, onChange }: { other: Other; onChange: (choice: Evide
   const picked = Number.isInteger(id) && id > 0 ? { id, label: other.label || `${OTHER_LABEL[other.type].toLowerCase()} #${id}` } : null;
   const set = (choice: { id: number; label: string } | null) => onChange({ ...other, id: choice ? String(choice.id) : "", label: choice?.label ?? "" });
   if (other.type === "recording") return <RecordingPicker value={picked} onChange={set} />;
+  // No "+ New": the evidence of a save names a stored record; the save cannot make its own evidence.
   return <RecordPicker key={other.type} kind={other.type === "source" ? "source" : "person"} label={OTHER_LABEL[other.type]} value={picked} emptyText={`No ${OTHER_LABEL[other.type].toLowerCase()} picked yet`} onChange={(choice) => set(choice ? { id: choice.id, label: choice.label } : null)} />;
 }
 

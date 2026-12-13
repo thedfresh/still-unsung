@@ -8,12 +8,13 @@ import { Line } from "@/components/admin/ui/compact";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { COMPACT_INPUT_CLASS, ERROR_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { addRecording, deleteRefusal, lengthValue, patchRecording, recordingLine, recordingWords, removeRecording, type DraftRecording } from "@/lib/shows/draft-recordings";
-import { BUTTON, markClass, MarkWord, proposedClass, ProposedWord, useEditor } from "./editor-context";
+import { BUTTON, markClass, MarkWord, proposedClass, ProposedWord, useEditor, useNewPerson } from "./editor-context";
 import { useShowEntryPanel } from "./entry-menu";
 
 /** The fields of one recording, opened in place under its line. */
 function RecordingForm({ recording: r }: { recording: DraftRecording }) {
   const { doc, update, pending, recordingTypes } = useEditor();
+  const newPerson = useNewPerson();
   const ids = useId();
   const name = recordingWords(r);
   const set = (patch: Parameters<typeof patchRecording>[2]) => update((d) => patchRecording(d, r.key, patch));
@@ -29,7 +30,7 @@ function RecordingForm({ recording: r }: { recording: DraftRecording }) {
           set({ recordingTypeId: typeId, typeLabel: recordingTypes.find((t) => t.id === typeId)?.label ?? null });
         }}
       />
-      <RecordPicker kind="person" label="Taper" value={r.taper} emptyText="No taper" onChange={(choice) => set({ taper: choice ? { id: choice.id, label: choice.label } : null })} />
+      <RecordPicker kind="person" label="Taper" value={r.taper} emptyText="No taper" onChange={(choice) => set({ taper: choice ? { id: choice.id, label: choice.label } : null })} onNew={(typed) => set({ taper: newPerson(typed) })} />
       <Line label="Length (minutes)" htmlFor={`${ids}-length`}>
         <input id={`${ids}-length`} aria-label={`Length of ${name}, in minutes`} inputMode="numeric" value={r.length} disabled={pending} onChange={(e) => set({ length: e.target.value })} className={`${COMPACT_INPUT_CLASS} w-20`} />
       </Line>

@@ -40,6 +40,8 @@ export interface RecordPanelProps {
   findNotes?: (q: string) => Promise<FoundNote[] | string>;
   /** The systems an outside ID can name. Given, the panel edits the record's outside IDs (HSA-360); else it lists them. */
   linkSystems?: Choice[];
+  /** The person for a name typed at "+ New person" in a mention's "Said by". Given only where the draft saves a new person there (the show editor, HSA-513). */
+  makePerson?: (name: string) => { id: number; label: string };
 }
 
 /**

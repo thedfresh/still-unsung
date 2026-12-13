@@ -6,6 +6,8 @@ import { Line } from "@/components/admin/ui/compact";
 import { HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { SMALL_HEADING } from "@/components/ui/styles";
 import { setWork } from "@/lib/shows/draft-details";
+import { chooseNewWork } from "@/lib/shows/draft-rows";
+import { NEW_RECORD_ID } from "@/lib/records/new-records";
 import type { EditChoice } from "@/lib/shows/edit-types";
 import { rowState } from "@/lib/shows/setlist-row";
 import { WORDS_VERSION_LOCKED } from "@/lib/data/wording/passages";
@@ -26,6 +28,7 @@ import { VersionChoices } from "./version-choices";
 /** Where the words or tune come from, on half a line; clearing it also clears its hidden "how sure". */
 function SourceWork({ label, value, certainty, onPick, onCertainty }: { label: string; value: EditChoice | null; certainty: string; onPick: (work: EditChoice | null) => void; onCertainty: (v: string) => void }) {
   return (
+    // No "+ New": the draft makes a new work only as the row's own work.
     <RecordPicker
       kind="work"
       label={label}
@@ -61,11 +64,11 @@ function TheWork({ setKey, segment, cite }: Omit<DetailProps, "name"> & { cite: 
   }
   return (
     <>
-      {state === "newWork" ? <p className="text-small">New work to make: {segment.workLabel}</p> : null}
       <RecordPicker
         kind="work"
         label={state === "talk" ? "Work it recites" : "Work"}
-        value={values.workId === null ? null : { id: values.workId, label: segment.workLabel ?? "" }}
+        // A work the save makes shows as "<title> (new work)".
+        value={state === "newWork" ? { id: NEW_RECORD_ID, label: segment.workLabel ?? "" } : values.workId === null ? null : { id: values.workId, label: segment.workLabel ?? "" }}
         emptyText={values.delivery === "SPOKEN" ? "No work (talk)" : "No work (unknown song)"}
         after={
           <>
@@ -74,6 +77,8 @@ function TheWork({ setKey, segment, cite }: Omit<DetailProps, "name"> & { cite: 
           </>
         }
         onChange={pick}
+        // A talk row recites a stored work only: the draft makes a new work for a song row.
+        onNew={state === "talk" ? undefined : (typed) => update((d) => chooseNewWork(d, setKey, segment.key, typed))}
       />
     </>
   );
