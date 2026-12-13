@@ -1,9 +1,11 @@
 "use client";
 
 import { CheckField, choiceOptions, DateFields, SelectField, Section, SlugField, TextField, useFieldBox } from "@/components/admin/record-editor/controls";
+import { ChoicePicker } from "@/components/admin/ui/choice-picker";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import type { ReactNode } from "react";
-import { DraftCiteMark, WholeRecordCite } from "@/components/admin/record-editor/record-cite";
+import { DraftCiteMark, useNewPerson, WholeRecordCite } from "@/components/admin/record-editor/record-cite";
+import { workPeopleOf } from "@/lib/works/work-edits";
 import { RecordPicker } from "@/components/admin/record-picker";
 import type { WorkEditData, WorkFields } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
@@ -35,20 +37,24 @@ function Basics({ fields, data, set, cite }: { fields: WorkFields; data: WorkEdi
       <SelectField label="Kind" value={String(fields.workKindId)} onChange={(v) => set({ workKindId: Number(v) })} options={choiceOptions(data.workKinds)} />
       <SelectField label="Default delivery" value={fields.defaultDelivery} onChange={(defaultDelivery) => set({ defaultDelivery })} options={DELIVERIES} />
       <CheckField label="Traditional: no author is known" checked={fields.traditional} onChange={(traditional) => set({ traditional })} />
-      <SelectField
+      {/* No "+ New": a version is made in the work's versions on the lyric page. */}
+      <ChoicePicker
         label="Display version"
-        value={fields.displayVersionId === null ? "" : String(fields.displayVersionId)}
-        onChange={(v) => set({ displayVersionId: v === "" ? null : Number(v) })}
-        options={[["", "None"], ...choiceOptions(data.versions)]}
+        word="version"
+        value={fields.displayVersionId === null ? null : String(fields.displayVersionId)}
+        choices={data.versions.map((v) => ({ key: String(v.id), label: v.label }))}
+        emptyText="None"
+        onPick={(key) => set({ displayVersionId: key === null ? null : Number(key) })}
       />
     </div>
   );
 }
 
-function WrittenFor({ fields, set }: { fields: WorkFields; set: (patch: Partial<WorkFields>) => void }) {
+function WrittenFor({ fields, set, onNewPerson }: { fields: WorkFields; set: (patch: Partial<WorkFields>) => void; onNewPerson: (name: string) => void }) {
   return (
     <div className={useFieldBox()}>
       <p>Written for a band or a person, not both.</p>
+      {/* No "+ New band": the work draft makes no band (HSA-515). */}
       <RecordPicker
         kind="band"
         label="Band"
@@ -62,6 +68,7 @@ function WrittenFor({ fields, set }: { fields: WorkFields; set: (patch: Partial<
         emptyText="No person"
         value={fields.writtenForPersonId === null ? null : { id: fields.writtenForPersonId, label: fields.writtenForPersonLabel }}
         onChange={(choice) => set({ writtenForPersonId: choice?.id ?? null, writtenForPersonLabel: choice?.label ?? "" })}
+        onNew={onNewPerson}
       />
       <div>
         <HowSure fact="who it was written for" value={fields.writtenForCertainty} onChange={(writtenForCertainty) => set({ writtenForCertainty })} />
@@ -78,6 +85,7 @@ function When({ fields, set, cite }: { fields: WorkFields; set: (patch: Partial<
         <span>Sources of the date</span>
         {cite}
       </p>
+      {/* No "+ New": the work draft cannot make a place. */}
       <RecordPicker
         kind="place"
         label="Place written"
@@ -93,13 +101,20 @@ function When({ fields, set, cite }: { fields: WorkFields; set: (patch: Partial<
 /** The work's own fields: title, kind, who it was written for, and when and where. */
 export function FieldsSection({ draft, update, data }: EditorProps) {
   const set = (patch: Partial<WorkFields>) => update((d) => ({ ...d, fields: { ...d.fields, ...patch } }));
+  const newPerson = useNewPerson();
+  // A person made here is one with the same typed name in a credit (item 152, HSA-513).
+  const makePerson = (name: string) =>
+    update((d) => {
+      const person = newPerson(name, workPeopleOf(d));
+      return { ...d, fields: { ...d.fields, writtenForPersonId: person.id, writtenForPersonLabel: person.label } };
+    });
   return (
     <>
       <Section id="fields" title="The work">
         <Basics fields={draft.fields} data={data} set={set} cite={<WholeRecordCite noun="work" draft={draft} update={update} />} />
       </Section>
       <Section id="written-for" title="Written for">
-        <WrittenFor fields={draft.fields} set={set} />
+        <WrittenFor fields={draft.fields} set={set} onNewPerson={makePerson} />
       </Section>
       <Section id="when-where" title="When and where it was written">
         <When fields={draft.fields} set={set} cite={<DraftCiteMark name="the work" aspect="WORK_DATE" draft={draft} update={update} />} />

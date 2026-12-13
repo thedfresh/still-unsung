@@ -12,7 +12,7 @@ import { addSinger, clashesAsSaved, removeVocal, setVocalDelivery, setVocalRole,
 import type { EditChoice, EditPassage } from "@/lib/shows/edit-types";
 import { CellChoice, InlineChoice } from "@/components/admin/ui/choice-select";
 import { Cite } from "./cite";
-import { markClass, MarkWord, proposedClass, ProposedWord, useEditor } from "./editor-context";
+import { markClass, MarkWord, proposedClass, ProposedWord, useEditor, useNewPerson } from "./editor-context";
 import { useShowEntryPanel } from "./entry-menu";
 import { DELIVERY } from "./segment-fields";
 
@@ -157,6 +157,7 @@ function SingerRow({ segment, vocal, passages, name, line, index, count }: { seg
  */
 export function VocalsTable({ segment, name, passages }: { segment: DraftSegment; name: string; passages: EditPassage[] | null }) {
   const { doc, update, fail, pending } = useEditor();
+  const newPerson = useNewPerson();
   const [picked, setRole] = useState<string | null>(null);
   const role = picked ?? "LEAD";
   const vocals = segment.vocals ?? [];
@@ -184,7 +185,7 @@ export function VocalsTable({ segment, name, passages }: { segment: DraftSegment
       </RowList>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small">
         <InlineChoice label="Add the next singer as" options={VOCAL_ROLES} value={role} onChange={setRole} />
-        <RecordPicker kind="person" label="Singer to add" value={null} emptyText="Nobody picked yet" onChange={(choice) => (choice ? add({ id: choice.id, label: choice.label }) : undefined)} />
+        <RecordPicker kind="person" label="Singer to add" value={null} emptyText="Nobody picked yet" onChange={(choice) => (choice ? add({ id: choice.id, label: choice.label }) : undefined)} onNew={(typed) => add(newPerson(typed))} />
         <ListButton label="Add an unknown singer" disabled={pending} onClick={() => add(null)} />
       </div>
     </div>

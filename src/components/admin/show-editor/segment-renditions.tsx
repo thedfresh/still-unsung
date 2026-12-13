@@ -3,6 +3,7 @@
 import { useId } from "react";
 import { FirstKnownPicker, OriginPicker } from "@/components/admin/lyrics-editor/version-facts";
 import { ListButton } from "@/components/admin/record-editor/controls";
+import { ChoicePicker } from "@/components/admin/ui/choice-picker";
 import { Line, LineHint, Segmented } from "@/components/admin/ui/compact";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
@@ -19,36 +20,18 @@ type RenditionProps = { segment: DraftSegment; rendition: DraftRendition; passag
 
 /** The passage of a rendition, and which time when the passage comes more than once in the passages covered. */
 function PassageAndTime({ segment, rendition, passages, set }: RenditionProps & { set: (patch: Partial<RenditionFields>) => void }) {
-  const id = useId();
   const choices: LyricPassage[] = [...(passages ?? []).map(storedPassage), ...lyricsOf(segment).newPassages.map((p) => ({ ref: p.key, label: p.label }))];
   if (rendition.passage && !choices.some((p) => p.ref === rendition.passage!.ref)) choices.push(rendition.passage);
   const times = whichTimes(segment, rendition.passage);
   return (
-    <Line label="Passage" htmlFor={`${id}-passage`}>
-      <select id={`${id}-passage`} value={rendition.passage?.ref ?? ""} className={`${COMPACT_INPUT_CLASS} w-40`} onChange={(e) => set({ passage: choices.find((p) => p.ref === e.target.value) ?? null })}>
-        <option value="">not set</option>
-        {choices.map((passage) => (
-          <option key={passage.ref} value={passage.ref}>
-            {passage.label}
-          </option>
-        ))}
-      </select>
+    <div className="flex min-w-0 flex-col gap-1">
+      {/* No "+ New": a new passage is made in "Passages covered", then picked here. */}
+      <ChoicePicker label="Passage" word="passage" value={rendition.passage?.ref ?? null} choices={choices.map((p) => ({ key: p.ref, label: p.label }))} emptyText="Not set" onPick={(key) => set({ passage: choices.find((p) => p.ref === key) ?? null })} />
       {times.length > 0 ? (
-        <>
-          <label htmlFor={`${id}-time`} className="text-small font-semibold">
-            Which time
-          </label>
-          <select id={`${id}-time`} value={rendition.entryKey ?? ""} className={`${COMPACT_INPUT_CLASS} w-32`} onChange={(e) => set({ entryKey: e.target.value || null })}>
-            <option value="">not set</option>
-            {times.map((time) => (
-              <option key={time.key} value={time.key}>
-                {time.label}
-              </option>
-            ))}
-          </select>
-        </>
+        // No "+ New": the times are the places the passage comes in the passages covered.
+        <ChoicePicker label="Which time" word="time" value={rendition.entryKey ?? null} choices={times.map((time) => ({ key: time.key, label: time.label }))} emptyText="Not set" onPick={(key) => set({ entryKey: key })} />
       ) : null}
-    </Line>
+    </div>
   );
 }
 

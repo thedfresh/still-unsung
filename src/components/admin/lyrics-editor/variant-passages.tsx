@@ -10,7 +10,7 @@ import { PASSAGE_CHANGE_OPTIONS } from "@/lib/data/wording/passages";
 import { versionName, type PassageChange, type VariantDraft, type VariantPassageDraft } from "@/lib/lyrics/draft";
 import { linesOf, passageName, patchPassage } from "@/lib/lyrics/draft-places";
 import { addNewPassageTo, addVariantPassage, patchVariantPassage, removeVariantPassage, variantName } from "@/lib/lyrics/draft-variants";
-import { PassageSelect } from "./lyric-controls";
+import { PassagePick } from "./lyric-controls";
 import type { VersionProps } from "./version-cite";
 
 type LineProps = Pick<VersionProps, "draft" | "marks" | "locked"> & { variant: VariantDraft; line: VariantPassageDraft; number: number };
@@ -24,17 +24,26 @@ function LinePassage({ draft, variant, line, number }: LineProps) {
   const sung = new Set((version?.places ?? []).map((place) => place.passageKey));
   const choices = draft.doc.passages
     .filter((p) => !p.removed && (line.change === "ADDED" || sung.has(p.key) || p.key === line.passageKey))
-    .map((p) => ({ key: p.key, text: `${passageName(p, draft.relabels)}${sung.has(p.key) ? "" : ` · not in ${version ? versionName(version) : "the version"}`}` }));
+    .map((p) => ({ key: p.key, label: passageName(p, draft.relabels), detail: sung.has(p.key) ? undefined : `not in ${version ? versionName(version) : "the version"}` }));
   const picked = draft.doc.passages.find((p) => p.key === line.passageKey);
   return (
     <>
-      <PassageSelect
+      {/* Only an added line can make a new passage: a changed or dropped line names one the version sings. */}
+      <PassagePick
         label={`Passage at line ${number} of ${variantName(variant)}`}
         value={line.passageKey}
         choices={choices}
-        withNew={line.change === "ADDED"}
         onPick={(passageKey) => draft.update((d) => patchVariantPassage(d, variant.key, line.key, { passageKey }))}
-        onNew={() => draft.update((d) => addNewPassageTo(d, variant.key, line.key))}
+        onNew={
+          line.change === "ADDED"
+            ? (typed) =>
+                draft.update((d) => {
+                  const made = addNewPassageTo(d, variant.key, line.key);
+                  const key = made.variants.find((v) => v.key === variant.key)?.passages.find((l) => l.key === line.key)?.passageKey;
+                  return typed === "" || !key ? made : patchPassage(made, key, { label: typed });
+                })
+            : undefined
+        }
       />
       {/* HSA-374: a new passage needs a label before the save; code proposes one. */}
       {picked && picked.id === null ? <NewPassageLabel draft={draft} passageKey={picked.key} label={picked.label} number={number} variant={variant} /> : null}

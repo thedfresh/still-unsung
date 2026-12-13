@@ -6,7 +6,7 @@ import type { Choice } from "@/lib/records/edit-types";
 import { changedFields, orNull } from "@/lib/records/edit-values";
 import { panelValues } from "@/lib/records/panel-edits";
 import { panelChanges } from "@/lib/records/record-panel";
-import { newPeopleOf, newPersonChangeKey, newPersonEdit, newPersonRef } from "@/lib/people/new-person";
+import { newPeopleOf, newPersonChangeKey, newPersonEdit, newPersonRef, refNewPeople } from "@/lib/people/new-person";
 import { newSourceChangeKey, newSourceEdit, newSourceRef, newSourcesOf } from "@/lib/sources/new-source";
 import { NEW_VERSION_FIELDS, valueOf, versionName, type BasisDraft, type LyricsDoc, type VersionDraft, type VersionFields } from "./draft";
 import { passageChanges, placeChanges } from "./draft-place-changes";
@@ -200,8 +200,27 @@ function versionRemoval(base: LyricsDoc, old: VersionDraft): Change {
 }
 
 /**
- * The sources and people that citations name as new (HSA-454), one change for each, first in the
- * list. Only those a change of a live panel uses are made: a citation on a deleted record makes none.
+ * Every person the draft names, in order: the citations' contributors (HSA-454), then the person
+ * picks of the live versions and variants: first known from, changed by, origin (HSA-513). A
+ * "+ New person" there gets a negative ID, and one typed name is one person across them all.
+ */
+export function lyricPeopleOf(doc: LyricsDoc): Array<{ id: number | null; label: string }> {
+  const cited = Object.values(doc.panels)
+    .flatMap((panel) => panel.citations)
+    .filter((c) => !c.removed)
+    .map((c) => ({ id: c.contributorId, label: c.contributorName ?? "" }));
+  const person = (known: { kind: string; id: number; label: string } | null) => (known?.kind === "person" ? known : null);
+  const picks = [
+    ...doc.versions.filter((v) => !v.removed).flatMap((v) => [person(v.firstKnownFrom), v.changedBy]),
+    ...doc.variants.filter((v) => !v.removed).flatMap((v) => [person(v.firstKnownFrom), v.origin]),
+  ];
+  return [...cited, ...picks.flatMap((pick) => (pick ? [{ id: pick.id, label: pick.label }] : []))];
+}
+
+/**
+ * The sources and people that citations and person picks name as new (HSA-454, HSA-513), one
+ * change for each, first in the list. Only those a live change uses are made: a citation on a
+ * deleted record makes none.
  */
 function newCitedChanges(work: LyricsDoc, panels: readonly Change[]): Change[] {
   const used = JSON.stringify(panels.flatMap((change) => change.edits));
@@ -209,7 +228,7 @@ function newCitedChanges(work: LyricsDoc, panels: readonly Change[]): Change[] {
     .flatMap((panel) => panel.citations)
     .filter((c) => !c.removed);
   const sources = newSourcesOf(kept.map((c) => ({ id: c.sourceId, label: c.sourceTitle ?? "" }))).filter((s) => used.includes(`"${newSourceRef(s.id)}"`));
-  const people = newPeopleOf(kept.map((c) => ({ id: c.contributorId, label: c.contributorName ?? "" }))).filter((p) => used.includes(`"${newPersonRef(p.id)}"`));
+  const people = newPeopleOf(lyricPeopleOf(work)).filter((p) => used.includes(`"${newPersonRef(p.id)}"`));
   return [
     ...sources.map((source): Change => ({ key: newSourceChangeKey(source.id), kind: "new", title: `New source: ${source.label}`, lines: [{ field: "Title", before: null, after: source.label }], edits: [newSourceEdit(source)], needs: [] })),
     ...people.map((person): Change => ({ key: newPersonChangeKey(person.id), kind: "new", title: `New person: ${person.label}`, lines: [{ field: "Name", before: null, after: person.label }], edits: [newPersonEdit(person)], needs: [] })),
@@ -223,14 +242,16 @@ function newCitedChanges(work: LyricsDoc, panels: readonly Change[]): Change[] {
 export function lyricsChanges(base: LyricsDoc, work: LyricsDoc, labels: LyricsLabels): Change[] {
   const baseOf = new Map(base.versions.map((v) => [v.key, v]));
   const kept = work.versions.filter((v) => !v.removed);
-  const versions = kept.flatMap((v) => versionChange(work.workId, baseOf.get(v.key), v, labels) ?? []);
+  // A new person picked on a version or a variant goes as the `ref` of the person's create (HSA-513).
+  const versions = refNewPeople(kept.flatMap((v) => versionChange(work.workId, baseOf.get(v.key), v, labels) ?? []));
   const bases = kept.flatMap((v) => basisChanges(base, work, v));
   const display = displayChange(base, work);
   const removals = work.versions.filter((v) => v.removed && baseOf.has(v.key)).map((v) => versionRemoval(base, baseOf.get(v.key)!));
   const relabels = draftRelabels(base, work);
   const passages = passageChanges(base, work, relabels);
   const places = placeChanges(base, work, relabels);
-  const variants = variantChanges(base, work, relabels);
+  const found = variantChanges(base, work, relabels);
+  const variants = { ...found, variants: refNewPeople(found.variants) };
   const panelOf = (key: string, where: string) => (work.panels[key] ? panelChanges(base.panels[key], work.panels[key], where, labels.referenceKinds) : []);
   const panels = [
     ...kept.flatMap((v) => (v.id === null ? [] : panelOf(v.key, `version "${versionName(v)}"`))),
@@ -239,7 +260,7 @@ export function lyricsChanges(base: LyricsDoc, work: LyricsDoc, labels: LyricsLa
     ...work.variants.flatMap((v) => (v.id === null || v.removed ? [] : panelOf(v.key, `variant "${variantName(v)}"`))),
   ];
   return [
-    ...newCitedChanges(work, panels),
+    ...newCitedChanges(work, [...panels, ...versions, ...variants.variants]),
     ...versions.filter((c) => c.kind === "new"),
     ...passages.passages.filter((c) => c.kind === "new"),
     ...variants.variants.filter((c) => c.kind === "new"),

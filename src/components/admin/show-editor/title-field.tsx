@@ -64,6 +64,10 @@ interface Props {
  * through the suggestions; Enter picks and goes to the next row; ">" does the same and marks a
  * segue; Alt+↑ and Alt+↓ move the row; Shift+Enter adds a row above; Backspace in an empty new row removes it; Escape closes
  * the suggestions. Leaving a title that is exactly a name of a work picks that work.
+ *
+ * It is not on the picker line (HSA-513): it is the setlist's typing field, where a title may stay
+ * text or become a new work, and its keys enter a whole setlist. The opened row's "Work" is the
+ * picker line. The setlist rebuild (HSA-503) decides this field.
  */
 export function TitleField({ setKey, segment, name }: Props) {
   const { update, focus, pending } = useEditor();

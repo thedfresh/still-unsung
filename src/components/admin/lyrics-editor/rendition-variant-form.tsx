@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import { renditionToVariantAction, renditionVariantFormAction } from "@/app/admin/(frame)/lyrics/rendition-variant-action";
 import { EvidencePicker } from "@/components/admin/evidence-picker";
 import { SaveProblems } from "@/components/admin/save-problems";
+import { ChoicePicker } from "@/components/admin/ui/choice-picker";
 import { Button, Field, Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS, HINT_CLASS, INPUT_CLASS } from "@/components/admin/ui/styles";
 import { useAdminSave } from "@/components/admin/use-admin-save";
@@ -77,23 +78,21 @@ export function RenditionVariantForm({ renditionId, evidence, setEvidence, recen
           {form.rowVersion ? (
             <p className="text-small">Of the version: {form.rowVersion.name}</p>
           ) : (
-            <Field label="Words version" hint={ROW_NEEDS_VERSION_WORDS}>
-              <select
-                className={INPUT_CLASS}
-                value={versionId ?? ""}
-                onChange={(e) => {
-                  setVersionId(e.target.value === "" ? null : Number(e.target.value));
+            <div className="flex flex-col gap-1">
+              {/* No "+ New": this form saves on its own and makes only the variant. */}
+              <ChoicePicker
+                label="Words version"
+                word="words version"
+                value={versionId === null ? null : String(versionId)}
+                choices={form.versionChoices.map((v) => ({ key: String(v.id), label: v.name }))}
+                emptyText="Choose a words version"
+                onPick={(key) => {
+                  setVersionId(key === null ? null : Number(key));
                   setExisting(null);
                 }}
-              >
-                <option value="">Choose a words version</option>
-                {form.versionChoices.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
+              />
+              <p className={HINT_CLASS}>{ROW_NEEDS_VERSION_WORDS}</p>
+            </div>
           )}
           {existing ? (
             <p className="flex flex-wrap items-center gap-2">

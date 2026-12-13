@@ -50,10 +50,10 @@ export function pickWork(doc: DraftDoc, setKey: string, key: string, work: Picke
   });
 }
 
-/** The typed text becomes the title of a work that the save makes. */
-export function chooseNewWork(doc: DraftDoc, setKey: string, key: string): DraftDoc {
+/** The typed text, or the title given ("+ New work" of the work picker, HSA-513), becomes the title of a work that the save makes. */
+export function chooseNewWork(doc: DraftDoc, setKey: string, key: string, typed?: string): DraftDoc {
   const segment = findSegment(doc, setKey, key);
-  const title = segment?.typed?.trim() ?? "";
+  const title = (typed ?? segment?.typed)?.trim().replace(/\s+/g, " ") ?? "";
   if (!segment || title === "") return doc;
   return patchSegment(doc, setKey, key, { typed: undefined, newWork: true, workLabel: title, workDefaultDelivery: null, values: { ...segment.values, workId: null } });
 }

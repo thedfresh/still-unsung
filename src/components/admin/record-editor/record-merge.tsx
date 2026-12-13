@@ -115,6 +115,7 @@ export function RecordMerge({ type, id, noun, listPath, recent, fromMenu = false
       )}
       {open ? (
         <Modal title={mergeTitleWords(noun)} busy={saving} onClose={close}>
+          {/* No "+ New": a merge keeps a stored record, so a new one makes no sense here. */}
           <RecordPicker kind={type.toLowerCase() as PickerKind} label={keepPickWords(noun)} noun={noun} value={keep} onChange={pick} emptyText="None picked yet" />
           {keep === null ? <p>{pickFirstWords(noun)}</p> : null}
           {keep !== null && plan === null && problem === null ? <p role="status">{readingMergeWords}</p> : null}

@@ -6,6 +6,8 @@ import { newKey, type DraftSet } from "@/lib/shows/draft";
 import { addBlankRow } from "@/lib/shows/draft-rows";
 import { addSet, moveSet, patchSet } from "@/lib/shows/draft-ops";
 import { RecordPicker } from "@/components/admin/record-picker";
+import { newBandNamed } from "@/lib/records/new-records";
+import { newBandsInDraft } from "@/lib/shows/draft-show";
 import { SMALL_LABEL } from "@/components/ui/styles";
 import { liveSets, restoreSet, setRowKeys } from "@/lib/shows/draft-moves";
 import { BUTTON, FIELD, INPUT, markClass, MarkWord, PRIMARY, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
@@ -16,6 +18,8 @@ import { DeleteConfirm, SelectionBar, UndoLine } from "./row-bars";
 import { RowToolsProvider, useRowTools } from "./row-tools";
 import { useSetActions } from "./set-menu";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
+import { ListButton } from "@/components/admin/record-editor/controls";
+import { TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { SetRows } from "./set-rows";
 import { ShowPanel } from "./show-panel";
 
@@ -123,6 +127,8 @@ function SetHeader({ set, index, citing, onCloseCite, said }: { set: DraftSet; i
               value={set.band ? { id: set.band.id, label: set.band.label } : null}
               emptyText="Same as the show"
               onChange={(choice) => update((d) => patchSet(d, set.key, { band: choice ? { id: choice.id, label: choice.label } : null }))}
+              // A band the save makes: one typed name is one band across the show, the bill and the sets.
+              onNew={(name) => update((d) => patchSet(d, set.key, { band: newBandNamed(name, newBandsInDraft(d)) }))}
             />
             <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_BAND" />
             <label className={FIELD}>
@@ -217,6 +223,7 @@ function SetRow({ set, index, count }: { set: DraftSet; index: number; count: nu
 function SetsBody() {
   const { doc, update, pending, setTypes } = useEditor();
   const [newType, setNewType] = useState(setTypes[0]?.id ?? 0);
+  const [adding, setAdding] = useState(false);
   const live = liveSets(doc);
   return (
     <section aria-labelledby="sets" className="flex flex-col gap-4">
@@ -236,22 +243,33 @@ function SetsBody() {
         ))}
       </RowList>
       {doc.sets.map((set) => (set.removed && set.id !== null ? <RemovedSet key={set.key} set={set} /> : null))}
-      <form
-        aria-labelledby="add-set"
-        className={`${SECTION_CARD} flex flex-col gap-3`}
-        onSubmit={(event) => {
-          event.preventDefault();
-          update((d) => addSet(d, newType));
-        }}
-      >
-        <h3 id="add-set" className="font-semibold">
-          Add a set
-        </h3>
-        <SetTypeSelect label="Set type" value={newType} onChange={setNewType} />
-        <button type="submit" disabled={pending || setTypes.length === 0} className={`${PRIMARY} self-start`}>
-          Add the set
-        </button>
-      </form>
+      {/* "+ Add a set" is the list's add button (HSA-513); it opens the form with the set type. */}
+      {adding ? (
+        <form
+          aria-labelledby="add-set"
+          className={`${SECTION_CARD} flex flex-col gap-3`}
+          onSubmit={(event) => {
+            event.preventDefault();
+            update((d) => addSet(d, newType));
+            setAdding(false);
+          }}
+        >
+          <h3 id="add-set" className="font-semibold">
+            Add a set
+          </h3>
+          <SetTypeSelect label="Set type" value={newType} onChange={setNewType} />
+          <span className="flex flex-wrap gap-2">
+            <button type="submit" disabled={pending || setTypes.length === 0} className={PRIMARY}>
+              Add the set
+            </button>
+            <button type="button" className={TEXT_BUTTON_CLASS} onClick={() => setAdding(false)}>
+              Cancel
+            </button>
+          </span>
+        </form>
+      ) : (
+        <ListButton label="Add a set" disabled={pending || setTypes.length === 0} onClick={() => setAdding(true)} />
+      )}
     </section>
   );
 }

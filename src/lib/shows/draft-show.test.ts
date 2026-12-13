@@ -3,7 +3,7 @@ import { NEW_RECORD_ID, newBandNamed } from "@/lib/records/new-records";
 import { draftOfData, toggleChange, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { isAbsentAt, setAbsent, toggleAbsent } from "./draft-lineup";
-import { addBill, removeBill } from "./draft-ops";
+import { addBill, addSet, patchSet, removeBill } from "./draft-ops";
 import { datePreview, fillShowFields, newBandsInDraft, parseClock, settleNewRecords } from "./draft-show";
 import type { ShowDraft } from "./edit-edits";
 import type { EditLineupEntry, EditShowFacts, ShowEditData } from "./edit-types";
@@ -291,6 +291,17 @@ describe("a new place or band from the show's pickers (HSA-335)", () => {
     expect([...toggleChange(alone, new Set(["new-band-2", "bill-new1"]), "bill-new1", false)]).toEqual([]);
     // The show still needs its own band, so that one stays.
     expect([...toggleChange(both, new Set(["new-band", "show", "bill-new1"]), "bill-new1", false)].sort()).toEqual(["new-band", "show"]);
+
+    // A set's band typed on the set (HSA-513): the set needs it; the same name on the bill is the same band.
+    const withSet = addSet(base, 1);
+    const setKey = withSet.sets[0].key;
+    const setBand = newBandNamed("Invented Openers", newBandsInDraft(withSet));
+    const onSet = patchSet(withSet, setKey, { band: setBand });
+    expect(newBandNamed("invented openers", newBandsInDraft(onSet))).toEqual(setBand);
+    const setChanges = changesOf(base, onSet);
+    expect(setChanges.map((c) => c.key)).toEqual(["new-band-2", setKey]);
+    expect(setChanges[1].edits[0].fields).toMatchObject({ bandId: { ref: "new-band-2" } });
+    expect(setChanges[1].needs).toEqual(["new-band-2"]);
 
     // A removed act makes no band.
     expect(changesOf(base, removeBill(addBill(base, { kind: "band", id: -2 }, "Invented Openers", "OPENER", "CONFIRMED"), "bill-new1"))).toEqual([]);

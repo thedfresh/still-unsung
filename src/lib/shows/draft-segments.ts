@@ -12,6 +12,10 @@ import type { EditChoice } from "./edit-types";
 import { describeAttached, summarizeSet } from "./draft-moves";
 import { positionsOf } from "./draft-positions";
 import { rowState, type RowState } from "./setlist-row";
+import { isNewRecord, newBandChangeKey, recordValue } from "@/lib/records/new-records";
+
+/** A set whose band the save makes needs that band's change (HSA-513), as a bill act does. */
+const bandNeeds = (set: DraftSet): string[] => (set.band && isNewRecord(set.band.id) ? [newBandChangeKey(set.band.id)] : []);
 
 /**
  * The sort keys of the live rows of one set, in order. A stored segment keeps its key while the
@@ -223,7 +227,7 @@ export function setChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoice[
     }
     if (set.id === null) {
       const fields: Record<string, unknown> = { showId: work.showId, position: positions.get(set.key), setTypeId: set.setTypeId };
-      if (set.band) fields.bandId = set.band.id;
+      if (set.band) fields.bandId = recordValue("band", set.band.id);
       if (set.incompleteReasonId !== null) fields.incompleteReasonId = set.incompleteReasonId;
       // The page text and the public mark go only when they differ from a new record's.
       Object.assign(fields, changedPanelValues(NEW_RECORD_PANEL_FIELDS, set));
@@ -238,12 +242,12 @@ export function setChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoice[
           ...diffLines(pageDiff(NEW_RECORD_PANEL_FIELDS, set)).map((line) => ({ ...line, before: null })),
         ],
         edits: [{ op: "create", type: "Set", ref: set.key, fields }],
-        needs: [],
+        needs: bandNeeds(set),
       });
     } else if (old) {
       const fields: Record<string, unknown> = {};
       if (set.setTypeId !== old.setTypeId) fields.setTypeId = set.setTypeId;
-      if ((set.band?.id ?? null) !== (old.band?.id ?? null)) fields.bandId = set.band?.id ?? null;
+      if ((set.band?.id ?? null) !== (old.band?.id ?? null)) fields.bandId = recordValue("band", set.band?.id ?? null);
       // A draft kept by an older page has no band or reason: read it as none.
       if ((set.incompleteReasonId ?? null) !== (old.incompleteReasonId ?? null)) fields.incompleteReasonId = set.incompleteReasonId ?? null;
       Object.assign(fields, changedPanelValues(old, set));
@@ -257,7 +261,7 @@ export function setChanges(base: DraftDoc, work: DraftDoc, setTypes: EditChoice[
           ...pageDiff(old, set),
           ["Place in the show", `Set ${base.sets.findIndex((s) => s.key === set.key) + 1}`, title],
         ]);
-        sets.push({ key: set.key, kind: "changed", title, lines, edits: [{ op: "update", type: "Set", id: set.id, rev: old.rev, fields }], needs: [] });
+        sets.push({ key: set.key, kind: "changed", title, lines, edits: [{ op: "update", type: "Set", id: set.id, rev: old.rev, fields }], needs: bandNeeds(set) });
       }
     }
     segments.push(...segmentChanges(ctx, old ?? null, set, set.id === null ? { ref: set.key } : set.id, set.id === null ? [set.key] : [], workKindId));

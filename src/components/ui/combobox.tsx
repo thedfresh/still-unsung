@@ -71,6 +71,8 @@ interface Props {
   children?: ReactNode;
   /** Content after the input, for example the homepage box's Search button. */
   after?: ReactNode;
+  /** The list shows with no text typed too: a short list the caller holds, such as a work's passages (HSA-513). */
+  listWhenEmpty?: boolean;
 }
 
 /**
@@ -79,7 +81,7 @@ interface Props {
  * pick one; Escape closes. The focus stays in the box: the list is a listbox the box controls, and
  * the active option is announced through `aria-activedescendant`.
  */
-export function Combobox({ id, name, value, onValueChange, options, onSelect, listLabel, emptyText, problem, inputClassName, maxLength = 100, placeholder, type = "search", children, after }: Props) {
+export function Combobox({ id, name, value, onValueChange, options, onSelect, listLabel, emptyText, problem, inputClassName, maxLength = 100, placeholder, type = "search", children, after, listWhenEmpty = false }: Props) {
   const listId = useId();
   const frame = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -97,7 +99,7 @@ export function Combobox({ id, name, value, onValueChange, options, onSelect, li
     return () => document.removeEventListener("pointerdown", close);
   }, [open]);
 
-  const shown = open && value.trim() !== "" && options !== null;
+  const shown = open && (listWhenEmpty || value.trim() !== "") && options !== null;
   const rows = shown ? options : [];
   const current = active >= 0 && active < rows.length ? active : -1;
 

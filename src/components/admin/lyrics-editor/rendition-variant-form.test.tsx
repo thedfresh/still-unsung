@@ -69,7 +69,8 @@ describe("RenditionVariantForm", () => {
     const { getByRole, getByText, queryByRole } = await open(data);
     expect(getByText(ROW_NEEDS_VERSION_WORDS)).toBeTruthy();
     expect(queryByRole("button", { name: 'Use variant "Test change" instead' })).toBeNull();
-    fireEvent.change(getByRole("combobox", { name: /^Words version/ }), { target: { value: "100" } });
+    fireEvent.click(getByRole("button", { name: "Find words version" }));
+    fireEvent.click(getByRole("option", { name: "Book text" }));
     fireEvent.click(getByRole("button", { name: 'Use variant "Test change" instead' }));
     expect(getByText('Uses the variant "Test change".')).toBeTruthy();
     fireEvent.click(getByRole("button", { name: 'Tick "Test change" and remove the rendition' }));

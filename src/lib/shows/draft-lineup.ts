@@ -2,7 +2,7 @@ import { entryCreateEdits, entryUpdateEdits } from "@/lib/records/lineup-entry-e
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
 import { isNewPerson, newPeopleOf, newPersonChangeKey, personValue, type PersonPick } from "@/lib/people/new-person";
 import { newKey, numberSegments, type Change, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
-import { allPanelCitations, rowRemoval } from "./draft-panels";
+import { allPanelCitations, allPanelMentions, rowRemoval } from "./draft-panels";
 import type { SegmentPlace } from "./draft-vocals";
 import { rowInSetWords } from "@/lib/data/wording/record-frame";
 import { diffLines, word, yesNo } from "@/lib/changes/draft-change";
@@ -330,12 +330,23 @@ export function peopleAt(doc: DraftDoc, level: LineupLevel, brought: ReadonlyArr
   return [...brought, ...absent.map((entry) => ({ id: entry.personId, name: entry.personLabel }))];
 }
 
-/** The new people the draft holds (lineup and bill), each once. One typed name gives one person. */
+/**
+ * The new people the draft holds, each once. One typed name gives one person. The save makes only
+ * those a saved change needs (`refNewPeople`).
+ */
 export function newPeopleInDraft(doc: DraftDoc): PersonPick[] {
   const bill = doc.bill.filter((entry) => entry.id === null && !entry.removed && entry.act?.kind === "person").map((entry) => ({ id: entry.act?.id, label: entry.actName }));
   // A person a citation names as its contributor (HSA-407) counts too.
   const relayed = allPanelCitations(doc).filter((c) => !c.removed).map((c) => ({ id: c.contributorId, label: c.contributorName ?? "" }));
-  return newPeopleOf([...allLineup(doc).filter((entry) => !entry.removed).map((entry) => ({ id: entry.personId, label: entry.personLabel })), ...bill, ...relayed]);
+  // HSA-513: any person picker can make one: a taper, a singer, who spoke or transcribed a row, who said a mention.
+  const segments = doc.sets.filter((set) => !set.removed).flatMap((set) => set.segments.filter((segment) => !segment.removed));
+  const picked = [
+    ...(doc.recordings ?? []).filter((r) => !r.removed).map((r) => r.taper),
+    ...segments.flatMap((segment) => [segment.values.deliveredBy, segment.values.transcribedBy]),
+    ...segments.flatMap((segment) => (segment.vocals ?? []).filter((vocal) => !vocal.removed).map((vocal) => ({ id: vocal.personId, label: vocal.personLabel ?? "" }))),
+    ...allPanelMentions(doc).filter((m) => !m.removed).map((m) => m.saidBy),
+  ].flatMap((pick) => (pick ? [pick] : []));
+  return newPeopleOf([...allLineup(doc).filter((entry) => !entry.removed).map((entry) => ({ id: entry.personId, label: entry.personLabel })), ...bill, ...relayed, ...picked]);
 }
 
 // --- Changes ---

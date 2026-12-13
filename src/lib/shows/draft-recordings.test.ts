@@ -118,6 +118,23 @@ describe("the show's recordings", () => {
     const old = { ...stored, recordings: undefined };
     expect(fillRecordings(old, stored).recordings).toEqual(stored.recordings);
   });
+
+  it("makes a new taper first, and the recording points at the new person's ref (HSA-513)", () => {
+    const base = draftOfData(show());
+    const work = patchRecording(base, "rec-81", { taper: { id: -3, label: "Invented New Taper" } });
+    const changes = build(base, work);
+    expect(changes.map((c) => c.key)).toEqual(["np-3", "rec-81"]);
+    expect(changes[0].edits).toEqual([{ op: "create", type: "Person", ref: "new-person-3", fields: { name: "Invented New Taper" } }]);
+    expect(changes[1].edits[0].fields?.taperId).toEqual({ ref: "new-person-3" });
+    expect(changes[1].needs).toContain("np-3");
+  });
+
+  it("makes no new person once the taper is a stored person again", () => {
+    const base = draftOfData(show());
+    const made = patchRecording(base, "rec-81", { taper: { id: -3, label: "Invented New Taper" } });
+    const back = patchRecording(made, "rec-81", { taper: { id: 7, label: "Invented Taper" } });
+    expect(build(base, back).map((c) => c.key)).toEqual(["rec-81"]);
+  });
 });
 
 describe("the outside IDs of a record in the show editor", () => {

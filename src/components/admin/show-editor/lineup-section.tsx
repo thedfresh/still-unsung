@@ -31,7 +31,7 @@ import { adminHref } from "@/lib/record-links";
 import { CellChoice } from "@/components/admin/ui/choice-select";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import { Cite } from "./cite";
-import { markClass, MarkWord, MarkWords, proposedClass, SECTION_CARD, useEditor } from "./editor-context";
+import { markClass, MarkWord, MarkWords, proposedClass, useEditor } from "./editor-context";
 import { useShowEntryPanel } from "./entry-menu";
 
 /** A lineup entry that is stored and stays: it has a cite mark and a record panel. */
@@ -254,11 +254,11 @@ function Members({ level, band, bandId, people, noun, where }: MembersProps) {
 const membersAt = (doc: ReturnType<typeof useEditor>["doc"], level: LineupLevel, band: { members: Array<{ personId: number; name: string }> } | null) =>
   peopleAt(doc, level, (band?.members ?? []).map((m) => ({ id: m.personId, name: m.name })));
 
-/** A picker that adds a person as a guest of one level (the show, a set or a song). The default instruments are copied in. `compact`: one line, no card (the opened row, HSA-361). */
-export function GuestPicker({ level, noun, compact = false }: { level: LineupLevel; noun: string; compact?: boolean }) {
+/** The picker line that adds a person as a guest of one level (the show, a set or a song), on every level alike (HSA-513). The default instruments are copied in. */
+export function GuestPicker({ level, noun }: { level: LineupLevel; noun: string }) {
   const { doc, update, fail, madeNew } = useEditor();
   return (
-    <div className={compact ? "flex flex-col" : `${SECTION_CARD} flex flex-col gap-2`}>
+    <div className="flex flex-col">
       <RecordPicker
         kind="person"
         label={`Person to add to the ${noun}`}

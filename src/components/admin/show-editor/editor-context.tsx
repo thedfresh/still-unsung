@@ -4,7 +4,9 @@ import { createContext, useContext } from "react";
 import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS, ROW_CLASS, ROW_CONTROL_CLASS } from "@/components/admin/ui/styles";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
+import { newPersonNamed, type PersonPick } from "@/lib/people/new-person";
 import type { PanelFacts } from "@/lib/records/record-panel";
+import { newPeopleInDraft } from "@/lib/shows/draft-lineup";
 import type { ChangeKind, DraftDoc } from "@/lib/shows/draft";
 import type { EditChoice, EditLineupBand } from "@/lib/shows/edit-types";
 import type { ProposalMarks } from "@/lib/shows/proposal-marks";
@@ -78,6 +80,15 @@ export function useEditor(): EditorApi {
   const api = useContext(EditorContext);
   if (!api) throw new Error("useEditor needs the show editor around it.");
   return api;
+}
+
+/**
+ * The person for a name typed at "+ New person" (HSA-513): the draft's new person with that name,
+ * else a new placeholder. Any person field of the show saves it first (`refNewPeople`).
+ */
+export function useNewPerson(): (name: string) => PersonPick {
+  const { doc, madeNew } = useEditor();
+  return (name) => newPersonNamed(name, newPeopleInDraft(doc), madeNew.people);
 }
 
 export const BUTTON = BUTTON_CLASS.secondary;

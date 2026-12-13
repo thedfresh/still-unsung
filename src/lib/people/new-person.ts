@@ -37,3 +37,34 @@ export const newPeopleOf = (rows: Array<{ id: number | null | undefined; label: 
 
 /** The create edit of one new person: the name only. The save makes the key. */
 export const newPersonEdit = (person: PersonPick): Edit => ({ op: "create", type: "Person", ref: newPersonRef(person.id), fields: { name: person.label } });
+
+/**
+ * The fields of an edit that name a person, on every record type the show and lyric drafts save: a
+ * singer, a lineup entry, a taper, who spoke or transcribed a row, who said a mention, a citation's
+ * contributor, a bill act; and a version's or a variant's first known from, changed by and origin.
+ */
+const PERSON_FIELDS: ReadonlySet<string> = new Set(["personId", "actPersonId", "taperId", "deliveredById", "transcribedById", "saidById", "contributorId", "firstKnownFromId", "changedById", "originId"]);
+
+/**
+ * The changes, with each new person they name (a negative ID in a person field) as the `ref` of
+ * the person's create, and that create's change in their `needs` (HSA-513). So any person picker
+ * can offer "+ New person", and the builder of its change keeps the plain ID.
+ */
+export function refNewPeople<C extends { edits: Edit[]; needs: string[] }>(changes: readonly C[]): C[] {
+  return changes.map((change) => {
+    const needs = new Set(change.needs);
+    let changed = false;
+    const edits = change.edits.map((edit) => {
+      if (!edit.fields) return edit;
+      const fields = { ...edit.fields };
+      for (const [name, value] of Object.entries(edit.fields)) {
+        if (!PERSON_FIELDS.has(name) || typeof value !== "number" || !isNewPerson(value)) continue;
+        fields[name] = personValue(value);
+        needs.add(newPersonChangeKey(value));
+        changed = true;
+      }
+      return { ...edit, fields };
+    });
+    return changed ? { ...change, edits, needs: [...needs] } : change;
+  });
+}

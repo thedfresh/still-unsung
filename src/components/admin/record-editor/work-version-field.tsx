@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { workVersionsAction } from "@/app/admin/picker-action";
-import { SelectField } from "@/components/admin/record-editor/controls";
+import { ChoicePicker, type PickChoice } from "@/components/admin/ui/choice-picker";
 import { versionChoiceLabel } from "@/lib/data/wording/passages";
 import type { EditVersion } from "@/lib/shows/edit-types";
 
@@ -36,14 +36,15 @@ export function WorkVersionField({ label, workId, value, savedLabel, onChange }:
   const loaded = found !== null && found.workId === workId;
   const failed = loaded && found.versions === null;
   const versions = loaded ? (found.versions ?? []) : [];
-  const options: Array<[string, string]> = [["", "No version"], ...versions.map((version): [string, string] => [String(version.id), versionChoiceLabel({ name: version.label, versionOf: version.versionOf === "TUNE" ? "TUNE" : "WORDS" })])];
-  const foreign = value !== "" && loaded && !failed && !options.some(([id]) => id === value);
-  if (value !== "" && !options.some(([id]) => id === value)) {
-    options.push([value, foreign ? `${savedLabel || "This version"} (not a version of this work)` : savedLabel || "The saved version"]);
+  const choices: PickChoice[] = versions.map((version) => ({ key: String(version.id), label: versionChoiceLabel({ name: version.label, versionOf: version.versionOf === "TUNE" ? "TUNE" : "WORDS" }) }));
+  const foreign = value !== "" && loaded && !failed && !choices.some((choice) => choice.key === value);
+  if (value !== "" && !choices.some((choice) => choice.key === value)) {
+    choices.push({ key: value, label: foreign ? `${savedLabel || "This version"} (not a version of this work)` : savedLabel || "The saved version" });
   }
   return (
     <div className="flex flex-col gap-1">
-      <SelectField label={label} value={value} onChange={onChange} options={options} />
+      {/* No "+ New": a version is made in the work's versions on the lyric page. */}
+      <ChoicePicker label={label} word="version" value={value === "" ? null : value} choices={choices} emptyText="No version" onPick={(key) => onChange(key ?? "")} />
       {failed ? (
         <p role="alert" className="text-small text-danger">
           {LOAD_FAILED}

@@ -1,8 +1,9 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
+import { ChoicePicker, type PickChoice } from "@/components/admin/ui/choice-picker";
 import { IconAction } from "@/components/admin/ui/icon-action";
-import { COMPACT_INPUT_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
+import { HINT_CLASS } from "@/components/admin/ui/styles";
 import { SMALL_HEADING } from "@/components/ui/styles";
 import { versionName, type VersionDraft } from "@/lib/lyrics/draft";
 
@@ -10,9 +11,6 @@ import { versionName, type VersionDraft } from "@/lib/lyrics/draft";
  * Small controls the lyric page's records share (HSA-371): the place, the passage and the
  * variant each use them, so each is written once.
  */
-
-/** The value of a passage picker that makes a new passage. */
-export const NEW_PASSAGE = "new";
 
 const BAND_HEADING = SMALL_HEADING;
 
@@ -66,40 +64,13 @@ export function DeleteWithReason({ words, label, refusal, locked, onDelete, chil
 }
 
 /**
- * A picker of the work's passages, with a hidden label: "Pick a passage", each choice, then
- * "+ New passage" when `withNew`. Picking it calls `onNew`; any other choice `onPick`.
+ * The work's passage at a place or a line, on the one picker line (HSA-513). A passage is
+ * required, so there is no ×. With `onNew`, "+ New passage" makes one on the work in the same
+ * draft; the typed text, if any, is its label.
  */
-export function PassageSelect({ label, value, choices, withNew, onPick, onNew }: { label: string; value: string | null; choices: Array<{ key: string; text: string }>; withNew: boolean; onPick: (key: string | null) => void; onNew: () => void }) {
-  const id = useId();
-  return (
-    <>
-      <label htmlFor={id} className="sr-only">
-        {label}
-      </label>
-      <select
-        id={id}
-        value={value ?? ""}
-        aria-invalid={value === null || undefined}
-        className={`${COMPACT_INPUT_CLASS} w-40`}
-        onChange={(e) => (e.target.value === NEW_PASSAGE ? onNew() : onPick(e.target.value === "" ? null : e.target.value))}
-      >
-        <option value="">Pick a passage</option>
-        {choices.map((choice) => (
-          <option key={choice.key} value={choice.key}>
-            {choice.text}
-          </option>
-        ))}
-        {withNew ? <option value={NEW_PASSAGE}>+ New passage</option> : null}
-      </select>
-    </>
-  );
+export function PassagePick({ label, value, choices, onPick, onNew }: { label: string; value: string | null; choices: PickChoice[]; onPick: (key: string) => void; onNew?: (typed: string) => void }) {
+  return <ChoicePicker label={label} word="passage" value={value} choices={choices} emptyText="No passage yet" clearable={false} onPick={(key) => (key === null ? undefined : onPick(key))} onNew={onNew} />;
 }
 
-/** The options of a version picker: each version by its name. */
-export function VersionOptions({ versions }: { versions: readonly VersionDraft[] }) {
-  return versions.map((choice) => (
-    <option key={choice.key} value={choice.key}>
-      {versionName(choice)}
-    </option>
-  ));
-}
+/** The choices of a version picker: each version by its name. */
+export const versionChoices = (versions: readonly VersionDraft[]): PickChoice[] => versions.map((version) => ({ key: version.key, label: versionName(version) }));

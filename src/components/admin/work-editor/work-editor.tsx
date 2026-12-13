@@ -5,11 +5,10 @@ import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/pane
 import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
 import type { JumpSection } from "@/components/admin/record-editor/record-frame";
 import { playedAtWords, privatePillWords } from "@/lib/data/wording";
-import { newPeopleOf } from "@/lib/people/new-person";
 import { lyricsHref } from "@/lib/record-links";
 import type { Choice } from "@/lib/records/edit-types";
 import type { WorkEditData } from "@/lib/works/edit-types";
-import { buildWorkEdits } from "@/lib/works/work-edits";
+import { buildWorkEdits, workPeopleOf } from "@/lib/works/work-edits";
 import { AppearancesSection } from "./appearances-section";
 import { FieldsSection } from "./fields-section";
 import { NamesSection } from "./names-section";
@@ -42,7 +41,7 @@ export function WorkEditor({ merged, ...props }: RecordEditorProps<WorkEditData>
       kind="work"
       {...props}
       build={(rev, base, work) => buildWorkEdits(data.id, rev, base, work)}
-      peopleOf={(draft) => newPeopleOf(draft.credits.filter((row) => !row.removed).map((row) => ({ id: row.personId, label: row.personLabel })))}
+      peopleOf={workPeopleOf}
       head={{
         kind: kind ? `Work · ${kind}` : "Work",
         name: data.title,

@@ -7,7 +7,7 @@ import { AddRow, choiceOptions, dropRow, patchRow, SelectField, Section } from "
 import { HowSure } from "@/components/admin/ui/fact-line";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { DraftCiteMark, useNewPerson } from "@/components/admin/record-editor/record-cite";
-import { newPeopleOf } from "@/lib/people/new-person";
+import { workPeopleOf } from "@/lib/works/work-edits";
 import { moveKept } from "@/lib/order/move-item";
 import { coverPatch, coverValue } from "@/lib/works/credit-cover";
 import type { CreditRow, SingerRow, WorkDraft } from "@/lib/works/edit-types";
@@ -30,10 +30,10 @@ function CreditCard({ row, index, count, props }: { row: CreditRow; index: numbe
   const newPerson = useNewPerson();
   const cite = useRef<CiteMarkHandle>(null);
   const options = coverOptions(data, row);
-  // A person made here (item 152): the same typed name in two credits is one new person.
+  // A person made here (item 152): the same typed name in two credits, or in "Written for", is one new person.
   const makeNew = (name: string) =>
     update((d) => {
-      const person = newPerson(name, newPeopleOf(d.credits.filter((c) => !c.removed).map((c) => ({ id: c.personId, label: c.personLabel }))));
+      const person = newPerson(name, workPeopleOf(d));
       return { ...d, credits: patchRow(d.credits, row.key, { personId: person.id, personLabel: person.label }) };
     });
   return (

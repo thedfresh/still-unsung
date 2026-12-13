@@ -6,7 +6,7 @@ import { markClass, MarkWord } from "@/components/admin/drafts/marks";
 import { RecordFooter } from "@/components/admin/record-panel/record-footer";
 import { Line, LineHint } from "@/components/admin/ui/compact";
 import { TextLink } from "@/components/admin/ui/components";
-import { BUTTON_CLASS, COMPACT_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { SMALL_HEADING } from "@/components/ui/styles";
 import { usedAtWords } from "@/lib/data/wording/passages";
 import { versionName, type VariantDraft, type VariantFields } from "@/lib/lyrics/draft";
@@ -23,7 +23,8 @@ import {
   variantVersionChoices,
 } from "@/lib/lyrics/draft-variants";
 import { ListButton } from "@/components/admin/record-editor/controls";
-import { DeleteWithReason, VersionOptions } from "./lyric-controls";
+import { ChoicePicker } from "@/components/admin/ui/choice-picker";
+import { DeleteWithReason, versionChoices } from "./lyric-controls";
 import { LyricRecordPanel } from "./lyric-record-panel";
 import { PromoteBar, PromoteTick, type PromoteTicking } from "./promote-ticks";
 import { recordCiteProps, type VersionProps } from "./version-cite";
@@ -53,22 +54,22 @@ function Part({ label, children }: { label: string; children: ReactNode }) {
 
 /** "Of the version": the words version it belongs to. Locked, with the reason, while rows tick it (rule 29). */
 function OfTheVersion({ data, draft, variant }: VariantProps) {
-  const id = useId();
-  const hintId = useId();
   const lock = variantMoveLock(variant, data.variants);
+  const choices = versionChoices(variantVersionChoices(draft.doc));
+  if (lock !== null) {
+    const name = choices.find((choice) => choice.key === variant.versionKey)?.label ?? "the version";
+    return (
+      <Line label="Of the version" hint={<LineHint>{lock}</LineHint>}>
+        <span className="text-small">{name}</span>
+      </Line>
+    );
+  }
   return (
-    <Line label="Of the version" htmlFor={id} hint={<LineHint id={hintId}>{lock ?? "Move it only to fix a variant filed on the wrong version."}</LineHint>}>
-      <select
-        id={id}
-        value={variant.versionKey}
-        disabled={lock !== null}
-        aria-describedby={hintId}
-        className={`${COMPACT_INPUT_CLASS} w-64`}
-        onChange={(e) => draft.update((d) => patchVariant(d, variant.key, { versionKey: e.target.value }))}
-      >
-        <VersionOptions versions={variantVersionChoices(draft.doc)} />
-      </select>
-    </Line>
+    <div className="flex min-w-0 flex-col gap-1">
+      {/* No "+ New": a variant moves only to fix a wrong version, which is a stored one. */}
+      <ChoicePicker label="Of the version" word="version" noun="version of the variant" value={variant.versionKey} choices={choices} emptyText="No version" clearable={false} onPick={(key) => (key === null ? undefined : draft.update((d) => patchVariant(d, variant.key, { versionKey: key })))} />
+      <LineHint>Move it only to fix a variant filed on the wrong version.</LineHint>
+    </div>
   );
 }
 
@@ -128,8 +129,8 @@ function VariantPanel(props: VariantProps) {
       <OfTheVersion {...props} />
       <TextLine label="Description" value={variant.description} placeholder="what it changes, in a few words" onChange={(description) => set({ description })} />
       <Part label="Where from">
-        <FirstKnownPicker value={variant.firstKnownFrom} onChange={(firstKnownFrom) => set({ firstKnownFrom })} after={<CiteMark {...cite} aspect="VARIANT_FIRST_KNOWN_FROM" />} />
-        <OriginPicker value={variant.origin} certainty={variant.originCertainty} onChange={set} cite={<CiteMark {...cite} aspect="VARIANT_ORIGIN" />} />
+        <FirstKnownPicker value={variant.firstKnownFrom} onChange={(firstKnownFrom) => set({ firstKnownFrom })} after={<CiteMark {...cite} aspect="VARIANT_FIRST_KNOWN_FROM" />} makePerson={cite.makePerson} />
+        <OriginPicker value={variant.origin} certainty={variant.originCertainty} onChange={set} cite={<CiteMark {...cite} aspect="VARIANT_ORIGIN" />} makePerson={cite.makePerson} />
       </Part>
       <Part label="Passages it changes">
         <VariantPassages draft={draft} marks={marks} locked={locked} variant={variant} />

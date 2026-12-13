@@ -1,7 +1,8 @@
 "use client";
 
 import { RecordPicker } from "@/components/admin/record-picker";
-import { AddRow, choiceOptions, dropRow, patchRow, SelectField, Section, TextField } from "@/components/admin/record-editor/controls";
+import { AddRow, dropRow, patchRow, Section, TextField } from "@/components/admin/record-editor/controls";
+import { ChoicePicker } from "@/components/admin/ui/choice-picker";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import type { AppearanceRow } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
@@ -14,6 +15,7 @@ function AppearanceCard({ row, index, count, props }: { row: AppearanceRow; inde
     <ListRow rowKey={row.key} name={`appearance ${index + 1}`} index={index} count={count} onDelete={() => update((d) => ({ ...d, appearances: dropRow(d.appearances, row.key) }))}>
       <div className="min-w-48 flex-1">
         {row.id === null ? (
+          // No "+ New": the work draft makes new sources for citations only.
           <RecordPicker
             kind="source"
             label={`Source of appearance ${index + 1}`}
@@ -29,12 +31,17 @@ function AppearanceCard({ row, index, count, props }: { row: AppearanceRow; inde
         {row.sourceKind ? <p className="text-small">Kind: {row.sourceKind}</p> : null}
       </div>
       {data.creditVersions.length > 0 ? (
-        <SelectField
-          label={`Version of appearance ${index + 1}`}
-          value={row.versionId === null ? "" : String(row.versionId)}
-          onChange={(value) => set({ versionId: value === "" ? null : Number(value) })}
-          options={[["", "The work itself"], ...choiceOptions(data.creditVersions)]}
-        />
+        <div className="min-w-48 flex-1">
+          {/* No "+ New": a version is made in the work's versions on the lyric page. */}
+          <ChoicePicker
+            label={`Version of appearance ${index + 1}`}
+            word="version"
+            value={row.versionId === null ? null : String(row.versionId)}
+            choices={data.creditVersions.map((v) => ({ key: String(v.id), label: v.label }))}
+            emptyText="The work itself"
+            onPick={(key) => set({ versionId: key === null ? null : Number(key) })}
+          />
+        </div>
       ) : null}
       <div className="w-56 min-w-0">
         <TextField label={`Where in the source, appearance ${index + 1}`} value={row.place} onChange={(place) => set({ place })} hint="A track, a page or a date." />

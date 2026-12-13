@@ -1,14 +1,15 @@
 "use client";
 
 import { NEW_VARIANT_NOTE } from "@/lib/data/wording/joined";
-import { useId, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { ChoicePicker } from "@/components/admin/ui/choice-picker";
 import { KeptDraftLink } from "@/components/admin/drafts/kept-draft-link";
 import { draftVariantsOf, joinedLyricsHref } from "@/lib/drafts/joined";
 import { ListButton } from "@/components/admin/record-editor/controls";
 import { LineHint } from "@/components/admin/ui/compact";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
-import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { LabelledRole } from "@/lib/lyrics/labels";
 import { addEntry, addNewPassage, addOtherNewPassage, fillFromVersion, keepEntry, liveEntries, lyricsOf, moveEntryTo, leaveOut, nextPassageLabel, otherNewPassages, storedLabels, storedPassage, tickVariant, type DraftPortionEntry, type DraftTick, type LyricPassage } from "@/lib/shows/draft-lyrics";
 import { entryWords } from "@/lib/shows/draft-panels";
@@ -43,6 +44,19 @@ function LyricsLink({ segment, children, declare }: { segment: DraftSegment; chi
       {children} <span aria-hidden="true">↗</span>
     </KeptDraftLink>
   );
+}
+
+/**
+ * "+ Declare a variant", the list's add button (HSA-513): it keeps the draft on the server, then
+ * opens the work's lyric page in this show's draft, as `LyricsLink` does.
+ */
+function DeclareVariant({ segment, versionId }: { segment: DraftSegment; versionId: number | null }) {
+  const { doc, leave, pending } = useEditor();
+  const workId = storedWorkOf(segment);
+  if (workId === null) return null;
+  const href = joinedLyricsHref(doc.showId, segment.key, workId, { versionId });
+  // A draft the server did not keep stays on this page; the editor says so.
+  return <ListButton label="Declare a variant" disabled={pending} onClick={() => void leave().then((kept) => (kept ? window.location.assign(href) : undefined))} />;
 }
 
 /** A tick of a variant in the list: a stored one by its ID, or one declared in this draft by its `ref` (HSA-373). */
@@ -90,11 +104,7 @@ function VariantsUsed({ segment, name, found }: { segment: DraftSegment; name: s
         </ul>
       ) : null}
       {/* HSA-373: declaring a variant opens the work's lyric page in this show's draft. */}
-      {version ? (
-        <LyricsLink segment={segment} declare={{ versionId: version.id }}>
-          + Declare a variant
-        </LyricsLink>
-      ) : null}
+      {version ? <DeclareVariant segment={segment} versionId={version.id} /> : null}
     </section>
   );
 }
@@ -135,9 +145,13 @@ function EntryRow({ segment, entry, label, number, count, where }: { segment: Dr
 const entryLabel = (live: DraftPortionEntry[], entry: DraftPortionEntry, index: number) =>
   live.filter((e) => e.passage.ref === entry.passage.ref).length > 1 ? `${entry.passage.label} (no. ${index + 1})` : entry.passage.label;
 
-/** "+ Add a passage": a passage of the work, or "+ New passage: verse 2", a plain passage made in the same save. */
-function AddPassage({ segment, passages, motifs }: { segment: DraftSegment; passages: EditPassage[] | null; motifs: Motifs }) {
-  const id = useId();
+/**
+ * "+ Add a passage" opens the picker line (HSA-513): a passage of the work, one made in this save,
+ * or "+ New passage: verse 2", a plain passage the save makes on the work. Each new role is its own
+ * option, because the label is the role's next free number.
+ */
+function AddPassage({ segment, passages, motifs, name }: { segment: DraftSegment; passages: EditPassage[] | null; motifs: Motifs; name: string }) {
+  const [adding, setAdding] = useState(false);
   const { doc, update, pending, workPassageRows } = useEditor();
   const known = passages ?? [];
   // The labels a new passage must not take: the passages and the motifs of the work, also of a work picked in this session (rule 34, HSA-394).
@@ -153,40 +167,27 @@ function AddPassage({ segment, passages, motifs }: { segment: DraftSegment; pass
     const chosen: LyricPassage | null = passage ? storedPassage(passage) : fresh ? { ref: fresh.key, label: fresh.label } : null;
     if (chosen) update((d) => addEntry(d, segment.key, chosen));
   };
+  if (passages === null) return <p className={HINT_CLASS}>Reading the passages…</p>;
+  if (!adding) return <ListButton label="Add a passage" words={`Add a passage to ${name}`} disabled={pending} onClick={() => setAdding(true)} />;
+  const choices = [
+    ...known.map((passage) => ({ key: String(passage.id), label: passage.label, detail: "this work's passage" })),
+    ...made.map((passage) => ({ key: passage.key, label: passage.label, detail: "new in this save" })),
+    ...NEW_ROLES.map((role) => ({ key: `${NEW_PREFIX}${role}`, label: `+ New passage: ${nextPassageLabel(doc, segment, role, stored)}` })),
+  ];
   return (
-    <span className="flex flex-wrap items-center gap-2">
-      <label htmlFor={id} className="text-small font-semibold">
-        + Add a passage
-      </label>
-      <select id={id} value="" disabled={pending || passages === null} className={`${COMPACT_INPUT_CLASS} w-56`} onChange={(e) => pick(e.target.value)}>
-        <option value="">{passages === null ? "Reading the passages…" : "Pick a passage"}</option>
-        {known.length > 0 ? (
-          <optgroup label="This work's passages">
-            {known.map((passage) => (
-              <option key={passage.id} value={String(passage.id)}>
-                {passage.label}
-              </option>
-            ))}
-          </optgroup>
-        ) : null}
-        {made.length > 0 ? (
-          <optgroup label="New in this save">
-            {made.map((passage) => (
-              <option key={passage.key} value={passage.key}>
-                {passage.label}
-              </option>
-            ))}
-          </optgroup>
-        ) : null}
-        <optgroup label="A new passage">
-          {NEW_ROLES.map((role) => (
-            <option key={role} value={`${NEW_PREFIX}${role}`}>
-              + New passage: {nextPassageLabel(doc, segment, role, stored)}
-            </option>
-          ))}
-        </optgroup>
-      </select>
-    </span>
+    <ChoicePicker
+      label="Passage to add"
+      word="passage"
+      value={null}
+      choices={choices}
+      emptyText="None picked yet"
+      startOpen
+      onClose={() => setAdding(false)}
+      onPick={(key) => {
+        if (key !== null) pick(key);
+        setAdding(false);
+      }}
+    />
   );
 }
 
@@ -242,7 +243,7 @@ function PassagesCovered({ segment, name, passages, found, motifs }: { segment: 
         </RowList>
       ) : null}
       <LeftOut segment={segment} name={name} />
-      {hasWork ? <AddPassage segment={segment} passages={passages} motifs={motifs} /> : null}
+      {hasWork ? <AddPassage segment={segment} passages={passages} motifs={motifs} name={name} /> : null}
     </section>
   );
 }
