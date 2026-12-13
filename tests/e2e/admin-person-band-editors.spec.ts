@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
+import { expectCleanPage } from "../support/clean-page";
 import { saveFrameDraft } from "../support/record-editor-e2e";
 
 // One smoke test for each editor (HSA-472): it opens, saves one change and shows the result. What the
@@ -34,12 +35,27 @@ test.describe("person and band editors", () => {
     await expect(page.getByRole("textbox", { name: "Other name 1" })).toHaveValue("Tex");
   });
 
+  test("a band's member is one line that fits the pane, opens its rest from the ⋯, and the page is clean", async ({ page }) => {
+    const id = await seed("BAND", `Test Band ${randomBytes(4).toString("hex")}`);
+    await page.goto(`/admin/bands/${id}`);
+    await page.getByRole("button", { name: "Add a member" }).click();
+    await page.getByRole("button", { name: "More for member 1" }).click();
+    await expect(page.getByRole("textbox", { name: "Month of member 1", exact: true })).toBeVisible();
+    const members = page.locator("#members").locator("xpath=ancestor::section");
+    expect(await members.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const row = members.getByRole("listitem").first();
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    const remove = (await page.getByRole("button", { name: "Remove member 1" }).boundingBox())!;
+    expect(remove.height).toBeGreaterThanOrEqual(24);
+    await expectCleanPage(page);
+  });
+
   test("the band editor saves a change, and lists it with an Undo link", async ({ page }) => {
     const id = await seed("BAND", `Test Band ${randomBytes(4).toString("hex")}`);
     await page.goto(`/admin/bands/${id}`);
 
     await page.getByRole("textbox", { name: /^Display name/ }).fill("The Test Band");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await saveFrameDraft(page);
     await expect(page.getByRole("link", { name: /Undo/ }).first()).toBeVisible();
     await expect(page.getByRole("textbox", { name: /^Display name/ })).toHaveValue("The Test Band");
   });

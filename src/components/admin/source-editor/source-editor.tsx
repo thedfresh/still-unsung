@@ -10,7 +10,8 @@ import type { ReactNode } from "react";
 import { publicPillWords } from "@/lib/data/wording";
 import type { Choice } from "@/lib/records/edit-types";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
-import { AddRow, CARD, choiceOptions, DateFields, ListButton, patchRow, RemoveRow, SelectField, Section, SlugField, TextField, type Update } from "@/components/admin/record-editor/controls";
+import { ROW_LINE } from "@/components/admin/record-editor/row-more";
+import { AddRow, BUTTON, CARD, choiceOptions, DateFields, patchRow, RemoveRow, SelectField, Section, SlugField, TextField, type Update } from "@/components/admin/record-editor/controls";
 import type { ContentRow, CreatorRow, SourceDraft, SourceEditData, SourceFields } from "@/lib/sources/edit-types";
 import { moveContent } from "@/lib/sources/content-order";
 import { buildSourceEdits } from "@/lib/sources/source-edits";
@@ -71,11 +72,19 @@ function Rights({ draft, update }: Props) {
 function CreatorCard({ row, index, update }: { row: CreatorRow; index: number; update: Update<SourceDraft> }) {
   const set = (patch: Partial<CreatorRow>) => update((d) => ({ ...d, creators: patchRow(d.creators, row.key, patch) }));
   return (
-    <li className={CARD}>
-      <TextField label={`Name of creator ${index + 1}`} value={row.name} onChange={(name) => set({ name })} />
-      <TextField label={`Type of creator ${index + 1}`} value={row.creatorType} onChange={(creatorType) => set({ creatorType })} hint="For example author, editor or contributor." />
-      <PersonField label={`Person of creator ${index + 1}`} emptyText="Not linked to a person" personId={row.personId} personLabel={row.personLabel} onChange={set} />
-      <RemoveRow list="creators" rowKey={row.key} label={`Remove creator ${index + 1}`} update={update} />
+    <li className={`${CARD} ${ROW_LINE}`}>
+      <div className="min-w-40 flex-1">
+        <TextField label={`Name of creator ${index + 1}`} value={row.name} onChange={(name) => set({ name })} />
+      </div>
+      <div className="w-40 min-w-0">
+        <TextField label={`Type of creator ${index + 1}`} value={row.creatorType} onChange={(creatorType) => set({ creatorType })} />
+      </div>
+      <div className="min-w-48 flex-1">
+        <PersonField label={`Person of creator ${index + 1}`} emptyText="Not linked to a person" personId={row.personId} personLabel={row.personLabel} onChange={set} />
+      </div>
+      <div className="ml-auto pb-0.5">
+        <RemoveRow list="creators" rowKey={row.key} label={`Remove creator ${index + 1}`} update={update} />
+      </div>
     </li>
   );
 }
@@ -89,7 +98,7 @@ function Creators({ draft, update, data }: Props) {
   const next = Math.max(0, ...draft.creators.map((c) => c.position)) + 1;
   return (
     <Section id="creators" title="Creators">
-      <p>The save cannot change a creator in place. A changed creator goes to the end of the list.</p>
+      <p>The save cannot change a creator in place. A changed creator goes to the end of the list. The type is for example author, editor or contributor.</p>
       <ul className="flex flex-col gap-3">
         {shown.map((row, index) => (
           <CreatorCard key={row.key} row={row} index={index} update={update} />
@@ -102,24 +111,38 @@ function Creators({ draft, update, data }: Props) {
 
 function ContentCard({ row, index, update }: { row: ContentRow; index: number; update: Update<SourceDraft> }) {
   const set = (patch: Partial<ContentRow>) => update((d) => ({ ...d, contents: patchRow(d.contents, row.key, patch) }));
+  const move = (way: "up" | "down") => update((d) => ({ ...d, contents: moveContent(d.contents, row.key, way) }));
   return (
-    <li className={CARD}>
-      <RecordPicker
-        kind="work"
-        label={`Work of content ${index + 1}`}
-        emptyText="No work yet"
-        clearable={false}
-        value={row.workId === null ? null : { id: row.workId, label: row.workLabel }}
-        onChange={(choice) => set({ workId: choice?.id ?? null, workLabel: choice?.label ?? "" })}
-      />
-      <TextField label={`Version ID of content ${index + 1}`} value={row.versionId} inputMode="numeric" onChange={(versionId) => set({ versionId })} hint="Optional. A version of the work, by its ID." />
-      <TextField label={`Where in the source, content ${index + 1}`} value={row.place} onChange={(place) => set({ place })} hint="A track, a page or a date." />
-      <TextField label={`Order of content ${index + 1}`} value={row.position} inputMode="numeric" onChange={(position) => set({ position })} />
-      <div className="flex flex-wrap gap-3">
-        <ListButton label={`Move content ${index + 1} up`} onClick={() => update((d) => ({ ...d, contents: moveContent(d.contents, row.key, "up") }))} />
-        <ListButton label={`Move content ${index + 1} down`} onClick={() => update((d) => ({ ...d, contents: moveContent(d.contents, row.key, "down") }))} />
+    <li className={`${CARD} ${ROW_LINE}`}>
+      <div className="min-w-48 flex-1">
+        <RecordPicker
+          kind="work"
+          label={`Work of content ${index + 1}`}
+          emptyText="No work yet"
+          clearable={false}
+          value={row.workId === null ? null : { id: row.workId, label: row.workLabel }}
+          onChange={(choice) => set({ workId: choice?.id ?? null, workLabel: choice?.label ?? "" })}
+        />
+      </div>
+      <div className="w-28 min-w-0">
+        <TextField label={`Version ID of content ${index + 1}`} value={row.versionId} inputMode="numeric" onChange={(versionId) => set({ versionId })} />
+      </div>
+      <div className="w-44 min-w-0">
+        <TextField label={`Where in the source, content ${index + 1}`} value={row.place} onChange={(place) => set({ place })} />
+      </div>
+      <div className="w-24 min-w-0">
+        <TextField label={`Order of content ${index + 1}`} value={row.position} inputMode="numeric" onChange={(position) => set({ position })} />
+      </div>
+      <div className="ml-auto flex items-center gap-2 pb-0.5">
+        <button type="button" className={BUTTON} aria-label={`Move content ${index + 1} up`} onClick={() => move("up")}>
+          ↑
+        </button>
+        <button type="button" className={BUTTON} aria-label={`Move content ${index + 1} down`} onClick={() => move("down")}>
+          ↓
+        </button>
         <RemoveRow list="contents" rowKey={row.key} label={`Remove content ${index + 1}`} update={update} />
       </div>
+      <p className="w-full text-small text-muted">Version ID is optional: a version of the work, by its ID. Where is a track, a page or a date.</p>
     </li>
   );
 }

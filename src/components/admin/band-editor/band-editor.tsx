@@ -1,33 +1,25 @@
 "use client";
 
 import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
-import type { BandDraft, BandEditData, BandFields, MemberRow } from "@/lib/bands/edit-types";
+import type { BandDraft, BandEditData, BandFields } from "@/lib/bands/edit-types";
 import { buildBandEdits } from "@/lib/bands/band-edits";
-import { AddRow, CARD, CERTAINTIES, CheckField, DateFields, patchRow, RemoveRow, SelectField, Section, SlugField, TextField, type Update } from "@/components/admin/record-editor/controls";
-import { PersonField } from "@/components/admin/record-editor/person-field";
+import { CARD, CheckField, Section, SlugField, TextField, type Update } from "@/components/admin/record-editor/controls";
+import { Members } from "./members";
 import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
 import type { JumpSection } from "@/components/admin/record-editor/record-frame";
 import type { ReactNode } from "react";
 import { billedAtWords, publicPillWords } from "@/lib/data/wording";
 import type { Choice } from "@/lib/records/edit-types";
-import { PartCitations } from "@/components/admin/record-editor/panel-links";
-import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { TextLink } from "@/components/admin/ui/components";
 import { MembersStrip } from "./strip";
-import { newPeopleOf, newPersonNamed } from "@/lib/people/new-person";
 import { outsideMembersWords, undatedMemberWords } from "@/lib/data/wording/bands";
-import { NO_DATE } from "@/lib/records/edit-values";
-import type { CitationRow } from "@/lib/records/edit-types";
 
 interface Props {
   draft: BandDraft;
   update: Update<BandDraft>;
   data: BandEditData;
 }
-
-/** A membership has one kind of citation: of the whole fact, so the form has no aspect to choose. */
-const MEMBERSHIP_ASPECTS: Array<[string, string]> = [["", "The membership"]];
 
 function Basics({ draft, update }: Props) {
   const set = (patch: Partial<BandFields>) => update((d) => ({ ...d, fields: { ...d.fields, ...patch } }));
@@ -40,70 +32,6 @@ function Basics({ draft, update }: Props) {
         <TextField label="Display name" value={fields.displayName} onChange={(displayName) => set({ displayName })} hint="Shown instead of the name when it is set. Leave it empty for none." />
         <CheckField label="Hunter's own band" checked={fields.isHunterBand} onChange={(isHunterBand) => set({ isHunterBand })} />
       </div>
-    </Section>
-  );
-}
-
-/** The citations of one member: a membership is its own record, so a new member gets them after its save. */
-function MemberCitations({ row, index, update }: { row: MemberRow; index: number; update: Update<BandDraft> }) {
-  if (row.id === null) return <p className="text-small text-muted">Save the new member first. Then cite a source for the membership.</p>;
-  const part: Update<{ citations: CitationRow[] }> = (change) => update((d) => ({ ...d, members: d.members.map((m) => (m.key === row.key ? { ...m, ...change({ citations: m.citations }) } : m)) }));
-  const shown = row.citations.filter((c) => !c.removed);
-  return (
-    <details className="flex flex-col gap-3">
-      <summary className="cursor-pointer text-small font-semibold">
-        Citations of member {index + 1} ({shown.length})
-      </summary>
-      <div className="mt-3 flex flex-col gap-3">
-        <PartCitations rows={row.citations} noun={`member ${index + 1}`} update={part} aspects={MEMBERSHIP_ASPECTS} />
-      </div>
-    </details>
-  );
-}
-
-function MemberCard({ row, index, props }: { row: MemberRow; index: number; props: Props }) {
-  const { update, data } = props;
-  const set = (patch: Partial<MemberRow>) => update((d) => ({ ...d, members: patchRow(d.members, row.key, patch) }));
-  // A person made here (item 152): the same typed name in two members is one new person.
-  const makeNew = (name: string) =>
-    update((d) => {
-      const person = newPersonNamed(name, newPeopleOf(d.members.filter((m) => !m.removed).map((m) => ({ id: m.personId, label: m.personLabel }))));
-      return { ...d, members: patchRow(d.members, row.key, { personId: person.id, personLabel: person.label }) };
-    });
-  const tag = ` of member ${index + 1}`;
-  return (
-    <li className={CARD}>
-      <PersonField label={`Person of member ${index + 1}`} emptyText="No person yet" clearable={false} personId={row.personId} personLabel={row.personLabel} onChange={set} onNew={makeNew} />
-      <DateFields date={row.date} onChange={(date) => set({ date })} tag={tag} />
-      <SelectField label={`How sure is the membership${tag}`} value={row.certainty} onChange={(certainty) => set({ certainty })} options={CERTAINTIES} />
-      <CheckField label={`Member ${index + 1} sings`} checked={row.sings} onChange={(sings) => set({ sings })} />
-      <InstrumentChecks
-        legend={`Instruments of member ${index + 1}`}
-        choices={data.instrumentChoices}
-        picks={row.instruments}
-        stored={data.draft.members.find((m) => m.key === row.key)?.instruments ?? []}
-        suggested={row.personId === null ? [] : (data.personInstruments[row.personId] ?? [])}
-        onChange={(instruments) => set({ instruments })}
-      />
-      <MemberCitations row={row} index={index} update={update} />
-      <RemoveRow list="members" rowKey={row.key} label={`Remove member ${index + 1}`} update={update} />
-    </li>
-  );
-}
-
-/** The band's members: a lineup entry at band level for each, with dates, instruments, who sings and how sure. */
-function Members(props: Props) {
-  const shown = props.draft.members.filter((m) => !m.removed);
-  return (
-    <Section id="members" title="Members">
-      <p>A date range says when the person was in the band. With no dates, the person was a member throughout. Robert Hunter is a member of every show of his own bands.</p>
-      {shown.length === 0 ? <p>No members.</p> : null}
-      <ul className="flex flex-col gap-3">
-        {shown.map((row, index) => (
-          <MemberCard key={row.key} row={row} index={index} props={props} />
-        ))}
-      </ul>
-      <AddRow list="members" label="Add a member" update={props.update} row={{ personId: null, personLabel: "", date: NO_DATE, certainty: "CONFIRMED", sings: false, instruments: [], citations: [] }} />
     </Section>
   );
 }

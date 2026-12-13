@@ -1,4 +1,4 @@
-import type { Choice, DateText, PanelData, PanelDraft, PanelFields, SlugFields, Stored } from "@/lib/records/edit-types";
+import type { Choice, DateText, FrameData, PanelData, PanelDraft, PanelFields, SlugFields, Stored } from "@/lib/records/edit-types";
 
 /**
  * What the source editor reads and what its form holds, beyond the shared parts in
@@ -51,15 +51,11 @@ export interface SourceDraft extends PanelDraft {
   contents: ContentRow[];
 }
 
-export interface SourceEditData extends PanelData {
+export interface SourceEditData extends PanelData, FrameData {
   id: number;
   rev: number;
   /** The title, for the page heading. */
   name: string;
-  /** The public page, or null when readers do not see the record (a source has none yet). */
-  publicHref: string | null;
-  /** The sources just before and after this one in the sources list's order; null at an end. */
-  neighbours: { previous: Choice | null; next: Choice | null };
   /** True when the source has a Zotero key: its title, date and creators come from Zotero and are read-only. */
   linked: boolean;
   zoteroKey: string;

@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
+import { expectCleanPage } from "../support/clean-page";
+import { saveFrameDraft } from "../support/record-editor-e2e";
 
 // One smoke test for each editor (HSA-472): it opens, saves one change and shows the result. Each
 // waits for what the page shows, never for a fixed time. What the editors save, refuse and switch
@@ -33,10 +35,11 @@ test.describe("place and source editors", () => {
     const id = await seedPlace(name);
     await page.goto(`/admin/places/${id}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(name);
+    await expectCleanPage(page);
 
     await page.getByRole("button", { name: "Add a name" }).click();
     await page.getByRole("textbox", { name: "Name 2" }).fill(`${name} Annex`);
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await saveFrameDraft(page);
     await expect(page.getByRole("link", { name: /Undo/ }).first()).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Name 2" })).toHaveValue(`${name} Annex`);
   });
@@ -44,9 +47,10 @@ test.describe("place and source editors", () => {
   test("the source editor saves a credit line, and lists the change with an Undo link", async ({ page }) => {
     const id = await seedSource(`Test Source ${randomBytes(4).toString("hex")}`);
     await page.goto(`/admin/sources/${id}`);
+    await expectCleanPage(page);
 
     await page.getByRole("textbox", { name: /^Credit line/ }).fill("Courtesy of the test estate");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await saveFrameDraft(page);
     await expect(page.getByRole("link", { name: /Undo/ }).first()).toBeVisible();
     await expect(page.getByRole("textbox", { name: /^Credit line/ })).toHaveValue("Courtesy of the test estate");
   });

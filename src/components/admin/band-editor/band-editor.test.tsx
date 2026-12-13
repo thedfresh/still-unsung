@@ -56,6 +56,20 @@ describe("the members of a band", () => {
     expect(screen.queryByRole("textbox", { name: "Year of member 1" })).toBeNull();
   });
 
+  it("keeps the full date, the instruments and the citations behind the member's ⋯, and opens them in place", () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Add a member" }));
+    expect(screen.queryByRole("textbox", { name: "Month of member 1" })).toBeNull();
+    const more = screen.getByRole("button", { name: "More for member 1" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("textbox", { name: "Month of member 1" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "How sure is the date of member 1" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Instruments of member 1" })).toBeTruthy();
+    expect(screen.getByText("Save the new member first. Then cite a source for the membership.")).toBeTruthy();
+  });
+
   it("refuses a member with no person, with a message, and sends nothing", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "Add a member" }));
