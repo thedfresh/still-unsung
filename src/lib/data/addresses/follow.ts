@@ -11,7 +11,7 @@ import { baseSlug, slugFor, slugify, type ShowTie, type SlugFacts, type SlugKind
  * transaction.
  */
 
-interface Current {
+export interface Current {
   slug: string | null;
   facts: SlugFacts;
 }
@@ -50,7 +50,7 @@ async function unbareSharers(tx: Tx, id: number): Promise<void> {
 }
 
 /** The stored slug of a record and the facts its slug follows. Null when the record is gone. */
-async function currentOf(tx: Tx, kind: SlugKind, id: number): Promise<Current | null> {
+export async function currentOf(tx: Tx, kind: SlugKind, id: number): Promise<Current | null> {
   const where = { id };
   switch (kind) {
     case "Show": {

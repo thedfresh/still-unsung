@@ -82,6 +82,13 @@ describe("punctuation (item 175)", () => {
     expect(slugify("Reuben And Cérise")).toBe("reuben-and-cerise");
     expect(slugify("Dark-Star (Reprise)")).toBe("dark-star-reprise");
   });
+
+  it("turns a slash, an en dash or an em dash between words into a dash", () => {
+    expect(slugify("Hunter/Melton Band")).toBe("hunter-melton-band");
+    expect(slugify("Ivory Wheels/Rosewood Track")).toBe("ivory-wheels-rosewood-track");
+    expect(slugify("University of Missouri–Kansas City")).toBe("university-of-missouri-kansas-city");
+    expect(slugify("Left—Right")).toBe("left-right");
+  });
 });
 
 describe("a work that shares its title (item 175)", () => {

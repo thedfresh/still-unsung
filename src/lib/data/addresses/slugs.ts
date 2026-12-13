@@ -86,13 +86,15 @@ export function slugProblem(slug: string): string | null {
 
 /**
  * "Idiot's Delight" becomes "idiots-delight": no accents, no case, punctuation removed, and a
- * dash for each run of spaces or dashes.
+ * dash for each run of spaces or dashes. A slash, an en dash or an em dash between words counts as
+ * a space: "Hunter/Melton Band" gives "hunter-melton-band".
  */
 export function slugify(text: string): string {
   return text
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
+    .replace(/[/–—]/g, " ")
     .replace(/[^a-z0-9\s-]+/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
@@ -183,15 +185,15 @@ function datePart(value: number | null, width: number): string {
  * The slug a record's facts give before any tie-breaker. Null for a record with no name yet (a
  * new place before its first name): it gets its slug from the save that names it.
  */
-export function baseSlug(facts: SlugFacts): string | null {
+export function baseSlug(facts: SlugFacts, slugifyWith: (text: string) => string = slugify): string | null {
   if (facts.kind === "Show") {
     const date = `${datePart(facts.dateYear, 4)}-${datePart(facts.dateMonth, 2)}-${datePart(facts.dateDay, 2)}`;
-    const label = slugify(facts.timeLabel ?? "");
+    const label = slugifyWith(facts.timeLabel ?? "");
     return label ? `${date}-${label}` : date;
   }
   if (facts.name === null || facts.name.trim() === "") return null;
-  const stem = slugify(facts.name) || "untitled";
-  const suffix = facts.sharedKind ? slugify(facts.sharedKind) : "";
+  const stem = slugifyWith(facts.name) || "untitled";
+  const suffix = facts.sharedKind ? slugifyWith(facts.sharedKind) : "";
   return suffix ? `${stem}-${suffix}` : stem;
 }
 

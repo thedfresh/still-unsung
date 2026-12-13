@@ -227,4 +227,42 @@ describe("the one-time re-slug (item 175)", () => {
     // A second run changes nothing.
     expect(await db.$transaction((tx) => reslugRecords(tx))).toEqual([]);
   });
+
+  it("keeps the city and state tail of a place, and leaves a slug that came from another name", async () => {
+    const makePlace = async (name: string, slug: string) => {
+      const { id } = await db.entity.create({ data: { kind: "PLACE" } });
+      await db.place.create({ data: { id, slug } });
+      const nameId = (await db.entity.create({ data: { kind: "PLACE_NAME" } })).id;
+      await db.placeName.create({ data: { id: nameId, placeId: id, name, position: 1 } });
+      return id;
+    };
+    const toads = await makePlace("Toad's Place", "toad-s-place-new-haven-ct");
+    // A legacy slug made from an older name of the place stays as it is.
+    const hall = await makePlace("Marriott Marquis", "songwriters-hall-of-fame-new-york-ny");
+    const person = await db.entity.create({ data: { kind: "PERSON" } });
+    await db.person.create({ data: { id: person.id, name: "John Sebastian", key: "john-sebastian", slug: "sebastian" } });
+
+    const changes = await db.$transaction((tx) => reslugRecords(tx));
+    expect(changes).toEqual([{ kind: "Place", id: toads, from: "toad-s-place-new-haven-ct", to: "toads-place-new-haven-ct" }]);
+    expect((await db.place.findUniqueOrThrow({ where: { id: hall } })).slug).toBe("songwriters-hall-of-fame-new-york-ny");
+    expect((await db.person.findUniqueOrThrow({ where: { id: person.id } })).slug).toBe("sebastian");
+    expect(await resolve("/places/toad-s-place-new-haven-ct", db)).toEqual({ type: "redirect", status: 301, to: "/places/toads-place-new-haven-ct" });
+  });
+
+  it("keeps the distinct slug of a work that shares a title, and gives the kind only to the bare one", async () => {
+    const song = await db.workKind.create({ data: { name: "Song" } });
+    const makeWork = async (title: string, slug: string) => {
+      const { id } = await db.entity.create({ data: { kind: "WORK" } });
+      await db.work.create({ data: { id, title, slug, workKindId: song.id } });
+      return id;
+    };
+    const bare = await makeWork("Stagger Lee", "stagger-lee");
+    const priced = await makeWork("Stagger Lee", "stagger-lee-lloyd-price");
+    const trad = await makeWork("Stagger Lee", "stagger-lee-traditional");
+
+    const changes = await db.$transaction((tx) => reslugRecords(tx));
+    expect(changes).toEqual([{ kind: "Work", id: bare, from: "stagger-lee", to: "stagger-lee-song" }]);
+    expect((await db.work.findUniqueOrThrow({ where: { id: priced } })).slug).toBe("stagger-lee-lloyd-price");
+    expect((await db.work.findUniqueOrThrow({ where: { id: trad } })).slug).toBe("stagger-lee-traditional");
+  });
 });
