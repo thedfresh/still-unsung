@@ -1,7 +1,8 @@
 "use client";
 
-import { CARD, ListButton, SelectField, Section, TextField } from "@/components/admin/record-editor/controls";
-import { IconAction } from "@/components/admin/ui/icon-action";
+import { ListButton, SelectField, Section, TextField } from "@/components/admin/record-editor/controls";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
+import { moveItem } from "@/lib/order/move-item";
 import type { NameMark } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
 
@@ -11,22 +12,33 @@ const MARKS: Array<[NameMark, string]> = [
   ["spelling", "Match spelling (private)"],
 ];
 
-/** One list of the work's other names. Each name says how it is used (item 142). */
+/** One list of the work's other names, in order. Each name says how it is used (item 142). */
 export function NamesSection({ draft, update }: EditorProps) {
   const change = (index: number, patch: Partial<(typeof draft.names)[number]>) =>
     update((d) => ({ ...d, names: d.names.map((name, at) => (at === index ? { ...name, ...patch } : name)) }));
+  const move = (from: number, to: number) => update((d) => ({ ...d, names: moveItem(d.names, from, to) }));
   return (
     <Section id="names" title="Other names">
       <p>A name is shown on the page, found by search only, or kept as a private match spelling for paste and import.</p>
-      <ul className="flex flex-col gap-3">
+      <RowList label="Other names" onReorder={move}>
         {draft.names.map((name, index) => (
-          <li key={index} className={CARD}>
-            <TextField label={`Name ${index + 1}`} value={name.text} onChange={(text) => change(index, { text })} />
+          // A name has no key of its own: its place in the list is its key.
+          <ListRow
+            key={index}
+            rowKey={`name-${index}`}
+            name={`name ${index + 1}`}
+            index={index}
+            count={draft.names.length}
+            onMove={(to) => move(index, to)}
+            onDelete={() => update((d) => ({ ...d, names: d.names.filter((_, at) => at !== index) }))}
+          >
+            <div className="min-w-48 flex-1">
+              <TextField label={`Name ${index + 1}`} value={name.text} onChange={(text) => change(index, { text })} />
+            </div>
             <SelectField label={`Use of name ${index + 1}`} value={name.mark} onChange={(mark) => change(index, { mark: mark as NameMark })} options={MARKS} />
-            <IconAction icon="remove" words={`Remove name ${index + 1}`} className="self-start" onClick={() => update((d) => ({ ...d, names: d.names.filter((_, at) => at !== index) }))} />
-          </li>
+          </ListRow>
         ))}
-      </ul>
+      </RowList>
       <ListButton label="Add a name" onClick={() => update((d) => ({ ...d, names: [...d.names, { text: "", mark: "shown" }] }))} />
     </Section>
   );

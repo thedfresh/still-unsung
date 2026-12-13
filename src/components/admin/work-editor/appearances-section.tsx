@@ -1,29 +1,33 @@
 "use client";
 
 import { RecordPicker } from "@/components/admin/record-picker";
-import { AddRow, CARD, choiceOptions, patchRow, RemoveRow, SelectField, Section, TextField } from "@/components/admin/record-editor/controls";
+import { AddRow, choiceOptions, dropRow, patchRow, SelectField, Section, TextField } from "@/components/admin/record-editor/controls";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import type { AppearanceRow } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
 
-function AppearanceCard({ row, index, props }: { row: AppearanceRow; index: number; props: EditorProps }) {
+/** One source the work is on. The order belongs to the source, so the row has no Move here. */
+function AppearanceCard({ row, index, count, props }: { row: AppearanceRow; index: number; count: number; props: EditorProps }) {
   const { update, data } = props;
   const set = (patch: Partial<AppearanceRow>) => update((d) => ({ ...d, appearances: patchRow(d.appearances, row.key, patch) }));
   return (
-    <li className={CARD}>
-      {row.id === null ? (
-        <RecordPicker
-          kind="source"
-          label={`Source of appearance ${index + 1}`}
-          emptyText="No source yet"
-          clearable={false}
-          value={row.sourceId === null ? null : { id: row.sourceId, label: row.sourceLabel }}
-          onChange={(choice) => set({ sourceId: choice?.id ?? null, sourceLabel: choice?.label ?? "", sourceKind: "" })}
-        />
-      ) : (
-        // A stored row keeps its source: its order belongs to that source. To move it, remove it and add the other source.
-        <p className="font-medium">{row.sourceLabel}</p>
-      )}
-      {row.sourceKind ? <p>Kind: {row.sourceKind}</p> : null}
+    <ListRow rowKey={row.key} name={`appearance ${index + 1}`} index={index} count={count} onDelete={() => update((d) => ({ ...d, appearances: dropRow(d.appearances, row.key) }))}>
+      <div className="min-w-48 flex-1">
+        {row.id === null ? (
+          <RecordPicker
+            kind="source"
+            label={`Source of appearance ${index + 1}`}
+            emptyText="No source yet"
+            clearable={false}
+            value={row.sourceId === null ? null : { id: row.sourceId, label: row.sourceLabel }}
+            onChange={(choice) => set({ sourceId: choice?.id ?? null, sourceLabel: choice?.label ?? "", sourceKind: "" })}
+          />
+        ) : (
+          // A stored row keeps its source: its order belongs to that source. To move it, remove it and add the other source.
+          <p className="pb-2 font-medium">{row.sourceLabel}</p>
+        )}
+        {row.sourceKind ? <p className="text-small">Kind: {row.sourceKind}</p> : null}
+      </div>
       {data.creditVersions.length > 0 ? (
         <SelectField
           label={`Version of appearance ${index + 1}`}
@@ -32,9 +36,10 @@ function AppearanceCard({ row, index, props }: { row: AppearanceRow; index: numb
           options={[["", "The work itself"], ...choiceOptions(data.creditVersions)]}
         />
       ) : null}
-      <TextField label={`Where in the source, appearance ${index + 1}`} value={row.place} onChange={(place) => set({ place })} hint="A track, a page or a date." />
-      <RemoveRow list="appearances" rowKey={row.key} label={`Remove appearance ${index + 1}`} update={update} />
-    </li>
+      <div className="w-56 min-w-0">
+        <TextField label={`Where in the source, appearance ${index + 1}`} value={row.place} onChange={(place) => set({ place })} hint="A track, a page or a date." />
+      </div>
+    </ListRow>
   );
 }
 
@@ -48,11 +53,11 @@ export function AppearancesSection(props: EditorProps) {
     <Section id="appears-on" title="Appears on">
       <p>The albums and books that carry this work, by the date of the source. The order inside a source is set in the Contents of that source.</p>
       {shown.length === 0 ? <p>Not on any source.</p> : null}
-      <ul className="flex flex-col gap-3">
+      <RowList label="Appears on">
         {shown.map((row, index) => (
-          <AppearanceCard key={row.key} row={row} index={index} props={{ ...props, update }} />
+          <AppearanceCard key={row.key} row={row} index={index} count={shown.length} props={{ ...props, update }} />
         ))}
-      </ul>
+      </RowList>
       <AddRow list="appearances" label="Add a source" update={update} row={{ sourceId: null, sourceLabel: "", sourceKind: "", versionId: null, place: "" }} />
     </Section>
   );

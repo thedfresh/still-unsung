@@ -3,6 +3,7 @@ import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { expectCleanPage } from "../support/clean-page";
 import { saveFrameDraft, seedPlace, seedSource } from "../support/record-editor-e2e";
+import { entity, row, songWorkKind } from "../support/show-builder";
 
 // One smoke test for each editor (HSA-472): it opens, saves one change and shows the result. Each
 // waits for what the page shows, never for a fixed time. What the editors save, refuse and switch
@@ -36,8 +37,34 @@ test.describe("place and source editors", () => {
     await page.goto(`/admin/sources/${id}`);
     await page.getByRole("button", { name: "Add a content" }).click();
     await expect(page.getByRole("textbox", { name: "Name of creator 1" })).toHaveValue("Invented Creator");
-    await expect(page.getByRole("button", { name: "Remove content 1" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "More for content 1" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: /^Order of content/ })).toHaveCount(0);
     await expectCleanPage(page);
+  });
+
+  test("Alt+↓ on a content's drag handle moves it down, and the save keeps the new order", async ({ page }) => {
+    const tag = randomBytes(4).toString("hex");
+    const id = await seedSource(`Test Source ${tag}`);
+    const kind = await songWorkKind();
+    const titles = [`Test Song A ${tag}`, `Test Song B ${tag}`];
+    for (const [i, title] of titles.entries()) {
+      const work = await row("works", ["id", "title", "workKindId"], [await entity("WORK"), title, kind]);
+      await row("source_works", ["id", "sourceId", "workId", "position"], [await entity("SOURCE_WORK"), id, work, i + 1]);
+    }
+    await page.goto(`/admin/sources/${id}`);
+    const contents = page.getByRole("list", { name: "Contents" });
+    await expect(contents.getByRole("listitem").first()).toContainText(titles[0]);
+
+    await page.getByRole("img", { name: "Drag content 1" }).focus();
+    await page.keyboard.press("Alt+ArrowDown");
+    await expect(contents.getByRole("listitem").first()).toContainText(titles[1]);
+    await saveFrameDraft(page);
+    await expect(page.getByRole("link", { name: /Undo/ }).first()).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole("list", { name: "Contents" }).getByRole("listitem").first()).toContainText(titles[1]);
+    const stored = await query<{ title: string }>(`SELECT w.title FROM source_works s JOIN works w ON w.id = s."workId" WHERE s."sourceId" = $1 ORDER BY s.position`, [id]);
+    expect(stored.map((r) => r.title)).toEqual([titles[1], titles[0]]);
   });
 
   test("the source editor saves a credit line, and lists the change with an Undo link", async ({ page }) => {

@@ -1,19 +1,22 @@
+import { moveKept } from "@/lib/order/move-item";
 import type { ContentRow } from "./edit-types";
 
 /**
- * Move one content row up or down among the rows that are not removed, then number those rows
- * 1, 2, 3 in the new order. The list order is the order the editor shows. A removed row keeps its
- * place and its number. A row that cannot move (the first one up, the last one down) gives the
- * list back unchanged. Pure: no database, no React.
+ * Move one content row among the rows that are not removed, from one shown index to another (a
+ * drag, or Alt+↑/↓ and the ⋯ menu by one step), then number those rows 1, 2, 3 in the new order
+ * (HSA-511). The list order is the order the editor shows; no field holds a typed order. A removed
+ * row goes to the end and keeps its number. A move that changes nothing gives the list back
+ * unchanged. Pure: no database, no React.
  */
-export function moveContent(rows: ContentRow[], key: string, direction: "up" | "down"): ContentRow[] {
-  const shown = rows.filter((row) => !row.removed);
-  const from = shown.findIndex((row) => row.key === key);
-  const to = direction === "up" ? from - 1 : from + 1;
-  if (from < 0 || to < 0 || to >= shown.length) return rows;
-  const order = [...shown];
-  [order[from], order[to]] = [order[to], order[from]];
-  const numbered = new Map(order.map((row, index) => [row.key, { ...row, position: String(index + 1) }]));
+export function moveContent(rows: ContentRow[], from: number, to: number): ContentRow[] {
+  const moved = moveKept(rows, from, to);
+  if (moved === rows) return rows;
   let next = 0;
-  return rows.map((row) => (row.removed ? row : numbered.get(order[next++].key)!));
+  return moved.map((row) => (row.removed ? row : { ...row, position: String(++next) }));
+}
+
+/** The order of a new content row: after every row in the list, so it shows and saves last. */
+export function nextContentPosition(rows: ContentRow[]): string {
+  const numbers = rows.map((row) => Number(row.position)).filter((n) => Number.isInteger(n) && n > 0);
+  return String(Math.max(rows.filter((row) => !row.removed).length, ...numbers) + 1);
 }

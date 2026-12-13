@@ -364,7 +364,7 @@ describe("the source editor", () => {
     const [a, b] = [await db.work.create({ data: { id: await entity("WORK"), title: "Invented A", workKindId: kind } }), await db.work.create({ data: { id: await entity("WORK"), title: "Invented B", workKindId: kind } })];
     await db.sourceWork.create({ data: { id: await entity("SOURCE_WORK"), sourceId: id, workId: a.id, position: 1 } });
     await db.sourceWork.create({ data: { id: await entity("SOURCE_WORK"), sourceId: id, workId: b.id, position: 2 } });
-    await saveSource(id, (draft) => (draft.contents = moveContent(draft.contents, draft.contents[0].key, "down")));
+    await saveSource(id, (draft) => (draft.contents = moveContent(draft.contents, 0, 1)));
     const rows = await db.sourceWork.findMany({ where: { sourceId: id }, orderBy: { position: "asc" } });
     expect(rows.map((row) => row.workId)).toEqual([b.id, a.id]);
   });

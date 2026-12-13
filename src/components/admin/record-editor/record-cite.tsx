@@ -109,6 +109,6 @@ export function WholeRecordCite<D extends { citations: PanelCitation[] }>({ noun
 }
 
 /** The mark for a record whose draft holds `citations` at its top (`draft.citations`). */
-export function DraftCiteMark<D extends { citations: PanelCitation[] }>({ name, aspect = null, context, draft, update }: { name: string; aspect?: string | null; context?: string; draft: D; update: (change: (d: D) => D) => void }) {
-  return <RecordCiteMark name={name} aspect={aspect} context={context} rows={draft.citations} change={(edit) => update((d) => ({ ...d, citations: edit(d.citations) }))} />;
+export function DraftCiteMark<D extends { citations: PanelCitation[] }>({ name, aspect = null, context, draft, update, handle }: { name: string; aspect?: string | null; context?: string; draft: D; update: (change: (d: D) => D) => void; handle?: Ref<CiteMarkHandle> }) {
+  return <RecordCiteMark name={name} aspect={aspect} context={context} rows={draft.citations} change={(edit) => update((d) => ({ ...d, citations: edit(d.citations) }))} handle={handle} />;
 }

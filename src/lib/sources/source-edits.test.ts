@@ -98,4 +98,27 @@ describe("buildSourceEdits", () => {
       { op: "create", type: "SourceCreator", fields: { sourceId: 9, position: 3, name: "B. Editor", creatorType: "editor", personId: null } },
     ]);
   });
+
+  it("saves the creators in the draft's order: a moved creator and every creator after it are made again at the end", () => {
+    const creator = (id: number, name: string) => ({ key: `creator-${id}`, id, rev: 1, removed: false, name, creatorType: "author", personId: null, personLabel: "", position: id });
+    const base = { ...baseDraft(), creators: [creator(1, "A. Writer"), creator(2, "B. Writer"), creator(3, "C. Writer")] };
+    const draft = structuredClone(base);
+    // C moves up above B: A stays, C stays at position 3, B is made again after it.
+    draft.creators = [draft.creators[0], draft.creators[2], draft.creators[1]];
+    expect(buildSourceEdits(9, 4, false, base, draft).edits).toEqual([
+      { op: "create", type: "SourceCreator", fields: { sourceId: 9, position: 4, name: "B. Writer", creatorType: "author", personId: null } },
+      { op: "delete", type: "SourceCreator", id: 2 },
+    ]);
+    // A changed first creator keeps its place: the creators after it follow it to the end.
+    const changed = structuredClone(base);
+    changed.creators[0].name = "A. Writer Jr.";
+    expect(buildSourceEdits(9, 4, false, base, changed).edits.map((e) => (e.op === "create" ? `create ${String(e.fields?.name)} at ${String(e.fields?.position)}` : `delete ${e.id}`))).toEqual([
+      "create A. Writer Jr. at 4",
+      "delete 1",
+      "create B. Writer at 5",
+      "delete 2",
+      "create C. Writer at 6",
+      "delete 3",
+    ]);
+  });
 });

@@ -62,7 +62,9 @@ const creatorChanged = (row: CreatorRow, old: CreatorRow) => row.name.trim() !==
 /**
  * A creator has no version number, so the save cannot update it: a changed creator is a delete and
  * a create, and the new row takes a position after every stored one (the position is unique in the
- * source). A creator of a linked source is never written.
+ * source). The draft's order is the stored order (HSA-511): from the first creator that is new,
+ * changed or moved, every creator after it is made again at the end too. A creator that keeps
+ * its place is not written. A creator of a linked source is never written.
  */
 function creatorEdits(sourceId: number, base: SourceDraft, draft: SourceDraft, problems: string[]): Edit[] {
   let next = Math.max(0, ...base.creators.map((row) => row.position)) + 1;
@@ -72,16 +74,22 @@ function creatorEdits(sourceId: number, base: SourceDraft, draft: SourceDraft, p
     if (row.name.trim() === "" || row.creatorType.trim() === "") problems.push("Every creator needs a name and a type.");
     edits.push({ op: "create", type: "SourceCreator", fields: { sourceId, position: next++, name: row.name.trim(), creatorType: row.creatorType.trim(), personId: row.personId } });
   };
+  /** The position of the last creator that stays where it is stored. */
+  let last = Number.NEGATIVE_INFINITY;
+  /** True once a creator went to the end: every creator after it follows, so the order holds. */
+  let tail = false;
   for (const row of draft.creators) {
     const old = baseOf.get(row.key);
     if (!old) {
       if (!row.removed) create(row);
+      tail ||= !row.removed;
     } else if (row.removed) {
       edits.push({ op: "delete", type: "SourceCreator", id: old.id as number });
-    } else if (creatorChanged(row, old)) {
+    } else if (tail || creatorChanged(row, old) || old.position < last) {
       create(row);
       edits.push({ op: "delete", type: "SourceCreator", id: old.id as number });
-    }
+      tail = true;
+    } else last = old.position;
   }
   return edits;
 }
