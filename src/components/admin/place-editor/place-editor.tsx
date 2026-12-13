@@ -4,7 +4,11 @@ import { AddRow, BUTTON, CARD, choiceOptions, patchRow, RemoveRow, SelectField, 
 import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { PartCitations } from "@/components/admin/record-editor/panel-links";
-import { PanelSections } from "@/components/admin/record-editor/panel-sections";
+import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
+import type { JumpSection } from "@/components/admin/record-editor/record-frame";
+import type { ReactNode } from "react";
+import { publicPillWords, shownHereWords } from "@/lib/data/wording";
+import type { Choice } from "@/lib/records/edit-types";
 import { NoteCard } from "@/components/admin/record-editor/panel-text";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { TextLink } from "@/components/admin/ui/components";
@@ -157,11 +161,43 @@ function ShowsByName({ draft, data }: { draft: PlaceDraft; data: PlaceEditData }
   );
 }
 
-/** The place editor. */
-export function PlaceEditor(props: RecordEditorProps<PlaceEditData>) {
+/** The jump bar of the place editor, in the order of its cards. */
+export const PLACE_SECTIONS: JumpSection[] = [
+  { id: "fields", label: "The place" },
+  { id: "names", label: "Names" },
+  { id: "shows-by-name", label: "Shows here, by name" },
+  ...PANEL_JUMP,
+];
+
+const linkOf = (place: Choice | null) => (place ? { href: `/admin/places/${place.id}`, label: place.label } : null);
+
+/** The place editor, in the record frame (HSA-449). */
+export function PlaceEditor({ merged, ...props }: RecordEditorProps<PlaceEditData> & { merged?: ReactNode }) {
   const { data } = props;
   return (
-    <RecordEditor kind="place" {...props} kept={keptPlaceDraft(props.kept)} build={(rev, base, work) => buildPlaceEdits(data.id, rev, base, work, data.namesUsed)}>
+    <RecordEditor
+      kind="place"
+      {...props}
+      kept={keptPlaceDraft(props.kept)}
+      build={(rev, base, work) => buildPlaceEdits(data.id, rev, base, work, data.namesUsed)}
+      head={{
+        kind: "Place",
+        name: data.name,
+        pills: [publicPillWords(data.draft.fields.publicMark), shownHereWords(data.showCount)],
+        type: "Place",
+        noun: "place",
+        listPath: "/admin/places",
+        id: data.id,
+        navLabel: "Places in the places list's order",
+        navNoun: "place",
+        previous: linkOf(data.neighbours.previous),
+        next: linkOf(data.neighbours.next),
+        publicHref: data.publicHref,
+        sections: PLACE_SECTIONS,
+        recent: props.recent,
+        merged,
+      }}
+    >
       {(sections) => (
         <>
           <Basics {...sections} />

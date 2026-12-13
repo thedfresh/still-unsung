@@ -48,6 +48,10 @@ export interface PlaceEditData extends PanelData {
   rev: number;
   /** The latest name, for the page heading. */
   name: string;
+  /** The public page, or null when readers do not see the record. */
+  publicHref: string | null;
+  /** The places just before and after this one in the places list's order; null at an end. */
+  neighbours: { previous: Choice | null; next: Choice | null };
   draft: PlaceDraft;
   kindChoices: Choice[];
   /** The places above this one, nearest first. Read-only. */

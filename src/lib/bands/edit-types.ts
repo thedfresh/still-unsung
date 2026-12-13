@@ -39,6 +39,10 @@ export interface BandEditData extends PanelData {
   rev: number;
   /** The name, for the page heading. */
   name: string;
+  /** The public page, or null when readers do not see the record. */
+  publicHref: string | null;
+  /** The bands just before and after this one in the bands list's order; null at an end. */
+  neighbours: { previous: Choice | null; next: Choice | null };
   draft: BandDraft;
   instrumentChoices: Choice[];
   /** The address of the list of the band's shows. */

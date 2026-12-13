@@ -8,6 +8,9 @@ import type { BandEditData } from "@/lib/bands/edit-types";
 // editor. What the save writes and counts is in `tests/db/person-band-editors.test.ts` and
 // `src/lib/bands/band-edits.test.ts`.
 
+// The frame scrolls a refusal into view; jsdom has no layout.
+Element.prototype.scrollIntoView = () => {};
+
 afterEach(cleanup);
 
 function data(over: Partial<BandEditData> = {}): BandEditData {
@@ -15,6 +18,8 @@ function data(over: Partial<BandEditData> = {}): BandEditData {
     id: 70,
     rev: 1,
     name: "Invented Band",
+    publicHref: null,
+    neighbours: { previous: null, next: null },
     draft: { fields: { pageText: "", publicMark: true, name: "Invented Band", displayName: "", isHunterBand: false }, members: [], notes: [], citations: [], externalIds: [], references: [] },
     instrumentChoices: [],
     showsHref: "/admin/shows?band=70",
@@ -54,7 +59,7 @@ describe("the members of a band", () => {
   it("refuses a member with no person, with a message, and sends nothing", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "Add a member" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review and save" }));
     expect(screen.getByText("Every member needs a person.")).toBeTruthy();
     expect(edge.save).not.toHaveBeenCalled();
   });

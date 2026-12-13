@@ -4,6 +4,8 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { getPrisma } from "@/lib/db";
 import { byPosition, choices, readPanel } from "@/lib/data/records/panel";
+import { nameNeighbourChoices } from "@/lib/order/names";
+import { publicHref } from "@/lib/record-links";
 
 /**
  * Everything the source editor shows, with the `rev` of each row it may change. A fixed number of
@@ -61,12 +63,23 @@ async function citedByLines(db: PrismaClient, id: number, total: number): Promis
 export async function getSourceEditData(id: number, db: PrismaClient = getPrisma()): Promise<SourceEditData | null> {
   const source = await readSource(db, id);
   if (!source) return null;
-  const [panel, kinds, citedBy] = await Promise.all([readPanel(db, id, "source"), db.sourceKind.findMany(byPosition), citedByLines(db, id, source._count.citedBy)]);
+  const [panel, kinds, citedBy, titles] = await Promise.all([
+    readPanel(db, id, "source"),
+    db.sourceKind.findMany(byPosition),
+    citedByLines(db, id, source._count.citedBy),
+    // Every source's title, for the previous and next source in the sources list's order.
+    db.source.findMany({ select: { id: true, title: true } }),
+  ]);
   return {
     ...panel.data,
     id: source.id,
     rev: source.rev,
     name: source.title,
+    publicHref: panelFieldsOf(source.entity).publicMark ? publicHref("Source", source.slug) : null,
+    neighbours: nameNeighbourChoices(
+      titles.map((row) => ({ id: row.id, name: row.title })),
+      id,
+    ),
     linked: source.zoteroKey !== null,
     zoteroKey: source.zoteroKey ?? "",
     draft: {

@@ -4,7 +4,11 @@ import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-
 import { RecordPicker } from "@/components/admin/record-picker";
 import { PersonField } from "@/components/admin/record-editor/person-field";
 import { OtherNamesSection } from "@/components/admin/record-editor/text-list-section";
-import { PanelSections } from "@/components/admin/record-editor/panel-sections";
+import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
+import type { JumpSection } from "@/components/admin/record-editor/record-frame";
+import type { ReactNode } from "react";
+import { publicPillWords } from "@/lib/data/wording";
+import type { Choice } from "@/lib/records/edit-types";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { AddRow, CARD, choiceOptions, DateFields, ListButton, patchRow, RemoveRow, SelectField, Section, SlugField, TextField, type Update } from "@/components/admin/record-editor/controls";
 import type { ContentRow, CreatorRow, SourceDraft, SourceEditData, SourceFields } from "@/lib/sources/edit-types";
@@ -29,6 +33,7 @@ function Basics({ draft, update, data }: Props) {
         <SelectField label="Kind" value={fields.sourceKindId} onChange={(sourceKindId) => set({ sourceKindId })} options={[["", "No kind"], ...choiceOptions(data.kindChoices)]} />
         {data.linked ? (
           <p>
+            <span className="mr-2 inline-flex items-center rounded-pill border border-line bg-surface px-3 py-0.5 text-small font-medium">Zotero</span>
             This source is linked to Zotero (key {data.zoteroKey}). Zotero gives its title, date and creators, so they are read-only here. Title: {fields.title}
           </p>
         ) : (
@@ -154,11 +159,45 @@ function PrivateText({ draft, update }: Props) {
   );
 }
 
-/** The source editor. */
-export function SourceEditor(props: RecordEditorProps<SourceEditData>) {
+/** The jump bar of the source editor, in the order of its cards. A linked source has no creators card. */
+const sourceSections = (linked: boolean): JumpSection[] => [
+  { id: "fields", label: "The source" },
+  { id: "names", label: "Other names" },
+  ...(linked ? [] : [{ id: "creators", label: "Creators" }]),
+  { id: "contents", label: "Contents" },
+  { id: "rights", label: "Rights" },
+  { id: "text", label: "Text (private)" },
+  ...PANEL_JUMP,
+];
+
+const linkOf = (source: Choice | null) => (source ? { href: `/admin/sources/${source.id}`, label: source.label } : null);
+
+/** The source editor, in the record frame (HSA-449). */
+export function SourceEditor({ merged, ...props }: RecordEditorProps<SourceEditData> & { merged?: ReactNode }) {
   const { data } = props;
   return (
-    <RecordEditor kind="source" {...props} build={(rev, base, work) => buildSourceEdits(data.id, rev, data.linked, base, work)}>
+    <RecordEditor
+      kind="source"
+      {...props}
+      build={(rev, base, work) => buildSourceEdits(data.id, rev, data.linked, base, work)}
+      head={{
+        kind: data.linked ? "Source · Zotero" : "Source",
+        name: data.name,
+        pills: [publicPillWords(data.draft.fields.publicMark), ...(data.linked ? ["Zotero"] : [])],
+        type: "Source",
+        noun: "source",
+        listPath: "/admin/sources",
+        id: data.id,
+        navLabel: "Sources in the sources list's order",
+        navNoun: "source",
+        previous: linkOf(data.neighbours.previous),
+        next: linkOf(data.neighbours.next),
+        publicHref: data.publicHref,
+        sections: sourceSections(data.linked),
+        recent: props.recent,
+        merged,
+      }}
+    >
       {(sections) => (
         <>
           <Basics {...sections} />

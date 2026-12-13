@@ -7,9 +7,9 @@ import { placeNameUse } from "./name-use";
 import { placeNameLinks } from "@/lib/data/compound/place-name-uses";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import type { PlaceEditData, PlaceNameRow } from "@/lib/places/edit-types";
-import { sortByName } from "@/lib/order/names";
+import { nameNeighbourChoices, sortByName } from "@/lib/order/names";
 import { citationRows, noteRows, storedRow } from "@/lib/records/panel-rows";
-import { showsListHref } from "@/lib/record-links";
+import { publicHref, showsListHref } from "@/lib/record-links";
 
 /**
  * Everything the place editor shows, with the `rev` of each row it may change. A fixed number of
@@ -63,6 +63,9 @@ export async function getPlaceEditData(id: number, db: PrismaClient = getPrisma(
     id: place.id,
     rev: place.rev,
     name: latest,
+    publicHref: panelFieldsOf(place.entity).publicMark ? publicHref("Place", place.slug) : null,
+    // The places list sorts by the latest name.
+    neighbours: nameNeighbourChoices([...places.byId.values()].map((node) => ({ id: node.id, name: node.latestName ?? `Place ${node.id}` })), id),
     draft: {
       ...panel.draft,
       fields: { slug: place.slug ?? "", placeKindId: place.placeKindId === null ? "" : String(place.placeKindId), ...panelFieldsOf(place.entity) },

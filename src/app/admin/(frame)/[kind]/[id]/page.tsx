@@ -6,10 +6,7 @@ import { BandEditor } from "@/components/admin/band-editor/band-editor";
 import { PersonEditor } from "@/components/admin/person-editor/person-editor";
 import { PlaceEditor } from "@/components/admin/place-editor/place-editor";
 import { SourceEditor } from "@/components/admin/source-editor/source-editor";
-import { RecordDelete } from "@/components/admin/record-editor/record-delete";
-import { RecordMerge } from "@/components/admin/record-editor/record-merge";
 import { MergedLine } from "@/components/admin/merged-line";
-import { ButtonLink } from "@/components/admin/ui/components";
 import { WorkEditor } from "@/components/admin/work-editor/work-editor";
 import { recentEvidence } from "@/lib/data/changes/admin-save";
 import { getBandEditData } from "@/lib/data/bands/edit";
@@ -32,26 +29,26 @@ const DRAFT_KIND_OF: Record<string, DraftKind> = { works: "work", people: "perso
 type Recent = Awaited<ReturnType<typeof recentEvidence>>;
 
 /** The editor of a kind: its heading and the editor itself, or null when the record does not exist. */
-async function editorOf(kind: string, id: number, recent: Recent, kept: unknown, merged: ReactNode): Promise<{ title: string; editor: ReactNode; framed: boolean; publicHref?: string } | null> {
-  // A work and a person open in the record frame (HSA-437), which draws the merged line itself.
+async function editorOf(kind: string, id: number, recent: Recent, kept: unknown, merged: ReactNode): Promise<{ title: string; editor: ReactNode; publicHref?: string } | null> {
+  // Every kind opens in the record frame (HSA-437, HSA-449), which draws the merged line itself.
   if (kind === "works") {
     const work = await getWorkEditData(id);
-    return work && { title: work.title, framed: true, publicHref: work.publicHref ?? undefined, editor: <WorkEditor data={work} recent={recent} kept={kept} merged={merged} /> };
+    return work && { title: work.title, publicHref: work.publicHref ?? undefined, editor: <WorkEditor data={work} recent={recent} kept={kept} merged={merged} /> };
   }
   if (kind === "people") {
     const person = await getPersonEditData(id);
-    return person && { title: person.name, framed: true, publicHref: person.publicHref ?? undefined, editor: <PersonEditor data={person} recent={recent} kept={kept} merged={merged} /> };
+    return person && { title: person.name, publicHref: person.publicHref ?? undefined, editor: <PersonEditor data={person} recent={recent} kept={kept} merged={merged} /> };
   }
   if (kind === "places") {
     const place = await getPlaceEditData(id);
-    return place && { title: place.name, framed: false, editor: <PlaceEditor data={place} recent={recent} kept={kept} /> };
+    return place && { title: place.name, publicHref: place.publicHref ?? undefined, editor: <PlaceEditor data={place} recent={recent} kept={kept} merged={merged} /> };
   }
   if (kind === "sources") {
     const source = await getSourceEditData(id);
-    return source && { title: source.name, framed: false, editor: <SourceEditor data={source} recent={recent} kept={kept} /> };
+    return source && { title: source.name, publicHref: source.publicHref ?? undefined, editor: <SourceEditor data={source} recent={recent} kept={kept} merged={merged} /> };
   }
   const band = await getBandEditData(id);
-  return band && { title: band.name, framed: false, editor: <BandEditor data={band} recent={recent} kept={kept} /> };
+  return band && { title: band.name, publicHref: band.publicHref ?? undefined, editor: <BandEditor data={band} recent={recent} kept={kept} merged={merged} /> };
 }
 
 /**
@@ -81,26 +78,8 @@ async function EditRecord({ params, searchParams }: Pick<PageProps<"/admin/[kind
   const merged = mergedId !== null ? <RecordMergedLine type={type} id={id} changesetId={mergedId} noun={noun} /> : null;
   const found = await editorOf(kind, id, recent, kept, merged);
   if (!found) notFound();
-  if (found.framed) {
-    return (
-      <AdminShell title={`Edit ${found.title}`} publicHref={found.publicHref} paned bare>
-        {found.editor}
-      </AdminShell>
-    );
-  }
   return (
-    <AdminShell title={`Edit ${found.title}`} paned>
-      {merged}
-      <p className="flex flex-wrap items-center gap-2">
-        {/* The list is beside the record (HSA-435). */}
-        {/* A work's versions, passages and variants are on its lyric page (HSA-369). */}
-        {kind === "works" ? <ButtonLink href={`/admin/works/${id}/lyrics`}>Lyrics ↗</ButtonLink> : null}
-        {/* The record with everything that hangs from it, in one change (HSA-402). */}
-        {/* Into another record of its kind, with a review of what moves (HSA-403). */}
-        <RecordMerge type={type} id={id} noun={noun} listPath={`/admin/${kind}`} recent={recent} />
-        <RecordDelete type={type} id={id} noun={noun} listPath={`/admin/${kind}`} recent={recent} />
-      </p>
-      <p>One save is one change on the Changes page, with its evidence. You can undo it there.</p>
+    <AdminShell title={`Edit ${found.title}`} publicHref={found.publicHref} paned bare>
       {found.editor}
     </AdminShell>
   );

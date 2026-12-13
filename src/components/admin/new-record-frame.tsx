@@ -3,6 +3,8 @@
 import { useState, type ReactNode } from "react";
 import { EvidencePicker } from "@/components/admin/evidence-picker";
 import { SaveProblems } from "@/components/admin/save-problems";
+import { Section } from "@/components/admin/record-editor/controls";
+import { RecordFrame, type RecordHead } from "@/components/admin/record-editor/record-frame";
 import { Button } from "@/components/admin/ui/components";
 import type { RecentEvidence, SaveConflict } from "@/lib/data/changes/admin-save";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
@@ -68,11 +70,8 @@ export function NewRecordFrame({
   }
 
   const problems = [...(formError ? [formError] : []), ...save.messages];
-  return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-      <h2 id={headingId} className="text-xl font-semibold">
-        New {word}
-      </h2>
+  const body = (
+    <>
       <p className="text-small">
         {intro} {visibilityHint(word)}
       </p>
@@ -89,6 +88,26 @@ export function NewRecordFrame({
           </Button>
         </p>
       </form>
+    </>
+  );
+
+  // In the record pane ("+ New"), the form is a card of the record frame, as an editor's sections are (HSA-449).
+  if (startOpen) {
+    const head: RecordHead = { kind: "New record", name: `New ${word}`, pills: [], type: "", noun: word, listPath: "", publicHref: null, sections: [] };
+    return (
+      <RecordFrame head={head} unsaved={false} locked={save.pending} notices={null}>
+        <Section id={headingId} title={`New ${word}`}>
+          {body}
+        </Section>
+      </RecordFrame>
+    );
+  }
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
+      <h2 id={headingId} className="text-xl font-semibold">
+        New {word}
+      </h2>
+      {body}
     </section>
   );
 }

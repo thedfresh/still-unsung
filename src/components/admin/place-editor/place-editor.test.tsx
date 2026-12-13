@@ -27,6 +27,8 @@ function data(): PlaceEditData {
     id: 50,
     rev: 1,
     name: "Invented Dome",
+    publicHref: null,
+    neighbours: { previous: null, next: null },
     draft,
     kindChoices: [],
     chain: [],

@@ -14,5 +14,8 @@ export const playedAtWords = (count: number): string => `Played at ${showsText(c
 /** A person's pill: the shows where the lineup rules put the person on stage. */
 export const appearedAtWords = (count: number): string => `On stage at ${showsText(count)}`;
 
+/** A place's pill: the shows at the place and inside it. */
+export const shownHereWords = (count: number): string => `${showsText(count)} here`;
+
 /** A band's pill: the shows billed under the band. */
 export const billedAtWords = (count: number): string => `Billed at ${showsText(count)}`;

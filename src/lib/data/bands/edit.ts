@@ -6,8 +6,8 @@ import { instrumentChoices } from "@/lib/data/records/instruments";
 import { SHOW_ORDER_SELECT } from "@/lib/data/order/show-order";
 import type { BandEditData, MemberRow } from "@/lib/bands/edit-types";
 import { HUNTER_KEY } from "@/lib/people/hunter";
-import { sortByName } from "@/lib/order/names";
-import { showsListHref } from "@/lib/record-links";
+import { nameNeighbourChoices, sortByName } from "@/lib/order/names";
+import { publicHref, showsListHref } from "@/lib/record-links";
 import { citationRows, dateTextOf, storedRow } from "@/lib/records/panel-rows";
 import { bandChecks } from "./checks";
 
@@ -50,7 +50,7 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
   const band = await readBand(db, id);
   if (!band) return null;
   const memberIds = band.members.map((m) => m.id);
-  const [panel, instruments, citations, defaults, hunter, shows] = await Promise.all([
+  const [panel, instruments, citations, defaults, hunter, shows, names] = await Promise.all([
     readPanel(db, id, "band"),
     instrumentChoices(db),
     // A member is its own record: its citations hang from its own entity.
@@ -59,6 +59,8 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
     db.person.findUnique({ where: { key: HUNTER_KEY }, select: { id: true } }),
     // Every show of the band, private ones too: the editor checks the members against all of them.
     db.show.findMany({ where: { bandId: id }, select: SHOW_ORDER_SELECT }),
+    // Every band's name, for the previous and next band in the bands list's order.
+    db.band.findMany({ select: { id: true, name: true } }),
   ]);
   const cites = new Map<number, MemberCitations>();
   for (const c of citations) cites.set(c.entityId, [...(cites.get(c.entityId) ?? []), c]);
@@ -75,6 +77,8 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
     id: band.id,
     rev: band.rev,
     name: band.name,
+    publicHref: panelFieldsOf(band.entity).publicMark ? publicHref("Band", band.slug) : null,
+    neighbours: nameNeighbourChoices(names, id),
     draft: {
       ...panel.draft,
       fields: { slug: band.slug ?? "", name: band.name, displayName: band.displayName ?? "", isHunterBand: band.isHunterBand, ...panelFieldsOf(band.entity) },

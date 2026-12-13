@@ -56,6 +56,10 @@ export interface SourceEditData extends PanelData {
   rev: number;
   /** The title, for the page heading. */
   name: string;
+  /** The public page, or null when readers do not see the record (a source has none yet). */
+  publicHref: string | null;
+  /** The sources just before and after this one in the sources list's order; null at an end. */
+  neighbours: { previous: Choice | null; next: Choice | null };
   /** True when the source has a Zotero key: its title, date and creators come from Zotero and are read-only. */
   linked: boolean;
   zoteroKey: string;

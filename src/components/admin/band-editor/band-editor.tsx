@@ -5,7 +5,11 @@ import type { BandDraft, BandEditData, BandFields, MemberRow } from "@/lib/bands
 import { buildBandEdits } from "@/lib/bands/band-edits";
 import { AddRow, CARD, CERTAINTIES, CheckField, DateFields, patchRow, RemoveRow, SelectField, Section, SlugField, TextField, type Update } from "@/components/admin/record-editor/controls";
 import { PersonField } from "@/components/admin/record-editor/person-field";
-import { PanelSections } from "@/components/admin/record-editor/panel-sections";
+import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
+import type { JumpSection } from "@/components/admin/record-editor/record-frame";
+import type { ReactNode } from "react";
+import { billedAtWords, publicPillWords } from "@/lib/data/wording";
+import type { Choice } from "@/lib/records/edit-types";
 import { PartCitations } from "@/components/admin/record-editor/panel-links";
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
@@ -164,11 +168,42 @@ function ShowsByYear({ data }: { data: BandEditData }) {
   );
 }
 
-/** The band editor. */
-export function BandEditor(props: RecordEditorProps<BandEditData>) {
+/** The jump bar of the band editor, in the order of its cards. */
+export const BAND_SECTIONS: JumpSection[] = [
+  { id: "fields", label: "What it is" },
+  { id: "members", label: "Members" },
+  { id: "over-time", label: "Who was in the band over time" },
+  ...PANEL_JUMP,
+];
+
+const linkOf = (band: Choice | null) => (band ? { href: `/admin/bands/${band.id}`, label: band.label } : null);
+
+/** The band editor, in the record frame (HSA-449). */
+export function BandEditor({ merged, ...props }: RecordEditorProps<BandEditData> & { merged?: ReactNode }) {
   const { data } = props;
   return (
-    <RecordEditor kind="band" {...props} build={(rev, base, work) => buildBandEdits(data.id, rev, base, work, { shows: data.shows, hunterId: data.hunterId })}>
+    <RecordEditor
+      kind="band"
+      {...props}
+      build={(rev, base, work) => buildBandEdits(data.id, rev, base, work, { shows: data.shows, hunterId: data.hunterId })}
+      head={{
+        kind: "Band",
+        name: data.name,
+        pills: [publicPillWords(data.draft.fields.publicMark), billedAtWords(data.showCount)],
+        type: "Band",
+        noun: "band",
+        listPath: "/admin/bands",
+        id: data.id,
+        navLabel: "Bands in the bands list's order",
+        navNoun: "band",
+        previous: linkOf(data.neighbours.previous),
+        next: linkOf(data.neighbours.next),
+        publicHref: data.publicHref,
+        sections: BAND_SECTIONS,
+        recent: props.recent,
+        merged,
+      }}
+    >
       {(sections) => (
         <>
           <Basics {...sections} />

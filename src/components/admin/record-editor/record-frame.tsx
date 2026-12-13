@@ -34,19 +34,20 @@ export interface RecordHead {
   type: string;
   noun: string;
   listPath: string;
-  id: number;
+  /** The stored record's ID. A new record has none: the header then has no ⋯ menu, History or previous and next links (HSA-449). */
+  id?: number;
   /** The name of the previous and next links, and the records they open. */
-  navLabel: string;
+  navLabel?: string;
   /** What the links call the record: a work is a "song" there. */
-  navNoun: string;
-  previous: Neighbour | null;
-  next: Neighbour | null;
+  navNoun?: string;
+  previous?: Neighbour | null;
+  next?: Neighbour | null;
   /** The public page, or null when readers do not see the record. */
   publicHref: string | null;
   /** A work's lyric page: the "Lyrics" side of the Work / Lyrics switch. */
   lyricsHref?: string;
   sections: JumpSection[];
-  recent: RecentEvidence[];
+  recent?: RecentEvidence[];
   /** The line after a merge into this record. */
   merged?: ReactNode;
 }
@@ -75,10 +76,10 @@ function WorkSwitch({ lyricsHref }: { lyricsHref: string }) {
 }
 
 /** The ⋯ menu: Copy reference, Public page, Changes to this record, Merge into another …, Delete this …. */
-function RecordMenu({ head, onMerge, onDelete }: { head: RecordHead; onMerge: () => void; onDelete: () => void }) {
+function RecordMenu({ head, id, onMerge, onDelete }: { head: RecordHead; id: number; onMerge: () => void; onDelete: () => void }) {
   const { said, copy } = useCopy();
   const items: MenuItem[] = [
-    { label: "Copy reference", onSelect: () => copy(recordReference(head.type, head.id)) },
+    { label: "Copy reference", onSelect: () => copy(recordReference(head.type, id)) },
     ...(head.publicHref ? [{ label: "Public page", onSelect: () => void window.open(head.publicHref ?? "", "_blank", "noopener") }] : []),
     { label: "Changes to this record", onSelect: () => jumpTo("record-changes") },
     { label: `Merge into another ${head.noun}…`, onSelect: onMerge },
@@ -114,6 +115,7 @@ interface Props {
  */
 export function RecordFrame({ head, unsaved, locked, notices, children }: Props) {
   const [open, setOpen] = useState<"merge" | "delete" | null>(null);
+  const { id } = head;
   const close = () => setOpen(null);
   return (
     <div className="flex min-h-full flex-col">
@@ -131,48 +133,56 @@ export function RecordFrame({ head, unsaved, locked, notices, children }: Props)
               </ul>
             </div>
             <h1 className="truncate font-display text-section font-semibold text-ink" title={head.name}>
-              <span className="sr-only">Edit </span>
+              {id === undefined ? null : <span className="sr-only">Edit </span>}
               {head.name}
             </h1>
           </div>
           {head.lyricsHref ? <WorkSwitch lyricsHref={head.lyricsHref} /> : null}
           {/* The note that the links wait wraps under them, so a narrow window never scrolls sideways. */}
-          <div className="min-w-0 max-w-full">
-            <NeighbourLinks
-              label={head.navLabel}
-              noun={head.navNoun}
-              previous={head.previous}
-              next={head.next}
-              waits={unsaved ? "Save or discard your changes first." : null}
-              wordClass="split:max-xl:hidden"
-            />
-          </div>
-          <button type="button" className={`${BUTTON_CLASS.secondary} shrink-0`} onClick={() => jumpTo("record-changes")}>
-            History
-          </button>
-          <RecordMenu head={head} onMerge={() => setOpen("merge")} onDelete={() => setOpen("delete")} />
+          {head.navLabel && head.navNoun ? (
+            <div className="min-w-0 max-w-full">
+              <NeighbourLinks
+                label={head.navLabel}
+                noun={head.navNoun}
+                previous={head.previous ?? null}
+                next={head.next ?? null}
+                waits={unsaved ? "Save or discard your changes first." : null}
+                wordClass="split:max-xl:hidden"
+              />
+            </div>
+          ) : null}
+          {id === undefined ? null : (
+            <>
+              <button type="button" className={`${BUTTON_CLASS.secondary} shrink-0`} onClick={() => jumpTo("record-changes")}>
+                History
+              </button>
+              <RecordMenu head={head} id={id} onMerge={() => setOpen("merge")} onDelete={() => setOpen("delete")} />
+            </>
+          )}
         </div>
         {/* One row: it scrolls sideways when the sections do not fit. */}
-        <nav aria-label="Sections of this record" className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1">
-          {head.sections.map((section) => (
-            <a
-              key={section.id}
-              href={`#${section.id}`}
-              className={JUMP}
-              onClick={(event) => {
-                event.preventDefault();
-                jumpTo(section.id);
-              }}
-            >
-              {section.label}
-            </a>
-          ))}
-        </nav>
+        {head.sections.length > 0 ? (
+          <nav aria-label="Sections of this record" className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1">
+            {head.sections.map((section) => (
+              <a
+                key={section.id}
+                href={`#${section.id}`}
+                className={JUMP}
+                onClick={(event) => {
+                  event.preventDefault();
+                  jumpTo(section.id);
+                }}
+              >
+                {section.label}
+              </a>
+            ))}
+          </nav>
+        ) : null}
       </div>
       <div className={`flex flex-col gap-4 px-4 pt-4 sm:px-6 ${SAVE_BAR_ROOM}`}>
         {head.merged}
         {notices}
-        <p className="text-small text-muted">One save is one change on the Changes page, with its evidence. You can undo it there.</p>
+        {id === undefined ? null : <p className="text-small text-muted">One save is one change on the Changes page, with its evidence. You can undo it there.</p>}
         <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
           <CardSections value>
             <div className="grid grid-cols-1 items-start gap-4 min-[1400px]:grid-cols-2">{children}</div>
@@ -180,8 +190,8 @@ export function RecordFrame({ head, unsaved, locked, notices, children }: Props)
         </fieldset>
       </div>
       {/* The reviews open from the ⋯ menu, in the shared modal; each reads its plan as it opens. */}
-      {open === "merge" ? <RecordMerge fromMenu type={head.type} id={head.id} noun={head.noun} listPath={head.listPath} recent={head.recent} onClosed={close} /> : null}
-      {open === "delete" ? <RecordDelete fromMenu type={head.type} id={head.id} noun={head.noun} listPath={head.listPath} recent={head.recent} onClosed={close} /> : null}
+      {open === "merge" && id !== undefined ? <RecordMerge fromMenu type={head.type} id={id} noun={head.noun} listPath={head.listPath} recent={head.recent ?? []} onClosed={close} /> : null}
+      {open === "delete" && id !== undefined ? <RecordDelete fromMenu type={head.type} id={id} noun={head.noun} listPath={head.listPath} recent={head.recent ?? []} onClosed={close} /> : null}
     </div>
   );
 }
