@@ -3,6 +3,7 @@ import { query } from "../support/auth-fixtures";
 import { expect, test } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
 import { signInAdminAtSize } from "../support/admin-sizes";
+import { waitForHydration } from "../support/hydrated";
 import type { Page } from "@playwright/test";
 import { addSegment, addSet, addSetlist, addShow, entity, row, songWorkKind, testSetType } from "../support/show-builder";
 
@@ -107,7 +108,10 @@ async function makeSaveFail(page: Page, showId: number) {
   await addShow({ slug: `twin-${tag}`, year: date.dateYear, month: date.dateMonth, day: date.dateDay });
   const typeId = (await query<{ id: number }>(`INSERT INTO show_types (name) VALUES ($1) RETURNING id`, [`Party ${tag}`]))[0].id;
   await page.goto(`/admin/shows/${showId}`);
-  await page.getByRole("region", { name: "The show", exact: true }).getByRole("combobox", { name: "Show type" }).selectOption(String(typeId));
+  // A choice made before the page hydrates is lost: wait until the select is live.
+  const type = page.getByRole("region", { name: "The show", exact: true }).getByRole("combobox", { name: "Show type" });
+  await waitForHydration(type);
+  await type.selectOption(String(typeId));
   const bar = page.getByRole("region", { name: "Unsaved changes" });
   await expect(bar).toContainText("1 unsaved change");
   await bar.getByRole("button", { name: "Save 1 change" }).click();

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
+import { waitForHydration } from "../support/hydrated";
 import { entity } from "../support/show-builder";
 
 // HSA-470: the one smoke test of the show editor. It opens the editor, changes one fact, saves,
@@ -20,7 +21,10 @@ test("the show editor opens, saves one change and shows it after a reload", asyn
   await page.goto(`/admin/shows/${showId}`);
   const form = page.getByRole("region", { name: "The show", exact: true });
   await expect(form.getByRole("textbox", { name: "Date", exact: true })).toHaveValue("1980");
-  await form.getByRole("combobox", { name: "Show type" }).selectOption(String(otherId));
+  // A choice made before the page hydrates is lost: wait until the select is live.
+  const type = form.getByRole("combobox", { name: "Show type" });
+  await waitForHydration(type);
+  await type.selectOption(String(otherId));
   await expectCleanPage(page);
 
   // The save bar counts the change first (HSA-451, HSA-493): wait for that count, not for a fixed time.
@@ -54,7 +58,9 @@ test("an act of the bill moves down by Alt ↓ and the save stores the new order
 
   await page.goto(`/admin/shows/${showId}`);
   const bill = page.getByRole("list", { name: "The bill" });
-  await bill.getByRole("img", { name: `Drag ${acts[0].name} on the bill` }).focus();
+  const handle = bill.getByRole("img", { name: `Drag ${acts[0].name} on the bill` });
+  await waitForHydration(handle);
+  await handle.focus();
   await page.keyboard.press("Alt+ArrowDown");
   await expect(bill.getByRole("listitem").first()).toContainText(acts[1].name);
 
