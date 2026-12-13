@@ -197,9 +197,9 @@ server builds the app.
 
 **Backup watch.** `backup-prod.sh` runs hourly on the droplet and writes the time of each checked
 upload to `/srv/prod/state/last-backup`. Prod's `/api/health` reports it as `backup.last` (the
-setting `BACKUP_STAMP_FILE`). The "Backup watch" workflow reads it every two hours and fails, so
+setting `BACKUP_STAMP_FILE`). The "Backup watch" workflow reads it every hour at :47 and fails, so
 GitHub emails the user, when the health check does not answer or the newest backup is more than
-two hours old. The repository variable `BACKUP_WATCH_URL` names prod's health address.
+75 minutes old: one missed backup is enough. The repository variable `BACKUP_WATCH_URL` names prod's health address.
 
 **Roll back.** Run the Release workflow with the action `rollback` and the tag to return to. With
 no tag, it returns to the release before the live one. The server keeps the last few releases; for
