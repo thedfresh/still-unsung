@@ -275,7 +275,8 @@ ticket that builds the module. Before you write a decision about the data, find 
   Never a text link or text button for these. (review: R9)
 - A row of a list in an admin editor card is one wrapping line, at least 48 px high (`ROW_LINE`,
   `src/components/admin/record-editor/row-more.tsx`). The row's less-used fields open in place from
-  its ⋯ button (`RowMore`). Every kind of record opens in the one `RecordFrame`, a new record too.
+  its summary, and its one ⋯ menu holds Move, Cite and Delete (`ListRow`,
+  `src/components/admin/ui/list-row.tsx`). Every kind of record opens in the one `RecordFrame`, a new record too.
   (test: `tests/e2e/admin-person-band-editors.spec.ts`; review: R9)
 - An overlay that asks the curator to finish something is the shared `Modal`. A row's delete
   confirm stays inline beside its row. (test: `tests/e2e/admin-modal.spec.ts`)
