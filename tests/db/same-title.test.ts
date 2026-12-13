@@ -42,7 +42,7 @@ beforeAll(async () => {
   const second = await work("pine road", "pine-road-2");
   await credit(second, cy, "words", 1);
   await work("Pine Road", "pine-road-3", { traditional: true });
-  await work("Pine Road", "pine-road-4"); // no credits, not traditional: plain
+  await work("Pine Road", "pine-road-4"); // no writer, not traditional: adds its kind
   await work("Pine Road", "pine-road-secret", { isPublic: false });
   await work("Lone Tune", "lone-tune");
   const twin = await work("Echo Lane", "echo-lane");
