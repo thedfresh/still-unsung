@@ -116,14 +116,33 @@ export async function baseSlugOf(tx: Tx, kind: SlugKind, id: number): Promise<st
 /**
  * True when a slug is not free for this record: another record of the family has it, or it is an
  * old address of another record or of a deleted one (rule 8: such a path is never given away).
+ * The one exception is `reclaim`: the records whose old address this record may take back.
  */
-export function takenFor(tx: Tx, kind: SlugKind, id: number) {
+export function takenFor(tx: Tx, kind: SlugKind, id: number, reclaim: ReadonlySet<number> = new Set()) {
   return async (slug: string): Promise<boolean> => {
     const other = await delegateOf(tx, kind).findFirst({ where: { slug, NOT: { id } }, select: { id: true } });
     if (other) return true;
     const address = await tx.address.findUnique({ where: { path: addressOf(kind, slug) as string }, select: { entityId: true } });
-    return address !== null && address.entityId !== id;
+    return address !== null && address.entityId !== id && !(address.entityId !== null && reclaim.has(address.entityId));
   };
+}
+
+/**
+ * Item 188: Hunter's work is always the primary one of a shared title. When its slug is the bare
+ * title, it may take that path back from a work that shares the title and held it before. Returns
+ * those works' IDs; none for any other record.
+ */
+export async function reclaimableFor(tx: Tx, kind: SlugKind, id: number, current?: Current | null): Promise<Set<number>> {
+  if (kind !== "Work") return new Set();
+  const facts = current === undefined ? await currentOf(tx, kind, id) : current;
+  if (!facts?.sharesTitle || facts.facts.kind === "Show" || facts.facts.suffix) return new Set();
+  const work = await tx.work.findUnique({ where: { id }, select: { title: true } });
+  return new Set(work ? (await titleSharers(tx, id, work.title)).map((row) => row.id) : []);
+}
+
+/** After a record takes a slug back, its path answers for that record: drop another record's row for it. */
+export async function releasePath(tx: Tx, kind: SlugKind, id: number, slug: string): Promise<void> {
+  await tx.address.deleteMany({ where: { path: addressOf(kind, slug) as string, NOT: { entityId: id } } });
 }
 
 /** What the show that holds a slug has (band, city, venue), as a slug or as an old address. Undefined when unknown. */
@@ -150,12 +169,16 @@ export async function followSlug(tx: Tx, kind: SlugKind, id: number, baseBefore:
   const current = await currentOf(tx, kind, id);
   if (!current) return false;
   if (current.slug !== null && baseBefore !== undefined && baseSlug(current.facts) === baseBefore) return false;
-  const slug = await slugFor(current.facts, takenFor(tx, kind, id), kind === "Show" ? holderFor(tx, id) : undefined);
+  const reclaim = await reclaimableFor(tx, kind, id, current);
+  // Hunter's work comes first (item 188): a sharer that holds the bare title moves off it first.
+  if (reclaim.size > 0) await unbareSharers(tx, id);
+  const slug = await slugFor(current.facts, takenFor(tx, kind, id, reclaim), kind === "Show" ? holderFor(tx, id) : undefined);
   if (slug === null) return false;
   const changed = slug !== current.slug;
   if (changed) {
     await delegateOf(tx, kind).updateMany({ where: { id }, data: { slug } });
     if (keepOld) await keepOldPath(tx, kind, id, current.slug, slug);
+    if (reclaim.size > 0) await releasePath(tx, kind, id, slug);
   }
   if (kind === "Work") await unbareSharers(tx, id);
   return changed;

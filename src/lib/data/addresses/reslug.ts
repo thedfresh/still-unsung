@@ -1,5 +1,5 @@
 import { delegateOf, type Tx } from "@/lib/data/changes/rows";
-import { currentOf } from "./follow";
+import { currentOf, reclaimableFor, releasePath } from "./follow";
 import { keepOldPath } from "./keep-old";
 import { addressOf } from "./paths";
 import { baseSlug, SLUG_KINDS, type SlugKind } from "./slugs";
@@ -30,14 +30,17 @@ async function slugsOf(tx: Tx, kinds: readonly SlugKind[]): Promise<Map<string, 
   return out;
 }
 
-/** Like `takenFor`, but an address this run made is free: its record moved off it in the same run. */
-function takenThisRun(tx: Tx, kind: SlugKind, id: number, made: ReadonlySet<string>) {
+/**
+ * Like `takenFor`, but an address this run made is free (its record moved off it in the same run),
+ * and so is a sharer's old address of the bare title for Hunter's work (item 188).
+ */
+function takenThisRun(tx: Tx, kind: SlugKind, id: number, made: ReadonlySet<string>, reclaim: ReadonlySet<number>) {
   return async (slug: string): Promise<boolean> => {
     if (await delegateOf(tx, kind).findFirst({ where: { slug, NOT: { id } }, select: { id: true } })) return true;
     const path = addressOf(kind, slug) as string;
     if (made.has(path)) return false;
     const address = await tx.address.findUnique({ where: { path }, select: { entityId: true } });
-    return address !== null && address.entityId !== id;
+    return address !== null && address.entityId !== id && !(address.entityId !== null && reclaim.has(address.entityId));
   };
 }
 
@@ -104,13 +107,15 @@ export async function reslugRecords(tx: Tx, kinds: readonly SlugKind[] = SLUG_KI
     for (const { kind, id } of before.values()) {
       let target = await targetSlug(tx, kind, id);
       if (target === null) continue;
-      const taken = takenThisRun(tx, kind, id, made);
+      const reclaim = await reclaimableFor(tx, kind, id);
+      const taken = takenThisRun(tx, kind, id, made, reclaim);
       const stem = target;
       for (let n = 2; await taken(target); n += 1) target = `${stem}-${n}`;
       const slug = (await delegateOf(tx, kind).findUnique({ where: { id }, select: { slug: true } }))?.slug;
       if (target === slug) continue;
       await delegateOf(tx, kind).updateMany({ where: { id }, data: { slug: target } });
       await keepOldPath(tx, kind, id, slug, target);
+      if (reclaim.size > 0) await releasePath(tx, kind, id, target);
       const path = typeof slug === "string" ? addressOf(kind, slug) : null;
       if (path) made.add(path);
       moved = true;

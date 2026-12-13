@@ -228,6 +228,16 @@ describe("works that share a title (item 188)", () => {
     expect(await resolve("/songs/stagger-lee-song", db)).toEqual({ type: "redirect", status: 301, to: "/songs/stagger-lee-price" });
   });
 
+  it("gives Hunter's song the bare slug back when a work by others held it first", async () => {
+    const theirs = await makeWork("Talkin' Blues", "Song", await personId("Gus Melton", "gus-melton"));
+    expect(await slugOfWork(theirs)).toBe("talkin-blues");
+    const mine = await makeWork("Talkin' Blues", "Song", await hunter());
+    expect(await slugOfWork(mine)).toBe("talkin-blues");
+    expect(await slugOfWork(theirs)).toBe("talkin-blues-melton");
+    // The bare path answers for Hunter's song, not as a redirect to the cover.
+    expect(await db.address.findUnique({ where: { path: "/songs/talkin-blues" } })).toBeNull();
+  });
+
   it("never puts a private writer's name in the slug", async () => {
     await makeWork("Talkin' Blues", "Song", await hunter());
     const hidden = await personId("Gus Melton", "gus-melton");
@@ -346,5 +356,28 @@ describe("the one-time re-slug (item 175)", () => {
     expect((await db.work.findUniqueOrThrow({ where: { id: other } })).slug).toBe("invented-tune-song");
     expect(await resolve("/songs/invented-tune-song-2", db)).toEqual({ type: "redirect", status: 301, to: "/songs/invented-tune-song" });
     expect(await db.address.findUnique({ where: { path: "/songs/invented-tune-song" } })).toBeNull();
+  });
+
+  it("moves a work by others off the bare title, and gives it and its old address to Hunter's song", async () => {
+    const song = await db.workKind.create({ data: { name: "Song" } });
+    const role = await db.creditRole.create({ data: { name: "words" } });
+    const makeWork = async (slug: string, name: string, key: string) => {
+      const { id } = await db.entity.create({ data: { kind: "WORK" } });
+      await db.work.create({ data: { id, title: "Invented Blues", slug, workKindId: song.id } });
+      const person = await db.entity.create({ data: { kind: "PERSON" } });
+      await db.person.create({ data: { id: person.id, name, key } });
+      const credit = await db.entity.create({ data: { kind: "CREDIT" } });
+      await db.credit.create({ data: { id: credit.id, workId: id, personId: person.id, roleId: role.id, kind: "ATTRIBUTED" } });
+      return id;
+    };
+    const theirs = await makeWork("invented-blues", "Gus Melton", "gus-melton");
+    const mine = await makeWork("invented-blues-2", "Robert Hunter", "robert-hunter");
+
+    await db.$transaction((tx) => reslugRecords(tx));
+    expect((await db.work.findUniqueOrThrow({ where: { id: mine } })).slug).toBe("invented-blues");
+    expect((await db.work.findUniqueOrThrow({ where: { id: theirs } })).slug).toBe("invented-blues-melton");
+    expect(await resolve("/songs/invented-blues-2", db)).toEqual({ type: "redirect", status: 301, to: "/songs/invented-blues" });
+    expect(await db.address.findUnique({ where: { path: "/songs/invented-blues" } })).toBeNull();
+    expect(await db.$transaction((tx) => reslugRecords(tx))).toEqual([]);
   });
 });
