@@ -3,7 +3,8 @@ import type { ElementType, ReactNode } from "react";
 /**
  * One scrolling pane of the admin frame (HSA-434): the list, the record, the side column. From 900 px
  * a pane scrolls on its own, so it takes the keyboard (`tabIndex`) and a name. Every pane is this
- * component, so none misses either.
+ * component, so none misses either. A pane is also a positioned box (`relative`): absolute content in
+ * it, such as an `sr-only` label, is clipped by the pane and cannot stretch the page (HSA-498).
  */
 export function Pane({
   as: Tag = "div",
@@ -22,7 +23,7 @@ export function Pane({
   children: ReactNode;
 }) {
   return (
-    <Tag id={id} tabIndex={0} aria-label={label} className={`min-h-0 min-w-0 ${scroll} ${className}`}>
+    <Tag id={id} tabIndex={0} aria-label={label} className={`relative min-h-0 min-w-0 ${scroll} ${className}`}>
       {children}
     </Tag>
   );
