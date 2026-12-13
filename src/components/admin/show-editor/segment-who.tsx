@@ -53,7 +53,7 @@ export function SegmentWho({ setKey, segment, name, passages }: { setKey: string
           <GuestLine key={entry.key} level={level} entry={entry} noun="song" where={where} index={index} count={guests.length} />
         ))}
       </RowList>
-      <GuestPicker level={level} noun="song" compact />
+      <GuestPicker level={level} noun="song" />
       <VocalsTable segment={segment} name={name} passages={passages} />
     </section>
   );

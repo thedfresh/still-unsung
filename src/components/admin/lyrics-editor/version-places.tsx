@@ -9,8 +9,8 @@ import { LyricRecordPanel } from "./lyric-record-panel";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { partWords } from "@/lib/data/wording/passages";
 import { versionName, type PlaceDraft } from "@/lib/lyrics/draft";
-import { addPassage, insertPlace, joinPlaces, linesOf, movePlaceTo, otherPlacesOf, passageName, patchPlace, removePlace, splitPlace } from "@/lib/lyrics/draft-places";
-import { PassageSelect } from "./lyric-controls";
+import { addPassage, insertPlace, joinPlaces, linesOf, movePlaceTo, otherPlacesOf, passageName, patchPassage, patchPlace, removePlace, splitPlace } from "@/lib/lyrics/draft-places";
+import { PassagePick } from "./lyric-controls";
 import type { VersionProps } from "./version-cite";
 
 type PlaceProps = VersionProps & { place: PlaceDraft; number: number; count: number };
@@ -30,19 +30,19 @@ function PassagePicker(props: PlaceProps) {
     .filter((p) => !p.removed)
     .map((p) => {
       const at = atPlaces(p.key);
-      return { key: p.key, text: `${passageName(p, draft.relabels)}${at ? ` · at part ${at}` : ""}` };
+      return { key: p.key, label: passageName(p, draft.relabels), detail: at ? `at part ${at}` : undefined };
     });
   return (
-    <PassageSelect
+    <PassagePick
       label={`Passage of part ${number}`}
       value={place.passageKey}
       choices={choices}
-      withNew
       onPick={(passageKey) => draft.update((d) => patchPlace(d, version.key, place.key, { passageKey }))}
-      onNew={() =>
+      onNew={(typed) =>
         draft.update((d) => {
           const made = addPassage(d);
-          return patchPlace(made.doc, version.key, place.key, { passageKey: made.key });
+          const named = typed === "" ? made.doc : patchPassage(made.doc, made.key, { label: typed });
+          return patchPlace(named, version.key, place.key, { passageKey: made.key });
         })
       }
     />

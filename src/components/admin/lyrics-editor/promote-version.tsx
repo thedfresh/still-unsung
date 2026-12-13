@@ -2,6 +2,7 @@
 
 import { useId, useState, type ReactNode } from "react";
 import { ListButton } from "@/components/admin/record-editor/controls";
+import { ChoicePicker } from "@/components/admin/ui/choice-picker";
 import { Line, LineHint } from "@/components/admin/ui/compact";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
@@ -50,7 +51,6 @@ function WordsTakenFrom({ choices, setChoices, locked, recordings }: PromoteStep
   const [adding, setAdding] = useState(false);
   const [picked, setPicked] = useState("");
   const [place, setPlace] = useState("");
-  const pickId = useId();
   const placeId = useId();
   const free = recordings.filter((r) => !choices.recordings.some((c) => c.recordingId === r.id));
   const add = () => {
@@ -76,17 +76,8 @@ function WordsTakenFrom({ choices, setChoices, locked, recordings }: PromoteStep
       <p className={HINT_CLASS}>Suggested: a recording of each row that ticks every variant. Each is a citation of the wording, at its row.</p>
       {adding ? (
         <div className="flex flex-wrap items-end gap-2">
-          <label htmlFor={pickId} className="flex flex-col text-small font-semibold">
-            Recording
-            <select id={pickId} className={COMPACT_INPUT_CLASS} value={picked} disabled={locked} onChange={(e) => setPicked(e.target.value)}>
-              <option value="">Choose a recording</option>
-              {free.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          {/* No "+ New": a recording belongs to a show, and the show editor adds it. */}
+          <ChoicePicker label="Recording" word="recording" value={picked === "" ? null : picked} choices={free.map((r) => ({ key: String(r.id), label: r.label }))} emptyText="None chosen yet" onPick={(key) => setPicked(key ?? "")} startOpen />
           <label htmlFor={placeId} className="flex flex-col text-small font-semibold">
             Place
             <input id={placeId} className={COMPACT_INPUT_CLASS} placeholder="set 1, row 2" value={place} disabled={locked} onChange={(e) => setPlace(e.target.value)} />

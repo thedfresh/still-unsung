@@ -9,8 +9,9 @@ import { Line, LineHint, Segmented } from "@/components/admin/ui/compact";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { COMPACT_INPUT_CLASS } from "@/components/admin/ui/styles";
 import { WORDS_FROM_OPTIONS } from "@/lib/data/wording/passages";
-import { addBasis, basisChoices, removeBasis, versionName, type FirstKnown, type VersionFields } from "@/lib/lyrics/draft";
-import { VersionOptions } from "./lyric-controls";
+import { addBasis, addVersion, basisChoices, patchVersion, removeBasis, versionName, type FirstKnown, type VersionDraft, type VersionFields } from "@/lib/lyrics/draft";
+import { ChoicePicker } from "@/components/admin/ui/choice-picker";
+import { versionChoices } from "./lyric-controls";
 import { citeProps, type VersionProps } from "./version-cite";
 
 /** What a fact of the opened version receives: the version's parts, and a way to change its facts. */
@@ -112,13 +113,44 @@ export function EvidenceKind({ data, version, set }: FactProps) {
   return <Choices label="Kind of evidence" options={options} value={version.evidenceKindId === null ? "" : String(version.evidenceKindId)} onChange={(v) => set({ evidenceKindId: v === "" ? null : Number(v) })} />;
 }
 
-/** "Based on": the other versions of the work this one is based on, each with ×, then a choice to add another. */
+/**
+ * "Based on": the other versions of the work this one is based on, each with ×, then the picker
+ * line to add another. "+ New version" makes one on the work in the same draft, with the typed
+ * name, and bases this one on it.
+ */
 export function BasedOn({ draft, version }: VersionProps) {
-  const id = useId();
   const byKey = new Map(draft.doc.versions.map((v) => [v.key, v]));
   const shown = version.basedOn.filter((b) => !b.removed);
   return (
-    <Line label="Based on" htmlFor={id}>
+    <div className="flex min-w-0 flex-col gap-1">
+      {shown.length > 0 ? (
+        <Line label="Based on">
+          <BasisList draft={draft} version={version} byKey={byKey} />
+        </Line>
+      ) : null}
+      <ChoicePicker
+        label={shown.length === 0 ? "Based on" : "Also based on"}
+        word="version"
+        value={null}
+        choices={versionChoices(basisChoices(draft.doc, version.key))}
+        emptyText="None"
+        onPick={(key) => (key === null ? undefined : draft.update((d) => addBasis(d, version.key, key)))}
+        onNew={(typed) =>
+          draft.update((d) => {
+            const made = addVersion(d, version.versionOf);
+            return addBasis(typed === "" ? made.doc : patchVersion(made.doc, made.key, { name: typed }), version.key, made.key);
+          })
+        }
+      />
+    </div>
+  );
+}
+
+/** The versions this one is based on, each with × to take it off. */
+function BasisList({ draft, version, byKey }: Pick<VersionProps, "draft" | "version"> & { byKey: ReadonlyMap<string, VersionDraft> }) {
+  const shown = version.basedOn.filter((b) => !b.removed);
+  return (
+    <>
       {shown.map((basis) => {
         const target = byKey.get(basis.basedOnKey);
         const name = target ? versionName(target) : "another version";
@@ -129,11 +161,7 @@ export function BasedOn({ draft, version }: VersionProps) {
           </span>
         );
       })}
-      <select id={id} value="" className={COMPACT_INPUT_CLASS} onChange={(e) => e.target.value && draft.update((d) => addBasis(d, version.key, e.target.value))}>
-        <option value="">{shown.length === 0 ? "None: add a version of this work…" : "Add another version of this work…"}</option>
-        <VersionOptions versions={basisChoices(draft.doc, version.key)} />
-      </select>
-    </Line>
+    </>
   );
 }
 

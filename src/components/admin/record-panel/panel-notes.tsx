@@ -1,12 +1,13 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Combobox, useSuggestions, type ComboOption } from "@/components/ui/combobox";
 import { MarkWord } from "@/components/admin/drafts/marks";
 import { panelRowProps } from "./panel-row";
 import { ListButton } from "@/components/admin/record-editor/controls";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
-import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS } from "@/components/admin/ui/styles";
+import { PickerLine } from "@/components/admin/ui/picker-line";
+import { BUTTON_CLASS, HINT_CLASS, INPUT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { TextEditor } from "@/components/admin/ui/text-editor";
 import { VisibilitySwitch } from "@/components/admin/ui/visibility-switch";
 import { noteLead } from "@/lib/data/text/lead";
@@ -82,10 +83,12 @@ function noteDetail(note: FoundNote): string {
 }
 
 /**
- * "+ Attach a note from elsewhere" (HSA-358, HSA-421): type some words of a stored note and the
- * matches narrow as you type, in the shared drop-down. Each match shows the note's opening words
- * and, as its detail, who sees it and where it is attached. A pick attaches the note to the record.
- * The text needs `NOTE_SEARCH_MIN` characters; the server takes at most 100.
+ * "+ Attach a note from elsewhere" (HSA-358, HSA-421): the button opens the search on the one
+ * picker line (HSA-513), with the cursor in it. Type some words of a stored note and the matches
+ * narrow as you type, in the shared drop-down. Each match shows the note's opening words and, as
+ * its detail, who sees it and where it is attached. A pick attaches the note to the record and
+ * closes the line; so do Escape and "Close the note search". The text needs `NOTE_SEARCH_MIN`
+ * characters; the server takes at most 100.
  */
 function AttachNote({ panel, name, update, pending, findNotes }: RecordPanelProps & { panel: NonNullable<RecordPanelProps["panel"]>; findNotes: NonNullable<RecordPanelProps["findNotes"]> }) {
   const id = useId();
@@ -98,6 +101,9 @@ function AttachNote({ panel, name, update, pending, findNotes }: RecordPanelProp
     if (typeof found === "string") throw new Error(found);
     return found;
   });
+  useEffect(() => {
+    if (open) document.getElementById(id)?.focus();
+  }, [open, id]);
   if (!open) {
     return <ListButton label={`Attach a note from elsewhere to ${name}`} disabled={pending} onClick={() => setOpen(true)} />;
   }
@@ -105,37 +111,50 @@ function AttachNote({ panel, name, update, pending, findNotes }: RecordPanelProp
   // A note that is on the record already is not an option: attaching it again would do nothing.
   const options: ComboOption[] | null = long && items ? items.filter((note) => !here.has(note.noteId)).map((note) => ({ key: String(note.noteId), label: noteLead(note.body, NOTE_LEAD) || "(a note with no words)", detail: noteDetail(note) })) : null;
   return (
-    <div role="group" aria-label={`Attach a note from elsewhere to ${name}`} className="flex flex-col gap-2 rounded-card border border-line p-3">
-      <label htmlFor={id} className={FIELD_CLASS}>
-        Text in the note
-      </label>
-      <Combobox
-        id={id}
-        type="text"
-        value={q}
-        onValueChange={(text) => {
-          setQ(text);
-          setWaiting(false);
-        }}
-        options={options}
-        listLabel="Notes found"
-        emptyText={items && items.length > 0 ? `Every note with that text is on ${name} already.` : "No note holds that text."}
-        problem={problem ?? (waiting ? "The save is running. Pick the note again when it ends." : null)}
-        placeholder={`At least ${NOTE_SEARCH_MIN} letters`}
-        inputClassName={INPUT_CLASS}
-        onSelect={(option) => {
-          const note = items?.find((n) => String(n.noteId) === option.key);
-          if (!note || here.has(note.noteId)) return;
-          if (pending) {
-            // Say why nothing happened: the editor takes no change while it saves.
-            setWaiting(true);
-            return;
-          }
-          update((p, newKey) => attachNote(p, newKey("note"), note));
-          setQ("");
-        }}
+    <div role="group" aria-label={`Attach a note from elsewhere to ${name}`} className="flex flex-col gap-2" onKeyDown={(event) => (event.key === "Escape" ? setOpen(false) : undefined)}>
+      <PickerLine
+        label="Note to attach"
+        word="note"
+        chosen={null}
+        emptyText="None"
+        open
+        onOpenChange={setOpen}
+        search={
+          <>
+            <label htmlFor={id} className="sr-only">
+              Text in the note
+            </label>
+            <Combobox
+              id={id}
+              type="text"
+              value={q}
+              onValueChange={(text) => {
+                setQ(text);
+                setWaiting(false);
+              }}
+              options={options}
+              listLabel="Notes found"
+              emptyText={items && items.length > 0 ? `Every note with that text is on ${name} already.` : "No note holds that text."}
+              problem={problem ?? (waiting ? "The save is running. Pick the note again when it ends." : null)}
+              placeholder={`At least ${NOTE_SEARCH_MIN} letters`}
+              inputClassName={INPUT_CLASS}
+              onSelect={(option) => {
+                const note = items?.find((n) => String(n.noteId) === option.key);
+                if (!note || here.has(note.noteId)) return;
+                if (pending) {
+                  // Say why nothing happened: the editor takes no change while it saves.
+                  setWaiting(true);
+                  return;
+                }
+                update((p, newKey) => attachNote(p, newKey("note"), note));
+                setQ("");
+                setOpen(false);
+              }}
+            />
+          </>
+        }
       />
-      <button type="button" className={`${BUTTON} self-start`} onClick={() => setOpen(false)}>
+      <button type="button" className={`${TEXT_BUTTON_CLASS} self-start`} onClick={() => setOpen(false)}>
         Close the note search
       </button>
     </div>

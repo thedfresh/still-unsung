@@ -16,6 +16,8 @@ import { DeleteConfirm, SelectionBar, UndoLine } from "./row-bars";
 import { RowToolsProvider, useRowTools } from "./row-tools";
 import { useSetActions } from "./set-menu";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
+import { ListButton } from "@/components/admin/record-editor/controls";
+import { TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { SetRows } from "./set-rows";
 import { ShowPanel } from "./show-panel";
 
@@ -218,6 +220,7 @@ function SetRow({ set, index, count }: { set: DraftSet; index: number; count: nu
 function SetsBody() {
   const { doc, update, pending, setTypes } = useEditor();
   const [newType, setNewType] = useState(setTypes[0]?.id ?? 0);
+  const [adding, setAdding] = useState(false);
   const live = liveSets(doc);
   return (
     <section aria-labelledby="sets" className="flex flex-col gap-4">
@@ -237,22 +240,33 @@ function SetsBody() {
         ))}
       </RowList>
       {doc.sets.map((set) => (set.removed && set.id !== null ? <RemovedSet key={set.key} set={set} /> : null))}
-      <form
-        aria-labelledby="add-set"
-        className={`${SECTION_CARD} flex flex-col gap-3`}
-        onSubmit={(event) => {
-          event.preventDefault();
-          update((d) => addSet(d, newType));
-        }}
-      >
-        <h3 id="add-set" className="font-semibold">
-          Add a set
-        </h3>
-        <SetTypeSelect label="Set type" value={newType} onChange={setNewType} />
-        <button type="submit" disabled={pending || setTypes.length === 0} className={`${PRIMARY} self-start`}>
-          Add the set
-        </button>
-      </form>
+      {/* "+ Add a set" is the list's add button (HSA-513); it opens the form with the set type. */}
+      {adding ? (
+        <form
+          aria-labelledby="add-set"
+          className={`${SECTION_CARD} flex flex-col gap-3`}
+          onSubmit={(event) => {
+            event.preventDefault();
+            update((d) => addSet(d, newType));
+            setAdding(false);
+          }}
+        >
+          <h3 id="add-set" className="font-semibold">
+            Add a set
+          </h3>
+          <SetTypeSelect label="Set type" value={newType} onChange={setNewType} />
+          <span className="flex flex-wrap gap-2">
+            <button type="submit" disabled={pending || setTypes.length === 0} className={PRIMARY}>
+              Add the set
+            </button>
+            <button type="button" className={TEXT_BUTTON_CLASS} onClick={() => setAdding(false)}>
+              Cancel
+            </button>
+          </span>
+        </form>
+      ) : (
+        <ListButton label="Add a set" disabled={pending || setTypes.length === 0} onClick={() => setAdding(true)} />
+      )}
     </section>
   );
 }
